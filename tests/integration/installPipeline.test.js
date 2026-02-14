@@ -236,7 +236,7 @@ describe('install pipeline integration', () => {
       'utf8',
     );
 
-    expect(orchestratorContent).toContain('Code Impact (0-5)');
+    expect(orchestratorContent).toContain('Code Impact Score');
     expect(orchestratorContent).toContain('Direct Execution');
   });
 
@@ -259,6 +259,26 @@ describe('install pipeline integration', () => {
       path.join(tmpDir, '.claude', 'skills', 'frontend', 'SKILL.md'),
     );
     expect(frontendSkillExists).toBe(true);
+  });
+
+  it('installs consolidated skills and ignores legacy/optional ones in core profile', async () => {
+    const result = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // Consolidated skills should exist
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'debugging-toolkit', 'SKILL.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'testing-quality', 'SKILL.md'))).toBe(true);
+
+    // Legacy individual skills should NOT exist
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'systematic-debugging', 'SKILL.md'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'test-driven-development', 'SKILL.md'))).toBe(false);
+
+    // Optional heavy skills should NOT exist in core profile
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'pdf-processing', 'SKILL.md'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'docx', 'SKILL.md'))).toBe(false);
   });
 
   it('prepends docs and root guidance files without replacing existing content', async () => {

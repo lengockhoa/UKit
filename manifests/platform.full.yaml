@@ -228,17 +228,41 @@ items:
     packs:
       - postgres
 
-  - id: postgres-ref-utility
+  - id: debugging-toolkit-skill
     type: skill
-    sourceTemplate: .claude/skills/postgres/reference/utility_functions.sql
-    targetPath: .claude/skills/postgres/reference/utility_functions.sql
+    sourceTemplate: .claude/skills/debugging-toolkit/SKILL.md
+    targetPath: .claude/skills/debugging-toolkit/SKILL.md
     requires:
-      - postgres-pack-skill
+      - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
-      - postgres
+      - core
+
+  - id: testing-quality-skill
+    type: skill
+    sourceTemplate: .claude/skills/testing-quality/SKILL.md
+    targetPath: .claude/skills/testing-quality/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: pdf-processing-skill
+    type: skill
+    sourceTemplate: .claude/skills/pdf-processing/SKILL.md
+    targetPath: .claude/skills/pdf-processing/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: false
+    packs:
+      - core
 
   - id: agent-orchestrator
     type: agent

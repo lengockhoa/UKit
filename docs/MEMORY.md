@@ -17,6 +17,9 @@
 
 ## Decisions
 - Record architectural and workflow decisions.
+- **Smart Routing:** Adopted impact-aware routing (0-5 score) to fast-path simple edits.
+- **Skill Consolidation:** Merged debugging/testing/PDF skills to reduce context bloat.
+- **Pack Filtering:** Restrict installed skills to detected stack (e.g. no Vue skills in core-only projects).
 
 ## Tasks Completed
 - Log significant completed implementation tasks.

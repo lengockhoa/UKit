@@ -31,3 +31,15 @@ Before making changes, read:
 UNIC — supports OpenAI-compatible and Anthropic-compatible APIs.
 
 When provider setup changes, update documentation and rerun doctor checks.
+
+## Performance & Quality KPIs
+
+### Latency & Context
+- **Smart Routing Fast Path:** Simple edits (score 0-2) should start execution within 1 turn (no planning/orchestration overhead).
+- **Core Context Size:** Base install context < 30k tokens.
+- **Skill Activation:** Optional skills (PDF, Office) only load when requested or stack-detected.
+
+### Acceptance Gates
+1. **Regression Suite:** `yarn test` must pass (80+ tests).
+2. **Install Idempotency:** Re-running install creates 0 updates.
+3. **Clean Core:** Default core install contains NO heavy media/office skills.

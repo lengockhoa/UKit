@@ -67,6 +67,9 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.claude', 'skills', 'frontend-vue'),
     path.join(projectRoot, '.claude', 'skills', 'backend-api'),
     path.join(projectRoot, '.claude', 'skills', 'postgres'),
+    path.join(projectRoot, '.claude', 'skills', 'debugging-toolkit'),
+    path.join(projectRoot, '.claude', 'skills', 'testing-quality'),
+    path.join(projectRoot, '.claude', 'skills', 'pdf-processing'),
     // Legacy flat-file format (pre-folder migration)
     path.join(projectRoot, '.claude', 'skills', 'delivery.md'),
     path.join(projectRoot, '.claude', 'skills', 'frontend.md'),

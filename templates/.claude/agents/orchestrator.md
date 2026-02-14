@@ -48,7 +48,7 @@ Automatically route work to the minimum viable specialist set:
 - Moderate request -> 2 specialists in sequence
 - Complex request -> multi-specialist pipeline with quality gate
 
-**Complexity Scorecard (Mental Check)**
+**Code Impact Scorecard (Mental Check)**
 
 1. **Code Impact (0-5)**
    - 0: No code changes (read/explain)
