@@ -8,7 +8,7 @@ items:
     sourceTemplate: docs/PROJECT.md
     targetPath: docs/PROJECT.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: prepend
     variables:
       - project.name
     enabledByDefault: true
@@ -20,8 +20,50 @@ items:
     sourceTemplate: docs/MEMORY.md
     targetPath: docs/MEMORY.md
     requires: []
-    mergeStrategy: overwrite_with_backup
+    mergeStrategy: prepend
     variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: root-claude-md
+    type: config
+    sourceTemplate: CLAUDE.md
+    targetPath: CLAUDE.md
+    requires:
+      - docs-project
+      - docs-memory
+    mergeStrategy: prepend
+    variables:
+      - project.name
+      - project.root
+      - project.stack
+      - stack.frontend
+      - stack.backendApi
+      - stack.postgres
+      - runtime.packageManager
+      - runtime.os
+      - runtime.nodeVersion
+      - providers.unic
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: root-agent-md
+    type: config
+    sourceTemplate: AGENT.md
+    targetPath: AGENT.md
+    requires:
+      - docs-project
+      - docs-memory
+    mergeStrategy: prepend
+    variables:
+      - project.name
+      - project.stack
+      - stack.frontend
+      - stack.backendApi
+      - stack.postgres
+      - runtime.packageManager
     enabledByDefault: true
     packs:
       - core

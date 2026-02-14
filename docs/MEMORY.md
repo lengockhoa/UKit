@@ -1,5 +1,20 @@
 # Project Memory
 
+## Quick Memory Protocol
+- Store durable project knowledge, not temporary conversation notes.
+- Update this file after architecture decisions, root-cause discoveries, and major behavior changes.
+- Keep entries short, specific, and actionable for the next session.
+
+## Session Handoff Essentials
+- Current state of key modules and workflows
+- Open risks and unresolved decisions
+- Immediate next implementation action
+
+## Persistent Project Facts
+- UKit install is manifest-driven with auto-discovery for additional template files.
+- Managed updates use backup-first behavior before overwriting files.
+- Install metadata and history are stored under `.claude/ukit/`.
+
 ## Decisions
 - Record architectural and workflow decisions.
 

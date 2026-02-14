@@ -1,5 +1,17 @@
 # Project Context
 
+## Quick Start (Read First)
+- This project is set up for AI-assisted delivery with docs-first discipline.
+- Before implementing anything, read `docs/PROJECT.md` and `docs/MEMORY.md`.
+- Keep scope tight to the request and avoid unrelated refactors.
+- Reuse existing modules/components before creating new ones.
+- Log significant implementation actions in `docs/WORKLOG.md`.
+
+## Delivery Profile
+- Primary workflow: Claude Code
+- Secondary workflow: Codex-compatible agents
+- Change policy: smallest correct change with clear verification
+
 ## Purpose
 Document the project scope, stack, architecture constraints, and delivery goals.
 

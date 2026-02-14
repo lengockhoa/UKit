@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 const VALID_ITEM_TYPES = new Set(['command', 'skill', 'agent', 'hook', 'config']);
-const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append']);
+const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append', 'prepend']);
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

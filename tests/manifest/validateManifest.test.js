@@ -104,7 +104,7 @@ describe('validateManifest', () => {
   });
 
   it('accepts all valid merge strategies', () => {
-    for (const mergeStrategy of ['overwrite_with_backup', 'skip', 'append']) {
+    for (const mergeStrategy of ['overwrite_with_backup', 'skip', 'append', 'prepend']) {
       const result = validateManifest(
         makeManifest({ items: [makeItem({ id: `ms-${mergeStrategy}`, mergeStrategy })] }),
       );

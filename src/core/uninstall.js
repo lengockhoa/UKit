@@ -49,6 +49,8 @@ async function cleanupEmptyParents(targetPath, projectRoot) {
 
 export async function uninstallUkit({ projectRoot }) {
   const managedPaths = [
+    path.join(projectRoot, 'CLAUDE.md'),
+    path.join(projectRoot, 'AGENT.md'),
     path.join(projectRoot, 'docs', 'PROJECT.md'),
     path.join(projectRoot, 'docs', 'MEMORY.md'),
     path.join(projectRoot, 'docs', 'WORKLOG.md'),
@@ -60,19 +62,16 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.claude', 'settings.json'),
     path.join(projectRoot, '.claude', 'settings.local.json'),
     // Current folder format
-    path.join(projectRoot, '.claude', 'skills', 'delivery', 'SKILL.md'),
-    path.join(projectRoot, '.claude', 'skills', 'frontend', 'SKILL.md'),
-    path.join(projectRoot, '.claude', 'skills', 'frontend-vue', 'SKILL.md'),
-    path.join(projectRoot, '.claude', 'skills', 'backend-api', 'SKILL.md'),
-    path.join(projectRoot, '.claude', 'skills', 'postgres', 'SKILL.md'),
+    path.join(projectRoot, '.claude', 'skills', 'delivery'),
+    path.join(projectRoot, '.claude', 'skills', 'frontend'),
+    path.join(projectRoot, '.claude', 'skills', 'frontend-vue'),
+    path.join(projectRoot, '.claude', 'skills', 'backend-api'),
+    path.join(projectRoot, '.claude', 'skills', 'postgres'),
     // Legacy flat-file format (pre-folder migration)
     path.join(projectRoot, '.claude', 'skills', 'delivery.md'),
     path.join(projectRoot, '.claude', 'skills', 'frontend.md'),
     path.join(projectRoot, '.claude', 'skills', 'backend-api.md'),
     path.join(projectRoot, '.claude', 'skills', 'postgres.md'),
-    path.join(projectRoot, '.claude', 'skills', 'postgres', 'reference', 'fn_get_examples.sql'),
-    path.join(projectRoot, '.claude', 'skills', 'postgres', 'reference', 'fn_rpt_examples.sql'),
-    path.join(projectRoot, '.claude', 'skills', 'postgres', 'reference', 'utility_functions.sql'),
     path.join(projectRoot, '.claude', 'agents', 'orchestrator.md'),
     path.join(projectRoot, '.claude', 'agents', 'feature-implementer.md'),
     path.join(projectRoot, '.claude', 'agents', 'quality-reviewer.md'),

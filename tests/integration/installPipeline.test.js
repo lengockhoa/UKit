@@ -57,11 +57,15 @@ describe('install pipeline integration', () => {
     const docsProjectExists = await fileExists(
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
+    const claudeMdExists = await fileExists(path.join(tmpDir, 'CLAUDE.md'));
+    const agentMdExists = await fileExists(path.join(tmpDir, 'AGENT.md'));
 
     expect(ukitCommandExists).toBe(true);
     expect(deliveryExists).toBe(true);
     expect(orchestratorExists).toBe(true);
     expect(docsProjectExists).toBe(true);
+    expect(claudeMdExists).toBe(true);
+    expect(agentMdExists).toBe(true);
   });
 
   it('writes install metadata', async () => {
@@ -96,9 +100,9 @@ describe('install pipeline integration', () => {
       dryRun: false,
     });
 
-    // The hook uses append strategy so on second run its content is already present
-    // All other entries should be unchanged
+    // prepend/append strategies should detect already-inserted content
     expect(result2.summary.create).toBe(0);
+    expect(result2.summary.update).toBe(0);
     expect(result2.summary.skip).toBe(0);
   });
 
@@ -112,18 +116,25 @@ describe('install pipeline integration', () => {
     const ukitCommandExists = await fileExists(
       path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
     );
+    const claudeMdExists = await fileExists(path.join(tmpDir, 'CLAUDE.md'));
+    const agentMdExists = await fileExists(path.join(tmpDir, 'AGENT.md'));
+
     expect(ukitCommandExists).toBe(false);
+    expect(claudeMdExists).toBe(false);
+    expect(agentMdExists).toBe(false);
   });
 
   it('creates backup when updating existing files', async () => {
     const pc = pathConfig();
 
-    // Write a conflicting file
+    // Write conflicting files that should be merged with backup
     await fs.mkdir(path.join(tmpDir, '.claude', 'commands'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
       '# Old content\n',
     );
+    await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), '# Old CLAUDE.md\n');
+    await fs.writeFile(path.join(tmpDir, 'AGENT.md'), '# Old AGENT.md\n');
 
     const result = await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -133,13 +144,33 @@ describe('install pipeline integration', () => {
 
     expect(result.backup.backupId).toBeTruthy();
     expect(result.backup.files.length).toBeGreaterThan(0);
+
+    const backedUpPaths = result.backup.files.map((file) => file.relativePath);
+    expect(backedUpPaths).toContain('CLAUDE.md');
+    expect(backedUpPaths).toContain('AGENT.md');
+
+    const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
+    const agentMd = await fs.readFile(path.join(tmpDir, 'AGENT.md'), 'utf8');
+
+    expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
+    expect(agentMd.startsWith('# AGENT.md —')).toBe(true);
+    expect(claudeMd).toContain('# Old CLAUDE.md\n');
+    expect(agentMd).toContain('# Old AGENT.md\n');
   });
 
   it('renders template variables into output files', async () => {
-    // Create a package.json so project name is detected
+    // Create a package.json so project name and stack are detected
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
-      JSON.stringify({ name: 'test-project' }),
+      JSON.stringify({
+        name: 'test-project',
+        packageManager: 'yarn@1.22.22',
+        dependencies: {
+          vue: '^2.7.0',
+          express: '^5.0.0',
+          pg: '^8.0.0',
+        },
+      }),
     );
 
     await runInstallPipeline({
@@ -154,6 +185,51 @@ describe('install pipeline integration', () => {
       'utf8',
     );
     expect(deliveryDoc).toContain('test-project');
+
+    // root files should render project/runtime/stack variables
+    const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
+    const agentMd = await fs.readFile(path.join(tmpDir, 'AGENT.md'), 'utf8');
+
+    expect(claudeMd).toContain('test-project');
+    expect(claudeMd).toContain('yarn');
+    expect(claudeMd).toContain('frontend,backend-api,postgres');
+
+    expect(agentMd).toContain('test-project');
+    expect(agentMd).toContain('frontend,backend-api,postgres');
+  });
+
+  it('prepends docs and root guidance files without replacing existing content', async () => {
+    const existingProject = 'Existing project notes\nLine 2\n';
+    const existingMemory = 'Existing memory notes\n';
+    const existingClaude = 'Existing CLAUDE local rules\n';
+    const existingAgent = 'Existing AGENT local rules\n';
+
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), existingProject);
+    await fs.writeFile(path.join(tmpDir, 'docs', 'MEMORY.md'), existingMemory);
+    await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), existingClaude);
+    await fs.writeFile(path.join(tmpDir, 'AGENT.md'), existingAgent);
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const projectDoc = await fs.readFile(path.join(tmpDir, 'docs', 'PROJECT.md'), 'utf8');
+    const memoryDoc = await fs.readFile(path.join(tmpDir, 'docs', 'MEMORY.md'), 'utf8');
+    const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
+    const agentMd = await fs.readFile(path.join(tmpDir, 'AGENT.md'), 'utf8');
+
+    expect(projectDoc.startsWith('# Project Context')).toBe(true);
+    expect(memoryDoc.startsWith('# Project Memory')).toBe(true);
+    expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
+    expect(agentMd.startsWith('# AGENT.md —')).toBe(true);
+
+    expect(projectDoc).toContain(existingProject);
+    expect(memoryDoc).toContain(existingMemory);
+    expect(claudeMd).toContain(existingClaude);
+    expect(agentMd).toContain(existingAgent);
   });
 });
 

@@ -20,6 +20,8 @@ export async function diffInstallPlan(plan) {
       action = 'create';
     } else if (entry.mergeStrategy === 'append') {
       action = existingContent.includes(entry.renderedContent) ? 'unchanged' : 'update';
+    } else if (entry.mergeStrategy === 'prepend') {
+      action = existingContent.startsWith(entry.renderedContent) ? 'unchanged' : 'update';
     } else if (existingContent === entry.renderedContent) {
       action = 'unchanged';
     } else if (entry.mergeStrategy === 'skip') {

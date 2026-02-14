@@ -128,6 +128,8 @@ describe('uninstall integration', () => {
     // Verify some files exist before uninstall
     expect(await fileExists(path.join(tmpDir, '.claude', 'commands', 'ukit.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, 'docs', 'PROJECT.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, 'CLAUDE.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, 'AGENT.md'))).toBe(true);
 
     const result = await uninstallUkit({ projectRoot: tmpDir });
 
@@ -138,6 +140,8 @@ describe('uninstall integration', () => {
     expect(await fileExists(path.join(tmpDir, '.claude', 'agents', 'orchestrator.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, 'docs', 'PROJECT.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, 'docs', 'MEMORY.md'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, 'CLAUDE.md'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, 'AGENT.md'))).toBe(false);
   });
 
   it('cleans up empty parent directories', async () => {

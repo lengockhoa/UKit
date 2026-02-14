@@ -105,6 +105,48 @@ describe('diffInstallPlan', () => {
     });
   });
 
+  describe('prepend merge strategy', () => {
+    it('marks as create when file does not exist', async () => {
+      const plan = {
+        entries: [entry({ mergeStrategy: 'prepend' })],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('create');
+    });
+
+    it('marks as unchanged when content already present at start', async () => {
+      const targetPath = path.join(tmpDir, 'project.md');
+      await fs.writeFile(targetPath, '# Hello\n# Existing\n');
+      const plan = {
+        entries: [
+          entry({
+            targetPath,
+            renderedContent: '# Hello\n',
+            mergeStrategy: 'prepend',
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('unchanged');
+    });
+
+    it('marks as update when content not present at start', async () => {
+      const targetPath = path.join(tmpDir, 'project.md');
+      await fs.writeFile(targetPath, '# Existing only\n');
+      const plan = {
+        entries: [
+          entry({
+            targetPath,
+            renderedContent: '# New intro\n',
+            mergeStrategy: 'prepend',
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+    });
+  });
+
   it('processes multiple entries', async () => {
     const plan = {
       entries: [

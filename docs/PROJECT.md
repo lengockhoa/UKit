@@ -1,5 +1,18 @@
 # Project Context
 
+## Quick Start (Read First)
+- UKit is a CLI for managed `.claude/` and documentation asset installation.
+- Primary development workflow: Claude Code.
+- Secondary workflow: Codex-compatible agents.
+- Before implementing, read `docs/PROJECT.md` and `docs/MEMORY.md`.
+- Keep changes scoped to the requested behavior and avoid unrelated edits.
+- Log significant work in `docs/WORKLOG.md`.
+
+## Current Development Focus
+- Keep install/uninstall behavior predictable and backup-safe.
+- Keep generated guidance files (`CLAUDE.md`, `AGENT.md`) aligned with templates.
+- Preserve minimal, production-safe changes with verification evidence.
+
 ## Purpose
 Document the project scope, stack, architecture constraints, and delivery goals.
 
