@@ -59,8 +59,8 @@ describe('restore integration', () => {
 
     // Create a conflicting file
     await fs.mkdir(path.join(tmpDir, '.claude', 'commands'), { recursive: true });
-    const bootstrapPath = path.join(tmpDir, '.claude', 'commands', 'bootstrap.md');
-    await fs.writeFile(bootstrapPath, '# Original user content\n');
+    const ukitCommandPath = path.join(tmpDir, '.claude', 'commands', 'ukit.md');
+    await fs.writeFile(ukitCommandPath, '# Original user content\n');
 
     // Install (creates backup of the conflicting file)
     const installResult = await runInstallPipeline({
@@ -71,8 +71,8 @@ describe('restore integration', () => {
 
     expect(installResult.backup.backupId).toBeTruthy();
 
-    // Bootstrap should now have rendered content
-    const afterInstall = await fs.readFile(bootstrapPath, 'utf8');
+    // Command should now have rendered content
+    const afterInstall = await fs.readFile(ukitCommandPath, 'utf8');
     expect(afterInstall).not.toBe('# Original user content\n');
 
     // Restore
@@ -84,7 +84,7 @@ describe('restore integration', () => {
     expect(restoreResult.restored).toBeGreaterThan(0);
 
     // Original content should be back
-    const afterRestore = await fs.readFile(bootstrapPath, 'utf8');
+    const afterRestore = await fs.readFile(ukitCommandPath, 'utf8');
     expect(afterRestore).toBe('# Original user content\n');
   });
 
@@ -94,7 +94,7 @@ describe('restore integration', () => {
     // Do an install so backups dir exists with at least one backup
     await fs.mkdir(path.join(tmpDir, '.claude', 'commands'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, '.claude', 'commands', 'bootstrap.md'),
+      path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
       '# old\n',
     );
     await runInstallPipeline({
@@ -126,7 +126,7 @@ describe('uninstall integration', () => {
     });
 
     // Verify some files exist before uninstall
-    expect(await fileExists(path.join(tmpDir, '.claude', 'commands', 'bootstrap.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'commands', 'ukit.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, 'docs', 'PROJECT.md'))).toBe(true);
 
     const result = await uninstallUkit({ projectRoot: tmpDir });
@@ -134,7 +134,7 @@ describe('uninstall integration', () => {
     expect(result.removed).toBeGreaterThan(0);
 
     // All managed files should be gone
-    expect(await fileExists(path.join(tmpDir, '.claude', 'commands', 'bootstrap.md'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'commands', 'ukit.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.claude', 'agents', 'orchestrator.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, 'docs', 'PROJECT.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, 'docs', 'MEMORY.md'))).toBe(false);

@@ -21,7 +21,11 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion }) {
   console.log(
     `[UKit] Summary: create=${result.summary.create}, update=${result.summary.update}, unchanged=${result.summary.unchanged}, skip=${result.summary.skip}`,
   );
+  const providerNames = Object.keys(result.providerContext.providers);
+  const providerStatus = providerNames
+    .map((name) => `${name}=${result.providerContext.providers[name].supported}`)
+    .join(', ');
   console.log(
-    `[UKit] Providers: claude=${result.providerContext.providers.claude.supported}, openai=${result.providerContext.providers.openai.supported}, gemini=${result.providerContext.providers.gemini.supported}, all=${result.providerContext.allSupported}`,
+    `[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`,
   );
 }

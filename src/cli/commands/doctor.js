@@ -33,8 +33,12 @@ export async function runDoctor({ packageRoot, projectRoot }) {
   console.log('[UKit] Doctor report');
   console.log(`[UKit] Manifest: ${manifest.name} (v${manifest.version})`);
   console.log(`[UKit] Stack flags: ${JSON.stringify(stack.flags)}`);
+  const providerNames = Object.keys(providers.providers);
+  const providerStatus = providerNames
+    .map((name) => `${name}=${providers.providers[name].supported}`)
+    .join(', ');
   console.log(
-    `[UKit] Providers: claude=${providers.providers.claude.supported}, openai=${providers.providers.openai.supported}, gemini=${providers.providers.gemini.supported}, all=${providers.allSupported}`,
+    `[UKit] Providers: ${providerStatus}, all=${providers.allSupported}`,
   );
   console.log(
     `[UKit] Docs: project=${checks.docsProjectExists}, memory=${checks.docsMemoryExists}, worklog=${checks.docsWorklogExists}`,

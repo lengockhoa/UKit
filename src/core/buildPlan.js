@@ -21,7 +21,6 @@ async function readTemplateFile(filePath) {
 export async function buildInstallPlan({ manifest, stackContext, templatesRoot, variables, projectRoot }) {
   const selectedItems = selectManifestItems({
     items: manifest.items,
-    detectedPacks: stackContext.detectedPacks,
   });
 
   const planEntries = [];

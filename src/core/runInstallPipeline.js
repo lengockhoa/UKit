@@ -9,6 +9,7 @@ import { backupDiffResults } from './backup.js';
 import { applyDiffResults } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
+import { cleanupLegacyPaths } from './migrateLegacy.js';
 
 export async function runInstallPipeline({
   packageVersion,
@@ -49,6 +50,8 @@ export async function runInstallPipeline({
     });
 
     writes = await applyDiffResults(diffResults);
+
+    await cleanupLegacyPaths(pathConfig.projectRoot);
 
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,

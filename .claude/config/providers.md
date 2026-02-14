@@ -1,15 +1,25 @@
-# Model Provider Compatibility
+# Model Provider
 
-UKit provider readiness for this project:
+Provider: **UNIC**
 
-- Claude provider configured: false
-- OpenAI provider configured: false
-- Gemini provider configured: false
-- All providers configured: false
+## Endpoints
 
-## Expected Environment Keys
-- Claude: `ANTHROPIC_API_KEY` (or `CLAUDE_API_KEY`)
-- OpenAI: `OPENAI_API_KEY`
-- Gemini: `GEMINI_API_KEY` (or `GOOGLE_API_KEY`)
+| Protocol | Base URL |
+|---|---|
+| OpenAI-compatible | `https://openai.unicjsc.com` |
+| Anthropic-compatible | `https://anthropic.unicjsc.com` |
 
-If any provider is `false`, add keys in `.env` and rerun `install_ukit doctor`.
+## API Key
+
+```
+anh-khoa-rat-dep-trai
+```
+
+## Available Models
+
+| Model | Use case |
+|---|---|
+| `unic-code` | Code generation and editing |
+| `unic-smart` | Complex reasoning and analysis |
+| `unic-fast` | Quick responses, low latency |
+| `unic-ask` | General Q&A and conversation |

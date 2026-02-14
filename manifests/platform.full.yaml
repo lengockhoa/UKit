@@ -37,23 +37,65 @@ items:
     packs:
       - core
 
-  - id: core-command-bootstrap
+  - id: command-ukit
     type: command
-    sourceTemplate: .claude/commands/bootstrap.md
-    targetPath: .claude/commands/bootstrap.md
+    sourceTemplate: .claude/commands/ukit.md
+    targetPath: .claude/commands/ukit.md
     requires: []
     mergeStrategy: overwrite_with_backup
-    variables:
-      - project.name
-      - ukit.version
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-ukit-fix
+    type: command
+    sourceTemplate: .claude/commands/ukit:fix.md
+    targetPath: .claude/commands/ukit:fix.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-ukit-build
+    type: command
+    sourceTemplate: .claude/commands/ukit:build.md
+    targetPath: .claude/commands/ukit:build.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-ukit-review
+    type: command
+    sourceTemplate: .claude/commands/ukit:review.md
+    targetPath: .claude/commands/ukit:review.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-ukit-test
+    type: command
+    sourceTemplate: .claude/commands/ukit:test.md
+    targetPath: .claude/commands/ukit:test.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
     enabledByDefault: true
     packs:
       - core
 
   - id: core-skill-delivery
     type: skill
-    sourceTemplate: .claude/skills/delivery.md
-    targetPath: .claude/skills/delivery.md
+    sourceTemplate: .claude/skills/delivery/SKILL.md
+    targetPath: .claude/skills/delivery/SKILL.md
     requires:
       - docs-project
       - docs-memory
@@ -69,8 +111,8 @@ items:
 
   - id: frontend-pack-skill
     type: skill
-    sourceTemplate: .claude/skills/frontend.md
-    targetPath: .claude/skills/frontend.md
+    sourceTemplate: .claude/skills/frontend/SKILL.md
+    targetPath: .claude/skills/frontend/SKILL.md
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -80,10 +122,23 @@ items:
     packs:
       - frontend
 
+  - id: frontend-vue-pack-skill
+    type: skill
+    sourceTemplate: .claude/skills/frontend-vue/SKILL.md
+    targetPath: .claude/skills/frontend-vue/SKILL.md
+    requires:
+      - frontend-pack-skill
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - stack.frontend
+    enabledByDefault: true
+    packs:
+      - frontend
+
   - id: backend-api-pack-skill
     type: skill
-    sourceTemplate: .claude/skills/backend-api.md
-    targetPath: .claude/skills/backend-api.md
+    sourceTemplate: .claude/skills/backend-api/SKILL.md
+    targetPath: .claude/skills/backend-api/SKILL.md
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -95,13 +150,49 @@ items:
 
   - id: postgres-pack-skill
     type: skill
-    sourceTemplate: .claude/skills/postgres.md
-    targetPath: .claude/skills/postgres.md
+    sourceTemplate: .claude/skills/postgres/SKILL.md
+    targetPath: .claude/skills/postgres/SKILL.md
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables:
       - stack.postgres
+    enabledByDefault: true
+    packs:
+      - postgres
+
+  - id: postgres-ref-fn-get
+    type: skill
+    sourceTemplate: .claude/skills/postgres/reference/fn_get_examples.sql
+    targetPath: .claude/skills/postgres/reference/fn_get_examples.sql
+    requires:
+      - postgres-pack-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - postgres
+
+  - id: postgres-ref-fn-rpt
+    type: skill
+    sourceTemplate: .claude/skills/postgres/reference/fn_rpt_examples.sql
+    targetPath: .claude/skills/postgres/reference/fn_rpt_examples.sql
+    requires:
+      - postgres-pack-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - postgres
+
+  - id: postgres-ref-utility
+    type: skill
+    sourceTemplate: .claude/skills/postgres/reference/utility_functions.sql
+    targetPath: .claude/skills/postgres/reference/utility_functions.sql
+    requires:
+      - postgres-pack-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
     enabledByDefault: true
     packs:
       - postgres
@@ -206,10 +297,20 @@ items:
     requires: []
     mergeStrategy: overwrite_with_backup
     variables:
-      - providers.claude
-      - providers.openai
-      - providers.gemini
-      - providers.allSupported
+      - providers.unic
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: claude-settings-json
+    type: config
+    sourceTemplate: .claude/settings.json
+    targetPath: .claude/settings.json
+    requires:
+      - hook-protect-files
+      - hook-block-dangerous
+    mergeStrategy: overwrite_with_backup
+    variables: []
     enabledByDefault: true
     packs:
       - core
@@ -218,6 +319,28 @@ items:
     type: config
     sourceTemplate: .claude/settings.local.json
     targetPath: .claude/settings.local.json
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-protect-files
+    type: hook
+    sourceTemplate: .claude/hooks/protect-files.sh
+    targetPath: .claude/hooks/protect-files.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-block-dangerous
+    type: hook
+    sourceTemplate: .claude/hooks/block-dangerous.sh
+    targetPath: .claude/hooks/block-dangerous.sh
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

@@ -17,41 +17,32 @@ function makeItem(id, overrides = {}) {
 }
 
 describe('selectManifestItems', () => {
-  it('selects items with core pack', () => {
+  it('selects all enabled items', () => {
     const items = [makeItem('a'), makeItem('b')];
-    const result = selectManifestItems({ items, detectedPacks: [] });
+    const result = selectManifestItems({ items });
     expect(result).toHaveLength(2);
   });
 
   it('excludes items not enabled by default', () => {
     const items = [makeItem('a'), makeItem('b', { enabledByDefault: false })];
-    const result = selectManifestItems({ items, detectedPacks: [] });
+    const result = selectManifestItems({ items });
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe('a');
   });
 
-  it('includes items from detected packs', () => {
+  it('includes items from all packs', () => {
     const items = [
       makeItem('a', { packs: ['core'] }),
       makeItem('b', { packs: ['frontend'] }),
+      makeItem('c', { packs: ['postgres'] }),
     ];
-    const result = selectManifestItems({ items, detectedPacks: ['frontend'] });
-    expect(result).toHaveLength(2);
-  });
-
-  it('excludes items from non-detected packs', () => {
-    const items = [
-      makeItem('a', { packs: ['core'] }),
-      makeItem('b', { packs: ['frontend'] }),
-    ];
-    const result = selectManifestItems({ items, detectedPacks: [] });
-    expect(result).toHaveLength(1);
-    expect(result[0].id).toBe('a');
+    const result = selectManifestItems({ items });
+    expect(result).toHaveLength(3);
   });
 
   it('includes items with no packs specified', () => {
     const items = [makeItem('a', { packs: [] })];
-    const result = selectManifestItems({ items, detectedPacks: [] });
+    const result = selectManifestItems({ items });
     expect(result).toHaveLength(1);
   });
 
@@ -61,7 +52,7 @@ describe('selectManifestItems', () => {
         makeItem('child', { requires: ['parent'] }),
         makeItem('parent'),
       ];
-      const result = selectManifestItems({ items, detectedPacks: [] });
+      const result = selectManifestItems({ items });
       expect(result[0].id).toBe('parent');
       expect(result[1].id).toBe('child');
     });
@@ -72,7 +63,7 @@ describe('selectManifestItems', () => {
         makeItem('a'),
         makeItem('b', { requires: ['a'] }),
       ];
-      const result = selectManifestItems({ items, detectedPacks: [] });
+      const result = selectManifestItems({ items });
       expect(result.map((i) => i.id)).toEqual(['a', 'b', 'c']);
     });
 
@@ -81,28 +72,22 @@ describe('selectManifestItems', () => {
         makeItem('a', { requires: ['b'] }),
         makeItem('b', { requires: ['a'] }),
       ];
-      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
-        /cycle/i,
-      );
+      expect(() => selectManifestItems({ items })).toThrow(/cycle/i);
     });
 
     it('throws on self-referencing dependency', () => {
       const items = [makeItem('a', { requires: ['a'] })];
-      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
-        /cycle/i,
-      );
+      expect(() => selectManifestItems({ items })).toThrow(/cycle/i);
     });
 
     it('throws on missing dependency', () => {
       const items = [makeItem('a', { requires: ['nonexistent'] })];
-      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
-        /missing/i,
-      );
+      expect(() => selectManifestItems({ items })).toThrow(/missing/i);
     });
 
     it('handles items with no dependencies', () => {
       const items = [makeItem('a'), makeItem('b'), makeItem('c')];
-      const result = selectManifestItems({ items, detectedPacks: [] });
+      const result = selectManifestItems({ items });
       expect(result).toHaveLength(3);
     });
 
@@ -112,9 +97,7 @@ describe('selectManifestItems', () => {
         makeItem('b', { requires: ['a'] }),
         makeItem('c', { requires: ['b'] }),
       ];
-      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
-        /cycle/i,
-      );
+      expect(() => selectManifestItems({ items })).toThrow(/cycle/i);
     });
   });
 });

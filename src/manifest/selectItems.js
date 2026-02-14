@@ -36,19 +36,9 @@ function resolveItemOrder(items) {
   return ordered;
 }
 
-export function selectManifestItems({ items, detectedPacks }) {
-  const allowedPacks = new Set(['core', ...detectedPacks]);
-
+export function selectManifestItems({ items }) {
   const selected = items.filter((item) => {
-    if (!item.enabledByDefault) {
-      return false;
-    }
-
-    if (!Array.isArray(item.packs) || item.packs.length === 0) {
-      return true;
-    }
-
-    return item.packs.some((pack) => allowedPacks.has(pack));
+    return item.enabledByDefault !== false;
   });
 
   return resolveItemOrder(selected);

@@ -5,7 +5,7 @@ UKit is a reusable Claude Code platform for software development projects that i
 ## Goal
 Run one command in any software project root:
 
-- `install_ukit`
+- `ukit`
 
 UKit then installs and configures a complete project AI workspace (skills, commands, agents, templates, and supporting config) optimized for implementation-focused engineering work.
 
@@ -26,7 +26,7 @@ UKit is in active design/build stage.
 1. Install UKit CLI globally.
 2. Open a target project in terminal.
 3. Run:
-   - `install_ukit`
+   - `ukit`
 4. UKit detects project context and renders templates.
 5. UKit creates/updates `.claude/` with backup protection for existing files.
 
@@ -47,7 +47,7 @@ UKit manages these project-level areas:
 - Path safety checks for template and target path traversal
 - Support for merge strategies: `overwrite_with_backup`, `skip`, `append`
 - Post-install validation report
-- Provider readiness reporting for Claude/OpenAI/Gemini in install/diff/doctor output
+- Provider readiness reporting in install/diff/doctor output
 
 ## Project Documentation Rules
 At session start, always read:
@@ -66,11 +66,11 @@ Also record significant execution steps in:
 - `docs/WORKLOG.md`
 
 ## Commands
-- `install_ukit` or `install_ukit install`: install/update UKit assets
-- `install_ukit diff`: preview install changes without writing files
-- `install_ukit doctor`: show stack, provider, and docs baseline health checks
-- `install_ukit restore [backupId]`: restore latest or specified UKit backup snapshot
-- `install_ukit uninstall`: remove UKit-managed assets
+- `ukit` or `ukit install`: install/update UKit assets
+- `ukit diff`: preview install changes without writing files
+- `ukit doctor`: show stack, provider, and docs baseline health checks
+- `ukit restore [backupId]`: restore latest or specified UKit backup snapshot
+- `ukit uninstall`: remove UKit-managed assets
 
 ## Completed Verification Coverage
 - Empty project install flow

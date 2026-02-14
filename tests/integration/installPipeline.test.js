@@ -45,11 +45,11 @@ describe('install pipeline integration', () => {
     expect(result.summary.skip).toBe(0);
 
     // Core files should exist
-    const bootstrapExists = await fileExists(
-      path.join(tmpDir, '.claude', 'commands', 'bootstrap.md'),
+    const ukitCommandExists = await fileExists(
+      path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
     );
     const deliveryExists = await fileExists(
-      path.join(tmpDir, '.claude', 'skills', 'delivery.md'),
+      path.join(tmpDir, '.claude', 'skills', 'delivery', 'SKILL.md'),
     );
     const orchestratorExists = await fileExists(
       path.join(tmpDir, '.claude', 'agents', 'orchestrator.md'),
@@ -58,7 +58,7 @@ describe('install pipeline integration', () => {
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
 
-    expect(bootstrapExists).toBe(true);
+    expect(ukitCommandExists).toBe(true);
     expect(deliveryExists).toBe(true);
     expect(orchestratorExists).toBe(true);
     expect(docsProjectExists).toBe(true);
@@ -109,10 +109,10 @@ describe('install pipeline integration', () => {
       dryRun: true,
     });
 
-    const bootstrapExists = await fileExists(
-      path.join(tmpDir, '.claude', 'commands', 'bootstrap.md'),
+    const ukitCommandExists = await fileExists(
+      path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
     );
-    expect(bootstrapExists).toBe(false);
+    expect(ukitCommandExists).toBe(false);
   });
 
   it('creates backup when updating existing files', async () => {
@@ -121,7 +121,7 @@ describe('install pipeline integration', () => {
     // Write a conflicting file
     await fs.mkdir(path.join(tmpDir, '.claude', 'commands'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, '.claude', 'commands', 'bootstrap.md'),
+      path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
       '# Old content\n',
     );
 
@@ -148,13 +148,12 @@ describe('install pipeline integration', () => {
       dryRun: false,
     });
 
-    // bootstrap.md uses {{project.name}} and {{ukit.version}}
-    const bootstrapDoc = await fs.readFile(
-      path.join(tmpDir, '.claude', 'commands', 'bootstrap.md'),
+    // delivery/SKILL.md uses {{project.name}}
+    const deliveryDoc = await fs.readFile(
+      path.join(tmpDir, '.claude', 'skills', 'delivery', 'SKILL.md'),
       'utf8',
     );
-    expect(bootstrapDoc).toContain('test-project');
-    expect(bootstrapDoc).toContain('0.1.0-test');
+    expect(deliveryDoc).toContain('test-project');
   });
 });
 

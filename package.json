@@ -4,12 +4,12 @@
   "description": "UKit CLI for installing and managing .claude platform assets",
   "type": "module",
   "bin": {
-    "install_ukit": "./bin/install_ukit"
+    "ukit": "./bin/ukit"
   },
   "scripts": {
-    "start": "node ./bin/install_ukit",
-    "doctor": "node ./bin/install_ukit doctor",
-    "diff": "node ./bin/install_ukit diff",
+    "start": "node ./bin/ukit",
+    "doctor": "node ./bin/ukit doctor",
+    "diff": "node ./bin/ukit diff",
     "test": "vitest run",
     "test:watch": "vitest"
   },

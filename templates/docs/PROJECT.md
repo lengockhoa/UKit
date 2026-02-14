@@ -14,10 +14,7 @@ Before making changes, read:
 - Keep docs and code in sync.
 - Keep all project documentation artifacts in `docs/`.
 
-## Provider Compatibility Requirement
-UKit workflows should be compatible with projects using:
-- Claude model providers
-- OpenAI model providers
-- Gemini model providers
+## Provider
+UNIC — supports OpenAI-compatible and Anthropic-compatible APIs.
 
 When provider setup changes, update documentation and rerun doctor checks.

@@ -16,10 +16,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
       postgres: stackContext.flags.postgres,
     },
     providers: {
-      claude: providerContext.providers.claude.supported,
-      openai: providerContext.providers.openai.supported,
-      gemini: providerContext.providers.gemini.supported,
-      allSupported: providerContext.allSupported,
+      unic: providerContext.providers.unic.supported,
     },
     ukit: {
       version: packageVersion,
