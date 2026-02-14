@@ -1,0 +1,113 @@
+import path from 'node:path';
+
+const VALID_ITEM_TYPES = new Set(['command', 'skill', 'agent', 'hook', 'config']);
+const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append']);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function containsPathTraversal(rawPath) {
+  const normalized = path.posix.normalize(rawPath.replaceAll('\\', '/'));
+  return normalized.startsWith('../') || normalized.includes('/../');
+}
+
+export function validateManifest(manifest) {
+  const errors = [];
+
+  if (!isPlainObject(manifest)) {
+    return { valid: false, errors: ['Manifest root must be an object.'] };
+  }
+
+  if (typeof manifest.version !== 'number' && typeof manifest.version !== 'string') {
+    errors.push('Manifest `version` must be a number or string.');
+  }
+
+  if (typeof manifest.name !== 'string' || manifest.name.trim() === '') {
+    errors.push('Manifest `name` must be a non-empty string.');
+  }
+
+  if (!Array.isArray(manifest.items) || manifest.items.length === 0) {
+    errors.push('Manifest `items` must be a non-empty array.');
+    return { valid: errors.length === 0, errors };
+  }
+
+  const seenIds = new Set();
+
+  for (let index = 0; index < manifest.items.length; index += 1) {
+    const item = manifest.items[index];
+    const prefix = `items[${index}]`;
+
+    if (!isPlainObject(item)) {
+      errors.push(`${prefix} must be an object.`);
+      continue;
+    }
+
+    if (typeof item.id !== 'string' || item.id.trim() === '') {
+      errors.push(`${prefix}.id must be a non-empty string.`);
+    } else if (seenIds.has(item.id)) {
+      errors.push(`${prefix}.id must be unique. Duplicate: ${item.id}`);
+    } else {
+      seenIds.add(item.id);
+    }
+
+    if (!VALID_ITEM_TYPES.has(item.type)) {
+      errors.push(`${prefix}.type must be one of: ${Array.from(VALID_ITEM_TYPES).join(', ')}`);
+    }
+
+    if (typeof item.sourceTemplate !== 'string' || item.sourceTemplate.trim() === '') {
+      errors.push(`${prefix}.sourceTemplate must be a non-empty string.`);
+    } else {
+      if (path.isAbsolute(item.sourceTemplate)) {
+        errors.push(`${prefix}.sourceTemplate must be a relative path.`);
+      }
+
+      if (containsPathTraversal(item.sourceTemplate)) {
+        errors.push(`${prefix}.sourceTemplate must not contain path traversal segments.`);
+      }
+    }
+
+    if (typeof item.targetPath !== 'string' || item.targetPath.trim() === '') {
+      errors.push(`${prefix}.targetPath must be a non-empty string.`);
+    } else {
+      if (path.isAbsolute(item.targetPath)) {
+        errors.push(`${prefix}.targetPath must be a relative path.`);
+      }
+
+      if (containsPathTraversal(item.targetPath)) {
+        errors.push(`${prefix}.targetPath must not contain path traversal segments.`);
+      }
+    }
+
+    if (!VALID_MERGE_STRATEGIES.has(item.mergeStrategy)) {
+      errors.push(
+        `${prefix}.mergeStrategy must be one of: ${Array.from(VALID_MERGE_STRATEGIES).join(', ')}`,
+      );
+    }
+
+    if (typeof item.enabledByDefault !== 'boolean') {
+      errors.push(`${prefix}.enabledByDefault must be a boolean.`);
+    }
+
+    if (item.requires !== undefined && !isStringArray(item.requires)) {
+      errors.push(`${prefix}.requires must be an array of strings when provided.`);
+    }
+
+    if (item.variables !== undefined && !isStringArray(item.variables)) {
+      errors.push(`${prefix}.variables must be an array of strings when provided.`);
+    }
+
+    if (item.packs !== undefined && !isStringArray(item.packs)) {
+      errors.push(`${prefix}.packs must be an array of strings when provided.`);
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}

@@ -1,0 +1,197 @@
+import { describe, it, expect } from 'vitest';
+import { validateManifest } from '../../src/manifest/validateManifest.js';
+
+function makeItem(overrides = {}) {
+  return {
+    id: 'test-item',
+    type: 'command',
+    sourceTemplate: '.claude/commands/test.md',
+    targetPath: '.claude/commands/test.md',
+    mergeStrategy: 'overwrite_with_backup',
+    enabledByDefault: true,
+    requires: [],
+    variables: [],
+    packs: ['core'],
+    ...overrides,
+  };
+}
+
+function makeManifest(overrides = {}) {
+  return {
+    version: 1,
+    name: 'test-manifest',
+    items: [makeItem()],
+    ...overrides,
+  };
+}
+
+describe('validateManifest', () => {
+  it('accepts a valid manifest', () => {
+    const result = validateManifest(makeManifest());
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects non-object manifest', () => {
+    const result = validateManifest('not an object');
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Manifest root must be an object.');
+  });
+
+  it('rejects null manifest', () => {
+    const result = validateManifest(null);
+    expect(result.valid).toBe(false);
+  });
+
+  it('rejects array manifest', () => {
+    const result = validateManifest([]);
+    expect(result.valid).toBe(false);
+  });
+
+  it('requires version field', () => {
+    const result = validateManifest(makeManifest({ version: undefined }));
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('version'))).toBe(true);
+  });
+
+  it('requires name field', () => {
+    const result = validateManifest(makeManifest({ name: '' }));
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('name'))).toBe(true);
+  });
+
+  it('requires non-empty items array', () => {
+    const result = validateManifest(makeManifest({ items: [] }));
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('items'))).toBe(true);
+  });
+
+  it('rejects item with missing id', () => {
+    const result = validateManifest(makeManifest({ items: [makeItem({ id: '' })] }));
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('id'))).toBe(true);
+  });
+
+  it('rejects duplicate item ids', () => {
+    const result = validateManifest(
+      makeManifest({ items: [makeItem({ id: 'dup' }), makeItem({ id: 'dup' })] }),
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('Duplicate'))).toBe(true);
+  });
+
+  it('rejects invalid item type', () => {
+    const result = validateManifest(makeManifest({ items: [makeItem({ type: 'invalid' })] }));
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('type'))).toBe(true);
+  });
+
+  it('accepts all valid types', () => {
+    for (const type of ['command', 'skill', 'agent', 'hook', 'config']) {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ id: `t-${type}`, type })] }),
+      );
+      expect(result.valid).toBe(true);
+    }
+  });
+
+  it('rejects invalid merge strategy', () => {
+    const result = validateManifest(
+      makeManifest({ items: [makeItem({ mergeStrategy: 'bad' })] }),
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('mergeStrategy'))).toBe(true);
+  });
+
+  it('accepts all valid merge strategies', () => {
+    for (const mergeStrategy of ['overwrite_with_backup', 'skip', 'append']) {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ id: `ms-${mergeStrategy}`, mergeStrategy })] }),
+      );
+      expect(result.valid).toBe(true);
+    }
+  });
+
+  it('rejects non-boolean enabledByDefault', () => {
+    const result = validateManifest(
+      makeManifest({ items: [makeItem({ enabledByDefault: 'yes' })] }),
+    );
+    expect(result.valid).toBe(false);
+  });
+
+  // Path safety tests
+  describe('path safety', () => {
+    it('rejects absolute sourceTemplate', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ sourceTemplate: '/etc/passwd' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('relative path'))).toBe(true);
+    });
+
+    it('rejects absolute targetPath', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ targetPath: '/tmp/out' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('relative path'))).toBe(true);
+    });
+
+    it('rejects sourceTemplate with path traversal', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ sourceTemplate: '../outside/file.md' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('path traversal'))).toBe(true);
+    });
+
+    it('rejects targetPath with path traversal', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ targetPath: 'foo/../../outside' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('path traversal'))).toBe(true);
+    });
+
+    it('accepts nested relative paths without traversal', () => {
+      const result = validateManifest(
+        makeManifest({
+          items: [makeItem({ sourceTemplate: '.claude/agents/test.md', targetPath: '.claude/agents/test.md' })],
+        }),
+      );
+      expect(result.valid).toBe(true);
+    });
+  });
+
+  describe('optional array fields', () => {
+    it('rejects non-array requires', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ requires: 'not-array' })] }),
+      );
+      expect(result.valid).toBe(false);
+    });
+
+    it('rejects non-array variables', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ variables: 42 })] }),
+      );
+      expect(result.valid).toBe(false);
+    });
+
+    it('rejects non-array packs', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ packs: {} })] }),
+      );
+      expect(result.valid).toBe(false);
+    });
+
+    it('accepts undefined optional arrays', () => {
+      const result = validateManifest(
+        makeManifest({
+          items: [makeItem({ requires: undefined, variables: undefined, packs: undefined })],
+        }),
+      );
+      expect(result.valid).toBe(true);
+    });
+  });
+});

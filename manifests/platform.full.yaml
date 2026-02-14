@@ -1,0 +1,228 @@
+version: 1
+name: ukit-full-platform
+description: UKit full-platform manifest for first-version delivery
+
+items:
+  - id: docs-project
+    type: config
+    sourceTemplate: docs/PROJECT.md
+    targetPath: docs/PROJECT.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - project.name
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: docs-memory
+    type: config
+    sourceTemplate: docs/MEMORY.md
+    targetPath: docs/MEMORY.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: docs-worklog
+    type: config
+    sourceTemplate: docs/WORKLOG.md
+    targetPath: docs/WORKLOG.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: core-command-bootstrap
+    type: command
+    sourceTemplate: .claude/commands/bootstrap.md
+    targetPath: .claude/commands/bootstrap.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - project.name
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: core-skill-delivery
+    type: skill
+    sourceTemplate: .claude/skills/delivery.md
+    targetPath: .claude/skills/delivery.md
+    requires:
+      - docs-project
+      - docs-memory
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - project.name
+      - stack.frontend
+      - stack.backendApi
+      - stack.postgres
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: frontend-pack-skill
+    type: skill
+    sourceTemplate: .claude/skills/frontend.md
+    targetPath: .claude/skills/frontend.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - stack.frontend
+    enabledByDefault: true
+    packs:
+      - frontend
+
+  - id: backend-api-pack-skill
+    type: skill
+    sourceTemplate: .claude/skills/backend-api.md
+    targetPath: .claude/skills/backend-api.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - stack.backendApi
+    enabledByDefault: true
+    packs:
+      - backend-api
+
+  - id: postgres-pack-skill
+    type: skill
+    sourceTemplate: .claude/skills/postgres.md
+    targetPath: .claude/skills/postgres.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - stack.postgres
+    enabledByDefault: true
+    packs:
+      - postgres
+
+  - id: agent-orchestrator
+    type: agent
+    sourceTemplate: .claude/agents/orchestrator.md
+    targetPath: .claude/agents/orchestrator.md
+    requires:
+      - docs-project
+      - docs-memory
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: agent-feature-implementer
+    type: agent
+    sourceTemplate: .claude/agents/feature-implementer.md
+    targetPath: .claude/agents/feature-implementer.md
+    requires:
+      - agent-orchestrator
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: agent-quality-reviewer
+    type: agent
+    sourceTemplate: .claude/agents/quality-reviewer.md
+    targetPath: .claude/agents/quality-reviewer.md
+    requires:
+      - agent-orchestrator
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: agent-bug-debugger
+    type: agent
+    sourceTemplate: .claude/agents/bug-debugger.md
+    targetPath: .claude/agents/bug-debugger.md
+    requires:
+      - agent-orchestrator
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: agent-library-researcher
+    type: agent
+    sourceTemplate: .claude/agents/library-researcher.md
+    targetPath: .claude/agents/library-researcher.md
+    requires:
+      - agent-orchestrator
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: agent-postgres-specialist
+    type: agent
+    sourceTemplate: .claude/agents/postgres-specialist.md
+    targetPath: .claude/agents/postgres-specialist.md
+    requires:
+      - agent-orchestrator
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - postgres
+
+  - id: agent-documenter
+    type: agent
+    sourceTemplate: .claude/agents/documenter.md
+    targetPath: .claude/agents/documenter.md
+    requires:
+      - agent-orchestrator
+      - docs-worklog
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: provider-compat-config
+    type: config
+    sourceTemplate: .claude/config/providers.md
+    targetPath: .claude/config/providers.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - providers.claude
+      - providers.openai
+      - providers.gemini
+      - providers.allSupported
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-worklog-session-start
+    type: hook
+    sourceTemplate: .claude/hooks/session-start.md
+    targetPath: .claude/hooks/session-start.md
+    requires:
+      - docs-worklog
+    mergeStrategy: append
+    variables:
+      - project.name
+    enabledByDefault: true
+    packs:
+      - core

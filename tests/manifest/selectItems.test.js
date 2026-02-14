@@ -1,0 +1,120 @@
+import { describe, it, expect } from 'vitest';
+import { selectManifestItems } from '../../src/manifest/selectItems.js';
+
+function makeItem(id, overrides = {}) {
+  return {
+    id,
+    type: 'command',
+    sourceTemplate: `.claude/commands/${id}.md`,
+    targetPath: `.claude/commands/${id}.md`,
+    mergeStrategy: 'overwrite_with_backup',
+    enabledByDefault: true,
+    requires: [],
+    variables: [],
+    packs: ['core'],
+    ...overrides,
+  };
+}
+
+describe('selectManifestItems', () => {
+  it('selects items with core pack', () => {
+    const items = [makeItem('a'), makeItem('b')];
+    const result = selectManifestItems({ items, detectedPacks: [] });
+    expect(result).toHaveLength(2);
+  });
+
+  it('excludes items not enabled by default', () => {
+    const items = [makeItem('a'), makeItem('b', { enabledByDefault: false })];
+    const result = selectManifestItems({ items, detectedPacks: [] });
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe('a');
+  });
+
+  it('includes items from detected packs', () => {
+    const items = [
+      makeItem('a', { packs: ['core'] }),
+      makeItem('b', { packs: ['frontend'] }),
+    ];
+    const result = selectManifestItems({ items, detectedPacks: ['frontend'] });
+    expect(result).toHaveLength(2);
+  });
+
+  it('excludes items from non-detected packs', () => {
+    const items = [
+      makeItem('a', { packs: ['core'] }),
+      makeItem('b', { packs: ['frontend'] }),
+    ];
+    const result = selectManifestItems({ items, detectedPacks: [] });
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe('a');
+  });
+
+  it('includes items with no packs specified', () => {
+    const items = [makeItem('a', { packs: [] })];
+    const result = selectManifestItems({ items, detectedPacks: [] });
+    expect(result).toHaveLength(1);
+  });
+
+  describe('dependency ordering', () => {
+    it('orders items by dependency graph', () => {
+      const items = [
+        makeItem('child', { requires: ['parent'] }),
+        makeItem('parent'),
+      ];
+      const result = selectManifestItems({ items, detectedPacks: [] });
+      expect(result[0].id).toBe('parent');
+      expect(result[1].id).toBe('child');
+    });
+
+    it('handles deep dependency chains', () => {
+      const items = [
+        makeItem('c', { requires: ['b'] }),
+        makeItem('a'),
+        makeItem('b', { requires: ['a'] }),
+      ];
+      const result = selectManifestItems({ items, detectedPacks: [] });
+      expect(result.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('throws on dependency cycle', () => {
+      const items = [
+        makeItem('a', { requires: ['b'] }),
+        makeItem('b', { requires: ['a'] }),
+      ];
+      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
+        /cycle/i,
+      );
+    });
+
+    it('throws on self-referencing dependency', () => {
+      const items = [makeItem('a', { requires: ['a'] })];
+      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
+        /cycle/i,
+      );
+    });
+
+    it('throws on missing dependency', () => {
+      const items = [makeItem('a', { requires: ['nonexistent'] })];
+      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
+        /missing/i,
+      );
+    });
+
+    it('handles items with no dependencies', () => {
+      const items = [makeItem('a'), makeItem('b'), makeItem('c')];
+      const result = selectManifestItems({ items, detectedPacks: [] });
+      expect(result).toHaveLength(3);
+    });
+
+    it('throws on three-way cycle', () => {
+      const items = [
+        makeItem('a', { requires: ['c'] }),
+        makeItem('b', { requires: ['a'] }),
+        makeItem('c', { requires: ['b'] }),
+      ];
+      expect(() => selectManifestItems({ items, detectedPacks: [] })).toThrow(
+        /cycle/i,
+      );
+    });
+  });
+});

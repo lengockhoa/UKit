@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod:*)",
+      "Bash(node:*)",
+      "Bash(ANTHROPIC_API_KEY=test OPENAI_API_KEY=test GEMINI_API_KEY=test node:*)"
+    ]
+  }
+}

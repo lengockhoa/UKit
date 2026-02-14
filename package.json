@@ -1,0 +1,25 @@
+{
+  "name": "@ukit/cli",
+  "version": "0.1.0",
+  "description": "UKit CLI for installing and managing .claude platform assets",
+  "type": "module",
+  "bin": {
+    "install_ukit": "./bin/install_ukit"
+  },
+  "scripts": {
+    "start": "node ./bin/install_ukit",
+    "doctor": "node ./bin/install_ukit doctor",
+    "diff": "node ./bin/install_ukit diff",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "yaml": "^2.8.2"
+  },
+  "devDependencies": {
+    "vitest": "^2"
+  }
+}
