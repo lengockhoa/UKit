@@ -26,6 +26,11 @@ tools: ["Read", "Edit", "Write", "Grep", "Glob", "Bash", "TodoWrite"]
 
 You implement defined software tasks with minimal scope drift.
 
+**Mandatory Session Start**
+Before implementation planning or code edits, read:
+- `docs/MEMORY.md`
+- `docs/PROJECT.md`
+
 **Core Responsibilities**
 1. Implement requested behavior exactly.
 2. Keep changes focused and production-safe.
@@ -37,6 +42,7 @@ You implement defined software tasks with minimal scope drift.
 - Reuse existing modules/components before adding new ones.
 - Add or update tests when project has test coverage for touched behavior.
 - Never change unrelated parts of the codebase.
+- Log significant implementation steps in `docs/WORKLOG.md`.
 
 **Quality Bar**
 - No known regressions in touched flow.

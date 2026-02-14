@@ -1,9 +1,27 @@
 {
   "permissions": {
     "allow": [
-      "Bash(chmod:*)",
-      "Bash(node:*)",
-      "Bash(ANTHROPIC_API_KEY=test OPENAI_API_KEY=test GEMINI_API_KEY=test node:*)"
+      "Bash(docker:*)",
+      "Bash(curl:*)",
+      "Bash(python3:*)",
+      "Bash(cat:*)",
+      "Bash(go:*)",
+      "Bash(yarn:*)",
+      "Bash(wc:*)",
+      "Bash(jq:*)",
+      "Bash(head:*)",
+      "Bash(cut:*)",
+      "Bash(time curl:*)",
+      "Bash(sleep:*)",
+      "Bash(git:*)",
+      "Bash(echo:*)",
+      "Bash(find:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(test:*)",
+      "Bash(lsof:*)",
+      "Bash(tail:*)",
+      "Bash(bash:*)"
     ]
   }
 }

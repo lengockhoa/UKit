@@ -1,7 +1,7 @@
 {
   "tool": "ukit",
   "version": "0.1.0",
-  "installedAt": "2026-02-13T18:05:49.969Z",
+  "installedAt": "2026-02-14T03:10:32.412Z",
   "manifest": {
     "name": "ukit-full-platform",
     "version": 1
@@ -21,10 +21,35 @@
       "postgres": []
     }
   },
+  "providers": {
+    "providers": {
+      "claude": {
+        "supported": false,
+        "envKeys": [
+          "ANTHROPIC_API_KEY",
+          "CLAUDE_API_KEY"
+        ]
+      },
+      "openai": {
+        "supported": false,
+        "envKeys": [
+          "OPENAI_API_KEY"
+        ]
+      },
+      "gemini": {
+        "supported": false,
+        "envKeys": [
+          "GEMINI_API_KEY",
+          "GOOGLE_API_KEY"
+        ]
+      }
+    },
+    "allSupported": false
+  },
   "summary": {
-    "create": 7,
+    "create": 1,
     "update": 0,
-    "unchanged": 0,
+    "unchanged": 13,
     "skip": 0
   },
   "backup": {

@@ -1,117 +1,17 @@
-# UKit Memory
+# Project Memory
 
 ## Decisions
-- **2026-02-13**: Project goal confirmed — UKit should install reusable Claude assets into a project `.claude/` folder using `install_ukit`.
-- **2026-02-13**: Session documentation rule added — always read `docs/MEMORY.md` and `docs/PROJECT.md` at session start.
-- **2026-02-13**: Documentation bootstrap approved and created.
-- **2026-02-13**: Platform scope set to **full platform** installation.
-- **2026-02-13**: Distribution choice set to **global package** (command available system-wide).
-- **2026-02-13**: Conflict policy set to **backup then overwrite**.
-- **2026-02-13**: Install output strategy set to **template rendering** (project-aware generation).
-- **2026-02-13**: Added project-level `README.md` user guide.
-- **2026-02-13**: Installer architecture set to **manifest-driven core**.
-- **2026-02-13**: Primary usage narrowed to software development delivery (MVP + bugfix implementation on defined work).
-- **2026-02-13**: Behavior profile set to **balanced execution-first**.
-- **2026-02-13**: Primary target stacks set to **frontend + backend API + PostgreSQL**.
-- **2026-02-13**: Stack pack selection default set to **auto-detect project stack**.
-- **2026-02-13**: Provider compatibility requirement formalized across CLI outputs (Claude/OpenAI/Gemini + aggregate all flag).
-- **2026-02-13**: Docs-first governance expanded to specialist templates (read `docs/MEMORY.md` + `docs/PROJECT.md` before work).
-- **2026-02-13**: Doctor checks expanded to include docs baseline health (`docs/PROJECT.md`, `docs/MEMORY.md`, `docs/WORKLOG.md`).
-- **2026-02-13**: Uninstall scope expanded to include docs baseline files, documenter agent, and provider config file.
-- **2026-02-13**: Manifest processing hardened with path-safety validation and dependency ordering/cycle detection.
-- **2026-02-13**: Restore command expanded to support optional backup id (`install_ukit restore [backupId]`) with missing-id guidance.
-- **2026-02-13**: Hook support activated in full manifest with append merge strategy (`.claude/hooks/session-start.md`).
-- **2026-02-13**: Uninstall cleanup enhanced to remove empty parent directories within project root.
-
-- **2026-02-13**: Test infrastructure added with Vitest v2. 83 tests across 7 files covering unit and integration scenarios.
-- **2026-02-13**: Testing policy — user runs tests manually; do not run tests automatically after code changes.
+- Record architectural and workflow decisions.
 
 ## Tasks Completed
-- Reviewed current UKit state:
-  - `UKit/` contained only `.env` and empty `docs/`.
-  - No existing `.claude/`, skills, commands, or installer code.
-- Created foundational docs:
-  - `docs/PROJECT.md`
-  - `docs/MEMORY.md`
-- Captured primary architecture preferences via brainstorming:
-  - Full platform install target
-  - Global CLI package distribution
-  - Backup-then-overwrite conflict handling
-  - Template rendering for installed files
-- Created `README.md` with user-facing guide and planned lifecycle.
-- Created approved design specification:
-  - `docs/plans/2026-02-13-ukit-full-platform-design.md`
-- Refined scope to software-development execution profile:
-  - Balanced execution-first behavior
-  - Focus on frontend/backend API/PostgreSQL workflows
-  - Stack packs selected by auto-detection
-- Applied naming migration from AIKit to UKit:
-  - CLI package `@ukit/cli`
-  - command `install_ukit`
-  - renamed plan file path to `docs/plans/2026-02-13-ukit-full-platform-design.md`
-- Completed Phase 1 scaffolding implementation:
-  - CLI entrypoint: `bin/install_ukit`
-  - command router: `src/cli/index.js`
-  - command handlers: `src/cli/commands/install.js`, `src/cli/commands/diff.js`, `src/cli/commands/doctor.js`
-  - manifest files: `manifests/platform.full.yaml`, `src/manifest/loadManifest.js`, `src/manifest/validateManifest.js`, `src/manifest/selectItems.js`
-  - stack detector: `src/stack/detectStack.js`
-- Ran Phase 1 verification commands successfully:
-  - `node ./bin/install_ukit`
-  - `node ./bin/install_ukit doctor`
-  - `node ./bin/install_ukit diff`
-- Implemented first-version execution pipeline and lifecycle commands:
-  - pipeline core: `src/core/runInstallPipeline.js`, `src/core/buildPlan.js`, `src/core/diffPlan.js`, `src/core/applyPlan.js`, `src/core/backup.js`, `src/core/metadata.js`
-  - context/render: `src/context/detectProjectContext.js`, `src/render/buildVariables.js`, `src/render/renderTemplate.js`
-  - lifecycle: `src/cli/commands/restore.js`, `src/cli/commands/uninstall.js`, `src/core/restore.js`, `src/core/uninstall.js`
-- Added orchestrator + specialist subagent templates with automatic routing policy:
-  - `templates/.claude/agents/orchestrator.md`
-  - `templates/.claude/agents/feature-implementer.md`
-  - `templates/.claude/agents/quality-reviewer.md`
-  - `templates/.claude/agents/bug-debugger.md`
-  - `templates/.claude/agents/library-researcher.md`
-  - `templates/.claude/agents/postgres-specialist.md`
-- Added base command/skill templates and wired all agent/skill items into manifest.
-- Added docs-first and worklog requirements to bootstrap command, delivery skill, and specialist agent templates.
-- Added provider detection hardening to parse non-empty env assignments and runtime environment keys.
-- Expanded command output:
-  - `install`: provider summary includes aggregate `all` and docs-baseline reminder
-  - `diff`: provider summary includes aggregate `all`
-  - `doctor`: includes provider aggregate `all` and docs baseline checks
-- Expanded uninstall coverage to include:
-  - `docs/PROJECT.md`, `docs/MEMORY.md`, `docs/WORKLOG.md`
-  - `.claude/agents/documenter.md`
-  - `.claude/config/providers.md`
-- Added hook install support in full manifest:
-  - `.claude/hooks/session-start.md` (append merge strategy)
-- Added restore backup-id flow:
-  - `install_ukit restore [backupId]` with available backup listing for invalid ids
-- Added manifest hardening:
-  - relative path + path traversal validation for `sourceTemplate` and `targetPath`
-  - dependency ordering with cycle/missing dependency rejection
-- Improved file operation resilience:
-  - atomic-write temp file cleanup on failure
-- Improved uninstall behavior:
-  - empty parent directory cleanup after managed file removal
-- Added Vitest test infrastructure:
-  - `vitest@^2` dev dependency, `yarn test` / `yarn test:watch` scripts
-  - Unit tests for: `validateManifest` (23 tests), `selectManifestItems` (12 tests), `detectProviders` (15 tests), `renderTemplateString` (13 tests), `diffInstallPlan` (8 tests)
-  - Integration tests for: install pipeline (6 tests), restore + uninstall (6 tests)
-  - All 83 tests passing
-- Verified first-version command set:
-  - `node ./bin/install_ukit diff`
-  - `node ./bin/install_ukit`
-  - `node ./bin/install_ukit doctor`
-  - `node ./bin/install_ukit restore`
-  - `node ./bin/install_ukit uninstall`
+- Log significant completed implementation tasks.
 
 ## Learnings
-- UKit can now execute install/diff/doctor/restore/uninstall in first-version form.
-- Automatic subagent routing should be complexity-driven to avoid unnecessary cost and latency.
-- Splitting too many language-specific coding agents by default increases orchestration overhead.
-- Provider readiness checks should account for both `.env` file assignments and runtime environment variables.
-- Docs-first enforcement is most reliable when reflected in both templates and runtime doctor checks.
-- Path safety and dependency validation in manifest processing significantly reduce accidental unsafe writes and invalid install graphs.
+- Capture technical learnings and constraints discovered.
 
 ## Next Steps
-- Add optional language-specialist agent packs (Node/Python/Go/frontend-design) as opt-in, not default.
-- Add verification checklist docs for install/reinstall/conflict scenarios.
+- Keep immediate next actions current and actionable.
+
+## Documentation Discipline
+- Every significant AI-assisted action should be recorded in `docs/WORKLOG.md`.
+- After major milestones, summarize state changes in this memory file.

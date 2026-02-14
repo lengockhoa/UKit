@@ -214,6 +214,17 @@ items:
     packs:
       - core
 
+  - id: claude-settings-local
+    type: config
+    sourceTemplate: .claude/settings.local.json
+    targetPath: .claude/settings.local.json
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-worklog-session-start
     type: hook
     sourceTemplate: .claude/hooks/session-start.md
