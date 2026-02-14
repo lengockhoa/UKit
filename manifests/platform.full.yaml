@@ -1,5 +1,6 @@
 version: 1
 name: ukit-full-platform
+autoDiscoverTemplates: false
 description: UKit full-platform manifest for first-version delivery
 
 items:

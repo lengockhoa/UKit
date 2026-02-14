@@ -43,6 +43,18 @@ export async function buildInstallPlan({ manifest, stackContext, templatesRoot, 
   const planEntries = [];
   const manifestSourcePaths = new Set();
   const explicitTargetPaths = new Set();
+  const selectedIds = new Set(selectedItems.map((item) => item.id));
+
+  // Collect source directories of excluded manifest items so auto-discovery
+  // does not install files that belong to filtered-out packs.
+  const excludedSourceDirs = [];
+  for (const item of manifest.items) {
+    if (!selectedIds.has(item.id)) {
+      const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
+      const sourceDir = path.dirname(sourcePath) + path.sep;
+      excludedSourceDirs.push(sourceDir);
+    }
+  }
 
   for (const item of selectedItems) {
     const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
@@ -66,27 +78,32 @@ export async function buildInstallPlan({ manifest, stackContext, templatesRoot, 
   }
 
   // Auto-discover files in templates/ not covered by manifest
-  const allTemplateFiles = await walkDirectory(templatesRoot);
+  if (manifest.autoDiscoverTemplates === true) {
+    const allTemplateFiles = await walkDirectory(templatesRoot);
 
-  for (const filePath of allTemplateFiles) {
-    if (manifestSourcePaths.has(filePath)) continue;
+    for (const filePath of allTemplateFiles) {
+      if (manifestSourcePaths.has(filePath)) continue;
 
-    const relativePath = path.relative(templatesRoot, filePath);
-    const targetPath = safeResolve(projectRoot, relativePath);
-    if (explicitTargetPaths.has(targetPath)) continue;
+      // Skip files that fall under directories of excluded manifest items
+      if (excludedSourceDirs.some((dir) => filePath.startsWith(dir))) continue;
 
-    const templateRaw = await readTemplateFile(filePath);
-    const renderedContent = renderTemplateString(templateRaw, variables);
+      const relativePath = path.relative(templatesRoot, filePath);
+      const targetPath = safeResolve(projectRoot, relativePath);
+      if (explicitTargetPaths.has(targetPath)) continue;
 
-    planEntries.push({
-      id: `auto:${relativePath}`,
-      type: 'auto',
-      sourcePath: filePath,
-      targetPath,
-      mergeStrategy: 'overwrite_with_backup',
-      renderedContent,
-      requires: [],
-    });
+      const templateRaw = await readTemplateFile(filePath);
+      const renderedContent = renderTemplateString(templateRaw, variables);
+
+      planEntries.push({
+        id: `auto:${relativePath}`,
+        type: 'auto',
+        sourcePath: filePath,
+        targetPath,
+        mergeStrategy: 'overwrite_with_backup',
+        renderedContent,
+        requires: [],
+      });
+    }
   }
 
   return {
