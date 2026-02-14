@@ -46,6 +46,58 @@ describe('selectManifestItems', () => {
     expect(result).toHaveLength(1);
   });
 
+  describe('pack-aware filtering', () => {
+    it('selects only core items when detectedPacks is ["core"]', () => {
+      const items = [
+        makeItem('core-item', { packs: ['core'] }),
+        makeItem('frontend-item', { packs: ['frontend'] }),
+        makeItem('postgres-item', { packs: ['postgres'] }),
+      ];
+      const result = selectManifestItems({ items, detectedPacks: ['core'] });
+      expect(result.map((i) => i.id)).toEqual(['core-item']);
+    });
+
+    it('selects core and frontend items when detectedPacks is ["core", "frontend"]', () => {
+      const items = [
+        makeItem('core-item', { packs: ['core'] }),
+        makeItem('frontend-item', { packs: ['frontend'] }),
+        makeItem('postgres-item', { packs: ['postgres'] }),
+      ];
+      const result = selectManifestItems({ items, detectedPacks: ['core', 'frontend'] });
+      expect(result.map((i) => i.id)).toEqual(['core-item', 'frontend-item']);
+    });
+
+    it('always includes items with empty packs array', () => {
+      const items = [
+        makeItem('universal-item', { packs: [] }),
+        makeItem('frontend-item', { packs: ['frontend'] }),
+      ];
+      const result = selectManifestItems({ items, detectedPacks: ['core'] });
+      expect(result.map((i) => i.id)).toEqual(['universal-item']);
+    });
+
+    it('always includes items with no packs property', () => {
+      const items = [
+        makeItem('no-packs-item', {}),
+        makeItem('frontend-item', { packs: ['frontend'] }),
+      ];
+      // Remove the packs property entirely from the first item
+      delete items[0].packs;
+      const result = selectManifestItems({ items, detectedPacks: ['core'] });
+      expect(result.map((i) => i.id)).toEqual(['no-packs-item']);
+    });
+
+    it('selects all enabled items when detectedPacks is not provided', () => {
+      const items = [
+        makeItem('core-item', { packs: ['core'] }),
+        makeItem('frontend-item', { packs: ['frontend'] }),
+        makeItem('postgres-item', { packs: ['postgres'] }),
+      ];
+      const result = selectManifestItems({ items });
+      expect(result).toHaveLength(3);
+    });
+  });
+
   describe('dependency ordering', () => {
     it('orders items by dependency graph', () => {
       const items = [

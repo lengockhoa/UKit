@@ -1,0 +1,30 @@
+# Project Memory
+
+## 🧠 Decisions
+
+### [{{DATE}}] - Project Init
+**Context**: Khởi tạo project
+**Decision**: Setup docs structure theo .claude skill
+**Impact**: Standardized documentation
+**Next**: Start development
+
+---
+
+## 📝 Notes
+
+### [{{DATE}}] - Setup Complete
+**What**: Docs structure ready
+**Why**: Enable AI collaboration
+**Reference**: ~/.claude/skills/docs-manager
+
+---
+
+## ⚠️ Known Issues
+
+(Chưa có)
+
+---
+
+## 🎓 Lessons
+
+(Sẽ update)

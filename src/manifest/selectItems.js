@@ -36,9 +36,14 @@ function resolveItemOrder(items) {
   return ordered;
 }
 
-export function selectManifestItems({ items }) {
+export function selectManifestItems({ items, detectedPacks }) {
+  const packSet = detectedPacks ? new Set(detectedPacks) : null;
+
   const selected = items.filter((item) => {
-    return item.enabledByDefault !== false;
+    if (item.enabledByDefault === false) return false;
+    if (!packSet) return true;
+    if (!Array.isArray(item.packs) || item.packs.length === 0) return true;
+    return item.packs.some((pack) => packSet.has(pack));
   });
 
   return resolveItemOrder(selected);

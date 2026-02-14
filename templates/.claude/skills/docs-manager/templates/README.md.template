@@ -1,0 +1,50 @@
+# 🤖 AI Documentation Hub
+
+> **Project**: {{PROJECT_NAME}}
+
+## 📖 BẮT ĐẦU TẠI ĐÂY
+
+### Bước 1: Hiểu dự án
+1. `project.md` - Mission & overview
+2. `memory.md` - Context & decisions
+3. `architecture/overview.md` - System design
+
+### Bước 2: Hiểu vai trò
+- `agents/agent-roles.md` - Vai trò của bạn
+- `agents/orchestration.md` - Phối hợp agents
+
+### Bước 3: Tuân thủ standards
+- `standards/coding-conventions.md` - PHẢI đọc
+- `standards/file-structure.md` - Tổ chức code
+
+## 🎯 Quick Reference
+
+**Bắt đầu task mới:**
+```
+1. Đọc memory.md
+2. Đọc context/business-rules.md
+3. Đọc architecture/data-model.md
+4. Follow standards/
+5. Theo workflows/development.md
+```
+
+**Gặp vấn đề:**
+```
+1. context/known-issues.md
+2. guides/troubleshooting.md
+3. memory.md
+4. workflows/debugging.md
+```
+
+## 📊 Cấu trúc
+
+- `/architecture` - System design
+- `/agents` - Multi-agent setup
+- `/standards` - Conventions
+- `/workflows` - Processes
+- `/context` - Business logic
+- `/guides` - How-to
+- `/models` - AI configs
+
+---
+**Version**: 1.0.0 | **Updated**: {{DATE}}

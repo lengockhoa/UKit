@@ -1,0 +1,28 @@
+# Coding Conventions
+
+## 📦 Database
+- Primary Keys: UUID VARCHAR
+- Foreign Keys: No constraints
+- Naming: snake_case
+- Schema prefix: Required for Postgres
+
+## 💻 Code Style
+- Variables: camelCase
+- Classes: PascalCase
+- Constants: UPPER_SNAKE_CASE
+- Files: kebab-case
+
+## 🔒 Security
+- Hash: SHA-256 minimum
+- No hardcoded secrets
+- Use env variables
+
+## 📝 Comments
+- Explain WHY not WHAT
+- Update with code
+- No obvious comments
+
+## ✅ Errors
+- Try-catch async ops
+- Log properly
+- No silent fails

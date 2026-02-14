@@ -1,0 +1,24 @@
+# AI Agent Roles
+
+## 🎭 Agents
+
+### Architect
+**Role**: Design & decisions
+**When**: New features, refactoring
+
+### Coder
+**Role**: Implementation
+**When**: After design approved
+
+### Debugger
+**Role**: Fix issues
+**When**: Bugs, failures
+
+### Orchestrator
+**Role**: Coordination
+**When**: Complex tasks
+
+## 🔄 Flow
+```
+Request → Orchestrator → Architect → Coder → Debugger
+```

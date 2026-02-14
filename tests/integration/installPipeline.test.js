@@ -198,6 +198,53 @@ describe('install pipeline integration', () => {
     expect(agentMd).toContain('frontend,backend-api,postgres');
   });
 
+  it('does not install frontend skills for core-only project', async () => {
+    // Don't create package.json with frontend deps -- so detectedPacks = ['core'] only
+    const result = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // Frontend skills should NOT exist
+    const frontendSkillExists = await fileExists(
+      path.join(tmpDir, '.claude', 'skills', 'frontend', 'SKILL.md'),
+    );
+    const frontendVueSkillExists = await fileExists(
+      path.join(tmpDir, '.claude', 'skills', 'frontend-vue', 'SKILL.md'),
+    );
+
+    expect(frontendSkillExists).toBe(false);
+    expect(frontendVueSkillExists).toBe(false);
+
+    // Core skills should exist
+    const deliveryExists = await fileExists(
+      path.join(tmpDir, '.claude', 'skills', 'delivery', 'SKILL.md'),
+    );
+    expect(deliveryExists).toBe(true);
+  });
+
+  it('installs frontend skills when frontend stack is detected', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'frontend-project',
+        dependencies: { vue: '^2.7.0' },
+      }),
+    );
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const frontendSkillExists = await fileExists(
+      path.join(tmpDir, '.claude', 'skills', 'frontend', 'SKILL.md'),
+    );
+    expect(frontendSkillExists).toBe(true);
+  });
+
   it('prepends docs and root guidance files without replacing existing content', async () => {
     const existingProject = 'Existing project notes\nLine 2\n';
     const existingMemory = 'Existing memory notes\n';
