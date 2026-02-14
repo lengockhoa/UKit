@@ -224,6 +224,22 @@ describe('install pipeline integration', () => {
     expect(deliveryExists).toBe(true);
   });
 
+  it('generates smart complexity scorecard in orchestrator agent', async () => {
+    const result = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const orchestratorContent = await fs.readFile(
+      path.join(tmpDir, '.claude', 'agents', 'orchestrator.md'),
+      'utf8',
+    );
+
+    expect(orchestratorContent).toContain('Code Impact (0-5)');
+    expect(orchestratorContent).toContain('Direct Execution');
+  });
+
   it('installs frontend skills when frontend stack is detected', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
@@ -277,6 +293,27 @@ describe('install pipeline integration', () => {
     expect(memoryDoc).toContain(existingMemory);
     expect(claudeMd).toContain(existingClaude);
     expect(agentMd).toContain(existingAgent);
+  });
+
+  it('does not install unmanaged templates when auto-discovery is disabled', async () => {
+    // Create an unmanaged template file
+    await fs.mkdir(path.join(PACKAGE_ROOT, 'templates', 'extra'), { recursive: true });
+    await fs.writeFile(path.join(PACKAGE_ROOT, 'templates', 'extra', 'unmanaged.md'), '# Unmanaged');
+
+    try {
+      const result = await runInstallPipeline({
+        packageVersion: '0.1.0-test',
+        pathConfig: pathConfig(),
+        dryRun: false,
+      });
+
+      // Should NOT be installed because autoDiscoverTemplates is false in manifest
+      const unmanagedExists = await fileExists(path.join(tmpDir, 'extra', 'unmanaged.md'));
+      expect(unmanagedExists).toBe(false);
+    } finally {
+      // Cleanup
+      await fs.rm(path.join(PACKAGE_ROOT, 'templates', 'extra'), { recursive: true, force: true });
+    }
   });
 });
 

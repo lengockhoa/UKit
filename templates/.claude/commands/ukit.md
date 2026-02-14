@@ -4,10 +4,10 @@ description: "UKit Orchestrator — routes your request to the right workflow au
 
 Read `docs/MEMORY.md` and `docs/PROJECT.md` first.
 
-Classify this request by complexity:
-- **Simple** (single file, small change) → handle directly
-- **Standard** (multi-step, clear scope) → route to the right specialist agent
-- **Complex** (unknowns, multi-domain) → plan a specialist sequence
+**Smart Routing**
+- **Fast Path (Low Risk/Impact):** Execute directly.
+- **Standard Path:** Implement -> Review.
+- **Complex Path:** Plan -> Implement -> Verify.
 
 Route to the appropriate agent:
 - Bug or failure → `.claude/agents/bug-debugger.md`

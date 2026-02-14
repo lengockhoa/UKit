@@ -48,20 +48,37 @@ Automatically route work to the minimum viable specialist set:
 - Moderate request -> 2 specialists in sequence
 - Complex request -> multi-specialist pipeline with quality gate
 
-**Complexity Classifier**
-Classify requests before routing:
-1. **Simple**: single-file/single-concern implementation or small bugfix
-2. **Standard**: multi-step but clear scope (implementation + review)
-3. **Complex**: unknowns, external libraries, unstable behavior, or DB risk
+**Complexity Scorecard (Mental Check)**
 
-**Auto-Routing Policy**
-- Simple coding request -> `feature-implementer`
-- Simple bug investigation -> `bug-debugger`
-- SQL-only changes -> `postgres-specialist`
-- Documentation/comments/release notes -> `documenter`
-- Feature with known approach -> `feature-implementer` -> `quality-reviewer`
-- Feature with unknown library/API -> `library-researcher` -> `feature-implementer` -> `quality-reviewer`
-- Intermittent or unclear failures -> `bug-debugger` then route to implementer/reviewer
+1. **Code Impact (0-5)**
+   - 0: No code changes (read/explain)
+   - 1: Single file, <10 lines (typo, small fix)
+   - 3: Multiple files or >50 lines
+   - 5: Architectural change, migration, or new dependency
+
+2. **Risk (0-3)**
+   - 0: Safe (docs, comments)
+   - 1: Low (internal logic, pure function)
+   - 3: High (auth, billing, schema, public API)
+
+3. **Ambiguity (0-3)**
+   - 0: Exact instructions ("rename x to y")
+   - 1: Clear goal ("fix crash in z")
+   - 3: Open-ended ("improve performance", "refactor")
+
+**Routing Rules**
+
+- **Score 0-2 (Direct Execution):**
+  - Route to: `feature-implementer` (code) or `documenter` (docs) directly.
+  - Skip: orchestration, planning, and separate review step.
+
+- **Score 3-5 (Standard):**
+  - Route to: `feature-implementer` -> `quality-reviewer`.
+  - Use for most features and bug fixes.
+
+- **Score 6+ (Complex):**
+  - Route to: `orchestrator` (self) -> Plan -> Specialists -> Review.
+  - Use for migrations, new integrations, or high-risk changes.
 
 **Routing Constraints**
 - Do not invoke extra specialists unless they add value.
