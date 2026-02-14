@@ -1,0 +1,6 @@
+# UKit generated files (backups/history)
+.claude/ukit/backups/
+.claude/ukit/history/
+
+# Node
+node_modules/

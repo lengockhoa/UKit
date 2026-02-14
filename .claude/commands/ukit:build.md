@@ -2,25 +2,17 @@
 description: "Implement a feature or task — focused, production-safe code changes"
 ---
 
-Read `docs/MEMORY.md` and `docs/PROJECT.md` first.
+## Rules
+1. Smallest correct change set. Reuse existing code.
+2. Add/update tests only when touched behavior has coverage.
+3. No unrelated changes.
 
-## Implementation Rules
-1. Start from requirements and existing code patterns.
-2. Prefer the smallest correct change set.
-3. Reuse existing modules/components before adding new ones.
-4. Add or update tests when the project has test coverage for touched behavior.
-5. Never change unrelated parts of the codebase.
-
-## Quality Bar
-- No known regressions in touched flows.
-- Inputs/outputs match acceptance criteria.
-- Security basics preserved (validation, injection-safe).
+## Quality
+- No regressions. Inputs/outputs match criteria. Security basics preserved.
 
 ## Output
-- Summary of what was implemented
-- Files changed and why
-- Verification commands and results
+- Summary of changes, files changed, verification results.
 
-Log significant steps in `docs/WORKLOG.md`.
+For non-trivial work, read `docs/MEMORY.md` and `docs/PROJECT.md` first.
 
 Task: $ARGUMENTS

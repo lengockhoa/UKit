@@ -2,19 +2,15 @@
 description: "Debug and fix a bug — investigates root cause before patching"
 ---
 
-Read `docs/MEMORY.md` and `docs/PROJECT.md` first.
-
-## Debug Workflow
-1. Reproduce and characterize the failure.
-2. Trace from symptom to root cause — gather logs, stack traces, failing paths.
-3. Form hypotheses and test them.
-4. Apply the smallest reliable fix.
-5. Re-verify the fix works.
+## Workflow
+1. Reproduce the failure.
+2. Trace to root cause — don't patch blindly.
+3. Apply smallest reliable fix.
+4. Re-verify.
 
 ## Rules
-- Do not patch blindly — understand before fixing.
-- Keep fix scope minimal — no unrelated changes.
-- Run existing tests after fixing to confirm no regressions.
-- Log findings in `docs/WORKLOG.md`.
+- Keep fix scope minimal. Run tests after. No unrelated changes.
+
+For non-trivial bugs, read `docs/MEMORY.md` and `docs/PROJECT.md` first.
 
 Bug to fix: $ARGUMENTS

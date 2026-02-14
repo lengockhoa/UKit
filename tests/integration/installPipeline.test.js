@@ -236,8 +236,8 @@ describe('install pipeline integration', () => {
       'utf8',
     );
 
-    expect(orchestratorContent).toContain('Code Impact Score');
-    expect(orchestratorContent).toContain('Direct Execution');
+    expect(orchestratorContent).toContain('Classify first');
+    expect(orchestratorContent).toContain('Trivial');
   });
 
   it('installs frontend skills when frontend stack is detected', async () => {

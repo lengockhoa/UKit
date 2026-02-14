@@ -1,8 +1,3 @@
-# Session Start Hook Note
-
+# Session Start
 - Project: @ukit/cli
-- Required reads before implementation:
-  - `docs/MEMORY.md`
-  - `docs/PROJECT.md`
-- Required logging discipline:
-  - Record significant execution actions in `docs/WORKLOG.md`
+- Trivial tasks → act directly. Non-trivial → read `docs/MEMORY.md` + `docs/PROJECT.md` first.

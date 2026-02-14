@@ -34,9 +34,7 @@
       "WebFetch(domain:github.com)",
       "WebFetch(domain:gist.githubusercontent.com)",
       "Bash(./run.sh:*)",
-      "Bash(ls:*)",
-      "Bash(du:*)",
-      "Bash(sort:*)"
+      "Bash(ls:*)"
     ]
   }
 }
