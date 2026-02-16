@@ -9,6 +9,7 @@ NC='\033[0m'
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 VENV_DIR="$PROJECT_DIR/ukit/mcp/.venv"
+PORTABLE_PYTHON_DIR="$PROJECT_DIR/ukit/mcp/.python"
 
 echo "================================"
 echo "  UKit MCP Delegator Setup"
@@ -18,28 +19,74 @@ echo ""
 
 # 1. Check Python
 echo -e "${YELLOW}[1/5] Checking Python...${NC}"
-if ! command -v python3 &>/dev/null; then
-    echo -e "${RED}❌ Python 3 not found${NC}"
-    echo "   macOS:  brew install python@3.11"
-    echo "   Ubuntu: sudo apt install python3.11 python3.11-venv"
-    exit 1
+
+# Try to find Python 3.12, 3.11, or 3.10 (in order of preference)
+PYTHON_CMD=""
+for py_version in python3.12 python3.11 python3.10 python3; do
+    if command -v $py_version &>/dev/null; then
+        if $py_version -c 'import sys; exit(0 if sys.version_info >= (3,10) else 1)' 2>/dev/null; then
+            PYTHON_CMD=$py_version
+            break
+        fi
+    fi
+done
+
+# If no system Python found, check for portable Python or download it
+if [ -z "$PYTHON_CMD" ]; then
+    if [ -f "$PORTABLE_PYTHON_DIR/bin/python3" ]; then
+        PYTHON_CMD="$PORTABLE_PYTHON_DIR/bin/python3"
+        echo -e "   ${GREEN}✓ Using portable Python${NC}"
+    else
+        echo -e "${YELLOW}⚠ Python 3.10+ not found. Downloading portable Python...${NC}"
+
+        # Detect OS and architecture
+        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        ARCH=$(uname -m)
+
+        # Map to Python standalone build names
+        case "$OS" in
+            darwin)
+                if [ "$ARCH" = "arm64" ]; then
+                    PYTHON_URL="https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.12.7+20241016-aarch64-apple-darwin-install_only_stripped.tar.gz"
+                else
+                    PYTHON_URL="https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.12.7+20241016-x86_64-apple-darwin-install_only_stripped.tar.gz"
+                fi
+                ;;
+            linux)
+                PYTHON_URL="https://github.com/indygreg/python-build-standalone/releases/download/20241016/cpython-3.12.7+20241016-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+                ;;
+            *)
+                echo -e "${RED}❌ Unsupported OS: $OS${NC}"
+                echo "   Please install Python manually:"
+                echo "   macOS:  brew install python@3.12"
+                echo "   Ubuntu: sudo apt install python3.12 python3.12-venv"
+                exit 1
+                ;;
+        esac
+
+        # Download and extract
+        mkdir -p "$PORTABLE_PYTHON_DIR"
+        echo -e "   Downloading Python 3.12..."
+        curl -L -o "/tmp/python.tar.gz" "$PYTHON_URL"
+        echo -e "   Extracting..."
+        tar -xzf "/tmp/python.tar.gz" -C "$PORTABLE_PYTHON_DIR" --strip-components=1
+        rm "/tmp/python.tar.gz"
+
+        PYTHON_CMD="$PORTABLE_PYTHON_DIR/bin/python3"
+        echo -e "   ${GREEN}✓ Downloaded and installed portable Python 3.12${NC}"
+    fi
 fi
 
-if ! python3 -c 'import sys; exit(0 if sys.version_info >= (3,10) else 1)' 2>/dev/null; then
-    echo -e "${RED}❌ Python 3.10+ required${NC}"
-    echo "   Current: $(python3 --version)"
-    exit 1
-fi
-
-echo -e "   ${GREEN}✓ $(python3 --version)${NC}"
+PYTHON_VERSION=$($PYTHON_CMD --version)
+echo -e "   ${GREEN}✓ Using $PYTHON_VERSION${NC}"
 
 # 2. Create virtual environment
 echo -e "${YELLOW}[2/5] Setting up virtual environment...${NC}"
 if [ -d "$VENV_DIR" ]; then
     echo -e "   ${GREEN}✓ Virtual environment exists${NC}"
 else
-    python3 -m venv "$VENV_DIR"
-    echo -e "   ${GREEN}✓ Created virtual environment${NC}"
+    $PYTHON_CMD -m venv "$VENV_DIR"
+    echo -e "   ${GREEN}✓ Created virtual environment with $PYTHON_VERSION${NC}"
 fi
 
 "$VENV_DIR/bin/pip" install -q --upgrade pip
@@ -142,6 +189,6 @@ echo "To verify:"
 echo "  Open Claude Code and check for 'delegator' in available tools"
 echo ""
 echo "To remove MCP:"
-echo "  rm -rf ukit/mcp/ .env"
+echo "  rm -rf ukit/mcp/.venv ukit/mcp/.python .env"
 echo "  Remove mcpServers from settings.local.json"
 echo ""

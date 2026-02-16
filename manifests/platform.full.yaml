@@ -696,8 +696,8 @@ items:
 
   - id: env-example
     type: config
-    sourceTemplate: .env.example
-    targetPath: .env.example
+    sourceTemplate: ukit/.env.example
+    targetPath: ukit/.env.example
     requires: []
     mergeStrategy: skip
     variables: []

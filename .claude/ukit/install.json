@@ -1,7 +1,7 @@
 {
   "tool": "ukit",
   "version": "0.2.0",
-  "installedAt": "2026-02-16T08:08:36.545Z",
+  "installedAt": "2026-02-16T08:32:39.780Z",
   "manifest": {
     "name": "ukit-full-platform",
     "version": 1
@@ -30,13 +30,13 @@
     "allSupported": true
   },
   "summary": {
-    "create": 47,
-    "update": 2,
-    "unchanged": 43,
+    "create": 0,
+    "update": 1,
+    "unchanged": 91,
     "skip": 0
   },
   "backup": {
-    "id": "2026-02-16T08-08-36.533Z",
-    "fileCount": 2
+    "id": "2026-02-16T08-32-39.778Z",
+    "fileCount": 1
   }
 }

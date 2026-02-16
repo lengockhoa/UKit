@@ -95,9 +95,9 @@ echo -e "   ${GREEN}✓ Dependencies installed${NC}"
 
 # 3. Check .env file
 echo -e "${YELLOW}[3/5] Checking environment configuration...${NC}"
-if [ ! -f "$PROJECT_DIR/.env" ]; then
-    if [ -f "$PROJECT_DIR/.env.example" ]; then
-        cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
+if [ ! -f "$PROJECT_DIR/ukit/.env" ]; then
+    if [ -f "$PROJECT_DIR/ukit/.env.example" ]; then
+        cp "$PROJECT_DIR/ukit/.env.example" "$PROJECT_DIR/ukit/.env"
         echo -e "   ${YELLOW}⚠ Created .env from .env.example${NC}"
         echo -e "   ${YELLOW}⚠ Edit .env and add your API keys${NC}"
     else
@@ -111,7 +111,7 @@ fi
 # Check if API keys are set
 MISSING=0
 for KEY in OPENAI_API_KEY GLM_API_KEY; do
-    if grep -q "^$KEY=your-" "$PROJECT_DIR/.env" 2>/dev/null || ! grep -q "^$KEY=" "$PROJECT_DIR/.env" 2>/dev/null; then
+    if grep -q "^$KEY=your-" "$PROJECT_DIR/ukit/.env" 2>/dev/null || ! grep -q "^$KEY=" "$PROJECT_DIR/ukit/.env" 2>/dev/null; then
         echo -e "   ${YELLOW}⚠ $KEY not set in .env${NC}"
         MISSING=1
     fi
@@ -128,7 +128,7 @@ import sys
 sys.path.insert(0, '$PROJECT_DIR/ukit/mcp/delegator')
 try:
     from core.config import load_config
-    config = load_config('$PROJECT_DIR/ukit/mcp/delegator/config.yaml', '$PROJECT_DIR/.env')
+    config = load_config('$PROJECT_DIR/ukit/mcp/delegator/config.yaml', '$PROJECT_DIR/ukit/.env')
     print('OK')
 except FileNotFoundError as e:
     print(f'MISSING_FILE: {e}')
@@ -189,6 +189,6 @@ echo "To verify:"
 echo "  Open Claude Code and check for 'delegator' in available tools"
 echo ""
 echo "To remove MCP:"
-echo "  rm -rf ukit/mcp/.venv ukit/mcp/.python .env"
+echo "  rm -rf ukit/mcp/.venv ukit/mcp/.python ukit/.env"
 echo "  Remove mcpServers from settings.local.json"
 echo ""

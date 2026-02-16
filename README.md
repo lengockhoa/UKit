@@ -115,7 +115,7 @@ Instead of using Claude for everything, delegate specific tasks to specialized m
 ./ukit/scripts/setup-mcp.sh
 
 # Edit .env with API keys
-nano .env
+nano ukit/.env
 
 # Add mcpServers to .claude/settings.local.json (manual step)
 ```
@@ -161,7 +161,7 @@ See `ukit/docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
 ### Removing MCP
 
 ```bash
-rm -rf ukit/mcp/ .env
+rm -rf ukit/mcp/ ukit/.env
 # Remove mcpServers from .claude/settings.local.json
 ```
 

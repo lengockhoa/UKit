@@ -152,8 +152,8 @@ ls -la
 
 1. **Copy and edit .env file:**
 ```bash
-cp .env.example .env
-nano .env  # or use your preferred editor
+cp ukit/.env.example ukit/.env
+nano ukit/.env  # or use your preferred editor
 ```
 
 Add your API keys:
