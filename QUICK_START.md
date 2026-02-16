@@ -136,6 +136,10 @@ ls -la
 # Run automated setup
 ./ukit/scripts/setup-mcp.sh
 
+# If you get "Permission denied", run:
+# chmod +x ukit/scripts/setup-mcp.sh
+# Then try again
+
 # Follow the prompts:
 # [1/5] Checking Python... ✓
 # [2/5] Setting up virtual environment... ✓
@@ -363,11 +367,14 @@ ukit install
 **Solution:**
 ```bash
 # Make script executable
-chmod +x scripts/setup-mcp.sh
+chmod +x ukit/scripts/setup-mcp.sh
 
 # Run again
 ./ukit/scripts/setup-mcp.sh
 ```
+
+**Why this happens:**
+The script file wasn't copied with executable permissions. The `chmod +x` command fixes this.
 
 ---
 
