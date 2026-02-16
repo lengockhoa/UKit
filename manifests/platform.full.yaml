@@ -7,7 +7,7 @@ items:
   - id: docs-project
     type: config
     sourceTemplate: docs/PROJECT.md
-    targetPath: docs/PROJECT.md
+    targetPath: ukit/docs/PROJECT.md
     requires: []
     mergeStrategy: prepend
     variables:
@@ -19,7 +19,7 @@ items:
   - id: docs-memory
     type: config
     sourceTemplate: docs/MEMORY.md
-    targetPath: docs/MEMORY.md
+    targetPath: ukit/docs/MEMORY.md
     requires: []
     mergeStrategy: prepend
     variables: []
@@ -72,7 +72,7 @@ items:
   - id: docs-worklog
     type: config
     sourceTemplate: docs/WORKLOG.md
-    targetPath: docs/WORKLOG.md
+    targetPath: ukit/docs/WORKLOG.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -719,7 +719,7 @@ items:
   - id: docs-install
     type: config
     sourceTemplate: docs/INSTALL.md
-    targetPath: docs/INSTALL.md
+    targetPath: ukit/docs/INSTALL.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -730,7 +730,7 @@ items:
   - id: docs-usage-guide
     type: config
     sourceTemplate: docs/UKIT_USAGE_GUIDE.md
-    targetPath: docs/UKIT_USAGE_GUIDE.md
+    targetPath: ukit/docs/UKIT_USAGE_GUIDE.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -741,7 +741,7 @@ items:
   - id: docs-mcp-summary
     type: config
     sourceTemplate: docs/MCP_IMPLEMENTATION_SUMMARY.md
-    targetPath: docs/MCP_IMPLEMENTATION_SUMMARY.md
+    targetPath: ukit/docs/MCP_IMPLEMENTATION_SUMMARY.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -752,7 +752,7 @@ items:
   - id: setup-mcp-script
     type: config
     sourceTemplate: scripts/setup-mcp.sh
-    targetPath: scripts/setup-mcp.sh
+    targetPath: ukit/scripts/setup-mcp.sh
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -763,7 +763,7 @@ items:
   - id: mcp-server
     type: config
     sourceTemplate: mcp/delegator/server.py
-    targetPath: mcp/delegator/server.py
+    targetPath: ukit/mcp/delegator/server.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -774,7 +774,7 @@ items:
   - id: mcp-config
     type: config
     sourceTemplate: mcp/delegator/config.yaml
-    targetPath: mcp/delegator/config.yaml
+    targetPath: ukit/mcp/delegator/config.yaml
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -785,7 +785,7 @@ items:
   - id: mcp-requirements
     type: config
     sourceTemplate: mcp/delegator/requirements.txt
-    targetPath: mcp/delegator/requirements.txt
+    targetPath: ukit/mcp/delegator/requirements.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -796,7 +796,7 @@ items:
   - id: mcp-core-init
     type: config
     sourceTemplate: mcp/delegator/core/__init__.py
-    targetPath: mcp/delegator/core/__init__.py
+    targetPath: ukit/mcp/delegator/core/__init__.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -807,7 +807,7 @@ items:
   - id: mcp-core-config
     type: config
     sourceTemplate: mcp/delegator/core/config.py
-    targetPath: mcp/delegator/core/config.py
+    targetPath: ukit/mcp/delegator/core/config.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -818,7 +818,7 @@ items:
   - id: mcp-core-clients
     type: config
     sourceTemplate: mcp/delegator/core/clients.py
-    targetPath: mcp/delegator/core/clients.py
+    targetPath: ukit/mcp/delegator/core/clients.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -829,7 +829,7 @@ items:
   - id: mcp-core-router
     type: config
     sourceTemplate: mcp/delegator/core/router.py
-    targetPath: mcp/delegator/core/router.py
+    targetPath: ukit/mcp/delegator/core/router.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -840,7 +840,7 @@ items:
   - id: mcp-core-conventions
     type: config
     sourceTemplate: mcp/delegator/core/conventions.py
-    targetPath: mcp/delegator/core/conventions.py
+    targetPath: ukit/mcp/delegator/core/conventions.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -851,7 +851,7 @@ items:
   - id: mcp-core-sql-validator
     type: config
     sourceTemplate: mcp/delegator/core/sql_validator.py
-    targetPath: mcp/delegator/core/sql_validator.py
+    targetPath: ukit/mcp/delegator/core/sql_validator.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -862,7 +862,7 @@ items:
   - id: mcp-core-sanitizer
     type: config
     sourceTemplate: mcp/delegator/core/sanitizer.py
-    targetPath: mcp/delegator/core/sanitizer.py
+    targetPath: ukit/mcp/delegator/core/sanitizer.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -873,7 +873,7 @@ items:
   - id: mcp-core-tracker
     type: config
     sourceTemplate: mcp/delegator/core/tracker.py
-    targetPath: mcp/delegator/core/tracker.py
+    targetPath: ukit/mcp/delegator/core/tracker.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -884,7 +884,7 @@ items:
   - id: mcp-tools-init
     type: config
     sourceTemplate: mcp/delegator/tools/__init__.py
-    targetPath: mcp/delegator/tools/__init__.py
+    targetPath: ukit/mcp/delegator/tools/__init__.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -895,7 +895,7 @@ items:
   - id: mcp-tools-common
     type: config
     sourceTemplate: mcp/delegator/tools/common.py
-    targetPath: mcp/delegator/tools/common.py
+    targetPath: ukit/mcp/delegator/tools/common.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -906,7 +906,7 @@ items:
   - id: mcp-tools-plan
     type: config
     sourceTemplate: mcp/delegator/tools/plan.py
-    targetPath: mcp/delegator/tools/plan.py
+    targetPath: ukit/mcp/delegator/tools/plan.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -917,7 +917,7 @@ items:
   - id: mcp-tools-validate-plan
     type: config
     sourceTemplate: mcp/delegator/tools/validate_plan.py
-    targetPath: mcp/delegator/tools/validate_plan.py
+    targetPath: ukit/mcp/delegator/tools/validate_plan.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -928,7 +928,7 @@ items:
   - id: mcp-tools-gpt-code
     type: config
     sourceTemplate: mcp/delegator/tools/gpt_code.py
-    targetPath: mcp/delegator/tools/gpt_code.py
+    targetPath: ukit/mcp/delegator/tools/gpt_code.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -939,7 +939,7 @@ items:
   - id: mcp-tools-gpt-reason
     type: config
     sourceTemplate: mcp/delegator/tools/gpt_reason.py
-    targetPath: mcp/delegator/tools/gpt_reason.py
+    targetPath: ukit/mcp/delegator/tools/gpt_reason.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -950,7 +950,7 @@ items:
   - id: mcp-tools-codex-code
     type: config
     sourceTemplate: mcp/delegator/tools/codex_code.py
-    targetPath: mcp/delegator/tools/codex_code.py
+    targetPath: ukit/mcp/delegator/tools/codex_code.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -961,7 +961,7 @@ items:
   - id: mcp-tools-batch-code
     type: config
     sourceTemplate: mcp/delegator/tools/batch_code.py
-    targetPath: mcp/delegator/tools/batch_code.py
+    targetPath: ukit/mcp/delegator/tools/batch_code.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -972,7 +972,7 @@ items:
   - id: mcp-tools-draft-sql
     type: config
     sourceTemplate: mcp/delegator/tools/draft_sql.py
-    targetPath: mcp/delegator/tools/draft_sql.py
+    targetPath: ukit/mcp/delegator/tools/draft_sql.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -983,7 +983,7 @@ items:
   - id: mcp-tools-write-doc
     type: config
     sourceTemplate: mcp/delegator/tools/write_doc.py
-    targetPath: mcp/delegator/tools/write_doc.py
+    targetPath: ukit/mcp/delegator/tools/write_doc.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -994,7 +994,7 @@ items:
   - id: mcp-tools-review-code
     type: config
     sourceTemplate: mcp/delegator/tools/review_code.py
-    targetPath: mcp/delegator/tools/review_code.py
+    targetPath: ukit/mcp/delegator/tools/review_code.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1005,7 +1005,7 @@ items:
   - id: mcp-tools-brainstorm
     type: config
     sourceTemplate: mcp/delegator/tools/brainstorm.py
-    targetPath: mcp/delegator/tools/brainstorm.py
+    targetPath: ukit/mcp/delegator/tools/brainstorm.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1016,7 +1016,7 @@ items:
   - id: mcp-tools-mcp-health
     type: config
     sourceTemplate: mcp/delegator/tools/mcp_health.py
-    targetPath: mcp/delegator/tools/mcp_health.py
+    targetPath: ukit/mcp/delegator/tools/mcp_health.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1027,7 +1027,7 @@ items:
   - id: mcp-prompts-plan
     type: config
     sourceTemplate: mcp/delegator/prompts/plan.txt
-    targetPath: mcp/delegator/prompts/plan.txt
+    targetPath: ukit/mcp/delegator/prompts/plan.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1038,7 +1038,7 @@ items:
   - id: mcp-prompts-validate-plan
     type: config
     sourceTemplate: mcp/delegator/prompts/validate_plan.txt
-    targetPath: mcp/delegator/prompts/validate_plan.txt
+    targetPath: ukit/mcp/delegator/prompts/validate_plan.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1049,7 +1049,7 @@ items:
   - id: mcp-prompts-gpt-code
     type: config
     sourceTemplate: mcp/delegator/prompts/gpt_code.txt
-    targetPath: mcp/delegator/prompts/gpt_code.txt
+    targetPath: ukit/mcp/delegator/prompts/gpt_code.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1060,7 +1060,7 @@ items:
   - id: mcp-prompts-gpt-reason
     type: config
     sourceTemplate: mcp/delegator/prompts/gpt_reason.txt
-    targetPath: mcp/delegator/prompts/gpt_reason.txt
+    targetPath: ukit/mcp/delegator/prompts/gpt_reason.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1071,7 +1071,7 @@ items:
   - id: mcp-prompts-codex-code
     type: config
     sourceTemplate: mcp/delegator/prompts/codex_code.txt
-    targetPath: mcp/delegator/prompts/codex_code.txt
+    targetPath: ukit/mcp/delegator/prompts/codex_code.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1082,7 +1082,7 @@ items:
   - id: mcp-prompts-draft-sql
     type: config
     sourceTemplate: mcp/delegator/prompts/draft_sql.txt
-    targetPath: mcp/delegator/prompts/draft_sql.txt
+    targetPath: ukit/mcp/delegator/prompts/draft_sql.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1093,7 +1093,7 @@ items:
   - id: mcp-prompts-write-doc
     type: config
     sourceTemplate: mcp/delegator/prompts/write_doc.txt
-    targetPath: mcp/delegator/prompts/write_doc.txt
+    targetPath: ukit/mcp/delegator/prompts/write_doc.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1104,7 +1104,7 @@ items:
   - id: mcp-prompts-review-code
     type: config
     sourceTemplate: mcp/delegator/prompts/review_code.txt
-    targetPath: mcp/delegator/prompts/review_code.txt
+    targetPath: ukit/mcp/delegator/prompts/review_code.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1115,7 +1115,7 @@ items:
   - id: mcp-prompts-brainstorm
     type: config
     sourceTemplate: mcp/delegator/prompts/brainstorm.txt
-    targetPath: mcp/delegator/prompts/brainstorm.txt
+    targetPath: ukit/mcp/delegator/prompts/brainstorm.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1126,7 +1126,7 @@ items:
   - id: mcp-conventions-sql
     type: config
     sourceTemplate: mcp/delegator/conventions/sql.txt
-    targetPath: mcp/delegator/conventions/sql.txt
+    targetPath: ukit/mcp/delegator/conventions/sql.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1137,7 +1137,7 @@ items:
   - id: mcp-conventions-typescript
     type: config
     sourceTemplate: mcp/delegator/conventions/typescript.txt
-    targetPath: mcp/delegator/conventions/typescript.txt
+    targetPath: ukit/mcp/delegator/conventions/typescript.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1148,7 +1148,7 @@ items:
   - id: mcp-conventions-backend
     type: config
     sourceTemplate: mcp/delegator/conventions/backend.txt
-    targetPath: mcp/delegator/conventions/backend.txt
+    targetPath: ukit/mcp/delegator/conventions/backend.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1159,7 +1159,7 @@ items:
   - id: mcp-conventions-frontend
     type: config
     sourceTemplate: mcp/delegator/conventions/frontend.txt
-    targetPath: mcp/delegator/conventions/frontend.txt
+    targetPath: ukit/mcp/delegator/conventions/frontend.txt
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1170,7 +1170,7 @@ items:
   - id: mcp-conventions-readme
     type: config
     sourceTemplate: mcp/delegator/conventions/README.md
-    targetPath: mcp/delegator/conventions/README.md
+    targetPath: ukit/mcp/delegator/conventions/README.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1181,7 +1181,7 @@ items:
   - id: mcp-tests
     type: config
     sourceTemplate: mcp/delegator/tests/test_mcp_server.py
-    targetPath: mcp/delegator/tests/test_mcp_server.py
+    targetPath: ukit/mcp/delegator/tests/test_mcp_server.py
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

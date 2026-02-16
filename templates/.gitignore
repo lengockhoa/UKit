@@ -46,8 +46,8 @@ Thumbs.db
 .claude/ukit/history/
 
 # MCP Multi-Model Delegation (optional)
-mcp/.venv/
-mcp/delegator/data/
+ukit/mcp/.venv/
+ukit/mcp/delegator/data/
 *.pyc
 __pycache__/
 

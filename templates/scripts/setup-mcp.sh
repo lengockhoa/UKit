@@ -7,8 +7,8 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-VENV_DIR="$PROJECT_DIR/mcp/.venv"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+VENV_DIR="$PROJECT_DIR/ukit/mcp/.venv"
 
 echo "================================"
 echo "  UKit MCP Delegator Setup"
@@ -43,7 +43,7 @@ else
 fi
 
 "$VENV_DIR/bin/pip" install -q --upgrade pip
-"$VENV_DIR/bin/pip" install -q -r "$PROJECT_DIR/mcp/delegator/requirements.txt"
+"$VENV_DIR/bin/pip" install -q -r "$PROJECT_DIR/ukit/mcp/delegator/requirements.txt"
 echo -e "   ${GREEN}✓ Dependencies installed${NC}"
 
 # 3. Check .env file
@@ -78,10 +78,10 @@ fi
 echo -e "${YELLOW}[4/5] Testing server configuration...${NC}"
 HEALTH=$("$VENV_DIR/bin/python" -c "
 import sys
-sys.path.insert(0, '$PROJECT_DIR/mcp/delegator')
+sys.path.insert(0, '$PROJECT_DIR/ukit/mcp/delegator')
 try:
     from core.config import load_config
-    config = load_config('$PROJECT_DIR/mcp/delegator/config.yaml', '$PROJECT_DIR/.env')
+    config = load_config('$PROJECT_DIR/ukit/mcp/delegator/config.yaml', '$PROJECT_DIR/.env')
     print('OK')
 except FileNotFoundError as e:
     print(f'MISSING_FILE: {e}')
@@ -115,8 +115,8 @@ else
     echo ""
     echo '   "mcpServers": {'
     echo '     "delegator": {'
-    echo '       "command": "./mcp/.venv/bin/python",'
-    echo '       "args": ["./mcp/delegator/server.py"]'
+    echo '       "command": "./ukit/mcp/.venv/bin/python",'
+    echo '       "args": ["./ukit/mcp/delegator/server.py"]'
     echo '     }'
     echo '   }'
     echo ""
@@ -142,6 +142,6 @@ echo "To verify:"
 echo "  Open Claude Code and check for 'delegator' in available tools"
 echo ""
 echo "To remove MCP:"
-echo "  rm -rf mcp/ .env"
+echo "  rm -rf ukit/mcp/ .env"
 echo "  Remove mcpServers from settings.local.json"
 echo ""

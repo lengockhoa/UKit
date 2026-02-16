@@ -119,9 +119,9 @@ ls -la
 
 # New directories and files:
 # .claude/          - Claude Code configuration
-# mcp/              - Multi-model delegation (optional)
-# scripts/          - Setup scripts
-# docs/             - Documentation
+# ukit/mcp/              - Multi-model delegation (optional)
+# ukit/scripts/          - Setup scripts
+# ukit/docs/             - Documentation
 # .env.example      - Environment template
 # .gitignore        - Git ignore patterns
 # CLAUDE.md         - Claude instructions
@@ -134,7 +134,7 @@ ls -la
 
 ```bash
 # Run automated setup
-./scripts/setup-mcp.sh
+./ukit/scripts/setup-mcp.sh
 
 # Follow the prompts:
 # [1/5] Checking Python... ✓
@@ -167,8 +167,8 @@ Add this section:
 {
   "mcpServers": {
     "delegator": {
-      "command": "./mcp/.venv/bin/python",
-      "args": ["./mcp/delegator/server.py"]
+      "command": "./ukit/mcp/.venv/bin/python",
+      "args": ["./ukit/mcp/delegator/server.py"]
     }
   }
 }
@@ -366,7 +366,7 @@ ukit install
 chmod +x scripts/setup-mcp.sh
 
 # Run again
-./scripts/setup-mcp.sh
+./ukit/scripts/setup-mcp.sh
 ```
 
 ---
@@ -401,7 +401,7 @@ Download from https://www.python.org/downloads/
 **Test manually:**
 ```bash
 # Run MCP server directly
-mcp/.venv/bin/python mcp/delegator/server.py
+ukit/mcp/.venv/bin/python mcp/delegator/server.py
 
 # Should start without errors
 ```
@@ -433,7 +433,7 @@ git init
 ukit install
 
 # Set up MCP
-./scripts/setup-mcp.sh
+./ukit/scripts/setup-mcp.sh
 cp .env.example .env
 # Edit .env with API keys
 
@@ -539,8 +539,8 @@ your-project/
 ## Getting Help
 
 1. **Read the docs** (installed in your project):
-   - `docs/INSTALL.md` - Detailed installation
-   - `docs/UKIT_USAGE_GUIDE.md` - Real-world examples
+   - `ukit/docs/INSTALL.md` - Detailed installation
+   - `ukit/docs/UKIT_USAGE_GUIDE.md` - Real-world examples
 
 2. **Check UKit help**:
    ```bash
@@ -554,7 +554,7 @@ your-project/
 
 4. **Ask Claude Code**:
    ```
-   @docs/INSTALL.md
+   @ukit/docs/INSTALL.md
 
    I'm having trouble with [your issue]
    ```
@@ -566,7 +566,7 @@ your-project/
 After installing UKit:
 
 1. **Explore Skills**: Check `.claude/skills/` for available patterns
-2. **Try Examples**: Follow examples in `docs/UKIT_USAGE_GUIDE.md`
+2. **Try Examples**: Follow examples in `ukit/docs/UKIT_USAGE_GUIDE.md`
 3. **Start Coding**: Use `/ukit` command in Claude Code
 4. **Monitor Savings**: If using MCP, watch token savings in action
 

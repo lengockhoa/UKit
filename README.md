@@ -31,16 +31,16 @@ UKit is in active design/build stage.
 5. UKit creates/updates `.claude/` with backup protection for existing files.
 
 ## Installed Structure
-UKit manages these project-level areas:
+UKit manages these project-level areas (all inside `.claude/`):
 
 - `.claude/commands/` - Custom slash commands
 - `.claude/skills/` - Specialized knowledge and patterns
 - `.claude/agents/` - Task-specific agents
 - `.claude/hooks/` - Pre/post tool execution hooks (if enabled)
-- `.claude/ukit/` - Metadata, version, manifests, backups index
-- `mcp/` - Multi-model delegation server (optional)
-- `scripts/` - Setup and utility scripts
-- `docs/` - Project documentation and guides
+- `.claude/ukit/` - UKit metadata, version, manifests, backups
+- `ukit/mcp/` - Multi-model delegation server (optional)
+- `ukit/scripts/` - Setup and utility scripts
+- `ukit/docs/` - AI documentation (PROJECT.md, MEMORY.md, WORKLOG.md)
 
 ## Installer Behavior
 - Idempotent install (safe to rerun)
@@ -112,7 +112,7 @@ Instead of using Claude for everything, delegate specific tasks to specialized m
 
 ```bash
 # Run automated setup
-./scripts/setup-mcp.sh
+./ukit/scripts/setup-mcp.sh
 
 # Edit .env with API keys
 nano .env
@@ -120,7 +120,7 @@ nano .env
 # Add mcpServers to .claude/settings.local.json (manual step)
 ```
 
-See `templates/docs/INSTALL.md` for detailed setup instructions.
+See `ukit/docs/INSTALL.md` for detailed setup instructions.
 
 ### Usage
 
@@ -136,32 +136,32 @@ Examples:
 - `review_code()` - First-pass code review
 - `brainstorm()` - Explore approaches before implementation
 
-See `templates/docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
+See `ukit/docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
 
 ### Files Included
 
 **Server**:
-- `mcp/delegator/server.py` - FastMCP entry point
-- `mcp/delegator/config.yaml` - Model routing configuration
-- `mcp/delegator/core/` - Configuration, routing, validation
-- `mcp/delegator/tools/` - 11 MCP tools
-- `mcp/delegator/prompts/` - Editable prompt templates
-- `mcp/delegator/conventions/` - Auto-injected project conventions
+- `ukit/mcp/delegator/server.py` - FastMCP entry point
+- `ukit/mcp/delegator/config.yaml` - Model routing configuration
+- `ukit/mcp/delegator/core/` - Configuration, routing, validation
+- `ukit/mcp/delegator/tools/` - 11 MCP tools
+- `ukit/mcp/delegator/prompts/` - Editable prompt templates
+- `ukit/mcp/delegator/conventions/` - Auto-injected project conventions
 
 **Setup**:
-- `scripts/setup-mcp.sh` - Automated setup script
+- `ukit/scripts/setup-mcp.sh` - Automated setup script
 - `.env.example` - Environment template
-- `mcp/delegator/tests/` - Validation tests
+- `ukit/mcp/delegator/tests/` - Validation tests
 
 **Documentation**:
 - `.claude/skills/mcp-delegation/SKILL.md` - Tool reference
-- `docs/UKIT_USAGE_GUIDE.md` - Real-world examples
-- `docs/INSTALL.md` - Installation and setup guide
+- `ukit/docs/UKIT_USAGE_GUIDE.md` - Real-world examples
+- `ukit/docs/INSTALL.md` - Installation and setup guide
 
 ### Removing MCP
 
 ```bash
-rm -rf mcp/ .env
+rm -rf ukit/mcp/ .env
 # Remove mcpServers from .claude/settings.local.json
 ```
 
