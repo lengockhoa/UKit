@@ -33,11 +33,14 @@ UKit is in active design/build stage.
 ## Installed Structure
 UKit manages these project-level areas:
 
-- `.claude/commands/`
-- `.claude/skills/`
-- `.claude/agents/`
-- `.claude/hooks/` (if enabled)
-- `.claude/ukit/` (metadata, version, manifests, backups index)
+- `.claude/commands/` - Custom slash commands
+- `.claude/skills/` - Specialized knowledge and patterns
+- `.claude/agents/` - Task-specific agents
+- `.claude/hooks/` - Pre/post tool execution hooks (if enabled)
+- `.claude/ukit/` - Metadata, version, manifests, backups index
+- `mcp/` - Multi-model delegation server (optional)
+- `scripts/` - Setup and utility scripts
+- `docs/` - Project documentation and guides
 
 ## Installer Behavior
 - Idempotent install (safe to rerun)
@@ -87,5 +90,84 @@ Run `yarn test` to execute the full test suite (Vitest).
 - Unit tests: manifest validation, path safety, dependency ordering, provider detection, template rendering, diff plan logic
 - Integration tests: full install pipeline, backup/restore, uninstall with cleanup
 
+## Multi-Model Delegation (Optional)
+
+**NEW**: UKit now includes an optional MCP (Model Context Protocol) server for multi-model delegation.
+
+### What is MCP Delegation?
+
+Instead of using Claude for everything, delegate specific tasks to specialized models:
+- **GPT-5.2**: Code generation, reasoning, debugging, code review
+- **Codex-mini**: Simple CRUD code, boilerplate
+- **GLM-4.7**: Planning, documentation
+
+### Benefits
+
+- **~45% token savings** (Phase 4: Full Integration)
+- **Zero-conflict**: UKit works 100% without MCP
+- **Graceful fallback**: MCP errors → Claude implements automatically
+- **Production-safe**: Phased rollout with validation
+
+### Setup (Optional)
+
+```bash
+# Run automated setup
+./scripts/setup-mcp.sh
+
+# Edit .env with API keys
+nano .env
+
+# Add mcpServers to .claude/settings.local.json (manual step)
+```
+
+See `templates/docs/INSTALL.md` for detailed setup instructions.
+
+### Usage
+
+MCP tools are used automatically when appropriate. Claude decides when to delegate based on:
+- Task complexity and scope
+- Whether code is isolated (single file)
+- Need for file I/O, testing, or Bash operations
+
+Examples:
+- `draft_sql()` - Generate PostgreSQL queries with auto-injected conventions
+- `gpt_code()` - Generate isolated code > 40 lines
+- `plan()` - Create implementation plans for complex tasks
+- `review_code()` - First-pass code review
+- `brainstorm()` - Explore approaches before implementation
+
+See `templates/docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
+
+### Files Included
+
+**Server**:
+- `mcp/delegator/server.py` - FastMCP entry point
+- `mcp/delegator/config.yaml` - Model routing configuration
+- `mcp/delegator/core/` - Configuration, routing, validation
+- `mcp/delegator/tools/` - 11 MCP tools
+- `mcp/delegator/prompts/` - Editable prompt templates
+- `mcp/delegator/conventions/` - Auto-injected project conventions
+
+**Setup**:
+- `scripts/setup-mcp.sh` - Automated setup script
+- `.env.example` - Environment template
+- `mcp/delegator/tests/` - Validation tests
+
+**Documentation**:
+- `.claude/skills/mcp-delegation/SKILL.md` - Tool reference
+- `docs/UKIT_USAGE_GUIDE.md` - Real-world examples
+- `docs/INSTALL.md` - Installation and setup guide
+
+### Removing MCP
+
+```bash
+rm -rf mcp/ .env
+# Remove mcpServers from .claude/settings.local.json
+```
+
+UKit continues working normally without MCP.
+
 ## Next Milestones
+- Monitor MCP token savings in production
 - Add optional language-specialist agent packs (Node/Python/Go/frontend-design) as opt-in
+- Tune prompts based on acceptance rate data

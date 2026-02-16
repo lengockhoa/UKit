@@ -1,0 +1,11 @@
+# UKit MCP Delegator Dependencies
+# Pinned versions for stability
+
+# FastMCP - MCP server framework
+fastmcp==0.2.0
+
+# OpenAI SDK - for all OpenAI-compatible models
+openai==1.12.0
+
+# Configuration and utilities
+pyyaml==6.0.1
