@@ -252,7 +252,7 @@ ukit install
 
 ```bash
 # Backups are stored here:
-ls .claude/ukit/backups/
+ls ukit/.ukit/backups/
 
 # Each backup has a timestamp
 # Example: 20260216_143000/

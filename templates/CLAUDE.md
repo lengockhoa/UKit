@@ -7,9 +7,9 @@
 
 ## Rules
 - **Trivial tasks (change color, label, text, typo) → act directly. No doc reads, no agents.**
-- For non-trivial work, read `ukit/docs/PROJECT.md` and `ukit/docs/MEMORY.md` first.
+- For non-trivial work, read `docs/PROJECT.md` and `docs/MEMORY.md` first.
 - Reuse existing code. Keep changes scoped. Use `{{runtime.packageManager}}`.
-- Log significant work in `ukit/docs/WORKLOG.md`.
+- Log significant work in `docs/WORKLOG.md`.
 
 ## External Model Delegation (Optional)
 

@@ -47,8 +47,8 @@ def call_llm(
 
     except openai.APITimeoutError as e:
         raise TimeoutError(f"Request timed out after {timeout}s") from e
-    except openai.RateLimitError as e:
-        raise openai.RateLimitError("Rate limit exceeded") from e
+    except openai.RateLimitError:
+        raise
 
 
 def load_prompt_template(prompts_dir: Path, name: str) -> str:

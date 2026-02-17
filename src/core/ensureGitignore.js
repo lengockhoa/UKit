@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const UKIT_ENTRIES = [
-  '.claude/ukit/backups/',
-  '.claude/ukit/history/',
+  'ukit/.ukit/backups/',
+  'ukit/.ukit/history/',
 ];
 
 const MARKER_START = '# UKit generated (do not edit)';

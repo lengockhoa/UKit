@@ -37,10 +37,10 @@ UKit manages these project-level areas (all inside `.claude/`):
 - `.claude/skills/` - Specialized knowledge and patterns
 - `.claude/agents/` - Task-specific agents
 - `.claude/hooks/` - Pre/post tool execution hooks (if enabled)
-- `.claude/ukit/` - UKit metadata, version, manifests, backups
+- `ukit/.ukit/` - UKit metadata, version, manifests, backups
 - `ukit/mcp/` - Multi-model delegation server (optional)
 - `ukit/scripts/` - Setup and utility scripts
-- `ukit/docs/` - AI documentation (PROJECT.md, MEMORY.md, WORKLOG.md)
+- `docs/` - AI documentation (PROJECT.md, MEMORY.md, WORKLOG.md)
 
 ## Installer Behavior
 - Idempotent install (safe to rerun)
@@ -120,7 +120,7 @@ nano ukit/.env
 # Add mcpServers to .claude/settings.local.json (manual step)
 ```
 
-See `ukit/docs/INSTALL.md` for detailed setup instructions.
+See `docs/INSTALL.md` for detailed setup instructions.
 
 ### Usage
 
@@ -136,7 +136,7 @@ Examples:
 - `review_code()` - First-pass code review
 - `brainstorm()` - Explore approaches before implementation
 
-See `ukit/docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
+See `docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
 
 ### Files Included
 
@@ -155,8 +155,8 @@ See `ukit/docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
 
 **Documentation**:
 - `.claude/skills/mcp-delegation/SKILL.md` - Tool reference
-- `ukit/docs/UKIT_USAGE_GUIDE.md` - Real-world examples
-- `ukit/docs/INSTALL.md` - Installation and setup guide
+- `docs/UKIT_USAGE_GUIDE.md` - Real-world examples
+- `docs/INSTALL.md` - Installation and setup guide
 
 ### Removing MCP
 

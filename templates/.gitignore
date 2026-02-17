@@ -43,8 +43,8 @@ Thumbs.db
 .claude/settings.local.json
 
 # UKit generated files
-.claude/ukit/backups/
-.claude/ukit/history/
+ukit/.ukit/backups/
+ukit/.ukit/history/
 
 # MCP Multi-Model Delegation (optional)
 ukit/mcp/.venv/

@@ -269,7 +269,7 @@ git pull origin main
 ukit install
 
 # Review changes before accepting
-# UKit creates backups in .claude/ukit/backups/
+# UKit creates backups in ukit/.ukit/backups/
 ```
 
 ### Update MCP (if using)
@@ -345,8 +345,8 @@ rm -rf <your-project-name>
 # Remove dependencies and caches
 rm -rf node_modules
 rm -rf mcp/.venv
-rm -rf .claude/ukit/backups
-rm -rf .claude/ukit/history
+rm -rf ukit/.ukit/backups
+rm -rf ukit/.ukit/history
 
 # Remove environment files
 rm .env

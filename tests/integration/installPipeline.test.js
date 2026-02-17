@@ -25,10 +25,10 @@ function pathConfig() {
     projectRoot: tmpDir,
     templatesRoot: path.join(PACKAGE_ROOT, 'templates'),
     manifestPath: path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'),
-    ukitRoot: path.join(tmpDir, '.claude', 'ukit'),
-    backupsRoot: path.join(tmpDir, '.claude', 'ukit', 'backups'),
-    installMetaPath: path.join(tmpDir, '.claude', 'ukit', 'install.json'),
-    historyRoot: path.join(tmpDir, '.claude', 'ukit', 'history'),
+    ukitRoot: path.join(tmpDir, 'ukit', '.ukit'),
+    backupsRoot: path.join(tmpDir, 'ukit', '.ukit', 'backups'),
+    installMetaPath: path.join(tmpDir, 'ukit', '.ukit', 'install.json'),
+    historyRoot: path.join(tmpDir, 'ukit', '.ukit', 'history'),
   };
 }
 

@@ -1,0 +1,16 @@
+{
+  "backupId": "2026-02-16T09-18-32.299Z",
+  "createdAt": "2026-02-16T09:18:32.300Z",
+  "files": [
+    {
+      "sourcePath": "/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/settings.local.json",
+      "backupPath": "/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/ukit/backups/2026-02-16T09-18-32.299Z/.claude/settings.local.json",
+      "relativePath": ".claude/settings.local.json"
+    },
+    {
+      "sourcePath": "/Users/lenk/DATA/WORKING/AI PROJECT/UKit/ukit/scripts/setup-mcp.sh",
+      "backupPath": "/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/ukit/backups/2026-02-16T09-18-32.299Z/ukit/scripts/setup-mcp.sh",
+      "relativePath": "ukit/scripts/setup-mcp.sh"
+    }
+  ]
+}

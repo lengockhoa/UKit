@@ -7,7 +7,7 @@ items:
   - id: docs-project
     type: config
     sourceTemplate: docs/PROJECT.md
-    targetPath: ukit/docs/PROJECT.md
+    targetPath: docs/PROJECT.md
     requires: []
     mergeStrategy: prepend
     variables:
@@ -19,7 +19,7 @@ items:
   - id: docs-memory
     type: config
     sourceTemplate: docs/MEMORY.md
-    targetPath: ukit/docs/MEMORY.md
+    targetPath: docs/MEMORY.md
     requires: []
     mergeStrategy: prepend
     variables: []
@@ -72,7 +72,7 @@ items:
   - id: docs-worklog
     type: config
     sourceTemplate: docs/WORKLOG.md
-    targetPath: ukit/docs/WORKLOG.md
+    targetPath: docs/WORKLOG.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -319,7 +319,7 @@ items:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
       - core
 
@@ -463,7 +463,7 @@ items:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
       - core
 
@@ -475,7 +475,7 @@ items:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
       - core
 
@@ -719,7 +719,7 @@ items:
   - id: docs-install
     type: config
     sourceTemplate: docs/INSTALL.md
-    targetPath: ukit/docs/INSTALL.md
+    targetPath: docs/INSTALL.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -730,7 +730,7 @@ items:
   - id: docs-usage-guide
     type: config
     sourceTemplate: docs/UKIT_USAGE_GUIDE.md
-    targetPath: ukit/docs/UKIT_USAGE_GUIDE.md
+    targetPath: docs/UKIT_USAGE_GUIDE.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -741,7 +741,7 @@ items:
   - id: docs-mcp-summary
     type: config
     sourceTemplate: docs/MCP_IMPLEMENTATION_SUMMARY.md
-    targetPath: ukit/docs/MCP_IMPLEMENTATION_SUMMARY.md
+    targetPath: docs/MCP_IMPLEMENTATION_SUMMARY.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

@@ -2,6 +2,7 @@
   "name": "@ukit/cli",
   "version": "0.2.0",
   "description": "UKit CLI for installing and managing .claude platform assets",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "ukit": "./bin/ukit"

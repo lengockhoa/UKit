@@ -1,0 +1,52 @@
+BACKEND API CONVENTIONS:
+
+REST API DESIGN:
+- Resource-oriented URLs (nouns, not verbs)
+- Use HTTP verbs correctly: GET, POST, PUT, DELETE
+- Plural resource names (/users, not /user)
+- Max 1 level of nesting (/users/{id}/orders, not deeper)
+
+HTTP STATUS CODES:
+- 200 OK: Successful GET, PUT
+- 201 Created: Successful POST
+- 204 No Content: Successful DELETE
+- 400 Bad Request: Invalid input
+- 401 Unauthorized: Not authenticated
+- 403 Forbidden: Authenticated but not authorized
+- 404 Not Found: Resource doesn't exist
+- 422 Unprocessable Entity: Validation failed
+- 500 Internal Server Error: Server errors
+
+INPUT VALIDATION:
+- Validate ALL inputs at API boundary
+- Return specific validation errors (which field, why invalid)
+- Sanitize inputs to prevent injection
+- Type checking + business logic validation
+
+AUTHENTICATION/AUTHORIZATION:
+- Authentication: Middleware/guard at route level
+- Authorization: Check permissions before operations
+- Never trust client-sent user IDs (get from auth token)
+- Validate API keys/tokens on every request
+
+RESPONSE FORMAT:
+- Consistent JSON structure
+- Include metadata (pagination, totals) when listing
+- Error responses: { error: { code, message, details? } }
+
+PAGINATION:
+- Paginate all list endpoints
+- Support: page, limit, offset parameters
+- Return: items, total, page, has_more
+
+PERFORMANCE:
+- N+1 query prevention (eager loading)
+- Database connection pooling
+- Cache frequently accessed data
+- Rate limiting on public endpoints
+
+STRUCTURE:
+- Controllers: Handle HTTP concerns only
+- Services: Business logic layer
+- Repositories: Data access layer
+- No business logic in route handlers

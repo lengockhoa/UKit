@@ -34,7 +34,18 @@
       "WebFetch(domain:github.com)",
       "WebFetch(domain:gist.githubusercontent.com)",
       "Bash(./run.sh:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(\"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/ukit/mcp/.venv/bin/python\":*)",
+      "Bash(.venv/bin/python -m pytest:*)",
+      "Bash(node:*)"
     ]
+  },
+  "mcpServers": {
+    "delegator": {
+      "command": "./ukit/mcp/.venv/bin/python",
+      "args": [
+        "./ukit/mcp/delegator/server.py"
+      ]
+    }
   }
 }
