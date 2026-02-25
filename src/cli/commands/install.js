@@ -37,17 +37,12 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion }) {
     console.log('[UKit] Backup not needed (no updated files).');
   }
 
-  // Run MCP setup script if it exists
-  const mcpSetupScript = path.join(packageRoot, 'ukit/scripts/setup-mcp.sh');
+  // Run MCP setup script if it exists in the project
+  const mcpSetupScript = path.join(projectRoot, 'ukit', 'scripts', 'setup-mcp.sh');
   if (existsSync(mcpSetupScript)) {
+    await chmod(mcpSetupScript, 0o755);
     console.log('[UKit] Running MCP setup...');
     await runMcpSetup(mcpSetupScript, projectRoot);
-  }
-
-  // Ensure MCP setup script is executable in project (not just templates)
-  const projectMcpSetupScript = path.join(projectRoot, 'ukit/scripts/setup-mcp.sh');
-  if (existsSync(projectMcpSetupScript)) {
-    await chmod(projectMcpSetupScript, 0o755);
   }
 }
 

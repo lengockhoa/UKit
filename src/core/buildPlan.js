@@ -57,14 +57,15 @@ export async function buildInstallPlan({ manifest, stackContext, templatesRoot, 
     }
   }
 
+  // Prepare items: resolve paths and collect template reads to parallelize
+  const fileItems = [];
+
   for (const item of selectedItems) {
     const targetPath = safeResolve(projectRoot, item.targetPath);
     explicitTargetPaths.add(targetPath);
 
     if (item.type === 'link') {
-      // For link items, sourceTemplate is the link target relative to projectRoot
       const linkTarget = safeResolve(projectRoot, item.sourceTemplate);
-
       planEntries.push({
         id: item.id,
         type: 'link',
@@ -77,20 +78,28 @@ export async function buildInstallPlan({ manifest, stackContext, templatesRoot, 
     } else {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
       manifestSourcePaths.add(sourcePath);
-
-      const templateRaw = await readTemplateFile(sourcePath);
-      const renderedContent = renderTemplateString(templateRaw, variables);
-
-      planEntries.push({
-        id: item.id,
-        type: item.type,
-        sourcePath,
-        targetPath,
-        mergeStrategy: item.mergeStrategy,
-        renderedContent,
-        requires: item.requires ?? [],
-      });
+      fileItems.push({ item, sourcePath, targetPath });
     }
+  }
+
+  // Read all template files in parallel
+  const templateContents = await Promise.all(
+    fileItems.map(({ sourcePath }) => readTemplateFile(sourcePath)),
+  );
+
+  for (let i = 0; i < fileItems.length; i++) {
+    const { item, sourcePath, targetPath } = fileItems[i];
+    const renderedContent = renderTemplateString(templateContents[i], variables);
+
+    planEntries.push({
+      id: item.id,
+      type: item.type,
+      sourcePath,
+      targetPath,
+      mergeStrategy: item.mergeStrategy,
+      renderedContent,
+      requires: item.requires ?? [],
+    });
   }
 
   // Auto-discover files in templates/ not covered by manifest

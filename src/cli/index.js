@@ -40,17 +40,23 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'version' || command === '--version' || command === '-v') {
+    console.log(`ukit ${packageVersion}`);
+    return;
+  }
+
   if (command === 'help' || command === '--help' || command === '-h') {
     console.log('UKit CLI');
-    console.log('Usage: install_ukit [command] [args]');
+    console.log('Usage: ukit [command] [args]');
     console.log('Commands:');
     console.log('  install (default)  Install/update UKit assets');
     console.log('  diff               Preview install actions without writing');
     console.log('  doctor             Validate manifest, stack, and UKit state');
     console.log('  restore [backupId] Restore latest or specified backup snapshot');
     console.log('  uninstall          Remove UKit-managed assets');
+    console.log('  version            Show UKit version');
     return;
   }
 
-  throw new Error(`Unknown command: ${command}. Run install_ukit help for usage.`);
+  throw new Error(`Unknown command: ${command}. Run ukit help for usage.`);
 }

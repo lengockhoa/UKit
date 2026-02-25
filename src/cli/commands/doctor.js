@@ -1,18 +1,9 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathExists } from '../../core/fileOps.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';
-
-async function pathExists(targetPath) {
-  try {
-    await fs.access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function runDoctor({ packageRoot, projectRoot }) {
   const pathConfig = buildPathConfig({ packageRoot, projectRoot });

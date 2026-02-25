@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 import { restoreLatestBackup } from '../../src/core/restore.js';
 import { uninstallUkit } from '../../src/core/uninstall.js';
+import { fileExists } from '../helpers.js';
 
 const PACKAGE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -32,15 +33,6 @@ function pathConfig() {
     installMetaPath: path.join(tmpDir, 'ukit', '.ukit', 'install.json'),
     historyRoot: path.join(tmpDir, 'ukit', '.ukit', 'history'),
   };
-}
-
-async function fileExists(filePath) {
-  try {
-    await fs.access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 describe('restore integration', () => {

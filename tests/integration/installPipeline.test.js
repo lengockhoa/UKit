@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
+import { fileExists } from '../helpers.js';
 
 const PACKAGE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -473,12 +474,3 @@ describe('install pipeline integration', () => {
     expect(backedUpPaths).not.toContain(path.join('.kilocode', 'skills'));
   });
 });
-
-async function fileExists(filePath) {
-  try {
-    await fs.access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}

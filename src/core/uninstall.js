@@ -1,15 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { removeLinkOrDir } from './fileOps.js';
-
-async function pathExists(targetPath) {
-  try {
-    await fs.access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { pathExists, removeLinkOrDir } from './fileOps.js';
 
 async function isDirEmpty(dirPath) {
   try {
@@ -47,6 +38,9 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, 'docs', 'PROJECT.md'),
     path.join(projectRoot, 'docs', 'MEMORY.md'),
     path.join(projectRoot, 'docs', 'WORKLOG.md'),
+    path.join(projectRoot, 'docs', 'INSTALL.md'),
+    path.join(projectRoot, 'docs', 'UKIT_USAGE_GUIDE.md'),
+    path.join(projectRoot, 'docs', 'MCP_IMPLEMENTATION_SUMMARY.md'),
     path.join(projectRoot, '.claude', 'commands', 'ukit.md'),
     path.join(projectRoot, '.claude', 'commands', 'ukit:fix.md'),
     path.join(projectRoot, '.claude', 'commands', 'ukit:build.md'),

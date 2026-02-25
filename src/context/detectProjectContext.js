@@ -1,23 +1,5 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
-
-async function pathExists(targetPath) {
-  try {
-    await fs.access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function readJsonIfExists(filePath) {
-  if (!(await pathExists(filePath))) {
-    return null;
-  }
-
-  const raw = await fs.readFile(filePath, 'utf8');
-  return JSON.parse(raw);
-}
+import { pathExists, readJsonIfExists } from '../core/fileOps.js';
 
 async function inferPackageManager(projectRoot, packageJson) {
   if (packageJson?.packageManager?.startsWith('yarn@')) {

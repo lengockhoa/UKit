@@ -1,15 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { ensureDir, copyFileSafe } from './fileOps.js';
-
-async function pathExists(targetPath) {
-  try {
-    await fs.access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { pathExists, ensureDir, copyFileSafe } from './fileOps.js';
 
 async function listDirectories(dirPath) {
   if (!(await pathExists(dirPath))) {

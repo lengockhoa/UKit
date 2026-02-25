@@ -1,27 +1,9 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathExists, readJsonIfExists } from '../core/fileOps.js';
 
 const FRONTEND_DEPENDENCIES = ['react', 'vue', 'nuxt', 'next', 'svelte', '@angular/core', 'vite'];
 const BACKEND_API_DEPENDENCIES = ['express', 'fastify', '@nestjs/core', 'koa', 'hapi', 'hono'];
 const POSTGRES_DEPENDENCIES = ['pg', 'postgres', 'prisma', 'typeorm', 'sequelize', 'drizzle-orm', 'knex'];
-
-async function pathExists(targetPath) {
-  try {
-    await fs.access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function readJsonIfExists(filePath) {
-  if (!(await pathExists(filePath))) {
-    return null;
-  }
-
-  const raw = await fs.readFile(filePath, 'utf8');
-  return JSON.parse(raw);
-}
 
 function collectDependencySet(packageJson) {
   const dependencies = packageJson?.dependencies ?? {};

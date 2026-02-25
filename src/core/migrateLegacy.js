@@ -1,15 +1,5 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
-
-async function removeIfExists(targetPath) {
-  try {
-    await fs.access(targetPath);
-    await fs.rm(targetPath, { force: true });
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { removeLinkOrDir } from './fileOps.js';
 
 /**
  * Remove old flat-file skill paths that were replaced by folder/SKILL.md format.
@@ -27,7 +17,7 @@ export async function cleanupLegacyPaths(projectRoot) {
 
   let cleaned = 0;
   for (const legacyPath of legacySkillFiles) {
-    if (await removeIfExists(legacyPath)) {
+    if (await removeLinkOrDir(legacyPath)) {
       cleaned += 1;
     }
   }

@@ -20,25 +20,34 @@ export async function ensureGitignore(projectRoot) {
     // no .gitignore yet
   }
 
-  // Already has UKit block
+  const newBlock = [
+    MARKER_START,
+    ...UKIT_ENTRIES,
+    MARKER_END,
+  ].join('\n');
+
   if (content.includes(MARKER_START)) {
-    return false;
+    // Replace existing UKit block with current entries
+    const blockPattern = new RegExp(
+      `${MARKER_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${MARKER_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+    );
+    const existingBlock = content.match(blockPattern)?.[0];
+    if (existingBlock === newBlock) {
+      return false; // already up to date
+    }
+    const updated = content.replace(blockPattern, newBlock);
+    await fs.writeFile(gitignorePath, updated, 'utf8');
+    return true;
   }
 
-  // Check which entries are missing
+  // No marker block — check if entries are already present (e.g., from template)
   const missing = UKIT_ENTRIES.filter((e) => !content.includes(e));
   if (missing.length === 0) {
     return false;
   }
 
-  const block = [
-    '',
-    MARKER_START,
-    ...missing,
-    MARKER_END,
-    '',
-  ].join('\n');
-
+  // Append marker block with missing entries
+  const block = ['', newBlock, ''].join('\n');
   await fs.writeFile(gitignorePath, content.trimEnd() + '\n' + block, 'utf8');
   return true;
 }

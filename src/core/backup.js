@@ -17,20 +17,15 @@ export async function backupDiffResults({ diffResults, backupsRoot, projectRoot 
   const backupDir = path.join(backupsRoot, backupId);
   await ensureDir(backupDir);
 
-  const files = [];
-
-  for (const entry of changed) {
-    const relativePath = path.relative(projectRoot, entry.targetPath);
-
-    const backupPath = path.join(backupDir, relativePath);
-    await copyFileSafe(entry.targetPath, backupPath);
-
-    files.push({
-      sourcePath: entry.targetPath,
-      backupPath,
-      relativePath,
-    });
-  }
+  // Copy all backup files in parallel
+  const files = await Promise.all(
+    changed.map(async (entry) => {
+      const relativePath = path.relative(projectRoot, entry.targetPath);
+      const backupPath = path.join(backupDir, relativePath);
+      await copyFileSafe(entry.targetPath, backupPath);
+      return { sourcePath: entry.targetPath, backupPath, relativePath };
+    }),
+  );
 
   await writeJson(path.join(backupDir, 'backup-index.json'), {
     backupId,
