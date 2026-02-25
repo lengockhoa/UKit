@@ -34,8 +34,7 @@
       "WebFetch(domain:github.com)",
       "WebFetch(domain:gist.githubusercontent.com)",
       "Bash(./run.sh:*)",
-      "Bash(ls:*)",
-      "Bash(node -e:*)"
+      "Bash(ls:*)"
     ]
   },
   "mcpServers": {

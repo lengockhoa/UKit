@@ -106,18 +106,27 @@ export async function buildInstallPlan({ manifest, stackContext, templatesRoot, 
   if (manifest.autoDiscoverTemplates === true) {
     const allTemplateFiles = await walkDirectory(templatesRoot);
 
+    // Filter eligible files first
+    const autoFiles = [];
     for (const filePath of allTemplateFiles) {
       if (manifestSourcePaths.has(filePath)) continue;
-
-      // Skip files that fall under directories of excluded manifest items
       if (excludedSourceDirs.some((dir) => filePath.startsWith(dir))) continue;
 
       const relativePath = path.relative(templatesRoot, filePath);
       const targetPath = safeResolve(projectRoot, relativePath);
       if (explicitTargetPaths.has(targetPath)) continue;
 
-      const templateRaw = await readTemplateFile(filePath);
-      const renderedContent = renderTemplateString(templateRaw, variables);
+      autoFiles.push({ filePath, relativePath, targetPath });
+    }
+
+    // Read all auto-discovered templates in parallel
+    const autoContents = await Promise.all(
+      autoFiles.map(({ filePath }) => readTemplateFile(filePath)),
+    );
+
+    for (let i = 0; i < autoFiles.length; i++) {
+      const { filePath, relativePath, targetPath } = autoFiles[i];
+      const renderedContent = renderTemplateString(autoContents[i], variables);
 
       planEntries.push({
         id: `auto:${relativePath}`,

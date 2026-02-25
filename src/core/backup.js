@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { ensureDir, copyFileSafe, writeJson } from './fileOps.js';
+import { ensureDir, copyFileSafe, writeJson, toSafeISOFilename } from './fileOps.js';
 
 export async function backupDiffResults({ diffResults, backupsRoot, projectRoot }) {
   // Skip link entries — symlinks/directories can't be backed up with copyFile
@@ -13,7 +13,7 @@ export async function backupDiffResults({ diffResults, backupsRoot, projectRoot 
     };
   }
 
-  const backupId = new Date().toISOString().replaceAll(':', '-');
+  const backupId = toSafeISOFilename();
   const backupDir = path.join(backupsRoot, backupId);
   await ensureDir(backupDir);
 

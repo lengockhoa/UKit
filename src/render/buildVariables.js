@@ -16,7 +16,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
       postgres: stackContext.flags.postgres,
     },
     providers: {
-      unic: providerContext.providers.unic.supported,
+      unic: providerContext.providers?.unic?.supported ?? false,
     },
     ukit: {
       version: packageVersion,

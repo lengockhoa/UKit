@@ -1,4 +1,4 @@
-export async function detectProviders() {
+export async function detectProviders(_projectRoot) {
   const providers = {
     unic: {
       supported: true,

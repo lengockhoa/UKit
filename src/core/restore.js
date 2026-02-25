@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pathExists, ensureDir, copyFileSafe } from './fileOps.js';
+import { pathExists, readJsonIfExists, ensureDir, copyFileSafe } from './fileOps.js';
 
 async function listDirectories(dirPath) {
   if (!(await pathExists(dirPath))) {
@@ -35,26 +35,30 @@ export async function restoreLatestBackup({ backupsRoot, projectRoot, requestedB
 
   const backupDir = path.join(backupsRoot, backupId);
   const indexPath = path.join(backupDir, 'backup-index.json');
+  const index = await readJsonIfExists(indexPath);
 
-  if (!(await pathExists(indexPath))) {
+  if (!index) {
     throw new Error(`Backup index not found for backup ${backupId}`);
   }
 
-  const indexRaw = await fs.readFile(indexPath, 'utf8');
-  const index = JSON.parse(indexRaw);
+  const files = index.files ?? [];
+  const resolvedProjectRoot = path.resolve(projectRoot);
 
-  const restoredFiles = [];
-  for (const file of index.files ?? []) {
-    const destination = file.sourcePath;
-
-    if (!path.resolve(destination).startsWith(path.resolve(projectRoot))) {
-      throw new Error(`Restore path escapes project root: ${destination}`);
+  // Validate all paths before restoring
+  for (const file of files) {
+    if (!path.resolve(file.sourcePath).startsWith(resolvedProjectRoot)) {
+      throw new Error(`Restore path escapes project root: ${file.sourcePath}`);
     }
-
-    await ensureDir(path.dirname(destination));
-    await copyFileSafe(file.backupPath, destination);
-    restoredFiles.push(destination);
   }
+
+  // Restore all files in parallel
+  const restoredFiles = await Promise.all(
+    files.map(async (file) => {
+      await ensureDir(path.dirname(file.sourcePath));
+      await copyFileSafe(file.backupPath, file.sourcePath);
+      return file.sourcePath;
+    }),
+  );
 
   return {
     restored: restoredFiles.length,

@@ -1,10 +1,11 @@
 export function summarizeDiff(diffResults) {
-  return {
-    create: diffResults.filter((entry) => entry.action === 'create').length,
-    update: diffResults.filter((entry) => entry.action === 'update').length,
-    unchanged: diffResults.filter((entry) => entry.action === 'unchanged').length,
-    skip: diffResults.filter((entry) => entry.action === 'skip').length,
-  };
+  const summary = { create: 0, update: 0, unchanged: 0, skip: 0 };
+  for (const entry of diffResults) {
+    if (entry.action in summary) {
+      summary[entry.action] += 1;
+    }
+  }
+  return summary;
 }
 
 export function toDiffRows(diffResults) {

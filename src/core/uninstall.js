@@ -95,7 +95,6 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.claude', 'hooks', 'protect-files.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'block-dangerous.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'session-start.md'),
-    path.join(projectRoot, '.claude', 'ukit'),
     // Multi-tool adapters (Codex, Kilo Code, Antigravity)
     path.join(projectRoot, '.agents', 'skills'),
     path.join(projectRoot, '.codex', 'config.toml'),
@@ -108,9 +107,14 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.antigravity', 'README.md'),
   ];
 
+  // Remove all managed paths in parallel
+  const results = await Promise.all(
+    managedPaths.map((managedPath) => removeLinkOrDir(managedPath).then((didRemove) => ({ managedPath, didRemove }))),
+  );
+
+  // Cleanup empty parent directories sequentially (order matters)
   let removed = 0;
-  for (const managedPath of managedPaths) {
-    const didRemove = await removeLinkOrDir(managedPath);
+  for (const { managedPath, didRemove } of results) {
     if (didRemove) {
       removed += 1;
       await cleanupEmptyParents(managedPath, projectRoot);

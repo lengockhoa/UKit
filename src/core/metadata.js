@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { ensureDir, writeJson } from './fileOps.js';
+import { ensureDir, writeJson, toSafeISOFilename } from './fileOps.js';
 
 export async function writeInstallMetadata({
   installMetaPath,
@@ -34,5 +34,5 @@ export async function writeInstallMetadata({
   await ensureDir(historyRoot);
 
   await writeJson(installMetaPath, metadata);
-  await writeJson(path.join(historyRoot, `${installedAt.replaceAll(':', '-')}.json`), metadata);
+  await writeJson(path.join(historyRoot, `${toSafeISOFilename(new Date(installedAt))}.json`), metadata);
 }

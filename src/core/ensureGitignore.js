@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { escapeRegExp } from './fileOps.js';
 
 const UKIT_ENTRIES = [
   'ukit/.ukit/backups/',
@@ -29,7 +30,7 @@ export async function ensureGitignore(projectRoot) {
   if (content.includes(MARKER_START)) {
     // Replace existing UKit block with current entries
     const blockPattern = new RegExp(
-      `${MARKER_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${MARKER_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+      `${escapeRegExp(MARKER_START)}[\\s\\S]*?${escapeRegExp(MARKER_END)}`,
     );
     const existingBlock = content.match(blockPattern)?.[0];
     if (existingBlock === newBlock) {
