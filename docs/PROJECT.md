@@ -8,8 +8,9 @@
 - Log significant implementation actions in `docs/WORKLOG.md`.
 
 ## Delivery Profile
-- Primary workflow: Claude Code
-- Secondary workflow: Codex-compatible agents
+- Primary workflow: Claude Code (canonical `.claude/` configuration)
+- Multi-tool adapters: Codex (`.agents/`), Kilo Code (`.kilocode/`), Antigravity (`.antigravity/`)
+- Skill sharing: all tools read from `.claude/skills/` via directory symlinks
 - Change policy: smallest correct change with clear verification
 
 ## Purpose

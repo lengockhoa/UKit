@@ -2,7 +2,8 @@ import path from 'node:path';
 import { ensureDir, copyFileSafe, writeJson } from './fileOps.js';
 
 export async function backupDiffResults({ diffResults, backupsRoot, projectRoot }) {
-  const changed = diffResults.filter((entry) => entry.action === 'update');
+  // Skip link entries — symlinks/directories can't be backed up with copyFile
+  const changed = diffResults.filter((entry) => entry.action === 'update' && entry.type !== 'link');
 
   if (changed.length === 0) {
     return {

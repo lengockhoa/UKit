@@ -1,24 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { removeLinkOrDir } from './fileOps.js';
 
 async function pathExists(targetPath) {
   try {
     await fs.access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function removeIfExists(targetPath) {
-  try {
-    const stat = await fs.lstat(targetPath);
-    if (stat.isSymbolicLink()) {
-      // Remove symlink without following it (don't delete target contents)
-      await fs.unlink(targetPath);
-    } else {
-      await fs.rm(targetPath, { recursive: true, force: true });
-    }
     return true;
   } catch {
     return false;
@@ -130,7 +116,7 @@ export async function uninstallUkit({ projectRoot }) {
 
   let removed = 0;
   for (const managedPath of managedPaths) {
-    const didRemove = await removeIfExists(managedPath);
+    const didRemove = await removeLinkOrDir(managedPath);
     if (didRemove) {
       removed += 1;
       await cleanupEmptyParents(managedPath, projectRoot);

@@ -441,6 +441,37 @@ describe('install pipeline integration', () => {
     expect(result2.summary.create).toBe(0);
     expect(result2.summary.update).toBe(0);
   });
+
+  it('handles backup correctly when regular directories exist at symlink paths', async () => {
+    const pc = pathConfig();
+
+    // Create regular directories where symlinks should go
+    await fs.mkdir(path.join(tmpDir, '.agents', 'skills'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.agents', 'skills', 'stale.txt'), 'old');
+    await fs.mkdir(path.join(tmpDir, '.kilocode', 'skills'), { recursive: true });
+
+    // Install should NOT crash — link entries should be skipped during backup
+    const result = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    // Link entries were updated (replaced dirs with symlinks)
+    expect(result.summary.update).toBeGreaterThan(0);
+
+    // Symlinks should now be in place
+    const agentsStat = await fs.lstat(path.join(tmpDir, '.agents', 'skills'));
+    expect(agentsStat.isSymbolicLink()).toBe(true);
+
+    const kiloStat = await fs.lstat(path.join(tmpDir, '.kilocode', 'skills'));
+    expect(kiloStat.isSymbolicLink()).toBe(true);
+
+    // Backup should NOT contain link entries (they can't be copied as files)
+    const backedUpPaths = result.backup.files.map((file) => file.relativePath);
+    expect(backedUpPaths).not.toContain(path.join('.agents', 'skills'));
+    expect(backedUpPaths).not.toContain(path.join('.kilocode', 'skills'));
+  });
 });
 
 async function fileExists(filePath) {

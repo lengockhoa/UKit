@@ -1,13 +1,13 @@
 # UKit
 
-UKit is a reusable Claude Code platform for software development projects that installs a full `.claude/` setup into any project.
+UKit is a multi-tool AI workspace platform that installs a complete `.claude/` setup into any project — with automatic adapter configurations for **Claude Code**, **OpenAI Codex**, **Kilo Code**, and **Google Antigravity**.
 
 ## Goal
 Run one command in any software project root:
 
 - `ukit`
 
-UKit then installs and configures a complete project AI workspace (skills, commands, agents, templates, and supporting config) optimized for implementation-focused engineering work.
+UKit then installs and configures a complete project AI workspace (skills, commands, agents, templates, and supporting config) optimized for implementation-focused engineering work. The same skills work across all supported AI coding tools — no duplication needed.
 
 ## Current Status
 UKit is in active design/build stage.
@@ -19,6 +19,7 @@ UKit is in active design/build stage.
 - Behavior profile: **Balanced, execution-first**
 - Primary stack focus: **Frontend + Backend API + PostgreSQL**
 - Stack pack selection: **Auto-detect by project**
+- Multi-tool support: **Claude Code + Codex + Kilo Code + Antigravity**
 - Provider compatibility visibility: **Claude + OpenAI + Gemini**
 - Documentation governance: **Docs-first + worklog discipline**
 
@@ -31,12 +32,25 @@ UKit is in active design/build stage.
 5. UKit creates/updates `.claude/` with backup protection for existing files.
 
 ## Installed Structure
-UKit manages these project-level areas (all inside `.claude/`):
 
+**Core (Claude Code)**:
 - `.claude/commands/` - Custom slash commands
-- `.claude/skills/` - Specialized knowledge and patterns
+- `.claude/skills/` - Specialized knowledge and patterns (canonical source)
 - `.claude/agents/` - Task-specific agents
-- `.claude/hooks/` - Pre/post tool execution hooks (if enabled)
+- `.claude/hooks/` - Pre/post tool execution hooks
+- `CLAUDE.md` - Claude Code project instructions
+- `AGENTS.md` - Cross-tool instructions (Codex, Kilo, Antigravity)
+
+**Multi-tool Adapters** (auto-generated, share skills via symlinks):
+- `.agents/skills/` → symlink to `.claude/skills/` (Codex)
+- `.codex/config.toml` - Codex project settings
+- `.kilocode/skills/` → symlink to `.claude/skills/` (Kilo Code)
+- `.kilocode/rules/` - Kilo Code rules
+- `.kilocode/mcp.json` - Kilo Code MCP config
+- `.antigravity/skills/` → symlink to `.claude/skills/` (Antigravity)
+- `.antigravity/rules/` - Antigravity rules
+
+**Metadata & Support**:
 - `ukit/.ukit/` - UKit metadata, version, manifests, backups
 - `ukit/mcp/` - Multi-model delegation server (optional)
 - `ukit/scripts/` - Setup and utility scripts
@@ -48,7 +62,8 @@ UKit manages these project-level areas (all inside `.claude/`):
 - Manifest dependency ordering with validation for missing/cyclic requirements
 - Template variable rendering (project name, stack, providers)
 - Path safety checks for template and target path traversal
-- Support for merge strategies: `overwrite_with_backup`, `skip`, `append`
+- Support for merge strategies: `overwrite_with_backup`, `skip`, `append`, `prepend`
+- Directory symlinks for cross-tool skill sharing (symlinks on macOS/Linux, junctions on Windows)
 - Post-install validation report
 - Provider readiness reporting in install/diff/doctor output
 
@@ -82,13 +97,16 @@ Also record significant execution steps in:
 - Restore flow (latest + explicit invalid backup id handling)
 - Uninstall correctness with empty-directory cleanup
 - Invalid manifest protections (path safety + dependency validation)
+- Multi-tool adapter creation (symlinks, configs, rules)
+- Symlink resolution and idempotency
+- Backup skip for link entries (symlinks can't be file-copied)
 
 ## Test Suite
 Run `yarn test` to execute the full test suite (Vitest).
 
-- **83 tests** across 7 test files
-- Unit tests: manifest validation, path safety, dependency ordering, provider detection, template rendering, diff plan logic
-- Integration tests: full install pipeline, backup/restore, uninstall with cleanup
+- **102 tests** across 8 test files
+- Unit tests: manifest validation, path safety, dependency ordering, provider detection, template rendering, diff plan logic, directory link operations
+- Integration tests: full install pipeline, multi-tool adapters, backup/restore, uninstall with cleanup
 
 ## Multi-Model Delegation (Optional)
 
@@ -166,6 +184,19 @@ rm -rf ukit/mcp/ ukit/.env
 ```
 
 UKit continues working normally without MCP.
+
+## Multi-Tool Support
+
+UKit generates adapter configurations so the same project works with any supported AI coding tool:
+
+| Tool | Instructions | Skills | Config |
+|------|-------------|--------|--------|
+| Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
+| OpenAI Codex | `AGENTS.md` | `.agents/skills/` (symlink) | `.codex/config.toml` |
+| Kilo Code | `AGENTS.md` | `.kilocode/skills/` (symlink) | `.kilocode/rules/`, `.kilocode/mcp.json` |
+| Antigravity | `AGENTS.md` | `.antigravity/skills/` (symlink) | `.antigravity/rules/`, `.antigravity/README.md` |
+
+All tools share the same SKILL.md format. Skills are authored once in `.claude/skills/` and symlinked into each tool's discovery path.
 
 ## Next Milestones
 - Monitor MCP token savings in production

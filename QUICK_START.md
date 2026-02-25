@@ -118,14 +118,17 @@ ukit install
 ls -la
 
 # New directories and files:
-# .claude/          - Claude Code configuration
-# ukit/mcp/              - Multi-model delegation (optional)
-# ukit/scripts/          - Setup scripts
-# ukit/docs/             - Documentation
-# .env.example      - Environment template
+# .claude/          - Claude Code configuration (canonical)
+# .agents/          - Codex adapter (skills symlink)
+# .kilocode/        - Kilo Code adapter (skills symlink + rules)
+# .antigravity/     - Antigravity adapter (skills symlink + rules)
+# .codex/           - Codex project config
+# ukit/mcp/         - Multi-model delegation (optional)
+# ukit/scripts/     - Setup scripts
+# docs/             - Documentation
 # .gitignore        - Git ignore patterns
-# CLAUDE.md         - Claude instructions
-# AGENT.md          - Agent instructions
+# CLAUDE.md         - Claude Code instructions
+# AGENTS.md         - Cross-tool instructions (Codex, Kilo, Antigravity)
 ```
 
 ### Step 4: Set Up MCP (Optional - For Token Savings)
@@ -287,12 +290,12 @@ ukit uninstall
 # Confirm when prompted
 # UKit will remove:
 # - .claude/
-# - mcp/
-# - scripts/
+# - .agents/, .kilocode/, .antigravity/, .codex/
+# - ukit/mcp/
+# - ukit/scripts/
 # - docs/ (UKit-created files)
-# - .env
 # - CLAUDE.md
-# - AGENT.md
+# - AGENTS.md
 ```
 
 ### Option 2: Remove Only MCP (Keep UKit)
@@ -518,27 +521,32 @@ ukit uninstall
 
 ```
 your-project/
-├── .claude/              # Claude Code config
-│   ├── commands/         # Custom commands
-│   ├── skills/           # Skills and patterns
+├── .claude/              # Claude Code config (canonical)
+│   ├── commands/         # Custom slash commands
+│   ├── skills/           # Skills and patterns (single source of truth)
 │   ├── agents/           # Task agents
-│   ├── hooks/            # Execution hooks
-│   └── ukit/            # UKit metadata & backups
-├── mcp/                  # MCP server (optional)
-│   └── delegator/        # Multi-model delegation
-├── scripts/              # Setup scripts
-│   └── setup-mcp.sh      # MCP setup
+│   └── hooks/            # Execution hooks
+├── .agents/              # Codex adapter
+│   └── skills → ../.claude/skills  # Symlink
+├── .kilocode/            # Kilo Code adapter
+│   ├── skills → ../.claude/skills  # Symlink
+│   ├── rules/            # Kilo-specific rules
+│   └── mcp.json          # Kilo MCP config
+├── .antigravity/         # Antigravity adapter
+│   ├── skills → ../.claude/skills  # Symlink
+│   └── rules/            # Antigravity-specific rules
+├── .codex/               # Codex settings (gitignored)
+├── ukit/                 # UKit internals
+│   ├── .ukit/            # Metadata, backups, history
+│   ├── mcp/              # MCP server (optional)
+│   └── scripts/          # Setup scripts
 ├── docs/                 # Documentation
-│   ├── INSTALL.md        # Installation guide
-│   ├── UKIT_USAGE_GUIDE.md  # Usage examples
 │   ├── PROJECT.md        # Project info
 │   ├── MEMORY.md         # Session memory
 │   └── WORKLOG.md        # Work log
-├── .env.example          # Environment template
-├── .env                  # Your API keys (gitignored)
 ├── .gitignore            # Git ignore patterns
-├── CLAUDE.md             # Claude instructions
-└── AGENT.md              # Agent instructions
+├── CLAUDE.md             # Claude Code instructions
+└── AGENTS.md             # Cross-tool instructions
 ```
 
 ---
