@@ -21,6 +21,8 @@ export async function cleanupLegacyPaths(projectRoot) {
     path.join(projectRoot, '.claude', 'skills', 'frontend.md'),
     path.join(projectRoot, '.claude', 'skills', 'backend-api.md'),
     path.join(projectRoot, '.claude', 'skills', 'postgres.md'),
+    // AGENT.md renamed to AGENTS.md for cross-tool compatibility
+    path.join(projectRoot, 'AGENT.md'),
   ];
 
   let cleaned = 0;

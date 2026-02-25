@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { isSymlinkTo } from './fileOps.js';
 
 async function readFileOrNull(filePath) {
   try {
@@ -8,10 +9,33 @@ async function readFileOrNull(filePath) {
   }
 }
 
+async function checkLinkStatus(targetPath, linkTarget) {
+  try {
+    const stat = await fs.lstat(targetPath);
+    if (!stat.isSymbolicLink()) {
+      return 'update'; // exists but is not a symlink — needs replacing
+    }
+    return (await isSymlinkTo(targetPath, linkTarget)) ? 'unchanged' : 'update';
+  } catch {
+    return 'create'; // does not exist
+  }
+}
+
 export async function diffInstallPlan(plan) {
   const results = [];
 
   for (const entry of plan.entries) {
+    if (entry.type === 'link') {
+      const action = await checkLinkStatus(entry.targetPath, entry.linkTarget);
+      results.push({
+        ...entry,
+        exists: action !== 'create',
+        action,
+        existingContent: null,
+      });
+      continue;
+    }
+
     const existingContent = await readFileOrNull(entry.targetPath);
     const exists = existingContent !== null;
 

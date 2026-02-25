@@ -33,3 +33,62 @@ export async function copyFileSafe(fromPath, toPath) {
 export async function writeJson(filePath, data) {
   await writeFileAtomic(filePath, `${JSON.stringify(data, null, 2)}\n`);
 }
+
+/**
+ * Create a directory symlink (macOS/Linux) or junction (Windows).
+ * Junctions on Windows don't require elevated privileges.
+ * @param {string} target - Absolute path to the link target directory
+ * @param {string} linkPath - Absolute path where the link will be created
+ */
+export async function createDirectoryLink(target, linkPath) {
+  await ensureDir(path.dirname(linkPath));
+
+  if (process.platform === 'win32') {
+    // Junctions require absolute paths on Windows
+    await fs.symlink(path.resolve(target), linkPath, 'junction');
+  } else {
+    // Relative symlink for portability on macOS/Linux
+    const relTarget = path.relative(path.dirname(linkPath), target);
+    await fs.symlink(relTarget, linkPath);
+  }
+}
+
+/**
+ * Check if linkPath is a symlink/junction pointing to the expected target.
+ * @param {string} linkPath - Path to check
+ * @param {string} expectedTarget - Absolute path the link should resolve to
+ * @returns {boolean}
+ */
+export async function isSymlinkTo(linkPath, expectedTarget) {
+  try {
+    const stat = await fs.lstat(linkPath);
+    if (!stat.isSymbolicLink()) return false;
+
+    const actual = await fs.readlink(linkPath);
+    const resolved = path.resolve(path.dirname(linkPath), actual);
+    return resolved === path.resolve(expectedTarget);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Remove a symlink, junction, or directory at the given path.
+ * @param {string} linkPath - Path to remove
+ * @returns {boolean} true if something was removed
+ */
+export async function removeLinkOrDir(linkPath) {
+  try {
+    const stat = await fs.lstat(linkPath);
+    if (stat.isSymbolicLink()) {
+      await fs.unlink(linkPath);
+    } else if (stat.isDirectory()) {
+      await fs.rm(linkPath, { recursive: true, force: true });
+    } else {
+      await fs.unlink(linkPath);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}

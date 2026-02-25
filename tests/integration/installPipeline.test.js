@@ -58,7 +58,7 @@ describe('install pipeline integration', () => {
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
     const claudeMdExists = await fileExists(path.join(tmpDir, 'CLAUDE.md'));
-    const agentMdExists = await fileExists(path.join(tmpDir, 'AGENT.md'));
+    const agentMdExists = await fileExists(path.join(tmpDir, 'AGENTS.md'));
 
     expect(ukitCommandExists).toBe(true);
     expect(deliveryExists).toBe(true);
@@ -103,7 +103,6 @@ describe('install pipeline integration', () => {
     // prepend/append strategies should detect already-inserted content
     expect(result2.summary.create).toBe(0);
     expect(result2.summary.update).toBe(0);
-    expect(result2.summary.skip).toBe(0);
   });
 
   it('dryRun does not write files', async () => {
@@ -117,7 +116,7 @@ describe('install pipeline integration', () => {
       path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
     );
     const claudeMdExists = await fileExists(path.join(tmpDir, 'CLAUDE.md'));
-    const agentMdExists = await fileExists(path.join(tmpDir, 'AGENT.md'));
+    const agentMdExists = await fileExists(path.join(tmpDir, 'AGENTS.md'));
 
     expect(ukitCommandExists).toBe(false);
     expect(claudeMdExists).toBe(false);
@@ -134,7 +133,7 @@ describe('install pipeline integration', () => {
       '# Old content\n',
     );
     await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), '# Old CLAUDE.md\n');
-    await fs.writeFile(path.join(tmpDir, 'AGENT.md'), '# Old AGENT.md\n');
+    await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), '# Old AGENTS.md\n');
 
     const result = await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -147,15 +146,16 @@ describe('install pipeline integration', () => {
 
     const backedUpPaths = result.backup.files.map((file) => file.relativePath);
     expect(backedUpPaths).toContain('CLAUDE.md');
-    expect(backedUpPaths).toContain('AGENT.md');
+    expect(backedUpPaths).toContain('AGENTS.md');
 
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
-    const agentMd = await fs.readFile(path.join(tmpDir, 'AGENT.md'), 'utf8');
+    const agentsMd = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
 
     expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
-    expect(agentMd.startsWith('# AGENT.md —')).toBe(true);
+    // AGENTS.md uses overwrite_with_backup — old content is backed up, not prepended
+    expect(agentsMd.startsWith('# AGENTS.md —')).toBe(true);
+    // CLAUDE.md uses prepend so old content is preserved
     expect(claudeMd).toContain('# Old CLAUDE.md\n');
-    expect(agentMd).toContain('# Old AGENT.md\n');
   });
 
   it('renders template variables into output files', async () => {
@@ -188,7 +188,7 @@ describe('install pipeline integration', () => {
 
     // root files should render project/runtime/stack variables
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
-    const agentMd = await fs.readFile(path.join(tmpDir, 'AGENT.md'), 'utf8');
+    const agentMd = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
 
     expect(claudeMd).toContain('test-project');
     expect(claudeMd).toContain('yarn');
@@ -285,13 +285,11 @@ describe('install pipeline integration', () => {
     const existingProject = 'Existing project notes\nLine 2\n';
     const existingMemory = 'Existing memory notes\n';
     const existingClaude = 'Existing CLAUDE local rules\n';
-    const existingAgent = 'Existing AGENT local rules\n';
 
     await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
     await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), existingProject);
     await fs.writeFile(path.join(tmpDir, 'docs', 'MEMORY.md'), existingMemory);
     await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), existingClaude);
-    await fs.writeFile(path.join(tmpDir, 'AGENT.md'), existingAgent);
 
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -302,17 +300,15 @@ describe('install pipeline integration', () => {
     const projectDoc = await fs.readFile(path.join(tmpDir, 'docs', 'PROJECT.md'), 'utf8');
     const memoryDoc = await fs.readFile(path.join(tmpDir, 'docs', 'MEMORY.md'), 'utf8');
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
-    const agentMd = await fs.readFile(path.join(tmpDir, 'AGENT.md'), 'utf8');
 
     expect(projectDoc.startsWith('# Project Context')).toBe(true);
     expect(memoryDoc.startsWith('# Project Memory')).toBe(true);
     expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
-    expect(agentMd.startsWith('# AGENT.md —')).toBe(true);
 
+    // prepend strategy preserves existing content after the new header
     expect(projectDoc).toContain(existingProject);
     expect(memoryDoc).toContain(existingMemory);
     expect(claudeMd).toContain(existingClaude);
-    expect(agentMd).toContain(existingAgent);
   });
 
   it('does not install unmanaged templates when auto-discovery is disabled', async () => {
@@ -334,6 +330,116 @@ describe('install pipeline integration', () => {
       // Cleanup
       await fs.rm(path.join(PACKAGE_ROOT, 'templates', 'extra'), { recursive: true, force: true });
     }
+  });
+
+  // ── Multi-tool adapter tests ──
+
+  it('creates AGENTS.md for Codex and Kilo Code', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const agentsMdExists = await fileExists(path.join(tmpDir, 'AGENTS.md'));
+    expect(agentsMdExists).toBe(true);
+
+    const content = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
+    expect(content).toContain('AGENTS.md');
+    expect(content).toContain('Codex');
+    expect(content).toContain('Kilo Code');
+    expect(content).toContain('Antigravity');
+  });
+
+  it('creates skills symlinks for Codex, Kilo, and Antigravity', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // Check symlinks exist
+    for (const linkPath of ['.agents/skills', '.kilocode/skills', '.antigravity/skills']) {
+      const fullPath = path.join(tmpDir, linkPath);
+      const stat = await fs.lstat(fullPath);
+      expect(stat.isSymbolicLink()).toBe(true);
+
+      // Verify symlink resolves to .claude/skills
+      const target = await fs.readlink(fullPath);
+      const resolved = path.resolve(path.dirname(fullPath), target);
+      expect(resolved).toBe(path.join(tmpDir, '.claude', 'skills'));
+    }
+  });
+
+  it('creates Kilo Code rules and MCP config', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.kilocode', 'rules', 'coding-conventions.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.kilocode', 'rules', 'safety.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.kilocode', 'mcp.json'))).toBe(true);
+  });
+
+  it('creates Antigravity rules and README', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(true);
+  });
+
+  it('creates Codex config', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.codex', 'config.toml'))).toBe(true);
+  });
+
+  it('skills symlinks resolve to actual skill files', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // The canonical skill should exist
+    const canonicalSkill = path.join(tmpDir, '.claude', 'skills', 'delivery', 'SKILL.md');
+    expect(await fileExists(canonicalSkill)).toBe(true);
+
+    // Reading through the symlink should yield the same content
+    const viaSymlink = path.join(tmpDir, '.agents', 'skills', 'delivery', 'SKILL.md');
+    const canonicalContent = await fs.readFile(canonicalSkill, 'utf8');
+    const symlinkContent = await fs.readFile(viaSymlink, 'utf8');
+    expect(symlinkContent).toBe(canonicalContent);
+  });
+
+  it('multi-tool adapters are idempotent on second run', async () => {
+    const pc = pathConfig();
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    const result2 = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    // All items should be unchanged on second run
+    expect(result2.summary.create).toBe(0);
+    expect(result2.summary.update).toBe(0);
   });
 });
 

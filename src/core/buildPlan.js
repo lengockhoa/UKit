@@ -47,9 +47,10 @@ export async function buildInstallPlan({ manifest, stackContext, templatesRoot, 
 
   // Collect source directories of excluded manifest items so auto-discovery
   // does not install files that belong to filtered-out packs.
+  // Skip link items — their sourceTemplate is relative to projectRoot, not templatesRoot.
   const excludedSourceDirs = [];
   for (const item of manifest.items) {
-    if (!selectedIds.has(item.id)) {
+    if (!selectedIds.has(item.id) && item.type !== 'link') {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
       const sourceDir = path.dirname(sourcePath) + path.sep;
       excludedSourceDirs.push(sourceDir);
@@ -57,24 +58,39 @@ export async function buildInstallPlan({ manifest, stackContext, templatesRoot, 
   }
 
   for (const item of selectedItems) {
-    const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
     const targetPath = safeResolve(projectRoot, item.targetPath);
-
-    manifestSourcePaths.add(sourcePath);
     explicitTargetPaths.add(targetPath);
 
-    const templateRaw = await readTemplateFile(sourcePath);
-    const renderedContent = renderTemplateString(templateRaw, variables);
+    if (item.type === 'link') {
+      // For link items, sourceTemplate is the link target relative to projectRoot
+      const linkTarget = safeResolve(projectRoot, item.sourceTemplate);
 
-    planEntries.push({
-      id: item.id,
-      type: item.type,
-      sourcePath,
-      targetPath,
-      mergeStrategy: item.mergeStrategy,
-      renderedContent,
-      requires: item.requires ?? [],
-    });
+      planEntries.push({
+        id: item.id,
+        type: 'link',
+        linkTarget,
+        targetPath,
+        mergeStrategy: item.mergeStrategy ?? 'overwrite_with_backup',
+        renderedContent: null,
+        requires: item.requires ?? [],
+      });
+    } else {
+      const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
+      manifestSourcePaths.add(sourcePath);
+
+      const templateRaw = await readTemplateFile(sourcePath);
+      const renderedContent = renderTemplateString(templateRaw, variables);
+
+      planEntries.push({
+        id: item.id,
+        type: item.type,
+        sourcePath,
+        targetPath,
+        mergeStrategy: item.mergeStrategy,
+        renderedContent,
+        requires: item.requires ?? [],
+      });
+    }
   }
 
   // Auto-discover files in templates/ not covered by manifest

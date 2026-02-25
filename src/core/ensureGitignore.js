@@ -4,6 +4,7 @@ import path from 'node:path';
 const UKIT_ENTRIES = [
   'ukit/.ukit/backups/',
   'ukit/.ukit/history/',
+  '.codex/',
 ];
 
 const MARKER_START = '# UKit generated (do not edit)';

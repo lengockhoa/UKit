@@ -87,12 +87,27 @@ describe('validateManifest', () => {
   });
 
   it('accepts all valid types', () => {
-    for (const type of ['command', 'skill', 'agent', 'hook', 'config']) {
+    for (const type of ['command', 'skill', 'agent', 'hook', 'config', 'link']) {
       const result = validateManifest(
         makeManifest({ items: [makeItem({ id: `t-${type}`, type })] }),
       );
       expect(result.valid).toBe(true);
     }
+  });
+
+  it('accepts link type without mergeStrategy', () => {
+    const result = validateManifest(
+      makeManifest({
+        items: [makeItem({
+          id: 'test-link',
+          type: 'link',
+          sourceTemplate: '.claude/skills',
+          targetPath: '.agents/skills',
+          mergeStrategy: undefined,
+        })],
+      }),
+    );
+    expect(result.valid).toBe(true);
   });
 
   it('rejects invalid merge strategy', () => {

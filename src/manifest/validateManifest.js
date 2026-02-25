@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-const VALID_ITEM_TYPES = new Set(['command', 'skill', 'agent', 'hook', 'config']);
+const VALID_ITEM_TYPES = new Set(['command', 'skill', 'agent', 'hook', 'config', 'link']);
 const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append', 'prepend']);
 
 function isPlainObject(value) {
@@ -83,7 +83,7 @@ export function validateManifest(manifest) {
       }
     }
 
-    if (!VALID_MERGE_STRATEGIES.has(item.mergeStrategy)) {
+    if (item.type !== 'link' && !VALID_MERGE_STRATEGIES.has(item.mergeStrategy)) {
       errors.push(
         `${prefix}.mergeStrategy must be one of: ${Array.from(VALID_MERGE_STRATEGIES).join(', ')}`,
       );

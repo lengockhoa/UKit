@@ -1,6 +1,6 @@
 """Token usage tracking - metadata only, no sensitive data logged."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -35,7 +35,7 @@ class TokenTracker:
             error: Error type if failed (sanitized)
         """
         entry = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.utcnow().isoformat(),
             "tool": tool,
             "model": model,
             "success": success,

@@ -11,12 +11,18 @@ async function pathExists(targetPath) {
 }
 
 async function removeIfExists(targetPath) {
-  if (await pathExists(targetPath)) {
-    await fs.rm(targetPath, { recursive: true, force: true });
+  try {
+    const stat = await fs.lstat(targetPath);
+    if (stat.isSymbolicLink()) {
+      // Remove symlink without following it (don't delete target contents)
+      await fs.unlink(targetPath);
+    } else {
+      await fs.rm(targetPath, { recursive: true, force: true });
+    }
     return true;
+  } catch {
+    return false;
   }
-
-  return false;
 }
 
 async function isDirEmpty(dirPath) {
@@ -50,6 +56,7 @@ async function cleanupEmptyParents(targetPath, projectRoot) {
 export async function uninstallUkit({ projectRoot }) {
   const managedPaths = [
     path.join(projectRoot, 'CLAUDE.md'),
+    path.join(projectRoot, 'AGENTS.md'),
     path.join(projectRoot, 'AGENT.md'),
     path.join(projectRoot, 'docs', 'PROJECT.md'),
     path.join(projectRoot, 'docs', 'MEMORY.md'),
@@ -109,6 +116,16 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.claude', 'hooks', 'block-dangerous.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'session-start.md'),
     path.join(projectRoot, '.claude', 'ukit'),
+    // Multi-tool adapters (Codex, Kilo Code, Antigravity)
+    path.join(projectRoot, '.agents', 'skills'),
+    path.join(projectRoot, '.codex', 'config.toml'),
+    path.join(projectRoot, '.kilocode', 'skills'),
+    path.join(projectRoot, '.kilocode', 'rules', 'coding-conventions.md'),
+    path.join(projectRoot, '.kilocode', 'rules', 'safety.md'),
+    path.join(projectRoot, '.kilocode', 'mcp.json'),
+    path.join(projectRoot, '.antigravity', 'skills'),
+    path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
+    path.join(projectRoot, '.antigravity', 'README.md'),
   ];
 
   let removed = 0;

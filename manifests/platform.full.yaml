@@ -50,14 +50,14 @@ items:
     packs:
       - core
 
-  - id: root-agent-md
+  - id: root-agents-md
     type: config
-    sourceTemplate: AGENT.md
-    targetPath: AGENT.md
+    sourceTemplate: AGENTS.md
+    targetPath: AGENTS.md
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: prepend
+    mergeStrategy: overwrite_with_backup
     variables:
       - project.name
       - project.stack
@@ -1185,6 +1185,118 @@ items:
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # ═══════════════════════════════════════════════════════════════
+  # Multi-tool Adapters
+  # Symlink .claude/skills/ into Codex, Kilo Code, and Antigravity
+  # discovery paths. Config files generated from templates.
+  # ═══════════════════════════════════════════════════════════════
+
+  # --- Codex ---
+
+  - id: multi-codex-skills-link
+    type: link
+    sourceTemplate: .claude/skills
+    targetPath: .agents/skills
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-codex-config
+    type: config
+    sourceTemplate: .codex/config.toml
+    targetPath: .codex/config.toml
+    requires:
+      - multi-codex-skills-link
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # --- Kilo Code ---
+
+  - id: multi-kilo-skills-link
+    type: link
+    sourceTemplate: .claude/skills
+    targetPath: .kilocode/skills
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-kilo-rules-conventions
+    type: config
+    sourceTemplate: .kilocode/rules/coding-conventions.md
+    targetPath: .kilocode/rules/coding-conventions.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - runtime.packageManager
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-kilo-rules-safety
+    type: config
+    sourceTemplate: .kilocode/rules/safety.md
+    targetPath: .kilocode/rules/safety.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-kilo-mcp
+    type: config
+    sourceTemplate: .kilocode/mcp.json
+    targetPath: .kilocode/mcp.json
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # --- Google Antigravity ---
+
+  - id: multi-antigravity-skills-link
+    type: link
+    sourceTemplate: .claude/skills
+    targetPath: .antigravity/skills
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-antigravity-rules
+    type: config
+    sourceTemplate: .antigravity/rules/rules.md
+    targetPath: .antigravity/rules/rules.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - project.name
+      - runtime.packageManager
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-antigravity-readme
+    type: config
+    sourceTemplate: .antigravity/README.md
+    targetPath: .antigravity/README.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - project.name
+      - project.stack
+      - runtime.packageManager
     enabledByDefault: true
     packs:
       - core

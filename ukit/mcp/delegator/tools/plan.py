@@ -38,7 +38,6 @@ def plan(
     tracker = TokenTracker()
     factory = AIClientFactory(config)
     router = Router(config)
-    model_key = 'unknown'
 
     try:
         # Route to model

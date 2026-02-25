@@ -46,6 +46,9 @@ Thumbs.db
 ukit/.ukit/backups/
 ukit/.ukit/history/
 
+# Codex local config (per-machine)
+.codex/
+
 # MCP Multi-Model Delegation (optional)
 ukit/mcp/.venv/
 ukit/mcp/.python/
