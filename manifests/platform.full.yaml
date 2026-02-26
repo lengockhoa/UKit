@@ -93,8 +93,8 @@ items:
 
   - id: command-ukit-fix
     type: command
-    sourceTemplate: .claude/commands/ukit:fix.md
-    targetPath: .claude/commands/ukit:fix.md
+    sourceTemplate: .claude/commands/ukit/fix.md
+    targetPath: .claude/commands/ukit/fix.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -104,8 +104,8 @@ items:
 
   - id: command-ukit-build
     type: command
-    sourceTemplate: .claude/commands/ukit:build.md
-    targetPath: .claude/commands/ukit:build.md
+    sourceTemplate: .claude/commands/ukit/build.md
+    targetPath: .claude/commands/ukit/build.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -115,8 +115,8 @@ items:
 
   - id: command-ukit-review
     type: command
-    sourceTemplate: .claude/commands/ukit:review.md
-    targetPath: .claude/commands/ukit:review.md
+    sourceTemplate: .claude/commands/ukit/review.md
+    targetPath: .claude/commands/ukit/review.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -126,8 +126,8 @@ items:
 
   - id: command-ukit-test
     type: command
-    sourceTemplate: .claude/commands/ukit:test.md
-    targetPath: .claude/commands/ukit:test.md
+    sourceTemplate: .claude/commands/ukit/test.md
+    targetPath: .claude/commands/ukit/test.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -137,8 +137,8 @@ items:
 
   - id: command-ukit-brainstorm
     type: command
-    sourceTemplate: .claude/commands/ukit:brainstorm.md
-    targetPath: .claude/commands/ukit:brainstorm.md
+    sourceTemplate: .claude/commands/ukit/brainstorm.md
+    targetPath: .claude/commands/ukit/brainstorm.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

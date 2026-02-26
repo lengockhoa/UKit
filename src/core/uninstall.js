@@ -42,6 +42,13 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, 'docs', 'UKIT_USAGE_GUIDE.md'),
     path.join(projectRoot, 'docs', 'MCP_IMPLEMENTATION_SUMMARY.md'),
     path.join(projectRoot, '.claude', 'commands', 'ukit.md'),
+    // Subdirectory-based namespaced commands (cross-platform)
+    path.join(projectRoot, '.claude', 'commands', 'ukit', 'fix.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit', 'build.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit', 'review.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit', 'test.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit', 'brainstorm.md'),
+    // Legacy colon-named commands (pre-subdirectory migration)
     path.join(projectRoot, '.claude', 'commands', 'ukit:fix.md'),
     path.join(projectRoot, '.claude', 'commands', 'ukit:build.md'),
     path.join(projectRoot, '.claude', 'commands', 'ukit:review.md'),

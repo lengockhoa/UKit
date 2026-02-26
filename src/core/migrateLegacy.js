@@ -13,6 +13,12 @@ export async function cleanupLegacyPaths(projectRoot) {
     path.join(projectRoot, '.claude', 'skills', 'postgres.md'),
     // AGENT.md renamed to AGENTS.md for cross-tool compatibility
     path.join(projectRoot, 'AGENT.md'),
+    // Colon-named commands replaced by subdirectory format (Windows compat)
+    path.join(projectRoot, '.claude', 'commands', 'ukit:fix.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit:build.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit:review.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit:test.md'),
+    path.join(projectRoot, '.claude', 'commands', 'ukit:brainstorm.md'),
   ];
 
   let cleaned = 0;
