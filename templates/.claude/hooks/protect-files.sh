@@ -9,6 +9,13 @@ if [ -z "$FILE_PATH" ]; then
   exit 0
 fi
 
+BASENAME=$(basename "$FILE_PATH")
+
+# Allow .env.example explicitly
+if [[ "$BASENAME" == ".env.example" ]]; then
+  exit 0
+fi
+
 PROTECTED_PATTERNS=(
   ".env"
   ".env.local"
