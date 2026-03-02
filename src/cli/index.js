@@ -16,7 +16,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   const command = normalizeCommand(argv[0]);
 
   if (command === 'install') {
-    await runInstall({ packageRoot, projectRoot, packageVersion });
+    await runInstall({ packageRoot, projectRoot, packageVersion, argv: argv.slice(1) });
     return;
   }
 

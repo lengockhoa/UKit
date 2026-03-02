@@ -98,6 +98,51 @@ describe('selectManifestItems', () => {
     });
   });
 
+  describe('adapter filtering', () => {
+    it('filters optional adapter items to selected adapter IDs', () => {
+      const items = [
+        makeItem('core-item'),
+        makeItem('multi-codex-skills-link'),
+        makeItem('multi-codex-commands-link'),
+        makeItem('multi-codex-config', {
+          requires: ['multi-codex-skills-link', 'multi-codex-commands-link'],
+        }),
+        makeItem('multi-kilo-skills-link'),
+      ];
+
+      const result = selectManifestItems({
+        items,
+        selectedAdapterItemIds: [
+          'multi-codex-skills-link',
+          'multi-codex-commands-link',
+          'multi-codex-config',
+        ],
+      });
+
+      expect(result.map((item) => item.id)).toEqual([
+        'core-item',
+        'multi-codex-skills-link',
+        'multi-codex-commands-link',
+        'multi-codex-config',
+      ]);
+    });
+
+    it('excludes all optional adapter items when no adapter IDs are selected', () => {
+      const items = [
+        makeItem('core-item'),
+        makeItem('multi-codex-skills-link'),
+        makeItem('multi-kilo-skills-link'),
+      ];
+
+      const result = selectManifestItems({
+        items,
+        selectedAdapterItemIds: [],
+      });
+
+      expect(result.map((item) => item.id)).toEqual(['core-item']);
+    });
+  });
+
   describe('dependency ordering', () => {
     it('orders items by dependency graph', () => {
       const items = [

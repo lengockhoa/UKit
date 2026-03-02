@@ -1,3 +1,8 @@
+---
+name: delivery
+description: Project delivery workflow and quality gates for UKit templates.
+---
+
 # Delivery Skill
 
 Project: {{project.name}} | Stack: {{project.stack}}

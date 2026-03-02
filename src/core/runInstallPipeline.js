@@ -16,6 +16,7 @@ export async function runInstallPipeline({
   packageVersion,
   pathConfig,
   dryRun,
+  selectedAdapterItemIds,
 }) {
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stackContext = await detectStack(pathConfig.projectRoot);
@@ -35,6 +36,7 @@ export async function runInstallPipeline({
     templatesRoot: pathConfig.templatesRoot,
     variables,
     projectRoot: pathConfig.projectRoot,
+    selectedAdapterItemIds,
   });
 
   const diffResults = await diffInstallPlan(plan);

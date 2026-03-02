@@ -34,10 +34,18 @@ async function walkDirectory(dir) {
   return files;
 }
 
-export async function buildInstallPlan({ manifest, stackContext, templatesRoot, variables, projectRoot }) {
+export async function buildInstallPlan({
+  manifest,
+  stackContext,
+  templatesRoot,
+  variables,
+  projectRoot,
+  selectedAdapterItemIds,
+}) {
   const selectedItems = selectManifestItems({
     items: manifest.items,
     detectedPacks: stackContext.detectedPacks,
+    selectedAdapterItemIds,
   });
 
   const planEntries = [];

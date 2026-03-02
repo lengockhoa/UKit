@@ -1,3 +1,8 @@
+---
+name: docs-manager
+description: Standardized documentation workflow for template-based projects.
+---
+
 # Documentation Manager Skill
 
 > Skill này giúp AI agents làm việc với docs chuẩn hóa trong mọi project

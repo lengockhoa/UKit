@@ -1,3 +1,9 @@
+---
+name: postgres
+description: PostgreSQL conventions and patterns for UKit SQL work.
+enabledByDefault: false
+---
+
 # PostgreSQL Skill Pack
 
 Enabled: false

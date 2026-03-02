@@ -8,6 +8,7 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion }) {
     packageVersion,
     pathConfig,
     dryRun: true,
+    selectedAdapterItemIds: null,
   });
 
   console.log('[UKit] Diff preview:');

@@ -1,3 +1,18 @@
+const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
+  'multi-codex-skills-link',
+  'multi-codex-commands-link',
+  'multi-codex-config',
+  'multi-kilo-skills-link',
+  'multi-kilo-commands-link',
+  'multi-kilo-rules-conventions',
+  'multi-kilo-rules-safety',
+  'multi-kilo-mcp',
+  'multi-antigravity-skills-link',
+  'multi-antigravity-commands-link',
+  'multi-antigravity-rules',
+  'multi-antigravity-readme',
+]);
+
 function resolveItemOrder(items) {
   const itemById = new Map(items.map((item) => [item.id, item]));
   const visiting = new Set();
@@ -36,14 +51,29 @@ function resolveItemOrder(items) {
   return ordered;
 }
 
-export function selectManifestItems({ items, detectedPacks }) {
+export function selectManifestItems({ items, detectedPacks, selectedAdapterItemIds }) {
   const packSet = detectedPacks ? new Set(detectedPacks) : null;
+  const selectedAdapterSet = selectedAdapterItemIds
+    ? new Set(selectedAdapterItemIds)
+    : null;
 
   const selected = items.filter((item) => {
     if (item.enabledByDefault === false) return false;
-    if (!packSet) return true;
-    if (!Array.isArray(item.packs) || item.packs.length === 0) return true;
-    return item.packs.some((pack) => packSet.has(pack));
+    if (packSet && Array.isArray(item.packs) && item.packs.length > 0) {
+      if (!item.packs.some((pack) => packSet.has(pack))) {
+        return false;
+      }
+    }
+
+    if (
+      selectedAdapterSet &&
+      OPTIONAL_ADAPTER_ITEM_IDS.has(item.id) &&
+      !selectedAdapterSet.has(item.id)
+    ) {
+      return false;
+    }
+
+    return true;
   });
 
   return resolveItemOrder(selected);

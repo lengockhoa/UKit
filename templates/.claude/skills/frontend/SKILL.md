@@ -1,3 +1,9 @@
+---
+name: frontend
+description: Generic frontend implementation standards for UI and UX work.
+enabledByDefault: false
+---
+
 # Frontend Skill Pack
 
 Enabled: false

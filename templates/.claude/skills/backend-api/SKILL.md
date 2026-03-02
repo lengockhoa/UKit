@@ -1,3 +1,9 @@
+---
+name: backend-api
+description: Backend API standards for endpoints, contracts, auth, and service logic.
+enabledByDefault: false
+---
+
 # Backend API Skill Pack
 
 Enabled: false

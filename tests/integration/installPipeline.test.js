@@ -58,6 +58,15 @@ describe('install pipeline integration', () => {
     const docsProjectExists = await fileExists(
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
+    const docsInstallExists = await fileExists(
+      path.join(tmpDir, 'docs', 'INSTALL.md'),
+    );
+    const docsUsageGuideExists = await fileExists(
+      path.join(tmpDir, 'docs', 'UKIT_USAGE_GUIDE.md'),
+    );
+    const docsMcpSummaryExists = await fileExists(
+      path.join(tmpDir, 'docs', 'MCP_IMPLEMENTATION_SUMMARY.md'),
+    );
     const claudeMdExists = await fileExists(path.join(tmpDir, 'CLAUDE.md'));
     const agentMdExists = await fileExists(path.join(tmpDir, 'AGENTS.md'));
 
@@ -65,6 +74,9 @@ describe('install pipeline integration', () => {
     expect(deliveryExists).toBe(true);
     expect(orchestratorExists).toBe(true);
     expect(docsProjectExists).toBe(true);
+    expect(docsInstallExists).toBe(false);
+    expect(docsUsageGuideExists).toBe(false);
+    expect(docsMcpSummaryExists).toBe(false);
     expect(claudeMdExists).toBe(true);
     expect(agentMdExists).toBe(true);
   });
@@ -335,6 +347,41 @@ describe('install pipeline integration', () => {
 
   // ── Multi-tool adapter tests ──
 
+  it('installs only selected adapter items when adapter selection is provided', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+      selectedAdapterItemIds: [
+        'multi-codex-skills-link',
+        'multi-codex-commands-link',
+        'multi-codex-config',
+      ],
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.agents', 'skills'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.agents', 'commands'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.codex', 'config.toml'))).toBe(true);
+
+    expect(await fileExists(path.join(tmpDir, '.kilocode', 'skills'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(false);
+  });
+
+  it('skips all optional adapter items when adapter selection is empty', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+      selectedAdapterItemIds: [],
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.agents', 'skills'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.agents', 'commands'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.codex', 'config.toml'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.kilocode', 'skills'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(false);
+  });
+
   it('creates AGENTS.md for Codex and Kilo Code', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -352,7 +399,7 @@ describe('install pipeline integration', () => {
     expect(content).toContain('Antigravity');
   });
 
-  it('creates skills symlinks for Codex, Kilo, and Antigravity', async () => {
+  it('creates skills and commands symlinks for Codex, Kilo, and Antigravity', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -360,37 +407,47 @@ describe('install pipeline integration', () => {
     });
 
     // Check symlinks exist
-    for (const linkPath of ['.agents/skills', '.kilocode/skills', '.antigravity/skills']) {
+    for (const linkPath of [
+      '.agents/skills',
+      '.kilocode/skills',
+      '.antigravity/skills',
+      '.agents/commands',
+      '.kilocode/commands',
+      '.antigravity/commands',
+    ]) {
       const fullPath = path.join(tmpDir, linkPath);
       const stat = await fs.lstat(fullPath);
       expect(stat.isSymbolicLink()).toBe(true);
 
-      // Verify symlink resolves to .claude/skills
+      // Verify symlink resolves to matching .claude directory
       const target = await fs.readlink(fullPath);
       const resolved = path.resolve(path.dirname(fullPath), target);
-      expect(resolved).toBe(path.join(tmpDir, '.claude', 'skills'));
+      const expectedDir = linkPath.includes('commands') ? 'commands' : 'skills';
+      expect(resolved).toBe(path.join(tmpDir, '.claude', expectedDir));
     }
   });
 
-  it('creates Kilo Code rules and MCP config', async () => {
+  it('creates Kilo Code commands, rules, and MCP config', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
       dryRun: false,
     });
 
+    expect(await fileExists(path.join(tmpDir, '.kilocode', 'commands'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.kilocode', 'rules', 'coding-conventions.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.kilocode', 'rules', 'safety.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.kilocode', 'mcp.json'))).toBe(true);
   });
 
-  it('creates Antigravity rules and README', async () => {
+  it('creates Antigravity commands, rules, and README', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
       dryRun: false,
     });
 
+    expect(await fileExists(path.join(tmpDir, '.antigravity', 'commands'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(true);
   });
@@ -405,6 +462,21 @@ describe('install pipeline integration', () => {
     expect(await fileExists(path.join(tmpDir, '.codex', 'config.toml'))).toBe(true);
   });
 
+  it('creates Codex workflow guide', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const workflowPath = path.join(tmpDir, '.codex', 'WORKFLOW.md');
+    expect(await fileExists(workflowPath)).toBe(true);
+    const content = await fs.readFile(workflowPath, 'utf8');
+    expect(content).toContain('Codex Workflow Guide');
+    expect(content).toContain('`node ./bin/ukit doctor`');
+    expect(content).toContain('`yarn test`');
+  });
+
   it('skills symlinks resolve to actual skill files', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -417,10 +489,18 @@ describe('install pipeline integration', () => {
     expect(await fileExists(canonicalSkill)).toBe(true);
 
     // Reading through the symlink should yield the same content
-    const viaSymlink = path.join(tmpDir, '.agents', 'skills', 'delivery', 'SKILL.md');
-    const canonicalContent = await fs.readFile(canonicalSkill, 'utf8');
-    const symlinkContent = await fs.readFile(viaSymlink, 'utf8');
-    expect(symlinkContent).toBe(canonicalContent);
+    const viaSkillSymlink = path.join(tmpDir, '.agents', 'skills', 'delivery', 'SKILL.md');
+    const canonicalSkillContent = await fs.readFile(canonicalSkill, 'utf8');
+    const skillSymlinkContent = await fs.readFile(viaSkillSymlink, 'utf8');
+    expect(skillSymlinkContent).toBe(canonicalSkillContent);
+
+    // Commands should also be readable through adapter symlink
+    const canonicalCommand = path.join(tmpDir, '.claude', 'commands', 'ukit', 'brainstorm.md');
+    const viaCommandSymlink = path.join(tmpDir, '.agents', 'commands', 'ukit', 'brainstorm.md');
+    expect(await fileExists(canonicalCommand)).toBe(true);
+    const canonicalCommandContent = await fs.readFile(canonicalCommand, 'utf8');
+    const commandSymlinkContent = await fs.readFile(viaCommandSymlink, 'utf8');
+    expect(commandSymlinkContent).toBe(canonicalCommandContent);
   });
 
   it('multi-tool adapters are idempotent on second run', async () => {

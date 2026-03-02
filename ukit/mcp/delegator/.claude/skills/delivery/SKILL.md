@@ -1,3 +1,8 @@
+---
+name: delivery
+description: Project delivery workflow and quality gates for delegator.
+---
+
 # Delivery Skill
 
 Project: delegator | Stack: core

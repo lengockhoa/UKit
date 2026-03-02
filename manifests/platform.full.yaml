@@ -723,7 +723,7 @@ items:
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
       - core
 
@@ -734,7 +734,7 @@ items:
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
       - core
 
@@ -745,7 +745,7 @@ items:
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
       - core
 
@@ -1206,6 +1206,15 @@ items:
     packs:
       - core
 
+  - id: multi-codex-commands-link
+    type: link
+    sourceTemplate: .claude/commands
+    targetPath: .agents/commands
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: multi-codex-config
     type: config
     sourceTemplate: .codex/config.toml
@@ -1220,10 +1229,32 @@ items:
 
   # --- Kilo Code ---
 
+  - id: multi-codex-workflow
+    type: config
+    sourceTemplate: .codex/WORKFLOW.md
+    targetPath: .codex/WORKFLOW.md
+    requires:
+      - multi-codex-config
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+
   - id: multi-kilo-skills-link
     type: link
     sourceTemplate: .claude/skills
     targetPath: .kilocode/skills
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-kilo-commands-link
+    type: link
+    sourceTemplate: .claude/commands
+    targetPath: .kilocode/commands
     requires: []
     enabledByDefault: true
     packs:
@@ -1269,6 +1300,15 @@ items:
     type: link
     sourceTemplate: .claude/skills
     targetPath: .antigravity/skills
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-antigravity-commands-link
+    type: link
+    sourceTemplate: .claude/commands
+    targetPath: .antigravity/commands
     requires: []
     enabledByDefault: true
     packs:
