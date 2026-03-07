@@ -10,30 +10,6 @@ import path from 'node:path';
 
 const OPTIONAL_ADAPTERS = [
   {
-    key: 'codex',
-    label: 'Codex',
-    itemIds: ['multi-codex-skills-link', 'multi-codex-commands-link', 'multi-codex-config', 'multi-codex-workflow'],
-    managedPaths: ['.agents/skills', '.agents/commands', '.codex/config.toml', '.codex/WORKFLOW.md'],
-  },
-  {
-    key: 'kilo',
-    label: 'Kilo Code',
-    itemIds: [
-      'multi-kilo-skills-link',
-      'multi-kilo-commands-link',
-      'multi-kilo-rules-conventions',
-      'multi-kilo-rules-safety',
-      'multi-kilo-mcp',
-    ],
-    managedPaths: [
-      '.kilocode/skills',
-      '.kilocode/commands',
-      '.kilocode/rules/coding-conventions.md',
-      '.kilocode/rules/safety.md',
-      '.kilocode/mcp.json',
-    ],
-  },
-  {
     key: 'antigravity',
     label: 'Antigravity',
     itemIds: [
@@ -57,14 +33,10 @@ const DEFAULT_OPTIONAL_TOOL_KEYS = OPTIONAL_ADAPTERS.map((adapter) => adapter.ke
 const TOOL_ALIASES = new Map([
   ['claude', 'claude'],
   ['claude-code', 'claude'],
-  ['codex', 'codex'],
-  ['kilo', 'kilo'],
-  ['kilo-code', 'kilo'],
-  ['kilocode', 'kilo'],
   ['antigravity', 'antigravity'],
 ]);
 
-const TOOLS_FLAG_HELP = 'all|none|claude,codex,kilo,antigravity';
+const TOOLS_FLAG_HELP = 'all|none|claude,antigravity';
 
 function parseInstallArgs(argv = []) {
   let toolsArg = null;

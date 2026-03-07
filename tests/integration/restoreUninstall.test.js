@@ -134,9 +134,7 @@ describe('uninstall integration', () => {
     expect(await fileExists(path.join(tmpDir, 'docs', 'MEMORY.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, 'CLAUDE.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, 'AGENTS.md'))).toBe(false);
-    // Multi-tool adapter symlinks should be gone
-    expect(await fileExists(path.join(tmpDir, '.agents', 'skills'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.kilocode', 'skills'))).toBe(false);
+    // Antigravity adapter symlink should be gone
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(false);
   });
 

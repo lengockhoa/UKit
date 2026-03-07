@@ -1,6 +1,6 @@
 # UKit
 
-UKit is a multi-tool AI workspace platform that installs a complete `.claude/` setup into any project — with automatic adapter configurations for **Claude Code**, **OpenAI Codex**, **Kilo Code**, and **Google Antigravity**.
+UKit is an AI workspace platform that installs a complete `.claude/` setup into any project — with automatic adapter configuration for **Google Antigravity**.
 
 ## Goal
 Run one command in any software project root:
@@ -19,7 +19,7 @@ UKit is in active design/build stage.
 - Behavior profile: **Balanced, execution-first**
 - Primary stack focus: **Frontend + Backend API + PostgreSQL**
 - Stack pack selection: **Auto-detect by project**
-- Multi-tool support: **Claude Code + Codex + Kilo Code + Antigravity**
+- Tool support: **Claude Code + Antigravity**
 - Provider compatibility visibility: **Claude + OpenAI + Gemini**
 - Documentation governance: **Docs-first + worklog discipline**
 
@@ -39,16 +39,12 @@ UKit is in active design/build stage.
 - `.claude/agents/` - Task-specific agents
 - `.claude/hooks/` - Pre/post tool execution hooks
 - `CLAUDE.md` - Claude Code project instructions
-- `AGENTS.md` - Cross-tool instructions (Codex, Kilo, Antigravity)
+- `AGENTS.md` - Cross-tool instructions (Antigravity + AGENTS-compatible tools)
 
-**Multi-tool Adapters** (auto-generated, share skills via symlinks):
-- `.agents/skills/` → symlink to `.claude/skills/` (Codex)
-- `.codex/config.toml` - Codex project settings
-- `.kilocode/skills/` → symlink to `.claude/skills/` (Kilo Code)
-- `.kilocode/rules/` - Kilo Code rules
-- `.kilocode/mcp.json` - Kilo Code MCP config
+**Antigravity Adapter** (auto-generated, share skills via symlink):
 - `.antigravity/skills/` → symlink to `.claude/skills/` (Antigravity)
 - `.antigravity/rules/` - Antigravity rules
+- `.antigravity/README.md` - Antigravity workspace guide
 
 **Metadata & Support**:
 - `ukit/.ukit/` - UKit metadata, version, manifests, backups
@@ -185,18 +181,16 @@ rm -rf ukit/mcp/ ukit/.env
 
 UKit continues working normally without MCP.
 
-## Multi-Tool Support
+## Tool Support
 
-UKit generates adapter configurations so the same project works with any supported AI coding tool:
+UKit generates adapter configuration so the same project works with supported AI coding tools:
 
 | Tool | Instructions | Skills | Config |
 |------|-------------|--------|--------|
 | Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
-| OpenAI Codex | `AGENTS.md` | `.agents/skills/` (symlink) | `.codex/config.toml` |
-| Kilo Code | `AGENTS.md` | `.kilocode/skills/` (symlink) | `.kilocode/rules/`, `.kilocode/mcp.json` |
 | Antigravity | `AGENTS.md` | `.antigravity/skills/` (symlink) | `.antigravity/rules/`, `.antigravity/README.md` |
 
-All tools share the same SKILL.md format. Skills are authored once in `.claude/skills/` and symlinked into each tool's discovery path.
+All tools share the same SKILL.md format. Skills are authored once in `.claude/skills/` and symlinked into `.antigravity/skills/`.
 
 ## Next Milestones
 - Monitor MCP token savings in production

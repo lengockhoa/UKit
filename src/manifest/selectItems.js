@@ -1,12 +1,4 @@
 const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
-  'multi-codex-skills-link',
-  'multi-codex-commands-link',
-  'multi-codex-config',
-  'multi-kilo-skills-link',
-  'multi-kilo-commands-link',
-  'multi-kilo-rules-conventions',
-  'multi-kilo-rules-safety',
-  'multi-kilo-mcp',
   'multi-antigravity-skills-link',
   'multi-antigravity-commands-link',
   'multi-antigravity-rules',

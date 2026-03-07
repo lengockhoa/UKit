@@ -102,13 +102,7 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.claude', 'hooks', 'protect-files.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'block-dangerous.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'session-start.md'),
-    // Multi-tool adapters (Codex, Kilo Code, Antigravity)
-    path.join(projectRoot, '.agents', 'skills'),
-    path.join(projectRoot, '.codex', 'config.toml'),
-    path.join(projectRoot, '.kilocode', 'skills'),
-    path.join(projectRoot, '.kilocode', 'rules', 'coding-conventions.md'),
-    path.join(projectRoot, '.kilocode', 'rules', 'safety.md'),
-    path.join(projectRoot, '.kilocode', 'mcp.json'),
+    // Multi-tool adapters (Antigravity)
     path.join(projectRoot, '.antigravity', 'skills'),
     path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
     path.join(projectRoot, '.antigravity', 'README.md'),

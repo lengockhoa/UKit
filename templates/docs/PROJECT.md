@@ -9,7 +9,7 @@
 
 ## Delivery Profile
 - Primary workflow: Claude Code
-- Secondary workflow: Codex-compatible agents
+- Secondary workflow: Antigravity
 - Change policy: smallest correct change with clear verification
 
 ## Purpose

@@ -119,16 +119,13 @@ ls -la
 
 # New directories and files:
 # .claude/          - Claude Code configuration (canonical)
-# .agents/          - Codex adapter (skills symlink)
-# .kilocode/        - Kilo Code adapter (skills symlink + rules)
 # .antigravity/     - Antigravity adapter (skills symlink + rules)
-# .codex/           - Codex project config
 # ukit/mcp/         - Multi-model delegation (optional)
 # ukit/scripts/     - Setup scripts
 # docs/             - Documentation
 # .gitignore        - Git ignore patterns
 # CLAUDE.md         - Claude Code instructions
-# AGENTS.md         - Cross-tool instructions (Codex, Kilo, Antigravity)
+# AGENTS.md         - Cross-tool instructions (Antigravity + AGENTS-compatible tools)
 ```
 
 ### Step 4: Set Up MCP (Optional - For Token Savings)
@@ -290,7 +287,7 @@ ukit uninstall
 # Confirm when prompted
 # UKit will remove:
 # - .claude/
-# - .agents/, .kilocode/, .antigravity/, .codex/
+# - .antigravity/
 # - ukit/mcp/
 # - ukit/scripts/
 # - docs/ (UKit-created files)
@@ -526,16 +523,9 @@ your-project/
 │   ├── skills/           # Skills and patterns (single source of truth)
 │   ├── agents/           # Task agents
 │   └── hooks/            # Execution hooks
-├── .agents/              # Codex adapter
-│   └── skills → ../.claude/skills  # Symlink
-├── .kilocode/            # Kilo Code adapter
-│   ├── skills → ../.claude/skills  # Symlink
-│   ├── rules/            # Kilo-specific rules
-│   └── mcp.json          # Kilo MCP config
 ├── .antigravity/         # Antigravity adapter
 │   ├── skills → ../.claude/skills  # Symlink
 │   └── rules/            # Antigravity-specific rules
-├── .codex/               # Codex settings (gitignored)
 ├── ukit/                 # UKit internals
 │   ├── .ukit/            # Metadata, backups, history
 │   ├── mcp/              # MCP server (optional)

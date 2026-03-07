@@ -102,7 +102,7 @@ describe('validateManifest', () => {
           id: 'test-link',
           type: 'link',
           sourceTemplate: '.claude/skills',
-          targetPath: '.agents/skills',
+          targetPath: '.antigravity/skills',
           mergeStrategy: undefined,
         })],
       }),

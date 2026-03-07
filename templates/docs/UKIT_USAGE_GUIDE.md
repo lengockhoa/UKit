@@ -21,9 +21,9 @@ Complete guide with real-world examples for common development tasks.
 
 ```bash
 # If MCP is available (optional - UKit works without it)
-./scripts/setup-mcp.sh
+./ukit/scripts/setup-mcp.sh
 
-# Edit .env with your API keys (if using MCP)
+# Edit ukit/.env with your API keys (if using MCP)
 # Add mcpServers to .claude/settings.local.json (manual step)
 ```
 
@@ -702,8 +702,8 @@ Before creating new directories, check:
 | Task | Complexity | Command | MCP Tools Used |
 |------|------------|---------|----------------|
 | Fix typo | Trivial | Direct edit | None |
-| Add utility function | Simple | `/ukit` | None or `codex_code()` |
-| Create CRUD endpoint | Simple | `/ukit` | `codex_code()` or `batch_code()` |
+| Add utility function | Simple | `/ukit` | None or `batch_code()` |
+| Create CRUD endpoint | Simple | `/ukit` | `batch_code()` |
 | Complex SQL query | Simple | `/ukit` | `draft_sql()` |
 | New feature (1-2 files) | Standard | `/ukit` | `gpt_code()`, `draft_sql()` |
 | New master page (full-stack) | Standard | `/ukit` | `plan()`, `batch_code()`, `gpt_code()` |

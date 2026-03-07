@@ -147,12 +147,12 @@ node /Users/lenk/DATA/WORKING/AI PROJECT/UKit/bin/ukit install
 ### ✅ File Verification
 
 ```
-✅ mcp/delegator/server.py - EXISTS
-✅ mcp/delegator/config.yaml - EXISTS
-✅ mcp/delegator/core/*.py (8 files) - EXISTS
-✅ mcp/delegator/tools/*.py (12 files) - EXISTS
-✅ mcp/delegator/prompts/*.txt (9 files) - EXISTS
-✅ mcp/delegator/conventions/*.txt (4 files) - EXISTS
+✅ ukit/mcp/delegator/server.py - EXISTS
+✅ ukit/mcp/delegator/config.yaml - EXISTS
+✅ ukit/mcp/delegator/core/*.py (8 files) - EXISTS
+✅ ukit/mcp/delegator/tools/*.py (12 files) - EXISTS
+✅ ukit/mcp/delegator/prompts/*.txt (9 files) - EXISTS
+✅ ukit/mcp/delegator/conventions/*.txt (4 files) - EXISTS
 ✅ scripts/setup-mcp.sh - EXISTS (executable)
 ✅ docs/INSTALL.md - EXISTS
 ✅ docs/UKIT_USAGE_GUIDE.md - EXISTS
@@ -180,9 +180,9 @@ node /Users/lenk/DATA/WORKING/AI PROJECT/UKit/bin/ukit install
 
 3. **Set Up MCP** (optional):
    ```bash
-   ./scripts/setup-mcp.sh
-   cp .env.example .env
-   # Edit .env with API keys
+   ./ukit/scripts/setup-mcp.sh
+   cp ukit/.env.example ukit/.env
+   # Edit ukit/.env with API keys
    # Add mcpServers to .claude/settings.local.json
    ```
 
@@ -204,13 +204,13 @@ node /Users/lenk/DATA/WORKING/AI PROJECT/UKit/bin/ukit install
    mkdir test-project
    cd test-project
    ukit install
-   ls -la mcp/  # Verify MCP files created
+   ls -la ukit/mcp/  # Verify MCP files created
    ```
 
 3. **Run Validation**:
    ```bash
-   ./scripts/setup-mcp.sh
-   python mcp/delegator/tests/test_mcp_server.py
+   ./ukit/scripts/setup-mcp.sh
+   python ukit/mcp/delegator/tests/test_mcp_server.py
    ```
 
 ---

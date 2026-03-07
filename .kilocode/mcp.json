@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "delegator": {
-      "command": "./ukit/mcp/.venv/bin/python",
-      "args": ["./ukit/mcp/delegator/server.py"]
-    }
-  }
-}

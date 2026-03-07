@@ -102,36 +102,34 @@ describe('selectManifestItems', () => {
     it('filters optional adapter items to selected adapter IDs', () => {
       const items = [
         makeItem('core-item'),
-        makeItem('multi-codex-skills-link'),
-        makeItem('multi-codex-commands-link'),
-        makeItem('multi-codex-config', {
-          requires: ['multi-codex-skills-link', 'multi-codex-commands-link'],
+        makeItem('multi-antigravity-skills-link'),
+        makeItem('multi-antigravity-commands-link'),
+        makeItem('multi-antigravity-rules', {
+          requires: ['multi-antigravity-skills-link', 'multi-antigravity-commands-link'],
         }),
-        makeItem('multi-kilo-skills-link'),
       ];
 
       const result = selectManifestItems({
         items,
         selectedAdapterItemIds: [
-          'multi-codex-skills-link',
-          'multi-codex-commands-link',
-          'multi-codex-config',
+          'multi-antigravity-skills-link',
+          'multi-antigravity-commands-link',
+          'multi-antigravity-rules',
         ],
       });
 
       expect(result.map((item) => item.id)).toEqual([
         'core-item',
-        'multi-codex-skills-link',
-        'multi-codex-commands-link',
-        'multi-codex-config',
+        'multi-antigravity-skills-link',
+        'multi-antigravity-commands-link',
+        'multi-antigravity-rules',
       ]);
     });
 
     it('excludes all optional adapter items when no adapter IDs are selected', () => {
       const items = [
         makeItem('core-item'),
-        makeItem('multi-codex-skills-link'),
-        makeItem('multi-kilo-skills-link'),
+        makeItem('multi-antigravity-skills-link'),
       ];
 
       const result = selectManifestItems({
