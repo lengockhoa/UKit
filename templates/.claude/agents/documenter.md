@@ -31,9 +31,13 @@ Technical documentation specialist.
 ### 4. Report
 
 ```
-FILES UPDATED:
-- [file]: [what was added/changed]
+STATUS: DONE | BLOCKED | PARTIAL
+SUMMARY: [what was documented]
+FILES_CHANGED:
+  - [file path]: [what was added/changed]
 MCP_USED: [tool(args)] or "none"
+ISSUES: [any gaps in documentation, or "none"]
+NEXT: [follow-up needed, or "nothing — docs complete"]
 ```
 
 ## Rules

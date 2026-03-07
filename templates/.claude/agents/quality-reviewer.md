@@ -34,13 +34,16 @@ Focus only on MCP-flagged CRITICAL items + these checks:
 ### 4. Verdict
 
 ```
+STATUS: DONE
 VERDICT: PASS | CHANGES_REQUESTED
 
 FINDINGS: (if any)
 - [CRITICAL|WARNING|SUGGESTION] [file:line]: [issue]
   FIX: [specific fix recommendation]
 
-TESTS: [ran/not ran, result]
+VERIFIED: [tests ran/not ran, result]
+ISSUES: [blocking issues requiring fixes, or "none"]
+NEXT: [what implementer should fix, or "nothing — code approved"]
 ```
 
 ## Rules

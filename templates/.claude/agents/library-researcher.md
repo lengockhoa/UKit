@@ -34,11 +34,15 @@ Practical library/API research for implementation decisions.
 ### 4. Report
 
 ```
+STATUS: DONE | BLOCKED | PARTIAL
+SUMMARY: [recommended library and why]
 RECOMMENDATION: [library name]
 REASONING: [1-2 sentences why]
 INSTALL: [exact command]
 INTEGRATION: [key setup steps for implementer]
 ALTERNATIVES: [if recommendation doesn't work]
+ISSUES: [any concerns or risks, or "none"]
+NEXT: [what implementer should do with this recommendation]
 ```
 
 ## Rules

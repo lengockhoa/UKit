@@ -1,8 +1,5 @@
 """GPT code generation - reasoning-heavy code using GPT-5.2."""
 from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.clients import AIClientFactory
 from core.router import Router
@@ -106,6 +103,8 @@ def gpt_code(
 
 def _clean_code_output(response: str, language: str) -> str:
     """Remove markdown code blocks if present."""
+    if not response:
+        return ""
     lines = response.split('\n')
 
     # Check if wrapped in code blocks

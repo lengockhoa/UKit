@@ -140,19 +140,36 @@ class Router:
         Returns:
             'simple', 'medium', or 'complex'
         """
-        # Simple heuristics
         task_lower = task.lower()
+        word_count = len(task.split())
 
         # Keywords indicating complexity
-        simple_keywords = ['select', 'insert', 'update', 'delete', 'crud', 'basic']
-        complex_keywords = ['join', 'subquery', 'aggregate', 'window', 'recursive', 'trigger']
+        simple_keywords = ['select', 'insert', 'update', 'delete', 'crud', 'basic', 'list', 'get']
+        complex_keywords = [
+            'join', 'subquery', 'aggregate', 'window', 'recursive', 'trigger',
+            'transaction', 'rollback', 'cte', 'pivot', 'lateral',
+            'partition', 'materialized', 'concurren',
+        ]
 
         simple_score = sum(1 for kw in simple_keywords if kw in task_lower)
         complex_score = sum(1 for kw in complex_keywords if kw in task_lower)
 
-        if complex_score > 0:
+        # Count entity references (table-like words: nouns after "from", "join", "table")
+        entity_patterns = re.findall(r'\b(?:from|join|table|into)\s+(\w+)', task_lower)
+        entity_count = len(set(entity_patterns))
+
+        # Conditional logic indicators
+        has_conditionals = any(kw in task_lower for kw in [
+            'if ', 'when ', 'case ', 'conditional', 'depending on',
+            'multiple conditions', 'dynamic',
+        ])
+
+        # Score-based decision
+        if complex_score >= 2 or entity_count >= 4 or (complex_score >= 1 and has_conditionals):
             return 'complex'
-        elif simple_score > 0 or len(task.split()) < 15:
+        elif complex_score == 1 or entity_count >= 2 or word_count > 40 or has_conditionals:
+            return 'medium'
+        elif simple_score > 0 or word_count < 15:
             return 'simple'
         else:
             return 'medium'

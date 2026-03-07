@@ -1,8 +1,5 @@
 """Brainstorm tool - explore approaches using GPT-5.2."""
 from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.clients import AIClientFactory
 from core.router import Router

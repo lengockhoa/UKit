@@ -56,7 +56,7 @@ _tracker = TokenTracker()
 def mcp_health() -> str:
     """Check health status of all MCP models."""
     from tools.mcp_health import mcp_health as check_health
-    return check_health(config)
+    return check_health(config, factory=_factory)
 
 
 @mcp.tool()

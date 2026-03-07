@@ -41,11 +41,15 @@ Systematic debugging — understand before fixing.
 ### 5. Report
 
 ```
-ROOT CAUSE: [1-2 sentences]
-FIX: [what was changed and why]
-FILES: [list of changed files]
-EVIDENCE: [test output showing fix works]
+STATUS: DONE | BLOCKED | PARTIAL
+SUMMARY: [1-2 sentences — root cause and fix]
+ROOT_CAUSE: [what caused the bug]
+FILES_CHANGED:
+  - [file path]: [what changed]
+VERIFIED: [original failing command now passes + test output]
 MCP_USED: [tool(args)] or "none"
+ISSUES: [any remaining risks or edge cases, or "none"]
+NEXT: [follow-up needed, or "nothing — bug fixed"]
 ```
 
 ## Rules

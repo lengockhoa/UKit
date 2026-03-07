@@ -2,15 +2,31 @@
 description: "Debug and fix a bug — investigates root cause before patching"
 ---
 
+## Quick Check
+
+**Is the fix obvious (typo, wrong value, missing import)?** → Fix directly. < 30 seconds. No agent.
+
+**Not obvious?** → Continue with bug-debugger workflow:
+
 ## Workflow
-1. Reproduce the failure.
-2. Trace to root cause — don't patch blindly.
-3. Apply smallest reliable fix.
-4. Re-verify.
+
+1. **Reproduce** — Run the failing command/action, capture exact error
+2. **Trace root cause** — Follow data flow from input to failure point. If MCP available, use `gpt_reason(question, context, mode="debug")`
+3. **Fix** — Apply smallest reliable fix at the root cause (not symptoms)
+4. **Verify** — Re-run failing command + run related tests
+
+## Multi-file bug?
+
+If the bug spans multiple files or has unclear root cause → use orchestrator:
+
+- Route to `.claude/agents/orchestrator.md` with the error details
+- Orchestrator will assign `bug-debugger` with proper context
 
 ## Rules
-- Keep fix scope minimal. Run tests after. No unrelated changes.
 
-For non-trivial bugs, read `docs/MEMORY.md` and `docs/PROJECT.md` first.
+- Don't patch blindly — confirm root cause with evidence
+- Keep fix scope minimal. Run tests after. No unrelated changes.
+- For non-trivial bugs, read `docs/MEMORY.md` and `docs/PROJECT.md` first.
+- If root cause unclear after 5 minutes → ask user for more context
 
 Bug to fix: $ARGUMENTS

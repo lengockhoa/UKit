@@ -1,8 +1,11 @@
 """Common utilities for MCP tools."""
+import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
 from openai import OpenAI
 import openai
+
+logger = logging.getLogger("ukit-delegator")
 
 
 def call_llm(
@@ -43,12 +46,14 @@ def call_llm(
             timeout=timeout,
         )
 
-        return response.choices[0].message.content
+        content = response.choices[0].message.content
+        # API can return content=None (refusal, empty, tool_calls)
+        return content if content is not None else ""
 
     except openai.APITimeoutError as e:
         raise TimeoutError(f"Request timed out after {timeout}s") from e
-    except openai.RateLimitError as e:
-        raise openai.RateLimitError("Rate limit exceeded") from e
+    except openai.RateLimitError:
+        raise  # Re-raise original — constructor requires response/body args
 
 
 def call_llm_with_fallback(
@@ -89,6 +94,11 @@ def call_llm_with_fallback(
         fallback_key = router.get_fallback(model_key)
         if not fallback_key:
             raise primary_error
+
+        logger.warning(
+            "Primary model '%s' failed (%s), falling back to '%s'",
+            model_key, type(primary_error).__name__, fallback_key
+        )
 
         try:
             client = factory.get_client(fallback_key)

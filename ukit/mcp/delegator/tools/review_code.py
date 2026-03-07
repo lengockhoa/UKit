@@ -1,8 +1,5 @@
 """Code review - using GPT-5.2."""
 from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.clients import AIClientFactory
 from core.router import Router
@@ -28,6 +25,14 @@ def review_code(
     valid_focus = ['security', 'performance', 'readability', 'all']
     if focus_areas not in valid_focus:
         return f"[MCP_ERROR] Invalid focus_areas. Use: {', '.join(valid_focus)}"
+
+    # Size guard — reject excessively large code blocks (> ~500 lines / ~2000 tokens)
+    estimated_code_tokens = estimate_tokens(code)
+    if estimated_code_tokens > 2000:
+        return (
+            f"[MCP_ERROR] Code too large for MCP review ({estimated_code_tokens} estimated tokens). "
+            "Send only the relevant section (< 500 lines). Review the full file manually."
+        )
 
     if factory is None:
         factory = AIClientFactory(config)

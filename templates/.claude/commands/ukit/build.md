@@ -2,17 +2,36 @@
 description: "Implement a feature or task — focused, production-safe code changes"
 ---
 
+## Quick Check
+
+**Is this a single-file change < 30 lines?** → Implement directly. No agent.
+
+**Multi-file or complex?** → Continue:
+
+## Workflow
+
+1. **Understand** — Read the request. For non-trivial work, read `docs/MEMORY.md` and `docs/PROJECT.md`.
+2. **Scan patterns** — Grep for similar existing code. Reuse existing patterns.
+3. **Implement** — Smallest correct change set. If MCP available AND isolated code > 40 lines, use `gpt_code()` or `codex_code()`.
+4. **Verify** — Run tests, check for regressions.
+5. **Report** — Summary of changes, files changed, verification results.
+
+## Multi-domain task?
+
+If task touches 2+ domains (e.g., frontend + backend + database):
+
+- Route to `.claude/agents/orchestrator.md` for decomposition
+- Orchestrator will assign specialists with proper context for each domain
+
 ## Rules
-1. Smallest correct change set. Reuse existing code.
-2. Add/update tests only when touched behavior has coverage.
-3. No unrelated changes.
+
+- Smallest correct change set. Reuse existing code.
+- Add/update tests only when touched behavior has coverage.
+- No unrelated changes. No regressions. Security basics preserved.
 
 ## Quality
-- No regressions. Inputs/outputs match criteria. Security basics preserved.
 
-## Output
-- Summary of changes, files changed, verification results.
-
-For non-trivial work, read `docs/MEMORY.md` and `docs/PROJECT.md` first.
+- Inputs/outputs match criteria. No debug code in production.
+- Only change what was requested.
 
 Task: $ARGUMENTS

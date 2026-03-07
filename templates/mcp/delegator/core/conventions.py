@@ -51,9 +51,13 @@ class ConventionsLoader:
         return conventions
 
 
+_conventions_cache = {}
+
+
 def get_conventions_for_language(language: str, conventions_dir: Path) -> str:
     """
     Get appropriate conventions for a programming language.
+    Results are cached — convention files are only read from disk once.
 
     Args:
         language: Language name (typescript, javascript, sql, python, etc.)
@@ -62,8 +66,6 @@ def get_conventions_for_language(language: str, conventions_dir: Path) -> str:
     Returns:
         Convention text to inject into prompt (empty if no match)
     """
-    loader = ConventionsLoader(conventions_dir)
-
     # Map language to convention file
     language_map = {
         'sql': 'sql',
@@ -80,7 +82,15 @@ def get_conventions_for_language(language: str, conventions_dir: Path) -> str:
     if not convention_name:
         return ""
 
+    cache_key = (convention_name, str(conventions_dir))
+    if cache_key in _conventions_cache:
+        return _conventions_cache[cache_key]
+
+    loader = ConventionsLoader(conventions_dir)
     try:
-        return loader.load(convention_name)
+        content = loader.load(convention_name)
+        _conventions_cache[cache_key] = content
+        return content
     except FileNotFoundError:
+        _conventions_cache[cache_key] = ""
         return ""

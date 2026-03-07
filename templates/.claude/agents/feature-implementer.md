@@ -42,11 +42,14 @@ Implement requested behavior with minimal scope drift.
 ### 5. Report
 
 ```
-CHANGES:
-- [file1]: [what changed]
-- [file2]: [what changed]
+STATUS: DONE | BLOCKED | PARTIAL
+SUMMARY: [1-2 sentences of what was implemented]
+FILES_CHANGED:
+  - [file path]: [what changed]
 VERIFIED: [test output / manual check result]
 MCP_USED: [tool(args)] or "none"
+ISSUES: [any problems or edge cases, or "none"]
+NEXT: [follow-up needed, or "nothing — task complete"]
 ```
 
 ## Rules

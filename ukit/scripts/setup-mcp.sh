@@ -82,11 +82,25 @@ echo -e "   ${GREEN}✓ Using $PYTHON_VERSION${NC}"
 
 # 2. Create virtual environment
 echo -e "${YELLOW}[2/5] Setting up virtual environment...${NC}"
+VENV_STALE=0
 if [ -d "$VENV_DIR" ]; then
-    echo -e "   ${GREEN}✓ Virtual environment exists${NC}"
-else
+    # Verify the venv's Python is still valid (not stale from a version change)
+    if "$VENV_DIR/bin/python" --version &>/dev/null; then
+        echo -e "   ${GREEN}✓ Virtual environment exists and is valid${NC}"
+    else
+        echo -e "   ${YELLOW}⚠ Virtual environment is stale (Python version changed). Recreating...${NC}"
+        rm -rf "$VENV_DIR"
+        VENV_STALE=1
+    fi
+fi
+
+if [ ! -d "$VENV_DIR" ]; then
     $PYTHON_CMD -m venv "$VENV_DIR"
-    echo -e "   ${GREEN}✓ Created virtual environment with $PYTHON_VERSION${NC}"
+    if [ $VENV_STALE -eq 1 ]; then
+        echo -e "   ${GREEN}✓ Recreated virtual environment with $PYTHON_VERSION${NC}"
+    else
+        echo -e "   ${GREEN}✓ Created virtual environment with $PYTHON_VERSION${NC}"
+    fi
 fi
 
 "$VENV_DIR/bin/pip" install -q --upgrade pip

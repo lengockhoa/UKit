@@ -1,9 +1,6 @@
 """Plan tool - generates implementation plans using GLM-4.7."""
 from pathlib import Path
-import sys
 import re
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.clients import AIClientFactory
 from core.router import Router

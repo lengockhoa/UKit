@@ -30,7 +30,11 @@ def load_config(config_path: str, env_path: str) -> Dict[str, Any]:
             line = line.strip()
             if line and not line.startswith('#') and '=' in line:
                 key, value = line.split('=', 1)
-                env_vars[key.strip()] = value.strip()
+                value = value.strip()
+                # Strip surrounding quotes (single or double)
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+                    value = value[1:-1]
+                env_vars[key.strip()] = value
 
     # Load config.yaml
     if not Path(config_path).exists():

@@ -2,23 +2,20 @@
 import time
 from typing import Dict, Any
 from pathlib import Path
-import sys
-
-# Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.clients import AIClientFactory
 from core.sanitizer import sanitize_error
 
 
-def mcp_health(config: Dict[str, Any]) -> str:
+def mcp_health(config: Dict[str, Any], factory: 'AIClientFactory' = None) -> str:
     """
     Check health status of all configured models.
 
     Returns:
         JSON-formatted status report
     """
-    factory = AIClientFactory(config)
+    if factory is None:
+        factory = AIClientFactory(config)
     results = {}
 
     for model_key in config['models'].keys():

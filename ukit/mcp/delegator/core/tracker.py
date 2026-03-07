@@ -1,8 +1,13 @@
 """Token usage tracking - metadata only, no sensitive data logged."""
+import fcntl
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+
+# Max log file size before rotation (5 MB)
+MAX_LOG_SIZE = 5 * 1024 * 1024
 
 
 class TokenTracker:
@@ -35,7 +40,7 @@ class TokenTracker:
             error: Error type if failed (sanitized)
         """
         entry = {
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "tool": tool,
             "model": model,
             "success": success,
@@ -47,9 +52,32 @@ class TokenTracker:
         if error:
             entry["error_type"] = error
 
-        # Append to JSONL file (one JSON object per line)
-        with open(self.log_file, 'a') as f:
-            f.write(json.dumps(entry) + '\n')
+        # Rotate log if too large
+        self._rotate_if_needed()
+
+        # Append to JSONL file with file lock for concurrent safety
+        try:
+            with open(self.log_file, 'a') as f:
+                fcntl.flock(f, fcntl.LOCK_EX)
+                try:
+                    f.write(json.dumps(entry) + '\n')
+                finally:
+                    fcntl.flock(f, fcntl.LOCK_UN)
+        except OSError:
+            # Don't let tracking failures break tool execution
+            pass
+
+    def _rotate_if_needed(self):
+        """Rotate log file if it exceeds MAX_LOG_SIZE."""
+        try:
+            if self.log_file.exists() and self.log_file.stat().st_size > MAX_LOG_SIZE:
+                rotated = self.data_dir / "token_usage.old.jsonl"
+                # Keep only one rotated file (overwrite old rotation)
+                if rotated.exists():
+                    rotated.unlink()
+                self.log_file.rename(rotated)
+        except OSError:
+            pass
 
     def get_stats(self, tool: Optional[str] = None) -> dict:
         """
@@ -70,7 +98,14 @@ class TokenTracker:
 
         with open(self.log_file, 'r') as f:
             for line in f:
-                entry = json.loads(line)
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue  # Skip corrupted lines
+
                 if tool and entry.get("tool") != tool:
                     continue
 
