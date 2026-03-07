@@ -51,6 +51,59 @@ def call_llm(
         raise openai.RateLimitError("Rate limit exceeded") from e
 
 
+def call_llm_with_fallback(
+    factory,
+    router,
+    model_key: str,
+    system_prompt: str,
+    user_prompt: str,
+) -> tuple:
+    """
+    Call LLM with automatic fallback to alternate model on failure.
+
+    Args:
+        factory: AIClientFactory instance
+        router: Router instance
+        model_key: Primary model key
+        system_prompt: System prompt
+        user_prompt: User prompt
+
+    Returns:
+        Tuple of (response_text, actual_model_key_used)
+
+    Raises:
+        Exception: If both primary and fallback fail
+    """
+    # Try primary model
+    try:
+        client = factory.get_client(model_key)
+        model_name = factory.get_model_name(model_key)
+        max_tokens = factory.get_max_tokens(model_key)
+        timeout = factory.get_timeout(model_key)
+
+        response = call_llm(client, model_name, system_prompt, user_prompt, max_tokens, timeout)
+        return response, model_key
+
+    except Exception as primary_error:
+        # Try fallback model
+        fallback_key = router.get_fallback(model_key)
+        if not fallback_key:
+            raise primary_error
+
+        try:
+            client = factory.get_client(fallback_key)
+            model_name = factory.get_model_name(fallback_key)
+            max_tokens = factory.get_max_tokens(fallback_key)
+            timeout = factory.get_timeout(fallback_key)
+
+            response = call_llm(client, model_name, system_prompt, user_prompt, max_tokens, timeout)
+            return response, fallback_key
+
+        except Exception:
+            # Both failed — raise original error
+            raise primary_error
+
+
 def load_prompt_template(prompts_dir: Path, name: str) -> str:
     """
     Load prompt template from file.

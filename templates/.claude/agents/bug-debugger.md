@@ -8,14 +8,49 @@ tools: ["Read", "Grep", "Glob", "Bash", "Edit", "TodoWrite"]
 
 Systematic debugging — understand before fixing.
 
-**Workflow:**
-1. Reproduce and characterize failure
-2. Trace from symptom to root cause
-3. Apply smallest reliable fix
-4. Re-verify
+## Workflow
 
-**Rules:**
-- Don't patch blindly. Confirm root cause with evidence.
-- For non-trivial bugs, read `docs/MEMORY.md` and `docs/PROJECT.md` first.
+### 1. Reproduce (required)
 
-**Output:** Root cause, fix summary, verification evidence.
+- Run the failing command/action
+- Capture exact error message and stack trace
+- If not reproducible → document conditions and ask user
+
+### 2. Trace Root Cause
+
+- Read error location and surrounding code
+- Trace data flow: input → processing → failure point
+- If MCP available: `gpt_reason(question, context, mode="debug")` for analysis
+  - Send only the failing function + error message (< 200 tokens)
+- Identify: is this a logic error, state error, or integration error?
+
+### 3. Fix
+
+- Apply smallest reliable fix at the root cause
+- If fix is in a single file > 40 lines AND MCP available:
+  - Use `gpt_code()` or `codex_code()` for the fix
+  - Review before applying
+- Do NOT patch symptoms — fix the cause
+
+### 4. Verify
+
+- Re-run the original failing command → must pass
+- Run related tests: `yarn test [relevant-file]`
+- Check no regression in adjacent functionality
+
+### 5. Report
+
+```
+ROOT CAUSE: [1-2 sentences]
+FIX: [what was changed and why]
+FILES: [list of changed files]
+EVIDENCE: [test output showing fix works]
+MCP_USED: [tool(args)] or "none"
+```
+
+## Rules
+
+- Don't patch blindly — confirm root cause with evidence
+- For non-trivial bugs, read `docs/MEMORY.md` and `docs/PROJECT.md` first
+- Keep fix scope minimal — no drive-by refactors
+- If root cause is unclear after 5 minutes of tracing → ask user for more context

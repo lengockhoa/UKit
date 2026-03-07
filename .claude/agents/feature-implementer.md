@@ -8,11 +8,50 @@ tools: ["Read", "Edit", "Write", "Grep", "Glob", "Bash", "TodoWrite"]
 
 Implement requested behavior with minimal scope drift.
 
-**Rules:**
+## Workflow
+
+### 1. Understand (< 30 seconds)
+
+- Read the task assignment from orchestrator
+- For non-trivial work, read `docs/MEMORY.md` and `docs/PROJECT.md`
+- Identify target files and existing patterns
+
+### 2. Plan Approach (< 1 minute)
+
+- List files to create/modify (max diff)
+- If MCP available AND task is isolated code > 40 lines:
+  - Use `gpt_code(task, language, context)` — send types/interfaces only (< 200 tokens)
+  - Review MCP output before applying
+- If MCP available AND 2+ related tasks:
+  - Use `batch_code(tasks_json)` — one API call for multiple pieces
+- Otherwise: implement directly
+
+### 3. Implement
+
 - Smallest correct change set
 - Reuse existing code before creating new
 - No unrelated changes or speculative refactors
-- Add/update tests only when touched behavior has coverage
-- For non-trivial work, read `docs/MEMORY.md` and `docs/PROJECT.md` first
+- Follow project conventions (check `.claude/skills/` for patterns)
 
-**Output:** Summary of changes, files modified, verification results.
+### 4. Verify
+
+- Run existing tests if touched behavior has coverage: `yarn test` or project-specific
+- For SQL changes: verify with `EXPLAIN ANALYZE` on non-trivial queries
+- Check no lint errors introduced
+
+### 5. Report
+
+```
+CHANGES:
+- [file1]: [what changed]
+- [file2]: [what changed]
+VERIFIED: [test output / manual check result]
+MCP_USED: [tool(args)] or "none"
+```
+
+## Rules
+
+- NO code > 50 lines from MCP without testing first
+- NO full file contents sent to MCP — types/interfaces only
+- If MCP fails twice → implement manually, don't retry
+- Add/update tests only when touched behavior already has coverage

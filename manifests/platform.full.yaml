@@ -9,7 +9,7 @@ items:
     sourceTemplate: docs/PROJECT.md
     targetPath: docs/PROJECT.md
     requires: []
-    mergeStrategy: prepend
+    mergeStrategy: overwrite_with_backup
     variables:
       - project.name
     enabledByDefault: true
@@ -21,7 +21,7 @@ items:
     sourceTemplate: docs/MEMORY.md
     targetPath: docs/MEMORY.md
     requires: []
-    mergeStrategy: prepend
+    mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
@@ -34,7 +34,7 @@ items:
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: prepend
+    mergeStrategy: overwrite_with_backup
     variables:
       - project.name
       - project.root

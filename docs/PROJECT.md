@@ -8,9 +8,8 @@
 - Log significant implementation actions in `docs/WORKLOG.md`.
 
 ## Delivery Profile
-- Primary workflow: Claude Code (canonical `.claude/` configuration)
-- Secondary workflow: Antigravity (`.antigravity/` adapter)
-- Optional delegation: MCP in `ukit/mcp/` (model delegation only)
+- Primary workflow: Claude Code
+- Secondary workflow: Antigravity
 - Change policy: smallest correct change with clear verification
 
 ## Purpose

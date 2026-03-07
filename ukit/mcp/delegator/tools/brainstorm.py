@@ -1,4 +1,4 @@
-"""Brainstorm - product thinking using GPT-5.2."""
+"""Brainstorm tool - explore approaches using GPT-5.2."""
 from pathlib import Path
 import sys
 
@@ -8,7 +8,7 @@ from core.clients import AIClientFactory
 from core.router import Router
 from core.tracker import TokenTracker
 from core.sanitizer import sanitize_error
-from tools.common import call_llm, load_prompt_template, estimate_tokens, truncate_output
+from tools.common import call_llm_with_fallback, load_prompt_template, estimate_tokens, truncate_output
 
 
 def brainstorm(
@@ -16,87 +16,53 @@ def brainstorm(
     project_context: str = "",
     constraints: str = "",
     config: dict = None,
-    prompts_dir: Path = None
+    prompts_dir: Path = None,
+    factory: AIClientFactory = None,
+    router: Router = None,
+    tracker: TokenTracker = None,
 ) -> str:
-    """
-    Brainstorm ideas and approaches using GPT-5.2.
-
-    Use for: /ukit:brainstorm delegate
-
-    Args:
-        idea: Idea or problem to brainstorm
-        project_context: Optional project summary from MEMORY.md/PROJECT.md
-        constraints: Optional constraints
-
-    Returns:
-        3 approaches + recommendation + first milestone + next step
-    """
+    """Brainstorm ideas and approaches using GPT-5.2."""
     if config is None or prompts_dir is None:
         return "[MCP_ERROR] Configuration not provided."
 
-    tracker = TokenTracker()
-    factory = AIClientFactory(config)
-    router = Router(config)
+    if factory is None:
+        factory = AIClientFactory(config)
+    if router is None:
+        router = Router(config)
+    if tracker is None:
+        tracker = TokenTracker()
 
+    model_key = None
     try:
-        # Route to model
         model_key = router.route('brainstorm')
         router.check_rate_limit(model_key)
 
-        # Load prompt template
         template = load_prompt_template(prompts_dir, 'brainstorm')
 
-        # Build user prompt
-        user_prompt = f"Idea/Problem:\n{idea}\n"
-
+        user_prompt = f"Idea: {idea}\n"
         if project_context:
-            user_prompt += f"\nProject Context:\n{project_context}\n"
-
+            user_prompt += f"\nProject Context: {project_context}\n"
         if constraints:
-            user_prompt += f"\nConstraints:\n{constraints}\n"
+            user_prompt += f"\nConstraints: {constraints}\n"
 
-        user_prompt += (
-            "\n\nProvide:\n"
-            "1. Three distinct approaches (pros/cons)\n"
-            "2. Clear recommendation with reasoning\n"
-            "3. First milestone to validate approach\n"
-            "4. Immediate next step\n"
+        response, actual_model = call_llm_with_fallback(
+            factory=factory, router=router, model_key=model_key,
+            system_prompt=template, user_prompt=user_prompt,
         )
 
-        # Get client and call
-        client = factory.get_client(model_key)
-        model_name = factory.get_model_name(model_key)
-        max_tokens = factory.get_max_tokens(model_key)
-        timeout = factory.get_timeout(model_key)
-
-        response = call_llm(
-            client=client,
-            model=model_name,
-            system_prompt=template,
-            user_prompt=user_prompt,
-            max_tokens=max_tokens,
-            timeout=timeout
-        )
-
-        # Truncate if needed
         response = truncate_output(response, config['safety']['max_output_tokens'])
 
-        # Track success
         tracker.track(
-            tool='brainstorm',
-            model=model_key,
-            success=True,
+            tool='brainstorm', model=actual_model, success=True,
             input_tokens=estimate_tokens(template + user_prompt),
             output_tokens=estimate_tokens(response)
         )
-
         return response
 
     except TimeoutError:
-        tracker.track('brainstorm', model_key, False, error="timeout")
-        return "[MCP_TIMEOUT] Brainstorm timed out. Think through manually."
-
+        tracker.track('brainstorm', model_key or 'unknown', False, error="timeout")
+        return "[MCP_TIMEOUT] Brainstorm timed out."
     except Exception as e:
         error_msg = sanitize_error(e)
-        tracker.track('brainstorm', model_key, False, error=error_msg)
-        return f"[MCP_ERROR] {error_msg}. Think through manually."
+        tracker.track('brainstorm', model_key or 'unknown', False, error=error_msg)
+        return f"[MCP_ERROR] {error_msg}."

@@ -9,7 +9,7 @@ from core.router import Router
 from core.tracker import TokenTracker
 from core.conventions import get_conventions_for_language
 from core.sanitizer import sanitize_error
-from tools.common import call_llm, load_prompt_template, estimate_tokens, truncate_output
+from tools.common import call_llm_with_fallback, load_prompt_template, estimate_tokens, truncate_output
 
 
 def gpt_code(
@@ -19,29 +19,28 @@ def gpt_code(
     example_code: str = "",
     config: dict = None,
     prompts_dir: Path = None,
-    conventions_dir: Path = None
+    conventions_dir: Path = None,
+    factory: AIClientFactory = None,
+    router: Router = None,
+    tracker: TokenTracker = None,
 ) -> str:
     """
     Generate code using GPT-5.2 for reasoning-heavy tasks.
 
     Threshold: > 40 lines initially, > 20 lines after stable
-
-    Args:
-        task: Code generation task description
-        language: typescript | javascript | sql | python | html | css
-        context: Optional context (types, interfaces only, < 200 tokens)
-        example_code: Optional example function for style matching (~50 tokens)
-
-    Returns:
-        Production-ready code
     """
     if config is None or prompts_dir is None:
         return "[MCP_ERROR] Configuration not provided."
 
-    tracker = TokenTracker()
-    factory = AIClientFactory(config)
-    router = Router(config)
+    # Use provided singletons or create new (backward compatible)
+    if factory is None:
+        factory = AIClientFactory(config)
+    if router is None:
+        router = Router(config)
+    if tracker is None:
+        tracker = TokenTracker()
 
+    model_key = None
     try:
         # Route to model
         model_key = router.route('gpt_code')
@@ -69,19 +68,13 @@ def gpt_code(
 
         user_prompt += "\nGenerate production-ready code only. No explanations."
 
-        # Get client and call
-        client = factory.get_client(model_key)
-        model_name = factory.get_model_name(model_key)
-        max_tokens = factory.get_max_tokens(model_key)
-        timeout = factory.get_timeout(model_key)
-
-        response = call_llm(
-            client=client,
-            model=model_name,
+        # Call with automatic fallback
+        response, actual_model = call_llm_with_fallback(
+            factory=factory,
+            router=router,
+            model_key=model_key,
             system_prompt=template,
             user_prompt=user_prompt,
-            max_tokens=max_tokens,
-            timeout=timeout
         )
 
         # Clean response (remove markdown code blocks if present)
@@ -93,7 +86,7 @@ def gpt_code(
         # Track success
         tracker.track(
             tool='gpt_code',
-            model=model_key,
+            model=actual_model,
             success=True,
             input_tokens=estimate_tokens(template + user_prompt),
             output_tokens=estimate_tokens(cleaned)
@@ -102,12 +95,12 @@ def gpt_code(
         return cleaned
 
     except TimeoutError:
-        tracker.track('gpt_code', model_key, False, error="timeout")
+        tracker.track('gpt_code', model_key or 'unknown', False, error="timeout")
         return "[MCP_TIMEOUT] Code generation timed out. Implement manually."
 
     except Exception as e:
         error_msg = sanitize_error(e)
-        tracker.track('gpt_code', model_key, False, error=error_msg)
+        tracker.track('gpt_code', model_key or 'unknown', False, error=error_msg)
         return f"[MCP_ERROR] {error_msg}. Implement manually."
 
 

@@ -9,7 +9,7 @@ from core.clients import AIClientFactory
 from core.router import Router
 from core.tracker import TokenTracker
 from core.sanitizer import sanitize_error
-from tools.common import call_llm, load_prompt_template, estimate_tokens, truncate_output
+from tools.common import call_llm_with_fallback, load_prompt_template, estimate_tokens, truncate_output
 
 
 def plan(
@@ -17,28 +17,27 @@ def plan(
     context: str = "",
     constraints: str = "",
     config: dict = None,
-    prompts_dir: Path = None
+    prompts_dir: Path = None,
+    factory: AIClientFactory = None,
+    router: Router = None,
+    tracker: TokenTracker = None,
 ) -> str:
     """
     Generate implementation plan for a task.
 
     Model: GLM-4.7 (TEXT ONLY - no images)
-
-    Args:
-        task: Task description
-        context: Optional project context (TEXT ONLY, < 200 tokens)
-        constraints: Optional constraints
-
-    Returns:
-        Implementation plan in executing-plans format
     """
     if config is None or prompts_dir is None:
         return "[MCP_ERROR] Configuration not provided."
 
-    tracker = TokenTracker()
-    factory = AIClientFactory(config)
-    router = Router(config)
+    if factory is None:
+        factory = AIClientFactory(config)
+    if router is None:
+        router = Router(config)
+    if tracker is None:
+        tracker = TokenTracker()
 
+    model_key = None
     try:
         # Route to model
         model_key = router.route('plan')
@@ -57,19 +56,13 @@ def plan(
         if constraints:
             user_prompt += f"\nConstraints: {constraints}\n"
 
-        # Get client and call
-        client = factory.get_client(model_key)
-        model_name = factory.get_model_name(model_key)
-        max_tokens = factory.get_max_tokens(model_key)
-        timeout = factory.get_timeout(model_key)
-
-        response = call_llm(
-            client=client,
-            model=model_name,
+        # Call with automatic fallback
+        response, actual_model = call_llm_with_fallback(
+            factory=factory,
+            router=router,
+            model_key=model_key,
             system_prompt=template,
             user_prompt=user_prompt,
-            max_tokens=max_tokens,
-            timeout=timeout
         )
 
         # Validate format
@@ -85,13 +78,12 @@ def plan(
                 "- 'Files:', 'Steps:', 'Verification:' in each task\n"
             )
 
-            response = call_llm(
-                client=client,
-                model=model_name,
+            response, actual_model = call_llm_with_fallback(
+                factory=factory,
+                router=router,
+                model_key=model_key,
                 system_prompt=template,
                 user_prompt=retry_prompt,
-                max_tokens=max_tokens,
-                timeout=timeout
             )
 
             is_valid = _validate_plan_format(response)
@@ -108,7 +100,7 @@ def plan(
         # Track success
         tracker.track(
             tool='plan',
-            model=model_key,
+            model=actual_model,
             success=True,
             input_tokens=estimate_tokens(template + user_prompt),
             output_tokens=estimate_tokens(response)
@@ -117,12 +109,12 @@ def plan(
         return response
 
     except TimeoutError:
-        tracker.track('plan', model_key, False, error="timeout")
+        tracker.track('plan', model_key or 'unknown', False, error="timeout")
         return "[MCP_TIMEOUT] Plan timed out. Implement manually."
 
     except Exception as e:
         error_msg = sanitize_error(e)
-        tracker.track('plan', model_key, False, error=error_msg)
+        tracker.track('plan', model_key or 'unknown', False, error=error_msg)
         return f"[MCP_ERROR] {error_msg}. Implement manually."
 
 

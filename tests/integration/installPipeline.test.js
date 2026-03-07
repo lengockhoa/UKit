@@ -165,10 +165,10 @@ describe('install pipeline integration', () => {
     const agentsMd = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
 
     expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
-    // AGENTS.md uses overwrite_with_backup — old content is backed up, not prepended
+    // AGENTS.md uses overwrite_with_backup — old content is backed up, not preserved
     expect(agentsMd.startsWith('# AGENTS.md —')).toBe(true);
-    // CLAUDE.md uses prepend so old content is preserved
-    expect(claudeMd).toContain('# Old CLAUDE.md\n');
+    // CLAUDE.md now uses overwrite_with_backup — old content is replaced, backup kept
+    expect(claudeMd).not.toContain('# Old CLAUDE.md\n');
   });
 
   it('renders template variables into output files', async () => {
@@ -249,7 +249,7 @@ describe('install pipeline integration', () => {
       'utf8',
     );
 
-    expect(orchestratorContent).toContain('Classify first');
+    expect(orchestratorContent).toContain('Classify Complexity');
     expect(orchestratorContent).toContain('Trivial');
   });
 
@@ -294,7 +294,7 @@ describe('install pipeline integration', () => {
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'docx', 'SKILL.md'))).toBe(false);
   });
 
-  it('prepends docs and root guidance files without replacing existing content', async () => {
+  it('clean-replaces docs and root guidance files on re-install', async () => {
     const existingProject = 'Existing project notes\nLine 2\n';
     const existingMemory = 'Existing memory notes\n';
     const existingClaude = 'Existing CLAUDE local rules\n';
@@ -318,10 +318,10 @@ describe('install pipeline integration', () => {
     expect(memoryDoc.startsWith('# Project Memory')).toBe(true);
     expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
 
-    // prepend strategy preserves existing content after the new header
-    expect(projectDoc).toContain(existingProject);
-    expect(memoryDoc).toContain(existingMemory);
-    expect(claudeMd).toContain(existingClaude);
+    // overwrite_with_backup strategy: old content is replaced, not preserved
+    expect(projectDoc).not.toContain(existingProject);
+    expect(memoryDoc).not.toContain(existingMemory);
+    expect(claudeMd).not.toContain(existingClaude);
   });
 
   it('does not install unmanaged templates when auto-discovery is disabled', async () => {
@@ -392,7 +392,7 @@ describe('install pipeline integration', () => {
 
     const content = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
     expect(content).toContain('AGENTS.md');
-    expect(content).toContain('Antigravity');
+    expect(content).toContain('.antigravity/skills/');
     expect(content).not.toContain('Codex');
     expect(content).not.toContain('Kilo Code');
   });
