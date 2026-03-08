@@ -37,10 +37,23 @@ if [ -z "$PYTHON_CMD" ]; then
         PYTHON_CMD="$PORTABLE_PYTHON_DIR/bin/python3"
         echo -e "   ${GREEN}✓ Using portable Python${NC}"
     else
-        echo -e "${YELLOW}⚠ Python 3.10+ not found. Downloading portable Python...${NC}"
+        echo -e "${YELLOW}⚠ Python 3.10+ not found on system.${NC}"
+        echo ""
+        echo -e "   ${YELLOW}Tip: For best experience, install Python 3.12 natively:${NC}"
 
-        # Detect OS and architecture
         OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        case "$OS" in
+            darwin)
+                echo -e "        ${GREEN}brew install python@3.12${NC}"
+                ;;
+            linux)
+                echo -e "        ${GREEN}sudo apt install python3.12 python3.12-venv${NC}"
+                ;;
+        esac
+
+        echo ""
+        echo -e "   ${YELLOW}Downloading portable Python 3.12 as fallback...${NC}"
+
         ARCH=$(uname -m)
 
         # Map to Python standalone build names
@@ -57,23 +70,22 @@ if [ -z "$PYTHON_CMD" ]; then
                 ;;
             *)
                 echo -e "${RED}❌ Unsupported OS: $OS${NC}"
-                echo "   Please install Python manually:"
-                echo "   macOS:  brew install python@3.12"
-                echo "   Ubuntu: sudo apt install python3.12 python3.12-venv"
+                echo "   Please install Python 3.12 manually:"
+                echo "   https://www.python.org/downloads/"
                 exit 1
                 ;;
         esac
 
         # Download and extract
         mkdir -p "$PORTABLE_PYTHON_DIR"
-        echo -e "   Downloading Python 3.12..."
-        curl -L -o "/tmp/python.tar.gz" "$PYTHON_URL"
+        echo -e "   Downloading..."
+        curl -sL -o "/tmp/python.tar.gz" "$PYTHON_URL"
         echo -e "   Extracting..."
         tar -xzf "/tmp/python.tar.gz" -C "$PORTABLE_PYTHON_DIR" --strip-components=1
-        rm "/tmp/python.tar.gz"
+        rm -f "/tmp/python.tar.gz"
 
         PYTHON_CMD="$PORTABLE_PYTHON_DIR/bin/python3"
-        echo -e "   ${GREEN}✓ Downloaded and installed portable Python 3.12${NC}"
+        echo -e "   ${GREEN}✓ Portable Python 3.12 installed${NC}"
     fi
 fi
 

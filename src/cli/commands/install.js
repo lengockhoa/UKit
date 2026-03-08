@@ -163,11 +163,11 @@ async function promptOptionalTools() {
   console.log('[UKit]   [x] Claude Code (core, always installed)');
 
   OPTIONAL_ADAPTERS.forEach((adapter, index) => {
-    console.log(`[UKit]   [ ] ${index + 1}. ${adapter.label}`);
+    console.log(`[UKit]   [x] ${index + 1}. ${adapter.label}`);
   });
 
   console.log(
-    `[UKit] Enter numbers (comma-separated), names, 'all', or 'none'. Press Enter for all optional adapters.`,
+    `[UKit] Enter numbers (comma-separated), names, 'all', or 'none'. Press Enter to keep all selected.`,
   );
 
   const line = readline.createInterface({ input, output });
