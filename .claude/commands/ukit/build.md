@@ -1,5 +1,5 @@
 ---
-description: "Implement a feature or task — focused, production-safe code changes"
+description: "Implement tính năng hoặc task — code changes an toàn, production-ready. Triggers: implement, feature, add, create, build, make, develop, thêm, tạo, làm, build, implement, thêm tính năng, làm tính năng, tạo tính năng, xây dựng, phát triển, viết code cho, cần làm, muốn có"
 ---
 
 ## Quick Check

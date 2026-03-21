@@ -1,72 +1,76 @@
 ---
-description: "UKit Orchestrator — routes your request to the right workflow automatically"
+description: "UKit Orchestrator — tự động route request đúng workflow. Dùng khi: build / implement / thêm tính năng / làm tính năng / tạo mới | fix / sửa / debug / lỗi / error / bug / crash / không chạy | review / kiểm tra code / đánh giá / xem lại / soát | test / kiểm thử / viết test | brainstorm / ý tưởng / thiết kế / plan / hướng đi"
 ---
 
-## ⚡ SPEED RULE — Read This First
+## ⚡ SPEED RULE — Đọc Trước / Read First
 
-**Trivial tasks = ACT IMMEDIATELY.** Zero overhead.
+**Trivial = LÀM NGAY / ACT IMMEDIATELY.** Zero overhead.
 
-Trivial means: change text/label/color, fix typo, rename variable, swap import, adjust spacing, toggle boolean, update a string value, simple refactor (rename/move), add console.log, comment/uncomment code.
+Trivial là / Trivial means: sửa text/label/màu, typo, đổi tên biến, swap import, adjust spacing, toggle boolean, cập nhật string, simple refactor, thêm console.log, comment/uncomment.
 
-**If trivial → do it RIGHT NOW.** No doc reads. No agents. No plans. No MCP. Just edit the file and report done. This should take < 30 seconds.
-
----
-
-## Complexity Routing (only if NOT trivial)
-
-| Complexity   | Signal                                 | Action                                                  |
-| ------------ | -------------------------------------- | ------------------------------------------------------- |
-| **Simple**   | 1 file, clear scope, < 30 lines change | Handle directly or 1 specialist                         |
-| **Standard** | 2-3 files, clear approach              | Orchestrator → specialist(s) → reviewer                 |
-| **Complex**  | Unknowns, 4+ files, cross-domain       | Orchestrator → research → plan → specialist(s) → review |
-
-### Simple — Handle Directly
-
-- Read the relevant file(s)
-- Make the change
-- Verify (run tests if coverage exists)
-- Done. No orchestrator needed.
-
-### Standard / Complex — Use Orchestrator
-
-Route to `.claude/agents/orchestrator.md` which will:
-
-1. **Gather context** from `docs/MEMORY.md` + `docs/PROJECT.md`
-2. **Decompose** into sub-tasks with complete, self-contained briefs
-3. **Route** each sub-task to the right specialist with full context
-4. **Collect & verify** each specialist's output
-5. **Report** structured summary
-
-**Specialist routing:**
-
-| Signal            | Specialist            | Shortcut command |
-| ----------------- | --------------------- | ---------------- |
-| Bug/error         | `bug-debugger`        | `/ukit fix`      |
-| Feature/implement | `feature-implementer` | `/ukit build`    |
-| Code review       | `quality-reviewer`    | `/ukit review`   |
-| SQL/DB            | `postgres-specialist` | —                |
-| Docs only         | `documenter`          | —                |
-| Unknown library   | `library-researcher`  | —                |
+**Nếu trivial → edit file luôn. Không đọc doc. Không agent. Không plan. Không MCP. < 30 giây.**
 
 ---
 
-## Multi-Domain Tasks (the "smart" part)
+## Routing theo Complexity
 
-When a task crosses domains (e.g., "add user profile with database and frontend"):
+| Complexity   | Dấu hiệu / Signal                              | Action                                                  |
+| ------------ | ---------------------------------------------- | ------------------------------------------------------- |
+| **Simple**   | 1 file, scope rõ, < 30 dòng                    | Làm trực tiếp hoặc 1 specialist                         |
+| **Standard** | 2-3 file, hướng xử lý rõ                       | Orchestrator → specialist(s) → reviewer                 |
+| **Complex**  | Chưa rõ / unknowns, 4+ file, cross-domain      | Orchestrator → research → plan → specialist(s) → review |
 
-1. Orchestrator decomposes by domain
-2. Each specialist gets a **self-contained brief** with:
-   - Exactly what to build
-   - Which existing files to reference for patterns
-   - Project constraints from MEMORY.md
-   - Acceptance criteria
-3. Specialists report back in standardized format
-4. Orchestrator verifies all pieces integrate
+### Simple — Làm Trực Tiếp
 
-This prevents the "each agent invents its own workflow" problem.
+- Đọc file liên quan
+- Thực hiện thay đổi
+- Verify (chạy test nếu có)
+- Xong. Không cần orchestrator.
+
+### Standard / Complex — Dùng Orchestrator
+
+Route sang `.claude/agents/orchestrator.md`, orchestrator sẽ:
+
+1. **Thu thập context** từ `docs/MEMORY.md` + `docs/PROJECT.md`
+2. **Phân rã** thành sub-tasks với brief đầy đủ, tự chứa
+3. **Route** mỗi sub-task sang đúng specialist kèm đủ context
+4. **Thu thập & verify** output của từng specialist
+5. **Report** tổng kết có cấu trúc
 
 ---
 
-**IMPORTANT: Simple tasks = handle directly or 1 specialist. No planning, no review pass.**
+## Routing Signal — Tiếng Anh & Tiếng Việt
+
+| Signal (EN)                                | Signal (VI)                                              | Specialist            | Shortcut           |
+| ------------------------------------------ | -------------------------------------------------------- | --------------------- | ------------------ |
+| bug, error, fix, crash, broken, failing    | lỗi, bug, sửa, crash, hỏng, không chạy, sai kết quả    | `bug-debugger`        | `/ukit fix`        |
+| feature, implement, add, create, build     | tính năng, thêm, tạo, làm, implement, xây dựng          | `feature-implementer` | `/ukit build`      |
+| review, check, quality, audit              | review, kiểm tra, đánh giá, xem lại, soát code          | `quality-reviewer`    | `/ukit review`     |
+| test, unit test, coverage, spec            | test, kiểm thử, viết test, độ phủ                       | `feature-implementer` | `/ukit test`       |
+| SQL, database, migration, schema           | database, truy vấn, migration, schema, bảng dữ liệu     | `postgres-specialist` | —                  |
+| docs, README, documentation                | tài liệu, ghi chú, document, README                     | `documenter`          | —                  |
+| unknown library, which package             | thư viện nào, dùng package gì, so sánh lib               | `library-researcher`  | —                  |
+| brainstorm, idea, design, plan, approach   | ý tưởng, brainstorm, thiết kế, plan, hướng tiếp cận     | brainstorm            | `/ukit brainstorm` |
+
+---
+
+## Multi-Domain Tasks (phần "smart")
+
+Khi task vượt nhiều domain (ví dụ: "thêm user profile với database và frontend"):
+
+1. Orchestrator phân rã theo domain
+2. Mỗi specialist nhận **brief tự chứa** gồm:
+   - Đúng cái cần build
+   - File hiện có cần tham khảo để lấy pattern
+   - Constraints từ MEMORY.md
+   - Tiêu chí chấp nhận cụ thể
+3. Specialist report lại theo chuẩn format
+4. Orchestrator verify tất cả ăn khớp
+
+Tránh vấn đề "mỗi agent tự nghĩ ra workflow riêng".
+
+---
+
+**QUAN TRỌNG: Task đơn giản = làm trực tiếp hoặc 1 specialist. Không planning, không review pass.**
 
 User request: $ARGUMENTS

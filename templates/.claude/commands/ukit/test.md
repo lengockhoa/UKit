@@ -1,5 +1,5 @@
 ---
-description: "Write or update unit tests for specified code"
+description: "Viết hoặc cập nhật unit tests cho code. Triggers: test, unit test, spec, coverage, write tests, add tests, viết test, thêm test, kiểm thử, bổ sung test, tạo test, test coverage, cần test cho, muốn test"
 ---
 
 ## Rules

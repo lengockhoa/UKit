@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: Routes tasks to specialists. Only use for standard/complex work (multi-file, unknowns). Trivial tasks (color, label, typo) should be done directly without this agent.
+description: "Routes tasks to specialists. Only use for standard/complex work (multi-file, unknowns). Trivial tasks (color, label, typo, sửa chữ, đổi màu, typo) should be done directly without this agent."
 model: inherit
 color: cyan
 tools: ["Task", "Read", "Grep", "Glob", "TodoWrite"]
@@ -58,14 +58,14 @@ Rules:
 
 ## Step 4: Route to Specialist
 
-| Signal                             | Specialist                              | When to skip        |
-| ---------------------------------- | --------------------------------------- | ------------------- |
-| Bug, error, failure                | `bug-debugger`                          | Obvious 1-line fix  |
-| New feature, implement, create     | `feature-implementer`                   | Trivial change      |
-| Review, check quality              | `quality-reviewer`                      | Simple tasks        |
-| SQL, database, migration, schema   | `postgres-specialist`                   | —                   |
-| Docs only, README, API docs        | `documenter`                            | Inline comment only |
-| Unknown library, dependency choice | `library-researcher` → then implementer | Already decided     |
+| Signal (EN)                              | Signal (VI)                                           | Specialist                              | When to skip        |
+| ---------------------------------------- | ----------------------------------------------------- | --------------------------------------- | ------------------- |
+| Bug, error, failure, crash, broken       | lỗi, bug, sửa, crash, hỏng, không chạy, sai kết quả  | `bug-debugger`                          | Obvious 1-line fix  |
+| Feature, implement, add, create, build   | tính năng, thêm, tạo, làm, xây dựng, implement       | `feature-implementer`                   | Trivial change      |
+| Review, check, audit, quality            | review, kiểm tra, đánh giá, xem lại, soát code        | `quality-reviewer`                      | Simple tasks        |
+| SQL, database, migration, schema         | database, truy vấn, migration, schema, bảng           | `postgres-specialist`                   | —                   |
+| Docs, README, API docs                   | tài liệu, document, README, ghi chú                   | `documenter`                            | Inline comment only |
+| Unknown library, dependency choice       | thư viện nào, dùng package gì, so sánh lib             | `library-researcher` → then implementer | Already decided     |
 
 **Handoff protocol — give each specialist:**
 

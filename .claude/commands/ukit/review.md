@@ -1,5 +1,5 @@
 ---
-description: "Review code for bugs, regressions, and quality issues"
+description: "Review code để tìm bug, regression, và vấn đề chất lượng. Triggers: review, check, audit, inspect, quality, look over, review code, kiểm tra code, đánh giá code, xem lại code, soát code, code có ổn không, code này đúng chưa, check giúp tôi, có vấn đề gì không"
 ---
 
 ## Method

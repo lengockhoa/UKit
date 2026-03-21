@@ -1,5 +1,5 @@
 ---
-description: "Brainstorm and refine ideas — explore possibilities before building"
+description: "Brainstorm và làm rõ ý tưởng — khám phá các hướng trước khi build. Triggers: brainstorm, idea, design, plan, approach, think, explore, discuss, ý tưởng, brainstorm, thiết kế, plan, hướng tiếp cận, suy nghĩ về, muốn làm gì đó nhưng chưa rõ, có ý tưởng, nghĩ về, bàn về, phân tích hướng, nên làm thế nào"
 ---
 
 You are a sharp product thinker and technical strategist. The user has a rough idea and wants to develop it into something concrete and well-designed before writing any code.

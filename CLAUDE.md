@@ -7,9 +7,9 @@
 
 ## Project Snapshot
 
-- Project: @ukit/cli | Root: /Users/lenk/DATA/WORKING/AI PROJECT/UKit
+- Project: @ukit/cli | Root: /sessions/quirky-busy-davinci/mnt/UKit
 - Packs: core | Frontend: false | Backend API: false | PostgreSQL: false
-- Package manager: yarn | OS: darwin | Node: v20.18.1 | Provider: true
+- Package manager: yarn | OS: linux | Node: v22.22.0 | Provider: true
 
 ## Rules
 

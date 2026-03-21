@@ -45,8 +45,14 @@ export async function restoreLatestBackup({ backupsRoot, projectRoot, requestedB
   const resolvedProjectRoot = path.resolve(projectRoot);
 
   // Validate all paths before restoring
+  // NOTE: Must check with trailing sep to prevent /project-evil from matching /project
+  const projectRootWithSep = resolvedProjectRoot.endsWith(path.sep)
+    ? resolvedProjectRoot
+    : resolvedProjectRoot + path.sep;
+
   for (const file of files) {
-    if (!path.resolve(file.sourcePath).startsWith(resolvedProjectRoot)) {
+    const resolved = path.resolve(file.sourcePath);
+    if (resolved !== resolvedProjectRoot && !resolved.startsWith(projectRootWithSep)) {
       throw new Error(`Restore path escapes project root: ${file.sourcePath}`);
     }
   }

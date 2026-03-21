@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { escapeRegExp } from './fileOps.js';
+import { escapeRegExp, writeFileAtomic } from './fileOps.js';
 
 const UKIT_ENTRIES = [
   'ukit/.ukit/backups/',
@@ -36,7 +36,7 @@ export async function ensureGitignore(projectRoot) {
       return false; // already up to date
     }
     const updated = content.replace(blockPattern, newBlock);
-    await fs.writeFile(gitignorePath, updated, 'utf8');
+    await writeFileAtomic(gitignorePath, updated);
     return true;
   }
 
@@ -48,6 +48,6 @@ export async function ensureGitignore(projectRoot) {
 
   // Append marker block with missing entries
   const block = ['', newBlock, ''].join('\n');
-  await fs.writeFile(gitignorePath, content.trimEnd() + '\n' + block, 'utf8');
+  await writeFileAtomic(gitignorePath, content.trimEnd() + '\n' + block);
   return true;
 }

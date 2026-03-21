@@ -4,6 +4,8 @@ import { pathExists, readJsonIfExists } from '../core/fileOps.js';
 const FRONTEND_DEPENDENCIES = ['react', 'vue', 'nuxt', 'next', 'svelte', '@angular/core', 'vite'];
 const BACKEND_API_DEPENDENCIES = ['express', 'fastify', '@nestjs/core', 'koa', 'hapi', 'hono'];
 const POSTGRES_DEPENDENCIES = ['pg', 'postgres', 'prisma', 'typeorm', 'sequelize', 'drizzle-orm', 'knex'];
+const TESTING_DEPENDENCIES = ['jest', 'vitest', 'mocha', 'jasmine', '@playwright/test', 'cypress', '@testing-library/react'];
+const REACT_NATIVE_DEPENDENCIES = ['react-native', 'expo', '@expo/cli', '@react-native-community/cli'];
 
 function collectDependencySet(packageJson) {
   const dependencies = packageJson?.dependencies ?? {};
@@ -15,6 +17,45 @@ function collectDependencySignals(dependencySet, names) {
   return names.filter((name) => dependencySet.has(name));
 }
 
+function detectTypeScriptFromPackageJson(packageJson, dependencySet) {
+  // explicit typescript dep or ts-specific config in scripts
+  if (dependencySet.has('typescript')) return true;
+  const scripts = packageJson?.scripts ?? {};
+  return Object.values(scripts).some((s) => typeof s === 'string' && (s.includes('tsc') || s.includes('ts-node')));
+}
+
+async function detectNuxt(projectRoot) {
+  // nuxt.config.ts/js is the canonical marker; also check .nuxt build dir
+  const [hasConfigTs, hasConfigJs, hasNuxtDir] = await Promise.all([
+    pathExists(path.join(projectRoot, 'nuxt.config.ts')),
+    pathExists(path.join(projectRoot, 'nuxt.config.js')),
+    pathExists(path.join(projectRoot, '.nuxt')),
+  ]);
+  return hasConfigTs || hasConfigJs || hasNuxtDir;
+}
+
+async function detectFlutter(projectRoot) {
+  // Flutter projects always have pubspec.yaml with a flutter dependency
+  const pubspecPath = path.join(projectRoot, 'pubspec.yaml');
+  if (!(await pathExists(pubspecPath))) return false;
+  // Confirm it's actually a Flutter project (not just plain Dart)
+  const [hasMainDart, hasAndroid, hasIos] = await Promise.all([
+    pathExists(path.join(projectRoot, 'lib', 'main.dart')),
+    pathExists(path.join(projectRoot, 'android')),
+    pathExists(path.join(projectRoot, 'ios')),
+  ]);
+  return hasMainDart || hasAndroid || hasIos;
+}
+
+async function detectMonorepo(projectRoot, packageJson) {
+  // yarn/npm workspaces, lerna, nx, turborepo, pnpm-workspace
+  if (Array.isArray(packageJson?.workspaces) && packageJson.workspaces.length > 0) return true;
+  if (typeof packageJson?.workspaces === 'object' && Array.isArray(packageJson.workspaces?.packages)) return true;
+  const markers = ['lerna.json', 'nx.json', 'pnpm-workspace.yaml', 'turbo.json'];
+  const checks = await Promise.all(markers.map((f) => pathExists(path.join(projectRoot, f))));
+  return checks.some(Boolean);
+}
+
 export async function detectStack(projectRoot) {
   const packageJsonPath = path.join(projectRoot, 'package.json');
   const packageJson = await readJsonIfExists(packageJsonPath);
@@ -23,35 +64,62 @@ export async function detectStack(projectRoot) {
   const frontendSignals = collectDependencySignals(dependencySet, FRONTEND_DEPENDENCIES);
   const backendApiSignals = collectDependencySignals(dependencySet, BACKEND_API_DEPENDENCIES);
   const postgresSignals = collectDependencySignals(dependencySet, POSTGRES_DEPENDENCIES);
+  const testingSignals = collectDependencySignals(dependencySet, TESTING_DEPENDENCIES);
+  const reactNativeSignals = collectDependencySignals(dependencySet, REACT_NATIVE_DEPENDENCIES);
 
-  if (await pathExists(path.join(projectRoot, 'prisma', 'schema.prisma'))) {
-    postgresSignals.push('prisma/schema.prisma');
-  }
+  // Run all file-system checks in parallel
+  const [
+    hasPrismaSchema,
+    hasSrcPages,
+    hasSrcApi,
+    hasTsConfig,
+    hasDockerfile,
+    hasDockerCompose,
+    hasGitDir,
+    isMonorepo,
+    isFlutter,
+    isNuxt,
+  ] = await Promise.all([
+    pathExists(path.join(projectRoot, 'prisma', 'schema.prisma')),
+    pathExists(path.join(projectRoot, 'src', 'pages')),
+    pathExists(path.join(projectRoot, 'src', 'api')),
+    pathExists(path.join(projectRoot, 'tsconfig.json')),
+    pathExists(path.join(projectRoot, 'Dockerfile')),
+    pathExists(path.join(projectRoot, 'docker-compose.yml')).then(
+      (a) => a || pathExists(path.join(projectRoot, 'docker-compose.yaml')),
+    ),
+    pathExists(path.join(projectRoot, '.git')),
+    detectMonorepo(projectRoot, packageJson),
+    detectFlutter(projectRoot),
+    detectNuxt(projectRoot),
+  ]);
 
-  if (await pathExists(path.join(projectRoot, 'src', 'pages'))) {
-    frontendSignals.push('src/pages');
-  }
+  if (hasPrismaSchema) postgresSignals.push('prisma/schema.prisma');
+  if (hasSrcPages) frontendSignals.push('src/pages');
+  if (hasSrcApi) backendApiSignals.push('src/api');
+  if (isNuxt) frontendSignals.push('nuxt');
 
-  if (await pathExists(path.join(projectRoot, 'src', 'api'))) {
-    backendApiSignals.push('src/api');
-  }
+  const isTypeScript = hasTsConfig || detectTypeScriptFromPackageJson(packageJson, dependencySet);
 
   const flags = {
     frontend: frontendSignals.length > 0,
     backendApi: backendApiSignals.length > 0,
     postgres: postgresSignals.length > 0,
+    typescript: isTypeScript,
+    testing: testingSignals.length > 0,
+    nuxt: isNuxt,
+    next: dependencySet.has('next'),
+    flutter: isFlutter,
+    reactNative: reactNativeSignals.length > 0,
+    docker: hasDockerfile || hasDockerCompose,
+    monorepo: isMonorepo,
+    git: hasGitDir,
   };
 
   const detectedPacks = ['core'];
-  if (flags.frontend) {
-    detectedPacks.push('frontend');
-  }
-  if (flags.backendApi) {
-    detectedPacks.push('backend-api');
-  }
-  if (flags.postgres) {
-    detectedPacks.push('postgres');
-  }
+  if (flags.frontend) detectedPacks.push('frontend');
+  if (flags.backendApi) detectedPacks.push('backend-api');
+  if (flags.postgres) detectedPacks.push('postgres');
 
   return {
     detectedPacks,
@@ -60,6 +128,8 @@ export async function detectStack(projectRoot) {
       frontend: frontendSignals,
       backendApi: backendApiSignals,
       postgres: postgresSignals,
+      testing: testingSignals,
+      reactNative: reactNativeSignals,
     },
   };
 }

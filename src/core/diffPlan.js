@@ -28,7 +28,7 @@ function resolveFileAction(entry, existingContent) {
   if (!exists) {
     action = 'create';
   } else if (entry.mergeStrategy === 'append') {
-    action = existingContent.includes(entry.renderedContent) ? 'unchanged' : 'update';
+    action = existingContent.endsWith(entry.renderedContent) ? 'unchanged' : 'update';
   } else if (entry.mergeStrategy === 'prepend') {
     action = existingContent.startsWith(entry.renderedContent) ? 'unchanged' : 'update';
   } else if (existingContent === entry.renderedContent) {

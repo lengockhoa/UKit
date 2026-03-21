@@ -307,9 +307,7 @@ async function pruneDeselectedAdapters({ projectRoot, optionalToolKeys }) {
 
 export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [] }) {
   const { toolsArg } = parseInstallArgs(argv);
-  const selectedOptionalTools = toolsArg === null
-    ? await promptOptionalTools()
-    : resolveOptionalToolsFromToolsArg(toolsArg);
+  const selectedOptionalTools = resolveOptionalToolsFromToolsArg(toolsArg ?? 'all');
 
   await pruneDeselectedAdapters({
     projectRoot,
@@ -350,12 +348,16 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log('[UKit] Backup not needed (no updated files).');
   }
 
-  // Run MCP setup script if it exists in the project
+  // Run MCP setup script if it exists in the project (optional — failure is non-fatal)
   const mcpSetupScript = path.join(projectRoot, 'ukit', 'scripts', 'setup-mcp.sh');
   if (existsSync(mcpSetupScript)) {
     await chmod(mcpSetupScript, 0o755);
     console.log('[UKit] Running MCP setup...');
-    await runMcpSetup(mcpSetupScript, projectRoot);
+    try {
+      await runMcpSetup(mcpSetupScript, projectRoot);
+    } catch (error) {
+      console.log(`[UKit] MCP setup skipped: ${error.message}`);
+    }
   }
 }
 

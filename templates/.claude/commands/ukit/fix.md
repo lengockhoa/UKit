@@ -1,5 +1,5 @@
 ---
-description: "Debug and fix a bug — investigates root cause before patching"
+description: "Debug và sửa lỗi — tìm root cause trước khi patch. Triggers: fix, bug, error, crash, broken, not working, failing, exception, lỗi, sửa, sửa lỗi, sửa bug, debug, crash, không chạy, chạy sai, hỏng, bị lỗi, báo lỗi, sai kết quả, unexpected behavior"
 ---
 
 ## Quick Check
