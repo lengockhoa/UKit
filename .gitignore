@@ -44,6 +44,7 @@ Thumbs.db
 
 # UKit generated files
 .claude/ukit/.ukit/
+.cache/
 
 # Database
 *.sqlite

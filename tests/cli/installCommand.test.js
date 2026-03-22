@@ -1,0 +1,74 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('../../src/core/paths.js', () => ({
+  buildPathConfig: vi.fn().mockReturnValue({
+    projectRoot: '/proj',
+    templatesRoot: '/pkg/templates',
+    manifestPath: '/pkg/manifests/platform.full.yaml',
+    installMetaPath: '/proj/.claude/ukit/.ukit/install.json',
+  }),
+}));
+
+vi.mock('../../src/core/runInstallPipeline.js', () => ({
+  runInstallPipeline: vi.fn().mockResolvedValue({
+    summary: { create: 1, update: 0, unchanged: 0, skip: 0 },
+    projectContext: { project: { name: 'demo-project' } },
+    manifest: { name: 'ukit-full-platform', version: 1 },
+    stackContext: { detectedPacks: ['core'] },
+    providerContext: { allSupported: true, providers: { openai: { supported: true } } },
+  }),
+}));
+
+vi.mock('../../src/index/buildIndex.js', () => ({
+  buildCodeIndex: vi.fn().mockResolvedValue({
+    fileCount: 10,
+    symbolCount: 8,
+    indexDir: '/proj/.cache/index',
+  }),
+}));
+
+vi.mock('../../src/index/gitHooks.js', () => ({
+  installIndexRefreshHooks: vi.fn().mockResolvedValue({ installed: 3, unchanged: 0 }),
+}));
+
+vi.mock('../../src/core/fileOps.js', () => ({
+  pathExists: vi.fn().mockResolvedValue(true),
+  removeLinkOnly: vi.fn().mockResolvedValue(false),
+}));
+
+vi.mock('../../src/core/metadata.js', () => ({
+  removeTrackedPathsFromMetadata: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { runInstall } from '../../src/cli/commands/install.js';
+import { buildCodeIndex } from '../../src/index/buildIndex.js';
+import { installIndexRefreshHooks } from '../../src/index/gitHooks.js';
+
+describe('runInstall', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('builds index cache and installs auto-refresh hooks after install', async () => {
+    await runInstall({
+      packageRoot: '/pkg',
+      projectRoot: '/proj',
+      packageVersion: '1.0.0',
+      argv: [],
+    });
+
+    expect(buildCodeIndex).toHaveBeenCalledWith({ rootDir: '/proj' });
+    expect(installIndexRefreshHooks).toHaveBeenCalledWith({ projectRoot: '/proj' });
+  });
+
+  it('does not fail install when hook setup is unavailable', async () => {
+    installIndexRefreshHooks.mockRejectedValueOnce(new Error('No .git/hooks directory found.'));
+
+    await expect(runInstall({
+      packageRoot: '/pkg',
+      projectRoot: '/proj',
+      packageVersion: '1.0.0',
+      argv: [],
+    })).resolves.toBeUndefined();
+  });
+});

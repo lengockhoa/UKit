@@ -1,6 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { readJsonIfExists, removeLinkOrDir, removeLinkOnly } from './fileOps.js';
+import {
+  readJsonIfExists,
+  removeLinkOrDir,
+  removeLinkOnly,
+  resolveProjectRelativePath,
+} from './fileOps.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
 
 async function isDirEmpty(dirPath) {
@@ -45,81 +50,21 @@ async function pathExistsLstat(targetPath) {
 // in install.json). New installs always have a 'files' list, so this fallback
 // only applies when upgrading from a very old UKit version.
 function buildFallbackPaths(projectRoot) {
+  const stateDir = path.join(projectRoot, '.claude', 'ukit', '.ukit');
   return {
     regularPaths: [
       path.join(projectRoot, 'CLAUDE.md'),
       path.join(projectRoot, 'AGENTS.md'),
-      // NOTE: AGENT.md is intentionally excluded. The current manifest only
-      // installs AGENTS.md — deleting AGENT.md could remove a user-owned file
-      // that was never created by UKit.
-      path.join(projectRoot, 'docs', 'INSTALL.md'),
-      path.join(projectRoot, 'docs', 'UKIT_USAGE_GUIDE.md'),
-      path.join(projectRoot, 'docs', 'MCP_IMPLEMENTATION_SUMMARY.md'),
-      path.join(projectRoot, '.claude', 'settings.json'),
-      path.join(projectRoot, '.claude', 'settings.local.json'),
-      // Current folder format
-      path.join(projectRoot, '.claude', 'skills', 'delivery'),
-      path.join(projectRoot, '.claude', 'skills', 'frontend'),
-      path.join(projectRoot, '.claude', 'skills', 'frontend-vue'),
-      path.join(projectRoot, '.claude', 'skills', 'backend-api'),
-      path.join(projectRoot, '.claude', 'skills', 'postgres'),
-      path.join(projectRoot, '.claude', 'skills', 'debugging-toolkit'),
-      path.join(projectRoot, '.claude', 'skills', 'testing-quality'),
-      path.join(projectRoot, '.claude', 'skills', 'pdf-processing'),
-      path.join(projectRoot, '.claude', 'skills', 'canvas-design'),
-      path.join(projectRoot, '.claude', 'skills', 'discover-security'),
-      path.join(projectRoot, '.claude', 'skills', 'docs-manager'),
-      path.join(projectRoot, '.claude', 'skills', 'docx'),
-      path.join(projectRoot, '.claude', 'skills', 'executing-plans'),
-      path.join(projectRoot, '.claude', 'skills', 'file-organizer'),
-      path.join(projectRoot, '.claude', 'skills', 'frontend-design'),
-      path.join(projectRoot, '.claude', 'skills', 'mcp-delegation'),
-      path.join(projectRoot, '.claude', 'skills', 'pdf'),
-      path.join(projectRoot, '.claude', 'skills', 'pdf-processing-pro'),
-      path.join(projectRoot, '.claude', 'skills', 'pptx'),
-      path.join(projectRoot, '.claude', 'skills', 'research'),
-      path.join(projectRoot, '.claude', 'skills', 'root-cause-tracing'),
-      path.join(projectRoot, '.claude', 'skills', 'sharing-skills'),
-      path.join(projectRoot, '.claude', 'skills', 'sql-optimization-patterns'),
-      path.join(projectRoot, '.claude', 'skills', 'subagent-driven-development'),
-      path.join(projectRoot, '.claude', 'skills', 'systematic-debugging'),
-      path.join(projectRoot, '.claude', 'skills', 'test-driven-development'),
-      path.join(projectRoot, '.claude', 'skills', 'testing-anti-patterns'),
-      path.join(projectRoot, '.claude', 'skills', 'verification-before-completion'),
-      path.join(projectRoot, '.claude', 'skills', 'webapp-testing'),
-      // Legacy flat-file format (pre-folder migration)
-      path.join(projectRoot, '.claude', 'skills', 'delivery.md'),
-      path.join(projectRoot, '.claude', 'skills', 'frontend.md'),
-      path.join(projectRoot, '.claude', 'skills', 'backend-api.md'),
-      path.join(projectRoot, '.claude', 'skills', 'postgres.md'),
-      path.join(projectRoot, '.claude', 'agents', 'orchestrator.md'),
-      path.join(projectRoot, '.claude', 'agents', 'feature-implementer.md'),
-      path.join(projectRoot, '.claude', 'agents', 'quality-reviewer.md'),
-      path.join(projectRoot, '.claude', 'agents', 'bug-debugger.md'),
-      path.join(projectRoot, '.claude', 'agents', 'library-researcher.md'),
-      path.join(projectRoot, '.claude', 'agents', 'postgres-specialist.md'),
-      path.join(projectRoot, '.claude', 'agents', 'documenter.md'),
-      path.join(projectRoot, '.claude', 'config', 'providers.md'),
-      path.join(projectRoot, '.claude', 'hooks', 'protect-files.sh'),
-      path.join(projectRoot, '.claude', 'hooks', 'block-dangerous.sh'),
-      path.join(projectRoot, '.claude', 'hooks', 'session-start.md'),
-      path.join(projectRoot, '.claude', 'hooks', 'reinject-context.sh'),
-      // UKit state directory (install metadata + backups)
-      path.join(projectRoot, '.claude', 'ukit', '.ukit'),
-      // MCP delegation (cleanup for any previously-installed MCP)
+      path.join(projectRoot, '.claude', 'commands', 'ukit.md'),
       path.join(projectRoot, '.claude', 'ukit', 'mcp'),
       path.join(projectRoot, '.claude', 'ukit', 'scripts', 'setup-mcp.sh'),
       path.join(projectRoot, '.claude', 'ukit', '.env.example'),
-      // Multi-tool adapters (Antigravity) — config files only
       path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
       path.join(projectRoot, '.antigravity', 'README.md'),
-      // Multi-tool adapters (Codex) — config files only
       path.join(projectRoot, '.codex', 'README.md'),
+      stateDir,
     ],
     linkPaths: [
-      // Adapter symlink paths — use removeLinkOnly so real directories owned by the
-      // user are never recursively deleted. UKit creates these as symlinks; if they
-      // are real directories, they are not ours to remove.
       path.join(projectRoot, '.antigravity', 'skills'),
       path.join(projectRoot, '.antigravity', 'ukit'),
       path.join(projectRoot, '.codex', 'skills'),
@@ -148,20 +93,24 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
 
   const stateDir = path.join(projectRoot, '.claude', 'ukit', '.ukit');
 
-  if (Array.isArray(installData.files) && installData.files.length > 0) {
-    // New format: tracked files give us exact ownership information.
+  if (Array.isArray(installData.files)) {
+    // New format: tracked files give us ownership metadata even when the list is
+    // empty. Skip invalid entries to avoid path traversal.
     regularPaths = [stateDir]; // always delete state dir — it's always UKit-owned
     linkPaths = [];
 
     for (const entry of installData.files) {
-      const relPath = typeof entry === 'string' ? entry : entry.p;
-      const type = typeof entry === 'string' ? 'file' : entry.t;
-      const abs = path.join(projectRoot, relPath);
+      const relPath = typeof entry === 'string' ? entry : entry?.p;
+      const type = typeof entry === 'string' ? 'file' : typeof entry?.t === 'string' ? entry.t : 'file';
+      const absolutePath = resolveProjectRelativePath(projectRoot, relPath);
+      if (!absolutePath) {
+        continue;
+      }
+
       if (type === 'link') {
-        // Use removeLinkOnly to protect real directories that may contain user content.
-        linkPaths.push(abs);
+        linkPaths.push(absolutePath);
       } else {
-        regularPaths.push(abs);
+        regularPaths.push(absolutePath);
       }
     }
   } else {

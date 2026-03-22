@@ -10,7 +10,7 @@ import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
-import { pathExists } from './fileOps.js';
+import { pathExists, readJsonIfExists } from './fileOps.js';
 
 export async function runInstallPipeline({
   packageVersion,
@@ -22,7 +22,8 @@ export async function runInstallPipeline({
   // cleanupLegacyPaths() is only safe to run on reinstalls: on a fresh install
   // there are no legacy UKit files to migrate, so running it risks deleting user
   // files that happen to share a legacy path name (e.g. .claude/skills/delivery.md).
-  const isReinstall = await pathExists(pathConfig.installMetaPath);
+  const installMetaData = await readJsonIfExists(pathConfig.installMetaPath);
+  const isReinstall = Boolean(installMetaData?.tool === 'ukit');
 
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stackContext = await detectStack(pathConfig.projectRoot);

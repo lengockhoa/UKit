@@ -51,3 +51,37 @@ export async function writeInstallMetadata({
   await ensureDir(path.dirname(installMetaPath));
   await writeJson(installMetaPath, metadata);
 }
+
+export async function removeTrackedPathsFromMetadata({
+  installMetaPath,
+  projectRoot,
+  removeRelativePaths = [],
+}) {
+  if (!removeRelativePaths.length) {
+    return;
+  }
+
+  const metadata = await readJsonIfExists(installMetaPath);
+  if (!metadata || metadata.tool !== 'ukit' || !Array.isArray(metadata.files)) {
+    return;
+  }
+
+  const normalizedTargets = new Set(
+    removeRelativePaths.map((relPath) => relPath && relPath.replace(/\\/g, '/')),
+  );
+
+  const filteredFiles = metadata.files.filter((entry) => {
+    const p = typeof entry === 'string' ? entry : entry?.p;
+    if (!p) {
+      return true;
+    }
+    const normalized = p.replace(/\\/g, '/');
+    return !normalizedTargets.has(normalized);
+  });
+
+  if (filteredFiles.length === metadata.files.length) {
+    return;
+  }
+
+  await writeJson(installMetaPath, { ...metadata, files: filteredFiles });
+}

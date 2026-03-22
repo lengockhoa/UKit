@@ -16,11 +16,15 @@ vi.mock('../../src/cli/commands/doctor.js', () => ({
 vi.mock('../../src/cli/commands/uninstall.js', () => ({
   runUninstall: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('../../src/cli/commands/indexTools.js', () => ({
+  runIndexTools: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { runInstall } from '../../src/cli/commands/install.js';
 import { runDiff } from '../../src/cli/commands/diff.js';
 import { runDoctor } from '../../src/cli/commands/doctor.js';
 import { runUninstall } from '../../src/cli/commands/uninstall.js';
+import { runIndexTools } from '../../src/cli/commands/indexTools.js';
 
 const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.0.0' };
 
@@ -50,6 +54,20 @@ describe('runCli — command routing', () => {
   it('routes uninstall command', async () => {
     await runCli({ ...base, argv: ['uninstall'] });
     expect(runUninstall).toHaveBeenCalledOnce();
+  });
+
+  it('routes index command', async () => {
+    await runCli({ ...base, argv: ['index', 'build'] });
+    expect(runIndexTools).toHaveBeenCalledWith(
+      expect.objectContaining({ projectRoot: '/proj', argv: ['build'] }),
+    );
+  });
+
+  it('routes alias "ukit build index"', async () => {
+    await runCli({ ...base, argv: ['build', 'index'] });
+    expect(runIndexTools).toHaveBeenCalledWith(
+      expect.objectContaining({ projectRoot: '/proj', argv: ['build'] }),
+    );
   });
 
   it('doctor --help shows help and does not run doctor', async () => {

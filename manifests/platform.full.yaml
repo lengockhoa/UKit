@@ -93,6 +93,55 @@ items:
     packs:
       - core
 
+  - id: docs-bugfix
+    type: config
+    sourceTemplate: docs/BUGFIX.md
+    targetPath: docs/BUGFIX.md
+    requires:
+      - docs-memory
+      - docs-code-map
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: docs-bug-template
+    type: config
+    sourceTemplate: docs/BUG_TEMPLATE.md
+    targetPath: docs/BUG_TEMPLATE.md
+    requires:
+      - docs-bugfix
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: docs-bug-index
+    type: config
+    sourceTemplate: docs/BUG_INDEX.md
+    targetPath: docs/BUG_INDEX.md
+    requires:
+      - docs-bug-template
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: docs-bug-metrics
+    type: config
+    sourceTemplate: docs/BUG_METRICS.md
+    targetPath: docs/BUG_METRICS.md
+    requires:
+      - docs-bug-index
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: core-skill-delivery
     type: skill
     sourceTemplate: .claude/skills/delivery/SKILL.md
@@ -574,6 +623,65 @@ items:
     sourceTemplate: .claude/hooks/reinject-context.sh
     targetPath: .claude/hooks/reinject-context.sh
     requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-core-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/index-core.mjs
+    targetPath: .claude/ukit/index/lib/index-core.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-build-script
+    type: config
+    sourceTemplate: .claude/ukit/index/build-index.mjs
+    targetPath: .claude/ukit/index/build-index.mjs
+    requires:
+      - ukit-index-core-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-refresh-script
+    type: config
+    sourceTemplate: .claude/ukit/index/refresh-index.mjs
+    targetPath: .claude/ukit/index/refresh-index.mjs
+    requires:
+      - ukit-index-core-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-query-script
+    type: config
+    sourceTemplate: .claude/ukit/index/query-index.mjs
+    targetPath: .claude/ukit/index/query-index.mjs
+    requires:
+      - ukit-index-core-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-triage-script
+    type: config
+    sourceTemplate: .claude/ukit/index/triage.mjs
+    targetPath: .claude/ukit/index/triage.mjs
+    requires:
+      - ukit-index-core-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

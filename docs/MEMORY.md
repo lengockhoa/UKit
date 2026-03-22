@@ -11,12 +11,14 @@
 
 <!-- WHY choices were made. Prevents future sessions from re-debating settled questions. -->
 <!-- Format: [YYYY-MM-DD] Decision: X. Reason: Y. Do NOT change because: Z. -->
+- [2026-03-23] Decision: Adopt index-first bugfix workflow (`index:build`, `index:query`, `bug:triage`) before deep doc/source reading. Reason: reduce over-exploration and cut bug MTTR. Do NOT change because: speed gains depend on consistent evidence-first intake and lane switching.
 
 ## Active Constraints
 
 <!-- Rules AI must respect during implementation. Non-obvious limits not visible in the code. -->
 <!-- Example: Never bypass validate() in users/ — it's a security boundary, not optional. -->
 <!-- Example: Do not add direct DB calls in controllers — always go through service layer. -->
+- Bugfix flow constraint: run index triage first; escalate to deep debugging only after 2 failed 15-minute loops or flaky/race signals.
 
 ## Known Bugs & Root Causes
 

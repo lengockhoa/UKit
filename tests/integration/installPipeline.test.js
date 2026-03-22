@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 import { fileExists } from '../helpers.js';
@@ -10,6 +12,7 @@ const PACKAGE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
+const execFileAsync = promisify(execFile);
 
 let tmpDir;
 
@@ -72,6 +75,12 @@ describe('install pipeline integration', () => {
     );
     const claudeMdExists = await fileExists(path.join(tmpDir, 'CLAUDE.md'));
     const agentMdExists = await fileExists(path.join(tmpDir, 'AGENTS.md'));
+    const indexBuildExists = await fileExists(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'build-index.mjs'),
+    );
+    const indexLibExists = await fileExists(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+    );
 
     expect(ukitCommandExists).toBe(false);
     expect(deliveryExists).toBe(true);
@@ -84,6 +93,8 @@ describe('install pipeline integration', () => {
     expect(docsMcpSummaryExists).toBe(false);
     expect(claudeMdExists).toBe(true);
     expect(agentMdExists).toBe(true);
+    expect(indexBuildExists).toBe(true);
+    expect(indexLibExists).toBe(true);
   });
 
   it('writes install metadata', async () => {
@@ -101,6 +112,22 @@ describe('install pipeline integration', () => {
     expect(meta.tool).toBe('ukit');
     expect(meta.version).toBe('0.1.0-test');
     expect(meta.manifest.name).toBe('ukit-full-platform');
+  });
+
+  it('installs runnable index scripts for target-project bug triage', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const indexFilesExists = await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'));
+    const indexSymbolsExists = await fileExists(path.join(tmpDir, '.cache', 'index', 'symbols.json'));
+
+    expect(indexFilesExists).toBe(true);
+    expect(indexSymbolsExists).toBe(true);
   });
 
   it('is idempotent - second run produces no updates', async () => {

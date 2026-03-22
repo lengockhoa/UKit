@@ -37,5 +37,9 @@ No slash command is required.
   - Non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
   - `docs/WORKLOG.md`: only recent relevant entries when needed
 - Escalate reading only for high-risk scope (security/data-loss/auth/migration/uninstall-core).
+- For bugfix work, do index-first triage before deep reading:
+  - `node .claude/ukit/index/build-index.mjs` (or `node .claude/ukit/index/refresh-index.mjs`)
+  - `node .claude/ukit/index/triage.mjs "<error signature>"`
+  - open top 1-3 suspect files first
 - Always log significant work in `docs/WORKLOG.md`.
 - Reuse existing code. Keep changes scoped. Use `yarn`.

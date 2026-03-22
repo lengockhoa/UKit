@@ -10,7 +10,12 @@
 - `src/render/`           — Mustache-style `{{var}}` template rendering
 - `src/stack/`            — detect stack flags from project files (package.json, pubspec, etc.)
 - `src/context/`          — detect providers (UNIC, OpenAI-compatible, Anthropic-compatible)
+- `src/index/`            — build/query local codebase index artifacts for fast bug triage
+- `src/bug/`              — bug triage helper (lane suggestion + suspect files)
 - `src/cli/`              — CLI commands: install, diff, doctor, uninstall, version
+- `scripts/index/`        — executable entrypoints: index build/refresh/query
+- `scripts/bug/`          — executable entrypoint: bug triage
+- `templates/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
 - `templates/`            — all asset templates installed into target projects
 - `manifests/`            — platform manifests (platform.full.yaml is the only active one)
 - `tests/`                — vitest unit + integration tests
@@ -24,6 +29,9 @@
 - `src/manifest/loadManifest.js`   — parses platform.full.yaml
 - `src/manifest/selectItems.js`    — filters items by pack + enabledByDefault
 - `src/render/renderTemplate.js`   — variable substitution
+- `src/index/buildIndex.js`        — scans repo + writes index artifacts under `.cache/index`
+- `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
+- `src/bug/triageBug.js`           — maps bug signature to fast/deep lane + suspects + test hint
 - `manifests/platform.full.yaml`   — manifest: every installable item defined here
 - `bin/ukit`                       — CLI entry point
 
@@ -59,3 +67,4 @@ None. UKit is a pure CLI tool — no network calls, no DB.
 - `src/core/applyPlan.js` — writes/links to FS; always run tests before modifying
 - `src/core/migrateLegacy.js` — handles older install formats; fragile, minimal test coverage
 - Template variable resolution: missing vars render silently as `""` — no runtime error
+- Index ranking is heuristic (not semantic) — always validate with failing test/stack trace before patching

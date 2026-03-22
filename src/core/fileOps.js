@@ -23,6 +23,31 @@ export function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+export function resolveProjectRelativePath(projectRoot, relPath) {
+  if (typeof relPath !== 'string') {
+    return null;
+  }
+
+  const trimmed = relPath.trim();
+  if (!trimmed || trimmed === '.' || trimmed === '..') {
+    return null;
+  }
+
+  if (path.isAbsolute(trimmed)) {
+    return null;
+  }
+
+  const absolute = path.resolve(projectRoot, trimmed);
+  const root = path.resolve(projectRoot);
+  const relative = path.relative(root, absolute);
+
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+    return null;
+  }
+
+  return absolute;
+}
+
 export async function ensureDir(dirPath) {
   await fs.mkdir(dirPath, { recursive: true });
 }
@@ -41,6 +66,13 @@ export async function writeFileAtomic(filePath, content) {
       await fs.rm(tempPath, { force: true });
     } catch {
       // ignore cleanup errors
+    }
+
+    if (error?.code === 'EISDIR') {
+      throw new Error(
+        `Cannot write file ${filePath} because a directory already exists there. Remove or rename the directory and try again.`,
+        { cause: error },
+      );
     }
 
     throw error;

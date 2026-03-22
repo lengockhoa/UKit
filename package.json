@@ -16,6 +16,7 @@
   "files": [
     "bin/",
     "src/",
+    "scripts/",
     "templates/",
     "manifests/"
   ],
@@ -26,6 +27,10 @@
     "start": "node ./bin/ukit",
     "doctor": "node ./bin/ukit doctor",
     "diff": "node ./bin/ukit diff",
+    "index:build": "node ./scripts/index/build-index.mjs",
+    "index:refresh": "node ./scripts/index/refresh-index.mjs",
+    "index:query": "node ./scripts/index/query-index.mjs",
+    "bug:triage": "node ./scripts/bug/triage.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

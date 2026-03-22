@@ -23,7 +23,20 @@ async function createFile(relPath) {
 
 // Write a valid UKit install.json that satisfies the ownership guard.
 // `files` is the optional list of tracked files ({ p, t } entries or strings).
-async function markAsInstalled(files = []) {
+const DEFAULT_TRACKED_FILES = [
+  { p: 'CLAUDE.md', t: 'config' },
+  { p: 'AGENTS.md', t: 'config' },
+  { p: '.claude/agents/orchestrator.md', t: 'agent' },
+  { p: '.claude/skills/delivery/SKILL.md', t: 'skill' },
+  { p: '.claude/skills/frontend/SKILL.md', t: 'skill' },
+  { p: '.antigravity/rules/rules.md', t: 'config' },
+  { p: '.antigravity/README.md', t: 'config' },
+  { p: '.codex/README.md', t: 'config' },
+  { p: '.claude/ukit/scripts/setup-mcp.sh', t: 'config' },
+  { p: '.claude/ukit/.env.example', t: 'config' },
+];
+
+async function markAsInstalled(files = DEFAULT_TRACKED_FILES) {
   const meta = {
     tool: 'ukit',
     version: '0.0.0-test',
@@ -170,6 +183,39 @@ describe('uninstallUkit — ownership tracking (files list)', () => {
     expect(result.wasInstalled).toBe(true);
     expect(await exists('CLAUDE.md')).toBe(false);
     expect(await exists('AGENTS.md')).toBe(false);
+  });
+});
+
+describe('uninstallUkit — metadata sanitization', () => {
+  it('ignores traversal and absolute entries in install metadata', async () => {
+    const outsideTraversal = path.join(tmpDir, '..', 'outside-traversal.md');
+    const outsideAbsolute = path.join(tmpDir, '..', 'outside-absolute.md');
+    await fs.writeFile(outsideTraversal, 'outside');
+    await fs.writeFile(outsideAbsolute, 'outside');
+
+    await markAsInstalled([
+      { p: 'CLAUDE.md', t: 'config' },
+      '../outside-traversal.md',
+      outsideAbsolute,
+    ]);
+    await createFile('CLAUDE.md');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('CLAUDE.md')).toBe(false);
+    await expect(fs.lstat(outsideTraversal)).resolves.toBeDefined();
+    await expect(fs.lstat(outsideAbsolute)).resolves.toBeDefined();
+  });
+
+  it('empty files list skips legacy fallback cleanup', async () => {
+    await markAsInstalled([]);
+    await createFile('.claude/skills/delivery/SKILL.md');
+    await createFile('.claude/ukit/.ukit/backups/some.bak');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('.claude/skills/delivery/SKILL.md')).toBe(true);
+    expect(await exists('.claude/ukit/.ukit')).toBe(false);
   });
 });
 

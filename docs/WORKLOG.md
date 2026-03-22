@@ -450,3 +450,175 @@ rm -rf templates/.claude/skills/mcp-delegation
 - `tests/core/ensureGitignore.test.js` — added comment false-negative test
 
 **Verification**: `yarn test` → 189/189 passed (14 test files).
+
+## 2026-03-23 — Draft PRD: Codebase Context Index + Fast Bugfix Workflow
+
+**Action**: Authored a practical PRD and execution plan to reduce bug-fix latency via index-first debugging.
+
+**Files changed**:
+- `docs/PRD_CODEBASE_INDEX_FAST_BUGFIX.md` (new)
+
+**Verification**:
+- Documentation-only change (no code/runtime behavior changed).
+
+**Outcome**:
+- Defined target architecture for local code index (`.cache/index/*`), query commands (`index:build`, `index:query`, `bug:triage`), lane-based bugfix SOP, KPI metrics, rollout phases, and acceptance criteria.
+
+## 2026-03-23 — Implement all PRD phases: index-first bugfix system
+
+**Action**: Implemented full rollout from PRD: code index pipeline, query + triage commands, bugfix SOP docs, template/manifest integration, and tests.
+
+**Changes applied**:
+- New index/triage runtime modules:
+  - `src/index/paths.js`
+  - `src/index/buildIndex.js`
+  - `src/index/queryIndex.js`
+  - `src/bug/triageBug.js`
+- New executable scripts:
+  - `scripts/index/build-index.mjs`
+  - `scripts/index/refresh-index.mjs`
+  - `scripts/index/query-index.mjs`
+  - `scripts/bug/triage.mjs`
+- `package.json` updates:
+  - Added scripts: `index:build`, `index:refresh`, `index:query`, `bug:triage`
+  - Added `scripts/` to publish `files`
+- Added bug-ops docs:
+  - `docs/BUGFIX.md`, `docs/BUG_TEMPLATE.md`, `docs/BUG_INDEX.md`, `docs/BUG_METRICS.md`
+- Added installable template docs equivalents:
+  - `templates/docs/BUGFIX.md`, `templates/docs/BUG_TEMPLATE.md`, `templates/docs/BUG_INDEX.md`, `templates/docs/BUG_METRICS.md`
+- Manifest + governance updates:
+  - `manifests/platform.full.yaml` (new docs items: bugfix/template/index/metrics)
+  - `AGENTS.md`, `CLAUDE.md`, `.antigravity/rules/rules.md` (index-first debug path)
+  - `templates/AGENTS.md`, `templates/CLAUDE.md`, `templates/.antigravity/rules/rules.md` (same policy in templates)
+- Documentation alignment:
+  - `docs/CODE_MAP.md`, `docs/MEMORY.md`, `README.md`, `docs/PRD_CODEBASE_INDEX_FAST_BUGFIX.md`
+- Added tests:
+  - `tests/index/indexing.test.js` (build artifacts, query ranking, triage output)
+- Git hygiene:
+  - `.gitignore` now ignores `.cache/`
+
+**Verification**:
+- TDD RED step:
+  - `yarn test tests/index/indexing.test.js` (failed initially: missing modules)
+- GREEN step:
+  - `yarn test tests/index/indexing.test.js` → 3/3 passed
+- End-to-end tool checks:
+  - `yarn index:build` (generated `.cache/index/*`)
+  - `yarn index:query -- "writeFileAtomic EACCES"`
+  - `yarn bug:triage -- "writeFileAtomic EACCES"`
+- Full suite:
+  - `yarn test` → **235/235 passed** (17 files)
+
+**Outcome**:
+- PRD phases are implemented in repo and templates.
+- Bugfix flow now supports index-first triage with fast/deep lane decision and lightweight metrics scaffolding.
+
+## 2026-03-23 — Shift index cache from UKit repo-only to UKit-installed target projects
+
+**Action**: Implemented user-requested scope correction so cache/index tooling is shipped into generated projects by UKit, not just available in this repository.
+
+**Changes applied**:
+- Added target-project index tooling templates:
+  - `templates/.claude/ukit/index/build-index.mjs`
+  - `templates/.claude/ukit/index/refresh-index.mjs`
+  - `templates/.claude/ukit/index/query-index.mjs`
+  - `templates/.claude/ukit/index/triage.mjs`
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+- Added manifest items to install these scripts by default (core pack):
+  - `ukit-index-core-lib`
+  - `ukit-index-build-script`
+  - `ukit-index-refresh-script`
+  - `ukit-index-query-script`
+  - `ukit-index-triage-script`
+- Updated guidance/docs to use installed target-project commands:
+  - `node .claude/ukit/index/build-index.mjs`
+  - `node .claude/ukit/index/triage.mjs "<signature>"`
+- Updated integration coverage:
+  - `tests/integration/installPipeline.test.js` now checks scripts are installed and runnable in target project.
+
+**Test reliability adjustment**:
+- `tests/core/uninstall.test.js` helper `markAsInstalled()` now defaults to realistic tracked files list (modern install format) so uninstall tests validate current ownership-tracked behavior.
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js tests/index/indexing.test.js` → 28/28 passed.
+- `yarn test` → **236/236 passed** (17 test files).
+
+**Outcome**:
+- UKit now installs runnable cache/index tooling into each target project at `.claude/ukit/index/*`.
+- Fast index-based bug triage works where users actually debug code.
+
+## 2026-03-23 — Add `ukit index` CLI command (and `ukit build index` alias)
+
+**Action**: Implemented native UKit CLI routing for index tools so users no longer need to run `node .claude/ukit/index/*.mjs` manually.
+
+**Changes applied**:
+- Added `src/cli/commands/indexTools.js` with subcommands:
+  - `ukit index build`
+  - `ukit index refresh`
+  - `ukit index query "..."`
+  - `ukit index triage "..."`
+- Added alias routing in `src/cli/index.js`:
+  - `ukit build index` => `ukit index build`
+- Updated help output and command docs (`README.md`).
+- Added CLI routing tests in `tests/cli/index.test.js`.
+- Fixed missing import in install pipeline:
+  - `src/core/runInstallPipeline.js` now imports `readJsonIfExists`.
+
+**Verification**:
+- `yarn test tests/cli/index.test.js` → passed.
+- `yarn test` → **238/238 passed**.
+
+**Outcome**:
+- Users can run index/cache flow via direct UKit command in project roots, with simpler UX and no manual node script call.
+
+## 2026-03-23 — Auto-refresh cache via git hooks (`ukit index hooks install`)
+
+**Action**: Added opt-in git-hook automation so index cache refreshes after commits/merges/checkouts without manual `ukit index refresh`.
+
+**Changes applied**:
+- New hook manager module:
+  - `src/index/gitHooks.js`
+  - installs/removes managed blocks in `.git/hooks/{post-commit,post-merge,post-checkout}`
+  - hook block runs `node .claude/ukit/index/refresh-index.mjs`
+- Extended CLI index command:
+  - `ukit index hooks install`
+  - `ukit index hooks remove`
+  - help/usage updates in `src/cli/commands/indexTools.js` and `src/cli/index.js`
+- Package-manager neutral triage recommendation:
+  - `src/bug/triageBug.js`
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - now suggests test command based on detected PM (`pnpm/yarn/bun/npm`)
+- Docs update:
+  - `README.md` command list
+- Added tests:
+  - `tests/index/gitHooks.test.js`
+
+**Verification**:
+- `yarn test tests/index/gitHooks.test.js tests/cli/index.test.js` → passed.
+- `yarn test` → **241/241 passed** (18 files).
+
+**Outcome**:
+- Users can enable automatic index refresh per project with one command, while keeping behavior opt-in and reversible.
+
+## 2026-03-23 — `ukit install` now auto-builds cache and auto-enables refresh hooks
+
+**Action**: Implemented mandatory behavior requested by user: running `ukit install` now immediately creates index cache and sets up auto-refresh hooks for the target project.
+
+**Changes applied**:
+- `src/cli/commands/install.js`
+  - after install pipeline completes:
+    - runs `buildCodeIndex({ rootDir: projectRoot })`
+    - attempts `installIndexRefreshHooks({ projectRoot })`
+  - hook install failure is non-fatal (install still succeeds, with clear message)
+- Added tests:
+  - `tests/cli/installCommand.test.js`
+    - verifies index build + hook install are triggered by `runInstall`
+    - verifies install remains successful when hook setup is unavailable
+
+**Verification**:
+- `yarn test tests/cli/installCommand.test.js tests/cli/index.test.js` → passed.
+- `yarn test` → **243/243 passed** (19 files).
+
+**Outcome**:
+- Users no longer need to manually run cache initialization or hook setup after `ukit install`.
+- Installed projects have cache ready immediately and auto-refresh wired by default in git repos.

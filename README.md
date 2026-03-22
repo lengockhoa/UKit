@@ -68,6 +68,11 @@ Use graduated reading by complexity:
 - Non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
 - `docs/WORKLOG.md`: recent relevant entries only when continuing/debugging
 
+For bug fixing, use index-first triage before deep reading:
+- `node .claude/ukit/index/build-index.mjs`
+- `node .claude/ukit/index/triage.mjs "<error signature>"`
+- Open top 1-3 suspect files first
+
 After significant work, update `docs/MEMORY.md` with:
 
 - Decisions made
@@ -83,6 +88,9 @@ Also record significant execution steps in:
 - `ukit diff`: preview install changes without writing files
 - `ukit doctor`: show stack, provider, and docs baseline health checks
 - `ukit uninstall`: remove UKit-managed assets
+- `ukit index build|refresh|query|triage`: run codebase index tools from UKit CLI
+- `ukit index hooks install|remove`: auto-refresh cache via git hooks (post-commit/merge/checkout)
+- `ukit build index`: alias for `ukit index build`
 
 ## Completed Verification Coverage
 - Empty project install flow
@@ -96,6 +104,18 @@ Also record significant execution steps in:
 
 ## Test Suite
 Run `yarn test` to execute the full test suite (Vitest).
+
+### Bugfix Index Commands (repo-level)
+- `yarn index:build` — build `.cache/index` artifacts (files/symbols/imports/tests/hotspots)
+- `yarn index:refresh` — refresh index (supports `--changed=` hint)
+- `yarn index:query -- "<error|symbol|path>"` — rank likely source files
+- `yarn bug:triage -- "<error signature>"` — suggest lane + suspect files + targeted test
+
+### Bugfix Index Commands (installed into target project by UKit)
+- `node .claude/ukit/index/build-index.mjs`
+- `node .claude/ukit/index/refresh-index.mjs --changed="src/a.js,src/b.js"`
+- `node .claude/ukit/index/query-index.mjs "writeFileAtomic EACCES"`
+- `node .claude/ukit/index/triage.mjs "writeFileAtomic EACCES"`
 
 - **209 tests** across 16 test files
 - Unit tests: manifest validation, path safety, dependency ordering, provider detection, template rendering, diff plan logic, directory link operations

@@ -35,6 +35,7 @@ Escalate to deeper reading only when:
 - or high-risk area is involved (security, migration, auth, data-loss, uninstall/core FS).
 
 Then scan structure (Glob/Grep for signatures) before opening full source files.
+For bugfix tasks: run index-first triage (`node .claude/ukit/index/build-index.mjs` + `node .claude/ukit/index/triage.mjs "<error signature>"`) and inspect top 1-3 suspect files before deeper reading.
 **Source is always truth.** If source contradicts docs → update docs immediately, then continue.
 
 ## Coding

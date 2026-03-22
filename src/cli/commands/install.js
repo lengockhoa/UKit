@@ -1,7 +1,10 @@
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
+import { buildCodeIndex } from '../../index/buildIndex.js';
+import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
-import { pathExists, removeLinkOrDir } from '../../core/fileOps.js';
+import { pathExists, removeLinkOnly } from '../../core/fileOps.js';
+import { removeTrackedPathsFromMetadata } from '../../core/metadata.js';
 import {
   ADAPTER_BY_KEY,
   DEFAULT_OPTIONAL_TOOL_KEYS,
@@ -56,7 +59,12 @@ async function promptYesNo(line, question) {
   }
 }
 
-async function pruneDeselectedAdapters({ projectRoot, optionalToolKeys }) {
+export async function pruneDeselectedAdapters({
+  projectRoot,
+  optionalToolKeys,
+  io = { input, output },
+  createInterface = readline.createInterface,
+}) {
   const deselectedKeys = getDeselectedAdapterKeys(optionalToolKeys);
   if (deselectedKeys.length === 0) {
     return;
@@ -78,7 +86,8 @@ async function pruneDeselectedAdapters({ projectRoot, optionalToolKeys }) {
     return;
   }
 
-  if (!input.isTTY || !output.isTTY) {
+  const { input: inputStream, output: outputStream } = io;
+  if (!inputStream?.isTTY || !outputStream?.isTTY) {
     const adapterNames = existingDeselectedAdapters.map((adapter) => adapter.label).join(', ');
     console.log(
       `[UKit] Deselected adapters with existing files detected (${adapterNames}). Skipping removal in non-interactive mode.`,
@@ -86,7 +95,7 @@ async function pruneDeselectedAdapters({ projectRoot, optionalToolKeys }) {
     return;
   }
 
-  const line = readline.createInterface({ input, output });
+  const line = createInterface({ input: inputStream, output: outputStream });
 
   try {
     for (const adapter of existingDeselectedAdapters) {
@@ -100,10 +109,21 @@ async function pruneDeselectedAdapters({ projectRoot, optionalToolKeys }) {
       }
 
       let removedCount = 0;
+      const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
       for (const relativePath of adapter.managedPaths) {
         const absolutePath = path.join(projectRoot, relativePath);
-        if (await removeLinkOrDir(absolutePath)) {
+        const removed = await removeLinkOnly(absolutePath);
+        if (removed) {
           removedCount += 1;
+          await removeTrackedPathsFromMetadata({
+            installMetaPath,
+            projectRoot,
+            removeRelativePaths: [relativePath],
+          });
+        } else if (await pathExists(absolutePath)) {
+          console.log(
+            `[UKit] Skipping removal of ${relativePath} because it is not a symlink. Remove it manually if intended.`,
+          );
         }
       }
 
@@ -177,6 +197,22 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   if (create > 0 || update > 0) {
     console.log(
       '[UKit] Next: run `ukit doctor` to verify, then open your AI tool and give a natural-language task (no slash command needed).',
+    );
+  }
+
+  const indexSummary = await buildCodeIndex({ rootDir: projectRoot });
+  console.log(
+    `[UKit] Index cache ready: files=${indexSummary.fileCount}, symbols=${indexSummary.symbolCount}, cache=${indexSummary.indexDir}`,
+  );
+
+  try {
+    const hookResult = await installIndexRefreshHooks({ projectRoot });
+    console.log(
+      `[UKit] Index auto-refresh hooks: installed=${hookResult.installed}, unchanged=${hookResult.unchanged}`,
+    );
+  } catch (error) {
+    console.log(
+      `[UKit] Index auto-refresh hooks skipped: ${error?.message ?? String(error)}`,
     );
   }
 }

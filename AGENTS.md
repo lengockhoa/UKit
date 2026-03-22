@@ -41,6 +41,14 @@ Do not require `/ukit` or any slash command.
 - **Non-trivial**: read `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`.
 - **WORKLOG**: read only recent, relevant entries when continuing prior work/debugging.
 
+### Debug fast path (index-first)
+
+- For bug/debug intents, run index triage before deep reading:
+  1. `node .claude/ukit/index/build-index.mjs` (or `node .claude/ukit/index/refresh-index.mjs`)
+  2. `node .claude/ukit/index/triage.mjs "<error signature>"`
+  3. Open top 1-3 suspect files first
+- Escalate to deep-dive docs/source only after 2 failed 15-minute loops or when bug is flaky/race/timeout.
+
 Escalate doc tier only if:
 - confidence is low, or
 - request is ambiguous with multiple valid interpretations, or

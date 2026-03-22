@@ -2,6 +2,7 @@ import { runInstall } from './commands/install.js';
 import { runDiff } from './commands/diff.js';
 import { runDoctor, printDoctorHelp, DOCTOR_HELP_FLAGS } from './commands/doctor.js';
 import { runUninstall } from './commands/uninstall.js';
+import { runIndexTools } from './commands/indexTools.js';
 
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
@@ -40,6 +41,16 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'index') {
+    await runIndexTools({ projectRoot, argv: commandArgv });
+    return;
+  }
+
+  if (command === 'build' && (commandArgv[0] ?? '').toLowerCase() === 'index') {
+    await runIndexTools({ projectRoot, argv: ['build', ...commandArgv.slice(1)] });
+    return;
+  }
+
   if (command === 'version' || command === '--version' || command === '-v') {
     console.log(`ukit ${packageVersion}`);
     return;
@@ -54,6 +65,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  diff               Preview install actions without writing any files');
     console.log('  doctor             Validate manifest, stack, docs, and UKit state');
     console.log('  uninstall          Remove all UKit-managed assets');
+    console.log('  index              Codebase index tools (build/query/triage)');
     console.log('  version            Show UKit version');
     console.log('');
     console.log('Options (install / diff):');
@@ -61,6 +73,13 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('                     Values: claude, antigravity, codex');
     console.log('                     Example: ukit install --tools=claude,codex');
     console.log('                     Use --tools=none to disable all optional adapters');
+    console.log('');
+    console.log('Index examples:');
+    console.log('  ukit index build');
+    console.log('  ukit index query "writeFileAtomic EACCES"');
+    console.log('  ukit index triage "writeFileAtomic EACCES"');
+    console.log('  ukit index hooks install');
+    console.log('  ukit build index   # alias');
     console.log('');
     console.log('Options (uninstall):');
     console.log('  --dry-run          Preview what would be removed without deleting anything');
