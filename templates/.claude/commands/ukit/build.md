@@ -29,8 +29,8 @@ description: "Implement tính năng hoặc task — code changes an toàn, produ
 5. **Verify** — Run tests, check for regressions.
 
 6. **Document** — AI must update docs proactively, do not wait to be asked:
+   - **MEMORY.md** ⭐ — always ask: "What did I learn about this system?" Write any new decision, constraint, pattern, or risk. This is the most critical file.
    - **WORKLOG**: what was built, files changed, verification result, outcome
-   - **MEMORY.md**: new architecture decision, constraint, or pattern introduced
    - **PROJECT.md**: new module added, business rule clarified, dangerous area identified
    - **CODE_MAP.md**: new module, integration, or structural change → update the map
 

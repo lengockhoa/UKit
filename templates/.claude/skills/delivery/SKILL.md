@@ -45,10 +45,10 @@ Read in order. Never skip to Tier 3 without Tier 1+2.
 
 ## Docs Discipline
 
-After **ANY task** (not just non-trivial), AI must update docs proactively — **do not wait to be asked**:
+After any non-trivial task, AI must update docs proactively — **do not wait to be asked**:
 
+- **MEMORY.md** ⭐ — **most critical**. Always ask after any task: "What did I learn about this system?" Write it if durable: new decision, constraint, bug pattern, open risk, or handoff note.
 - **WORKLOG** — always: date, what was done, files changed, verification, outcome
-- **MEMORY.md** — when: new architecture decision, new constraint, bug root cause found, open risk resolved
 - **PROJECT.md** — when: new module added, business rule clarified, dangerous area identified
 - **CODE_MAP.md** — when: module structure changes, new integration added, new dangerous area found
 

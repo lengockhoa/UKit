@@ -32,10 +32,10 @@ description: "Debug và sửa lỗi — tìm root cause trước khi patch. Trig
 7. **Verify** — Re-run failing command + run related tests.
 
 8. **Document** — For non-trivial bugs:
-   - Append to `docs/WORKLOG.md`: root cause found, fix applied, files changed, verification result
-   - Update `docs/MEMORY.md` → Known Bugs section with root cause and pattern to watch
-   - Update `docs/CODE_MAP.md` → Dangerous Areas if this bug reveals a fragile area
-   - Update `docs/PROJECT.md` → if business rule or constraint was discovered
+   - **MEMORY.md** ⭐ — always: root cause + pattern to watch in Known Bugs. Also check: new constraint discovered? Fragile area identified? Write it. This is the most critical file.
+   - **WORKLOG**: root cause found, fix applied, files changed, verification result
+   - **CODE_MAP.md**: if bug reveals a new dangerous area
+   - **PROJECT.md**: if business rule or constraint was discovered
 
 ## Multi-file bug?
 

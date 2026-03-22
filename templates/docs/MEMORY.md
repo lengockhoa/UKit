@@ -2,10 +2,20 @@
 
 ## Protocol
 
-- **Source code is ground truth.** If this file contradicts source → source wins, update this file.
-- Update after: architecture decisions made, bug root causes found, new constraints discovered.
-- Keep entries concise and actionable — future sessions must be able to act on this immediately.
+- **This is the most critical doc in the project.** Future AI sessions read this first to understand the system.
+- **Source code is ground truth.** If this file contradicts source → source wins, update this file immediately.
+- **After every non-trivial task**, ask: "What did I learn about this system?" → write it here if durable.
+- Keep entries concise and actionable — future sessions must be able to act on this in seconds.
 - Do NOT record temporary session notes here. Only durable knowledge.
+
+## AI Filling Guide
+
+<!-- When to write each section: -->
+<!-- Architecture Decisions → any time a "why" is settled (tech choice, pattern, approach) -->
+<!-- Active Constraints → any non-obvious rule AI must follow (security, layer boundaries, invariants) -->
+<!-- Known Bugs → any bug investigated: root cause + pattern to watch, even if not yet fixed -->
+<!-- Open Risks → deferred decisions, fragile areas, unresolved questions -->
+<!-- Session Handoff → always update "Last worked on" before ending a session -->
 
 ## Architecture Decisions
 
