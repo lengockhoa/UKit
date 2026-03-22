@@ -1,0 +1,60 @@
+# Code Map — @ukit/cli
+
+> Navigation aid for AI sessions. Source code is ground truth.
+> If this conflicts with source → source wins. Update this file to match source.
+
+## Module Map
+
+- `src/manifest/`         — load + validate YAML manifest, select items by pack/stack flags
+- `src/core/`             — file ops, path config, install pipeline, diff, metadata, uninstall
+- `src/render/`           — Mustache-style `{{var}}` template rendering
+- `src/stack/`            — detect stack flags from project files (package.json, pubspec, etc.)
+- `src/context/`          — detect providers (UNIC, OpenAI-compatible, Anthropic-compatible)
+- `src/cli/`              — CLI commands: install, diff, doctor, uninstall, version
+- `templates/`            — all asset templates installed into target projects
+- `manifests/`            — platform manifests (platform.full.yaml is the only active one)
+- `tests/`                — vitest unit + integration tests
+
+## Key Files
+
+- `src/core/paths.js`              — all path definitions; add new paths here only
+- `src/core/runInstallPipeline.js` — orchestrates the full install flow
+- `src/core/buildPlan.js`          — diffs current state vs desired state
+- `src/core/applyPlan.js`          — writes/links files to disk (dangerous: modifies FS)
+- `src/manifest/loadManifest.js`   — parses platform.full.yaml
+- `src/manifest/selectItems.js`    — filters items by pack + enabledByDefault
+- `src/render/renderTemplate.js`   — variable substitution
+- `manifests/platform.full.yaml`   — manifest: every installable item defined here
+- `bin/ukit`                       — CLI entry point
+
+## Data Flow
+
+```
+ukit install
+  → loadManifest(platform.full.yaml)
+  → detectStack(projectRoot) + detectProviders(projectRoot)
+  → buildVariables({ project, stack, runtime, providers })
+  → selectItems(manifest, detectedPacks)
+  → renderTemplate(template, variables) for each item
+  → buildPlan(currentState, renderedItems)
+  → applyPlan(plan) → write / skip / append / symlink files
+```
+
+## External Integrations
+
+None. UKit is a pure CLI tool — no network calls, no DB.
+
+## Test Coverage
+
+- `tests/manifest/`     — validateManifest, selectItems
+- `tests/render/`       — renderTemplate
+- `tests/core/`         — diffPlan, directoryLink
+- `tests/context/`      — detectProviders
+- `tests/integration/`  — full installPipeline end-to-end
+- Known gap: no tests for `migrateLegacy.js`, `uninstall.js`
+
+## Dangerous Areas
+
+- `src/core/applyPlan.js` — writes/links to FS; always run tests before modifying
+- `src/core/migrateLegacy.js` — handles older install formats; fragile, minimal test coverage
+- Template variable resolution: missing vars render silently as `""` — no runtime error

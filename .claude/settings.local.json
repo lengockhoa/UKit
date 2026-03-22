@@ -37,7 +37,17 @@
       "Bash(ls:*)",
       "Bash(node ./bin/ukit --help)",
       "Bash(node ./bin/ukit doctor)",
-      "Bash(node ./bin/ukit diff)"
+      "Bash(node ./bin/ukit diff)",
+      "Bash(ukit version:*)",
+      "Bash(ukit doctor:*)",
+      "Bash(ukit diff:*)",
+      "Bash(2)",
+      "Bash(cp \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/skills/delivery/SKILL.md\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/skills/delivery/SKILL.md\")",
+      "Bash(cp \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/commands/ukit/build.md\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/commands/ukit/build.md\")",
+      "Bash(cp \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/commands/ukit/fix.md\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/commands/ukit/fix.md\")",
+      "Bash(cp \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/commands/ukit/test.md\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/commands/ukit/test.md\")",
+      "Bash(cp \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/commands/ukit/brainstorm.md\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/commands/ukit/brainstorm.md\")",
+      "Bash(cp \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/session-start.md\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.claude/hooks/session-start.md\")"
     ]
   },
   "mcpServers": {

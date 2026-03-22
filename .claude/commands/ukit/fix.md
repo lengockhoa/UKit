@@ -6,30 +6,46 @@ description: "Debug và sửa lỗi — tìm root cause trước khi patch. Trig
 
 **Is the fix obvious (typo, wrong value, missing import)?** → Fix directly. < 30 seconds. No agent.
 
-**Not obvious?** → Continue with bug-debugger workflow:
+**Not obvious?** → Continue:
 
 ## Workflow
 
-1. **Reproduce** — Run the failing command/action, capture exact error
-2. **Trace root cause** — Scan `docs/WORKLOG.md` for similar past bugs first (same module/error pattern). Follow data flow from input to failure point. If MCP available, use `gpt_reason(question, context, mode="debug")`
-3. **Fix** — Apply smallest reliable fix at the root cause (not symptoms)
-4. **Verify** — Re-run failing command + run related tests
-5. **Document** — For non-trivial bugs:
+1. **Reproduce** — Run the failing command/action. Capture exact error and stack trace.
+
+2. **Orient** (Tier 1 — Docs):
+   - Read `docs/MEMORY.md` → known bugs, constraints, past root causes
+   - Scan recent `docs/WORKLOG.md` for similar bugs in the same module
+   - Read `docs/PROJECT.md` → dangerous areas, business rules that may explain the behavior
+   - Read `docs/CODE_MAP.md` if it exists → find relevant module quickly
+
+3. **Scan** (Tier 2 — Structure):
+   - Glob the relevant module directory to see what files exist
+   - Grep for the failing function/class signatures and its callers
+   - Do NOT open full files yet — just understand the shape
+
+4. **Verify docs vs source** — If source contradicts docs, update docs first before continuing.
+
+5. **Trace root cause** — Read only the specific files identified in Tier 2. Follow data flow from input to failure point. If MCP available: `gpt_reason(question, context, mode="debug")`.
+
+6. **Fix** — Apply smallest reliable fix at root cause (not symptoms). Confirm root cause with evidence before patching.
+
+7. **Verify** — Re-run failing command + run related tests.
+
+8. **Document** — For non-trivial bugs:
    - Append to `docs/WORKLOG.md`: root cause found, fix applied, files changed, verification result
-   - Update `docs/MEMORY.md` if the bug reveals a systemic pattern, constraint, or risk to remember
+   - Update `docs/MEMORY.md` → Known Bugs section with root cause and pattern to watch
+   - Update `docs/CODE_MAP.md` → Dangerous Areas if this bug reveals a fragile area
+   - Update `docs/PROJECT.md` → if business rule or constraint was discovered
 
 ## Multi-file bug?
 
-If the bug spans multiple files or has unclear root cause → use orchestrator:
-
+If bug spans multiple files or root cause is unclear → use orchestrator:
 - Route to `.claude/agents/orchestrator.md` with the error details
-- Orchestrator will assign `bug-debugger` with proper context
 
 ## Rules
 
 - Don't patch blindly — confirm root cause with evidence
 - Keep fix scope minimal. Run tests after. No unrelated changes.
-- For non-trivial bugs, read `docs/MEMORY.md` and `docs/PROJECT.md` first.
-- If root cause unclear after 5 minutes → ask user for more context
+- If root cause unclear after investigation → ask user for more context
 
 Bug to fix: $ARGUMENTS

@@ -1,28 +1,39 @@
 # Project Memory
 
-## Quick Memory Protocol
-- Capture only durable project knowledge (not temporary chat notes).
-- Update after major milestones, architecture changes, and bug root-cause discoveries.
-- Keep entries concise, specific, and actionable for the next session.
-- When behavior changes ship, include what changed and how it was verified.
+## Protocol
 
-## Session Handoff Essentials
-- Current known state of critical modules
-- Open risks or unresolved questions
-- Immediate next implementation step
+- **Source code is ground truth.** If this file contradicts source → source wins, update this file.
+- Update after: architecture decisions made, bug root causes found, new constraints discovered.
+- Keep entries concise and actionable — future sessions must be able to act on this immediately.
+- Do NOT record temporary session notes here. Only durable knowledge.
 
-## Decisions
-- Record architectural and workflow decisions.
+## Architecture Decisions
 
-## Tasks Completed
-- Log significant completed implementation tasks.
+<!-- WHY choices were made. Prevents future sessions from re-debating settled questions. -->
+<!-- Format: [YYYY-MM-DD] Decision: X. Reason: Y. Do NOT change because: Z. -->
 
-## Learnings
-- Capture technical learnings and constraints discovered.
+## Active Constraints
 
-## Next Steps
-- Keep immediate next actions current and actionable.
+<!-- Rules AI must respect during implementation. Non-obvious limits not visible in the code. -->
+<!-- Example: Never bypass validate() in users/ — it's a security boundary, not optional. -->
+<!-- Example: Do not add direct DB calls in controllers — always go through service layer. -->
 
-## Documentation Discipline
-- Every significant AI-assisted action should be recorded in `docs/WORKLOG.md`.
-- After major milestones, summarize state changes in this memory file.
+## Known Bugs & Root Causes
+
+<!-- Prevents re-investigating the same issues across sessions. -->
+<!-- Format: [YYYY-MM-DD] Bug: X. Root cause: Y. Fix applied: Z. Watch for: W. -->
+
+## Open Risks
+
+<!-- Unresolved questions, known fragile areas, or deferred decisions. -->
+<!-- Clear this entry once the risk is resolved. -->
+
+## Session Handoff
+
+- Last worked on: —
+- Next step: —
+
+## Completed Milestones
+
+<!-- Significant shipped work. For historical context. One line per milestone. -->
+<!-- Format: [YYYY-MM-DD] Milestone: X. Verified by: Y. -->

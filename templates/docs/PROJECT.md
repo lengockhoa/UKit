@@ -1,32 +1,48 @@
-# Project Context
+# {{project.name}} — Project Context
 
-## Quick Start (Read First)
-- This project is set up for AI-assisted delivery with docs-first discipline.
-- Before implementing anything, read `docs/PROJECT.md` and `docs/MEMORY.md`.
-- Keep scope tight to the request and avoid unrelated refactors.
-- Reuse existing modules/components before creating new ones.
-- Log significant implementation actions in `docs/WORKLOG.md`.
+## Stack
+
+- Runtime: Node {{runtime.nodeVersion}} | OS: {{runtime.os}} | PM: {{runtime.packageManager}}
+- Frontend: {{stack.frontend}} | Backend API: {{stack.backendApi}} | PostgreSQL: {{stack.postgres}}
+- Provider: {{providers.unic}}
+
+## Architecture
+
+<!-- 3-5 sentences describing what this system does, its main components, and how they connect. -->
+<!-- Fill in after initial setup. If empty, AI must read source carefully — no shortcuts. -->
+
+## Key Modules
+
+<!-- path/ — what it is responsible for — entry point if non-obvious -->
+<!-- Example: src/auth/    — JWT + session management        — auth.service.ts -->
+<!-- Example: src/orders/  — core business logic             — orders.service.ts -->
+
+## Data Flow
+
+<!-- How data moves through the system end-to-end. -->
+<!-- Example: HTTP request → auth.guard → controller → service → repository → PostgreSQL -->
+<!-- Include: external APIs called, message queues, background jobs, key middleware. -->
+
+## Business Rules & Domain Constraints
+
+<!-- Rules that CANNOT be violated. Non-obvious logic that isn't clear from the code. -->
+<!-- Example: "Orders cannot be deleted — only cancelled. Status machine: draft→confirmed→cancelled." -->
+<!-- If this section is empty, AI must not assume business rules from code patterns alone. -->
+
+## Known Dangerous Areas
+
+<!-- Complex, fragile, or bug-prone code. Flag before AI touches these areas. -->
+<!-- Example: src/pricing.ts — complex discounting logic, 2 past bugs, always run full test suite. -->
 
 ## Delivery Profile
+
 - Primary workflow: Claude Code
 - Secondary workflow: Antigravity
 - Change policy: smallest correct change with clear verification
 
-## Purpose
-Document the project scope, stack, architecture constraints, and delivery goals.
+## Session Start Routine
 
-## Required Session Start Routine
-Before making changes, read:
-- `docs/MEMORY.md`
-- `docs/PROJECT.md`
-
-## Operating Rules
-- Keep implementation aligned with defined work.
-- Update docs for significant architecture or behavior changes.
-- Keep docs and code in sync.
-- Keep all project documentation artifacts in `docs/`.
-
-## Provider
-UNIC — supports OpenAI-compatible and Anthropic-compatible APIs.
-
-When provider setup changes, update documentation and rerun doctor checks.
+1. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs
+2. Read `docs/CODE_MAP.md` if it exists — structural navigation index
+3. Scan recent `docs/WORKLOG.md` entries if continuing prior work
+4. Verify understanding against source before acting — **docs orient, source is truth**

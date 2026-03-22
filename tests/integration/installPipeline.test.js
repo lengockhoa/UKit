@@ -304,7 +304,7 @@ describe('install pipeline integration', () => {
     const memoryDoc = await fs.readFile(path.join(tmpDir, 'docs', 'MEMORY.md'), 'utf8');
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
 
-    expect(projectDoc.startsWith('# Project Context')).toBe(true);
+    expect(projectDoc.includes('Project Context')).toBe(true);
     expect(memoryDoc.startsWith('# Project Memory')).toBe(true);
     expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
 

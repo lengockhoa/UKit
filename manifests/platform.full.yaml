@@ -80,6 +80,19 @@ items:
     packs:
       - core
 
+  - id: docs-code-map
+    type: config
+    sourceTemplate: docs/CODE_MAP.md
+    targetPath: docs/CODE_MAP.md
+    requires:
+      - docs-project
+    mergeStrategy: skip
+    variables:
+      - project.name
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-ukit
     type: command
     sourceTemplate: .claude/commands/ukit.md
