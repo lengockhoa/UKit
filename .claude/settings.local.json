@@ -42,7 +42,12 @@
       "Bash(sed -i '' 's|\"\"$PROJECT_DIR/ukit/mcp/delegator/requirements.txt\"\"|\"\"$PROJECT_DIR/.claude/ukit/mcp/delegator/requirements.txt\"\"|g' \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")",
       "Bash(sed -i '' \"s|''$PROJECT_DIR/ukit/mcp/delegator''|''$PROJECT_DIR/.claude/ukit/mcp/delegator''|g\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")",
       "Bash(sed -i '' \"s|''$PROJECT_DIR/ukit/mcp/delegator/config.yaml'', ''$PROJECT_DIR/ukit/.env''|''$PROJECT_DIR/.claude/ukit/mcp/delegator/config.yaml'', ''$PROJECT_DIR/.claude/ukit/.env''|g\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")",
-      "Bash(node \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/bin/ukit\" version)"
+      "Bash(node \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/bin/ukit\" version)",
+      "Bash(for f:*)",
+      "Bash(do)",
+      "Bash(path=\"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/docs/$f\")",
+      "Bash(sed -i '' -e 's|ukit/mcp/|.claude/ukit/mcp/|g' -e 's|ukit/scripts/|.claude/ukit/scripts/|g' -e 's|ukit/\\\\.env\\\\.example|.claude/ukit/.env.example|g' -e 's|ukit/\\\\.env|.claude/ukit/.env|g' -e 's|ukit/\\\\.ukit/backups|.claude/ukit/.ukit/backups|g' -e 's|ukit/\\\\.ukit/history|.claude/ukit/.ukit/history|g' -e 's|\\\\./ukit/mcp/|./.claude/ukit/mcp/|g' \"$path\")",
+      "Bash(done)"
     ]
   },
   "mcpServers": {

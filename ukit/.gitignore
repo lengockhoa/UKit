@@ -55,8 +55,3 @@ __pycache__/
 # Database
 *.sqlite
 *.db
-
-# UKit generated (do not edit)
-ukit/.ukit/backups/
-ukit/.ukit/history/
-# /UKit

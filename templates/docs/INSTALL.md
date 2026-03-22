@@ -86,21 +86,21 @@ MCP (Multi-Model Delegation) saves ~45% Claude tokens by delegating code generat
 
 ```bash
 # Run automated setup
-./ukit/scripts/setup-mcp.sh
+./.claude/ukit/scripts/setup-mcp.sh
 ```
 
 **What it does**:
 - ✓ Checks Python version
-- ✓ Creates virtual environment at `ukit/mcp/.venv/`
+- ✓ Creates virtual environment at `.claude/ukit/mcp/.venv/`
 - ✓ Installs dependencies (FastMCP, OpenAI SDK, PyYAML)
-- ✓ Copies `ukit/.env.example` to `ukit/.env` if needed
+- ✓ Copies `.claude/.claude/ukit/.env.example` to `.claude/ukit/.env` if needed
 - ✓ Validates configuration
 
 ### MCP Step 2: Configure API Keys
 
 ```bash
-# Edit ukit/.env file
-nano ukit/.env
+# Edit .claude/ukit/.env file
+nano .claude/ukit/.env
 ```
 
 **Add MCP credentials**:
@@ -114,7 +114,7 @@ GLM_API_KEY=your-glm-api-key-here
 GLM_BASE_URL=https://openai.unicjsc.com/v1
 ```
 
-**IMPORTANT**: Never commit `.env` or `ukit/.env` to git! They are already in `.gitignore`.
+**IMPORTANT**: Never commit `.env` or `.claude/ukit/.env` to git! They are already in `.gitignore`.
 
 ### MCP Step 3: Register MCP Server in Claude Code
 
@@ -128,8 +128,8 @@ Edit `.claude/settings.local.json`:
   },
   "mcpServers": {
     "delegator": {
-      "command": "./ukit/mcp/.venv/bin/python",
-      "args": ["./ukit/mcp/delegator/server.py"]
+      "command": "./.claude/ukit/mcp/.venv/bin/python",
+      "args": ["./.claude/ukit/mcp/delegator/server.py"]
     }
   }
 }
@@ -141,7 +141,7 @@ Edit `.claude/settings.local.json`:
 
 ```bash
 # Test MCP server manually
-ukit/mcp/.venv/bin/python ukit/mcp/delegator/server.py --help
+.claude/ukit/mcp/.venv/bin/python .claude/ukit/mcp/delegator/server.py --help
 ```
 
 **In Claude Code**:
@@ -175,19 +175,19 @@ sudo apt install python3.11 python3.11-venv
 **Virtual environment issues**:
 ```bash
 # Remove and recreate
-rm -rf ukit/mcp/.venv
-./ukit/scripts/setup-mcp.sh
+rm -rf .claude/ukit/mcp/.venv
+./.claude/ukit/scripts/setup-mcp.sh
 ```
 
 **API key errors**:
-- Check `ukit/.env` has valid keys
+- Check `.claude/ukit/.env` has valid keys
 - No quotes around keys: `API_KEY=abc123` (not `"abc123"`)
 - Keys don't contain placeholder text like "your-key-here"
 
 **MCP tools not appearing in Claude Code**:
 - Restart Claude Code / VS Code
 - Verify `mcpServers` in `.claude/settings.local.json`
-- Check `ukit/mcp/.venv/bin/python ukit/mcp/delegator/server.py` runs without errors
+- Check `.claude/ukit/mcp/.venv/bin/python .claude/ukit/mcp/delegator/server.py` runs without errors
 
 ---
 
@@ -222,7 +222,7 @@ git pull origin main
 ukit install
 
 # Review changes before accepting
-# UKit creates backups in ukit/.ukit/backups/
+# UKit creates backups in .claude/ukit/.ukit/backups/
 ```
 
 ### Update MCP (if using)
@@ -232,7 +232,7 @@ ukit install
 git pull origin main
 
 # Update Python dependencies
-ukit/mcp/.venv/bin/pip install --upgrade -r ukit/mcp/delegator/requirements.txt
+.claude/ukit/mcp/.venv/bin/pip install --upgrade -r .claude/ukit/mcp/delegator/requirements.txt
 
 # Restart Claude Code to reload MCP server
 ```
@@ -243,10 +243,10 @@ If project conventions changed (e.g., new SQL patterns):
 
 ```bash
 # Update convention files
-# Located in: ukit/mcp/delegator/conventions/
+# Located in: .claude/ukit/mcp/delegator/conventions/
 
 # Edit the relevant file
-nano ukit/mcp/delegator/conventions/sql.txt
+nano .claude/ukit/mcp/delegator/conventions/sql.txt
 
 # Changes take effect immediately (no restart needed)
 # Next MCP call will use updated conventions
@@ -260,11 +260,11 @@ nano ukit/mcp/delegator/conventions/sql.txt
 
 ```bash
 # Remove MCP directory
-rm -rf ukit/mcp/
+rm -rf .claude/ukit/mcp/
 
-# Remove ukit/.env (if it only contains MCP keys)
-# BE CAREFUL: Check if ukit/.env has other important variables!
-# You can also just remove MCP-specific keys from ukit/.env
+# Remove .claude/ukit/.env (if it only contains MCP keys)
+# BE CAREFUL: Check if .claude/ukit/.env has other important variables!
+# You can also just remove MCP-specific keys from .claude/ukit/.env
 
 # Remove mcpServers from .claude/settings.local.json
 # Edit .claude/settings.local.json and delete:
@@ -297,20 +297,20 @@ rm -rf <your-project-name>
 ```bash
 # Remove dependencies and caches
 rm -rf node_modules
-rm -rf ukit/mcp/.venv
-rm -rf ukit/.ukit/backups
-rm -rf ukit/.ukit/history
+rm -rf .claude/ukit/mcp/.venv
+rm -rf .claude/ukit/.ukit/backups
+rm -rf .claude/ukit/.ukit/history
 
 # Remove environment files
-rm .env ukit/.env
+rm .env .claude/ukit/.env
 
 # Reinstall from scratch
 yarn install
-cp ukit/.env.example ukit/.env
-# Edit ukit/.env with your configuration
+cp .claude/.claude/ukit/.env.example .claude/ukit/.env
+# Edit .claude/ukit/.env with your configuration
 
 # (Optional) Reinstall MCP
-./ukit/scripts/setup-mcp.sh
+./.claude/ukit/scripts/setup-mcp.sh
 ```
 
 ---
@@ -361,10 +361,10 @@ python3 --version
 # Must be 3.10+
 
 # Reinstall MCP dependencies
-ukit/mcp/.venv/bin/pip install --upgrade -r ukit/mcp/delegator/requirements.txt
+.claude/ukit/mcp/.venv/bin/pip install --upgrade -r .claude/ukit/mcp/delegator/requirements.txt
 
 # Check for errors
-ukit/mcp/.venv/bin/python ukit/mcp/delegator/server.py
+.claude/ukit/mcp/.venv/bin/python .claude/ukit/mcp/delegator/server.py
 ```
 
 #### Git conflicts during update
@@ -408,7 +408,7 @@ I'm having trouble with [describe your issue]
 
 ### Using Different Model Endpoints
 
-Edit `ukit/mcp/delegator/config.yaml`:
+Edit `.claude/ukit/mcp/delegator/config.yaml`:
 ```yaml
 models:
   gpt52:
@@ -423,7 +423,7 @@ YOUR_CUSTOM_API_KEY=your-key-here
 
 ### Disabling Specific MCP Tools
 
-Edit `ukit/mcp/delegator/config.yaml`:
+Edit `.claude/ukit/mcp/delegator/config.yaml`:
 ```yaml
 routing:
   # Disable plan delegation (Claude will plan instead)
@@ -437,7 +437,7 @@ Restart Claude Code to apply changes.
 
 ### Adjusting Rate Limits
 
-Edit `ukit/mcp/delegator/config.yaml`:
+Edit `.claude/ukit/mcp/delegator/config.yaml`:
 ```yaml
 safety:
   rate_limit_per_minute: 20  # Increase from default 10
@@ -485,8 +485,8 @@ ukit install
 yarn test
 
 # MCP Setup (optional)
-./ukit/scripts/setup-mcp.sh
-# Edit ukit/.env with API keys
+./.claude/ukit/scripts/setup-mcp.sh
+# Edit .claude/ukit/.env with API keys
 # Add mcpServers to .claude/settings.local.json
 
 # Update
@@ -495,7 +495,7 @@ yarn install
 yarn migrate
 
 # Remove MCP
-rm -rf ukit/mcp/ && edit ukit/.env and .claude/settings.local.json
+rm -rf .claude/ukit/mcp/ && edit .claude/ukit/.env and .claude/settings.local.json
 
 # Remove Project
 dropdb <dbname>

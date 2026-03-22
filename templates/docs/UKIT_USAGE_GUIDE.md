@@ -21,9 +21,9 @@ Complete guide with real-world examples for common development tasks.
 
 ```bash
 # If MCP is available (optional - UKit works without it)
-./ukit/scripts/setup-mcp.sh
+./.claude/ukit/scripts/setup-mcp.sh
 
-# Edit ukit/.env with your API keys (if using MCP)
+# Edit .claude/ukit/.env with your API keys (if using MCP)
 # Add mcpServers to .claude/settings.local.json (manual step)
 ```
 

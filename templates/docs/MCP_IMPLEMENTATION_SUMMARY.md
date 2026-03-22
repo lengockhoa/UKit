@@ -154,7 +154,7 @@ Auto-injected project standards:
 5. **test_router** - Routing logic + image guard
 6. **test_token_tracker** - Usage tracking accurate
 
-**Run**: `python ukit/mcp/delegator/tests/test_mcp_server.py`
+**Run**: `python .claude/ukit/mcp/delegator/tests/test_mcp_server.py`
 
 ### 8. Integration Files
 
@@ -282,7 +282,7 @@ All 13 identified risks have hardening measures:
 
 ```
 templates/
-├── ukit/.env.example                     # Environment template
+├── .claude/.claude/ukit/.env.example                     # Environment template
 ├── .gitignore                            # Git ignore patterns
 ├── CLAUDE.md                             # Updated with MCP section
 ├── scripts/
@@ -305,9 +305,9 @@ templates/
         └── test_mcp_server.py           # Validation tests (231 lines)
 
 Installed output paths:
-- `ukit/.env.example`
-- `ukit/scripts/setup-mcp.sh`
-- `ukit/mcp/delegator/**`
+- `.claude/.claude/ukit/.env.example`
+- `.claude/ukit/scripts/setup-mcp.sh`
+- `.claude/ukit/mcp/delegator/**`
 ```
 
 ## Testing Checklist
@@ -323,10 +323,10 @@ Installed output paths:
 **Server Verification** (run after setup):
 ```bash
 # 1. Run validation tests
-python ukit/mcp/delegator/tests/test_mcp_server.py
+python .claude/ukit/mcp/delegator/tests/test_mcp_server.py
 
 # 2. Test config loading
-ukit/mcp/.venv/bin/python ukit/mcp/delegator/server.py --help
+.claude/ukit/mcp/.venv/bin/python .claude/ukit/mcp/delegator/server.py --help
 
 # 3. Check health (in Claude Code)
 mcp_health()
@@ -354,7 +354,7 @@ plan(task="...", context="data:image/png;base64,...") # Should reject
 **Immediate** (Week 1):
 1. Deploy to templates directory ✅ DONE
 2. Test setup-mcp.sh on clean project
-3. Configure ukit/.env with real API keys
+3. Configure .claude/ukit/.env with real API keys
 4. Run all validation tests
 5. Add mcpServers to .claude/settings.local.json
 6. Start Shadow Mode
@@ -396,8 +396,8 @@ plan(task="...", context="data:image/png;base64,...") # Should reject
 If issues occur:
 ```bash
 # Immediate rollback (< 1 minute)
-rm -rf ukit/mcp/
-rm -f ukit/.env
+rm -rf .claude/ukit/mcp/
+rm -f .claude/ukit/.env
 rm -rf .claude/skills/mcp-delegation/
 # Revert CLAUDE.md (remove MCP section)
 # Revert settings.local.json (remove mcpServers)
