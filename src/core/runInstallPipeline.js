@@ -10,6 +10,7 @@ import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
+import { pathExists } from './fileOps.js';
 
 export async function runInstallPipeline({
   packageVersion,
@@ -17,6 +18,12 @@ export async function runInstallPipeline({
   dryRun,
   selectedAdapterItemIds,
 }) {
+  // Check for an existing install before making any changes.
+  // cleanupLegacyPaths() is only safe to run on reinstalls: on a fresh install
+  // there are no legacy UKit files to migrate, so running it risks deleting user
+  // files that happen to share a legacy path name (e.g. .claude/skills/delivery.md).
+  const isReinstall = await pathExists(pathConfig.installMetaPath);
+
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stackContext = await detectStack(pathConfig.projectRoot);
   const projectContext = await detectProjectContext(pathConfig.projectRoot);
@@ -39,18 +46,33 @@ export async function runInstallPipeline({
   });
 
   const diffResults = await diffInstallPlan(plan);
-  const summary = summarizeDiff(diffResults);
-
-  let writes = [];
+  const plannedSummary = summarizeDiff(diffResults);
 
   if (!dryRun) {
-    writes = await applyDiffResults(diffResults, {
+    const { writes, skippedUpdates } = await applyDiffResults(diffResults, {
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
     });
 
-    await cleanupLegacyPaths(pathConfig.projectRoot);
+    // Only run migration cleanup on reinstalls. Fresh installs have no legacy
+    // UKit files to migrate, so running cleanup risks deleting user files that
+    // happen to share a legacy path name (e.g. .claude/skills/delivery.md).
+    if (isReinstall) {
+      await cleanupLegacyPaths(pathConfig.projectRoot);
+    }
+
     await ensureGitignore(pathConfig.projectRoot);
+
+    // Adjust summary to reflect link updates that were skipped for safety
+    // (the planned diff counted them as 'update', but apply skipped them).
+    const summary =
+      skippedUpdates > 0
+        ? {
+            ...plannedSummary,
+            update: plannedSummary.update - skippedUpdates,
+            skip: plannedSummary.skip + skippedUpdates,
+          }
+        : plannedSummary;
 
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
@@ -59,7 +81,19 @@ export async function runInstallPipeline({
       stackContext,
       providerContext,
       summary,
+      writes,
+      projectRoot: pathConfig.projectRoot,
     });
+
+    return {
+      manifest,
+      stackContext,
+      projectContext,
+      providerContext,
+      summary,
+      rows: toDiffRows(diffResults),
+      writes,
+    };
   }
 
   return {
@@ -67,8 +101,8 @@ export async function runInstallPipeline({
     stackContext,
     projectContext,
     providerContext,
-    summary,
+    summary: plannedSummary,
     rows: toDiffRows(diffResults),
-    writes,
+    writes: [],
   };
 }

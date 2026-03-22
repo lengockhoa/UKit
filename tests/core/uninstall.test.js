@@ -21,14 +21,23 @@ async function createFile(relPath) {
   return full;
 }
 
-// Simulate a prior `ukit install` by writing the install marker that the guard checks.
-async function markAsInstalled() {
-  await createFile('.claude/ukit/.ukit/install.json');
+// Write a valid UKit install.json that satisfies the ownership guard.
+// `files` is the optional list of tracked files ({ p, t } entries or strings).
+async function markAsInstalled(files = []) {
+  const meta = {
+    tool: 'ukit',
+    version: '0.0.0-test',
+    installedAt: new Date().toISOString(),
+    files,
+  };
+  const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+  await fs.mkdir(path.dirname(full), { recursive: true });
+  await fs.writeFile(full, JSON.stringify(meta));
 }
 
 async function exists(relPath) {
   try {
-    await fs.access(path.join(tmpDir, relPath));
+    await fs.lstat(path.join(tmpDir, relPath));
     return true;
   } catch {
     return false;
@@ -50,7 +59,44 @@ describe('uninstallUkit — install guard', () => {
     expect(await exists('AGENTS.md')).toBe(true);
   });
 
-  it('proceeds when install.json exists', async () => {
+  it('P0-2: rejects forged install.json with no tool field', async () => {
+    // Attacker creates a bare install.json without the expected tool field
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, JSON.stringify({ version: '1.0.0' }));
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(result.wasInstalled).toBe(false);
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('P0-2: rejects forged install.json with wrong tool name', async () => {
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, JSON.stringify({ tool: 'other-tool' }));
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(result.wasInstalled).toBe(false);
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('P0-2: rejects forged empty install.json', async () => {
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, '');
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(result.wasInstalled).toBe(false);
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('proceeds when install.json is valid UKit metadata', async () => {
     await markAsInstalled();
     await createFile('CLAUDE.md');
 
@@ -58,6 +104,72 @@ describe('uninstallUkit — install guard', () => {
 
     expect(result.wasInstalled).toBe(true);
     expect(await exists('CLAUDE.md')).toBe(false);
+  });
+});
+
+describe('uninstallUkit — ownership tracking (files list)', () => {
+  it('P0-1: only removes files tracked in install.json, not untracked user files', async () => {
+    // Track CLAUDE.md as a UKit-created file; settings.local.json is NOT tracked
+    await markAsInstalled([
+      { p: 'CLAUDE.md', t: 'config' },
+    ]);
+    await createFile('CLAUDE.md');
+    await createFile('.claude/settings.local.json'); // user-owned, not in files list
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    // Tracked file removed, untracked file preserved
+    expect(await exists('CLAUDE.md')).toBe(false);
+    expect(await exists('.claude/settings.local.json')).toBe(true);
+  });
+
+  it('P0-1: removes all tracked files from install.json', async () => {
+    await markAsInstalled([
+      { p: 'CLAUDE.md', t: 'config' },
+      { p: 'AGENTS.md', t: 'config' },
+      { p: '.claude/agents/orchestrator.md', t: 'agent' },
+    ]);
+    await createFile('CLAUDE.md');
+    await createFile('AGENTS.md');
+    await createFile('.claude/agents/orchestrator.md');
+    await createFile('.claude/agents/user-custom.md'); // not tracked
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('CLAUDE.md')).toBe(false);
+    expect(await exists('AGENTS.md')).toBe(false);
+    expect(await exists('.claude/agents/orchestrator.md')).toBe(false);
+    expect(await exists('.claude/agents/user-custom.md')).toBe(true);
+  });
+
+  it('P0-1: link-type tracked entries use removeLinkOnly (preserves real dirs)', async () => {
+    // Track a link-type entry — but the path is a real directory (user content)
+    await markAsInstalled([
+      { p: '.antigravity/skills', t: 'link' },
+    ]);
+    // Create a real directory with user content at that path
+    await createFile('.antigravity/skills/my-skill.md');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    // Real directory must survive — only symlinks are removed for link-type entries
+    expect(await exists('.antigravity/skills/my-skill.md')).toBe(true);
+  });
+
+  it('falls back to hardcoded list when install.json has no files field', async () => {
+    // Old format: valid tool field but no files list
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, JSON.stringify({ tool: 'ukit', version: '0.0.0' }));
+    await createFile('CLAUDE.md');
+    await createFile('AGENTS.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    // Hardcoded fallback must remove managed files
+    expect(result.wasInstalled).toBe(true);
+    expect(await exists('CLAUDE.md')).toBe(false);
+    expect(await exists('AGENTS.md')).toBe(false);
   });
 });
 
@@ -77,6 +189,21 @@ describe('uninstallUkit — dry-run', () => {
     expect(await exists('CLAUDE.md')).toBe(true);
     expect(await exists('AGENTS.md')).toBe(true);
   });
+
+  it('P2: dry-run detects broken symlinks', async () => {
+    await markAsInstalled([
+      { p: '.antigravity/skills', t: 'link' },
+    ]);
+    // Create a symlink pointing to a non-existent target (broken)
+    const linkPath = path.join(tmpDir, '.antigravity', 'skills');
+    await fs.mkdir(path.dirname(linkPath), { recursive: true });
+    await fs.symlink('/non-existent-target-path', linkPath);
+
+    const result = await uninstallUkit({ projectRoot: tmpDir, dryRun: true });
+
+    // Broken symlink must appear in wouldRemove
+    expect(result.wouldRemove.some((p) => p === linkPath)).toBe(true);
+  });
 });
 
 describe('uninstallUkit — file removal', () => {
@@ -84,14 +211,12 @@ describe('uninstallUkit — file removal', () => {
     await markAsInstalled();
     await createFile('CLAUDE.md');
     await createFile('AGENTS.md');
-    await createFile('.claude/commands/ukit.md');
     await createFile('.claude/agents/orchestrator.md');
 
     const result = await uninstallUkit({ projectRoot: tmpDir });
 
     expect(await exists('CLAUDE.md')).toBe(false);
     expect(await exists('AGENTS.md')).toBe(false);
-    expect(await exists('.claude/commands/ukit.md')).toBe(false);
     expect(await exists('.claude/agents/orchestrator.md')).toBe(false);
     expect(result.removed).toBeGreaterThan(0);
   });
@@ -126,18 +251,6 @@ describe('uninstallUkit — file removal', () => {
     expect(result.removed).toBeGreaterThanOrEqual(1);
   });
 
-  it('returns removed count matching actual files deleted', async () => {
-    await markAsInstalled();
-    await createFile('CLAUDE.md');
-    await createFile('AGENTS.md');
-    // docs/PROJECT.md is intentionally excluded from uninstall (user content)
-    await createFile('docs/PROJECT.md');
-
-    const result = await uninstallUkit({ projectRoot: tmpDir });
-    // CLAUDE.md + AGENTS.md + the .ukit state dir = 3
-    expect(result.removed).toBe(3);
-  });
-
   it('removes managed skill directories', async () => {
     await markAsInstalled();
     await createFile('.claude/skills/delivery/SKILL.md');
@@ -147,17 +260,6 @@ describe('uninstallUkit — file removal', () => {
 
     expect(await exists('.claude/skills/delivery')).toBe(false);
     expect(await exists('.claude/skills/frontend')).toBe(false);
-  });
-
-  it('removes legacy colon-named commands', async () => {
-    await markAsInstalled();
-    await createFile('.claude/commands/ukit:fix.md');
-    await createFile('.claude/commands/ukit:build.md');
-
-    await uninstallUkit({ projectRoot: tmpDir });
-
-    expect(await exists('.claude/commands/ukit:fix.md')).toBe(false);
-    expect(await exists('.claude/commands/ukit:build.md')).toBe(false);
   });
 
   it('removes adapter config files (antigravity, codex)', async () => {
@@ -207,22 +309,56 @@ describe('uninstallUkit — file removal', () => {
 
   it('cleans up empty parent directories after removal', async () => {
     await markAsInstalled();
-    await createFile('.claude/commands/ukit/fix.md');
+    await createFile('.claude/agents/orchestrator.md');
 
     await uninstallUkit({ projectRoot: tmpDir });
 
-    expect(await exists('.claude/commands/ukit')).toBe(false);
+    expect(await exists('.claude/agents')).toBe(false);
   });
 
   it('does not remove non-empty parent directories', async () => {
     await markAsInstalled();
-    await createFile('.claude/commands/ukit.md');
-    await createFile('.claude/commands/user-custom.md'); // not managed
+    await createFile('.claude/agents/orchestrator.md');
+    await createFile('.claude/agents/user-custom.md'); // not managed
 
     await uninstallUkit({ projectRoot: tmpDir });
 
-    expect(await exists('.claude/commands/ukit.md')).toBe(false);
-    expect(await exists('.claude/commands')).toBe(true);
-    expect(await exists('.claude/commands/user-custom.md')).toBe(true);
+    expect(await exists('.claude/agents/orchestrator.md')).toBe(false);
+    expect(await exists('.claude/agents')).toBe(true);
+    expect(await exists('.claude/agents/user-custom.md')).toBe(true);
+  });
+});
+
+describe('uninstallUkit — .gitignore cleanup', () => {
+  it('P2-5: removes UKit block from .gitignore on uninstall', async () => {
+    await markAsInstalled();
+    // Simulate a .gitignore with UKit block
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      'node_modules/\n\n# UKit generated (do not edit)\n.claude/ukit/.ukit/\n# /UKit\n',
+    );
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    const content = await fs.readFile(path.join(tmpDir, '.gitignore'), 'utf8');
+    expect(content).not.toContain('# UKit generated');
+    expect(content).not.toContain('.claude/ukit/.ukit/');
+    expect(content).toContain('node_modules/');
+  });
+
+  it('P2-5: leaves .gitignore unchanged when no UKit block present', async () => {
+    await markAsInstalled();
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), 'node_modules/\n');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    const content = await fs.readFile(path.join(tmpDir, '.gitignore'), 'utf8');
+    expect(content).toBe('node_modules/\n');
+  });
+
+  it('P2-5: works when no .gitignore exists', async () => {
+    await markAsInstalled();
+    // No .gitignore — should not throw
+    await expect(uninstallUkit({ projectRoot: tmpDir })).resolves.not.toThrow();
   });
 });

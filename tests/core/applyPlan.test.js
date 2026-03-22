@@ -20,8 +20,7 @@ describe('applyDiffResults — link type', () => {
     await fs.mkdir(realDir);
     await fs.writeFile(path.join(realDir, 'IMPORTANT.txt'), 'user content');
 
-    const linkTarget = path.join(tmpDir, 'src-skills');
-    await fs.mkdir(linkTarget);
+    const linkTarget = await fs.mkdtemp(path.join(tmpDir, 'src-skills-'));
 
     const entry = {
       id: 'adapter/skills',
@@ -61,5 +60,26 @@ describe('applyDiffResults — link type', () => {
 
     const stat = await fs.lstat(linkPath);
     expect(stat.isSymbolicLink()).toBe(true);
+  });
+});
+
+describe('applyDiffResults — mode handling', () => {
+  it('Applies file mode from plan entry when writing', async () => {
+    const filePath = path.join(tmpDir, 'hook.sh');
+    const entry = {
+      id: 'hook-script',
+      type: 'file',
+      action: 'create',
+      targetPath: filePath,
+      mergeStrategy: 'overwrite_with_backup',
+      renderedContent: '#!/bin/bash\necho hello\n',
+      requires: [],
+      mode: 0o755,
+    };
+
+    await applyDiffResults([entry], { projectRoot: tmpDir });
+
+    const stat = await fs.stat(filePath);
+    expect(stat.mode & 0o777).toBe(0o755);
   });
 });

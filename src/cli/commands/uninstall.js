@@ -22,6 +22,13 @@ export async function runUninstall({ projectRoot, argv = [] }) {
     );
   }
 
+  const positionalArgs = argv.filter((a) => !a.startsWith('-'));
+  if (positionalArgs.length > 0) {
+    throw new Error(
+      `Unexpected argument(s): ${positionalArgs.join(', ')}. Run \`ukit uninstall --help\` for usage.`,
+    );
+  }
+
   const dryRun = argv.includes('--dry-run');
   const result = await uninstallUkit({ projectRoot, dryRun });
 

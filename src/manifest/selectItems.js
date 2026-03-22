@@ -1,11 +1,9 @@
 export const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
   'multi-antigravity-skills-link',
-  'multi-antigravity-commands-link',
   'multi-antigravity-ukit-link',
   'multi-antigravity-rules',
   'multi-antigravity-readme',
   'multi-codex-skills-link',
-  'multi-codex-commands-link',
   'multi-codex-ukit-link',
   'multi-codex-readme',
 ]);

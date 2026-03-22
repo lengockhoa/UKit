@@ -5,7 +5,29 @@ import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';
 
-export async function runDoctor({ packageRoot, projectRoot }) {
+export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
+const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS]);
+
+export function printDoctorHelp() {
+  console.log('Usage: ukit doctor [options]');
+  console.log('');
+  console.log('Validate manifest, stack, docs, and UKit state.');
+  console.log('');
+  console.log('Options:');
+  console.log('  --help, -h      Show this help message');
+}
+
+export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
+  const unknownFlags = argv.filter((flag) => !KNOWN_FLAGS.has(flag));
+  if (unknownFlags.length > 0) {
+    throw new Error(`Unknown option: ${unknownFlags[0]}. Supported: --help, -h`);
+  }
+
+  if (argv.some((flag) => DOCTOR_HELP_FLAGS.has(flag))) {
+    printDoctorHelp();
+    return;
+  }
+
   const pathConfig = buildPathConfig({ packageRoot, projectRoot });
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stack = await detectStack(projectRoot);

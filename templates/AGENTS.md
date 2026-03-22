@@ -5,15 +5,47 @@
 - **Trivial tasks (change text, rename variable, fix typo, toggle flag, adjust spacing) → act directly. No doc reads, no planning. < 30 seconds.**
 - Simple tasks (1 file, clear scope) → handle directly, no agents needed.
 
-## Context to Load First — Graduated by Task Size
+## Balanced Speed/Quality Policy
 
-- **Trivial** (< 30s — typo, rename, toggle): skip docs entirely.
-- **Simple** (1 file, clear scope): read `docs/MEMORY.md` only — quick constraints check.
-- **Non-trivial** (multi-file, unclear scope, bugs): full sequence:
-  - `docs/MEMORY.md` — decisions, constraints, known bugs
-  - `docs/PROJECT.md` — architecture, business rules, dangerous areas
-  - `docs/CODE_MAP.md` — structural index (if it exists)
-  - `docs/WORKLOG.md` — when continuing prior work or debugging
+- Target latency:
+  - Trivial ≤ 10s
+  - Simple ≤ 45s
+  - Non-trivial ≤ 120s
+- Use **rule-first classification**. Only escalate to deeper analysis when risk/ambiguity is real.
+- Quality is priority, but avoid default over-analysis.
+
+## Natural-Language Intent Router (no slash commands)
+
+Route by user wording first, then apply complexity guard:
+
+- **Fix/Debug**: fix, bug, error, crash, broken, failing, lỗi, sửa, debug
+- **Review/Audit**: review, audit, check quality, kiểm tra, soát code
+- **Brainstorm/Design**: brainstorm, idea, design, plan, hướng đi
+- **Build/Implement**: implement, feature, add, create, build, làm tính năng
+- **Test**: test, spec, coverage, viết test
+- **Docs**: docs, README, documentation, tài liệu
+
+If intent confidence is low, ask **one short clarifying question** before acting.
+Do not require `/ukit` or any slash command.
+
+## Agent Policy (minimal set)
+
+- Default to direct execution for trivial/simple tasks.
+- Keep specialist use minimal: `feature-implementer` (build/test/docs) and `bug-debugger` (fix/debug).
+- Do not depend on orchestrator/reviewer/documenter/library agents for normal workflow.
+
+## Graduated Doc Budget (rule-first)
+
+- **Trivial**: read 0 docs.
+- **Simple**: read `docs/MEMORY.md` only (constraints + known bugs sections first).
+- **Non-trivial**: read `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`.
+- **WORKLOG**: read only recent, relevant entries when continuing prior work/debugging.
+
+Escalate doc tier only if:
+- confidence is low, or
+- request is ambiguous with multiple valid interpretations, or
+- high-risk scope (security, migrations, data loss, auth, uninstall/core FS logic), or
+- source/doc mismatch needs clarification.
 
 ## Operating Rules
 
@@ -22,7 +54,7 @@
 - Reuse existing code paths before creating new ones.
 - Preserve security basics (validation, injection-safe changes).
 - Add/update tests when touched behavior is already covered.
-- **ALWAYS record implementation steps in `docs/WORKLOG.md`** — mandatory after every non-trivial task.
+- Record significant implementation steps in `docs/WORKLOG.md` (non-trivial or notable changes).
 - If source contradicts docs → **update docs immediately**. Source is always truth.
 - Use `{{runtime.packageManager}}` as the package manager.
 - If a request is ambiguous or has multiple valid interpretations, ask a short clarifying question before changing code.

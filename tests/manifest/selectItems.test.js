@@ -103,9 +103,8 @@ describe('selectManifestItems', () => {
       const items = [
         makeItem('core-item'),
         makeItem('multi-antigravity-skills-link'),
-        makeItem('multi-antigravity-commands-link'),
         makeItem('multi-antigravity-rules', {
-          requires: ['multi-antigravity-skills-link', 'multi-antigravity-commands-link'],
+          requires: ['multi-antigravity-skills-link'],
         }),
       ];
 
@@ -113,7 +112,6 @@ describe('selectManifestItems', () => {
         items,
         selectedAdapterItemIds: [
           'multi-antigravity-skills-link',
-          'multi-antigravity-commands-link',
           'multi-antigravity-rules',
         ],
       });
@@ -121,7 +119,6 @@ describe('selectManifestItems', () => {
       expect(result.map((item) => item.id)).toEqual([
         'core-item',
         'multi-antigravity-skills-link',
-        'multi-antigravity-commands-link',
         'multi-antigravity-rules',
       ]);
     });

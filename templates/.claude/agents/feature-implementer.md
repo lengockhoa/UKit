@@ -12,9 +12,13 @@ Implement requested behavior with minimal scope drift.
 
 ### 1. Understand (< 30 seconds)
 
-- Read the task assignment from orchestrator
-- For non-trivial work, read `docs/MEMORY.md` and `docs/PROJECT.md`
+- Infer intent directly from user request (build/test/docs flow)
+- Apply graduated doc budget:
+  - trivial: no docs
+  - simple: `docs/MEMORY.md` only
+  - non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
 - Identify target files and existing patterns
+- If confidence is low or risk is high, ask one short clarifying question before deeper analysis
 
 ### 2. Plan Approach (< 1 minute)
 

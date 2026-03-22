@@ -7,7 +7,7 @@ Run one command in any software project root:
 
 - `ukit`
 
-UKit then installs and configures a complete project AI workspace (skills, commands, agents, templates, and supporting config) optimized for implementation-focused engineering work. The same skills work across all supported AI coding tools — no duplication needed.
+UKit then installs and configures a complete project AI workspace (skills, agents, templates, and supporting config) optimized for implementation-focused engineering work. The same skills work across all supported AI coding tools — no duplication needed.
 
 ## Current Status
 UKit is in pre-release.
@@ -34,7 +34,6 @@ UKit is in pre-release.
 ## Installed Structure
 
 **Core (Claude Code)**:
-- `.claude/commands/` - Custom slash commands
 - `.claude/skills/` - Specialized knowledge and patterns (canonical source)
 - `.claude/agents/` - Task-specific agents
 - `.claude/hooks/` - Pre/post tool execution hooks
@@ -62,10 +61,12 @@ UKit is in pre-release.
 - Provider readiness reporting in install/diff/doctor output
 
 ## Project Documentation Rules
-At session start, always read:
+Use graduated reading by complexity:
 
-- `docs/MEMORY.md`
-- `docs/PROJECT.md`
+- Trivial: no docs
+- Simple: `docs/MEMORY.md` only
+- Non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
+- `docs/WORKLOG.md`: recent relevant entries only when continuing/debugging
 
 After significant work, update `docs/MEMORY.md` with:
 
@@ -96,7 +97,7 @@ Also record significant execution steps in:
 ## Test Suite
 Run `yarn test` to execute the full test suite (Vitest).
 
-- **167 tests** across 12 test files
+- **209 tests** across 16 test files
 - Unit tests: manifest validation, path safety, dependency ordering, provider detection, template rendering, diff plan logic, directory link operations
 - Integration tests: full install pipeline, multi-tool adapters, uninstall with cleanup
 

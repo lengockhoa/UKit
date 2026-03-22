@@ -5,6 +5,24 @@
 - **Trivial tasks (change text, rename variable, fix typo, toggle flag) → act directly. No doc reads, no agents. < 30 seconds.**
 - Simple tasks (1 file, clear scope) → handle directly or 1 specialist. No planning.
 
+## Balanced Speed/Quality Policy
+
+- Target latency: Trivial ≤ 10s, Simple ≤ 45s, Non-trivial ≤ 120s.
+- Apply rule-first classification; escalate analysis only on ambiguity/risk.
+- If confidence is low, ask one short clarify question before deep analysis.
+
+## Intent Router (natural language)
+
+- fix/debug signals → treat as bug-fix flow
+- review/audit signals → treat as code-review flow
+- brainstorm/idea/design signals → ideation flow
+- build/implement/add/create signals → implementation flow
+- test/spec signals → test flow
+- docs/readme/documentation signals → docs flow
+
+If signals are mixed or unclear, ask one short clarify question first.
+No slash command is required.
+
 ## Project Snapshot
 
 - Project: {{project.name}} | Root: {{project.root}}
@@ -13,10 +31,11 @@
 
 ## Rules
 
-- **ALWAYS read `docs/` first** — graduated by task size:
-  - Trivial (< 30s): skip docs.
-  - Simple (1 file, clear scope): quick scan `MEMORY.md` only.
-  - Non-trivial: full sequence `MEMORY.md` → `PROJECT.md` → `CODE_MAP.md` → `WORKLOG.md`.
-- **ALWAYS log work in `docs/WORKLOG.md`** — mandatory after every non-trivial task. Docs are the center.
+- Doc budget:
+  - Trivial: no docs
+  - Simple: `docs/MEMORY.md` only
+  - Non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
+  - `docs/WORKLOG.md`: only recent relevant entries when needed
+- Escalate reading only for high-risk scope (security/data-loss/auth/migration/uninstall-core).
+- Always log significant work in `docs/WORKLOG.md`.
 - Reuse existing code. Keep changes scoped. Use `{{runtime.packageManager}}`.
-

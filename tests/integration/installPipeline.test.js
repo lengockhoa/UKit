@@ -52,6 +52,12 @@ describe('install pipeline integration', () => {
     const orchestratorExists = await fileExists(
       path.join(tmpDir, '.claude', 'agents', 'orchestrator.md'),
     );
+    const featureImplementerExists = await fileExists(
+      path.join(tmpDir, '.claude', 'agents', 'feature-implementer.md'),
+    );
+    const bugDebuggerExists = await fileExists(
+      path.join(tmpDir, '.claude', 'agents', 'bug-debugger.md'),
+    );
     const docsProjectExists = await fileExists(
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
@@ -67,9 +73,11 @@ describe('install pipeline integration', () => {
     const claudeMdExists = await fileExists(path.join(tmpDir, 'CLAUDE.md'));
     const agentMdExists = await fileExists(path.join(tmpDir, 'AGENTS.md'));
 
-    expect(ukitCommandExists).toBe(true);
+    expect(ukitCommandExists).toBe(false);
     expect(deliveryExists).toBe(true);
-    expect(orchestratorExists).toBe(true);
+    expect(orchestratorExists).toBe(false);
+    expect(featureImplementerExists).toBe(true);
+    expect(bugDebuggerExists).toBe(true);
     expect(docsProjectExists).toBe(true);
     expect(docsInstallExists).toBe(false);
     expect(docsUsageGuideExists).toBe(false);
@@ -133,15 +141,10 @@ describe('install pipeline integration', () => {
     expect(agentMdExists).toBe(false);
   });
 
-  it('overwrites overwrite_with_backup files but preserves skip files on re-install', async () => {
+  it('preserves skip files on re-install', async () => {
     const pc = pathConfig();
 
-    // Write conflicting files — commands use overwrite_with_backup, CLAUDE.md/AGENTS.md use skip
-    await fs.mkdir(path.join(tmpDir, '.claude', 'commands'), { recursive: true });
-    await fs.writeFile(
-      path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
-      '# Old content\n',
-    );
+    // Write conflicting files — CLAUDE.md/AGENTS.md use skip
     await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), '# Old CLAUDE.md\n');
     await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), '# Old AGENTS.md\n');
 
@@ -151,14 +154,7 @@ describe('install pipeline integration', () => {
       dryRun: false,
     });
 
-    expect(result.summary.update).toBeGreaterThan(0);
-
-    // ukit.md uses overwrite_with_backup — should be overwritten
-    const ukitCmd = await fs.readFile(
-      path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
-      'utf8',
-    );
-    expect(ukitCmd).not.toContain('# Old content');
+    expect(result.summary.skip).toBeGreaterThan(0);
 
     // CLAUDE.md and AGENTS.md use skip — user content is preserved
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
@@ -233,20 +229,24 @@ describe('install pipeline integration', () => {
     expect(deliveryExists).toBe(true);
   });
 
-  it('generates smart complexity scorecard in orchestrator agent', async () => {
+  it('installs minimal agent set (feature + bug)', async () => {
     const result = await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
       dryRun: false,
     });
 
-    const orchestratorContent = await fs.readFile(
-      path.join(tmpDir, '.claude', 'agents', 'orchestrator.md'),
+    const featureContent = await fs.readFile(
+      path.join(tmpDir, '.claude', 'agents', 'feature-implementer.md'),
+      'utf8',
+    );
+    const bugContent = await fs.readFile(
+      path.join(tmpDir, '.claude', 'agents', 'bug-debugger.md'),
       'utf8',
     );
 
-    expect(orchestratorContent).toContain('Classify Complexity');
-    expect(orchestratorContent).toContain('Trivial');
+    expect(featureContent).toContain('Implement requested behavior');
+    expect(bugContent).toContain('Systematic debugging');
   });
 
   it('installs frontend skills when frontend stack is detected', async () => {
@@ -346,13 +346,11 @@ describe('install pipeline integration', () => {
       dryRun: false,
       selectedAdapterItemIds: [
         'multi-antigravity-skills-link',
-        'multi-antigravity-commands-link',
         'multi-antigravity-rules',
       ],
     });
 
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(true);
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'commands'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(true);
 
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(false);
@@ -367,7 +365,6 @@ describe('install pipeline integration', () => {
     });
 
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'commands'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(false);
   });
@@ -389,7 +386,7 @@ describe('install pipeline integration', () => {
     expect(content).not.toContain('Kilo Code');
   });
 
-  it('creates skills and commands symlinks for Antigravity', async () => {
+  it('creates skills symlink for Antigravity', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -397,10 +394,7 @@ describe('install pipeline integration', () => {
     });
 
     // Check symlinks exist
-    for (const linkPath of [
-      '.antigravity/skills',
-      '.antigravity/commands',
-    ]) {
+    for (const linkPath of ['.antigravity/skills']) {
       const fullPath = path.join(tmpDir, linkPath);
       const stat = await fs.lstat(fullPath);
       expect(stat.isSymbolicLink()).toBe(true);
@@ -408,19 +402,17 @@ describe('install pipeline integration', () => {
       // Verify symlink resolves to matching .claude directory
       const target = await fs.readlink(fullPath);
       const resolved = path.resolve(path.dirname(fullPath), target);
-      const expectedDir = linkPath.includes('commands') ? 'commands' : 'skills';
-      expect(resolved).toBe(path.join(tmpDir, '.claude', expectedDir));
+      expect(resolved).toBe(path.join(tmpDir, '.claude', 'skills'));
     }
   });
 
-  it('creates Antigravity commands, rules, and README', async () => {
+  it('creates Antigravity rules and README', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
       dryRun: false,
     });
 
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'commands'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(true);
   });
@@ -442,13 +434,6 @@ describe('install pipeline integration', () => {
     const skillSymlinkContent = await fs.readFile(viaSkillSymlink, 'utf8');
     expect(skillSymlinkContent).toBe(canonicalSkillContent);
 
-    // Commands should also be readable through adapter symlink
-    const canonicalCommand = path.join(tmpDir, '.claude', 'commands', 'ukit', 'brainstorm.md');
-    const viaCommandSymlink = path.join(tmpDir, '.antigravity', 'commands', 'ukit', 'brainstorm.md');
-    expect(await fileExists(canonicalCommand)).toBe(true);
-    const canonicalCommandContent = await fs.readFile(canonicalCommand, 'utf8');
-    const commandSymlinkContent = await fs.readFile(viaCommandSymlink, 'utf8');
-    expect(commandSymlinkContent).toBe(canonicalCommandContent);
   });
 
   it('multi-tool adapters are idempotent on second run', async () => {
@@ -469,6 +454,87 @@ describe('install pipeline integration', () => {
     // All items should be unchanged on second run
     expect(result2.summary.create).toBe(0);
     expect(result2.summary.update).toBe(0);
+  });
+
+  it('P0-1: install.json includes tracked files list after install', async () => {
+    const pc = pathConfig();
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    const meta = JSON.parse(await fs.readFile(pc.installMetaPath, 'utf8'));
+    expect(Array.isArray(meta.files)).toBe(true);
+    expect(meta.files.length).toBeGreaterThan(0);
+    // Entries should be objects with relative path and type fields
+    const first = meta.files[0];
+    expect(typeof first.p).toBe('string');
+    expect(typeof first.t).toBe('string');
+    // Paths must be relative (no leading /)
+    expect(first.p.startsWith('/')).toBe(false);
+    // Should include a known core file
+    expect(
+      meta.files.some(
+        (f) =>
+          f.p.includes('feature-implementer.md') ||
+          f.p.includes('bug-debugger.md') ||
+          f.p.includes('AGENTS.md'),
+      ),
+    ).toBe(true);
+  });
+
+  it('P0-1: re-install accumulates files across runs (tracked files not lost)', async () => {
+    const pc = pathConfig();
+
+    // First run
+    await runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pc, dryRun: false });
+    const meta1 = JSON.parse(await fs.readFile(pc.installMetaPath, 'utf8'));
+    const count1 = meta1.files.length;
+
+    // Second run (idempotent — writes are empty, but files should be retained)
+    await runInstallPipeline({ packageVersion: '0.1.0-test', pathConfig: pc, dryRun: false });
+    const meta2 = JSON.parse(await fs.readFile(pc.installMetaPath, 'utf8'));
+
+    // File count must not drop on re-install
+    expect(meta2.files.length).toBeGreaterThanOrEqual(count1);
+  });
+
+  it('P1: does not delete user files with legacy-named paths on fresh install', async () => {
+    // Create files with legacy names BEFORE any UKit install — these must survive.
+    // cleanupLegacyPaths() must NOT run on a fresh install (no prior install.json).
+    await fs.mkdir(path.join(tmpDir, '.claude', 'skills'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.claude', 'skills', 'delivery.md'), '# My delivery notes');
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // Legacy cleanup must NOT have run — user files preserved
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'delivery.md'))).toBe(true);
+  });
+
+  it('P1: runs legacy cleanup on reinstall (when install.json exists)', async () => {
+    // First install — creates install.json
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // Simulate legacy files that would appear after an older UKit version
+    await fs.writeFile(path.join(tmpDir, '.claude', 'skills', 'delivery.md'), '# legacy flat');
+    // Second install — install.json now exists, so cleanup runs
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // Legacy files should be cleaned up on reinstall
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'delivery.md'))).toBe(false);
   });
 
   it('preserves real directories at symlink paths (user content protected, not replaced)', async () => {

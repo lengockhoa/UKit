@@ -10,6 +10,8 @@ vi.mock('../../src/cli/commands/diff.js', () => ({
 }));
 vi.mock('../../src/cli/commands/doctor.js', () => ({
   runDoctor: vi.fn().mockResolvedValue(undefined),
+  printDoctorHelp: vi.fn(),
+  DOCTOR_HELP_FLAGS: new Set(['--help', '-h']),
 }));
 vi.mock('../../src/cli/commands/uninstall.js', () => ({
   runUninstall: vi.fn().mockResolvedValue(undefined),
@@ -48,6 +50,11 @@ describe('runCli — command routing', () => {
   it('routes uninstall command', async () => {
     await runCli({ ...base, argv: ['uninstall'] });
     expect(runUninstall).toHaveBeenCalledOnce();
+  });
+
+  it('doctor --help shows help and does not run doctor', async () => {
+    await runCli({ ...base, argv: ['doctor', '--help'] });
+    expect(runDoctor).not.toHaveBeenCalled();
   });
 
   it('P2 fix: --tools flag without explicit install command routes to install', async () => {

@@ -49,6 +49,9 @@ NEXT: [follow-up needed, or "nothing — bug fixed"]
 ## Rules
 
 - Don't patch blindly — confirm root cause with evidence
-- For non-trivial bugs, read `docs/MEMORY.md` and `docs/PROJECT.md` first
+- For bug triage, use graduated doc budget:
+  - obvious/simple bug: `docs/MEMORY.md` only
+  - non-trivial bug: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
+  - read `docs/WORKLOG.md` only recent relevant entries
 - Keep fix scope minimal — no drive-by refactors
 - If root cause is unclear after 5 minutes of tracing → ask user for more context

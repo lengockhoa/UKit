@@ -53,3 +53,51 @@ export async function ensureGitignore(projectRoot) {
   await writeFileAtomic(gitignorePath, content.trimEnd() + '\n' + block);
   return true;
 }
+
+/**
+ * Remove the UKit-managed block from .gitignore.
+ * Called by uninstall to leave the project in a clean state.
+ * @returns {boolean} true if the block was found and removed
+ */
+export async function removeGitignoreBlock(projectRoot) {
+  const gitignorePath = path.join(projectRoot, '.gitignore');
+
+  let content = '';
+  try {
+    content = await fs.readFile(gitignorePath, 'utf8');
+  } catch {
+    return false; // no .gitignore — nothing to remove
+  }
+
+  if (!content.includes(MARKER_START)) {
+    return false; // no UKit block present
+  }
+
+  // Walk lines and excise the block plus any leading blank line that
+  // ensureGitignore appended before the marker.
+  const lines = content.split('\n');
+  const result = [];
+  let inBlock = false;
+
+  for (const line of lines) {
+    if (line === MARKER_START) {
+      inBlock = true;
+      // Remove the blank separator line that ensureGitignore prepended.
+      if (result.length > 0 && result[result.length - 1] === '') {
+        result.pop();
+      }
+      continue;
+    }
+    if (inBlock) {
+      if (line === MARKER_END) {
+        inBlock = false;
+      }
+      continue;
+    }
+    result.push(line);
+  }
+
+  const joined = result.join('\n').trimEnd();
+  await writeFileAtomic(gitignorePath, joined ? joined + '\n' : '');
+  return true;
+}

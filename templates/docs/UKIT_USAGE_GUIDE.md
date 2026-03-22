@@ -20,7 +20,7 @@ Complete guide with real-world examples for common development tasks.
 ### Basic Workflow
 
 ```
-User Request → /ukit → Complexity Check → Route to Agent → Complete Task
+User Request → Intent Router → Complexity Check → Route to Agent → Complete Task
 ```
 
 **Complexity Levels**:
@@ -53,7 +53,7 @@ Tech stack: Express.js backend, PostgreSQL
 ```
 
 **What happens**:
-1. `/ukit` routes to `feature-implementer`
+1. natural-language intent router routes to `feature-implementer`
 2. Agent reads `docs/MEMORY.md` and `docs/PROJECT.md`
 3. Creates implementation plan
 4. Implements each component
@@ -147,7 +147,7 @@ Add function to validate Vietnamese phone numbers:
 ```
 
 **What happens**:
-1. `/ukit` sees it's trivial (≤10 lines)
+1. natural-language intent router sees it's trivial (≤10 lines)
 2. Handles directly without spawning agents
 3. Adds function to existing file
 4. No tests needed for simple utility
@@ -202,7 +202,7 @@ Tables:
 ```
 
 **What happens**:
-1. `/ukit` routes to `postgres-specialist`
+1. natural-language intent router routes to `postgres-specialist`
 2. Generates SQL following project conventions
 3. Tests with EXPLAIN ANALYZE
 4. Applies to database
@@ -300,7 +300,7 @@ Follow existing patterns in project.
 
 **You**:
 ```
-/ukit Create product master management following the spec above.
+Create product master management following the spec above.
 
 Read existing patterns first:
 @.claude/skills/postgres/reference/fn_get_examples.sql
@@ -424,7 +424,7 @@ export default {
 
 **REQUEST**:
 ```
-/ukit:review
+review request
 
 Review the authentication module for security issues:
 @src/auth/middleware.ts
@@ -461,7 +461,7 @@ Review the authentication module for security issues:
 
 **REQUEST**:
 ```
-/ukit:fix
+fix request
 
 The user dashboard is loading very slowly (5-10 seconds).
 
@@ -656,14 +656,14 @@ Before creating new directories, check:
 | Task | Complexity | Command |
 |------|------------|---------|
 | Fix typo | Trivial | Direct edit |
-| Add utility function | Simple | `/ukit` |
-| Create CRUD endpoint | Simple | `/ukit` |
-| Complex SQL query | Simple | `/ukit` |
-| New feature (1-2 files) | Standard | `/ukit` |
-| New master page (full-stack) | Standard | `/ukit` |
-| Debug performance issue | Standard | `/ukit:fix` |
-| Review code before merge | Standard | `/ukit:review` |
-| Multi-module feature | Complex | `/ukit` |
+| Add utility function | Simple | natural-language intent router |
+| Create CRUD endpoint | Simple | natural-language intent router |
+| Complex SQL query | Simple | natural-language intent router |
+| New feature (1-2 files) | Standard | natural-language intent router |
+| New master page (full-stack) | Standard | natural-language intent router |
+| Debug performance issue | Standard | `fix request` |
+| Review code before merge | Standard | `review request` |
+| Multi-module feature | Complex | natural-language intent router |
 
 ---
 
@@ -678,7 +678,7 @@ Before creating new directories, check:
 - Provide more specific context with @ file references
 
 **Tests failing after change**:
-- Use `/ukit:fix` with the failing test output
+- Use `fix request` with the failing test output
 - Include the relevant source file references
 
 ---

@@ -86,7 +86,8 @@ export async function buildInstallPlan({
     } else {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
       manifestSourcePaths.add(sourcePath);
-      fileItems.push({ item, sourcePath, targetPath });
+      const stat = await fs.stat(sourcePath);
+      fileItems.push({ item, sourcePath, targetPath, sourceMode: stat.mode & 0o777 });
     }
   }
 
@@ -107,6 +108,7 @@ export async function buildInstallPlan({
       mergeStrategy: item.mergeStrategy,
       renderedContent,
       requires: item.requires ?? [],
+      mode: fileItems[i].sourceMode,
     });
   }
 
@@ -132,9 +134,12 @@ export async function buildInstallPlan({
       autoFiles.map(({ filePath }) => readTemplateFile(filePath)),
     );
 
+    const autoStats = await Promise.all(autoFiles.map(({ filePath }) => fs.stat(filePath)));
+
     for (let i = 0; i < autoFiles.length; i++) {
       const { filePath, relativePath, targetPath } = autoFiles[i];
       const renderedContent = renderTemplateString(autoContents[i], variables);
+      const mode = autoStats[i].mode & 0o777;
 
       planEntries.push({
         id: `auto:${relativePath}`,
@@ -144,6 +149,7 @@ export async function buildInstallPlan({
         mergeStrategy: 'overwrite_with_backup',
         renderedContent,
         requires: [],
+        mode,
       });
     }
   }

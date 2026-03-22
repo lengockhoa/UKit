@@ -93,72 +93,6 @@ items:
     packs:
       - core
 
-  - id: command-ukit
-    type: command
-    sourceTemplate: .claude/commands/ukit.md
-    targetPath: .claude/commands/ukit.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: command-ukit-fix
-    type: command
-    sourceTemplate: .claude/commands/ukit/fix.md
-    targetPath: .claude/commands/ukit/fix.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: command-ukit-build
-    type: command
-    sourceTemplate: .claude/commands/ukit/build.md
-    targetPath: .claude/commands/ukit/build.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: command-ukit-review
-    type: command
-    sourceTemplate: .claude/commands/ukit/review.md
-    targetPath: .claude/commands/ukit/review.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: command-ukit-test
-    type: command
-    sourceTemplate: .claude/commands/ukit/test.md
-    targetPath: .claude/commands/ukit/test.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: command-ukit-brainstorm
-    type: command
-    sourceTemplate: .claude/commands/ukit/brainstorm.md
-    targetPath: .claude/commands/ukit/brainstorm.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: core-skill-delivery
     type: skill
     sourceTemplate: .claude/skills/delivery/SKILL.md
@@ -432,6 +366,18 @@ items:
     packs:
       - core
 
+  - id: root-cause-tracing-find-polluter
+    type: config
+    sourceTemplate: .claude/skills/root-cause-tracing/find-polluter.sh
+    targetPath: .claude/skills/root-cause-tracing/find-polluter.sh
+    requires:
+      - root-cause-tracing-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: sharing-skills-skill
     type: skill
     sourceTemplate: .claude/skills/sharing-skills/SKILL.md
@@ -528,39 +474,11 @@ items:
     packs:
       - core
 
-  - id: agent-orchestrator
-    type: agent
-    sourceTemplate: .claude/agents/orchestrator.md
-    targetPath: .claude/agents/orchestrator.md
-    requires:
-      - docs-project
-      - docs-memory
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - ukit.version
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: agent-feature-implementer
     type: agent
     sourceTemplate: .claude/agents/feature-implementer.md
     targetPath: .claude/agents/feature-implementer.md
-    requires:
-      - agent-orchestrator
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - ukit.version
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: agent-quality-reviewer
-    type: agent
-    sourceTemplate: .claude/agents/quality-reviewer.md
-    targetPath: .claude/agents/quality-reviewer.md
-    requires:
-      - agent-orchestrator
+    requires: []
     mergeStrategy: overwrite_with_backup
     variables:
       - ukit.version
@@ -572,48 +490,7 @@ items:
     type: agent
     sourceTemplate: .claude/agents/bug-debugger.md
     targetPath: .claude/agents/bug-debugger.md
-    requires:
-      - agent-orchestrator
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - ukit.version
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: agent-library-researcher
-    type: agent
-    sourceTemplate: .claude/agents/library-researcher.md
-    targetPath: .claude/agents/library-researcher.md
-    requires:
-      - agent-orchestrator
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - ukit.version
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: agent-postgres-specialist
-    type: agent
-    sourceTemplate: .claude/agents/postgres-specialist.md
-    targetPath: .claude/agents/postgres-specialist.md
-    requires:
-      - agent-orchestrator
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - ukit.version
-    enabledByDefault: true
-    packs:
-      - postgres
-
-  - id: agent-documenter
-    type: agent
-    sourceTemplate: .claude/agents/documenter.md
-    targetPath: .claude/agents/documenter.md
-    requires:
-      - agent-orchestrator
-      - docs-worklog
+    requires: []
     mergeStrategy: overwrite_with_backup
     variables:
       - ukit.version
@@ -731,15 +608,6 @@ items:
     packs:
       - core
 
-  - id: multi-antigravity-commands-link
-    type: link
-    sourceTemplate: .claude/commands
-    targetPath: .antigravity/commands
-    requires: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: multi-antigravity-ukit-link
     type: link
     sourceTemplate: .claude/ukit
@@ -782,15 +650,6 @@ items:
     type: link
     sourceTemplate: .claude/skills
     targetPath: .codex/skills
-    requires: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: multi-codex-commands-link
-    type: link
-    sourceTemplate: .claude/commands
-    targetPath: .codex/commands
     requires: []
     enabledByDefault: true
     packs:

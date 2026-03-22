@@ -11,6 +11,118 @@ For each significant action, append:
 
 ---
 
+## 2026-03-22 — Remove command pack; switch to natural-language intent routing
+
+**Action**: Implemented full removal of `.claude/commands` command pack and command adapter links. Routing now relies on natural-language intent signals in AGENTS/CLAUDE/rules.
+
+**Changes applied**:
+- Removed command manifest items: `command-ukit`, `command-ukit-{fix,build,review,test,brainstorm}`
+- Removed adapter command links: `multi-antigravity-commands-link`, `multi-codex-commands-link`
+- Deleted command files from both source and templates:
+  - `.claude/commands/ukit.md`, `.claude/commands/ukit/*.md`
+  - `templates/.claude/commands/ukit.md`, `templates/.claude/commands/ukit/*.md`
+- Updated routing guidance to natural language in:
+  - `AGENTS.md`, `CLAUDE.md`, `.antigravity/rules/rules.md`
+  - `templates/AGENTS.md`, `templates/CLAUDE.md`, `templates/.antigravity/rules/rules.md`
+- Updated references/UX text:
+  - `README.md` (removed slash-command mention)
+  - `src/cli/commands/install.js` (next-step message now says natural-language request)
+  - `templates/docs/INSTALL.md`, `templates/docs/UKIT_USAGE_GUIDE.md` (removed slash-command guidance)
+- Updated cleanup/migration behavior:
+  - `src/core/uninstall.js` removed command fallback/link paths
+  - `src/core/migrateLegacy.js` no longer deletes legacy colon command files
+- Synced adapter config:
+  - `src/cli/adapters.js`, `src/manifest/selectItems.js`
+
+**Tests updated**:
+- `tests/integration/installPipeline.test.js`
+- `tests/core/uninstall.test.js`
+- `tests/core/migrateLegacy.test.js`
+- `tests/manifest/selectItems.test.js`
+
+**Verification**:
+- `yarn test` → **232/232 passed** (16 test files)
+
+**Outcome**:
+- UKit no longer installs/links command pack artifacts.
+- Workflow is now intent-routed by natural language with lower overhead and fewer moving parts.
+
+**Follow-up (same day)**:
+- Applied minimal-agent rollout from prior plan:
+  - `agent-orchestrator`, `agent-quality-reviewer`, `agent-library-researcher`, `agent-documenter`, `agent-postgres-specialist` set to `enabledByDefault: false`
+  - `agent-feature-implementer` and `agent-bug-debugger` no longer depend on orchestrator
+- Updated AGENTS templates/rules to explicitly state minimal-agent policy.
+- Synced integration tests to expect minimal default agent set (feature+bug only).
+
+**Verification (follow-up)**:
+- `yarn test` → **232/232 passed**.
+
+## 2026-03-22 — Implement balanced speed/quality docs-reading strategy
+
+**Action**: Implemented the “balanced docs strategy” across active instructions, templates, hooks, and core agents to reduce over-analysis while preserving quality.
+
+**Changes applied**:
+- Added explicit speed/quality contract and latency targets:
+  - Trivial ≤ 10s, Simple ≤ 45s, Non-trivial ≤ 120s
+- Added graduated doc budget policy:
+  - Trivial: no docs
+  - Simple: `docs/MEMORY.md` only
+  - Non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
+  - `docs/WORKLOG.md`: recent relevant entries only
+- Added escalation gates:
+  - escalate only for low confidence, ambiguity, high-risk scope, or source/doc mismatch
+- Updated intent + policy files:
+  - `AGENTS.md`, `CLAUDE.md`, `.antigravity/rules/rules.md`, `.antigravity/README.md`, `README.md`
+  - `templates/AGENTS.md`, `templates/CLAUDE.md`, `templates/.antigravity/rules/rules.md`, `templates/.antigravity/README.md`, `templates/.codex/README.md`
+- Updated hook guidance:
+  - `.claude/hooks/session-start.md`, `.claude/hooks/reinject-context.sh`
+  - `templates/.claude/hooks/session-start.md`, `templates/.claude/hooks/reinject-context.sh`
+- Updated minimal agents to follow new reading budget:
+  - `.claude/agents/feature-implementer.md`, `.claude/agents/bug-debugger.md`
+  - `templates/.claude/agents/feature-implementer.md`, `templates/.claude/agents/bug-debugger.md`
+
+**Verification**:
+- `yarn test` → **232/232 passed**.
+
+**Outcome**:
+- Docs-reading is now rule-first with explicit escalation triggers, reducing unnecessary analysis overhead while retaining quality controls for risky/ambiguous tasks.
+
+**Refinement (same pass)**:
+- Removed remaining high-overhead wording that forced docs updates after every task.
+- Normalized docs-discipline text to “significant/non-trivial work” in:
+  - `.antigravity/rules/rules.md`
+  - `templates/.antigravity/rules/rules.md`
+  - `templates/.codex/README.md`
+  - `templates/AGENTS.md`
+
+**Verification (refinement)**:
+- `yarn test` → **232/232 passed**.
+
+## 2026-03-22 — Agent slimming plan (phase 2 cleanup)
+
+**Action**: Completed agent footprint reduction by removing non-core agent artifacts from manifest and templates, keeping only minimal core specialists.
+
+**Changes applied**:
+- Removed manifest items entirely:
+  - `agent-orchestrator`
+  - `agent-quality-reviewer`
+  - `agent-library-researcher`
+  - `agent-postgres-specialist`
+  - `agent-documenter`
+- Deleted corresponding local + template agent files:
+  - `.claude/agents/{orchestrator,quality-reviewer,library-researcher,postgres-specialist,documenter}.md`
+  - `templates/.claude/agents/{orchestrator,quality-reviewer,library-researcher,postgres-specialist,documenter}.md`
+
+**Kept**:
+- `feature-implementer`
+- `bug-debugger`
+
+**Verification**:
+- `yarn test` → **232/232 passed**.
+
+**Outcome**:
+- Agent surface is now materially smaller with lower maintenance and less routing overhead while preserving core implementation/debug quality paths.
+
 ## 2026-03-22 — Remove MCP from UKit
 
 **Action**: Removed all MCP multi-model delegation infrastructure from UKit. User's AI gateway handles routing natively — no OpenAI MCP integration needed.
@@ -155,6 +267,20 @@ rm -rf templates/.claude/skills/mcp-delegation
 **Outcome**: Codebase is clean for pre-release publish. No dead code, no misleading output, npm publish will include only the correct files.
 
 ---
+
+## 2026-03-23 — Doctor, hooks, and docs fixes
+
+**Action**: Added CLI safeguards and preserved metadata for hooks, improved docs, and expanded permissions.
+
+**Fixes applied**:
+1. `src/cli/commands/doctor.js`/`src/cli/index.js` — Parse doctor args, show help via `--help/-h`, reject unknown flags, and guard the new help handler at the router level to prevent silent passes.
+2. `src/core/buildPlan.js`/`src/core/applyPlan.js` — Thread template file modes through plan entries (including auto-discovered templates) and restore them after writing so hooks remain executable after install.
+3. `manifests/platform.full.yaml` — Install the root-cause-tracing `find-polluter.sh` script alongside its SKILL and keep it in `install.json` metadata.
+4. `templates/.claude/settings.local.json` — Allow `Bash(pnpm:*)` and `Bash(npm:*)` so the hook policy aligns with the detected package manager.
+5. `README.md` — Update test suite counts (209 tests / 16 files) and log the change in `docs/WORKLOG.md`.
+6. Tests: extended `tests/cli/index.test.js` to cover doctor help routing and `tests/core/applyPlan.test.js` to assert mode preservation.
+
+**Verification**: `yarn test tests/cli/index.test.js tests/core/applyPlan.test.js`
 
 ## 2026-03-22 — PM Review Fixes (README + INSTALL)
 

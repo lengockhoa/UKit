@@ -25,12 +25,6 @@ export async function cleanupLegacyPaths(projectRoot) {
     // We cannot distinguish between UKit-generated and user-created AGENT.md.
     // Deleting it unconditionally would be a P0 data loss for users who have
     // their own AGENT.md. Users must remove any leftover AGENT.md manually.
-    // Colon-named commands replaced by subdirectory format (Windows compat)
-    path.join(projectRoot, '.claude', 'commands', 'ukit:fix.md'),
-    path.join(projectRoot, '.claude', 'commands', 'ukit:build.md'),
-    path.join(projectRoot, '.claude', 'commands', 'ukit:review.md'),
-    path.join(projectRoot, '.claude', 'commands', 'ukit:test.md'),
-    path.join(projectRoot, '.claude', 'commands', 'ukit:brainstorm.md'),
   ];
 
   let cleaned = 0;

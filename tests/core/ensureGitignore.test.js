@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { ensureGitignore } from '../../src/core/ensureGitignore.js';
+import { ensureGitignore, removeGitignoreBlock } from '../../src/core/ensureGitignore.js';
 
 let tmpDir;
 
@@ -124,5 +124,70 @@ describe('ensureGitignore', () => {
     expect(content).toContain('dist/');
     expect(content).toContain('logs/');
     expect(content).not.toContain('old-entry/');
+  });
+});
+
+describe('removeGitignoreBlock', () => {
+  it('removes the UKit block and its leading blank line', async () => {
+    await ensureGitignore(tmpDir); // writes the block
+    await removeGitignoreBlock(tmpDir);
+
+    const content = await readGitignore();
+    expect(content).not.toContain('# UKit generated');
+    expect(content).not.toContain('.claude/ukit/.ukit/');
+    expect(content).not.toContain('# /UKit');
+  });
+
+  it('preserves user content above and below the block', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      'node_modules/\ndist/\n\n# UKit generated (do not edit)\n.claude/ukit/.ukit/\n# /UKit\n\nlogs/\n',
+    );
+
+    await removeGitignoreBlock(tmpDir);
+    const content = await readGitignore();
+
+    expect(content).toContain('node_modules/');
+    expect(content).toContain('dist/');
+    expect(content).toContain('logs/');
+    expect(content).not.toContain('# UKit generated');
+  });
+
+  it('returns true when block was found and removed', async () => {
+    await ensureGitignore(tmpDir);
+    const removed = await removeGitignoreBlock(tmpDir);
+    expect(removed).toBe(true);
+  });
+
+  it('returns false when no UKit block is present', async () => {
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), 'node_modules/\n');
+    const removed = await removeGitignoreBlock(tmpDir);
+    expect(removed).toBe(false);
+  });
+
+  it('returns false when no .gitignore exists', async () => {
+    const removed = await removeGitignoreBlock(tmpDir);
+    expect(removed).toBe(false);
+  });
+
+  it('is idempotent — second call returns false', async () => {
+    await ensureGitignore(tmpDir);
+    await removeGitignoreBlock(tmpDir);
+    const second = await removeGitignoreBlock(tmpDir);
+    expect(second).toBe(false);
+  });
+
+  it('P2-5: remove → re-add cycle works correctly', async () => {
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), 'node_modules/\n');
+    await ensureGitignore(tmpDir);
+    await removeGitignoreBlock(tmpDir);
+    await ensureGitignore(tmpDir);
+
+    const content = await readGitignore();
+    expect(content).toContain('node_modules/');
+    expect(content).toContain('# UKit generated');
+    // Only one block
+    const count = (content.match(/# UKit generated/g) ?? []).length;
+    expect(count).toBe(1);
   });
 });

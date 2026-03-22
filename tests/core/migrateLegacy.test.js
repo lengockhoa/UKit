@@ -91,16 +91,6 @@ describe('cleanupLegacyPaths', () => {
     expect(await exists('.claude/skills/postgres.md')).toBe(false);
   });
 
-  it('removes legacy colon-named commands', async () => {
-    await createFile('.claude/commands/ukit:fix.md');
-    await createFile('.claude/commands/ukit:build.md');
-
-    await cleanupLegacyPaths(tmpDir);
-
-    expect(await exists('.claude/commands/ukit:fix.md')).toBe(false);
-    expect(await exists('.claude/commands/ukit:build.md')).toBe(false);
-  });
-
   it('P0: does NOT remove AGENT.md (cannot distinguish UKit-generated from user-owned)', async () => {
     await createFile('AGENT.md');
 

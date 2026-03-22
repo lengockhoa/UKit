@@ -1,6 +1,6 @@
 import { runInstall } from './commands/install.js';
 import { runDiff } from './commands/diff.js';
-import { runDoctor } from './commands/doctor.js';
+import { runDoctor, printDoctorHelp, DOCTOR_HELP_FLAGS } from './commands/doctor.js';
 import { runUninstall } from './commands/uninstall.js';
 
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
@@ -26,7 +26,12 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'doctor') {
-    await runDoctor({ packageRoot, projectRoot });
+    if (commandArgv.some((flag) => DOCTOR_HELP_FLAGS.has(flag))) {
+      printDoctorHelp();
+      return;
+    }
+
+    await runDoctor({ packageRoot, projectRoot, argv: commandArgv });
     return;
   }
 

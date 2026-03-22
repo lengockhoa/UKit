@@ -4,14 +4,12 @@ export const OPTIONAL_ADAPTERS = [
     label: 'Antigravity',
     itemIds: [
       'multi-antigravity-skills-link',
-      'multi-antigravity-commands-link',
       'multi-antigravity-ukit-link',
       'multi-antigravity-rules',
       'multi-antigravity-readme',
     ],
     managedPaths: [
       '.antigravity/skills',
-      '.antigravity/commands',
       '.antigravity/ukit',
       '.antigravity/rules/rules.md',
       '.antigravity/README.md',
@@ -22,13 +20,11 @@ export const OPTIONAL_ADAPTERS = [
     label: 'OpenAI Codex',
     itemIds: [
       'multi-codex-skills-link',
-      'multi-codex-commands-link',
       'multi-codex-ukit-link',
       'multi-codex-readme',
     ],
     managedPaths: [
       '.codex/skills',
-      '.codex/commands',
       '.codex/ukit',
       '.codex/README.md',
     ],

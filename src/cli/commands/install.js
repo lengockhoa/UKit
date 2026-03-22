@@ -175,6 +175,8 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   }
 
   if (create > 0 || update > 0) {
-    console.log('[UKit] Next: run `ukit doctor` to verify, then open Claude Code and type /ukit');
+    console.log(
+      '[UKit] Next: run `ukit doctor` to verify, then open your AI tool and give a natural-language task (no slash command needed).',
+    );
   }
 }

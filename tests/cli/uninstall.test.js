@@ -49,4 +49,14 @@ describe('runUninstall — flag handling', () => {
     await runUninstall({ ...base, argv: [] });
     expect(uninstallUkit).toHaveBeenCalledOnce();
   });
+
+  it('P1: positional arg throws before calling uninstallUkit', async () => {
+    await expect(runUninstall({ ...base, argv: ['please'] })).rejects.toThrow('Unexpected argument');
+    expect(uninstallUkit).not.toHaveBeenCalled();
+  });
+
+  it('P1: multiple positional args are all reported in the error', async () => {
+    await expect(runUninstall({ ...base, argv: ['please', 'do', 'it'] })).rejects.toThrow('please');
+    expect(uninstallUkit).not.toHaveBeenCalled();
+  });
 });

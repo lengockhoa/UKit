@@ -68,8 +68,8 @@ All checks should show ✓. If any show ✗, follow the suggestion in the output
 
 ```
 Open Claude Code in VS Code
-Type: /ukit
-Claude should recognize UKit commands
+Type a natural-language request (for example: "review this change" or "fix this bug")
+Claude should route by intent without slash commands
 ```
 
 ---
@@ -177,7 +177,7 @@ Each failed check (✗) shows what is missing. Common fixes:
 - [ ] `docs/PROJECT.md` filled in with project description
 - [ ] `docs/MEMORY.md` filled in with current state
 - [ ] Claude Code extension installed and signed in
-- [ ] `/ukit` command recognized in Claude Code
+- [ ] Natural-language intent routing works in Claude Code
 
 ---
 
