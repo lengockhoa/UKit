@@ -1,6 +1,6 @@
 ---
 name: debugging-toolkit
-description: Comprehensive debugging methodology combining systematic investigation (4 phases) with deep-dive root cause tracing - use for any bug, test failure, or unexpected behavior to ensure understanding before fixing
+description: Comprehensive debugging methodology combining systematic investigation (4 phases) with deep-dive root cause tracing - use for runtime bugs, crashes, and unexpected behavior (not test writing) to ensure root cause is found before fixing
 ---
 
 # Debugging Toolkit
