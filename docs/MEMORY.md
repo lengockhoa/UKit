@@ -9,31 +9,31 @@
 
 ## Architecture Decisions
 
-- [2026-03-22] Manifest is the single source of truth for what gets installed. Items have `enabledByDefault` + `packs` guards — never install outside these. Reason: prevents accidental installs across different project types.
-- [2026-03-22] `mergeStrategy: skip` for user-owned files (CODE_MAP, .env.example) — never overwrite user content. `overwrite_with_backup` for UKit-owned templates.
-- [2026-03-22] Skills/commands are shared across Claude Code, Antigravity, and Codex via symlinks — always edit templates, never the symlinked copies.
+<!-- WHY choices were made. Prevents future sessions from re-debating settled questions. -->
+<!-- Format: [YYYY-MM-DD] Decision: X. Reason: Y. Do NOT change because: Z. -->
 
 ## Active Constraints
 
-- Never bypass `requires` dependency order in the manifest — install pipeline depends on it.
-- Template variables that are missing render as empty string silently — always check variable list in manifest item before adding new `{{var}}` to a template.
-- `src/core/paths.js` `buildPathConfig` is the single source of path definitions — add new paths here only, never hardcode elsewhere.
+<!-- Rules AI must respect during implementation. Non-obvious limits not visible in the code. -->
+<!-- Example: Never bypass validate() in users/ — it's a security boundary, not optional. -->
+<!-- Example: Do not add direct DB calls in controllers — always go through service layer. -->
 
 ## Known Bugs & Root Causes
 
-- [2026-03-22] Bug: `doctor` always reported `ukitStateDirExists: false`. Root cause: `buildPathConfig` was missing `ukitRoot` field; `pathConfig.ukitRoot` was `undefined`. Fix: added `ukitRoot` field to `buildPathConfig`. Watch for: any new `pathConfig.X` reference in doctor/install must be defined in `paths.js` first.
+<!-- Prevents re-investigating the same issues across sessions. -->
+<!-- Format: [YYYY-MM-DD] Bug: X. Root cause: Y. Fix applied: Z. Watch for: W. -->
 
 ## Open Risks
 
-- `CODE_MAP.md` is new (2026-03-22) — projects need at least one session to fill it in meaningfully. AI should proactively fill it from source on first encounter.
+<!-- Unresolved questions, known fragile areas, or deferred decisions. -->
+<!-- Clear this entry once the risk is resolved. -->
 
 ## Session Handoff
 
-- Last worked on: 3-tier docs strategy + CODE_MAP, smart compact concern pending
-- Next step: address docs noise / smart compact when docs grow long
+- Last worked on: —
+- Next step: —
 
 ## Completed Milestones
 
-- [2026-03-22] v0.3.1 released: ukitRoot bug fix, MCP auto-registration, skill over-triggering optimization
-- [2026-03-22] Docs discipline enforced: build/fix/test/brainstorm all have Document steps
-- [2026-03-22] 3-tier reading strategy: PROJECT.md/MEMORY.md restructured, CODE_MAP.md added, delivery/SKILL.md updated, all 3 tools (Claude Code, Antigravity, Codex) updated
+<!-- Significant shipped work. For historical context. One line per milestone. -->
+<!-- Format: [YYYY-MM-DD] Milestone: X. Verified by: Y. -->

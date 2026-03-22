@@ -5,7 +5,7 @@ description: Project delivery workflow and quality gates for UKit templates.
 
 # Delivery Skill
 
-Project: {{project.name}} | Stack: {{project.stack}}
+Project: @ukit/cli | Stack: core
 
 ## Execution Rules
 

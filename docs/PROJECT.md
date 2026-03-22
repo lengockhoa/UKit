@@ -4,44 +4,40 @@
 
 - Runtime: Node v20.18.1 | OS: darwin | PM: yarn
 - Frontend: false | Backend API: false | PostgreSQL: false
-- Provider: UNIC — supports OpenAI-compatible and Anthropic-compatible APIs
+- Provider: true
 
 ## Architecture
 
-UKit is a CLI tool that installs and manages `.claude` platform assets (skills, commands, hooks, agents, docs) into target projects. It reads a YAML manifest, resolves template variables, renders templates, and applies file operations (write, skip, append, symlink). The pipeline: load manifest → detect stack + providers → build variables → render templates → diff/apply plan.
+<!-- 3-5 sentences describing what this system does, its main components, and how they connect. -->
+<!-- Fill in after initial setup. If empty, AI must read source carefully — no shortcuts. -->
 
 ## Key Modules
 
-- `src/manifest/`   — load + validate YAML manifest, select items by pack/stack
-- `src/core/`       — file ops, path config, install pipeline, diff, metadata
-- `src/render/`     — template variable rendering (Mustache-style `{{var}}`)
-- `src/stack/`      — detect stack flags from project files (package.json, etc.)
-- `src/context/`    — detect providers (UNIC, OpenAI, etc.)
-- `src/cli/`        — CLI entry point, commands (install, diff, doctor, uninstall, version)
-- `templates/`      — all asset templates installed into target projects
-- `manifests/`      — platform manifests (platform.full.yaml)
+<!-- path/ — what it is responsible for — entry point if non-obvious -->
+<!-- Example: src/auth/    — JWT + session management        — auth.service.ts -->
+<!-- Example: src/orders/  — core business logic             — orders.service.ts -->
 
 ## Data Flow
 
-`ukit install` → load manifest (manifests/platform.full.yaml) → detectStack + detectProviders → buildVariables → select enabled items → renderTemplate for each → buildPlan (diff current vs target) → applyPlan (write/skip/link files)
+<!-- How data moves through the system end-to-end. -->
+<!-- Example: HTTP request → auth.guard → controller → service → repository → PostgreSQL -->
+<!-- Include: external APIs called, message queues, background jobs, key middleware. -->
 
 ## Business Rules & Domain Constraints
 
-- `mergeStrategy: skip` — never overwrite if target already exists (user-owned files)
-- `mergeStrategy: overwrite_with_backup` — overwrite but keep `.bak` copy
-- `mergeStrategy: append` — append to existing file, never replace
-- Items only install if their `packs` matches detected packs AND `enabledByDefault: true`
-- `requires` dependencies must be installed before dependents
+<!-- Rules that CANNOT be violated. Non-obvious logic that isn't clear from the code. -->
+<!-- Example: "Orders cannot be deleted — only cancelled. Status machine: draft→confirmed→cancelled." -->
+<!-- If this section is empty, AI must not assume business rules from code patterns alone. -->
 
 ## Known Dangerous Areas
 
-- `src/core/applyPlan.js` — writes/links files to disk; test carefully before modifying
-- `src/core/migrateLegacy.js` — migration logic for older installs; fragile by nature
-- Template rendering: missing variables render as empty string silently — check variable lists
+<!-- Complex, fragile, or bug-prone code. Flag before AI touches these areas. -->
+<!-- Example: src/pricing.ts — complex discounting logic, 2 past bugs, always run full test suite. -->
 
 ## Delivery Profile
 
 - Primary workflow: Claude Code
+- Secondary workflow: Antigravity
 - Change policy: smallest correct change with clear verification
 
 ## Session Start Routine
