@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pathExists, removeLinkOrDir } from './fileOps.js';
+import { pathExists, removeLinkOrDir, removeLinkOnly } from './fileOps.js';
 
 async function isDirEmpty(dirPath) {
   try {
@@ -30,7 +30,16 @@ async function cleanupEmptyParents(targetPath, projectRoot) {
   }
 }
 
-export async function uninstallUkit({ projectRoot }) {
+export async function uninstallUkit({ projectRoot, dryRun = false }) {
+  // Guard: only proceed if UKit has actually been installed here.
+  // Without this check, running `ukit uninstall` in any project with a CLAUDE.md
+  // (or any other file that happens to share a name with a managed path) would
+  // silently delete user-owned files that UKit never created.
+  const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
+  if (!(await pathExists(installMetaPath))) {
+    return { removed: 0, attempted: 0, wasInstalled: false };
+  }
+
   // NOTE: docs/PROJECT.md, MEMORY.md, WORKLOG.md are intentionally excluded.
   // These files are user-created content (mergeStrategy: skip) — deleting them
   // would cause data loss. Users must remove them manually if desired.
@@ -103,27 +112,51 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.claude', 'hooks', 'block-dangerous.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'session-start.md'),
     path.join(projectRoot, '.claude', 'hooks', 'reinject-context.sh'),
+    // UKit state directory (install metadata + backups)
+    path.join(projectRoot, '.claude', 'ukit', '.ukit'),
     // MCP delegation (cleanup for any previously-installed MCP)
     path.join(projectRoot, '.claude', 'ukit', 'mcp'),
     path.join(projectRoot, '.claude', 'ukit', 'scripts', 'setup-mcp.sh'),
     path.join(projectRoot, '.claude', 'ukit', '.env.example'),
-    // Multi-tool adapters (Antigravity)
-    path.join(projectRoot, '.antigravity', 'skills'),
-    path.join(projectRoot, '.antigravity', 'commands'),
-    path.join(projectRoot, '.antigravity', 'ukit'),
+    // Multi-tool adapters (Antigravity) — config files only
     path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
     path.join(projectRoot, '.antigravity', 'README.md'),
-    // Multi-tool adapters (Codex)
-    path.join(projectRoot, '.codex', 'skills'),
-    path.join(projectRoot, '.codex', 'commands'),
-    path.join(projectRoot, '.codex', 'ukit'),
+    // Multi-tool adapters (Codex) — config files only
     path.join(projectRoot, '.codex', 'README.md'),
   ];
 
+  // Adapter symlink paths — use removeLinkOnly so real directories owned by the
+  // user are never recursively deleted. UKit creates these as symlinks; if they
+  // are real directories, they are not ours to remove.
+  const adapterLinkPaths = [
+    path.join(projectRoot, '.antigravity', 'skills'),
+    path.join(projectRoot, '.antigravity', 'commands'),
+    path.join(projectRoot, '.antigravity', 'ukit'),
+    path.join(projectRoot, '.codex', 'skills'),
+    path.join(projectRoot, '.codex', 'commands'),
+    path.join(projectRoot, '.codex', 'ukit'),
+  ];
+
+  const allPaths = [...managedPaths, ...adapterLinkPaths];
+
+  if (dryRun) {
+    // Compute which paths exist without removing them
+    const wouldRemove = [];
+    for (const p of allPaths) {
+      if (await pathExists(p)) wouldRemove.push(p);
+    }
+    return { removed: 0, attempted: allPaths.length, wasInstalled: true, wouldRemove };
+  }
+
   // Remove all managed paths in parallel
-  const results = await Promise.all(
-    managedPaths.map((managedPath) => removeLinkOrDir(managedPath).then((didRemove) => ({ managedPath, didRemove }))),
-  );
+  const results = await Promise.all([
+    ...managedPaths.map((managedPath) =>
+      removeLinkOrDir(managedPath).then((didRemove) => ({ managedPath, didRemove })),
+    ),
+    ...adapterLinkPaths.map((managedPath) =>
+      removeLinkOnly(managedPath).then((didRemove) => ({ managedPath, didRemove })),
+    ),
+  ]);
 
   // Cleanup empty parent directories sequentially (order matters)
   let removed = 0;
@@ -134,8 +167,5 @@ export async function uninstallUkit({ projectRoot }) {
     }
   }
 
-  return {
-    removed,
-    attempted: managedPaths.length,
-  };
+  return { removed, attempted: allPaths.length, wasInstalled: true };
 }

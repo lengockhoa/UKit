@@ -78,6 +78,22 @@ describe('ensureGitignore', () => {
     expect(changed).toBe(false);
   });
 
+  it('P1: adds block when entry only appears in a comment (false-negative fix)', async () => {
+    // The entry appears only as part of a comment — should NOT be treated as active
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      '# placeholder .claude/ukit/.ukit/\nnode_modules/\n',
+    );
+
+    const changed = await ensureGitignore(tmpDir);
+
+    // Must detect the entry is not active and add the UKit block
+    expect(changed).toBe(true);
+    const content = await readGitignore();
+    expect(content).toContain('# UKit generated (do not edit)');
+    expect(content).toContain('.claude/ukit/.ukit/');
+  });
+
   it('replaces existing UKit block when entries have changed', async () => {
     // Write a stale UKit block with a different/extra entry
     await fs.writeFile(

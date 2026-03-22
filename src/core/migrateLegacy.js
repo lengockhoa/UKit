@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { removeLinkOrDir } from './fileOps.js';
 
@@ -7,12 +8,12 @@ import { removeLinkOrDir } from './fileOps.js';
  */
 export async function cleanupLegacyPaths(projectRoot) {
   const legacySkillFiles = [
-    // ukit/ moved to .claude/ukit/
+    // ukit/ moved to .claude/ukit/ — remove known sub-paths only, not the root.
+    // The root is only removed below if empty, to avoid deleting user-owned directories.
     path.join(projectRoot, 'ukit', 'mcp'),
     path.join(projectRoot, 'ukit', 'scripts'),
     path.join(projectRoot, 'ukit', '.env.example'),
     path.join(projectRoot, 'ukit', '.ukit'),
-    path.join(projectRoot, 'ukit'),
     path.join(projectRoot, '.claude', 'skills', 'delivery.md'),
     path.join(projectRoot, '.claude', 'skills', 'frontend.md'),
     path.join(projectRoot, '.claude', 'skills', 'backend-api.md'),
@@ -32,6 +33,18 @@ export async function cleanupLegacyPaths(projectRoot) {
     if (await removeLinkOrDir(legacyPath)) {
       cleaned += 1;
     }
+  }
+
+  // Only remove ukit/ root if it is now empty — never force-delete user content.
+  const ukitLegacyRoot = path.join(projectRoot, 'ukit');
+  try {
+    const entries = await fs.readdir(ukitLegacyRoot);
+    if (entries.length === 0) {
+      await fs.rmdir(ukitLegacyRoot);
+      cleaned += 1;
+    }
+  } catch {
+    // Directory does not exist or is not accessible — nothing to do.
   }
 
   return { cleaned };

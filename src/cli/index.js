@@ -3,24 +3,20 @@ import { runDiff } from './commands/diff.js';
 import { runDoctor } from './commands/doctor.js';
 import { runUninstall } from './commands/uninstall.js';
 
-function normalizeCommand(rawCommand) {
-  if (!rawCommand) {
-    return 'install';
-  }
-
-  return rawCommand.toLowerCase();
-}
-
 export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
-  const command = normalizeCommand(argv[0]);
+  // If argv[0] is missing or starts with -- it is a flag, not a command name.
+  // Treat as the default `install` command so `ukit --tools=none` works correctly.
+  const isDefaultCommand = !argv[0] || argv[0].startsWith('--');
+  const command = isDefaultCommand ? 'install' : argv[0].toLowerCase();
+  const commandArgv = isDefaultCommand ? argv : argv.slice(1);
 
   if (command === 'install') {
-    await runInstall({ packageRoot, projectRoot, packageVersion, argv: argv.slice(1) });
+    await runInstall({ packageRoot, projectRoot, packageVersion, argv: commandArgv });
     return;
   }
 
   if (command === 'diff') {
-    await runDiff({ packageRoot, projectRoot, packageVersion, argv: argv.slice(1) });
+    await runDiff({ packageRoot, projectRoot, packageVersion, argv: commandArgv });
     return;
   }
 
@@ -30,7 +26,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'uninstall') {
-    await runUninstall({ projectRoot });
+    await runUninstall({ projectRoot, argv: commandArgv });
     return;
   }
 
@@ -55,6 +51,9 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('                     Values: claude, antigravity, codex');
     console.log('                     Example: ukit install --tools=claude,codex');
     console.log('                     Use --tools=none to disable all optional adapters');
+    console.log('');
+    console.log('Options (uninstall):');
+    console.log('  --dry-run          Preview what would be removed without deleting anything');
     return;
   }
 

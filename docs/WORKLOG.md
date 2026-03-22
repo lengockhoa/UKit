@@ -268,3 +268,59 @@ rm -rf templates/.claude/skills/mcp-delegation
 **Verification**: Manual review of all 5 files. No tests required (template-only changes).
 
 **Outcome**: All 3 tool adapters (Claude Code, Antigravity, Codex) now enforce docs-first reading and docs-last writing as hard rules.
+
+---
+
+## 2026-03-22 — Third-Party Audit + Self-Audit Bug Fixes (4 issues)
+
+**Action**: Fixed all bugs confirmed by third-party audit, plus 1 additional found in self-audit.
+
+**Bugs fixed**:
+
+1. **P0 — Data loss in `migrateLegacy.js`**: `cleanupLegacyPaths()` unconditionally deleted the entire `ukit/` directory (`rm -rf`) on every install. Any project with a user-owned `ukit/` directory would silently lose all content. Fixed: removed unconditional `ukit/` deletion; added empty-check — only removes `ukit/` root if it has no remaining files after clearing known UKit sub-paths.
+
+2. **P1 — uninstall leaves state dir (self-audit)**: `uninstall.js` did not include `.claude/ukit/.ukit/` in managed paths. After `ukit uninstall`, the state dir with `install.json` + backups remained. `ukit doctor` still showed ✓ for state dir. Fixed: added `.claude/ukit/.ukit` to managed paths.
+
+3. **P2 — CLI: `ukit --tools=none` failed with "Unknown command"**: `argv[0]` starting with `--` was treated as a command name, falling to the error throw. Fixed: detect flag-first argv, route to default `install` with full `argv`.
+
+4. **Risk — uninstall: adapter dirs deleted recursively**: `removeLinkOrDir` on `.antigravity/skills` etc. would `rm -rf` if the user had a real directory there. Fixed: added `removeLinkOnly()` to `fileOps.js`; split `uninstall.js` adapter link paths to use `removeLinkOnly` (skips real directories).
+
+**Files changed**:
+- `src/core/migrateLegacy.js` — empty-check before removing `ukit/` root; added `fs` import
+- `src/core/fileOps.js` — added `removeLinkOnly()`
+- `src/core/uninstall.js` — added `.claude/ukit/.ukit` to managed paths; adapter link paths split to use `removeLinkOnly`; import `removeLinkOnly`
+- `src/cli/index.js` — flag-first argv routes to default install with full argv; removed `normalizeCommand` helper
+- `tests/core/migrateLegacy.test.js` — NEW: 8 tests for P0 safety
+- `tests/cli/index.test.js` — NEW: 9 tests for P2 + routing
+- `tests/core/uninstall.test.js` — added state-dir test + symlink-safety test
+
+**Verification**: `yarn test` → 186/186 passed (14 test files, +2 new files, +18 new tests).
+
+---
+
+## 2026-03-22 — Bug Fixes Round 2 (5 issues from verified audit)
+
+**Action**: Fixed all bugs from second third-party audit report.
+
+**Bugs fixed**:
+
+1. **P0 — uninstall deletes files UKit never created**: `uninstallUkit()` had no guard — it would delete `CLAUDE.md`, `AGENTS.md`, etc. in any project regardless of whether `ukit install` was ever run. Fixed by checking for `install.json` at `.claude/ukit/.ukit/install.json` before proceeding. If absent, returns `{ wasInstalled: false }` and skips all deletion. The `runUninstall` CLI command prints "UKit does not appear to be installed" in this case.
+
+2. **P1 — `ukit uninstall --dry-run` executes real deletion**: Uninstall command didn't parse `--dry-run`. Added: `runUninstall` accepts `argv`, parses `--dry-run`, passes `dryRun: true` to `uninstallUkit()`. In dry-run mode, `uninstallUkit` computes which paths exist and returns `wouldRemove[]` without deleting. CLI prints the list. Also: `index.js` now passes `commandArgv` to `runUninstall`, and help text documents `--dry-run`.
+
+3. **P1 — `ensureGitignore()` false-negative when entry is in a comment**: `content.includes(entry)` matched commented lines (e.g., `# placeholder .claude/ukit/.ukit/`), causing the function to skip adding the UKit block. Fixed: filter content to active (non-comment, non-empty) lines before checking presence.
+
+4. **P2 — `adapterHasManagedFiles()` misses broken symlinks**: Used `pathExists()` → `fs.access()` which follows symlinks and throws on broken links. A stale symlink would be invisible, skipping the prompt to prune it. Fixed: replaced with `fs.lstat()` which succeeds on the link itself regardless of target.
+
+5. **P0 Bug 2 (migrateLegacy) — verified still in place**: Confirmed `cleanupLegacyPaths()` no longer blindly deletes `ukit/` — it only removes the root if empty after clearing known sub-paths.
+
+**Files changed**:
+- `src/core/uninstall.js` — install guard (`wasInstalled`) + dry-run support
+- `src/cli/commands/uninstall.js` — parse `--dry-run`, handle `wasInstalled: false`
+- `src/cli/index.js` — pass `commandArgv` to `runUninstall`; add `--dry-run` to help text
+- `src/core/ensureGitignore.js` — filter to active lines before entry check
+- `src/cli/commands/install.js` — `adapterHasManagedFiles` uses `fs.lstat`; added `fs` import
+- `tests/core/uninstall.test.js` — rewrote with `markAsInstalled()` helper; added guard + dry-run tests
+- `tests/core/ensureGitignore.test.js` — added comment false-negative test
+
+**Verification**: `yarn test` → 189/189 passed (14 test files).

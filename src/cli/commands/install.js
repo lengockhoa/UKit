@@ -1,5 +1,6 @@
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
+import fs from 'node:fs/promises';
 import { pathExists, removeLinkOrDir } from '../../core/fileOps.js';
 import {
   ADAPTER_BY_KEY,
@@ -21,8 +22,14 @@ function getDeselectedAdapterKeys(optionalToolKeys) {
 async function adapterHasManagedFiles(projectRoot, adapter) {
   for (const relativePath of adapter.managedPaths) {
     const absolutePath = path.join(projectRoot, relativePath);
-    if (await pathExists(absolutePath)) {
+    try {
+      // Use lstat (not access) so broken symlinks are also detected.
+      // fs.access follows the link and throws on a broken symlink;
+      // fs.lstat returns info about the link itself regardless of target.
+      await fs.lstat(absolutePath);
       return true;
+    } catch {
+      // path does not exist at all
     }
   }
 

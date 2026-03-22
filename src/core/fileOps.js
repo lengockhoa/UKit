@@ -95,6 +95,23 @@ export async function isSymlinkTo(linkPath, expectedTarget) {
 }
 
 /**
+ * Remove a symlink or junction only — does NOT remove real directories.
+ * Safe to call on adapter link paths where a real directory means user content.
+ * @param {string} linkPath - Path to remove
+ * @returns {boolean} true if a symlink/junction was removed
+ */
+export async function removeLinkOnly(linkPath) {
+  try {
+    const stat = await fs.lstat(linkPath);
+    if (!stat.isSymbolicLink()) return false;
+    await fs.unlink(linkPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Remove a symlink, junction, or directory at the given path.
  * @param {string} linkPath - Path to remove
  * @returns {boolean} true if something was removed
