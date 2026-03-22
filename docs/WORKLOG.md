@@ -39,3 +39,21 @@ For each significant action, append:
   - `yarn test` — 98/98 pass
   - `ukit doctor` — all checks true
 - Outcome: Production-ready. Skills active by default: `debugging-toolkit`, `testing-quality`. No overlap, no co-trigger conflict.
+
+---
+
+- Date/time: 2026-03-22
+- Action taken: Enforce docs-update discipline into core workflow templates.
+- Details:
+  - `delivery/SKILL.md` — expanded Docs Routine: specify exactly when/what to write to WORKLOG, MEMORY.md, PROJECT.md
+  - `build.md` — added explicit step 5 "Document" with what to log (built what, files, verification, outcome; update MEMORY/PROJECT if architecture/structure changed)
+  - `fix.md` — added explicit step 5 "Document" for non-trivial bugs (root cause, fix, files, verification; update MEMORY if systemic pattern found)
+- Files changed:
+  - `templates/.claude/skills/delivery/SKILL.md`
+  - `templates/.claude/commands/ukit/build.md`
+  - `templates/.claude/commands/ukit/fix.md`
+  - `.claude/skills/delivery/SKILL.md` (synced)
+  - `.claude/commands/ukit/build.md` (synced)
+  - `.claude/commands/ukit/fix.md` (synced)
+- Verification run: `yarn test` — 98/98 pass
+- Outcome: All non-trivial build/fix workflows now have a mandatory Document step covering WORKLOG + MEMORY + PROJECT as applicable.

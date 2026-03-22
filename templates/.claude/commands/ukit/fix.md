@@ -14,6 +14,9 @@ description: "Debug và sửa lỗi — tìm root cause trước khi patch. Trig
 2. **Trace root cause** — Follow data flow from input to failure point. If MCP available, use `gpt_reason(question, context, mode="debug")`
 3. **Fix** — Apply smallest reliable fix at the root cause (not symptoms)
 4. **Verify** — Re-run failing command + run related tests
+5. **Document** — For non-trivial bugs:
+   - Append to `docs/WORKLOG.md`: root cause found, fix applied, files changed, verification result
+   - Update `docs/MEMORY.md` if the bug reveals a systemic pattern, constraint, or risk to remember
 
 ## Multi-file bug?
 

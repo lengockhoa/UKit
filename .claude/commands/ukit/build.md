@@ -14,7 +14,11 @@ description: "Implement tính năng hoặc task — code changes an toàn, produ
 2. **Scan patterns** — Grep for similar existing code. Reuse existing patterns.
 3. **Implement** — Smallest correct change set. If MCP available AND isolated code > 40 lines, use `gpt_code()` or `codex_code()`.
 4. **Verify** — Run tests, check for regressions.
-5. **Report** — Summary of changes, files changed, verification results.
+5. **Document** — For non-trivial work:
+   - Append to `docs/WORKLOG.md`: what was built, files changed, verification result, outcome
+   - Update `docs/MEMORY.md` if new architecture decision, convention, or pattern was introduced
+   - Update `docs/PROJECT.md` if new feature area, structural change, or stack change
+6. **Report** — Summary of changes, files changed, verification results.
 
 ## Multi-domain task?
 
