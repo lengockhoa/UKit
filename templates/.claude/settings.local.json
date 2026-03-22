@@ -39,9 +39,9 @@
   },
   "mcpServers": {
     "delegator": {
-      "command": "./ukit/mcp/.venv/bin/python",
+      "command": "./.claude/ukit/mcp/.venv/bin/python",
       "args": [
-        "./ukit/mcp/delegator/server.py"
+        "./.claude/ukit/mcp/delegator/server.py"
       ]
     }
   }

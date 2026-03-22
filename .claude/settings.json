@@ -1,7 +1,4 @@
 {
-  "permissions": {
-    "allowDangerouslySkipPermissions": true
-  },
   "hooks": {
     "PreToolUse": [
       {

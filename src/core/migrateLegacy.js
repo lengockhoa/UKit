@@ -7,6 +7,11 @@ import { removeLinkOrDir } from './fileOps.js';
  */
 export async function cleanupLegacyPaths(projectRoot) {
   const legacySkillFiles = [
+    // ukit/ moved to .claude/ukit/
+    path.join(projectRoot, 'ukit', 'mcp'),
+    path.join(projectRoot, 'ukit', 'scripts'),
+    path.join(projectRoot, 'ukit', '.env.example'),
+    path.join(projectRoot, 'ukit', '.ukit'),
     path.join(projectRoot, '.claude', 'skills', 'delivery.md'),
     path.join(projectRoot, '.claude', 'skills', 'frontend.md'),
     path.join(projectRoot, '.claude', 'skills', 'backend-api.md'),

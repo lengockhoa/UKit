@@ -9,7 +9,6 @@ export async function writeInstallMetadata({
   stackContext,
   providerContext,
   summary,
-  backup,
 }) {
   const installedAt = new Date().toISOString();
 
@@ -24,10 +23,6 @@ export async function writeInstallMetadata({
     stack: stackContext,
     providers: providerContext,
     summary,
-    backup: {
-      id: backup.backupId,
-      fileCount: backup.files.length,
-    },
   };
 
   await ensureDir(path.dirname(installMetaPath));

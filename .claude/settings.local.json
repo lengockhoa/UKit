@@ -34,7 +34,14 @@
       "WebFetch(domain:github.com)",
       "WebFetch(domain:gist.githubusercontent.com)",
       "Bash(./run.sh:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(node ../bin/ukit diff)",
+      "Bash(node ../bin/ukit install --tools=all)",
+      "Bash(sed -i '' 's|VENV_DIR=\"\"$PROJECT_DIR/ukit/mcp/.venv\"\"|VENV_DIR=\"\"$PROJECT_DIR/.claude/ukit/mcp/.venv\"\"|g' \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")",
+      "Bash(sed -i '' 's|PORTABLE_PYTHON_DIR=\"\"$PROJECT_DIR/ukit/mcp/.python\"\"|PORTABLE_PYTHON_DIR=\"\"$PROJECT_DIR/.claude/ukit/mcp/.python\"\"|g' \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")",
+      "Bash(sed -i '' 's|\"\"$PROJECT_DIR/ukit/mcp/delegator/requirements.txt\"\"|\"\"$PROJECT_DIR/.claude/ukit/mcp/delegator/requirements.txt\"\"|g' \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")",
+      "Bash(sed -i '' \"s|''$PROJECT_DIR/ukit/mcp/delegator''|''$PROJECT_DIR/.claude/ukit/mcp/delegator''|g\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")",
+      "Bash(sed -i '' \"s|''$PROJECT_DIR/ukit/mcp/delegator/config.yaml'', ''$PROJECT_DIR/ukit/.env''|''$PROJECT_DIR/.claude/ukit/mcp/delegator/config.yaml'', ''$PROJECT_DIR/.claude/ukit/.env''|g\" \"/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/scripts/setup-mcp.sh\")"
     ]
   },
   "mcpServers": {

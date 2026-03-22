@@ -6,9 +6,7 @@ export function buildPathConfig({ packageRoot, projectRoot }) {
     projectRoot,
     manifestPath: path.join(packageRoot, 'manifests', 'platform.full.yaml'),
     templatesRoot: path.join(packageRoot, 'templates'),
-    ukitRoot: path.join(projectRoot, 'ukit', '.ukit'),
-    backupsRoot: path.join(projectRoot, 'ukit', '.ukit', 'backups'),
-    historyRoot: path.join(projectRoot, 'ukit', '.ukit', 'history'),
-    installMetaPath: path.join(projectRoot, 'ukit', '.ukit', 'install.json'),
+    historyRoot: path.join(projectRoot, '.claude', 'ukit', '.ukit', 'history'),
+    installMetaPath: path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'),
   };
 }

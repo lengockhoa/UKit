@@ -1,0 +1,53 @@
+{
+  "tool": "ukit",
+  "version": "0.2.2",
+  "installedAt": "2026-03-22T03:34:45.017Z",
+  "manifest": {
+    "name": "ukit-full-platform",
+    "version": 1
+  },
+  "stack": {
+    "detectedPacks": [
+      "core"
+    ],
+    "flags": {
+      "frontend": false,
+      "backendApi": false,
+      "postgres": false,
+      "typescript": false,
+      "testing": false,
+      "nuxt": false,
+      "next": false,
+      "flutter": false,
+      "reactNative": false,
+      "docker": false,
+      "monorepo": false,
+      "git": false
+    },
+    "signals": {
+      "frontend": [],
+      "backendApi": [],
+      "postgres": [],
+      "testing": [],
+      "reactNative": []
+    }
+  },
+  "providers": {
+    "providers": {
+      "unic": {
+        "supported": true
+      }
+    },
+    "allSupported": true
+  },
+  "summary": {
+    "create": 90,
+    "update": 0,
+    "unchanged": 0,
+    "skip": 0
+  },
+  "backup": {
+    "id": null,
+    "fileCount": 0
+  }
+}

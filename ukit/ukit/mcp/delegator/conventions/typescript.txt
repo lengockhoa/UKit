@@ -1,0 +1,49 @@
+TYPESCRIPT/JAVASCRIPT CONVENTIONS:
+
+TYPE SAFETY:
+- Strict types — no 'any' unless absolutely necessary
+- Prefer interfaces over type aliases for objects
+- Use explicit return types on functions
+- Avoid non-null assertions (!) unless verified safe
+
+EXPORTS:
+- Named exports preferred over default exports
+- One component/class per file
+- Export interfaces/types used externally
+
+ASYNC:
+- Use async/await over raw promises
+- Handle errors with try/catch
+- Don't forget await (common bug!)
+
+COMPONENTS (if Vue/React):
+- PascalCase component names
+- One component per file
+- Keep components < 200 lines
+- Props: explicit types with defaults
+- Events: handle{Action} naming (handleClick, handleSubmit)
+- Computed/derived state: prefix with 'is', 'has', 'should'
+
+FUNCTIONS:
+- camelCase function names
+- Pure functions when possible
+- Single responsibility
+- Max 50 lines per function (guideline, not hard rule)
+
+ERROR HANDLING:
+- Validate at system boundaries (user input, API responses)
+- Use custom error classes when appropriate
+- Log errors with context
+- User-friendly error messages
+
+STYLE:
+- 2 spaces indentation
+- Semicolons required
+- Single quotes for strings
+- Trailing commas in multi-line objects/arrays
+
+AVOID:
+- Global variables
+- Modifying function parameters
+- Deep nesting (> 3 levels)
+- Magic numbers (use named constants)

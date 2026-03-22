@@ -8,8 +8,8 @@ NC='\033[0m'
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(pwd)"
-VENV_DIR="$PROJECT_DIR/ukit/mcp/.venv"
-PORTABLE_PYTHON_DIR="$PROJECT_DIR/ukit/mcp/.python"
+VENV_DIR="$PROJECT_DIR/.claude/ukit/mcp/.venv"
+PORTABLE_PYTHON_DIR="$PROJECT_DIR/.claude/ukit/mcp/.python"
 
 echo "================================"
 echo "  UKit MCP Delegator Setup"
@@ -116,14 +116,14 @@ if [ ! -d "$VENV_DIR" ]; then
 fi
 
 "$VENV_DIR/bin/pip" install -q --upgrade pip
-"$VENV_DIR/bin/pip" install -q -r "$PROJECT_DIR/ukit/mcp/delegator/requirements.txt"
+"$VENV_DIR/bin/pip" install -q -r "$PROJECT_DIR/.claude/ukit/mcp/delegator/requirements.txt"
 echo -e "   ${GREEN}✓ Dependencies installed${NC}"
 
 # 3. Check .env file
 echo -e "${YELLOW}[3/5] Checking environment configuration...${NC}"
-if [ ! -f "$PROJECT_DIR/ukit/.env" ]; then
-    if [ -f "$PROJECT_DIR/ukit/.env.example" ]; then
-        cp "$PROJECT_DIR/ukit/.env.example" "$PROJECT_DIR/ukit/.env"
+if [ ! -f "$PROJECT_DIR/.claude/ukit/.env" ]; then
+    if [ -f "$PROJECT_DIR/.claude/ukit/.env.example" ]; then
+        cp "$PROJECT_DIR/.claude/ukit/.env.example" "$PROJECT_DIR/.claude/ukit/.env"
         echo -e "   ${YELLOW}⚠ Created .env from .env.example${NC}"
         echo -e "   ${YELLOW}⚠ Edit .env and add your API keys${NC}"
     else
@@ -138,7 +138,7 @@ fi
 MISSING=0
 for KEY in OPENAI_API_KEY GLM_API_KEY; do
     # Check if key is missing
-    if ! grep -q "^$KEY=" "$PROJECT_DIR/ukit/.env" 2>/dev/null; then
+    if ! grep -q "^$KEY=" "$PROJECT_DIR/.claude/ukit/.env" 2>/dev/null; then
         echo -e "   ${YELLOW}⚠ $KEY not set in .env${NC}"
         MISSING=1
     fi
@@ -152,10 +152,10 @@ fi
 echo -e "${YELLOW}[4/5] Testing server configuration...${NC}"
 HEALTH=$("$VENV_DIR/bin/python" -c "
 import sys
-sys.path.insert(0, '$PROJECT_DIR/ukit/mcp/delegator')
+sys.path.insert(0, '$PROJECT_DIR/.claude/ukit/mcp/delegator')
 try:
     from core.config import load_config
-    config = load_config('$PROJECT_DIR/ukit/mcp/delegator/config.yaml', '$PROJECT_DIR/ukit/.env')
+    config = load_config('$PROJECT_DIR/.claude/ukit/mcp/delegator/config.yaml', '$PROJECT_DIR/.claude/ukit/.env')
     print('OK')
 except FileNotFoundError as e:
     print(f'MISSING_FILE: {e}')
@@ -189,8 +189,8 @@ else
     echo ""
     echo '   "mcpServers": {'
     echo '     "delegator": {'
-    echo '       "command": "./ukit/mcp/.venv/bin/python",'
-    echo '       "args": ["./ukit/mcp/delegator/server.py"]'
+    echo '       "command": "./.claude/ukit/mcp/.venv/bin/python",'
+    echo '       "args": ["./.claude/ukit/mcp/delegator/server.py"]'
     echo '     }'
     echo '   }'
     echo ""
@@ -216,6 +216,6 @@ echo "To verify:"
 echo "  Open Claude Code and check for 'delegator' in available tools"
 echo ""
 echo "To remove MCP:"
-echo "  rm -rf ukit/mcp/.venv ukit/mcp/.python ukit/.env"
+echo "  rm -rf .claude/ukit/mcp/.venv .claude/ukit/mcp/.python .claude/ukit/.env"
 echo "  Remove mcpServers from settings.local.json"
 echo ""

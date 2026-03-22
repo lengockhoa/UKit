@@ -5,7 +5,6 @@ import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
 import { diffInstallPlan } from './diffPlan.js';
-import { backupDiffResults } from './backup.js';
 import { applyDiffResults } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
@@ -42,16 +41,9 @@ export async function runInstallPipeline({
   const diffResults = await diffInstallPlan(plan);
   const summary = summarizeDiff(diffResults);
 
-  let backup = { backupId: null, backupDir: null, files: [] };
   let writes = [];
 
   if (!dryRun) {
-    backup = await backupDiffResults({
-      diffResults,
-      backupsRoot: pathConfig.backupsRoot,
-      projectRoot: pathConfig.projectRoot,
-    });
-
     writes = await applyDiffResults(diffResults);
 
     await cleanupLegacyPaths(pathConfig.projectRoot);
@@ -65,7 +57,6 @@ export async function runInstallPipeline({
       stackContext,
       providerContext,
       summary,
-      backup,
     });
   }
 
@@ -76,7 +67,6 @@ export async function runInstallPipeline({
     providerContext,
     summary,
     rows: toDiffRows(diffResults),
-    backup,
     writes,
   };
 }

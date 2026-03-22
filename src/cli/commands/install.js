@@ -15,14 +15,32 @@ const OPTIONAL_ADAPTERS = [
     itemIds: [
       'multi-antigravity-skills-link',
       'multi-antigravity-commands-link',
+      'multi-antigravity-ukit-link',
       'multi-antigravity-rules',
       'multi-antigravity-readme',
     ],
     managedPaths: [
       '.antigravity/skills',
       '.antigravity/commands',
+      '.antigravity/ukit',
       '.antigravity/rules/rules.md',
       '.antigravity/README.md',
+    ],
+  },
+  {
+    key: 'codex',
+    label: 'OpenAI Codex',
+    itemIds: [
+      'multi-codex-skills-link',
+      'multi-codex-commands-link',
+      'multi-codex-ukit-link',
+      'multi-codex-readme',
+    ],
+    managedPaths: [
+      '.codex/skills',
+      '.codex/commands',
+      '.codex/ukit',
+      '.codex/README.md',
     ],
   },
 ];
@@ -34,9 +52,11 @@ const TOOL_ALIASES = new Map([
   ['claude', 'claude'],
   ['claude-code', 'claude'],
   ['antigravity', 'antigravity'],
+  ['codex', 'codex'],
+  ['openai-codex', 'codex'],
 ]);
 
-const TOOLS_FLAG_HELP = 'all|none|claude,antigravity';
+const TOOLS_FLAG_HELP = 'all|none|claude,antigravity,codex';
 
 function parseInstallArgs(argv = []) {
   let toolsArg = null;
@@ -342,14 +362,8 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
 
   console.log('[UKit] Docs baseline required: docs/PROJECT.md, docs/MEMORY.md, docs/WORKLOG.md');
 
-  if (result.backup.backupId) {
-    console.log(`[UKit] Backup created: ${result.backup.backupId}`);
-  } else {
-    console.log('[UKit] Backup not needed (no updated files).');
-  }
-
   // Run MCP setup script if it exists in the project (optional — failure is non-fatal)
-  const mcpSetupScript = path.join(projectRoot, 'ukit', 'scripts', 'setup-mcp.sh');
+  const mcpSetupScript = path.join(projectRoot, '.claude', 'ukit', 'scripts', 'setup-mcp.sh');
   if (existsSync(mcpSetupScript)) {
     await chmod(mcpSetupScript, 0o755);
     console.log('[UKit] Running MCP setup...');

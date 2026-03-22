@@ -1,0 +1,76 @@
+"""GPT reasoning tool - debug, compare, analyze, explain using GPT-5.2."""
+from pathlib import Path
+
+from core.clients import AIClientFactory
+from core.router import Router
+from core.tracker import TokenTracker
+from core.sanitizer import sanitize_error
+from tools.common import call_llm_with_fallback, load_prompt_template, estimate_tokens, truncate_output
+
+
+def gpt_reason(
+    question: str,
+    context: str = "",
+    mode: str = "analyze",
+    config: dict = None,
+    prompts_dir: Path = None,
+    factory: AIClientFactory = None,
+    router: Router = None,
+    tracker: TokenTracker = None,
+) -> str:
+    """Use GPT-5.2 for reasoning/analysis."""
+    if config is None or prompts_dir is None:
+        return "[MCP_ERROR] Configuration not provided."
+
+    valid_modes = ['debug', 'compare', 'analyze', 'explain']
+    if mode not in valid_modes:
+        return f"[MCP_ERROR] Invalid mode. Use: {', '.join(valid_modes)}"
+
+    if factory is None:
+        factory = AIClientFactory(config)
+    if router is None:
+        router = Router(config)
+    if tracker is None:
+        tracker = TokenTracker()
+
+    model_key = None
+    try:
+        model_key = router.route('gpt_reason')
+        router.check_rate_limit(model_key)
+
+        template = load_prompt_template(prompts_dir, 'gpt_reason')
+
+        mode_instructions = {
+            'debug': "Focus: Find root cause. Be systematic.",
+            'compare': "Focus: Compare options objectively with concrete tradeoffs.",
+            'analyze': "Focus: Provide thorough analysis with actionable recommendations.",
+            'explain': "Focus: Explain clearly for the team. Use examples."
+        }
+
+        template = f"{template}\n\nMode: {mode.upper()}\n{mode_instructions[mode]}"
+
+        user_prompt = f"Question: {question}\n"
+        if context:
+            user_prompt += f"\nContext:\n{context}\n"
+
+        response, actual_model = call_llm_with_fallback(
+            factory=factory, router=router, model_key=model_key,
+            system_prompt=template, user_prompt=user_prompt,
+        )
+
+        response = truncate_output(response, config['safety']['max_output_tokens'])
+
+        tracker.track(
+            tool='gpt_reason', model=actual_model, success=True,
+            input_tokens=estimate_tokens(template + user_prompt),
+            output_tokens=estimate_tokens(response)
+        )
+        return response
+
+    except TimeoutError:
+        tracker.track('gpt_reason', model_key or 'unknown', False, error="timeout")
+        return "[MCP_TIMEOUT] Analysis timed out."
+    except Exception as e:
+        error_msg = sanitize_error(e)
+        tracker.track('gpt_reason', model_key or 'unknown', False, error=error_msg)
+        return f"[MCP_ERROR] {error_msg}."
