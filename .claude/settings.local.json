@@ -34,7 +34,10 @@
       "WebFetch(domain:github.com)",
       "WebFetch(domain:gist.githubusercontent.com)",
       "Bash(./run.sh:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(node ./bin/ukit --help)",
+      "Bash(node ./bin/ukit doctor)",
+      "Bash(node ./bin/ukit diff)"
     ]
   },
   "mcpServers": {

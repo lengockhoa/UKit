@@ -178,22 +178,62 @@ fi
 echo -e "${YELLOW}[5/5] Checking Claude Code integration...${NC}"
 SETTINGS="$PROJECT_DIR/.claude/settings.local.json"
 
-if [ -f "$SETTINGS" ] && grep -q "delegator" "$SETTINGS" 2>/dev/null; then
-    echo -e "   ${GREEN}✓ MCP server registered in settings.local.json${NC}"
+if [ ! -f "$SETTINGS" ]; then
+    echo "{}" > "$SETTINGS"
+fi
+
+REGISTER_RESULT=$(
+    "$PYTHON_CMD" - "$SETTINGS" "./.claude/ukit/mcp/.venv/bin/python" "./.claude/ukit/mcp/delegator/server.py" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+settings_path = Path(sys.argv[1])
+command = sys.argv[2]
+server_arg = sys.argv[3]
+
+def emit(message: str) -> None:
+    print(message)
+
+try:
+    raw = settings_path.read_text(encoding='utf-8')
+    data = json.loads(raw) if raw.strip() else {}
+except Exception as exc:
+    emit(f"ERROR: invalid JSON in {settings_path}: {exc}")
+    raise SystemExit(0)
+
+if not isinstance(data, dict):
+    emit(f"ERROR: expected JSON object in {settings_path}")
+    raise SystemExit(0)
+
+mcp_servers = data.get('mcpServers')
+if not isinstance(mcp_servers, dict):
+    mcp_servers = {}
+    data['mcpServers'] = mcp_servers
+
+desired = {
+    'command': command,
+    'args': [server_arg],
+}
+
+existing = mcp_servers.get('delegator')
+if existing == desired:
+    emit('UNCHANGED')
+    raise SystemExit(0)
+
+mcp_servers['delegator'] = desired
+settings_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+emit('UPDATED')
+PY
+)
+
+if [ "$REGISTER_RESULT" = "UPDATED" ]; then
+    echo -e "   ${GREEN}✓ Added/updated delegator MCP server in settings.local.json${NC}"
+elif [ "$REGISTER_RESULT" = "UNCHANGED" ]; then
+    echo -e "   ${GREEN}✓ MCP server already registered in settings.local.json${NC}"
 else
-    echo ""
-    echo -e "   ${YELLOW}⚠ MANUAL STEP REQUIRED${NC}"
-    echo -e "   ${YELLOW}   (protect-files.sh prevents auto-edit)${NC}"
-    echo ""
-    echo "   Add this to .claude/settings.local.json:"
-    echo ""
-    echo '   "mcpServers": {'
-    echo '     "delegator": {'
-    echo '       "command": "./.claude/ukit/mcp/.venv/bin/python",'
-    echo '       "args": ["./.claude/ukit/mcp/delegator/server.py"]'
-    echo '     }'
-    echo '   }'
-    echo ""
+    echo -e "   ${YELLOW}⚠ Could not auto-update settings.local.json: ${REGISTER_RESULT}${NC}"
+    echo -e "   ${YELLOW}⚠ Please update .claude/settings.local.json manually${NC}"
 fi
 
 # Final summary
@@ -204,10 +244,7 @@ echo "================================"
 echo ""
 echo "Next steps:"
 if [ $MISSING -eq 1 ]; then
-    echo "  1. Edit .env and add your API keys"
-fi
-if [ ! -f "$SETTINGS" ] || ! grep -q "delegator" "$SETTINGS" 2>/dev/null; then
-    echo "  2. Add mcpServers to .claude/settings.local.json (see above)"
+    echo "  1. Edit .claude/ukit/.env and add your API keys"
 fi
 echo "  1. Restart Claude Code"
 echo "  2. MCP tools will be available automatically"

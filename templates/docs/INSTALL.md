@@ -93,7 +93,7 @@ MCP (Multi-Model Delegation) saves ~45% Claude tokens by delegating code generat
 - ✓ Checks Python version
 - ✓ Creates virtual environment at `.claude/ukit/mcp/.venv/`
 - ✓ Installs dependencies (FastMCP, OpenAI SDK, PyYAML)
-- ✓ Copies `.claude/.claude/ukit/.env.example` to `.claude/ukit/.env` if needed
+- ✓ Copies `.claude/ukit/.env.example` to `.claude/ukit/.env` if needed
 - ✓ Validates configuration
 
 ### MCP Step 2: Configure API Keys
@@ -118,14 +118,11 @@ GLM_BASE_URL=https://openai.unicjsc.com/v1
 
 ### MCP Step 3: Register MCP Server in Claude Code
 
-**Manual step** (protect-files.sh prevents auto-edit):
+This is handled automatically by `./.claude/ukit/scripts/setup-mcp.sh`.
 
-Edit `.claude/settings.local.json`:
+It ensures `.claude/settings.local.json` contains:
 ```json
 {
-  "permissions": {
-    "allow": ["...existing permissions..."]
-  },
   "mcpServers": {
     "delegator": {
       "command": "./.claude/ukit/mcp/.venv/bin/python",
@@ -306,7 +303,7 @@ rm .env .claude/ukit/.env
 
 # Reinstall from scratch
 yarn install
-cp .claude/.claude/ukit/.env.example .claude/ukit/.env
+cp .claude/ukit/.env.example .claude/ukit/.env
 # Edit .claude/ukit/.env with your configuration
 
 # (Optional) Reinstall MCP
