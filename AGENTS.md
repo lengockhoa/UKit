@@ -1,4 +1,4 @@
-# AGENTS.md — @ukit/cli
+# AGENTS.md — {{project.name}}
 
 ## ⚡ Speed Rule
 
@@ -7,9 +7,10 @@
 
 ## Context to Load First (non-trivial work only)
 
-- `docs/PROJECT.md`
-- `docs/MEMORY.md`
-- `docs/WORKLOG.md`
+- `docs/MEMORY.md` — decisions, constraints, known bugs
+- `docs/PROJECT.md` — architecture, business rules, dangerous areas
+- `docs/CODE_MAP.md` — structural index (if it exists)
+- `docs/WORKLOG.md` — when continuing prior work or writing a significant update
 
 ## Operating Rules
 
@@ -19,16 +20,18 @@
 - Preserve security basics (validation, injection-safe changes).
 - Add/update tests when touched behavior is already covered.
 - Record significant implementation steps in `docs/WORKLOG.md`.
-- Use `yarn` as the package manager.
+- Use `{{runtime.packageManager}}` as the package manager.
+- If a request is ambiguous or has multiple valid interpretations, ask a short clarifying question before changing code.
+- For destructive or high-risk terminal actions, explain risk briefly and ask the user to run the command manually.
 
 ## Environment Snapshot
 
-- Project name: @ukit/cli
-- Detected packs: core
-- Frontend detected: false
-- Backend API detected: false
-- PostgreSQL detected: false
-- Package manager: yarn
+- Project name: {{project.name}}
+- Detected packs: {{project.stack}}
+- Frontend detected: {{stack.frontend}}
+- Backend API detected: {{stack.backendApi}}
+- PostgreSQL detected: {{stack.postgres}}
+- Package manager: {{runtime.packageManager}}
 
 ## External Model Delegation (Optional)
 
@@ -53,17 +56,22 @@ When MCP delegator server is available (see `.claude/skills/mcp-delegation/SKILL
 
 **Hard Rules**:
 
-1. NEVER apply MCP output without reading and verifying first
-2. MCP error → implement immediately, session NEVER interrupted
-3. Context sent to MCP < 200 tokens — interfaces/types/signatures only
-4. NEVER send full file contents to MCP tools
+1. NEVER use MCP for Trivial tasks (overhead > savings)
+2. NEVER apply MCP output without reading and verifying first
+3. NEVER send images to plan() or write_doc() — GLM is text-only
+4. Max 2 retries — fail twice → implement manually, no user prompt
+5. MCP error → implement immediately, session NEVER interrupted
+6. draft_sql() has auto-injected conventions — ALWAYS verify output matches conventions
+7. MCP code > 50 lines → test BEFORE committing
+8. Context sent to MCP < 200 tokens — interfaces/types/signatures only
+9. NEVER send full file contents to MCP tools
 
 ## Skills
 
-Skills are available in `.claude/skills/` (canonical) and symlinked to `.antigravity/skills/` for cross-tool compatibility. Each skill has a `SKILL.md` with usage instructions.
+Skills are available in `.claude/skills/` (canonical). Adapter paths (for example `.antigravity/skills/`) may also be created depending on selected install tools.
 
 ## Completion Checklist
 
 - Requirements implemented
 - No unrelated changes
-- Verification commands executed and reported
+- Verification commands executed and reported (run applicable checks: `{{runtime.packageManager}} test`, `{{runtime.packageManager}} lint`, `{{runtime.packageManager}} typecheck`)

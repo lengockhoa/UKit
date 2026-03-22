@@ -7,9 +7,10 @@
 
 ## Context to Load First (non-trivial work only)
 
-- `docs/PROJECT.md`
-- `docs/MEMORY.md`
-- `docs/WORKLOG.md` (read when continuing prior work or writing a significant update)
+- `docs/MEMORY.md` — decisions, constraints, known bugs
+- `docs/PROJECT.md` — architecture, business rules, dangerous areas
+- `docs/CODE_MAP.md` — structural index (if it exists)
+- `docs/WORKLOG.md` — when continuing prior work or writing a significant update
 
 ## Operating Rules
 
