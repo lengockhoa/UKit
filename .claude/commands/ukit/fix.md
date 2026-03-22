@@ -11,7 +11,7 @@ description: "Debug và sửa lỗi — tìm root cause trước khi patch. Trig
 ## Workflow
 
 1. **Reproduce** — Run the failing command/action, capture exact error
-2. **Trace root cause** — Follow data flow from input to failure point. If MCP available, use `gpt_reason(question, context, mode="debug")`
+2. **Trace root cause** — Scan `docs/WORKLOG.md` for similar past bugs first (same module/error pattern). Follow data flow from input to failure point. If MCP available, use `gpt_reason(question, context, mode="debug")`
 3. **Fix** — Apply smallest reliable fix at the root cause (not symptoms)
 4. **Verify** — Re-run failing command + run related tests
 5. **Document** — For non-trivial bugs:

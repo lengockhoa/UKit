@@ -48,5 +48,6 @@ Output a clear brief:
 - Keep suggestions grounded in what's technically feasible given the project.
 - If the idea is already well-formed, skip to step 3-4.
 - For non-trivial ideas, read `docs/MEMORY.md` and `docs/PROJECT.md` for project context.
+- If a concrete direction is chosen at the end, offer to save the brief to `docs/MEMORY.md` (Decisions section) so future sessions have the context.
 
 Idea to brainstorm: $ARGUMENTS
