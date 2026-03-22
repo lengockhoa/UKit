@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { writeFileAtomic, copyFileSafe, createDirectoryLink, removeLinkOrDir } from './fileOps.js';
+import { writeFileAtomic, copyFileSafe, createDirectoryLink, removeLinkOnly } from './fileOps.js';
 
 export async function applyDiffResults(diffResults, { backupRoot, projectRoot } = {}) {
   const writes = [];
@@ -10,9 +10,18 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
     }
 
     if (entry.type === 'link') {
-      // Remove existing symlink/dir before recreating
+      // Remove existing symlink before recreating.
+      // Use removeLinkOnly — NOT removeLinkOrDir — to protect real directories that may
+      // contain user content. If the path is a real directory, skip and warn instead of
+      // recursively deleting it.
       if (entry.action === 'update') {
-        await removeLinkOrDir(entry.targetPath);
+        const removed = await removeLinkOnly(entry.targetPath);
+        if (!removed) {
+          console.warn(
+            `[UKit] Warning: skipping link update for ${entry.targetPath} — path exists as a real directory (possible user content). Remove it manually if intended.`,
+          );
+          continue;
+        }
       }
       await createDirectoryLink(entry.linkTarget, entry.targetPath);
       writes.push({

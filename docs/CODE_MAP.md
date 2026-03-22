@@ -51,7 +51,8 @@ None. UKit is a pure CLI tool — no network calls, no DB.
 - `tests/core/`         — diffPlan, directoryLink
 - `tests/context/`      — detectProviders
 - `tests/integration/`  — full installPipeline end-to-end
-- Known gap: no tests for `migrateLegacy.js`, `uninstall.js`
+- `tests/cli/`          — CLI command flag handling (install, uninstall, diff)
+- `tests/core/`         — migrateLegacy, uninstall, applyPlan, diffPlan, directoryLink
 
 ## Dangerous Areas
 

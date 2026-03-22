@@ -471,24 +471,27 @@ describe('install pipeline integration', () => {
     expect(result2.summary.update).toBe(0);
   });
 
-  it('replaces regular directories at symlink paths with symlinks', async () => {
+  it('preserves real directories at symlink paths (user content protected, not replaced)', async () => {
     const pc = pathConfig();
 
-    // Create regular directory where symlink should go
+    // Create regular directory where symlink would go — simulates user content
     await fs.mkdir(path.join(tmpDir, '.antigravity', 'skills'), { recursive: true });
-    await fs.writeFile(path.join(tmpDir, '.antigravity', 'skills', 'stale.txt'), 'old');
+    await fs.writeFile(path.join(tmpDir, '.antigravity', 'skills', 'user-content.txt'), 'important');
 
-    const result = await runInstallPipeline({
+    await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pc,
       dryRun: false,
     });
 
-    // Link entries were updated (replaced dirs with symlinks)
-    expect(result.summary.update).toBeGreaterThan(0);
-
-    // Symlink should now be in place
-    const antigravityStat = await fs.lstat(path.join(tmpDir, '.antigravity', 'skills'));
-    expect(antigravityStat.isSymbolicLink()).toBe(true);
+    // Real directory must NOT be replaced — user content preserved
+    const stat = await fs.lstat(path.join(tmpDir, '.antigravity', 'skills'));
+    expect(stat.isDirectory()).toBe(true);
+    expect(stat.isSymbolicLink()).toBe(false);
+    const content = await fs.readFile(
+      path.join(tmpDir, '.antigravity', 'skills', 'user-content.txt'),
+      'utf8',
+    );
+    expect(content).toBe('important');
   });
 });

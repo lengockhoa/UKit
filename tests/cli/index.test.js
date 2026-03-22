@@ -72,4 +72,24 @@ describe('runCli — command routing', () => {
   it('throws on unknown command', async () => {
     await expect(runCli({ ...base, argv: ['foobar'] })).rejects.toThrow('Unknown command');
   });
+
+  it('--help does not call runInstall', async () => {
+    await runCli({ ...base, argv: ['--help'] });
+    expect(runInstall).not.toHaveBeenCalled();
+  });
+
+  it('-h does not call runInstall', async () => {
+    await runCli({ ...base, argv: ['-h'] });
+    expect(runInstall).not.toHaveBeenCalled();
+  });
+
+  it('--version does not call runInstall', async () => {
+    await runCli({ ...base, argv: ['--version'] });
+    expect(runInstall).not.toHaveBeenCalled();
+  });
+
+  it('-v does not call runInstall', async () => {
+    await runCli({ ...base, argv: ['-v'] });
+    expect(runInstall).not.toHaveBeenCalled();
+  });
 });

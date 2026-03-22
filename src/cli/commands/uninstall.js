@@ -1,7 +1,27 @@
 import path from 'node:path';
 import { uninstallUkit } from '../../core/uninstall.js';
 
+const KNOWN_UNINSTALL_FLAGS = new Set(['--dry-run', '--help', '-h']);
+
 export async function runUninstall({ projectRoot, argv = [] }) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log('Usage: ukit uninstall [options]');
+    console.log('');
+    console.log('Remove all UKit-managed assets from the current project.');
+    console.log('');
+    console.log('Options:');
+    console.log('  --dry-run   Preview what would be removed without deleting anything');
+    console.log('  --help, -h  Show this help message');
+    return;
+  }
+
+  const unknownFlags = argv.filter((a) => a.startsWith('-') && !KNOWN_UNINSTALL_FLAGS.has(a));
+  if (unknownFlags.length > 0) {
+    throw new Error(
+      `Unknown option(s): ${unknownFlags.join(', ')}. Run \`ukit uninstall --help\` for usage.`,
+    );
+  }
+
   const dryRun = argv.includes('--dry-run');
   const result = await uninstallUkit({ projectRoot, dryRun });
 

@@ -13,7 +13,9 @@ function isStringArray(value) {
 
 function containsPathTraversal(rawPath) {
   const normalized = path.posix.normalize(rawPath.replaceAll('\\', '/'));
-  return normalized.startsWith('../') || normalized.includes('/../');
+  // Also check for bare '..' — path.posix.normalize('..') returns '..' (no
+  // trailing slash), so the startsWith('../') check misses it.
+  return normalized === '..' || normalized.startsWith('../') || normalized.includes('/../');
 }
 
 export function validateManifest(manifest) {

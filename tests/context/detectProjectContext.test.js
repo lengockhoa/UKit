@@ -78,6 +78,26 @@ describe('detectProjectContext — package manager inference', () => {
     const ctx = await detectProjectContext(tmpDir);
     expect(ctx.runtime.packageManager).toBe('yarn');
   });
+
+  it('P1: detects pnpm from packageManager field even without lockfile', async () => {
+    await writePackageJson({ name: 'app', packageManager: 'pnpm@9.0.0' });
+    const ctx = await detectProjectContext(tmpDir);
+    expect(ctx.runtime.packageManager).toBe('pnpm');
+  });
+
+  it('P1: detects npm from packageManager field even when yarn.lock exists', async () => {
+    await writePackageJson({ name: 'app', packageManager: 'npm@10.0.0' });
+    await fs.writeFile(path.join(tmpDir, 'yarn.lock'), '');
+    const ctx = await detectProjectContext(tmpDir);
+    expect(ctx.runtime.packageManager).toBe('npm');
+  });
+
+  it('P1: packageManager pnpm@ field takes priority over yarn.lock', async () => {
+    await writePackageJson({ packageManager: 'pnpm@9.0.0' });
+    await fs.writeFile(path.join(tmpDir, 'yarn.lock'), '');
+    const ctx = await detectProjectContext(tmpDir);
+    expect(ctx.runtime.packageManager).toBe('pnpm');
+  });
 });
 
 describe('detectProjectContext — runtime info', () => {

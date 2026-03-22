@@ -4,6 +4,17 @@ import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { parseToolsArg, resolveOptionalToolKeys, toSelectedAdapterItemIds, formatSelectedTools } from '../adapters.js';
 
 export async function runDiff({ packageRoot, projectRoot, packageVersion, argv = [] }) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log('Usage: ukit diff [options]');
+    console.log('');
+    console.log('Preview install actions without writing any files.');
+    console.log('');
+    console.log('Options:');
+    console.log('  --tools=<list>  Adapters to include (default: all). Same as install.');
+    console.log('  --help, -h      Show this help message');
+    return;
+  }
+
   const toolsArg = parseToolsArg(argv);
   const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
   const selectedAdapterItemIds = toSelectedAdapterItemIds(selectedOptionalTools);

@@ -176,6 +176,30 @@ describe('validateManifest', () => {
       );
       expect(result.valid).toBe(true);
     });
+
+    it('P2: rejects bare ".." as sourceTemplate', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ sourceTemplate: '..' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('path traversal'))).toBe(true);
+    });
+
+    it('P2: rejects bare ".." as targetPath', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ targetPath: '..' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('path traversal'))).toBe(true);
+    });
+
+    it('P2: rejects path that normalizes to ".." (e.g. "foo/../..")', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ targetPath: 'foo/../..' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('path traversal'))).toBe(true);
+    });
   });
 
   describe('optional array fields', () => {

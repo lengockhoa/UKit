@@ -46,7 +46,9 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   const managedPaths = [
     path.join(projectRoot, 'CLAUDE.md'),
     path.join(projectRoot, 'AGENTS.md'),
-    path.join(projectRoot, 'AGENT.md'),
+    // NOTE: AGENT.md is intentionally excluded. The current manifest only
+    // installs AGENTS.md — deleting AGENT.md could remove a user-owned file
+    // that was never created by UKit.
     path.join(projectRoot, 'docs', 'INSTALL.md'),
     path.join(projectRoot, 'docs', 'UKIT_USAGE_GUIDE.md'),
     path.join(projectRoot, 'docs', 'MCP_IMPLEMENTATION_SUMMARY.md'),

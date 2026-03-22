@@ -2,8 +2,14 @@ import path from 'node:path';
 import { pathExists, readJsonIfExists } from '../core/fileOps.js';
 
 async function inferPackageManager(projectRoot, packageJson) {
-  if (packageJson?.packageManager?.startsWith('yarn@')) {
-    return 'yarn';
+  // packageManager field takes priority over lockfiles — it is an explicit
+  // declaration of intent, while lockfiles may be stale (e.g. old yarn.lock
+  // leftover after switching to npm).
+  const declared = packageJson?.packageManager;
+  if (declared) {
+    if (declared.startsWith('yarn@')) return 'yarn';
+    if (declared.startsWith('pnpm@')) return 'pnpm';
+    if (declared.startsWith('npm@')) return 'npm';
   }
 
   if (await pathExists(path.join(projectRoot, 'yarn.lock'))) {

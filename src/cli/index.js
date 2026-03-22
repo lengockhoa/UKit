@@ -3,11 +3,16 @@ import { runDiff } from './commands/diff.js';
 import { runDoctor } from './commands/doctor.js';
 import { runUninstall } from './commands/uninstall.js';
 
+const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
+
 export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
-  // If argv[0] is missing or starts with -- it is a flag, not a command name.
-  // Treat as the default `install` command so `ukit --tools=none` works correctly.
-  const isDefaultCommand = !argv[0] || argv[0].startsWith('--');
-  const command = isDefaultCommand ? 'install' : argv[0].toLowerCase();
+  // Global flags take priority — never default-route them to install.
+  // After that, if argv[0] is missing or starts with -- it is an install-specific flag
+  // (e.g. --tools=none), so treat it as the default `install` command.
+  const first = argv[0];
+  const isGlobalFlag = first && GLOBAL_FLAGS.has(first);
+  const isDefaultCommand = !isGlobalFlag && (!first || first.startsWith('--'));
+  const command = isDefaultCommand ? 'install' : (first ?? '').toLowerCase();
   const commandArgv = isDefaultCommand ? argv : argv.slice(1);
 
   if (command === 'install') {

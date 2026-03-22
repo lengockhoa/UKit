@@ -41,12 +41,14 @@ describe('cleanupLegacyPaths', () => {
     await createFile('ukit/mcp/server.py');
     await createFile('ukit/.env.example');
     await createFile('ukit/.ukit/install.json');
+    await createFile('ukit/scripts/setup-mcp.sh');
 
     await cleanupLegacyPaths(tmpDir);
 
     expect(await exists('ukit/mcp')).toBe(false);
     expect(await exists('ukit/.env.example')).toBe(false);
     expect(await exists('ukit/.ukit')).toBe(false);
+    expect(await exists('ukit/scripts/setup-mcp.sh')).toBe(false);
   });
 
   it('removes ukit/ root when empty after clearing known sub-paths', async () => {
@@ -99,12 +101,23 @@ describe('cleanupLegacyPaths', () => {
     expect(await exists('.claude/commands/ukit:build.md')).toBe(false);
   });
 
-  it('removes AGENT.md legacy rename', async () => {
+  it('P0: does NOT remove AGENT.md (cannot distinguish UKit-generated from user-owned)', async () => {
     await createFile('AGENT.md');
 
     await cleanupLegacyPaths(tmpDir);
 
-    expect(await exists('AGENT.md')).toBe(false);
+    // AGENT.md must survive — deleting it unconditionally is P0 data loss.
+    expect(await exists('AGENT.md')).toBe(true);
+  });
+
+  it('P0: does not remove user files inside ukit/scripts/', async () => {
+    await createFile('ukit/scripts/custom.sh'); // user-owned, must survive
+    await createFile('ukit/scripts/setup-mcp.sh'); // UKit-owned, should be removed
+
+    await cleanupLegacyPaths(tmpDir);
+
+    expect(await exists('ukit/scripts/setup-mcp.sh')).toBe(false);
+    expect(await exists('ukit/scripts/custom.sh')).toBe(true);
   });
 
   it('returns cleaned count', async () => {

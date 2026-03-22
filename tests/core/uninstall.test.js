@@ -109,6 +109,15 @@ describe('uninstallUkit — file removal', () => {
     expect(await exists('my-custom-file.md')).toBe(true);
   });
 
+  it('P1: does not remove AGENT.md (not a managed path — current manifest only installs AGENTS.md)', async () => {
+    await markAsInstalled();
+    await createFile('AGENT.md');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('AGENT.md')).toBe(true);
+  });
+
   it('returns correct attempted count', async () => {
     await markAsInstalled();
     const result = await uninstallUkit({ projectRoot: tmpDir });
