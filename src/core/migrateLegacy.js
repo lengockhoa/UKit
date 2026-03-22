@@ -12,6 +12,7 @@ export async function cleanupLegacyPaths(projectRoot) {
     path.join(projectRoot, 'ukit', 'scripts'),
     path.join(projectRoot, 'ukit', '.env.example'),
     path.join(projectRoot, 'ukit', '.ukit'),
+    path.join(projectRoot, 'ukit'),
     path.join(projectRoot, '.claude', 'skills', 'delivery.md'),
     path.join(projectRoot, '.claude', 'skills', 'frontend.md'),
     path.join(projectRoot, '.claude', 'skills', 'backend-api.md'),

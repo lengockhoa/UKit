@@ -18,7 +18,7 @@ out/
 .env.development.local
 .env.test.local
 .env.production.local
-ukit/.env
+.claude/ukit/.env
 
 # Logs
 logs/
@@ -43,14 +43,12 @@ Thumbs.db
 .claude/settings.local.json
 
 # UKit generated files
-ukit/.ukit/backups/
-ukit/.ukit/history/
-
+.claude/ukit/.ukit/
 
 # MCP Multi-Model Delegation (optional)
-ukit/mcp/.venv/
-ukit/mcp/.python/
-ukit/mcp/delegator/data/
+.claude/ukit/mcp/.venv/
+.claude/ukit/mcp/.python/
+.claude/ukit/mcp/delegator/data/
 *.pyc
 __pycache__/
 

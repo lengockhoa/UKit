@@ -1,7 +1,6 @@
 import { runInstall } from './commands/install.js';
 import { runDiff } from './commands/diff.js';
 import { runDoctor } from './commands/doctor.js';
-import { runRestore } from './commands/restore.js';
 import { runUninstall } from './commands/uninstall.js';
 
 function normalizeCommand(rawCommand) {
@@ -30,11 +29,6 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
-  if (command === 'restore') {
-    await runRestore({ packageRoot, projectRoot, backupId: argv[1] });
-    return;
-  }
-
   if (command === 'uninstall') {
     await runUninstall({ projectRoot });
     return;
@@ -52,7 +46,6 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  install (default)  Install/update UKit assets');
     console.log('  diff               Preview install actions without writing');
     console.log('  doctor             Validate manifest, stack, and UKit state');
-    console.log('  restore [backupId] Restore latest or specified backup snapshot');
     console.log('  uninstall          Remove UKit-managed assets');
     console.log('  version            Show UKit version');
     return;

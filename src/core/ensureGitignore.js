@@ -3,8 +3,7 @@ import path from 'node:path';
 import { escapeRegExp, writeFileAtomic } from './fileOps.js';
 
 const UKIT_ENTRIES = [
-  'ukit/.ukit/backups/',
-  'ukit/.ukit/history/',
+  '.claude/ukit/.ukit/',
 ];
 
 const MARKER_START = '# UKit generated (do not edit)';

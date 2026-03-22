@@ -51,7 +51,6 @@ export async function runInstallPipeline({
 
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
-      historyRoot: pathConfig.historyRoot,
       packageVersion,
       manifest,
       stackContext,

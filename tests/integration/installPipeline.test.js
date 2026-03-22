@@ -26,10 +26,7 @@ function pathConfig() {
     projectRoot: tmpDir,
     templatesRoot: path.join(PACKAGE_ROOT, 'templates'),
     manifestPath: path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'),
-    ukitRoot: path.join(tmpDir, 'ukit', '.ukit'),
-    backupsRoot: path.join(tmpDir, 'ukit', '.ukit', 'backups'),
-    installMetaPath: path.join(tmpDir, 'ukit', '.ukit', 'install.json'),
-    historyRoot: path.join(tmpDir, 'ukit', '.ukit', 'history'),
+    installMetaPath: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json'),
   };
 }
 
@@ -136,10 +133,10 @@ describe('install pipeline integration', () => {
     expect(agentMdExists).toBe(false);
   });
 
-  it('creates backup when updating existing files', async () => {
+  it('overwrites existing files with new template content', async () => {
     const pc = pathConfig();
 
-    // Write conflicting files that should be merged with backup
+    // Write conflicting files
     await fs.mkdir(path.join(tmpDir, '.claude', 'commands'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
@@ -154,20 +151,13 @@ describe('install pipeline integration', () => {
       dryRun: false,
     });
 
-    expect(result.backup.backupId).toBeTruthy();
-    expect(result.backup.files.length).toBeGreaterThan(0);
-
-    const backedUpPaths = result.backup.files.map((file) => file.relativePath);
-    expect(backedUpPaths).toContain('CLAUDE.md');
-    expect(backedUpPaths).toContain('AGENTS.md');
+    expect(result.summary.update).toBeGreaterThan(0);
 
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
     const agentsMd = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
 
     expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
-    // AGENTS.md uses overwrite_with_backup — old content is backed up, not preserved
     expect(agentsMd.startsWith('# AGENTS.md —')).toBe(true);
-    // CLAUDE.md now uses overwrite_with_backup — old content is replaced, backup kept
     expect(claudeMd).not.toContain('# Old CLAUDE.md\n');
   });
 
@@ -479,14 +469,13 @@ describe('install pipeline integration', () => {
     expect(result2.summary.update).toBe(0);
   });
 
-  it('handles backup correctly when regular directories exist at symlink paths', async () => {
+  it('replaces regular directories at symlink paths with symlinks', async () => {
     const pc = pathConfig();
 
     // Create regular directory where symlink should go
     await fs.mkdir(path.join(tmpDir, '.antigravity', 'skills'), { recursive: true });
     await fs.writeFile(path.join(tmpDir, '.antigravity', 'skills', 'stale.txt'), 'old');
 
-    // Install should NOT crash — link entries should be skipped during backup
     const result = await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pc,
@@ -499,9 +488,5 @@ describe('install pipeline integration', () => {
     // Symlink should now be in place
     const antigravityStat = await fs.lstat(path.join(tmpDir, '.antigravity', 'skills'));
     expect(antigravityStat.isSymbolicLink()).toBe(true);
-
-    // Backup should NOT contain link entries (they can't be copied as files)
-    const backedUpPaths = result.backup.files.map((file) => file.relativePath);
-    expect(backedUpPaths).not.toContain(path.join('.antigravity', 'skills'));
   });
 });

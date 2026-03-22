@@ -19,10 +19,6 @@ export async function readJsonIfExists(filePath) {
   }
 }
 
-export function toSafeISOFilename(date = new Date()) {
-  return date.toISOString().replaceAll(':', '-');
-}
-
 export function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
