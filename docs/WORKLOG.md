@@ -20,3 +20,22 @@ For each significant action, append:
 - Verification run:
   - `yarn test tests/integration/installPipeline.test.js`
 - Outcome: Pass (20/20 tests). `setup-mcp.sh` now auto-creates/updates `.claude/settings.local.json` with `mcpServers.delegator`; install docs no longer instruct manual MCP registration.
+
+---
+
+- Date/time: 2026-03-22
+- Action taken: Release v0.3.1 — fix `ukitRoot` bug + skill over-triggering optimization.
+- Details:
+  - **Bug fix**: `buildPathConfig` in `src/core/paths.js` missing `ukitRoot` field → `doctor` always reported `ukitStateDirExists: false`. Added `ukitRoot` field; verified doctor now shows `true`.
+  - **Perf**: Disabled `testing-anti-patterns` skill (302 lines) — fully covered by `testing-quality`. Narrowed `debugging-toolkit` description to exclude "test failure" so it no longer co-triggers with `testing-quality` on test-related tasks.
+  - **Release**: Bumped version to `0.3.1`, tagged, linked globally via `yarn link`.
+- Files changed:
+  - `src/core/paths.js` — add `ukitRoot`
+  - `package.json` — version 0.3.0 → 0.3.1
+  - `manifests/platform.full.yaml` — `testing-anti-patterns-skill` enabledByDefault: false
+  - `templates/.claude/skills/debugging-toolkit/SKILL.md` — narrow description
+  - `.claude/skills/debugging-toolkit/SKILL.md` — sync installed copy
+- Verification run:
+  - `yarn test` — 98/98 pass
+  - `ukit doctor` — all checks true
+- Outcome: Production-ready. Skills active by default: `debugging-toolkit`, `testing-quality`. No overlap, no co-trigger conflict.
