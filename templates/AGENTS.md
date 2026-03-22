@@ -5,12 +5,15 @@
 - **Trivial tasks (change text, rename variable, fix typo, toggle flag, adjust spacing) → act directly. No doc reads, no planning. < 30 seconds.**
 - Simple tasks (1 file, clear scope) → handle directly, no agents needed.
 
-## Context to Load First (non-trivial work only)
+## Context to Load First — Graduated by Task Size
 
-- `docs/MEMORY.md` — decisions, constraints, known bugs
-- `docs/PROJECT.md` — architecture, business rules, dangerous areas
-- `docs/CODE_MAP.md` — structural index (if it exists)
-- `docs/WORKLOG.md` — when continuing prior work or writing a significant update
+- **Trivial** (< 30s — typo, rename, toggle): skip docs entirely.
+- **Simple** (1 file, clear scope): read `docs/MEMORY.md` only — quick constraints check.
+- **Non-trivial** (multi-file, unclear scope, bugs): full sequence:
+  - `docs/MEMORY.md` — decisions, constraints, known bugs
+  - `docs/PROJECT.md` — architecture, business rules, dangerous areas
+  - `docs/CODE_MAP.md` — structural index (if it exists)
+  - `docs/WORKLOG.md` — when continuing prior work or debugging
 
 ## Operating Rules
 
@@ -19,7 +22,8 @@
 - Reuse existing code paths before creating new ones.
 - Preserve security basics (validation, injection-safe changes).
 - Add/update tests when touched behavior is already covered.
-- Record significant implementation steps in `docs/WORKLOG.md`.
+- **ALWAYS record implementation steps in `docs/WORKLOG.md`** — mandatory after every non-trivial task.
+- If source contradicts docs → **update docs immediately**. Source is always truth.
 - Use `{{runtime.packageManager}}` as the package manager.
 - If a request is ambiguous or has multiple valid interpretations, ask a short clarifying question before changing code.
 - For destructive or high-risk terminal actions, explain risk briefly and ask the user to run the command manually.

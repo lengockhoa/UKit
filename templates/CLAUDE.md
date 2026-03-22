@@ -13,9 +13,12 @@
 
 ## Rules
 
-- For non-trivial work, read `docs/PROJECT.md` and `docs/MEMORY.md` first.
+- **ALWAYS read `docs/` first** — graduated by task size:
+  - Trivial (< 30s): skip docs.
+  - Simple (1 file, clear scope): quick scan `MEMORY.md` only.
+  - Non-trivial: full sequence `MEMORY.md` → `PROJECT.md` → `CODE_MAP.md` → `WORKLOG.md`.
+- **ALWAYS log work in `docs/WORKLOG.md`** — mandatory after every non-trivial task. Docs are the center.
 - Reuse existing code. Keep changes scoped. Use `{{runtime.packageManager}}`.
-- Log significant work in `docs/WORKLOG.md`.
 
 ## External Model Delegation (Optional)
 
