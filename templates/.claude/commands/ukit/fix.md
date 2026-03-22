@@ -25,7 +25,7 @@ description: "Debug và sửa lỗi — tìm root cause trước khi patch. Trig
 
 4. **Verify docs vs source** — If source contradicts docs, update docs first before continuing.
 
-5. **Trace root cause** — Read only the specific files identified in Tier 2. Follow data flow from input to failure point. If MCP available: `gpt_reason(question, context, mode="debug")`.
+5. **Trace root cause** — Read only the specific files identified in Tier 2. Follow data flow from input to failure point.
 
 6. **Fix** — Apply smallest reliable fix at root cause (not symptoms). Confirm root cause with evidence before patching.
 

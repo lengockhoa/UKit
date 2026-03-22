@@ -45,4 +45,4 @@
 1. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs
 2. Read `docs/CODE_MAP.md` if it exists — structural navigation index
 3. Scan recent `docs/WORKLOG.md` entries if continuing prior work
-4. Verify understanding against source before acting — **docs orient, source is truth**
+4. Verify understanding against source before acting — **docs are the center; if source contradicts docs, update docs immediately before continuing**

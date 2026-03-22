@@ -19,12 +19,7 @@ Implement requested behavior with minimal scope drift.
 ### 2. Plan Approach (< 1 minute)
 
 - List files to create/modify (max diff)
-- If MCP available AND task is isolated code > 40 lines:
-  - Use `gpt_code(task, language, context)` — send types/interfaces only (< 200 tokens)
-  - Review MCP output before applying
-- If MCP available AND 2+ related tasks:
-  - Use `batch_code(tasks_json)` — one API call for multiple pieces
-- Otherwise: implement directly
+- Implement directly
 
 ### 3. Implement
 
@@ -47,14 +42,10 @@ SUMMARY: [1-2 sentences of what was implemented]
 FILES_CHANGED:
   - [file path]: [what changed]
 VERIFIED: [test output / manual check result]
-MCP_USED: [tool(args)] or "none"
 ISSUES: [any problems or edge cases, or "none"]
 NEXT: [follow-up needed, or "nothing — task complete"]
 ```
 
 ## Rules
 
-- NO code > 50 lines from MCP without testing first
-- NO full file contents sent to MCP — types/interfaces only
-- If MCP fails twice → implement manually, don't retry
 - Add/update tests only when touched behavior already has coverage

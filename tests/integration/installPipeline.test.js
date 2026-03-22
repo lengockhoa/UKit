@@ -133,10 +133,10 @@ describe('install pipeline integration', () => {
     expect(agentMdExists).toBe(false);
   });
 
-  it('overwrites existing files with new template content', async () => {
+  it('overwrites overwrite_with_backup files but preserves skip files on re-install', async () => {
     const pc = pathConfig();
 
-    // Write conflicting files
+    // Write conflicting files — commands use overwrite_with_backup, CLAUDE.md/AGENTS.md use skip
     await fs.mkdir(path.join(tmpDir, '.claude', 'commands'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
@@ -153,12 +153,18 @@ describe('install pipeline integration', () => {
 
     expect(result.summary.update).toBeGreaterThan(0);
 
+    // ukit.md uses overwrite_with_backup — should be overwritten
+    const ukitCmd = await fs.readFile(
+      path.join(tmpDir, '.claude', 'commands', 'ukit.md'),
+      'utf8',
+    );
+    expect(ukitCmd).not.toContain('# Old content');
+
+    // CLAUDE.md and AGENTS.md use skip — user content is preserved
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
     const agentsMd = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
-
-    expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
-    expect(agentsMd.startsWith('# AGENTS.md —')).toBe(true);
-    expect(claudeMd).not.toContain('# Old CLAUDE.md\n');
+    expect(claudeMd).toContain('# Old CLAUDE.md');
+    expect(agentsMd).toContain('# Old AGENTS.md');
   });
 
   it('renders template variables into output files', async () => {
@@ -284,7 +290,7 @@ describe('install pipeline integration', () => {
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'docx', 'SKILL.md'))).toBe(false);
   });
 
-  it('clean-replaces docs and root guidance files on re-install', async () => {
+  it('preserves user-filled docs and config files on re-install (skip strategy)', async () => {
     const existingProject = 'Existing project notes\nLine 2\n';
     const existingMemory = 'Existing memory notes\n';
     const existingClaude = 'Existing CLAUDE local rules\n';
@@ -304,14 +310,10 @@ describe('install pipeline integration', () => {
     const memoryDoc = await fs.readFile(path.join(tmpDir, 'docs', 'MEMORY.md'), 'utf8');
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
 
-    expect(projectDoc.includes('Project Context')).toBe(true);
-    expect(memoryDoc.startsWith('# Project Memory')).toBe(true);
-    expect(claudeMd.startsWith('# CLAUDE.md —')).toBe(true);
-
-    // overwrite_with_backup strategy: old content is replaced, not preserved
-    expect(projectDoc).not.toContain(existingProject);
-    expect(memoryDoc).not.toContain(existingMemory);
-    expect(claudeMd).not.toContain(existingClaude);
+    // skip strategy: existing user content is always preserved on re-install
+    expect(projectDoc).toContain(existingProject);
+    expect(memoryDoc).toContain(existingMemory);
+    expect(claudeMd).toContain(existingClaude);
   });
 
   it('does not install unmanaged templates when auto-discovery is disabled', async () => {

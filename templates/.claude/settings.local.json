@@ -36,13 +36,5 @@
       "Bash(./run.sh:*)",
       "Bash(ls:*)"
     ]
-  },
-  "mcpServers": {
-    "delegator": {
-      "command": "./.claude/ukit/mcp/.venv/bin/python",
-      "args": [
-        "./.claude/ukit/mcp/delegator/server.py"
-      ]
-    }
   }
 }

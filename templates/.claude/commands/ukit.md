@@ -8,7 +8,7 @@ description: "UKit Orchestrator — tự động route request đúng workflow. 
 
 Trivial là / Trivial means: sửa text/label/màu, typo, đổi tên biến, swap import, adjust spacing, toggle boolean, cập nhật string, simple refactor, thêm console.log, comment/uncomment.
 
-**Nếu trivial → edit file luôn. Không đọc doc. Không agent. Không plan. Không MCP. < 30 giây.**
+**Nếu trivial → edit file luôn. Không đọc doc. Không agent. Không plan. < 30 giây.**
 
 ---
 

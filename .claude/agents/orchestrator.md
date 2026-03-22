@@ -80,7 +80,6 @@ SUMMARY: [1-2 sentences of what was done]
 FILES_CHANGED:
   - [file path]: [what changed]
 VERIFIED: [test/check output]
-MCP_USED: [tool(args)] or "none"
 ISSUES: [any problems encountered, or "none"]
 NEXT: [what should happen next, or "nothing — task complete"]
 ```
@@ -137,7 +136,6 @@ Docs change only → documenter (no review needed)
 
 ```
 Specialist BLOCKED? → provide context, retry 1x → if still blocked → report to user
-MCP error in specialist? → specialist falls back to manual → count as attempt
 2 attempts failed → STOP, report status to user, suggest manual approach
 ```
 
@@ -146,6 +144,5 @@ MCP error in specialist? → specialist falls back to manual → count as attemp
 - Skip `quality-reviewer` for simple tasks (overhead > value)
 - Read `docs/MEMORY.md` and `docs/PROJECT.md` only for standard/complex
 - Never invoke extra specialists unless they add clear value
-- If MCP delegator is available, specialists will use it automatically
 - NEVER run destructive commands without explicit user confirmation
 - **Always relay project context to specialists — never assume they know the codebase**

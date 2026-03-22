@@ -2,7 +2,15 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { createDirectoryLink, isSymlinkTo, removeLinkOrDir } from '../../src/core/fileOps.js';
+import {
+  createDirectoryLink,
+  isSymlinkTo,
+  removeLinkOrDir,
+  writeFileAtomic,
+  readJsonIfExists,
+  escapeRegExp,
+  pathExists,
+} from '../../src/core/fileOps.js';
 
 let tmpDir;
 
@@ -114,6 +122,96 @@ describe('removeLinkOrDir', () => {
   it('returns false for non-existent path', async () => {
     const removed = await removeLinkOrDir(path.join(tmpDir, 'nope'));
     expect(removed).toBe(false);
+  });
+});
+
+describe('writeFileAtomic', () => {
+  it('writes content to file', async () => {
+    const filePath = path.join(tmpDir, 'out.txt');
+    await writeFileAtomic(filePath, 'hello');
+    const content = await fs.readFile(filePath, 'utf8');
+    expect(content).toBe('hello');
+  });
+
+  it('creates parent directories if they do not exist', async () => {
+    const filePath = path.join(tmpDir, 'nested', 'deep', 'out.txt');
+    await writeFileAtomic(filePath, 'data');
+    const content = await fs.readFile(filePath, 'utf8');
+    expect(content).toBe('data');
+  });
+
+  it('overwrites existing file', async () => {
+    const filePath = path.join(tmpDir, 'out.txt');
+    await fs.writeFile(filePath, 'old');
+    await writeFileAtomic(filePath, 'new');
+    const content = await fs.readFile(filePath, 'utf8');
+    expect(content).toBe('new');
+  });
+
+  it('leaves no temp file on success', async () => {
+    const filePath = path.join(tmpDir, 'out.txt');
+    await writeFileAtomic(filePath, 'content');
+    const entries = await fs.readdir(tmpDir);
+    const tempFiles = entries.filter((e) => e.includes('.tmp-'));
+    expect(tempFiles).toHaveLength(0);
+  });
+});
+
+describe('readJsonIfExists', () => {
+  it('parses valid JSON file', async () => {
+    const filePath = path.join(tmpDir, 'data.json');
+    await fs.writeFile(filePath, JSON.stringify({ foo: 'bar' }));
+    const result = await readJsonIfExists(filePath);
+    expect(result).toEqual({ foo: 'bar' });
+  });
+
+  it('returns null for non-existent file', async () => {
+    const result = await readJsonIfExists(path.join(tmpDir, 'nope.json'));
+    expect(result).toBeNull();
+  });
+
+  it('returns null for invalid JSON', async () => {
+    const filePath = path.join(tmpDir, 'bad.json');
+    await fs.writeFile(filePath, 'not json {{{');
+    const result = await readJsonIfExists(filePath);
+    expect(result).toBeNull();
+  });
+});
+
+describe('escapeRegExp', () => {
+  it('escapes special regex characters', () => {
+    expect(escapeRegExp('a.b')).toBe('a\\.b');
+    expect(escapeRegExp('a*b')).toBe('a\\*b');
+    expect(escapeRegExp('(test)')).toBe('\\(test\\)');
+    expect(escapeRegExp('a+b?')).toBe('a\\+b\\?');
+  });
+
+  it('leaves plain strings unchanged', () => {
+    expect(escapeRegExp('hello')).toBe('hello');
+    expect(escapeRegExp('foo bar')).toBe('foo bar');
+  });
+
+  it('escaped string is usable in a RegExp', () => {
+    const escaped = escapeRegExp('# UKit (do not edit)');
+    const re = new RegExp(escaped);
+    expect(re.test('# UKit (do not edit)')).toBe(true);
+    expect(re.test('# UKit do not edit')).toBe(false);
+  });
+});
+
+describe('pathExists', () => {
+  it('returns true for an existing file', async () => {
+    const filePath = path.join(tmpDir, 'exists.txt');
+    await fs.writeFile(filePath, '');
+    expect(await pathExists(filePath)).toBe(true);
+  });
+
+  it('returns true for an existing directory', async () => {
+    expect(await pathExists(tmpDir)).toBe(true);
+  });
+
+  it('returns false for a non-existent path', async () => {
+    expect(await pathExists(path.join(tmpDir, 'nope'))).toBe(false);
   });
 });
 

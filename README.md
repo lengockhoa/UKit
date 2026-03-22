@@ -1,6 +1,6 @@
 # UKit
 
-UKit is an AI workspace platform that installs a complete `.claude/` setup into any project — with automatic adapter configuration for **Google Antigravity**.
+UKit is an AI workspace platform that installs a complete `.claude/` setup into any project — with automatic adapter configuration for **Claude Code**, **Antigravity**, and **OpenAI Codex**.
 
 ## Goal
 Run one command in any software project root:
@@ -10,7 +10,7 @@ Run one command in any software project root:
 UKit then installs and configures a complete project AI workspace (skills, commands, agents, templates, and supporting config) optimized for implementation-focused engineering work. The same skills work across all supported AI coding tools — no duplication needed.
 
 ## Current Status
-UKit is in active design/build stage.
+UKit is in pre-release.
 
 - Platform mode: **Full**
 - Distribution target: **Global package**
@@ -48,8 +48,6 @@ UKit is in active design/build stage.
 
 **Metadata & Support**:
 - `ukit/.ukit/` - UKit metadata, version, manifests, backups
-- `ukit/mcp/` - Multi-model delegation server (optional)
-- `ukit/scripts/` - Setup and utility scripts
 - `docs/` - AI documentation (PROJECT.md, MEMORY.md, WORKLOG.md)
 
 ## Installer Behavior
@@ -83,14 +81,12 @@ Also record significant execution steps in:
 - `ukit` or `ukit install`: install/update UKit assets
 - `ukit diff`: preview install changes without writing files
 - `ukit doctor`: show stack, provider, and docs baseline health checks
-- `ukit restore [backupId]`: restore latest or specified UKit backup snapshot
 - `ukit uninstall`: remove UKit-managed assets
 
 ## Completed Verification Coverage
 - Empty project install flow
 - Existing `.claude` conflict install with backup creation
 - Reinstall idempotency checks (`diff` unchanged after install)
-- Restore flow (latest + explicit invalid backup id handling)
 - Uninstall correctness with empty-directory cleanup
 - Invalid manifest protections (path safety + dependency validation)
 - Multi-tool adapter creation (symlinks, configs, rules)
@@ -100,86 +96,9 @@ Also record significant execution steps in:
 ## Test Suite
 Run `yarn test` to execute the full test suite (Vitest).
 
-- **102 tests** across 8 test files
+- **167 tests** across 12 test files
 - Unit tests: manifest validation, path safety, dependency ordering, provider detection, template rendering, diff plan logic, directory link operations
-- Integration tests: full install pipeline, multi-tool adapters, backup/restore, uninstall with cleanup
-
-## Multi-Model Delegation (Optional)
-
-**NEW**: UKit now includes an optional MCP (Model Context Protocol) server for multi-model delegation.
-
-### What is MCP Delegation?
-
-Instead of using Claude for everything, delegate specific tasks to specialized models:
-- **GPT-5.2**: Code generation, reasoning, debugging, code review
-- **Codex-mini**: Simple CRUD code, boilerplate
-- **GLM-4.7**: Planning, documentation
-
-### Benefits
-
-- **~45% token savings** (Phase 4: Full Integration)
-- **Zero-conflict**: UKit works 100% without MCP
-- **Graceful fallback**: MCP errors → Claude implements automatically
-- **Production-safe**: Phased rollout with validation
-
-### Setup (Optional)
-
-```bash
-# Run automated setup
-./ukit/scripts/setup-mcp.sh
-
-# Edit .env with API keys
-nano ukit/.env
-
-# Add mcpServers to .claude/settings.local.json (manual step)
-```
-
-See `docs/INSTALL.md` for detailed setup instructions.
-
-### Usage
-
-MCP tools are used automatically when appropriate. Claude decides when to delegate based on:
-- Task complexity and scope
-- Whether code is isolated (single file)
-- Need for file I/O, testing, or Bash operations
-
-Examples:
-- `draft_sql()` - Generate PostgreSQL queries with auto-injected conventions
-- `gpt_code()` - Generate isolated code > 40 lines
-- `plan()` - Create implementation plans for complex tasks
-- `review_code()` - First-pass code review
-- `brainstorm()` - Explore approaches before implementation
-
-See `docs/UKIT_USAGE_GUIDE.md` for comprehensive examples.
-
-### Files Included
-
-**Server**:
-- `ukit/mcp/delegator/server.py` - FastMCP entry point
-- `ukit/mcp/delegator/config.yaml` - Model routing configuration
-- `ukit/mcp/delegator/core/` - Configuration, routing, validation
-- `ukit/mcp/delegator/tools/` - 11 MCP tools
-- `ukit/mcp/delegator/prompts/` - Editable prompt templates
-- `ukit/mcp/delegator/conventions/` - Auto-injected project conventions
-
-**Setup**:
-- `ukit/scripts/setup-mcp.sh` - Automated setup script
-- `.env.example` - Environment template
-- `ukit/mcp/delegator/tests/` - Validation tests
-
-**Documentation**:
-- `.claude/skills/mcp-delegation/SKILL.md` - Tool reference
-- `docs/UKIT_USAGE_GUIDE.md` - Real-world examples
-- `docs/INSTALL.md` - Installation and setup guide
-
-### Removing MCP
-
-```bash
-rm -rf ukit/mcp/ ukit/.env
-# Remove mcpServers from .claude/settings.local.json
-```
-
-UKit continues working normally without MCP.
+- Integration tests: full install pipeline, multi-tool adapters, uninstall with cleanup
 
 ## Tool Support
 
@@ -189,10 +108,10 @@ UKit generates adapter configuration so the same project works with supported AI
 |------|-------------|--------|--------|
 | Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
 | Antigravity | `AGENTS.md` | `.antigravity/skills/` (symlink) | `.antigravity/rules/`, `.antigravity/README.md` |
+| OpenAI Codex | `AGENTS.md` | `.claude/skills/` (via AGENTS.md) | — |
 
-All tools share the same SKILL.md format. Skills are authored once in `.claude/skills/` and symlinked into `.antigravity/skills/`.
+All tools share the same SKILL.md format. Skills are authored once in `.claude/skills/` and symlinked or referenced from other tool adapters.
 
 ## Next Milestones
-- Monitor MCP token savings in production
 - Add optional language-specialist agent packs (Node/Python/Go/frontend-design) as opt-in
 - Tune prompts based on acceptance rate data

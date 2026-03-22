@@ -31,13 +31,13 @@ async function cleanupEmptyParents(targetPath, projectRoot) {
 }
 
 export async function uninstallUkit({ projectRoot }) {
+  // NOTE: docs/PROJECT.md, MEMORY.md, WORKLOG.md are intentionally excluded.
+  // These files are user-created content (mergeStrategy: skip) — deleting them
+  // would cause data loss. Users must remove them manually if desired.
   const managedPaths = [
     path.join(projectRoot, 'CLAUDE.md'),
     path.join(projectRoot, 'AGENTS.md'),
     path.join(projectRoot, 'AGENT.md'),
-    path.join(projectRoot, 'docs', 'PROJECT.md'),
-    path.join(projectRoot, 'docs', 'MEMORY.md'),
-    path.join(projectRoot, 'docs', 'WORKLOG.md'),
     path.join(projectRoot, 'docs', 'INSTALL.md'),
     path.join(projectRoot, 'docs', 'UKIT_USAGE_GUIDE.md'),
     path.join(projectRoot, 'docs', 'MCP_IMPLEMENTATION_SUMMARY.md'),
@@ -102,10 +102,22 @@ export async function uninstallUkit({ projectRoot }) {
     path.join(projectRoot, '.claude', 'hooks', 'protect-files.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'block-dangerous.sh'),
     path.join(projectRoot, '.claude', 'hooks', 'session-start.md'),
+    path.join(projectRoot, '.claude', 'hooks', 'reinject-context.sh'),
+    // MCP delegation (cleanup for any previously-installed MCP)
+    path.join(projectRoot, '.claude', 'ukit', 'mcp'),
+    path.join(projectRoot, '.claude', 'ukit', 'scripts', 'setup-mcp.sh'),
+    path.join(projectRoot, '.claude', 'ukit', '.env.example'),
     // Multi-tool adapters (Antigravity)
     path.join(projectRoot, '.antigravity', 'skills'),
+    path.join(projectRoot, '.antigravity', 'commands'),
+    path.join(projectRoot, '.antigravity', 'ukit'),
     path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
     path.join(projectRoot, '.antigravity', 'README.md'),
+    // Multi-tool adapters (Codex)
+    path.join(projectRoot, '.codex', 'skills'),
+    path.join(projectRoot, '.codex', 'commands'),
+    path.join(projectRoot, '.codex', 'ukit'),
+    path.join(projectRoot, '.codex', 'README.md'),
   ];
 
   // Remove all managed paths in parallel

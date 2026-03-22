@@ -19,13 +19,7 @@ Postgres-focused engineering — schema design, query optimization, and safe mig
 
 ### 2. Design / Draft
 
-- If MCP available AND task is a query:
-  - Use `draft_sql(requirement, schema_info, complexity)` — conventions auto-injected
-  - **Always review validation warnings from output**
-  - Fix any banned-type warnings before proceeding
-- If MCP available AND task is analysis/debugging:
-  - Use `gpt_reason(question, context, mode="debug")` for query performance analysis
-- Otherwise: write SQL directly following project conventions
+- Write SQL directly following project conventions
 
 ### 3. Implement
 
@@ -65,8 +59,6 @@ FILES_CHANGED:
   - [file path]: [what changed]
 SQL_TYPE: [query | function | schema | migration]
 VERIFIED: [EXPLAIN ANALYZE output / test result]
-VALIDATION_WARNINGS: [from draft_sql validation, or "none"]
-MCP_USED: [tool(args)] or "none"
 ISSUES: [any risks or edge cases]
 NEXT: [any follow-up needed]
 ```

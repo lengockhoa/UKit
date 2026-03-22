@@ -24,13 +24,13 @@ description: "Implement tính năng hoặc task — code changes an toàn, produ
 
 3. **Verify docs vs source** — If source contradicts docs, update docs to match source before continuing. Fill in any empty sections you now understand from scanning.
 
-4. **Implement** — Smallest correct change set. Reuse existing patterns found in Tier 2. If MCP available AND isolated code > 40 lines: `gpt_code()` or `codex_code()`.
+4. **Implement** — Smallest correct change set. Reuse existing patterns found in Tier 2.
 
 5. **Verify** — Run tests, check for regressions.
 
 6. **Document** — AI must update docs proactively, do not wait to be asked:
+   - **MEMORY.md** ⭐ — always ask: "What did I learn about this system?" Write any new decision, constraint, pattern, or risk. This is the most critical file.
    - **WORKLOG**: what was built, files changed, verification result, outcome
-   - **MEMORY.md**: new architecture decision, constraint, or pattern introduced
    - **PROJECT.md**: new module added, business rule clarified, dangerous area identified
    - **CODE_MAP.md**: new module, integration, or structural change → update the map
 

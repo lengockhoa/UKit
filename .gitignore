@@ -45,13 +45,6 @@ Thumbs.db
 # UKit generated files
 .claude/ukit/.ukit/
 
-# MCP Multi-Model Delegation (optional)
-.claude/ukit/mcp/.venv/
-.claude/ukit/mcp/.python/
-.claude/ukit/mcp/delegator/data/
-*.pyc
-__pycache__/
-
 # Database
 *.sqlite
 *.db

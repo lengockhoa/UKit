@@ -5,13 +5,12 @@ description: "Review code để tìm bug, regression, và vấn đề chất lư
 ## Method
 
 1. **Identify scope** — What files/functions to review? Read them.
-2. **Automated pre-check** — If MCP available, use `review_code(code, language, focus_areas)` for first-pass on each changed function/block (not full files — send only the changed parts, < 500 lines).
-3. **Deep review** — Focus on MCP-flagged CRITICAL items + manual checks:
+2. **Review**:
    - **Correctness**: Logic matches requirement?
    - **Safety**: SQL injection, XSS, auth bypass, data exposure?
    - **Regressions**: Breaks existing behavior?
    - **Edge cases**: Null handling, empty arrays, boundary values?
-4. **Verdict** — PASS or specific CHANGES_REQUESTED with file:line references.
+3. **Verdict** — PASS or specific CHANGES_REQUESTED with file:line references.
 
 ## Output
 

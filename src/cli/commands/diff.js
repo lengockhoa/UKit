@@ -1,22 +1,30 @@
+import path from 'node:path';
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
+import { parseToolsArg, resolveOptionalToolKeys, toSelectedAdapterItemIds, formatSelectedTools } from '../adapters.js';
 
-export async function runDiff({ packageRoot, projectRoot, packageVersion }) {
+export async function runDiff({ packageRoot, projectRoot, packageVersion, argv = [] }) {
+  const toolsArg = parseToolsArg(argv);
+  const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
+  const selectedAdapterItemIds = toSelectedAdapterItemIds(selectedOptionalTools);
+
   const pathConfig = buildPathConfig({ packageRoot, projectRoot });
 
   const result = await runInstallPipeline({
     packageVersion,
     pathConfig,
     dryRun: true,
-    selectedAdapterItemIds: null,
+    selectedAdapterItemIds,
   });
 
   console.log('[UKit] Diff preview:');
   console.log(`[UKit] Manifest: ${result.manifest.name}`);
+  console.log(`[UKit] Tools selected: ${formatSelectedTools(selectedOptionalTools)}`);
   console.log(`[UKit] Detected packs: ${result.stackContext.detectedPacks.join(', ')}`);
 
   for (const row of result.rows) {
-    console.log(`- [${row.action}] ${row.id} -> ${row.targetPath}`);
+    const relPath = path.relative(projectRoot, row.targetPath);
+    console.log(`- [${row.action}] ${row.id} -> ${relPath}`);
   }
 
   console.log(

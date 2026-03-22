@@ -1,6 +1,7 @@
-import { writeFileAtomic, createDirectoryLink, removeLinkOrDir } from './fileOps.js';
+import path from 'node:path';
+import { writeFileAtomic, copyFileSafe, createDirectoryLink, removeLinkOrDir } from './fileOps.js';
 
-export async function applyDiffResults(diffResults) {
+export async function applyDiffResults(diffResults, { backupRoot, projectRoot } = {}) {
   const writes = [];
 
   for (const entry of diffResults) {
@@ -20,6 +21,19 @@ export async function applyDiffResults(diffResults) {
         action: entry.action,
       });
       continue;
+    }
+
+    // Back up the existing file before overwriting
+    if (
+      entry.action === 'update' &&
+      entry.mergeStrategy === 'overwrite_with_backup' &&
+      backupRoot &&
+      projectRoot
+    ) {
+      const relPath = path.relative(projectRoot, entry.targetPath);
+      const timestamp = Date.now();
+      const backupPath = path.join(backupRoot, `${relPath}.${timestamp}.bak`);
+      await copyFileSafe(entry.targetPath, backupPath);
     }
 
     const nextContent =

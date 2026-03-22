@@ -13,9 +13,20 @@ Project: @ukit/cli | Stack: core
 - Review gate for non-trivial edits (>3 files or >50 lines).
 - Reuse existing code. No drive-by refactors.
 
+## Docs-Centric Principle
+
+**Docs are the center.** Read docs first, write docs last.
+Token cost is acceptable: accurate docs prevent wasted debugging cycles and wrong root cause guesses.
+**Source is always truth.** If source contradicts docs → update docs immediately before continuing.
+
+Docs reading is **graduated by task size**:
+- Trivial (< 30s): skip docs entirely.
+- Simple (1 file, clear scope): `MEMORY.md` only — quick constraints check.
+- Non-trivial (multi-file, unclear scope, bugs): full Tier 1 sequence below.
+
 ## 3-Tier Reading Strategy
 
-Read in order. Never skip to Tier 3 without Tier 1+2. Never trust Tier 1 blindly — source is truth.
+Read in order. Never skip to Tier 3 without Tier 1+2.
 
 **Tier 1 — Docs** (always first, cheapest context):
 - `docs/MEMORY.md` → decisions, constraints, known bugs, open risks
@@ -36,8 +47,8 @@ Read in order. Never skip to Tier 3 without Tier 1+2. Never trust Tier 1 blindly
 
 After any non-trivial task, AI must update docs proactively — **do not wait to be asked**:
 
+- **MEMORY.md** ⭐ — **most critical**. Always ask after any task: "What did I learn about this system?" Write it if durable: new decision, constraint, bug pattern, open risk, or handoff note.
 - **WORKLOG** — always: date, what was done, files changed, verification, outcome
-- **MEMORY.md** — when: new architecture decision, new constraint, bug root cause found, open risk resolved
 - **PROJECT.md** — when: new module added, business rule clarified, dangerous area identified
 - **CODE_MAP.md** — when: module structure changes, new integration added, new dangerous area found
 

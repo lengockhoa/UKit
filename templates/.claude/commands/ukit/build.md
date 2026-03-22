@@ -24,7 +24,7 @@ description: "Implement tính năng hoặc task — code changes an toàn, produ
 
 3. **Verify docs vs source** — If source contradicts docs, update docs to match source before continuing. Fill in any empty sections you now understand from scanning.
 
-4. **Implement** — Smallest correct change set. Reuse existing patterns found in Tier 2. If MCP available AND isolated code > 40 lines: `gpt_code()` or `codex_code()`.
+4. **Implement** — Smallest correct change set. Reuse existing patterns found in Tier 2.
 
 5. **Verify** — Run tests, check for regressions.
 

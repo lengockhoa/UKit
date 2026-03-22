@@ -8,5 +8,6 @@ export function buildPathConfig({ packageRoot, projectRoot }) {
     templatesRoot: path.join(packageRoot, 'templates'),
     ukitRoot: path.join(projectRoot, '.claude', 'ukit', '.ukit'),
     installMetaPath: path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'),
+    backupRoot: path.join(projectRoot, '.claude', 'ukit', '.ukit', 'backups'),
   };
 }

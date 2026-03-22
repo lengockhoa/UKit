@@ -15,15 +15,7 @@ Quality gate for implementation changes.
 - Read the list of changed files from implementer's report
 - Read each changed file
 
-### 2. Automated Check (if MCP available)
-
-- Use `review_code(code, language, focus_areas="all")` for first-pass
-  - Send only the changed functions/blocks (not full files)
-- Note any CRITICAL or WARNING findings
-
-### 3. Deep Review (manual)
-
-Focus only on MCP-flagged CRITICAL items + these checks:
+### 2. Review
 
 - **Correctness**: Does the logic match the requirement?
 - **Safety**: SQL injection, XSS, auth bypass, data exposure?
@@ -31,7 +23,7 @@ Focus only on MCP-flagged CRITICAL items + these checks:
 - **Edge cases**: Null handling, empty arrays, boundary values?
 - Skip style-only noise — focus on issues that matter
 
-### 4. Verdict
+### 3. Verdict
 
 ```
 STATUS: DONE

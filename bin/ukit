@@ -25,6 +25,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`[UKit] ${error.message}`);
+  console.error(`[UKit] ${error?.message ?? String(error)}`);
   process.exitCode = 1;
 });

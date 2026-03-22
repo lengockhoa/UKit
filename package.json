@@ -4,6 +4,21 @@
   "description": "UKit CLI for installing and managing .claude platform assets",
   "license": "MIT",
   "type": "module",
+  "keywords": [
+    "ukit",
+    "claude",
+    "claude-code",
+    "ai",
+    "ai-workspace",
+    "cli",
+    "developer-tools"
+  ],
+  "files": [
+    "bin/",
+    "src/",
+    "templates/",
+    "manifests/"
+  ],
   "bin": {
     "ukit": "./bin/ukit"
   },

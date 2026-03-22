@@ -1,152 +1,17 @@
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { pathExists, removeLinkOrDir } from '../../core/fileOps.js';
-import { spawn } from 'node:child_process';
-import { chmod } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import {
+  ADAPTER_BY_KEY,
+  DEFAULT_OPTIONAL_TOOL_KEYS,
+  parseToolsArg,
+  resolveOptionalToolKeys,
+  toSelectedAdapterItemIds,
+  formatSelectedTools,
+} from '../adapters.js';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import path from 'node:path';
-
-const OPTIONAL_ADAPTERS = [
-  {
-    key: 'antigravity',
-    label: 'Antigravity',
-    itemIds: [
-      'multi-antigravity-skills-link',
-      'multi-antigravity-commands-link',
-      'multi-antigravity-ukit-link',
-      'multi-antigravity-rules',
-      'multi-antigravity-readme',
-    ],
-    managedPaths: [
-      '.antigravity/skills',
-      '.antigravity/commands',
-      '.antigravity/ukit',
-      '.antigravity/rules/rules.md',
-      '.antigravity/README.md',
-    ],
-  },
-  {
-    key: 'codex',
-    label: 'OpenAI Codex',
-    itemIds: [
-      'multi-codex-skills-link',
-      'multi-codex-commands-link',
-      'multi-codex-ukit-link',
-      'multi-codex-readme',
-    ],
-    managedPaths: [
-      '.codex/skills',
-      '.codex/commands',
-      '.codex/ukit',
-      '.codex/README.md',
-    ],
-  },
-];
-
-const ADAPTER_BY_KEY = new Map(OPTIONAL_ADAPTERS.map((adapter) => [adapter.key, adapter]));
-const DEFAULT_OPTIONAL_TOOL_KEYS = OPTIONAL_ADAPTERS.map((adapter) => adapter.key);
-
-const TOOL_ALIASES = new Map([
-  ['claude', 'claude'],
-  ['claude-code', 'claude'],
-  ['antigravity', 'antigravity'],
-  ['codex', 'codex'],
-  ['openai-codex', 'codex'],
-]);
-
-const TOOLS_FLAG_HELP = 'all|none|claude,antigravity,codex';
-
-function parseInstallArgs(argv = []) {
-  let toolsArg = null;
-
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-
-    if (arg === '--tools') {
-      const value = argv[index + 1];
-      if (!value || value.startsWith('--')) {
-        throw new Error(`Missing value for --tools. Use --tools=${TOOLS_FLAG_HELP}`);
-      }
-      toolsArg = value;
-      index += 1;
-      continue;
-    }
-
-    if (arg.startsWith('--tools=')) {
-      toolsArg = arg.slice('--tools='.length);
-      continue;
-    }
-
-    throw new Error(`Unknown install option: ${arg}. Supported: --tools=${TOOLS_FLAG_HELP}`);
-  }
-
-  return { toolsArg };
-}
-
-function normalizeToolToken(rawToken) {
-  const token = rawToken.trim().toLowerCase();
-  return TOOL_ALIASES.get(token) ?? null;
-}
-
-function resolveOptionalToolsFromToolsArg(toolsArg) {
-  const normalized = toolsArg.trim().toLowerCase();
-
-  if (normalized === 'all') {
-    return [...DEFAULT_OPTIONAL_TOOL_KEYS];
-  }
-
-  if (normalized === 'none') {
-    return [];
-  }
-
-  const selectedOptional = new Set();
-  for (const rawToken of toolsArg.split(',')) {
-    const token = rawToken.trim();
-    if (!token) {
-      continue;
-    }
-
-    const normalizedTool = normalizeToolToken(token);
-    if (!normalizedTool) {
-      throw new Error(`Unknown tool '${token}'. Allowed: ${TOOLS_FLAG_HELP}`);
-    }
-
-    if (normalizedTool !== 'claude') {
-      selectedOptional.add(normalizedTool);
-    }
-  }
-
-  return OPTIONAL_ADAPTERS
-    .map((adapter) => adapter.key)
-    .filter((adapterKey) => selectedOptional.has(adapterKey));
-}
-
-function toSelectedAdapterItemIds(optionalToolKeys) {
-  const itemIds = [];
-
-  for (const key of optionalToolKeys) {
-    const adapter = ADAPTER_BY_KEY.get(key);
-    if (!adapter) {
-      throw new Error(`Unsupported adapter key: ${key}`);
-    }
-    itemIds.push(...adapter.itemIds);
-  }
-
-  return itemIds;
-}
-
-function formatSelectedTools(optionalToolKeys) {
-  const optionalLabels = optionalToolKeys
-    .map((key) => ADAPTER_BY_KEY.get(key))
-    .filter(Boolean)
-    .map((adapter) => adapter.label);
-
-  return optionalLabels.length > 0
-    ? `Claude Code, ${optionalLabels.join(', ')}`
-    : 'Claude Code';
-}
 
 function getDeselectedAdapterKeys(optionalToolKeys) {
   const selected = new Set(optionalToolKeys);
@@ -243,8 +108,8 @@ async function pruneDeselectedAdapters({ projectRoot, optionalToolKeys }) {
 }
 
 export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [] }) {
-  const { toolsArg } = parseInstallArgs(argv);
-  const selectedOptionalTools = resolveOptionalToolsFromToolsArg(toolsArg ?? 'all');
+  const toolsArg = parseToolsArg(argv);
+  const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
 
   await pruneDeselectedAdapters({
     projectRoot,
@@ -261,54 +126,48 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     selectedAdapterItemIds,
   });
 
+  const { create, update, unchanged, skip } = result.summary;
+
   console.log('[UKit] Install completed.');
   console.log(`[UKit] Project: ${result.projectContext.project.name}`);
   console.log(`[UKit] Manifest: ${result.manifest.name} (v${result.manifest.version})`);
   console.log(`[UKit] Detected packs: ${result.stackContext.detectedPacks.join(', ')}`);
   console.log(`[UKit] Tools selected: ${formatSelectedTools(selectedOptionalTools)}`);
-  console.log(
-    `[UKit] Summary: create=${result.summary.create}, update=${result.summary.update}, unchanged=${result.summary.unchanged}, skip=${result.summary.skip}`,
-  );
+
+  if (create === 0 && update === 0) {
+    console.log(`[UKit] Already up to date. (unchanged=${unchanged}, skip=${skip})`);
+  } else {
+    console.log(
+      `[UKit] Summary: create=${create}, update=${update}, unchanged=${unchanged}, skip=${skip} (user files, not overwritten)`,
+    );
+  }
+
   const providerNames = Object.keys(result.providerContext.providers);
   const providerStatus = providerNames
     .map((name) => `${name}=${result.providerContext.providers[name].supported}`)
     .join(', ');
-  console.log(
-    `[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`,
-  );
+  console.log(`[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`);
 
-  console.log('[UKit] Docs baseline required: docs/PROJECT.md, docs/MEMORY.md, docs/WORKLOG.md');
-
-  // Run MCP setup script if it exists in the project (optional — failure is non-fatal)
-  const mcpSetupScript = path.join(projectRoot, '.claude', 'ukit', 'scripts', 'setup-mcp.sh');
-  if (existsSync(mcpSetupScript)) {
-    await chmod(mcpSetupScript, 0o755);
-    console.log('[UKit] Running MCP setup...');
-    try {
-      await runMcpSetup(mcpSetupScript, projectRoot);
-    } catch (error) {
-      console.log(`[UKit] MCP setup skipped: ${error.message}`);
+  const docsPaths = [
+    path.join(projectRoot, 'docs', 'PROJECT.md'),
+    path.join(projectRoot, 'docs', 'MEMORY.md'),
+    path.join(projectRoot, 'docs', 'WORKLOG.md'),
+  ];
+  const docsLabels = ['docs/PROJECT.md', 'docs/MEMORY.md', 'docs/WORKLOG.md'];
+  const missingDocs = [];
+  for (let i = 0; i < docsPaths.length; i++) {
+    if (!(await pathExists(docsPaths[i]))) {
+      missingDocs.push(docsLabels[i]);
     }
   }
-}
 
-async function runMcpSetup(scriptPath, projectRoot) {
-  return new Promise((resolve, reject) => {
-    const proc = spawn('bash', [scriptPath], {
-      cwd: projectRoot,
-      stdio: 'inherit',
-    });
+  if (missingDocs.length > 0) {
+    console.log(`[UKit] Missing docs — fill these in before first use: ${missingDocs.join(', ')}`);
+  } else {
+    console.log('[UKit] Docs baseline: all present.');
+  }
 
-    proc.on('close', (code) => {
-      if (code === 0) {
-        resolve();
-      } else {
-        reject(new Error(`MCP setup failed with exit code ${code}`));
-      }
-    });
-
-    proc.on('error', (error) => {
-      reject(new Error(`MCP setup failed: ${error.message}`));
-    });
-  });
+  if (create > 0 || update > 0) {
+    console.log('[UKit] Next: run `ukit doctor` to verify, then open Claude Code and type /ukit');
+  }
 }

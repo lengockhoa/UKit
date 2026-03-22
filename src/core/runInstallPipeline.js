@@ -44,7 +44,10 @@ export async function runInstallPipeline({
   let writes = [];
 
   if (!dryRun) {
-    writes = await applyDiffResults(diffResults);
+    writes = await applyDiffResults(diffResults, {
+      backupRoot: pathConfig.backupRoot,
+      projectRoot: pathConfig.projectRoot,
+    });
 
     await cleanupLegacyPaths(pathConfig.projectRoot);
     await ensureGitignore(pathConfig.projectRoot);

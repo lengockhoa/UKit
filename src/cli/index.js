@@ -20,7 +20,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'diff') {
-    await runDiff({ packageRoot, projectRoot, packageVersion });
+    await runDiff({ packageRoot, projectRoot, packageVersion, argv: argv.slice(1) });
     return;
   }
 
@@ -41,13 +41,20 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
 
   if (command === 'help' || command === '--help' || command === '-h') {
     console.log('UKit CLI');
-    console.log('Usage: ukit [command] [args]');
+    console.log('Usage: ukit [command] [options]');
+    console.log('');
     console.log('Commands:');
-    console.log('  install (default)  Install/update UKit assets');
-    console.log('  diff               Preview install actions without writing');
-    console.log('  doctor             Validate manifest, stack, and UKit state');
-    console.log('  uninstall          Remove UKit-managed assets');
+    console.log('  install (default)  Install/update UKit assets into the current project');
+    console.log('  diff               Preview install actions without writing any files');
+    console.log('  doctor             Validate manifest, stack, docs, and UKit state');
+    console.log('  uninstall          Remove all UKit-managed assets');
     console.log('  version            Show UKit version');
+    console.log('');
+    console.log('Options (install / diff):');
+    console.log('  --tools=<list>     Comma-separated adapters to enable (default: all)');
+    console.log('                     Values: claude, antigravity, codex');
+    console.log('                     Example: ukit install --tools=claude,codex');
+    console.log('                     Use --tools=none to disable all optional adapters');
     return;
   }
 

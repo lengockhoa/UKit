@@ -13,7 +13,7 @@ fi
 DANGEROUS_PATTERNS=(
   "rm -rf /"
   "rm -rf ~"
-  "rm -rf \."
+  "rm -rf \\.?\\.([[:space:]]|$)"
   "git push --force"
   "git push -f "
   "git reset --hard"

@@ -21,18 +21,31 @@ export async function runDoctor({ packageRoot, projectRoot }) {
     allProvidersConfigured: providers.allSupported,
   };
 
-  console.log('[UKit] Doctor report');
-  console.log(`[UKit] Manifest: ${manifest.name} (v${manifest.version})`);
-  console.log(`[UKit] Stack flags: ${JSON.stringify(stack.flags)}`);
+  const ok = (v) => (v ? '✓' : '✗');
+
   const providerNames = Object.keys(providers.providers);
   const providerStatus = providerNames
-    .map((name) => `${name}=${providers.providers[name].supported}`)
+    .map((name) => `${name}=${ok(providers.providers[name].supported)}`)
     .join(', ');
-  console.log(
-    `[UKit] Providers: ${providerStatus}, all=${providers.allSupported}`,
-  );
-  console.log(
-    `[UKit] Docs: project=${checks.docsProjectExists}, memory=${checks.docsMemoryExists}, worklog=${checks.docsWorklogExists}`,
-  );
-  console.log(`[UKit] Checks: ${JSON.stringify(checks)}`);
+
+  console.log('[UKit] Doctor report');
+  console.log(`[UKit] Manifest: ${manifest.name} (v${manifest.version})`);
+  console.log(`[UKit] Stack: frontend=${ok(stack.flags.frontend)}, backendApi=${ok(stack.flags.backendApi)}, postgres=${ok(stack.flags.postgres)}, typescript=${ok(stack.flags.typescript)}`);
+  console.log(`[UKit] Providers: ${providerStatus}, all=${ok(providers.allSupported)}`);
+  console.log('[UKit] Checks:');
+  console.log(`[UKit]   ${ok(checks.manifestLoaded)}  Manifest loaded`);
+  console.log(`[UKit]   ${ok(checks.templatesDirExists)}  Templates directory`);
+  console.log(`[UKit]   ${ok(checks.ukitStateDirExists)}  UKit state directory`);
+  console.log(`[UKit]   ${ok(checks.docsProjectExists)}  docs/PROJECT.md`);
+  console.log(`[UKit]   ${ok(checks.docsMemoryExists)}  docs/MEMORY.md`);
+  console.log(`[UKit]   ${ok(checks.docsWorklogExists)}  docs/WORKLOG.md`);
+  console.log(`[UKit]   ${ok(checks.allProvidersConfigured)}  All providers configured`);
+
+  const allPassed = Object.values(checks).every(Boolean);
+  if (!allPassed) {
+    console.log('[UKit] Some checks failed. Run `ukit install` to fix missing files.');
+    process.exitCode = 1;
+  } else {
+    console.log('[UKit] All checks passed.');
+  }
 }

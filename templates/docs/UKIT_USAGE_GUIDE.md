@@ -17,16 +17,6 @@ Complete guide with real-world examples for common development tasks.
 
 ## Quick Start
 
-### First Time Setup
-
-```bash
-# If MCP is available (optional - UKit works without it)
-./.claude/ukit/scripts/setup-mcp.sh
-
-# Edit .claude/ukit/.env with your API keys (if using MCP)
-# Add mcpServers to .claude/settings.local.json (manual step)
-```
-
 ### Basic Workflow
 
 ```
@@ -65,7 +55,7 @@ Tech stack: Express.js backend, PostgreSQL
 **What happens**:
 1. `/ukit` routes to `feature-implementer`
 2. Agent reads `docs/MEMORY.md` and `docs/PROJECT.md`
-3. Creates plan (if MCP: uses `plan()`)
+3. Creates implementation plan
 4. Implements each component
 5. Tests and verifies
 
@@ -115,7 +105,7 @@ Endpoint: GET /api/products/search
 
 **Claude**:
 1. Reads existing product model
-2. If MCP available: `draft_sql()` for search query
+2. Creates SQL search query
 3. Creates endpoint with validation
 4. Adds caching layer
 5. Writes tests
@@ -213,11 +203,9 @@ Tables:
 
 **What happens**:
 1. `/ukit` routes to `postgres-specialist`
-2. If MCP: `draft_sql()` with auto-injected conventions
-3. Server validates: checks for INTEGER, DATE types → warns
-4. Agent reviews SQL
-5. Tests with EXPLAIN ANALYZE
-6. Applies to database
+2. Generates SQL following project conventions
+3. Tests with EXPLAIN ANALYZE
+4. Applies to database
 
 **Result**:
 ```sql
@@ -319,30 +307,14 @@ Read existing patterns first:
 @.claude/skills/frontend-vue/reference/masterdata-example/
 ```
 
-**Claude** (with MCP):
-1. **Planning**: `plan()` → creates 5 tasks
-2. **Task 1 - Database**:
-   - `draft_sql()` for table creation
-   - `draft_sql()` for view + function
-   - Validates output
-   - Applies migration
-3. **Task 2 - Backend API**:
-   - `batch_code()` for 5 endpoints at once (1 API call!)
-   - Adds validation middleware
-   - Tests endpoints
-4. **Task 3 - Frontend List**:
-   - `gpt_code()` for list component (follows existing pattern)
-   - Uses ControlDropdownlist, GridAG components
-   - Implements pagination
-5. **Task 4 - Frontend Form**:
-   - `gpt_code()` for form component
-   - Uses ControlInput, ControlDropdownlist
-   - Validation rules
-6. **Task 5 - Integration**:
-   - Adds routes
-   - Updates menu
-   - Runs tests
-7. **Review**: `review_code()` on critical parts
+**Claude**:
+1. Reads existing patterns and project docs
+2. Creates implementation plan (5 tasks)
+3. Task 1 - Database: table + view + function migrations
+4. Task 2 - Backend API: 5 endpoints with validation
+5. Task 3 - Frontend List: list component with AG Grid
+6. Task 4 - Frontend Form: form component with validation
+7. Task 5 - Integration: routes, menu, tests
 
 **Result Structure**:
 ```
@@ -462,9 +434,8 @@ Review the authentication module for security issues:
 
 **What happens**:
 1. Routes to `quality-reviewer`
-2. If MCP: `review_code()` first-pass on each file
-3. Claude deep-review on CRITICAL findings only
-4. Provides verdict with specific fixes
+2. Reads and reviews each file for security, performance, and correctness
+3. Provides verdict with specific fixes
 
 **Output**:
 ```
@@ -506,19 +477,17 @@ Steps to reproduce:
 **What happens**:
 1. Routes to `bug-debugger`
 2. Reproduces issue (if possible)
-3. Traces execution
-4. If MCP: `gpt_reason(mode="debug")` for analysis
-5. Identifies: N+1 query problem
-6. Fixes with batch loading
-7. Verifies performance improved
+3. Traces execution to find root cause
+4. Identifies: N+1 query problem
+5. Fixes with batch loading
+6. Verifies performance improved
 
-**Analysis** (from MCP):
+**Analysis**:
 ```
-## Analysis
+## Root Cause
 Dashboard makes 1 API call to get user data, then 50+ individual
 API calls to get each item's details (N+1 problem).
 
-## Root Cause
 Line 45: Fetching item details in loop
 ```js
 for (const item of items) {
@@ -527,12 +496,11 @@ for (const item of items) {
 }
 ```
 
-## Recommendation
+## Fix
 1. Create batch endpoint: GET /items/batch?ids=1,2,3...
 2. Single query with JOIN in database
 3. Cache result for 5 minutes
 
-## Fix
 [Provides optimized code]
 ```
 
@@ -558,8 +526,8 @@ Include request/response examples, error codes.
 
 **What happens**:
 1. Routes to `documenter`
-2. If MCP: `write_doc(doc_type="api_doc")`
-3. Reviews output
+2. Reads existing code for accurate documentation
+3. Generates formatted docs
 4. Saves to docs/API.md
 
 **Output**:
@@ -632,20 +600,6 @@ Register a new user account.
 Follow the pattern from this example for the new form.
 ```
 
-### Working with MCP Effectively
-
-**DO**:
-- ✅ Let Claude decide when to use MCP (based on SKILL.md rules)
-- ✅ Review MCP output before applying
-- ✅ Test generated code > 50 lines
-- ✅ Check SQL validation warnings
-
-**DON'T**:
-- ❌ Manually call MCP tools (let Claude orchestrate)
-- ❌ Send full files to MCP (send interfaces only)
-- ❌ Expect MCP for multi-file changes
-- ❌ Send images to plan() or write_doc()
-
 ### Optimal Task Size
 
 **Trivial** (Direct):
@@ -699,42 +653,33 @@ Before creating new directories, check:
 
 ## Common Scenarios Quick Reference
 
-| Task | Complexity | Command | MCP Tools Used |
-|------|------------|---------|----------------|
-| Fix typo | Trivial | Direct edit | None |
-| Add utility function | Simple | `/ukit` | None or `batch_code()` |
-| Create CRUD endpoint | Simple | `/ukit` | `batch_code()` |
-| Complex SQL query | Simple | `/ukit` | `draft_sql()` |
-| New feature (1-2 files) | Standard | `/ukit` | `gpt_code()`, `draft_sql()` |
-| New master page (full-stack) | Standard | `/ukit` | `plan()`, `batch_code()`, `gpt_code()` |
-| Debug performance issue | Standard | `/ukit:fix` | `gpt_reason()` |
-| Review code before merge | Standard | `/ukit:review` | `review_code()` |
-| Multi-module feature | Complex | `/ukit` | `plan()`, `validate_plan()`, multiple tools |
+| Task | Complexity | Command |
+|------|------------|---------|
+| Fix typo | Trivial | Direct edit |
+| Add utility function | Simple | `/ukit` |
+| Create CRUD endpoint | Simple | `/ukit` |
+| Complex SQL query | Simple | `/ukit` |
+| New feature (1-2 files) | Standard | `/ukit` |
+| New master page (full-stack) | Standard | `/ukit` |
+| Debug performance issue | Standard | `/ukit:fix` |
+| Review code before merge | Standard | `/ukit:review` |
+| Multi-module feature | Complex | `/ukit` |
 
 ---
 
 ## Troubleshooting
 
-**Claude not using MCP**:
-- Task might be too small (< threshold)
-- Task requires multi-file changes
-- Task needs Bash/testing
-- This is normal - Claude decides when MCP helps
-
-**MCP validation warnings**:
-- Review carefully before applying
-- Common: SQL type mismatches
-- Usually safe to fix and retry
-
 **Code style mismatch**:
-- Provide example_code parameter
-- Use Phase 3 (new files only) initially
-- Report persistent issues for prompt tuning
+- Use @ to reference existing similar files as examples
+- Ask Claude to "follow the pattern from @path/to/example"
 
-**Slow response**:
-- Normal for complex tasks with planning
-- MCP actually speeds up overall (fewer retries)
-- Check `mcp_health()` if consistently slow
+**Slow or incorrect response**:
+- Break complex requests into smaller, focused tasks
+- Provide more specific context with @ file references
+
+**Tests failing after change**:
+- Use `/ukit:fix` with the failing test output
+- Include the relevant source file references
 
 ---
 
@@ -747,6 +692,5 @@ Before creating new directories, check:
 5. **Optimize**: Monitor what works, tune prompts if needed
 
 For more details, see:
-- `.claude/skills/mcp-delegation/SKILL.md` - MCP tool reference
 - `docs/PROJECT.md` - Project context
 - `docs/MEMORY.md` - Current state and decisions

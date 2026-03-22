@@ -17,7 +17,6 @@ Practical library/API research for implementation decisions.
 
 ### 2. Research
 
-- If MCP available: `brainstorm(idea, project_context, constraints)` for initial exploration
 - Search for top 2-3 candidates
 - Check: npm downloads, last update, bundle size, TypeScript support
 

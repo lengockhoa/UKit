@@ -17,10 +17,7 @@ Technical documentation specialist.
 
 ### 2. Draft
 
-- If MCP available AND doc is standalone (not inline comments):
-  - Use `write_doc(doc_type, content_brief, language)` — summarize code to ~200 tokens first
-  - Review MCP output for accuracy
-- Otherwise: write directly
+- Write directly
 
 ### 3. Write
 
@@ -35,7 +32,6 @@ STATUS: DONE | BLOCKED | PARTIAL
 SUMMARY: [what was documented]
 FILES_CHANGED:
   - [file path]: [what was added/changed]
-MCP_USED: [tool(args)] or "none"
 ISSUES: [any gaps in documentation, or "none"]
 NEXT: [follow-up needed, or "nothing — docs complete"]
 ```

@@ -1,373 +1,153 @@
 # Installation Guide
 
-Complete guide for installing, updating, and removing UKit-based projects.
+Complete guide for installing, updating, and removing UKit from your project.
 
 ## Table of Contents
 
 1. [Initial Installation](#initial-installation)
-2. [Setting Up MCP (Optional)](#setting-up-mcp-optional)
-3. [Updating the Project](#updating-the-project)
-4. [Removing/Uninstalling](#removinguninstalling)
-5. [Troubleshooting](#troubleshooting)
+2. [Updating](#updating)
+3. [Removing UKit](#removing-ukit)
+4. [Troubleshooting](#troubleshooting)
 
 ---
 
 ## Initial Installation
 
-> Scope note: This guide covers **UKit CLI workspace setup** (`.claude/`, `.antigravity/`, `ukit/`, `docs/`).
-> Application runtime setup (`.env`, database, server) depends on your target project and is optional here.
+> This guide covers **UKit CLI workspace setup** — installing `.claude/`, `.antigravity/`, and `docs/` into your project. It does not cover your application runtime (database, server, `.env`).
 
 ### Prerequisites
 
-**Required**:
-- **Node.js** 18+ and **yarn**
+- **Node.js** 20+
 - **Git**
-- **Code editor** (VS Code recommended for Claude Code extension)
+- **Claude Code** (VS Code extension, recommended)
 
-**Optional** (for MCP multi-model delegation):
-- **Python 3.10+** (for MCP server)
-- **API Keys** for OpenAI and GLM models
-
-### Step 1: Install Dependencies
+### Step 1: Install UKit CLI
 
 ```bash
-# Install Node.js dependencies
-yarn install
-
-# Verify installation
-yarn test
+npm install -g @ukit/cli
 ```
 
-**Expected output**: All tests pass ✓
-
-### Step 2: Install UKit Workspace Files
+### Step 2: Install UKit into Your Project
 
 ```bash
-# Install/update UKit files into current project
+# Run from your project root
 ukit install
 ```
 
-This command creates/updates the UKit workspace structure (including `.claude/`, `.antigravity/`, `ukit/`, and `docs/`).
+This creates/updates the UKit workspace structure: `.claude/`, `.antigravity/`, and `docs/`.
 
-### Step 3: Set Up Claude Code (Recommended)
+**Options:**
 
-**Install Claude Code Extension**:
-1. Open VS Code
-2. Install "Claude Code" extension
-3. Sign in with your Anthropic account
-
-**Verify Setup**:
 ```bash
-# In your project terminal
-claude --version
+# Select specific adapters
+ukit install --tools=claude,codex
+
+# Preview without writing
+ukit diff
 ```
 
-**First conversation**:
+### Step 3: Fill in Docs Baseline
+
+UKit creates three doc files that you must fill in before first use:
+
+- `docs/PROJECT.md` — Describe your project (stack, architecture, conventions)
+- `docs/MEMORY.md` — Current state, recent decisions, active tasks
+- `docs/WORKLOG.md` — Running log of significant work
+
+Claude reads these files at session start. Without them, Claude has no project context.
+
+### Step 4: Verify Setup
+
+```bash
+ukit doctor
+```
+
+All checks should show ✓. If any show ✗, follow the suggestion in the output.
+
+### Step 5: Test in Claude Code
+
 ```
 Open Claude Code in VS Code
 Type: /ukit
-Claude should recognize UKit commands and skills
+Claude should recognize UKit commands
 ```
 
 ---
 
-## Setting Up MCP (Optional)
+## Updating
 
-MCP (Multi-Model Delegation) saves ~45% Claude tokens by delegating code generation, SQL, docs, and reviews to specialized models. **UKit works perfectly without MCP** - this is purely optional for token optimization.
-
-### Prerequisites for MCP
-
-1. **Python 3.10+** installed
-2. **API Keys**:
-   - OpenAI-compatible endpoint (for GPT-5.2, Codex)
-   - GLM endpoint (for GLM-4.7)
-
-### MCP Step 1: Run Setup Script
+### Update UKit CLI
 
 ```bash
-# Run automated setup
-./.claude/ukit/scripts/setup-mcp.sh
+npm update -g @ukit/cli
 ```
 
-**What it does**:
-- ✓ Checks Python version
-- ✓ Creates virtual environment at `.claude/ukit/mcp/.venv/`
-- ✓ Installs dependencies (FastMCP, OpenAI SDK, PyYAML)
-- ✓ Copies `.claude/ukit/.env.example` to `.claude/ukit/.env` if needed
-- ✓ Validates configuration
-
-### MCP Step 2: Configure API Keys
+### Re-apply Templates After CLI Update
 
 ```bash
-# Edit .claude/ukit/.env file
-nano .claude/ukit/.env
-```
+# Preview what would change
+ukit diff
 
-**Add MCP credentials**:
-```bash
-# OpenAI-compatible endpoint (for GPT-5.2 and Codex)
-OPENAI_API_KEY=your-openai-api-key-here
-OPENAI_BASE_URL=https://openai.unicjsc.com/v1
-
-# GLM endpoint (for planning and docs)
-GLM_API_KEY=your-glm-api-key-here
-GLM_BASE_URL=https://openai.unicjsc.com/v1
-```
-
-**IMPORTANT**: Never commit `.env` or `.claude/ukit/.env` to git! They are already in `.gitignore`.
-
-### MCP Step 3: Register MCP Server in Claude Code
-
-This is handled automatically by `./.claude/ukit/scripts/setup-mcp.sh`.
-
-It ensures `.claude/settings.local.json` contains:
-```json
-{
-  "mcpServers": {
-    "delegator": {
-      "command": "./.claude/ukit/mcp/.venv/bin/python",
-      "args": ["./.claude/ukit/mcp/delegator/server.py"]
-    }
-  }
-}
-```
-
-**Note**: `settings.local.json` is git-ignored (per-machine config).
-
-### MCP Step 4: Verify MCP Setup
-
-```bash
-# Test MCP server manually
-.claude/ukit/mcp/.venv/bin/python .claude/ukit/mcp/delegator/server.py --help
-```
-
-**In Claude Code**:
-```
-Open Claude Code
-Type: mcp_health()
-You should see all models reporting status
-```
-
-**Expected output**:
-```
-MCP Health Status:
-  gpt52: ✓ (250ms)
-  codex: ✓ (180ms)
-  glm: ✓ (120ms)
-
-All models operational.
-```
-
-### Troubleshooting MCP Setup
-
-**Python not found**:
-```bash
-# macOS
-brew install python@3.11
-
-# Ubuntu
-sudo apt install python3.11 python3.11-venv
-```
-
-**Virtual environment issues**:
-```bash
-# Remove and recreate
-rm -rf .claude/ukit/mcp/.venv
-./.claude/ukit/scripts/setup-mcp.sh
-```
-
-**API key errors**:
-- Check `.claude/ukit/.env` has valid keys
-- No quotes around keys: `API_KEY=abc123` (not `"abc123"`)
-- Keys don't contain placeholder text like "your-key-here"
-
-**MCP tools not appearing in Claude Code**:
-- Restart Claude Code / VS Code
-- Verify `mcpServers` in `.claude/settings.local.json`
-- Check `.claude/ukit/mcp/.venv/bin/python .claude/ukit/mcp/delegator/server.py` runs without errors
-
----
-
-## Updating the Project
-
-### Regular Updates (Code Changes)
-
-```bash
-# Pull latest changes
-git pull origin main
-
-# Update dependencies
-yarn install
-
-# Run migrations (if new migrations exist)
-yarn migrate
-
-# Restart application
-yarn dev
-```
-
-### Update After UKit Changes
-
-If UKit CLI or templates were updated:
-
-```bash
-# Pull latest
-git pull origin main
-
-# Re-run UKit install (if needed)
-# This updates .claude/ files from templates
+# Apply changes (backs up modified files automatically)
 ukit install
-
-# Review changes before accepting
-# UKit creates backups in .claude/ukit/.ukit/backups/
 ```
 
-### Update MCP (if using)
-
-```bash
-# Pull latest MCP changes
-git pull origin main
-
-# Update Python dependencies
-.claude/ukit/mcp/.venv/bin/pip install --upgrade -r .claude/ukit/mcp/delegator/requirements.txt
-
-# Restart Claude Code to reload MCP server
-```
-
-### Update Conventions
-
-If project conventions changed (e.g., new SQL patterns):
-
-```bash
-# Update convention files
-# Located in: .claude/ukit/mcp/delegator/conventions/
-
-# Edit the relevant file
-nano .claude/ukit/mcp/delegator/conventions/sql.txt
-
-# Changes take effect immediately (no restart needed)
-# Next MCP call will use updated conventions
-```
+Before overwriting any existing file, UKit creates a timestamped backup in `.claude/ukit/.ukit/backups/`. You can always recover the previous version from there.
 
 ---
 
-## Removing/Uninstalling
+## Removing UKit
 
-### Remove MCP Only (Keep Project)
-
-```bash
-# Remove MCP directory
-rm -rf .claude/ukit/mcp/
-
-# Remove .claude/ukit/.env (if it only contains MCP keys)
-# BE CAREFUL: Check if .claude/ukit/.env has other important variables!
-# You can also just remove MCP-specific keys from .claude/ukit/.env
-
-# Remove mcpServers from .claude/settings.local.json
-# Edit .claude/settings.local.json and delete:
-#   "mcpServers": { "delegator": {...} }
-
-# Restart Claude Code
-```
-
-**Result**: Project continues working normally. Claude handles everything without MCP delegation.
-
-### Remove Entire Project
+### Remove UKit Assets Only
 
 ```bash
-# Stop any running processes
-# (Press Ctrl+C in terminals)
-
-# Drop database (if applicable)
-dropdb your_database_name
-
-# Remove project directory
-cd ..
-rm -rf <your-project-name>
-
-# Remove any global installs (if applicable)
-# yarn global remove <package-name>
+ukit uninstall
 ```
+
+This removes all UKit-managed files from your project. Your own code is untouched.
 
 ### Clean Reinstall
 
 ```bash
-# Remove dependencies and caches
-rm -rf node_modules
-rm -rf .claude/ukit/mcp/.venv
+# Remove UKit state and backups
 rm -rf .claude/ukit/.ukit/backups
 rm -rf .claude/ukit/.ukit/history
 
-# Remove environment files
-rm .env .claude/ukit/.env
-
 # Reinstall from scratch
-yarn install
-cp .claude/ukit/.env.example .claude/ukit/.env
-# Edit .claude/ukit/.env with your configuration
-
-# (Optional) Reinstall MCP
-./.claude/ukit/scripts/setup-mcp.sh
+ukit install
 ```
 
 ---
 
 ## Troubleshooting
 
-### Common Issues
-
-#### "Module not found" errors
+### `ukit` command not found
 
 ```bash
-# Reinstall dependencies
-rm -rf node_modules
-yarn install
+# Check if installed
+npm list -g @ukit/cli
+
+# Reinstall
+npm install -g @ukit/cli
 ```
 
-#### Database connection errors
+### Files not updating after `ukit install`
+
+Files with `skip` strategy (like `docs/PROJECT.md`) are not overwritten once they exist — by design, to protect your content. To force update:
 
 ```bash
-# Check PostgreSQL is running
-pg_isready
+# Preview what would change
+ukit diff
 
-# Verify DATABASE_URL in .env
-# Format: postgresql://user:password@host:port/database
-
-# Test connection
-psql $DATABASE_URL
+# If you want to reset a file, delete it first, then reinstall
+rm docs/PROJECT.md
+ukit install
 ```
 
-#### Port already in use
+### Git conflicts after update
 
 ```bash
-# Find process using port 3000
-lsof -i :3000
-
-# Kill process
-kill -9 <PID>
-
-# Or use different port in .env
-PORT=3001
-```
-
-#### MCP server not starting
-
-```bash
-# Check Python version
-python3 --version
-# Must be 3.10+
-
-# Reinstall MCP dependencies
-.claude/ukit/mcp/.venv/bin/pip install --upgrade -r .claude/ukit/mcp/delegator/requirements.txt
-
-# Check for errors
-.claude/ukit/mcp/.venv/bin/python .claude/ukit/mcp/delegator/server.py
-```
-
-#### Git conflicts during update
-
-```bash
-# Stash your changes
+# Stash your changes first
 git stash
 
 # Pull updates
@@ -375,138 +155,47 @@ git pull origin main
 
 # Reapply your changes
 git stash pop
-
-# Resolve conflicts manually if any
 ```
 
-### Getting Help
+### Doctor check fails
 
-**Check documentation**:
-- `docs/PROJECT.md` - Project overview and architecture
-- `docs/MEMORY.md` - Current state and recent changes
-- `docs/UKIT_USAGE_GUIDE.md` - Usage examples
-- `.claude/skills/` - Available skills and patterns
-
-**In Claude Code**:
-```
-@docs/INSTALL.md
-
-I'm having trouble with [describe your issue]
-```
-
-**Project-specific issues**:
-- Check project README
-- Review error logs
-- Search project issues/documentation
-
----
-
-## Advanced Configuration
-
-### Using Different Model Endpoints
-
-Edit `.claude/ukit/mcp/delegator/config.yaml`:
-```yaml
-models:
-  gpt52:
-    base_url: "https://your-custom-endpoint.com/v1"
-    api_key: "${YOUR_CUSTOM_API_KEY}"
-```
-
-Add to `.env`:
 ```bash
-YOUR_CUSTOM_API_KEY=your-key-here
+ukit doctor
 ```
 
-### Disabling Specific MCP Tools
-
-Edit `.claude/ukit/mcp/delegator/config.yaml`:
-```yaml
-routing:
-  # Disable plan delegation (Claude will plan instead)
-  # plan: "glm"
-
-  # Disable code review delegation
-  # review_code: "gpt52"
-```
-
-Restart Claude Code to apply changes.
-
-### Adjusting Rate Limits
-
-Edit `.claude/ukit/mcp/delegator/config.yaml`:
-```yaml
-safety:
-  rate_limit_per_minute: 20  # Increase from default 10
-```
+Each failed check (✗) shows what is missing. Common fixes:
+- **Manifest loaded ✗** → reinstall UKit CLI (`npm install -g @ukit/cli`)
+- **docs/*.md ✗** → create and fill in the missing doc file
+- **All providers configured ✗** → check that your AI tool API keys are configured
 
 ---
 
 ## Post-Installation Checklist
 
-After successful installation:
-
-**Core Setup**:
-- [ ] Dependencies installed (`yarn install`)
-- [ ] UKit workspace installed (`ukit install`)
-- [ ] Project files present (`.claude/`, `.antigravity/`, `ukit/`, `docs/`)
-- [ ] Tests pass (`yarn test`)
-
-**Claude Code**:
-- [ ] Extension installed
-- [ ] Can run `/ukit` commands
-- [ ] Project documentation accessible
-
-**MCP (Optional)**:
-- [ ] Setup script completed
-- [ ] API keys configured
-- [ ] `mcpServers` added to `.claude/settings.local.json`
-- [ ] `mcp_health()` shows all models OK
-- [ ] Claude using MCP tools (check with a test task)
-
-**Verification**:
-- [ ] Read `docs/UKIT_USAGE_GUIDE.md` for examples
-- [ ] Try a simple task: "Add a hello world endpoint"
-- [ ] Try SQL task: "Create a simple SELECT query"
-- [ ] Everything working as expected
+- [ ] `ukit install` ran successfully
+- [ ] `ukit doctor` shows all ✓
+- [ ] `docs/PROJECT.md` filled in with project description
+- [ ] `docs/MEMORY.md` filled in with current state
+- [ ] Claude Code extension installed and signed in
+- [ ] `/ukit` command recognized in Claude Code
 
 ---
 
 ## Quick Reference
 
 ```bash
-# Installation
-git clone <repo> && cd <project>
-yarn install
+# Install
 ukit install
-yarn test
 
-# MCP Setup (optional)
-./.claude/ukit/scripts/setup-mcp.sh
-# Edit .claude/ukit/.env with API keys
-# Add mcpServers to .claude/settings.local.json
+# Install with specific adapters
+ukit install --tools=claude,antigravity,codex
 
-# Update
-git pull
-yarn install
-yarn migrate
+# Preview changes
+ukit diff
 
-# Remove MCP
-rm -rf .claude/ukit/mcp/ && edit .claude/ukit/.env and .claude/settings.local.json
+# Health check
+ukit doctor
 
-# Remove Project
-dropdb <dbname>
-cd .. && rm -rf <project>
+# Remove UKit
+ukit uninstall
 ```
-
----
-
-## Next Steps
-
-1. **Explore Features**: Try examples from `docs/UKIT_USAGE_GUIDE.md`
-2. **Learn Patterns**: Read `.claude/skills/` for project conventions
-3. **Start Coding**: Use `/ukit` for your first feature
-4. **Monitor MCP**: Check token savings (if using MCP)
-5. **Document**: Add your own learnings to team docs
-
-Happy coding! 🚀
