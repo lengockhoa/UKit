@@ -42,8 +42,10 @@ export async function ensureGitignore(projectRoot) {
   // No marker block — check if entries are already present as active (non-comment) lines.
   // Must filter out comment lines to avoid false-negatives like "# placeholder .claude/ukit/.ukit/"
   // matching the entry check and incorrectly skipping the block insertion.
-  const activeLines = content.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
-  const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l.includes(e)));
+  const activeLines = content
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((trimmed) => trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('!'));  const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l.includes(e)));
   if (missing.length === 0) {
     return false;
   }

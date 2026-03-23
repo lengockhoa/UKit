@@ -38,22 +38,19 @@ async function exists(relPath) {
 
 describe('cleanupLegacyPaths', () => {
   it('removes legacy ukit/ sub-paths when they exist', async () => {
-    await createFile('ukit/mcp/server.py');
+    await createFile('ukit/scripts/setup-mcp.sh');
     await createFile('ukit/.env.example');
     await createFile('ukit/.ukit/install.json');
-    await createFile('ukit/scripts/setup-mcp.sh');
 
     await cleanupLegacyPaths(tmpDir);
 
-    expect(await exists('ukit/mcp')).toBe(false);
+    expect(await exists('ukit/scripts/setup-mcp.sh')).toBe(false);
     expect(await exists('ukit/.env.example')).toBe(false);
     expect(await exists('ukit/.ukit')).toBe(false);
-    expect(await exists('ukit/scripts/setup-mcp.sh')).toBe(false);
   });
 
   it('removes ukit/ root when empty after clearing known sub-paths', async () => {
-    // Only UKit-known files — should leave ukit/ empty → remove it
-    await createFile('ukit/mcp/server.py');
+    await createFile('ukit/scripts/setup-mcp.sh');
     await createFile('ukit/.env.example');
 
     await cleanupLegacyPaths(tmpDir);
@@ -62,15 +59,27 @@ describe('cleanupLegacyPaths', () => {
   });
 
   it('DOES NOT remove ukit/ when it contains user files (P0 safety)', async () => {
-    await createFile('ukit/mcp/server.py');    // UKit-owned, removed
-    await createFile('ukit/my-notes.txt');     // User file, must survive
+    await createFile('ukit/scripts/setup-mcp.sh');    // UKit-owned, removed
+    await createFile('ukit/mcp/custom.txt');        // User file, must survive
+    await createFile('ukit/my-notes.txt');           // User file, must survive
 
     await cleanupLegacyPaths(tmpDir);
 
-    // mcp/ sub-path removed, but ukit/ itself preserved (non-empty)
-    expect(await exists('ukit/mcp')).toBe(false);
+    expect(await exists('ukit/scripts/setup-mcp.sh')).toBe(false);
+    expect(await exists('ukit/mcp/custom.txt')).toBe(true);
     expect(await exists('ukit/my-notes.txt')).toBe(true);
     expect(await exists('ukit')).toBe(true);
+  });
+
+  it('P0: preserves unknown ukit directories with user content', async () => {
+    await createFile('ukit/mcp/server.py');
+    await createFile('ukit/mcp/notes.txt'); // user file, should remain
+
+    await cleanupLegacyPaths(tmpDir);
+
+    expect(await exists('ukit/mcp')).toBe(true);
+    expect(await exists('ukit/mcp/notes.txt')).toBe(true);
+    expect(await exists('ukit/scripts/setup-mcp.sh')).toBe(false);
   });
 
   it('is safe when ukit/ does not exist', async () => {

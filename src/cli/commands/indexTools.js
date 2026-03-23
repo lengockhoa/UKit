@@ -2,6 +2,7 @@ import { buildCodeIndex } from '../../index/buildIndex.js';
 import { queryCodeIndex } from '../../index/queryIndex.js';
 import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
+import { parseIndexArgs, QUERY_FLAG_DEFINITIONS, TRIAGE_FLAG_DEFINITIONS } from './indexArgs.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 
@@ -25,12 +26,13 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
   }
 
   if (subcommand === 'query') {
-    const query = rest.filter((arg) => !arg.startsWith('--')).join(' ').trim();
+    const { tokens, flags } = parseIndexArgs(rest, QUERY_FLAG_DEFINITIONS);
+    const query = tokens.join(' ').trim();
     if (!query) {
       throw new Error('Missing query. Usage: ukit index query "<error|symbol|path>"');
     }
 
-    const limitArg = readFlagValue(rest, '--limit');
+    const limitArg = flags.get('--limit');
     const limit = Number.parseInt(limitArg ?? '5', 10);
     const results = await queryCodeIndex({
       rootDir: projectRoot,
@@ -57,7 +59,8 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
   }
 
   if (subcommand === 'triage') {
-    const signature = rest.filter((arg) => !arg.startsWith('--')).join(' ').trim();
+    const { tokens: signatureTokens } = parseIndexArgs(rest, TRIAGE_FLAG_DEFINITIONS);
+    const signature = signatureTokens.join(' ').trim();
     if (!signature) {
       throw new Error('Missing signature. Usage: ukit index triage "<error signature>"');
     }
@@ -120,12 +123,4 @@ function printIndexHooksHelp() {
   console.log('Examples:');
   console.log('  ukit index hooks install');
   console.log('  ukit index hooks remove');
-}
-
-function readFlagValue(argv, flag) {
-  const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
-
-  const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
-  return withEquals ? withEquals.slice(flag.length + 1) : null;
 }

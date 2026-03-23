@@ -1,0 +1,52 @@
+const QUERY_FLAG_DEFINITIONS = new Map([['--limit', { requiresValue: true }]]);
+const TRIAGE_FLAG_DEFINITIONS = new Map();
+
+function assertString(value) {
+  return typeof value === 'string' && value.length > 0;
+}
+
+export function parseIndexArgs(argv, flagDefinitions) {
+  const tokens = [];
+  const flags = new Map();
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+
+    if (!arg.startsWith('--')) {
+      tokens.push(arg);
+      continue;
+    }
+
+    const hasEquals = arg.includes('=');
+    const [flag, valueFromEquals = null] = hasEquals ? arg.split('=', 2) : [arg, null];
+    const definition = flagDefinitions.get(flag);
+    if (!definition) {
+      throw new Error(`Unknown option: ${flag}`);
+    }
+
+    if (definition.requiresValue) {
+      let value = valueFromEquals;
+      if (value === null) {
+        i += 1;
+        value = argv[i];
+      }
+
+      if (!assertString(value) || value.startsWith('--')) {
+        throw new Error(`Missing value for ${flag}.`);
+      }
+
+      flags.set(flag, value);
+      continue;
+    }
+
+    if (valueFromEquals !== null) {
+      throw new Error(`${flag} does not take a value.`);
+    }
+
+    flags.set(flag, true);
+  }
+
+  return { tokens, flags };
+}
+
+export { QUERY_FLAG_DEFINITIONS, TRIAGE_FLAG_DEFINITIONS };

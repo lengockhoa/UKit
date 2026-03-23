@@ -36,7 +36,8 @@
       "WebFetch(domain:github.com)",
       "WebFetch(domain:gist.githubusercontent.com)",
       "Bash(./run.sh:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(corepack yarn:*)"
     ]
   }
 }

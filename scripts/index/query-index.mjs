@@ -2,18 +2,24 @@
 import path from 'node:path';
 
 import { queryCodeIndex } from '../../src/index/queryIndex.js';
+import { parseIndexArgs, QUERY_FLAG_DEFINITIONS } from '../../src/cli/commands/indexArgs.js';
 
 const args = process.argv.slice(2);
-const rootArg = readFlagValue(args, '--root');
+const { value: rootArg, args: remainingArgs } = extractFlagValue(args, '--root');
 const rootDir = rootArg ? path.resolve(rootArg) : process.cwd();
-const limit = Number.parseInt(readFlagValue(args, '--limit') ?? '5', 10);
 
-const query = args.filter((arg) => !arg.startsWith('--')).join(' ').trim();
+const { tokens, flags } = parseIndexArgs(remainingArgs, QUERY_FLAG_DEFINITIONS);
+const query = tokens.join(' ').trim();
 if (!query) {
   console.error('Usage: yarn index:query -- "<error|symbol|path>"');
   process.exitCode = 1;
 } else {
-  const results = await queryCodeIndex({ rootDir, query, limit: Number.isNaN(limit) ? 5 : limit });
+  const limit = Number.parseInt(flags.get('--limit') ?? '5', 10);
+  const results = await queryCodeIndex({
+    rootDir,
+    query,
+    limit: Number.isNaN(limit) ? 5 : limit,
+  });
 
   if (results.length === 0) {
     console.log('[index:query] no matches');
@@ -31,16 +37,36 @@ if (!query) {
   }
 }
 
-function readFlagValue(argv, flag) {
-  const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1]) {
-    return argv[exact + 1];
+function extractFlagValue(argv, flag) {
+  let value = null;
+  const nextArgs = [];
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+
+    if (arg === flag) {
+      if (value !== null) {
+        nextArgs.push(arg);
+        continue;
+      }
+      const maybeValue = argv[i + 1];
+      if (!maybeValue || maybeValue.startsWith('--')) {
+        throw new Error(`Missing value for ${flag}.`);
+      }
+      value = maybeValue;
+      i += 1;
+      continue;
+    }
+
+    if (arg.startsWith(`${flag}=`)) {
+      if (value === null) {
+        value = arg.slice(flag.length + 1);
+        continue;
+      }
+    }
+
+    nextArgs.push(arg);
   }
 
-  const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
-  if (withEquals) {
-    return withEquals.slice(flag.length + 1);
-  }
-
-  return null;
+  return { value, args: nextArgs };
 }

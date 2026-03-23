@@ -6,7 +6,7 @@ async function inferPackageManager(projectRoot, packageJson) {
   // declaration of intent, while lockfiles may be stale (e.g. old yarn.lock
   // leftover after switching to npm).
   const declared = packageJson?.packageManager;
-  if (declared) {
+  if (typeof declared === 'string') {
     if (declared.startsWith('yarn@')) return 'yarn';
     if (declared.startsWith('pnpm@')) return 'pnpm';
     if (declared.startsWith('npm@')) return 'npm';

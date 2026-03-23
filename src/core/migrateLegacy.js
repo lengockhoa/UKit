@@ -10,7 +10,6 @@ export async function cleanupLegacyPaths(projectRoot) {
   const legacySkillFiles = [
     // ukit/ moved to .claude/ukit/ — remove known sub-paths only, not the root.
     // The root is only removed below if empty, to avoid deleting user-owned directories.
-    path.join(projectRoot, 'ukit', 'mcp'),
     // Only delete the specific file UKit created — NOT the directory.
     // Users may have added their own scripts to ukit/scripts/; deleting the
     // whole directory would silently destroy their content (P0 data loss).

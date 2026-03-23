@@ -22,9 +22,16 @@ async function cleanupEmptyParents(targetPath, projectRoot) {
   const stopDir = path.resolve(projectRoot);
 
   while (currentDir.startsWith(stopDir) && currentDir !== stopDir) {
-    if (!(await pathExistsLstat(currentDir))) {
+    let stat;
+    try {
+      stat = await fs.lstat(currentDir);
+    } catch {
       currentDir = path.dirname(currentDir);
       continue;
+    }
+
+    if (!stat.isDirectory()) {
+      break;
     }
 
     if (!(await isDirEmpty(currentDir))) {
@@ -44,6 +51,37 @@ async function pathExistsLstat(targetPath) {
   } catch {
     return false;
   }
+}
+
+const ALLOWED_UNINSTALL_PREFIXES = [
+  'CLAUDE.md',
+  'AGENTS.md',
+  'docs/',
+  '.claude/',
+  '.antigravity/',
+  '.codex/',
+];
+
+function normalizeToProjectRelative(projectRoot, absolutePath) {
+  const root = path.resolve(projectRoot);
+  const relative = path.relative(root, absolutePath);
+  if (!relative) {
+    return null;
+  }
+  return relative.replace(/\\/g, '/');
+}
+
+function isAllowedProjectPath(relativePath) {
+  if (!relativePath) {
+    return false;
+  }
+
+  return ALLOWED_UNINSTALL_PREFIXES.some((prefix) => {
+    if (prefix.endsWith('/')) {
+      return relativePath === prefix.slice(0, -1) || relativePath.startsWith(prefix);
+    }
+    return relativePath === prefix;
+  });
 }
 
 // Hardcoded fallback for installs that predate file tracking (no 'files' field
@@ -99,6 +137,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     regularPaths = [stateDir]; // always delete state dir — it's always UKit-owned
     linkPaths = [];
 
+    const skipped = [];
     for (const entry of installData.files) {
       const relPath = typeof entry === 'string' ? entry : entry?.p;
       const type = typeof entry === 'string' ? 'file' : typeof entry?.t === 'string' ? entry.t : 'file';
@@ -107,11 +146,20 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         continue;
       }
 
+      const normalizedRelative = normalizeToProjectRelative(projectRoot, absolutePath);
+      if (!isAllowedProjectPath(normalizedRelative)) {
+        skipped.push(relPath ?? normalizedRelative ?? absolutePath);
+        continue;
+      }
+
       if (type === 'link') {
         linkPaths.push(absolutePath);
       } else {
         regularPaths.push(absolutePath);
       }
+    }
+    if (skipped.length > 0 && dryRun) {
+      console.warn('[UKit] Skipping invalid uninstall paths from install metadata:', skipped);
     }
   } else {
     // Old format (no files list): fall back to hardcoded managed paths.

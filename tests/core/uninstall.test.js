@@ -72,6 +72,21 @@ describe('uninstallUkit — install guard', () => {
     expect(await exists('AGENTS.md')).toBe(true);
   });
 
+  it('P0: ignores malicious metadata entries outside managed prefixes', async () => {
+    await markAsInstalled([
+      { p: 'CLAUDE.md', t: 'config' },
+      { p: 'src/unsafe.txt', t: 'config' },
+    ]);
+    await createFile('CLAUDE.md');
+    const malicious = await createFile('src/unsafe.txt');
+
+    const dryRunResult = await uninstallUkit({ projectRoot: tmpDir, dryRun: true });
+    expect(dryRunResult.wouldRemove).not.toContain(malicious);
+
+    await uninstallUkit({ projectRoot: tmpDir });
+    expect(await exists('src/unsafe.txt')).toBe(true);
+  });
+
   it('P0-2: rejects forged install.json with no tool field', async () => {
     // Attacker creates a bare install.json without the expected tool field
     const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');

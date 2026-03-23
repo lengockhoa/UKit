@@ -155,6 +155,14 @@ describe('writeFileAtomic', () => {
     const tempFiles = entries.filter((e) => e.includes('.tmp-'));
     expect(tempFiles).toHaveLength(0);
   });
+
+  it('fails with friendly message when target path is a directory', async () => {
+    const dirPath = path.join(tmpDir, 'existing');
+    await fs.mkdir(dirPath, { recursive: true });
+    await expect(writeFileAtomic(dirPath, 'content')).rejects.toThrow(
+      /Cannot write file .* because a directory already exists there\. Remove or rename the directory and try again\./,
+    );
+  });
 });
 
 describe('readJsonIfExists', () => {
