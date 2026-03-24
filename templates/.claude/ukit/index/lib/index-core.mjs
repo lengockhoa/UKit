@@ -5,6 +5,7 @@ const SOURCE_DIRS = ['src', 'tests', 'manifests'];
 const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.json', '.yaml', '.yml', '.md']);
 const INDEX_SCHEMA_VERSION = 2;
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export const INDEX_ARTIFACTS = {
   files: 'files.json',
@@ -436,4 +437,41 @@ function tryResolveRelativeEdge(fromFilePath, relativeSpecifier) {
   }
 
   return null;
+}
+
+export async function getIndexArtifactGeneratedAt({
+  rootDir = process.cwd(),
+  artifactName = INDEX_ARTIFACTS.files,
+} = {}) {
+  const absoluteRoot = path.resolve(rootDir);
+  const artifact = await readArtifactIfExists(absoluteRoot, artifactName);
+  const generatedAtRaw = String(artifact?.generatedAt ?? '').trim();
+
+  if (!generatedAtRaw) {
+    return null;
+  }
+
+  const generatedAtMs = Date.parse(generatedAtRaw);
+  if (Number.isNaN(generatedAtMs)) {
+    return null;
+  }
+
+  return generatedAtMs;
+}
+
+export async function isIndexStale({
+  rootDir = process.cwd(),
+  maxAgeMs = DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  now = Date.now(),
+} = {}) {
+  const generatedAtMs = await getIndexArtifactGeneratedAt({ rootDir, artifactName: INDEX_ARTIFACTS.files });
+  if (generatedAtMs === null) {
+    return true;
+  }
+
+  if (typeof maxAgeMs !== 'number' || Number.isNaN(maxAgeMs) || maxAgeMs < 0) {
+    return true;
+  }
+
+  return (now - generatedAtMs) >= maxAgeMs;
 }

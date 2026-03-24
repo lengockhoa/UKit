@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 import path from 'node:path';
 
-import { queryCodeIndex } from '../../src/index/queryIndex.js';
+import {
+  queryCodeIndex,
+} from '../../src/index/queryIndex.js';
+import {
+  buildCodeIndex,
+  isIndexStale,
+  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+} from '../../src/index/buildIndex.js';
 import { parseIndexArgs, QUERY_FLAG_DEFINITIONS } from '../../src/cli/commands/indexArgs.js';
 
 const args = process.argv.slice(2);
@@ -18,6 +25,11 @@ if (!query) {
   console.error('Usage: yarn index:query -- "<error|symbol|path>" [--limit N] [--changed fileA,fileB]');
   process.exitCode = 1;
 } else {
+  const stale = await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
+  if (stale) {
+    await buildCodeIndex({ rootDir });
+  }
+
   const limit = Number.parseInt(flags.get('--limit') ?? '5', 10);
   const results = await queryCodeIndex({
     rootDir,

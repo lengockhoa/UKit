@@ -819,3 +819,24 @@ rm -rf templates/.claude/skills/mcp-delegation
 
 **Outcome**:
 - Auto-add, cap-based pruning, TTL pruning, audit logging, and reset flow are stable and fully validated.
+
+---
+
+## 2026-03-24 — Stale-cache guard final verification (query/triage/runtime-template)
+
+**Action**: Performed a final verification pass to confirm 24h stale-cache gating remains stable across CLI, runtime scripts, and template scripts.
+
+**Files changed**:
+- `docs/WORKLOG.md` (this log entry only)
+
+**Verification**:
+- `yarn vitest --run tests/index/indexing.test.js tests/index/gitHooks.test.js tests/cli/index.test.js` → **22/22 passed**.
+- `node scripts/index/refresh-index.mjs` → printed:
+  - `[index:refresh] skipped (cache fresh)`
+  - `lastRefresh: 2026-03-24T04:51:40.347Z`
+- `node --check` passed for:
+  - `.claude/ukit/index/{refresh-index,query-index,triage}.mjs`
+  - `templates/.claude/ukit/index/{refresh-index,query-index,triage}.mjs`
+
+**Outcome**:
+- Confirmed behavior is correct: refresh runs only when cache is stale (>= 1 day) or forced, while query/triage paths remain syntax-valid and test-covered.

@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 import path from 'node:path';
-import { queryCodeIndex } from './lib/index-core.mjs';
+import {
+  queryCodeIndex,
+  buildCodeIndex,
+  isIndexStale,
+  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  getIndexArtifactGeneratedAt,
+} from './lib/index-core.mjs';
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
@@ -12,6 +18,17 @@ if (!query) {
   console.error('Usage: node .claude/ukit/index/query-index.mjs "<error|symbol|path>"');
   process.exitCode = 1;
 } else {
+  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
+  const stale = await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
+  if (stale) {
+    await buildCodeIndex({ rootDir });
+    if (lastRefreshMs !== null) {
+      console.log(`[ukit:index:query] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
+    } else {
+      console.log('[ukit:index:query] stale index refreshed (no previous cache timestamp)');
+    }
+  }
+
   const results = await queryCodeIndex({
     rootDir,
     query,

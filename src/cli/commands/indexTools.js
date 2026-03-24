@@ -1,4 +1,9 @@
-import { buildCodeIndex } from '../../index/buildIndex.js';
+import {
+  buildCodeIndex,
+  isIndexStale,
+  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  getIndexArtifactGeneratedAt,
+} from '../../index/buildIndex.js';
 import { queryCodeIndex } from '../../index/queryIndex.js';
 import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
@@ -33,6 +38,8 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       throw new Error('Missing query. Usage: ukit index query "<error|symbol|path>"');
     }
 
+    await refreshIndexIfStale(projectRoot);
+
     const limitArg = flags.get('--limit');
     const limit = Number.parseInt(limitArg ?? '5', 10);
     const results = await queryCodeIndex({
@@ -65,6 +72,8 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     if (!signature) {
       throw new Error('Missing signature. Usage: ukit index triage "<error signature>"');
     }
+
+    await refreshIndexIfStale(projectRoot);
 
     const result = await triageBug({ rootDir: projectRoot, signature });
     console.log('[UKit] Bug triage result:');
@@ -124,4 +133,26 @@ function printIndexHooksHelp() {
   console.log('Examples:');
   console.log('  ukit index hooks install');
   console.log('  ukit index hooks remove');
+}
+
+async function refreshIndexIfStale(rootDir) {
+  const stale = await isIndexStale({
+    rootDir,
+    maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  });
+
+  if (!stale) {
+    return false;
+  }
+
+  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
+  await buildCodeIndex({ rootDir });
+
+  if (lastRefreshMs !== null) {
+    console.log(`[UKit] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
+  } else {
+    console.log('[UKit] stale index refreshed (no previous cache timestamp)');
+  }
+
+  return true;
 }
