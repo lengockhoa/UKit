@@ -21,6 +21,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     console.log(`[UKit] Index ${label} completed.`);
     console.log(`[UKit] files=${summary.fileCount}, symbols=${summary.symbolCount}, imports=${summary.importCount}`);
     console.log(`[UKit] tests-map=${summary.testsMapCount}, hotspots=${summary.hotspotCount}`);
+    console.log(`[UKit] parsed=${summary.parsedCodeFileCount}, reused=${summary.reusedCodeFileCount}`);
     console.log(`[UKit] cache=${summary.indexDir}`);
     return;
   }

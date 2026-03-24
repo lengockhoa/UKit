@@ -5,13 +5,17 @@ import { queryCodeIndex } from '../../src/index/queryIndex.js';
 import { parseIndexArgs, QUERY_FLAG_DEFINITIONS } from '../../src/cli/commands/indexArgs.js';
 
 const args = process.argv.slice(2);
-const { value: rootArg, args: remainingArgs } = extractFlagValue(args, '--root');
+const { value: rootArg, args: afterRootArgs } = extractFlagValue(args, '--root');
+const { value: changedArg, args: remainingArgs } = extractFlagValue(afterRootArgs, '--changed');
+const changedFiles = changedArg
+  ? changedArg.split(',').map((item) => item.trim()).filter(Boolean)
+  : [];
 const rootDir = rootArg ? path.resolve(rootArg) : process.cwd();
 
 const { tokens, flags } = parseIndexArgs(remainingArgs, QUERY_FLAG_DEFINITIONS);
 const query = tokens.join(' ').trim();
 if (!query) {
-  console.error('Usage: yarn index:query -- "<error|symbol|path>"');
+  console.error('Usage: yarn index:query -- "<error|symbol|path>" [--limit N] [--changed fileA,fileB]');
   process.exitCode = 1;
 } else {
   const limit = Number.parseInt(flags.get('--limit') ?? '5', 10);
@@ -20,6 +24,10 @@ if (!query) {
     query,
     limit: Number.isNaN(limit) ? 5 : limit,
   });
+
+  if (changedFiles.length > 0) {
+    console.log(`changed-files-hint: ${changedFiles.join(', ')}`);
+  }
 
   if (results.length === 0) {
     console.log('[index:query] no matches');

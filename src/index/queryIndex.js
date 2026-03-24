@@ -21,6 +21,9 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
   const testsMapBySource = new Map((testsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []]));
 
   const tokens = tokenize(query);
+  if (tokens.length === 0) {
+    return [];
+  }
 
   const scores = new Map();
 

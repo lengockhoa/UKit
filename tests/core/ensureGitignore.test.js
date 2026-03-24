@@ -26,6 +26,8 @@ describe('ensureGitignore', () => {
     const content = await readGitignore();
     expect(content).toContain('# UKit generated (do not edit)');
     expect(content).toContain('.claude/ukit/.ukit/');
+    expect(content).toContain('.claude/ukit/permission-usage.json');
+    expect(content).toContain('.claude/ukit/permission-audit.log');
     expect(content).toContain('# /UKit');
   });
 
@@ -71,7 +73,7 @@ describe('ensureGitignore', () => {
     // Pre-seeded with template gitignore entries (no marker block)
     await fs.writeFile(
       path.join(tmpDir, '.gitignore'),
-      '# UKit entries\n.claude/ukit/.ukit/\n',
+      '# UKit entries\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n',
     );
 
     const changed = await ensureGitignore(tmpDir);
@@ -92,6 +94,8 @@ describe('ensureGitignore', () => {
     const content = await readGitignore();
     expect(content).toContain('# UKit generated (do not edit)');
     expect(content).toContain('.claude/ukit/.ukit/');
+    expect(content).toContain('.claude/ukit/permission-usage.json');
+    expect(content).toContain('.claude/ukit/permission-audit.log');
   });
 
   it('replaces existing UKit block when entries have changed', async () => {
@@ -107,6 +111,8 @@ describe('ensureGitignore', () => {
     const content = await readGitignore();
     expect(content).not.toContain('old-entry/');
     expect(content).toContain('.claude/ukit/.ukit/');
+    expect(content).toContain('.claude/ukit/permission-usage.json');
+    expect(content).toContain('.claude/ukit/permission-audit.log');
     // Only one marker block
     const count = (content.match(/# UKit generated/g) ?? []).length;
     expect(count).toBe(1);

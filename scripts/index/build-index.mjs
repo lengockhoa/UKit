@@ -16,6 +16,8 @@ console.log(`symbols: ${summary.symbolCount}`);
 console.log(`imports: ${summary.importCount}`);
 console.log(`tests-map: ${summary.testsMapCount}`);
 console.log(`hotspots: ${summary.hotspotCount}`);
+console.log(`parsed: ${summary.parsedCodeFileCount}`);
+console.log(`reused: ${summary.reusedCodeFileCount}`);
 console.log(`indexDir: ${summary.indexDir}`);
 
 function readFlagValue(argv, flag) {

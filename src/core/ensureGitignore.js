@@ -4,6 +4,8 @@ import { escapeRegExp, writeFileAtomic } from './fileOps.js';
 
 const UKIT_ENTRIES = [
   '.claude/ukit/.ukit/',
+  '.claude/ukit/permission-usage.json',
+  '.claude/ukit/permission-audit.log',
 ];
 
 const MARKER_START = '# UKit generated (do not edit)';

@@ -565,7 +565,9 @@ items:
     targetPath: .claude/settings.json
     requires:
       - hook-protect-files
+      - hook-auto-allow-bash
       - hook-block-dangerous
+      - hook-auto-prune-bash
     mergeStrategy: skip
     variables: []
     enabledByDefault: true
@@ -594,10 +596,32 @@ items:
     packs:
       - core
 
+  - id: hook-auto-allow-bash
+    type: hook
+    sourceTemplate: .claude/hooks/auto-allow-bash.sh
+    targetPath: .claude/hooks/auto-allow-bash.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-block-dangerous
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.sh
     targetPath: .claude/hooks/block-dangerous.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-auto-prune-bash
+    type: hook
+    sourceTemplate: .claude/hooks/auto-prune-bash.sh
+    targetPath: .claude/hooks/auto-prune-bash.sh
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -680,6 +704,18 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/triage.mjs
     targetPath: .claude/ukit/index/triage.mjs
+    requires:
+      - ukit-index-core-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-reset-auto-permissions-script
+    type: config
+    sourceTemplate: .claude/ukit/index/reset-auto-permissions.mjs
+    targetPath: .claude/ukit/index/reset-auto-permissions.mjs
     requires:
       - ukit-index-core-lib
     mergeStrategy: overwrite_with_backup

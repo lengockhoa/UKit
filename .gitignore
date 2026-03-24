@@ -49,3 +49,9 @@ Thumbs.db
 # Database
 *.sqlite
 *.db
+
+# UKit generated (do not edit)
+.claude/ukit/.ukit/
+.claude/ukit/permission-usage.json
+.claude/ukit/permission-audit.log
+# /UKit

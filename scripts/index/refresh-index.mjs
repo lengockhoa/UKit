@@ -20,6 +20,8 @@ if (changedFiles.length > 0) {
 }
 console.log(`root: ${rootDir}`);
 console.log(`files: ${summary.fileCount}`);
+console.log(`parsed: ${summary.parsedCodeFileCount}`);
+console.log(`reused: ${summary.reusedCodeFileCount}`);
 console.log(`indexDir: ${summary.indexDir}`);
 
 function readFlagValue(argv, flag) {

@@ -6,32 +6,54 @@ import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, normalizeRelative } from
 const SOURCE_DIRS = ['src', 'tests', 'manifests'];
 const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.json', '.yaml', '.yml', '.md']);
+const INDEX_SCHEMA_VERSION = 2;
 
 export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
 
-  const allFiles = [];
+  const [previousFilesArtifact, previousSymbolsArtifact, previousImportsArtifact] = await Promise.all([
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.files),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.symbols),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.imports),
+  ]);
+
+  const canReusePrevious = previousFilesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
+
+  const previousCodeMetaByPath = new Map(
+    canReusePrevious
+      ? (previousFilesArtifact.items ?? [])
+          .filter((item) => CODE_EXTENSIONS.has(item?.ext))
+          .map((item) => [item.filePath, { mtimeMs: Number(item.mtimeMs ?? -1), size: Number(item.size ?? -1) }])
+      : [],
+  );
+
+  const previousSymbolsByPath = groupBy(previousSymbolsArtifact?.items ?? [], (item) => item.filePath);
+  const previousImportsByPath = groupBy(previousImportsArtifact?.items ?? [], (item) => item.from);
+
+  const discoveredFiles = [];
   for (const sourceDir of SOURCE_DIRS) {
     const dirPath = path.join(absoluteRoot, sourceDir);
     const entries = await collectFiles(dirPath);
-    allFiles.push(...entries);
+    discoveredFiles.push(...entries);
   }
 
-  const fileRecords = allFiles
-    .map((absolutePath) => {
-      const ext = path.extname(absolutePath).toLowerCase();
+  const fileRecords = discoveredFiles
+    .map((entry) => {
+      const ext = path.extname(entry.absolutePath).toLowerCase();
       if (!TRACKED_EXTENSIONS.has(ext)) {
         return null;
       }
 
-      const filePath = normalizeRelative(absoluteRoot, absolutePath);
+      const filePath = normalizeRelative(absoluteRoot, entry.absolutePath);
       const domain = filePath.split('/')[0] ?? 'other';
 
       return {
         filePath,
         domain,
         ext,
+        mtimeMs: entry.mtimeMs,
+        size: entry.size,
       };
     })
     .filter(Boolean)
@@ -41,40 +63,65 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
 
   const symbols = [];
   const imports = [];
+  const filesToParse = [];
+  let reusedCodeFileCount = 0;
 
   for (const file of codeFiles) {
-    const absolutePath = path.join(absoluteRoot, file.filePath);
+    const previousMeta = previousCodeMetaByPath.get(file.filePath);
+    const isUnchanged = previousMeta
+      && previousMeta.mtimeMs === file.mtimeMs
+      && previousMeta.size === file.size;
+
+    if (isUnchanged) {
+      symbols.push(...(previousSymbolsByPath.get(file.filePath) ?? []));
+      imports.push(...(previousImportsByPath.get(file.filePath) ?? []));
+      reusedCodeFileCount += 1;
+      continue;
+    }
+
+    filesToParse.push(file.filePath);
+  }
+
+  for (const filePath of filesToParse) {
+    const absolutePath = path.join(absoluteRoot, filePath);
     const content = await fs.readFile(absolutePath, 'utf8');
-    symbols.push(...extractSymbols(file.filePath, content));
-    imports.push(...extractImports(file.filePath, content));
+    symbols.push(...extractSymbols(filePath, content));
+    imports.push(...extractImports(filePath, content));
   }
 
   const testsMap = buildTestsMap(fileRecords);
   const hotspots = await buildHotspots(absoluteRoot);
 
+  const generatedAt = new Date().toISOString();
+
   await fs.mkdir(indexDir, { recursive: true });
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, {
-    generatedAt: new Date().toISOString(),
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    generatedAt,
     rootDir: absoluteRoot,
     items: fileRecords,
   });
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, {
-    generatedAt: new Date().toISOString(),
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    generatedAt,
     rootDir: absoluteRoot,
     items: symbols,
   });
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, {
-    generatedAt: new Date().toISOString(),
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    generatedAt,
     rootDir: absoluteRoot,
     items: imports,
   });
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, {
-    generatedAt: new Date().toISOString(),
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    generatedAt,
     rootDir: absoluteRoot,
     items: testsMap,
   });
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, {
-    generatedAt: new Date().toISOString(),
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    generatedAt,
     rootDir: absoluteRoot,
     items: hotspots,
   });
@@ -86,6 +133,8 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
     importCount: imports.length,
     testsMapCount: testsMap.length,
     hotspotCount: hotspots.length,
+    parsedCodeFileCount: filesToParse.length,
+    reusedCodeFileCount,
   };
 }
 
@@ -114,7 +163,12 @@ async function collectFiles(dirPath) {
       if (entry.isDirectory()) {
         stack.push(fullPath);
       } else if (entry.isFile()) {
-        result.push(fullPath);
+        const stat = await fs.stat(fullPath);
+        result.push({
+          absolutePath: fullPath,
+          mtimeMs: Math.floor(stat.mtimeMs),
+          size: stat.size,
+        });
       }
     }
   }
@@ -235,6 +289,28 @@ async function buildHotspots(rootDir) {
 async function writeArtifact(rootDir, artifactName, payload) {
   const artifactPath = getArtifactPath(rootDir, artifactName);
   await fs.writeFile(artifactPath, JSON.stringify(payload, null, 2));
+}
+
+async function readArtifactIfExists(rootDir, artifactName) {
+  try {
+    const artifactPath = getArtifactPath(rootDir, artifactName);
+    const raw = await fs.readFile(artifactPath, 'utf8');
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function groupBy(items, keyFn) {
+  const map = new Map();
+  for (const item of items) {
+    const key = keyFn(item);
+    if (!map.has(key)) {
+      map.set(key, []);
+    }
+    map.get(key).push(item);
+  }
+  return map;
 }
 
 function dedupeBy(list, keyFn) {

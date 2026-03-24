@@ -44,6 +44,8 @@ Thumbs.db
 
 # UKit generated files
 .claude/ukit/.ukit/
+.claude/ukit/permission-usage.json
+.claude/ukit/permission-audit.log
 
 # Database
 *.sqlite

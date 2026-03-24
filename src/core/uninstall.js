@@ -97,6 +97,8 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.claude', 'ukit', 'mcp'),
       path.join(projectRoot, '.claude', 'ukit', 'scripts', 'setup-mcp.sh'),
       path.join(projectRoot, '.claude', 'ukit', '.env.example'),
+      path.join(projectRoot, '.claude', 'ukit', 'permission-usage.json'),
+      path.join(projectRoot, '.claude', 'ukit', 'permission-audit.log'),
       path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
       path.join(projectRoot, '.antigravity', 'README.md'),
       path.join(projectRoot, '.codex', 'README.md'),
