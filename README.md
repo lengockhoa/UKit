@@ -19,7 +19,7 @@ UKit is in pre-release.
 - Behavior profile: **Balanced, execution-first**
 - Primary stack focus: **Frontend + Backend API + PostgreSQL**
 - Stack pack selection: **Auto-detect by project**
-- Tool support: **Claude Code + Antigravity**
+- Tool support: **Claude Code + Antigravity + OpenAI Codex**
 - Provider compatibility visibility: **Claude + OpenAI + Gemini**
 - Documentation governance: **Docs-first + worklog discipline**
 
@@ -129,7 +129,7 @@ UKit generates adapter configuration so the same project works with supported AI
 |------|-------------|--------|--------|
 | Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
 | Antigravity | `AGENTS.md` | `.antigravity/skills/` (symlink) | `.antigravity/rules/`, `.antigravity/README.md` |
-| OpenAI Codex | `AGENTS.md` | `.claude/skills/` (via AGENTS.md) | — |
+| OpenAI Codex | `AGENTS.md` | `.claude/skills/` (via AGENTS.md) | `.codex/settings.json`, `.codex/settings.local.json`, `.codex/README.md` |
 
 All tools share the same SKILL.md format. Skills are authored once in `.claude/skills/` and symlinked or referenced from other tool adapters.
 

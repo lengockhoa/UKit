@@ -47,7 +47,7 @@ yarn test
 ukit install
 ```
 
-This command creates/updates the UKit workspace structure (including `.claude/`, `.antigravity/`, `ukit/`, and `docs/`).
+This command creates/updates the UKit workspace structure (including `.claude/`, `.antigravity/`, `.codex/`, `ukit/`, and `docs/`).
 
 ### Step 3: Set Up Claude Code (Recommended)
 

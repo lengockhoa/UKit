@@ -34,7 +34,7 @@ npm install -g @ukit/cli
 ukit install
 ```
 
-This creates/updates the UKit workspace structure: `.claude/`, `.antigravity/`, and `docs/`.
+This creates/updates the UKit workspace structure: `.claude/`, `.antigravity/`, `.codex/`, and `docs/`.
 
 **Options:**
 

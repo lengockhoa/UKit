@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { pathExists } from '../../core/fileOps.js';
+import { pathExists, readJsonIfExists } from '../../core/fileOps.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
@@ -32,6 +32,14 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stack = await detectStack(projectRoot);
   const providers = await detectProviders(projectRoot);
+  const installMeta = await readJsonIfExists(pathConfig.installMetaPath);
+
+  const trackedPaths = Array.isArray(installMeta?.files)
+    ? installMeta.files
+      .map((entry) => (typeof entry === 'string' ? entry : entry?.p))
+      .filter((entry) => typeof entry === 'string')
+    : [];
+  const codexAdapterTracked = trackedPaths.some((entry) => entry.startsWith('.codex/'));
 
   const checks = {
     manifestLoaded: Boolean(manifest?.name),
@@ -41,6 +49,15 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
     docsMemoryExists: await pathExists(path.join(projectRoot, 'docs', 'MEMORY.md')),
     docsWorklogExists: await pathExists(path.join(projectRoot, 'docs', 'WORKLOG.md')),
     allProvidersConfigured: providers.allSupported,
+    ...(codexAdapterTracked
+      ? {
+          codexReadmeExists: await pathExists(path.join(projectRoot, '.codex', 'README.md')),
+          codexSettingsExists: await pathExists(path.join(projectRoot, '.codex', 'settings.json')),
+          codexSettingsLocalExists: await pathExists(
+            path.join(projectRoot, '.codex', 'settings.local.json'),
+          ),
+        }
+      : {}),
   };
 
   const ok = (v) => (v ? '✓' : '✗');
@@ -61,6 +78,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   console.log(`[UKit]   ${ok(checks.docsProjectExists)}  docs/PROJECT.md`);
   console.log(`[UKit]   ${ok(checks.docsMemoryExists)}  docs/MEMORY.md`);
   console.log(`[UKit]   ${ok(checks.docsWorklogExists)}  docs/WORKLOG.md`);
+  if (codexAdapterTracked) {
+    console.log(`[UKit]   ${ok(checks.codexReadmeExists)}  .codex/README.md`);
+    console.log(`[UKit]   ${ok(checks.codexSettingsExists)}  .codex/settings.json`);
+    console.log(`[UKit]   ${ok(checks.codexSettingsLocalExists)}  .codex/settings.local.json`);
+  }
   console.log(`[UKit]   ${ok(checks.allProvidersConfigured)}  All providers configured`);
 
   const allPassed = Object.values(checks).every(Boolean);

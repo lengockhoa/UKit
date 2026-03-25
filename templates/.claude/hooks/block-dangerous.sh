@@ -33,12 +33,21 @@ for pattern in "${DANGEROUS_PATTERNS[@]}"; do
   fi
 done
 
-# Warn about broad rm usage (rm -rf with a path)
-if echo "$COMMAND" | grep -qE "rm\s+(-[a-zA-Z]*f[a-zA-Z]*\s+|--force\s+)"; then
-  # Allow rm -f on specific single files, block rm -rf on directories
-  if echo "$COMMAND" | grep -qE "rm\s+(-[a-zA-Z]*r[a-zA-Z]*f|rf|-[a-zA-Z]*fr)"; then
-    echo "BLOCKED: 'rm -rf' detected. Recursive force-delete is blocked. Remove files individually or ask the user to confirm." >&2
-    exit 2
+# Handle rm commands: allow safe cleanup targets, block risky recursive force-deletes
+if echo "$COMMAND" | grep -qE "(^|[;&|[:space:]])rm([[:space:]]|$)"; then
+  if echo "$COMMAND" | grep -qE "rm\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\s+--force|--force\s+--recursive|--recursive\s+-f|-f\s+--recursive)"; then
+    SAFE_DELETE_REGEX='(^|[[:space:]])(\./)?(dist|build|coverage|\.next|\.nuxt|\.turbo|tmp|temp|\.cache|node_modules)(/|[[:space:]]|$)'
+    UNSAFE_TARGET_REGEX='(^|[[:space:]])(/|~|\.\.?($|/)|\.($|/))'
+
+    if echo "$COMMAND" | grep -qE "$UNSAFE_TARGET_REGEX"; then
+      echo "BLOCKED: Unsafe delete target detected. Refusing recursive force-delete." >&2
+      exit 2
+    fi
+
+    if ! echo "$COMMAND" | grep -qE "$SAFE_DELETE_REGEX"; then
+      echo "BLOCKED: 'rm -rf' is only auto-allowed for safe cleanup targets (dist/build/coverage/.next/.nuxt/.turbo/tmp/.cache/node_modules)." >&2
+      exit 2
+    fi
   fi
 fi
 

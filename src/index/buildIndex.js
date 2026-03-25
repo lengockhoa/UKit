@@ -4,6 +4,26 @@ import path from 'node:path';
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, normalizeRelative } from './paths.js';
 
 const SOURCE_DIRS = ['src', 'tests', 'manifests'];
+const EXCLUDED_DIR_NAMES = new Set([
+  'node_modules',
+  '.git',
+  '.cache',
+  '.next',
+  '.nuxt',
+  '.output',
+  '.vercel',
+  '.turbo',
+  '.yarn',
+  'dist',
+  'build',
+  'out',
+  'coverage',
+  'tmp',
+  'temp',
+  'vendor',
+  '.venv',
+  'venv',
+]);
 const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.json', '.yaml', '.yml', '.md']);
 const INDEX_SCHEMA_VERSION = 2;
@@ -32,12 +52,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
   const previousSymbolsByPath = groupBy(previousSymbolsArtifact?.items ?? [], (item) => item.filePath);
   const previousImportsByPath = groupBy(previousImportsArtifact?.items ?? [], (item) => item.from);
 
-  const discoveredFiles = [];
-  for (const sourceDir of SOURCE_DIRS) {
-    const dirPath = path.join(absoluteRoot, sourceDir);
-    const entries = await collectFiles(dirPath);
-    discoveredFiles.push(...entries);
-  }
+  const discoveredFiles = await collectFiles(await resolveScanRoots(absoluteRoot));
 
   const fileRecords = discoveredFiles
     .map((entry) => {
@@ -139,29 +154,25 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
   };
 }
 
-async function collectFiles(dirPath) {
-  try {
-    const stat = await fs.stat(dirPath);
-    if (!stat.isDirectory()) {
-      return [];
-    }
-  } catch {
-    return [];
-  }
-
+async function collectFiles(scanRoots) {
   const result = [];
-  const stack = [dirPath];
+  const stack = [...scanRoots];
 
   while (stack.length > 0) {
     const current = stack.pop();
-    const entries = await fs.readdir(current, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.name.startsWith('.')) {
-        continue;
-      }
+    let entries;
+    try {
+      entries = await fs.readdir(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
 
+    for (const entry of entries) {
       const fullPath = path.join(current, entry.name);
       if (entry.isDirectory()) {
+        if (shouldSkipDirectory(entry.name)) {
+          continue;
+        }
         stack.push(fullPath);
       } else if (entry.isFile()) {
         const stat = await fs.stat(fullPath);
@@ -239,8 +250,8 @@ function extractImports(filePath, content) {
 }
 
 function buildTestsMap(fileRecords) {
-  const testFiles = fileRecords.filter((file) => file.filePath.startsWith('tests/'));
-  const sourceFiles = fileRecords.filter((file) => file.filePath.startsWith('src/'));
+  const testFiles = fileRecords.filter((file) => isLikelyTestFile(file.filePath));
+  const sourceFiles = fileRecords.filter((file) => CODE_EXTENSIONS.has(file.ext) && !isLikelyTestFile(file.filePath));
 
   return sourceFiles.map((sourceFile) => {
     const sourceBase = path.basename(sourceFile.filePath, sourceFile.ext);
@@ -275,7 +286,7 @@ async function buildHotspots(rootDir) {
   }
 
   const scores = new Map();
-  const filePattern = /(src\/[A-Za-z0-9_./-]+\.(?:js|ts|mjs|cjs))/g;
+  const filePattern = /([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+\.(?:js|ts|mjs|cjs))/g;
 
   for (const match of content.matchAll(filePattern)) {
     const filePath = match[1];
@@ -285,6 +296,45 @@ async function buildHotspots(rootDir) {
   return [...scores.entries()]
     .map(([filePath, count]) => ({ filePath, count }))
     .sort((a, b) => b.count - a.count || a.filePath.localeCompare(b.filePath));
+}
+
+async function resolveScanRoots(rootDir) {
+  const concreteRoots = [];
+
+  for (const relativeDir of SOURCE_DIRS) {
+    const dirPath = path.join(rootDir, relativeDir);
+    try {
+      const stat = await fs.stat(dirPath);
+      if (stat.isDirectory()) {
+        concreteRoots.push(dirPath);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return concreteRoots.length > 0 ? concreteRoots : [rootDir];
+}
+
+function shouldSkipDirectory(name) {
+  if (EXCLUDED_DIR_NAMES.has(name)) {
+    return true;
+  }
+
+  return name.startsWith('.') && name !== '.claude' && name !== '.codex' && name !== '.antigravity';
+}
+
+function isLikelyTestFile(filePath) {
+  const lower = filePath.toLowerCase();
+  return (
+    lower.startsWith('tests/')
+    || lower.includes('/__tests__/')
+    || lower.includes('/test/')
+    || lower.endsWith('.test.js')
+    || lower.endsWith('.test.ts')
+    || lower.endsWith('.spec.js')
+    || lower.endsWith('.spec.ts')
+  );
 }
 
 async function writeArtifact(rootDir, artifactName, payload) {

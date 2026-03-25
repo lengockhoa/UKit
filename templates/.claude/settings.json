@@ -9,7 +9,7 @@
   "spinnerTipsEnabled": false,
   "defaultView": "chat",
   "permissions": {
-    "defaultMode": "dontAsk",
+    "defaultMode": "auto",
     "allow": [
       "Read",
       "Glob",

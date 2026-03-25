@@ -6,6 +6,8 @@ export const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
   'multi-codex-skills-link',
   'multi-codex-ukit-link',
   'multi-codex-readme',
+  'multi-codex-settings-json',
+  'multi-codex-settings-local',
 ]);
 
 function resolveItemOrder(items) {

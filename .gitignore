@@ -51,7 +51,14 @@ Thumbs.db
 *.db
 
 # UKit generated (do not edit)
+.cache/
+.antigravity/
+.claude/
+.codex/
+AGENTS.md
+CLAUDE.md
 .claude/ukit/.ukit/
 .claude/ukit/permission-usage.json
 .claude/ukit/permission-audit.log
+.codex/settings.local.json
 # /UKit

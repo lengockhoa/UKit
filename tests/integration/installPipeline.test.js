@@ -81,6 +81,11 @@ describe('install pipeline integration', () => {
     const indexLibExists = await fileExists(
       path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
     );
+    const codexReadmeExists = await fileExists(path.join(tmpDir, '.codex', 'README.md'));
+    const codexSettingsExists = await fileExists(path.join(tmpDir, '.codex', 'settings.json'));
+    const codexSettingsLocalExists = await fileExists(
+      path.join(tmpDir, '.codex', 'settings.local.json'),
+    );
 
     expect(ukitCommandExists).toBe(false);
     expect(deliveryExists).toBe(true);
@@ -95,6 +100,9 @@ describe('install pipeline integration', () => {
     expect(agentMdExists).toBe(true);
     expect(indexBuildExists).toBe(true);
     expect(indexLibExists).toBe(true);
+    expect(codexReadmeExists).toBe(true);
+    expect(codexSettingsExists).toBe(true);
+    expect(codexSettingsLocalExists).toBe(true);
   });
 
   it('writes install metadata', async () => {

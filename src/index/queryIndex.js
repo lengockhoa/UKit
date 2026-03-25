@@ -19,6 +19,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
   const hotspotScores = new Map((hotspots.items ?? []).map((item) => [item.filePath, item.count]));
   const symbolMap = groupBy(symbols.items ?? [], (item) => item.filePath);
   const testsMapBySource = new Map((testsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []]));
+  const indexedFileSet = new Set((files.items ?? []).map((item) => item.filePath));
 
   const tokens = tokenize(query);
   if (tokens.length === 0) {
@@ -73,7 +74,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
   const resolvedImports = resolveRelativeImportBoost({
     imports: imports.items ?? [],
     baseScores: scores,
-    rootDir,
+    indexedFileSet,
   });
 
   return [...resolvedImports.values()]
@@ -111,7 +112,7 @@ function groupBy(items, keyFn) {
   return map;
 }
 
-function resolveRelativeImportBoost({ imports, baseScores }) {
+function resolveRelativeImportBoost({ imports, baseScores, indexedFileSet }) {
   const scores = new Map(baseScores);
 
   for (const edge of imports) {
@@ -127,7 +128,7 @@ function resolveRelativeImportBoost({ imports, baseScores }) {
       continue;
     }
 
-    const target = tryResolveRelativeEdge(edge.from, edge.to);
+    const target = tryResolveRelativeEdge(edge.from, edge.to, indexedFileSet);
     if (!target) {
       continue;
     }
@@ -147,7 +148,7 @@ function resolveRelativeImportBoost({ imports, baseScores }) {
   return scores;
 }
 
-function tryResolveRelativeEdge(fromFilePath, relativeSpecifier) {
+function tryResolveRelativeEdge(fromFilePath, relativeSpecifier, indexedFileSet) {
   const fromDir = path.posix.dirname(fromFilePath);
   const base = path.posix.normalize(path.posix.join(fromDir, relativeSpecifier));
 
@@ -162,7 +163,7 @@ function tryResolveRelativeEdge(fromFilePath, relativeSpecifier) {
   ];
 
   for (const candidate of attempts) {
-    if (candidate.startsWith('src/') || candidate.startsWith('tests/')) {
+    if (indexedFileSet.has(candidate)) {
       return candidate;
     }
   }

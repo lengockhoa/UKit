@@ -22,11 +22,15 @@ export const OPTIONAL_ADAPTERS = [
       'multi-codex-skills-link',
       'multi-codex-ukit-link',
       'multi-codex-readme',
+      'multi-codex-settings-json',
+      'multi-codex-settings-local',
     ],
     managedPaths: [
       '.codex/skills',
       '.codex/ukit',
       '.codex/README.md',
+      '.codex/settings.json',
+      '.codex/settings.local.json',
     ],
   },
 ];

@@ -88,4 +88,40 @@ describe('code index pipeline', () => {
     expect(triage.suspectFiles[0]).toContain('src/core/fileOps.js');
     expect(triage.recommendedTestCommand).toContain('applyPlan.test.js');
   });
+
+  it('indexes dynamic project structures when src/tests/manifests are absent', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-dynamic-'));
+    try {
+      await fs.mkdir(path.join(appDir, 'pages'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'components'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'composables'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'composables', 'useAuth.ts'),
+        `export function useAuth() { return { login: () => true }; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'components', 'LoginForm.ts'),
+        `import { useAuth } from '../composables/useAuth';\nexport function LoginForm() { return useAuth(); }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'pages', 'index.ts'),
+        `import { LoginForm } from '../components/LoginForm';\nexport default function page() { return LoginForm(); }\n`,
+      );
+
+      const summary = await buildCodeIndex({ rootDir: appDir });
+      expect(summary.fileCount).toBeGreaterThan(0);
+      expect(summary.symbolCount).toBeGreaterThan(0);
+
+      const results = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'useAuth login',
+        limit: 3,
+      });
+      expect(results.length).toBeGreaterThan(0);
+      expect(results.some((item) => item.filePath.includes('composables/useAuth.ts'))).toBe(true);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
 });

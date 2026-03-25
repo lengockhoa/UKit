@@ -11,6 +11,90 @@ For each significant action, append:
 
 ---
 
+## 2026-03-25 — Default gitignore hardening for AI workspace artifacts
+
+**Action**: Updated UKit default gitignore block so `ukit install` automatically ignores local AI workspace artifacts and instruction files by default.
+
+**Changes applied**:
+- `src/core/ensureGitignore.js`
+  - Added default UKit-managed ignore entries:
+    - `.cache/`
+    - `.antigravity/`
+    - `.claude/`
+    - `.codex/`
+    - `AGENTS.md`
+    - `CLAUDE.md`
+    - existing UKit state/runtime entries
+- `templates/.gitignore`
+  - Synced template defaults with the same entries.
+- `tests/core/ensureGitignore.test.js`
+  - Updated expectations for new entries and inline-presence detection.
+
+**Verification**:
+- `yarn test tests/core/ensureGitignore.test.js tests/core/uninstall.test.js` → **43/43 passed**
+- `yarn test tests/integration/installPipeline.test.js tests/cli/installCommand.test.js` → **27/27 passed**
+
+**Outcome**:
+- Fresh `ukit install` now auto-hardens `.gitignore` without manual edits.
+- Ignored files remain readable by local tools (Claude/Codex/Antigravity); they are only excluded from git tracking.
+
+## 2026-03-25 — Dynamic index discovery (no fixed folder assumption)
+
+**Action**: Removed hard dependency on `src/tests/manifests`-only scanning so index works across unknown project structures (Nuxt/Next/custom folders).
+
+**Changes applied**:
+- `src/index/buildIndex.js`
+  - Added dynamic scan-root fallback: if `src/tests/manifests` missing, scan project root.
+  - Added excluded directory guardrail (`node_modules`, `.git`, `.cache`, `.next`, `.nuxt`, etc.).
+  - Generalized test-file detection (tests folder, `__tests__`, `.test.*`, `.spec.*`).
+  - Generalized hotspot path extraction (not only `src/...` paths).
+- `src/index/queryIndex.js`
+  - Relative import boost now resolves against actual indexed file set instead of `src/`/`tests/` prefix assumptions.
+- Synced installed template index core:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - `.claude/ukit/index/lib/index-core.mjs`
+- Added regression test for dynamic structures:
+  - `tests/index/indexing.test.js` (pages/components/composables scenario without `src/tests/manifests`).
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js tests/integration/installPipeline.test.js tests/manifest/adapterSync.test.js` → **31/31 passed**
+- `yarn index:build` → built non-empty index (`files: 55`, `symbols: 71`, `imports: 192`)
+
+**Outcome**:
+- Indexer now works on projects even when folder layout is unknown ahead of time.
+
+## 2026-03-25 — Codex adapter rollout: settings + index-first policy
+
+**Action**: Expanded Codex adapter so `ukit install` now installs Codex rulebase files and uses `.cache/index` as first-class triage evidence.
+
+**Changes applied**:
+- Added new Codex templates:
+  - `templates/.codex/settings.json`
+  - `templates/.codex/settings.local.json`
+- Updated manifest + adapter wiring:
+  - `manifests/platform.full.yaml` (added `multi-codex-settings-json`, `multi-codex-settings-local`)
+  - `src/cli/adapters.js`
+  - `src/manifest/selectItems.js`
+- Improved Codex guidance:
+  - `templates/.codex/README.md` (index-first loop via `.codex/ukit/index/*`)
+  - `README.md`
+  - `templates/docs/INSTALL.md`
+  - `docs/INSTALL.md`
+- Added Doctor visibility for Codex installs:
+  - `src/cli/commands/doctor.js` now validates `.codex/README.md`, `.codex/settings.json`, `.codex/settings.local.json` when Codex adapter is tracked.
+- Added integration coverage:
+  - `tests/integration/installPipeline.test.js` now asserts Codex settings files are installed.
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js tests/manifest/adapterSync.test.js tests/manifest/selectItems.test.js tests/cli/install-prune.test.js` → **47/47 passed**
+- `node ./bin/ukit diff --tools=claude,codex` shows:
+  - `create .codex/settings.json`
+  - `create .codex/settings.local.json`
+
+**Outcome**:
+- `ukit install` can provision Codex and Claude side-by-side without removing Claude assets.
+- Codex behavior now has explicit safe-auto + index-first policy out of the box.
+
 ## 2026-03-22 — Remove command pack; switch to natural-language intent routing
 
 **Action**: Implemented full removal of `.claude/commands` command pack and command adapter links. Routing now relies on natural-language intent signals in AGENTS/CLAUDE/rules.
@@ -840,3 +924,32 @@ rm -rf templates/.claude/skills/mcp-delegation
 
 **Outcome**:
 - Confirmed behavior is correct: refresh runs only when cache is stale (>= 1 day) or forced, while query/triage paths remain syntax-valid and test-covered.
+
+## 2026-03-25 — Enable auto mode + safe delete safeguards (project + templates)
+
+**Action**: Switched Claude permissions to auto mode and refined delete protection so safe cleanup deletes can run automatically while risky deletes stay blocked.
+
+**Changes applied**:
+- Updated default permission mode:
+  - `.claude/settings.json`: `permissions.defaultMode` set to `"auto"`
+  - `templates/.claude/settings.json`: `permissions.defaultMode` set to `"auto"`
+- Updated dangerous-command hook behavior:
+  - `.claude/hooks/block-dangerous.sh`
+  - `templates/.claude/hooks/block-dangerous.sh`
+  - New behavior:
+    - still blocks destructive delete targets (`/`, `~`, `.`, `..`) with `rm -rf`
+    - allows `rm -rf` only for safe cleanup targets (`dist`, `build`, `coverage`, `.next`, `.nuxt`, `.turbo`, `tmp`, `.cache`, `node_modules`)
+    - blocks `rm -rf` for non-whitelisted targets
+- Updated install propagation behavior:
+  - `manifests/platform.full.yaml`
+  - `claude-settings-json.mergeStrategy`: `skip` → `overwrite_with_backup` so `ukit install` refreshes `.claude/settings.json` from template updates.
+
+**Verification**:
+- `jq -e '.' .claude/settings.json` and `jq -e '.' templates/.claude/settings.json` → valid JSON.
+- `bash -n .claude/hooks/block-dangerous.sh` and `bash -n templates/.claude/hooks/block-dangerous.sh` → syntax OK.
+- `yarn test tests/hooks/autoPermissionHooks.test.js` → **5/5 passed**.
+- `yarn test tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js` → **52/52 passed**.
+
+**Outcome**:
+- UKit now defaults to Auto Mode for safer low-friction execution, with explicit guardrails around recursive deletes.
+- `ukit install` now updates these Claude settings/hook improvements in existing projects (with backup behavior).

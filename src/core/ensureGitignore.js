@@ -3,9 +3,16 @@ import path from 'node:path';
 import { escapeRegExp, writeFileAtomic } from './fileOps.js';
 
 const UKIT_ENTRIES = [
+  '.cache/',
+  '.antigravity/',
+  '.claude/',
+  '.codex/',
+  'AGENTS.md',
+  'CLAUDE.md',
   '.claude/ukit/.ukit/',
   '.claude/ukit/permission-usage.json',
   '.claude/ukit/permission-audit.log',
+  '.codex/settings.local.json',
 ];
 
 const MARKER_START = '# UKit generated (do not edit)';

@@ -568,7 +568,7 @@ items:
       - hook-auto-allow-bash
       - hook-block-dangerous
       - hook-auto-prune-bash
-    mergeStrategy: skip
+    mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
@@ -817,6 +817,30 @@ items:
     variables:
       - project.name
       - project.stack
+      - runtime.packageManager
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-codex-settings-json
+    type: config
+    sourceTemplate: .codex/settings.json
+    targetPath: .codex/settings.json
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - runtime.packageManager
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-codex-settings-local
+    type: config
+    sourceTemplate: .codex/settings.local.json
+    targetPath: .codex/settings.local.json
+    requires: []
+    mergeStrategy: skip
+    variables:
       - runtime.packageManager
     enabledByDefault: true
     packs:
