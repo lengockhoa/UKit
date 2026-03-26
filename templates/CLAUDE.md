@@ -43,3 +43,14 @@ No slash command is required.
   - open top 1-3 suspect files first
 - Always log significant work in `docs/WORKLOG.md`.
 - Reuse existing code. Keep changes scoped. Use `{{runtime.packageManager}}`.
+
+## DuraOne Skill — Phong Cách Code Cá Nhân
+
+Khi làm việc trên các dự án DuraOne hoặc dự án theo phong cách này,
+**LUÔN đọc và áp dụng skill tại `.claude/skills/duraone/SKILL.md`** trước khi code bất kỳ thứ gì.
+
+Reference files:
+- `.claude/skills/duraone/references/frontend.md` — Vue 3 Options API, no imports (Nuxt auto-import), dayjs for all datetime
+- `.claude/skills/duraone/references/backend.md`  — Python Sanic/asyncpg patterns
+- `.claude/skills/duraone/references/sql.md`      — PostgreSQL: varchar/numeric/boolean only, UUID PK
+- `.claude/skills/duraone/references/workflow.md` — Project workflow

@@ -171,7 +171,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
 
   const providerNames = Object.keys(result.providerContext.providers);
   const providerStatus = providerNames
-    .map((name) => `${name}=${result.providerContext.providers[name].supported}`)
+    .map((name) => `${name}=${result.providerContext.providers[name]?.supported ?? 'unknown'}`)
     .join(', ');
   console.log(`[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`);
 

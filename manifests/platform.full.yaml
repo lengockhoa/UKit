@@ -1,7 +1,10 @@
 version: 1
 name: ukit-full-platform
 autoDiscoverTemplates: false
-description: UKit full-platform manifest for first-version delivery
+description: >
+  UKit full-platform manifest. Primary use: DuraOne coding skill (Nuxt3+Vue3 Options API,
+  Python Sanic, PostgreSQL). Install with --pack duraone for DuraOne projects only,
+  or --pack core for the full platform.
 
 items:
   - id: docs-project
@@ -34,6 +37,7 @@ items:
     requires:
       - docs-project
       - docs-memory
+      - duraone-skill
     mergeStrategy: skip
     variables:
       - project.name
@@ -57,6 +61,7 @@ items:
     requires:
       - docs-project
       - docs-memory
+      - duraone-skill
     mergeStrategy: skip
     variables:
       - project.name
@@ -158,6 +163,75 @@ items:
     enabledByDefault: true
     packs:
       - core
+
+  # ── DuraOne — Primary skill pack ──────────────────────────────────
+  # Phong cách code cá nhân của LeNK: Nuxt3+Vue3 Options API,
+  # Python Sanic, PostgreSQL (varchar/numeric/boolean only)
+  - id: duraone-skill
+    type: skill
+    sourceTemplate: .claude/skills/duraone/SKILL.md
+    targetPath: .claude/skills/duraone/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+      - duraone
+
+  - id: duraone-ref-frontend
+    type: skill
+    sourceTemplate: .claude/skills/duraone/references/frontend.md
+    targetPath: .claude/skills/duraone/references/frontend.md
+    requires:
+      - duraone-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+      - duraone
+
+  - id: duraone-ref-backend
+    type: skill
+    sourceTemplate: .claude/skills/duraone/references/backend.md
+    targetPath: .claude/skills/duraone/references/backend.md
+    requires:
+      - duraone-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+      - duraone
+
+  - id: duraone-ref-sql
+    type: skill
+    sourceTemplate: .claude/skills/duraone/references/sql.md
+    targetPath: .claude/skills/duraone/references/sql.md
+    requires:
+      - duraone-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+      - duraone
+
+  - id: duraone-ref-workflow
+    type: skill
+    sourceTemplate: .claude/skills/duraone/references/workflow.md
+    targetPath: .claude/skills/duraone/references/workflow.md
+    requires:
+      - duraone-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+      - duraone
+  # ──────────────────────────────────────────────────────────────────
 
   - id: frontend-pack-skill
     type: skill

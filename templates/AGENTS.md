@@ -81,6 +81,17 @@ Escalate doc tier only if:
 
 Skills are available in `.claude/skills/` (canonical). Adapter paths (for example `.antigravity/skills/`) may also be created depending on selected install tools.
 
+### DuraOne Skill — Critical for DuraOne Projects
+
+When working on DuraOne projects (FE_DuraOne, BE_DuraOne) or projects following this style,
+**ALWAYS read `.claude/skills/duraone/SKILL.md` before writing any code.**
+
+Reference files by domain:
+- `.claude/skills/duraone/references/frontend.md` — Vue 3 Options API, no imports (Nuxt auto-import), **dayjs for all datetime**
+- `.claude/skills/duraone/references/backend.md`  — Python Sanic/asyncpg
+- `.claude/skills/duraone/references/sql.md`      — PostgreSQL: varchar/numeric/boolean only, UUID PK
+- `.claude/skills/duraone/references/workflow.md` — Full feature workflow (SQL → BE → FE)
+
 ## Completion Checklist
 
 - Requirements implemented
