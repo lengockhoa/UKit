@@ -78,7 +78,9 @@ function isAllowedProjectPath(relativePath) {
 
   return ALLOWED_UNINSTALL_PREFIXES.some((prefix) => {
     if (prefix.endsWith('/')) {
-      return relativePath === prefix.slice(0, -1) || relativePath.startsWith(prefix);
+      // Only allow descendants under managed roots, never the root directory
+      // itself (e.g. ".claude"). Deleting the root could remove user content.
+      return relativePath.startsWith(prefix);
     }
     return relativePath === prefix;
   });

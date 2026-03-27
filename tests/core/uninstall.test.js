@@ -222,6 +222,26 @@ describe('uninstallUkit — metadata sanitization', () => {
     await expect(fs.lstat(outsideAbsolute)).resolves.toBeDefined();
   });
 
+  it('P0: ignores managed-root directory entries (.claude/.codex/.antigravity) to prevent data loss', async () => {
+    await markAsInstalled([
+      { p: '.claude', t: 'config' },
+      { p: '.codex', t: 'config' },
+      { p: '.antigravity', t: 'config' },
+      { p: 'CLAUDE.md', t: 'config' },
+    ]);
+    await createFile('.claude/user-note.md');
+    await createFile('.codex/workflow.md');
+    await createFile('.antigravity/custom.md');
+    await createFile('CLAUDE.md');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('.claude/user-note.md')).toBe(true);
+    expect(await exists('.codex/workflow.md')).toBe(true);
+    expect(await exists('.antigravity/custom.md')).toBe(true);
+    expect(await exists('CLAUDE.md')).toBe(false);
+  });
+
   it('empty files list skips legacy fallback cleanup', async () => {
     await markAsInstalled([]);
     await createFile('.claude/skills/delivery/SKILL.md');

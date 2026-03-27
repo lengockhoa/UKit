@@ -8,9 +8,9 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, '.claude', 'hooks', 'auto-allow-bash.sh');
-const AUTO_PRUNE_HOOK = path.join(PROJECT_ROOT, '.claude', 'hooks', 'auto-prune-bash.sh');
-const RESET_SCRIPT = path.join(PROJECT_ROOT, '.claude', 'ukit', 'index', 'reset-auto-permissions.mjs');
+const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'auto-allow-bash.sh');
+const AUTO_PRUNE_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'auto-prune-bash.sh');
+const RESET_SCRIPT = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'index', 'reset-auto-permissions.mjs');
 
 let tmpDir;
 
@@ -255,5 +255,53 @@ describe('reset-auto-permissions script', () => {
 
     const auditRaw = await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'permission-audit.log'), 'utf8');
     expect(auditRaw).toContain('"event":"manual_reset"');
+  });
+
+  it('clears usage metadata even when settings.local has no matching allow rules', async () => {
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+
+    await fs.mkdir(path.dirname(usagePath), { recursive: true });
+    await fs.writeFile(
+      settingsPath,
+      JSON.stringify(
+        {
+          permissions: {
+            allow: ['Bash(keep:*)'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    await fs.writeFile(
+      usagePath,
+      JSON.stringify(
+        {
+          managedRules: {
+            'Bash(stale-a:*)': { lastSeen: '2024-01-01T00:00:00Z' },
+            'Bash(stale-b:*)': { lastSeen: '2024-01-01T00:00:00Z' },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    await execFileAsync('node', [RESET_SCRIPT], {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+      },
+    });
+
+    const settings = await readJson(settingsPath);
+    expect(settings.permissions.allow).toEqual(['Bash(keep:*)']);
+
+    const usage = await readJson(usagePath);
+    expect(usage.managedRules).toEqual({});
   });
 });

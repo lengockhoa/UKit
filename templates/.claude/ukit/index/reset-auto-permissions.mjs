@@ -36,7 +36,7 @@ async function main() {
   const allow = Array.isArray(settings?.permissions?.allow) ? settings.permissions.allow : [];
 
   const removedRules = allow.filter((rule) => managedRules.includes(rule));
-  if (removedRules.length === 0) {
+  if (managedRules.length === 0) {
     if (!quiet) {
       console.log('[UKit] No managed auto-permission rules to reset.');
     }
@@ -63,7 +63,7 @@ async function main() {
 
   if (!quiet) {
     const mode = dryRun ? 'Would remove' : 'Removed';
-    console.log(`[UKit] ${mode} ${removedRules.length} managed auto-permission rule(s).`);
+    console.log(`[UKit] ${mode} ${managedRules.length} managed auto-permission rule(s).`);
     for (const rule of removedRules) {
       console.log(`- ${rule}`);
     }

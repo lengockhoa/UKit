@@ -33,16 +33,31 @@ export async function cleanupLegacyPaths(projectRoot) {
     }
   }
 
+  async function removeDirIfEmpty(dirPath) {
+    try {
+      const entries = await fs.readdir(dirPath);
+      if (entries.length === 0) {
+        await fs.rmdir(dirPath);
+        return true;
+      }
+    } catch {
+      // Directory does not exist or is not accessible — nothing to do.
+    }
+    return false;
+  }
+
+  // Prune known legacy directories if they became empty.
+  if (await removeDirIfEmpty(path.join(projectRoot, 'ukit', 'scripts'))) {
+    cleaned += 1;
+  }
+  if (await removeDirIfEmpty(path.join(projectRoot, 'ukit', '.ukit'))) {
+    cleaned += 1;
+  }
+
   // Only remove ukit/ root if it is now empty — never force-delete user content.
   const ukitLegacyRoot = path.join(projectRoot, 'ukit');
-  try {
-    const entries = await fs.readdir(ukitLegacyRoot);
-    if (entries.length === 0) {
-      await fs.rmdir(ukitLegacyRoot);
-      cleaned += 1;
-    }
-  } catch {
-    // Directory does not exist or is not accessible — nothing to do.
+  if (await removeDirIfEmpty(ukitLegacyRoot)) {
+    cleaned += 1;
   }
 
   return { cleaned };
