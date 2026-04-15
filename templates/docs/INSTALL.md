@@ -1,121 +1,66 @@
 # Installation Guide
 
-Complete guide for installing, updating, and removing UKit from your project.
+## Team Rule
 
-## Table of Contents
+**For this project, the only UKit command teammates should need to remember is `ukit install`.**
 
-1. [Initial Installation](#initial-installation)
-2. [Updating](#updating)
-3. [Removing UKit](#removing-ukit)
-4. [Troubleshooting](#troubleshooting)
+After it runs, the normal workflow is:
+1. fill the docs baseline
+2. open the AI tool
+3. work in natural language
+
+Do not turn normal onboarding into a list of UKit subcommands.
 
 ---
 
 ## Initial Installation
 
-> This guide covers **UKit CLI workspace setup** — installing `.claude/`, `.antigravity/`, and `docs/` into your project. It does not cover your application runtime (database, server, `.env`).
-
-### Prerequisites
-
-- **Node.js** 20+
-- **Git**
-- **Claude Code** (VS Code extension, recommended)
-
-### Step 1: Install UKit CLI
+### 1) Install the UKit CLI
 
 ```bash
 npm install -g @ukit/cli
 ```
 
-### Step 2: Install UKit into Your Project
+### 2) Install UKit into this project
+
+Run from the project root:
 
 ```bash
-# Run from your project root
 ukit install
 ```
 
-This creates/updates the UKit workspace structure: `.claude/`, `.antigravity/`, `.codex/`, and `docs/`.
+This creates or refreshes the UKit workspace (`.claude/`, adapters, metadata, and `docs/`).
 
-**Options:**
+### 3) Fill in the docs baseline
 
-```bash
-# Select specific adapters
-ukit install --tools=claude,codex
+Complete these files before first serious use:
+- `docs/PROJECT.md`
+- `docs/MEMORY.md`
+- `docs/WORKLOG.md`
 
-# Preview without writing
-ukit diff
-```
+### 4) Open your AI tool
 
-### Step 3: Fill in Docs Baseline
+After install, give natural-language requests such as:
+- review this change
+- fix this bug
+- implement this feature
+- follow the existing pattern
 
-UKit creates three doc files that you must fill in before first use:
-
-- `docs/PROJECT.md` — Describe your project (stack, architecture, conventions)
-- `docs/MEMORY.md` — Current state, recent decisions, active tasks
-- `docs/WORKLOG.md` — Running log of significant work
-
-Claude reads these files at session start. Without them, Claude has no project context.
-
-### Step 4: Verify Setup
-
-```bash
-ukit doctor
-```
-
-All checks should show ✓. If any show ✗, follow the suggestion in the output.
-
-### Step 5: Test in Claude Code
-
-```
-Open Claude Code in VS Code
-Type a natural-language request (for example: "review this change" or "fix this bug")
-Claude should route by intent without slash commands
-```
+No slash command is required.
+Teammates also should not need to know skill names — Claude Code / Codex should auto-detect and use the right project-local skill from the prompt plus the files/tools involved.
+The workspace should also lean on indexed source code to find files/tests fast and prefer targeted verification before broad blanket checks.
 
 ---
 
 ## Updating
 
-### Update UKit CLI
+To refresh the workspace after UKit changes, rerun the same command:
 
 ```bash
-npm update -g @ukit/cli
-```
-
-### Re-apply Templates After CLI Update
-
-```bash
-# Preview what would change
-ukit diff
-
-# Apply changes (backs up modified files automatically)
 ukit install
 ```
 
-Before overwriting any existing file, UKit creates a timestamped backup in `.claude/ukit/.ukit/backups/`. You can always recover the previous version from there.
-
----
-
-## Removing UKit
-
-### Remove UKit Assets Only
-
-```bash
-ukit uninstall
-```
-
-This removes all UKit-managed files from your project. Your own code is untouched.
-
-### Clean Reinstall
-
-```bash
-# Remove UKit state and backups
-rm -rf .claude/ukit/.ukit/backups
-rm -rf .claude/ukit/.ukit/history
-
-# Reinstall from scratch
-ukit install
-```
+UKit is designed so first install and later refreshes use the same command.
 
 ---
 
@@ -124,78 +69,32 @@ ukit install
 ### `ukit` command not found
 
 ```bash
-# Check if installed
-npm list -g @ukit/cli
-
-# Reinstall
 npm install -g @ukit/cli
 ```
 
-### Files not updating after `ukit install`
-
-Files with `skip` strategy (like `docs/PROJECT.md`) are not overwritten once they exist — by design, to protect your content. To force update:
+### Workspace files seem stale
 
 ```bash
-# Preview what would change
-ukit diff
-
-# If you want to reset a file, delete it first, then reinstall
-rm docs/PROJECT.md
 ukit install
 ```
 
-### Git conflicts after update
+### The AI lacks project context
 
-```bash
-# Stash your changes first
-git stash
-
-# Pull updates
-git pull origin main
-
-# Reapply your changes
-git stash pop
-```
-
-### Doctor check fails
-
-```bash
-ukit doctor
-```
-
-Each failed check (✗) shows what is missing. Common fixes:
-- **Manifest loaded ✗** → reinstall UKit CLI (`npm install -g @ukit/cli`)
-- **docs/*.md ✗** → create and fill in the missing doc file
-- **All providers configured ✗** → check that your AI tool API keys are configured
+Check that the docs baseline files exist and are filled in:
+- `docs/PROJECT.md`
+- `docs/MEMORY.md`
+- `docs/WORKLOG.md`
 
 ---
 
-## Post-Installation Checklist
+## Maintainer / Debug Note
 
-- [ ] `ukit install` ran successfully
-- [ ] `ukit doctor` shows all ✓
-- [ ] `docs/PROJECT.md` filled in with project description
-- [ ] `docs/MEMORY.md` filled in with current state
-- [ ] Claude Code extension installed and signed in
-- [ ] Natural-language intent routing works in Claude Code
+UKit may expose additional subcommands for maintainers and debugging. Upstream skill catalogs, GitHub skill repos, and awesome lists are also maintainer inputs — not the default team workflow.
 
----
+If maintainers pull ideas from official skill ecosystems or curated lists, they should package those improvements into UKit and have teammates rerun the same install command.
 
-## Quick Reference
+Those sources should not become a new onboarding burden.
 
-```bash
-# Install
-ukit install
+When in doubt, keep the guidance simple:
 
-# Install with specific adapters
-ukit install --tools=claude,antigravity,codex
-
-# Preview changes
-ukit diff
-
-# Health check
-ukit doctor
-
-# Remove UKit
-ukit uninstall
-```
+> rerun `ukit install`, then work in natural language inside the AI tool.

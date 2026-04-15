@@ -4,10 +4,20 @@ import {
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } from '../../index/buildIndex.js';
+import { resolveContext } from '../../index/resolveContext.js';
+import { deriveVerificationPlan } from '../../index/verificationPlan.js';
+import { deriveTaskRoute } from '../../index/taskRouting.js';
 import { queryCodeIndex } from '../../index/queryIndex.js';
 import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
-import { parseIndexArgs, QUERY_FLAG_DEFINITIONS, TRIAGE_FLAG_DEFINITIONS } from './indexArgs.js';
+import {
+  parseIndexArgs,
+  CONTEXT_FLAG_DEFINITIONS,
+  QUERY_FLAG_DEFINITIONS,
+  TRIAGE_FLAG_DEFINITIONS,
+  VERIFY_FLAG_DEFINITIONS,
+  ROUTE_FLAG_DEFINITIONS,
+} from './indexArgs.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 
@@ -84,6 +94,108 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     return;
   }
 
+  if (subcommand === 'context') {
+    const { tokens, flags } = parseIndexArgs(rest, CONTEXT_FLAG_DEFINITIONS);
+    const intent = tokens.join(' ').trim();
+    const targetFile = flags.get('--target') ?? null;
+    const taskType = flags.get('--type') ?? null;
+
+    if (!intent && !targetFile) {
+      throw new Error('Missing intent or target. Usage: ukit index context "<intent>" [--target <file>] [--type trivial|simple|non-trivial]');
+    }
+
+    await refreshIndexIfStale(projectRoot);
+
+    const result = await resolveContext({
+      rootDir: projectRoot,
+      intent,
+      targetFile,
+      taskType,
+    });
+
+    console.log('[UKit] Suggested context:');
+    console.log(`taskType: ${result.taskType}`);
+    console.log(`budget: ${result.contextBudget.minFiles}-${result.contextBudget.maxFiles} files`);
+    printContextGroup('primaryTargets', result.primaryTargets, result.explanations?.primaryTargets);
+    printContextGroup('sharedAbstractions', result.sharedAbstractions, result.explanations?.sharedAbstractions);
+    printContextGroup('analogFiles', result.analogFiles, result.explanations?.analogFiles);
+    printContextGroup('relatedTests', result.relatedTests, result.explanations?.relatedTests);
+    printContextGroup('styleFiles', result.styleFiles, result.explanations?.styleFiles);
+    return;
+  }
+
+  if (subcommand === 'verify') {
+    const { tokens, flags } = parseIndexArgs(rest, VERIFY_FLAG_DEFINITIONS);
+    const intent = tokens.join(' ').trim();
+    const targetFile = flags.get('--target') ?? null;
+    const taskType = flags.get('--type') ?? null;
+
+    if (!intent && !targetFile) {
+      throw new Error('Missing intent or target. Usage: ukit index verify "<intent>" [--target <file>] [--type trivial|simple|non-trivial]');
+    }
+
+    await refreshIndexIfStale(projectRoot);
+
+    const result = await deriveVerificationPlan({
+      rootDir: projectRoot,
+      intent,
+      targetFile,
+      taskType,
+    });
+
+    console.log('[UKit] Suggested verification:');
+    console.log(`taskType: ${result.taskType}`);
+    console.log(`mode: ${result.mode}`);
+    console.log(`commands: ${result.commands.join(', ') || 'none'}`);
+    console.log(`fallback: ${result.fallbackCommands.join(', ') || 'none'}`);
+    console.log(`reasons: ${result.reasons.join(', ') || 'none'}`);
+    if (result.executionPolicy) {
+      console.log(`policy: ${result.executionPolicy.policyMode}`);
+      console.log(`autoRunPrimary: ${result.executionPolicy.shouldAutoRunPrimaryCommands ? 'yes' : 'no'}`);
+      console.log(`autoRunFallbacks: ${result.executionPolicy.shouldAutoRunFallbacks ? 'yes' : 'no'}`);
+      console.log(`confirmBroad: ${result.executionPolicy.requiresHumanConfirmationForBroadOrRisky ? 'yes' : 'no'}`);
+    }
+    if ((result.notes ?? []).length > 0) {
+      console.log(`notes: ${result.notes.join(' | ')}`);
+    }
+    return;
+  }
+
+  if (subcommand === 'route') {
+    const { tokens, flags } = parseIndexArgs(rest, ROUTE_FLAG_DEFINITIONS);
+    const promptText = tokens.join(' ').trim();
+    const targetFile = flags.get('--target') ?? null;
+    const taskType = flags.get('--type') ?? null;
+    const commandText = flags.get('--tool-command') ?? '';
+    const lastExplicitUserPromptText = flags.get('--last-prompt') ?? '';
+    const adapter = flags.get('--adapter') ?? 'claude';
+    const commandNamespace = adapter === 'codex' ? '.codex' : '.claude';
+
+    if (!promptText && !commandText && !targetFile) {
+      throw new Error('Missing prompt, tool command, or target. Usage: ukit index route "<prompt>" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--adapter claude|codex]');
+    }
+
+    await refreshIndexIfStale(projectRoot);
+
+    const result = await deriveTaskRoute({
+      rootDir: projectRoot,
+      promptText,
+      commandText,
+      targetFile,
+      taskType,
+      lastExplicitUserPromptText,
+      commandNamespace,
+    });
+
+    console.log('[UKit] Suggested task route:');
+    console.log(`skills: ${result.activeSkills.map((item) => item.id).join(', ') || 'none'}`);
+    console.log(`summary: ${result.routeSummary?.line || 'none'}`);
+    if (result.routeSummary?.helperHint && !result.routeSummary?.nextActionCommand) {
+      console.log(`helper: ${result.routeSummary.helperHint}`);
+    }
+    return;
+  }
+
   if (subcommand === 'hooks') {
     const action = (rest[0] ?? 'install').toLowerCase();
     if (action === 'help' || action === '--help' || action === '-h') {
@@ -113,13 +225,16 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
 
 export function printIndexHelp() {
   console.log('UKit Index Commands');
-  console.log('Usage: ukit index <build|refresh|query|triage> [args]');
+  console.log('Usage: ukit index <build|refresh|query|triage|context|verify|route> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  build                 Build codebase index cache');
   console.log('  refresh               Refresh index cache (incremental hint accepted)');
   console.log('  query "<query>"       Search indexed files/symbols/imports');
   console.log('  triage "<signature>"  Suggest fast/deep lane + suspect files');
+  console.log('  context "<intent>"    Suggest minimal file context with reasons');
+  console.log('  verify "<intent>"     Suggest verification lane from indexed context');
+  console.log('  route "<prompt>"      Suggest skill + context + verification next step');
   console.log('  hooks [install|remove]  Manage git-hook auto-refresh');
   console.log('');
   console.log('Aliases:');
@@ -155,4 +270,11 @@ async function refreshIndexIfStale(rootDir) {
   }
 
   return true;
+}
+
+function printContextGroup(label, filePaths = [], explanations = []) {
+  console.log(`${label}: ${filePaths.join(', ') || 'none'}`);
+  for (const item of explanations ?? []) {
+    console.log(`  - ${item.filePath}: ${item.reason}`);
+  }
 }

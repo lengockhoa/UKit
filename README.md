@@ -1,138 +1,133 @@
 # UKit
 
-UKit is an AI workspace platform that installs a complete `.claude/` setup into any project — with automatic adapter configuration for **Claude Code**, **Antigravity**, and **OpenAI Codex**.
+UKit installs a project-local AI workspace (`.claude/`, adapters, docs, and index helpers) so your team can work with Claude Code, Antigravity, and OpenAI Codex from the same repo setup.
 
-## Goal
-Run one command in any software project root:
+## Highest-Priority Team Rule
 
-- `ukit`
+**For normal team usage, the only UKit command anyone should need to remember is `ukit install`.**
 
-UKit then installs and configures a complete project AI workspace (skills, agents, templates, and supporting config) optimized for implementation-focused engineering work. The same skills work across all supported AI coding tools — no duplication needed.
+After `ukit install` finishes:
+- open your AI tool
+- describe the task in natural language
+- let the workspace instructions route the flow
 
-## Current Status
-UKit is in pre-release.
+Do **not** onboard the whole team around `ukit doctor`, `ukit diff`, `ukit uninstall`, or `ukit index ...`. Those commands can still exist for maintainers/debugging, but they are intentionally **not** the default human workflow.
 
-- Platform mode: **Full**
-- Distribution target: **Global package**
-- Install strategy: **Template rendering** (project-aware output)
-- Conflict strategy: **Backup then overwrite**
-- Behavior profile: **Balanced, execution-first**
-- Primary stack focus: **Frontend + Backend API + PostgreSQL**
-- Stack pack selection: **Auto-detect by project**
-- Tool support: **Claude Code + Antigravity + OpenAI Codex**
-- Provider compatibility visibility: **Claude + OpenAI + Gemini**
-- Documentation governance: **Docs-first + worklog discipline**
+## Team Workflow
 
-## User Flow
-1. Install UKit CLI globally.
-2. Open a target project in terminal.
+1. Install the UKit CLI globally.
+2. Open any project root in the terminal.
 3. Run:
-   - `ukit`
-4. UKit detects project context and renders templates.
-5. UKit creates/updates `.claude/` with backup protection for existing files.
 
-## Installed Structure
+```bash
+ukit install
+```
 
-**Core (Claude Code)**:
-- `.claude/skills/` - Specialized knowledge and patterns (canonical source)
-- `.claude/agents/` - Task-specific agents
-- `.claude/hooks/` - Pre/post tool execution hooks
-- `CLAUDE.md` - Claude Code project instructions
-- `AGENTS.md` - Cross-tool instructions (Antigravity + AGENTS-compatible tools)
+4. Fill in the generated docs baseline:
+   - `docs/PROJECT.md`
+   - `docs/MEMORY.md`
+   - `docs/WORKLOG.md`
+5. Open your AI tool and work in natural language.
 
-**Antigravity Adapter** (auto-generated, share skills via symlink):
-- `.antigravity/skills/` → symlink to `.claude/skills/` (Antigravity)
-- `.antigravity/rules/` - Antigravity rules
-- `.antigravity/README.md` - Antigravity workspace guide
+## Update Policy
 
-**Metadata & Support**:
-- `ukit/.ukit/` - UKit metadata, version, manifests, backups
-- `docs/` - AI documentation (PROJECT.md, MEMORY.md, WORKLOG.md)
+The same command handles both first-time setup and refreshes:
+
+```bash
+ukit install
+```
+
+If UKit changes, your templates change, or a teammate needs to re-apply the workspace, rerun `ukit install`.
+
+## What `ukit install` Creates
+
+**Core workspace**
+- `.claude/skills/` — canonical skills
+- `.claude/agents/` — specialist agents
+- `.claude/hooks/` — tool hooks
+- `CLAUDE.md` — Claude Code instructions
+- `AGENTS.md` — shared instructions for AGENTS-compatible tools
+
+**Adapters**
+- `.antigravity/skills/` → symlink to `.claude/skills/`
+- `.antigravity/rules/` — Antigravity rules
+- `.codex/settings.json` + `.codex/settings.local.json` — Codex config
+
+**Project support files**
+- `ukit/.ukit/` — manifests, metadata, backups
+- `docs/` — PROJECT / MEMORY / WORKLOG baseline
 
 ## Installer Behavior
-- Idempotent install (safe to rerun)
-- Timestamped backups before overwrite
-- Manifest dependency ordering with validation for missing/cyclic requirements
-- Template variable rendering (project name, stack, providers)
-- Path safety checks for template and target path traversal
-- Support for merge strategies: `overwrite_with_backup`, `skip`, `append`, `prepend`
-- Directory symlinks for cross-tool skill sharing (symlinks on macOS/Linux, junctions on Windows)
-- Post-install validation report
-- Provider readiness reporting in install/diff/doctor output
 
-## Project Documentation Rules
-Use graduated reading by complexity:
+- idempotent install (safe to rerun)
+- timestamped backups before overwrite
+- template rendering with project-aware variables
+- dependency-ordered manifest execution
+- path safety checks for template and target traversal
+- shared-skill adapter linking across supported tools
+- post-install docs baseline reminders
+- automatic code-index build + refresh hook install
 
-- Trivial: no docs
-- Simple: `docs/MEMORY.md` only
-- Non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
-- `docs/WORKLOG.md`: recent relevant entries only when continuing/debugging
+## Working Style After Install
 
-For bug fixing, use index-first triage before deep reading:
-- `node .claude/ukit/index/build-index.mjs`
-- `node .claude/ukit/index/triage.mjs "<error signature>"`
-- Open top 1-3 suspect files first
+UKit is built so the team can stop memorizing UKit subcommands and focus on product work:
+- ask for fixes, reviews, implementations, tests, or docs in natural language
+- let the installed instructions choose the right workflow
+- let the AI use the indexed source code first so it can find the right files/tests fast
+- let Claude Code / Codex auto-detect and use the right project-local skill from the prompt and the files/tools involved
+- let the AI prefer targeted verification first, then widen only when shared/risky scope justifies it
+- rerun `ukit install` when you need to refresh the workspace
 
-After significant work, update `docs/MEMORY.md` with:
+End users should **not** need to know or memorize skill names.
 
-- Decisions made
-- Tasks completed
-- New learnings
+## Upstream Skill Alignment
 
-Also record significant execution steps in:
+To keep UKit strong over time, maintainer work should track the current upstream skill ecosystem:
+- official Anthropic skills: [anthropics/skills](https://github.com/anthropics/skills)
+- official OpenAI skills: [openai/skills](https://github.com/openai/skills)
+- Agent Skills open standard: [agentskills.io](https://agentskills.io/)
+- curated discovery lists such as [awesome-claude-code](https://github.com/hesreallyhim/awesome-claude-code) and [awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills)
 
-- `docs/WORKLOG.md`
+But this is a **maintainer concern**, not a team-onboarding burden.
 
-## Commands
-- `ukit` or `ukit install`: install/update UKit assets
-- `ukit diff`: preview install changes without writing files
-- `ukit doctor`: show stack, provider, and docs baseline health checks
-- `ukit uninstall`: remove UKit-managed assets
-- `ukit index build|refresh|query|triage`: run codebase index tools from UKit CLI
-- `ukit index hooks install|remove`: auto-refresh cache via git hooks (post-commit/merge/checkout)
-- `ukit build index`: alias for `ukit index build`
+The rule remains:
 
-## Completed Verification Coverage
-- Empty project install flow
-- Existing `.claude` conflict install with backup creation
-- Reinstall idempotency checks (`diff` unchanged after install)
-- Uninstall correctness with empty-directory cleanup
-- Invalid manifest protections (path safety + dependency validation)
-- Multi-tool adapter creation (symlinks, configs, rules)
-- Symlink resolution and idempotency
-- Backup skip for link entries (symlinks can't be file-copied)
+> ship curated improvements through UKit, then ask teammates to rerun **`ukit install`**
 
-## Test Suite
-Run `yarn test` to execute the full test suite (Vitest).
+Do **not** require normal contributors to learn marketplace/plugin commands just to use the workspace.
 
-### Bugfix Index Commands (repo-level)
-- `yarn index:build` — build `.cache/index` artifacts (files/symbols/imports/tests/hotspots)
-- `yarn index:refresh` — refresh index (supports `--changed=` hint)
-- `yarn index:query -- "<error|symbol|path>"` — rank likely source files
-- `yarn bug:triage -- "<error signature>"` — suggest lane + suspect files + targeted test
+## Maintainer / Debug Commands
 
-### Bugfix Index Commands (installed into target project by UKit)
-- `node .claude/ukit/index/build-index.mjs`
-- `node .claude/ukit/index/refresh-index.mjs --changed="src/a.js,src/b.js"`
-- `node .claude/ukit/index/query-index.mjs "writeFileAtomic EACCES"`
-- `node .claude/ukit/index/triage.mjs "writeFileAtomic EACCES"`
+These commands are still available, but they are **advanced workflows**, not default team onboarding:
 
-- **209 tests** across 16 test files
-- Unit tests: manifest validation, path safety, dependency ordering, provider detection, template rendering, diff plan logic, directory link operations
-- Integration tests: full install pipeline, multi-tool adapters, uninstall with cleanup
+- `ukit diff` — preview file changes before install
+- `ukit doctor` — validate UKit state and docs baseline
+- `ukit uninstall` — remove UKit-managed assets
+- `ukit index ...` — run repo indexing/query/triage tools directly
+- `ukit build index` — alias for `ukit index build`
+
+Use them when maintaining UKit, debugging workspace setup, or developing the CLI itself — not as the day-to-day path every teammate must learn.
+
+## Repo Development
+
+Run the test suite from the UKit repo root:
+
+```bash
+yarn test
+```
+
+For deeper index development, repo-level scripts are available:
+- `yarn index:build`
+- `yarn index:refresh`
+- `yarn index:query -- "<error|symbol|path>"`
+- `yarn bug:triage -- "<error signature>"`
 
 ## Tool Support
-
-UKit generates adapter configuration so the same project works with supported AI coding tools:
 
 | Tool | Instructions | Skills | Config |
 |------|-------------|--------|--------|
 | Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
 | Antigravity | `AGENTS.md` | `.antigravity/skills/` (symlink) | `.antigravity/rules/`, `.antigravity/README.md` |
-| OpenAI Codex | `AGENTS.md` | `.claude/skills/` (via AGENTS.md) | `.codex/settings.json`, `.codex/settings.local.json`, `.codex/README.md` |
+| OpenAI Codex | `AGENTS.md` | `.claude/skills/` (referenced) | `.codex/settings.json`, `.codex/settings.local.json`, `.codex/README.md` |
 
-All tools share the same SKILL.md format. Skills are authored once in `.claude/skills/` and symlinked or referenced from other tool adapters.
-
-## Next Milestones
-- Add optional language-specialist agent packs (Node/Python/Go/frontend-design) as opt-in
-- Tune prompts based on acceptance rate data
+All supported tools share the same SKILL.md ecosystem so the workspace is authored once and reused everywhere.

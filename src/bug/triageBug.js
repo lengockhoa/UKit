@@ -1,6 +1,7 @@
 import { queryCodeIndex } from '../index/queryIndex.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from '../index/relatedTests.js';
 
 const DEEP_KEYWORDS = ['race', 'flaky', 'intermittent', 'timeout', 'deadlock'];
 
@@ -23,25 +24,46 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
 
   const deepByKeyword = DEEP_KEYWORDS.some((keyword) => signature.toLowerCase().includes(keyword));
   const fastByScore = Boolean(topResult && topResult.score >= 8);
-  const hasTestHint = Boolean((topResult?.tests ?? []).length > 0);
+  const directRecommendedTestFile = prioritizedResults
+    .flatMap((item) => item.tests ?? [])
+    .find(Boolean);
+  const shouldLoadRelatedArtifacts = Boolean(topResult) || !directRecommendedTestFile;
+  const relatedArtifacts = shouldLoadRelatedArtifacts
+    ? await loadRelatedTestArtifacts({ rootDir })
+    : null;
+  const inferredRecommendedTests = directRecommendedTestFile
+    ? []
+    : inferRelatedTestsFromArtifacts({
+      candidateFiles: prioritizedResults.map((item) => item.filePath),
+      analogsMap: relatedArtifacts?.analogsMap,
+      relationsMap: relatedArtifacts?.relationsMap,
+      limit: 3,
+    });
+  const recommendedTestFile = directRecommendedTestFile
+    ?? inferredRecommendedTests[0]?.filePath
+    ?? '<target-test-file>';
 
   const lane = deepByKeyword ? 'deep' : (fastByScore ? 'fast' : 'deep');
   const confidence = topResult ? Math.min(topResult.score / 20, 1) : 0;
 
-  const recommendedTest = hasTestHint
-    ? await buildTestCommand(rootDir, topResult.tests[0])
-    : await buildTestCommand(rootDir, '<target-test-file>');
+  const recommendedTest = await buildTestCommand(rootDir, recommendedTestFile);
+
+  const analogFiles = topResult
+    ? (relatedArtifacts?.analogsMap.get(topResult.filePath) ?? []).slice(0, 2)
+    : [];
 
   return {
     signature,
     lane,
     confidence,
     suspectFiles: prioritizedResults.map((item) => item.filePath),
+    analogFiles: analogFiles.map((a) => a.filePath),
     reasons: topResult?.reasons ?? [],
     recommendedTestCommand: recommendedTest,
     suggestedLoop: [
       'Reproduce exactly once with the failing command',
       'Open only top 1-3 suspect files from index output',
+      'If analogs found, open 1 analog file for pattern reference',
       'Run one 15-minute loop: hypothesis -> patch -> targeted test',
       'If two loops fail, switch to deep debugging lane',
     ],

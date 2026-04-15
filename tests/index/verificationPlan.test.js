@@ -1,0 +1,282 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+
+import { buildCodeIndex } from '../../src/index/buildIndex.js';
+import { deriveVerificationPlan } from '../../src/index/verificationPlan.js';
+
+let tmpDir;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-verify-plan-'));
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('deriveVerificationPlan', () => {
+  it('auto-runs targeted verification first and escalates fallbacks for shared abstractions', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src/composables'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/composables/useAuth.js'),
+      `export function useAuth() { return { user: 'admin' }; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/AdminHome.js'),
+      `import { useAuth } from '../composables/useAuth.js';\nexport function AdminHome() { return useAuth().user; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/pages/AdminHome.test.js'),
+      `import { AdminHome } from '../../src/pages/AdminHome.js';\ntest('AdminHome', () => expect(AdminHome()).toBe('admin'));\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+    });
+
+    expect(plan.executionPolicy.policyMode).toBe('auto-run-targeted-then-fallback');
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(true);
+    expect(plan.executionPolicy.shouldAutoRunTargetedVerification).toBe(true);
+    expect(plan.executionPolicy.shouldEscalateToFallbacks).toBe(true);
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(true);
+    expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(false);
+    expect(plan.executionPolicy.reasons).toContain('sharedScope');
+    expect(plan.executionPolicy.preferredOrder[0]).toBe('yarn test tests/pages/AdminHome.test.js');
+  });
+
+  it('prefers related tests first and keeps broader checks as fallback', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/AdminHome.js'),
+      `export function AdminHome() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/pages/AdminHome.test.js'),
+      `import { AdminHome } from '../../src/pages/AdminHome.js';\ntest('AdminHome', () => expect(AdminHome()).toBe(true));\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+    });
+
+    expect(plan.mode).toBe('targeted-tests-first');
+    expect(plan.commands).toContain('yarn test tests/pages/AdminHome.test.js');
+    expect(plan.fallbackCommands).toContain('yarn lint');
+    expect(plan.fallbackCommands).toContain('yarn typecheck');
+    expect(plan.reasons).toContain('relatedTests');
+    expect(plan.executionPolicy.policyMode).toBe('auto-run-targeted');
+    expect(plan.executionPolicy.shouldAutoRunTargetedVerification).toBe(true);
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(false);
+  });
+
+  it('keeps docs-only verification lightweight', async () => {
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'npm@10.0.0',
+        scripts: {
+          lint: 'eslint .',
+          test: 'vitest',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'docs', 'WORKLOG.md'),
+      '# Worklog\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'docs/WORKLOG.md',
+      intent: 'update docs',
+      taskType: 'simple',
+    });
+
+    expect(plan.mode).toBe('docs-only');
+    expect(plan.commands).toEqual([]);
+    expect(plan.fallbackCommands).toContain('npm run lint');
+    expect(plan.reasons).toContain('docsOnly');
+    expect(plan.executionPolicy.policyMode).toBe('docs-light');
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(false);
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(false);
+    expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(false);
+  });
+
+  it('asks for confirmation before broad risky verification when no related tests exist', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/auth/tokenStore.js'),
+      `export function readToken() { return 'token'; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/auth/tokenStore.js',
+      intent: 'review auth token permissions change',
+      taskType: 'non-trivial',
+    });
+
+    expect(plan.mode).toBe('broader-verification');
+    expect(plan.commands).toContain('yarn test');
+    expect(plan.executionPolicy.policyMode).toBe('confirm-then-broad');
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(false);
+    expect(plan.executionPolicy.shouldAutoRunTargetedVerification).toBe(false);
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(false);
+    expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(true);
+    expect(plan.executionPolicy.reasons).toContain('noRelatedTests');
+  });
+
+  it('reuses the same verification plan object for repeated identical inputs in one process', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+
+    const contextResult = {
+      taskType: 'simple',
+      primaryTargets: ['src/pages/AdminHome.js'],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: ['tests/pages/AdminHome.test.js'],
+      styleFiles: [],
+    };
+
+    const first = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult,
+    });
+    const second = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult,
+    });
+
+    expect(second).toBe(first);
+  });
+
+  it('invalidates the cached verification plan when package scripts change', async () => {
+    const packageJsonPath = path.join(tmpDir, 'package.json');
+    await fs.writeFile(
+      packageJsonPath,
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+
+    const contextResult = {
+      taskType: 'simple',
+      primaryTargets: ['src/pages/AdminHome.js'],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: ['tests/pages/AdminHome.test.js'],
+      styleFiles: [],
+    };
+
+    const first = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult,
+    });
+
+    await fs.writeFile(
+      packageJsonPath,
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+
+    const second = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult,
+    });
+
+    expect(second).not.toBe(first);
+    expect(second.fallbackCommands).toContain('yarn typecheck');
+  });
+});

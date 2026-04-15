@@ -71,4 +71,26 @@ describe('runInstall', () => {
       argv: [],
     })).resolves.toBeUndefined();
   });
+
+  it('prints the single-command team workflow guidance instead of pointing teams at doctor', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runInstall({
+        packageRoot: '/pkg',
+        projectRoot: '/proj',
+        packageVersion: '1.0.0',
+        argv: [],
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('remember only `ukit install`');
+    expect(combined).not.toContain('ukit doctor');
+  });
 });

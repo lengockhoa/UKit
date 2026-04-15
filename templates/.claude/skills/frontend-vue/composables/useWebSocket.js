@@ -1,5 +1,38 @@
+/**
+ * @file useWebSocket.js
+ * @description WebSocket composable — quản lý kết nối realtime với auto-retry.
+ *
+ * Có 2 hàm chính:
+ *   - useWebSocket()       → Composable đầy đủ (auto connect onMounted, disconnect onUnmounted, retry, debug)
+ *   - subscribeWebSocket() → Phiên bản đơn giản, chỉ cần truyền URL + callback onMessage
+ */
 import { ref, onMounted, onUnmounted } from 'vue'
 
+/**
+ * Vue composable quản lý WebSocket connection với auto-retry.
+ * Tự connect khi component mounted, disconnect khi unmounted.
+ *
+ * @param {string} url - WebSocket URL (vd: "wss://qas.duraoneportal.com/ws")
+ * @param {Object} [options={}] - Cấu hình
+ * @param {number} [options.maxRetries=5] - Số lần retry tối đa khi mất kết nối
+ * @param {number} [options.retryDelay=3000] - Khoảng cách giữa các lần retry (ms)
+ * @returns {Object} WebSocket controls:
+ *   - connect()                    → Kết nối thủ công
+ *   - disconnect()                 → Ngắt kết nối
+ *   - send(data)                   → Gửi data (auto JSON.stringify), trả true/false
+ *   - setupEventListeners(onMsg)   → Đăng ký callback nhận message (data đã parse JSON)
+ *   - isConnected {Ref<boolean>}   → Trạng thái kết nối
+ *   - error {Ref<string|null>}     → Lỗi hiện tại
+ *   - retryCount {Ref<number>}     → Số lần đã retry
+ *   - connectionStatus {Ref<string>} → 'initial'|'connecting'|'connected'|'disconnected'|'error'
+ *   - lastError {Ref<Object|null>} → Chi tiết lỗi cuối cùng
+ *   - getDebugInfo()               → Object debug info đầy đủ
+ *
+ * @example
+ * const { send, isConnected, setupEventListeners } = useWebSocket("wss://example.com/ws")
+ * setupEventListeners((data) => { console.log("Received:", data) })
+ * send({ type: "ping" })
+ */
 export function useWebSocket(url, options = {}) {
   const socket = ref(null)
   const isConnected = ref(false)
@@ -158,6 +191,21 @@ export function useWebSocket(url, options = {}) {
   }
 }
 
+/**
+ * Phiên bản đơn giản của WebSocket — chỉ subscribe nhận message.
+ * KHÔNG có auto-retry, KHÔNG bind vào lifecycle component.
+ * Phải gọi disconnect() thủ công khi không dùng nữa.
+ *
+ * @param {string} url - WebSocket URL
+ * @param {function(Object): void} onMessage - Callback nhận message (data đã parse JSON)
+ * @returns {Object} { isConnected: Ref<boolean>, disconnect: Function }
+ * @example
+ * const { isConnected, disconnect } = subscribeWebSocket("wss://example.com/ws", (data) => {
+ *   console.log("New message:", data)
+ * })
+ * // Khi không dùng nữa:
+ * disconnect()
+ */
 export function subscribeWebSocket(url, onMessage) {
   const socket = ref(null)
   const isConnected = ref(false)

@@ -1,3 +1,31 @@
+/**
+ * @file state.js
+ * @description Global reactive state — quản lý trạng thái toàn cục của ứng dụng.
+ * Auto-import, truy cập trực tiếp: state.username, state.loading, ...
+ *
+ * Gồm:
+ *   - state        → Reactive object chứa user info, loading, page header
+ *   - baseurl()    → URL gốc backend (tự phân biệt prd/qas/localhost)
+ *   - get_schema() → Schema database ("prd" hoặc "qas")
+ *   - menu_prd / menu_qas → Cấu trúc menu sidebar
+ *   - menu()       → Trả menu theo env hiện tại
+ *   - authorize_menu() → Kiểm tra quyền truy cập menu
+ */
+
+/**
+ * Global reactive state object
+ * @property {string} username - Username đang đăng nhập
+ * @property {string} fullname - Tên đầy đủ user
+ * @property {string} language - Ngôn ngữ hiện tại (mã lang)
+ * @property {string} usergroup - Nhóm quyền user
+ * @property {string} page_header - Tiêu đề trang hiện tại
+ * @property {string} homepage - Trang chủ mặc định
+ * @property {boolean} loading - Trạng thái loading toàn cục (managed bởi request())
+ * @property {number} loading_count - Đếm số request đang chạy đồng thời
+ * @property {number} screen_height - Chiều cao màn hình
+ * @property {boolean} is_update - Flag đang ở chế độ cập nhật (form)
+ * @property {Object} objToTranslate - Object chứa bản dịch { origin: local }
+ */
 export const state = reactive({
   username: "",
   fullname: "",
@@ -12,6 +40,13 @@ export const state = reactive({
   objToTranslate: {},
 });
 
+/**
+ * Trả về base URL backend tương ứng với môi trường hiện tại.
+ * Tự detect dựa trên window.location.host:
+ *   - chứa "qas" hoặc "localhost" → https://qas.duraoneportal.com/
+ *   - production                  → https://duraoneportal.com/
+ * @returns {string} Base URL kèm trailing slash
+ */
 export const baseurl = () => {
   var url = window.location.host;
   if (url.includes("qas")) {
@@ -24,6 +59,11 @@ export const baseurl = () => {
   }
   return "https://duraoneportal.com/";
 };
+/**
+ * Trả về schema database tương ứng với môi trường.
+ * Dùng kèm mọi API call: { schema: get_schema(), table: "..." }
+ * @returns {"prd"|"qas"} Schema name
+ */
 export const get_schema = () => {
   var url = window.location.host;
   if (url.includes("qas")) {
@@ -36,6 +76,23 @@ export const get_schema = () => {
   return "prd";
 };
 
+/**
+ * Menu sidebar cho môi trường Production.
+ * Cấu trúc mỗi item:
+ * @typedef {Object} MenuItem
+ * @property {string} link - ID nhóm menu (dùng cho routing/collapse)
+ * @property {string} name - Tên hiển thị
+ * @property {string} icon - FontAwesome icon class
+ * @property {Array<SubMenuItem>} sub_menu - Danh sách menu con
+ *
+ * @typedef {Object} SubMenuItem
+ * @property {string} name - Tên hiển thị
+ * @property {string} link - Route path (vd: "/master/branch")
+ * @property {string} icon - FontAwesome icon class
+ * @property {Array<string>} [authorize] - Danh sách usergroup được phép truy cập (undefined = tất cả)
+ *
+ * @type {Array<MenuItem>}
+ */
 export const menu_prd = reactive([
   {
     link: "agreement_management",
@@ -219,6 +276,10 @@ export const menu_prd = reactive([
   },
 ]);
 
+/**
+ * Menu sidebar cho môi trường QAS (có thêm Stock Clearance, Line Chat)
+ * @type {Array<MenuItem>}
+ */
 export const menu_qas = reactive([
   {
     link: "agreement_management",
@@ -475,6 +536,10 @@ export const menu_qas = reactive([
 ]);
 
 
+/**
+ * Trả về menu tương ứng với env hiện tại (prd hoặc qas)
+ * @returns {Array<MenuItem>} Menu sidebar
+ */
 export const menu = () => {
   if (get_schema() === "prd") {
     return menu_prd;
@@ -482,6 +547,13 @@ export const menu = () => {
   return menu_qas;
 };
 
+/**
+ * Kiểm tra user hiện tại có quyền truy cập menu_path không.
+ * Nếu sub_menu không có field authorize → cho phép tất cả.
+ * Nếu có authorize → kiểm tra usergroup của session có nằm trong danh sách không.
+ * @param {string} menu_path - Route path cần kiểm tra (vd: "/master/users")
+ * @returns {boolean} true nếu được phép truy cập
+ */
 export const authorize_menu = (menu_path) => {
   const usergroup = getSession("usergroup");
   

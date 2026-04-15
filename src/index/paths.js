@@ -1,12 +1,18 @@
 import path from 'node:path';
 
 export const INDEX_ARTIFACTS = {
+  meta: 'meta.json',
   files: 'files.json',
   symbols: 'symbols.json',
   imports: 'imports.json',
   testsMap: 'tests-map.json',
   hotspots: 'hotspots.json',
+  archetypes: 'archetypes.json',
+  relations: 'relations.json',
+  analogs: 'analogs.json',
 };
+
+export const INDEX_SCHEMA_VERSION = 4;
 
 export function getIndexDir(rootDir) {
   return path.join(rootDir, '.cache', 'index');

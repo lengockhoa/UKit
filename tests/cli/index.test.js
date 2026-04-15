@@ -117,4 +117,21 @@ describe('runCli — command routing', () => {
     await runCli({ ...base, argv: ['-v'] });
     expect(runInstall).not.toHaveBeenCalled();
   });
+
+  it('help output reinforces the single-command workflow', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runCli({ ...base, argv: ['help'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('remember only `ukit install`');
+    expect(combined).toContain('Advanced / maintainer commands:');
+  });
 });

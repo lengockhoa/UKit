@@ -1,7 +1,20 @@
+/**
+ * @file useSession.js
+ * @description Quản lý session user qua localStorage với cơ chế hết hạn + hash bảo vệ.
+ * Session lưu dưới key "unic_service", mặc định hết hạn sau 2 giờ.
+ *
+ * Exported functions:
+ *   - setSession(key, value)    → Lưu giá trị vào session
+ *   - getSession(key)           → Đọc giá trị từ session (kiểm tra hash + expiry)
+ *   - clearSession()            → Xóa toàn bộ session
+ *   - refreshSession()          → Gia hạn thời gian session
+ *   - encrypt_string(str)       → Hash chuỗi (dùng nội bộ cho integrity check)
+ */
 const SESSION_KEY = 'unic_service'
 const DEFAULT_EXPIRATION = 2 * 60 * 60 * 1000 // 2 hours in milliseconds
 const RANDOM_STRING = "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d";
 
+/** @private Đọc session từ localStorage, kiểm tra expiry */
 const getStoredSession = () => {
   if (process.client) {
     try {
@@ -19,6 +32,12 @@ const getStoredSession = () => {
   return {}
 }
 
+/**
+ * Hash chuỗi — dùng nội bộ để tạo integrity hash cho session expiry.
+ * KHÔNG phải mã hóa bảo mật, chỉ dùng để detect tampering.
+ * @param {string} string - Chuỗi cần hash
+ * @returns {string} Chuỗi hash 64 ký tự lowercase
+ */
 export const encrypt_string = (string) => {
   const hash = '';
   const char = string.split('');
@@ -64,6 +83,13 @@ export const encrypt_string = (string) => {
 
 const session = ref(getStoredSession())
 
+/**
+ * Lưu giá trị vào session (localStorage) với expiration + hash
+ * @param {string} key - Tên key (vd: "username", "usergroup", "language")
+ * @param {*} value - Giá trị cần lưu
+ * @param {number} [expirationMs=7200000] - Thời gian hết hạn (ms), mặc định 2 giờ
+ * @example setSession("username", "admin@duraone.com")
+ */
 export const setSession = (key, value, expirationMs = DEFAULT_EXPIRATION) => {
   session.value[key] = value
   if (process.client) {
@@ -83,6 +109,13 @@ export const setSession = (key, value, expirationMs = DEFAULT_EXPIRATION) => {
   }
 }
 
+/**
+ * Đọc giá trị từ session. Tự kiểm tra hash integrity + expiry.
+ * Nếu hash bị thay đổi hoặc hết hạn → tự xóa session.
+ * @param {string} key - Tên key cần đọc (vd: "username", "usergroup")
+ * @returns {*|undefined} Giá trị hoặc undefined nếu không tìm thấy / hết hạn
+ * @example const username = getSession("username")
+ */
 export const getSession = (key) => {
   if (process.client) {
     const storedSession = localStorage.getItem(SESSION_KEY)
@@ -106,6 +139,9 @@ export const getSession = (key) => {
   return undefined
 }
 
+/**
+ * Xóa toàn bộ session (logout)
+ */
 export const clearSession = () => {
   session.value = {}
   if (process.client) {
@@ -117,6 +153,10 @@ export const clearSession = () => {
   }
 }
 
+/**
+ * Gia hạn session — giữ nguyên data, cập nhật expiry mới
+ * @param {number} [expirationMs=7200000] - Thời gian gia hạn (ms), mặc định 2 giờ
+ */
 export const refreshSession = (expirationMs = DEFAULT_EXPIRATION) => {
   if (process.client) {
     try {

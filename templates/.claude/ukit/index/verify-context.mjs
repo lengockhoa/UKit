@@ -1,0 +1,386 @@
+#!/usr/bin/env node
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+  resolveContext,
+  buildCodeIndex,
+  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  getIndexArtifactGeneratedAt,
+} from './lib/index-core.mjs';
+import {
+  DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+  readRecentCacheEntry,
+  writeRecentCacheEntry,
+} from './cache-utils.mjs';
+
+const args = process.argv.slice(2);
+const rootDir = getRootDir(args);
+const targetFile = readFlagValue(args, '--target');
+const taskType = readFlagValue(args, '--type');
+const intent = args.filter((arg) => !arg.startsWith('--')).join(' ').trim();
+
+if (!intent && !targetFile) {
+  console.error('Usage: node .claude/ukit/index/verify-context.mjs "<intent>" [--target <file>] [--type trivial|simple|non-trivial]');
+  process.exitCode = 1;
+} else {
+  const indexGeneratedAtMs = await ensureFreshIndex({
+    rootDir,
+    logPrefix: 'verify',
+  });
+  const projectVerification = await readProjectVerificationFingerprint(rootDir);
+  const cachePath = path.join(rootDir, '.claude', 'ukit', 'verify-context-cache.json');
+  const requestKey = buildRequestKey({
+    indexGeneratedAtMs,
+    projectFingerprint: projectVerification.fingerprint,
+    intent,
+    targetFile,
+    taskType,
+  });
+  const cached = await readRecentCacheEntry(cachePath, requestKey, {
+    maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+    touch: true,
+  });
+  const plan = cached?.result
+    ?? await deriveVerificationPlan({
+      rootDir,
+      intent,
+      targetFile,
+      taskType,
+      fingerprintEntries: projectVerification.entries,
+    });
+
+  if (!cached) {
+    await writeRecentCacheEntry(cachePath, {
+      requestKey,
+      indexGeneratedAtMs,
+      projectFingerprint: projectVerification.fingerprint,
+      updatedAt: Date.now(),
+      result: plan,
+    }, {
+      maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+    });
+  }
+
+  printVerificationPlan(plan);
+}
+
+async function ensureFreshIndex({ rootDir, logPrefix }) {
+  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
+  const stale = lastRefreshMs === null
+    || (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
+
+  if (!stale) {
+    return lastRefreshMs;
+  }
+
+  await buildCodeIndex({ rootDir });
+  if (lastRefreshMs !== null) {
+    console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
+  } else {
+    console.log(`[ukit:${logPrefix}] stale index refreshed (no previous cache timestamp)`);
+  }
+  return getIndexArtifactGeneratedAt({ rootDir });
+}
+
+async function deriveVerificationPlan({
+  rootDir = process.cwd(),
+  intent = '',
+  targetFile = null,
+  taskType = null,
+  fingerprintEntries = [],
+} = {}) {
+  const absoluteRoot = path.resolve(rootDir);
+  const context = await resolveContext({
+    rootDir: absoluteRoot,
+    intent,
+    targetFile,
+    taskType,
+  });
+
+  const pkg = await readPackageJson(absoluteRoot);
+  const scripts = pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
+  const packageManager = detectPackageManager({ fingerprintEntries, pkg });
+  const primaryTargets = unique([
+    ...(context?.primaryTargets ?? []),
+    ...(targetFile ? [targetFile] : []),
+  ]);
+  const relatedTests = unique([
+    ...(context?.relatedTests ?? []),
+    ...(targetFile && /\.(test|spec)\./.test(targetFile) ? [targetFile] : []),
+  ]);
+  const commands = [];
+  const fallbackCommands = [];
+  const reasons = [];
+  const notes = [];
+  const docsOnly = primaryTargets.length > 0
+    && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
+  const risky = context?.taskType === 'non-trivial';
+
+  let mode = 'minimal';
+
+  if (docsOnly) {
+    mode = 'docs-only';
+    reasons.push('docsOnly');
+    if (scripts.lint) {
+      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
+    }
+    notes.push('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
+  } else {
+    if (relatedTests.length > 0) {
+      mode = 'targeted-tests-first';
+      reasons.push('relatedTests');
+      if (scripts.test) {
+        for (const testFile of relatedTests.slice(0, 2)) {
+          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+        }
+      } else {
+        notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
+      }
+    }
+
+    if (risky) {
+      reasons.push('riskySkillOrTask');
+      if (scripts.test) {
+        fallbackCommands.push(buildScriptCommand(packageManager, 'test'));
+      }
+    }
+
+    if (scripts.lint) {
+      fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
+    }
+    if (scripts.typecheck) {
+      fallbackCommands.push(buildScriptCommand(packageManager, 'typecheck'));
+    }
+
+    if (commands.length === 0 && scripts.test && risky) {
+      mode = 'broader-verification';
+      reasons.push('highRiskFallback');
+      commands.push(buildScriptCommand(packageManager, 'test'));
+    }
+  }
+
+  if (commands.length === 0 && fallbackCommands.length === 0) {
+    notes.push('Match verification effort to scope; no project test/lint/typecheck scripts were detected.');
+  }
+
+  const summarizedContext = {
+    primaryTargets: context?.primaryTargets ?? [],
+    analogFiles: context?.analogFiles ?? [],
+    sharedAbstractions: context?.sharedAbstractions ?? [],
+    relatedTests: context?.relatedTests ?? [],
+    styleFiles: context?.styleFiles ?? [],
+  };
+  const primaryCommandList = unique(commands);
+  const fallbackCommandList = unique(fallbackCommands.filter((command) => !primaryCommandList.includes(command)));
+  const reasonList = unique(reasons);
+
+  return {
+    taskType: context?.taskType ?? taskType ?? 'simple',
+    packageManager,
+    mode,
+    commands: primaryCommandList,
+    fallbackCommands: fallbackCommandList,
+    reasons: reasonList,
+    notes: unique(notes),
+    executionPolicy: deriveExecutionPolicy({
+      taskType: context?.taskType ?? taskType ?? 'simple',
+      mode,
+      commands: primaryCommandList,
+      fallbackCommands: fallbackCommandList,
+      reasons: reasonList,
+      context: summarizedContext,
+    }),
+  };
+}
+
+async function readPackageJson(rootDir) {
+  try {
+    const raw = await fs.readFile(path.join(rootDir, 'package.json'), 'utf8');
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
+  const declared = String(pkg?.packageManager ?? '').toLowerCase();
+  if (declared.startsWith('pnpm')) return 'pnpm';
+  if (declared.startsWith('yarn')) return 'yarn';
+  if (declared.startsWith('bun')) return 'bun';
+  if (declared.startsWith('npm')) return 'npm';
+
+  const existingFiles = new Set(
+    fingerprintEntries
+      .filter((entry) => entry && entry.mtimeMs !== null)
+      .map((entry) => entry.filePath),
+  );
+
+  const checks = [
+    ['pnpm-lock.yaml', 'pnpm'],
+    ['yarn.lock', 'yarn'],
+    ['bun.lockb', 'bun'],
+    ['bun.lock', 'bun'],
+    ['package-lock.json', 'npm'],
+  ];
+
+  for (const [lockFile, pm] of checks) {
+    if (existingFiles.has(lockFile)) {
+      return pm;
+    }
+  }
+
+  return 'npm';
+}
+
+async function readProjectVerificationFingerprint(rootDir) {
+  const trackedFiles = [
+    'package.json',
+    'package-lock.json',
+    'pnpm-lock.yaml',
+    'yarn.lock',
+    'bun.lockb',
+    'bun.lock',
+  ];
+  const entries = [];
+
+  for (const relativePath of trackedFiles) {
+    const absolutePath = path.join(rootDir, relativePath);
+    try {
+      const stat = await fs.stat(absolutePath);
+      entries.push({
+        filePath: relativePath,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+      });
+    } catch {
+      entries.push({
+        filePath: relativePath,
+        size: null,
+        mtimeMs: null,
+      });
+    }
+  }
+
+  return {
+    entries,
+    fingerprint: JSON.stringify(entries),
+  };
+}
+
+function buildRequestKey({
+  indexGeneratedAtMs = null,
+  projectFingerprint = '',
+  intent = '',
+  targetFile = null,
+  taskType = null,
+} = {}) {
+  return JSON.stringify({
+    indexGeneratedAtMs,
+    projectFingerprint,
+    intent: String(intent || '').trim(),
+    targetFile: String(targetFile || '').trim(),
+    taskType: String(taskType || '').trim(),
+  });
+}
+
+function printVerificationPlan(plan) {
+  console.log('[ukit:verify]');
+  console.log(`taskType: ${plan.taskType}`);
+  console.log(`mode: ${plan.mode}`);
+  console.log(`commands: ${plan.commands.join(', ') || 'none'}`);
+  console.log(`fallback: ${plan.fallbackCommands.join(', ') || 'none'}`);
+  console.log(`reasons: ${plan.reasons.join(', ') || 'none'}`);
+  if (plan.executionPolicy) {
+    console.log(`policy: ${plan.executionPolicy.policyMode}`);
+    console.log(`autoRunPrimary: ${plan.executionPolicy.shouldAutoRunPrimaryCommands ? 'yes' : 'no'}`);
+    console.log(`autoRunFallbacks: ${plan.executionPolicy.shouldAutoRunFallbacks ? 'yes' : 'no'}`);
+    console.log(`confirmBroad: ${plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky ? 'yes' : 'no'}`);
+  }
+  if ((plan.notes ?? []).length > 0) {
+    console.log(`notes: ${plan.notes.join(' | ')}`);
+  }
+}
+
+function buildScriptCommand(packageManager, scriptName, args = []) {
+  const filteredArgs = args.filter(Boolean);
+  if (packageManager === 'npm') {
+    if (scriptName === 'test') {
+      return ['npm', 'test', filteredArgs.length > 0 ? '--' : '', ...filteredArgs]
+        .filter(Boolean)
+        .join(' ');
+    }
+    return ['npm', 'run', scriptName, filteredArgs.length > 0 ? '--' : '', ...filteredArgs]
+      .filter(Boolean)
+      .join(' ');
+  }
+  return [packageManager, scriptName, ...filteredArgs].join(' ');
+}
+
+function deriveExecutionPolicy({
+  taskType = 'simple',
+  mode = 'minimal',
+  commands = [],
+  fallbackCommands = [],
+  reasons = [],
+  context = {},
+} = {}) {
+  const relatedTests = context.relatedTests ?? [];
+  const sharedAbstractions = context.sharedAbstractions ?? [];
+  const docsOnly = mode === 'docs-only' || reasons.includes('docsOnly');
+  const risky = taskType === 'non-trivial'
+    || reasons.includes('riskySkillOrTask')
+    || reasons.includes('highRiskFallback');
+  const hasPrimaryCommands = commands.length > 0;
+  const hasTargetedPrimaryCommands = mode === 'targeted-tests-first' && hasPrimaryCommands;
+  const sharedScope = sharedAbstractions.length > 0;
+  const noRelatedTests = relatedTests.length === 0;
+  const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
+  const requiresHumanConfirmationForBroadOrRisky = risky && broadOnlyPrimary;
+  const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
+  const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
+  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky;
+
+  let policyMode = 'recommend-only';
+  if (docsOnly) {
+    policyMode = 'docs-light';
+  } else if (hasTargetedPrimaryCommands && shouldEscalateToFallbacks) {
+    policyMode = 'auto-run-targeted-then-fallback';
+  } else if (hasTargetedPrimaryCommands) {
+    policyMode = 'auto-run-targeted';
+  } else if (requiresHumanConfirmationForBroadOrRisky) {
+    policyMode = 'confirm-then-broad';
+  } else if (shouldAutoRunPrimaryCommands) {
+    policyMode = 'auto-run-primary';
+  }
+
+  return {
+    policyMode,
+    shouldAutoRunPrimaryCommands,
+    shouldAutoRunTargetedVerification: hasTargetedPrimaryCommands && shouldAutoRunPrimaryCommands,
+    shouldEscalateToFallbacks,
+    shouldAutoRunFallbacks,
+    requiresHumanConfirmationForBroadOrRisky,
+    preferredOrder: [...commands, ...fallbackCommands],
+    reasons: unique([
+      ...reasons,
+      sharedScope ? 'sharedScope' : null,
+      noRelatedTests ? 'noRelatedTests' : null,
+    ]),
+  };
+}
+
+function unique(values) {
+  return [...new Set(values.filter(Boolean))];
+}
+
+function getRootDir(argv) {
+  const value = readFlagValue(argv, '--root');
+  return value ? path.resolve(value) : process.cwd();
+}
+
+function readFlagValue(argv, flag) {
+  const exact = argv.indexOf(flag);
+  if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
+  const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
+  return withEquals ? withEquals.slice(flag.length + 1) : null;
+}

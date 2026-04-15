@@ -60,8 +60,13 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('UKit CLI');
     console.log('Usage: ukit [command] [options]');
     console.log('');
-    console.log('Commands:');
+    console.log('Team workflow: remember only `ukit install`.');
+    console.log('After install, open your AI tool and work in natural language.');
+    console.log('');
+    console.log('Primary command:');
     console.log('  install (default)  Install/update UKit assets into the current project');
+    console.log('');
+    console.log('Advanced / maintainer commands:');
     console.log('  diff               Preview install actions without writing any files');
     console.log('  doctor             Validate manifest, stack, docs, and UKit state');
     console.log('  uninstall          Remove all UKit-managed assets');
@@ -74,7 +79,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('                     Example: ukit install --tools=claude,codex');
     console.log('                     Use --tools=none to disable all optional adapters');
     console.log('');
-    console.log('Index examples:');
+    console.log('Maintainer / debug examples:');
     console.log('  ukit index build');
     console.log('  ukit index query "writeFileAtomic EACCES"');
     console.log('  ukit index triage "writeFileAtomic EACCES"');

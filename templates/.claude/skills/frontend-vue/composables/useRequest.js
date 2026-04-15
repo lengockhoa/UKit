@@ -1,8 +1,25 @@
+/**
+ * @file useRequest.js
+ * @description HTTP request composable — wrapper duy nhất cho mọi API call trong hệ thống.
+ * Tự động GZIP compress/decompress, quản lý loading state global (state.loading).
+ *
+ * ⚠️  QUAN TRỌNG: Không được dùng fetch() hay axios() trực tiếp. Luôn dùng 3 hàm chính:
+ *   - request()     → gọi API thông thường (JSON)
+ *   - requestForm() → upload file (multipart/form-data)
+ *   - request_origin() → gọi endpoint custom (không qua /api/ prefix)
+ *
+ * @requires pako - Thư viện GZIP compression
+ * @requires axios - HTTP client
+ */
 import axios from "axios";
 import pako from "pako";
 
 
-// Function to decompress GZIP data
+/**
+ * Giải nén dữ liệu GZIP từ base64 string → JSON string
+ * @param {string} compressedData - Dữ liệu đã nén dạng base64
+ * @returns {string} Chuỗi JSON đã giải nén
+ */
 export const decompressData = (compressedData) => {
   // Convert the compressed data (base64 string) to a Uint8Array
   const compressedUint8Array = Uint8Array.from(atob(compressedData), c => c.charCodeAt(0));
@@ -14,7 +31,11 @@ export const decompressData = (compressedData) => {
   return decompressedString;
 };
 
-// Function to compress data with GZIP
+/**
+ * Nén dữ liệu thành GZIP base64 string
+ * @param {string} data - Chuỗi cần nén
+ * @returns {string} Dữ liệu đã nén dạng base64
+ */
 export const compressData = (data) => {
   // Convert the string data to a Uint8Array
   const inputUint8Array = new TextEncoder().encode(data);
@@ -25,6 +46,17 @@ export const compressData = (data) => {
   // Now you can use compressedData as needed
   return compressedData;
 };
+/**
+ * Gọi API tới endpoint custom (baseURL gốc, KHÔNG qua /api/ prefix).
+ * Dùng khi cần gọi endpoint đặc biệt nằm ngoài cấu trúc /api/ chuẩn.
+ * Tự động decompress GZIP nếu response là string.
+ * @param {string} url - Đường dẫn endpoint (vd: "custom/report")
+ * @param {Object} data - Request body hoặc query params
+ * @param {"post"|"get"} [method="post"] - HTTP method
+ * @returns {Promise<Object|Array>} Response data đã parse, trả [] nếu lỗi
+ * @example
+ * const res = await request_origin("export/excel", { id: 123 })
+ */
 export const request_origin = async (url, data = {}, method = "post") => {
   const ax = axios.create({
     baseURL: baseurl() + "/",
@@ -52,6 +84,22 @@ export const request_origin = async (url, data = {}, method = "post") => {
     return [];
   }
 };
+/**
+ * Hàm gọi API chính — dùng cho mọi request JSON thông thường.
+ * BaseURL: baseurl() + "api/" → tự động nối prefix /api/.
+ * Tự động GZIP compress request, decompress response.
+ * Quản lý state.loading toàn cục (trừ khi with_loading=false).
+ * @param {string} url - API endpoint (vd: "/select", "/save", "/delete")
+ * @param {Object} [data={}] - Request body (POST) hoặc query params (GET)
+ * @param {"post"|"get"} [method="post"] - HTTP method
+ * @param {boolean} [with_loading=true] - Có hiển thị loading spinner không
+ * @returns {Promise<Object|Array>} Response data đã parse, trả [] nếu lỗi
+ * @example
+ * // GET danh sách
+ * const list = await request("/select", { schema: get_schema(), table: "branch" }, "get")
+ * // POST lưu dữ liệu
+ * const res = await request("/save", { schema: get_schema(), table: "branch", ...workingObj })
+ */
 export const request = async (url, data = {}, method = "post", with_loading=true) => {
   const ax = axios.create({
     baseURL: baseurl() + "api/",
@@ -92,6 +140,20 @@ export const request = async (url, data = {}, method = "post", with_loading=true
   }
 };
 
+/**
+ * Gọi API upload file — dùng multipart/form-data.
+ * Dùng khi cần upload file (ảnh, excel, pdf...).
+ * @param {string} url - API endpoint (vd: "/upload")
+ * @param {FormData|Object} [data={}] - FormData chứa file và metadata
+ * @param {"post"} [method="post"] - Luôn là POST
+ * @param {boolean} [with_loading=true] - Có hiển thị loading spinner không
+ * @returns {Promise<Object|Array>} Response data đã parse, trả [] nếu lỗi
+ * @example
+ * const formData = new FormData()
+ * formData.append("file", file)
+ * formData.append("schema", get_schema())
+ * const res = await requestForm("/upload", formData)
+ */
 export const requestForm = async (url, data = {}, method = "post", with_loading=true) => {
   const ax = axios.create({
     baseURL: baseurl() + "api/",
@@ -124,6 +186,12 @@ export const requestForm = async (url, data = {}, method = "post", with_loading=
   }
 };
 
+/**
+ * Gọi API đăng nhập — endpoint riêng: baseurl() + "user/login"
+ * @param {Object} [data={}] - { username, password }
+ * @param {"post"} [method="post"] - HTTP method
+ * @returns {Promise<Object|Array>} User data hoặc [] nếu lỗi
+ */
 export const requestLogin = async (data = {}, method = "post") => {
   const ax = axios.create({
     baseURL: baseurl() + "user/login",
@@ -135,6 +203,11 @@ export const requestLogin = async (data = {}, method = "post") => {
     return [];
   }
 };
+/**
+ * Gửi email qua API — endpoint: baseurl() + "send_email/send_email"
+ * @param {Object} [data={}] - Nội dung email { to, subject, body, ... }
+ * @returns {Promise<Object|Array>} Kết quả gửi mail hoặc [] nếu lỗi
+ */
 export const requestSendmail = async (data = {}) => {
   const ax = axios.create({
     baseURL: baseurl() + "send_email/send_email",

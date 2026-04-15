@@ -1,0 +1,237 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS } from './paths.js';
+
+const RELATED_TEST_RELATION_TYPES = [
+  { key: 'components', label: 'component' },
+  { key: 'composables', label: 'composable' },
+  { key: 'services', label: 'service' },
+  { key: 'stores', label: 'store' },
+  { key: 'utils', label: 'util' },
+];
+const RELATED_TEST_ARTIFACT_CACHE = new Map();
+const RELATED_TEST_LOOKUP_CACHE = new Map();
+
+export async function inferRelatedTests({
+  rootDir = process.cwd(),
+  candidateFiles = [],
+  limit = 5,
+  analogsArtifact = null,
+  relationsArtifact = null,
+} = {}) {
+  const {
+    analogsArtifact: resolvedAnalogsArtifact,
+    relationsArtifact: resolvedRelationsArtifact,
+    analogsMap,
+    relationsMap,
+  } = await loadRelatedTestArtifacts({
+    rootDir,
+    analogsArtifact,
+    relationsArtifact,
+  });
+
+  return inferRelatedTestsFromArtifacts({
+    candidateFiles,
+    limit,
+    analogsMap,
+    relationsMap,
+  });
+}
+
+export async function loadRelatedTestArtifacts({
+  rootDir = process.cwd(),
+  analogsArtifact = null,
+  relationsArtifact = null,
+} = {}) {
+  const absoluteRoot = path.resolve(rootDir);
+
+  if (!analogsArtifact && !relationsArtifact) {
+    if (!RELATED_TEST_LOOKUP_CACHE.has(absoluteRoot)) {
+      RELATED_TEST_LOOKUP_CACHE.set(
+        absoluteRoot,
+        Promise.all([
+          readArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs),
+          readArtifact(absoluteRoot, INDEX_ARTIFACTS.relations),
+        ])
+          .then(([resolvedAnalogsArtifact, resolvedRelationsArtifact]) => ({
+            analogsArtifact: resolvedAnalogsArtifact,
+            relationsArtifact: resolvedRelationsArtifact,
+            ...buildRelatedTestLookups({
+              analogsArtifact: resolvedAnalogsArtifact,
+              relationsArtifact: resolvedRelationsArtifact,
+            }),
+          }))
+          .catch((error) => {
+            RELATED_TEST_LOOKUP_CACHE.delete(absoluteRoot);
+            throw error;
+          }),
+      );
+    }
+
+    return RELATED_TEST_LOOKUP_CACHE.get(absoluteRoot);
+  }
+
+  const [resolvedAnalogsArtifact, resolvedRelationsArtifact] = await Promise.all([
+    analogsArtifact ?? readArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs),
+    relationsArtifact ?? readArtifact(absoluteRoot, INDEX_ARTIFACTS.relations),
+  ]);
+
+  return {
+    analogsArtifact: resolvedAnalogsArtifact,
+    relationsArtifact: resolvedRelationsArtifact,
+    ...buildRelatedTestLookups({
+      analogsArtifact: resolvedAnalogsArtifact,
+      relationsArtifact: resolvedRelationsArtifact,
+    }),
+  };
+}
+
+export function clearRelatedTestArtifactCache(rootDir = null) {
+  if (!rootDir) {
+    RELATED_TEST_ARTIFACT_CACHE.clear();
+    RELATED_TEST_LOOKUP_CACHE.clear();
+    return;
+  }
+
+  const absoluteRoot = path.resolve(rootDir);
+  const indexDir = getIndexDir(absoluteRoot);
+
+  for (const artifactPath of RELATED_TEST_ARTIFACT_CACHE.keys()) {
+    if (artifactPath.startsWith(indexDir)) {
+      RELATED_TEST_ARTIFACT_CACHE.delete(artifactPath);
+    }
+  }
+
+  RELATED_TEST_LOOKUP_CACHE.delete(absoluteRoot);
+}
+
+export function buildRelatedTestLookups({
+  analogsArtifact = { items: [] },
+  relationsArtifact = { items: [] },
+} = {}) {
+  return {
+    analogsMap: new Map((analogsArtifact.items ?? []).map((item) => [item.filePath, item.analogs ?? []])),
+    relationsMap: new Map((relationsArtifact.items ?? []).map((item) => [item.filePath, item.relations ?? {}])),
+  };
+}
+
+export function inferRelatedTestsFromArtifacts({
+  candidateFiles = [],
+  analogsMap = new Map(),
+  relationsMap = new Map(),
+  limit = 5,
+} = {}) {
+  const normalizedCandidates = [...new Set(
+    candidateFiles
+      .map((filePath) => String(filePath ?? '').trim())
+      .filter(Boolean),
+  )];
+
+  if (normalizedCandidates.length === 0) {
+    return [];
+  }
+
+  const suggestions = new Map();
+
+  for (const [candidateRank, candidateFile] of normalizedCandidates.entries()) {
+    const rankPenalty = candidateRank * 5;
+    const relations = relationsMap.get(candidateFile) ?? {};
+
+    addTestsFromSource({
+      sourceFilePath: candidateFile,
+      relationsMap,
+      suggestions,
+      score: 120 - rankPenalty,
+      reason: `direct test for ${candidateFile}`,
+    });
+
+    for (const siblingFile of (relations.siblings ?? []).slice(0, 3)) {
+      addTestsFromSource({
+        sourceFilePath: siblingFile,
+        relationsMap,
+        suggestions,
+        score: 90 - rankPenalty,
+        reason: `sibling test via ${siblingFile}`,
+      });
+    }
+
+    for (const analog of (analogsMap.get(candidateFile) ?? []).slice(0, 3)) {
+      addTestsFromSource({
+        sourceFilePath: analog.filePath,
+        relationsMap,
+        suggestions,
+        score: 80 + Math.round((Number(analog.score) || 0) * 20) - rankPenalty,
+        reason: `analog test via ${analog.filePath}${analog.reason ? `; ${analog.reason}` : ''}`,
+      });
+    }
+
+    for (const { key, label } of RELATED_TEST_RELATION_TYPES) {
+      for (const relatedFile of (relations[key] ?? []).slice(0, 2)) {
+        addTestsFromSource({
+          sourceFilePath: relatedFile,
+          relationsMap,
+          suggestions,
+          score: 60 - rankPenalty,
+          reason: `${label} test via ${relatedFile}`,
+        });
+      }
+    }
+  }
+
+  return [...suggestions.values()]
+    .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
+    .slice(0, Math.max(limit, 0))
+    .map((suggestion) => ({
+      filePath: suggestion.filePath,
+      score: suggestion.score,
+      reason: suggestion.reasons.join('; '),
+    }));
+}
+
+async function readArtifact(rootDir, artifactName) {
+  const artifactPath = getArtifactPath(path.resolve(rootDir), artifactName);
+
+  if (!RELATED_TEST_ARTIFACT_CACHE.has(artifactPath)) {
+    RELATED_TEST_ARTIFACT_CACHE.set(
+      artifactPath,
+      fs.readFile(artifactPath, 'utf8')
+        .then((content) => JSON.parse(content))
+        .catch(() => {
+          RELATED_TEST_ARTIFACT_CACHE.delete(artifactPath);
+          return { items: [] };
+        }),
+    );
+  }
+
+  return RELATED_TEST_ARTIFACT_CACHE.get(artifactPath);
+}
+
+function addTestsFromSource({
+  sourceFilePath,
+  relationsMap,
+  suggestions,
+  score,
+  reason,
+}) {
+  if (!sourceFilePath) {
+    return;
+  }
+
+  const tests = relationsMap.get(sourceFilePath)?.tests ?? [];
+  for (const testFilePath of tests) {
+    if (!suggestions.has(testFilePath)) {
+      suggestions.set(testFilePath, {
+        filePath: testFilePath,
+        score,
+        reasons: [],
+      });
+    }
+
+    const suggestion = suggestions.get(testFilePath);
+    suggestion.score = Math.max(suggestion.score, score);
+    if (!suggestion.reasons.includes(reason)) {
+      suggestion.reasons.push(reason);
+    }
+  }
+}

@@ -1,3 +1,19 @@
+/**
+ * @file userObj.js
+ * @description Các hàm truy vấn thông tin nhân viên và gửi notification.
+ * Dữ liệu từ table "nhanvien" (nhân viên).
+ *
+ * @requires request - từ useRequest.js
+ * @requires get_schema - từ state.js
+ * @requires dayjs - từ utils.js
+ */
+
+/**
+ * Lấy toàn bộ thông tin nhân viên theo username
+ * @param {string} manhanvien - Username (mã nhân viên)
+ * @returns {Promise<Object>} Object nhân viên hoặc {} nếu không tìm thấy
+ * @example const user = await getUserObjByUsername("nguyenvana")
+ */
 export const getUserObjByUsername = async (manhanvien) => {
     let to_return = {};
     let data = {
@@ -12,6 +28,11 @@ export const getUserObjByUsername = async (manhanvien) => {
     return to_return;
   };
 
+/**
+ * Lấy mã sales supervisor của nhân viên
+ * @param {string} manhanvien - Username
+ * @returns {Promise<string>} Mã salesup hoặc "" nếu không tìm thấy
+ */
 export const getSalesupByUsername = async (manhanvien) => {
   let masalesup = "";
   let data = {
@@ -27,6 +48,11 @@ export const getSalesupByUsername = async (manhanvien) => {
   return masalesup;
 };
 
+/**
+ * Lấy tên đầy đủ nhân viên theo username
+ * @param {string} manhanvien - Username
+ * @returns {Promise<string>} Tên nhân viên hoặc "" nếu không tìm thấy
+ */
 export const getFullnameByUsername = async (manhanvien) => {
     let tennhanvien = "";
     let data = {
@@ -42,6 +68,15 @@ export const getFullnameByUsername = async (manhanvien) => {
     return tennhanvien;
   };
 
+  /**
+   * Gửi push notification đến user qua cả Android và iOS.
+   * Tự lấy danh sách token thiết bị, gửi noti, và lưu lịch sử vào DB.
+   * @param {string} username - Username người nhận
+   * @param {Object} [data={}] - Nội dung notification
+   * @param {string} data.title - Tiêu đề notification
+   * @param {string} data.message - Nội dung notification
+   * @example await sendNotiToUser("nguyenvana", { title: "Thông báo", message: "Bạn có agreement mới" })
+   */
   export const sendNotiToUser = async (username, data = {}) => {
     let noti_send = data;
     let notiobj = await get_noti_token_list(username);
@@ -63,6 +98,11 @@ export const getFullnameByUsername = async (manhanvien) => {
     saveNotiToServer(to_save_noti);
   };
 
+  /**
+   * Lưu lịch sử notification vào DB (table "notification")
+   * @param {Object} [data={}] - { username, title, message, os, token }
+   * @returns {Promise<Object>}
+   */
   export const saveNotiToServer = async (data = {}) => {
     data['send_time'] = dayjs().format("YYYY-MM-DD HH:mm:ss");
     data['schema'] = get_schema();

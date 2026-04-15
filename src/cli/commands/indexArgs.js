@@ -1,5 +1,20 @@
 const QUERY_FLAG_DEFINITIONS = new Map([['--limit', { requiresValue: true }]]);
 const TRIAGE_FLAG_DEFINITIONS = new Map();
+const CONTEXT_FLAG_DEFINITIONS = new Map([
+  ['--target', { requiresValue: true }],
+  ['--type', { requiresValue: true }],
+]);
+const VERIFY_FLAG_DEFINITIONS = new Map([
+  ['--target', { requiresValue: true }],
+  ['--type', { requiresValue: true }],
+]);
+const ROUTE_FLAG_DEFINITIONS = new Map([
+  ['--target', { requiresValue: true }],
+  ['--type', { requiresValue: true }],
+  ['--tool-command', { requiresValue: true }],
+  ['--last-prompt', { requiresValue: true }],
+  ['--adapter', { requiresValue: true }],
+]);
 
 function assertString(value) {
   return typeof value === 'string' && value.length > 0;
@@ -49,4 +64,10 @@ export function parseIndexArgs(argv, flagDefinitions) {
   return { tokens, flags };
 }
 
-export { QUERY_FLAG_DEFINITIONS, TRIAGE_FLAG_DEFINITIONS };
+export {
+  QUERY_FLAG_DEFINITIONS,
+  TRIAGE_FLAG_DEFINITIONS,
+  CONTEXT_FLAG_DEFINITIONS,
+  VERIFY_FLAG_DEFINITIONS,
+  ROUTE_FLAG_DEFINITIONS,
+};

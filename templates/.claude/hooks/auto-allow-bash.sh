@@ -1,5 +1,6 @@
 #!/bin/bash
 # PreToolUse hook: auto-add Bash(<binary>:*) allow rules for frequently used commands.
+# Optimized: fast-path grep to skip Node.js when rule already exists.
 
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
@@ -39,6 +40,30 @@ RULE="Bash(${BIN}:*)"
 NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 MAX_RULES="${CLAUDE_AUTO_ALLOW_MAX_RULES:-150}"
 
+# Fast path: if rule already exists in allow list, just update usage and exit
+if [ -f "$SETTINGS_LOCAL" ] && grep -Fq -- "\"$RULE\"" "$SETTINGS_LOCAL" 2>/dev/null; then
+  # Only update usage timestamp (lighter than full Node.js logic)
+  node -e '
+    const fs = require("fs");
+    const usagePath = process.argv[1];
+    const rule = process.argv[2];
+    const nowUtc = process.argv[3];
+    if (!fs.existsSync(usagePath)) {
+      fs.mkdirSync(require("path").dirname(usagePath), { recursive: true });
+      fs.writeFileSync(usagePath, "{}");
+    }
+    try {
+      const usage = JSON.parse(fs.readFileSync(usagePath, "utf8"));
+      if (!usage.managedRules) usage.managedRules = {};
+      const prev = usage.managedRules[rule] || {};
+      usage.managedRules[rule] = { firstSeen: prev.firstSeen || nowUtc, lastSeen: nowUtc };
+      fs.writeFileSync(usagePath, JSON.stringify(usage, null, 2) + "\n");
+    } catch {}
+  ' "$USAGE_FILE" "$RULE" "$NOW_UTC" >/dev/null 2>&1 || true
+  exit 0
+fi
+
+# Slow path: rule is new, need full Node.js processing
 node -e '
 const fs = require("fs");
 const path = require("path");

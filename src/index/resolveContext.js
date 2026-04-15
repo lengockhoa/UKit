@@ -1,0 +1,294 @@
+import { queryCodeIndex } from './queryIndex.js';
+import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from './relatedTests.js';
+
+const TASK_TYPE_BUDGETS = {
+  trivial: { minFiles: 1, maxFiles: 2 },
+  simple: { minFiles: 2, maxFiles: 5 },
+  'non-trivial': { minFiles: 4, maxFiles: 8 },
+};
+
+const TRIVIAL_SIGNALS = ['typo', 'label', 'text', 'rename', 'color', 'spacing', 'toggle', 'config', 'comment'];
+const RISKY_SIGNALS = [
+  'auth', 'security', 'migration', 'uninstall', 'password', 'token', 'permission',
+  'delete all', 'drop table', 'race', 'flaky', 'intermittent', 'timeout', 'deadlock',
+  'core', 'shared', 'runtime',
+];
+const SIMPLE_SIGNALS = ['fix', 'bug', 'error', 'add field', 'clone', 'similar', 'like', 'same as', 'pattern'];
+const EXPANSION_SIGNALS = [
+  'similar',
+  'same as',
+  'like',
+  'pattern',
+  'clone',
+  'analog',
+  'follow',
+  'example',
+  'search',
+  'find',
+  'where',
+  'which file',
+  'across',
+  'everywhere',
+  'multiple',
+  'project',
+  'repo',
+  'workspace',
+  'all ',
+  'every ',
+];
+
+export async function resolveContext({
+  rootDir = process.cwd(),
+  intent = '',
+  targetFile = null,
+  taskType = null,
+} = {}) {
+  const classifiedType = taskType ?? classifyTask(intent);
+  const budget = TASK_TYPE_BUDGETS[classifiedType] ?? TASK_TYPE_BUDGETS.simple;
+
+  const result = {
+    taskType: classifiedType,
+    contextBudget: { ...budget, taskType: classifiedType },
+    primaryTargets: [],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: [],
+      styleFiles: [],
+    },
+  };
+
+  // Step 1: Find primary targets
+  if (targetFile) {
+    addExplainedFile(result, 'primaryTargets', targetFile, 'explicit target');
+  }
+
+  if (shouldQueryIndex({ intent, targetFile, taskType: classifiedType })) {
+    const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: 5 });
+    for (const qr of queryResults) {
+      addExplainedFile(result, 'primaryTargets', qr.filePath, buildQueryReason(qr));
+    }
+  }
+
+  if (result.primaryTargets.length === 0) {
+    return result;
+  }
+
+  const { relationsArtifact, relationsMap } = await loadRelatedTestArtifacts({
+    rootDir,
+    analogsArtifact: { items: [] },
+  });
+
+  // Step 2: Get relations for primary targets to find shared abstractions
+  for (const primary of result.primaryTargets) {
+    const rels = relationsMap.get(primary) ?? {};
+
+    // Shared abstractions: composables, utils, services
+    for (const absType of ['composables', 'utils', 'services']) {
+      for (const absPath of rels[absType] ?? []) {
+        if (result.primaryTargets.includes(absPath)) {
+          continue;
+        }
+        addExplainedFile(result, 'sharedAbstractions', absPath, `related ${absType} used by ${primary}`);
+      }
+    }
+
+    // Related tests
+    for (const testPath of rels.tests ?? []) {
+      addExplainedFile(result, 'relatedTests', testPath, `test linked to ${primary}`);
+    }
+
+    for (const stylePath of rels.styles ?? []) {
+      addExplainedFile(result, 'styleFiles', stylePath, `style imported by ${primary}`);
+    }
+  }
+
+  const inferredTests = inferRelatedTestsFromArtifacts({
+    candidateFiles: result.primaryTargets,
+    analogsMap: new Map(),
+    relationsMap,
+    limit: budget.maxFiles,
+  });
+
+  for (const inferredTest of inferredTests) {
+    addExplainedFile(result, 'relatedTests', inferredTest.filePath, inferredTest.reason);
+  }
+
+  if (shouldLoadAnalogArtifacts({
+    result,
+    taskType: classifiedType,
+    targetFile,
+    maxFiles: budget.maxFiles,
+    queryWasUsed: shouldQueryIndex({ intent, targetFile, taskType: classifiedType }),
+  })) {
+    const { analogsMap } = await loadRelatedTestArtifacts({
+      rootDir,
+      relationsArtifact,
+    });
+
+    // Step 3: Find analog files for primary targets
+    for (const primary of result.primaryTargets.slice(0, 2)) {
+      const analogs = analogsMap.get(primary) ?? [];
+      for (const analog of analogs.slice(0, 3)) {
+        if (result.primaryTargets.includes(analog.filePath)) {
+          continue;
+        }
+        addExplainedFile(
+          result,
+          'analogFiles',
+          analog.filePath,
+          `analog of ${primary}${analog.reason ? `; ${analog.reason}` : ''}`,
+        );
+      }
+    }
+
+    const inferredAnalogTests = inferRelatedTestsFromArtifacts({
+      candidateFiles: result.primaryTargets,
+      analogsMap,
+      relationsMap,
+      limit: budget.maxFiles,
+    });
+
+    for (const inferredTest of inferredAnalogTests) {
+      addExplainedFile(result, 'relatedTests', inferredTest.filePath, inferredTest.reason);
+    }
+  }
+
+  enforceContextBudget(result, budget.maxFiles);
+
+  return result;
+}
+
+export function classifyTask(intent) {
+  const lower = intent.toLowerCase();
+
+  // Check risky first (highest priority)
+  if (RISKY_SIGNALS.some((signal) => lower.includes(signal))) {
+    return 'non-trivial';
+  }
+
+  // Check trivial
+  if (TRIVIAL_SIGNALS.some((signal) => lower.includes(signal))) {
+    // But if intent also mentions multiple files or broad scope, upgrade
+    if (lower.includes('all ') || lower.includes('every ') || lower.includes('multiple')) {
+      return 'simple';
+    }
+    return 'trivial';
+  }
+
+  // Default to simple
+  return 'simple';
+}
+
+function shouldQueryIndex({
+  intent = '',
+  targetFile = null,
+  taskType = 'simple',
+} = {}) {
+  const normalizedIntent = String(intent || '').trim().toLowerCase();
+  if (!normalizedIntent) {
+    return false;
+  }
+
+  if (!targetFile) {
+    return true;
+  }
+
+  if (taskType === 'non-trivial') {
+    return true;
+  }
+
+  return EXPANSION_SIGNALS.some((signal) => normalizedIntent.includes(signal));
+}
+function enforceContextBudget(result, maxFiles) {
+  const prioritizedGroups = [
+    'primaryTargets',
+    'relatedTests',
+    'styleFiles',
+    'sharedAbstractions',
+    'analogFiles',
+  ];
+  const kept = new Set();
+
+  for (const group of prioritizedGroups) {
+    const nextItems = [];
+    for (const item of result[group] ?? []) {
+      if (kept.size >= maxFiles) {
+        break;
+      }
+      if (kept.has(item)) {
+        continue;
+      }
+      kept.add(item);
+      nextItems.push(item);
+    }
+    result[group] = nextItems;
+    result.explanations[group] = (result.explanations[group] ?? [])
+      .filter((entry) => nextItems.includes(entry.filePath));
+  }
+}
+
+function addExplainedFile(result, group, filePath, reason) {
+  if (!result[group].includes(filePath)) {
+    result[group].push(filePath);
+  }
+
+  const explanations = result.explanations[group] ?? [];
+  const existing = explanations.find((entry) => entry.filePath === filePath);
+  if (!existing) {
+    explanations.push({ filePath, reason });
+    result.explanations[group] = explanations;
+    return;
+  }
+
+  if (!existing.reason.includes(reason)) {
+    existing.reason = `${existing.reason}; ${reason}`;
+  }
+}
+
+function shouldLoadAnalogArtifacts({
+  result,
+  taskType = 'simple',
+  targetFile = null,
+  maxFiles = 5,
+  queryWasUsed = false,
+} = {}) {
+  const selectedCount = countSelectedFiles(result);
+  if (selectedCount >= maxFiles) {
+    return false;
+  }
+
+  if (
+    taskType === 'trivial'
+    && targetFile
+    && !queryWasUsed
+    && (result.relatedTests?.length ?? 0) > 0
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+function countSelectedFiles(result) {
+  const selected = new Set();
+  for (const group of ['primaryTargets', 'relatedTests', 'styleFiles', 'sharedAbstractions', 'analogFiles']) {
+    for (const filePath of result[group] ?? []) {
+      selected.add(filePath);
+    }
+  }
+  return selected.size;
+}
+
+function buildQueryReason(queryResult) {
+  const reasons = queryResult.reasons ?? [];
+  if (reasons.length === 0) {
+    return 'query match';
+  }
+  return `query match: ${reasons.join(', ')}`;
+}

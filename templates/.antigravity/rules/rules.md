@@ -9,10 +9,44 @@ Map user wording to workflow (no slash command dependency):
 - review/audit/check/soát code → review flow
 - brainstorm/idea/design/plan → brainstorm flow
 - build/implement/add/create → build flow
+- clone/copy/similar/like/giống/tương tự → clone/follow-pattern flow
 - test/spec/coverage → test flow
-- docs/readme/documentation/tài liệu → docs flow
+- docs/readme/documentation/handoff/changelog/tài liệu → docs flow (read `.claude/skills/docs-quality/SKILL.md` when present)
 
 If intent is ambiguous, ask one short clarifying question.
+
+## Automatic Skill Activation
+
+- End users should not need to know skill names.
+- For every non-trivial task — and again after the first relevant tool calls — inspect installed project-local skills and **auto-activate the matching skill immediately**.
+- Match from both prompt wording and tool/file evidence.
+- If multiple skills match, load the smallest useful set (usually 1-2), not every skill.
+- If tool/file evidence becomes more specific than the prompt, upgrade the active skill choice immediately.
+- After choosing/upgrading a skill, prefer pulling the matching file bundle from `node .claude/ukit/index/resolve-context.mjs ...`.
+- After choosing skill + context, prefer verification that follows the same related-file bundle (related tests first, broader checks only when justified).
+- If a concrete verification lane is needed, prefer `node .claude/ukit/index/verify-context.mjs ...`.
+
+### Common triggers
+- review/audit/diff findings → `.claude/skills/code-review/SKILL.md`
+- bug/error/crash/triage → `.claude/skills/debugging-toolkit/SKILL.md`
+- test/spec/coverage/mock/fixture → `.claude/skills/testing-quality/SKILL.md`
+- docs/readme/changelog/handoff or editing `docs/` → `.claude/skills/docs-quality/SKILL.md`
+- auth/security/token/permission/validation or risky shell/path/delete/db work → `.claude/skills/discover-security/SKILL.md`
+- stale workspace/reinstall/index freshness/cleanup → `.claude/skills/repo-maintenance/SKILL.md`
+
+## Adaptive Task Classification
+
+### A. Trivial
+- Sửa text, label, rename, typo, spacing, toggle, config rõ ràng
+- **Policy:** reasoning nhẹ, context 1-2 file, verify tối thiểu
+
+### B. Simple
+- Fix bug 1-2 file, clone page, add field nhỏ, flow có pattern rõ
+- **Policy:** reasoning vừa, auto-open related files (2-5), verify targeted
+
+### C. Non-trivial / Risky
+- Auth, security, migration, uninstall, shared runtime, flaky/race/timeout, data-loss
+- **Policy:** reasoning sâu, context rộng (4-8+), verify mạnh
 
 ## Speed/Quality Contract
 
@@ -21,6 +55,21 @@ If intent is ambiguous, ask one short clarifying question.
   - Simple ≤ 45s
   - Non-trivial ≤ 120s
 - Rule-first classification, then selective escalation.
+
+## Mandatory Related-File Reading (Simple + Non-trivial)
+
+```bash
+node .claude/ukit/index/resolve-context.mjs "<intent>" [--target <file>]
+```
+
+Returns: primaryTargets, analogFiles, sharedAbstractions, relatedTests.
+
+**Bắt buộc:**
+- Clone/follow-pattern: mở ít nhất 1 analog file
+- Modify shared logic: mở shared abstraction
+- Fix bug có test: mở test liên quan
+- Verification phải bám routed policy: related tests trước; shared/risky scope thì widen theo thứ tự; nếu chỉ còn broad blanket run mà chưa localize được test thì hỏi trước khi bắn.
+- Nếu runtime guard chặn broad verify vì bỏ qua lane targeted, coi đó là đúng policy — quay lại dùng context/index gợi ý trước.
 
 ## Reading Strategy (Graduated Doc Budget)
 
@@ -35,8 +84,19 @@ Escalate to deeper reading only when:
 - or high-risk area is involved (security, migration, auth, data-loss, uninstall/core FS).
 
 Then scan structure (Glob/Grep for signatures) before opening full source files.
-For bugfix tasks: run index-first triage (`node .claude/ukit/index/build-index.mjs` + `node .claude/ukit/index/triage.mjs "<error signature>"`) and inspect top 1-3 suspect files before deeper reading.
+For bugfix tasks: run index-first triage (`node .claude/ukit/index/build-index.mjs` + `node .claude/ukit/index/triage.mjs "<error signature>"`) and inspect top 1-3 suspect files before deeper reading. If analogs found, open 1 analog for pattern reference.
+For clone/follow-pattern: run `node .claude/ukit/index/resolve-context.mjs "clone like <reference>"` and open reference + analog files + shared abstractions.
 **Source is always truth.** If source contradicts docs → update docs immediately, then continue.
+
+## Scope-Based Verification
+
+| Change type | Verification |
+|---|---|
+| text/docs/config nhỏ | syntax/format check nếu cần |
+| UI nhỏ 1 file | targeted lint/typecheck |
+| bug đã có test | chạy targeted test |
+| shared/core module | broader test + lint/typecheck |
+| risky FS/data/auth | full verification |
 
 ## Coding
 

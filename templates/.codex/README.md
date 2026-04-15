@@ -48,6 +48,36 @@ After **significant/non-trivial work** — update proactively:
 
 Skills are shared from `.claude/skills/` via symlink at `.codex/skills/`. Each skill folder contains a `SKILL.md` with usage instructions.
 
+## Automatic Skill Activation
+
+End users should not need to know skill names.
+
+For every non-trivial task — and again after the first meaningful tool calls — inspect the installed project-local skills and **auto-activate the matching skill immediately**.
+
+Match from:
+- prompt wording
+- tool/file evidence (searched paths, edited files, test commands, triage/index commands)
+
+Use the smallest useful set of skills, usually 1-2.
+If tool/file evidence is more specific than the original prompt, upgrade the active skill choice immediately.
+Do not wait for the user to explicitly request a skill.
+If routing is complex or ambiguous, prefer the concrete helper first: `node .codex/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>]`.
+That helper should persist the latest routed skill/context/verify/next-step state into `.claude/ukit/skill-router-state.json` so Claude and Codex can continue from the same recent route memory.
+After routing a skill, prefer pulling the matching file bundle from the code index via `node .codex/ukit/index/resolve-context.mjs ...` so context stays small and relevant.
+After routing skill + context, prefer verification that matches that context: related tests first, then broader test/lint/typecheck only when the scope or risk justifies it.
+If a concrete verification lane is needed, prefer `node .codex/ukit/index/verify-context.mjs ...` over ad-hoc blanket verification.
+Follow the routed verification policy: auto-run targeted checks when localized, widen in suggested order for shared/risky scope, and ask before blanket broad runs when no related test evidence exists.
+Preserve the last explicit user prompt across later tool signals so explicit “run the full suite” requests are not lost, but otherwise keep broad verification behind indexed evidence.
+
+### Common triggers
+
+- review / audit / diff findings → `.codex/skills/code-review/SKILL.md`
+- bug / error / crash / triage / query-index → `.codex/skills/debugging-toolkit/SKILL.md`
+- test / spec / coverage / mock / fixture → `.codex/skills/testing-quality/SKILL.md`
+- docs / README / changelog / handoff / editing `docs/` → `.codex/skills/docs-quality/SKILL.md`
+- auth / security / token / permission / validation / risky shell-path-delete-db work → `.codex/skills/discover-security/SKILL.md`
+- stale workspace / reinstall / cleanup / index freshness → `.codex/skills/repo-maintenance/SKILL.md`
+
 ## Codex Rulebase
 
 - `.codex/settings.json` — project-shared Codex safe-auto baseline

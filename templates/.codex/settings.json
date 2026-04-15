@@ -1,0 +1,174 @@
+{
+  "profile": "ukit-codex-safe-auto",
+  "version": 2,
+  "packageManager": "{{runtime.packageManager}}",
+  "indexCache": {
+    "strategy": "index-first",
+    "directory": ".cache/index",
+    "artifacts": [
+      "files.json",
+      "symbols.json",
+      "imports.json",
+      "tests-map.json",
+      "hotspots.json",
+      "archetypes.json",
+      "relations.json",
+      "analogs.json"
+    ],
+    "freshnessMaxAgeHours": 24,
+    "whenMissingOrStale": [
+      "node .codex/ukit/index/refresh-index.mjs",
+      "fallback: node .codex/ukit/index/build-index.mjs"
+    ],
+    "triageFlow": [
+      "node .codex/ukit/index/query-index.mjs \"<error|symbol|path>\"",
+      "node .codex/ukit/index/triage.mjs \"<error signature>\"",
+      "open top 1-3 ranked files first",
+      "if analogs found, open 1 analog for pattern reference"
+    ]
+  },
+  "analogRetrieval": {
+    "enabled": true,
+    "contextResolverCommand": "node .codex/ukit/index/resolve-context.mjs \"<intent>\" [--target <file>]",
+    "maxAnalogFiles": 3,
+    "maxSharedAbstractions": 2,
+    "contextBudgetByTier": {
+      "trivial": { "minFiles": 1, "maxFiles": 2 },
+      "simple": { "minFiles": 2, "maxFiles": 5 },
+      "non-trivial": { "minFiles": 4, "maxFiles": 8 }
+    }
+  },
+  "skillRouter": {
+    "autoActivateOnPromptOrToolSignals": true,
+    "helperCommand": "node .codex/ukit/index/route-task.mjs \"<prompt>\" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial]",
+    "preferHelperForComplexRouting": true,
+    "sharedStateFile": ".claude/ukit/skill-router-state.json",
+    "rescanAfterFirstRelevantToolCalls": true,
+    "preferToolEvidenceAfterPrompt": true,
+    "maxActiveSkills": 2,
+    "suppressDuplicateRoutingWithinMinutes": 10,
+    "promptSignals": {
+      "review": [
+        "code-review"
+      ],
+      "debug": [
+        "debugging-toolkit"
+      ],
+      "testing": [
+        "testing-quality"
+      ],
+      "documentation": [
+        "docs-quality"
+      ],
+      "security": [
+        "discover-security"
+      ],
+      "maintenance": [
+        "repo-maintenance"
+      ]
+    },
+    "toolSignals": {
+      "bashTriage": [
+        "debugging-toolkit"
+      ],
+      "bashTest": [
+        "testing-quality"
+      ],
+      "writeOrEditDocs": [
+        "docs-quality"
+      ],
+      "editDocs": [
+        "docs-quality"
+      ],
+      "editRiskyBoundary": [
+        "discover-security"
+      ],
+      "installOrRefresh": [
+        "repo-maintenance"
+      ]
+    },
+    "routingRule": {
+      "endUserShouldNotNeedSkillNames": true,
+      "selectSmallestUsefulSkillSet": true
+    },
+    "contextBridge": {
+      "enabled": true,
+      "preferRecentContextRecommendation": true,
+      "resolverCommand": "node .codex/ukit/index/resolve-context.mjs \"<intent>\" [--target <file>] [--type trivial|simple|non-trivial]",
+      "includeStyleFiles": true
+    },
+    "verificationBridge": {
+      "enabled": true,
+      "preferTargetedVerificationFromContext": true,
+      "helperCommand": "node .codex/ukit/index/verify-context.mjs \"<intent>\" [--target <file>] [--type trivial|simple|non-trivial]",
+      "expandForRiskySkills": [
+        "discover-security",
+        "repo-maintenance"
+      ],
+      "docsOnlyCanSkipBroadTests": true,
+      "executionPolicy": {
+        "autoRunTargetedVerificationWhenSafe": true,
+        "enforceTargetedBeforeBroadWhenLocalized": true,
+        "preserveLastExplicitPromptAcrossToolSignals": true,
+        "autoRunFallbacksWhen": [
+          "sharedScope",
+          "riskySkillOrTask"
+        ],
+        "askBeforeBroadVerificationWithoutRelatedTests": true,
+        "preferCommandOrderFromVerificationPlan": true
+      }
+    }
+  },
+  "execution": {
+    "mode": "auto-with-guardrails",
+    "riskTiers": {
+      "low": {
+        "autoAllow": [
+          "read",
+          "search",
+          "lint",
+          "test",
+          "typecheck",
+          "git status",
+          "git diff",
+          "git log"
+        ]
+      },
+      "medium": {
+        "autoAllowInWorkspaceOnly": [
+          "build",
+          "format",
+        "safe file writes"
+        ]
+      },
+      "high": {
+        "alwaysAsk": [
+          "git push",
+          "force push",
+          "reset --hard",
+          "delete recursive",
+          "database migration",
+          "system-wide changes"
+        ]
+      }
+    }
+  },
+  "decisionPolicy": {
+    "preferIndexEvidenceOverGuessing": true,
+    "preferAnalogOverGenericGeneration": true,
+    "openLimitedFilesFirst": 3,
+    "escalateToDeepReadAfterFailedLoops": 2
+  },
+  "scopeVerification": {
+    "trivial": "syntax/format check if needed",
+    "simple": "targeted lint/typecheck or test",
+    "non-trivial": "full test + lint + typecheck"
+  },
+  "verification": {
+    "requiredBeforeCompletion": [
+      "{{runtime.packageManager}} test",
+      "{{runtime.packageManager}} lint",
+      "{{runtime.packageManager}} typecheck"
+    ]
+  }
+}

@@ -4,5 +4,9 @@
 - Simple → đọc `docs/MEMORY.md` (constraints + known bugs) là đủ.
 - Non-trivial → đọc `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`; WORKLOG chỉ đọc phần gần đây khi cần.
 - Routing by natural language: lỗi/bug/crash → fix flow | tính năng/thêm/tạo → build flow | review/kiểm tra → review flow | test/kiểm thử → test flow | ý tưởng/thiết kế → brainstorm flow.
+- Auto-activate matching project-local skills from prompt + tool/file signals; end users should not need to know skill names.
+- After routing skill + context, prefer verification derived from related tests/context bundle before broad test runs.
+- Follow routed verification policy: auto-run targeted checks when localized, widen in order for shared/risky scope, and ask before blanket broad runs when no related test evidence exists.
+- If Claude blocks a broad verification command, do not fight the hook blindly — use the targeted indexed lane first or get explicit confirmation for a full-suite run.
 - Nếu mơ hồ hoặc risk cao (security/migration/auth/data-loss/uninstall-core), escalate đọc sâu hơn hoặc hỏi 1 câu clarify ngắn.
 - Docs là navigation aid, source code là ground truth. Nếu mâu thuẫn → source thắng, update docs trước khi tiếp tục.

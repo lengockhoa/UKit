@@ -37,7 +37,6 @@ items:
     requires:
       - docs-project
       - docs-memory
-      - duraone-skill
     mergeStrategy: skip
     variables:
       - project.name
@@ -61,7 +60,6 @@ items:
     requires:
       - docs-project
       - docs-memory
-      - duraone-skill
     mergeStrategy: skip
     variables:
       - project.name
@@ -167,6 +165,8 @@ items:
   # ── DuraOne — Primary skill pack ──────────────────────────────────
   # Phong cách code cá nhân của LeNK: Nuxt3+Vue3 Options API,
   # Python Sanic, PostgreSQL (varchar/numeric/boolean only)
+  # Install with --pack duraone to activate DuraOne skill.
+  # Without --pack duraone, core-only projects get a lighter baseline.
   - id: duraone-skill
     type: skill
     sourceTemplate: .claude/skills/duraone/SKILL.md
@@ -175,9 +175,8 @@ items:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
-      - core
       - duraone
 
   - id: duraone-ref-frontend
@@ -188,9 +187,8 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
-      - core
       - duraone
 
   - id: duraone-ref-backend
@@ -201,9 +199,8 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
-      - core
       - duraone
 
   - id: duraone-ref-sql
@@ -214,9 +211,8 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
-      - core
       - duraone
 
   - id: duraone-ref-workflow
@@ -227,9 +223,8 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
-      - core
       - duraone
   # ──────────────────────────────────────────────────────────────────
 
@@ -321,6 +316,30 @@ items:
     packs:
       - core
 
+  - id: code-review-skill
+    type: skill
+    sourceTemplate: .claude/skills/code-review/SKILL.md
+    targetPath: .claude/skills/code-review/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: repo-maintenance-skill
+    type: skill
+    sourceTemplate: .claude/skills/repo-maintenance/SKILL.md
+    targetPath: .claude/skills/repo-maintenance/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: testing-quality-skill
     type: skill
     sourceTemplate: .claude/skills/testing-quality/SKILL.md
@@ -369,6 +388,18 @@ items:
     packs:
       - core
 
+  - id: docs-quality-skill
+    type: skill
+    sourceTemplate: .claude/skills/docs-quality/SKILL.md
+    targetPath: .claude/skills/docs-quality/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: docs-manager-skill
     type: skill
     sourceTemplate: .claude/skills/docs-manager/SKILL.md
@@ -377,7 +408,7 @@ items:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: true
+    enabledByDefault: false
     packs:
       - core
 
@@ -681,10 +712,32 @@ items:
     packs:
       - core
 
+  - id: hook-verification-guard
+    type: hook
+    sourceTemplate: .claude/hooks/verification-guard.sh
+    targetPath: .claude/hooks/verification-guard.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-block-dangerous
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.sh
     targetPath: .claude/hooks/block-dangerous.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-skill-router
+    type: hook
+    sourceTemplate: .claude/hooks/skill-router.sh
+    targetPath: .claude/hooks/skill-router.sh
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -780,6 +833,55 @@ items:
     targetPath: .claude/ukit/index/triage.mjs
     requires:
       - ukit-index-core-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-resolve-context-script
+    type: config
+    sourceTemplate: .claude/ukit/index/resolve-context.mjs
+    targetPath: .claude/ukit/index/resolve-context.mjs
+    requires:
+      - ukit-index-core-lib
+      - ukit-index-cache-utils-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-verify-context-script
+    type: config
+    sourceTemplate: .claude/ukit/index/verify-context.mjs
+    targetPath: .claude/ukit/index/verify-context.mjs
+    requires:
+      - ukit-index-core-lib
+      - ukit-index-cache-utils-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-route-task-script
+    type: config
+    sourceTemplate: .claude/ukit/index/route-task.mjs
+    targetPath: .claude/ukit/index/route-task.mjs
+    requires:
+      - ukit-index-core-lib
+      - ukit-index-cache-utils-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-cache-utils-script
+    type: config
+    sourceTemplate: .claude/ukit/index/cache-utils.mjs
+    targetPath: .claude/ukit/index/cache-utils.mjs
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

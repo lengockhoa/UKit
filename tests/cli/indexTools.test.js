@@ -1,0 +1,217 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../src/index/buildIndex.js', () => ({
+  buildCodeIndex: vi.fn().mockResolvedValue({
+    fileCount: 3,
+    symbolCount: 4,
+    importCount: 2,
+    testsMapCount: 1,
+    hotspotCount: 1,
+    parsedCodeFileCount: 1,
+    reusedCodeFileCount: 2,
+    indexDir: '/proj/.cache/index',
+  }),
+  isIndexStale: vi.fn().mockResolvedValue(false),
+  DEFAULT_INDEX_CACHE_MAX_AGE_MS: 123,
+  getIndexArtifactGeneratedAt: vi.fn().mockResolvedValue(null),
+}));
+
+vi.mock('../../src/index/queryIndex.js', () => ({
+  queryCodeIndex: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('../../src/bug/triageBug.js', () => ({
+  triageBug: vi.fn().mockResolvedValue({
+    lane: 'fast',
+    confidence: 0.9,
+    suspectFiles: ['src/pages/AdminHome.js'],
+    recommendedTestCommand: 'npm test -- tests/pages/AdminHome.test.js',
+  }),
+}));
+
+vi.mock('../../src/index/gitHooks.js', () => ({
+  installIndexRefreshHooks: vi.fn().mockResolvedValue({ installed: 1, unchanged: 0 }),
+  removeIndexRefreshHooks: vi.fn().mockResolvedValue({ removed: 1, unchanged: 0 }),
+}));
+
+vi.mock('../../src/index/resolveContext.js', () => ({
+  resolveContext: vi.fn().mockResolvedValue({
+    taskType: 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: 'simple' },
+    primaryTargets: ['src/pages/AdminHome.js'],
+    analogFiles: ['src/pages/AdminReports.js'],
+    sharedAbstractions: ['src/composables/useAuth.js'],
+    relatedTests: ['tests/pages/AdminHome.test.js'],
+    styleFiles: ['src/pages/AdminHome.css'],
+    explanations: {
+      primaryTargets: [{ filePath: 'src/pages/AdminHome.js', reason: 'query match: symbol_exact:AdminHome' }],
+      analogFiles: [{ filePath: 'src/pages/AdminReports.js', reason: 'analog of src/pages/AdminHome.js; shared imports: src/composables/useAuth.js' }],
+      sharedAbstractions: [{ filePath: 'src/composables/useAuth.js', reason: 'related composables used by src/pages/AdminHome.js' }],
+      relatedTests: [{ filePath: 'tests/pages/AdminHome.test.js', reason: 'test linked to src/pages/AdminHome.js' }],
+      styleFiles: [{ filePath: 'src/pages/AdminHome.css', reason: 'style imported by src/pages/AdminHome.js' }],
+    },
+  }),
+}));
+
+vi.mock('../../src/index/verificationPlan.js', () => ({
+  deriveVerificationPlan: vi.fn().mockResolvedValue({
+    taskType: 'simple',
+    packageManager: 'yarn',
+    mode: 'targeted-tests-first',
+    commands: ['yarn test tests/pages/AdminHome.test.js'],
+    fallbackCommands: ['yarn lint', 'yarn typecheck'],
+    reasons: ['relatedTests'],
+    notes: [],
+    executionPolicy: {
+      policyMode: 'auto-run-targeted',
+      shouldAutoRunPrimaryCommands: true,
+      shouldAutoRunTargetedVerification: true,
+      shouldEscalateToFallbacks: false,
+      shouldAutoRunFallbacks: false,
+      requiresHumanConfirmationForBroadOrRisky: false,
+      preferredOrder: [
+        'yarn test tests/pages/AdminHome.test.js',
+        'yarn lint',
+        'yarn typecheck',
+      ],
+      reasons: ['relatedTests'],
+    },
+    context: {
+      primaryTargets: ['src/pages/AdminHome.js'],
+      relatedTests: ['tests/pages/AdminHome.test.js'],
+    },
+  }),
+}));
+
+vi.mock('../../src/index/taskRouting.js', () => ({
+  deriveTaskRoute: vi.fn().mockResolvedValue({
+    activeSkills: [
+      { id: 'debugging-toolkit', path: '.claude/skills/debugging-toolkit/SKILL.md', reasons: ['prompt'], score: 8 },
+      { id: 'testing-quality', path: '.claude/skills/testing-quality/SKILL.md', reasons: ['prompt'], score: 4 },
+    ],
+    routingContext: {
+      promptText: 'Fix failing AdminHome test and add coverage',
+      lastExplicitUserPromptText: 'Fix failing AdminHome test and add coverage',
+      commandText: '',
+      targetFile: 'src/pages/AdminHome.js',
+      contextIntent: 'Fix failing AdminHome test and add coverage',
+      taskType: 'simple',
+    },
+    contextRecommendation: {
+      command: 'node .claude/ukit/index/resolve-context.mjs "Fix failing AdminHome test and add coverage" --target "src/pages/AdminHome.js" --type simple',
+      preview: {
+        primaryTargets: ['src/pages/AdminHome.js'],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+      },
+    },
+    verificationRecommendation: {
+      helperCommand: 'node .claude/ukit/index/verify-context.mjs "Fix failing AdminHome test and add coverage" --target "src/pages/AdminHome.js" --type simple',
+      commands: ['yarn test tests/pages/AdminHome.test.js'],
+      fallbackCommands: ['yarn lint', 'yarn typecheck'],
+      executionPolicy: {
+        policyMode: 'auto-run-targeted',
+      },
+    },
+    nextAction: {
+      type: 'run-primary-verification',
+      command: 'yarn test tests/pages/AdminHome.test.js',
+      reason: 'Targeted related test available from indexed context.',
+      followUpCommands: ['yarn lint', 'yarn typecheck'],
+    },
+    routeSummary: {
+      line: 'task=simple | targets=src/pages/AdminHome.js | tests=tests/pages/AdminHome.test.js | policy=auto-run-targeted | next=yarn test tests/pages/AdminHome.test.js',
+      nextActionCommand: 'yarn test tests/pages/AdminHome.test.js',
+      helperHint: null,
+    },
+  }),
+}));
+
+import { runIndexTools, printIndexHelp } from '../../src/cli/commands/indexTools.js';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('runIndexTools', () => {
+  it('prints explainable context output for dev workflow', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['context', 'AdminHome', 'login', '--target', 'src/pages/AdminHome.js', '--type', 'simple'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('[UKit] Suggested context:');
+      expect(output).toContain('taskType: simple');
+      expect(output).toContain('primaryTargets:');
+      expect(output).toContain('src/pages/AdminHome.js');
+      expect(output).toContain('query match: symbol_exact:AdminHome');
+      expect(output).toContain('analogFiles:');
+      expect(output).toContain('analog of src/pages/AdminHome.js');
+      expect(output).toContain('relatedTests:');
+      expect(output).toContain('test linked to src/pages/AdminHome.js');
+      expect(output).toContain('styleFiles:');
+      expect(output).toContain('style imported by src/pages/AdminHome.js');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('help text lists the context subcommand', () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      printIndexHelp();
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('context "<intent>"');
+      expect(output).toContain('verify "<intent>"');
+      expect(output).toContain('route "<prompt>"');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('prints a verification plan derived from related context', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['verify', 'fix', 'AdminHome', '--target', 'src/pages/AdminHome.js', '--type', 'simple'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('[UKit] Suggested verification:');
+      expect(output).toContain('mode: targeted-tests-first');
+      expect(output).toContain('commands: yarn test tests/pages/AdminHome.test.js');
+      expect(output).toContain('fallback: yarn lint, yarn typecheck');
+      expect(output).toContain('reasons: relatedTests');
+      expect(output).toContain('policy: auto-run-targeted');
+      expect(output).toContain('autoRunPrimary: yes');
+      expect(output).toContain('autoRunFallbacks: no');
+      expect(output).toContain('confirmBroad: no');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('prints a task route that Codex/maintainers can use to self-orchestrate skill + context + verification', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['route', 'Fix', 'failing', 'AdminHome', 'test', '--target', 'src/pages/AdminHome.js'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('[UKit] Suggested task route:');
+      expect(output).toContain('skills: debugging-toolkit, testing-quality');
+      expect(output).toContain('summary: task=simple | targets=src/pages/AdminHome.js | tests=tests/pages/AdminHome.test.js | policy=auto-run-targeted | next=yarn test tests/pages/AdminHome.test.js');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+});

@@ -33,6 +33,7 @@ if (!signature) {
   console.log(`confidence: ${result.confidence.toFixed(2)}`);
   console.log(`signature: ${result.signature}`);
   console.log(`suspects: ${result.suspectFiles.join(', ') || 'none'}`);
+  console.log(`analogs: ${result.analogFiles.join(', ') || 'none'}`);
   console.log(`test: ${result.recommendedTestCommand}`);
 }
 

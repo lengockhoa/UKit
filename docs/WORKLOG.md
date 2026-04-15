@@ -11,6 +11,176 @@ For each significant action, append:
 
 ---
 
+## 2026-04-15 — Skip alias-config loading when the import graph is already purely relative
+
+**Action**: Optimized index build/query hot paths again by teaching them to bypass alias-config loading completely when every import specifier is already relative or absolute. In this case, `tsconfig/jsconfig` cannot change resolution, so even cached alias-context work is wasted.
+
+**Changes applied**:
+- `src/index/importResolution.js`
+  - Added a helper that detects whether the current import set can possibly need alias-context loading.
+- `src/index/buildIndex.js`
+  - Skips `loadImportAliasContext(...)` entirely when the current import graph is purely relative/absolute.
+- `src/index/queryIndex.js`
+  - Applies the same skip in the query/import-graph scoring path, so indexed search also avoids needless alias-config reads.
+- `templates/.claude/ukit/index/lib/index-core.mjs`
+  - Synced the installed mirror so `ukit install` projects get the same optimization for build/query helpers.
+- `tests/index/indexing.test.js`
+  - Added regression coverage proving index build and query avoid reading `tsconfig/jsconfig` when all imports are relative.
+- `docs/MEMORY.md`
+  - Recorded the new decision/constraint so future work keeps this optimization safe and intentional.
+- `docs/WORKLOG.md`
+  - Logged this round and fresh verification evidence.
+
+**Verification**:
+- RED: `yarn test tests/index/indexing.test.js` → **1 failed, 34 passed** (expected before implementation; build still read `tsconfig.json` even though all imports were relative)
+- GREEN: `yarn test tests/index/indexing.test.js` → **35/35 passed**
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **44/44 passed**
+- `yarn test` → **343/343 passed**
+
+**Outcome**:
+- Common projects using only relative imports now avoid unnecessary config IO on both index build and indexed query paths.
+- Safety remains intact because alias loading is skipped only when config rules cannot affect the result.
+- End-user workflow is still unchanged:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Make auto skill detection signal-first to avoid wasted filesystem checks
+
+**Action**: Optimized the route/skill-detection hot path so Claude/Codex only check whether a skill file exists **after** the prompt/tool/file signals actually match that skill. Before this change, routing probed the whole skill catalog on every request, even when no signals matched.
+
+**Changes applied**:
+- `src/index/taskRouting.js`
+  - Changed source-side route selection to score catalog entries first.
+  - Filesystem existence checks now run only for candidate skills whose signals matched.
+- `templates/.claude/ukit/index/route-task.mjs`
+  - Synced the installed Codex/Claude route-task helper to the same signal-first behavior.
+- `templates/.claude/hooks/skill-router.sh`
+  - Updated the installed runtime hook so Claude routing also avoids probing every skill path when the event has no relevant matches.
+- `tests/index/taskRouting.test.js`
+  - Added regression coverage proving a no-signal route does not touch `.claude/skills/*` paths at all.
+- `docs/MEMORY.md`
+  - Recorded the new routing decision/constraint so future changes preserve cheap auto skill activation.
+- `docs/WORKLOG.md`
+  - Logged this round and fresh verification evidence.
+
+**Verification**:
+- RED: `yarn test tests/index/taskRouting.test.js` → **1 failed, 2 passed** (expected before implementation; no-signal routing still hit every skill path)
+- GREEN: `yarn test tests/index/taskRouting.test.js` → **3/3 passed**
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **55/55 passed**
+- `yarn test` → **342/342 passed**
+
+**Outcome**:
+- Auto skill activation is now cheaper:
+  - unmatched prompts stop paying useless skill-path IO
+  - matched prompts only probe the minimal candidate set
+- This keeps the product promise tighter:
+  - AI still auto-detects and uses the right skill
+  - teammates still only need **`ukit install`**
+  - no extra commands or manual skill knowledge added
+
+## 2026-04-15 — Cache alias-config resolution for faster index build/query hot paths
+
+**Action**: Optimized source-code indexing again by caching resolved import-alias context (`tsconfig` / `jsconfig`) in-process and revalidating the config chain before reuse, so repeated index builds and indexed queries stop rereading unchanged alias config files. This round also fixed a correctness bug where local `extends: "./tsconfig.base"` was treated as if `.base` were the final extension, so the actual `./tsconfig.base.json` file could be skipped.
+
+**Changes applied**:
+- `src/index/importResolution.js`
+  - Added in-process alias-context caching keyed by project root.
+  - Added snapshot validation for the relevant config chain before reusing cached alias rules.
+  - Tracked missing/present root config state so precedence changes still invalidate correctly.
+  - Fixed local `tsconfig/jsconfig` extends resolution so dotted basenames like `./tsconfig.base` correctly resolve to `./tsconfig.base.json`.
+- `templates/.claude/ukit/index/lib/index-core.mjs`
+  - Synced the installed mirror so projects generated through `ukit install` get the same alias-config speedup and correctness fix.
+- `tests/index/indexing.test.js`
+  - Added regression coverage proving repeated unchanged index builds do not reread the same alias config files.
+  - Added invalidation coverage proving changing the tsconfig chain refreshes alias resolution and updates indexed relations.
+  - Strengthened alias coverage to use a non-default custom alias, so config-driven behavior is really exercised rather than being masked by fallback aliases.
+- `docs/MEMORY.md`
+  - Recorded the new decision/constraints around safe alias-config caching and dotted local extends resolution.
+- `docs/WORKLOG.md`
+  - Logged this optimization round and fresh verification evidence.
+
+**Verification**:
+- RED: `yarn test tests/index/indexing.test.js` → **2 failed, 32 passed** (expected before implementation; alias config was reread and config-chain changes did not invalidate indexed relations)
+- GREEN: `yarn test tests/index/indexing.test.js` → **34/34 passed**
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **42/42 passed**
+- `yarn test` → **341/341 passed**
+
+**Outcome**:
+- Repeated same-process index build/query flows waste less IO on unchanged alias configs.
+- Source-code index correctness improved too:
+  - custom alias relations stay accurate
+  - dotted local tsconfig extends now resolve the right JSON file
+- End-user workflow still does **not** change:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Speed up index rebuilds with bounded parallel parsing
+
+**Action**: Optimized the most important hot path — source-code index refresh — by parsing changed code files in small parallel batches instead of one-by-one, while still writing deterministic artifacts in stable file order.
+
+**Changes applied**:
+- `src/index/buildIndex.js`
+  - Added a bounded parse batch size for changed code files.
+  - Switched changed-file parsing from sequential reads to small `Promise.all(...)` batches.
+  - Kept symbol/import aggregation stable by appending batch results in input order after the parallel work completes.
+- `templates/.claude/ukit/index/lib/index-core.mjs`
+  - Synced the installed mirror so projects generated via `ukit install` get the same faster index-refresh behavior.
+- `tests/index/indexing.test.js`
+  - Added a regression test that proves multiple code files are read concurrently during an index build.
+  - Also checks that indexed symbol artifacts still contain the expected files after the parallel parse path.
+- `docs/MEMORY.md`
+  - Recorded the new architectural decision/constraint so future optimization passes keep index refresh both fast and deterministic.
+- `docs/WORKLOG.md`
+  - Logged this round and fresh verification evidence.
+
+**Verification**:
+- RED: `yarn test tests/index/indexing.test.js` → **1 failed, 31 passed** (expected before implementation; changed code files were still parsed sequentially)
+- GREEN: `yarn test tests/index/indexing.test.js` → **32/32 passed**
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **40/40 passed**
+- `yarn test` → **339/339 passed**
+
+**Outcome**:
+- Index rebuilds are faster on changed-file workloads, which directly supports the highest-priority rule that AI must navigate source code from a fresh index as quickly as possible.
+- Safety remains intact:
+  - batching is bounded
+  - artifact ordering stays deterministic
+  - no teammate workflow changed
+- End-user UX is still the same:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Source-side verification-plan cache for repeated routed checks
+
+**Action**: Optimized source-side verification planning so repeated identical `deriveVerificationPlan(...)` calls in the same Node process stop rereading/parsing project verification state when the indexed context and package/lock environment are unchanged.
+
+**Changes applied**:
+- `src/index/verificationPlan.js`
+  - Added a project verification fingerprint from `package.json` + lockfiles.
+  - Added a tiny in-process cache for project verification environment reuse (scripts + detected package manager).
+  - Added a tiny in-process cache for full verification plans keyed by indexed context summary, effective task type, target file, risky skill set, and project verification fingerprint.
+  - Kept invalidation conservative so package script changes or lockfile/package-manager changes force a fresh plan.
+- `tests/index/verificationPlan.test.js`
+  - Added regression coverage proving repeated identical inputs return the same plan object.
+  - Added invalidation coverage proving package script changes miss the cache and update fallback commands.
+- `docs/MEMORY.md`
+  - Recorded the new cache decision/constraint so future optimization work stays index-first, `ukit install`-first, and stale-cache safe.
+- `docs/WORKLOG.md`
+  - Logged this optimization pass and fresh verification evidence.
+
+**Verification**:
+- RED: `yarn test tests/index/verificationPlan.test.js` → **1 failed, 5 passed** (expected before implementation; repeated identical inputs did not yet reuse the same object)
+- GREEN: `yarn test tests/index/verificationPlan.test.js` → **6/6 passed**
+- `yarn test tests/index/verificationPlan.test.js tests/index/taskRouting.test.js tests/index/indexing.test.js` → **39/39 passed**
+- `yarn test` → **338/338 passed**
+
+**Outcome**:
+- Source-side routed verification planning is now faster and less wasteful in repeated same-process flows.
+- Safety remains index-first: reuse only happens when the indexed context summary still matches and the verification environment fingerprint has not changed.
+- No teammate-facing workflow changed: the team still only needs to remember **`ukit install`**, then open Claude/Codex and ask naturally.
+
 ## 2026-03-25 — Default gitignore hardening for AI workspace artifacts
 
 **Action**: Updated UKit default gitignore block so `ukit install` automatically ignores local AI workspace artifacts and instruction files by default.
@@ -953,3 +1123,1202 @@ rm -rf templates/.claude/skills/mcp-delegation
 **Outcome**:
 - UKit now defaults to Auto Mode for safer low-friction execution, with explicit guardrails around recursive deletes.
 - `ukit install` now updates these Claude settings/hook improvements in existing projects (with backup behavior).
+
+## 2026-04-15 — Add project-local docs-quality core skill
+
+**Action**: Added a lighter default documentation workflow so installed projects route docs work to a project-local, source/index-first `docs-quality` skill instead of the heavier legacy `docs-manager`.
+
+**Changes applied**:
+- Added new core skill template:
+  - `templates/.claude/skills/docs-quality/SKILL.md`
+- Updated core manifest:
+  - `manifests/platform.full.yaml`
+  - `docs-quality` enabled by default in core
+  - `docs-manager` moved to optional/legacy (`enabledByDefault: false`)
+- Updated installed routers:
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.antigravity/rules/rules.md`
+- Updated maintenance pairing guidance:
+  - `templates/.claude/skills/repo-maintenance/SKILL.md`
+- Extended install integration coverage:
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js` → **27/27 passed**.
+- `yarn test` → **22/22 test files passed, 287/287 tests passed**.
+
+**Outcome**:
+- UKit keeps the teammate-facing rule simple: rerun `ukit install`; do not memorize extra commands.
+- Documentation upkeep is now explicitly tied to source truth and index-backed code navigation, which helps AI find the right files faster and keeps docs from drifting.
+
+## 2026-04-15 — Auto-activate matching skills from prompt + tool evidence
+
+**Action**: Updated Claude/Codex-facing instructions so installed workspaces automatically trigger the right project-local skill from natural-language prompt signals and from early tool/file evidence, without requiring the user to name any skill.
+
+**Changes applied**:
+- Added mandatory auto skill activation guidance to:
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.codex/README.md`
+  - `templates/.antigravity/rules/rules.md`
+- Added Codex skill routing metadata:
+  - `templates/.codex/settings.json`
+- Updated human-facing docs so the product promise is explicit:
+  - `README.md`
+  - `QUICK_START.md`
+  - `templates/docs/INSTALL.md`
+- Extended install integration coverage:
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js` → **28/28 passed**.
+- `yarn test` → **22/22 test files passed, 288/288 tests passed**.
+
+**Outcome**:
+- End users can stay in natural language after `ukit install`; they do not need to know skill names.
+- Claude Code and Codex now get much stronger default instructions to select the right project-local skill immediately, including when the best signal appears only after tool usage.
+
+## 2026-04-15 — Add runtime skill-router hook + post-compaction skill reminders
+
+**Action**: Moved auto-skill activation one step deeper into runtime behavior by adding a Claude `skill-router` hook for prompt/tool events and teaching the compaction reinjection hook to carry recent skill-routing signals forward.
+
+**Changes applied**:
+- Added new hook:
+  - `templates/.claude/hooks/skill-router.sh`
+- Wired hook into Claude settings:
+  - `templates/.claude/settings.json`
+  - `UserPromptSubmit`
+  - `PreToolUse` for Bash and Edit/Write
+- Added manifest install entry:
+  - `manifests/platform.full.yaml`
+- Reinforced compaction/runtime context:
+  - `templates/.claude/hooks/reinject-context.sh`
+  - `templates/.claude/hooks/session-start.md`
+- Strengthened cross-tool routing instructions:
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.antigravity/rules/rules.md`
+  - `templates/.codex/README.md`
+  - `templates/.codex/settings.json`
+- Added tests:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/reinjectContextHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/hooks/reinjectContextHook.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **35/35 passed**.
+- `yarn test` → **24/24 test files passed, 295/295 tests passed**.
+
+**Outcome**:
+- Claude-installed repos now have an actual routing hook, not just static instructions.
+- Recent prompt/tool-derived skill signals survive compaction better, making it more likely that AI keeps using the right skill even after context compression.
+- The teammate workflow still stays simple: rerun `ukit install`, then work in natural language.
+
+## 2026-04-15 — Bridge skill routing into index context recommendations
+
+**Action**: Extended the skill-router flow so it now stores a recommended `resolve-context` command plus a preview bundle from indexed source code, then surfaces that recommendation again during compaction/runtime guidance. Also aligned Codex config with the same index-context bridge.
+
+**Changes applied**:
+- Extended hook routing logic:
+  - `templates/.claude/hooks/skill-router.sh`
+  - stores `contextRecommendation.command`
+  - stores `contextRecommendation.preview`
+- Reinforced compaction hints:
+  - `templates/.claude/hooks/reinject-context.sh`
+- Kept session/runtime instructions aligned:
+  - `templates/.claude/hooks/session-start.md`
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.antigravity/rules/rules.md`
+  - `templates/.codex/README.md`
+  - `templates/.codex/settings.json`
+- Synced installed resolver output to include styles:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+- Made sure template hook source is tracked in repo:
+  - `templates/.gitignore`
+- Added tests:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/reinjectContextHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **38/38 passed**.
+- `yarn test` → **24/24 test files passed, 298/298 tests passed**.
+
+**Outcome**:
+- UKit now pushes AI one step closer to true self-orchestration: choose the right skill, then immediately anchor to the smallest relevant indexed file bundle.
+- This keeps the user-facing workflow unchanged (`ukit install` + natural language) while preserving the core product advantage that indexed source code drives fast, accurate file discovery.
+
+## 2026-04-15 — Bridge routed state into verification recommendations
+
+**Action**: Extended the skill-router flow again so it now derives a verification recommendation from the routed skill set and index context bundle, then surfaces that recommendation in compaction/runtime guidance and Codex config.
+
+**Changes applied**:
+- Extended routing hook:
+  - `templates/.claude/hooks/skill-router.sh`
+  - detects package manager / scripts
+  - stores `verificationRecommendation`
+  - prefers related-tests-first when available
+  - widens to lint/typecheck/full test only when risk/scope justifies it
+- Reinforced compaction guidance:
+  - `templates/.claude/hooks/reinject-context.sh`
+- Reinforced runtime/router docs:
+  - `templates/.claude/hooks/session-start.md`
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.antigravity/rules/rules.md`
+  - `templates/.codex/README.md`
+  - `templates/.codex/settings.json`
+- Added tests:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/reinjectContextHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **41/41 passed**.
+- `yarn test` → **24/24 test files passed, 301/301 tests passed**.
+
+**Outcome**:
+- UKit now has a stronger self-orchestration chain:
+  - prompt/tool evidence → skill
+  - skill → indexed context bundle
+  - context bundle + risk → verification recommendation
+- This keeps the teammate-facing workflow unchanged (`ukit install`) while moving more operational judgment into AI/runtime logic where it belongs.
+
+## 2026-04-15 — Add first-class verification helper / lane
+
+**Action**: Added a real verification helper on top of the routed verification bridge so AI can call a concrete lane (`ukit index verify` in repo development or installed `verify-context.mjs`) rather than relying only on hook hints.
+
+**Changes applied**:
+- Added source verification planner:
+  - `src/index/verificationPlan.js`
+- Added CLI support:
+  - `src/cli/commands/indexArgs.js`
+  - `src/cli/commands/indexTools.js`
+  - new subcommand: `ukit index verify "<intent>" [--target <file>] [--type ...]`
+- Added installed helper:
+  - `templates/.claude/ukit/index/verify-context.mjs`
+- Wired template installation:
+  - `manifests/platform.full.yaml`
+  - `templates/.gitignore`
+- Reinforced routed verification state/config:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/hooks/reinject-context.sh`
+  - `templates/.codex/settings.json`
+  - `templates/.codex/README.md`
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.antigravity/rules/rules.md`
+- Added tests:
+  - `tests/index/verificationPlan.test.js`
+  - updated `tests/cli/indexTools.test.js`
+  - updated `tests/hooks/skillRouterHook.test.js`
+  - updated `tests/hooks/reinjectContextHook.test.js`
+  - updated `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/cli/indexTools.test.js tests/index/verificationPlan.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **47/47 passed**.
+- `yarn test` → **25/25 test files passed, 305/305 tests passed**.
+
+**Outcome**:
+- UKit now has a more executable self-orchestration stack:
+  - prompt/tool evidence → skill
+  - skill → index context
+  - context → verification recommendation
+  - verification recommendation → concrete helper lane
+- The teammate experience still stays simple: rerun `ukit install`, then just work in natural language.
+
+## 2026-04-15 — Add execution policy on top of routed verification
+
+**Action**: Tightened the verification loop again so routed verification is no longer just “what commands are relevant,” but also “what should AI do next” — auto-run targeted checks when localized, widen for shared/risky scope, and ask before blanket broad runs when the index could not localize tests.
+
+**Changes applied**:
+- Extended source verification planner:
+  - `src/index/verificationPlan.js`
+  - now returns `executionPolicy`
+- Extended repo CLI output:
+  - `src/cli/commands/indexTools.js`
+- Extended installed runtime helpers/hooks:
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/hooks/reinject-context.sh`
+- Extended adapter/runtime guidance:
+  - `templates/.codex/settings.json`
+  - `templates/.codex/README.md`
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.antigravity/rules/rules.md`
+  - `templates/.claude/hooks/session-start.md`
+  - `README.md`
+  - `templates/docs/INSTALL.md`
+- Added/updated tests:
+  - `tests/index/verificationPlan.test.js`
+  - `tests/cli/indexTools.test.js`
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/reinjectContextHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/index/verificationPlan.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **50/50 passed**.
+
+**Outcome**:
+- UKit now tells Claude/Codex not just *which* verification lane fits indexed context, but also *how aggressively to execute it*.
+- This keeps the human workflow unchanged:
+  - teammates still remember only `ukit install`
+  - AI still leans on indexed source code first
+  - verification gets more automatic without defaulting to wasteful blanket runs
+
+## 2026-04-15 — Turn verification policy into a real runtime guard
+
+**Action**: Took the next step after execution policy by adding a real Claude PreToolUse guard that reads routed verification policy/state and blocks broad verification when AI tries to skip indexed targeted lanes or when a full-suite run lacks explicit user confirmation.
+
+**Changes applied**:
+- Added new runtime guard hook:
+  - `templates/.claude/hooks/verification-guard.sh`
+- Wired hook into installed Claude settings before skill-router for Bash:
+  - `templates/.claude/settings.json`
+  - `manifests/platform.full.yaml`
+  - `templates/.gitignore`
+- Preserved explicit broad-run user intent across later tool-only reroutes:
+  - `templates/.claude/hooks/skill-router.sh`
+- Reinforced aligned adapter/runtime docs:
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.codex/README.md`
+  - `templates/.codex/settings.json`
+  - `templates/.antigravity/rules/rules.md`
+  - `templates/.claude/hooks/session-start.md`
+  - `templates/.claude/hooks/reinject-context.sh`
+- Added/updated tests:
+  - `tests/hooks/autoPermissionHooks.test.js`
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/reinjectContextHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/hooks/autoPermissionHooks.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **56/56 passed**.
+
+**Outcome**:
+- Claude now has a real guardrail that keeps verification index-first:
+  - targeted tests first when localized
+  - fallback checks only in routed order
+  - explicit confirmation required for broad risky suites when the index could not localize tests
+- The teammate workflow still does **not** change:
+  - install/refresh with `ukit install`
+  - open AI tool
+  - ask naturally
+
+## 2026-04-15 — Add first-class task-routing helper for Codex
+
+**Action**: Added a real routing helper (`route-task`) so Codex can derive the same kind of concrete next-step plan Claude gets from hooks: matching skills, indexed context command, verification helper, execution policy, and immediate next action from one prompt/tool snapshot.
+
+**Changes applied**:
+- Added source routing planner:
+  - `src/index/taskRouting.js`
+- Added repo CLI support:
+  - `src/cli/commands/indexArgs.js`
+  - `src/cli/commands/indexTools.js`
+  - new subcommand: `ukit index route "<prompt>" [--tool-command <cmd>] [--target <file>]`
+- Added installed helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - reachable in Codex via `.codex/ukit/index/route-task.mjs`
+- Wired install/config:
+  - `manifests/platform.full.yaml`
+  - `templates/.gitignore`
+  - `templates/.codex/settings.json`
+  - `templates/.codex/README.md`
+- Added tests:
+  - `tests/index/taskRouting.test.js`
+  - updated `tests/cli/indexTools.test.js`
+  - updated `tests/integration/installPipeline.test.js`
+  - integration now executes the installed helper directly
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/integration/installPipeline.test.js` → **41/41 passed**.
+
+**Outcome**:
+- Codex now has a concrete AI-side helper that can say:
+  - which skill(s) fit
+  - which indexed context command to use
+  - which verification helper/policy applies
+  - what the immediate next action should be
+- This strengthens the cross-adapter goal without changing the human workflow:
+  - teammates still remember only `ukit install`
+  - AI still works off indexed source code first
+
+## 2026-04-15 — Share recent route memory across Claude + Codex
+
+**Action**: Unified the route-state shape so Claude `skill-router` and Codex `route-task` now converge on the same shared workspace state file, including `source` and `nextAction`, and reinject/continuation guidance can resume from that shared memory.
+
+**Changes applied**:
+- Extended Claude hook state:
+  - `templates/.claude/hooks/skill-router.sh`
+  - now stores `source=skill-router`
+  - now stores `nextAction`
+- Extended Codex helper persistence:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - now writes `.claude/ukit/skill-router-state.json`
+  - now preserves prior explicit user prompt from shared state when needed
+- Extended reinject guidance:
+  - `templates/.claude/hooks/reinject-context.sh`
+  - now surfaces `Recent routed next step`
+- Reinforced adapter/runtime docs/config:
+  - `templates/.codex/settings.json`
+  - `templates/.codex/README.md`
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+- Added/updated tests:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/reinjectContextHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **48/48 passed**.
+
+**Outcome**:
+- Claude and Codex now have a shared recent routing memory:
+  - latest skill set
+  - indexed context recommendation
+  - verification plan/policy
+  - immediate next step
+- This reduces route drift across adapters while keeping the teammate workflow unchanged:
+  - `ukit install`
+  - open AI
+  - speak naturally
+
+## 2026-04-15 — Compact route memory to reduce token + runtime waste
+
+**Action**: Compressed the routed shared state into a compact `routeSummary`, trimmed routed hook output down to lean summaries, and collapsed reinject route-state extraction into a single pass so adapters keep using indexed evidence without spraying extra tokens.
+
+**Changes applied**:
+- Added compact route summary generation:
+  - `src/index/taskRouting.js`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - summary now captures the smallest useful lane:
+    - task type
+    - top routed targets/tests/styles
+    - verification policy
+    - immediate next action / helper hint
+- Slimmed route consumers:
+  - `src/cli/commands/indexTools.js`
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/hooks/reinject-context.sh`
+  - route output now prefers one compact line instead of multiple verbose context/verify/next-step lines
+- Reduced reinject overhead:
+  - `templates/.claude/hooks/reinject-context.sh`
+  - state is now parsed once per hook run instead of multiple separate Node invocations
+- Updated tests:
+  - `tests/index/taskRouting.test.js`
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/reinjectContextHook.test.js`
+  - `tests/cli/indexTools.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/cli/indexTools.test.js tests/integration/installPipeline.test.js` → **54/54 passed**.
+- `yarn test` → **320/320 passed**.
+
+**Outcome**:
+- Still index-first:
+  - routing/context/verification are still derived from indexed source code
+- Faster + less noisy:
+  - fewer spawned helper processes
+  - fewer repeated hook lines
+  - smaller routed memory surfaces after compaction
+- Human workflow stays unchanged:
+  - teammates still only need `ukit install`
+  - AI handles the routing details automatically
+
+## 2026-04-15 — Make verification guard consume compact route lanes first
+
+**Action**: Extended compact route memory so verification runtime can enforce order from `routeSummary` directly, and fixed a guard bug where the exact routed primary test command could be blocked before it was ever allowed to run.
+
+**Changes applied**:
+- Enriched compact route summaries with verification order:
+  - `src/index/taskRouting.js`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+  - `routeSummary` now carries:
+    - `primaryCommands`
+    - `fallbackCommands`
+    - `preferredOrder`
+- Optimized runtime verification enforcement:
+  - `templates/.claude/hooks/verification-guard.sh`
+  - guard now prefers compact `routeSummary` data before falling back to verbose verification payloads
+  - helper text can use compact helper hints instead of longer command strings
+  - fixed false-block behavior so `run-primary-verification` commands are allowed immediately
+- Added/updated tests:
+  - `tests/hooks/autoPermissionHooks.test.js`
+  - `tests/index/taskRouting.test.js`
+  - `tests/hooks/skillRouterHook.test.js`
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/autoPermissionHooks.test.js` → **23/23 passed**.
+- `yarn test tests/hooks/reinjectContextHook.test.js tests/cli/indexTools.test.js tests/integration/installPipeline.test.js` → **44/44 passed**.
+- `yarn test` → **322/322 passed**.
+
+**Outcome**:
+- Still index-first:
+  - verification guard is enforcing the route selected from indexed context
+- Faster + more compact:
+  - runtime can rely on `routeSummary` without needing the full verbose verification payload
+- Safer:
+  - the AI no longer gets stuck because the guard blocks the exact targeted test the router asked it to run first
+
+## 2026-04-15 — Reuse identical route snapshots instead of recomputing them
+
+**Action**: Added request-key based route reuse so repeated identical route requests short-circuit expensive context/verification recomputation when the selected skills and indexed snapshot have not changed.
+
+**Changes applied**:
+- Added route request-key persistence/reuse:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - reuse now keys off:
+    - prompt/tool/file snapshot
+    - preserved explicit prompt
+    - selected skill set
+    - adapter namespace
+    - index generated timestamp
+- Extended compact route summaries/state:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - state now stores `requestKey` and `indexGeneratedAtMs`
+- Added/updated tests:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies duplicate same-input reroutes do not re-run indexed context resolution
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **45/45 passed**.
+- `yarn test` → **324/324 passed**.
+
+**Outcome**:
+- Faster:
+  - duplicate same-lane routing skips repeated resolve/verify work
+- Still index-first:
+  - reuse is invalidated when the indexed snapshot changes
+- Still teammate-friendly:
+  - no new human workflow added beyond `ukit install`
+
+## 2026-04-15 — Cache direct helper calls to avoid repeated resolve/verify recompute
+
+**Action**: Added lightweight helper-layer caches for installed `resolve-context` and `verify-context` commands so repeated identical helper invocations can reuse the last result instead of recomputing the same indexed context or verification lane again.
+
+**Changes applied**:
+- Added direct helper caches:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - helper caches now store:
+    - request key
+    - index generated timestamp
+    - cached result
+- Added verification-environment invalidation:
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - verification cache key also includes package/lockfile fingerprint so script/package-manager changes force recomputation
+- Added integration coverage:
+  - `tests/integration/installPipeline.test.js`
+  - verifies:
+    - `resolve-context` reuses repeated same-input results
+    - `verify-context` reuses repeated same-input results
+    - `verify-context` invalidates when package scripts/environment change
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js` → **39/39 passed**.
+- `yarn test` → **327/327 passed**.
+
+**Outcome**:
+- Faster:
+  - repeated direct helper calls stop recomputing the same lane
+- Still index-first:
+  - helper caches invalidate when the indexed snapshot changes
+- Still safe:
+  - verification helper also invalidates when package-manager/script context changes
+- Still teammate-simple:
+  - no workflow change beyond `ukit install`
+
+## 2026-04-15 — Compact persisted shared route state to reduce IO + parse waste
+
+**Action**: Trimmed the shared route snapshot written to `.claude/ukit/skill-router-state.json` so adapters and hooks keep reading the same routed lane, but from a smaller persisted payload.
+
+**Changes applied**:
+- Compacted persisted route state:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - state now keeps only the fields runtime consumers actually need:
+    - `activeSkills`: `id`, `path`
+    - `routingContext`: last explicit prompt + target/intent/task type
+    - `contextRecommendation`: command + compact preview
+    - `verificationRecommendation`: mode + helper + compact commands/policy order
+    - `nextAction`: type/command/helper
+    - `routeSummary`: compact lane fields only
+- Removed bulky duplicated data from disk state:
+  - no persisted skill reasons/scores
+  - no persisted verbose next-action reason/follow-up payloads
+  - no persisted full preview/verification extras that current consumers do not need
+- Updated tests:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies the compact persisted shape still supports reinject, verification guard, and route reuse
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js` → **66/66 passed**.
+- `yarn test` → **327/327 passed**.
+
+**Outcome**:
+- Smaller shared-state file:
+  - less disk IO
+  - less JSON parse work
+  - less duplicated routed data
+- Same behavior:
+  - Claude/Codex/hook consumers still continue from the same routed lane
+- Still aligned with the core UX:
+  - teammates still only need `ukit install`
+  - AI still routes itself from indexed source code
+
+## 2026-04-15 — Drop persisted verbose recommendation objects from shared route state
+
+**Action**: Took the shared-state compaction one step further by removing full persisted `contextRecommendation` / `verificationRecommendation` objects from the cross-adapter route snapshot and replacing them with compact `helpers` plus `routeSummary`.
+
+**Changes applied**:
+- Slimmed shared route state shape further:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - persisted state now prefers:
+    - `helpers.contextCommand`
+    - `helpers.verificationHelperCommand`
+    - compact `nextAction`
+    - compact `routeSummary`
+  - no longer persists the bulkier nested recommendation objects
+- Kept runtime compatibility:
+  - `templates/.claude/hooks/verification-guard.sh`
+  - guard now falls back through compact helpers when needed
+- Updated tests:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js` → **66/66 passed**.
+- `yarn test` → **327/327 passed**.
+
+**Outcome**:
+- Even smaller shared-state file
+- Less duplicated route data persisted to disk
+- Same runtime behavior for Claude/Codex/hook consumers
+- Still aligned with the team UX rule:
+  - remember only `ukit install`
+
+## 2026-04-15 — Minify transient machine-only JSON artifacts
+
+**Action**: Switched transient route/cache/progress files to minified JSON serialization so UKit writes fewer bytes for machine-only artifacts.
+
+**Changes applied**:
+- Minified transient writes:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/hooks/verification-guard.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+- Added assertions:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies shared state and helper cache files are persisted compactly, not pretty-printed
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/hooks/autoPermissionHooks.test.js` → **61/61 passed**.
+- `yarn test` → **327/327 passed**.
+
+**Outcome**:
+- Smaller machine-only artifacts on disk
+- Less JSON parse/serialize overhead for hot-path caches/state
+- No user workflow change:
+  - teammates still only remember `ukit install`
+
+## 2026-04-15 — Add tiny recent-entry caches for alternating routed/helper lookups
+
+**Action**: Extended hot-path caches from “last request only” to a tiny recent-entry set so Claude/Codex can bounce between nearby tasks/files without recomputing indexed context every time.
+
+**Changes applied**:
+- Added shared recent-cache utility:
+  - `templates/.claude/ukit/index/cache-utils.mjs`
+- Upgraded installed helper caches from single-entry to tiny recent-entry caches:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+- Added routed snapshot cache for hook/helper reuse:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+  - shared cache file: `.claude/ukit/route-cache.json`
+- Kept cache reuse safe:
+  - helper keys still include index timestamp
+  - verify cache still includes verification-environment fingerprint
+  - route cache still keys off routed request fingerprint
+- Updated install manifest:
+  - `manifests/platform.full.yaml`
+  - installs `cache-utils.mjs` with the other index helpers
+- Added regression coverage for alternating A → B → A reuse:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **52/52 passed**.
+- `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js` → **70/70 passed**.
+- `yarn test` → **331/331 passed**.
+
+**Outcome**:
+- Faster hot path when AI alternates between a few nearby tasks/files
+- Less wasted indexed recomputation and JSON churn
+- Cross-adapter continuity remains shared through `.claude/ukit/*`
+- No teammate UX change:
+  - still remember only `ukit install`
+  - source-code index remains the primary map for fast file discovery
+
+## 2026-04-15 — Add direct-target fast path for context resolution
+
+**Action**: Optimized indexed context resolution for the most common flow: user/AI already knows the target file and just needs the smallest surrounding bundle fast.
+
+**Changes applied**:
+- Updated source context resolver:
+  - `src/index/resolveContext.js`
+  - when `targetFile` is explicit and task is `trivial`/`simple`, skip broad `queryCodeIndex(...)` unless the prompt explicitly asks for pattern/analog/cross-file discovery
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies:
+    - direct fix-on-file tasks do **not** call broad query-index
+    - pattern/analog prompts still **do** call broad query-index
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **34/34 passed**.
+- `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js` → **70/70 passed**.
+- `yarn test` → **333/333 passed**.
+
+**Outcome**:
+- Faster common-path context lookup for direct file edits/reviews
+- Less unnecessary query-index work when relations/tests/styles around the explicit file already give enough indexed evidence
+- Still index-first:
+  - relations/analogs/tests/styles still come from source-code index artifacts
+  - broad search still happens when the prompt truly asks for analogous/cross-file discovery
+- Still teammate-simple:
+  - nobody needs to remember anything beyond `ukit install`
+
+## 2026-04-15 — Cache related-test lookups across repeated source-side context resolutions
+
+**Action**: Optimized the source-side resolver hot path so repeated `resolveContext(...)` calls in the same process stop rereading and rebuilding analog/relation lookup maps every time.
+
+**Changes applied**:
+- Added source-side related lookup caches:
+  - `src/index/relatedTests.js`
+  - caches:
+    - artifact reads for `analogs.json` / `relations.json`
+    - built lookup maps for repeated same-root calls
+  - added explicit `clearRelatedTestArtifactCache(...)`
+- Switched source resolver to reuse shared related-test loader:
+  - `src/index/resolveContext.js`
+- Ensured rebuild invalidates the new cache:
+  - `src/index/buildIndex.js`
+- Synced installed mirror behavior:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - installed runtime now also reuses related-test lookups and drops them on rebuild
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies:
+    - repeated context resolutions read analogs/relations only once
+    - cache is invalidated after rebuilding the index in the same process
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **36/36 passed**.
+- `yarn test tests/integration/installPipeline.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js` → **70/70 passed**.
+- `yarn test` → **335/335 passed**.
+
+**Outcome**:
+- Faster repeated source-side context resolution in the same process
+- Less redundant disk IO and lookup-map rebuild cost
+- Safe invalidation after rebuild preserves index correctness
+- No workflow change for teammates:
+  - still just `ukit install`
+  - source-code index remains the main navigation engine for AI
+
+## 2026-04-15 — Cache repeated query/analog results in-process
+
+**Action**: Optimized the query hot path so identical `queryCodeIndex(...)` and `queryAnalog(...)` calls stop rescoring/re-slicing results when the same process asks the same question again.
+
+**Changes applied**:
+- Added in-process query result caches:
+  - `src/index/queryIndex.js`
+  - caches:
+    - repeated identical `queryCodeIndex(root, query, limit)`
+    - repeated identical `queryAnalog(root, filePath, limit)`
+  - also dedupes concurrent identical requests by caching the in-flight promise
+  - clears result caches in `clearIndexArtifactCache(...)`
+- Synced installed mirror behavior:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+- Extended regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies:
+    - repeated query/analog calls reuse the same cached result object
+    - rebuilding the index invalidates cached query/analog results in the same process
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **37/37 passed**.
+- `yarn test tests/integration/installPipeline.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js` → **70/70 passed**.
+- `yarn test` → **336/336 passed**.
+
+**Outcome**:
+- Faster repeated query/index hot path
+- Less wasted rescoring for identical lookups
+- Better concurrent reuse inside the same process
+- Still index-first and safe:
+  - caches are invalidated on rebuild
+  - no teammate workflow change beyond `ukit install`
+
+## 2026-04-15 — Reuse tests-map on content-only index rebuilds
+
+**Action**: Optimized index rebuilds so `tests-map.json` is reused when only file contents change but the indexed source/test file identity set stays the same.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - loads the previous `tests-map.json` artifact during rebuild
+  - reuses it only when tracked file identities remain stable (`filePath` + `ext` in sorted index order)
+  - still reparses changed code files normally, so symbols/imports/relations/analogs stay fresh
+  - surfaces `summary.reusedTestsMap` for verification and future observability
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - keeps the shipped runtime from regressing after teammates run only `ukit install`
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies:
+    - first build does **not** report tests-map reuse
+    - second build after a content-only source edit **does** reuse tests-map
+    - changed code files are still reparsed
+    - persisted `tests-map.json` stays identical across the content-only edit
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js` → **36/36 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **45/45 passed**.
+- `yarn test` → **344/344 passed**.
+
+**Outcome**:
+- Faster hot-path rebuilds after normal code edits
+- No loss of correctness for indexed source→test evidence
+- Safe invalidation boundary remains strict:
+  - content-only edits may reuse `tests-map`
+  - rename/move/add/remove/extension changes must rebuild it
+- Still aligned with project priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+  - token/runtime is reduced without stale cached guidance
+
+## 2026-04-15 — Skip wasted secondary artifact probes on fresh index startup
+
+**Action**: Optimized cold index builds so UKit does not try to read `symbols/imports/tests-map/archetypes` artifacts until it has first confirmed that a reusable `files.json` cache actually exists on the current schema.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - now reads `files.json` first
+  - only loads secondary artifacts when that primary cache artifact exists and matches the current schema version
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures the shipped runtime after `ukit install` gets the same cold-start optimization
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies a fresh build with no previous `.cache/index` only probes `files.json` and does not waste reads on secondary artifacts
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "skips secondary artifact reads on a fresh index build with no previous cache"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **46/46 passed**.
+- `yarn test` → **345/345 passed**.
+
+**Outcome**:
+- Faster cold-start indexing, especially the first `ukit install` flow
+- Less wasted failed IO before the source-code index even exists
+- No UX change for teammates:
+  - still remember only `ukit install`
+  - AI still relies on the source-code index as the primary map for file discovery
+
+## 2026-04-15 — Defer secondary reuse-artifact reads until reuse is still possible
+
+**Action**: Optimized rebuilds with an existing cache so UKit only reads secondary artifacts when the current file scan still leaves a valid reuse lane.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - now decides reuse in stages:
+    - `symbols.json` / `imports.json` are read only if at least one code file is unchanged
+    - `tests-map.json` is read only if tracked file identities are still stable
+    - `archetypes.json` is read only if every indexed code file is unchanged
+  - if a required secondary artifact is missing/invalid, UKit falls back to reparsing/rebuilding from source truth
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures users who only run `ukit install` get the same rebuild optimization
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies that when a rebuild cannot reuse previous indexed code data, it reads only `files.json` plus any independently reusable artifact lanes and skips wasted reads of other code-cache artifacts
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "skips secondary code-reuse artifact reads when a rebuild cannot reuse previous indexed code data"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **47/47 passed**.
+- `yarn test` → **346/346 passed**.
+
+**Outcome**:
+- Faster rebuilds after larger edits, renames, or broad invalidations
+- Less wasted artifact IO before rebuilding from source truth anyway
+- Still aligned with the core product direction:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Reuse hotspots when BUG_INDEX is unchanged
+
+**Action**: Optimized index rebuilds so `hotspots.json` is reused when `docs/BUG_INDEX.md` has not changed.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - records a compact BUG_INDEX snapshot (`exists`, `mtimeMs`, `size`) inside the hotspots artifact
+  - reuses `hotspots.json` when that snapshot still matches on the next build
+  - exposes `summary.reusedHotspots` for verification/observability
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures shipped installs keep the same bug-history reuse optimization after `ukit install`
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies:
+    - first build does **not** report hotspot reuse
+    - second unchanged build **does** reuse hotspots
+    - `docs/BUG_INDEX.md` is not reread on the second build
+    - persisted hotspot items stay identical across the unchanged rebuild
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "reuses hotspots when BUG_INDEX content is unchanged across rebuilds"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **48/48 passed**.
+- `yarn test` → **347/347 passed**.
+
+**Outcome**:
+- Faster rebuilds during ordinary code edits where bug-history docs do not change
+- Less wasted read + regex parse work on `docs/BUG_INDEX.md`
+- Still index-first and teammate-simple:
+  - team still remembers only `ukit install`
+  - AI still relies on indexed bug-history evidence, just without recomputing it unnecessarily
+
+## 2026-04-15 — Reuse relations and analogs on safe no-op rebuilds
+
+**Action**: Optimized unchanged rebuilds so UKit can reuse `relations.json` and `analogs.json` instead of recomputing the graph when the indexed code inputs are still identical.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - adds safe graph-artifact reuse gates:
+    - all code files remain unchanged (`parsedCodeFileCount === 0`)
+    - code-file identities are stable
+    - style-file paths are unchanged
+    - import graph does **not** require alias-context resolution
+  - stores a compact style snapshot alongside `relations.json` / `analogs.json`
+  - exposes `summary.reusedRelations` and `summary.reusedAnalogs`
+  - skips rebuilding resolved import graphs entirely when both graph artifacts are safely reusable
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures users who only run `ukit install` get the same no-op rebuild optimization
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies:
+    - first build does **not** report graph-artifact reuse
+    - second unchanged build **does** reuse both `relations` and `analogs`
+    - no code files are reparsed
+    - persisted artifact items stay identical across the unchanged rebuild
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "reuses relations and analogs when indexed code inputs are unchanged across rebuilds"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **49/49 passed**.
+- `yarn test` → **348/348 passed**.
+
+**Outcome**:
+- Faster no-op rebuilds after repeated `ukit install` / refresh flows on unchanged code
+- Less wasted graph recomputation and fewer unnecessary import-resolution steps
+- Still aligned with project priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+  - alias-sensitive repos stay on the safe path by recomputing instead of reusing
+
+## 2026-04-15 — Skip rewriting reused artifacts on no-op rebuilds
+
+**Action**: Optimized true no-op rebuilds so UKit stops rewriting large reused artifact files and refreshes only a tiny freshness artifact.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - when a no-op rebuild safely reuses parsed/code-derived artifacts, UKit now keeps the existing artifact files on disk instead of serializing them again
+  - added `.cache/index/meta.json` as the freshness artifact used by stale checks and helper caches
+  - `files.json` is now rewritten only when the indexed file snapshot actually changes
+  - applies to reused:
+    - `symbols.json`
+    - `imports.json`
+    - `tests-map.json`
+    - `hotspots.json`
+    - `archetypes.json`
+    - `relations.json`
+    - `analogs.json`
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures users who only run `ukit install` get the same disk-IO optimization
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies that on a true no-op rebuild the only rewritten index artifact is `meta.json`
+  - verifies that generatedAt freshness reads use `meta.json` instead of parsing `files.json`
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "reads index freshness from meta.json without parsing files.json|skips rewriting reused artifacts on a no-op rebuild"` → **2/2 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **51/51 passed**.
+- `yarn test` → **350/350 passed**.
+
+**Outcome**:
+- Lower disk IO and JSON serialization cost on repeated no-op rebuilds
+- Faster repeated `ukit install` / index refresh flows even when the repo is unchanged
+- Lower freshness-check cost because helpers now parse a tiny `meta.json` instead of large `files.json`
+- Still consistent with product priorities:
+  - teammates still remember only `ukit install`
+  - source-code index remains the primary map for AI
+
+## 2026-04-15 — Resolve direct trivial context from relations first
+
+**Action**: Optimized direct trivial context resolution so UKit loads `relations.json` first and only touches `analogs.json` when the current context still needs expansion.
+
+**Changes applied**:
+- Updated source resolver:
+  - `src/index/resolveContext.js`
+  - now loads relations-only artifacts first for direct-target context assembly
+  - derives direct tests/styles/shared abstractions before deciding whether analog evidence is still needed
+  - skips loading `analogs.json` for trivial direct-file tasks that already have direct indexed test context and do not require broad query expansion
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures the shipped runtime after `ukit install` gets the same relations-first behavior
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies a direct trivial target with a direct indexed test reads `relations.json` but does **not** read `analogs.json`
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "skips analog artifact reads for direct trivial tasks that already have direct test context"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **52/52 passed**.
+- `yarn test` → **351/351 passed**.
+
+**Outcome**:
+- Lower artifact IO on common direct-file fix flows
+- Tighter context for trivial edits without losing index-based direct test evidence
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Preserve in-process caches across true no-op rebuilds
+
+**Action**: Optimized true no-op rebuilds so UKit no longer clears in-process query/analog/related-test caches when every indexed artifact was reused unchanged.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - computes `preservedRuntimeCaches` when the rebuild is a full semantic no-op:
+    - file snapshot unchanged
+    - parsed artifacts reused
+    - tests-map reused
+    - hotspots reused
+    - archetypes reused
+    - relations reused
+    - analogs reused
+  - skips `clearIndexArtifactCache(...)` and `clearRelatedTestArtifactCache(...)` in that case
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - applies the same no-op cache preservation to the shipped runtime after `ukit install`
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies that after a true no-op rebuild:
+    - cached query and analog results are the exact same objects
+    - no index artifacts are reread for the next query/analog lookup
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "preserves cached query and analog results after a true no-op rebuild in the same process"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **53/53 passed**.
+- `yarn test` → **352/352 passed**.
+
+**Outcome**:
+- Faster post-refresh helper/query flows after repeated no-op `ukit install` / refresh runs
+- Less redundant artifact IO and rescoring in the same process
+- Still aligned with project priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Skip `fs.stat` for untracked non-style files during discovery
+
+**Action**: Optimized index discovery so UKit no longer performs per-file `fs.stat` calls for files that can never enter the source-code index or style graph.
+
+**Changes applied**:
+- Updated source index builder:
+  - `src/index/buildIndex.js`
+  - introduced `DISCOVERED_EXTENSIONS` as the union of tracked source/doc extensions and style extensions
+  - `collectFiles(...)` now filters file entries by extension before calling `fs.stat`
+  - assets such as `.png` / `.svg` are skipped entirely during discovery, while style files like `.css` are still discovered for relation/style graph use
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - keeps the shipped runtime from `ukit install` on the same fast path
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies discovery does **not** stat untracked asset files
+  - verifies tracked style files still get statted
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "skips stat calls for untracked non-style files during discovery"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **54/54 passed**.
+- `yarn test` → **353/353 passed**.
+
+**Outcome**:
+- Lower filesystem IO during cold and warm index rebuilds, especially in repos with many asset files
+- Faster index refresh without changing indexed truth, relation building, or style discovery
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Skip query enrichment artifact loads when nothing matches
+
+**Action**: Optimized the source-code query hot path so UKit no longer loads enrichment artifacts when a query has no direct indexed match.
+
+**Changes applied**:
+- Updated source query engine:
+  - `src/index/queryIndex.js`
+  - split query loading into:
+    - a **search bundle**: `files.json` + `symbols.json`
+    - a **support/enrichment bundle**: `imports.json`, `tests-map.json`, `hotspots.json`, `archetypes.json`
+  - `queryCodeIndex(...)` now:
+    - builds the query descriptor first
+    - scores direct matches using only file/symbol descriptors
+    - returns early on no-match queries without loading import-graph or hotspot support
+    - only loads enrichment artifacts after at least one direct indexed match exists
+  - keeps result/cache invalidation semantics intact by tracking separate search/support bundle caches
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures shipped UKit runtimes from `ukit install` get the same lazy enrichment behavior
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies a no-match query reads only:
+    - `files.json`
+    - `symbols.json`
+  - and does **not** read:
+    - `imports.json`
+    - `tests-map.json`
+    - `hotspots.json`
+    - `archetypes.json`
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "skips enrichment artifact reads for queries with no direct indexed match"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **55/55 passed**.
+- `yarn test` → **354/354 passed**.
+
+**Outcome**:
+- Lower JSON parse + artifact IO cost on no-match or dead-end queries
+- Avoids building import-graph support unless the source-code index already proved a candidate exists
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Skip relation/analog artifact loads when context has no targets
+
+**Action**: Optimized context resolution so UKit no longer reads graph artifacts when the indexed search step found no primary targets.
+
+**Changes applied**:
+- Updated source resolver:
+  - `src/index/resolveContext.js`
+  - after explicit target + query expansion, `resolveContext(...)` now returns immediately when `primaryTargets` is still empty
+  - avoids unnecessary reads of:
+    - `relations.json`
+    - `analogs.json`
+  - preserves the same empty result shape, just without touching the graph layer
+- Synced installed mirror:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - ensures the shipped runtime from `ukit install` gets the same early-return behavior
+- Added regression coverage:
+  - `tests/index/indexing.test.js`
+  - verifies a no-match context request reads only:
+    - `files.json`
+    - `symbols.json`
+  - and does **not** read:
+    - `relations.json`
+    - `analogs.json`
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "skips relation artifact reads when context resolution finds no primary targets"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **56/56 passed**.
+- `yarn test` → **355/355 passed**.
+
+**Outcome**:
+- Lower artifact IO on dead-end context requests
+- Better pairing with the search-first query lane: if the source-code index cannot localize a target, UKit now stops cleanly instead of widening pointlessly
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Stop probing lower-ranked skill paths once routing already has enough winners
+
+**Action**: Optimized the route/skill-selection hot path so UKit no longer checks every matched skill path when the top scored existing skills are already enough to fill the active selection.
+
+**Changes applied**:
+- Updated source routing:
+  - `src/index/taskRouting.js`
+  - added `MAX_ACTIVE_ROUTE_SKILLS`
+  - `selectActiveSkills(...)` now:
+    - scores and sorts routing candidates first
+    - probes skill file existence in descending score order
+    - stops immediately after enough existing skills are found
+  - avoids lower-ranked `fs.access(...)` checks that cannot change the top active skill set
+- Synced installed helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - keeps installed Claude/Codex route-task flows on the same fast path after `ukit install`
+- Added regression coverage:
+  - `tests/index/taskRouting.test.js`
+  - verifies that when the top 2 scored skills already exist, UKit only checks those 2 skill paths and skips lower-ranked probes
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js -t "checks only the top scored skill candidates once enough existing skills are found"` → **1/1 passed**.
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` → **57/57 passed**.
+- `yarn test` → **356/356 passed**.
+
+**Outcome**:
+- Lower filesystem probe overhead during route-task / skill auto-activation
+- Faster automatic skill pickup while preserving the same selected skills
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Remove redundant fresh-index checks from installed helper scripts
+
+**Action**: Optimized installed helper scripts so fresh-path index readiness now uses one cached timestamp read instead of chaining multiple freshness helpers and rereads.
+
+**Changes applied**:
+- Updated installed helpers:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Each helper now:
+  - reads `getIndexArtifactGeneratedAt(...)` once
+  - computes staleness locally from `DEFAULT_INDEX_CACHE_MAX_AGE_MS`
+  - rebuilds only when the timestamp is missing or too old
+  - rereads `generatedAt` only after a real rebuild
+- This removes the old fresh-path pattern of:
+  - reading `generatedAt`
+  - calling `isIndexStale(...)`
+  - then reading `generatedAt` again
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - verifies the shipped `resolve-context.mjs` helper on a fresh index:
+    - reads `generatedAt` once
+    - does not call `isIndexStale(...)`
+    - does not rebuild the index
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "checks fresh index state with a single generatedAt read in resolve-context helper"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **43/43 passed**.
+- `yarn test` → **357/357 passed**.
+
+**Outcome**:
+- Lower helper startup overhead after `ukit install`, especially on frequent `resolve-context` / `verify-context` / `route-task` calls
+- Same index freshness semantics, with less repeated helper indirection and fewer freshness reads
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI

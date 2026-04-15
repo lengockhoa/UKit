@@ -194,11 +194,10 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log('[UKit] Docs baseline: all present.');
   }
 
-  if (create > 0 || update > 0) {
-    console.log(
-      '[UKit] Next: run `ukit doctor` to verify, then open your AI tool and give a natural-language task (no slash command needed).',
-    );
-  }
+  console.log('[UKit] Team rule: remember only `ukit install`.');
+  console.log(
+    '[UKit] Next: open your AI tool and give a natural-language task. No slash command needed; other UKit subcommands are maintainer/debug tools.',
+  );
 
   const indexSummary = await buildCodeIndex({ rootDir: projectRoot });
   console.log(
