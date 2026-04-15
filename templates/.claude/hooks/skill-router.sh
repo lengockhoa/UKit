@@ -9,6 +9,7 @@ STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
 INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" node <<'NODE'
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 
 (async () => {
@@ -35,6 +36,20 @@ const { pathToFileURL } = require('url');
     return Number.isNaN(generatedAtMs) ? null : generatedAtMs;
   }
 
+  async function loadRouteCatalog(projectRoot) {
+    const routeCatalogPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'route-catalog.mjs');
+    if (!fs.existsSync(routeCatalogPath)) {
+      return [];
+    }
+
+    try {
+      const mod = await import(pathToFileURL(routeCatalogPath).href);
+      return Array.isArray(mod.ROUTE_CATALOG) ? mod.ROUTE_CATALOG : [];
+    } catch {
+      return [];
+    }
+  }
+
   function existsSkill(projectRoot, relativePath) {
     return fs.existsSync(path.join(projectRoot, relativePath));
   }
@@ -53,10 +68,38 @@ const { pathToFileURL } = require('url');
     return {
       id: entry.id,
       path: entry.path,
+      contextMode: entry.contextMode || 'indexed',
       score,
       order: entry.order,
       reasons: [...new Set(reasons)],
     };
+  }
+
+  function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
+    if (activeSkills.length === 0) {
+      return Boolean(targetFile);
+    }
+
+    const primarySkill = activeSkills[0] || null;
+    const primaryIsStandalone = primarySkill?.contextMode === 'standalone';
+    if (!primaryIsStandalone) {
+      return true;
+    }
+
+    return isCodeIndexedTarget(targetFile);
+  }
+
+  function isCodeIndexedTarget(filePath) {
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+      return false;
+    }
+
+    const normalized = filePath.replaceAll('\\', '/');
+    if (/\.(?:[cm]?js|jsx|tsx?|vue|py|rb|go|rs|java|kt|swift|php|cs|c|cc|cpp|cxx|h|hpp|m|mm|scala|sh|bash|zsh|sql|psql|css|scss|sass|less|html|xml|json|ya?ml|toml)$/i.test(normalized)) {
+      return true;
+    }
+
+    return /(?:^|\/)(?:src|test|tests|app|lib|components|pages|screens|layouts|composables|api|routes?|controllers?|services?|db|database|migrations?|prisma|SQL)\//i.test(normalized);
   }
 
   function extractPrompt(payload) {
@@ -93,11 +136,12 @@ const { pathToFileURL } = require('url');
     activeSkills = [],
     routingContext = {},
   }) {
-    return JSON.stringify({
+    return buildCompactMachineKey('route-v2', {
       commandNamespace,
       indexGeneratedAtMs,
       skillIds: activeSkills.map((item) => item.id),
       skillPaths: activeSkills.map((item) => item.path),
+      skillContextModes: activeSkills.map((item) => item.contextMode || 'indexed'),
       promptText: routingContext.promptText || '',
       lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText || '',
       commandText: routingContext.commandText || '',
@@ -105,6 +149,36 @@ const { pathToFileURL } = require('url');
       contextIntent: routingContext.contextIntent || '',
       taskType: routingContext.taskType || '',
     });
+  }
+
+  function buildRouteStateFingerprint({
+    activeSkills = [],
+    routingContext = {},
+    routeSummary = null,
+  } = {}) {
+    return buildCompactMachineKey('routefp-v3', {
+      skills: activeSkills.map((item) => item.id),
+      taskType: routingContext?.taskType || null,
+      policyMode: routeSummary?.policyMode || null,
+      delegateHint: routeSummary?.delegateHint || null,
+      nextActionType: routeSummary?.nextActionType || null,
+      nextActionCommand: routeSummary?.nextActionCommand || null,
+      helperHint: routeSummary?.helperHint || null,
+      primaryCommands: [...new Set((routeSummary?.primaryCommands || []).filter(Boolean))],
+      fallbackCommands: [...new Set((routeSummary?.fallbackCommands || []).filter(Boolean))],
+      preferredOrder: [...new Set((routeSummary?.preferredOrder || []).filter(Boolean))],
+    });
+  }
+
+  function buildCompactMachineKey(prefix, payload) {
+    return `${prefix}:${stableMachineDigest(payload)}`;
+  }
+
+  function stableMachineDigest(payload) {
+    return crypto
+      .createHash('sha256')
+      .update(JSON.stringify(payload))
+      .digest('base64url');
   }
 
   function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
@@ -465,7 +539,6 @@ const { pathToFileURL } = require('url');
       return {
         type: 'ask-user-confirmation',
         reason: 'Ask before broad verification because index evidence could not localize a safe targeted lane.',
-        helperCommand: verificationRecommendation?.helperCommand || null,
         followUpCommands: [...primaryCommands, ...fallbackCommands],
       };
     }
@@ -475,7 +548,6 @@ const { pathToFileURL } = require('url');
         type: 'run-primary-verification',
         command: primaryCommands[0],
         reason: 'Targeted related verification is available from indexed context.',
-        helperCommand: verificationRecommendation?.helperCommand || null,
         followUpCommands: fallbackCommands,
       };
     }
@@ -485,7 +557,6 @@ const { pathToFileURL } = require('url');
         type: 'run-fallback-verification',
         command: fallbackCommands[0],
         reason: 'No primary verification command was auto-runnable, but routed fallbacks are allowed.',
-        helperCommand: verificationRecommendation?.helperCommand || null,
         followUpCommands: fallbackCommands.slice(1),
       };
     }
@@ -495,7 +566,6 @@ const { pathToFileURL } = require('url');
         type: 'pull-indexed-context',
         command: contextRecommendation.command,
         reason: 'Resolve the minimal indexed file bundle before widening reads.',
-        helperCommand: verificationRecommendation?.helperCommand || null,
       };
     }
 
@@ -513,20 +583,82 @@ const { pathToFileURL } = require('url');
     };
   }
 
+  function deriveDelegationRecommendation({
+    activeSkills = [],
+    routingContext = {},
+    contextRecommendation = null,
+    verificationRecommendation = null,
+  } = {}) {
+    const skillIds = activeSkills.map((item) => item.id);
+    const lower = `${routingContext.promptText || ''}\n${routingContext.commandText || ''}`.toLowerCase();
+    const preview = contextRecommendation?.preview || {};
+    const contextBreadth = countDelegationContextBreadth(preview);
+    const hasExplicitTarget = Boolean(routingContext.targetFile);
+    const localizedIndexedLane = hasExplicitTarget && contextBreadth > 0 && contextBreadth <= 3;
+    const hasRelatedTests = Array.isArray(preview.relatedTests) && preview.relatedTests.length > 0;
+    const when = contextRecommendation?.command ? 'after-context' : 'now';
+
+    if (routingContext.taskType === 'trivial') {
+      return null;
+    }
+
+    if (
+      skillIds.includes('executing-plans')
+      || /\b(execute this plan|follow this plan|implementation plan|rollout plan|controlled batches?|review checkpoints?|batch execution|execute in batches)\b/.test(lower)
+    ) {
+      return {
+        hint: 'subagent-driven-development',
+        when,
+        reason: 'Explicit plan/batch execution is separable enough for deliberate subagent passes.',
+      };
+    }
+
+    const noisyDebugLane = skillIds.includes('debugging-toolkit') && (
+      Boolean(String(routingContext.commandText || '').trim())
+      || /\b(debug|error|crash|stack(?: trace)?|failing|flake|flaky|timeout|triage|root cause)\b/.test(lower)
+      || verificationRecommendation?.executionPolicy?.policyMode === 'confirm-then-broad'
+    );
+    if (noisyDebugLane && (!localizedIndexedLane || !hasRelatedTests || contextBreadth >= 4)) {
+      return {
+        hint: 'bug-debugger',
+        when,
+        reason: 'A noisy reproduce/trace/fix loop benefits from isolated debugging context.',
+      };
+    }
+
+    const hasImplementationSkill = skillIds.some((id) => DELEGATABLE_IMPLEMENTATION_SKILL_IDS.has(id));
+    const clearImplementationSignal = /\b(implement|build|create|add|ship|deliver|refactor|integrat(?:e|ion)|scaffold|feature)\b/.test(lower);
+    const multiLaneSignal = /\b(multiple|several|parallel|independent|across files|across modules|batch)\b/.test(lower);
+    if (
+      hasImplementationSkill
+      && clearImplementationSignal
+      && routingContext.taskType === 'non-trivial'
+      && (!localizedIndexedLane || !hasExplicitTarget || contextBreadth >= 4 || multiLaneSignal)
+    ) {
+      return {
+        hint: 'feature-implementer',
+        when,
+        reason: 'A broader implementation lane can be delegated without dragging all details through the main context.',
+      };
+    }
+
+    return null;
+  }
+
   function buildRouteSummary({
     activeSkills = [],
     routingContext = {},
     contextRecommendation = null,
     verificationRecommendation = null,
+    nextAction = null,
   }) {
-    const nextAction = deriveNextAction({
+    const delegationRecommendation = deriveDelegationRecommendation({
       activeSkills,
+      routingContext,
       contextRecommendation,
       verificationRecommendation,
     });
     const preview = contextRecommendation?.preview || {};
-    const skillIds = summarizeCompactList(activeSkills.map((item) => item.id), 2);
-    const skillPaths = summarizeCompactList(activeSkills.map((item) => item.path), 2);
     const primaryTargets = summarizeCompactList(Array.isArray(preview.primaryTargets) ? preview.primaryTargets : [], 2);
     const relatedTests = summarizeCompactList(Array.isArray(preview.relatedTests) ? preview.relatedTests : [], 2);
     const styleFiles = summarizeCompactList(Array.isArray(preview.styleFiles) ? preview.styleFiles : [], 1);
@@ -537,51 +669,38 @@ const { pathToFileURL } = require('url');
         ? verificationRecommendation.executionPolicy.preferredOrder.filter(Boolean)
         : [...primaryCommands, ...fallbackCommands]
     )];
-    const verificationMode = verificationRecommendation?.mode || null;
     const policyMode = verificationRecommendation?.executionPolicy?.policyMode || null;
-    const helperHint = nextAction?.command
-      ? null
-      : compactHelperHint(
-          nextAction?.type === 'pull-indexed-context'
-            ? contextRecommendation?.command
-            : verificationRecommendation?.helperCommand,
-        );
+    const compactHelperLane = nextAction?.type === 'pull-indexed-context'
+      && typeof contextRecommendation?.command === 'string'
+      && contextRecommendation.command.trim();
+    const helperHint = compactHelperHint(
+      compactHelperLane
+        ? contextRecommendation?.command
+        : (
+          nextAction?.command
+            ? null
+            : verificationRecommendation?.helperCommand
+        ),
+    );
+    const nextActionCommand = compactHelperLane ? null : nextAction?.command || null;
     const line = [
       routingContext.taskType ? `task=${routingContext.taskType}` : null,
       formatCompactSegment('targets', primaryTargets),
       formatCompactSegment('tests', relatedTests),
       formatCompactSegment('styles', styleFiles),
       policyMode ? `policy=${policyMode}` : null,
-      nextAction?.command
-        ? `next=${nextAction.command}`
-        : nextAction?.type
-          ? `next=${nextAction.type}`
-          : null,
-      helperHint ? `helper=${helperHint}` : null,
     ].filter(Boolean).join(' | ');
 
     return {
-      skillIds: skillIds.items,
-      skillIdsTotal: skillIds.total,
-      skillPaths: skillPaths.items,
-      skillPathsTotal: skillPaths.total,
-      taskType: routingContext.taskType || null,
-      primaryTargets: primaryTargets.items,
-      primaryTargetsTotal: primaryTargets.total,
-      relatedTests: relatedTests.items,
-      relatedTestsTotal: relatedTests.total,
-      styleFiles: styleFiles.items,
-      styleFilesTotal: styleFiles.total,
       primaryCommands,
       fallbackCommands,
       preferredOrder,
-      verificationMode,
       policyMode,
+      delegateHint: delegationRecommendation?.hint || null,
       nextActionType: nextAction?.type || null,
-      nextActionCommand: nextAction?.command || null,
+      nextActionCommand,
       helperHint,
       line: line || 'task=unknown',
-      nextAction,
     };
   }
 
@@ -591,6 +710,17 @@ const { pathToFileURL } = require('url');
       items: normalized.slice(0, limit),
       total: normalized.length,
     };
+  }
+
+  function countDelegationContextBreadth(preview = {}) {
+    return [
+      ...new Set([
+        ...((Array.isArray(preview.primaryTargets) ? preview.primaryTargets : []).filter(Boolean)),
+        ...((Array.isArray(preview.analogFiles) ? preview.analogFiles : []).filter(Boolean)),
+        ...((Array.isArray(preview.sharedAbstractions) ? preview.sharedAbstractions : []).filter(Boolean)),
+        ...((Array.isArray(preview.relatedTests) ? preview.relatedTests : []).filter(Boolean)),
+      ]),
+    ].length;
   }
 
   function formatCompactSegment(label, summary) {
@@ -644,31 +774,24 @@ const { pathToFileURL } = require('url');
   function compactRoutingContext(routingContext = {}) {
     return {
       lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText || '',
-      targetFile: routingContext.targetFile || null,
-      contextIntent: routingContext.contextIntent || '',
       taskType: routingContext.taskType || null,
     };
   }
 
   function compactHelpers({
-    contextRecommendation = null,
     verificationRecommendation = null,
+    routeSummary = null,
   } = {}) {
-    return {
-      contextCommand: contextRecommendation?.command || null,
-      verificationHelperCommand: verificationRecommendation?.helperCommand || null,
-    };
-  }
+    const verificationHelperHint = routeSummary?.helperHint
+      ? null
+      : compactHelperHint(verificationRecommendation?.helperCommand || null);
 
-  function compactNextAction(nextAction = null) {
-    if (!nextAction) {
+    if (!verificationHelperHint) {
       return null;
     }
 
     return {
-      type: nextAction.type || null,
-      command: nextAction.command || null,
-      helperCommand: nextAction.helperCommand || null,
+      verificationHelperHint,
     };
   }
 
@@ -679,18 +802,84 @@ const { pathToFileURL } = require('url');
 
     return {
       line: routeSummary.line || 'task=unknown',
-      skillPaths: [...new Set((routeSummary.skillPaths || []).filter(Boolean))].slice(0, 2),
-      primaryTargets: [...new Set((routeSummary.primaryTargets || []).filter(Boolean))].slice(0, 2),
-      relatedTests: [...new Set((routeSummary.relatedTests || []).filter(Boolean))].slice(0, 2),
-      styleFiles: [...new Set((routeSummary.styleFiles || []).filter(Boolean))].slice(0, 1),
       primaryCommands: [...new Set((routeSummary.primaryCommands || []).filter(Boolean))].slice(0, 2),
       fallbackCommands: [...new Set((routeSummary.fallbackCommands || []).filter(Boolean))].slice(0, 3),
       preferredOrder: [...new Set((routeSummary.preferredOrder || []).filter(Boolean))].slice(0, 5),
       policyMode: routeSummary.policyMode || null,
+      delegateHint: routeSummary.delegateHint || null,
       nextActionType: routeSummary.nextActionType || null,
       nextActionCommand: routeSummary.nextActionCommand || null,
       helperHint: routeSummary.helperHint || null,
     };
+  }
+
+  function hasRouteSummaryField(routeSummary, field) {
+    return Boolean(
+      routeSummary
+      && typeof routeSummary === 'object'
+      && Object.prototype.hasOwnProperty.call(routeSummary, field),
+    );
+  }
+
+  function extractRouteLineSegment(line, label) {
+    if (typeof line !== 'string' || !line.trim()) {
+      return null;
+    }
+
+    const match = line.match(new RegExp(`(?:^|\\|\\s*)${label}=([^|]+)`, 'i'));
+    return match ? `${label}=${String(match[1] || '').trim()}` : null;
+  }
+
+  function formatDisplayRouteSummary(routeSummary = null, routingContext = {}) {
+    const line = String(routeSummary?.line ?? '').trim();
+    const taskSegment = routingContext?.taskType
+      ? `task=${routingContext.taskType}`
+      : extractRouteLineSegment(line, 'task');
+    const policySegment = routeSummary?.policyMode
+      ? `policy=${routeSummary.policyMode}`
+      : (
+        hasRouteSummaryField(routeSummary, 'policyMode')
+          ? null
+          : extractRouteLineSegment(line, 'policy')
+      );
+
+    const segments = [
+      taskSegment,
+      extractRouteLineSegment(line, 'targets'),
+      extractRouteLineSegment(line, 'tests'),
+      extractRouteLineSegment(line, 'styles'),
+      policySegment,
+    ].filter(Boolean);
+
+    return segments.join(' | ') || 'task=unknown';
+  }
+
+  function formatDisplayNextAction(routeSummary = null) {
+    if (!routeSummary || typeof routeSummary !== 'object') {
+      return '';
+    }
+
+    return String(routeSummary.nextActionCommand ?? routeSummary.nextActionType ?? '').trim();
+  }
+
+  const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
+    'delivery',
+    'frontend',
+    'frontend-vue',
+    'backend-api',
+    'postgres',
+    'sql-optimization-patterns',
+  ]);
+
+  function compactRouteCacheState(sharedState = {}) {
+    if (!sharedState || typeof sharedState !== 'object') {
+      return sharedState;
+    }
+
+    const compactState = { ...sharedState };
+    delete compactState.source;
+    delete compactState.ts;
+    return compactState;
   }
 
   const rawInput = process.env.INPUT || '';
@@ -712,66 +901,7 @@ const { pathToFileURL } = require('url');
   const filePath = normalizeRelativeFile(projectRoot, payload.tool_input?.file_path || payload.file_path || '');
   const eventText = `${promptText}\n${commandText}\n${filePath || ''}`.toLowerCase();
 
-  const catalog = [
-    {
-      id: 'discover-security',
-      path: '.claude/skills/discover-security/SKILL.md',
-      order: 0,
-      signals: [
-        { type: 'prompt', regex: /\b(auth|authorization|permission|secret|token|security|validation|sanitize|injection|xss|csrf)\b/g, score: 4 },
-        { type: 'command', regex: /\b(audit|npm audit|pnpm audit|yarn audit)\b/g, score: 3 },
-        { type: 'file', regex: /\b(auth|security|secret|token|permission|credential|session)\b/g, score: 3 },
-      ],
-    },
-    {
-      id: 'code-review',
-      path: '.claude/skills/code-review/SKILL.md',
-      order: 1,
-      signals: [
-        { type: 'prompt', regex: /\b(review|audit|regression|diff|pr feedback|code review|kiểm tra|soát)\b/g, score: 4 },
-        { type: 'command', regex: /\bgit diff\b|\bgh pr\b|\bdiff\b/g, score: 3 },
-      ],
-    },
-    {
-      id: 'debugging-toolkit',
-      path: '.claude/skills/debugging-toolkit/SKILL.md',
-      order: 2,
-      signals: [
-        { type: 'prompt', regex: /\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix)\b/g, score: 4 },
-        { type: 'command', regex: /\btriage\.mjs\b|\bquery-index\.mjs\b|\bbuild-index\.mjs\b|\brefresh-index\.mjs\b/g, score: 4 },
-        { type: 'file', regex: /\b(error|bug|debug)\b/g, score: 2 },
-      ],
-    },
-    {
-      id: 'testing-quality',
-      path: '.claude/skills/testing-quality/SKILL.md',
-      order: 3,
-      signals: [
-        { type: 'prompt', regex: /\b(test|spec|coverage|mock|fixture|assert|vitest|jest|playwright)\b/g, score: 4 },
-        { type: 'command', regex: /\b(test|vitest|jest|playwright|cypress)\b/g, score: 4 },
-        { type: 'file', regex: /\btest[s]?\/|\.test\.|\.spec\./g, score: 3 },
-      ],
-    },
-    {
-      id: 'docs-quality',
-      path: '.claude/skills/docs-quality/SKILL.md',
-      order: 4,
-      signals: [
-        { type: 'prompt', regex: /\b(docs|documentation|readme|changelog|handoff|worklog|memory|code map)\b/g, score: 4 },
-        { type: 'file', regex: /\bdocs\/|readme\.md$|project\.md$|memory\.md$|worklog\.md$|code_map\.md$/g, score: 4 },
-      ],
-    },
-    {
-      id: 'repo-maintenance',
-      path: '.claude/skills/repo-maintenance/SKILL.md',
-      order: 5,
-      signals: [
-        { type: 'prompt', regex: /\b(stale|refresh|cleanup|reinstall|maintenance|workspace drift|index freshness|out of date)\b/g, score: 4 },
-        { type: 'command', regex: /\bukit install\b|\brefresh-index\.mjs\b|\bbuild-index\.mjs\b/g, score: 3 },
-        { type: 'file', regex: /\.claude\/|\.codex\/|\.antigravity\//g, score: 1 },
-      ],
-    },
-  ];
+  const catalog = await loadRouteCatalog(projectRoot);
 
   const active = catalog
     .map((entry) => scoreSkillRouteEntry(entry, eventText))
@@ -806,10 +936,16 @@ const { pathToFileURL } = require('url');
     contextIntent,
     taskType,
   };
+  const useIndexedContext = shouldUseIndexedContext({
+    activeSkills: selected,
+    targetFile: filePath,
+  });
   const now = Date.now();
   const debounceMs = 10 * 60 * 1000;
   const previousTs = Number(previous?.ts || 0);
-  const indexGeneratedAtMs = readIndexGeneratedAtMs(projectRoot);
+  const indexGeneratedAtMs = useIndexedContext
+    ? readIndexGeneratedAtMs(projectRoot)
+    : null;
   const requestKey = buildRouteRequestKey({
     commandNamespace: '.claude',
     indexGeneratedAtMs,
@@ -849,7 +985,6 @@ const { pathToFileURL } = require('url');
       source: 'skill-router',
       ts: now,
       requestKey,
-      indexGeneratedAtMs,
     };
 
     if (previous?.fingerprint === reusedState.fingerprint && now - previousTs < debounceMs) {
@@ -858,44 +993,57 @@ const { pathToFileURL } = require('url');
 
     ensureDir(statePath);
     fs.writeFileSync(statePath, JSON.stringify(reusedState));
-    if (typeof cacheUtils?.writeRecentCacheEntry === 'function') {
-      await cacheUtils.writeRecentCacheEntry(routeCachePath, reusedState, {
-        maxEntries: cacheUtils.DEFAULT_RECENT_CACHE_MAX_ENTRIES,
-      });
-    }
 
     process.stdout.write(`[ukit-skill-router] Read skills: ${(reusedState.activeSkills || []).map((entry) => entry.path).join(', ')}\n`);
-    process.stdout.write(`[ukit-skill-router] Route: ${reusedState.routeSummary?.line || 'task=unknown'}\n`);
+    process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(reusedState.routeSummary, reusedState.routingContext)}\n`);
+    const reusedNextDisplay = formatDisplayNextAction(reusedState.routeSummary);
+    if (reusedNextDisplay) {
+      process.stdout.write(`[ukit-skill-router] Next: ${reusedNextDisplay}\n`);
+    }
+    if (reusedState.routeSummary?.delegateHint) {
+      process.stdout.write(`[ukit-skill-router] Delegate: ${reusedState.routeSummary.delegateHint}\n`);
+    }
+    if (reusedState.routeSummary?.helperHint && !reusedState.routeSummary?.nextActionCommand) {
+      process.stdout.write(`[ukit-skill-router] Helper: ${reusedState.routeSummary.helperHint}\n`);
+    }
     process.exit(0);
   }
 
-  const contextRecommendation = await buildContextRecommendation({
-    projectRoot,
-    intent: contextIntent,
-    targetFile: filePath,
-    taskType,
-  });
-  const verificationRecommendation = buildVerificationRecommendation({
-    projectRoot,
-    selectedIds,
+  const contextRecommendation = useIndexedContext
+    ? await buildContextRecommendation({
+        projectRoot,
+        intent: contextIntent,
+        targetFile: filePath,
+        taskType,
+      })
+    : null;
+  const verificationRecommendation = useIndexedContext
+    ? buildVerificationRecommendation({
+        projectRoot,
+        selectedIds,
+        contextRecommendation,
+        contextIntent,
+        targetFile: filePath,
+        taskType,
+      })
+    : null;
+  const nextAction = deriveNextAction({
+    activeSkills: selected,
     contextRecommendation,
-    contextIntent,
-    targetFile: filePath,
-    taskType,
+    verificationRecommendation,
   });
   const routeSummary = buildRouteSummary({
     activeSkills: selected,
     routingContext,
     contextRecommendation,
     verificationRecommendation,
+    nextAction,
   });
-  const nextAction = routeSummary.nextAction;
 
-  const fingerprint = JSON.stringify({
-    skills: selected.map((entry) => entry.id),
-    summary: routeSummary.line,
-    nextActionType: routeSummary.nextActionType || '',
-    nextActionCommand: routeSummary.nextActionCommand || '',
+  const fingerprint = buildRouteStateFingerprint({
+    activeSkills: selected,
+    routingContext,
+    routeSummary,
   });
 
   if (previous?.fingerprint === fingerprint && now - previousTs < debounceMs) {
@@ -903,30 +1051,39 @@ const { pathToFileURL } = require('url');
   }
 
   ensureDir(statePath);
+  const helpers = compactHelpers({
+    verificationRecommendation,
+    routeSummary,
+  });
   const sharedState = {
     requestKey,
-    indexGeneratedAtMs,
     fingerprint,
     ts: now,
     source: 'skill-router',
     activeSkills: compactActiveSkills(selected),
     routingContext: compactRoutingContext(routingContext),
-    helpers: compactHelpers({
-      contextRecommendation,
-      verificationRecommendation,
-    }),
-    nextAction: compactNextAction(nextAction),
+    ...(helpers ? { helpers } : {}),
     routeSummary: compactRouteSummary(routeSummary),
   };
   fs.writeFileSync(statePath, JSON.stringify(sharedState));
   if (typeof cacheUtils?.writeRecentCacheEntry === 'function') {
-    await cacheUtils.writeRecentCacheEntry(routeCachePath, sharedState, {
+    await cacheUtils.writeRecentCacheEntry(routeCachePath, compactRouteCacheState(sharedState), {
       maxEntries: cacheUtils.DEFAULT_RECENT_CACHE_MAX_ENTRIES,
     });
   }
 
   process.stdout.write(`[ukit-skill-router] Read skills: ${selected.map((entry) => entry.path).join(', ')}\n`);
-  process.stdout.write(`[ukit-skill-router] Route: ${routeSummary.line}\n`);
+  process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(routeSummary, routingContext)}\n`);
+  const nextDisplay = formatDisplayNextAction(routeSummary);
+  if (nextDisplay) {
+    process.stdout.write(`[ukit-skill-router] Next: ${nextDisplay}\n`);
+  }
+  if (routeSummary.delegateHint) {
+    process.stdout.write(`[ukit-skill-router] Delegate: ${routeSummary.delegateHint}\n`);
+  }
+  if (routeSummary.helperHint && !routeSummary.nextActionCommand) {
+    process.stdout.write(`[ukit-skill-router] Helper: ${routeSummary.helperHint}\n`);
+  }
 })().catch(() => {
   process.exit(0);
 });

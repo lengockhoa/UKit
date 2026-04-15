@@ -120,6 +120,7 @@ vi.mock('../../src/index/taskRouting.js', () => ({
     },
     routeSummary: {
       line: 'task=simple | targets=src/pages/AdminHome.js | tests=tests/pages/AdminHome.test.js | policy=auto-run-targeted | next=yarn test tests/pages/AdminHome.test.js',
+      delegateHint: 'bug-debugger',
       nextActionCommand: 'yarn test tests/pages/AdminHome.test.js',
       helperHint: null,
     },
@@ -209,7 +210,56 @@ describe('runIndexTools', () => {
       const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
       expect(output).toContain('[UKit] Suggested task route:');
       expect(output).toContain('skills: debugging-toolkit, testing-quality');
-      expect(output).toContain('summary: task=simple | targets=src/pages/AdminHome.js | tests=tests/pages/AdminHome.test.js | policy=auto-run-targeted | next=yarn test tests/pages/AdminHome.test.js');
+      expect(output).toContain('summary: task=simple | targets=src/pages/AdminHome.js | tests=tests/pages/AdminHome.test.js | policy=auto-run-targeted');
+      expect(output).toContain('next: yarn test tests/pages/AdminHome.test.js');
+      expect(output).toContain('delegate: bug-debugger');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('does not resurrect stale summary policy text when structured routeSummary.policyMode is explicitly cleared', async () => {
+    const { deriveTaskRoute } = await import('../../src/index/taskRouting.js');
+    vi.mocked(deriveTaskRoute).mockResolvedValueOnce({
+      activeSkills: [
+        { id: 'debugging-toolkit', path: '.claude/skills/debugging-toolkit/SKILL.md', reasons: ['prompt'], score: 8 },
+      ],
+      routingContext: {
+        promptText: 'Fix failing AdminHome test',
+        lastExplicitUserPromptText: 'Fix failing AdminHome test',
+        commandText: '',
+        targetFile: 'src/pages/AdminHome.js',
+        contextIntent: 'Fix failing AdminHome test',
+        taskType: 'simple',
+      },
+      contextRecommendation: null,
+      verificationRecommendation: null,
+      nextAction: {
+        type: null,
+        command: null,
+      },
+      routeSummary: {
+        line: 'task=simple | targets=src/pages/AdminHome.js | policy=auto-run-targeted | next=yarn test tests/pages/AdminHome.test.js',
+        policyMode: null,
+        delegateHint: null,
+        nextActionType: null,
+        nextActionCommand: null,
+        helperHint: null,
+      },
+    });
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['route', 'Fix', 'failing', 'AdminHome', 'test', '--target', 'src/pages/AdminHome.js'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('summary: task=simple | targets=src/pages/AdminHome.js');
+      expect(output).not.toContain('policy=auto-run-targeted');
+      expect(output).not.toContain('next: yarn test tests/pages/AdminHome.test.js');
     } finally {
       logSpy.mockRestore();
     }

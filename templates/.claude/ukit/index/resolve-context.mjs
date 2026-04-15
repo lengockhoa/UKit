@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {
   resolveContext,
   buildCodeIndex,
@@ -16,7 +17,7 @@ const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const targetFile = readFlagValue(args, '--target');
 const taskType = readFlagValue(args, '--type');
-const intent = args.filter((arg) => !arg.startsWith('--')).join(' ').trim();
+const intent = collectPositionalArgs(args, ['--root', '--target', '--type']);
 
 if (!intent && !targetFile) {
   console.error('Usage: node .claude/ukit/index/resolve-context.mjs "<intent>" [--target <file>] [--type trivial|simple|non-trivial]');
@@ -43,7 +44,6 @@ if (!intent && !targetFile) {
   if (!cached) {
     await writeRecentCacheEntry(cachePath, {
       requestKey,
-      indexGeneratedAtMs,
       updatedAt: Date.now(),
       result,
     }, {
@@ -84,18 +84,45 @@ function readFlagValue(argv, flag) {
   return withEquals ? withEquals.slice(flag.length + 1) : null;
 }
 
+function collectPositionalArgs(argv, flagsWithValues = []) {
+  return argv
+    .filter((arg, index) => !isFlagOrValue(argv, index, flagsWithValues))
+    .join(' ')
+    .trim();
+}
+
+function isFlagOrValue(argv, index, flagsWithValues = []) {
+  const arg = argv[index];
+  if (!arg.startsWith('--')) {
+    const prev = argv[index - 1];
+    return Boolean(prev && flagsWithValues.includes(prev));
+  }
+  return true;
+}
+
 function buildRequestKey({
   indexGeneratedAtMs = null,
   intent = '',
   targetFile = null,
   taskType = null,
 } = {}) {
-  return JSON.stringify({
+  return buildCompactMachineKey('resolve-v1', {
     indexGeneratedAtMs,
     intent: String(intent || '').trim(),
     targetFile: String(targetFile || '').trim(),
     taskType: String(taskType || '').trim(),
   });
+}
+
+function buildCompactMachineKey(prefix, payload) {
+  return `${prefix}:${stableMachineDigest(payload)}`;
+}
+
+function stableMachineDigest(payload) {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('base64url');
 }
 
 function printContextResult(result) {

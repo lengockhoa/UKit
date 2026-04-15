@@ -11,6 +11,269 @@ For each significant action, append:
 
 ---
 
+## 2026-04-15 — Promote selective subagent policy into a real routing hint
+
+**Action**: Moved the new subagent strategy from docs-only guidance into the routing runtime by teaching source routing, the installed `route-task` helper, and the Claude `skill-router` hook to emit a compact `delegate=<lane>` hint when delegation is actually worth it.
+
+**Why this mattered**:
+- The previous batch documented when subagents help, but runtime still had no compact signal to carry that decision forward
+- UKit already has a strong source-code index, so delegation had to stay secondary to indexed context, not replace it
+- A small routing hint is cheaper and safer than broad automatic orchestration because it:
+  - keeps trivial/index-localized work direct
+  - nudges larger/noisy lanes toward delegation
+  - stays invisible to end users, who still just remember `ukit install`
+
+**Changes applied**:
+- Added compact delegation heuristics to:
+  - `src/index/taskRouting.js`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+- Current hinted lanes:
+  - `subagent-driven-development` for explicit plan/batch execution
+  - `bug-debugger` for noisy non-trivial debug loops
+  - `feature-implementer` for broader non-trivial implementation lanes
+- Kept `nextAction` index-first:
+  - if indexed context still needs to be pulled, routing still says `next=pull-indexed-context`
+  - delegation remains a hint (`delegate=...`), not a shortcut around source discovery
+- Persisted the compact hint in shared route state so Claude/Codex can reuse it:
+  - `routeSummary.delegateHint`
+- Updated core runtime docs so AI adapters interpret the new hint correctly:
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.codex/README.md`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js -t "subagent-driven-development|bug-debugger delegation"` → **failed as expected** before implementation because `delegateHint` did not exist yet
+- GREEN:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **100 passed**
+
+**Outcome**:
+- UKit now emits a real runtime hint for selective internal delegation
+- The source-code index still stays in front for code tasks
+- Delegation remains narrow and cheap instead of becoming another thing the team must learn
+- End-user flow is still unchanged:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Preserve delegation hints across compaction / reinjection
+
+**Action**: Upgraded the Claude `reinject-context` hook so recent routed state no longer hides `delegate=<lane>` inside one compact summary line. The hook now surfaces an explicit “Recent delegation hint” line and preserves index-first ordering in that reminder.
+
+**Why this mattered**:
+- The previous batch taught runtime routing to emit `delegate=<lane>`
+- But after compaction, that signal could be easy to miss because it only lived inside the generic “Recent routed lane” string
+- UKit needs Claude/Codex to remember:
+  - which internal lane was worth using
+  - and whether indexed context still needs to happen first
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/hooks/reinject-context.sh`
+- New behavior:
+  - reads `routeSummary.delegateHint` when present
+  - falls back to parsing `delegate=...` from the compact route line
+  - detects whether `next=pull-indexed-context` / `nextActionType=pull-indexed-context` is still pending
+  - emits a dedicated hint such as:
+    - `Recent delegation hint: after indexed context, prefer internal lane bug-debugger`
+- Added regression coverage:
+  - `tests/hooks/reinjectContextHook.test.js`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/hooks/reinjectContextHook.test.js -t "delegation hints"` → **failed as expected** before implementation because the hook did not surface a dedicated delegation hint line
+- GREEN:
+  - `yarn test tests/hooks/reinjectContextHook.test.js` → **6 passed**
+
+**Outcome**:
+- Delegation hints now survive compaction more clearly
+- Index-first ordering remains explicit even after route memory is compressed
+- End-user workflow is still unchanged:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Make delegation hints machine-usable for route consumers
+
+**Action**: Finished the next step on the delegation-hint path by exposing the hint as a first-class consumer field instead of leaving downstream readers to parse it out of `summary: ...`.
+
+**Why this mattered**:
+- After adding `routeSummary.delegateHint` and reinject support, the remaining weak point was downstream consumption
+- CLI / installed route-task output still only guaranteed:
+  - `summary: ... delegate=...`
+- That meant consumers still had to parse a compact human summary line instead of reading a dedicated delegation field
+- UKit should prefer cheap deterministic fields over ad-hoc summary parsing whenever possible
+
+**Changes applied**:
+- Updated source CLI route output:
+  - `src/cli/commands/indexTools.js`
+  - now prints `delegate: <lane>` when `routeSummary.delegateHint` exists
+- Updated installed Codex/Claude route-task helper output:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - now prints the same dedicated `delegate: <lane>` line
+- Formalized the contract in shared Codex config:
+  - `templates/.codex/settings.json`
+  - added `skillRouter.delegationBridge` with:
+    - `sharedStateField = routeSummary.delegateHint`
+    - `summaryField = routeSummary.line`
+    - `preferIndexFirstBeforeDelegating = true`
+    - `treatHintAsInternalOnly = true`
+- Added/updated regression coverage:
+  - `tests/cli/indexTools.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/cli/indexTools.test.js tests/integration/installPipeline.test.js -t "prints a task route|auto-routes installed executing-plans"` → **failed as expected** before implementation because neither consumer printed a dedicated `delegate:` line
+  - `yarn test tests/integration/installPipeline.test.js -t "installs the task-routing helper"` → **failed as expected** before implementation because `.codex/settings.json` had no `delegationBridge`
+- GREEN:
+  - `yarn test tests/integration/installPipeline.test.js -t "installs the task-routing helper"` → **1 passed**
+  - `yarn test tests/cli/indexTools.test.js tests/integration/installPipeline.test.js -t "prints a task route|auto-routes installed executing-plans"` → **2 passed**
+  - `yarn test tests/cli/indexTools.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **77 passed**
+
+**Outcome**:
+- Delegation is now available in a compact canonical field and in a dedicated stdout line
+- Downstream consumers no longer need to scrape the summary text just to discover the internal lane
+- Index-first ordering is still explicitly preserved
+- End-user workflow is still unchanged:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Give the Claude skill-router hook its own `Delegate:` output line
+
+**Action**: Finished another consumer cleanup step by making the Claude `skill-router` hook print a dedicated `Delegate: <lane>` line alongside `Route: ...`.
+
+**Why this mattered**:
+- Even after CLI route output and installed `route-task` gained `delegate: ...`, the Claude hook logs still only exposed delegation inside the compact `Route:` string
+- That meant:
+  - humans had to visually parse the route line
+  - any lightweight log scraper still had to search inside free-form compact text
+- UKit should expose the compact delegation field consistently anywhere route summaries are emitted
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/hooks/skill-router.sh`
+- New behavior:
+  - fresh-route path now prints:
+    - `[ukit-skill-router] Delegate: <lane>`
+  - cached-route revival path prints the same dedicated line
+- Added regression coverage:
+  - `tests/hooks/skillRouterHook.test.js`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "auto-routes executing-plans"` → **failed as expected** before implementation because the hook only printed `Route: ...`
+- GREEN:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "auto-routes executing-plans"` → **1 passed**
+  - `yarn test tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **96 passed**
+
+**Outcome**:
+- Delegation hint output is now more consistent across:
+  - source CLI route output
+  - installed route-task output
+  - Claude skill-router logs
+  - reinject/compaction memory
+- This reduces text scraping and keeps the compact internal orchestration state easier to consume
+- End-user workflow is still unchanged:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Remove `summary.line` from route fingerprint identity
+
+**Action**: Completed the next structured-state cleanup by taking route fingerprints off the free-form summary string and onto explicit route fields only.
+
+**Why this mattered**:
+- Route fingerprints were still partly text-driven:
+  - they hashed `routeSummary.line`
+  - and for context-only lanes could even fall back to the full helper command via `nextAction.command`
+- That meant purely cosmetic route-line wording or helper-command formatting could churn the debounce/cache identity
+- UKit wants compact orchestration state to be:
+  - deterministic
+  - machine-usable
+  - resistant to formatting-only changes
+
+**Changes applied**:
+- Updated fingerprint generation in:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- New fingerprint payload now uses structured fields only:
+  - active skill ids
+  - task type
+  - policy mode
+  - delegate hint
+  - nextAction type / command
+  - helper hint
+  - primary/fallback/preferred command lists
+- Important fix:
+  - `nextActionCommand: null` is now treated as a real semantic value for context-helper lanes
+  - route fingerprints no longer fall back to the full helper command string when the compact structured field intentionally says `null`
+- Bumped route fingerprint version from:
+  - `routefp-v2` → `routefp-v3`
+
+**Verification**:
+- RED first:
+  - tightened shared-state assertions in:
+    - `tests/hooks/skillRouterHook.test.js`
+    - `tests/integration/installPipeline.test.js`
+  - to require exact equality with a structured fingerprint payload instead of merely “does not contain raw text”
+  - before the fix, installed route-task still produced `routefp-v2`, and the hook path still leaked full helper-command fallback into the fingerprint
+- GREEN:
+  - `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js -t "stores a resolve-context recommendation|runs the installed route-task helper to suggest a concrete Codex next step"` → **2 passed**
+
+**Outcome**:
+- Route identity is now less fragile and less text-driven
+- Formatting changes in `summary.line` are no longer supposed to churn the route fingerprint
+- Helper-command compaction is now reflected in the fingerprint path too, not just in persisted state
+- End-user workflow is still unchanged:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Adopt selective auto-subagent guidance without breaking the one-command UX
+
+**Action**: Researched official Anthropic/OpenAI guidance on subagents and applied the result to UKit in the narrowest useful way: subagents are now documented as an **internal automatic optimization**, not a new workflow the team has to learn.
+
+**Why this mattered**:
+- The product rule is still that teammates should only remember **`ukit install`**
+- UKit also has a strong source-code index, so automatic delegation should never outrank fast indexed localization for normal code work
+- Official guidance supports subagents for specialized/background/parallel work, but not as a universal default for every task
+
+**Changes applied**:
+- Updated internal agent descriptions so Claude-style delegation is more likely to happen proactively when a lane is clearly bounded:
+  - `templates/.claude/agents/feature-implementer.md`
+  - `templates/.claude/agents/bug-debugger.md`
+- Added explicit **selective subagent heuristics** to the core workspace instructions:
+  - `templates/AGENTS.md`
+  - `templates/CLAUDE.md`
+  - `templates/.codex/README.md`
+- Reinforced the product docs so subagents stay invisible to end users and the team still learns only `ukit install`:
+  - `README.md`
+  - `docs/INSTALL.md`
+  - `docs/UKIT_USAGE_GUIDE.md`
+  - `templates/docs/UKIT_USAGE_GUIDE.md`
+- Recorded the durable policy and saved the research note:
+  - `docs/MEMORY.md`
+  - `docs/research/2026-04-15_subagents-strategy.md`
+
+**Verification**:
+- Docs/instruction update only — no runtime/index code changed in this batch, so no new automated test lane was required.
+- Research sources reviewed:
+  - Anthropic Claude Code subagents docs
+  - OpenAI Codex overview docs
+  - OpenAI “Introducing Codex”
+
+**Outcome**:
+- UKit now treats subagents as **selective internal acceleration**, not as a burden on the user
+- Small, index-localized work stays direct for speed/token efficiency
+- Broader/noisy/separable work can delegate automatically when that actually helps
+- End-user workflow remains unchanged:
+  - remember only **`ukit install`**
+  - open Claude/Codex
+  - ask naturally
+
 ## 2026-04-15 — Skip alias-config loading when the import graph is already purely relative
 
 **Action**: Optimized index build/query hot paths again by teaching them to bypass alias-config loading completely when every import specifier is already relative or absolute. In this case, `tsconfig/jsconfig` cannot change resolution, so even cached alias-context work is wasted.
@@ -2322,3 +2585,2242 @@ rm -rf templates/.claude/skills/mcp-delegation
 - Still aligned with product priorities:
   - teammates still only need `ukit install`
   - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Reuse verification fingerprint entries instead of probing lockfiles again
+
+**Action**: Optimized the installed `verify-context` helper so package-manager detection now reuses the verification-environment snapshot it already computed, instead of probing the same lockfiles again.
+
+**Changes applied**:
+- Updated installed helper:
+  - `templates/.claude/ukit/index/verify-context.mjs`
+- `readProjectVerificationFingerprint(...)` now returns:
+  - `entries`
+  - `fingerprint`
+- The helper now:
+  - uses `fingerprint` for the cache request key
+  - passes `entries` into `deriveVerificationPlan(...)`
+  - infers package manager from the existing snapshot entries instead of running extra `fs.access(...)` checks on lockfiles
+- This aligns the installed helper more closely with the source-side verification planner, which already treats the verification-file snapshot as the source of truth for package-manager inference
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - runs the shipped `verify-context.mjs` helper with a preload that counts lockfile `fs.access(...)` calls
+  - verifies the helper performs **zero** extra lockfile probes once the verification fingerprint has already been collected
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "reuses verification fingerprint entries instead of probing lockfiles again in verify-context helper"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **44/44 passed**.
+- `yarn test` → **358/358 passed**.
+
+**Outcome**:
+- Lower lockfile probe overhead in the shipped verification helper path after `ukit install`
+- Keeps the same verification-plan answers while removing duplicated filesystem work in the same request
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Reuse verification snapshot entries inside route-task helper
+
+**Action**: Optimized the installed `route-task` helper so routed verification planning now reuses verification snapshot entries instead of probing lockfiles again.
+
+**Changes applied**:
+- Updated installed helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Added a local verification snapshot pass inside route finalization:
+  - collect `package.json` / lockfile presence + mtimes once
+  - pass those entries into routed verification planning
+- Updated routed `deriveVerificationPlan(...)` in the helper so package-manager detection now:
+  - prefers declared `packageManager`
+  - otherwise infers from the collected snapshot entries
+  - never falls back to a second `fs.access(...)` lockfile scan in the same request
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - runs the shipped `.codex/ukit/index/route-task.mjs` helper with a preload counting lockfile `fs.access(...)` calls
+  - verifies routed verification planning performs **zero** extra lockfile probes once the verification snapshot exists
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "reuses verification env snapshot instead of probing lockfiles again in route-task helper"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **45/45 passed**.
+- `yarn test` → **359/359 passed**.
+
+**Outcome**:
+- Lower lockfile probe overhead during installed route-task execution after `ukit install`
+- Keeps routed verification answers unchanged while removing duplicated verification-environment IO
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Invalidate route-task cache when verification environment changes
+
+**Action**: Hardened the installed `route-task` reuse key so cached routed guidance is invalidated when `package.json` / lockfiles change, even if the source-code index timestamp stays the same.
+
+**Changes applied**:
+- Updated installed helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Added verification-environment fingerprint to the route request key:
+  - main flow now reads the project verification snapshot immediately after checking index freshness
+  - cache reuse compares prompt/skills/index freshness **and** verification-environment fingerprint
+- Reused the same verification snapshot for route finalization:
+  - `finalizeTaskRoute(...)` now accepts the already-collected snapshot
+  - routed verification planning consumes the existing snapshot entries instead of rereading them
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - installs the shipped helper, pins index freshness to a constant timestamp, changes `package.json` scripts between two identical `route-task` calls
+  - verifies the helper recomputes routed context/verification instead of reusing stale cached guidance
+  - verifies the refreshed routed summary now includes the new `yarn typecheck` fallback
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "invalidates route-task reuse when verification environment changes under the same index timestamp"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **46/46 passed**.
+- `yarn test` → **360/360 passed**.
+
+**Outcome**:
+- Correct route-cache invalidation for verification-related project changes after `ukit install`
+- Prevents stale routed verification suggestions while keeping the source-code index as the primary navigation engine
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Keep shipped helper prompts clean by excluding flag values from positional text
+
+**Action**: Fixed shipped helper arg parsing so structured flag values no longer get folded into the natural-language prompt/query/signature that drives indexed context, verification, search, and triage.
+
+**Changes applied**:
+- Updated installed helpers:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - `templates/.claude/ukit/index/query-index.mjs`
+  - `templates/.claude/ukit/index/triage.mjs`
+- Added a shared parsing pattern inside each helper:
+  - distinguish real positional text from values belonging to known flags
+  - exclude values for flags such as `--target`, `--type`, `--root`, and `--limit`
+- This keeps:
+  - helper cache keys based on the real user intent
+  - source-code index context resolution focused on the actual prompt
+  - query/triage search text free of path/limit metadata noise
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - verifies shipped `resolve-context.mjs` and `verify-context.mjs` receive only the intended natural-language prompt, not appended `target/type` values
+  - verifies shipped `query-index.mjs` and `triage.mjs` receive only the true query/signature, not appended `limit/root` values
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "keeps shipped resolve-context and verify-context intents free of flag values|keeps shipped query-index and triage positional text free of flag values"` → **2/2 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **48/48 passed**.
+- `yarn test` → **362/362 passed**.
+
+**Outcome**:
+- Cleaner prompt/query/signature text on the installed helper hot path after `ukit install`
+- Better helper-cache hit quality and less accidental noise feeding the source-code index
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Align query-index and triage helpers with the single-read freshness fast path
+
+**Action**: Optimized the shipped `query-index` and `triage` helpers so fresh-index startup now uses the same single-`generatedAt` read strategy already used by the other installed helpers.
+
+**Changes applied**:
+- Updated installed helpers:
+  - `templates/.claude/ukit/index/query-index.mjs`
+  - `templates/.claude/ukit/index/triage.mjs`
+- Replaced the old fresh-path sequence:
+  - `getIndexArtifactGeneratedAt(...)`
+  - `isIndexStale(...)`
+  - maybe rebuild
+- With the cheaper fast path:
+  - read `generatedAt` once
+  - compute staleness locally from `DEFAULT_INDEX_CACHE_MAX_AGE_MS`
+  - rebuild only when the timestamp is missing or too old
+  - reread `generatedAt` only after a real rebuild
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - stubs the shipped helper runtime so each helper records its own `generatedAt` / `stale` / `build` calls
+  - verifies both `query-index.mjs` and `triage.mjs`:
+    - read `generatedAt` once
+    - do not call `isIndexStale(...)`
+    - do not rebuild on a fresh index
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "checks fresh index state with a single generatedAt read in query-index and triage helpers"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **49/49 passed**.
+- `yarn test` → **363/363 passed**.
+
+**Outcome**:
+- Lower helper startup overhead on the query/triage lanes after `ukit install`
+- Same indexed answers, with less redundant freshness work on the fresh path
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Seed helper caches from fresh route-task computations
+
+**Action**: Optimized the shipped `route-task` helper so a fresh route computation now pre-populates the shipped `resolve-context` and `verify-context` caches for the same request.
+
+**Changes applied**:
+- Updated installed helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Extended fresh route-task execution to retain:
+  - the resolved indexed context result
+  - the derived verification plan
+- Added a helper-cache seeding pass after fresh route computation:
+  - writes a matching `resolve-context-cache.json` entry using the same `indexGeneratedAtMs + intent + target + taskType` key as `resolve-context.mjs`
+  - writes a matching `verify-context-cache.json` entry using the same `indexGeneratedAtMs + projectFingerprint + intent + target + taskType` key as `verify-context.mjs`
+- This means the common follow-up flow:
+  - run `route-task`
+  - then immediately run routed context helper and/or verification helper
+  - now reuses the same source-code index evidence instead of recomputing context again
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - installs the shipped helpers with a stubbed `resolveContext(...)` counter
+  - runs `route-task`, then `resolve-context.mjs`, then `verify-context.mjs` for the same prompt/target
+  - verifies the underlying indexed context resolution runs only once total
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "seeds resolve-context and verify-context helper caches from a fresh route-task computation"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **50/50 passed**.
+- `yarn test` → **364/364 passed**.
+
+**Outcome**:
+- Lower post-route recompute cost on the main AI workflow after `ukit install`
+- Same routed answer quality, but less repeated context/verification work for the immediately-following helper calls
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Skip redundant route-cache rewrites on immediate routed reuse
+
+**Action**: Optimized the shipped `route-task` helper so exact routed reuses no longer rewrite `route-cache.json` when nothing changed.
+
+**Changes applied**:
+- Updated installed helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Tightened reuse behavior for two fast paths:
+  - exact request reuse from current `skill-router-state.json`
+  - reuse from a touched recent `route-cache.json` entry
+- In both cases the helper now:
+  - updates `skill-router-state.json`
+  - prints the routed summary
+  - skips the extra `writeRecentCacheEntry(routeCachePath, ...)` call because the route cache already has the needed entry
+- This removes redundant machine-cache rewrites on the hottest repeat route-task paths without changing routed answers
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - instruments writes to `route-cache.json`
+  - runs the same shipped `route-task` request twice in a row
+  - verifies the route cache is written only once total
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "does not rewrite route-cache on an immediate same-request route-task reuse"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **51/51 passed**.
+- `yarn test` → **365/365 passed**.
+
+**Outcome**:
+- Lower JSON write churn on repeated route-task calls after `ukit install`
+- Same route reuse behavior, with less wasted machine-only IO
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Add recent cross-process caches to query-index and triage helpers
+
+**Action**: Optimized the shipped `query-index` and `triage` helpers so repeated identical lookups can reuse recent cached results across separate helper invocations.
+
+**Changes applied**:
+- Updated installed helpers:
+  - `templates/.claude/ukit/index/query-index.mjs`
+  - `templates/.claude/ukit/index/triage.mjs`
+- Added recent-entry caches using the shared cache utils:
+  - `query-index-cache.json` keyed by `indexGeneratedAtMs + query + limit`
+  - `triage-cache.json` keyed by `indexGeneratedAtMs + signature`
+- On cache hit each helper now:
+  - reuses the cached result
+  - touches the recent entry for LRU ordering
+  - skips recomputing the underlying indexed lookup / bug triage work
+- On cache miss each helper:
+  - computes the result once
+  - writes a compact machine-only cache entry for reuse by later helper processes
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - verifies repeated identical `query-index.mjs` calls only execute the underlying `queryCodeIndex(...)` once
+  - verifies repeated identical `triage.mjs` calls only execute the underlying `triageBug(...)` once
+  - checks the new cache files stay compact/minified
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "reuses cached query-index helper results when the request and index are unchanged|reuses cached triage helper results when the request and index are unchanged"` → **2/2 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **53/53 passed**.
+- `yarn test` → **367/367 passed**.
+
+**Outcome**:
+- Lower recompute cost for repeated index/debug helper usage after `ukit install`
+- Same index-first answers, with less repeated work across separate helper processes
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Reuse resolve-context cache inside verify-context helper
+
+**Action**: Optimized the shipped `verify-context` helper so it reuses the matching `resolve-context` cache entry before recomputing indexed context for the same request.
+
+**Changes applied**:
+- Updated installed helper:
+  - `templates/.claude/ukit/index/verify-context.mjs`
+- Added a cross-helper reuse step on verify-cache miss:
+  - build the same request key used by `resolve-context.mjs`
+  - read `.claude/ukit/resolve-context-cache.json`
+  - if present, pass the cached context into verification planning
+- Extended the installed verification planner entry point so it can accept a pre-resolved context result and skip calling `resolveContext(...)` again
+- This improves the common flow:
+  - AI pulls minimal indexed context first
+  - then asks for verification guidance
+  - verification now reuses the same indexed context instead of recomputing it
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - runs shipped `resolve-context.mjs` followed by shipped `verify-context.mjs` for the same request
+  - verifies the underlying `resolveContext(...)` implementation runs only once total
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "reuses resolve-context helper cache before recomputing context in verify-context helper"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **54/54 passed**.
+- `yarn test` → **368/368 passed**.
+
+**Outcome**:
+- Lower helper-to-helper recompute on the context → verification flow after `ukit install`
+- Same verification answers, with less repeated indexed context work
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Reuse helper caches inside route-task before recomputing
+
+**Action**: Optimized the shipped `route-task` helper so it now consults the existing helper caches before recomputing context and verification for the same routed request.
+
+**Changes applied**:
+- Updated installed helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Added a helper-cache snapshot pass before fresh route computation:
+  - looks for a matching `resolve-context-cache.json` entry
+  - looks for a matching `verify-context-cache.json` entry
+  - keys them using the same request-key logic as the helper scripts themselves
+- Fresh route computation now:
+  - reuses cached context if present
+  - reuses cached verification plan if present
+  - computes only the missing pieces
+- Helper-cache seeding was tightened too:
+  - if route-task reused an existing helper cache, it does **not** rewrite that cache again
+  - it only seeds helper caches that were missing
+- This improves the flow where AI already pulled context/verification helpers and then routes the same request, or vice versa, without forcing extra source-code index work
+- Added regression coverage:
+  - `tests/integration/installPipeline.test.js`
+  - runs shipped `resolve-context.mjs`, shipped `verify-context.mjs`, then shipped `route-task.mjs` for the same request
+  - verifies the underlying `resolveContext(...)` implementation still runs only once total
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "reuses helper context caches before recomputing context in route-task"` → **1/1 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **55/55 passed**.
+- `yarn test` → **369/369 passed**.
+
+**Outcome**:
+- Lower helper→route recompute cost after `ukit install`
+- Same route answers, with more cross-helper reuse of the same indexed evidence
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Compact machine-only recent cache documents
+
+**Action**: Reduced machine-only cache payload size by removing duplicated latest-entry payloads from the top-level recent-cache wrapper while keeping cache reads backward-compatible.
+
+**Changes applied**:
+- Updated shared installed helper utility:
+  - `templates/.claude/ukit/index/cache-utils.mjs`
+- Changed recent-cache serialization so documents now store:
+  - top level: `requestKey`, `updatedAt`, `entries`
+  - full cached payloads only inside `entries`
+- Removed the old duplication where the latest cached entry — including heavy `result` payloads — was spread into the document root **and** repeated inside `entries[0]`
+- Kept read compatibility:
+  - old single-entry legacy cache documents still normalize correctly
+  - old duplicated-wrapper documents with `entries` still normalize correctly
+  - new compact documents still expose top-level `requestKey` for lightweight diagnostics/tests
+- Added regression coverage via existing helper-cache integration tests:
+  - verifies compact helper cache files still have a top-level `requestKey`
+  - verifies the heavy `result` payload now exists only in `entries[0]`, not at the top level
+  - covers shipped `resolve-context`, `verify-context`, `query-index`, and `triage` cache documents
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "reuses cached resolve-context helper results when the request and index are unchanged|reuses cached query-index helper results when the request and index are unchanged|reuses cached triage helper results when the request and index are unchanged|reuses cached verify-context helper results when the request and verification env are unchanged"` → **3/3 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **55/55 passed**.
+- `yarn test` → **369/369 passed**.
+
+**Outcome**:
+- Smaller machine-only JSON cache files after `ukit install`
+- Less duplicate payload to read/write across helper cache hits and misses
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Compact route shared-state machine keys
+
+**Action**: Reduced routed shared-state / route-cache identifier payload by replacing verbose JSON `requestKey` and `fingerprint` strings with stable compact digests.
+
+**Changes applied**:
+- Updated installed route runtimes:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+- Added deterministic compact machine-key helpers for routed state:
+  - `route-v2:<sha256-base64url>`
+  - `routefp-v2:<sha256-base64url>`
+- Routed `requestKey` now hashes the canonical route inputs instead of persisting raw JSON that duplicated:
+  - prompt text
+  - last explicit prompt
+  - target file
+  - selected skill ids / paths
+  - task type / command context
+- Routed shared-state `fingerprint` now hashes the route identity instead of persisting a second verbose JSON blob carrying:
+  - skill ids
+  - summary text
+  - next action metadata
+- This keeps reuse correctness the same:
+  - equality is still deterministic
+  - route-cache hits still key off the exact same indexed inputs
+  - verification progress tracking still resets when the routed fingerprint changes
+- Added regression coverage:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies persisted route `requestKey` no longer leaks prompt JSON
+  - verifies persisted route `fingerprint` no longer stores route summary / next-command text verbatim
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js` → **10/10 passed**.
+- `yarn test tests/integration/installPipeline.test.js` → **55/55 passed**.
+- `yarn test` → **369/369 passed**.
+
+**Outcome**:
+- Smaller machine-only route snapshots after `ukit install`
+- Less duplicate prompt/summary text written into `skill-router-state.json` and `route-cache.json`
+- Same index-first routing behavior, faster/lighter persistence
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Drop unused preview-only fields from persisted route shared state
+
+**Action**: Further slimmed the persisted route shared state so it keeps only the routed fields that live Claude/Codex hooks actually read.
+
+**Changes applied**:
+- Updated routed persistence in:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+- Removed standalone `indexGeneratedAtMs` from persisted route state:
+  - route/shared-state reuse already keys off the compact `requestKey`
+  - helper caches still keep their own freshness keys where they actually matter
+- Trimmed persisted `routingContext` down to the pieces still consumed at runtime:
+  - kept `lastExplicitUserPromptText`
+  - kept `taskType`
+  - dropped `targetFile`
+  - dropped `contextIntent`
+- Trimmed persisted `routeSummary` down to runtime-needed lanes:
+  - kept `line`
+  - kept verification-order fields (`primaryCommands`, `fallbackCommands`, `preferredOrder`, `policyMode`)
+  - kept next-step fields (`nextActionType`, `nextActionCommand`, `helperHint`)
+  - dropped preview-only duplicate file lists already represented elsewhere:
+    - `skillPaths`
+    - `primaryTargets`
+    - `relatedTests`
+    - `styleFiles`
+- Safety check:
+  - reinject-context already falls back to `activeSkills` when `routeSummary.skillPaths` is absent
+  - verification guard only needs routed verification order/helper lanes, which remain persisted
+  - route line still preserves the compact human/AI summary from indexed evidence
+- Added regression coverage:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies the thinner shared state is actually written, not just computed in memory
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js tests/integration/installPipeline.test.js` → **83/83 passed**.
+- `yarn test` → **369/369 passed**.
+
+**Outcome**:
+- Smaller `skill-router-state.json` / routed cache entries after `ukit install`
+- Less duplicate indexed preview data persisted to disk
+- Same source-code-index-first routing and verification behavior
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Stop persisting duplicate `nextAction` objects in routed shared state
+
+**Action**: Removed the separate persisted `nextAction` object from routed shared state because the same action lane was already represented in compact form by `routeSummary` and helper fields.
+
+**Changes applied**:
+- Updated routed persistence in:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+- New persisted route snapshots no longer write:
+  - `nextAction.type`
+  - `nextAction.command`
+  - `nextAction.helperCommand`
+- Kept the action lane available through already-persisted compact fields:
+  - `routeSummary.nextActionType`
+  - `routeSummary.nextActionCommand`
+  - `routeSummary.helperHint`
+  - `helpers.verificationHelperCommand`
+- Why this is safe:
+  - verification guard already prefers `routeSummary` and helper fields
+  - reinject context already surfaces the compact routed lane from `routeSummary.line`
+  - backward compatibility remains fine because legacy state readers still tolerate old `nextAction` if it exists
+- Added regression coverage:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies newly persisted routed snapshots omit `nextAction` while keeping the compact route-summary action lane intact
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/autoPermissionHooks.test.js tests/integration/installPipeline.test.js` → **83/83 passed**.
+- `yarn test` → **369/369 passed**.
+
+**Outcome**:
+- Smaller routed machine-state after `ukit install`
+- Less duplicate verification/action text persisted to disk
+- Same index-first next-step guidance for Claude/Codex
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Compact context-helper route summaries instead of embedding full resolver commands
+
+**Action**: Reduced routed summary verbosity for context-only lanes by replacing full embedded `resolve-context.mjs` commands with compact helper-style summaries.
+
+**Changes applied**:
+- Updated source + installed route builders:
+  - `src/index/taskRouting.js`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+- For `pull-indexed-context` lanes:
+  - `routeSummary.line` now uses:
+    - `next=pull-indexed-context`
+    - `helper=resolve-context.mjs target=<file> type=<taskType>`
+  - instead of embedding the full command:
+    - `next=node .codex/ukit/index/resolve-context.mjs "<prompt>" --target ...`
+- Persisted compact route summaries now also omit `routeSummary.nextActionCommand` for this helper lane:
+  - the exact full command still exists in the live in-memory route result when needed
+  - routed state no longer pays to store the same helper command again inside the summary lane
+- This keeps behavior intact:
+  - route engines still know the next action type
+  - helper hints stay actionable for Claude/Codex
+  - source-code index remains the thing selecting the target files
+  - the only end-user workflow remains `ukit install`
+- Added regression coverage:
+  - `tests/index/taskRouting.test.js`
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies context-only routed lanes stay compact in source logic, Claude hook state, and installed route-task output
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **71/71 passed**.
+- `yarn test` → **371/371 passed**.
+
+**Outcome**:
+- Less routed token bloat in summary lines shown back to AI
+- Less duplicate helper-command text persisted to disk
+- Same index-first context routing, but leaner and faster
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Remove full helper commands from persisted route state
+
+**Action**: Further reduced routed shared-state payload by removing full prompt-bearing helper commands from persisted route snapshots.
+
+**Changes applied**:
+- Updated routed persistence + guard runtime:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/hooks/verification-guard.sh`
+- Dropped persisted `helpers.contextCommand`:
+  - no live runtime consumer was using it
+  - context-helper lanes already expose a compact `routeSummary.helperHint`
+  - Codex shared config already provides the generic resolver command shape
+- Replaced persisted `helpers.verificationHelperCommand` with compact `helpers.verificationHelperHint` only when needed:
+  - example: `verify-context.mjs target=src/pages/AdminHome.js type=simple`
+  - avoids storing prompt text + full command boilerplate in route state/cache
+- Reduced duplication further by omitting `helpers` entirely when no compact helper hint is needed:
+  - context-only lanes now rely on `routeSummary.helperHint`
+  - confirmation-only verification lanes also rely on `routeSummary.helperHint`
+  - targeted verification lanes keep only the compact verification helper hint for guard messages
+- Kept backward compatibility in verification guard:
+  - still tolerates legacy `nextAction.helperCommand`
+  - still tolerates legacy full `verificationHelperCommand`
+  - now compacts legacy helper commands before surfacing them in block messages
+- Added regression coverage:
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/hooks/autoPermissionHooks.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies route state no longer persists full helper command strings for current snapshots
+
+**Verification**:
+- `yarn test tests/hooks/skillRouterHook.test.js tests/hooks/autoPermissionHooks.test.js tests/integration/installPipeline.test.js` → **79/79 passed**.
+- `yarn test` → **371/371 passed**.
+
+**Outcome**:
+- Smaller `skill-router-state.json` and routed cache entries
+- Less prompt-bearing helper text duplicated on disk
+- Same index-first routing/guard behavior with less token/IO waste
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Keep DuraOne hidden but auto-load it when DuraOne signals appear
+
+**Action**: Reintroduced DuraOne as a hidden conditional skill in the routing layer so it stays out of the default baseline but still activates automatically when the task clearly matches DuraOne.
+
+**Changes applied**:
+- Updated source routing and installed routing catalogs:
+  - `src/index/taskRouting.js`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+- Added strong DuraOne-specific activation signals:
+  - prompt: `DuraOne`, `FE_DuraOne`, `BE_DuraOne`
+  - prompt: `Nuxt 3`, `Sanic`, `Options API` (light supporting signals)
+  - file/command: `FE_DuraOne/`, `BE_DuraOne/`, `SQL/duraone/`, other `duraone` path markers
+- Important product decision:
+  - DuraOne is **not** always-on
+  - if `.claude/skills/duraone/SKILL.md` is present, the router may auto-load it when those strong domain signals appear
+  - teammates still do **not** need to memorize a DuraOne-specific command; the intended workflow remains `ukit install`
+- Also updated Codex guidance:
+  - `templates/.codex/README.md`
+  - documents that DuraOne/FE_DuraOne/BE_DuraOne/`SQL/duraone/` signals should map to the hidden DuraOne skill when installed
+- Added regression coverage:
+  - `tests/index/taskRouting.test.js`
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies source routing, Claude hook routing, and installed `route-task` all activate DuraOne when the hidden skill is present and DuraOne signals appear
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **74/74 passed**.
+- `yarn test` → **374/374 passed**.
+
+**Outcome**:
+- DuraOne is no longer “lost” in practice when the project/task clearly matches it
+- Hidden heavy skill stays dormant until needed, so baseline remains lighter
+- Same product priorities preserved:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine for AI
+
+## 2026-04-15 — Auto-install DuraOne from the normal `ukit install` flow
+
+**Action**: Closed the last DuraOne product gap by making `ukit install` auto-detect DuraOne-shaped repositories and install the hidden DuraOne skill pack automatically, instead of relying on a separate pack command.
+
+**Why this mattered**:
+- The highest-priority product rule is still: the team remembers exactly one command — `ukit install`
+- We had already restored hidden DuraOne routing **if the skill was present**
+- But install-time behavior still required a manual DuraOne pack concept in the manifest, which broke the intended end-user UX
+- That meant DuraOne repos could pass install without actually receiving `.claude/skills/duraone/SKILL.md`
+
+**Changes applied**:
+- Updated stack detection:
+  - `src/stack/detectStack.js`
+- Added strong install-time DuraOne markers:
+  - top-level `FE_DuraOne`
+  - top-level `BE_DuraOne`
+  - top-level `SQL/duraone`
+  - nested `*/FE_DuraOne`
+  - nested `*/BE_DuraOne`
+  - nested `*/SQL/duraone`
+- Added surfaced stack metadata:
+  - `flags.duraone`
+  - `signals.duraone`
+  - `detectedPacks` now includes `duraone` when those markers are present
+- Updated manifest behavior + wording:
+  - `manifests/platform.full.yaml`
+  - removed wording that implied teammates should remember `--pack duraone`
+  - changed DuraOne manifest items to install by default **when** the detected pack is `duraone`
+  - kept non-DuraOne repos light because pack filtering still gates those items out
+- Updated Codex-facing docs:
+  - `templates/.codex/README.md`
+  - now states that DuraOne skills are auto-installed by `ukit install` on DuraOne-shaped projects
+- Added TDD coverage first, then implementation:
+  - `tests/stack/detectStack.test.js`
+  - `tests/integration/installPipeline.test.js`
+  - verifies DuraOne pack detection from both top-level and nested repo markers
+  - verifies one-command install creates `.claude/skills/duraone/SKILL.md`
+  - verifies installed routing can immediately auto-load DuraOne after that same install
+
+**Verification**:
+- RED first:
+  - `yarn test tests/stack/detectStack.test.js tests/integration/installPipeline.test.js -t "duraone|DuraOne"` → **failed as expected** before implementation because `detectedPacks` lacked `duraone`
+- GREEN after implementation:
+  - `yarn test tests/stack/detectStack.test.js tests/integration/installPipeline.test.js -t "duraone|DuraOne"` → **4 passed**
+  - `yarn test` → **377/377 passed**
+  - direct smoke: ran `node ./bin/ukit` inside a temp DuraOne-shaped fixture (`mainapp/FE_DuraOne/...`) and confirmed:
+    - CLI printed `Detected packs: core, frontend, postgres, duraone`
+    - `.claude/skills/duraone/SKILL.md` existed after install
+
+**Outcome**:
+- DuraOne now matches the product contract much better:
+  - teammate runs `ukit install`
+  - source-code index is built
+  - hidden DuraOne skill is present automatically on matching repos
+  - Claude/Codex can auto-route into that skill when prompt/file/tool evidence points there
+- No extra command memory burden added to the team
+- Index-first AI navigation remains unchanged and still central
+
+## 2026-04-15 — Auto-route stack skills after install (frontend-vue / backend-api / postgres)
+
+**Action**: Extended the skill router so Claude/Codex no longer auto-activate only the cross-cutting skills (debug/docs/tests/security/repo-maintenance/DuraOne). They now also auto-pick the installed stack skills for common frontend/API/SQL work after the same `ukit install`.
+
+**Why this mattered**:
+- The product promise is not only “skills are installed”; it is “the AI should recognize and use the right skill automatically”
+- Before this batch, the router ignored major installed stack skills:
+  - `.claude/skills/frontend-vue/SKILL.md`
+  - `.claude/skills/backend-api/SKILL.md`
+  - `.claude/skills/postgres/SKILL.md`
+- That meant the team still benefited from `ukit install`, but AI could miss obvious stack guidance unless someone explicitly knew the skill names
+
+**Changes applied**:
+- Updated source router:
+  - `src/index/taskRouting.js`
+- Updated installed routers:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Added stack-specific routing lanes:
+  - `frontend-vue`
+    - prompt signals: `vue`, `nuxt`, `composable`, `pinia`, `script setup`, `options api`
+    - file signals: `.vue`, `src/composables/`, `nuxt.config.*`, Vue page/layout/plugin locations
+  - `backend-api`
+    - prompt signals: `api`, `endpoint`, `controller`, `service`, `backend`, `express`, `fastify`, `sanic`, etc.
+    - file signals: `src/api/`, `api/`, `routes/`, `controllers/`, `services/`, backend server entrypoints
+  - `postgres`
+    - prompt signals: `sql`, `postgres`, `postgresql`, `migration`, `schema`, `view`, `index`, `trigger`, `explain`, etc.
+    - file signals: `.sql`, `SQL/`, `db/`, `migrations/`, `prisma/schema.prisma`
+- Also tightened one small routing quality issue:
+  - testing prompt matching now recognizes both `test` and `tests`
+  - this helps combined stack + testing prompts route more naturally without the user wording having to be singular
+- Updated Codex docs:
+  - `templates/.codex/README.md`
+  - added explicit common-trigger entries for `frontend-vue`, `backend-api`, and `postgres`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js -t "frontend-vue|backend-api|postgres"` → **failed as expected** before implementation because those skills were not in the route catalogs
+- GREEN after implementation:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js -t "frontend-vue|backend-api|postgres"` → **3 passed**
+- Full regression:
+  - `yarn test` → **380/380 passed**
+
+**Outcome**:
+- After `ukit install`, the AI now picks stack guidance much more naturally:
+  - Vue/Nuxt/composable work → `frontend-vue`
+  - API/endpoint/controller work → `backend-api`
+  - SQL/PostgreSQL/migration/view work → `postgres`
+- This reduces the gap between “skill installed” and “skill actually used”
+- Still aligned with the product priorities:
+  - teammates still remember only `ukit install`
+  - source-code index remains the primary navigation engine
+  - routing remains compact and evidence-driven instead of asking the user to memorize skill names
+
+## 2026-04-15 — Auto-route the remaining high-value default skills (`frontend` + `delivery`)
+
+**Action**: Closed two more install-vs-routing gaps by teaching the router to auto-activate:
+- `frontend` for generic non-Vue UI/component/a11y work
+- `delivery` as a low-score fallback for generic implementation prompts when no narrower stack/test/debug/docs skill dominates
+
+**Why this mattered**:
+- `ukit install` was already placing these skills into the repo:
+  - `.claude/skills/frontend/SKILL.md`
+  - `.claude/skills/delivery/SKILL.md`
+- But without routing lanes, those installed defaults still depended on teammates knowing the skill names manually
+- That conflicts with the top product rule: after `ukit install`, people should talk naturally and let the AI self-orchestrate
+
+**Changes applied**:
+- Updated source router:
+  - `src/index/taskRouting.js`
+- Updated installed routers:
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Added `frontend` routing signals:
+  - prompt: `ui`, `ux`, `component`, `page`, `layout`, `responsive`, `accessibility`, `a11y`
+  - file: `src/components/`, `ui/`, `pages/`, `screens/`, `layouts/`, `.jsx`, `.tsx`, and common style extensions
+  - command: `storybook`, `vite`, `webpack`, `react`, `next`, `svelte`, `angular`
+- Added `delivery` routing signals:
+  - prompt: `implement`, `build`, `create`, `add`, `refactor`, `integrate`, `feature`, etc.
+  - intentionally kept this score low so it behaves as a **fallback lane**, not a skill that steals routing from stronger stack/debug/test/docs/security matches
+- Updated Codex docs:
+  - `templates/.codex/README.md`
+  - documented new common trigger hints for `frontend` and `delivery`
+- Tightened regression test wording:
+  - the “no skill signals” route test now uses a non-technical finance prompt to avoid accidental UI wording overlap
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js -t "frontend and delivery|generic frontend work|implementation work to delivery"` → **failed as expected** before the new catalogs/signals existed
+- GREEN after implementation:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js -t "frontend and delivery|generic frontend work|implementation work to delivery"` → **3 passed**
+- Full regression:
+  - `yarn test` → **383/383 passed**
+
+**Outcome**:
+- After `ukit install`, the default install now covers more real-world natural prompts:
+  - React/JSX/general UI work can pick `frontend`
+  - generic “implement/build/add feature” prompts can still pick `delivery` when no narrower skill is a better fit
+- This further reduces the chance that installed skills sit unused
+- Still aligned with the product priorities:
+  - teammates still remember only `ukit install`
+  - source-code index remains the primary navigation engine
+  - `delivery` remains low-noise to avoid token waste and avoid overshadowing narrower skills
+
+## 2026-04-15 — Add route-catalog drift guards between manifest, source router, and installed router
+
+**Action**: Added a dedicated drift-prevention layer so installed defaults and runtime routing cannot quietly fall out of sync again.
+
+**Why this mattered**:
+- We had already fixed several concrete routing gaps (`duraone`, `frontend-vue`, `backend-api`, `postgres`, `frontend`, `delivery`)
+- But the underlying risk was still present:
+  - source routing had one catalog
+  - installed `route-task` had another copy
+  - the Claude `skill-router` hook had another copy
+  - the manifest kept deciding which skills get installed by default
+- That made it too easy for future edits to:
+  - add a default-installed skill that never auto-routes
+  - update source routing but forget installed routing
+  - update installed routing but forget source routing
+
+**Changes applied**:
+- Created a source route-catalog module:
+  - `src/index/routeCatalog.js`
+- Created an installed route-catalog module:
+  - `templates/.claude/ukit/index/route-catalog.mjs`
+- Updated source routing to consume the shared source catalog:
+  - `src/index/taskRouting.js`
+- Updated installed `route-task` to import the installed shared catalog:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- Updated the Claude `skill-router` hook to load the installed shared catalog dynamically instead of embedding yet another independent copy:
+  - `templates/.claude/hooks/skill-router.sh`
+- Updated the manifest so the installed route-catalog file is actually shipped:
+  - `manifests/platform.full.yaml`
+  - added `ukit-index-route-catalog-script`
+  - wired `route-task` + `hook-skill-router` to depend on it
+- Updated hook tests to stage the installed route-catalog file in temp fixtures:
+  - `tests/hooks/skillRouterHook.test.js`
+
+**New regression guard**:
+- Added:
+  - `tests/index/routeCatalog.test.js`
+- It now verifies two durable product rules:
+  1. the installed template route catalog matches the source route catalog exactly
+  2. every default-installed skill in the manifest is either:
+     - auto-routed, or
+     - explicitly listed as manual-only with a reason
+- Manual-only skills now have an intentional documented allowlist in the test rather than “accidental silence”
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/routeCatalog.test.js` → **failed as expected** before implementation because `src/index/routeCatalog.js` did not exist
+- GREEN targeted:
+  - `yarn test tests/index/routeCatalog.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` → **102/102 passed**
+- Full regression:
+  - `yarn test` → **385/385 passed**
+
+**Outcome**:
+- Future drift is much harder now:
+  - source router and installed router have a stronger shared contract
+  - default-installed skills cannot silently disappear from the routing story
+  - the one-command UX (`ukit install`) is better protected at the test level, not just by memory
+- Still aligned with product priorities:
+  - teammates still only need `ukit install`
+  - source-code index remains the primary navigation engine
+  - auto-routing stays deliberate and low-waste instead of broad/noisy
+
+## 2026-04-15 — Promote `webapp-testing`, `root-cause-tracing`, and `research` into precise auto-routing lanes
+
+**Action**: Reduced the manual-only default-skill list again by auto-routing three high-signal specialized skills when prompts explicitly ask for them:
+- `webapp-testing`
+- `root-cause-tracing`
+- `research`
+
+**Why this mattered**:
+- These skills were already installed by default but still hidden behind skill-name knowledge
+- Unlike broader niche skills, these three have very recognizable natural-language asks:
+  - browser automation / Playwright / screenshot / local webapp
+  - root cause / original trigger / trace backward / deep stack
+  - research / compare / evaluate / latest docs / real-world examples
+- That makes them good candidates for auto-routing **without** turning the router noisy
+
+**Changes applied**:
+- Updated shared source route catalog:
+  - `src/index/routeCatalog.js`
+- Updated installed route catalog:
+  - `templates/.claude/ukit/index/route-catalog.mjs`
+- Added routing lanes:
+  - `webapp-testing`
+    - prompt signals: `playwright`, `browser`, `screenshot`, `localhost`, `local webapp`, `networkidle`, `e2e`, `end-to-end`
+    - command signals: Playwright / `with_server.py` / `page.goto` / common dev-server commands
+    - file signals: `e2e/`, `playwright/`, `playwright.config.*`
+  - `root-cause-tracing`
+    - prompt signals: `root cause`, `original trigger`, `trace back`, `deep stack`, `find polluter`, etc.
+    - command signal: `find-polluter.sh`
+  - `research`
+    - prompt signals: `research`, `compare`, `evaluate`, `trade-offs`, `look up`, `which library`, `latest docs`, `real-world examples`
+    - command signals: `searchGitHub`, `web_search_exa`, `get_code_context_exa`
+- Updated drift-guard allowlist:
+  - `tests/index/routeCatalog.test.js`
+  - removed those three skills from the manual-only list because they are now intentionally auto-routed
+- Updated Codex-facing trigger docs:
+  - `templates/.codex/README.md`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js -t "webapp-testing|root-cause-tracing|research"` → **failed as expected** before the new lanes existed
+- GREEN targeted:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "webapp-testing|root-cause-tracing|research|route catalog drift guard"` → **5 passed**
+- Full regression:
+  - `yarn test` → **388/388 passed**
+
+**Outcome**:
+- After `ukit install`, the AI can now self-orchestrate more specialized workflows from natural language:
+  - Playwright/browser/e2e/screenshot requests → `webapp-testing`
+  - deep backward bug-trace requests → `root-cause-tracing`
+  - library/API comparison and latest-doc research requests → `research`
+- This continues to improve the “installed skill → actually used skill” conversion rate
+- Still aligned with the product priorities:
+  - teammates still remember only `ukit install`
+  - source-code index remains the primary navigation engine
+  - routing remains precise enough to avoid token waste
+
+## 2026-04-15 — Promote `sql-optimization-patterns`, `frontend-design`, and `canvas-design` into precise auto-routing lanes
+
+**Action**: Reduced the manual-only default-skill list again by auto-routing three more high-signal skills when the prompt is explicit enough:
+- `sql-optimization-patterns`
+- `frontend-design`
+- `canvas-design`
+
+**Why this mattered**:
+- These skills were already shipping by default after `ukit install`, but teammates still had to know the skill names mentally to benefit from them
+- That violated the highest-priority UX rule:
+  - teammates should remember only `ukit install`
+  - then open Claude/Codex and ask naturally
+- These three skills have strong enough natural-language signatures to auto-route precisely without turning the router noisy:
+  - SQL performance work: `EXPLAIN ANALYZE`, `slow query`, `query plan`, `Seq Scan`, `index tuning`
+  - premium frontend craft: `pixel-perfect`, `design system`, `strong visual direction`, `landing page hero`
+  - static visual artifact work: `poster`, `artwork`, `static PNG/PDF`, `museum-quality`
+
+**Changes applied**:
+- Updated the shared source route catalog:
+  - `src/index/routeCatalog.js`
+- Updated the installed route catalog mirror:
+  - `templates/.claude/ukit/index/route-catalog.mjs`
+- Added precise routing lanes:
+  - `sql-optimization-patterns`
+    - explicit SQL-performance prompt signals
+    - `EXPLAIN ANALYZE` / `pg_stat_statements` command signals
+    - low-weight `.sql` reinforcement only, so ordinary SQL work still primarily routes to `postgres`
+  - `frontend-design`
+    - premium/high-design frontend prompt signals
+    - landing-page / hero / design-system cues
+    - lightweight UI-file reinforcement so it pairs with `frontend` instead of replacing it broadly
+  - `canvas-design`
+    - explicit poster/artwork/static-asset prompt signals only
+    - no broad file-only trigger, to avoid stealing unrelated PNG/PDF flows
+- Updated Codex-facing docs:
+  - `templates/.codex/README.md`
+  - reinforced the product rule that the team should only remember `ukit install`
+  - reinforced that the source-code index remains the primary navigation engine
+  - documented the new high-signal triggers
+- Updated the route-catalog drift guard:
+  - `tests/index/routeCatalog.test.js`
+  - removed the three skills from the manual-only allowlist because they are now intentionally auto-routed
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "sql optimization|premium frontend design|static canvas design|default-installed skill"` → **failed as expected** before the new lanes existed
+- GREEN targeted:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "sql optimization|premium frontend design|static canvas design|default-installed skill"` → **4 passed**
+
+**Outcome**:
+- After `ukit install`, the AI can now self-activate more of the already-installed skill surface area:
+  - query tuning asks → `sql-optimization-patterns`
+  - premium landing page / design-system asks → `frontend-design`
+  - poster / artwork / static visual artifact asks → `canvas-design`
+- This keeps the UX closer to the intended product shape:
+  - one command for the team: `ukit install`
+  - ask naturally after install
+  - keep source-code indexing as the first file-discovery engine
+  - keep routing precise enough to save time and tokens instead of wasting them
+
+## 2026-04-15 — Promote `executing-plans`, `file-organizer`, `pdf`, and `pptx` into precise explicit-signal routing lanes
+
+**Action**: Cleaned another chunk of the default-installed skill surface area by auto-routing four more skills only when the ask is explicit enough:
+- `executing-plans`
+- `file-organizer`
+- `pdf`
+- `pptx`
+
+**Why this mattered**:
+- These skills were already being installed by default after `ukit install`, but users still had to know the names to get the value
+- That is exactly the kind of product friction we are trying to remove:
+  - team remembers only `ukit install`
+  - then asks naturally
+  - AI should pick the skill when the request is obvious
+- These four are safe to promote because their language is very distinct:
+  - plan execution asks
+  - file/folder cleanup asks
+  - PDF manipulation asks
+  - PowerPoint/presentation asks
+- This keeps the auto-router useful without making it broad or noisy
+
+**Changes applied**:
+- Updated shared source route catalog:
+  - `src/index/routeCatalog.js`
+- Updated installed route catalog mirror:
+  - `templates/.claude/ukit/index/route-catalog.mjs`
+- Added precise signal lanes:
+  - `executing-plans`
+    - `execute this plan`
+    - `implementation plan`
+    - `controlled batches`
+    - `checkpoints`
+    - lightweight `plans/` / plan-file reinforcement
+  - `file-organizer`
+    - `organize this folder`
+    - `dedupe duplicate files`
+    - `clean up old files`
+    - `folder structure`
+  - `pdf`
+    - `fill PDF`
+    - `merge PDF`
+    - `split PDF`
+    - `extract tables from PDF`
+    - `.pdf` file-path reinforcement
+  - `pptx`
+    - `PowerPoint`
+    - `presentation deck`
+    - `speaker notes`
+    - `slide layout`
+    - `.pptx` file-path reinforcement
+- Updated route-catalog drift guard:
+  - `tests/index/routeCatalog.test.js`
+  - removed these four skills from the manual-only allowlist because they are now intentionally auto-routed
+- Updated Codex-facing docs:
+  - `templates/.codex/README.md`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "executing-plans|file-organizer|pdf|pptx|default-installed skill"` → **failed as expected** before the new lanes existed
+- GREEN targeted:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "executing-plans|file-organizer|pdf|pptx|default-installed skill"` → **4 passed**
+
+**Outcome**:
+- More of the “already installed” kit now becomes “actually usable without remembering names”
+- Still aligned with the core priorities:
+  - one command for the team: `ukit install`
+  - ask naturally after install
+  - keep the source-code index as the main engine for code navigation
+  - only auto-route when the signal is specific enough to avoid token waste
+
+## 2026-04-15 — Promote `pdf-processing-pro` and `sharing-skills` into narrow specialist auto-routing lanes
+
+**Action**: Cleaned almost all remaining default-installed manual lanes by auto-routing two more skills, but only on extremely explicit prompts:
+- `pdf-processing-pro`
+- `sharing-skills`
+
+**Why this mattered**:
+- These two were still installed by default yet still required remembering the skill names
+- Both have highly distinctive language, so they are safe to auto-route without contaminating ordinary coding flows:
+  - production OCR / batch PDF / validation pipelines
+  - share this skill upstream / open a PR for this skill
+- This keeps serving the highest-priority UX:
+  - teammates remember only `ukit install`
+  - then ask naturally
+  - the system chooses the specialist lane when the ask is unambiguous
+
+**Changes applied**:
+- Updated shared source route catalog:
+  - `src/index/routeCatalog.js`
+- Updated installed route catalog mirror:
+  - `templates/.claude/ukit/index/route-catalog.mjs`
+- Added precise signal lanes:
+  - `pdf-processing-pro`
+    - `production-ready PDF`
+    - `batch OCR`
+    - `scanned PDFs`
+    - `validation`
+    - `robust error handling`
+    - script/tool reinforcement like `analyze_form.py`, `fill_form.py`, `extract_tables.py`, `validate_pdf.py`, `tesseract`
+    - low-weight `.pdf` reinforcement so it can pair with the base `pdf` skill
+  - `sharing-skills`
+    - `contribute this skill upstream`
+    - `share this skill`
+    - `open a PR for this skill`
+    - `create a branch, push it, and open a PR`
+    - skill-file-path reinforcement on `.claude/skills/*/SKILL.md`
+- Updated route-catalog drift guard:
+  - `tests/index/routeCatalog.test.js`
+  - removed these two from the manual-only allowlist because they are now intentionally auto-routed
+- Updated Codex-facing docs:
+  - `templates/.codex/README.md`
+
+**Verification**:
+- RED first:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "pdf-processing-pro|sharing-skills|default-installed skill"` → **failed as expected** before the new lanes existed
+- GREEN targeted:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "pdf-processing-pro|sharing-skills|default-installed skill"` → **4 passed**
+
+**Outcome**:
+- After this batch, almost every default-installed skill that has a natural explicit prompt now actually self-activates
+- Remaining manual-only lanes are now the intentional ones:
+  - `subagent-driven-development`
+  - `verification-before-completion`
+- That means the next cleanup wins are more likely in speed / IO / token efficiency rather than broadening routing further
+
+## 2026-04-15 — Stop non-code specialist lanes from wasting indexed context and verification work
+
+**Action**: Tightened the routing hot path so clearly non-code specialist lanes no longer pull `resolve-context` / `verify-context` by default.
+
+**Why this mattered**:
+- After expanding auto-routing, more specialist skills were correctly being selected from natural prompts
+- But some of those lanes were still inheriting code-first helper behavior that does not help for:
+  - PDF workflows
+  - PowerPoint workflows
+  - file/folder cleanup
+  - poster/static artifact creation
+  - skill-sharing / upstream PR flows
+  - “execute this plan” entry points
+- That wasted:
+  - source-code index reads
+  - helper-cache probes
+  - route summary space
+  - tokens spent on irrelevant “pull indexed context” suggestions
+- The fix had to preserve the core principle:
+  - **index-first for code tasks**
+  - **no pointless index drag for non-code specialist tasks**
+
+**Changes applied**:
+- Added `contextMode: standalone` metadata to the route catalog entries for:
+  - `executing-plans`
+  - `file-organizer`
+  - `pdf`
+  - `pdf-processing-pro`
+  - `pptx`
+  - `sharing-skills`
+  - `canvas-design`
+- Updated source router:
+  - `src/index/taskRouting.js`
+  - standalone-primary routes now skip `resolveContext(...)` and `deriveVerificationPlan(...)`
+- Updated installed route-task helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - skips helper-cache reads and code-index/verification planning for standalone-primary routes
+  - request keys now include skill context modes so old cached route state cannot be reused incorrectly after routing-policy changes
+- Updated Claude skill-router hook:
+  - `templates/.claude/hooks/skill-router.sh`
+  - standalone-primary routes now skip index/helper generation and go directly to the skill
+- Added one important safeguard:
+  - if a supposedly standalone specialist prompt still targets a **real code file**, indexed context remains enabled
+  - example: a PDF-related bug in `src/pdf/parser.js` should still use the source-code index
+- Updated route-catalog drift normalization:
+  - `tests/index/routeCatalog.test.js`
+  - now includes `contextMode` so source/template metadata cannot drift silently
+- Updated Codex-facing docs:
+  - `templates/.codex/README.md`
+
+**Verification**:
+- RED first:
+  - targeted specialist-routing tests failed before the optimization because those routes still produced indexed helper lanes
+- GREEN targeted:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "read-skill-instructions|standalone specialist|executing-plans|file-organizer|pdf|pptx|pdf-processing-pro|sharing-skills|default-installed skill|indexed context enabled"` → **8 passed**
+
+**Outcome**:
+- Non-code specialist routes are now leaner:
+  - they go straight to `read-skill-instructions`
+  - they stop probing irrelevant code-context helpers
+  - they emit shorter, less wasteful route summaries
+- Code tasks still keep the original behavior:
+  - source-code index remains the primary navigation engine
+  - indexed context stays available when the target is actually code
+- This is exactly the kind of cleanup that improves speed and token efficiency **without** hurting the one-command UX (`ukit install`)
+
+## 2026-04-15 — Remove eager index refresh from installed `route-task` for standalone specialist lanes
+
+**Action**: Tightened the installed `route-task` helper one step further so it no longer refreshes/builds the source-code index **before** deciding whether a standalone specialist route even needs index context.
+
+**Why this mattered**:
+- After the previous batch, standalone specialist lanes already skipped `resolve-context` / `verify-context`
+- But installed `route-task` still did one expensive thing too early:
+  - it refreshed/built the index first
+  - then read verification fingerprints
+  - only after that did it route to `read-skill-instructions`
+- For requests like:
+  - fill this PDF
+  - update this deck
+  - organize this folder
+  - execute this plan
+  - share this skill upstream
+  that eager index work is pure waste
+
+**Changes applied**:
+- Updated installed route-task helper:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- New flow:
+  1. prepare route and detect matched skills
+  2. decide whether indexed context is actually needed
+  3. only then refresh/build index and load verification fingerprints **if required**
+- For standalone specialist routes:
+  - `indexGeneratedAtMs` stays `null`
+  - verification fingerprint stays `null`
+  - no eager `.cache/index/*` creation
+  - no eager helper-cache creation
+- Request keys still remain safe because:
+  - standalone routes no longer depend on index freshness
+  - code routes still include the same freshness/fingerprint data
+
+**Verification**:
+- RED first:
+  - added integration test that routes a standalone PDF task without prebuilding the index
+  - before the fix, `route-task` still created `.cache/index/files.json`
+- GREEN targeted:
+  - `yarn test tests/integration/installPipeline.test.js -t "standalone specialist prompts without forcing index build"` → **1 passed**
+- Broader targeted regression:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/routeCatalog.test.js -t "standalone specialist|read-skill-instructions|indexed context enabled|forcing index build|executing-plans|file-organizer|pdf|pptx|pdf-processing-pro|sharing-skills"` → **8 passed**
+
+**Outcome**:
+- Installed routing is leaner on the exact workflows that should feel instant
+- The source-code index is still preserved for code tasks
+- The one-command product promise stays intact:
+  - teammates remember only `ukit install`
+  - AI routes appropriately
+  - no unnecessary index drag for non-code specialist asks
+
+## 2026-04-15 — Remove eager index-metadata reads from the Claude `skill-router` hook for standalone specialist lanes
+
+**Action**: Applied the same “don’t do expensive work before you know you need it” rule to the Claude `skill-router` hook.
+
+**Why this mattered**:
+- After fixing installed `route-task`, Claude hook routing still had a smaller but real hot-path waste:
+  - it read `.cache/index/files.json`
+  - only then decided a standalone specialist lane did not need indexed context
+- That is small compared to a full rebuild, but it still violates the same principle and adds avoidable file IO on repeated prompt/tool hooks
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/hooks/skill-router.sh`
+- New behavior:
+  1. detect selected skills
+  2. decide whether indexed context is needed
+  3. only read `indexGeneratedAtMs` when the route genuinely depends on code-index context
+- Standalone specialist lanes now skip that metadata read entirely
+
+**Verification**:
+- RED first:
+  - added a hook test that turns `.cache/index/files.json` into a FIFO named pipe
+  - if the hook reads the file, it hangs and times out
+  - before the fix, the test timed out exactly as expected
+- GREEN targeted:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "without reading index metadata first"` → **1 passed**
+- Broader targeted regression:
+  - `yarn test tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js -t "without reading index metadata first|forcing index build|standalone specialist|read-skill-instructions|indexed context enabled|executing-plans|file-organizer|pdf|pptx|pdf-processing-pro|sharing-skills"` → **9 passed**
+
+**Outcome**:
+- Both installed entry points are now aligned:
+  - `route-task` does not eagerly refresh/build the index for standalone lanes
+  - `skill-router` does not eagerly read index metadata for standalone lanes
+- This further reduces wasted IO and keeps specialist non-code flows responsive without weakening index-first behavior for real code tasks
+
+## 2026-04-15 — Remove duplicate route-cache rewrites on cached Claude hook route revival
+
+**Action**: Trimmed an extra machine-cache write from the Claude `skill-router` hook when it revives a non-last route snapshot from `route-cache.json`.
+
+**Why this mattered**:
+- The hook already had a good LRU reuse path for returning to a previous routed task
+- But that reuse path still did two writes to the same cache file:
+  1. `readRecentCacheEntry(..., { touch: true })` moved the reused entry back to the front
+  2. the hook then wrote the same route back into `route-cache.json` again
+- That second write gave no meaningful routing benefit:
+  - the LRU ordering was already updated
+  - the reused route payload was already good enough
+  - only the shared state file actually needed the fresh `ts/source` stamp
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/hooks/skill-router.sh`
+- New behavior on cached non-last route reuse:
+  - still refreshes route-cache recency once
+  - still writes fresh `skill-router-state.json` for the current hook turn
+  - no longer rewrites `route-cache.json` a second time
+
+**Verification**:
+- RED first:
+  - added a hook test that instruments `route-cache.json` writes through `NODE_OPTIONS --require=...`
+  - scenario: route A → route B → route A again
+  - before the fix, the cache write counter hit **4**
+- GREEN targeted:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "touches route-cache only once when reviving a non-last cached route"` → **1 passed**
+- Broader regression:
+  - `yarn test tests/hooks/skillRouterHook.test.js` → **19 passed**
+
+**Outcome**:
+- Claude hook routing now wastes less disk IO on one of the hottest repeat-routing paths
+- This keeps the “team only remembers `ukit install`” UX unchanged
+- And it does **not** weaken the critical source-code-index-first behavior for real code tasks
+
+## 2026-04-15 — Stop rewriting shared routed state on immediate same-request `route-task` reuse
+
+**Action**: Removed an unnecessary `skill-router-state.json` rewrite from the installed `route-task` helper when the exact same routed request is repeated immediately.
+
+**Why this mattered**:
+- The installed `route-task` helper already had a fast reuse lane for:
+  - same prompt/tool/target
+  - same indexed freshness
+  - same verification fingerprint
+- But even on that hottest reuse path, it still rewrote `.claude/ukit/skill-router-state.json`
+- For an immediate repeat route request, that write was pure waste because:
+  - the shared routed state was already current
+  - the printed route summary did not depend on a fresh write
+  - the one-command `ukit install` product flow did not benefit from rewriting identical machine state
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/ukit/index/route-task.mjs`
+- New behavior:
+  - if the existing shared state already matches the exact route request key
+  - `route-task` now prints the already-available routed summary directly
+  - and skips rewriting `skill-router-state.json`
+- Important non-change:
+  - real code tasks still stay **source-code-index-first**
+  - this only removes redundant machine-state IO on identical repeat routing
+
+**Verification**:
+- RED first:
+  - added an integration test that instruments writes to `skill-router-state.json`
+  - before the fix, two identical `route-task` calls produced **2** state writes
+- GREEN targeted:
+  - `yarn test tests/integration/installPipeline.test.js -t "does not rewrite shared routed state on an immediate same-request route-task reuse"` → **1 passed**
+- Broader route-task regression:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses the same routed snapshot on repeated route-task calls without recomputing indexed context|does not rewrite route-cache on an immediate same-request route-task reuse|does not rewrite shared routed state on an immediate same-request route-task reuse"` → **3 passed**
+
+**Outcome**:
+- Repeated route-task calls are slightly cheaper on disk IO
+- The system still routes from the same indexed evidence for code work
+- And the end-user story stays the same:
+  - run `ukit install`
+  - open Claude/Codex
+  - ask naturally
+
+## 2026-04-15 — Keep `verify-context` cache reuse passive when borrowing `resolve-context` results
+
+**Action**: Stopped the installed `verify-context` helper from touching/reordering `resolve-context-cache.json` when it only needs a cached context result as an internal dependency.
+
+**Why this mattered**:
+- `verify-context` already knew how to reuse `resolve-context` output instead of recomputing context
+- But for a non-last cached context entry, that dependency read used `touch: true`
+- So verification planning could silently rewrite `resolve-context-cache.json` even though:
+  - the user did not explicitly run `resolve-context` again
+  - no new context result was produced
+  - the helper only wanted to read existing indexed context
+- That is exactly the kind of hidden machine-only write amplification we want to shave off
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/ukit/index/verify-context.mjs`
+- New behavior:
+  - `verify-context` still reuses the cached `resolve-context` result when available
+  - but it now reads that dependency cache entry **passively**
+  - so non-last cache hits no longer rewrite `resolve-context-cache.json`
+
+**Verification**:
+- RED first:
+  - added an integration test that instruments writes to `resolve-context-cache.json`
+  - scenario:
+    1. cache context A
+    2. cache context B
+    3. run `verify-context` for A
+  - before the fix, write count hit **3**
+- GREEN targeted:
+  - `yarn test tests/integration/installPipeline.test.js -t "does not rewrite resolve-context cache when verify-context reuses a non-last cached context entry|reuses resolve-context helper cache before recomputing context in verify-context helper|keeps multiple recent verify-context helper results so alternating plans reuse cached context"` → **3 passed**
+- Broader verify regression:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses cached verify-context helper results when the request and verification env are unchanged|reuses resolve-context helper cache before recomputing context in verify-context helper|does not rewrite resolve-context cache when verify-context reuses a non-last cached context entry|keeps multiple recent verify-context helper results so alternating plans reuse cached context|invalidates verify-context helper cache when verification environment changes"` → **5 passed**
+
+**Outcome**:
+- Helper-cache reuse is leaner and less noisy on disk
+- Verification planning still stays tied to the same indexed code context
+- And the main product promise stays unchanged:
+  - one install command: `ukit install`
+  - source-code index remains critical for real code tasks
+  - speed improves by cutting hidden non-value writes
+
+## 2026-04-15 — Compact helper-cache request keys so machine cache files stop carrying raw prompt text
+
+**Action**: Replaced raw JSON helper-cache request keys with stable digest keys across the installed helper scripts:
+- `resolve-context`
+- `verify-context`
+- `query-index`
+- `triage`
+
+Also aligned installed `route-task` to use the same compact helper-cache key builders so helper cache reuse/seeding still matches perfectly.
+
+**Why this mattered**:
+- We had already compacted routed shared-state request identifiers
+- But helper caches still stored verbose requestKey JSON that embedded machine-only payloads like:
+  - full intent text
+  - query text
+  - triage signature text
+  - verification fingerprint JSON blobs
+- That created unnecessary machine-state bloat on disk and carried more raw prompt content than needed
+- The helper only needs a stable equality key, not the original raw payload
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - `templates/.claude/ukit/index/query-index.mjs`
+  - `templates/.claude/ukit/index/triage.mjs`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- New behavior:
+  - helper caches now store compact request keys like `resolve-v1:<digest>`
+  - raw helper intents/queries/signatures no longer live inside `requestKey`
+  - route-task still seeds and reuses those helper caches correctly because it now builds the same digest keys
+
+**Verification**:
+- RED first:
+  - strengthened helper-cache integration tests to assert `requestKey` no longer contains raw intent/query/signature fields
+  - before the fix, all four helper-cache assertions failed because the cache files still contained raw JSON keys
+- GREEN targeted:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses cached resolve-context helper results when the indexed snapshot and request are unchanged|reuses cached query-index helper results when the request and index are unchanged|reuses cached triage helper results when the request and index are unchanged|reuses cached verify-context helper results when the request and verification env are unchanged|seeds resolve-context and verify-context helper caches from a fresh route-task computation|reuses helper context caches before recomputing context in route-task"` → **6 passed**
+- Broader helper/route regression:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses cached resolve-context helper results when the indexed snapshot and request are unchanged|keeps multiple recent resolve-context helper results so alternating lookups do not thrash the cache|reuses cached query-index helper results when the request and index are unchanged|reuses cached triage helper results when the request and index are unchanged|reuses cached verify-context helper results when the request and verification env are unchanged|reuses resolve-context helper cache before recomputing context in verify-context helper|does not rewrite resolve-context cache when verify-context reuses a non-last cached context entry|keeps multiple recent verify-context helper results so alternating plans reuse cached context|invalidates verify-context helper cache when verification environment changes|seeds resolve-context and verify-context helper caches from a fresh route-task computation|reuses helper context caches before recomputing context in route-task"` → **11 passed**
+
+**Outcome**:
+- Installed helper caches are smaller and cleaner
+- Less raw prompt text is persisted in machine-only helper state
+- The critical product behavior is unchanged:
+  - teammates still just run `ukit install`
+  - code tasks still rely on the source-code index first
+  - helper/route cache reuse still keys off the same indexed freshness and verification state
+
+## 2026-04-15 — Remove redundant `projectFingerprint` payloads from persisted verify-context cache entries
+
+**Action**: Dropped the extra persisted `projectFingerprint` field from installed `verify-context` cache entries and from the matching route-task verify-cache seeding path.
+
+**Why this mattered**:
+- After compacting helper-cache `requestKey`s, verify-context invalidation was already fully encoded in the digest key
+- But the cache entry body still stored the raw `projectFingerprint` JSON string as a separate field
+- That meant each verify-context cache entry still carried a large machine-only payload even though:
+  - cache lookup no longer needed it directly
+  - route-task seeding no longer needed it directly
+  - invalidation still worked via the requestKey digest derived from the same fingerprint
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- New behavior:
+  - verify-context cache entries still include:
+    - compact requestKey
+    - indexGeneratedAtMs
+    - updatedAt
+    - result
+  - but they no longer persist a redundant raw `projectFingerprint` field
+
+**Verification**:
+- RED first:
+  - strengthened the verify-context cache integration assertion to require that the raw cache JSON no longer contains `"projectFingerprint"`
+  - before the fix, that assertion failed because every verify-context entry still embedded the raw fingerprint blob
+- GREEN targeted:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses cached verify-context helper results when the request and verification env are unchanged|seeds resolve-context and verify-context helper caches from a fresh route-task computation|reuses helper context caches before recomputing context in route-task|invalidates verify-context helper cache when verification environment changes"` → **4 passed**
+- Broader verify/route regression:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses cached verify-context helper results when the request and verification env are unchanged|reuses resolve-context helper cache before recomputing context in verify-context helper|does not rewrite resolve-context cache when verify-context reuses a non-last cached context entry|keeps multiple recent verify-context helper results so alternating plans reuse cached context|invalidates verify-context helper cache when verification environment changes|seeds resolve-context and verify-context helper caches from a fresh route-task computation|reuses helper context caches before recomputing context in route-task"` → **7 passed**
+
+**Outcome**:
+- verify-context cache files are leaner again
+- invalidation correctness is preserved because the fingerprint still participates in the compact request key
+- and the product story stays the same:
+  - teammates still only remember `ukit install`
+  - source-code indexing remains the backbone for code-task routing and verification
+
+## 2026-04-15 — Remove redundant `indexGeneratedAtMs` payloads from persisted helper-cache entries
+
+**Action**: Dropped the extra persisted `indexGeneratedAtMs` field from installed helper-cache entries across:
+- `resolve-context`
+- `verify-context`
+- `query-index`
+- `triage`
+
+Also removed the same redundant field from route-task helper-cache seeding.
+
+**Why this mattered**:
+- After compacting helper-cache request keys, indexed freshness was already encoded in the digest key
+- But helper-cache entry bodies still stored another copy of the same freshness timestamp as `indexGeneratedAtMs`
+- That made every helper-cache entry slightly larger without adding new lookup power, because current consumers only need:
+  - `requestKey`
+  - `updatedAt`
+  - `result`
+
+**Changes applied**:
+- Updated:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - `templates/.claude/ukit/index/query-index.mjs`
+  - `templates/.claude/ukit/index/triage.mjs`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- New behavior:
+  - helper caches still invalidate correctly because indexed freshness remains part of the digest request key
+  - entry bodies no longer persist a second copy of that timestamp
+
+**Verification**:
+- RED first:
+  - tightened helper-cache integration assertions to require that raw helper cache JSON no longer contains `"indexGeneratedAtMs"`
+  - before the fix, all four helper-cache assertions failed because each entry still carried the timestamp field
+- GREEN targeted:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses cached resolve-context helper results when the indexed snapshot and request are unchanged|reuses cached query-index helper results when the request and index are unchanged|reuses cached triage helper results when the request and index are unchanged|reuses cached verify-context helper results when the request and verification env are unchanged|seeds resolve-context and verify-context helper caches from a fresh route-task computation|reuses helper context caches before recomputing context in route-task"` → **6 passed**
+- Broader helper/route regression:
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses cached resolve-context helper results when the indexed snapshot and request are unchanged|keeps multiple recent resolve-context helper results so alternating lookups do not thrash the cache|reuses cached query-index helper results when the request and index are unchanged|reuses cached triage helper results when the request and index are unchanged|reuses cached verify-context helper results when the request and verification env are unchanged|reuses resolve-context helper cache before recomputing context in verify-context helper|does not rewrite resolve-context cache when verify-context reuses a non-last cached context entry|keeps multiple recent verify-context helper results so alternating plans reuse cached context|invalidates verify-context helper cache when verification environment changes|seeds resolve-context and verify-context helper caches from a fresh route-task computation|reuses helper context caches before recomputing context in route-task"` → **11 passed**
+
+**Outcome**:
+- Helper caches are slightly leaner again
+- Indexed freshness/invalidation behavior stays intact
+- And the core product promise is unchanged:
+  - one command for the team: `ukit install`
+  - source-code index still drives code-task routing and fast file discovery
+
+## 2026-04-15 — Keep shared routed state compact even when reviving from route-cache
+
+**Action**: Removed `indexGeneratedAtMs` from the shared-state objects reconstructed during non-last route-cache revival in:
+- `templates/.claude/hooks/skill-router.sh`
+- `templates/.claude/ukit/index/route-task.mjs`
+
+**Why this mattered**:
+- Earlier cleanup intentionally removed `indexGeneratedAtMs` from persisted shared routed state
+- But the route-cache revival branches were still rebuilding shared state like:
+  - copy cached route
+  - stamp new `source/ts/requestKey`
+  - re-add `indexGeneratedAtMs`
+- That meant one of the hottest reuse lanes could silently reintroduce a field the compact shared-state format no longer wanted
+- This is exactly the kind of machine-state drift that slowly bloats artifacts again over time
+
+**Changes applied**:
+- Updated the cached-route revival branches so they no longer add `indexGeneratedAtMs` back into shared state
+- Important non-change:
+  - route reuse behavior is unchanged
+  - route-cache LRU behavior is unchanged
+  - code-task routing still remains source-code-index-first
+
+**Verification**:
+- RED first:
+  - tightened the existing non-last route-cache reuse tests for both:
+    - Claude `skill-router`
+    - installed `route-task`
+  - to require that revived `skill-router-state.json` still does **not** contain `indexGeneratedAtMs`
+  - before the fix, the hook test failed because revive logic reintroduced the field as `null`
+- GREEN targeted:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "reuses a recent non-last routed snapshot from cache when the same task returns later"` → **1 passed**
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses a recent non-last routed snapshot on route-task helper calls to avoid recomputing context"` → **1 passed**
+- Broader hot-path regression:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "reuses a recent non-last routed snapshot from cache when the same task returns later|touches route-cache only once when reviving a non-last cached route|stores a resolve-context recommendation when index helpers are available"` → **3 passed**
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses a recent non-last routed snapshot on route-task helper calls to avoid recomputing context|does not rewrite route-cache on an immediate same-request route-task reuse|does not rewrite shared routed state on an immediate same-request route-task reuse|runs the installed route-task helper to suggest a concrete Codex next step from indexed context"` → **4 passed**
+
+**Outcome**:
+- Shared routed state stays compact consistently, not just on the fresh-compute path
+- That keeps machine-state hygiene aligned with the “don’t waste anything” priority
+- And the user-facing product remains the same:
+  - teammates remember only `ukit install`
+  - source-code index still powers fast code-task discovery and routing
+
+## 2026-04-15 — Keep `route-cache` entries lean by dropping volatile per-turn fields
+
+**Action**: Stopped persisting `source` and `ts` inside `route-cache` entries for both:
+- `templates/.claude/hooks/skill-router.sh`
+- `templates/.claude/ukit/index/route-task.mjs`
+
+**Why this mattered**:
+- `route-cache` exists to revive reusable routed payloads and maintain recent-LRU behavior
+- But fresh writes were storing the full shared-state object, including:
+  - `source`
+  - `ts`
+- Those fields are volatile per-turn metadata, not stable cache identity
+- Revival paths already overwrite them on restore anyway, so persisting them in `route-cache` was just duplicate machine-state noise
+
+**Changes applied**:
+- Added a compact route-cache write shape that strips `source` and `ts` before persisting to `route-cache.json`
+- Shared state written to `skill-router-state.json` is unchanged
+- Revival behavior is unchanged because the restore path still stamps fresh `source`/`ts` when it materializes current shared state
+
+**Verification**:
+- RED first:
+  - tightened the existing non-last route-cache reuse tests for both hook and installed route-task
+  - required persisted `route-cache.entries[0]` to no longer contain `source` or `ts`
+  - before the fix, the hook test failed because persisted route-cache entries still contained `source: "skill-router"`
+- GREEN targeted:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "reuses a recent non-last routed snapshot from cache when the same task returns later|touches route-cache only once when reviving a non-last cached route"` → **2 passed**
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses a recent non-last routed snapshot on route-task helper calls to avoid recomputing context|does not rewrite route-cache on an immediate same-request route-task reuse"` → **2 passed**
+- Broader route regression:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "reuses a recent non-last routed snapshot from cache when the same task returns later|touches route-cache only once when reviving a non-last cached route|stores a resolve-context recommendation when index helpers are available"` → **3 passed**
+  - `yarn test tests/integration/installPipeline.test.js -t "reuses a recent non-last routed snapshot on route-task helper calls to avoid recomputing context|does not rewrite route-cache on an immediate same-request route-task reuse|does not rewrite shared routed state on an immediate same-request route-task reuse|runs the installed route-task helper to suggest a concrete Codex next step from indexed context|seeds resolve-context and verify-context helper caches from a fresh route-task computation"` → **5 passed**
+
+**Outcome**:
+- `route-cache.json` is now a cleaner reusable-route cache instead of a second copy of full per-turn shared state
+- Machine-state drift risk is lower
+- And the end-user experience remains unchanged:
+  - teammates still only remember `ukit install`
+  - source-code indexing remains central for real code tasks
+
+## 2026-04-15 — Trim live route summaries to only the fields runtime actually uses
+
+**Action**: Removed duplicate live-only metadata from route summaries across:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/src/index/taskRouting.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/ukit/index/route-task.mjs`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/skill-router.sh`
+
+**Why this mattered**:
+- We had already compacted persisted shared state, but the live route objects were still carrying extra fields that no runtime consumer used:
+  - `taskType`
+  - `skillIds` / `skillPaths`
+  - `primaryTargets` / `relatedTests` / `styleFiles`
+  - `verificationMode`
+  - nested `nextAction`
+- That metadata was redundant because the same information already existed in:
+  - `activeSkills`
+  - `routingContext.taskType`
+  - top-level `nextAction`
+  - `routeSummary.line`
+  - compact verification fields (`primaryCommands`, `fallbackCommands`, `preferredOrder`, `helperHint`)
+- Keeping both copies around increased machine-state churn without improving the only user-facing contract:
+  - teammates still only need `ukit install`
+  - source-code index still decides the real code path first
+
+**Changes applied**:
+- Compute `nextAction` once at the route level, then pass it into `buildRouteSummary(...)`
+- Stop returning nested `routeSummary.nextAction`
+- Stop returning unused preview/identity fields from live `routeSummary`
+- Added regression assertions proving source `deriveTaskRoute(...)` no longer exposes those dead fields
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **110 passed**
+
+**Outcome**:
+- Smaller live route objects for source routing, installed route-task, and Claude hook paths
+- Less object copying/serialization noise in the hot path
+- No behavior change to the product contract:
+  - only `ukit install` remains the teammate-facing entrypoint
+  - source-code indexing remains priority #1 for code tasks
+
+## 2026-04-15 — Make reinject/context delegation guidance structured-first, not line-first
+
+**Action**: Tightened the post-compaction bridge so `reinject-context` reconstructs routed guidance from compact structured fields first, and only falls back to `routeSummary.line` for display/legacy compatibility.
+
+**Files changed**:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/reinject-context.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.codex/settings.json`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/reinjectContextHook.test.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/integration/installPipeline.test.js`
+
+**Why this mattered**:
+- The previous reinject path still depended on `routeSummary.line` text for some semantics:
+  - inferring `delegate=<lane>`
+  - deciding whether delegation should happen only **after indexed context**
+- That meant formatting changes in the human-readable summary string could subtly affect compaction guidance.
+- It also kept the Codex bridge config conceptually anchored to `routeSummary.line`, even though the real runtime contract had already moved to structured fields.
+
+**Changes applied**:
+- Added structured helpers in `reinject-context.sh` to derive:
+  - `policy=...`
+  - `next=...`
+  - `helper=...`
+  - index-first delegation order
+  - from compact route fields first:
+    - `routeSummary.policyMode`
+    - `routeSummary.nextActionType`
+    - `routeSummary.nextActionCommand`
+    - `routeSummary.helperHint`
+    - `routeSummary.delegateHint`
+- Kept `routeSummary.line` only as:
+  - a human-readable routed-lane display source
+  - a compatibility fallback for older shared-state payloads
+- Clarified Codex settings:
+  - replaced `summaryField = routeSummary.line`
+  - with `displaySummaryField = routeSummary.line`
+  - plus explicit `structuredLaneFields` for runtime-oriented consumers
+- Added regression coverage proving reinject can rebuild routed guidance even when `routeSummary.line` is absent
+
+**Verification**:
+- RED first:
+  - added a reinject regression that removed `routeSummary.line` and required the hook to still emit:
+    - `policy=confirm-then-broad`
+    - `next=pull-indexed-context`
+    - `helper=resolve-context.mjs ...`
+    - `Recent delegation hint: after indexed context ...`
+  - before the fix, the hook only reconstructed `task=non-trivial`, so the test failed
+  - added an install regression that required Codex settings to expose:
+    - `displaySummaryField`
+    - `structuredLaneFields`
+  - before the fix, that test failed because only the old `summaryField` shape existed
+- GREEN targeted:
+  - `yarn test tests/hooks/reinjectContextHook.test.js` → **7 passed**
+  - `yarn test tests/integration/installPipeline.test.js -t "task-routing helper so Codex"` → **1 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **111 passed**
+
+**Outcome**:
+- Post-compaction routing guidance is less fragile because semantics come from structured fields, not summary-string parsing
+- `routeSummary.line` remains available for compact human display, but no longer carries as much semantic burden
+- This keeps UKit aligned with the product contract:
+  - teammates still only remember `ukit install`
+  - source-code indexing still stays first for real code work
+
+## 2026-04-15 — Slim test dependence on `routeSummary.line` so format churn stops blocking routing cleanup
+
+**Action**: Reduced assertion pressure on `routeSummary.line` across source-routing, Claude hook-state, and installed shared-state tests, while keeping a smaller set of display-contract checks where the compact summary string is actually user-facing.
+
+**Files changed**:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/index/taskRouting.test.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/skillRouterHook.test.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/integration/installPipeline.test.js`
+
+**Why this mattered**:
+- Runtime logic had already moved to structured fields:
+  - `policyMode`
+  - `delegateHint`
+  - `nextActionType`
+  - `nextActionCommand`
+  - `helperHint`
+- But many regressions still proved behavior indirectly through `routeSummary.line` substring matching.
+- That made display-format changes look riskier than they really were, which slows future token/runtime cleanup around routed summaries.
+
+**Changes applied**:
+- Replaced logic-oriented `line` assertions with structured-field assertions in:
+  - source `deriveTaskRoute(...)` tests
+  - persisted Claude hook shared-state tests
+  - installed `route-task` shared-state tests
+- Kept `line` assertions only where they still represent a real contract:
+  - compact display output
+  - human-readable summary lines
+  - “do not embed the full helper command” style guarantees
+
+**Verification**:
+- Targeted:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **100 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **111 passed**
+
+**Outcome**:
+- Future routing cleanup is less likely to get stuck on harmless summary formatting churn
+- Display summaries remain covered, but behavior regressions now map more directly to the structured routing contract
+- This still preserves the product priorities:
+  - the team remembers only `ukit install`
+  - the source-code index remains the primary engine for code-task routing
+
+## 2026-04-15 — Remove duplicate target/test hints from helper-first reinject lanes
+
+**Action**: Tightened `reinject-context` again so helper-first post-compaction reminders do not repeat `targets=` / `tests=` when the helper hint already contains the target and the next action is explicitly a helper-oriented lane.
+
+**Files changed**:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/reinject-context.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/reinjectContextHook.test.js`
+
+**Why this mattered**:
+- After the structured-first reinject cleanup, helper-first reminders could still be a bit wasteful.
+- Example pattern:
+  - `targets=src/core/checkoutWorker.js`
+  - `helper=resolve-context.mjs target=src/core/checkoutWorker.js type=non-trivial`
+- That duplicates the same target in the compacted prompt budget.
+- For helper-first lanes such as:
+  - `next=pull-indexed-context`
+  - `next=ask-user-confirmation`
+- the helper hint already carries the target, so repeating separate `targets=` / `tests=` segments adds token cost without improving the next step.
+
+**Changes applied**:
+- In `reinject-context.sh`, helper-first lanes now suppress:
+  - `targets=...`
+  - `tests=...`
+  - `styles=...`
+- but only when:
+  - the helper hint already includes `target=...`
+  - and the next routed action is a helper-oriented step (`pull-indexed-context` or `ask-user-confirmation`)
+- Non-helper or verification-first lanes still keep the richer routed summary where it remains useful.
+
+**Verification**:
+- Targeted:
+  - `yarn test tests/hooks/reinjectContextHook.test.js` → **7 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **111 passed**
+
+**Outcome**:
+- Post-compaction helper-first reminders are shorter and less repetitive
+- The AI still gets the exact next step:
+  - index first when needed
+  - helper target preserved
+  - delegation hint preserved
+- This continues to match the product priorities:
+  - teammates still only remember `ukit install`
+  - source-code indexing remains the core navigation engine for code tasks
+
+## 2026-04-15 — Suppress redundant skill reminders when routed lane already exists
+
+**Action**: Compacted `reinject-context` one step further so `Recent skill signals` only appears when it adds information beyond the routed lane.
+
+**Files changed**:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/reinject-context.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/reinjectContextHook.test.js`
+
+**Why this mattered**:
+- After previous compaction passes, reinject output could still look like:
+  - `Recent skill signals: .claude/skills/debugging-toolkit/SKILL.md`
+  - `Recent routed lane: task=simple | ...`
+- If there is already a concrete routed lane, repeating a single active skill path often adds little value while still consuming prompt budget.
+- The only time skill reminders still materially help is when multiple active skills were involved and the routed lane alone does not reveal that multi-skill context.
+
+**Changes applied**:
+- When a routed lane exists:
+  - suppress `Recent skill signals` entirely if there is only **one** active skill
+  - if there are **multiple** active skills, keep the hint but compact it to:
+    - the first skill path
+    - plus `+N more`
+- When no routed lane exists, keep the previous skill-signal behavior so compaction still preserves some routing evidence.
+
+**Verification**:
+- Targeted:
+  - `yarn test tests/hooks/reinjectContextHook.test.js` → **8 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **112 passed**
+
+**Outcome**:
+- Post-compaction context gets slightly shorter again in the common “one clear routed lane” case
+- Multi-skill context is still preserved when it may matter
+- Product priorities remain unchanged:
+  - teammates still remember only `ukit install`
+  - source-code index still drives real code-task routing first
+
+## 2026-04-15 — Split route display into compact `summary:` plus dedicated `next:` / `delegate:` / `helper:` lines
+
+**Action**: Compacted the human/debug output of source CLI routing and installed `route-task` so `summary:` stops repeating everything. The display now keeps context/policy in `summary:` and prints `next:`, `delegate:`, and `helper:` as separate focused lines.
+
+**Files changed**:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/src/cli/commands/indexTools.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/ukit/index/route-task.mjs`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/cli/indexTools.test.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/integration/installPipeline.test.js`
+
+**Why this mattered**:
+- Route display had become repetitive:
+  - `summary:` often already contained `next=...`
+  - then separate `delegate:` / `helper:` lines could repeat related information again
+- That made output noisier to scan and encouraged tests/consumers to look inside one long summary string instead of the dedicated structured hints we already introduced.
+- Since the product goal is speed + no token waste, even debug-facing output should avoid repeating the same route facts unnecessarily.
+
+**Changes applied**:
+- Added compact display formatting for CLI and installed `route-task`:
+  - `summary:` now strips `next=...`, `delegate=...`, and `helper=...` segments from the printed summary line
+  - `next:` prints from `nextActionCommand || nextActionType`
+  - `delegate:` remains dedicated
+  - `helper:` remains dedicated when relevant
+- This changes only the printed display contract:
+  - persisted `routeSummary.line` is unchanged
+  - routing logic is unchanged
+  - index-first behavior is unchanged
+
+**Verification**:
+- Targeted:
+  - `yarn test tests/cli/indexTools.test.js tests/integration/installPipeline.test.js -t "task route|context-only route summaries compact"` → **2 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **112 passed**
+
+**Outcome**:
+- Route output is easier to read:
+  - context/policy in one line
+  - next action explicit
+  - helper/delegation hints explicit
+- Output is less redundant, which fits the “fast and not wasteful” priority
+- User-facing product contract is still unchanged:
+  - teammates only remember `ukit install`
+  - source-code index still leads real code-task routing
+
+## 2026-04-15 — Give `skill-router` hook logs the same compact split as CLI / route-task
+
+**Action**: Aligned the Claude `skill-router` hook log format with the new compact route display style:
+- `Route:` keeps only the compact context/policy lane
+- `Next:` prints separately
+- `Delegate:` prints separately
+- `Helper:` prints separately when relevant
+
+**Files changed**:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/skill-router.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/skillRouterHook.test.js`
+
+**Why this mattered**:
+- After compacting CLI and installed `route-task`, the Claude hook logs were still lagging behind:
+  - `Route: ...` could still be the long all-in-one line
+- That meant the same routed state was displayed differently across adapters, which adds noise and makes future cleanup harder.
+- Since the routing contract is increasingly structured-first, the logs should reflect that too instead of encouraging consumers to keep parsing one long text lane.
+
+**Changes applied**:
+- Added display helpers in `skill-router.sh` mirroring the CLI / `route-task` formatting:
+  - strip `next=...`, `delegate=...`, and `helper=...` from the printed `Route:` line
+  - emit `Next:` from `nextActionCommand || nextActionType`
+  - keep `Delegate:` and `Helper:` as focused lines
+- Updated hook regressions to assert the new log shape for:
+  - executing-plans delegation
+  - PDF specialist routes
+  - standalone specialist routes
+
+**Verification**:
+- Targeted:
+  - `yarn test tests/hooks/skillRouterHook.test.js -t "executing-plans|pdf-processing-pro|standalone specialist|pdf and pptx"` → **3 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **112 passed**
+
+**Outcome**:
+- Claude hook logs now match the same low-noise route display philosophy as the other adapters
+- The routing layer is easier to inspect without repeating helper/next data inside one bloated summary string
+- Product priorities remain intact:
+  - only `ukit install` for the team
+  - source-code indexing remains the primary engine for code-task routing
+
+## 2026-04-15 — Remove dead `routeSummary.taskType` fingerprint fallback
+
+**Action**: Cleaned up one dead compatibility branch from the shipped route fingerprint builders:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/skill-router.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/ukit/index/route-task.mjs`
+
+**Why this mattered**:
+- Earlier cleanup rounds intentionally removed `taskType` from compact live/persisted `routeSummary`.
+- But the shipped fingerprint builders still had a fallback like:
+  - `routingContext.taskType || routeSummary.taskType || null`
+- That branch was now dead:
+  - current route summaries no longer carry `taskType`
+  - so the fallback added compatibility complexity without providing real behavior
+- Leaving dead branches around makes later audits harder and can mislead future maintainers into thinking `routeSummary.taskType` is still part of the supported shape.
+
+**Changes applied**:
+- Fingerprint payload builders now read task type only from:
+  - `routingContext.taskType`
+- No runtime behavior changed because that was already the active source of truth
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **112 passed**
+
+**Outcome**:
+- One less dead compatibility branch in the shipped routing surface
+- Fingerprint logic now matches the actual compact route contract more honestly
+- Still fully aligned with product priorities:
+  - teammates only remember `ukit install`
+  - source-code index remains the main engine for real code-task routing
+
+## 2026-04-15 — Remove dead `routeSummary.skillPaths` fallback from reinject compaction
+
+**Action**: Cleaned another dead compatibility branch from `reinject-context`:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/reinject-context.sh`
+
+**Why this mattered**:
+- Current shared route state no longer persists `routeSummary.skillPaths`.
+- Skill reminders now come from:
+  - `activeSkills`
+- But `reinject-context` still carried a legacy read path that tried `routeSummary.skillPaths` first.
+- That branch no longer matched the current shared-state contract and only added schema ambiguity.
+
+**Changes applied**:
+- Removed the `routeSummary.skillPaths` fallback branch
+- `reinject-context` now derives skill reminders only from `activeSkills`
+- Updated regression coverage to use the current shared-state shape instead of the legacy field
+
+**Verification**:
+- Targeted:
+  - `yarn test tests/hooks/reinjectContextHook.test.js` → **8 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **112 passed**
+
+**Outcome**:
+- Compaction reminders now align more closely with the actual shared-state schema
+- One less legacy field to keep in mind when evolving route memory
+- Product priorities remain unchanged:
+  - only `ukit install` for teammates
+  - source-code indexing still drives code-task routing first
+
+## 2026-04-15 — Respect explicit structured next-action nulls in reinject route memory
+
+**Action**: Tightened structured-route precedence inside:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/reinject-context.sh`
+
+and cleaned the matching dead fallback reads from shipped fingerprint builders:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/skill-router.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/ukit/index/route-task.mjs`
+
+**Why this mattered**:
+- `reinject-context` had already moved to structured-first routing guidance, but some helpers still used truthy checks like:
+  - `routeSummary.nextActionCommand || state.nextAction.command`
+  - `routeSummary.nextActionType || state.nextAction.type`
+- That meant an **explicit structured `null`** could still be overridden by stale legacy `nextAction` data from older shared-state snapshots.
+- In practice, a lane that should stay index-first:
+  - `nextActionType: "pull-indexed-context"`
+  - `nextActionCommand: null`
+  could be incorrectly rendered as:
+  - `next=yarn test ...`
+- That breaks the product priority that source-code indexing must stay first for real code tasks.
+
+**Changes applied**:
+- Added explicit field-presence checks for compact `routeSummary` fields in `reinject-context`
+- Structured `nextActionCommand: null` is now treated as authoritative instead of falling through to legacy `state.nextAction.command`
+- Structured `nextActionType` is now preferred consistently when reconstructing:
+  - `next=...`
+  - helper-first lane ordering
+  - index-first delegation hints
+- Removed now-dead `route.nextAction` fallback reads from shipped route fingerprint builders, since current route summaries always persist:
+  - `nextActionType`
+  - `nextActionCommand`
+
+**Regression coverage added**:
+- New reinject regression proving that structured `nextActionCommand: null` wins over a stale legacy `nextAction.command`
+
+**Verification**:
+- Red:
+  - `yarn test tests/hooks/reinjectContextHook.test.js` → **failed as expected** on the new stale-legacy override regression
+- Green:
+  - `yarn test tests/hooks/reinjectContextHook.test.js` → **9 passed**
+- Broader affected bundle:
+  - `yarn test tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **113 passed**
+
+**Outcome**:
+- Post-compaction guidance is now more honest about the current routed lane
+- Older/stale `nextAction` payloads can no longer silently hide index-first helper steps
+- Route fingerprints are slightly simpler and better aligned with the real compact shared-state contract
+- Product priorities remain intact:
+  - teammates still only need `ukit install`
+  - source-code indexing stays the main engine for finding the right files fast
+
+## 2026-04-15 — Stop verification-guard from echoing stale legacy helper targets
+
+**Action**: Cleaned one more structured-vs-legacy precedence bug in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/verification-guard.sh`
+
+and added a regression in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/autoPermissionHooks.test.js`
+
+**Why this mattered**:
+- `verification-guard` already prefers compact route memory when it exists, but its helper text fallback still did this:
+  - `routeSummary.helperHint`
+  - `helpers.verificationHelperHint`
+  - `nextAction.helperCommand`
+  - `verificationRecommendation.helperCommand`
+- That meant a stale legacy `nextAction.helperCommand` could still override the *current* verification helper derived from the latest recommendation.
+- In mixed old/new shared-state snapshots, the guard could block broad verification with the **wrong helper target** in the message, which is noisy and can push the model toward the wrong file.
+- That is especially bad for UKit because the verification helper is supposed to reflect the latest **index-derived** source context, not an old carried-over action blob.
+
+**Changes applied**:
+- Added a red/green regression proving that a stale legacy helper path (`src/legacy/...`) should not appear when a current recommendation helper exists
+- Removed the legacy `nextActionHelper(...)` fallback from `verification-guard`
+- Removed the dead `helpers.verificationHelperCommand` fallback branch as well
+- `verification-guard` now resolves helper text in this order:
+  - `routeSummary.helperHint`
+  - `helpers.verificationHelperHint`
+  - compacted `verificationRecommendation.helperCommand`
+
+**Verification**:
+- Red:
+  - `yarn test tests/hooks/autoPermissionHooks.test.js -t "prefers the current recommendation helper over stale legacy nextAction helper text"` → **failed as expected**
+- Green:
+  - `yarn test tests/hooks/autoPermissionHooks.test.js -t "prefers the current recommendation helper over stale legacy nextAction helper text"` → **passed**
+- Broader affected bundle:
+  - `yarn test tests/hooks/autoPermissionHooks.test.js tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **127 passed**
+
+**Outcome**:
+- Guard error messages now stay aligned with the latest routed verification helper
+- Less legacy leakage from old `nextAction` payloads
+- Slightly less fallback code in a hot runtime hook
+- Product priorities stay intact:
+  - teammates still only need `ukit install`
+  - source-code indexing still drives the correct file/test lane first
+
+## 2026-04-15 — Stop reinject-context from reviving stale structured fields out of `routeSummary.line`
+
+**Action**: Tightened structured-field precedence in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/reinject-context.sh`
+
+and added a regression in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/reinjectContextHook.test.js`
+
+**Why this mattered**:
+- `reinject-context` had already become structured-first, but some display assembly still did:
+  - `policyMode ? ... : extractSegment(routeSummary.line, 'policy')`
+  - `deriveNextActionSegment(...) || extractSegment(routeSummary.line, 'next')`
+  - `helperHint ? ... : extractSegment(routeSummary.line, 'helper')`
+  - and delegation fallback from `routeSummary.line` even when `delegateHint` was explicitly present as `null`
+- That meant a mixed old/new route snapshot could still resurrect stale compact-summary text even after the current structured fields had explicitly cleared it.
+- In practice the post-compaction reminder could show old values like:
+  - `policy=auto-run-targeted`
+  - `next=yarn test ...`
+  - `helper=verify-context.mjs ...`
+  - `Recent delegation hint: ...`
+  even though the current compact route memory had intentionally cleared those fields.
+- That is wasteful for tokens and can subtly pull Claude/Codex away from the latest index-first lane.
+
+**Changes applied**:
+- `derivePolicyMode(...)` now treats `routeSummary.policyMode` as authoritative when the field exists, even if its value is `null`
+- `buildStructuredRouteLine(...)` now falls back to `routeSummary.line` only for segments whose structured field is truly absent:
+  - suppress line fallback for `policy` when `policyMode` exists
+  - suppress line fallback for `next` when `nextActionType` / `nextActionCommand` exist
+  - suppress line fallback for `helper` when `helperHint` exists
+- `extractDelegateHint(...)` now suppresses line parsing when `delegateHint` exists explicitly, even if it is `null`
+- Kept `routeSummary.line` fallback for target/test/style display hints, because those remain compact-display-only data today
+
+**Verification**:
+- Red:
+  - `yarn test tests/hooks/reinjectContextHook.test.js -t "does not resurrect stale routeSummary line policy/next/helper/delegate when structured fields explicitly clear them"` → **failed as expected**
+- Green:
+  - `yarn test tests/hooks/reinjectContextHook.test.js -t "does not resurrect stale routeSummary line policy/next/helper/delegate when structured fields explicitly clear them"` → **passed**
+- Broader affected bundle:
+  - `yarn test tests/hooks/autoPermissionHooks.test.js tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **128 passed**
+
+**Outcome**:
+- Post-compaction routed guidance is now more faithful to the latest compact route state
+- Stale `routeSummary.line` text can no longer silently revive cleared policy/next/helper/delegation guidance
+- Token usage stays tighter because reminders only carry active structured routing info
+- Product priorities remain intact:
+  - teammates still only need `ukit install`
+  - source-code indexing stays first for finding the right file/test lane
+
+## 2026-04-15 — Stop route display summaries from reviving stale `policy=` text
+
+**Action**: Tightened the human-facing route display layer in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/src/cli/commands/indexTools.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/skill-router.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/ukit/index/route-task.mjs`
+
+and added regressions in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/cli/indexTools.test.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/skillRouterHook.test.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/integration/installPipeline.test.js`
+
+**Why this mattered**:
+- Even after the earlier structured-first cleanup, the display helpers that print:
+  - `summary: ...`
+  - `[ukit-skill-router] Route: ...`
+  still mostly trusted `routeSummary.line`.
+- That meant stale line text like:
+  - `policy=auto-run-targeted`
+  could still show up in human-facing summaries/logs even when the current structured route state had explicitly cleared `policyMode`.
+- The routing engine itself was already using compact structured fields, so this was “only display,” but display still matters:
+  - it costs tokens in Claude/Codex hook output
+  - it can mislead maintainers during debugging
+  - it weakens the guarantee that the compact structured route state is the single source of truth
+
+**Changes applied**:
+- Route display summaries are now structured-first for:
+  - `task`
+  - `policy`
+- Specifically:
+  - prefer `routingContext.taskType` over stale `line` task text
+  - prefer `routeSummary.policyMode`
+  - if `policyMode` exists explicitly as `null`, do **not** fall back to `line` for `policy=...`
+- Kept `routeSummary.line` fallback only for display-only compact segments that do not currently have their own persisted fields:
+  - `targets`
+  - `tests`
+  - `styles`
+- Also tightened `formatDisplayNextAction(...)` to use nullish checks instead of truthy checks for consistency
+
+**Verification**:
+- Targeted display suites:
+  - `yarn test tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` → **93 passed**
+- Broader affected bundle:
+  - `yarn test tests/hooks/autoPermissionHooks.test.js tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **131 passed**
+
+**Outcome**:
+- Display/debug output now matches the structured route contract more honestly
+- Stale `routeSummary.line` policy text no longer leaks back into summaries/logs
+- Claude/Codex see slightly less noisy route output after `ukit install`
+- Product priorities remain intact:
+  - teammates still only need `ukit install`
+  - source-code indexing still drives the actual file/test lane first
+
+## 2026-04-15 — Remove dead live `nextAction.helperCommand` duplication
+
+**Action**: Trimmed one more duplicate field from the live route payload in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/src/index/taskRouting.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/skill-router.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/ukit/index/route-task.mjs`
+
+and updated regression coverage in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/index/taskRouting.test.js`
+
+**Why this mattered**:
+- The live `nextAction` object still carried `helperCommand` for:
+  - `ask-user-confirmation`
+  - `run-primary-verification`
+  - `run-fallback-verification`
+  - `pull-indexed-context`
+- But that helper path was no longer the canonical runtime source:
+  - compact shared state already uses `routeSummary.helperHint`
+  - detailed verification guidance already lives in `verificationRecommendation.helperCommand`
+- No current runtime consumer was reading `nextAction.helperCommand` anymore.
+- So the field had become pure duplication inside the hottest route payload, which means extra bytes, extra schema surface, and one more stale path that future cleanup has to reason about.
+
+**Changes applied**:
+- Removed `helperCommand` from the live `nextAction` object in source routing
+- Removed the same duplicate field from the shipped Claude `skill-router` and installed `route-task` mirrors
+- Updated task-routing regressions to assert that `nextAction` no longer exposes `helperCommand`
+- Kept all real helper behavior intact through:
+  - `routeSummary.helperHint`
+  - `verificationRecommendation.helperCommand`
+
+**Verification**:
+- Red:
+  - `yarn test tests/index/taskRouting.test.js` → **failed as expected** after updating the regression to require no `nextAction.helperCommand`
+- Green:
+  - `yarn test tests/index/taskRouting.test.js` → **14 passed**
+- Broader affected bundle:
+  - `yarn test tests/hooks/autoPermissionHooks.test.js tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **131 passed**
+
+**Outcome**:
+- Live route objects are slightly smaller and less ambiguous
+- Helper guidance now has a clearer single-source-of-truth split:
+  - compact helper hint in `routeSummary`
+  - full helper command in `verificationRecommendation`
+- UKit keeps the same behavior for users while shaving another duplicate field off the internal routing surface
+- Product priorities remain intact:
+  - teammates still only need `ukit install`
+  - source-code indexing still drives the right file/test lane first
+
+## 2026-04-15 — Stop newly generated `routeSummary.line` from duplicating next/helper/delegate lanes
+
+**Action**: Slimmed the generated route summary line in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/src/index/taskRouting.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/hooks/skill-router.sh`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/templates/.claude/ukit/index/route-task.mjs`
+
+and updated regressions in:
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/index/taskRouting.test.js`
+- `/Users/lenk/DATA/WORKING/AI PROJECT/UKit/tests/hooks/skillRouterHook.test.js`
+
+**Why this mattered**:
+- Earlier rounds had already:
+  - split display output into separate `next:`, `delegate:`, and `helper:` lines
+  - made consumers prefer structured fields like `nextActionType`, `nextActionCommand`, `helperHint`, and `delegateHint`
+- But newly generated `routeSummary.line` still kept duplicating those same segments:
+  - `next=...`
+  - `helper=...`
+  - `delegate=...`
+- That duplication no longer carried unique semantics for current-state consumers.
+- It only added more machine text to persist, copy, and inspect, which is the opposite of the “fast, not wasteful” goal.
+
+**Changes applied**:
+- `routeSummary.line` generated by current routing now carries only the compact display context lane:
+  - `task`
+  - `targets`
+  - `tests`
+  - `styles`
+  - `policy`
+- Removed `next`, `helper`, and `delegate` segments from newly generated summary lines
+- Kept the structured fields untouched:
+  - `routeSummary.nextActionType`
+  - `routeSummary.nextActionCommand`
+  - `routeSummary.helperHint`
+  - `routeSummary.delegateHint`
+- Older shared-state snapshots with legacy `line` content still work because reinject/display fallback logic already handles legacy text when needed
+
+**Verification**:
+- Red:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js` → **failed as expected** after updating regressions to require no `next=` / `helper=` in new route summary lines
+- Green:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js` → **34 passed**
+- Broader affected bundle:
+  - `yarn test tests/hooks/autoPermissionHooks.test.js tests/index/taskRouting.test.js tests/cli/indexTools.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` → **131 passed**
+
+**Outcome**:
+- New route summaries are smaller and more honest about their role as display-only compact context
+- `next/helper/delegate` now live only in the structured route fields and dedicated output lines where they belong
+- UKit keeps index-first guidance intact while trimming another layer of duplicate route text
+- Product priorities remain intact:
+  - teammates still only need `ukit install`
+  - source-code indexing stays the primary way AI finds the right files fast

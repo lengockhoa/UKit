@@ -3,8 +3,8 @@ name: ukit-full-platform
 autoDiscoverTemplates: false
 description: >
   UKit full-platform manifest. Primary use: DuraOne coding skill (Nuxt3+Vue3 Options API,
-  Python Sanic, PostgreSQL). Install with --pack duraone for DuraOne projects only,
-  or --pack core for the full platform.
+  Python Sanic, PostgreSQL). Teammates should still only remember `ukit install`;
+  DuraOne assets auto-install when strong DuraOne project signals are detected.
 
 items:
   - id: docs-project
@@ -165,8 +165,9 @@ items:
   # ── DuraOne — Primary skill pack ──────────────────────────────────
   # Phong cách code cá nhân của LeNK: Nuxt3+Vue3 Options API,
   # Python Sanic, PostgreSQL (varchar/numeric/boolean only)
-  # Install with --pack duraone to activate DuraOne skill.
-  # Without --pack duraone, core-only projects get a lighter baseline.
+  # Still keep the human workflow to one command: `ukit install`.
+  # These assets auto-install only when the detected project packs include `duraone`,
+  # so non-DuraOne projects still keep a lighter baseline.
   - id: duraone-skill
     type: skill
     sourceTemplate: .claude/skills/duraone/SKILL.md
@@ -175,7 +176,7 @@ items:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: false
+    enabledByDefault: true
     packs:
       - duraone
 
@@ -187,7 +188,7 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: false
+    enabledByDefault: true
     packs:
       - duraone
 
@@ -199,7 +200,7 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: false
+    enabledByDefault: true
     packs:
       - duraone
 
@@ -211,7 +212,7 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: false
+    enabledByDefault: true
     packs:
       - duraone
 
@@ -223,7 +224,7 @@ items:
       - duraone-skill
     mergeStrategy: overwrite_with_backup
     variables: []
-    enabledByDefault: false
+    enabledByDefault: true
     packs:
       - duraone
   # ──────────────────────────────────────────────────────────────────
@@ -738,7 +739,8 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/skill-router.sh
     targetPath: .claude/hooks/skill-router.sh
-    requires: []
+    requires:
+      - ukit-index-route-catalog-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -865,6 +867,16 @@ items:
     packs:
       - core
 
+  - id: ukit-index-route-catalog-script
+    type: config
+    sourceTemplate: .claude/ukit/index/route-catalog.mjs
+    targetPath: .claude/ukit/index/route-catalog.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-task-script
     type: config
     sourceTemplate: .claude/ukit/index/route-task.mjs
@@ -872,6 +884,7 @@ items:
     requires:
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
+      - ukit-index-route-catalog-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

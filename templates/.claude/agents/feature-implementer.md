@@ -1,6 +1,6 @@
 ---
 name: feature-implementer
-description: Implements defined coding tasks. Use for clear implementation work (features, fixes with known approach).
+description: "Implementation specialist for clear, self-contained coding tasks. Use proactively when the approach is clear and the work can be completed in a bounded pass with a concise summary. Do not use for trivial one-file tweaks or tightly coupled exploratory work."
 model: inherit
 color: green
 tools: ["Read", "Edit", "Write", "Grep", "Glob", "Bash", "TodoWrite"]

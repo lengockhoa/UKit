@@ -91,6 +91,19 @@
       "endUserShouldNotNeedSkillNames": true,
       "selectSmallestUsefulSkillSet": true
     },
+    "delegationBridge": {
+      "enabled": true,
+      "sharedStateField": "routeSummary.delegateHint",
+      "displaySummaryField": "routeSummary.line",
+      "structuredLaneFields": [
+        "routeSummary.nextActionType",
+        "routeSummary.nextActionCommand",
+        "routeSummary.helperHint",
+        "routeSummary.policyMode"
+      ],
+      "preferIndexFirstBeforeDelegating": true,
+      "treatHintAsInternalOnly": true
+    },
     "contextBridge": {
       "enabled": true,
       "preferRecentContextRecommendation": true,

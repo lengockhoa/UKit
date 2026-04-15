@@ -76,6 +76,7 @@ UKit is built so the team can stop memorizing UKit subcommands and focus on prod
 - let the AI use the indexed source code first so it can find the right files/tests fast
 - let Claude Code / Codex auto-detect and use the right project-local skill from the prompt and the files/tools involved
 - let the AI prefer targeted verification first, then widen only when shared/risky scope justifies it
+- let the AI selectively auto-delegate internal subagents only when that actually reduces context/noise or unlocks parallel progress; small localized work should stay direct
 - rerun `ukit install` when you need to refresh the workspace
 
 End users should **not** need to know or memorize skill names.

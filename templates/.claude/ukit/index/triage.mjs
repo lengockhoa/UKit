@@ -1,33 +1,49 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {
   triageBug,
   buildCodeIndex,
-  isIndexStale,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } from './lib/index-core.mjs';
+import {
+  DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+  readRecentCacheEntry,
+  writeRecentCacheEntry,
+} from './cache-utils.mjs';
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
-const signature = args.filter((arg) => !arg.startsWith('--')).join(' ').trim();
+const signature = collectPositionalArgs(args, ['--root']);
 
 if (!signature) {
   console.error('Usage: node .claude/ukit/index/triage.mjs "<error signature>"');
   process.exitCode = 1;
 } else {
-  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
-  const stale = await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
-  if (stale) {
-    await buildCodeIndex({ rootDir });
-    if (lastRefreshMs !== null) {
-      console.log(`[ukit:bug:triage] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
-    } else {
-      console.log('[ukit:bug:triage] stale index refreshed (no previous cache timestamp)');
-    }
+  const indexGeneratedAtMs = await ensureFreshIndex({ rootDir, logPrefix: 'bug:triage' });
+  const cachePath = path.join(rootDir, '.claude', 'ukit', 'triage-cache.json');
+  const requestKey = buildTriageRequestKey({
+    indexGeneratedAtMs,
+    signature,
+  });
+  const cached = await readRecentCacheEntry(cachePath, requestKey, {
+    maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+    touch: true,
+  });
+  const result = cached?.result
+    ?? await triageBug({ rootDir, signature });
+
+  if (!cached) {
+    await writeRecentCacheEntry(cachePath, {
+      requestKey,
+      updatedAt: Date.now(),
+      result,
+    }, {
+      maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+    });
   }
 
-  const result = await triageBug({ rootDir, signature });
   console.log('[ukit:bug:triage]');
   console.log(`lane: ${result.lane}`);
   console.log(`confidence: ${result.confidence.toFixed(2)}`);
@@ -35,6 +51,45 @@ if (!signature) {
   console.log(`suspects: ${result.suspectFiles.join(', ') || 'none'}`);
   console.log(`analogs: ${result.analogFiles.join(', ') || 'none'}`);
   console.log(`test: ${result.recommendedTestCommand}`);
+}
+
+async function ensureFreshIndex({ rootDir, logPrefix }) {
+  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
+  const stale = lastRefreshMs === null
+    || (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
+
+  if (!stale) {
+    return lastRefreshMs;
+  }
+
+  await buildCodeIndex({ rootDir });
+  if (lastRefreshMs !== null) {
+    console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
+  } else {
+    console.log(`[ukit:${logPrefix}] stale index refreshed (no previous cache timestamp)`);
+  }
+  return getIndexArtifactGeneratedAt({ rootDir });
+}
+
+function buildTriageRequestKey({
+  indexGeneratedAtMs = null,
+  signature = '',
+} = {}) {
+  return buildCompactMachineKey('triage-v1', {
+    indexGeneratedAtMs,
+    signature: String(signature || '').trim(),
+  });
+}
+
+function buildCompactMachineKey(prefix, payload) {
+  return `${prefix}:${stableMachineDigest(payload)}`;
+}
+
+function stableMachineDigest(payload) {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('base64url');
 }
 
 function getRootDir(argv) {
@@ -47,4 +102,20 @@ function readFlagValue(argv, flag) {
   if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
   const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
   return withEquals ? withEquals.slice(flag.length + 1) : null;
+}
+
+function collectPositionalArgs(argv, flagsWithValues = []) {
+  return argv
+    .filter((arg, index) => !isFlagOrValue(argv, index, flagsWithValues))
+    .join(' ')
+    .trim();
+}
+
+function isFlagOrValue(argv, index, flagsWithValues = []) {
+  const arg = argv[index];
+  if (!arg.startsWith('--')) {
+    const prev = argv[index - 1];
+    return Boolean(prev && flagsWithValues.includes(prev));
+  }
+  return true;
 }

@@ -416,6 +416,54 @@ describe('verification-guard hook', () => {
     expect(result.stderr).toContain('verify-context.mjs target=src/pages/AdminHome.js type=simple');
   });
 
+  it('prefers the current recommendation helper over stale legacy nextAction helper text', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-1c',
+          verificationRecommendation: {
+            helperCommand: 'node .claude/ukit/index/verify-context.mjs "fix AdminHome" --target "src/pages/AdminHome.js" --type simple',
+            commands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test', 'yarn lint'],
+            executionPolicy: {
+              policyMode: 'auto-run-targeted-then-fallback',
+              preferredOrder: [
+                'yarn test tests/pages/AdminHome.test.js',
+                'yarn test',
+                'yarn lint',
+              ],
+            },
+          },
+          nextAction: {
+            type: 'run-primary-verification',
+            helperCommand: 'node .claude/ukit/index/verify-context.mjs "old stale helper" --target "src/legacy/OldAdminHome.js" --type simple',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test' },
+      }),
+    });
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('Run targeted verification first');
+    expect(result.stderr).toContain('verify-context.mjs target=src/pages/AdminHome.js type=simple');
+    expect(result.stderr).not.toContain('src/legacy/OldAdminHome.js');
+  });
+
   it('allows broader fallback verification after targeted commands were already attempted', async () => {
     await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
     await fs.writeFile(

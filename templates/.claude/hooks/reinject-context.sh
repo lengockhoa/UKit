@@ -64,6 +64,143 @@ function compactHelperHint(command) {
   return parts.join(' ');
 }
 
+function extractSegment(line, label) {
+  if (typeof line !== 'string' || !line.trim()) {
+    return null;
+  }
+
+  const match = line.match(new RegExp(`(?:^|\\|\\s*)${label}=([^|]+)`, 'i'));
+  return match ? `${label}=${String(match[1] || '').trim()}` : null;
+}
+
+function derivePolicyMode(state) {
+  return hasStructuredRouteSummaryField(state, 'policyMode')
+    ? (state?.routeSummary?.policyMode || null)
+    : (
+      state?.verificationRecommendation?.executionPolicy?.policyMode
+      || null
+    );
+}
+
+function hasStructuredRouteSummaryField(state, field) {
+  return Boolean(
+    state?.routeSummary
+    && Object.prototype.hasOwnProperty.call(state.routeSummary, field),
+  );
+}
+
+function deriveHelperHint(state) {
+  const hasStructuredNextActionCommand = hasStructuredRouteSummaryField(state, 'nextActionCommand');
+  return state?.routeSummary?.helperHint
+    || state?.helpers?.verificationHelperHint
+    || (
+      (!hasStructuredNextActionCommand && state?.nextAction?.command)
+        ? null
+        : compactHelperHint(
+            (
+              hasStructuredRouteSummaryField(state, 'nextActionType')
+                ? state?.routeSummary?.nextActionType
+                : state?.nextAction?.type
+            ) === 'pull-indexed-context'
+              ? state?.contextRecommendation?.command
+              : state?.verificationRecommendation?.helperCommand,
+          )
+    )
+    || null;
+}
+
+function deriveNextActionSegment(state) {
+  const nextActionCommand = hasStructuredRouteSummaryField(state, 'nextActionCommand')
+    ? (state?.routeSummary?.nextActionCommand || '')
+    : (state?.nextAction?.command || '');
+  if (nextActionCommand) {
+    return `next=${nextActionCommand}`;
+  }
+
+  const nextActionType = hasStructuredRouteSummaryField(state, 'nextActionType')
+    ? (state?.routeSummary?.nextActionType || '')
+    : (state?.nextAction?.type || '');
+  return nextActionType ? `next=${nextActionType}` : null;
+}
+
+function deriveNextActionType(state) {
+  return hasStructuredRouteSummaryField(state, 'nextActionType')
+    ? (state?.routeSummary?.nextActionType || '')
+    : (state?.nextAction?.type || '');
+}
+
+function inferTargetSegmentFromHelperHint(helperHint) {
+  if (typeof helperHint !== 'string' || !helperHint.trim()) {
+    return null;
+  }
+
+  const match = helperHint.match(/(?:^|\s)target=([^\s]+)/);
+  return match ? `targets=${String(match[1] || '').trim()}` : null;
+}
+
+function buildStructuredRouteLine(state, legacyRouteLine = '') {
+  const helperHint = deriveHelperHint(state);
+  const policyMode = derivePolicyMode(state);
+  const nextActionType = deriveNextActionType(state);
+  const hasStructuredPolicyMode = hasStructuredRouteSummaryField(state, 'policyMode');
+  const hasStructuredNextAction = hasStructuredRouteSummaryField(state, 'nextActionCommand')
+    || hasStructuredRouteSummaryField(state, 'nextActionType');
+  const hasStructuredHelperHint = hasStructuredRouteSummaryField(state, 'helperHint');
+  const helperOwnsTarget = typeof helperHint === 'string'
+    && /(?:^|\s)target=([^\s]+)/.test(helperHint);
+  const helperFirstLane = helperOwnsTarget && (
+    nextActionType === 'pull-indexed-context'
+    || nextActionType === 'ask-user-confirmation'
+  );
+
+  return [
+    state?.routingContext?.taskType ? 'task=' + state.routingContext.taskType : null,
+    helperFirstLane
+      ? null
+      : (extractSegment(legacyRouteLine, 'targets') || inferTargetSegmentFromHelperHint(helperHint)),
+    helperFirstLane ? null : extractSegment(legacyRouteLine, 'tests'),
+    helperFirstLane ? null : extractSegment(legacyRouteLine, 'styles'),
+    policyMode
+      ? 'policy=' + policyMode
+      : (hasStructuredPolicyMode ? null : extractSegment(legacyRouteLine, 'policy')),
+    deriveNextActionSegment(state)
+      || (hasStructuredNextAction ? null : extractSegment(legacyRouteLine, 'next')),
+    helperHint
+      ? 'helper=' + helperHint
+      : (hasStructuredHelperHint ? null : extractSegment(legacyRouteLine, 'helper')),
+  ].filter(Boolean).join(' | ');
+}
+
+function extractDelegateHint(state, routeLine) {
+  const explicit = typeof state?.routeSummary?.delegateHint === 'string'
+    ? state.routeSummary.delegateHint.trim()
+    : '';
+  if (explicit) {
+    return explicit;
+  }
+  if (hasStructuredRouteSummaryField(state, 'delegateHint')) {
+    return '';
+  }
+
+  const line = typeof routeLine === 'string' ? routeLine : '';
+  const match = line.match(/(?:^|\|\s*)delegate=([^|]+)/i);
+  return match ? String(match[1] || '').trim() : '';
+}
+
+function inferIndexFirstDelegationOrder(state, routeLine) {
+  const nextActionType = deriveNextActionType(state);
+  if (nextActionType === 'pull-indexed-context') {
+    return true;
+  }
+
+  const helperHint = deriveHelperHint(state);
+  if (typeof helperHint === 'string' && /^resolve-context\.mjs(?:\s|$)/i.test(helperHint)) {
+    return true;
+  }
+
+  return typeof routeLine === 'string' && /(?:^|\|\s*)next=pull-indexed-context(?:\s*\||$)/i.test(routeLine);
+}
+
 function buildLegacyRouteLine(state) {
   const preview = state?.contextRecommendation?.preview || {};
   const nextAction = state?.nextAction || null;
@@ -94,19 +231,26 @@ function buildLegacyRouteLine(state) {
 try {
   const state = JSON.parse(fs.readFileSync('.claude/ukit/skill-router-state.json', 'utf8'));
   const lines = [];
-  const skillPaths = summarize(
-    (Array.isArray(state?.routeSummary?.skillPaths) && state.routeSummary.skillPaths.length > 0)
-      ? state.routeSummary.skillPaths
-      : (Array.isArray(state?.activeSkills) ? state.activeSkills.map((item) => item.path) : []),
-    2,
+  const rawSkillPaths = unique(
+    Array.isArray(state?.activeSkills) ? state.activeSkills.map((item) => item.path) : [],
   );
-  const routeLine = state?.routeSummary?.line || buildLegacyRouteLine(state);
+  const legacyRouteLine = state?.routeSummary?.line || buildLegacyRouteLine(state);
+  const routeLine = buildStructuredRouteLine(state, legacyRouteLine) || legacyRouteLine;
+  const delegateHint = extractDelegateHint(state, legacyRouteLine || routeLine);
+  const indexFirstDelegationOrder = inferIndexFirstDelegationOrder(state, legacyRouteLine || routeLine);
+  const shouldShowSkillSignals = rawSkillPaths.length > 0 && (!routeLine || rawSkillPaths.length > 1);
+  const skillPaths = summarize(rawSkillPaths, routeLine ? 1 : 2);
 
-  if (skillPaths.items.length > 0) {
+  if (shouldShowSkillSignals && skillPaths.items.length > 0) {
     lines.push('- Recent skill signals: ' + skillPaths.items.join(', ') + (skillPaths.total > skillPaths.items.length ? ', +' + (skillPaths.total - skillPaths.items.length) + ' more' : ''));
   }
   if (routeLine) {
     lines.push('- Recent routed lane: ' + routeLine);
+  }
+  if (delegateHint) {
+    lines.push('- Recent delegation hint: ' + (indexFirstDelegationOrder
+      ? `after indexed context, prefer internal lane ${delegateHint}`
+      : `prefer internal lane ${delegateHint}`));
   }
 
   process.stdout.write(lines.join('\n'));

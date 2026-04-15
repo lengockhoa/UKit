@@ -82,6 +82,40 @@ describe('detectStack — pack detection', () => {
     const result = await detectStack(tmpDir);
     expect(result.detectedPacks).toContain('frontend');
   });
+
+  it('detects the duraone pack from top-level FE_DuraOne markers', async () => {
+    await writePackageJson({
+      name: 'duraone-demo',
+      dependencies: { nuxt: '^3.0.0', pg: '^8.0.0' },
+    });
+    await fs.mkdir(path.join(tmpDir, 'FE_DuraOne', 'src', 'composables'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'FE_DuraOne', 'src', 'composables', 'useAgreement.js'),
+      'export function useAgreement() { return true; }\n',
+    );
+
+    const result = await detectStack(tmpDir);
+
+    expect(result.detectedPacks).toContain('duraone');
+    expect(result.flags.duraone).toBe(true);
+    expect(result.signals.duraone).toContain('FE_DuraOne');
+  });
+
+  it('detects the duraone pack from nested SQL/duraone markers', async () => {
+    await fs.mkdir(path.join(tmpDir, 'mainapp', 'SQL', 'duraone', 'qas', 'view'), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(tmpDir, 'mainapp', 'SQL', 'duraone', 'qas', 'view', 'v_agreement.sql'),
+      'select 1;\n',
+    );
+
+    const result = await detectStack(tmpDir);
+
+    expect(result.detectedPacks).toContain('duraone');
+    expect(result.flags.duraone).toBe(true);
+    expect(result.signals.duraone).toContain('mainapp/SQL/duraone');
+  });
 });
 
 describe('detectStack — flag detection', () => {

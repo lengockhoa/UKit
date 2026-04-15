@@ -17,27 +17,32 @@ Complete guide with real-world examples for common development tasks.
 
 ## Quick Start
 
+> Primary workflow: teammates should only need to remember **`ukit install`**.
+> Open Claude/Codex and ask naturally. Skills, indexed context, and any helpful internal subagents should route automatically.
+> If you still see older `/ukit` or MCP examples later in this document, treat them as legacy/historical examples — they are **not** the required day-to-day workflow.
+
 ### First Time Setup
 
 ```bash
-# If MCP is available (optional - UKit works without it)
-./ukit/scripts/setup-mcp.sh
-
-# Edit ukit/.env with your API keys (if using MCP)
-# Add mcpServers to .claude/settings.local.json (manual step)
+ukit install
 ```
+
+Then:
+1. Open Claude Code or Codex in the repo
+2. Describe the task in natural language
+3. Let UKit route the right skill + source-code index + verification lane
 
 ### Basic Workflow
 
 ```
-User Request → /ukit → Complexity Check → Route to Agent → Complete Task
+User Request → Intent Router → Complexity Check → Index/Skill Route → Direct work or selective internal subagent → Complete Task
 ```
 
 **Complexity Levels**:
 - **Trivial** (1 line, typo) → Handle directly
-- **Simple** (1 file, clear) → Direct or specialist
-- **Standard** (2-3 files) → Specialist + reviewer
-- **Complex** (unknowns, multi-domain) → Plan → execute
+- **Simple** (1-2 localized files) → Direct or 1 focused specialist
+- **Standard** (clear but broader/noisy lane) → Selective internal subagent if it genuinely reduces context or unlocks parallel progress
+- **Complex** (unknowns, multi-domain, batch execution) → Plan → indexed context → deliberate delegation only where separable
 
 ---
 
@@ -63,11 +68,10 @@ Tech stack: Express.js backend, PostgreSQL
 ```
 
 **What happens**:
-1. `/ukit` routes to `feature-implementer`
-2. Agent reads `docs/MEMORY.md` and `docs/PROJECT.md`
-3. Creates plan (if MCP: uses `plan()`)
-4. Implements each component
-5. Tests and verifies
+1. The natural-language router classifies the request and resolves indexed context
+2. AI stays direct for small scopes or may delegate internally to `feature-implementer` when the lane is clear and self-contained
+3. Implements each component with the project’s patterns
+4. Tests and verifies the scoped change
 
 **Expected files**:
 ```
@@ -157,10 +161,10 @@ Add function to validate Vietnamese phone numbers:
 ```
 
 **What happens**:
-1. `/ukit` sees it's trivial (≤10 lines)
-2. Handles directly without spawning agents
+1. Natural-language routing sees it's trivial (≤10 lines)
+2. Handles directly without subagents
 3. Adds function to existing file
-4. No tests needed for simple utility
+4. No extra orchestration needed for a simple utility
 
 **Result**:
 ```typescript

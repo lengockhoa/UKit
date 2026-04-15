@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {
   resolveContext,
   buildCodeIndex,
@@ -17,7 +18,7 @@ const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const targetFile = readFlagValue(args, '--target');
 const taskType = readFlagValue(args, '--type');
-const intent = args.filter((arg) => !arg.startsWith('--')).join(' ').trim();
+const intent = collectPositionalArgs(args, ['--root', '--target', '--type']);
 
 if (!intent && !targetFile) {
   console.error('Usage: node .claude/ukit/index/verify-context.mjs "<intent>" [--target <file>] [--type trivial|simple|non-trivial]');
@@ -40,20 +41,34 @@ if (!intent && !targetFile) {
     maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
     touch: true,
   });
+  const resolveContextCachePath = path.join(rootDir, '.claude', 'ukit', 'resolve-context-cache.json');
+  const cachedContext = cached
+    ? null
+    : await readRecentCacheEntry(
+        resolveContextCachePath,
+        buildResolveContextRequestKey({
+          indexGeneratedAtMs,
+          intent,
+          targetFile,
+          taskType,
+        }),
+        {
+          maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+        },
+      );
   const plan = cached?.result
     ?? await deriveVerificationPlan({
       rootDir,
       intent,
       targetFile,
       taskType,
+      contextResult: cachedContext?.result ?? null,
       fingerprintEntries: projectVerification.entries,
     });
 
   if (!cached) {
     await writeRecentCacheEntry(cachePath, {
       requestKey,
-      indexGeneratedAtMs,
-      projectFingerprint: projectVerification.fingerprint,
       updatedAt: Date.now(),
       result: plan,
     }, {
@@ -87,10 +102,11 @@ async function deriveVerificationPlan({
   intent = '',
   targetFile = null,
   taskType = null,
+  contextResult = null,
   fingerprintEntries = [],
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
-  const context = await resolveContext({
+  const context = contextResult ?? await resolveContext({
     rootDir: absoluteRoot,
     intent,
     targetFile,
@@ -274,13 +290,38 @@ function buildRequestKey({
   targetFile = null,
   taskType = null,
 } = {}) {
-  return JSON.stringify({
+  return buildCompactMachineKey('verify-v1', {
     indexGeneratedAtMs,
     projectFingerprint,
     intent: String(intent || '').trim(),
     targetFile: String(targetFile || '').trim(),
     taskType: String(taskType || '').trim(),
   });
+}
+
+function buildResolveContextRequestKey({
+  indexGeneratedAtMs = null,
+  intent = '',
+  targetFile = null,
+  taskType = null,
+} = {}) {
+  return buildCompactMachineKey('resolve-v1', {
+    indexGeneratedAtMs,
+    intent: String(intent || '').trim(),
+    targetFile: String(targetFile || '').trim(),
+    taskType: String(taskType || '').trim(),
+  });
+}
+
+function buildCompactMachineKey(prefix, payload) {
+  return `${prefix}:${stableMachineDigest(payload)}`;
+}
+
+function stableMachineDigest(payload) {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('base64url');
 }
 
 function printVerificationPlan(plan) {
@@ -383,4 +424,20 @@ function readFlagValue(argv, flag) {
   if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
   const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
   return withEquals ? withEquals.slice(flag.length + 1) : null;
+}
+
+function collectPositionalArgs(argv, flagsWithValues = []) {
+  return argv
+    .filter((arg, index) => !isFlagOrValue(argv, index, flagsWithValues))
+    .join(' ')
+    .trim();
+}
+
+function isFlagOrValue(argv, index, flagsWithValues = []) {
+  const arg = argv[index];
+  if (!arg.startsWith('--')) {
+    const prev = argv[index - 1];
+    return Boolean(prev && flagsWithValues.includes(prev));
+  }
+  return true;
 }

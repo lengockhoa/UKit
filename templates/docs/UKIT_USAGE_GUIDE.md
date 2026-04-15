@@ -17,17 +17,20 @@ Complete guide with real-world examples for common development tasks.
 
 ## Quick Start
 
+> Primary workflow: teammates should only need to remember **`ukit install`**.
+> Open Claude/Codex and ask naturally. Skills, indexed context, and any helpful internal subagents should route automatically.
+
 ### Basic Workflow
 
 ```
-User Request → Intent Router → Complexity Check → Route to Agent → Complete Task
+User Request → Intent Router → Complexity Check → Index/Skill Route → Direct work or selective internal subagent → Complete Task
 ```
 
 **Complexity Levels**:
 - **Trivial** (1 line, typo) → Handle directly
-- **Simple** (1 file, clear) → Direct or specialist
-- **Standard** (2-3 files) → Specialist + reviewer
-- **Complex** (unknowns, multi-domain) → Plan → execute
+- **Simple** (1-2 localized files) → Direct or 1 focused specialist
+- **Standard** (clear but broader/noisy lane) → Selective internal subagent if it genuinely reduces context or unlocks parallel progress
+- **Complex** (unknowns, multi-domain, batch execution) → Plan → indexed context → deliberate delegation only where separable
 
 ---
 
@@ -53,11 +56,10 @@ Tech stack: Express.js backend, PostgreSQL
 ```
 
 **What happens**:
-1. natural-language intent router routes to `feature-implementer`
-2. Agent reads `docs/MEMORY.md` and `docs/PROJECT.md`
-3. Creates implementation plan
-4. Implements each component
-5. Tests and verifies
+1. The natural-language router classifies the request and resolves indexed context
+2. AI stays direct for small scopes or may delegate internally to `feature-implementer` when the lane is clear and self-contained
+3. Implements each component following project patterns
+4. Tests and verifies the scoped change
 
 **Expected files**:
 ```

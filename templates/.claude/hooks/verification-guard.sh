@@ -32,6 +32,27 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+function stripShellQuotes(value) {
+  return String(value || '').replace(/^['"]|['"]$/g, '');
+}
+
+function compactHelperHint(command) {
+  if (typeof command !== 'string' || !command.trim()) return '';
+
+  const normalized = command.trim().replace(/\s+/g, ' ');
+  const scriptMatch = normalized.match(/^node\s+([^\s]+)(?:\s+(.*))?$/i);
+  if (!scriptMatch) return normalized.length > 96 ? normalized.slice(0, 93) + '...' : normalized;
+
+  const scriptName = scriptMatch[1].split('/').pop() || scriptMatch[1];
+  const rest = scriptMatch[2] || '';
+  const targetMatch = rest.match(/--target\s+("[^"]+"|'[^']+'|\S+)/);
+  const typeMatch = rest.match(/--type\s+(\S+)/);
+  const parts = [scriptName];
+  if (targetMatch) parts.push('target=' + stripShellQuotes(targetMatch[1]));
+  if (typeMatch) parts.push('type=' + typeMatch[1]);
+  return parts.join(' ');
+}
+
 function looksTargetedTestCommand(command) {
   return (
     /\.(test|spec)\.[a-z0-9]+/i.test(command)
@@ -166,7 +187,10 @@ if (!isPrimaryCommand && !isFallbackCommand && !isVerificationCommand(command)) 
   process.exit(0);
 }
 
-const helperSource = routeSummary?.helperHint || nextActionHelper(state?.nextAction) || helpers?.verificationHelperCommand || recommendation?.helperCommand || '';
+const helperSource = routeSummary?.helperHint
+  || helpers?.verificationHelperHint
+  || compactHelperHint(recommendation?.helperCommand || '')
+  || '';
 const helperCommand = helperSource ? ` Helper: ${helperSource}` : '';
 const missingPrimary = primaryCommands.filter((item) => !attemptedCommands.has(item));
 const preferredText = preferredOrder.length > 0 ? preferredOrder.join(' -> ') : 'none';
@@ -211,16 +235,6 @@ if (isFallbackCommand || isVerificationCommand(command)) {
 }
 
 process.exit(0);
-
-function nextActionHelper(nextAction) {
-  if (!nextAction || typeof nextAction !== 'object') {
-    return '';
-  }
-
-  return typeof nextAction.helperCommand === 'string'
-    ? nextAction.helperCommand
-    : '';
-}
 NODE
 
 exit $?

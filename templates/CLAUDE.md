@@ -43,6 +43,20 @@ No slash command is required.
 - Reuse recent shared route state when available (`.claude/ukit/skill-router-state.json`), whether it was produced by Claude hooks or Codex `route-task`, so both adapters continue from the same indexed route memory.
 - Do **not** wait for the user to explicitly name a skill.
 
+## Selective Subagent Policy (internal only)
+
+- Do not make end users name subagents. They should still just run `ukit install`, open Claude/Codex, and ask naturally.
+- Keep the source-code index first for real code tasks. Use indexed context to decide whether delegation is actually worth it.
+- Delegate automatically only when it meaningfully shrinks context or allows background/parallel progress.
+- Good auto-delegate cases:
+  - read-only discovery or research likely to flood the main context with search/log output
+  - clear, self-contained implementation lane with a known approach → prefer `feature-implementer`
+  - reproducible failing command/test with a noisy reproduce→trace→fix→verify loop → prefer `bug-debugger`
+  - 3+ independent failures/files/lanes, or an explicit batch/plan-execution request → deliberately load `.claude/skills/subagent-driven-development/SKILL.md`
+- If the recent routed lane or shared route summary includes `delegate=<lane>`, treat that as a runtime hint to use that internal lane after any required indexed-context step.
+- Stay direct for trivial/simple edits, tightly coupled refactors, or tasks already localized by the index to a few files.
+- If subagent tooling is unavailable or would be slower than direct execution, continue directly.
+
 ### Common skill triggers
 
 - review/audit/diff findings / reading changed files → `.claude/skills/code-review/SKILL.md`

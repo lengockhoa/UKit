@@ -16,6 +16,7 @@ Complete guide for installing, updating, and removing UKit-based projects.
 
 > Scope note: This guide covers **UKit CLI workspace setup** (`.claude/`, `.antigravity/`, `ukit/`, `docs/`).
 > Application runtime setup (`.env`, database, server) depends on your target project and is optional here.
+> Normal team workflow: run `ukit install`, open Claude/Codex, and ask naturally. Do not teach the team extra slash commands, skill names, or subagent names just to use the workspace.
 
 ### Prerequisites
 
@@ -65,8 +66,8 @@ claude --version
 **First conversation**:
 ```
 Open Claude Code in VS Code
-Type: /ukit
-Claude should recognize UKit commands and skills
+Ask for the task in natural language
+Claude/Codex should pick the right indexed context, skills, and any internal subagents automatically
 ```
 
 ---
@@ -457,7 +458,7 @@ After successful installation:
 
 **Claude Code**:
 - [ ] Extension installed
-- [ ] Can run `/ukit` commands
+- [ ] AI responds correctly to natural-language tasks after `ukit install`
 - [ ] Project documentation accessible
 
 **MCP (Optional)**:
@@ -508,7 +509,7 @@ cd .. && rm -rf <project>
 
 1. **Explore Features**: Try examples from `docs/UKIT_USAGE_GUIDE.md`
 2. **Learn Patterns**: Read `.claude/skills/` for project conventions
-3. **Start Coding**: Use `/ukit` for your first feature
+3. **Start Coding**: Ask for your first feature in natural language
 4. **Monitor MCP**: Check token savings (if using MCP)
 5. **Document**: Add your own learnings to team docs
 

@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathExists, readJsonIfExists } from '../core/fileOps.js';
 
@@ -6,6 +7,16 @@ const BACKEND_API_DEPENDENCIES = ['express', 'fastify', '@nestjs/core', 'koa', '
 const POSTGRES_DEPENDENCIES = ['pg', 'postgres', 'prisma', 'typeorm', 'sequelize', 'drizzle-orm', 'knex'];
 const TESTING_DEPENDENCIES = ['jest', 'vitest', 'mocha', 'jasmine', '@playwright/test', 'cypress', '@testing-library/react'];
 const REACT_NATIVE_DEPENDENCIES = ['react-native', 'expo', '@expo/cli', '@react-native-community/cli'];
+const DURAONE_SCAN_IGNORE_DIRS = new Set([
+  '.cache',
+  '.claude',
+  '.codex',
+  '.git',
+  'build',
+  'coverage',
+  'dist',
+  'node_modules',
+]);
 
 function collectDependencySet(packageJson) {
   const dependencies = packageJson?.dependencies ?? {};
@@ -56,6 +67,65 @@ async function detectMonorepo(projectRoot, packageJson) {
   return checks.some(Boolean);
 }
 
+function pushUnique(target, value) {
+  if (!target.includes(value)) {
+    target.push(value);
+  }
+}
+
+async function safeReadDir(dirPath) {
+  try {
+    return await fs.readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+async function detectDuraOne(projectRoot) {
+  const signals = [];
+
+  const [
+    hasFrontendRoot,
+    hasBackendRoot,
+    hasSqlRoot,
+  ] = await Promise.all([
+    pathExists(path.join(projectRoot, 'FE_DuraOne')),
+    pathExists(path.join(projectRoot, 'BE_DuraOne')),
+    pathExists(path.join(projectRoot, 'SQL', 'duraone')),
+  ]);
+
+  if (hasFrontendRoot) pushUnique(signals, 'FE_DuraOne');
+  if (hasBackendRoot) pushUnique(signals, 'BE_DuraOne');
+  if (hasSqlRoot) pushUnique(signals, 'SQL/duraone');
+
+  const topLevelEntries = await safeReadDir(projectRoot);
+  const candidateParents = topLevelEntries
+    .filter(
+      (entry) => entry.isDirectory() && !DURAONE_SCAN_IGNORE_DIRS.has(entry.name),
+    )
+    .map((entry) => entry.name);
+
+  const nestedChecks = await Promise.all(
+    candidateParents.map(async (parent) => {
+      const [hasFrontend, hasBackend, hasSql] = await Promise.all([
+        pathExists(path.join(projectRoot, parent, 'FE_DuraOne')),
+        pathExists(path.join(projectRoot, parent, 'BE_DuraOne')),
+        pathExists(path.join(projectRoot, parent, 'SQL', 'duraone')),
+      ]);
+
+      return { parent, hasFrontend, hasBackend, hasSql };
+    }),
+  );
+
+  for (const check of nestedChecks) {
+    if (check.hasFrontend) pushUnique(signals, `${check.parent}/FE_DuraOne`);
+    if (check.hasBackend) pushUnique(signals, `${check.parent}/BE_DuraOne`);
+    if (check.hasSql) pushUnique(signals, `${check.parent}/SQL/duraone`);
+  }
+
+  return signals;
+}
+
 export async function detectStack(projectRoot) {
   const packageJsonPath = path.join(projectRoot, 'package.json');
   const packageJson = await readJsonIfExists(packageJsonPath);
@@ -79,6 +149,7 @@ export async function detectStack(projectRoot) {
     isMonorepo,
     isFlutter,
     isNuxt,
+    duraoneSignals,
   ] = await Promise.all([
     pathExists(path.join(projectRoot, 'prisma', 'schema.prisma')),
     pathExists(path.join(projectRoot, 'src', 'pages')),
@@ -92,6 +163,7 @@ export async function detectStack(projectRoot) {
     detectMonorepo(projectRoot, packageJson),
     detectFlutter(projectRoot),
     detectNuxt(projectRoot),
+    detectDuraOne(projectRoot),
   ]);
 
   if (hasPrismaSchema) postgresSignals.push('prisma/schema.prisma');
@@ -111,6 +183,7 @@ export async function detectStack(projectRoot) {
     next: dependencySet.has('next'),
     flutter: isFlutter,
     reactNative: reactNativeSignals.length > 0,
+    duraone: duraoneSignals.length > 0,
     docker: hasDockerfile || hasDockerCompose,
     monorepo: isMonorepo,
     git: hasGitDir,
@@ -120,6 +193,7 @@ export async function detectStack(projectRoot) {
   if (flags.frontend) detectedPacks.push('frontend');
   if (flags.backendApi) detectedPacks.push('backend-api');
   if (flags.postgres) detectedPacks.push('postgres');
+  if (flags.duraone) detectedPacks.push('duraone');
 
   return {
     detectedPacks,
@@ -130,6 +204,7 @@ export async function detectStack(projectRoot) {
       postgres: postgresSignals,
       testing: testingSignals,
       reactNative: reactNativeSignals,
+      duraone: duraoneSignals,
     },
   };
 }

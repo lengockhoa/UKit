@@ -1,0 +1,66 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import YAML from 'yaml';
+
+import { ROUTE_CATALOG } from '../../src/index/routeCatalog.js';
+
+const PROJECT_ROOT = path.resolve(process.cwd());
+const MANIFEST_PATH = path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml');
+const MANUAL_DEFAULT_SKILL_REASONS = {
+  'subagent-driven-development': 'Parallel/subagent orchestration should remain deliberate, not auto-triggered.',
+  'verification-before-completion': 'This is a completion guard skill, not a first-route task skill.',
+};
+
+function normalizeRouteCatalog(catalog) {
+  return catalog.map((entry) => ({
+    id: entry.id,
+    path: entry.path,
+    order: entry.order,
+    contextMode: entry.contextMode ?? 'indexed',
+    signals: entry.signals.map((signal) => ({
+      type: signal.type,
+      score: signal.score,
+      source: signal.regex.source,
+      flags: signal.regex.flags,
+    })),
+  }));
+}
+
+function extractDefaultInstalledSkillIds(manifest) {
+  return manifest.items
+    .filter(
+      (item) => item.type === 'skill'
+        && item.enabledByDefault === true
+        && typeof item.targetPath === 'string'
+        && /^\.claude\/skills\/[^/]+\/SKILL\.md$/i.test(item.targetPath),
+    )
+    .map((item) => item.targetPath.split('/')[2])
+    .sort();
+}
+
+describe('route catalog drift guard', () => {
+  it('keeps the installed template route catalog aligned with the source route catalog', async () => {
+    const templateModule = await import('../../templates/.claude/ukit/index/route-catalog.mjs');
+
+    expect(normalizeRouteCatalog(templateModule.ROUTE_CATALOG)).toEqual(
+      normalizeRouteCatalog(ROUTE_CATALOG),
+    );
+  });
+
+  it('ensures every default-installed skill is either auto-routed or explicitly manual', async () => {
+    const manifest = YAML.parse(await fs.readFile(MANIFEST_PATH, 'utf8'));
+    const defaultSkillIds = extractDefaultInstalledSkillIds(manifest);
+    const autoRoutedSkillIds = new Set(ROUTE_CATALOG.map((entry) => entry.id));
+
+    const uncoveredDefaultSkills = defaultSkillIds.filter(
+      (skillId) => !autoRoutedSkillIds.has(skillId) && !MANUAL_DEFAULT_SKILL_REASONS[skillId],
+    );
+    expect(uncoveredDefaultSkills).toEqual([]);
+
+    const staleManualEntries = Object.keys(MANUAL_DEFAULT_SKILL_REASONS)
+      .filter((skillId) => !defaultSkillIds.includes(skillId) || autoRoutedSkillIds.has(skillId))
+      .sort();
+    expect(staleManualEntries).toEqual([]);
+  });
+});

@@ -107,10 +107,24 @@ Returns: primaryTargets, analogFiles, sharedAbstractions, relatedTests.
 - Modify shared logic: phải mở shared abstraction
 - Fix bug có test: phải mở test liên quan
 
-## Agent Policy (minimal set)
+## Agent Policy (minimal set, auto but narrow)
 
 - Default to direct execution for trivial/simple tasks.
-- Keep specialist use minimal: `feature-implementer` (build/test/docs) and `bug-debugger` (fix/debug).
+- Keep specialist use minimal: `feature-implementer` (clear implementation lanes) and `bug-debugger` (reproducible debug lanes).
+- For real code work, resolve indexed context first; only delegate after the index shows a lane broad/noisy enough that delegation is actually cheaper.
+- Auto-use a specialist subagent only when it creates a real win in context isolation, latency, or parallel progress.
+- Good delegation triggers:
+  - noisy side lane (large logs, repo-wide search output, broad test output, external research) that would pollute the main context
+  - 3+ independent failures/files/checks that can be investigated separately
+  - explicit batch/plan execution with separable steps
+  - larger implementation or debugging lane that can return a concise summary back to the main thread
+- If recent routed state includes `delegate=<lane>`, treat it as a runtime hint to use that internal lane after any required indexed-context step.
+- Stay direct in the main conversation when:
+  - the task is trivial/simple, or index routing already localized the work to 1-3 tightly coupled files
+  - the work is interactive, ambiguous, or needs frequent course correction
+  - the steps share too much context for handoff to save time
+- If the heuristics clearly match a plan/batch execution case, deliberately load `.claude/skills/subagent-driven-development/SKILL.md`; do not make it the default first route for normal tasks.
+- Subagents are internal orchestration only. Do not ask end users to name agents or remember agent commands; they should still just run `ukit install` and ask naturally.
 - Do not depend on orchestrator/reviewer/documenter/library agents for normal workflow.
 
 ## Graduated Doc Budget (rule-first)

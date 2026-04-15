@@ -187,9 +187,17 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       commandNamespace,
     });
 
+    const compactSummary = formatDisplayRouteSummary(result.routeSummary, result.routingContext);
+    const nextDisplay = formatDisplayNextAction(result.routeSummary);
     console.log('[UKit] Suggested task route:');
     console.log(`skills: ${result.activeSkills.map((item) => item.id).join(', ') || 'none'}`);
-    console.log(`summary: ${result.routeSummary?.line || 'none'}`);
+    console.log(`summary: ${compactSummary}`);
+    if (nextDisplay) {
+      console.log(`next: ${nextDisplay}`);
+    }
+    if (result.routeSummary?.delegateHint) {
+      console.log(`delegate: ${result.routeSummary.delegateHint}`);
+    }
     if (result.routeSummary?.helperHint && !result.routeSummary?.nextActionCommand) {
       console.log(`helper: ${result.routeSummary.helperHint}`);
     }
@@ -277,4 +285,53 @@ function printContextGroup(label, filePaths = [], explanations = []) {
   for (const item of explanations ?? []) {
     console.log(`  - ${item.filePath}: ${item.reason}`);
   }
+}
+
+function hasRouteSummaryField(routeSummary, field) {
+  return Boolean(
+    routeSummary
+    && typeof routeSummary === 'object'
+    && Object.prototype.hasOwnProperty.call(routeSummary, field),
+  );
+}
+
+function extractRouteLineSegment(line, label) {
+  if (typeof line !== 'string' || !line.trim()) {
+    return null;
+  }
+
+  const match = line.match(new RegExp(`(?:^|\\|\\s*)${label}=([^|]+)`, 'i'));
+  return match ? `${label}=${String(match[1] || '').trim()}` : null;
+}
+
+function formatDisplayRouteSummary(routeSummary = null, routingContext = {}) {
+  const line = String(routeSummary?.line ?? '').trim();
+  const taskSegment = routingContext?.taskType
+    ? `task=${routingContext.taskType}`
+    : extractRouteLineSegment(line, 'task');
+  const policySegment = routeSummary?.policyMode
+    ? `policy=${routeSummary.policyMode}`
+    : (
+      hasRouteSummaryField(routeSummary, 'policyMode')
+        ? null
+        : extractRouteLineSegment(line, 'policy')
+    );
+
+  const segments = [
+    taskSegment,
+    extractRouteLineSegment(line, 'targets'),
+    extractRouteLineSegment(line, 'tests'),
+    extractRouteLineSegment(line, 'styles'),
+    policySegment,
+  ].filter(Boolean);
+
+  return segments.join(' | ') || 'none';
+}
+
+function formatDisplayNextAction(routeSummary = null) {
+  if (!routeSummary || typeof routeSummary !== 'object') {
+    return '';
+  }
+
+  return String(routeSummary.nextActionCommand ?? routeSummary.nextActionType ?? '').trim();
 }

@@ -72,8 +72,10 @@ describe('reinject-context hook', () => {
       path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
       JSON.stringify(
         {
+          activeSkills: [
+            { path: '.claude/skills/debugging-toolkit/SKILL.md' },
+          ],
           routeSummary: {
-            skillPaths: ['.claude/skills/debugging-toolkit/SKILL.md'],
             line: 'task=simple | targets=src/core/fileOps.js | tests=tests/core/fileOps.test.js | policy=auto-run-targeted | next=yarn test tests/core/fileOps.test.js',
           },
         },
@@ -85,9 +87,39 @@ describe('reinject-context hook', () => {
 
     const output = runHookSync(tmpDir);
 
+    expect(output).not.toContain('Recent skill signals');
     expect(output).toContain('Recent routed lane');
     expect(output).toContain('src/core/fileOps.js');
     expect(output).toContain('yarn test tests/core/fileOps.test.js');
+  });
+
+  it('keeps compact multi-skill hints when a routed lane exists but multiple active skills still matter', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          activeSkills: [
+            { path: '.claude/skills/debugging-toolkit/SKILL.md' },
+            { path: '.claude/skills/testing-quality/SKILL.md' },
+          ],
+          routeSummary: {
+            line: 'task=simple | policy=auto-run-targeted | next=yarn test tests/core/fileOps.test.js',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Recent routed lane');
+    expect(output).toContain('Recent skill signals');
+    expect(output).toContain('.claude/skills/debugging-toolkit/SKILL.md');
+    expect(output).toContain('+1 more');
+    expect(output).not.toContain('.claude/skills/testing-quality/SKILL.md');
   });
 
   it('falls back to a compact legacy route line when routeSummary is missing', async () => {
@@ -156,5 +188,138 @@ describe('reinject-context hook', () => {
     expect(output).toContain('Recent routed lane');
     expect(output).toContain('next=ask-user-confirmation');
     expect(output).toContain('helper=verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
+  });
+
+  it('surfaces recent delegation hints and keeps index-first ordering explicit after compaction', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          routeSummary: {
+            delegateHint: 'bug-debugger',
+            nextActionType: 'pull-indexed-context',
+            line: 'task=non-trivial | targets=src/core/checkoutWorker.js | delegate=bug-debugger | next=pull-indexed-context | helper=resolve-context.mjs target=src/core/checkoutWorker.js type=non-trivial',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Recent delegation hint');
+    expect(output).toContain('bug-debugger');
+    expect(output).toContain('after indexed context');
+  });
+
+  it('reconstructs compact routed guidance from structured fields even when routeSummary.line is absent', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          activeSkills: [
+            { path: '.claude/skills/debugging-toolkit/SKILL.md' },
+          ],
+          routingContext: {
+            taskType: 'non-trivial',
+          },
+          routeSummary: {
+            policyMode: 'confirm-then-broad',
+            delegateHint: 'bug-debugger',
+            nextActionType: 'pull-indexed-context',
+            nextActionCommand: null,
+            helperHint: 'resolve-context.mjs target=src/core/checkoutWorker.js type=non-trivial',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Recent routed lane');
+    expect(output).toContain('task=non-trivial');
+    expect(output).toContain('policy=confirm-then-broad');
+    expect(output).toContain('next=pull-indexed-context');
+    expect(output).toContain('helper=resolve-context.mjs target=src/core/checkoutWorker.js type=non-trivial');
+    expect(output).not.toContain('targets=src/core/checkoutWorker.js');
+    expect(output).not.toContain('tests=');
+    expect(output).toContain('Recent delegation hint');
+    expect(output).toContain('after indexed context');
+  });
+
+  it('prefers explicit structured next-action nulls over stale legacy nextAction payloads', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          routingContext: {
+            taskType: 'non-trivial',
+          },
+          routeSummary: {
+            policyMode: 'confirm-then-broad',
+            nextActionType: 'pull-indexed-context',
+            nextActionCommand: null,
+            helperHint: 'resolve-context.mjs target=src/core/checkoutWorker.js type=non-trivial',
+          },
+          nextAction: {
+            type: 'run-primary-verification',
+            command: 'yarn test tests/core/checkoutWorker.test.js',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Recent routed lane');
+    expect(output).toContain('next=pull-indexed-context');
+    expect(output).not.toContain('yarn test tests/core/checkoutWorker.test.js');
+    expect(output).toContain('helper=resolve-context.mjs target=src/core/checkoutWorker.js type=non-trivial');
+  });
+
+  it('does not resurrect stale routeSummary line policy/next/helper/delegate when structured fields explicitly clear them', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          routingContext: {
+            taskType: 'non-trivial',
+          },
+          routeSummary: {
+            line: 'task=non-trivial | targets=src/core/checkoutWorker.js | delegate=bug-debugger | policy=auto-run-targeted | next=yarn test tests/core/checkoutWorker.test.js | helper=verify-context.mjs target=src/core/checkoutWorker.js type=non-trivial',
+            policyMode: null,
+            delegateHint: null,
+            nextActionType: null,
+            nextActionCommand: null,
+            helperHint: null,
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Recent routed lane');
+    expect(output).toContain('task=non-trivial');
+    expect(output).toContain('targets=src/core/checkoutWorker.js');
+    expect(output).not.toContain('policy=auto-run-targeted');
+    expect(output).not.toContain('yarn test tests/core/checkoutWorker.test.js');
+    expect(output).not.toContain('helper=verify-context.mjs target=src/core/checkoutWorker.js type=non-trivial');
+    expect(output).not.toContain('Recent delegation hint');
   });
 });

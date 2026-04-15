@@ -1,0 +1,246 @@
+export const ROUTE_CATALOG = [
+  {
+    id: 'duraone',
+    path: '.claude/skills/duraone/SKILL.md',
+    order: 0,
+    signals: [
+      { type: 'prompt', regex: /\b(duraone|fe_duraone|be_duraone)\b/i, score: 6 },
+      { type: 'prompt', regex: /\b(nuxt\s*3|sanic|options api)\b/i, score: 2 },
+      { type: 'command', regex: /\b(duraone|fe_duraone|be_duraone)\b/i, score: 5 },
+      { type: 'file', regex: /(?:^|\/)(?:FE_DuraOne|BE_DuraOne)(?:\/|$)|(?:^|\/)SQL\/duraone(?:\/|$)|\bduraone\b/i, score: 6 },
+    ],
+  },
+  {
+    id: 'frontend-vue',
+    path: '.claude/skills/frontend-vue/SKILL.md',
+    order: 1,
+    signals: [
+      { type: 'prompt', regex: /\b(vue|nuxt|composable|pinia|script setup|options api)\b/i, score: 5 },
+      { type: 'command', regex: /\b(vue|nuxt|pinia)\b/i, score: 3 },
+      { type: 'file', regex: /(?:^|\/)(?:src\/)?composables\/|(?:^|\/)(?:app\.vue|nuxt\.config\.(?:js|ts)|pages\/.*\.vue$|components\/.*\.vue$|layouts\/.*\.vue$|plugins\/|middleware\/)|\.vue$/i, score: 5 },
+    ],
+  },
+  {
+    id: 'frontend',
+    path: '.claude/skills/frontend/SKILL.md',
+    order: 2,
+    signals: [
+      { type: 'prompt', regex: /\b(ui|ux|frontend|component|page|screen|layout|responsive|accessibility|a11y|render)\b/i, score: 4 },
+      { type: 'command', regex: /\b(storybook|vite|webpack|frontend|react|next|svelte|angular)\b/i, score: 3 },
+      { type: 'file', regex: /(?:^|\/)(?:src\/)?(?:components|ui|pages|screens|layouts)\/|\.jsx$|\.tsx$|\.css$|\.scss$|\.sass$|\.less$/i, score: 4 },
+    ],
+  },
+  {
+    id: 'frontend-design',
+    path: '.claude/skills/frontend-design/SKILL.md',
+    order: 15,
+    signals: [
+      { type: 'prompt', regex: /\b(pixel-perfect|design system|design-forward|strong visual direction|high design quality|premium ui|production-grade interface|visually striking|memorable interface|distinctive interface)\b/i, score: 6 },
+      { type: 'prompt', regex: /\b(landing page|hero section|marketing page|marketing site|homepage redesign)\b/i, score: 5 },
+      { type: 'command', regex: /\b(figma|design system|storybook|tailwind)\b/i, score: 4 },
+      { type: 'file', regex: /(?:^|\/)(?:src\/)?(?:components|pages|screens|layouts)\/|\.jsx$|\.tsx$|\.vue$/i, score: 2 },
+    ],
+  },
+  {
+    id: 'backend-api',
+    path: '.claude/skills/backend-api/SKILL.md',
+    order: 3,
+    signals: [
+      { type: 'prompt', regex: /\b(api|endpoint|route handler|controller|service|backend|sanic|express|fastify|nest|nestjs|koa|hono)\b/i, score: 5 },
+      { type: 'command', regex: /\b(curl|httpie|api|endpoint|express|fastify|nest|koa|hono)\b/i, score: 3 },
+      { type: 'file', regex: /(?:^|\/)(?:src\/api\/|api\/|routes?\/|controllers?\/|services?\/)|server\.(?:js|ts|py)$/i, score: 5 },
+    ],
+  },
+  {
+    id: 'postgres',
+    path: '.claude/skills/postgres/SKILL.md',
+    order: 4,
+    signals: [
+      { type: 'prompt', regex: /\b(sql|postgres|postgresql|migration|schema|table|view|index|trigger|function|stored procedure|materialized view|query plan|explain)\b/i, score: 5 },
+      { type: 'command', regex: /\b(psql|prisma|drizzle|knex|sequelize|typeorm)\b/i, score: 4 },
+      { type: 'file', regex: /\.(?:sql|psql)$/i, score: 5 },
+      { type: 'file', regex: /(?:^|\/)(?:SQL\/|sql\/|database\/|db\/|migrations?\/|prisma\/schema\.prisma$)/i, score: 4 },
+    ],
+  },
+  {
+    id: 'sql-optimization-patterns',
+    path: '.claude/skills/sql-optimization-patterns/SKILL.md',
+    order: 16,
+    signals: [
+      { type: 'prompt', regex: /\b(explain(?: analyze)?|query plan|seq scan|full table scan|table scan|n\+1|pg_stat_statements)\b/i, score: 7 },
+      { type: 'prompt', regex: /\b(slow query|slow sql|query performance|index tuning|covering index|database latency|query latency|performance bottleneck)\b/i, score: 6 },
+      { type: 'command', regex: /\bexplain(?: analyze)?\b|\bpg_stat_statements\b/i, score: 5 },
+      { type: 'file', regex: /\.(?:sql|psql)$/i, score: 2 },
+    ],
+  },
+  {
+    id: 'discover-security',
+    path: '.claude/skills/discover-security/SKILL.md',
+    order: 5,
+    signals: [
+      { type: 'prompt', regex: /\b(auth|authorization|permission|secret|token|security|validation|sanitize|injection|xss|csrf)\b/i, score: 4 },
+      { type: 'command', regex: /\b(audit|npm audit|pnpm audit|yarn audit)\b/i, score: 3 },
+      { type: 'file', regex: /\b(auth|security|secret|token|permission|credential|session)\b/i, score: 3 },
+    ],
+  },
+  {
+    id: 'code-review',
+    path: '.claude/skills/code-review/SKILL.md',
+    order: 6,
+    signals: [
+      { type: 'prompt', regex: /\b(review|audit|regression|diff|pr feedback|code review|kiểm tra|soát)\b/i, score: 4 },
+      { type: 'command', regex: /\bgit diff\b|\bgh pr\b|\bdiff\b/i, score: 3 },
+    ],
+  },
+  {
+    id: 'debugging-toolkit',
+    path: '.claude/skills/debugging-toolkit/SKILL.md',
+    order: 7,
+    signals: [
+      { type: 'prompt', regex: /\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix)\b/i, score: 4 },
+      { type: 'command', regex: /\btriage\.mjs\b|\bquery-index\.mjs\b|\bbuild-index\.mjs\b|\brefresh-index\.mjs\b/i, score: 4 },
+      { type: 'file', regex: /\b(error|bug|debug)\b/i, score: 2 },
+    ],
+  },
+  {
+    id: 'testing-quality',
+    path: '.claude/skills/testing-quality/SKILL.md',
+    order: 8,
+    signals: [
+      { type: 'prompt', regex: /\b(tests?|spec|coverage|mock|fixture|assert|vitest|jest|playwright)\b/i, score: 4 },
+      { type: 'command', regex: /\b(test|vitest|jest|playwright|cypress)\b/i, score: 4 },
+      { type: 'file', regex: /\btest[s]?\/|\.test\.|\.spec\./i, score: 3 },
+    ],
+  },
+  {
+    id: 'webapp-testing',
+    path: '.claude/skills/webapp-testing/SKILL.md',
+    order: 9,
+    signals: [
+      { type: 'prompt', regex: /\b(playwright|browser|screenshot|localhost|local webapp|networkidle|e2e|end-to-end)\b/i, score: 6 },
+      { type: 'command', regex: /\b(playwright|with_server\.py|page\.goto|npm run dev|pnpm dev|yarn dev)\b/i, score: 4 },
+      { type: 'file', regex: /(?:^|\/)(?:e2e|playwright)\/|playwright\.config\.(?:js|ts|mjs|cjs)$/i, score: 4 },
+    ],
+  },
+  {
+    id: 'root-cause-tracing',
+    path: '.claude/skills/root-cause-tracing/SKILL.md',
+    order: 10,
+    signals: [
+      { type: 'prompt', regex: /\b(root cause|original trigger|trace back|trace backward|call chain|deep stack|where did this come from|find polluter)\b/i, score: 6 },
+      { type: 'command', regex: /\bfind-polluter\.sh\b/i, score: 5 },
+    ],
+  },
+  {
+    id: 'research',
+    path: '.claude/skills/research/SKILL.md',
+    order: 11,
+    signals: [
+      { type: 'prompt', regex: /\b(research|compare|evaluate|trade-?offs?|look\s+up|which library|which package|latest docs?|real-world examples?)\b/i, score: 5 },
+      { type: 'command', regex: /\b(searchgithub|web_search_exa|get_code_context_exa)\b/i, score: 5 },
+    ],
+  },
+  {
+    id: 'executing-plans',
+    path: '.claude/skills/executing-plans/SKILL.md',
+    order: 18,
+    contextMode: 'standalone',
+    signals: [
+      { type: 'prompt', regex: /\b(execute this plan|follow this plan|implementation plan|rollout plan|controlled batches?|review checkpoints?|batch execution|execute in batches)\b/i, score: 8 },
+      { type: 'file', regex: /(?:^|\/)(?:plans?\/|roadmap\/)|(?:^|\/).*(?:plan|rollout)\.md$/i, score: 3 },
+    ],
+  },
+  {
+    id: 'file-organizer',
+    path: '.claude/skills/file-organizer/SKILL.md',
+    order: 19,
+    contextMode: 'standalone',
+    signals: [
+      { type: 'prompt', regex: /\b(organize (?:this|my|the)? ?(?:messy )?(?:folder|files|downloads|documents)|dedupe duplicate files|find duplicate files|folder structure cleanup|clean up old files|review my project directories)\b/i, score: 8 },
+      { type: 'command', regex: /\b(md5|shasum|du -sh|find .*-type f)\b/i, score: 4 },
+    ],
+  },
+  {
+    id: 'pdf',
+    path: '.claude/skills/pdf/SKILL.md',
+    order: 20,
+    contextMode: 'standalone',
+    signals: [
+      { type: 'prompt', regex: /\b(pdf|pdf form|fill (?:this )?pdf|merge pdf|split pdf|extract tables? from .*pdf|extract text from .*pdf)\b/i, score: 8 },
+      { type: 'command', regex: /\b(pdftotext|qpdf|pypdf|pdfplumber|reportlab)\b/i, score: 5 },
+      { type: 'file', regex: /\.pdf$/i, score: 5 },
+    ],
+  },
+  {
+    id: 'pdf-processing-pro',
+    path: '.claude/skills/pdf-processing-pro/SKILL.md',
+    order: 22,
+    contextMode: 'standalone',
+    signals: [
+      { type: 'prompt', regex: /\b(production-ready pdf|batch (?:ocr|pdf)|scanned pdfs?|ocr pipeline|complex pdf workflows?|large volumes? of pdfs?|robust error handling|pdf validation)\b/i, score: 9 },
+      { type: 'prompt', regex: /\b(ocr|tesseract|confidence scoring|multi-page forms?|table extraction pipeline)\b/i, score: 7 },
+      { type: 'command', regex: /\b(analyze_form\.py|fill_form\.py|extract_tables\.py|validate_pdf\.py|tesseract)\b/i, score: 6 },
+      { type: 'file', regex: /\.pdf$/i, score: 2 },
+    ],
+  },
+  {
+    id: 'pptx',
+    path: '.claude/skills/pptx/SKILL.md',
+    order: 21,
+    contextMode: 'standalone',
+    signals: [
+      { type: 'prompt', regex: /\b(pptx|powerpoint|presentation deck|speaker notes|slide layout|slide master)\b/i, score: 8 },
+      { type: 'command', regex: /\b(markitdown .*\.pptx|html2pptx|pptxgenjs)\b/i, score: 5 },
+      { type: 'file', regex: /\.(?:pptx|pptm|ppsx)$/i, score: 5 },
+    ],
+  },
+  {
+    id: 'sharing-skills',
+    path: '.claude/skills/sharing-skills/SKILL.md',
+    order: 23,
+    contextMode: 'standalone',
+    signals: [
+      { type: 'prompt', regex: /\b(contribute this skill upstream|share this skill|open a pr to share|create a pr for this skill|push (?:it|this) and open a pr|contribute skill upstream)\b/i, score: 9 },
+      { type: 'prompt', regex: /\b(skill pull request|share skill upstream|upstream repository)\b/i, score: 7 },
+      { type: 'command', regex: /\bgh pr create\b|\bgit push\b/i, score: 4 },
+      { type: 'file', regex: /(?:^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$/i, score: 3 },
+    ],
+  },
+  {
+    id: 'docs-quality',
+    path: '.claude/skills/docs-quality/SKILL.md',
+    order: 12,
+    signals: [
+      { type: 'prompt', regex: /\b(docs|documentation|readme|changelog|handoff|worklog|memory|code map)\b/i, score: 4 },
+      { type: 'file', regex: /\bdocs\/|readme\.md$|project\.md$|memory\.md$|worklog\.md$|code_map\.md$/i, score: 4 },
+    ],
+  },
+  {
+    id: 'repo-maintenance',
+    path: '.claude/skills/repo-maintenance/SKILL.md',
+    order: 13,
+    signals: [
+      { type: 'prompt', regex: /\b(stale|refresh|cleanup|reinstall|maintenance|workspace drift|index freshness|out of date)\b/i, score: 4 },
+      { type: 'command', regex: /\bukit install\b|\brefresh-index\.mjs\b|\bbuild-index\.mjs\b/i, score: 3 },
+      { type: 'file', regex: /\.claude\/|\.codex\/|\.antigravity\//i, score: 1 },
+    ],
+  },
+  {
+    id: 'delivery',
+    path: '.claude/skills/delivery/SKILL.md',
+    order: 14,
+    signals: [
+      { type: 'prompt', regex: /\b(implement|build|create|add|ship|deliver|refactor|integrat(?:e|ion)|scaffold|feature)\b/i, score: 2 },
+    ],
+  },
+  {
+    id: 'canvas-design',
+    path: '.claude/skills/canvas-design/SKILL.md',
+    order: 17,
+    contextMode: 'standalone',
+    signals: [
+      { type: 'prompt', regex: /\b(poster|artwork|visual art|cover art|album cover|flyer|museum-quality|static png|static pdf|print-ready|art print|campaign poster)\b/i, score: 8 },
+      { type: 'prompt', regex: /\b(canvas|graphic design|design a poster|design an artwork)\b/i, score: 6 },
+    ],
+  },
+];

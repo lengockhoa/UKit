@@ -70,10 +70,17 @@ describe('deriveTaskRoute', () => {
     expect(route.verificationRecommendation.executionPolicy.policyMode).toBe('auto-run-targeted');
     expect(route.nextAction.type).toBe('run-primary-verification');
     expect(route.nextAction.command).toBe('yarn test tests/pages/AdminHome.test.js');
-    expect(route.routeSummary.line).toContain('task=simple');
-    expect(route.routeSummary.line).toContain('targets=src/pages/AdminHome.js');
-    expect(route.routeSummary.line).toContain('tests=tests/pages/AdminHome.test.js');
-    expect(route.routeSummary.line).toContain('next=yarn test tests/pages/AdminHome.test.js');
+    expect(route.routeSummary).not.toHaveProperty('nextAction');
+    expect(route.routeSummary).not.toHaveProperty('taskType');
+    expect(route.routeSummary).not.toHaveProperty('skillIds');
+    expect(route.routeSummary).not.toHaveProperty('skillPaths');
+    expect(route.routeSummary).not.toHaveProperty('primaryTargets');
+    expect(route.routeSummary).not.toHaveProperty('relatedTests');
+    expect(route.routeSummary).not.toHaveProperty('styleFiles');
+    expect(route.routeSummary).not.toHaveProperty('verificationMode');
+    expect(route.routeSummary.policyMode).toBe('auto-run-targeted');
+    expect(route.routeSummary.nextActionType).toBe('run-primary-verification');
+    expect(route.routeSummary.nextActionCommand).toBe('yarn test tests/pages/AdminHome.test.js');
     expect(route.routeSummary.primaryCommands).toEqual(['yarn test tests/pages/AdminHome.test.js']);
     expect(route.routeSummary.fallbackCommands).toEqual(['yarn lint', 'yarn typecheck']);
   });
@@ -111,11 +118,424 @@ describe('deriveTaskRoute', () => {
     expect(route.verificationRecommendation.executionPolicy.policyMode).toBe('confirm-then-broad');
     expect(route.nextAction.type).toBe('ask-user-confirmation');
     expect(route.nextAction.reason).toContain('broad verification');
-    expect(route.nextAction.helperCommand).toContain('node .codex/ukit/index/verify-context.mjs');
+    expect(route.nextAction).not.toHaveProperty('helperCommand');
     expect(route.routeSummary.helperHint).toBe('verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
-    expect(route.routeSummary.line).toContain('next=ask-user-confirmation');
+    expect(route.routeSummary.policyMode).toBe('confirm-then-broad');
+    expect(route.routeSummary.nextActionType).toBe('ask-user-confirmation');
+    expect(route.routeSummary.nextActionCommand).toBeNull();
     expect(route.routeSummary.primaryCommands).toEqual(['yarn test']);
     expect(route.routeSummary.fallbackCommands).toEqual(['yarn lint']);
+  });
+
+  it('keeps context-only helper lanes compact instead of embedding full resolver commands in the route summary', async () => {
+    await createSkill('debugging-toolkit');
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix this writeFileAtomic EACCES bug',
+      targetFile: 'src/core/fileOps.js',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.nextAction.type).toBe('pull-indexed-context');
+    expect(route.nextAction.command).toContain('node .codex/ukit/index/resolve-context.mjs');
+    expect(route.nextAction).not.toHaveProperty('helperCommand');
+    expect(route.routeSummary.nextActionType).toBe('pull-indexed-context');
+    expect(route.routeSummary.nextActionCommand).toBeNull();
+    expect(route.routeSummary.helperHint).toBe('resolve-context.mjs target=src/core/fileOps.js type=simple');
+    expect(route.routeSummary.line).not.toContain('next=');
+    expect(route.routeSummary.line).not.toContain('helper=');
+    expect(route.routeSummary.line).not.toContain('node .codex/ukit/index/resolve-context.mjs');
+  });
+
+  it('loads the hidden duraone skill when DuraOne-specific prompt or file signals appear', async () => {
+    await createSkill('duraone');
+    await fs.mkdir(path.join(tmpDir, 'FE_DuraOne', 'src', 'composables'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'FE_DuraOne', 'src', 'composables', 'useAgreement.js'),
+      `export function useAgreement() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Làm theo kiểu của thằng duraone cho agreement composable này',
+      targetFile: 'FE_DuraOne/src/composables/useAgreement.js',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toContain('duraone');
+  });
+
+  it('auto-routes frontend-vue, backend-api, and postgres skills from stack-specific prompt + file signals', async () => {
+    await createSkill('frontend-vue');
+    await createSkill('backend-api');
+    await createSkill('postgres');
+    await createSkill('testing-quality');
+    await createSkill('debugging-toolkit');
+    await createSkill('code-review');
+
+    await fs.mkdir(path.join(tmpDir, 'src', 'composables'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src', 'api', 'auth'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'SQL', 'qas', 'view'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'composables', 'useAgreement.js'),
+      `export function useAgreement() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'api', 'auth', 'login.js'),
+      `export async function login() { return { ok: true }; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'SQL', 'qas', 'view', 'v_agreement.sql'),
+      'select 1;\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const frontendRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Add targeted tests for this Nuxt composable',
+      targetFile: 'src/composables/useAgreement.js',
+      commandNamespace: '.codex',
+    });
+    expect(frontendRoute.activeSkills.map((item) => item.id)).toEqual([
+      'frontend-vue',
+      'testing-quality',
+    ]);
+
+    const backendRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix this API endpoint login bug',
+      targetFile: 'src/api/auth/login.js',
+      commandNamespace: '.codex',
+    });
+    expect(backendRoute.activeSkills.map((item) => item.id)).toEqual([
+      'backend-api',
+      'debugging-toolkit',
+    ]);
+
+    const sqlRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Review this PostgreSQL view optimization',
+      targetFile: 'SQL/qas/view/v_agreement.sql',
+      commandNamespace: '.codex',
+    });
+    expect(sqlRoute.activeSkills.map((item) => item.id)).toEqual([
+      'postgres',
+      'code-review',
+    ]);
+  });
+
+  it('auto-routes generic frontend work to frontend and generic implementation work to delivery', async () => {
+    await createSkill('frontend');
+    await createSkill('delivery');
+    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src', 'lib'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'components', 'CheckoutCard.jsx'),
+      `export function CheckoutCard() { return null; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'lib', 'invoiceExport.js'),
+      `export function invoiceExport() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const frontendRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Polish this UI component accessibility and responsive layout',
+      targetFile: 'src/components/CheckoutCard.jsx',
+      commandNamespace: '.codex',
+    });
+    expect(frontendRoute.activeSkills.map((item) => item.id)).toContain('frontend');
+
+    const deliveryRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Implement invoice export feature end to end',
+      targetFile: 'src/lib/invoiceExport.js',
+      commandNamespace: '.codex',
+    });
+    expect(deliveryRoute.activeSkills.map((item) => item.id)).toEqual(['delivery']);
+  });
+
+  it('auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them', async () => {
+    await createSkill('webapp-testing');
+    await createSkill('root-cause-tracing');
+    await createSkill('research');
+    await createSkill('testing-quality');
+    await createSkill('debugging-toolkit');
+    await createSkill('frontend');
+
+    await fs.mkdir(path.join(tmpDir, 'e2e'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src', 'core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'e2e', 'checkout.spec.ts'),
+      `test('checkout', async () => {});\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'core', 'session.js'),
+      `export function createSession() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'components', 'App.jsx'),
+      `export function App() { return null; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const webappRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Use Playwright to verify the checkout flow in the local webapp and capture a screenshot',
+      targetFile: 'e2e/checkout.spec.ts',
+      commandNamespace: '.codex',
+    });
+    expect(webappRoute.activeSkills.map((item) => item.id)).toContain('webapp-testing');
+
+    const rootCauseRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Trace this deep stack trace back to the original trigger and find the root cause',
+      targetFile: 'src/core/session.js',
+      commandNamespace: '.codex',
+    });
+    expect(rootCauseRoute.activeSkills.map((item) => item.id)).toContain('root-cause-tracing');
+
+    const researchRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Research and compare TanStack Query vs SWR for this frontend stack using real-world examples',
+      targetFile: 'src/components/App.jsx',
+      commandNamespace: '.codex',
+    });
+    expect(researchRoute.activeSkills.map((item) => item.id)).toContain('research');
+  });
+
+  it('auto-routes sql optimization, premium frontend design, and static canvas design skills from explicit prompts', async () => {
+    await createSkill('sql-optimization-patterns');
+    await createSkill('postgres');
+    await createSkill('frontend-design');
+    await createSkill('frontend');
+    await createSkill('canvas-design');
+
+    await fs.mkdir(path.join(tmpDir, 'SQL', 'reporting'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'SQL', 'reporting', 'slow_orders.sql'),
+      'select * from orders;\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'pages', 'LandingPage.jsx'),
+      `export function LandingPage() { return null; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const sqlRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Use EXPLAIN ANALYZE to tune this slow Postgres query and eliminate the Seq Scan with better index tuning',
+      targetFile: 'SQL/reporting/slow_orders.sql',
+      commandNamespace: '.codex',
+    });
+    expect(sqlRoute.activeSkills.map((item) => item.id)).toEqual([
+      'sql-optimization-patterns',
+      'postgres',
+    ]);
+
+    const frontendDesignRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Build a premium landing page with a pixel-perfect hero, strong visual direction, and design system polish',
+      targetFile: 'src/pages/LandingPage.jsx',
+      commandNamespace: '.codex',
+    });
+    expect(frontendDesignRoute.activeSkills.map((item) => item.id)).toEqual([
+      'frontend-design',
+      'frontend',
+    ]);
+
+    const canvasRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Create a museum-quality poster as a static PNG artwork for this launch campaign',
+      commandNamespace: '.codex',
+    });
+    expect(canvasRoute.activeSkills.map((item) => item.id)).toEqual(['canvas-design']);
+  });
+
+  it('auto-routes executing-plans, file-organizer, pdf, and pptx from explicit task prompts', async () => {
+    await createSkill('executing-plans');
+    await createSkill('subagent-driven-development');
+    await createSkill('file-organizer');
+    await createSkill('pdf');
+    await createSkill('pptx');
+
+    await fs.mkdir(path.join(tmpDir, 'plans'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'incoming'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'slides'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'plans', 'checkout-rollout.md'),
+      '# Checkout rollout plan\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'incoming', 'application.pdf'),
+      'fake pdf bytes\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'slides', 'quarterly-review.pptx'),
+      'fake pptx bytes\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const plansRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Execute this plan in controlled batches and report back at review checkpoints',
+      targetFile: 'plans/checkout-rollout.md',
+      commandNamespace: '.codex',
+    });
+    expect(plansRoute.activeSkills.map((item) => item.id)).toEqual(['executing-plans']);
+    expect(plansRoute.routeSummary.delegateHint).toBe('subagent-driven-development');
+
+    const organizerRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Help me organize this messy folder and dedupe duplicate files',
+      commandNamespace: '.codex',
+    });
+    expect(organizerRoute.activeSkills.map((item) => item.id)).toEqual(['file-organizer']);
+
+    const pdfRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fill this PDF form and extract the tables from the report',
+      targetFile: 'incoming/application.pdf',
+      commandNamespace: '.codex',
+    });
+    expect(pdfRoute.activeSkills.map((item) => item.id)).toEqual(['pdf']);
+    expect(pdfRoute.contextRecommendation).toBeNull();
+    expect(pdfRoute.verificationRecommendation).toBeNull();
+    expect(pdfRoute.nextAction.type).toBe('read-skill-instructions');
+    expect(pdfRoute.routeSummary.nextActionType).toBe('read-skill-instructions');
+    expect(pdfRoute.routeSummary.helperHint).toBeNull();
+
+    const pptxRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Update this presentation deck layout and speaker notes in the pptx file',
+      targetFile: 'slides/quarterly-review.pptx',
+      commandNamespace: '.codex',
+    });
+    expect(pptxRoute.activeSkills.map((item) => item.id)).toEqual(['pptx']);
+  });
+
+  it('suggests bug-debugger delegation only for noisy non-trivial debug lanes, while keeping the next step index-first', async () => {
+    await createSkill('debugging-toolkit');
+    await fs.mkdir(path.join(tmpDir, 'src', 'core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'core', 'checkoutWorker.js'),
+      `export async function runCheckoutWorker() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Debug this flaky timeout crash stack trace in the checkout worker',
+      targetFile: 'src/core/checkoutWorker.js',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['debugging-toolkit']);
+    expect(route.nextAction.type).toBe('pull-indexed-context');
+    expect(route.routeSummary.delegateHint).toBe('bug-debugger');
+  });
+
+  it('auto-routes pdf-processing-pro and sharing-skills from explicit specialist prompts', async () => {
+    await createSkill('pdf-processing-pro');
+    await createSkill('pdf');
+    await createSkill('sharing-skills');
+
+    await fs.mkdir(path.join(tmpDir, 'incoming'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.claude', 'skills', 'my-skill'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'incoming', 'scanned-invoices.pdf'),
+      'fake scanned pdf bytes\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'skills', 'my-skill', 'SKILL.md'),
+      '# My skill\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const pdfProRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Build a production-ready batch OCR pipeline for scanned PDFs with validation and robust error handling',
+      targetFile: 'incoming/scanned-invoices.pdf',
+      commandNamespace: '.codex',
+    });
+    expect(pdfProRoute.activeSkills.map((item) => item.id)).toEqual(['pdf-processing-pro', 'pdf']);
+    expect(pdfProRoute.contextRecommendation).toBeNull();
+    expect(pdfProRoute.verificationRecommendation).toBeNull();
+    expect(pdfProRoute.nextAction.type).toBe('read-skill-instructions');
+    expect(pdfProRoute.routeSummary.nextActionType).toBe('read-skill-instructions');
+
+    const sharingRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Contribute this skill upstream, create a branch, push it, and open a PR to share it',
+      targetFile: '.claude/skills/my-skill/SKILL.md',
+      commandNamespace: '.codex',
+    });
+    expect(sharingRoute.activeSkills.map((item) => item.id)).toEqual(['sharing-skills']);
+    expect(sharingRoute.contextRecommendation).toBeNull();
+    expect(sharingRoute.verificationRecommendation).toBeNull();
+    expect(sharingRoute.nextAction.type).toBe('read-skill-instructions');
+  });
+
+  it('keeps indexed context enabled when a standalone specialist prompt still targets code files', async () => {
+    await createSkill('pdf');
+    await createSkill('debugging-toolkit');
+    await fs.mkdir(path.join(tmpDir, 'src', 'pdf'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'pdf', 'parser.js'),
+      `export function parsePdf() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix this PDF extraction bug in the parser',
+      targetFile: 'src/pdf/parser.js',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['pdf', 'debugging-toolkit']);
+    expect(route.contextRecommendation?.command).toContain('node .codex/ukit/index/resolve-context.mjs');
+    expect(route.nextAction.type).toBe('pull-indexed-context');
   });
 
   it('skips skill file existence checks entirely when no routing signals match', async () => {
@@ -128,7 +548,7 @@ describe('deriveTaskRoute', () => {
     try {
       const route = await deriveTaskRoute({
         rootDir: tmpDir,
-        promptText: 'Plan roadmap milestones for next quarter',
+        promptText: 'Coordinate hiring budget with finance leadership',
         commandNamespace: '.codex',
       });
 

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
@@ -20,19 +21,64 @@ const CACHE_UTILS_TEMPLATE = path.join(
   'index',
   'cache-utils.mjs',
 );
+const ROUTE_CATALOG_TEMPLATE = path.join(
+  PROJECT_ROOT,
+  'templates',
+  '.claude',
+  'ukit',
+  'index',
+  'route-catalog.mjs',
+);
 
 let tmpDir;
 
-function runHookSync({ cwd, input }) {
+function computeStructuredRouteFingerprint(state) {
+  const payload = {
+    skills: (state.activeSkills ?? []).map((item) => item.id),
+    taskType: state.routingContext?.taskType ?? null,
+    policyMode: state.routeSummary?.policyMode ?? null,
+    delegateHint: state.routeSummary?.delegateHint ?? null,
+    nextActionType: state.routeSummary?.nextActionType ?? null,
+    nextActionCommand: state.routeSummary?.nextActionCommand ?? null,
+    helperHint: state.routeSummary?.helperHint ?? null,
+    primaryCommands: [...new Set((state.routeSummary?.primaryCommands ?? []).filter(Boolean))],
+    fallbackCommands: [...new Set((state.routeSummary?.fallbackCommands ?? []).filter(Boolean))],
+    preferredOrder: [...new Set((state.routeSummary?.preferredOrder ?? []).filter(Boolean))],
+  };
+
+  const digest = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('base64url');
+  return `routefp-v3:${digest}`;
+}
+
+function runHookSync({ cwd, input, env = {} }) {
   return execFileSync(SKILL_ROUTER_HOOK, [], {
     cwd,
     env: {
       ...process.env,
       CLAUDE_PROJECT_DIR: cwd,
+      ...env,
     },
     input: JSON.stringify(input),
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
+  });
+}
+
+function runHookSyncWithTimeout({ cwd, input, timeout, env = {} }) {
+  return execFileSync(SKILL_ROUTER_HOOK, [], {
+    cwd,
+    env: {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: cwd,
+      ...env,
+    },
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+    timeout,
   });
 }
 
@@ -53,6 +99,11 @@ async function createIndexCoreStub(contents) {
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-skill-router-'));
   await fs.mkdir(path.join(tmpDir, '.claude', 'skills'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'index'), { recursive: true });
+  await fs.copyFile(
+    ROUTE_CATALOG_TEMPLATE,
+    path.join(tmpDir, '.claude', 'ukit', 'index', 'route-catalog.mjs'),
+  );
 });
 
 afterEach(async () => {
@@ -103,6 +154,287 @@ describe('skill-router hook', () => {
     });
 
     expect(output).toContain('.claude/skills/docs-quality/SKILL.md');
+  });
+
+  it('loads the hidden duraone skill when DuraOne-specific prompt or file signals appear', async () => {
+    await createSkill('duraone');
+
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Làm theo kiểu của thằng duraone cho agreement composable này',
+        tool_input: {
+          file_path: 'FE_DuraOne/src/composables/useAgreement.js',
+        },
+      },
+    });
+
+    expect(output).toContain('.claude/skills/duraone/SKILL.md');
+  });
+
+  it('auto-routes frontend-vue, backend-api, and postgres skills from stack-specific prompt + file signals', async () => {
+    await createSkill('frontend-vue');
+    await createSkill('backend-api');
+    await createSkill('postgres');
+
+    const frontendOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Refactor Nuxt composable này và giữ đúng Vue pattern',
+        tool_input: {
+          file_path: 'src/composables/useAgreement.js',
+        },
+      },
+    });
+    expect(frontendOutput).toContain('.claude/skills/frontend-vue/SKILL.md');
+
+    const backendOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fix API endpoint login bug này',
+        tool_input: {
+          file_path: 'src/api/auth/login.js',
+        },
+      },
+    });
+    expect(backendOutput).toContain('.claude/skills/backend-api/SKILL.md');
+
+    const sqlOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Review PostgreSQL view optimization này',
+        tool_input: {
+          file_path: 'SQL/qas/view/v_agreement.sql',
+        },
+      },
+    });
+    expect(sqlOutput).toContain('.claude/skills/postgres/SKILL.md');
+  });
+
+  it('auto-routes generic frontend work to frontend and generic implementation work to delivery', async () => {
+    await createSkill('frontend');
+    await createSkill('delivery');
+
+    const frontendOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Polish this UI component accessibility and responsive layout',
+        tool_input: {
+          file_path: 'src/components/CheckoutCard.jsx',
+        },
+      },
+    });
+    expect(frontendOutput).toContain('.claude/skills/frontend/SKILL.md');
+
+    const deliveryOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Implement invoice export feature end to end',
+        tool_input: {
+          file_path: 'src/lib/invoiceExport.js',
+        },
+      },
+    });
+    expect(deliveryOutput).toContain('.claude/skills/delivery/SKILL.md');
+  });
+
+  it('auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them', async () => {
+    await createSkill('webapp-testing');
+    await createSkill('root-cause-tracing');
+    await createSkill('research');
+
+    const webappOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Use Playwright to verify the checkout flow in the local webapp and capture a screenshot',
+        tool_input: {
+          file_path: 'e2e/checkout.spec.ts',
+        },
+      },
+    });
+    expect(webappOutput).toContain('.claude/skills/webapp-testing/SKILL.md');
+
+    const rootCauseOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Trace this deep stack trace back to the original trigger and find the root cause',
+        tool_input: {
+          file_path: 'src/core/session.js',
+        },
+      },
+    });
+    expect(rootCauseOutput).toContain('.claude/skills/root-cause-tracing/SKILL.md');
+
+    const researchOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Research and compare TanStack Query vs SWR for this frontend stack using real-world examples',
+        tool_input: {
+          file_path: 'src/components/App.jsx',
+        },
+      },
+    });
+    expect(researchOutput).toContain('.claude/skills/research/SKILL.md');
+  });
+
+  it('auto-routes sql optimization, premium frontend design, and static canvas design skills from explicit prompts', async () => {
+    await createSkill('sql-optimization-patterns');
+    await createSkill('postgres');
+    await createSkill('frontend-design');
+    await createSkill('frontend');
+    await createSkill('canvas-design');
+
+    const sqlOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Use EXPLAIN ANALYZE to tune this slow Postgres query and eliminate the Seq Scan with better index tuning',
+        tool_input: {
+          file_path: 'SQL/reporting/slow_orders.sql',
+        },
+      },
+    });
+    expect(sqlOutput).toContain('.claude/skills/sql-optimization-patterns/SKILL.md');
+    expect(sqlOutput).toContain('.claude/skills/postgres/SKILL.md');
+
+    const frontendOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Build a premium landing page with a pixel-perfect hero, strong visual direction, and design system polish',
+        tool_input: {
+          file_path: 'src/pages/LandingPage.jsx',
+        },
+      },
+    });
+    expect(frontendOutput).toContain('.claude/skills/frontend-design/SKILL.md');
+    expect(frontendOutput).toContain('.claude/skills/frontend/SKILL.md');
+
+    const canvasOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Create a museum-quality poster as a static PNG artwork for this launch campaign',
+      },
+    });
+    expect(canvasOutput).toContain('.claude/skills/canvas-design/SKILL.md');
+  });
+
+  it('auto-routes executing-plans, file-organizer, pdf, and pptx from explicit task prompts', async () => {
+    await createSkill('executing-plans');
+    await createSkill('subagent-driven-development');
+    await createSkill('file-organizer');
+    await createSkill('pdf');
+    await createSkill('pptx');
+
+    const plansOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Execute this plan in controlled batches and report back at review checkpoints',
+        tool_input: {
+          file_path: 'plans/checkout-rollout.md',
+        },
+      },
+    });
+    expect(plansOutput).toContain('.claude/skills/executing-plans/SKILL.md');
+    expect(plansOutput).toContain('[ukit-skill-router] Route: task=simple');
+    expect(plansOutput).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(plansOutput).toContain('[ukit-skill-router] Delegate: subagent-driven-development');
+    const plansState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(plansState.routeSummary.delegateHint).toBe('subagent-driven-development');
+
+    const organizerOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Help me organize this messy folder and dedupe duplicate files',
+      },
+    });
+    expect(organizerOutput).toContain('.claude/skills/file-organizer/SKILL.md');
+
+    const pdfOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fill this PDF form and extract the tables from the report',
+        tool_input: {
+          file_path: 'incoming/application.pdf',
+        },
+      },
+    });
+    expect(pdfOutput).toContain('.claude/skills/pdf/SKILL.md');
+    expect(pdfOutput).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(pdfOutput).not.toContain('resolve-context.mjs');
+    const pdfState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(pdfState.routeSummary.nextActionType).toBe('read-skill-instructions');
+    expect(pdfState.routeSummary.helperHint).toBeNull();
+    expect(pdfState).not.toHaveProperty('helpers');
+
+    const pptxOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Update this presentation deck layout and speaker notes in the pptx file',
+        tool_input: {
+          file_path: 'slides/quarterly-review.pptx',
+        },
+      },
+    });
+    expect(pptxOutput).toContain('.claude/skills/pptx/SKILL.md');
+  });
+
+  it('auto-routes pdf-processing-pro and sharing-skills from explicit specialist prompts', async () => {
+    await createSkill('pdf-processing-pro');
+    await createSkill('pdf');
+    await createSkill('sharing-skills');
+
+    const pdfProOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Build a production-ready batch OCR pipeline for scanned PDFs with validation and robust error handling',
+        tool_input: {
+          file_path: 'incoming/scanned-invoices.pdf',
+        },
+      },
+    });
+    expect(pdfProOutput).toContain('.claude/skills/pdf-processing-pro/SKILL.md');
+    expect(pdfProOutput).toContain('.claude/skills/pdf/SKILL.md');
+    expect(pdfProOutput).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(pdfProOutput).not.toContain('resolve-context.mjs');
+    const pdfProState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(pdfProState.routeSummary.nextActionType).toBe('read-skill-instructions');
+    expect(pdfProState).not.toHaveProperty('helpers');
+
+    const sharingOutput = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Contribute this skill upstream, create a branch, push it, and open a PR to share it',
+        tool_input: {
+          file_path: '.claude/skills/my-skill/SKILL.md',
+        },
+      },
+    });
+    expect(sharingOutput).toContain('.claude/skills/sharing-skills/SKILL.md');
+  });
+
+  it('routes standalone specialist prompts without reading index metadata first', async () => {
+    await createSkill('pdf');
+    await fs.mkdir(path.join(tmpDir, '.cache', 'index'), { recursive: true });
+    execFileSync('mkfifo', [path.join(tmpDir, '.cache', 'index', 'files.json')]);
+
+    const output = runHookSyncWithTimeout({
+      cwd: tmpDir,
+      timeout: 1000,
+      input: {
+        prompt: 'Fill this PDF form and extract the tables from the report',
+        tool_input: {
+          file_path: 'incoming/application.pdf',
+        },
+      },
+    });
+
+    expect(output).toContain('.claude/skills/pdf/SKILL.md');
+    expect(output).toContain('[ukit-skill-router] Next: read-skill-instructions');
   });
 
   it('suppresses duplicate output for the same routed skills', async () => {
@@ -249,6 +581,171 @@ export async function resolveContext({ targetFile, taskType }) {
     );
     expect(Array.isArray(routeCache.entries)).toBe(true);
     expect(routeCache.entries).toHaveLength(2);
+    expect(routeCache.entries[0]).not.toHaveProperty('source');
+    expect(routeCache.entries[0]).not.toHaveProperty('ts');
+
+    const state = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(state).not.toHaveProperty('indexGeneratedAtMs');
+  });
+
+  it('touches route-cache only once when reviving a non-last cached route', async () => {
+    await createSkill('debugging-toolkit');
+    await createIndexCoreStub(`
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: taskType ?? 'simple' },
+    primaryTargets: [targetFile || 'src/core/fileOps.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [targetFile === 'src/core/applyPlan.js' ? 'tests/core/applyPlan.test.js' : 'tests/core/fileOps.test.js'],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: targetFile || 'src/core/fileOps.js', reason: 'explicit target' }],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: [{ filePath: targetFile === 'src/core/applyPlan.js' ? 'tests/core/applyPlan.test.js' : 'tests/core/fileOps.test.js', reason: 'test linked' }],
+      styleFiles: [],
+    },
+  };
+}
+`);
+
+    const writeCountPath = path.join(tmpDir, 'skill-router-route-cache-write-count.txt');
+    await fs.writeFile(writeCountPath, '0', 'utf8');
+
+    const preloadPath = path.join(tmpDir, 'count-skill-router-route-cache-write.cjs');
+    await fs.writeFile(
+      preloadPath,
+      `
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { syncBuiltinESMExports } = require('node:module');
+
+const counterPath = ${JSON.stringify(writeCountPath)};
+const originalReadFile = fsp.readFile.bind(fsp);
+const originalWriteFile = fsp.writeFile.bind(fsp);
+
+fsp.writeFile = async function patchedWriteFile(filePath, ...args) {
+  if (path.basename(String(filePath ?? '')) === 'route-cache.json') {
+    const current = Number.parseInt(await originalReadFile(counterPath, 'utf8'), 10) || 0;
+    await originalWriteFile(counterPath, String(current + 1), 'utf8');
+  }
+  return originalWriteFile(filePath, ...args);
+};
+
+fs.promises.writeFile = fsp.writeFile;
+syncBuiltinESMExports();
+      `.trimStart(),
+      'utf8',
+    );
+
+    const env = {
+      ...process.env,
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : ''}--require=${preloadPath}`,
+    };
+
+    runHookSync({
+      cwd: tmpDir,
+      env,
+      input: {
+        prompt: 'Fix this writeFileAtomic EACCES bug',
+        tool_input: {
+          file_path: 'src/core/fileOps.js',
+        },
+      },
+    });
+    runHookSync({
+      cwd: tmpDir,
+      env,
+      input: {
+        prompt: 'Fix this applyPlan bug',
+        tool_input: {
+          file_path: 'src/core/applyPlan.js',
+        },
+      },
+    });
+    runHookSync({
+      cwd: tmpDir,
+      env,
+      input: {
+        prompt: 'Fix this writeFileAtomic EACCES bug',
+        tool_input: {
+          file_path: 'src/core/fileOps.js',
+        },
+      },
+    });
+
+    expect(await fs.readFile(writeCountPath, 'utf8')).toBe('3');
+  });
+
+  it('does not resurrect stale cached policy text in Route logs when structured policyMode is explicitly cleared', async () => {
+    await createSkill('debugging-toolkit');
+    await createIndexCoreStub(`
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: taskType ?? 'simple' },
+    primaryTargets: [targetFile || 'src/core/fileOps.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: ['tests/core/fileOps.test.js'],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: targetFile || 'src/core/fileOps.js', reason: 'explicit target' }],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: [{ filePath: 'tests/core/fileOps.test.js', reason: 'test linked' }],
+      styleFiles: [],
+    },
+  };
+}
+`);
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fix this writeFileAtomic EACCES bug',
+        tool_input: {
+          file_path: 'src/core/fileOps.js',
+        },
+      },
+    });
+
+    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
+    const routeCachePath = path.join(tmpDir, '.claude', 'ukit', 'route-cache.json');
+    const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    state.ts = 0;
+    await fs.writeFile(statePath, JSON.stringify(state), 'utf8');
+
+    const routeCache = JSON.parse(await fs.readFile(routeCachePath, 'utf8'));
+    routeCache.entries[0].routeSummary = {
+      ...routeCache.entries[0].routeSummary,
+      line: 'task=simple | targets=src/core/fileOps.js | policy=auto-run-targeted | next=yarn test tests/core/fileOps.test.js',
+      policyMode: null,
+      delegateHint: null,
+      nextActionType: null,
+      nextActionCommand: null,
+      helperHint: null,
+    };
+    await fs.writeFile(routeCachePath, JSON.stringify(routeCache), 'utf8');
+
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fix this writeFileAtomic EACCES bug',
+        tool_input: {
+          file_path: 'src/core/fileOps.js',
+        },
+      },
+    });
+
+    expect(output).toContain('[ukit-skill-router] Route: task=simple | targets=src/core/fileOps.js');
+    expect(output).not.toContain('policy=auto-run-targeted');
+    expect(output).not.toContain('[ukit-skill-router] Next:');
   });
 
   it('stores a resolve-context recommendation when index helpers are available', async () => {
@@ -287,16 +784,31 @@ export async function resolveContext({ intent, targetFile, taskType }) {
     const rawState = await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8');
     const state = JSON.parse(rawState);
 
-    expect(state.helpers.contextCommand).toContain('node .claude/ukit/index/resolve-context.mjs');
-    expect(state.helpers.contextCommand).toContain('Fix this writeFileAtomic EACCES bug');
-    expect(state.helpers.contextCommand).toContain('--target "src/core/fileOps.js"');
+    expect(state).not.toHaveProperty('helpers');
     expect(state).not.toHaveProperty('contextRecommendation');
+    expect(state.requestKey).toBeTruthy();
+    expect(state.requestKey).not.toContain('Fix this writeFileAtomic EACCES bug');
+    expect(state.requestKey).not.toContain('"promptText"');
+    expect(state.fingerprint).toBeTruthy();
+    expect(state.fingerprint).not.toContain('targets=src/core/fileOps.js');
+    expect(state.fingerprint).not.toContain('task=simple');
+    expect(state.fingerprint).toBe(computeStructuredRouteFingerprint(state));
+    expect(state).not.toHaveProperty('indexGeneratedAtMs');
+    expect(state.routingContext.lastExplicitUserPromptText).toBe('Fix this writeFileAtomic EACCES bug');
+    expect(state.routingContext).not.toHaveProperty('targetFile');
+    expect(state.routingContext).not.toHaveProperty('contextIntent');
     expect(state.activeSkills[0]).not.toHaveProperty('reasons');
     expect(state.activeSkills[0]).not.toHaveProperty('score');
-    expect(state.routeSummary.line).toContain('targets=src/core/fileOps.js');
-    expect(state.routeSummary.line).toContain('tests=tests/core/applyPlan.test.js');
-    expect(state.routeSummary.primaryTargets).toContain('src/core/fileOps.js');
-    expect(state.routeSummary.relatedTests).toContain('tests/core/applyPlan.test.js');
+    expect(state.routeSummary.nextActionType).toBe('pull-indexed-context');
+    expect(state.routeSummary.nextActionCommand).toBeNull();
+    expect(state.routeSummary.helperHint).toBe('resolve-context.mjs target=src/core/fileOps.js type=simple');
+    expect(state.routeSummary.line).not.toContain('next=');
+    expect(state.routeSummary.line).not.toContain('helper=');
+    expect(state.routeSummary.line).not.toContain('node .claude/ukit/index/resolve-context.mjs');
+    expect(state.routeSummary).not.toHaveProperty('skillPaths');
+    expect(state.routeSummary).not.toHaveProperty('primaryTargets');
+    expect(state.routeSummary).not.toHaveProperty('relatedTests');
+    expect(state.routeSummary).not.toHaveProperty('styleFiles');
     expect(state.routeSummary).not.toHaveProperty('nextAction');
     expect(rawState).not.toContain('\n  "');
   });
@@ -351,15 +863,12 @@ export async function resolveContext({ targetFile, taskType }) {
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
 
-    expect(state.helpers.verificationHelperCommand).toContain('node .claude/ukit/index/verify-context.mjs');
+    expect(state.helpers.verificationHelperHint).toBe('verify-context.mjs target=src/core/fileOps.js type=simple');
     expect(state).not.toHaveProperty('verificationRecommendation');
-    expect(state.nextAction.type).toBe('run-primary-verification');
-    expect(state.nextAction.command).toBe('yarn test tests/core/applyPlan.test.js');
-    expect(state.nextAction).not.toHaveProperty('reason');
-    expect(state.nextAction).not.toHaveProperty('followUpCommands');
+    expect(state).not.toHaveProperty('nextAction');
+    expect(state.routeSummary.policyMode).toBe('auto-run-targeted');
     expect(state.routeSummary.nextActionType).toBe('run-primary-verification');
     expect(state.routeSummary.nextActionCommand).toBe('yarn test tests/core/applyPlan.test.js');
-    expect(state.routeSummary.line).toContain('policy=auto-run-targeted');
     expect(state.routeSummary.primaryCommands).toEqual(['yarn test tests/core/applyPlan.test.js']);
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint', 'yarn typecheck']);
   });
@@ -440,10 +949,12 @@ export async function resolveContext({ targetFile, taskType }) {
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
 
-    expect(state.helpers.verificationHelperCommand).toContain('node .claude/ukit/index/verify-context.mjs');
+    expect(state).not.toHaveProperty('helpers');
     expect(state).not.toHaveProperty('verificationRecommendation');
     expect(state.routeSummary.helperHint).toBe('verify-context.mjs target=src/auth/tokenStore.js type=non-trivial');
-    expect(state.routeSummary.line).toContain('next=ask-user-confirmation');
+    expect(state.routeSummary.policyMode).toBe('confirm-then-broad');
+    expect(state.routeSummary.nextActionType).toBe('ask-user-confirmation');
+    expect(state.routeSummary.nextActionCommand).toBeNull();
     expect(state.routeSummary.primaryCommands).toEqual(['yarn test']);
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint']);
   });

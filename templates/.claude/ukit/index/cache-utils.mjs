@@ -74,7 +74,8 @@ function normalizeCacheDocument(raw, { maxEntries = DEFAULT_RECENT_CACHE_MAX_ENT
   }
 
   if (
-    raw
+    !Array.isArray(raw?.entries)
+    && raw
     && typeof raw === 'object'
     && typeof raw.requestKey === 'string'
     && raw.requestKey
@@ -93,11 +94,16 @@ function buildCacheDocument(entries, { maxEntries = DEFAULT_RECENT_CACHE_MAX_ENT
     .filter((entry, index, list) => list.findIndex((candidate) => candidate.requestKey === entry.requestKey) === index)
     .slice(0, maxEntries);
 
-  const latestEntry = normalizedEntries[0] ?? {};
-  return {
-    ...latestEntry,
-    entries: normalizedEntries,
-  };
+  const latestEntry = normalizedEntries[0] ?? null;
+  return latestEntry
+    ? {
+        requestKey: latestEntry.requestKey,
+        updatedAt: latestEntry.updatedAt,
+        entries: normalizedEntries,
+      }
+    : {
+        entries: [],
+      };
 }
 
 function normalizeCacheEntry(entry) {
