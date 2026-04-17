@@ -62,6 +62,7 @@ No slash command is required.
 - review/audit/diff findings / reading changed files → `.claude/skills/code-review/SKILL.md`
 - bug/error/crash/triage stack / `triage` or `query-index` flows → `.claude/skills/debugging-toolkit/SKILL.md`
 - test/spec/coverage/mock/fixture signals / running tests first → `.claude/skills/testing-quality/SKILL.md`
+- Dockerfile / Docker Compose / containerize / package-to-run-in-Docker → `.claude/skills/docker-packaging/SKILL.md`
 - docs/readme/changelog/handoff / editing `docs/` files → `.claude/skills/docs-quality/SKILL.md`
 - auth/security/secret/token/permission/validation / touching shell-path-delete-db boundaries → `.claude/skills/discover-security/SKILL.md`
 - stale workspace/install drift/index freshness / reinstall or cleanup signals → `.claude/skills/repo-maintenance/SKILL.md`

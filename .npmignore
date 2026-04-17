@@ -1,16 +1,18 @@
+# npm release payload is already controlled by package.json `files`.
+# Keep this ignore list intentionally minimal so we do not accidentally strip
+# hidden template sources such as templates/.claude/**, templates/.codex/**,
+# publish-safe adapter presets under templates/adapter-presets/**,
+# templates/CLAUDE.md, or templates/AGENTS.md.
+
 # OS metadata
 .DS_Store
 Thumbs.db
 
-# Development only
-tests/
-docs/
-*.md
-!README.md
-.gitignore
-.claude/
-.antigravity/
-.codex/
-CLAUDE.md
-AGENTS.md
-QUICK_START.md
+# Explicitly keep release-critical template sources that npm/git ignore rules
+# can otherwise drop from the packed artifact.
+!templates/CLAUDE.md
+!templates/AGENTS.md
+!templates/.gitignore
+!templates/.claude/**
+!templates/.codex/**
+!templates/adapter-presets/**

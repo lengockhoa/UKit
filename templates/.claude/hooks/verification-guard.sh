@@ -103,6 +103,11 @@ function isExplicitBroadVerificationRequest(promptText) {
     /run the whole suite/,
     /run broad verification/,
     /full suite/,
+    /chạy (?:toàn bộ|full) test/,
+    /chạy hết test/,
+    /chạy full test suite/,
+    /verify toàn bộ/,
+    /kiểm tra toàn bộ/,
   ].some((pattern) => pattern.test(text));
 }
 
@@ -131,8 +136,16 @@ const routeSummary = state?.routeSummary ?? null;
 const helpers = state?.helpers ?? null;
 const policy = recommendation?.executionPolicy ?? null;
 const policyMode = routeSummary?.policyMode ?? policy?.policyMode ?? null;
+const stateAgeMs = typeof state?.ts === 'number' ? Date.now() - state.ts : Infinity;
+const STATE_FRESH_MS = 30 * 60 * 1000; // 30 minutes
 
 if (!recommendation && !routeSummary) {
+  process.exit(0);
+}
+
+// Stale state — do not enforce policy from old route context
+// Only apply when ts is explicitly present (current state format)
+if (typeof state?.ts === 'number' && stateAgeMs > STATE_FRESH_MS) {
   process.exit(0);
 }
 

@@ -1,9 +1,12 @@
 import fs from 'node:fs/promises';
 import { isSymlinkTo } from './fileOps.js';
 
-async function readFileOrNull(filePath) {
+async function readFileOrNull(filePath, encoding = 'utf8') {
   try {
-    return await fs.readFile(filePath, 'utf8');
+    if (encoding === null) {
+      return await fs.readFile(filePath);
+    }
+    return await fs.readFile(filePath, encoding);
   } catch {
     return null;
   }
@@ -23,14 +26,21 @@ async function checkLinkStatus(targetPath, linkTarget) {
 
 function resolveFileAction(entry, existingContent) {
   const exists = existingContent !== null;
+  const binaryEntry = Buffer.isBuffer(entry.renderedContent);
 
   let action;
   if (!exists) {
     action = 'create';
-  } else if (entry.mergeStrategy === 'append') {
+  } else if (entry.mergeStrategy === 'append' && !binaryEntry) {
     action = existingContent.endsWith(entry.renderedContent) ? 'unchanged' : 'update';
-  } else if (entry.mergeStrategy === 'prepend') {
+  } else if (entry.mergeStrategy === 'prepend' && !binaryEntry) {
     action = existingContent.startsWith(entry.renderedContent) ? 'unchanged' : 'update';
+  } else if (binaryEntry) {
+    action = Buffer.isBuffer(existingContent) && existingContent.equals(entry.renderedContent)
+      ? 'unchanged'
+      : entry.mergeStrategy === 'skip'
+        ? 'skip'
+        : 'update';
   } else if (existingContent === entry.renderedContent) {
     action = 'unchanged';
   } else if (entry.mergeStrategy === 'skip') {
@@ -51,7 +61,10 @@ export async function diffInstallPlan(plan) {
         return { ...entry, exists: action !== 'create', action, existingContent: null };
       }
 
-      const existingContent = await readFileOrNull(entry.targetPath);
+      const existingContent = await readFileOrNull(
+        entry.targetPath,
+        Buffer.isBuffer(entry.renderedContent) ? null : 'utf8',
+      );
       return resolveFileAction(entry, existingContent);
     }),
   );

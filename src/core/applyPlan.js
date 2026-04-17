@@ -57,11 +57,20 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
       await copyFileSafe(entry.targetPath, backupPath);
     }
 
+    const binaryEntry = Buffer.isBuffer(entry.renderedContent);
     const nextContent =
       entry.mergeStrategy === 'append' && entry.exists && entry.existingContent !== null
-        ? `${entry.existingContent}${entry.renderedContent}`
+        ? (
+          binaryEntry
+            ? Buffer.concat([entry.existingContent, entry.renderedContent])
+            : `${entry.existingContent}${entry.renderedContent}`
+        )
         : entry.mergeStrategy === 'prepend' && entry.exists && entry.existingContent !== null
-          ? `${entry.renderedContent}${entry.existingContent}`
+          ? (
+            binaryEntry
+              ? Buffer.concat([entry.renderedContent, entry.existingContent])
+              : `${entry.renderedContent}${entry.existingContent}`
+          )
           : entry.renderedContent;
 
     await writeFileAtomic(entry.targetPath, nextContent);

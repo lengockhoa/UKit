@@ -7,11 +7,17 @@ const RESOLUTION_SUFFIXES = [
   '',
   '.js',
   '.ts',
+  '.jsx',
+  '.tsx',
   '.mjs',
   '.cjs',
   '.vue',
   '/index.js',
   '/index.ts',
+  '/index.jsx',
+  '/index.tsx',
+  '/index.mjs',
+  '/index.cjs',
   '/index.vue',
 ];
 
@@ -23,12 +29,17 @@ const ALIAS_CONTEXT_CACHE = new Map();
 const ROOT_ALIAS_CONFIG_FILES = ['tsconfig.json', 'jsconfig.json'];
 
 export async function loadImportAliasContext({ rootDir }) {
+  const loaded = await loadImportAliasContextState({ rootDir });
+  return loaded.context;
+}
+
+export async function loadImportAliasContextState({ rootDir }) {
   const absoluteRoot = path.resolve(rootDir);
   const cached = ALIAS_CONTEXT_CACHE.get(absoluteRoot);
   if (cached) {
     const cachedEntry = await cached;
     if (await isAliasSnapshotValid(cachedEntry.snapshot)) {
-      return cachedEntry.context;
+      return cachedEntry;
     }
     ALIAS_CONTEXT_CACHE.delete(absoluteRoot);
   }
@@ -40,8 +51,7 @@ export async function loadImportAliasContext({ rootDir }) {
     });
   ALIAS_CONTEXT_CACHE.set(absoluteRoot, contextPromise);
 
-  const loaded = await contextPromise;
-  return loaded.context;
+  return contextPromise;
 }
 
 export function importsNeedAliasContext(imports = []) {

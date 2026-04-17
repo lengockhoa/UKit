@@ -2,17 +2,19 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {
-  resolveContext,
-  buildCodeIndex,
-  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-  getIndexArtifactGeneratedAt,
-} from './lib/index-core.mjs';
+import * as indexCore from './lib/index-core.mjs';
 import {
   DEFAULT_RECENT_CACHE_MAX_ENTRIES,
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
+
+const {
+  resolveContext,
+  buildCodeIndex,
+  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  getIndexArtifactGeneratedAt,
+} = indexCore;
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
@@ -82,19 +84,29 @@ if (!intent && !targetFile) {
 async function ensureFreshIndex({ rootDir, logPrefix }) {
   const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
   const stale = lastRefreshMs === null
-    || (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
+    ? true
+    : typeof indexCore.isIndexStale === 'function'
+      ? await indexCore.isIndexStale({
+          rootDir,
+          maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+          now: Date.now(),
+          generatedAtMs: lastRefreshMs,
+        })
+      : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
 
   if (!stale) {
     return lastRefreshMs;
   }
 
-  await buildCodeIndex({ rootDir });
+  const summary = await buildCodeIndex({ rootDir });
   if (lastRefreshMs !== null) {
     console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
   } else {
     console.log(`[ukit:${logPrefix}] stale index refreshed (no previous cache timestamp)`);
   }
-  return getIndexArtifactGeneratedAt({ rootDir });
+  return Number.isFinite(summary?.generatedAtMs)
+    ? summary.generatedAtMs
+    : getIndexArtifactGeneratedAt({ rootDir });
 }
 
 async function deriveVerificationPlan({

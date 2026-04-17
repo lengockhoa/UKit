@@ -1,27 +1,47 @@
 {
   "name": "@ukit/cli",
-  "version": "0.3.1",
-  "description": "UKit CLI for installing and managing .claude platform assets",
+  "version": "1.0.0",
+  "description": "Install/update an index-first AI workspace for Claude Code, Antigravity, and OpenAI Codex.",
   "license": "MIT",
   "type": "module",
   "keywords": [
     "ukit",
     "claude",
+    "codex",
+    "antigravity",
     "claude-code",
+    "skills",
+    "agents",
     "ai",
     "ai-workspace",
     "cli",
     "developer-tools"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lengockhoa/UKit.git"
+  },
+  "homepage": "https://github.com/lengockhoa/UKit#readme",
+  "bugs": {
+    "url": "https://github.com/lengockhoa/UKit/issues"
+  },
   "files": [
     "bin/",
     "src/",
     "scripts/",
     "templates/",
+    "CHANGELOG.md",
+    "LICENSE",
+    "templates/CLAUDE.md",
+    "templates/AGENTS.md",
+    "templates/.gitignore",
     "manifests/"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
-    "ukit": "./bin/ukit"
+    "ukit": "bin/ukit"
   },
   "scripts": {
     "start": "node ./bin/ukit",
@@ -31,6 +51,9 @@
     "index:refresh": "node ./scripts/index/refresh-index.mjs",
     "index:query": "node ./scripts/index/query-index.mjs",
     "bug:triage": "node ./scripts/bug/triage.mjs",
+    "test:artifact": "vitest run tests/integration/packageArtifact.test.js",
+    "test:release-core": "vitest run --exclude tests/integration/packageArtifact.test.js",
+    "release:verify": "node ./scripts/release/verify-release.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

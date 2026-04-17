@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { loadManifest } from '../manifest/loadManifest.js';
 import { detectStack } from '../stack/detectStack.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
@@ -10,13 +12,199 @@ import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
-import { pathExists, readJsonIfExists } from './fileOps.js';
+import { readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
+
+const AUTO_PRUNE_OBSOLETE_PREFIXES = [
+  '.claude/skills/',
+];
+
+function normalizeRelativePath(relativePath) {
+  if (typeof relativePath !== 'string') {
+    return null;
+  }
+
+  const trimmed = relativePath.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  return trimmed.replace(/\\/g, '/');
+}
+
+function buildManagedRelativePathSet(plan, projectRoot) {
+  return new Set(
+    (plan?.entries || [])
+      .map((entry) => normalizeRelativePath(path.relative(projectRoot, entry.targetPath)))
+      .filter(Boolean),
+  );
+}
+
+function shouldAutoPruneObsoletePath(relativePath) {
+  return AUTO_PRUNE_OBSOLETE_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
+}
+
+async function isDirEmpty(dirPath) {
+  try {
+    const entries = await fs.readdir(dirPath);
+    return entries.length === 0;
+  } catch {
+    return false;
+  }
+}
+
+async function cleanupEmptyParents(targetPath, projectRoot) {
+  let currentDir = path.dirname(targetPath);
+  const stopDir = path.resolve(projectRoot);
+
+  while (currentDir.startsWith(stopDir) && currentDir !== stopDir) {
+    let stat;
+    try {
+      stat = await fs.lstat(currentDir);
+    } catch {
+      currentDir = path.dirname(currentDir);
+      continue;
+    }
+
+    if (!stat.isDirectory()) {
+      break;
+    }
+
+    if (!(await isDirEmpty(currentDir))) {
+      break;
+    }
+
+    await fs.rmdir(currentDir);
+    currentDir = path.dirname(currentDir);
+  }
+}
+
+async function collectManagedDirectoryDescendants(dirPath) {
+  const entries = await fs.readdir(dirPath, { withFileTypes: true });
+  const descendants = [];
+
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      descendants.push(...(await collectManagedDirectoryDescendants(fullPath)));
+      continue;
+    }
+
+    descendants.push(fullPath);
+  }
+
+  return descendants;
+}
+
+function normalizeTrackedMetadataPath(entry) {
+  return normalizeRelativePath(typeof entry === 'string' ? entry : entry?.p);
+}
+
+async function removeManagedDirectoriesForLinkTargets({
+  installMetaData,
+  projectRoot,
+  plan,
+}) {
+  if (installMetaData?.tool !== 'ukit') {
+    return 0;
+  }
+
+  const trackedPathSet = new Set(
+    (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
+      .map((entry) => normalizeTrackedMetadataPath(entry))
+      .filter(Boolean),
+  );
+  if (trackedPathSet.size === 0) {
+    return 0;
+  }
+
+  let removedCount = 0;
+  for (const entry of plan?.entries ?? []) {
+    if (entry?.type !== 'link') {
+      continue;
+    }
+
+    let stat;
+    try {
+      stat = await fs.lstat(entry.targetPath);
+    } catch {
+      continue;
+    }
+
+    if (!stat.isDirectory() || stat.isSymbolicLink()) {
+      continue;
+    }
+
+    const descendants = await collectManagedDirectoryDescendants(entry.targetPath);
+    const relativeDescendants = descendants
+      .map((filePath) => normalizeRelativePath(path.relative(projectRoot, filePath)))
+      .filter(Boolean);
+    const safeToReplace = relativeDescendants.every((relativePath) => trackedPathSet.has(relativePath));
+
+    if (!safeToReplace) {
+      continue;
+    }
+
+    await fs.rm(entry.targetPath, { recursive: true, force: true });
+    removedCount += 1;
+  }
+
+  return removedCount;
+}
+
+async function pruneObsoleteManagedPaths({
+  installMetaData,
+  projectRoot,
+  managedRelativePaths,
+  managedLinkRelativePaths = [],
+}) {
+  const previousFiles = Array.isArray(installMetaData?.files) ? installMetaData.files : [];
+  if (previousFiles.length === 0) {
+    return 0;
+  }
+
+  const activePathSet = new Set(
+    [...managedRelativePaths]
+      .map((value) => normalizeRelativePath(value))
+      .filter(Boolean),
+  );
+  const activeLinkPathSet = new Set(
+    managedLinkRelativePaths
+      .map((value) => normalizeRelativePath(value))
+      .filter(Boolean),
+  );
+  const activeLinkPaths = [...activeLinkPathSet];
+
+  let removedCount = 0;
+  for (const entry of previousFiles) {
+    const relativePath = normalizeRelativePath(typeof entry === 'string' ? entry : entry?.p);
+    if (!relativePath || activePathSet.has(relativePath) || !shouldAutoPruneObsoletePath(relativePath)) {
+      continue;
+    }
+    if (activeLinkPaths.some((linkPath) => relativePath.startsWith(`${linkPath}/`))) {
+      continue;
+    }
+
+    const absolutePath = resolveProjectRelativePath(projectRoot, relativePath);
+    if (!absolutePath) {
+      continue;
+    }
+
+    const removed = await removeFileOrLinkOnly(absolutePath);
+    if (removed) {
+      removedCount += 1;
+      await cleanupEmptyParents(absolutePath, projectRoot);
+    }
+  }
+
+  return removedCount;
+}
 
 export async function runInstallPipeline({
   packageVersion,
   pathConfig,
   dryRun,
   selectedAdapterItemIds,
+  retainedManagedRelativePaths = [],
 }) {
   // Check for an existing install before making any changes.
   // cleanupLegacyPaths() is only safe to run on reinstalls: on a fresh install
@@ -45,6 +233,17 @@ export async function runInstallPipeline({
     projectRoot: pathConfig.projectRoot,
     selectedAdapterItemIds,
   });
+  const managedRelativePaths = buildManagedRelativePathSet(plan, pathConfig.projectRoot);
+  const managedLinkRelativePaths = (plan.entries ?? [])
+    .filter((entry) => entry?.type === 'link')
+    .map((entry) => normalizeRelativePath(path.relative(pathConfig.projectRoot, entry.targetPath)))
+    .filter(Boolean);
+
+  await removeManagedDirectoriesForLinkTargets({
+    installMetaData,
+    projectRoot: pathConfig.projectRoot,
+    plan,
+  });
 
   const diffResults = await diffInstallPlan(plan);
   const plannedSummary = summarizeDiff(diffResults);
@@ -63,6 +262,12 @@ export async function runInstallPipeline({
     }
 
     await ensureGitignore(pathConfig.projectRoot);
+    await pruneObsoleteManagedPaths({
+      installMetaData,
+      projectRoot: pathConfig.projectRoot,
+      managedRelativePaths,
+      managedLinkRelativePaths,
+    });
 
     // Adjust summary to reflect link updates that were skipped for safety
     // (the planned diff counted them as 'update', but apply skipped them).
@@ -84,6 +289,8 @@ export async function runInstallPipeline({
       summary,
       writes,
       projectRoot: pathConfig.projectRoot,
+      managedRelativePaths: [...managedRelativePaths],
+      retainedManagedRelativePaths,
     });
 
     return {

@@ -53,7 +53,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
 
     const line = createLineMock();
 
-    await pruneDeselectedAdapters({
+    const result = await pruneDeselectedAdapters({
       projectRoot: tmpDir,
       optionalToolKeys: [],
       io: yesIO(),
@@ -66,6 +66,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
       await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
     );
     expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills', t: 'link' });
+    expect(result.retainedManagedPaths).toEqual([]);
     expect(line.question).toHaveBeenCalled();
   });
 
@@ -78,7 +79,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     const line = createLineMock();
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await pruneDeselectedAdapters({
+    const result = await pruneDeselectedAdapters({
       projectRoot: tmpDir,
       optionalToolKeys: [],
       io: yesIO(),
@@ -94,5 +95,49 @@ describe('pruneDeselectedAdapters — removal safety', () => {
       await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
     );
     expect(metadata.files).toContainEqual({ p: '.antigravity/skills', t: 'link' });
+    expect(result.retainedManagedPaths).toEqual(['.antigravity/skills']);
+  });
+
+  it('removes deselected managed regular files and updates metadata', async () => {
+    const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
+    await writeInstallMetadata([{ p: '.codex/settings.json', t: 'config' }]);
+
+    const line = createLineMock();
+
+    const result = await pruneDeselectedAdapters({
+      projectRoot: tmpDir,
+      optionalToolKeys: [],
+      io: yesIO(),
+      createInterface: () => line,
+    });
+
+    await expect(fs.lstat(settingsPath)).rejects.toThrow();
+
+    const metadata = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
+    );
+    expect(metadata.files).not.toContainEqual({ p: '.codex/settings.json', t: 'config' });
+    expect(result.retainedManagedPaths).toEqual([]);
+  });
+
+  it('returns retained managed paths when adapter cleanup is skipped in non-interactive mode', async () => {
+    const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const result = await pruneDeselectedAdapters({
+        projectRoot: tmpDir,
+        optionalToolKeys: [],
+        io: { input: { isTTY: false }, output: { isTTY: false } },
+      });
+
+      expect(result.retainedManagedPaths).toContain('.codex/settings.json');
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 });

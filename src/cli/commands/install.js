@@ -3,7 +3,7 @@ import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { buildCodeIndex } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
-import { pathExists, removeLinkOnly } from '../../core/fileOps.js';
+import { pathExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
 import { removeTrackedPathsFromMetadata } from '../../core/metadata.js';
 import {
   ADAPTER_BY_KEY,
@@ -23,6 +23,12 @@ function getDeselectedAdapterKeys(optionalToolKeys) {
 }
 
 async function adapterHasManagedFiles(projectRoot, adapter) {
+  const existingPaths = await getExistingManagedPaths(projectRoot, adapter);
+  return existingPaths.length > 0;
+}
+
+async function getExistingManagedPaths(projectRoot, adapter) {
+  const existingPaths = [];
   for (const relativePath of adapter.managedPaths) {
     const absolutePath = path.join(projectRoot, relativePath);
     try {
@@ -30,13 +36,12 @@ async function adapterHasManagedFiles(projectRoot, adapter) {
       // fs.access follows the link and throws on a broken symlink;
       // fs.lstat returns info about the link itself regardless of target.
       await fs.lstat(absolutePath);
-      return true;
+      existingPaths.push(relativePath);
     } catch {
       // path does not exist at all
     }
   }
-
-  return false;
+  return existingPaths;
 }
 
 async function promptYesNo(line, question) {
@@ -65,9 +70,10 @@ export async function pruneDeselectedAdapters({
   io = { input, output },
   createInterface = readline.createInterface,
 }) {
+  const retainedManagedPaths = [];
   const deselectedKeys = getDeselectedAdapterKeys(optionalToolKeys);
   if (deselectedKeys.length === 0) {
-    return;
+    return { retainedManagedPaths };
   }
 
   const existingDeselectedAdapters = [];
@@ -77,34 +83,39 @@ export async function pruneDeselectedAdapters({
       continue;
     }
 
-    if (await adapterHasManagedFiles(projectRoot, adapter)) {
-      existingDeselectedAdapters.push(adapter);
+    const existingManagedPaths = await getExistingManagedPaths(projectRoot, adapter);
+    if (existingManagedPaths.length > 0) {
+      existingDeselectedAdapters.push({ adapter, existingManagedPaths });
     }
   }
 
   if (existingDeselectedAdapters.length === 0) {
-    return;
+    return { retainedManagedPaths };
   }
 
   const { input: inputStream, output: outputStream } = io;
   if (!inputStream?.isTTY || !outputStream?.isTTY) {
-    const adapterNames = existingDeselectedAdapters.map((adapter) => adapter.label).join(', ');
+    const adapterNames = existingDeselectedAdapters.map(({ adapter }) => adapter.label).join(', ');
+    retainedManagedPaths.push(
+      ...existingDeselectedAdapters.flatMap(({ existingManagedPaths }) => existingManagedPaths),
+    );
     console.log(
       `[UKit] Deselected adapters with existing files detected (${adapterNames}). Skipping removal in non-interactive mode.`,
     );
-    return;
+    return { retainedManagedPaths: [...new Set(retainedManagedPaths)] };
   }
 
   const line = createInterface({ input: inputStream, output: outputStream });
 
   try {
-    for (const adapter of existingDeselectedAdapters) {
+    for (const { adapter, existingManagedPaths } of existingDeselectedAdapters) {
       const shouldRemove = await promptYesNo(
         line,
         `[UKit] ${adapter.label} is deselected, but existing files were found. Remove now? (y/N): `,
       );
 
       if (!shouldRemove) {
+        retainedManagedPaths.push(...existingManagedPaths);
         continue;
       }
 
@@ -112,7 +123,7 @@ export async function pruneDeselectedAdapters({
       const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
       for (const relativePath of adapter.managedPaths) {
         const absolutePath = path.join(projectRoot, relativePath);
-        const removed = await removeLinkOnly(absolutePath);
+        const removed = await removeFileOrLinkOnly(absolutePath);
         if (removed) {
           removedCount += 1;
           await removeTrackedPathsFromMetadata({
@@ -121,6 +132,7 @@ export async function pruneDeselectedAdapters({
             removeRelativePaths: [relativePath],
           });
         } else if (await pathExists(absolutePath)) {
+          retainedManagedPaths.push(relativePath);
           console.log(
             `[UKit] Skipping removal of ${relativePath} because it is not a symlink. Remove it manually if intended.`,
           );
@@ -132,13 +144,15 @@ export async function pruneDeselectedAdapters({
   } finally {
     line.close();
   }
+
+  return { retainedManagedPaths: [...new Set(retainedManagedPaths)] };
 }
 
 export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [] }) {
   const toolsArg = parseToolsArg(argv);
   const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
 
-  await pruneDeselectedAdapters({
+  const pruneResult = await pruneDeselectedAdapters({
     projectRoot,
     optionalToolKeys: selectedOptionalTools,
   });
@@ -151,11 +165,11 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     pathConfig,
     dryRun: false,
     selectedAdapterItemIds,
+    retainedManagedRelativePaths: pruneResult?.retainedManagedPaths ?? [],
   });
 
   const { create, update, unchanged, skip } = result.summary;
 
-  console.log('[UKit] Install completed.');
   console.log(`[UKit] Project: ${result.projectContext.project.name}`);
   console.log(`[UKit] Manifest: ${result.manifest.name} (v${result.manifest.version})`);
   console.log(`[UKit] Detected packs: ${result.stackContext.detectedPacks.join(', ')}`);
@@ -194,12 +208,15 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     console.log('[UKit] Docs baseline: all present.');
   }
 
-  console.log('[UKit] Team rule: remember only `ukit install`.');
-  console.log(
-    '[UKit] Next: open your AI tool and give a natural-language task. No slash command needed; other UKit subcommands are maintainer/debug tools.',
-  );
+  let indexSummary;
+  try {
+    indexSummary = await buildCodeIndex({ rootDir: projectRoot });
+  } catch (error) {
+    console.log('[UKit] Install files synced, but source index build failed.');
+    console.log('[UKit] Fix the repo state, then rerun `ukit install` so the AI can index source code first.');
+    throw error;
+  }
 
-  const indexSummary = await buildCodeIndex({ rootDir: projectRoot });
   console.log(
     `[UKit] Index cache ready: files=${indexSummary.fileCount}, symbols=${indexSummary.symbolCount}, cache=${indexSummary.indexDir}`,
   );
@@ -214,4 +231,10 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
       `[UKit] Index auto-refresh hooks skipped: ${error?.message ?? String(error)}`,
     );
   }
+
+  console.log('[UKit] Install completed.');
+  console.log('[UKit] Team rule: remember only `ukit install`.');
+  console.log(
+    '[UKit] Next: open your AI tool and give a natural-language task. No slash command needed; other UKit subcommands are maintainer/debug tools.',
+  );
 }

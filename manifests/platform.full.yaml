@@ -162,6 +162,18 @@ items:
     packs:
       - core
 
+  - id: docker-packaging-skill
+    type: skill
+    sourceTemplate: .claude/skills/docker-packaging/SKILL.md
+    targetPath: .claude/skills/docker-packaging/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   # ── DuraOne — Primary skill pack ──────────────────────────────────
   # Phong cách code cá nhân của LeNK: Nuxt3+Vue3 Options API,
   # Python Sanic, PostgreSQL (varchar/numeric/boolean only)
@@ -244,8 +256,8 @@ items:
 
   - id: frontend-vue-pack-skill
     type: skill
-    sourceTemplate: .claude/skills/frontend-vue/SKILL.md
-    targetPath: .claude/skills/frontend-vue/SKILL.md
+    sourceTemplate: .claude/skills/frontend-vue
+    targetPath: .claude/skills/frontend-vue
     requires:
       - frontend-pack-skill
     mergeStrategy: overwrite_with_backup
@@ -367,8 +379,8 @@ items:
 
   - id: canvas-design-skill
     type: skill
-    sourceTemplate: .claude/skills/canvas-design/SKILL.md
-    targetPath: .claude/skills/canvas-design/SKILL.md
+    sourceTemplate: .claude/skills/canvas-design
+    targetPath: .claude/skills/canvas-design
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -403,8 +415,8 @@ items:
 
   - id: docs-manager-skill
     type: skill
-    sourceTemplate: .claude/skills/docs-manager/SKILL.md
-    targetPath: .claude/skills/docs-manager/SKILL.md
+    sourceTemplate: .claude/skills/docs-manager
+    targetPath: .claude/skills/docs-manager
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -413,12 +425,37 @@ items:
     packs:
       - core
 
-  - id: docx-skill
+  - id: shared-ooxml-bundle
     type: skill
-    sourceTemplate: .claude/skills/docx/SKILL.md
-    targetPath: .claude/skills/docx/SKILL.md
+    sourceTemplate: .claude/skills/_shared/ooxml
+    targetPath: .claude/skills/_shared/ooxml
     requires:
       - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: docx-skill
+    type: skill
+    sourceTemplate: .claude/skills/docx
+    targetPath: .claude/skills/docx
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: false
+    packs:
+      - core
+
+  - id: docx-ooxml-link
+    type: link
+    sourceTemplate: .claude/skills/_shared/ooxml
+    targetPath: .claude/skills/docx/ooxml
+    requires:
+      - shared-ooxml-bundle
+      - docx-skill
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: false
@@ -463,8 +500,8 @@ items:
 
   - id: pdf-skill
     type: skill
-    sourceTemplate: .claude/skills/pdf/SKILL.md
-    targetPath: .claude/skills/pdf/SKILL.md
+    sourceTemplate: .claude/skills/pdf
+    targetPath: .claude/skills/pdf
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -475,8 +512,8 @@ items:
 
   - id: pdf-processing-pro-skill
     type: skill
-    sourceTemplate: .claude/skills/pdf-processing-pro/SKILL.md
-    targetPath: .claude/skills/pdf-processing-pro/SKILL.md
+    sourceTemplate: .claude/skills/pdf-processing-pro
+    targetPath: .claude/skills/pdf-processing-pro
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -487,8 +524,8 @@ items:
 
   - id: pptx-skill
     type: skill
-    sourceTemplate: .claude/skills/pptx/SKILL.md
-    targetPath: .claude/skills/pptx/SKILL.md
+    sourceTemplate: .claude/skills/pptx
+    targetPath: .claude/skills/pptx
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -497,10 +534,23 @@ items:
     packs:
       - core
 
+  - id: pptx-ooxml-link
+    type: link
+    sourceTemplate: .claude/skills/_shared/ooxml
+    targetPath: .claude/skills/pptx/ooxml
+    requires:
+      - shared-ooxml-bundle
+      - pptx-skill
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: research-skill
     type: skill
-    sourceTemplate: .claude/skills/research/SKILL.md
-    targetPath: .claude/skills/research/SKILL.md
+    sourceTemplate: .claude/skills/research
+    targetPath: .claude/skills/research
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -571,8 +621,8 @@ items:
 
   - id: systematic-debugging-skill
     type: skill
-    sourceTemplate: .claude/skills/systematic-debugging/SKILL.md
-    targetPath: .claude/skills/systematic-debugging/SKILL.md
+    sourceTemplate: .claude/skills/systematic-debugging
+    targetPath: .claude/skills/systematic-debugging
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -619,8 +669,8 @@ items:
 
   - id: webapp-testing-skill
     type: skill
-    sourceTemplate: .claude/skills/webapp-testing/SKILL.md
-    targetPath: .claude/skills/webapp-testing/SKILL.md
+    sourceTemplate: .claude/skills/webapp-testing
+    targetPath: .claude/skills/webapp-testing
     requires:
       - core-skill-delivery
     mergeStrategy: overwrite_with_backup
@@ -682,7 +732,7 @@ items:
 
   - id: claude-settings-local
     type: config
-    sourceTemplate: .claude/settings.local.json
+    sourceTemplate: adapter-presets/claude/settings.local.json
     targetPath: .claude/settings.local.json
     requires: []
     mergeStrategy: skip
@@ -952,7 +1002,7 @@ items:
 
   - id: multi-antigravity-rules
     type: config
-    sourceTemplate: .antigravity/rules/rules.md
+    sourceTemplate: adapter-presets/antigravity/rules.md
     targetPath: .antigravity/rules/rules.md
     requires: []
     mergeStrategy: overwrite_with_backup
@@ -965,7 +1015,7 @@ items:
 
   - id: multi-antigravity-readme
     type: config
-    sourceTemplate: .antigravity/README.md
+    sourceTemplate: adapter-presets/antigravity/README.md
     targetPath: .antigravity/README.md
     requires: []
     mergeStrategy: overwrite_with_backup
@@ -1025,7 +1075,7 @@ items:
 
   - id: multi-codex-settings-local
     type: config
-    sourceTemplate: .codex/settings.local.json
+    sourceTemplate: adapter-presets/codex/settings.local.json
     targetPath: .codex/settings.local.json
     requires: []
     mergeStrategy: skip

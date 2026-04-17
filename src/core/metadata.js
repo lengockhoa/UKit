@@ -1,6 +1,19 @@
 import path from 'node:path';
 import { ensureDir, writeJson, readJsonIfExists } from './fileOps.js';
 
+function normalizeTrackedRelativePath(relativePath) {
+  if (typeof relativePath !== 'string') {
+    return null;
+  }
+
+  const trimmed = relativePath.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  return trimmed.replace(/\\/g, '/');
+}
+
 export async function writeInstallMetadata({
   installMetaPath,
   packageVersion,
@@ -10,26 +23,40 @@ export async function writeInstallMetadata({
   summary,
   writes = [],
   projectRoot,
+  managedRelativePaths = null,
+  retainedManagedRelativePaths = [],
 }) {
   // Accumulate file tracking across re-installs so files written in earlier runs
   // remain tracked (they are 'skip'/'unchanged' on re-install and don't appear in
   // the current writes, but we still need to remove them on uninstall).
   const previousData = await readJsonIfExists(installMetaPath);
   const previousFiles = Array.isArray(previousData?.files) ? previousData.files : [];
+  const managedPathSet = Array.isArray(managedRelativePaths)
+    ? new Set(managedRelativePaths.map((value) => normalizeTrackedRelativePath(value)).filter(Boolean))
+    : null;
+  const retainedManagedPathSet = new Set(
+    retainedManagedRelativePaths.map((value) => normalizeTrackedRelativePath(value)).filter(Boolean),
+  );
 
   // Convert writes to tracked entries stored as relative paths for portability.
   const newEntries = projectRoot
     ? writes.map((w) => ({
-        p: path.relative(projectRoot, w.targetPath),
+        p: normalizeTrackedRelativePath(path.relative(projectRoot, w.targetPath)),
         t: w.type, // 'link', 'command', 'agent', 'hook', 'config', 'skill', etc.
-      }))
+      })).filter((entry) => entry.p)
     : [];
 
   // Merge: keep entries from previous runs for paths not re-written this run,
   // then append new entries (updating type info for any that were re-written).
   const newPaths = new Set(newEntries.map((e) => e.p));
   const retained = previousFiles.filter((e) => {
-    const p = typeof e === 'string' ? e : e.p;
+    const p = normalizeTrackedRelativePath(typeof e === 'string' ? e : e?.p);
+    if (!p) {
+      return false;
+    }
+    if (managedPathSet && !managedPathSet.has(p) && !retainedManagedPathSet.has(p)) {
+      return false;
+    }
     return !newPaths.has(p);
   });
   const allFiles = [...retained, ...newEntries];

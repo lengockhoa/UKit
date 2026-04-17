@@ -21,9 +21,20 @@ export const ROUTE_CATALOG = [
     ],
   },
   {
+    id: 'docker-packaging',
+    path: '.claude/skills/docker-packaging/SKILL.md',
+    order: 2,
+    signals: [
+      { type: 'prompt', regex: /\b(docker|docker[\s-]?compose|compose\.ya?ml|dockerfile|containeriz(?:e|ation)|container(?:s|ized)?|multi[\s-]?stage(?:[\s-]?build)?|docker[\s-]?image|healthcheck)\b/i, score: 7 },
+      { type: 'prompt', regex: /\b(package .*docker|run .*docker|ship .*docker|deploy .*docker)\b/i, score: 6 },
+      { type: 'command', regex: /\b(docker|docker[\s-]?compose|dockerfile|docker[\s-]?build|docker[\s-]?run|compose\.ya?ml)\b/i, score: 5 },
+      { type: 'file', regex: /(?:^|\/)(?:Dockerfile|docker-compose(?:\.ya?ml)?|compose\.ya?ml|\.dockerignore)$/i, score: 8 },
+    ],
+  },
+  {
     id: 'frontend',
     path: '.claude/skills/frontend/SKILL.md',
-    order: 2,
+    order: 3,
     signals: [
       { type: 'prompt', regex: /\b(ui|ux|frontend|component|page|screen|layout|responsive|accessibility|a11y|render)\b/i, score: 4 },
       { type: 'command', regex: /\b(storybook|vite|webpack|frontend|react|next|svelte|angular)\b/i, score: 3 },
@@ -44,7 +55,7 @@ export const ROUTE_CATALOG = [
   {
     id: 'backend-api',
     path: '.claude/skills/backend-api/SKILL.md',
-    order: 3,
+    order: 4,
     signals: [
       { type: 'prompt', regex: /\b(api|endpoint|route handler|controller|service|backend|sanic|express|fastify|nest|nestjs|koa|hono)\b/i, score: 5 },
       { type: 'command', regex: /\b(curl|httpie|api|endpoint|express|fastify|nest|koa|hono)\b/i, score: 3 },

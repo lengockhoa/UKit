@@ -3,6 +3,28 @@ import path from 'node:path';
 import { selectManifestItems } from '../manifest/selectItems.js';
 import { renderTemplateString } from '../render/renderTemplate.js';
 
+const BINARY_TEMPLATE_EXTENSIONS = new Set([
+  '.ttf',
+  '.otf',
+  '.woff',
+  '.woff2',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.ico',
+  '.webp',
+  '.avif',
+  '.mp3',
+  '.mp4',
+  '.mov',
+  '.zip',
+  '.gz',
+  '.tgz',
+  '.tar',
+  '.pdf',
+]);
+
 function safeResolve(basePath, relativePath) {
   const resolvedPath = path.resolve(basePath, relativePath);
   const relativeToBase = path.relative(basePath, resolvedPath);
@@ -14,7 +36,10 @@ function safeResolve(basePath, relativePath) {
   return resolvedPath;
 }
 
-async function readTemplateFile(filePath) {
+async function readTemplateFile(filePath, { binary = false } = {}) {
+  if (binary) {
+    return fs.readFile(filePath);
+  }
   return fs.readFile(filePath, 'utf8');
 }
 
@@ -23,6 +48,10 @@ async function walkDirectory(dir) {
   const files = [];
 
   for (const entry of entries) {
+    if (entry.name === '.DS_Store') {
+      continue;
+    }
+
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...(await walkDirectory(fullPath)));
@@ -32,6 +61,10 @@ async function walkDirectory(dir) {
   }
 
   return files;
+}
+
+function shouldTreatTemplateAsBinary(filePath) {
+  return BINARY_TEMPLATE_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
 export async function buildInstallPlan({
@@ -60,7 +93,8 @@ export async function buildInstallPlan({
   for (const item of manifest.items) {
     if (!selectedIds.has(item.id) && item.type !== 'link') {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
-      const sourceDir = path.dirname(sourcePath) + path.sep;
+      const stat = await fs.stat(sourcePath);
+      const sourceDir = (stat.isDirectory() ? sourcePath : path.dirname(sourcePath)) + path.sep;
       excludedSourceDirs.push(sourceDir);
     }
   }
@@ -69,10 +103,9 @@ export async function buildInstallPlan({
   const fileItems = [];
 
   for (const item of selectedItems) {
-    const targetPath = safeResolve(projectRoot, item.targetPath);
-    explicitTargetPaths.add(targetPath);
-
     if (item.type === 'link') {
+      const targetPath = safeResolve(projectRoot, item.targetPath);
+      explicitTargetPaths.add(targetPath);
       const linkTarget = safeResolve(projectRoot, item.sourceTemplate);
       planEntries.push({
         id: item.id,
@@ -85,20 +118,50 @@ export async function buildInstallPlan({
       });
     } else {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
-      manifestSourcePaths.add(sourcePath);
       const stat = await fs.stat(sourcePath);
-      fileItems.push({ item, sourcePath, targetPath, sourceMode: stat.mode & 0o777 });
+      if (stat.isDirectory()) {
+        const nestedFiles = await walkDirectory(sourcePath);
+        const nestedStats = await Promise.all(nestedFiles.map((filePath) => fs.stat(filePath)));
+
+        for (let index = 0; index < nestedFiles.length; index += 1) {
+          const nestedSourcePath = nestedFiles[index];
+          const relativeChildPath = path.relative(sourcePath, nestedSourcePath);
+          const targetPath = safeResolve(projectRoot, path.join(item.targetPath, relativeChildPath));
+          manifestSourcePaths.add(nestedSourcePath);
+          explicitTargetPaths.add(targetPath);
+          fileItems.push({
+            item,
+            sourcePath: nestedSourcePath,
+            targetPath,
+            sourceMode: nestedStats[index].mode & 0o777,
+            binary: shouldTreatTemplateAsBinary(nestedSourcePath),
+          });
+        }
+      } else {
+        const targetPath = safeResolve(projectRoot, item.targetPath);
+        manifestSourcePaths.add(sourcePath);
+        explicitTargetPaths.add(targetPath);
+        fileItems.push({
+          item,
+          sourcePath,
+          targetPath,
+          sourceMode: stat.mode & 0o777,
+          binary: shouldTreatTemplateAsBinary(sourcePath),
+        });
+      }
     }
   }
 
   // Read all template files in parallel
   const templateContents = await Promise.all(
-    fileItems.map(({ sourcePath }) => readTemplateFile(sourcePath)),
+    fileItems.map(({ sourcePath, binary }) => readTemplateFile(sourcePath, { binary })),
   );
 
   for (let i = 0; i < fileItems.length; i++) {
     const { item, sourcePath, targetPath } = fileItems[i];
-    const renderedContent = renderTemplateString(templateContents[i], variables);
+    const renderedContent = fileItems[i].binary
+      ? templateContents[i]
+      : renderTemplateString(templateContents[i], variables);
 
     planEntries.push({
       id: item.id,
@@ -131,14 +194,18 @@ export async function buildInstallPlan({
 
     // Read all auto-discovered templates in parallel
     const autoContents = await Promise.all(
-      autoFiles.map(({ filePath }) => readTemplateFile(filePath)),
+      autoFiles.map(({ filePath }) => readTemplateFile(filePath, {
+        binary: shouldTreatTemplateAsBinary(filePath),
+      })),
     );
 
     const autoStats = await Promise.all(autoFiles.map(({ filePath }) => fs.stat(filePath)));
 
     for (let i = 0; i < autoFiles.length; i++) {
       const { filePath, relativePath, targetPath } = autoFiles[i];
-      const renderedContent = renderTemplateString(autoContents[i], variables);
+      const renderedContent = shouldTreatTemplateAsBinary(filePath)
+        ? autoContents[i]
+        : renderTemplateString(autoContents[i], variables);
       const mode = autoStats[i].mode & 0o777;
 
       planEntries.push({

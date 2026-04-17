@@ -16,7 +16,7 @@ const force = args.includes('--force');
 const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
 const stale = force
   ? true
-  : await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
+  : await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS, generatedAtMs: lastRefreshMs });
 
 if (!stale) {
   console.log('[ukit:index:refresh] skipped (cache fresh)');

@@ -33,7 +33,7 @@ vi.mock('../../src/index/gitHooks.js', () => ({
 
 vi.mock('../../src/core/fileOps.js', () => ({
   pathExists: vi.fn().mockResolvedValue(true),
-  removeLinkOnly: vi.fn().mockResolvedValue(false),
+  removeFileOrLinkOnly: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock('../../src/core/metadata.js', () => ({
@@ -43,6 +43,7 @@ vi.mock('../../src/core/metadata.js', () => ({
 import { runInstall } from '../../src/cli/commands/install.js';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../src/index/gitHooks.js';
+import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 
 describe('runInstall', () => {
   beforeEach(() => {
@@ -93,4 +94,30 @@ describe('runInstall', () => {
     expect(combined).toContain('remember only `ukit install`');
     expect(combined).not.toContain('ukit doctor');
   });
+
+  it('does not claim install completed before the required source index succeeds', async () => {
+    const output = [];
+    const failure = new Error('synthetic index failure');
+    buildCodeIndex.mockRejectedValueOnce(failure);
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await expect(runInstall({
+        packageRoot: '/pkg',
+        projectRoot: '/proj',
+        packageVersion: '1.0.0',
+        argv: [],
+      })).rejects.toThrow('synthetic index failure');
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('Install files synced, but source index build failed.');
+    expect(combined).not.toContain('Install completed.');
+  });
+
 });

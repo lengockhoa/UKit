@@ -28,7 +28,13 @@ if [[ ! "$BIN" =~ ^[a-zA-Z0-9._/-]+$ ]]; then
   exit 0
 fi
 
+BIN_BASENAME=$(basename "$BIN")
+
 if [[ "$BIN" =~ ^(rm|sudo|dd|mkfs|shutdown|reboot|halt|poweroff|chown|killall|pkill)$ ]]; then
+  exit 0
+fi
+
+if [[ "$BIN_BASENAME" =~ ^(bash|sh|zsh|fish|dash|ksh|node|nodejs|bun|deno|python|python3|python2|ruby|perl|php|pwsh|powershell|cmd|wscript|cscript|osascript)$ ]]; then
   exit 0
 fi
 

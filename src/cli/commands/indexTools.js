@@ -259,16 +259,17 @@ function printIndexHooksHelp() {
 }
 
 async function refreshIndexIfStale(rootDir) {
+  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
   const stale = await isIndexStale({
     rootDir,
     maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+    generatedAtMs: lastRefreshMs,
   });
 
   if (!stale) {
     return false;
   }
 
-  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
   await buildCodeIndex({ rootDir });
 
   if (lastRefreshMs !== null) {

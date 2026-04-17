@@ -13,7 +13,6 @@ const RISKY_SIGNALS = [
   'delete all', 'drop table', 'race', 'flaky', 'intermittent', 'timeout', 'deadlock',
   'core', 'shared', 'runtime',
 ];
-const SIMPLE_SIGNALS = ['fix', 'bug', 'error', 'add field', 'clone', 'similar', 'like', 'same as', 'pattern'];
 const EXPANSION_SIGNALS = [
   'similar',
   'same as',
@@ -69,7 +68,7 @@ export async function resolveContext({
   }
 
   if (shouldQueryIndex({ intent, targetFile, taskType: classifiedType })) {
-    const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: 5 });
+    const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: budget.maxFiles });
     for (const qr of queryResults) {
       addExplainedFile(result, 'primaryTargets', qr.filePath, buildQueryReason(qr));
     }

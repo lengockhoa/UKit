@@ -12,7 +12,7 @@ export const INDEX_ARTIFACTS = {
   analogs: 'analogs.json',
 };
 
-export const INDEX_SCHEMA_VERSION = 4;
+export const INDEX_SCHEMA_VERSION = 6;
 
 export function getIndexDir(rootDir) {
   return path.join(rootDir, '.cache', 'index');

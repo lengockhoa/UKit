@@ -10,6 +10,7 @@ After it runs, the normal workflow is:
 3. work in natural language
 
 Do not turn normal onboarding into a list of UKit subcommands.
+How the CLI binary itself gets installed or updated can stay a maintainer/platform concern; inside projects, the human-facing workflow still centers on `ukit install`.
 
 ---
 

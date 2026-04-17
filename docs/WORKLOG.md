@@ -11,6 +11,126 @@ For each significant action, append:
 
 ---
 
+## 2026-04-16 — Removed one extra freshness reread from stale helper rebuilds
+
+**Action**: Optimized the stale helper path so installed index helpers do not build the index and then reread `generatedAt` from disk again just to get the new freshness timestamp.
+
+**Why this mattered**:
+- this was not a correctness bug, but it was pure wasted IO on the stale path
+- UKit’s product direction is still:
+  - teammates remember only **`ukit install`**
+  - source-code index stays first-class
+  - speed/no-waste matters whenever the runtime can avoid redundant reads
+
+**Changes applied**:
+- `buildCodeIndex()` / shipped mirror now return `generatedAt` + `generatedAtMs` in their summary
+- installed helpers now reuse `summary.generatedAtMs` after a rebuild instead of rereading `meta.json`
+- also passed the already-read `lastRefreshMs` into stale checks in refresh paths so they avoid one more redundant freshness read
+
+**Files changed**:
+- `src/index/buildIndex.js`
+- `src/cli/commands/indexTools.js`
+- `templates/.claude/ukit/index/lib/index-core.mjs`
+- `templates/.claude/ukit/index/query-index.mjs`
+- `templates/.claude/ukit/index/resolve-context.mjs`
+- `templates/.claude/ukit/index/verify-context.mjs`
+- `templates/.claude/ukit/index/triage.mjs`
+- `templates/.claude/ukit/index/route-task.mjs`
+- `templates/.claude/ukit/index/refresh-index.mjs`
+- `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "reuses build freshness output on stale resolve-context helper rebuilds instead of rereading generatedAt|reuses build freshness output on stale query-index and triage helper rebuilds instead of rereading generatedAt"`
+
+**Outcome**:
+- stale helper rebuilds keep the same behavior
+- but they do less redundant IO
+- which fits the “fast, smart, not wasteful” priority better
+
+## 2026-04-16 — Cleaned remaining empty Vue placeholders from the shipped frontend-vue skill
+
+**Action**: Replaced the last two `0B` Vue files in the hidden `frontend-vue` bundle with usable reference components:
+- `components/ControlMobile/Dropdownlist.vue`
+- `components/View/Form.vue`
+
+**Why this mattered**:
+- they were not blocking `ukit install`, but they weakened the production feel of the shipped hidden skill bundle
+- if Claude/Codex loaded those files as references, they got no reusable implementation value
+- the bundle should stay “quietly complete” because end users still only remember **`ukit install`**, not which hidden files are safe to ignore
+
+**Changes applied**:
+- added a mobile-friendly wrapper around `ControlDropdownlist`
+- added a practical form-view wrapper around `PanelFormView`
+- added an install regression test so these files cannot go back to `0B`
+
+**Files changed**:
+- `templates/.claude/skills/frontend-vue/components/ControlMobile/Dropdownlist.vue`
+- `templates/.claude/skills/frontend-vue/components/View/Form.vue`
+- `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "ships non-empty frontend-vue reference components in the installed hidden skill bundle"`
+
+**Outcome**:
+- the hidden `frontend-vue` bundle is cleaner and more production-credible
+- `ukit install` still remains the only command teammates need to remember
+
+## 2026-04-16 — Final index/runtime safety polish for the 1.0.0 release lane
+
+**Action**: Closed the last index/runtime correctness gaps that still mattered for the production promise:
+- teammates still only remember **`ukit install`**
+- source-code index stays the first navigation engine
+- hidden skills/hooks stay fast without becoming sloppy or stale
+
+**Why this mattered**:
+- age-only stale checks could miss fresh source edits right after an index build, which weakens the “index first, localize fast” promise
+- symlinked source directories could duplicate files in the index or re-enter the same tree
+- co-located test files such as `.test.mjs` / `.spec.cjs` were under-detected, so related-test evidence could go missing
+- the auto-allow Bash hook could still whitelist interpreter entrypoints that are too broad for automatic trust
+- normal symbol/path queries could over-surface test files unless the prompt explicitly asked for tests
+
+**Changes applied**:
+- source index runtime:
+  - `src/index/paths.js`
+  - `src/index/buildIndex.js`
+  - `src/index/queryIndex.js`
+- installed mirror/runtime:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+  - `templates/.claude/ukit/index/query-index.mjs`
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - `templates/.claude/ukit/index/triage.mjs`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- safety hook:
+  - `templates/.claude/hooks/auto-allow-bash.sh`
+- regression coverage:
+  - `tests/index/indexing.test.js`
+  - `tests/hooks/autoPermissionHooks.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Implementation details**:
+- bumped the index schema so old caches rebuild once with the corrected behavior
+- added a compact source fingerprint to `meta.json`, then made stale checks compare current indexed-source snapshot vs. last built snapshot
+- deduplicated directory walking by visited realpaths and prioritized real directories ahead of symlink aliases
+- expanded likely-test detection to:
+  - `.test.mjs`
+  - `.spec.mjs`
+  - `.test.cjs`
+  - `.spec.cjs`
+- kept likely test files out of normal query top matches unless the query explicitly signals `test` / `spec`
+- blocked interpreter binaries from auto-whitelist permission rules
+
+**Verification**:
+- `yarn test tests/index/indexing.test.js -t "detects co-located .test.mjs and .spec.cjs files as tests and keeps them out of query importer results|marks the index stale immediately when indexed source files change after a build|deduplicates symlinked source directories during discovery so a file is indexed once"`
+- `yarn test tests/hooks/autoPermissionHooks.test.js -t "does not auto-allow interpreter entrypoints that can execute arbitrary scripts"`
+- `yarn test tests/integration/installPipeline.test.js -t "ships immediate stale detection plus co-located .mjs/.cjs test handling in the installed index mirror|checks fresh index state with one generatedAt read plus one source-aware stale check in resolve-context helper|checks fresh index state with one generatedAt read plus one source-aware stale check in query-index and triage helpers"`
+
+**Outcome**:
+- UKit is safer against stale or duplicated index state
+- installed helpers honor the same source-aware freshness contract after **`ukit install`**
+- query/results stay more code-first by default
+- hidden automation remains automatic, but less permissive in risky interpreter cases
+
 ## 2026-04-15 — Promote selective subagent policy into a real routing hint
 
 **Action**: Moved the new subagent strategy from docs-only guidance into the routing runtime by teaching source routing, the installed `route-task` helper, and the Claude `skill-router` hook to emit a compact `delegate=<lane>` hint when delegation is actually worth it.
@@ -4824,3 +4944,667 @@ and updated regressions in:
 - Product priorities remain intact:
   - teammates still only need `ukit install`
   - source-code indexing stays the primary way AI finds the right files fast
+
+## 2026-04-15 — Add hidden Docker packaging lane + close remaining installed index-mirror drift
+
+Using skill-creator for the Docker lane because this change adds a new hidden project-local skill and updates routing around it.
+
+**Action**: Added a dedicated hidden Docker/containerization skill and closed the last confirmed installed `index-core.mjs` drift:
+- added `templates/.claude/skills/docker-packaging/SKILL.md`
+- installed it by default through `manifests/platform.full.yaml`
+- auto-routed it from prompt/command/file signals in:
+  - `src/index/routeCatalog.js`
+  - `templates/.claude/ukit/index/route-catalog.mjs`
+- documented the new hidden lane in:
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+- fixed the shipped mirror archetype reuse guard in:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+
+**Why this mattered**:
+- You explicitly said Docker / Docker Compose packaging is a common ask and should be optimized without teaching the team extra commands or skill names.
+- The highest-priority UX still stands:
+  - teammates only remember `ukit install`
+  - AI should auto-detect the right skill/lane
+  - source-code indexing must stay priority #1 for locating entrypoints/config fast
+- There was also still one real source-vs-installed drift left in the shipped `index-core.mjs` mirror:
+  - source had the reverse path-membership check that prevents stale `archetypes.json` reuse after same-count file moves
+  - installed mirror still missed that check
+  - that meant a target project could keep stale archetype entries until cache cleanup even though source tests were green
+
+**Changes applied**:
+- Added a concise hidden `docker-packaging` skill focused on:
+  - Dockerfile
+  - `.dockerignore`
+  - Compose
+  - multi-stage builds
+  - healthchecks
+  - env/dependency wiring
+  - packaging repos to run in Docker
+- Kept the Docker lane **indexed**, not standalone:
+  - Claude/Codex should still use the source-code index first to discover actual app entrypoints, ports, env files, and dependency services before drafting Docker assets
+- Routed Docker/containerization prompts/files automatically, so end users still do not need to know the skill exists
+- Fixed the installed `index-core.mjs` reuse guard by restoring:
+  - `currentCodePaths`
+  - reverse membership validation on cached archetype entries
+
+**Regression coverage added**:
+- `tests/index/taskRouting.test.js`
+  - verifies Docker packaging auto-routes internally without the user naming a skill
+- `tests/hooks/skillRouterHook.test.js`
+  - verifies hook-time Docker auto-routing from prompt + file signals
+- `tests/integration/installPipeline.test.js`
+  - verifies the Docker skill is installed in the core profile
+  - verifies installed `route-task` auto-routes Docker packaging work
+  - verifies installed `build-index.mjs` refreshes archetypes after a same-count file move
+
+**Verification**:
+- Targeted routing/install suite:
+  - `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/index/routeCatalog.test.js tests/integration/installPipeline.test.js`
+  - **108 passed**
+- Full suite:
+  - `yarn test`
+  - **27 test files, 417 tests passed**
+- Fresh install smoke:
+  - temp project with React sample
+  - `ukit install --tools=claude,codex`
+  - `node .claude/ukit/index/build-index.mjs`
+  - `node .codex/ukit/index/route-task.mjs "Package this React app into Docker with a Dockerfile and docker compose setup" --target src/components/App.jsx --adapter codex`
+  - result routed to: `docker-packaging, frontend`
+
+**Why this fits the product principles**:
+- Human workflow remains one command: `ukit install`
+- Docker help gets better without adding end-user cognitive load
+- Index-first behavior remains intact for real code/containerization work
+- The installed runtime is now closer to source truth, reducing release risk
+
+## 2026-04-15 Pre-release Full Review Round
+
+### Mirror sync completion (CRITICAL)
+- **extractScriptContent**: Vue SFC multi-block parsing — `match()` → `matchAll()` to capture all `<script>` blocks (e.g., `<script setup>` + `<script>` in same file)
+- **collectFiles**: Added symlink directory follow (`isSymbolicLink()` + `fs.stat()`) and FS race protection (try-catch + filter(Boolean) on fileStats)
+- **Batch parse**: Added try-catch in `Promise.all` map to prevent individual file read failures from crashing entire batch
+
+### Finding fixes
+1. **Relations/analogs import resolution** — Already fixed: `buildResolvedImportMap` passes through `resolveImportSpecifier` which normalizes relative paths to indexed file paths
+2. **Archetype cache stale after rename/move** — Added reverse path-exists check: `(previousArchetypesArtifact.items ?? []).every((item) => currentCodePaths.has(item.filePath))` prevents stale entries from surviving rename+rename scenarios
+3. **Test file rule order** — Already fixed: `classifyArchetypes` checks `isLikelyTestFile()` first before iterating ARCHETYPE_RULES
+4. **resolveContext budget** — Changed `queryCodeIndex({ ..., limit: 5 })` to `limit: budget.maxFiles` so query respects task budget (e.g., trivial tasks: max 2 primary targets)
+
+### Additional improvements
+- Added `.test.tsx`, `.test.jsx`, `.spec.tsx`, `.spec.jsx` patterns to `isLikelyTestFile` (buildIndex.js + mirror) and `isLikelyTestFilePath` (queryIndex.js + mirror)
+- Added Docker signals to routeCatalog `backend-api` route (docker, docker-compose, containerize, Dockerfile, docker-image, multi-stage-build, docker-network) — both source and mirror synced
+- Removed dead `SIMPLE_SIGNALS` from resolveContext.js
+- Removed dead `pathExists` import from runInstallPipeline.js
+- Removed unused `shellEscapeArg` from verificationPlan.js
+
+### Test results
+- `yarn test`: 27 test files, 413 tests passed, 0 failures
+
+## 2026-04-15 — Production hardening pass: nested DuraOne detection, safer prune/reinstall cleanup, read-only hook routing, docs cleanup
+
+Using `systematic-debugging` first (add regression tests before code fixes) and `verification-before-completion` before claiming stability.
+
+**Why this round mattered**
+- We still had a few pre-release gaps that could hurt the "best possible production-ready UKit" goal:
+  - nested monorepo DuraOne layouts could miss hidden DuraOne activation
+  - deselected adapters only removed symlinks, not regular managed files like `.codex/settings.json`
+  - reinstall could keep stale hidden pack files alive after repo signals disappeared
+  - Claude read-only tool evidence (`Read/Grep/Glob`) did not retrigger the skill router
+  - repo/docs guidance still had stale workflow drift instead of centering the one-command UX
+- These all cut directly against the product rules you kept repeating:
+  - teammates should only remember `ukit install`
+  - source-code indexing must stay priority #1
+  - hidden skills should auto-load when helpful
+  - speed/token usage should stay tight, not wasteful
+
+**Regression tests added first (red step)**
+- `tests/stack/detectStack.test.js`
+  - added monorepo-nested `apps/web/FE_DuraOne` detection regression
+- `tests/cli/install-prune.test.js`
+  - added safe removal regression for deselected managed regular files
+- `tests/integration/installPipeline.test.js`
+  - added Claude `Read|Grep|Glob` hook wiring regression
+  - added reinstall regression for stale DuraOne skill/reference pruning
+
+**Initial failing evidence**
+- `yarn test tests/stack/detectStack.test.js tests/cli/install-prune.test.js tests/integration/installPipeline.test.js -t "three levels deep|managed regular files|read-only tool evidence|prunes stale DuraOne"`
+- Failures confirmed:
+  - nested DuraOne markers were missed
+  - regular adapter files were not pruned
+  - read-only Claude tools were not hooked into routing
+  - stale DuraOne runtime files survived reinstall
+
+**Code changes applied**
+- `src/stack/detectStack.js`
+  - replaced shallow DuraOne detection with bounded recursive scan (depth 3)
+  - still skips noisy roots like `.git`, `.cache`, `node_modules`, etc.
+- `src/core/fileOps.js`
+  - added `removeFileOrLinkOnly(...)` to safely delete regular files or symlinks without touching real directories
+- `src/cli/commands/install.js`
+  - switched deselected adapter cleanup to use safe file-or-link removal for managed regular files too
+- `src/core/metadata.js`
+  - taught install metadata retention to keep only paths still in the active install plan
+- `src/core/runInstallPipeline.js`
+  - added stale managed-path pruning for obsolete `.claude/skills/**` outputs during reinstall
+  - added empty-parent cleanup after stale hidden skill removal
+- `templates/.claude/settings.json`
+  - added `Read|Grep|Glob` PreToolUse skill-router hook so tool/file evidence can upgrade hidden-skill routing earlier
+- docs cleaned up:
+  - `docs/INSTALL.md`
+  - `docs/UKIT_USAGE_GUIDE.md`
+  - `templates/docs/UKIT_USAGE_GUIDE.md`
+
+**Behavioral outcome**
+- DuraOne hidden skill now still appears when the project is shaped like a deeper monorepo, not just root or 1-level nested layouts
+- deselected adapter regular files (for example `.codex/settings.json`) can be removed safely without deleting real directories
+- reinstall no longer leaves ghost DuraOne hidden skills/references behind after signals disappear
+- Claude hook routing now reacts to `Read/Grep/Glob` evidence too, which better matches the product goal of auto-detecting the right hidden skill from prompt + tools
+- docs are back to the intended story:
+  - one remembered command: `ukit install`
+  - index-first code discovery
+  - hidden skill activation for Docker/DuraOne/etc.
+  - no stale slash-command/MCP-era day-to-day guidance
+
+**Verification**
+- Targeted regressions:
+  - `yarn test tests/stack/detectStack.test.js tests/cli/install-prune.test.js tests/integration/installPipeline.test.js -t "three levels deep|managed regular files|read-only tool evidence|prunes stale DuraOne"`
+  - result: **4 passed**
+- Broader affected suite:
+  - `yarn test tests/hooks/skillRouterHook.test.js tests/stack/detectStack.test.js tests/cli/install-prune.test.js tests/integration/installPipeline.test.js`
+  - result: **126 passed**
+- Full suite:
+  - `yarn test`
+  - result: **27 test files, 429 tests passed**
+
+**Product-principle check**
+- still centered on `ukit install`
+- source-code index still remains the primary file/test localization engine
+- hidden skills remain hidden but auto-loadable (including DuraOne/Docker lanes)
+- no blanket token-saving gimmicks: the focus stays on not wasting tokens, not on artificially avoiding useful work
+
+## 2026-04-16 — Release-artifact hardening: fix npm pack omissions that could break production installs
+
+Using `verification-before-completion` mindset here because this was specifically about whether the shipped artifact is truly production-safe, not just whether repo-local tests are green.
+
+**What triggered this pass**
+- I moved from code-only verification to actual release-artifact smoke testing:
+  - `npm pack --dry-run`
+  - extract packed tarball
+  - run `ukit install` from the extracted package against a temp project
+- That surfaced a **real production blocker**:
+  - packed tarballs were missing release-critical template sources such as:
+    - `templates/CLAUDE.md`
+    - `templates/AGENTS.md`
+    - hidden adapter-local files like local settings / Antigravity presets
+  - result: repo tests could still pass, but the published package could fail at runtime during `ukit install`
+
+**Root cause**
+- npm publish filtering was still interacting badly with hidden or ignored-looking template filenames/paths
+- some template files were safe inside the repo but were not reliably present in the packed artifact
+- this is exactly the kind of issue that only shows up when validating the publish artifact itself
+
+**Fix applied**
+- simplified and documented `.npmignore` to avoid over-filtering the release payload
+- made `package.json` publish intent more explicit for release-critical root template files
+- moved hidden adapter-local template sources to safer non-hidden source paths:
+  - `templates/adapter-presets/claude/settings.local.json`
+  - `templates/adapter-presets/antigravity/README.md`
+  - `templates/adapter-presets/antigravity/rules.md`
+  - `templates/adapter-presets/codex/settings.local.json`
+- updated `manifests/platform.full.yaml` so install targets stay the same, but source templates come from publish-safe paths
+- added `tests/integration/packageArtifact.test.js` with two release checks:
+  1. `npm pack --dry-run` must include every file under the declared publish directories
+  2. extracted packed artifact must be able to:
+     - run `ukit install`
+     - generate the shipped index helper files
+     - build the index
+     - route a Docker packaging task successfully
+
+**Why this matters for the product goals**
+- teammates still only need `ukit install`
+- source-code index still remains the first-class navigation engine
+- hidden skills still stay hidden, but the published package now actually contains the files needed to install them reliably
+- this closes a gap between “repo looks healthy” and “real release is healthy”
+
+**Verification**
+- red phase:
+  - `yarn test tests/integration/packageArtifact.test.js`
+  - failed exactly as expected while artifact still missed release-critical template files
+- green targeted:
+  - `yarn test tests/integration/packageArtifact.test.js`
+  - result: **2 passed**
+- broader affected bundle:
+  - `yarn test tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/cli/installCommand.test.js tests/manifest/adapterSync.test.js`
+  - result: **82 passed**
+- full suite:
+  - `yarn test`
+  - result: **28 test files, 431 tests passed**
+
+**State after this pass**
+- UKit is now materially closer to a true production release candidate, not just a repo-green candidate
+- packaging/install/runtime parity is stronger because release artifacts are now under automated test too
+
+## 2026-04-16 — Expand packed-artifact smoke matrix and clean publish dry-run warning
+
+After fixing the first release-only packaging blocker, I kept pushing on true production readiness instead of stopping at one green artifact smoke.
+
+**Extra hardening done**
+- expanded `tests/integration/packageArtifact.test.js` from one packed-install scenario into a broader matrix:
+  - packed artifact includes all publish files
+  - packed artifact can install a codex-only project and route Docker work
+  - packed artifact supports the **default install path** with Antigravity + Codex intact
+  - packed artifact supports **nested DuraOne monorepo activation** and routes the hidden DuraOne lane
+- investigated the remaining `npm publish --dry-run` warning
+- fixed `package.json` bin normalization issue by changing:
+  - `"./bin/ukit"` → `"bin/ukit"`
+- added maintainer-facing release checklist:
+  - `docs/RELEASE_CHECKLIST.md`
+
+**Why this mattered**
+- A single artifact smoke path is good, but not enough for a production CLI that installs multiple adapters and hidden domain lanes.
+- The default install path and DuraOne nested path are both high-value release surfaces.
+- Cleaning the publish warning matters for confidence: dry-run should be boring and clean before the real publish button gets pressed.
+
+**Verification**
+- `yarn test tests/integration/packageArtifact.test.js`
+  - result: **4 passed**
+- `npm_config_cache=/tmp/ukit-npm-cache npm publish --dry-run`
+  - result: **passed**
+  - note: still warns about not being logged in, which is expected for dry-run without publish auth, but no packaging/runtime blocker remained
+
+**Outcome**
+- Release confidence is stronger now because the packed artifact is validated against the actual important install/routing paths, not just a single happy-path temp project.
+- Maintainer docs now include a concrete production publish checklist, while the team-facing product rule still stays exactly the same: remember only `ukit install`.
+
+**Final verification refresh**
+- `yarn test`
+  - result: **28 test files, 433 tests passed**
+- `npm_config_cache=/tmp/ukit-npm-cache npm publish --dry-run`
+  - result: **passed**
+
+At this point the engineering state is no longer just "pre-release feels good" — it is a strongly verified production release candidate with artifact smoke coverage on the important install paths.
+
+## 2026-04-16 — Final 1.0.0 release surface cleanup
+
+This pass was about closing the last “looks good internally but still rough publicly” gaps before calling UKit **1.0.0**.
+
+**What I changed**
+- bumped `package.json` from `0.3.1` → `1.0.0`
+- added public package/release metadata for npm + GitHub consumers:
+  - `repository`
+  - `homepage`
+  - `bugs`
+  - `publishConfig.access=public` (important for a first public scoped publish)
+- added root release files:
+  - `LICENSE`
+  - `CHANGELOG.md`
+- removed the stale legacy implementation doc `docs/IMPLEMENTATION_COMPLETE.md` from the main docs surface and replaced it with a current release overview doc
+- fixed release-facing docs drift:
+  - `README.md` now points to the real UKit state path: `.claude/ukit/.ukit/`
+  - `QUICK_START.md` now uses the real repo URL instead of `your-org/ukit`
+  - repo + template `PROJECT.md` baselines now say the workflow is natural-language / multi-adapter, and explicitly reinforce **index-first** localization instead of older Claude-first/docs-first language
+  - repo + template install docs now clarify the same product rule again: inside projects, people still only need to remember `ukit install`
+- tightened release smoke expectations so the packed artifact must also include:
+  - `CHANGELOG.md`
+  - `LICENSE`
+
+**Why this mattered**
+- The runtime/install surface was already very close to production-ready.
+- The remaining risk had shifted to the **public release surface**:
+  - wrong version number
+  - missing release metadata
+  - stale legacy “production ready” story
+  - a few inaccurate/public-facing docs details
+- Those are exactly the kinds of issues that do not always break tests, but do make a 1.0.0 release look unfinished or confusing.
+
+**Product-principle check**
+- still one remembered human command: `ukit install`
+- still index-first for code/file/test localization
+- still hidden-skill / hidden-lane oriented
+- still no legacy delegation-centered product story
+- still optimizing for fast resolution without wasting tokens
+
+**Verification**
+- targeted artifact smoke:
+  - `yarn test tests/integration/packageArtifact.test.js`
+- full suite:
+  - `yarn test`
+- publish dry-run:
+  - `npm_config_cache=/tmp/ukit-npm-cache npm publish --dry-run`
+
+If these stay green after the final metadata/docs cleanup, this is the first release state that actually looks and behaves like a true **UKit 1.0.0 production release**, not just an internal RC.
+
+## 2026-04-16 — Add a single maintainer release verify command
+
+After the 1.0.0 surface cleanup, one last polish gap remained:
+- the release bar was clear
+- the checklist was good
+- but maintainers still had to manually remember/run 3 separate commands
+
+That is acceptable, but a small helper is safer and makes repeat releases less error-prone.
+
+**Action**
+- added `yarn test:artifact`
+- added `yarn release:verify`
+- added `scripts/release/verify-release.mjs`
+- updated `docs/RELEASE_CHECKLIST.md` to mention the one-command maintainer helper
+
+**What `yarn release:verify` does**
+1. runs packed-artifact smoke:
+   - `yarn test:artifact`
+2. runs the full suite:
+   - `yarn test:release-core`
+3. runs publish dry-run with a safe temp npm cache:
+   - `npm publish --dry-run`
+
+**Why this matters**
+- no change to the product UX:
+  - teammates still only remember `ukit install`
+- lower maintainer error rate:
+  - fewer chances to forget one release gate
+- better release repeatability for future `1.0.x` / `1.x` publishes
+
+**Verification**
+- `yarn release:verify`
+
+**Outcome**
+- UKit now has a cleaner maintainer release path while preserving the same user-facing simplicity.
+
+## 2026-04-16 — Remove duplicate artifact work from `release:verify`
+
+After running the first `yarn release:verify`, one inefficiency was obvious:
+- step 1 already ran `tests/integration/packageArtifact.test.js`
+- step 2 then ran `yarn test`, which ran the same expensive packed-artifact suite again
+
+That was correct but wasteful, and your high-priority rule is not “use fewer tokens/tools blindly” — it is **do not waste**.
+
+**Action**
+- added `yarn test:release-core`
+  - `vitest run --exclude tests/integration/packageArtifact.test.js`
+- changed `yarn release:verify` to run:
+  1. `yarn test:artifact`
+  2. `yarn test:release-core`
+  3. `npm publish --dry-run`
+
+**Why this matters**
+- keeps the same release bar
+- avoids rerunning the same slow artifact smoke twice
+- makes future production-release verification faster and cheaper
+- does not change the teammate-facing product rule at all:
+  - teammates still only remember `ukit install`
+
+**Verification**
+- `yarn test:release-core`
+- `yarn release:verify`
+
+**Outcome**
+- The maintainer release lane is now leaner and more consistent with UKit’s “fast, smart, no waste” principle.
+
+## 2026-04-16 — Pin `release:verify` dry-run to the real npm registry
+
+One more release-surface polish showed up after the speed optimization:
+- direct `npm publish --dry-run` from the shell reported the expected npm registry
+- but `yarn release:verify` could inherit Yarn-flavored env and show `registry.yarnpkg.com` in the dry-run output
+
+The package checks still worked, but the output was noisier and less truthful than it should be for a public npm release helper.
+
+**Action**
+- pinned the dry-run env inside `scripts/release/verify-release.mjs`:
+  - `npm_config_registry=https://registry.npmjs.org/`
+
+**Why this matters**
+- release output now matches the actual intended publish target
+- less maintainer confusion at the last gate before a real publish
+- no change to the end-user flow:
+  - teammates still only remember `ukit install`
+
+**Verification**
+- `yarn release:verify`
+
+**Outcome**
+- The release helper is now both faster **and** more truthful about the real publish destination.
+
+## 2026-04-16 — Hardening pass: publish modes, full skill bundles, and stale-route cleanup
+
+Another production-focused review pass found several real issues that would hurt the “just run `ukit install` and prompt naturally” promise:
+- some published files were landing in the npm tarball with restrictive `0600`/`0664`-style modes
+- several hidden skills were installed with only `SKILL.md`, while their referenced companion files/scripts/assets were missing
+- the Claude skill-router could leave stale route state behind when a later prompt matched no installed skill
+- explicit “run the full suite” detection in verification guard was English-only
+
+These are exactly the kind of problems that make a system feel flaky even if the main happy-path demos still work.
+
+**Action**
+- normalized shipped repo/template file modes:
+  - regular published files → readable
+  - actual executable entrypoints/hooks → executable
+- extended install planning so selected manifest items can expand directory-based bundles safely
+  - text assets still render template variables
+  - binary assets (notably canvas fonts) copy as raw bytes instead of corrupting through UTF-8 rendering
+- switched the relevant manifest entries from `SKILL.md`-only installs to full skill-directory installs for bundled skills such as:
+  - `frontend-vue`
+  - `canvas-design`
+  - `pdf`
+  - `pdf-processing-pro`
+  - `pptx`
+  - `research`
+  - plus other bundled reference/example skills
+- fixed adapter-deselection cleanup bookkeeping so skipped removals can remain tracked instead of silently falling out of install metadata
+- updated the Claude `skill-router` hook so a no-match prompt writes a fresh neutral state instead of leaving stale routing/verification policy behind
+- expanded broad-verification intent detection with Vietnamese phrases like:
+  - `chạy full test suite`
+  - `chạy hết test`
+- synced the installed index mirror with the latest alias-safe graph reuse logic and task-budget query limit
+- tightened release smoke to assert:
+  - readable packed regular files
+  - executable packed entrypoints
+  - default packed installs include hidden-skill companion files
+
+**Why this matters**
+- keeps the highest-priority UX unchanged:
+  - teammates still only remember **`ukit install`**
+- keeps source-code indexing first-class
+- makes hidden skills actually usable at runtime, not just discoverable by name
+- avoids stale policy bleed that can slow people down with the wrong verification guardrails
+- makes the published npm artifact more trustworthy on real machines
+
+**Verification**
+- `yarn test tests/cli/installCommand.test.js tests/cli/install-prune.test.js tests/hooks/skillRouterHook.test.js tests/hooks/autoPermissionHooks.test.js tests/index/routeCatalog.test.js`
+- `yarn test tests/integration/installPipeline.test.js -t "companion bundles|extensionless jsx/tsx import resolution"`
+- `yarn test tests/integration/packageArtifact.test.js -t "readable regular files|default packed install path"`
+
+**Outcome**
+- UKit is materially closer to a real 1.0.0 production release:
+  - better published installability
+  - better hidden-skill completeness
+  - less stale routing behavior
+  - same one-command team workflow
+
+## 2026-04-16 — Fix JSX/TSX extensionless import resolution in the index graph
+
+While doing another production-hardening sweep, I found one more index-first correctness gap that matters a lot for real teams:
+- React-style internal imports like `../components/NavShell` only resolved when the target file was `.js`, `.ts`, or `.vue`
+- `.jsx`, `.tsx`, and directory `index.jsx` / `index.tsx` targets were not normalized into indexed file paths
+- that meant `relations.json` / `analogs.json` could silently miss real internal dependencies in JSX/TSX projects
+
+That directly weakens UKit’s most important product promise:
+- source-code indexing must help Claude/Codex find the right files fast
+- teammates still only rerun `ukit install`; they should not need to debug index quirks manually
+
+**Action**
+- expanded import resolution suffix coverage in the main index runtime:
+  - `.jsx`
+  - `.tsx`
+  - `/index.jsx`
+  - `/index.tsx`
+  - `/index.mjs`
+  - `/index.cjs`
+- bumped `INDEX_SCHEMA_VERSION` so existing cached graph artifacts are rebuilt on the next install/refresh instead of reusing stale pre-fix relations
+- synced the shipped installed mirror in:
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+- added coverage for both:
+  - repo runtime indexing
+  - installed mirror indexing after `ukit install`
+
+**Why this matters**
+- fixes real dependency graph loss in React/TSX codebases
+- restores relation/analog quality for one of the most common frontend stacks
+- keeps the human workflow unchanged:
+  - teammates still remember only **`ukit install`**
+- keeps the product aligned with the core principle:
+  - index source code first, localize fast, do not waste reads/tokens later
+
+**Verification**
+- `yarn test tests/index/indexing.test.js -t \"extensionless jsx/tsx\"`
+- `yarn test tests/integration/installPipeline.test.js -t \"extensionless jsx/tsx import resolution\"`
+
+**Outcome**
+- UKit now rebuilds a more correct source-code graph for JSX/TSX projects on the next refresh, without adding any new end-user commands.
+
+## 2026-04-16 — Index symlinked source files + stop premature install success claims
+
+Another production-hardening pass found two more issues that hit the product contract directly:
+
+1. **Supported symlinked source files were invisible to the index**
+   - directory symlink traversal had already been hardened
+   - but a file like `src/fileOps.js -> ../shared/fileOps.js` was skipped entirely
+   - if the real file lived outside the project root, the alias path never appeared in `files.json`
+   - that weakens the most important UKit promise:
+     - **index source code first**
+     - localize the right file quickly
+     - do not force Claude/Codex to guess or widen reads
+
+2. **`ukit install` printed success too early**
+   - install logs said `Install completed.` before `buildCodeIndex()` had finished
+   - if index build then failed, the command had already told the maintainer the install was done
+   - that is misleading because the source-code index is not optional in UKit’s normal workflow
+
+**Action**
+- taught source discovery to include supported symlinked files in:
+  - `src/index/buildIndex.js`
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+- added regressions for:
+  - repo-runtime symlinked-file indexing/search
+  - installed-mirror symlinked-file indexing/search after `ukit install`
+- moved the success claim in `src/cli/commands/install.js` so it only prints after:
+  - install file sync
+  - required source index build
+  - hook setup attempt
+- added a failure-path message telling maintainers to fix repo state and rerun **`ukit install`**
+
+**Why this matters**
+- preserves the user/team contract:
+  - remember only **`ukit install`**
+- keeps source-code indexing truly first-class instead of “best effort”
+- prevents a false green signal when the repo is not yet AI-ready
+- makes alias-heavy repos and symlink-based layouts more trustworthy in production
+
+**Verification**
+- `yarn vitest run tests/index/indexing.test.js tests/integration/installPipeline.test.js tests/cli/installCommand.test.js`
+- `yarn test:release-core`
+
+**Outcome**
+- symlinked source-file aliases are now searchable in both source + installed runtimes
+- `ukit install` no longer claims completion before the required index is ready
+- the one-command UX remains unchanged for teams: **`ukit install`**
+
+## 2026-04-16 — Slim the hidden canvas-design bundle without breaking first-use UX
+
+After the symlink/index hardening pass, the biggest obvious remaining waste was the published package size:
+
+- `npm publish --dry-run` still showed a tarball around **3.3 MB**
+- the heaviest single lane was `templates/.claude/skills/canvas-design/canvas-fonts`
+- that bundle carried a very large “just in case” font pile even though UKit’s product contract is:
+  - teammates remember only **`ukit install`**
+  - hidden skills should still work immediately after install
+  - speed matters, but not at the expense of real usefulness
+
+**Red test first**
+- added a packed-artifact regression asserting:
+  - tarball size stays under **3.0 MB**
+  - the built-in `canvas-design` lane still ships `Outfit-Regular.ttf`
+  - the bundled binary font count stays within a curated ceiling
+- verified it failed first:
+  - packed size was `3,260,037` bytes
+
+**Action**
+- pruned `canvas-design/canvas-fonts` down to a curated built-in set covering the practical lanes UKit actually needs out of the box:
+  - sans
+  - serif
+  - mono
+  - display
+  - script
+- kept the locally useful families/weights that preserve immediate post-install capability
+- updated `templates/.claude/skills/canvas-design/SKILL.md` to explicitly prefer the bundled curated set first, only widening when truly needed
+
+**Why this matters**
+- faster publish/install path
+- less bundled waste
+- still preserves the end-user mental model:
+  - run **`ukit install`**
+  - open Claude/Codex
+  - hidden skills are already there
+- does **not** weaken the installed hidden skill lane:
+  - `canvas-design` still ships local fonts immediately
+  - no extra command learning is introduced
+
+**Verification**
+- `yarn vitest run tests/integration/packageArtifact.test.js -t "keeps the packed artifact lean enough"`
+- `yarn vitest run tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js -t "canvas|default packed install path|companion bundles|packed artifact|lean enough"`
+- `yarn release:verify`
+
+**Measured outcome**
+- published tarball size dropped from roughly **3.3 MB** to **1.5 MB**
+- unpacked size dropped to about **5.5 MB**
+- packed file count dropped to **356**
+- all release checks still passed
+
+## 2026-04-16 — Dedupe hidden OOXML support bundle across PPTX/DOCX
+
+The next big “waste but still fixable safely” target was the duplicated OOXML support lane:
+
+- `templates/.claude/skills/docx/ooxml` and `templates/.claude/skills/pptx/ooxml` were carrying the same schema/script bundle twice
+- package-level duplication was expensive in raw bytes even if tar compression softened part of it
+- the end-user contract still could not change:
+  - remember only **`ukit install`**
+  - hidden specialist lanes should still work immediately
+  - installed skill-facing paths should stay intuitive/stable for Claude/Codex
+
+**Red tests first**
+- added install/runtime assertions that default installs now expose:
+  - `.claude/skills/_shared/ooxml/scripts/validate.py`
+  - `.claude/skills/pptx/ooxml` as a symlink
+- added a reinstall migration regression:
+  - an older managed real PPTX OOXML directory must migrate cleanly to the new shared symlink layout
+- kept artifact smoke on the packed install path so the published tarball must still install and expose the same skill-facing PPTX lane
+
+**Action**
+- moved the duplicate OOXML payload into one shared package/install location:
+  - `templates/.claude/skills/_shared/ooxml`
+- updated the manifest so installs now:
+  - write the shared OOXML bundle once
+  - link `.claude/skills/pptx/ooxml` → `.claude/skills/_shared/ooxml`
+  - keep a matching disabled-by-default DOCX link item ready for the optional DOCX lane
+- added safe migration logic in `src/core/runInstallPipeline.js` so reinstalls can:
+  - remove previously managed real directories when every descendant is UKit-managed
+  - avoid pruning old managed descendant paths through the new live symlink
+  - still refuse to delete non-managed user content
+
+**Why this matters**
+- less duplicated package payload
+- less duplicated installed payload on fresh workspaces
+- preserves stable skill-facing paths that existing hidden docs/tools expect
+- keeps the product promise intact:
+  - the team still only remembers **`ukit install`**
+  - hidden document/presentation lanes still “just work”
+
+**Verification**
+- `yarn vitest run tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js -t "lean enough|default packed install path|companion bundles|migrates a previously managed pptx ooxml directory"`
+- `yarn release:verify`
+
+**Measured outcome**
+- packed tarball now: **1,461,046 bytes**
+- unpacked size now: **4,443,697 bytes**
+- packed file count now: **309**
+- full release verify still passed end-to-end

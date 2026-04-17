@@ -116,6 +116,22 @@ describe('detectStack — pack detection', () => {
     expect(result.flags.duraone).toBe(true);
     expect(result.signals.duraone).toContain('mainapp/SQL/duraone');
   });
+
+  it('detects the duraone pack from monorepo-nested FE_DuraOne markers up to three levels deep', async () => {
+    await fs.mkdir(path.join(tmpDir, 'apps', 'web', 'FE_DuraOne', 'src', 'composables'), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(tmpDir, 'apps', 'web', 'FE_DuraOne', 'src', 'composables', 'useAgreement.js'),
+      'export function useAgreement() { return true; }\n',
+    );
+
+    const result = await detectStack(tmpDir);
+
+    expect(result.detectedPacks).toContain('duraone');
+    expect(result.flags.duraone).toBe(true);
+    expect(result.signals.duraone).toContain('apps/web/FE_DuraOne');
+  });
 });
 
 describe('detectStack — flag detection', () => {

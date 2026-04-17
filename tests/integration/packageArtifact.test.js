@@ -1,0 +1,304 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+
+const execFileAsync = promisify(execFile);
+const PACKAGE_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
+
+let tmpDir;
+let packedPackageRoot;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-package-artifact-'));
+  packedPackageRoot = null;
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+  packedPackageRoot = null;
+});
+
+async function walkFiles(rootDir) {
+  const stat = await fs.stat(rootDir);
+  if (stat.isFile()) {
+    return [rootDir];
+  }
+
+  const entries = await fs.readdir(rootDir, { withFileTypes: true });
+  const files = [];
+
+  for (const entry of entries) {
+    const fullPath = path.join(rootDir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await walkFiles(fullPath)));
+    } else if (entry.isFile() && entry.name !== '.DS_Store') {
+      files.push(fullPath);
+    }
+  }
+
+  return files;
+}
+
+async function getPackedFiles({ dryRun = true, packDestination = null }) {
+  const cacheDir = path.join(tmpDir, 'npm-cache');
+  await fs.mkdir(cacheDir, { recursive: true });
+
+  const args = ['pack'];
+  if (dryRun) {
+    args.push('--dry-run');
+  }
+  if (packDestination) {
+    args.push('--pack-destination', packDestination);
+  }
+  args.push('--json');
+
+  const { stdout } = await execFileAsync('npm', args, {
+    cwd: PACKAGE_ROOT,
+    env: {
+      ...process.env,
+      npm_config_cache: cacheDir,
+    },
+  });
+
+  return JSON.parse(stdout);
+}
+
+async function preparePackedArtifact() {
+  if (packedPackageRoot) {
+    return packedPackageRoot;
+  }
+
+  const packDestination = path.join(tmpDir, 'pack');
+  await fs.mkdir(packDestination, { recursive: true });
+
+  const [packMeta] = await getPackedFiles({ dryRun: false, packDestination });
+  const tarballPath = path.join(packDestination, packMeta.filename);
+  const extractDir = path.join(tmpDir, 'extracted');
+  await fs.mkdir(extractDir, { recursive: true });
+
+  await execFileAsync('tar', ['-xzf', tarballPath, '-C', extractDir]);
+
+  packedPackageRoot = path.join(extractDir, 'package');
+  const packedNodeModulesPath = path.join(packedPackageRoot, 'node_modules');
+  await fs.symlink(
+    path.join(PACKAGE_ROOT, 'node_modules'),
+    packedNodeModulesPath,
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+
+  return packedPackageRoot;
+}
+
+async function installPackedCli({ projectDir, args = [] }) {
+  const artifactRoot = await preparePackedArtifact();
+  await execFileAsync('node', [path.join(artifactRoot, 'bin', 'ukit'), ...args], {
+    cwd: projectDir,
+  });
+  return artifactRoot;
+}
+
+describe('release artifact smoke', { timeout: 60_000 }, () => {
+  it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
+    const [packMeta] = await getPackedFiles({ dryRun: true });
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_500_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_600_000);
+
+    const canvasFontFiles = (packMeta.files || [])
+      .map((entry) => entry.path)
+      .filter((filePath) => filePath.startsWith('templates/.claude/skills/canvas-design/canvas-fonts/'));
+    const canvasFontBinaries = canvasFontFiles.filter((filePath) => filePath.endsWith('.ttf'));
+
+    expect(canvasFontFiles).toContain('templates/.claude/skills/canvas-design/canvas-fonts/Outfit-Regular.ttf');
+    expect(canvasFontBinaries.length).toBeLessThanOrEqual(22);
+  });
+
+  it('includes every file from package.json publish directories in npm pack output', async () => {
+    const packageJson = JSON.parse(
+      await fs.readFile(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    );
+    const packedFiles = new Set(
+      (await getPackedFiles({ dryRun: true }))[0].files.map((entry) => entry.path),
+    );
+
+    const requiredRootFiles = ['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE'];
+    const requiredPublishFiles = [];
+    for (const publishDir of packageJson.files || []) {
+      const absoluteDir = path.join(PACKAGE_ROOT, publishDir);
+      const files = await walkFiles(absoluteDir);
+      for (const filePath of files) {
+        requiredPublishFiles.push(path.relative(PACKAGE_ROOT, filePath).replace(/\\/g, '/'));
+      }
+    }
+
+    const missing = [...requiredRootFiles, ...requiredPublishFiles]
+      .filter((relativePath) => !packedFiles.has(relativePath))
+      .sort();
+
+    expect(missing).toEqual([]);
+  });
+
+  it('ships readable regular files and executable entrypoints in the packed artifact metadata', async () => {
+    const [packMeta] = await getPackedFiles({ dryRun: true });
+    const modeByPath = new Map(packMeta.files.map((entry) => [entry.path, Number(entry.mode ?? 0)]));
+
+    const readableFiles = [
+      'src/cli/commands/install.js',
+      'templates/CLAUDE.md',
+      'templates/AGENTS.md',
+      'manifests/platform.full.yaml',
+    ];
+    for (const filePath of readableFiles) {
+      const mode = modeByPath.get(filePath);
+      expect(mode, `missing packed mode for ${filePath}`).toBeTypeOf('number');
+      expect(mode & 0o004, `${filePath} should be world-readable in the published tarball`).toBe(0o004);
+    }
+
+    const executableFiles = [
+      'bin/ukit',
+      'templates/.claude/hooks/skill-router.sh',
+      'templates/.claude/hooks/verification-guard.sh',
+    ];
+    for (const filePath of executableFiles) {
+      const mode = modeByPath.get(filePath);
+      expect(mode, `missing packed mode for ${filePath}`).toBeTypeOf('number');
+      expect(mode & 0o001, `${filePath} should be executable in the published tarball`).toBe(0o001);
+    }
+  });
+
+  it('can install a project from the packed artifact and run the shipped index/router helpers', async () => {
+    const projectDir = path.join(tmpDir, 'project');
+    await fs.mkdir(path.join(projectDir, 'src', 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({
+        name: 'release-smoke-app',
+        packageManager: 'yarn@1.22.22',
+        dependencies: { react: '^18.2.0' },
+        scripts: { test: 'vitest' },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(projectDir, 'src', 'components', 'App.jsx'),
+      'export function App() { return <div>Hello</div>; }\n',
+      'utf8',
+    );
+
+    await installPackedCli({ projectDir, args: ['install', '--tools=codex'] });
+
+    await expect(fs.access(path.join(projectDir, 'CLAUDE.md'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, 'AGENTS.md'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.codex', 'settings.local.json'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.antigravity', 'README.md'))).rejects.toThrow();
+    await expect(fs.access(path.join(projectDir, '.claude', 'ukit', 'index', 'build-index.mjs'))).resolves.toBeUndefined();
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], {
+      cwd: projectDir,
+    });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Package this app into Docker with docker compose',
+        '--target',
+        'src/components/App.jsx',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: projectDir },
+    );
+
+    expect(stdout).toContain('docker-packaging');
+  });
+
+  it('supports the default packed install path with antigravity + codex adapters intact', async () => {
+    const projectDir = path.join(tmpDir, 'default-install-project');
+    await fs.mkdir(path.join(projectDir, 'src', 'lib'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({
+        name: 'default-install-project',
+        packageManager: 'yarn@1.22.22',
+        dependencies: { react: '^18.2.0' },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(projectDir, 'src', 'lib', 'feature.js'),
+      'export const feature = true;\n',
+      'utf8',
+    );
+
+    await installPackedCli({ projectDir, args: ['install'] });
+
+    await expect(fs.access(path.join(projectDir, '.antigravity', 'README.md'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.antigravity', 'rules', 'rules.md'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.codex', 'settings.json'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'research', 'REFERENCE.md'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'pptx', 'html2pptx.md'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.claude', 'skills', '_shared', 'ooxml', 'scripts', 'validate.py'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'pdf', 'scripts', 'fill_fillable_fields.py'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'canvas-design', 'canvas-fonts', 'Outfit-Regular.ttf'))).resolves.toBeUndefined();
+
+    const antigravitySkillsStat = await fs.lstat(path.join(projectDir, '.antigravity', 'skills'));
+    expect(antigravitySkillsStat.isSymbolicLink()).toBe(true);
+
+    const pptxOoxmlStat = await fs.lstat(path.join(projectDir, '.claude', 'skills', 'pptx', 'ooxml'));
+    expect(pptxOoxmlStat.isSymbolicLink()).toBe(true);
+  });
+
+  it('installs and routes the hidden DuraOne lane from the packed artifact on nested monorepo layouts', async () => {
+    const projectDir = path.join(tmpDir, 'duraone-packed-project');
+    await fs.mkdir(path.join(projectDir, 'apps', 'web', 'FE_DuraOne', 'src', 'composables'), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({
+        name: 'duraone-packed-project',
+        packageManager: 'yarn@1.22.22',
+        dependencies: {
+          nuxt: '^3.0.0',
+          pg: '^8.0.0',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(projectDir, 'apps', 'web', 'FE_DuraOne', 'src', 'composables', 'useAgreement.js'),
+      'export function useAgreement() { return true; }\n',
+      'utf8',
+    );
+
+    await installPackedCli({ projectDir, args: ['install'] });
+
+    await expect(
+      fs.access(path.join(projectDir, '.claude', 'skills', 'duraone', 'SKILL.md')),
+    ).resolves.toBeUndefined();
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: projectDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Làm theo kiểu của thằng duraone cho agreement composable này',
+        '--target',
+        'apps/web/FE_DuraOne/src/composables/useAgreement.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: projectDir },
+    );
+
+    expect(stdout).toContain('duraone');
+  });
+});

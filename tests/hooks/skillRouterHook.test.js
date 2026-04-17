@@ -238,6 +238,26 @@ describe('skill-router hook', () => {
     expect(deliveryOutput).toContain('.claude/skills/delivery/SKILL.md');
   });
 
+  it('auto-routes docker packaging work from prompt + file signals without needing the user to know a skill name', async () => {
+    await createSkill('docker-packaging');
+    await createSkill('frontend');
+    await createSkill('backend-api');
+
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Package this React app into Docker with a Dockerfile and docker compose setup',
+        tool_input: {
+          file_path: 'src/components/App.jsx',
+        },
+      },
+    });
+
+    expect(output).toContain('.claude/skills/docker-packaging/SKILL.md');
+    expect(output).toContain('.claude/skills/frontend/SKILL.md');
+    expect(output).not.toContain('.claude/skills/backend-api/SKILL.md');
+  });
+
   it('auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them', async () => {
     await createSkill('webapp-testing');
     await createSkill('root-cause-tracing');
@@ -455,6 +475,36 @@ describe('skill-router hook', () => {
 
     expect(first).toContain('.claude/skills/testing-quality/SKILL.md');
     expect(second.trim()).toBe('');
+  });
+
+  it('clears stale routed state when a later prompt does not match any installed skill', async () => {
+    await createSkill('debugging-toolkit');
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fix this writeFileAtomic EACCES bug',
+        tool_input: {
+          file_path: 'src/core/fileOps.js',
+        },
+      },
+    });
+
+    const second = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Coordinate hiring budget with finance leadership',
+      },
+    });
+
+    expect(second.trim()).toBe('');
+
+    const state = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(state.activeSkills).toEqual([]);
+    expect(state).not.toHaveProperty('routeSummary');
+    expect(state.routingContext.lastExplicitUserPromptText).toBe('Coordinate hiring budget with finance leadership');
   });
 
   it('reuses the recent same-input route snapshot without recomputing indexed context', async () => {

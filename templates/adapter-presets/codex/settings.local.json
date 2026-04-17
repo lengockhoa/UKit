@@ -1,0 +1,6 @@
+{
+  "execution": {
+    "allowExtra": []
+  },
+  "notes": "Machine-local Codex overrides. This file is preserved on reinstall (mergeStrategy: skip)."
+}

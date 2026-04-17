@@ -33,7 +33,7 @@ function extractDefaultInstalledSkillIds(manifest) {
       (item) => item.type === 'skill'
         && item.enabledByDefault === true
         && typeof item.targetPath === 'string'
-        && /^\.claude\/skills\/[^/]+\/SKILL\.md$/i.test(item.targetPath),
+        && /^\.claude\/skills\/[^/]+(?:\/SKILL\.md)?$/i.test(item.targetPath),
     )
     .map((item) => item.targetPath.split('/')[2])
     .sort();

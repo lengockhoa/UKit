@@ -59,7 +59,11 @@ export async function writeFileAtomic(filePath, content) {
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
   try {
-    await fs.writeFile(tempPath, content, 'utf8');
+    if (Buffer.isBuffer(content)) {
+      await fs.writeFile(tempPath, content);
+    } else {
+      await fs.writeFile(tempPath, content, 'utf8');
+    }
     await fs.rename(tempPath, filePath);
   } catch (error) {
     try {
@@ -137,6 +141,25 @@ export async function removeLinkOnly(linkPath) {
     const stat = await fs.lstat(linkPath);
     if (!stat.isSymbolicLink()) return false;
     await fs.unlink(linkPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Remove a managed file or symlink only — does NOT remove real directories.
+ * Safe for adapter-managed config/readme files where a directory would imply user content.
+ * @param {string} targetPath - Path to remove
+ * @returns {boolean} true if a file/symlink was removed
+ */
+export async function removeFileOrLinkOnly(targetPath) {
+  try {
+    const stat = await fs.lstat(targetPath);
+    if (stat.isDirectory() && !stat.isSymbolicLink()) {
+      return false;
+    }
+    await fs.unlink(targetPath);
     return true;
   } catch {
     return false;

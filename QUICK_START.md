@@ -35,8 +35,8 @@ npm install -g @ukit/cli
 ### Option B — From source (repo/development only)
 
 ```bash
-git clone https://github.com/your-org/ukit.git
-cd ukit
+git clone https://github.com/lengockhoa/UKit.git
+cd UKit
 yarn install
 yarn link
 ```
@@ -103,6 +103,7 @@ ukit install
 ```
 
 That is the whole point: one command for install and refresh.
+How the CLI binary itself is installed or refreshed can be handled centrally by maintainers; inside projects, teammates still only need to remember `ukit install`.
 
 ---
 

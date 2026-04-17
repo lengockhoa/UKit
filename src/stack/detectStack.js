@@ -17,6 +17,7 @@ const DURAONE_SCAN_IGNORE_DIRS = new Set([
   'dist',
   'node_modules',
 ]);
+const DURAONE_SCAN_MAX_DEPTH = 3;
 
 function collectDependencySet(packageJson) {
   const dependencies = packageJson?.dependencies ?? {};
@@ -84,44 +85,46 @@ async function safeReadDir(dirPath) {
 async function detectDuraOne(projectRoot) {
   const signals = [];
 
-  const [
-    hasFrontendRoot,
-    hasBackendRoot,
-    hasSqlRoot,
-  ] = await Promise.all([
-    pathExists(path.join(projectRoot, 'FE_DuraOne')),
-    pathExists(path.join(projectRoot, 'BE_DuraOne')),
-    pathExists(path.join(projectRoot, 'SQL', 'duraone')),
-  ]);
+  async function scanCandidateParents(currentAbsDir, currentRelDir = '', depth = 0) {
+    const entries = await safeReadDir(currentAbsDir);
+    const directoryNames = new Set(
+      entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name),
+    );
+    const prefix = currentRelDir ? `${currentRelDir}/` : '';
 
-  if (hasFrontendRoot) pushUnique(signals, 'FE_DuraOne');
-  if (hasBackendRoot) pushUnique(signals, 'BE_DuraOne');
-  if (hasSqlRoot) pushUnique(signals, 'SQL/duraone');
+    if (directoryNames.has('FE_DuraOne')) pushUnique(signals, `${prefix}FE_DuraOne`);
+    if (directoryNames.has('BE_DuraOne')) pushUnique(signals, `${prefix}BE_DuraOne`);
+    if (directoryNames.has('SQL')) {
+      const hasSqlRoot = await pathExists(path.join(currentAbsDir, 'SQL', 'duraone'));
+      if (hasSqlRoot) {
+        pushUnique(signals, `${prefix}SQL/duraone`);
+      }
+    }
 
-  const topLevelEntries = await safeReadDir(projectRoot);
-  const candidateParents = topLevelEntries
-    .filter(
-      (entry) => entry.isDirectory() && !DURAONE_SCAN_IGNORE_DIRS.has(entry.name),
-    )
-    .map((entry) => entry.name);
+    if (depth >= DURAONE_SCAN_MAX_DEPTH) {
+      return;
+    }
 
-  const nestedChecks = await Promise.all(
-    candidateParents.map(async (parent) => {
-      const [hasFrontend, hasBackend, hasSql] = await Promise.all([
-        pathExists(path.join(projectRoot, parent, 'FE_DuraOne')),
-        pathExists(path.join(projectRoot, parent, 'BE_DuraOne')),
-        pathExists(path.join(projectRoot, parent, 'SQL', 'duraone')),
-      ]);
+    const childDirs = entries.filter((entry) => (
+      entry.isDirectory()
+      && !DURAONE_SCAN_IGNORE_DIRS.has(entry.name)
+      && entry.name !== 'FE_DuraOne'
+      && entry.name !== 'BE_DuraOne'
+      && entry.name !== 'SQL'
+    ));
 
-      return { parent, hasFrontend, hasBackend, hasSql };
-    }),
-  );
-
-  for (const check of nestedChecks) {
-    if (check.hasFrontend) pushUnique(signals, `${check.parent}/FE_DuraOne`);
-    if (check.hasBackend) pushUnique(signals, `${check.parent}/BE_DuraOne`);
-    if (check.hasSql) pushUnique(signals, `${check.parent}/SQL/duraone`);
+    await Promise.all(
+      childDirs.map((entry) => scanCandidateParents(
+        path.join(currentAbsDir, entry.name),
+        currentRelDir ? `${currentRelDir}/${entry.name}` : entry.name,
+        depth + 1,
+      )),
+    );
   }
+
+  await scanCandidateParents(projectRoot);
 
   return signals;
 }

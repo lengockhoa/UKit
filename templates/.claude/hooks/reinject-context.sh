@@ -1,6 +1,11 @@
 #!/bin/bash
 # PreCompact hook: Re-inject critical context before compaction
 
+# Ensure we operate from the project root, not whatever cwd the caller happens to use.
+if [ -n "${CLAUDE_PROJECT_DIR}" ] && [ -d "${CLAUDE_PROJECT_DIR}" ]; then
+  cd "${CLAUDE_PROJECT_DIR}"
+fi
+
 # Check if context resolver is available
 RESOLVER_HINT=""
 if [ -f ".cache/index/analogs.json" ]; then
@@ -230,6 +235,10 @@ function buildLegacyRouteLine(state) {
 
 try {
   const state = JSON.parse(fs.readFileSync('.claude/ukit/skill-router-state.json', 'utf8'));
+  const STATE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+  if (typeof state?.ts === 'number' && (Date.now() - state.ts) > STATE_TTL_MS) {
+    process.exit(0);
+  }
   const lines = [];
   const rawSkillPaths = unique(
     Array.isArray(state?.activeSkills) ? state.activeSkills.map((item) => item.path) : [],

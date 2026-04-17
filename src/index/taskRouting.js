@@ -470,6 +470,11 @@ function inferTaskType({ promptText, commandText, selectedIds }) {
   return 'simple';
 }
 
+function shellEscape(str) {
+  if (typeof str !== 'string') return '';
+  return "'" + str.replace(/'/g, "'\''") + "'";
+}
+
 function buildHelperCommand({
   commandNamespace = '.claude',
   scriptName,
@@ -479,10 +484,10 @@ function buildHelperCommand({
 }) {
   const parts = ['node', `${commandNamespace}/ukit/index/${scriptName}`];
   if (intent) {
-    parts.push(JSON.stringify(intent));
+    parts.push(shellEscape(intent));
   }
   if (targetFile) {
-    parts.push('--target', JSON.stringify(targetFile));
+    parts.push('--target', shellEscape(targetFile));
   }
   if (taskType) {
     parts.push('--type', taskType);

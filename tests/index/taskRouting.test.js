@@ -275,6 +275,33 @@ describe('deriveTaskRoute', () => {
     expect(deliveryRoute.activeSkills.map((item) => item.id)).toEqual(['delivery']);
   });
 
+  it('auto-routes docker packaging work without forcing end users to name a Docker skill', async () => {
+    await createSkill('docker-packaging');
+    await createSkill('frontend');
+    await createSkill('backend-api');
+
+    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'components', 'App.jsx'),
+      `export function App() { return null; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Package this React app into Docker with a Dockerfile and docker compose setup',
+      targetFile: 'src/components/App.jsx',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual([
+      'docker-packaging',
+      'frontend',
+    ]);
+  });
+
   it('auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them', async () => {
     await createSkill('webapp-testing');
     await createSkill('root-cause-tracing');

@@ -36,13 +36,14 @@
 
 ## Delivery Profile
 
-- Primary workflow: Claude Code
-- Secondary workflow: Antigravity
+- Primary workflow: natural-language AI tooling installed by UKit
+- Shared adapters: Claude Code, OpenAI Codex, Antigravity
 - Change policy: smallest correct change with clear verification
 
 ## Session Start Routine
 
 1. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs
 2. Read `docs/CODE_MAP.md` if it exists — structural navigation index
-3. Scan recent `docs/WORKLOG.md` entries if continuing prior work
-4. Verify understanding against source before acting — **docs are the center; if source contradicts docs, update docs immediately before continuing**
+3. Use the installed source-code index / routed helpers to localize the smallest relevant file + test set first
+4. Scan recent `docs/WORKLOG.md` entries if continuing prior work
+5. Verify understanding against source before acting — **docs orient, source is truth; keep the index-first workflow intact**

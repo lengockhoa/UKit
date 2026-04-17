@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
-import { buildCodeIndex, getIndexArtifactGeneratedAt } from '../../src/index/buildIndex.js';
+import { buildCodeIndex, getIndexArtifactGeneratedAt, isIndexStale } from '../../src/index/buildIndex.js';
 import { queryAnalog, queryCodeIndex } from '../../src/index/queryIndex.js';
 import { resolveContext } from '../../src/index/resolveContext.js';
 import { triageBug } from '../../src/bug/triageBug.js';
@@ -417,6 +417,58 @@ describe('code index pipeline', () => {
     }
   });
 
+  it('reuses relations and analogs across unchanged rebuilds for alias-based projects', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-alias-graph-reuse-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/composables'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'tsconfig.base.json'),
+        JSON.stringify({
+          compilerOptions: {
+            baseUrl: '.',
+            paths: {
+              '#/*': ['src/*'],
+            },
+          },
+        }, null, 2),
+      );
+      await fs.writeFile(
+        path.join(appDir, 'tsconfig.json'),
+        JSON.stringify({
+          extends: './tsconfig.base',
+        }, null, 2),
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/composables/useAuth.js'),
+        `export function useAuth() { return { login: () => true }; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/AdminHome.js'),
+        `import { useAuth } from '#/composables/useAuth';\nexport function AdminHome() { return useAuth().login(); }\n`,
+      );
+
+      const firstSummary = await buildCodeIndex({ rootDir: appDir });
+      const firstRelations = await readIndexArtifact(appDir, 'relations.json');
+      const firstAnalogs = await readIndexArtifact(appDir, 'analogs.json');
+
+      const secondSummary = await buildCodeIndex({ rootDir: appDir });
+      const secondRelations = await readIndexArtifact(appDir, 'relations.json');
+      const secondAnalogs = await readIndexArtifact(appDir, 'analogs.json');
+
+      expect(firstSummary.reusedRelations).toBe(false);
+      expect(firstSummary.reusedAnalogs).toBe(false);
+      expect(secondSummary.reusedRelations).toBe(true);
+      expect(secondSummary.reusedAnalogs).toBe(true);
+      expect(secondRelations.items).toEqual(firstRelations.items);
+      expect(secondAnalogs.items).toEqual(firstAnalogs.items);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
   it('invalidates cached alias config when the tsconfig chain changes', async () => {
     const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-alias-invalidate-'));
 
@@ -783,6 +835,241 @@ describe('code index pipeline', () => {
       const adminHomeRelations = relations.items.find((item) => item.filePath === 'src/pages/AdminHome.vue');
 
       expect(adminHomeRelations.relations.components).toContain('src/components/SharedButton.vue');
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves extensionless jsx/tsx component imports and directory index files when building relations', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-react-relations-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/components/cards'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src/components/forms'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'src/components/NavShell.jsx'),
+        `export function NavShell() { return null; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/components/Pane.tsx'),
+        `export function Pane() { return null; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/components/cards/index.jsx'),
+        `export function CardGrid() { return null; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/components/forms/index.tsx'),
+        `export function FormPanel() { return null; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/Home.jsx'),
+        [
+          "import { NavShell } from '../components/NavShell';",
+          "import { Pane } from '../components/Pane';",
+          "import { CardGrid } from '../components/cards';",
+          "import { FormPanel } from '../components/forms';",
+          'export function Home() {',
+          '  return [NavShell(), Pane(), CardGrid(), FormPanel()];',
+          '}',
+          '',
+        ].join('\n'),
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const relations = await readIndexArtifact(appDir, 'relations.json');
+      const homeRelations = relations.items.find((item) => item.filePath === 'src/pages/Home.jsx');
+
+      expect(homeRelations.relations.components ?? []).toEqual(expect.arrayContaining([
+        'src/components/NavShell.jsx',
+        'src/components/Pane.tsx',
+        'src/components/cards/index.jsx',
+        'src/components/forms/index.tsx',
+      ]));
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores commented-out require and re-export statements when extracting imports', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-commented-imports-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src', 'utils'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src', 'pages'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'src', 'utils', 'liveUtil.js'),
+        `export function liveUtil() { return true; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src', 'utils', 'deadUtil.js'),
+        `export function deadUtil() { return false; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src', 'pages', 'AdminHome.js'),
+        [
+          "// const deadRequire = require('../utils/deadUtil.js');",
+          "// export { deadUtil } from '../utils/deadUtil.js';",
+          "/* export * from '../utils/deadUtil.js'; */",
+          "const liveRequire = require('../utils/liveUtil.js');",
+          "export { liveUtil } from '../utils/liveUtil.js';",
+          'export function AdminHome() { return liveRequire && liveUtil; }',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const imports = await readIndexArtifact(appDir, 'imports.json');
+      const adminHomeImports = imports.items
+        .filter((item) => item.from === 'src/pages/AdminHome.js')
+        .map((item) => item.to);
+
+      expect(adminHomeImports).toContain('../utils/liveUtil.js');
+      expect(adminHomeImports).not.toContain('../utils/deadUtil.js');
+
+      const relations = await readIndexArtifact(appDir, 'relations.json');
+      const adminHomeRelations = relations.items.find((item) => item.filePath === 'src/pages/AdminHome.js');
+      expect(adminHomeRelations.relations.utils).toEqual(['src/utils/liveUtil.js']);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('tracks dynamic import() edges for relations and import artifacts', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-dynamic-import-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src', 'components'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src', 'pages'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'src', 'components', 'LazyCard.js'),
+        `export function LazyCard() { return true; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src', 'pages', 'AdminHome.js'),
+        [
+          'export async function AdminHome() {',
+          "  const mod = await import('../components/LazyCard.js');",
+          '  return mod.LazyCard();',
+          '}',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const imports = await readIndexArtifact(appDir, 'imports.json');
+      expect(imports.items).toContainEqual({
+        from: 'src/pages/AdminHome.js',
+        to: '../components/LazyCard.js',
+        kind: 'dynamic-import',
+      });
+
+      const relations = await readIndexArtifact(appDir, 'relations.json');
+      const adminHomeRelations = relations.items.find((item) => item.filePath === 'src/pages/AdminHome.js');
+      expect(adminHomeRelations.relations.components).toContain('src/components/LazyCard.js');
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('counts hotspots for tsx bug-index paths with bracketed route segments', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-hotspots-tsx-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src', 'routes'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'docs'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'src', 'routes', '[id].tsx'),
+        `export function Route() { return true; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'docs', 'BUG_INDEX.md'),
+        '# BUG INDEX\n- Files changed: src/routes/[id].tsx\n',
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const hotspots = await readIndexArtifact(appDir, 'hotspots.json');
+      expect(hotspots.items).toContainEqual({
+        filePath: 'src/routes/[id].tsx',
+        count: 1,
+      });
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('tolerates BUG_INDEX disappearing between snapshot and hotspot read', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-hotspot-race-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src', 'core'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'docs'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'src', 'core', 'fileOps.js'),
+        `export function fileOps() { return true; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'docs', 'BUG_INDEX.md'),
+        '# BUG INDEX\n- Files changed: src/core/fileOps.js\n',
+      );
+
+      const originalReadFile = fs.readFile.bind(fs);
+      const bugIndexPath = path.join(appDir, 'docs', 'BUG_INDEX.md');
+      const readSpy = vi.spyOn(fs, 'readFile').mockImplementation(async (filePath, ...args) => {
+        if (String(filePath) === bugIndexPath) {
+          throw new Error('simulated BUG_INDEX disappearance');
+        }
+        return originalReadFile(filePath, ...args);
+      });
+
+      try {
+        const summary = await buildCodeIndex({ rootDir: appDir });
+        const hotspots = await readIndexArtifact(appDir, 'hotspots.json');
+
+        expect(summary.fileCount).toBeGreaterThan(0);
+        expect(hotspots.items).toEqual([]);
+      } finally {
+        readSpy.mockRestore();
+      }
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('tolerates corrupt query artifacts without crashing source-side query helpers', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-corrupt-query-artifacts-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src', 'core'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'src', 'core', 'fileOps.js'),
+        `export function writeFileAtomic() { return true; }\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      await fs.writeFile(path.join(appDir, '.cache', 'index', 'files.json'), '{not-json');
+      await fs.writeFile(path.join(appDir, '.cache', 'index', 'analogs.json'), '{still-not-json');
+
+      await expect(queryCodeIndex({
+        rootDir: appDir,
+        query: 'writeFileAtomic',
+        limit: 5,
+      })).resolves.toEqual([]);
+
+      await expect(queryAnalog({
+        rootDir: appDir,
+        filePath: 'src/core/fileOps.js',
+        limit: 5,
+      })).resolves.toEqual([]);
     } finally {
       await fs.rm(appDir, { recursive: true, force: true });
     }
@@ -1474,6 +1761,45 @@ describe('code index pipeline', () => {
     }
   });
 
+  it('detects co-located .test.mjs and .spec.cjs files as tests and keeps them out of query importer results', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-colocated-tests-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/core'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'src/core/fileOps.js'),
+        `export async function writeFileAtomic(filePath, content) {\n  return content;\n}\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/core/fileOps.test.mjs'),
+        `import { writeFileAtomic } from './fileOps.js';\ntest('writeFileAtomic works', async () => {\n  await writeFileAtomic('a', 'b');\n});\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/core/fileOps.spec.cjs'),
+        `const { writeFileAtomic } = require('./fileOps.js');\ntest('writeFileAtomic works in cjs', async () => {\n  await writeFileAtomic('a', 'b');\n});\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const testsMap = await readIndexArtifact(appDir, 'tests-map.json');
+      expect(testsMap.items.find((item) => item.sourceFile === 'src/core/fileOps.js')?.tests ?? []).toEqual([
+        'src/core/fileOps.spec.cjs',
+        'src/core/fileOps.test.mjs',
+      ]);
+
+      const results = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'writeFileAtomic',
+        limit: 10,
+      });
+      expect(results.some((item) => item.filePath === 'src/core/fileOps.test.mjs')).toBe(false);
+      expect(results.some((item) => item.filePath === 'src/core/fileOps.spec.cjs')).toBe(false);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
   it('reuses hotspots when BUG_INDEX content is unchanged across rebuilds', async () => {
     const firstSummary = await buildCodeIndex({ rootDir: tmpDir });
     const firstHotspots = await readIndexArtifact(tmpDir, 'hotspots.json');
@@ -1549,6 +1875,79 @@ describe('code index pipeline', () => {
       expect(artifactReads).toEqual(['meta.json']);
     } finally {
       readSpy.mockRestore();
+    }
+  });
+
+  it('marks the index stale immediately when indexed source files change after a build', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic(filePath, content) {\n  return String(content).toUpperCase();\n}\n`,
+    );
+
+    await expect(
+      isIndexStale({
+        rootDir: tmpDir,
+        maxAgeMs: 24 * 60 * 60 * 1000,
+      }),
+    ).resolves.toBe(true);
+  });
+
+  it('deduplicates symlinked source directories during discovery so a file is indexed once', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-symlink-dedupe-'));
+
+    try {
+      const realDir = path.join(appDir, 'src/real');
+      const aliasDir = path.join(appDir, 'src/alias');
+      await fs.mkdir(realDir, { recursive: true });
+      await fs.writeFile(
+        path.join(realDir, 'fileOps.js'),
+        `export async function writeFileAtomic(filePath, content) {\n  return content;\n}\n`,
+      );
+      await fs.symlink(realDir, aliasDir, process.platform === 'win32' ? 'junction' : 'dir');
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const files = await readIndexArtifact(appDir, 'files.json');
+      expect(files.items.filter((item) => item.filePath.endsWith('/fileOps.js')).map((item) => item.filePath)).toEqual([
+        'src/real/fileOps.js',
+      ]);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('indexes supported symlinked source files so alias paths inside the repo stay searchable', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-symlink-file-'));
+    const externalDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-symlink-file-target-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src'), { recursive: true });
+      await fs.writeFile(
+        path.join(externalDir, 'shared.js'),
+        `export async function writeFileAtomic(filePath, content) {\n  return content;\n}\n`,
+      );
+      await fs.symlink(
+        path.join(externalDir, 'shared.js'),
+        path.join(appDir, 'src', 'fileOps.js'),
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const files = await readIndexArtifact(appDir, 'files.json');
+      expect(files.items.map((item) => item.filePath)).toContain('src/fileOps.js');
+
+      const results = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'writeFileAtomic',
+        limit: 5,
+      });
+      expect(results.map((item) => item.filePath)).toContain('src/fileOps.js');
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+      await fs.rm(externalDir, { recursive: true, force: true });
     }
   });
 

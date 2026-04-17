@@ -133,12 +133,14 @@ const { pathToFileURL } = require('url');
   function buildRouteRequestKey({
     commandNamespace = '.claude',
     indexGeneratedAtMs = null,
+    projectFingerprint = null,
     activeSkills = [],
     routingContext = {},
   }) {
     return buildCompactMachineKey('route-v2', {
       commandNamespace,
       indexGeneratedAtMs,
+      projectFingerprint,
       skillIds: activeSkills.map((item) => item.id),
       skillPaths: activeSkills.map((item) => item.path),
       skillContextModes: activeSkills.map((item) => item.contextMode || 'indexed'),
@@ -232,13 +234,18 @@ const { pathToFileURL } = require('url');
     return 'simple';
   }
 
+  function shellEscape(value) {
+    if (typeof value !== 'string') return '';
+    return `'${value.replace(/'/g, `'\\''`)}'`;
+  }
+
   function buildContextCommand({ intent, targetFile, taskType }) {
     const parts = ['node .claude/ukit/index/resolve-context.mjs'];
     if (intent) {
-      parts.push(JSON.stringify(intent));
+      parts.push(shellEscape(intent));
     }
     if (targetFile) {
-      parts.push('--target', JSON.stringify(targetFile));
+      parts.push('--target', shellEscape(targetFile));
     }
     if (taskType) {
       parts.push('--type', taskType);
@@ -249,10 +256,10 @@ const { pathToFileURL } = require('url');
   function buildVerificationHelperCommand({ intent, targetFile, taskType }) {
     const parts = ['node .claude/ukit/index/verify-context.mjs'];
     if (intent) {
-      parts.push(JSON.stringify(intent));
+      parts.push(shellEscape(intent));
     }
     if (targetFile) {
-      parts.push('--target', JSON.stringify(targetFile));
+      parts.push('--target', shellEscape(targetFile));
     }
     if (taskType) {
       parts.push('--type', taskType);
@@ -304,6 +311,38 @@ const { pathToFileURL } = require('url');
 
   function readProjectPackage(projectRoot) {
     return readJson(path.join(projectRoot, 'package.json'), null);
+  }
+
+  function readProjectVerificationFingerprint(projectRoot) {
+    const trackedFiles = [
+      'package.json',
+      'package-lock.json',
+      'pnpm-lock.yaml',
+      'yarn.lock',
+      'bun.lockb',
+      'bun.lock',
+    ];
+    const entries = trackedFiles.map((relativePath) => {
+      try {
+        const stat = fs.statSync(path.join(projectRoot, relativePath));
+        return {
+          filePath: relativePath,
+          size: stat.size,
+          mtimeMs: stat.mtimeMs,
+        };
+      } catch {
+        return {
+          filePath: relativePath,
+          size: null,
+          mtimeMs: null,
+        };
+      }
+    });
+
+    return {
+      entries,
+      fingerprint: JSON.stringify(entries),
+    };
   }
 
   function detectPackageManager(projectRoot, pkg) {
@@ -363,8 +402,7 @@ const { pathToFileURL } = require('url');
     const reasons = [];
     const notes = [];
     const docsOnly = primaryTargets.length > 0
-      && primaryTargets.every((filePath) => /^docs\//.test(filePath))
-      && selectedIds.every((id) => id === 'docs-quality');
+      && primaryTargets.every((filePath) => /^docs\//.test(filePath));
     const highRisk = taskType === 'non-trivial'
       || selectedIds.some((id) => id === 'discover-security' || id === 'repo-maintenance');
 
@@ -409,7 +447,9 @@ const { pathToFileURL } = require('url');
       mode = 'targeted-tests-first';
       reasons.push('relatedTests');
       if (scripts.test) {
-        commands.push(buildScriptCommand(packageManager, 'test', relatedTests.slice(0, 2)));
+        for (const testFile of relatedTests.slice(0, 2)) {
+          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+        }
       } else {
         notes.push(`Run the most relevant related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
       }
@@ -907,7 +947,46 @@ const { pathToFileURL } = require('url');
     .map((entry) => scoreSkillRouteEntry(entry, eventText))
     .filter((entry) => entry.score > 0 && existsSkill(projectRoot, entry.path));
 
+  const now = Date.now();
+  const debounceMs = 10 * 60 * 1000;
+  const previousTs = Number(previous?.ts || 0);
+
   if (active.length === 0) {
+    const lastExplicitUserPromptText = promptText.trim()
+      || previous?.routingContext?.lastExplicitUserPromptText
+      || '';
+    const routingContext = {
+      promptText,
+      lastExplicitUserPromptText,
+      commandText,
+      targetFile: filePath,
+      contextIntent: '',
+      taskType: '',
+    };
+    const fingerprint = buildRouteStateFingerprint({
+      activeSkills: [],
+      routingContext,
+      routeSummary: null,
+    });
+
+    if (
+      previous?.fingerprint === fingerprint
+      && !previous?.routeSummary
+      && Array.isArray(previous?.activeSkills)
+      && previous.activeSkills.length === 0
+      && now - previousTs < debounceMs
+    ) {
+      process.exit(0);
+    }
+
+    ensureDir(statePath);
+    fs.writeFileSync(statePath, JSON.stringify({
+      fingerprint,
+      ts: now,
+      source: 'skill-router',
+      activeSkills: [],
+      routingContext: compactRoutingContext(routingContext),
+    }));
     process.exit(0);
   }
 
@@ -940,15 +1019,16 @@ const { pathToFileURL } = require('url');
     activeSkills: selected,
     targetFile: filePath,
   });
-  const now = Date.now();
-  const debounceMs = 10 * 60 * 1000;
-  const previousTs = Number(previous?.ts || 0);
   const indexGeneratedAtMs = useIndexedContext
     ? readIndexGeneratedAtMs(projectRoot)
+    : null;
+  const projectVerification = useIndexedContext
+    ? readProjectVerificationFingerprint(projectRoot)
     : null;
   const requestKey = buildRouteRequestKey({
     commandNamespace: '.claude',
     indexGeneratedAtMs,
+    projectFingerprint: projectVerification?.fingerprint || null,
     activeSkills: selected,
     routingContext,
   });

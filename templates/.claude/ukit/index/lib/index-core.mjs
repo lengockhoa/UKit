@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const SOURCE_DIRS = ['src', 'tests', 'manifests'];
 const EXCLUDED_DIR_NAMES = new Set([
@@ -22,11 +23,11 @@ const EXCLUDED_DIR_NAMES = new Set([
   '.venv',
   'venv',
 ]);
-const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.vue']);
+const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue']);
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
-const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.vue', '.json', '.yaml', '.yml', '.md']);
+const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.json', '.yaml', '.yml', '.md']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
-const INDEX_SCHEMA_VERSION = 4;
+const INDEX_SCHEMA_VERSION = 6;
 export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const INDEX_PARSE_BATCH_SIZE = 8;
 const MAX_IMPORTER_HOPS = 2;
@@ -61,7 +62,7 @@ const QUERY_SUPPORT_BUNDLE_CACHE = new Map();
 const QUERY_RESULT_CACHE = new Map();
 const ANALOG_RESULT_CACHE = new Map();
 const RELATED_TEST_LOOKUP_CACHE = new Map();
-const RESOLUTION_SUFFIXES = ['', '.js', '.ts', '.mjs', '.cjs', '.vue', '/index.js', '/index.ts', '/index.vue'];
+const RESOLUTION_SUFFIXES = ['', '.js', '.ts', '.jsx', '.tsx', '.mjs', '.cjs', '.vue', '/index.js', '/index.ts', '/index.jsx', '/index.tsx', '/index.mjs', '/index.cjs', '/index.vue'];
 const DEFAULT_ALIAS_RULES = [
   { pattern: '@/*', targets: ['src/*', '*'] },
   { pattern: '~/*', targets: ['*', 'src/*'] },
@@ -86,6 +87,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
   );
 
   const discoveredFiles = await collectFiles(await resolveScanRoots(absoluteRoot));
+  const sourceFingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
   const styleFilePaths = discoveredFiles
     .map((entry) => {
       const ext = path.extname(entry.absolutePath).toLowerCase();
@@ -160,18 +162,23 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
 
   for (let start = 0; start < filesToParse.length; start += INDEX_PARSE_BATCH_SIZE) {
     const batch = filesToParse.slice(start, start + INDEX_PARSE_BATCH_SIZE);
-    const parsedBatch = await Promise.all(batch.map(async (filePath) => {
-      const content = await fs.readFile(path.join(absoluteRoot, filePath), 'utf8');
-      const scriptContent = extractScriptContent(filePath, content);
-      return {
-        filePath,
-        symbols: extractSymbols(filePath, scriptContent),
-        imports: [
-          ...extractImports(filePath, scriptContent),
-          ...extractSupplementalImports(filePath, content),
-        ],
-      };
-    }));
+    const parsedBatch = (await Promise.all(batch.map(async (filePath) => {
+      try {
+        const absolutePath = path.join(absoluteRoot, filePath);
+        const content = await fs.readFile(absolutePath, 'utf8');
+        const scriptContent = extractScriptContent(filePath, content);
+        return {
+          filePath,
+          symbols: extractSymbols(filePath, scriptContent),
+          imports: [
+            ...extractImports(filePath, scriptContent),
+            ...extractSupplementalImports(filePath, content),
+          ],
+        };
+      } catch {
+        return null;
+      }
+    }))).filter(Boolean);
 
     for (const parsedFile of parsedBatch) {
       symbols.push(...parsedFile.symbols);
@@ -199,6 +206,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
     ? previousHotspotsArtifact.items
     : await buildHotspots(absoluteRoot, bugIndexSnapshot);
 
+  const currentCodePaths = new Set(codeFiles.map((f) => f.filePath));
   const canReuseArchetypesCandidate = canReusePrevious
     && filesToParse.length === 0
     && codeFiles.every((file) => previousCodeMetaByPath.has(file.filePath));
@@ -207,35 +215,47 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
     : null;
   const canReuseArchetypes = canReuseArchetypesCandidate
     && previousArchetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
-    && previousArchetypesArtifact?.items?.length === codeFiles.length;
+    && previousArchetypesArtifact?.items?.length === codeFiles.length
+    && (previousArchetypesArtifact.items ?? []).every((item) => currentCodePaths.has(item.filePath));
 
-  // Index V2: Reuse cached archetypes only when every code file is unchanged
+  // Reuse cached archetypes only when every indexed code file is unchanged
   const archetypes = canReuseArchetypes
     ? previousArchetypesArtifact.items
     : classifyArchetypes(fileRecords, symbols);
   const needsAliasContext = importsNeedAliasContext(imports);
   const canReuseGraphArtifactsCandidate = canReusePrevious
     && filesToParse.length === 0
-    && haveStableTrackedFileIdentities(previousCodeFileRecords, codeFiles)
-    && !needsAliasContext;
+    && haveStableTrackedFileIdentities(previousCodeFileRecords, codeFiles);
   const [previousRelationsArtifact, previousAnalogsArtifact] = canReuseGraphArtifactsCandidate
     ? await Promise.all([
         readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.relations),
         readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.analogs),
       ])
     : [null, null];
-  const styleSnapshot = { styleFiles: styleFilePaths };
+  const importAliasState = needsAliasContext
+    ? await loadImportAliasContextState({ rootDir: absoluteRoot })
+    : null;
+  const importAliasContext = importAliasState?.context ?? null;
+  const styleSnapshot = {
+    styleFiles: styleFilePaths,
+    importAliasSnapshot: importAliasState?.snapshot ?? [],
+  };
   const canReuseRelations = canReuseGraphArtifactsCandidate
     && previousRelationsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
-    && areStringArraysEqual(previousRelationsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths);
+    && areStringArraysEqual(previousRelationsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths)
+    && arePathSnapshotsEqual(
+      previousRelationsArtifact?.sourceSnapshot?.importAliasSnapshot,
+      styleSnapshot.importAliasSnapshot,
+    );
   const canReuseAnalogs = canReuseGraphArtifactsCandidate
     && previousAnalogsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
-    && areStringArraysEqual(previousAnalogsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths);
+    && areStringArraysEqual(previousAnalogsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths)
+    && arePathSnapshotsEqual(
+      previousAnalogsArtifact?.sourceSnapshot?.importAliasSnapshot,
+      styleSnapshot.importAliasSnapshot,
+    );
 
   const indexedFileSet = new Set(codeFiles.map((file) => file.filePath));
-  const importAliasContext = needsAliasContext
-    ? await loadImportAliasContext({ rootDir: absoluteRoot })
-    : null;
   const resolvedImportsBySource = canReuseRelations && canReuseAnalogs
     ? null
     : buildResolvedImportMap(
@@ -284,7 +304,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
   if (!canReuseAnalogs) {
     await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
   }
-  await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt });
+  await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceFingerprint });
   const preservedRuntimeCaches = canReuseFilesArtifact
     && canReuseAllParsedArtifacts
     && canReuseTestsMap
@@ -299,6 +319,8 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
 
   return {
     indexDir,
+    generatedAt,
+    generatedAtMs: Date.parse(generatedAt),
     fileCount: fileRecords.length,
     symbolCount: symbols.length,
     importCount: imports.length,
@@ -338,10 +360,12 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
   const queryPromise = (async () => {
     const { files, searchDescriptorsByFile } = await loadQuerySearchBundle(absoluteRoot);
     const preferredArchetypes = inferPreferredArchetypes(queryDescriptor.tokens);
+    const includeLikelyTestFiles = shouldIncludeLikelyTestFiles(queryDescriptor);
 
     const directScores = new Map();
     for (const file of files.items ?? []) {
       const filePath = file.filePath;
+      if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) continue;
       const searchDescriptor = searchDescriptorsByFile.get(filePath) ?? createFileSearchDescriptor({ filePath, symbols: [] });
       const { score, reasons } = scoreDirectFileMatch({
         queryDescriptor,
@@ -418,7 +442,8 @@ export async function queryAnalog({ rootDir = process.cwd(), filePath, limit = 5
   }
   const analogPromise = readArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs)
     .then((analogs) => {
-      const entry = (analogs.items ?? []).find((item) => item.filePath === normalizedFilePath);
+      const safeAnalogs = ensureArtifact(analogs);
+      const entry = (safeAnalogs.items ?? []).find((item) => item.filePath === normalizedFilePath);
       if (!entry) return Object.freeze([]);
       return freezeAnalogResults(entry.analogs?.slice(0, limit) ?? []);
     })
@@ -478,6 +503,10 @@ function freezeQueryResults(results) {
 
 function freezeAnalogResults(results) {
   return Object.freeze(results.map((item) => Object.freeze({ ...item })));
+}
+
+function ensureArtifact(artifact) {
+  return artifact && typeof artifact === 'object' ? artifact : { items: [] };
 }
 
 function escapeJsonString(value) {
@@ -552,7 +581,7 @@ export async function resolveContext({
   }
 
   if (shouldQueryIndex({ intent, targetFile, taskType: classifiedType })) {
-    const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: 5 });
+    const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: budget.maxFiles });
     for (const qr of queryResults) {
       addExplainedFile(result, 'primaryTargets', qr.filePath, buildQueryReason(qr));
     }
@@ -1375,10 +1404,24 @@ function buildResolvedImportMap(rootDir, imports, indexedFileSet, importAliasCon
 // ── Helpers ──
 
 async function collectFiles(scanRoots) {
+  const result = [];
   const stack = [...scanRoots];
-  const out = [];
+  const visitedDirectoryRealPaths = new Set();
+
   while (stack.length > 0) {
     const current = stack.pop();
+    let currentRealPath;
+    try {
+      currentRealPath = await fs.realpath(current);
+    } catch {
+      continue;
+    }
+
+    if (visitedDirectoryRealPaths.has(currentRealPath)) {
+      continue;
+    }
+    visitedDirectoryRealPaths.add(currentRealPath);
+
     let entries;
     try {
       entries = await fs.readdir(current, { withFileTypes: true });
@@ -1386,34 +1429,64 @@ async function collectFiles(scanRoots) {
       continue;
     }
 
+    const symlinkDirectories = [];
+    const directDirectories = [];
+    const symlinkFiles = [];
     for (const entry of entries) {
-      const full = path.join(current, entry.name);
+      const fullPath = path.join(current, entry.name);
       if (entry.isDirectory()) {
         if (shouldSkipDirectory(entry.name)) continue;
-        stack.push(full);
+        directDirectories.push(fullPath);
+      } else if (entry.isSymbolicLink()) {
+        try {
+          const stat = await fs.stat(fullPath);
+          if (stat.isDirectory() && !shouldSkipDirectory(entry.name)) {
+            symlinkDirectories.push(fullPath);
+            continue;
+          }
+
+          if (stat.isFile()) {
+            const ext = path.extname(entry.name).toLowerCase();
+            if (DISCOVERED_EXTENSIONS.has(ext)) {
+              symlinkFiles.push({
+                absolutePath: fullPath,
+                mtimeMs: Math.floor(stat.mtimeMs),
+                size: stat.size,
+              });
+            }
+          }
+        } catch {
+          // broken symlink, skip
+        }
       }
     }
+    stack.push(...symlinkDirectories, ...directDirectories);
 
     const fileEntries = entries.filter((entry) => {
       if (!entry.isFile()) return false;
       const ext = path.extname(entry.name).toLowerCase();
       return DISCOVERED_EXTENSIONS.has(ext);
     });
-    const fileStats = await Promise.all(fileEntries.map(async (entry) => {
-      const full = path.join(current, entry.name);
-      const stat = await fs.stat(full);
-      return { absolutePath: full, mtimeMs: Math.floor(stat.mtimeMs), size: stat.size };
-    }));
-    out.push(...fileStats);
+    const fileStats = (await Promise.all(fileEntries.map(async (entry) => {
+      try {
+        const fullPath = path.join(current, entry.name);
+        const stat = await fs.stat(fullPath);
+        return { absolutePath: fullPath, mtimeMs: Math.floor(stat.mtimeMs), size: stat.size };
+      } catch {
+        return null;
+      }
+    }))).filter(Boolean);
+    result.push(...fileStats, ...symlinkFiles);
   }
 
-  return out;
+  return result;
 }
 
 function extractScriptContent(filePath, content) {
   if (!filePath.endsWith('.vue')) return content;
-  const scriptMatch = content.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
-  return scriptMatch ? scriptMatch[1] : '';
+  const allMatches = [...content.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
+  if (allMatches.length === 0) return '';
+  return allMatches.map((m) => m[1]).join('\n');
 }
 
 function extractSymbols(filePath, content) {
@@ -1464,16 +1537,22 @@ function extractSymbols(filePath, content) {
 
 function extractImports(filePath, content) {
   const out = [];
-  for (const match of content.matchAll(/import\s+(?:[^'";]+?\s+from\s+)?['"]([^'"]+)['"]/g)) {
+  const stripped = content
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  for (const match of stripped.matchAll(/import\s+(?:[^'";]+?\s+from\s+)?['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 'import' });
   }
-  for (const match of content.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  for (const match of stripped.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    out.push({ from: filePath, to: match[1], kind: 'dynamic-import' });
+  }
+  for (const match of stripped.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     out.push({ from: filePath, to: match[1], kind: 'require' });
   }
-  for (const match of content.matchAll(/export\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/export\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export' });
   }
-  for (const match of content.matchAll(/export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s+from\s+['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s+from\s+['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export-all' });
   }
   return out;
@@ -1517,10 +1596,15 @@ async function buildHotspots(rootDir, bugIndexSnapshot = null) {
     return [];
   }
   const bugIndexPath = path.join(rootDir, 'docs', 'BUG_INDEX.md');
-  const content = await fs.readFile(bugIndexPath, 'utf8');
+  let content;
+  try {
+    content = await fs.readFile(bugIndexPath, 'utf8');
+  } catch {
+    return [];
+  }
 
   const scores = new Map();
-  const filePattern = /([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+\.(?:js|ts|mjs|cjs|vue))/g;
+  const filePattern = /([A-Za-z0-9_@()[\].-]+(?:\/[A-Za-z0-9_@()[\].-]+)+\.(?:tsx|jsx|ts|js|mjs|cjs|vue))/g;
   for (const match of content.matchAll(filePattern)) {
     const fp = match[1];
     scores.set(fp, (scores.get(fp) ?? 0) + 1);
@@ -1572,10 +1656,12 @@ async function readArtifact(rootDir, artifactName) {
     ARTIFACT_CACHE.set(
       artifactPath,
       fs.readFile(artifactPath, 'utf8')
-        .then((content) => JSON.parse(content))
+        .then((content) => {
+          try { return JSON.parse(content); } catch (e) { ARTIFACT_CACHE.delete(artifactPath); return null; }
+        })
         .catch((error) => {
           ARTIFACT_CACHE.delete(artifactPath);
-          throw error;
+          return null;
         }),
     );
   }
@@ -1594,10 +1680,12 @@ async function loadQuerySearchBundle(rootDir) {
         readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols),
       ])
         .then(([files, symbols]) => {
-          const symbolMap = groupBy(symbols.items ?? [], (item) => item.filePath);
+          const safeFiles = ensureArtifact(files);
+          const safeSymbols = ensureArtifact(symbols);
+          const symbolMap = groupBy(safeSymbols.items ?? [], (item) => item.filePath);
           return {
-            files,
-            searchDescriptorsByFile: buildFileSearchDescriptors(files.items ?? [], symbolMap),
+            files: safeFiles,
+            searchDescriptorsByFile: buildFileSearchDescriptors(safeFiles.items ?? [], symbolMap),
           };
         })
         .catch((error) => {
@@ -1625,23 +1713,28 @@ async function loadQuerySupportBundle(rootDir) {
           readArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes),
         ]))
         .then(async ([files, imports, testsMap, hotspots, archetypes]) => {
-          const indexedFileSet = new Set((files.items ?? []).map((item) => item.filePath));
-          const importAliasContext = importsNeedAliasContext(imports.items ?? [])
+          const safeFiles = ensureArtifact(files);
+          const safeImports = ensureArtifact(imports);
+          const safeTestsMap = ensureArtifact(testsMap);
+          const safeHotspots = ensureArtifact(hotspots);
+          const safeArchetypes = ensureArtifact(archetypes);
+          const indexedFileSet = new Set((safeFiles.items ?? []).map((item) => item.filePath));
+          const importAliasContext = importsNeedAliasContext(safeImports.items ?? [])
             ? await loadImportAliasContext({ rootDir: absoluteRoot })
             : null;
           const { resolvedImportsBySource, importersByTarget } = buildResolvedImportGraphs(
             absoluteRoot,
-            imports.items ?? [],
+            safeImports.items ?? [],
             indexedFileSet,
             importAliasContext,
           );
 
           return {
-            hotspotScores: new Map((hotspots.items ?? []).map((item) => [item.filePath, item.count])),
-            testsMapBySource: new Map((testsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []])),
+            hotspotScores: new Map((safeHotspots.items ?? []).map((item) => [item.filePath, item.count])),
+            testsMapBySource: new Map((safeTestsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []])),
             resolvedImportsBySource,
             importersByTarget,
-            archetypeByFile: new Map((archetypes.items ?? []).map((item) => [item.filePath, item.archetype])),
+            archetypeByFile: new Map((safeArchetypes.items ?? []).map((item) => [item.filePath, item.archetype])),
           };
         })
         .catch((error) => {
@@ -1757,6 +1850,25 @@ function areStringArraysEqual(previousValues, nextValues) {
   return previousValues.every((value, index) => value === nextValues[index]);
 }
 
+function arePathSnapshotsEqual(previousSnapshot, nextSnapshot) {
+  if (!Array.isArray(previousSnapshot) || !Array.isArray(nextSnapshot)) {
+    return false;
+  }
+
+  if (previousSnapshot.length !== nextSnapshot.length) {
+    return false;
+  }
+
+  return previousSnapshot.every((entry, index) => {
+    const nextEntry = nextSnapshot[index];
+    return nextEntry
+      && entry?.filePath === nextEntry.filePath
+      && entry?.exists === nextEntry.exists
+      && entry?.size === nextEntry.size
+      && entry?.mtimeMs === nextEntry.mtimeMs;
+  });
+}
+
 function areFileRecordSnapshotsEqual(previousRecords, nextRecords) {
   if (previousRecords.length !== nextRecords.length) {
     return false;
@@ -1841,6 +1953,15 @@ function inferPreferredArchetypes(tokens) {
   addIfAny(['test', 'spec'], ['test']);
 
   return preferred;
+}
+
+function shouldIncludeLikelyTestFiles(queryDescriptor) {
+  return queryDescriptor.tokens.has('test')
+    || queryDescriptor.tokens.has('tests')
+    || queryDescriptor.tokens.has('spec')
+    || queryDescriptor.tokens.has('specs')
+    || queryDescriptor.rawLower.includes('.test')
+    || queryDescriptor.rawLower.includes('.spec');
 }
 
 function applyImportGraphBoosts({
@@ -1984,19 +2105,32 @@ function isLikelyTestFilePath(filePath) {
     || lower.endsWith('.test.js')
     || lower.endsWith('.test.ts')
     || lower.endsWith('.test.vue')
+    || lower.endsWith('.test.tsx')
+    || lower.endsWith('.test.jsx')
+    || lower.endsWith('.test.mjs')
+    || lower.endsWith('.test.cjs')
     || lower.endsWith('.spec.js')
     || lower.endsWith('.spec.ts')
     || lower.endsWith('.spec.vue')
+    || lower.endsWith('.spec.tsx')
+    || lower.endsWith('.spec.jsx')
+    || lower.endsWith('.spec.mjs')
+    || lower.endsWith('.spec.cjs')
   );
 }
 
 async function loadImportAliasContext({ rootDir }) {
+  const loaded = await loadImportAliasContextState({ rootDir });
+  return loaded.context;
+}
+
+async function loadImportAliasContextState({ rootDir }) {
   const absoluteRoot = path.resolve(rootDir);
   const cached = ALIAS_CONTEXT_CACHE.get(absoluteRoot);
   if (cached) {
     const cachedEntry = await cached;
     if (await isAliasSnapshotValid(cachedEntry.snapshot)) {
-      return cachedEntry.context;
+      return cachedEntry;
     }
     ALIAS_CONTEXT_CACHE.delete(absoluteRoot);
   }
@@ -2008,8 +2142,7 @@ async function loadImportAliasContext({ rootDir }) {
     });
   ALIAS_CONTEXT_CACHE.set(absoluteRoot, contextPromise);
 
-  const loaded = await contextPromise;
-  return loaded.context;
+  return contextPromise;
 }
 
 function importsNeedAliasContext(imports = []) {
@@ -2353,10 +2486,57 @@ function isLikelyTestFile(filePath) {
     || lower.endsWith('.test.js')
     || lower.endsWith('.test.ts')
     || lower.endsWith('.test.vue')
+    || lower.endsWith('.test.tsx')
+    || lower.endsWith('.test.jsx')
+    || lower.endsWith('.test.mjs')
+    || lower.endsWith('.test.cjs')
     || lower.endsWith('.spec.js')
     || lower.endsWith('.spec.ts')
     || lower.endsWith('.spec.vue')
+    || lower.endsWith('.spec.tsx')
+    || lower.endsWith('.spec.jsx')
+    || lower.endsWith('.spec.mjs')
+    || lower.endsWith('.spec.cjs')
   );
+}
+
+function createSourceFingerprint(rootDir, discoveredFiles) {
+  const hash = crypto.createHash('sha256');
+  const normalizedEntries = discoveredFiles
+    .map((entry) => {
+      const filePath = normalizeRelative(rootDir, entry.absolutePath);
+      if (!filePath || filePath === '.' || filePath.startsWith('../') || path.isAbsolute(filePath)) return null;
+      return {
+        filePath,
+        mtimeMs: Number(entry.mtimeMs ?? -1),
+        size: Number(entry.size ?? -1),
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.filePath.localeCompare(b.filePath));
+
+  let newestMtimeMs = 0;
+  for (const entry of normalizedEntries) {
+    newestMtimeMs = Math.max(newestMtimeMs, entry.mtimeMs);
+    hash.update(entry.filePath);
+    hash.update('\0');
+    hash.update(String(entry.mtimeMs));
+    hash.update('\0');
+    hash.update(String(entry.size));
+    hash.update('\n');
+  }
+
+  return {
+    fileCount: normalizedEntries.length,
+    newestMtimeMs,
+    digest: hash.digest('base64url'),
+  };
+}
+
+function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint) {
+  return previousFingerprint?.fileCount === nextFingerprint?.fileCount
+    && previousFingerprint?.newestMtimeMs === nextFingerprint?.newestMtimeMs
+    && previousFingerprint?.digest === nextFingerprint?.digest;
 }
 
 async function buildTestCommand(rootDir, testFile) {
@@ -2430,9 +2610,20 @@ export async function isIndexStale({
   rootDir = process.cwd(),
   maxAgeMs = DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   now = Date.now(),
+  generatedAtMs = null,
 } = {}) {
-  const generatedAtMs = await getIndexArtifactGeneratedAt({ rootDir, artifactName: INDEX_ARTIFACTS.files });
-  if (generatedAtMs === null) return true;
+  const absoluteRoot = path.resolve(rootDir);
+  const metaArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta);
+  const effectiveGeneratedAtMs = Number.isFinite(generatedAtMs)
+    ? generatedAtMs
+    : parseArtifactGeneratedAt(metaArtifact);
+  if (effectiveGeneratedAtMs === null) return true;
   if (typeof maxAgeMs !== 'number' || Number.isNaN(maxAgeMs) || maxAgeMs < 0) return true;
-  return (now - generatedAtMs) >= maxAgeMs;
+  if ((now - effectiveGeneratedAtMs) >= maxAgeMs) return true;
+  if (!metaArtifact?.sourceFingerprint) return true;
+  const currentSourceFingerprint = createSourceFingerprint(
+    absoluteRoot,
+    await collectFiles(await resolveScanRoots(absoluteRoot)),
+  );
+  return !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, currentSourceFingerprint);
 }

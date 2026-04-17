@@ -11,6 +11,9 @@ After `ukit install` finishes:
 - describe the task in natural language
 - let the workspace instructions route the flow
 
+How the CLI binary itself gets installed or refreshed is a maintainer/platform concern.
+Inside projects, the command teammates should remember remains **`ukit install`**.
+
 Do **not** onboard the whole team around `ukit doctor`, `ukit diff`, `ukit uninstall`, or `ukit index ...`. Those commands can still exist for maintainers/debugging, but they are intentionally **not** the default human workflow.
 
 ## Team Workflow
@@ -38,6 +41,7 @@ ukit install
 ```
 
 If UKit changes, your templates change, or a teammate needs to re-apply the workspace, rerun `ukit install`.
+If maintainers roll out a newer CLI build, the in-project workflow still stays the same: rerun `ukit install`.
 
 ## What `ukit install` Creates
 
@@ -54,7 +58,7 @@ If UKit changes, your templates change, or a teammate needs to re-apply the work
 - `.codex/settings.json` + `.codex/settings.local.json` — Codex config
 
 **Project support files**
-- `ukit/.ukit/` — manifests, metadata, backups
+- `.claude/ukit/.ukit/` — manifests, metadata, backups
 - `docs/` — PROJECT / MEMORY / WORKLOG baseline
 
 ## Installer Behavior

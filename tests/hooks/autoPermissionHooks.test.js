@@ -114,6 +114,29 @@ describe('auto-allow-bash hook', () => {
     expect(settingsExists).toBe(false);
   });
 
+  it('does not auto-allow interpreter entrypoints that can execute arbitrary scripts', async () => {
+    for (const command of [
+      'node scripts/demo.js',
+      'python scripts/demo.py',
+      'bash scripts/demo.sh',
+      'sh scripts/demo.sh',
+    ]) {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+    }
+
+    const settingsExists = await pathExists(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settingsExists).toBe(false);
+  });
+
   it('enforces max managed rule cap with LRU pruning', async () => {
     const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
     const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
@@ -172,7 +195,7 @@ describe('auto-allow-bash hook', () => {
     expect(auditRaw).toContain('"event":"auto_prune_cap"');
   });
 
-  it('uses the fast path when an existing allow rule contains wildcard characters', async () => {
+  it('uses the fast path when an existing safe allow rule contains wildcard characters', async () => {
     const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
     const binDir = path.join(tmpDir, 'bin');
     const hookLog = path.join(tmpDir, 'node-hook.log');
@@ -182,7 +205,7 @@ describe('auto-allow-bash hook', () => {
       JSON.stringify(
         {
           permissions: {
-            allow: ['Bash(node:*)'],
+            allow: ['Bash(yarn:*)'],
           },
         },
         null,
@@ -209,7 +232,7 @@ describe('auto-allow-bash hook', () => {
         HOOK_LOG: hookLog,
       },
       input: JSON.stringify({
-        tool_input: { command: 'node scripts/demo.js' },
+        tool_input: { command: 'yarn test' },
       }),
     });
 
@@ -581,6 +604,51 @@ describe('verification-guard hook', () => {
           fingerprint: 'verify-plan-4',
           routingContext: {
             lastExplicitUserPromptText: 'run the full test suite after this auth change',
+          },
+          verificationRecommendation: {
+            commands: ['yarn test'],
+            fallbackCommands: ['yarn lint'],
+            executionPolicy: {
+              policyMode: 'confirm-then-broad',
+              shouldAutoRunPrimaryCommands: false,
+              shouldAutoRunTargetedVerification: false,
+              shouldEscalateToFallbacks: false,
+              shouldAutoRunFallbacks: false,
+              requiresHumanConfirmationForBroadOrRisky: true,
+              preferredOrder: ['yarn test', 'yarn lint'],
+              reasons: ['riskySkillOrTask', 'noRelatedTests'],
+            },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  it('allows broad verification when the user explicitly requested the full suite in Vietnamese', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-4-vn',
+          routingContext: {
+            lastExplicitUserPromptText: 'chạy full test suite giúp tôi sau khi sửa auth này',
           },
           verificationRecommendation: {
             commands: ['yarn test'],

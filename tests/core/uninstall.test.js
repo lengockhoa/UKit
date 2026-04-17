@@ -199,6 +199,37 @@ describe('uninstallUkit — ownership tracking (files list)', () => {
     expect(await exists('CLAUDE.md')).toBe(false);
     expect(await exists('AGENTS.md')).toBe(false);
   });
+
+  it('P0: skips stale tracked descendants under a tracked link path so uninstall does not follow the symlink into the target', async () => {
+    await markAsInstalled([
+      { p: '.claude/skills/pptx/ooxml', t: 'link' },
+      { p: '.claude/skills/pptx/ooxml/scripts/validate.py', t: 'skill' },
+    ]);
+
+    const sharedValidatePath = path.join(
+      tmpDir,
+      '.claude',
+      'skills',
+      '_shared',
+      'ooxml',
+      'scripts',
+      'validate.py',
+    );
+    await fs.mkdir(path.dirname(sharedValidatePath), { recursive: true });
+    await fs.writeFile(sharedValidatePath, 'shared validator');
+
+    const linkPath = path.join(tmpDir, '.claude', 'skills', 'pptx', 'ooxml');
+    await fs.mkdir(path.dirname(linkPath), { recursive: true });
+    await fs.symlink(
+      path.relative(path.dirname(linkPath), path.join(tmpDir, '.claude', 'skills', '_shared', 'ooxml')),
+      linkPath,
+    );
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('.claude/skills/pptx/ooxml')).toBe(false);
+    expect(await exists('.claude/skills/_shared/ooxml/scripts/validate.py')).toBe(true);
+  });
 });
 
 describe('uninstallUkit — metadata sanitization', () => {

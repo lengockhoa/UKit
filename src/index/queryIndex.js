@@ -36,11 +36,15 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
   const queryPromise = (async () => {
     const { files, searchDescriptorsByFile } = await loadQuerySearchBundle(absoluteRoot);
     const preferredArchetypes = inferPreferredArchetypes(queryDescriptor.tokens);
+    const includeLikelyTestFiles = shouldIncludeLikelyTestFiles(queryDescriptor);
 
     const directScores = new Map();
 
     for (const file of files.items ?? []) {
       const filePath = file.filePath;
+      if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) {
+        continue;
+      }
       const searchDescriptor = searchDescriptorsByFile.get(filePath) ?? createFileSearchDescriptor({ filePath, symbols: [] });
       const { score, reasons } = scoreDirectFileMatch({
         queryDescriptor,
@@ -119,10 +123,17 @@ async function readArtifact(rootDir, artifactName) {
     ARTIFACT_CACHE.set(
       artifactPath,
       fs.readFile(artifactPath, 'utf8')
-        .then((content) => JSON.parse(content))
+        .then((content) => {
+          try {
+            return JSON.parse(content);
+          } catch {
+            ARTIFACT_CACHE.delete(artifactPath);
+            return null;
+          }
+        })
         .catch((error) => {
           ARTIFACT_CACHE.delete(artifactPath);
-          throw error;
+          return null;
         }),
     );
   }
@@ -141,10 +152,12 @@ async function loadQuerySearchBundle(rootDir) {
         readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols),
       ])
         .then(([files, symbols]) => {
-          const symbolMap = groupBy(symbols.items ?? [], (item) => item.filePath);
+          const safeFiles = ensureArtifact(files);
+          const safeSymbols = ensureArtifact(symbols);
+          const symbolMap = groupBy(safeSymbols.items ?? [], (item) => item.filePath);
           return {
-            files,
-            searchDescriptorsByFile: buildFileSearchDescriptors(files.items ?? [], symbolMap),
+            files: safeFiles,
+            searchDescriptorsByFile: buildFileSearchDescriptors(safeFiles.items ?? [], symbolMap),
           };
         })
         .catch((error) => {
@@ -172,24 +185,29 @@ async function loadQuerySupportBundle(rootDir) {
           readArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes),
         ]))
         .then(([files, imports, testsMap, hotspots, archetypes]) => {
-          const indexedFileSet = new Set((files.items ?? []).map((item) => item.filePath));
-          const aliasContextPromise = importsNeedAliasContext(imports.items ?? [])
+          const safeFiles = ensureArtifact(files);
+          const safeImports = ensureArtifact(imports);
+          const safeTestsMap = ensureArtifact(testsMap);
+          const safeHotspots = ensureArtifact(hotspots);
+          const safeArchetypes = ensureArtifact(archetypes);
+          const indexedFileSet = new Set((safeFiles.items ?? []).map((item) => item.filePath));
+          const aliasContextPromise = importsNeedAliasContext(safeImports.items ?? [])
             ? loadImportAliasContext({ rootDir: absoluteRoot })
             : Promise.resolve(null);
           return aliasContextPromise.then((importAliasContext) => {
             const { resolvedImportsBySource, importersByTarget } = buildResolvedImportGraphs(
               absoluteRoot,
-              imports.items ?? [],
+              safeImports.items ?? [],
               indexedFileSet,
               importAliasContext,
             );
 
             return {
-              hotspotScores: new Map((hotspots.items ?? []).map((item) => [item.filePath, item.count])),
-              testsMapBySource: new Map((testsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []])),
+              hotspotScores: new Map((safeHotspots.items ?? []).map((item) => [item.filePath, item.count])),
+              testsMapBySource: new Map((safeTestsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []])),
               resolvedImportsBySource,
               importersByTarget,
-              archetypeByFile: new Map((archetypes.items ?? []).map((item) => [item.filePath, item.archetype])),
+              archetypeByFile: new Map((safeArchetypes.items ?? []).map((item) => [item.filePath, item.archetype])),
             };
           });
         })
@@ -359,6 +377,15 @@ function inferPreferredArchetypes(tokens) {
   return preferred;
 }
 
+function shouldIncludeLikelyTestFiles(queryDescriptor) {
+  return queryDescriptor.tokens.has('test')
+    || queryDescriptor.tokens.has('tests')
+    || queryDescriptor.tokens.has('spec')
+    || queryDescriptor.tokens.has('specs')
+    || queryDescriptor.rawLower.includes('.test')
+    || queryDescriptor.rawLower.includes('.spec');
+}
+
 function applyImportGraphBoosts({
   directScores,
   resolvedImportsBySource,
@@ -518,10 +545,18 @@ function isLikelyTestFilePath(filePath) {
     || lower.includes('/test/')
     || lower.endsWith('.test.js')
     || lower.endsWith('.test.ts')
+    || lower.endsWith('.test.tsx')
+    || lower.endsWith('.test.jsx')
     || lower.endsWith('.test.vue')
+    || lower.endsWith('.test.mjs')
+    || lower.endsWith('.test.cjs')
     || lower.endsWith('.spec.js')
     || lower.endsWith('.spec.ts')
+    || lower.endsWith('.spec.tsx')
+    || lower.endsWith('.spec.jsx')
     || lower.endsWith('.spec.vue')
+    || lower.endsWith('.spec.mjs')
+    || lower.endsWith('.spec.cjs')
   );
 }
 
@@ -544,7 +579,8 @@ export async function queryAnalog({ rootDir = process.cwd(), filePath, limit = 5
   }
   const analogPromise = readArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs)
     .then((analogs) => {
-      const entry = (analogs.items ?? []).find((item) => item.filePath === normalizedFilePath);
+      const safeAnalogs = ensureArtifact(analogs);
+      const entry = (safeAnalogs.items ?? []).find((item) => item.filePath === normalizedFilePath);
       if (!entry) {
         return Object.freeze([]);
       }
@@ -604,6 +640,10 @@ function freezeQueryResults(results) {
 
 function freezeAnalogResults(results) {
   return Object.freeze(results.map((item) => Object.freeze({ ...item })));
+}
+
+function ensureArtifact(artifact) {
+  return artifact && typeof artifact === 'object' ? artifact : { items: [] };
 }
 
 function escapeJsonString(value) {

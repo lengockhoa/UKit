@@ -52,6 +52,7 @@ Do not require `/ukit` or any slash command.
 - review/audit/diff/PR feedback → `.claude/skills/code-review/SKILL.md`
 - bug/error/crash/triage/failing path → `.claude/skills/debugging-toolkit/SKILL.md`
 - test/spec/coverage/mock/fixture → `.claude/skills/testing-quality/SKILL.md`
+- Dockerfile / Docker Compose / containerize / package-to-run-in-Docker → `.claude/skills/docker-packaging/SKILL.md`
 - docs/readme/changelog/handoff or editing `docs/` → `.claude/skills/docs-quality/SKILL.md`
 - auth/security/secret/token/permission/validation or risky shell/path/delete/db boundaries → `.claude/skills/discover-security/SKILL.md`
 - stale workspace/reinstall/index freshness/cleanup → `.claude/skills/repo-maintenance/SKILL.md`
