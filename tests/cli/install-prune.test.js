@@ -42,6 +42,24 @@ function yesIO() {
 }
 
 describe('pruneDeselectedAdapters — removal safety', () => {
+  it('does not prune pre-existing adapter files when the project has no UKit install metadata', async () => {
+    const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
+
+    const line = createLineMock();
+    const result = await pruneDeselectedAdapters({
+      projectRoot: tmpDir,
+      optionalToolKeys: [],
+      io: yesIO(),
+      createInterface: () => line,
+    });
+
+    expect(JSON.parse(await fs.readFile(settingsPath, 'utf8'))).toEqual({ fastMode: true });
+    expect(result.retainedManagedPaths).toEqual([]);
+    expect(line.question).not.toHaveBeenCalled();
+  });
+
   it('removes deselected adapter symlinks and updates metadata', async () => {
     const target = path.join(tmpDir, '.antigravity', 'skills-target');
     const linkPath = path.join(tmpDir, '.antigravity', 'skills');
@@ -70,6 +88,34 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     expect(line.question).toHaveBeenCalled();
   });
 
+  it('removes stale tracked descendants under a deselected adapter link path from metadata too', async () => {
+    const target = path.join(tmpDir, '.antigravity', 'skills-target');
+    const linkPath = path.join(tmpDir, '.antigravity', 'skills');
+    await fs.mkdir(target, { recursive: true });
+    await fs.mkdir(path.dirname(linkPath), { recursive: true });
+
+    await fs.symlink(target, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
+    await writeInstallMetadata([
+      { p: '.antigravity/skills', t: 'link' },
+      { p: '.antigravity/skills/custom/SKILL.md', t: 'skill' },
+    ]);
+
+    const line = createLineMock();
+
+    await pruneDeselectedAdapters({
+      projectRoot: tmpDir,
+      optionalToolKeys: [],
+      io: yesIO(),
+      createInterface: () => line,
+    });
+
+    const metadata = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
+    );
+    expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills', t: 'link' });
+    expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills/custom/SKILL.md', t: 'skill' });
+  });
+
   it('skips removal when the managed path is a real directory', async () => {
     const realDir = path.join(tmpDir, '.antigravity', 'skills');
     await fs.mkdir(realDir, { recursive: true });
@@ -94,8 +140,8 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     const metadata = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
     );
-    expect(metadata.files).toContainEqual({ p: '.antigravity/skills', t: 'link' });
-    expect(result.retainedManagedPaths).toEqual(['.antigravity/skills']);
+    expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills', t: 'link' });
+    expect(result.retainedManagedPaths).toEqual([]);
   });
 
   it('removes deselected managed regular files and updates metadata', async () => {
@@ -126,6 +172,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
     await fs.mkdir(path.dirname(settingsPath), { recursive: true });
     await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
+    await writeInstallMetadata([{ p: '.codex/settings.json', t: 'config' }]);
 
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
@@ -135,7 +182,12 @@ describe('pruneDeselectedAdapters — removal safety', () => {
         io: { input: { isTTY: false }, output: { isTTY: false } },
       });
 
-      expect(result.retainedManagedPaths).toContain('.codex/settings.json');
+      expect(result.retainedManagedPaths).toEqual([]);
+
+      const metadata = JSON.parse(
+        await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
+      );
+      expect(metadata.files).not.toContainEqual({ p: '.codex/settings.json', t: 'config' });
     } finally {
       logSpy.mockRestore();
     }

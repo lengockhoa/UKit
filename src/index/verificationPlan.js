@@ -63,7 +63,7 @@ export async function deriveVerificationPlan({
     ]);
     const relatedTests = unique([
       ...(context.relatedTests ?? []),
-      ...(targetFile && /\.(test|spec)\./.test(targetFile) ? [targetFile] : []),
+      ...(targetFile && isTestLikeFile(targetFile) ? [targetFile] : []),
     ]);
     const commands = [];
     const fallbackCommands = [];
@@ -160,11 +160,17 @@ export async function deriveVerificationPlan({
 }
 
 function summarizeContext(contextResult) {
+  const primaryTargets = unique(contextResult?.primaryTargets ?? []);
+  const relatedTests = unique([
+    ...(contextResult?.relatedTests ?? []),
+    ...primaryTargets.filter(isTestLikeFile),
+  ]);
+
   return {
-    primaryTargets: contextResult?.primaryTargets ?? [],
+    primaryTargets,
     analogFiles: contextResult?.analogFiles ?? [],
     sharedAbstractions: contextResult?.sharedAbstractions ?? [],
-    relatedTests: contextResult?.relatedTests ?? [],
+    relatedTests,
     styleFiles: contextResult?.styleFiles ?? [],
   };
 }
@@ -389,4 +395,9 @@ function setRecentCacheEntry(cache, key, value, maxEntries) {
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
+}
+
+function isTestLikeFile(filePath) {
+  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
+    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
 }

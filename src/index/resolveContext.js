@@ -159,6 +159,7 @@ export async function resolveContext({
   }
 
   enforceContextBudget(result, budget.maxFiles);
+  includeDirectTestTargets(result);
 
   return result;
 }
@@ -290,4 +291,18 @@ function buildQueryReason(queryResult) {
     return 'query match';
   }
   return `query match: ${reasons.join(', ')}`;
+}
+
+function includeDirectTestTargets(result) {
+  for (const primaryTarget of result.primaryTargets ?? []) {
+    if (!isTestLikeFile(primaryTarget)) {
+      continue;
+    }
+    addExplainedFile(result, 'relatedTests', primaryTarget, `direct test target ${primaryTarget}`);
+  }
+}
+
+function isTestLikeFile(filePath) {
+  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
+    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
 }

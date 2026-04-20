@@ -149,6 +149,70 @@ describe('deriveVerificationPlan', () => {
     expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(false);
   });
 
+  it('treats direct test-like targets as targeted verification even without .test/.spec suffix', async () => {
+    await fs.mkdir(path.join(tmpDir, 'tests', 'pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests', 'pages', 'LoginFlow.js'),
+      `test('LoginFlow', () => expect(true).toBe(true));\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'tests/pages/LoginFlow.js',
+      taskType: 'simple',
+    });
+
+    expect(plan.mode).toBe('targeted-tests-first');
+    expect(plan.commands).toContain('yarn test tests/pages/LoginFlow.js');
+    expect(plan.reasons).toContain('relatedTests');
+  });
+
+  it('expands direct test-like targets from a provided contextResult before planning verification', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'tests/pages/LoginFlow.js',
+      taskType: 'simple',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['tests/pages/LoginFlow.js'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: [],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.mode).toBe('targeted-tests-first');
+    expect(plan.commands).toContain('yarn test tests/pages/LoginFlow.js');
+    expect(plan.reasons).toContain('relatedTests');
+  });
+
   it('asks for confirmation before broad risky verification when no related tests exist', async () => {
     await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
     await fs.writeFile(

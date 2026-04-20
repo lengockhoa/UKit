@@ -540,9 +540,15 @@ function buildResolvedImportGraphs(rootDir, imports, indexedFileSet, importAlias
 function isLikelyTestFilePath(filePath) {
   const lower = filePath.toLowerCase();
   return (
-    lower.startsWith('tests/')
+    lower.startsWith('__tests__/')
+    || lower.startsWith('test/')
+    || lower.startsWith('tests/')
+    || lower.startsWith('spec/')
+    || lower.startsWith('specs/')
     || lower.includes('/__tests__/')
     || lower.includes('/test/')
+    || lower.includes('/spec/')
+    || lower.includes('/specs/')
     || lower.endsWith('.test.js')
     || lower.endsWith('.test.ts')
     || lower.endsWith('.test.tsx')

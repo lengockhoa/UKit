@@ -302,6 +302,55 @@ describe('deriveTaskRoute', () => {
     ]);
   });
 
+  it('keeps docker compose targets on the standalone docker lane instead of forcing indexed context', async () => {
+    await createSkill('docker-packaging');
+    await fs.writeFile(
+      path.join(tmpDir, 'compose.yaml'),
+      'services:\n  web:\n    build: .\n',
+      'utf8',
+    );
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Create a production docker compose package for this app',
+      targetFile: 'compose.yaml',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['docker-packaging']);
+    expect(route.contextRecommendation).toBeNull();
+    expect(route.verificationRecommendation).toBeNull();
+    expect(route.nextAction.type).toBe('read-skill-instructions');
+  });
+
+  it('keeps indexed context enabled for prompt-only docker work when a code skill is also routed', async () => {
+    await createSkill('docker-packaging');
+    await createSkill('frontend');
+    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'components', 'App.jsx'),
+      `export function App() { return null; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Build a Dockerfile and package this frontend UI into Docker for production deployment',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual([
+      'docker-packaging',
+      'frontend',
+    ]);
+    expect(route.contextRecommendation).not.toBeNull();
+    expect(route.contextRecommendation.preview).not.toBeNull();
+    expect(route.nextAction.type).toBe('pull-indexed-context');
+    expect(route.routeSummary.helperHint).toBe('resolve-context.mjs type=simple');
+  });
+
   it('auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them', async () => {
     await createSkill('webapp-testing');
     await createSkill('root-cause-tracing');

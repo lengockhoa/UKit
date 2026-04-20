@@ -144,6 +144,30 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
     expect(meta.manifest.name).toBe('ukit-full-platform');
   });
 
+  it('does not track skip-strategy docs and local settings as uninstall-owned files', async () => {
+    const pc = pathConfig();
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    const meta = JSON.parse(await fs.readFile(pc.installMetaPath, 'utf8'));
+    const trackedPaths = new Set(
+      (meta.files ?? [])
+        .map((entry) => (typeof entry === 'string' ? entry : entry?.p))
+        .filter(Boolean),
+    );
+
+    expect(trackedPaths.has('docs/PROJECT.md')).toBe(false);
+    expect(trackedPaths.has('docs/MEMORY.md')).toBe(false);
+    expect(trackedPaths.has('docs/WORKLOG.md')).toBe(false);
+    expect(trackedPaths.has('CLAUDE.md')).toBe(false);
+    expect(trackedPaths.has('AGENTS.md')).toBe(false);
+    expect(trackedPaths.has('.claude/settings.local.json')).toBe(false);
+    expect(trackedPaths.has('.codex/settings.local.json')).toBe(false);
+  });
+
   it('installs runnable index scripts for target-project bug triage', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -420,6 +444,106 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
     expect(
       await fs.readFile(path.join(pptxOoxmlPath, 'scripts', 'validate.py'), 'utf8'),
     ).toContain('PPTXSchemaValidator');
+  });
+
+  it('does not replace a previously managed pptx ooxml directory when it also contains an untracked empty subdirectory', async () => {
+    const pptxOoxmlPath = path.join(tmpDir, '.claude', 'skills', 'pptx', 'ooxml');
+    await fs.mkdir(path.join(pptxOoxmlPath, 'scripts'), { recursive: true });
+    await fs.writeFile(
+      path.join(pptxOoxmlPath, 'scripts', 'validate.py'),
+      'legacy validate script\n',
+      'utf8',
+    );
+    await fs.mkdir(path.join(pptxOoxmlPath, 'user-empty-lane'), { recursive: true });
+    await fs.mkdir(path.dirname(pathConfig().installMetaPath), { recursive: true });
+    await fs.writeFile(
+      pathConfig().installMetaPath,
+      JSON.stringify({
+        tool: 'ukit',
+        version: '0.0.9-test',
+        files: [
+          { p: '.claude/skills/pptx/ooxml/scripts/validate.py', t: 'skill' },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const pptxOoxmlStat = await fs.lstat(pptxOoxmlPath);
+    expect(pptxOoxmlStat.isDirectory()).toBe(true);
+    expect(pptxOoxmlStat.isSymbolicLink()).toBe(false);
+    expect(await fileExists(path.join(pptxOoxmlPath, 'user-empty-lane'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', '_shared', 'ooxml', 'scripts', 'validate.py'))).toBe(true);
+  });
+
+  it('does not replace an empty real pptx ooxml directory on reinstall when ownership is ambiguous', async () => {
+    const pptxOoxmlPath = path.join(tmpDir, '.claude', 'skills', 'pptx', 'ooxml');
+    await fs.mkdir(pptxOoxmlPath, { recursive: true });
+    await fs.mkdir(path.dirname(pathConfig().installMetaPath), { recursive: true });
+    await fs.writeFile(
+      pathConfig().installMetaPath,
+      JSON.stringify({
+        tool: 'ukit',
+        version: '0.0.9-test',
+        files: [
+          { p: '.claude/skills/pptx/ooxml/scripts/validate.py', t: 'skill' },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const pptxOoxmlStat = await fs.lstat(pptxOoxmlPath);
+    expect(pptxOoxmlStat.isDirectory()).toBe(true);
+    expect(pptxOoxmlStat.isSymbolicLink()).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', '_shared', 'ooxml', 'scripts', 'validate.py'))).toBe(true);
+  });
+
+  it('does not delete a previously managed pptx ooxml directory during dry-run preview', async () => {
+    const pptxOoxmlPath = path.join(tmpDir, '.claude', 'skills', 'pptx', 'ooxml');
+    await fs.mkdir(path.join(pptxOoxmlPath, 'scripts'), { recursive: true });
+    await fs.writeFile(
+      path.join(pptxOoxmlPath, 'scripts', 'validate.py'),
+      'legacy validate script\n',
+      'utf8',
+    );
+    await fs.mkdir(path.dirname(pathConfig().installMetaPath), { recursive: true });
+    await fs.writeFile(
+      pathConfig().installMetaPath,
+      JSON.stringify({
+        tool: 'ukit',
+        version: '0.0.9-test',
+        files: [
+          { p: '.claude/skills/pptx/ooxml/scripts/validate.py', t: 'skill' },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    const result = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: true,
+    });
+
+    const pptxOoxmlStat = await fs.lstat(pptxOoxmlPath);
+    expect(pptxOoxmlStat.isDirectory()).toBe(true);
+    expect(pptxOoxmlStat.isSymbolicLink()).toBe(false);
+    expect(
+      await fs.readFile(path.join(pptxOoxmlPath, 'scripts', 'validate.py'), 'utf8'),
+    ).toBe('legacy validate script\n');
+    expect(result.summary.create + result.summary.update).toBeGreaterThan(0);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', '_shared', 'ooxml'))).toBe(false);
   });
 
   it('ships non-empty frontend-vue reference components in the installed hidden skill bundle', async () => {
@@ -2692,6 +2816,51 @@ export async function getIndexArtifactGeneratedAt() {
     expect(stdout).not.toContain('backend-api');
   });
 
+  it('keeps the installed index-first route for prompt-only docker work when a code skill is also routed', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'docker-prompt-only-demo',
+        packageManager: 'yarn@1.22.22',
+        dependencies: {
+          react: '^18.0.0',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'components', 'App.jsx'),
+      `export function App() { return null; }\n`,
+      'utf8',
+    );
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
+
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Build a Dockerfile and package this frontend UI into Docker for production deployment',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(stdout).toContain('docker-packaging');
+    expect(stdout).toContain('frontend');
+    expect(stdout).toContain('next: pull-indexed-context');
+    expect(stdout).toContain('helper: resolve-context.mjs type=simple');
+    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(true);
+  });
+
   it('keeps the installed index mirror fresh after file moves even when the code file count stays the same', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -2971,6 +3140,96 @@ export async function getIndexArtifactGeneratedAt() {
     } finally {
       await fs.rm(externalDir, { recursive: true, force: true });
     }
+  });
+
+  it('ships specs-root test handling in the installed index mirror', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'specs', 'pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'pages', 'LoginFlow.js'),
+      `export function LoginFlow() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'specs', 'pages', 'LoginFlow.js'),
+      `import { LoginFlow } from '../../src/pages/LoginFlow.js';\ntest('LoginFlow', () => expect(LoginFlow()).toBe(true));\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const testsMap = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'tests-map.json'), 'utf8'),
+    );
+    expect(testsMap.items.find((item) => item.sourceFile === 'src/pages/LoginFlow.js')?.tests ?? []).toEqual([
+      'specs/pages/LoginFlow.js',
+    ]);
+
+    const { stdout: featureStdout } = await execFileAsync(
+      'node',
+      ['.claude/ukit/index/query-index.mjs', 'LoginFlow page', '--limit', '10'],
+      { cwd: tmpDir },
+    );
+    expect(featureStdout).toContain('src/pages/LoginFlow.js');
+    expect(featureStdout).not.toMatch(/\n\d+\.\s+specs\/pages\/LoginFlow\.js\b/);
+
+    const { stdout: testStdout } = await execFileAsync(
+      'node',
+      ['.claude/ukit/index/query-index.mjs', 'LoginFlow spec', '--limit', '10'],
+      { cwd: tmpDir },
+    );
+    expect(testStdout).toContain('specs/pages/LoginFlow.js');
+  });
+
+  it('ships root test-lane handling in the installed index mirror', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.mkdir(path.join(tmpDir, 'src', 'pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'test', 'pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'pages', 'LoginFlow.js'),
+      `export function LoginFlow() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'test', 'pages', 'LoginFlow.js'),
+      `import { LoginFlow } from '../../src/pages/LoginFlow.js';\ntest('LoginFlow', () => expect(LoginFlow()).toBe(true));\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const testsMap = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.cache', 'index', 'tests-map.json'), 'utf8'),
+    );
+    expect(testsMap.items.find((item) => item.sourceFile === 'src/pages/LoginFlow.js')?.tests ?? []).toEqual([
+      'test/pages/LoginFlow.js',
+    ]);
+
+    const { stdout: featureStdout } = await execFileAsync(
+      'node',
+      ['.claude/ukit/index/query-index.mjs', 'LoginFlow page', '--limit', '10'],
+      { cwd: tmpDir },
+    );
+    expect(featureStdout).toContain('src/pages/LoginFlow.js');
+    expect(featureStdout).not.toMatch(/\n\d+\.\s+test\/pages\/LoginFlow\.js\b/);
+
+    const { stdout: testStdout } = await execFileAsync(
+      'node',
+      ['.claude/ukit/index/query-index.mjs', 'LoginFlow test', '--limit', '10'],
+      { cwd: tmpDir },
+    );
+    expect(testStdout).toContain('test/pages/LoginFlow.js');
   });
 
   it('tolerates corrupt installed query artifacts without crashing the shipped query-index helper', async () => {
@@ -3376,6 +3635,52 @@ export async function getIndexArtifactGeneratedAt() {
     expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
   });
 
+  it('routes docker compose specialist prompts without forcing index build or helper-cache writes', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'docker-compose-specialist-demo',
+        packageManager: 'yarn@1.22.22',
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'compose.yaml'),
+      'services:\n  web:\n    build: .\n',
+      'utf8',
+    );
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
+
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Package this app for Docker Compose production deployment',
+        '--target',
+        'compose.yaml',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(stdout).toContain('docker-packaging');
+    expect(stdout).toContain('next: read-skill-instructions');
+    expect(stdout).not.toContain('helper: resolve-context.mjs');
+    expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
+  });
+
   it('reuses the same routed snapshot on repeated route-task calls without recomputing indexed context', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -3773,6 +4078,188 @@ export async function getIndexArtifactGeneratedAt() {
       [
         '.claude/ukit/index/verify-context.mjs',
         prompt,
+        '--target',
+        'src/pages/AdminHome.js',
+        '--type',
+        'simple',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(await fs.readFile(resolveCountPath, 'utf8')).toBe('1');
+  });
+
+  it('treats direct test targets as related tests in shipped helpers even without .test/.spec suffix', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      `
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: taskType ?? 'simple' },
+    primaryTargets: [targetFile || 'tests/pages/LoginFlow.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: targetFile || 'tests/pages/LoginFlow.js', reason: 'explicit target' }],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: [],
+      styleFiles: [],
+    },
+  };
+}
+
+export async function buildCodeIndex() {
+  return { fileCount: 0, symbolCount: 0, importCount: 0, testsMapCount: 0, hotspotCount: 0, parsedCodeFileCount: 0, reusedCodeFileCount: 0, indexDir: '.cache/index', generatedAtMs: 1700000000000 };
+}
+
+export async function getIndexArtifactGeneratedAt() {
+  return 1700000000000;
+}
+      `.trimStart(),
+      'utf8',
+    );
+
+    const helperArgs = [
+      '--target',
+      'tests/pages/LoginFlow.js',
+      '--type',
+      'simple',
+    ];
+
+    const resolveResult = await execFileAsync(
+      'node',
+      ['.claude/ukit/index/resolve-context.mjs', ...helperArgs],
+      { cwd: tmpDir },
+    );
+    const verifyResult = await execFileAsync(
+      'node',
+      ['.claude/ukit/index/verify-context.mjs', ...helperArgs],
+      { cwd: tmpDir },
+    );
+
+    expect(resolveResult.stdout).toContain('relatedTests: tests/pages/LoginFlow.js');
+    expect(verifyResult.stdout).toContain('mode: targeted-tests-first');
+    expect(verifyResult.stdout).toContain('commands: yarn test tests/pages/LoginFlow.js');
+  });
+
+  it('reuses route-seeded helper caches for target-only helper invocations', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+
+    const resolveCountPath = path.join(tmpDir, 'target-only-helper-cache-count.txt');
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      `
+import fs from 'node:fs/promises';
+
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export async function resolveContext({ intent = '', targetFile, taskType }) {
+  let count = 0;
+  try {
+    count = Number.parseInt(await fs.readFile(${JSON.stringify(resolveCountPath)}, 'utf8'), 10) || 0;
+  } catch {}
+  await fs.writeFile(${JSON.stringify(resolveCountPath)}, String(count + 1), 'utf8');
+  return {
+    taskType: taskType ?? 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: taskType ?? 'simple' },
+    primaryTargets: [targetFile || 'src/pages/AdminHome.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: targetFile || 'src/pages/AdminHome.js', reason: intent || 'explicit target' }],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: [],
+      styleFiles: [],
+    },
+  };
+}
+
+export async function buildCodeIndex() {
+  return { fileCount: 0, symbolCount: 0, importCount: 0, testsMapCount: 0, hotspotCount: 0, parsedCodeFileCount: 0, reusedCodeFileCount: 0, indexDir: '.cache/index', generatedAtMs: 1700000000000 };
+}
+
+export async function getIndexArtifactGeneratedAt() {
+  return 1700000000000;
+}
+      `.trimStart(),
+      'utf8',
+    );
+
+    await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--type',
+        'simple',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/resolve-context.mjs',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--type',
+        'simple',
+      ],
+      { cwd: tmpDir },
+    );
+
+    await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/verify-context.mjs',
         '--target',
         'src/pages/AdminHome.js',
         '--type',
@@ -4424,6 +4911,37 @@ export async function getIndexArtifactGeneratedAt() {
 
     // Legacy cleanup must NOT have run — user files preserved
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'delivery.md'))).toBe(true);
+  });
+
+  it('P0: ignores stray non-ukit install metadata on fresh install and preserves user-owned files', async () => {
+    const pc = pathConfig();
+    await fs.mkdir(path.join(tmpDir, '.claude', 'skills'), { recursive: true });
+    await fs.mkdir(path.dirname(pc.installMetaPath), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.claude', 'skills', 'delivery.md'), '# user-owned notes\n', 'utf8');
+    await fs.writeFile(
+      pc.installMetaPath,
+      JSON.stringify({
+        tool: 'someone-else',
+        files: [{ p: '.claude/skills/delivery.md', t: 'skill' }],
+      }, null, 2),
+      'utf8',
+    );
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'delivery.md'))).toBe(true);
+
+    const metadata = JSON.parse(await fs.readFile(pc.installMetaPath, 'utf8'));
+    const trackedPaths = (metadata.files ?? [])
+      .map((entry) => (typeof entry === 'string' ? entry : entry?.p))
+      .filter(Boolean);
+
+    expect(metadata.tool).toBe('ukit');
+    expect(trackedPaths).not.toContain('.claude/skills/delivery.md');
   });
 
   it('P1: runs legacy cleanup on reinstall (when install.json exists)', async () => {

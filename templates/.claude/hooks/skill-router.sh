@@ -86,7 +86,28 @@ const { pathToFileURL } = require('url');
       return true;
     }
 
+    if (isStandaloneNonIndexedTarget(primarySkill, targetFile)) {
+      return false;
+    }
+
+    if (activeSkills.some((skill) => skill?.contextMode !== 'standalone')) {
+      return true;
+    }
+
     return isCodeIndexedTarget(targetFile);
+  }
+
+  function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
+    if (typeof targetFile !== 'string' || !targetFile.trim()) {
+      return false;
+    }
+
+    const normalized = targetFile.replaceAll('\\', '/');
+    if (primarySkill?.id === 'docker-packaging') {
+      return /(?:^|\/)(?:Dockerfile|docker-compose(?:\.ya?ml)?|compose\.ya?ml|\.dockerignore)$/i.test(normalized);
+    }
+
+    return false;
   }
 
   function isCodeIndexedTarget(filePath) {

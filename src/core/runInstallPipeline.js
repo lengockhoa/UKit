@@ -39,6 +39,15 @@ function buildManagedRelativePathSet(plan, projectRoot) {
   );
 }
 
+function buildTrackedManagedRelativePathSet(plan, projectRoot) {
+  return new Set(
+    (plan?.entries || [])
+      .filter((entry) => entry?.mergeStrategy !== 'skip')
+      .map((entry) => normalizeRelativePath(path.relative(projectRoot, entry.targetPath)))
+      .filter(Boolean),
+  );
+}
+
 function shouldAutoPruneObsoletePath(relativePath) {
   return AUTO_PRUNE_OBSOLETE_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
 }
@@ -78,21 +87,49 @@ async function cleanupEmptyParents(targetPath, projectRoot) {
   }
 }
 
-async function collectManagedDirectoryDescendants(dirPath) {
+async function isTrackedManagedDirectoryTree({
+  dirPath,
+  projectRoot,
+  trackedPathSet,
+  trackedPaths,
+}) {
   const entries = await fs.readdir(dirPath, { withFileTypes: true });
-  const descendants = [];
+  if (entries.length === 0) {
+    return false;
+  }
 
   for (const entry of entries) {
     const fullPath = path.join(dirPath, entry.name);
+    const relativePath = normalizeRelativePath(path.relative(projectRoot, fullPath));
+    if (!relativePath) {
+      return false;
+    }
+
     if (entry.isDirectory()) {
-      descendants.push(...(await collectManagedDirectoryDescendants(fullPath)));
+      const trackedDescendantPrefix = `${relativePath}/`;
+      const hasTrackedDescendant = trackedPaths.some((trackedPath) => trackedPath.startsWith(trackedDescendantPrefix));
+      if (!hasTrackedDescendant) {
+        return false;
+      }
+
+      const nestedSafe = await isTrackedManagedDirectoryTree({
+        dirPath: fullPath,
+        projectRoot,
+        trackedPathSet,
+        trackedPaths,
+      });
+      if (!nestedSafe) {
+        return false;
+      }
       continue;
     }
 
-    descendants.push(fullPath);
+    if (!trackedPathSet.has(relativePath)) {
+      return false;
+    }
   }
 
-  return descendants;
+  return true;
 }
 
 function normalizeTrackedMetadataPath(entry) {
@@ -116,6 +153,7 @@ async function removeManagedDirectoriesForLinkTargets({
   if (trackedPathSet.size === 0) {
     return 0;
   }
+  const trackedPaths = [...trackedPathSet];
 
   let removedCount = 0;
   for (const entry of plan?.entries ?? []) {
@@ -134,12 +172,12 @@ async function removeManagedDirectoriesForLinkTargets({
       continue;
     }
 
-    const descendants = await collectManagedDirectoryDescendants(entry.targetPath);
-    const relativeDescendants = descendants
-      .map((filePath) => normalizeRelativePath(path.relative(projectRoot, filePath)))
-      .filter(Boolean);
-    const safeToReplace = relativeDescendants.every((relativePath) => trackedPathSet.has(relativePath));
-
+    const safeToReplace = await isTrackedManagedDirectoryTree({
+      dirPath: entry.targetPath,
+      projectRoot,
+      trackedPathSet,
+      trackedPaths,
+    });
     if (!safeToReplace) {
       continue;
     }
@@ -157,6 +195,10 @@ async function pruneObsoleteManagedPaths({
   managedRelativePaths,
   managedLinkRelativePaths = [],
 }) {
+  if (installMetaData?.tool !== 'ukit') {
+    return 0;
+  }
+
   const previousFiles = Array.isArray(installMetaData?.files) ? installMetaData.files : [];
   if (previousFiles.length === 0) {
     return 0;
@@ -234,16 +276,19 @@ export async function runInstallPipeline({
     selectedAdapterItemIds,
   });
   const managedRelativePaths = buildManagedRelativePathSet(plan, pathConfig.projectRoot);
+  const trackedManagedRelativePaths = buildTrackedManagedRelativePathSet(plan, pathConfig.projectRoot);
   const managedLinkRelativePaths = (plan.entries ?? [])
     .filter((entry) => entry?.type === 'link')
     .map((entry) => normalizeRelativePath(path.relative(pathConfig.projectRoot, entry.targetPath)))
     .filter(Boolean);
 
-  await removeManagedDirectoriesForLinkTargets({
-    installMetaData,
-    projectRoot: pathConfig.projectRoot,
-    plan,
-  });
+  if (!dryRun) {
+    await removeManagedDirectoriesForLinkTargets({
+      installMetaData,
+      projectRoot: pathConfig.projectRoot,
+      plan,
+    });
+  }
 
   const diffResults = await diffInstallPlan(plan);
   const plannedSummary = summarizeDiff(diffResults);
@@ -289,7 +334,7 @@ export async function runInstallPipeline({
       summary,
       writes,
       projectRoot: pathConfig.projectRoot,
-      managedRelativePaths: [...managedRelativePaths],
+      managedRelativePaths: [...trackedManagedRelativePaths],
       retainedManagedRelativePaths,
     });
 

@@ -3,7 +3,7 @@ import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { buildCodeIndex } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
-import { pathExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
+import { pathExists, readJsonIfExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
 import { removeTrackedPathsFromMetadata } from '../../core/metadata.js';
 import {
   ADAPTER_BY_KEY,
@@ -44,6 +44,41 @@ async function getExistingManagedPaths(projectRoot, adapter) {
   return existingPaths;
 }
 
+function normalizeTrackedPath(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  return trimmed.replace(/\\/g, '/');
+}
+
+function isSameOrDescendantPath(candidatePath, parentPath) {
+  if (!candidatePath || !parentPath) {
+    return false;
+  }
+
+  return candidatePath === parentPath || candidatePath.startsWith(`${parentPath}/`);
+}
+
+async function loadTrackedManagedPathSet(projectRoot) {
+  const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
+  const installMeta = await readJsonIfExists(installMetaPath);
+  if (installMeta?.tool !== 'ukit' || !Array.isArray(installMeta.files)) {
+    return null;
+  }
+
+  return new Set(
+    installMeta.files
+      .map((entry) => normalizeTrackedPath(typeof entry === 'string' ? entry : entry?.p))
+      .filter(Boolean),
+  );
+}
+
 async function promptYesNo(line, question) {
   while (true) {
     const answer = (await line.question(question)).trim().toLowerCase();
@@ -71,8 +106,13 @@ export async function pruneDeselectedAdapters({
   createInterface = readline.createInterface,
 }) {
   const retainedManagedPaths = [];
+  const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
   const deselectedKeys = getDeselectedAdapterKeys(optionalToolKeys);
   if (deselectedKeys.length === 0) {
+    return { retainedManagedPaths };
+  }
+  const trackedManagedPathSet = await loadTrackedManagedPathSet(projectRoot);
+  if (!trackedManagedPathSet || trackedManagedPathSet.size === 0) {
     return { retainedManagedPaths };
   }
 
@@ -83,7 +123,10 @@ export async function pruneDeselectedAdapters({
       continue;
     }
 
-    const existingManagedPaths = await getExistingManagedPaths(projectRoot, adapter);
+    const existingManagedPaths = (await getExistingManagedPaths(projectRoot, adapter))
+      .filter((relativePath) =>
+        [...trackedManagedPathSet].some((trackedPath) => isSameOrDescendantPath(trackedPath, relativePath)),
+      );
     if (existingManagedPaths.length > 0) {
       existingDeselectedAdapters.push({ adapter, existingManagedPaths });
     }
@@ -96,9 +139,11 @@ export async function pruneDeselectedAdapters({
   const { input: inputStream, output: outputStream } = io;
   if (!inputStream?.isTTY || !outputStream?.isTTY) {
     const adapterNames = existingDeselectedAdapters.map(({ adapter }) => adapter.label).join(', ');
-    retainedManagedPaths.push(
-      ...existingDeselectedAdapters.flatMap(({ existingManagedPaths }) => existingManagedPaths),
-    );
+    await removeTrackedPathsFromMetadata({
+      installMetaPath,
+      projectRoot,
+      removeRelativePaths: existingDeselectedAdapters.flatMap(({ existingManagedPaths }) => existingManagedPaths),
+    });
     console.log(
       `[UKit] Deselected adapters with existing files detected (${adapterNames}). Skipping removal in non-interactive mode.`,
     );
@@ -115,12 +160,15 @@ export async function pruneDeselectedAdapters({
       );
 
       if (!shouldRemove) {
-        retainedManagedPaths.push(...existingManagedPaths);
+        await removeTrackedPathsFromMetadata({
+          installMetaPath,
+          projectRoot,
+          removeRelativePaths: existingManagedPaths,
+        });
         continue;
       }
 
       let removedCount = 0;
-      const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
       for (const relativePath of adapter.managedPaths) {
         const absolutePath = path.join(projectRoot, relativePath);
         const removed = await removeFileOrLinkOnly(absolutePath);
@@ -132,10 +180,14 @@ export async function pruneDeselectedAdapters({
             removeRelativePaths: [relativePath],
           });
         } else if (await pathExists(absolutePath)) {
-          retainedManagedPaths.push(relativePath);
           console.log(
             `[UKit] Skipping removal of ${relativePath} because it is not a symlink. Remove it manually if intended.`,
           );
+          await removeTrackedPathsFromMetadata({
+            installMetaPath,
+            projectRoot,
+            removeRelativePaths: [relativePath],
+          });
         }
       }
 

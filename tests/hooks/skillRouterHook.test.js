@@ -457,6 +457,44 @@ describe('skill-router hook', () => {
     expect(output).toContain('[ukit-skill-router] Next: read-skill-instructions');
   });
 
+  it('routes docker compose specialist prompts without reading index metadata first', async () => {
+    await createSkill('docker-packaging');
+    await fs.mkdir(path.join(tmpDir, '.cache', 'index'), { recursive: true });
+    execFileSync('mkfifo', [path.join(tmpDir, '.cache', 'index', 'files.json')]);
+
+    const output = runHookSyncWithTimeout({
+      cwd: tmpDir,
+      timeout: 1000,
+      input: {
+        prompt: 'Package this app for Docker Compose production deployment',
+        tool_input: {
+          file_path: 'compose.yaml',
+        },
+      },
+    });
+
+    expect(output).toContain('.claude/skills/docker-packaging/SKILL.md');
+    expect(output).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(output).not.toContain('resolve-context.mjs');
+  });
+
+  it('keeps indexed context enabled for prompt-only docker work when a code skill is also routed', async () => {
+    await createSkill('docker-packaging');
+    await createSkill('frontend');
+
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Build a Dockerfile and package this frontend UI into Docker for production deployment',
+      },
+    });
+
+    expect(output).toContain('.claude/skills/docker-packaging/SKILL.md');
+    expect(output).toContain('.claude/skills/frontend/SKILL.md');
+    expect(output).toContain('[ukit-skill-router] Next: pull-indexed-context');
+    expect(output).toContain('[ukit-skill-router] Helper: resolve-context.mjs type=simple');
+  });
+
   it('suppresses duplicate output for the same routed skills', async () => {
     await createSkill('testing-quality');
 

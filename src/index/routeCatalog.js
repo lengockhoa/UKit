@@ -24,6 +24,7 @@ export const ROUTE_CATALOG = [
     id: 'docker-packaging',
     path: '.claude/skills/docker-packaging/SKILL.md',
     order: 2,
+    contextMode: 'standalone',
     signals: [
       { type: 'prompt', regex: /\b(docker|docker[\s-]?compose|compose\.ya?ml|dockerfile|containeriz(?:e|ation)|container(?:s|ized)?|multi[\s-]?stage(?:[\s-]?build)?|docker[\s-]?image|healthcheck)\b/i, score: 7 },
       { type: 'prompt', regex: /\b(package .*docker|run .*docker|ship .*docker|deploy .*docker)\b/i, score: 6 },

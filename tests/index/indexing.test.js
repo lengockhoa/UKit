@@ -365,6 +365,50 @@ describe('code index pipeline', () => {
     }
   });
 
+  it('resolves single-segment baseUrl imports for relations and query ranking', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-baseurl-single-segment-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/services'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'tsconfig.json'),
+        JSON.stringify({
+          compilerOptions: {
+            baseUrl: './src/services',
+          },
+        }, null, 2),
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/services/userApi.js'),
+        `export function loadUser() { return { id: 1 }; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/AdminHome.js'),
+        `import { loadUser } from 'userApi';\nexport function AdminHome() { return loadUser(); }\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const relations = await readIndexArtifact(appDir, 'relations.json');
+      const adminHomeRelations = relations.items.find((item) => item.filePath === 'src/pages/AdminHome.js');
+      expect(adminHomeRelations.relations.services).toContain('src/services/userApi.js');
+
+      const results = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'loadUser admin',
+        limit: 5,
+      });
+
+      const pageResult = results.find((item) => item.filePath === 'src/pages/AdminHome.js');
+      expect(pageResult).toBeDefined();
+      expect(pageResult.reasons).toContain('imports_match:src/services/userApi.js');
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
   it('reuses cached alias config across repeated unchanged index builds', async () => {
     const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-alias-cache-'));
 
@@ -1121,6 +1165,104 @@ describe('code index pipeline', () => {
       expect(archetypes.items).toEqual([
         { filePath: 'tests/components/Foo.js', archetype: 'test' },
       ]);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('treats specs/ roots as likely tests for mapping, relations, and query ranking', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-specs-root-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'specs/pages'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/LoginFlow.js'),
+        `export function LoginFlow() { return true; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'specs/pages/LoginFlow.js'),
+        `import { LoginFlow } from '../../src/pages/LoginFlow.js';\n\ntest('LoginFlow', () => expect(LoginFlow()).toBe(true));\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const testsMap = await readIndexArtifact(appDir, 'tests-map.json');
+      expect(testsMap.items.find((item) => item.sourceFile === 'src/pages/LoginFlow.js')?.tests).toEqual([
+        'specs/pages/LoginFlow.js',
+      ]);
+
+      const archetypes = await readIndexArtifact(appDir, 'archetypes.json');
+      expect(archetypes.items).toContainEqual({
+        filePath: 'specs/pages/LoginFlow.js',
+        archetype: 'test',
+      });
+
+      const relations = await readIndexArtifact(appDir, 'relations.json');
+      expect(relations.items.find((item) => item.filePath === 'src/pages/LoginFlow.js')?.relations?.tests).toEqual([
+        'specs/pages/LoginFlow.js',
+      ]);
+
+      const featureResults = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'LoginFlow page',
+        limit: 5,
+      });
+      expect(featureResults.some((item) => item.filePath === 'specs/pages/LoginFlow.js')).toBe(false);
+
+      const testResults = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'LoginFlow spec',
+        limit: 5,
+      });
+      expect(testResults.some((item) => item.filePath === 'specs/pages/LoginFlow.js')).toBe(true);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('treats root test/ lanes as likely tests for mapping, relations, and query ranking', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-test-root-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'test/pages'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/LoginFlow.js'),
+        `export function LoginFlow() { return true; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'test/pages/LoginFlow.js'),
+        `import { LoginFlow } from '../../src/pages/LoginFlow.js';\n\ntest('LoginFlow', () => expect(LoginFlow()).toBe(true));\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const testsMap = await readIndexArtifact(appDir, 'tests-map.json');
+      expect(testsMap.items.find((item) => item.sourceFile === 'src/pages/LoginFlow.js')?.tests).toEqual([
+        'test/pages/LoginFlow.js',
+      ]);
+
+      const relations = await readIndexArtifact(appDir, 'relations.json');
+      expect(relations.items.find((item) => item.filePath === 'src/pages/LoginFlow.js')?.relations?.tests).toEqual([
+        'test/pages/LoginFlow.js',
+      ]);
+
+      const featureResults = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'LoginFlow page',
+        limit: 5,
+      });
+      expect(featureResults.some((item) => item.filePath === 'test/pages/LoginFlow.js')).toBe(false);
+
+      const testResults = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'LoginFlow test',
+        limit: 5,
+      });
+      expect(testResults.some((item) => item.filePath === 'test/pages/LoginFlow.js')).toBe(true);
     } finally {
       await fs.rm(appDir, { recursive: true, force: true });
     }

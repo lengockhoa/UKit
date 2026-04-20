@@ -86,6 +86,14 @@ function isAllowedProjectPath(relativePath) {
   });
 }
 
+function isSameOrDescendantProjectPath(candidatePath, parentPath) {
+  if (!candidatePath || !parentPath) {
+    return false;
+  }
+
+  return candidatePath === parentPath || candidatePath.startsWith(`${parentPath}/`);
+}
+
 // Hardcoded fallback for installs that predate file tracking (no 'files' field
 // in install.json). New installs always have a 'files' list, so this fallback
 // only applies when upgrading from a very old UKit version.
@@ -142,6 +150,8 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     linkPaths = [];
 
     const skipped = [];
+    const trackedEntries = [];
+
     for (const entry of installData.files) {
       const relPath = typeof entry === 'string' ? entry : entry?.p;
       const type = typeof entry === 'string' ? 'file' : typeof entry?.t === 'string' ? entry.t : 'file';
@@ -156,12 +166,31 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         continue;
       }
 
-      if (type === 'link') {
-        linkPaths.push(absolutePath);
-      } else {
-        regularPaths.push(absolutePath);
-      }
+      trackedEntries.push({ absolutePath, normalizedRelative, type });
     }
+
+    const trackedLinkRelativePaths = [
+      ...new Set(trackedEntries.filter((entry) => entry.type === 'link').map((entry) => entry.normalizedRelative)),
+    ];
+
+    for (const entry of trackedEntries) {
+      if (entry.type === 'link') {
+        linkPaths.push(entry.absolutePath);
+        continue;
+      }
+
+      const isUnderTrackedLinkPath = trackedLinkRelativePaths.some((linkRelativePath) =>
+        isSameOrDescendantProjectPath(entry.normalizedRelative, linkRelativePath),
+      );
+
+      if (isUnderTrackedLinkPath) {
+        skipped.push(entry.normalizedRelative);
+        continue;
+      }
+
+      regularPaths.push(entry.absolutePath);
+    }
+
     if (skipped.length > 0 && dryRun) {
       console.warn('[UKit] Skipping invalid uninstall paths from install metadata:', skipped);
     }

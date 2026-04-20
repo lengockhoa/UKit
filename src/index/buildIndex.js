@@ -7,7 +7,7 @@ import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpec
 import { clearIndexArtifactCache } from './queryIndex.js';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
 
-const SOURCE_DIRS = ['src', 'tests', 'manifests'];
+const SOURCE_DIRS = ['src', 'tests', 'test', 'specs', 'spec', '__tests__', 'manifests'];
 const EXCLUDED_DIR_NAMES = new Set([
   'node_modules',
   '.git',
@@ -688,9 +688,15 @@ function shouldSkipDirectory(name) {
 function isLikelyTestFile(filePath) {
   const lower = filePath.toLowerCase();
   return (
-    lower.startsWith('tests/')
+    lower.startsWith('__tests__/')
+    || lower.startsWith('test/')
+    || lower.startsWith('tests/')
+    || lower.startsWith('spec/')
+    || lower.startsWith('specs/')
     || lower.includes('/__tests__/')
     || lower.includes('/test/')
+    || lower.includes('/spec/')
+    || lower.includes('/specs/')
     || lower.endsWith('.test.js')
     || lower.endsWith('.test.ts')
     || lower.endsWith('.test.vue')

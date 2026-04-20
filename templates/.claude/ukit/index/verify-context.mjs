@@ -21,6 +21,7 @@ const rootDir = getRootDir(args);
 const targetFile = readFlagValue(args, '--target');
 const taskType = readFlagValue(args, '--type');
 const intent = collectPositionalArgs(args, ['--root', '--target', '--type']);
+const effectiveIntent = deriveHelperIntent({ intent, targetFile });
 
 if (!intent && !targetFile) {
   console.error('Usage: node .claude/ukit/index/verify-context.mjs "<intent>" [--target <file>] [--type trivial|simple|non-trivial]');
@@ -35,7 +36,7 @@ if (!intent && !targetFile) {
   const requestKey = buildRequestKey({
     indexGeneratedAtMs,
     projectFingerprint: projectVerification.fingerprint,
-    intent,
+    intent: effectiveIntent,
     targetFile,
     taskType,
   });
@@ -50,7 +51,7 @@ if (!intent && !targetFile) {
         resolveContextCachePath,
         buildResolveContextRequestKey({
           indexGeneratedAtMs,
-          intent,
+          intent: effectiveIntent,
           targetFile,
           taskType,
         }),
@@ -61,10 +62,10 @@ if (!intent && !targetFile) {
   const plan = cached?.result
     ?? await deriveVerificationPlan({
       rootDir,
-      intent,
+      intent: effectiveIntent,
       targetFile,
       taskType,
-      contextResult: cachedContext?.result ?? null,
+      contextResult: expandHelperContext(cachedContext?.result ?? null),
       fingerprintEntries: projectVerification.entries,
     });
 
@@ -118,12 +119,12 @@ async function deriveVerificationPlan({
   fingerprintEntries = [],
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
-  const context = contextResult ?? await resolveContext({
+  const context = expandHelperContext(contextResult ?? await resolveContext({
     rootDir: absoluteRoot,
     intent,
     targetFile,
     taskType,
-  });
+  }));
 
   const pkg = await readPackageJson(absoluteRoot);
   const scripts = pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
@@ -336,6 +337,82 @@ function stableMachineDigest(payload) {
     .digest('base64url');
 }
 
+function deriveHelperIntent({ intent = '', targetFile = null } = {}) {
+  const normalizedIntent = String(intent || '').trim();
+  if (normalizedIntent) {
+    return normalizedIntent;
+  }
+
+  const normalizedTarget = String(targetFile || '').trim();
+  if (!normalizedTarget) {
+    return '';
+  }
+
+  if (/^docs\//i.test(normalizedTarget)) {
+    return `update docs for ${normalizedTarget}`;
+  }
+
+  return `work on ${normalizedTarget}`;
+}
+
+function expandHelperContext(contextResult) {
+  if (!contextResult) {
+    return contextResult;
+  }
+
+  const directTests = (contextResult.primaryTargets ?? []).filter(isTestLikeFile);
+  if (directTests.length === 0) {
+    return contextResult;
+  }
+
+  const relatedTests = unique([
+    ...(contextResult.relatedTests ?? []),
+    ...directTests,
+  ]);
+  const relatedTestExplanations = mergeRelatedTestExplanations(
+    contextResult.explanations?.relatedTests ?? [],
+    directTests,
+  );
+
+  return {
+    ...contextResult,
+    relatedTests,
+    explanations: {
+      ...(contextResult.explanations ?? {}),
+      relatedTests: relatedTestExplanations,
+    },
+  };
+}
+
+function mergeRelatedTestExplanations(existingExplanations = [], directTests = []) {
+  const next = [...existingExplanations];
+
+  for (const filePath of directTests) {
+    const existing = next.find((entry) => entry.filePath === filePath);
+    const reason = `direct test target ${filePath}`;
+    if (!existing) {
+      next.push({ filePath, reason });
+      continue;
+    }
+    if (!String(existing.reason || '').includes(reason)) {
+      existing.reason = existing.reason
+        ? `${existing.reason}; ${reason}`
+        : reason;
+    }
+  }
+
+  return next;
+}
+
+function isTestLikeFile(filePath) {
+  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
+    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
+}
+
+function unique(values = []) {
+  return [...new Set(values.filter(Boolean))];
+}
+
 function printVerificationPlan(plan) {
   console.log('[ukit:verify]');
   console.log(`taskType: ${plan.taskType}`);
@@ -420,10 +497,6 @@ function deriveExecutionPolicy({
       noRelatedTests ? 'noRelatedTests' : null,
     ]),
   };
-}
-
-function unique(values) {
-  return [...new Set(values.filter(Boolean))];
 }
 
 function getRootDir(argv) {

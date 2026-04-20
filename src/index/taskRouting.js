@@ -233,7 +233,28 @@ function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) 
     return true;
   }
 
+  if (isStandaloneNonIndexedTarget(primarySkill, targetFile)) {
+    return false;
+  }
+
+  if (activeSkills.some((skill) => skill?.contextMode !== 'standalone')) {
+    return true;
+  }
+
   return isCodeIndexedTarget(targetFile);
+}
+
+function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
+  if (typeof targetFile !== 'string' || !targetFile.trim()) {
+    return false;
+  }
+
+  const normalized = targetFile.replaceAll('\\', '/');
+  if (primarySkill?.id === 'docker-packaging') {
+    return /(?:^|\/)(?:Dockerfile|docker-compose(?:\.ya?ml)?|compose\.ya?ml|\.dockerignore)$/i.test(normalized);
+  }
+
+  return false;
 }
 
 function isCodeIndexedTarget(filePath) {
@@ -497,7 +518,7 @@ function buildHelperCommand({
 
 function isTestLikeFile(filePath) {
   return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
-    || /(^|\/)(tests?|specs?)\//i.test(filePath);
+    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
 }
 
 function summarizeCompactList(values, limit = 2) {

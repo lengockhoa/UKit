@@ -133,14 +133,12 @@ export function resolveImportSpecifier({
     }
   }
 
-  if (specifier.includes('/')) {
-    for (const baseUrlDir of aliasContext?.baseUrlDirs ?? []) {
-      const absoluteBase = path.resolve(baseUrlDir, specifier);
-      const relativeBase = normalizeRelative(rootDir, absoluteBase);
-      const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
-      if (resolved) {
-        return resolved;
-      }
+  for (const baseUrlDir of aliasContext?.baseUrlDirs ?? []) {
+    const absoluteBase = path.resolve(baseUrlDir, specifier);
+    const relativeBase = normalizeRelative(rootDir, absoluteBase);
+    const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
+    if (resolved) {
+      return resolved;
     }
   }
 

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const SOURCE_DIRS = ['src', 'tests', 'manifests'];
+const SOURCE_DIRS = ['src', 'tests', 'test', 'specs', 'spec', '__tests__', 'manifests'];
 const EXCLUDED_DIR_NAMES = new Set([
   'node_modules',
   '.git',
@@ -661,6 +661,7 @@ export async function resolveContext({
   }
 
   enforceContextBudget(result, budget.maxFiles);
+  includeDirectTestTargets(result);
 
   return result;
 }
@@ -780,6 +781,18 @@ function buildQueryReason(queryResult) {
   const reasons = queryResult.reasons ?? [];
   if (reasons.length === 0) return 'query match';
   return `query match: ${reasons.join(', ')}`;
+}
+
+function includeDirectTestTargets(result) {
+  for (const primaryTarget of result.primaryTargets ?? []) {
+    if (!isTestLikeFile(primaryTarget)) continue;
+    addExplainedFile(result, 'relatedTests', primaryTarget, `direct test target ${primaryTarget}`);
+  }
+}
+
+function isTestLikeFile(filePath) {
+  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
+    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
 }
 
 const RELATED_TEST_RELATION_TYPES = [
@@ -2099,9 +2112,15 @@ function buildResolvedImportGraphs(rootDir, imports, indexedFileSet, importAlias
 function isLikelyTestFilePath(filePath) {
   const lower = filePath.toLowerCase();
   return (
-    lower.startsWith('tests/')
+    lower.startsWith('__tests__/')
+    || lower.startsWith('test/')
+    || lower.startsWith('tests/')
+    || lower.startsWith('spec/')
+    || lower.startsWith('specs/')
     || lower.includes('/__tests__/')
     || lower.includes('/test/')
+    || lower.includes('/spec/')
+    || lower.includes('/specs/')
     || lower.endsWith('.test.js')
     || lower.endsWith('.test.ts')
     || lower.endsWith('.test.vue')
@@ -2215,13 +2234,11 @@ function resolveImportSpecifier({
     }
   }
 
-  if (specifier.includes('/')) {
-    for (const baseUrlDir of aliasContext?.baseUrlDirs ?? []) {
-      const absoluteBase = path.resolve(baseUrlDir, specifier);
-      const relativeBase = normalizeRelative(rootDir, absoluteBase);
-      const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
-      if (resolved) return resolved;
-    }
+  for (const baseUrlDir of aliasContext?.baseUrlDirs ?? []) {
+    const absoluteBase = path.resolve(baseUrlDir, specifier);
+    const relativeBase = normalizeRelative(rootDir, absoluteBase);
+    const resolved = resolveCandidateBase(relativeBase, indexedFileSet);
+    if (resolved) return resolved;
   }
 
   return null;
@@ -2480,9 +2497,15 @@ function shouldSkipDirectory(name) {
 function isLikelyTestFile(filePath) {
   const lower = filePath.toLowerCase();
   return (
-    lower.startsWith('tests/')
+    lower.startsWith('__tests__/')
+    || lower.startsWith('test/')
+    || lower.startsWith('tests/')
+    || lower.startsWith('spec/')
+    || lower.startsWith('specs/')
     || lower.includes('/__tests__/')
     || lower.includes('/test/')
+    || lower.includes('/spec/')
+    || lower.includes('/specs/')
     || lower.endsWith('.test.js')
     || lower.endsWith('.test.ts')
     || lower.endsWith('.test.vue')

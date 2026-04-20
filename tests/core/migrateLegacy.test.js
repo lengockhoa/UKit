@@ -119,6 +119,26 @@ describe('cleanupLegacyPaths', () => {
     expect(await exists('ukit/scripts/custom.sh')).toBe(true);
   });
 
+  it('P0: does not remove user files inside legacy ukit/.ukit/', async () => {
+    await createFile('ukit/.ukit/install.json'); // legacy UKit-owned
+    await createFile('ukit/.ukit/custom-state.json'); // user-owned, must survive
+
+    await cleanupLegacyPaths(tmpDir);
+
+    expect(await exists('ukit/.ukit/install.json')).toBe(false);
+    expect(await exists('ukit/.ukit/custom-state.json')).toBe(true);
+    expect(await exists('ukit/.ukit')).toBe(true);
+  });
+
+  it('P0: does not remove a real directory that happens to use a legacy flat-file skill path name', async () => {
+    await createFile('.claude/skills/delivery.md/custom-notes.txt');
+
+    await cleanupLegacyPaths(tmpDir);
+
+    expect(await exists('.claude/skills/delivery.md/custom-notes.txt')).toBe(true);
+    expect(await exists('.claude/skills/delivery.md')).toBe(true);
+  });
+
   it('returns cleaned count', async () => {
     await createFile('ukit/.env.example');
     await createFile('.claude/skills/delivery.md');

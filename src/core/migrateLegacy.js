@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { removeLinkOrDir } from './fileOps.js';
+import { removeFileOrLinkOnly } from './fileOps.js';
 
 /**
  * Remove old flat-file skill paths that were replaced by folder/SKILL.md format.
@@ -15,7 +15,7 @@ export async function cleanupLegacyPaths(projectRoot) {
     // whole directory would silently destroy their content (P0 data loss).
     path.join(projectRoot, 'ukit', 'scripts', 'setup-mcp.sh'),
     path.join(projectRoot, 'ukit', '.env.example'),
-    path.join(projectRoot, 'ukit', '.ukit'),
+    path.join(projectRoot, 'ukit', '.ukit', 'install.json'),
     path.join(projectRoot, '.claude', 'skills', 'delivery.md'),
     path.join(projectRoot, '.claude', 'skills', 'frontend.md'),
     path.join(projectRoot, '.claude', 'skills', 'backend-api.md'),
@@ -28,7 +28,7 @@ export async function cleanupLegacyPaths(projectRoot) {
 
   let cleaned = 0;
   for (const legacyPath of legacySkillFiles) {
-    if (await removeLinkOrDir(legacyPath)) {
+    if (await removeFileOrLinkOnly(legacyPath)) {
       cleaned += 1;
     }
   }

@@ -14,6 +14,14 @@ function normalizeTrackedRelativePath(relativePath) {
   return trimmed.replace(/\\/g, '/');
 }
 
+function isSameOrDescendantPath(candidatePath, parentPath) {
+  if (!candidatePath || !parentPath) {
+    return false;
+  }
+
+  return candidatePath === parentPath || candidatePath.startsWith(`${parentPath}/`);
+}
+
 export async function writeInstallMetadata({
   installMetaPath,
   packageVersion,
@@ -30,7 +38,9 @@ export async function writeInstallMetadata({
   // remain tracked (they are 'skip'/'unchanged' on re-install and don't appear in
   // the current writes, but we still need to remove them on uninstall).
   const previousData = await readJsonIfExists(installMetaPath);
-  const previousFiles = Array.isArray(previousData?.files) ? previousData.files : [];
+  const previousFiles = previousData?.tool === 'ukit' && Array.isArray(previousData?.files)
+    ? previousData.files
+    : [];
   const managedPathSet = Array.isArray(managedRelativePaths)
     ? new Set(managedRelativePaths.map((value) => normalizeTrackedRelativePath(value)).filter(Boolean))
     : null;
@@ -43,7 +53,15 @@ export async function writeInstallMetadata({
     ? writes.map((w) => ({
         p: normalizeTrackedRelativePath(path.relative(projectRoot, w.targetPath)),
         t: w.type, // 'link', 'command', 'agent', 'hook', 'config', 'skill', etc.
-      })).filter((entry) => entry.p)
+      })).filter((entry) => {
+        if (!entry.p) {
+          return false;
+        }
+        if (!managedPathSet) {
+          return true;
+        }
+        return managedPathSet.has(entry.p) || retainedManagedPathSet.has(entry.p);
+      })
     : [];
 
   // Merge: keep entries from previous runs for paths not re-written this run,
@@ -103,7 +121,7 @@ export async function removeTrackedPathsFromMetadata({
       return true;
     }
     const normalized = p.replace(/\\/g, '/');
-    return !normalizedTargets.has(normalized);
+    return ![...normalizedTargets].some((targetPath) => isSameOrDescendantPath(normalized, targetPath));
   });
 
   if (filteredFiles.length === metadata.files.length) {

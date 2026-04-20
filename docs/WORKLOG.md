@@ -11,6 +11,48 @@ For each significant action, append:
 
 ---
 
+## 2026-04-17 — Closed the last two production blockers before the 1.0.0 release candidate
+
+**Action**: Finished the final hardening pass that was still blocking a true production-ready 1.0.0 candidate.
+
+**Why this mattered**:
+- the team rule is still that everyone remembers only **`ukit install`**
+- the source-code index is still the main speed/quality advantage and must not disappear on real code prompts
+- first install must stay safe even if the repo already contains stray metadata from something else
+
+**Changes applied**:
+- restored index-first routing for prompt-only hybrid lanes:
+  - if a standalone specialist route (for example `docker-packaging`) is selected together with any indexed code skill (for example `frontend`), UKit now keeps indexed context enabled
+  - preserved the explicit no-index bypass for true standalone-only Docker config targets like `compose.yaml`, `Dockerfile`, and `.dockerignore`
+- hardened fresh-install ownership handling:
+  - obsolete managed-path pruning now ignores previous tracked files unless prior metadata proves `tool === 'ukit'`
+  - install metadata carry-forward now also ignores foreign/stale `install.json` files instead of inheriting bogus ownership
+
+**Files changed**:
+- routing/runtime:
+  - `src/index/taskRouting.js`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+- install ownership:
+  - `src/core/runInstallPipeline.js`
+  - `src/core/metadata.js`
+- regression coverage:
+  - `tests/index/taskRouting.test.js`
+  - `tests/hooks/skillRouterHook.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `CI=1 yarn vitest run tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js`
+- `CI=1 yarn release:verify`
+
+**Outcome**:
+- prompt-only Docker+code routes stay index-first instead of collapsing to `read-skill-instructions`
+- first `ukit install` no longer trusts foreign/stale ownership metadata
+- full release gate passed afterward:
+  - artifact smoke ✅
+  - core suite ✅ (**27 files / 473 tests**)
+  - `npm publish --dry-run` ✅
+
 ## 2026-04-16 — Removed one extra freshness reread from stale helper rebuilds
 
 **Action**: Optimized the stale helper path so installed index helpers do not build the index and then reread `generatedAt` from disk again just to get the new freshness timestamp.
@@ -5608,3 +5650,784 @@ The next big “waste but still fixable safely” target was the duplicated OOXM
 - unpacked size now: **4,443,697 bytes**
 - packed file count now: **309**
 - full release verify still passed end-to-end
+
+## 2026-04-17 — Uninstall safety hardening for shared OOXML symlink layout
+
+After the shared OOXML dedupe landed, there was one remaining production-safety edge:
+
+- install metadata from older/reinstalled workspaces could still contain stale tracked descendants under a now-managed link root
+- concrete example:
+  - tracked link root: `.claude/skills/pptx/ooxml`
+  - stale tracked descendant: `.claude/skills/pptx/ooxml/scripts/validate.py`
+- if uninstall treated that descendant like a normal file after removing the symlink root, it could follow the symlink into `.claude/skills/_shared/ooxml/...` and delete the real shared target
+
+That is a **P0 uninstall safety issue**, so it had to be closed before calling the release path production-ready.
+
+**Red test first**
+- added a regression in `tests/core/uninstall.test.js` proving:
+  - uninstall removes `.claude/skills/pptx/ooxml` when it is a tracked symlink
+  - uninstall does **not** delete `.claude/skills/_shared/ooxml/scripts/validate.py` even if stale metadata still mentions the descendant path
+- confirmed the new test failed before the fix
+
+**Action**
+- hardened `src/core/uninstall.js` to do a two-pass parse of tracked install metadata:
+  - first collect valid tracked entries
+  - derive tracked managed link roots
+  - skip any non-link tracked path that is the same as, or a descendant of, a tracked link root
+- kept the existing uninstall ownership guard intact:
+  - only UKit-authored metadata is honored
+  - only allowed managed prefixes can be deleted
+  - shared target files like `.claude/skills/_shared/ooxml/...` still remain removable when they are tracked directly, not via stale descendant-through-link metadata
+
+**Why this matters**
+- prevents uninstall from deleting the real shared OOXML bundle through a symlink-following path
+- protects the hidden PPTX/DOCX specialist lanes while preserving the same user contract:
+  - teammates still remember only **`ukit install`**
+  - source-code indexing remains first-class
+  - hidden skill lanes still auto-work without users learning extra commands
+
+**Verification**
+- `yarn vitest run tests/core/uninstall.test.js`
+- `yarn test:release-core`
+- `yarn release:verify`
+
+**Measured outcome**
+- targeted uninstall suite: **30/30** passing
+- release-core suite: **27 test files / 449 tests** passing
+- release verify: artifact smoke + core suite + `npm publish --dry-run` all passed
+- current packed artifact remains lean:
+  - package size: about **1.5 MB**
+  - unpacked size: about **4.4 MB**
+  - packed files: **309**
+
+## 2026-04-17 — Reinstall migration no longer deletes untracked empty subdirectories
+
+One more subtle production-safety edge showed up in the shared OOXML migration lane:
+
+- UKit can migrate an older real directory like `.claude/skills/pptx/ooxml` into the new shared symlink layout on reinstall
+- the previous safety check only looked at **file descendants**
+- that meant an untracked **empty subdirectory** inside the old real directory could be ignored accidentally
+- result: UKit could remove the whole directory tree and silently delete that user-created empty lane while converting to the symlink
+
+That breaks the product rule that `ukit install` must be safe even when teammates only remember one command and do not babysit migration details.
+
+**Red test first**
+- added a regression in `tests/integration/installPipeline.test.js` proving:
+  - old tracked `pptx/ooxml/scripts/validate.py` can exist
+  - a sibling untracked empty subdirectory like `pptx/ooxml/user-empty-lane/` must block auto-replacement
+  - reinstall should keep the real directory and warn instead of replacing it with a symlink
+- confirmed the new test failed before the fix
+
+**Action**
+- replaced the old “collect files only” migration check in `src/core/runInstallPipeline.js`
+- new logic recursively validates the real directory tree before auto-removal:
+  - every non-directory entry must be explicitly tracked in install metadata
+  - every subdirectory must lead to at least one tracked descendant
+  - any untracked empty subtree now blocks replacement
+- when replacement is blocked, the existing safe link-update behavior takes over:
+  - UKit keeps the real directory
+  - warns the maintainer
+  - still installs the shared OOXML bundle separately
+
+**Why this matters**
+- protects user-created empty lanes from silent deletion during reinstall
+- keeps the one-command UX safe:
+  - teammates still only remember **`ukit install`**
+  - the system still self-heals/migrates when safe
+  - but it refuses to bulldoze ambiguous local content
+- preserves the index-first / hidden-skill product story without adding any extra command burden to end users
+
+**Verification**
+- `yarn vitest run tests/integration/installPipeline.test.js -t "does not replace a previously managed pptx ooxml directory when it also contains an untracked empty subdirectory"`
+- `yarn vitest run tests/integration/installPipeline.test.js -t "migrates a previously managed pptx ooxml directory into the shared symlink on reinstall"`
+- `yarn vitest run tests/integration/installPipeline.test.js`
+- `yarn vitest run tests/core/uninstall.test.js`
+- `yarn test:release-core`
+
+**Measured outcome**
+- install pipeline integration: **84/84** passing
+- uninstall suite: **30/30** passing
+- release-core suite now: **27 test files / 450 tests** passing
+
+## 2026-04-17 — Empty real migration roots are now treated as ambiguous user content
+
+After the previous fix for untracked empty **subdirectories**, there was still one more variant of the same safety hole:
+
+- a reinstall target like `.claude/skills/pptx/ooxml` could exist as a **real directory**
+- if that directory was completely empty, the recursive safety check still treated it as safe to replace
+- that meant UKit could silently remove the empty real directory and replace it with the shared OOXML symlink during `ukit install`
+
+Even though the directory is empty, ownership is still ambiguous:
+
+- it might be a user-created placeholder
+- it might be a teammate’s manually staged lane
+- and the product rule is still that end users only remember **`ukit install`**, so migration must fail-safe, not “probably safe” safe
+
+**Red test first**
+- added a regression in `tests/integration/installPipeline.test.js` proving:
+  - an empty real `.claude/skills/pptx/ooxml/` directory must **not** be auto-replaced
+  - reinstall should keep the directory as-is
+  - UKit should still install the shared OOXML bundle separately and warn about the ambiguous real directory
+- confirmed the test failed before the fix
+
+**Action**
+- tightened `isTrackedManagedDirectoryTree(...)` in `src/core/runInstallPipeline.js`
+- directories with **zero entries** now return `false` immediately
+- combined with the previous recursive tracked-descendant check, auto-replacement now requires:
+  - at least one concrete tracked descendant in the tree
+  - no ambiguous empty directories
+  - no untracked files
+
+**Why this matters**
+- protects user-created placeholders from silent deletion
+- keeps the one-command workflow safe:
+  - teammates still only remember **`ukit install`**
+  - UKit still self-migrates when ownership is clearly safe
+  - but it refuses to bulldoze ambiguous real directories, even empty ones
+
+**Verification**
+- `yarn vitest run tests/integration/installPipeline.test.js -t "does not replace an empty real pptx ooxml directory on reinstall when ownership is ambiguous"`
+- `yarn vitest run tests/integration/installPipeline.test.js -t "migrates a previously managed pptx ooxml directory into the shared symlink on reinstall|does not replace a previously managed pptx ooxml directory when it also contains an untracked empty subdirectory"`
+- `yarn vitest run tests/integration/installPipeline.test.js`
+- `yarn vitest run tests/core/uninstall.test.js`
+- `yarn test:release-core`
+
+**Measured outcome**
+- install pipeline integration: **85/85** passing
+- uninstall suite: **30/30** passing
+- release-core suite now: **27 test files / 451 tests** passing
+
+## 2026-04-17 — Legacy `ukit/.ukit/` cleanup no longer deletes mixed user content
+
+Another production-safety edge showed up in the legacy migration lane:
+
+- `cleanupLegacyPaths()` is run on reinstall so older workspaces can move from legacy `ukit/` paths into the newer `.claude/ukit/` layout
+- the code comments already said:
+  - remove only known UKit-created paths
+  - do **not** recursively delete directories that may contain user content
+- but the implementation still listed `ukit/.ukit` itself in the recursive delete set
+- result: if a teammate had old legacy `ukit/.ukit/install.json` **plus** any custom file like `ukit/.ukit/custom-state.json`, rerunning **`ukit install`** would wipe the whole directory
+
+That is a real **P0 data-loss bug** in the exact workflow UKit is supposed to simplify.
+
+**Red test first**
+- added a regression in `tests/core/migrateLegacy.test.js` proving:
+  - `ukit/.ukit/install.json` may be removed as a known legacy UKit file
+  - `ukit/.ukit/custom-state.json` must survive
+  - `ukit/.ukit/` must remain when it still contains user content
+- confirmed the test failed before the fix
+
+**Root cause**
+- `src/core/migrateLegacy.js` was calling `removeLinkOrDir(...)` on:
+  - `ukit/.ukit`
+- that recursively deleted the entire directory tree, contradicting the safety comment right above it
+
+**Action**
+- changed legacy cleanup to remove only:
+  - `ukit/.ukit/install.json`
+- kept the existing “remove directory if empty” step afterward
+- net effect:
+  - purely legacy UKit state still gets cleaned up
+  - mixed-content directories are preserved
+  - user data is no longer collateral damage
+
+**Why this matters**
+- protects teammates who rerun **`ukit install`** on older workspaces without knowing legacy path details
+- stays true to the one-command product rule:
+  - users remember only **`ukit install`**
+  - the system handles migration automatically
+  - but only in a fail-safe way
+- keeps the “index source code first” workflow intact without making migration destructive
+
+**Verification**
+- `yarn vitest run tests/core/migrateLegacy.test.js -t "does not remove user files inside legacy ukit/.ukit/"`
+- `yarn vitest run tests/core/migrateLegacy.test.js`
+- `yarn vitest run tests/core/uninstall.test.js tests/integration/installPipeline.test.js`
+- `yarn test:release-core`
+
+**Measured outcome**
+- migrate legacy suite: **10/10** passing
+- targeted uninstall + install pipeline suites: **115/115** passing
+- release-core suite now: **27 test files / 452 tests** passing
+
+## 2026-04-17 — Legacy flat-file skill cleanup no longer deletes real directories
+
+One more legacy cleanup edge surfaced right after the `ukit/.ukit/` fix:
+
+- UKit still cleans up old flat-file skill paths such as:
+  - `.claude/skills/delivery.md`
+  - `.claude/skills/frontend.md`
+  - `.claude/skills/backend-api.md`
+  - `.claude/skills/postgres.md`
+- those names were originally meant to be **files**
+- but the cleanup implementation used `removeLinkOrDir(...)`
+- so if a user happened to have a **real directory** named `delivery.md/` with content inside, rerunning **`ukit install`** would recursively delete that whole directory tree
+
+That is another real **P0 data-loss bug** because end users are not expected to understand which legacy names are “reserved”; they just rerun **`ukit install`** and trust UKit not to destroy local content.
+
+**Red test first**
+- added a regression in `tests/core/migrateLegacy.test.js` proving:
+  - a real directory at `.claude/skills/delivery.md/` with `custom-notes.txt` inside must survive cleanup
+  - only actual legacy flat files should be removed
+- confirmed the test failed before the fix
+
+**Root cause**
+- `cleanupLegacyPaths()` was applying recursive deletion to paths that are semantically **legacy file names**, not legacy directories
+- using a directory-capable remover on file-only legacy names violated the intended safety model
+
+**Action**
+- switched legacy cleanup in `src/core/migrateLegacy.js` from:
+  - `removeLinkOrDir(...)`
+- to:
+  - `removeFileOrLinkOnly(...)`
+- result:
+  - real legacy files and symlinks still get cleaned up
+  - real directories with the same names are preserved
+  - reinstall remains safe for accidental/user-created path collisions
+
+**Why this matters**
+- protects user content even when it sits behind an unfortunate legacy name collision
+- reinforces the product contract:
+  - teammates remember only **`ukit install`**
+  - UKit migrates old layouts automatically
+  - but it does not recursively delete ambiguous local directories
+
+**Verification**
+- `yarn vitest run tests/core/migrateLegacy.test.js -t "does not remove a real directory that happens to use a legacy flat-file skill path name"`
+- `yarn vitest run tests/core/migrateLegacy.test.js`
+- `yarn vitest run tests/core/uninstall.test.js tests/integration/installPipeline.test.js tests/core/migrateLegacy.test.js`
+- `yarn test:release-core`
+
+**Measured outcome**
+- migrate legacy suite: **11/11** passing
+- targeted uninstall + install pipeline + migrate legacy suites: **126/126** passing
+- release-core suite now: **27 test files / 453 tests** passing
+
+## 2026-04-17 — Adapter deselection now prunes stale descendant metadata too
+
+After the legacy-cleanup hardening passes, another metadata safety edge showed up in the adapter deselection lane:
+
+- when a teammate changes adapter selection, UKit prunes deselected managed paths and updates install metadata
+- for link-style adapter roots such as:
+  - `.antigravity/skills`
+  - `.codex/skills`
+- the metadata helper previously removed only the **exact root path**
+- any stale descendant entries like `.antigravity/skills/custom/SKILL.md` could remain in `install.json`
+
+That stale metadata is dangerous because it can:
+
+- misrepresent ownership after an adapter is deselected
+- later confuse uninstall or future cleanup logic
+- leave the workspace looking internally inconsistent even though teammates only ran the intended one command flow
+
+**Red test first**
+- added a regression in `tests/cli/install-prune.test.js` proving:
+  - when a deselected adapter removes `.antigravity/skills`
+  - stale tracked descendants under that path must also disappear from install metadata
+- confirmed the new test failed before the fix
+
+**Root cause**
+- `removeTrackedPathsFromMetadata(...)` in `src/core/metadata.js` only removed exact path matches
+- it had no awareness that removing a managed root path should also remove stale descendants under that root
+
+**Action**
+- updated `removeTrackedPathsFromMetadata(...)` so each removed relative path now clears:
+  - the exact path
+  - any descendant path under that same root
+- this keeps metadata aligned with the real ownership model after adapter deselection
+
+**Why this matters**
+- prevents stale metadata drift after changing adapter selection
+- keeps uninstall/cleanup behavior aligned with reality
+- supports the core product promise:
+  - teammates still remember only **`ukit install`**
+  - the system handles hidden cleanup/orchestration itself
+  - metadata should not require manual repair
+
+**Verification**
+- `yarn vitest run tests/cli/install-prune.test.js -t "removes stale tracked descendants under a deselected adapter link path from metadata too"`
+- `yarn vitest run tests/cli/install-prune.test.js`
+- `yarn vitest run tests/cli/install-prune.test.js tests/core/uninstall.test.js tests/integration/installPipeline.test.js`
+- `yarn test:release-core`
+
+**Measured outcome**
+- install-prune suite: **5/5** passing
+- targeted prune + uninstall + install-pipeline suites: **120/120** passing
+- release-core suite now: **27 test files / 454 tests** passing
+
+## 2026-04-17 — Dry-run previews are now truly non-destructive
+
+Another production-safety edge surfaced in the reinstall migration lane:
+
+- UKit can safely replace some **previously managed real directories** with symlinks during a real reinstall
+- but that replacement helper was running **before** the `dryRun` branch check
+- result: maintainer preview flows like `ukit diff` could delete a managed real directory *during preview* and then stop before recreating anything
+
+That breaks the maintainer contract and, more importantly, violates the teammate trust model behind the one remembered command:
+
+- teammates should remember only **`ukit install`**
+- maintainers may use preview tools
+- preview must never mutate the workspace
+
+**Red test first**
+- added a regression in `tests/integration/installPipeline.test.js` proving:
+  - a previously managed real `pptx/ooxml` directory survives `dryRun: true`
+  - the preview still reports pending work
+  - the shared replacement target is not created during preview
+- confirmed the new test failed before the fix because the directory disappeared
+
+**Root cause**
+- `runInstallPipeline()` called `removeManagedDirectoriesForLinkTargets(...)` unconditionally
+- the helper ran before `diffInstallPlan(...)`
+- so the safe replacement mutation happened even when the caller only wanted a preview
+
+**Action**
+- gated managed-directory replacement behind `!dryRun`
+- real installs still keep the previous safe migration behavior
+- previews now stay read-only
+
+**Why this matters**
+- protects workspaces from destructive previews
+- keeps maintainer/debug commands aligned with the product promise
+- avoids surprising mutations while the team still only needs to remember **`ukit install`**
+
+**Verification**
+- `yarn vitest run tests/integration/installPipeline.test.js -t "does not delete a previously managed pptx ooxml directory during dry-run preview"`
+- `yarn vitest run tests/integration/installPipeline.test.js tests/cli/install-prune.test.js tests/core/migrateLegacy.test.js tests/core/uninstall.test.js`
+
+## 2026-04-17 — Index now resolves single-segment baseUrl imports
+
+While continuing the production audit on the index-first workflow, another real indexing gap showed up:
+
+- UKit already resolved relative imports and alias imports
+- and it resolved `baseUrl` imports when the specifier contained a slash, e.g. `services/userApi`
+- but it skipped **single-segment** `baseUrl` imports like:
+  - `import { loadUser } from 'userApi'`
+  - with `tsconfig.json` containing `baseUrl: "./src/services"`
+
+That is a real correctness issue because the source-code index is one of the top product priorities:
+
+- relations become incomplete
+- query ranking loses import-graph evidence
+- AI file lookup becomes slower / noisier exactly where UKit is supposed to help most
+
+**Red test first**
+- added a regression in `tests/index/indexing.test.js` proving:
+  - relations include `src/services/userApi.js`
+  - query ranking for `loadUser` also boosts the importing page
+- confirmed the test failed before the fix
+
+**Root cause**
+- `resolveImportSpecifier(...)` only tried `baseUrlDirs` when `specifier.includes('/')`
+- single-segment specifiers were skipped entirely
+
+**Action**
+- removed the slash-only guard in:
+  - `src/index/importResolution.js`
+  - `templates/.claude/ukit/index/lib/index-core.mjs`
+- source runtime and shipped installed mirror now share the same fix
+
+**Verification**
+- `yarn vitest run tests/index/indexing.test.js -t "resolves single-segment baseUrl imports for relations and query ranking"`
+- `yarn vitest run tests/index/indexing.test.js tests/integration/installPipeline.test.js tests/cli/install-prune.test.js tests/core/uninstall.test.js tests/core/migrateLegacy.test.js`
+
+## 2026-04-17 — Ownership hardening: deselected adapters and skip-owned files
+
+The next audit pass found two related ownership bugs that could delete user content later even though teammates were still following the intended one-command flow.
+
+### A) Deselected adapters could delete user-owned files on first install
+
+- `pruneDeselectedAdapters()` only checked whether adapter paths existed on disk
+- it did **not** verify UKit ownership from `install.json`
+- on a fresh project, a teammate with an existing `.codex/settings.json` could lose that file just by deselecting Codex and answering “yes” to cleanup
+
+### B) Skip-created docs/local settings stayed uninstall-owned forever
+
+- files created through `mergeStrategy: skip` are meant to become user-managed baselines:
+  - `docs/PROJECT.md`
+  - `docs/MEMORY.md`
+  - `docs/WORKLOG.md`
+  - `CLAUDE.md`
+  - `AGENTS.md`
+  - `.claude/settings.local.json`
+  - `.codex/settings.local.json`
+- UKit was still tracking them in `install.json`
+- later uninstall could remove those user-edited docs/settings
+
+### Red tests first
+
+- added/updated regressions proving:
+  - pre-existing adapter files are preserved when there is no valid UKit install metadata
+  - non-interactive/real-directory deselection drops stale ownership metadata instead of carrying it forward
+  - skip-strategy docs/local settings are no longer tracked as uninstall-owned files
+- confirmed those regressions failed before the fixes
+
+### Actions
+
+- in `src/cli/commands/install.js`:
+  - deselection pruning now runs only for paths proven by UKit install metadata
+  - non-interactive / declined / collision cleanup drops stale ownership metadata immediately instead of retaining it
+- in `src/core/runInstallPipeline.js` + `src/core/metadata.js`:
+  - metadata retention now uses a tracked-owned path set
+  - new writes are only persisted when the current plan still owns those paths
+  - skip-strategy bootstrap files are excluded from uninstall ownership
+
+### Why this matters
+
+- protects user-owned `.codex` / `.antigravity` files on first install
+- prevents stale deselected-adapter ownership from reaching uninstall
+- preserves team memory/worklog/local settings after bootstrap
+- keeps the UX aligned with the product rule:
+  - the team remembers only **`ukit install`**
+  - UKit handles hidden cleanup/orchestration
+  - but it must not surprise-delete human-authored workspace state
+
+### Verification
+
+- `yarn vitest run tests/cli/install-prune.test.js`
+- `yarn vitest run tests/integration/installPipeline.test.js -t "does not track skip-strategy docs and local settings as uninstall-owned files"`
+- `yarn vitest run tests/cli/installCommand.test.js`
+- `yarn vitest run tests/cli/install-prune.test.js tests/integration/installPipeline.test.js tests/index/indexing.test.js tests/core/uninstall.test.js tests/core/migrateLegacy.test.js`
+- `yarn release:verify`
+
+**Measured outcome**
+- targeted safety/index cluster: **193/193** passing
+- release verify: **27 test files / 458 tests** green + packed-artifact smoke green
+- current packed artifact snapshot: **1.5 MB** package, **4.5 MB** unpacked, **309** files
+
+## 2026-04-17 — Helper mirror drift: direct test targets + target-only cache alignment
+
+One more audit pass focused on the installed helper scripts themselves, not just the source runtime:
+
+- shipped `resolve-context.mjs` / `verify-context.mjs` could under-handle a direct target like:
+  - `tests/pages/LoginFlow.js`
+  - where the file lives under `tests/` but the name does **not** end with `.test.*` / `.spec.*`
+- source routing already had extra logic to keep those lanes targeted
+- but the direct installed helpers could still show:
+  - `relatedTests: none`
+  - `mode: minimal`
+  - no precise `yarn test tests/pages/LoginFlow.js` command
+
+That is a real production drift because the product promise is:
+
+- teammates remember only **`ukit install`**
+- the system stays smart about verification automatically
+- and the source-code index should keep file/test lookup fast and precise
+
+There was also a smaller but real cache-efficiency drift:
+
+- `route-task.mjs` seeds helper caches using a normalized context intent
+- direct helper calls with only `--target ...` were keying caches off an empty raw prompt
+- so route-task could seed a cache entry that direct helper invocations immediately missed and recomputed
+
+### Red tests first
+
+- added a source regression in `tests/index/verificationPlan.test.js` proving:
+  - a direct target `tests/pages/LoginFlow.js` should still produce `mode=targeted-tests-first`
+  - and the primary command should be `yarn test tests/pages/LoginFlow.js`
+- added installed-helper regressions in `tests/integration/installPipeline.test.js` proving:
+  - shipped `resolve-context.mjs` prints the test target under `relatedTests`
+  - shipped `verify-context.mjs` emits a targeted test command for the same target
+  - route-seeded helper caches are reused by later **target-only** helper invocations
+
+All of those regressions failed before the fix.
+
+### Actions
+
+- in `src/index/resolveContext.js` and shipped mirror `templates/.claude/ukit/index/lib/index-core.mjs`:
+  - after budget trimming, direct test-like primary targets are re-added into `relatedTests`
+  - this preserves the same file in both groups without breaking the unique-file budget
+- in shipped helper scripts:
+  - `templates/.claude/ukit/index/resolve-context.mjs`
+  - `templates/.claude/ukit/index/verify-context.mjs`
+  - added helper-side context expansion for direct test-like targets, so even cached older/raw context snapshots still become targeted at runtime
+  - canonicalized target-only helper intent to the same fallback form route-task uses (`work on <target>` / docs variant), so route-task cache seeding and direct helper reads align again
+
+### Why this matters
+
+- protects the **fastest** verification lane for real test files
+- keeps shipped helper behavior closer to routed behavior
+- reduces wasted recomputation in helper scripts
+- reinforces the core UKit contract:
+  - remember only **`ukit install`**
+  - index source code first
+  - helpers stay smart automatically
+
+### Verification
+
+- `yarn vitest run tests/index/verificationPlan.test.js -t "treats direct test-like targets as targeted verification even without .test/.spec suffix"`
+- `yarn vitest run tests/integration/installPipeline.test.js -t "treats direct test targets as related tests in shipped helpers even without .test/.spec suffix|reuses route-seeded helper caches for target-only helper invocations"`
+- `yarn vitest run tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js tests/integration/installPipeline.test.js`
+- `yarn release:verify`
+
+### Measured outcome
+
+- targeted index + helper route cluster: **170/170** passing
+- release verify: **27 test files / 461 tests** green
+- packed artifact still: **1.5 MB** package, **4.5 MB** unpacked, **309** files
+
+## 2026-04-17 — Source verification planner now normalizes raw/provided contextResult test targets
+
+One more source-side robustness gap remained after the helper-side direct-test fixes:
+
+- `deriveVerificationPlan(...)` behaved correctly when it resolved context itself
+- and the shipped helpers were already patched to expand direct `tests/` / `specs/` targets
+- but if a caller passed a raw/precomputed `contextResult` like:
+  - `primaryTargets: ['tests/pages/LoginFlow.js']`
+  - `relatedTests: []`
+- the planner still trusted that empty `relatedTests` blindly
+- result:
+  - `mode: minimal`
+  - no targeted `yarn test tests/pages/LoginFlow.js`
+
+That is still a real product bug because UKit’s verification planner is part of the “index source code first, then stay fast and precise” contract. A caller should not need to remember an internal pre-expansion rule just to keep a direct test target targeted.
+
+### Red test first
+
+Added a regression in `tests/index/verificationPlan.test.js`:
+
+- `expands direct test-like targets from a provided contextResult before planning verification`
+
+It failed first with:
+
+- expected `targeted-tests-first`
+- received `minimal`
+
+### Action
+
+In `src/index/verificationPlan.js`:
+
+- normalized summarized context through a direct-test-like expansion step
+- treated both suffix-based test files and path-based `tests/` / `specs/` targets as test-like
+- reused the same normalization when deciding whether a direct `targetFile` should be promoted into `relatedTests`
+
+So now:
+
+- source callers that pass their own `contextResult`
+- source callers that only pass `targetFile`
+- and helper/routed flows
+
+all converge on the same targeted verification behavior.
+
+### Why this matters
+
+- closes the last known planner drift between raw source API calls and shipped helper behavior
+- protects the fastest verification lane for direct test targets
+- avoids wasted fallback/broader verification when a precise test file is already known
+- keeps the UX aligned with the product rule:
+  - teammates still remember only **`ukit install`**
+  - the AI stays smart automatically
+  - source-code indexing remains the fast path
+
+### Verification
+
+- `yarn vitest run tests/index/verificationPlan.test.js`
+- `yarn vitest run tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js tests/integration/installPipeline.test.js tests/core/migrateLegacy.test.js tests/cli/install-prune.test.js`
+- `yarn release:verify`
+
+### Measured outcome
+
+- targeted regression cluster: **188/188** passing
+- release verify: **27 test files / 462 tests** green
+- packed artifact still: **1.5 MB** package, **4.5 MB** unpacked, **309** files
+
+## 2026-04-17 — Root specs/test lanes now participate in index-first test discovery
+
+One more indexing inconsistency showed up during the production audit:
+
+- some UKit lanes already treated `tests/` and `specs/` paths as direct test-like targets
+- but the actual index build/query heuristics were still inconsistent for **root-level** test directories
+- concrete failure case:
+  - `src/pages/LoginFlow.js`
+  - `specs/pages/LoginFlow.js`
+- before the fix:
+  - `build-index` did not even scan the `specs/` root when `src/` existed
+  - `tests-map` stayed empty for `src/pages/LoginFlow.js`
+  - relations lost the direct test link
+  - normal query ranking could surface `specs/pages/LoginFlow.js` like a regular source file because the likely-test filter also missed that root
+
+That breaks the product promise because **source-code indexing is supposed to be the fastest path to the right file/test**, and users still only remember **`ukit install`**.
+
+### Red tests first
+
+Added two regressions:
+
+- source runtime:
+  - `tests/index/indexing.test.js`
+  - `treats specs/ roots as likely tests for mapping, relations, and query ranking`
+- shipped installed mirror:
+  - `tests/integration/installPipeline.test.js`
+  - `ships specs-root test handling in the installed index mirror`
+
+The source regression failed first with an empty `tests-map` entry where `specs/pages/LoginFlow.js` should have been linked.
+
+### Root cause
+
+Two separate mismatches stacked together:
+
+1. `buildIndex` discovery roots only included:
+   - `src`
+   - `tests`
+   - `manifests`
+
+So a root-level `specs/` / `spec/` / `test/` / `__tests__/` directory was skipped entirely whenever `src/` existed.
+
+2. likely-test heuristics in source query/build code only recognized:
+   - `tests/`
+   - nested `/test/`
+   - suffix-based `.test.*` / `.spec.*`
+
+So a path like `specs/pages/LoginFlow.js` could still be treated like ordinary source.
+
+### Action
+
+In source + shipped mirror:
+
+- expanded scan roots to include:
+  - `test`
+  - `tests`
+  - `spec`
+  - `specs`
+  - `__tests__`
+- expanded likely-test path detection to include:
+  - root `specs/`
+  - nested `/spec/`
+  - nested `/specs/`
+
+Files changed:
+
+- `src/index/buildIndex.js`
+- `src/index/queryIndex.js`
+- `templates/.claude/ukit/index/lib/index-core.mjs`
+- regressions in:
+  - `tests/index/indexing.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+### Why this matters
+
+- spec-root tests now feed `tests-map` and relations correctly
+- query-index keeps hiding likely tests by default unless the prompt explicitly asks for tests/specs
+- the shipped installed mirror behaves the same as the source runtime
+- this reinforces the core UKit contract:
+  - teammates still remember only **`ukit install`**
+  - indexing stays first-class
+  - AI reaches the right file/test faster without wasting tokens on noisy repo search
+
+### Verification
+
+- `yarn vitest run tests/index/indexing.test.js -t "treats specs/ roots as likely tests for mapping, relations, and query ranking"`
+- `yarn vitest run tests/integration/installPipeline.test.js -t "ships specs-root test handling in the installed index mirror"`
+- `yarn vitest run tests/index/indexing.test.js tests/integration/installPipeline.test.js`
+- `yarn release:verify`
+
+### Measured outcome
+
+- targeted source + installed-mirror cluster: **150/150** passing
+- release verify: **27 test files / 464 tests** green
+- packed artifact still: **1.5 MB** package, **4.5 MB** unpacked, **309** files
+
+## 2026-04-17 — Root test/spec/__tests__ lanes now stay consistent across indexing and routing
+
+After the previous `specs/`-root hardening, one more family bug remained:
+
+- the index discovery roots had been broadened
+- but the **likely-test** heuristics were still incomplete for root-level:
+  - `test/`
+  - `spec/`
+  - `__tests__/`
+- so a file like:
+  - `test/pages/LoginFlow.js`
+could still be scanned but then treated inconsistently:
+  - omitted from `tests-map`
+  - omitted from source → test relations
+  - and not filtered out of normal query ranking unless the prompt explicitly asked for tests
+
+There was also a related routing/verification consistency gap:
+
+- direct-target test detection already understood `tests/` and `specs/`
+- but not `__tests__/`
+- so helper/routing layers could still drift from the indexing layer for that path family
+
+That still undermines the core UKit promise:
+
+- team remembers only **`ukit install`**
+- source-code indexing stays the fast path
+- direct test targeting should stay precise
+- and normal queries should not waste tokens on noisy likely-test files unless the user is actually asking for them
+
+### Red tests first
+
+Added/ran regressions for both source and shipped mirror:
+
+- source:
+  - `tests/index/indexing.test.js`
+  - `treats root test/ lanes as likely tests for mapping, relations, and query ranking`
+  - plus the earlier `specs/` root regression to keep the whole family guarded
+- installed mirror:
+  - `tests/integration/installPipeline.test.js`
+  - `ships root test-lane handling in the installed index mirror`
+  - plus the earlier `specs-root` regression
+
+The new root-`test/` regression failed first with an empty `tests-map` result where `test/pages/LoginFlow.js` should have been linked.
+
+### Root cause
+
+The earlier fix closed only part of the family:
+
+- `SOURCE_DIRS` had been broadened
+- `specs/` root handling was added
+- but matchers still missed:
+  - `startsWith('test/')`
+  - `startsWith('spec/')`
+  - `startsWith('__tests__/')`
+- and direct target regexes still omitted `__tests__`
+
+So UKit could discover some of those files but still reason about them inconsistently.
+
+### Action
+
+Updated source + shipped mirror in:
+
+- `src/index/buildIndex.js`
+- `src/index/queryIndex.js`
+- `src/index/resolveContext.js`
+- `src/index/verificationPlan.js`
+- `src/index/taskRouting.js`
+- `templates/.claude/ukit/index/lib/index-core.mjs`
+- `templates/.claude/ukit/index/resolve-context.mjs`
+- `templates/.claude/ukit/index/verify-context.mjs`
+- `templates/.claude/ukit/index/route-task.mjs`
+
+Changes:
+
+- likely-test matchers now recognize root:
+  - `test/`
+  - `tests/`
+  - `spec/`
+  - `specs/`
+  - `__tests__/`
+- direct-target test detection now also recognizes `__tests__/`
+
+### Why this matters
+
+- keeps `tests-map`, relations, query filtering, and direct verification aligned
+- avoids noisy “test files shown as source files” results in normal lookup
+- preserves fast direct verification when the target is clearly a test lane
+- keeps source runtime and installed mirror behavior matched
+- strengthens the UX contract:
+  - rerun **`ukit install`**
+  - AI stays smart automatically
+  - indexed code/test lookup remains fast and low-waste
+
+### Verification
+
+- `yarn vitest run tests/index/indexing.test.js -t "treats root test/ lanes as likely tests for mapping, relations, and query ranking|treats specs/ roots as likely tests for mapping, relations, and query ranking"`
+- `yarn vitest run tests/integration/installPipeline.test.js -t "ships root test-lane handling in the installed index mirror|ships specs-root test handling in the installed index mirror"`
+- `yarn vitest run tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js tests/integration/installPipeline.test.js`
+- `yarn release:verify`
+
+### Measured outcome
+
+- targeted index + route + installed-mirror cluster: **175/175** passing
+- release verify: **27 test files / 466 tests** green
+- packed artifact still: **1.5 MB** package, **4.5 MB** unpacked, **309** files
