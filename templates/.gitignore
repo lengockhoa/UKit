@@ -50,6 +50,7 @@ Thumbs.db
 .antigravity/
 .claude/
 .codex/
+opencode.json
 AGENTS.md
 CLAUDE.md
 .codex/settings.local.json
