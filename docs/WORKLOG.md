@@ -11,6 +11,28 @@ For each significant action, append:
 
 ---
 
+## 2026-04-21 — Patch release bump to 1.0.1 for OpenCode support
+
+**Action**: Promoted the OpenCode adapter work from a code change into the next ship target by bumping UKit from `1.0.0` to `1.0.1`.
+
+**Why this mattered**:
+- OpenCode is a real user-facing capability addition, even though the teammate workflow still stays `ukit install`
+- the release artifact and publish metadata should reflect that new adapter surface explicitly
+- patch releases should keep the existing production contract while making the added capability discoverable and traceable
+
+**Changes applied**:
+- bumped `package.json` from `1.0.0` → `1.0.1`
+- added a top-level `CHANGELOG.md` entry for `1.0.1`
+- recorded the release decision in `docs/MEMORY.md`
+
+**Verification run**:
+- `yarn release:verify`
+
+**Outcome**:
+- release artifact smoke passed
+- core suite passed
+- `npm publish --dry-run` passed for `@ukit/cli@1.0.1`
+
 ## 2026-04-17 — Closed the last two production blockers before the 1.0.0 release candidate
 
 **Action**: Finished the final hardening pass that was still blocking a true production-ready 1.0.0 candidate.
@@ -6431,3 +6453,13 @@ Changes:
 - targeted index + route + installed-mirror cluster: **175/175** passing
 - release verify: **27 test files / 466 tests** green
 - packed artifact still: **1.5 MB** package, **4.5 MB** unpacked, **309** files
+
+## 2026-04-21 — Add OpenCode adapter
+
+- added first-class optional `opencode` adapter selection to the CLI while keeping the human workflow unchanged: teammates still only remember `ukit install`
+- chose a single managed `opencode.json` project config instead of mirroring `.claude/skills` into `.opencode/skills`, because OpenCode already supports `AGENTS.md` and Claude-compatible skills natively
+- tuned the generated OpenCode config for production: `default_agent=build`, sharing disabled, compaction enabled, noisy watcher paths ignored, safe bash auto-allow for index/test flows, destructive git/rm paths blocked or prompted
+- updated gitignore/uninstall/install integration so the new adapter behaves like the existing optional adapters without changing UKit's routing/index logic
+- refreshed repo docs/package metadata to advertise OpenCode support
+
+Verification pending in this entry is captured by the fresh targeted test run recorded in the paired MEMORY milestone.

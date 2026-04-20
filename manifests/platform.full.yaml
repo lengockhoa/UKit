@@ -1084,3 +1084,18 @@ items:
     enabledByDefault: true
     packs:
       - core
+
+  # --- OpenCode ---
+
+  - id: multi-opencode-config
+    type: config
+    sourceTemplate: adapter-presets/opencode/opencode.json
+    targetPath: opencode.json
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - project.name
+      - runtime.packageManager
+    enabledByDefault: true
+    packs:
+      - core

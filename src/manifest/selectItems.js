@@ -8,6 +8,7 @@ export const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
   'multi-codex-readme',
   'multi-codex-settings-json',
   'multi-codex-settings-local',
+  'multi-opencode-config',
 ]);
 
 function resolveItemOrder(items) {

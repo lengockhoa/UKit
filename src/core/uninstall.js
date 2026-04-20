@@ -60,6 +60,7 @@ const ALLOWED_UNINSTALL_PREFIXES = [
   '.claude/',
   '.antigravity/',
   '.codex/',
+  'opencode.json',
 ];
 
 function normalizeToProjectRelative(projectRoot, absolutePath) {
@@ -112,6 +113,7 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
       path.join(projectRoot, '.antigravity', 'README.md'),
       path.join(projectRoot, '.codex', 'README.md'),
+      path.join(projectRoot, 'opencode.json'),
       stateDir,
     ],
     linkPaths: [

@@ -108,6 +108,7 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
     const codexSettingsLocalExists = await fileExists(
       path.join(tmpDir, '.codex', 'settings.local.json'),
     );
+    const opencodeConfigExists = await fileExists(path.join(tmpDir, 'opencode.json'));
 
     expect(ukitCommandExists).toBe(false);
     expect(deliveryExists).toBe(true);
@@ -125,6 +126,7 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
     expect(codexReadmeExists).toBe(true);
     expect(codexSettingsExists).toBe(true);
     expect(codexSettingsLocalExists).toBe(true);
+    expect(opencodeConfigExists).toBe(true);
   });
 
   it('writes install metadata', async () => {
@@ -4764,6 +4766,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, 'opencode.json'))).toBe(false);
   });
 
   it('creates AGENTS.md for Antigravity', async () => {
@@ -4779,7 +4782,8 @@ export async function getIndexArtifactGeneratedAt() {
     const content = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('.antigravity/skills/');
-    expect(content).not.toContain('Codex');
+    expect(content).toContain('Claude/Codex/OpenCode');
+    expect(content).toContain('OpenCode');
     expect(content).not.toContain('Kilo Code');
   });
 
@@ -4831,6 +4835,25 @@ export async function getIndexArtifactGeneratedAt() {
     const skillSymlinkContent = await fs.readFile(viaSkillSymlink, 'utf8');
     expect(skillSymlinkContent).toBe(canonicalSkillContent);
 
+  });
+
+  it('installs production OpenCode project config without duplicating Claude-compatible skill trees', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const opencodeConfigPath = path.join(tmpDir, 'opencode.json');
+    expect(await fileExists(opencodeConfigPath)).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.opencode', 'skills'))).toBe(false);
+
+    const config = JSON.parse(await fs.readFile(opencodeConfigPath, 'utf8'));
+    expect(config.default_agent).toBe('build');
+    expect(config.share).toBe('disabled');
+    expect(config.compaction).toEqual({ auto: true, prune: true, reserved: 10000 });
+    expect(config.agent.build.permission.bash['node .claude/ukit/index/*']).toBe('allow');
+    expect(config.agent.build.permission.bash['rm *']).toBe('deny');
   });
 
   it('multi-tool adapters are idempotent on second run', async () => {

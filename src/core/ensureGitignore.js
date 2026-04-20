@@ -7,6 +7,7 @@ const UKIT_ENTRIES = [
   '.antigravity/',
   '.claude/',
   '.codex/',
+  'opencode.json',
   'AGENTS.md',
   'CLAUDE.md',
   '.claude/ukit/.ukit/',
@@ -54,7 +55,8 @@ export async function ensureGitignore(projectRoot) {
   const activeLines = content
     .split('\n')
     .map((l) => l.trim())
-    .filter((trimmed) => trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('!'));  const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l.includes(e)));
+    .filter((trimmed) => trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('!'));
+  const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l.includes(e)));
   if (missing.length === 0) {
     return false;
   }

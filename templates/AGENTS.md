@@ -62,7 +62,7 @@ Do not require `/ukit` or any slash command.
 - Human-facing UKit guidance should optimize for one remembered command: `ukit install`.
 - Do not teach normal contributors `ukit doctor`, `ukit diff`, `ukit uninstall`, or `ukit index ...` unless the task is explicitly maintainer/debugging UKit itself.
 - If the workspace needs a refresh, prefer telling them to rerun `ukit install`.
-- After install, assume the normal path is natural-language work in the AI tool.
+- After install, assume the normal path is natural-language work in Claude/Codex/OpenCode.
 
 ## Upstream Skill / Agent Sourcing Policy (maintainer-only)
 
@@ -195,6 +195,7 @@ Không under-verify. Chỉ bỏ verification dư thừa.
 ## Skills
 
 Skills are available in `.claude/skills/` (canonical). Adapter paths (for example `.antigravity/skills/`) may also be created depending on selected install tools.
+OpenCode reads `AGENTS.md` plus the canonical `.claude/skills/` tree natively, so UKit keeps the OpenCode adapter lean and avoids creating a duplicate `.opencode/skills/` mirror.
 
 ### DuraOne Skill — Conditional Activation
 

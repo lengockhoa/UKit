@@ -13,7 +13,7 @@ That is the highest-priority workflow. After install, people should open their A
 Make sure you have:
 - Node.js 20+
 - Git
-- a supported AI tool (Claude Code, Antigravity, or Codex)
+- a supported AI tool (Claude Code, Antigravity, Codex, or OpenCode)
 
 Quick checks:
 
@@ -90,7 +90,7 @@ After `ukit install`, open your AI tool and use plain requests like:
 - “follow the existing pattern in this repo”
 
 No slash command is required.
-You also do **not** need to name skills manually — Claude Code and Codex should infer and use the right project-local skill from your prompt and the files/tools involved.
+You also do **not** need to name skills manually — Claude Code, Codex, and OpenCode should infer and use the right project-local skill from your prompt and the files/tools involved.
 
 ---
 

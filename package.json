@@ -1,7 +1,7 @@
 {
   "name": "@ukit/cli",
-  "version": "1.0.0",
-  "description": "Install/update an index-first AI workspace for Claude Code, Antigravity, and OpenAI Codex.",
+  "version": "1.0.1",
+  "description": "Install/update an index-first AI workspace for Claude Code, Antigravity, OpenAI Codex, and OpenCode.",
   "license": "MIT",
   "type": "module",
   "keywords": [
@@ -10,6 +10,7 @@
     "codex",
     "antigravity",
     "claude-code",
+    "opencode",
     "skills",
     "agents",
     "ai",

@@ -26,7 +26,7 @@ import { runDoctor } from '../../src/cli/commands/doctor.js';
 import { runUninstall } from '../../src/cli/commands/uninstall.js';
 import { runIndexTools } from '../../src/cli/commands/indexTools.js';
 
-const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.0.0' };
+const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.0.1' };
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -132,6 +132,7 @@ describe('runCli — command routing', () => {
 
     const combined = output.join('\n');
     expect(combined).toContain('remember only `ukit install`');
+    expect(combined).toContain('Values: claude, antigravity, codex, opencode');
     expect(combined).toContain('Advanced / maintainer commands:');
   });
 });

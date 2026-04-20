@@ -1,6 +1,6 @@
 # UKit
 
-UKit installs a project-local AI workspace (`.claude/`, adapters, docs, and index helpers) so your team can work with Claude Code, Antigravity, and OpenAI Codex from the same repo setup.
+UKit installs a project-local AI workspace (`.claude/`, adapters, docs, and index helpers) so your team can work with Claude Code, Antigravity, OpenAI Codex, and OpenCode from the same repo setup.
 
 ## Highest-Priority Team Rule
 
@@ -56,6 +56,7 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `.antigravity/skills/` → symlink to `.claude/skills/`
 - `.antigravity/rules/` — Antigravity rules
 - `.codex/settings.json` + `.codex/settings.local.json` — Codex config
+- `opencode.json` — OpenCode project config with UKit-safe guardrails
 
 **Project support files**
 - `.claude/ukit/.ukit/` — manifests, metadata, backups
@@ -78,7 +79,7 @@ UKit is built so the team can stop memorizing UKit subcommands and focus on prod
 - ask for fixes, reviews, implementations, tests, or docs in natural language
 - let the installed instructions choose the right workflow
 - let the AI use the indexed source code first so it can find the right files/tests fast
-- let Claude Code / Codex auto-detect and use the right project-local skill from the prompt and the files/tools involved
+- let Claude Code / Codex / OpenCode auto-detect and use the right project-local skill from the prompt and the files/tools involved
 - let the AI prefer targeted verification first, then widen only when shared/risky scope justifies it
 - let the AI selectively auto-delegate internal subagents only when that actually reduces context/noise or unlocks parallel progress; small localized work should stay direct
 - rerun `ukit install` when you need to refresh the workspace
@@ -134,5 +135,6 @@ For deeper index development, repo-level scripts are available:
 | Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
 | Antigravity | `AGENTS.md` | `.antigravity/skills/` (symlink) | `.antigravity/rules/`, `.antigravity/README.md` |
 | OpenAI Codex | `AGENTS.md` | `.claude/skills/` (referenced) | `.codex/settings.json`, `.codex/settings.local.json`, `.codex/README.md` |
+| OpenCode | `AGENTS.md` | `.claude/skills/` (native Claude-compatible support) | `opencode.json` |
 
 All supported tools share the same SKILL.md ecosystem so the workspace is authored once and reused everywhere.

@@ -33,6 +33,16 @@ export const OPTIONAL_ADAPTERS = [
       '.codex/settings.local.json',
     ],
   },
+  {
+    key: 'opencode',
+    label: 'OpenCode',
+    itemIds: [
+      'multi-opencode-config',
+    ],
+    managedPaths: [
+      'opencode.json',
+    ],
+  },
 ];
 
 export const ADAPTER_BY_KEY = new Map(OPTIONAL_ADAPTERS.map((adapter) => [adapter.key, adapter]));
@@ -44,9 +54,11 @@ export const TOOL_ALIASES = new Map([
   ['antigravity', 'antigravity'],
   ['codex', 'codex'],
   ['openai-codex', 'codex'],
+  ['opencode', 'opencode'],
+  ['open-code', 'opencode'],
 ]);
 
-export const TOOLS_FLAG_HELP = 'all|none|claude,antigravity,codex';
+export const TOOLS_FLAG_HELP = 'all|none|claude,antigravity,codex,opencode';
 
 export function parseToolsArg(argv = []) {
   let toolsArg = null;

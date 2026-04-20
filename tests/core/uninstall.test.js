@@ -133,6 +133,15 @@ describe('uninstallUkit — install guard', () => {
     expect(result.wasInstalled).toBe(true);
     expect(await exists('CLAUDE.md')).toBe(false);
   });
+
+  it('removes tracked opencode project config', async () => {
+    await markAsInstalled([{ p: 'opencode.json', t: 'config' }]);
+    await createFile('opencode.json');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('opencode.json')).toBe(false);
+  });
 });
 
 describe('uninstallUkit — ownership tracking (files list)', () => {

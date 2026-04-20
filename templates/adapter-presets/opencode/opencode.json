@@ -1,0 +1,88 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "build",
+  "share": "disabled",
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 10000
+  },
+  "watcher": {
+    "ignore": [
+      ".git/**",
+      "node_modules/**",
+      ".cache/**",
+      ".claude/ukit/.ukit/**",
+      ".claude/ukit/permission-usage.json",
+      ".claude/ukit/permission-audit.log"
+    ]
+  },
+  "permission": {
+    "doom_loop": "deny"
+  },
+  "agent": {
+    "build": {
+      "description": "UKit-tuned coding agent with safe auto-allow for index-first repo work.",
+      "permission": {
+        "edit": "allow",
+        "task": "allow",
+        "skill": "allow",
+        "bash": {
+          "*": "ask",
+          "pwd": "allow",
+          "ls": "allow",
+          "ls *": "allow",
+          "find *": "allow",
+          "rg *": "allow",
+          "grep *": "allow",
+          "cat *": "allow",
+          "sed *": "allow",
+          "head *": "allow",
+          "tail *": "allow",
+          "wc *": "allow",
+          "git status": "allow",
+          "git status *": "allow",
+          "git diff": "allow",
+          "git diff *": "allow",
+          "git log": "allow",
+          "git log *": "allow",
+          "git show *": "allow",
+          "git grep *": "allow",
+          "git rev-parse *": "allow",
+          "node .claude/ukit/index/*": "allow",
+          "{{runtime.packageManager}} test": "allow",
+          "{{runtime.packageManager}} test *": "allow",
+          "{{runtime.packageManager}} lint": "allow",
+          "{{runtime.packageManager}} lint *": "allow",
+          "{{runtime.packageManager}} typecheck": "allow",
+          "{{runtime.packageManager}} typecheck *": "allow",
+          "{{runtime.packageManager}} build": "allow",
+          "{{runtime.packageManager}} build *": "allow",
+          "npm run test": "allow",
+          "npm run test *": "allow",
+          "npm run lint": "allow",
+          "npm run lint *": "allow",
+          "npm run typecheck": "allow",
+          "npm run typecheck *": "allow",
+          "npm run build": "allow",
+          "npm run build *": "allow",
+          "git commit": "ask",
+          "git commit *": "ask",
+          "git push": "ask",
+          "git push *": "ask",
+          "git clean": "deny",
+          "git clean *": "deny",
+          "git reset": "deny",
+          "git reset *": "deny",
+          "rm *": "deny"
+        }
+      }
+    },
+    "plan": {
+      "permission": {
+        "edit": "ask",
+        "bash": "ask"
+      }
+    }
+  }
+}

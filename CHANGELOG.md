@@ -2,6 +2,22 @@
 
 All notable changes to UKit are documented here.
 
+## 1.0.1 - 2026-04-21
+
+### Patch release
+
+- Added **OpenCode** as a first-class optional coding adapter in the default `ukit install` surface.
+- Kept the human workflow unchanged: teammates still only need to remember **`ukit install`**.
+- Reused the canonical `AGENTS.md` + `.claude/skills/` workspace shape for OpenCode instead of generating a duplicate mirror tree, keeping the adapter leaner for production.
+- Added a production-tuned managed `opencode.json` with:
+  - safe default build agent behavior
+  - compaction enabled
+  - noisy watcher paths ignored
+  - index/test/lint/build commands auto-allowed where safe
+  - destructive git/rm flows denied or forced through confirmation
+- Extended adapter selection, gitignore management, uninstall ownership handling, docs, and integration coverage for the new OpenCode adapter.
+- Re-verified the release lane after the patch with artifact smoke, full core suite, and `npm publish --dry-run`.
+
 ## 1.0.0 - 2026-04-16
 
 ### Product promise
