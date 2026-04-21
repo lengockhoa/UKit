@@ -6629,3 +6629,18 @@ This gives the release a clean maintainer-facing stop point before git/publish:
   - artifact smoke: pass
   - core suite: 34/34 test files, 508/508 tests pass
   - `npm publish --dry-run`: pass
+
+## 2026-04-21 — Added public release notes for UKit 1.1.0
+
+- added `docs/RELEASE_1_1_0.md` as the public-facing release note for UKit `1.1.0`
+- kept the messaging safe for public use: stronger production/runtime foundations, better cross-session continuity, and lower repeated context overhead without overclaiming full optimization rollout
+- separated the public release note from the maintainer-facing sign-off document
+
+### Why this matters
+
+This gives the repo a versioned release note that can be linked from GitHub or shared directly without exposing maintainer-only framing.
+
+### Verification
+
+- reviewed final release note content in `docs/RELEASE_1_1_0.md`
+- confirmed repo status contains only the expected docs changes before git step
