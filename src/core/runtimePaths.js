@@ -14,6 +14,7 @@ export function buildRuntimePaths(projectRoot) {
     configPath: path.join(storageRoot, 'config.json'),
     promptCachePath: path.join(cacheRoot, 'prompt-cache.json'),
     compactHistoryPath: path.join(cacheRoot, 'compact-history.json'),
+    outputHistoryPath: path.join(cacheRoot, 'output-history.json'),
     userMemoryPath: path.join(memoryRoot, 'user.json'),
     projectsDir: path.join(memoryRoot, 'projects'),
     sessionsDir: path.join(memoryRoot, 'sessions'),

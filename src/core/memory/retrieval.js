@@ -1,3 +1,9 @@
+import { compactContextBlock, recordCompaction } from '../compact/index.js';
+import {
+  buildCompactMachineKey,
+  readPromptCacheEntry,
+  writePromptCacheEntry,
+} from '../token/index.js';
 import { listMemoryItems } from './store.js';
 
 const STOPWORDS = new Set([
@@ -18,6 +24,24 @@ function tokenize(text) {
   return normalize(text)
     .split(/\s+/)
     .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
+}
+
+function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
+  const normalized = [...new Set(
+    (values ?? [])
+      .map((value) => String(value ?? '').trim())
+      .filter(Boolean),
+  )];
+
+  if (normalized.length === 0) {
+    return fallback;
+  }
+
+  const shown = normalized.slice(0, limit);
+  const remaining = normalized.length - shown.length;
+  return remaining > 0
+    ? `${shown.join('; ')} (+${remaining} more)`
+    : shown.join('; ');
 }
 
 function buildSegments(item) {
@@ -195,40 +219,77 @@ export async function expand(id, { projectRoot } = {}) {
   };
 }
 
-function buildInjectionSnippet(item) {
+function buildDetailedInjectionSnippet(item) {
   const content = item.content ?? {};
   if (item.type === 'project') {
-    const decisions = (content.decisions ?? []).map((decision) => decision.what).slice(0, 3).join('; ');
-    const rules = (content.activeRules ?? []).slice(0, 2).join('; ');
-    return `${content.name ?? content.id ?? 'Project'} — decisions: ${decisions || 'n/a'}${rules ? ` — rules: ${rules}` : ''}`;
+    const decisions = compactPhraseList(
+      (content.decisions ?? []).map((decision) => `${decision.what} (${decision.why ?? 'no reason'})`),
+      { limit: 2 },
+    );
+    const rules = compactPhraseList(content.activeRules ?? [], { limit: 2 });
+    const stack = (content.techStack ?? []).slice(0, 3).join(', ');
+    return `${content.name ?? content.id ?? 'Project'} — architecture: ${content.architecture ?? 'n/a'} — stack: ${stack || 'n/a'} — decisions: ${decisions || 'n/a'}${rules ? ` — rules: ${rules}` : ''}`;
   }
 
   if (item.type === 'session') {
-    const actions = (content.keyActions ?? []).slice(0, 2).join('; ');
-    const nextSteps = (content.nextSteps ?? []).slice(0, 2).join('; ');
-    return `${content.taskDescription ?? item.id} — outcome: ${content.outcome ?? 'unknown'}${actions ? ` — actions: ${actions}` : ''}${nextSteps ? ` — next: ${nextSteps}` : ''}`;
+    const actions = compactPhraseList(content.keyActions ?? [], { limit: 2 });
+    const nextSteps = compactPhraseList(content.nextSteps ?? [], { limit: 1 });
+    const files = (content.filesChanged ?? []).slice(0, 3).join(', ');
+    return `${content.taskDescription ?? item.id} — outcome: ${content.outcome ?? 'unknown'}${actions ? ` — actions: ${actions}` : ''}${files ? ` — files: ${files}` : ''}${nextSteps ? ` — next: ${nextSteps}` : ''}`;
   }
 
-  return `User memory — rules: ${(content.rules ?? []).slice(0, 3).join('; ') || 'n/a'}`;
+  return `User memory — rules: ${(content.rules ?? []).slice(0, 3).join('; ') || 'n/a'} — preferences: ${JSON.stringify(content.preferences ?? {})}`;
 }
 
-function trimToTokenBudget(lines, maxTokens) {
-  const selected = [];
-  let used = 0;
-
-  for (const line of lines) {
-    const estimated = Math.max(1, Math.ceil(line.length / 4));
-    if (selected.length > 0 && used + estimated > maxTokens) {
-      break;
-    }
-    selected.push(line);
-    used += estimated;
+function buildInjectionSnippet(item) {
+  const content = item.content ?? {};
+  if (item.type === 'project') {
+    const decisions = compactPhraseList((content.decisions ?? []).map((decision) => decision.what), { limit: 1 });
+    const rules = compactPhraseList(content.activeRules ?? [], { limit: 1 });
+    return `project=${content.name ?? content.id ?? 'Project'}: decisions=${decisions || 'n/a'}${rules ? `: rules=${rules}` : ''}`;
   }
 
-  return selected;
+  if (item.type === 'session') {
+    const actions = compactPhraseList(content.keyActions ?? [], { limit: 1 });
+    const nextSteps = compactPhraseList(content.nextSteps ?? [], { limit: 1 });
+    return `session=${content.taskDescription ?? item.id}: outcome=${content.outcome ?? 'unknown'}${actions ? `: actions=${actions}` : ''}${nextSteps ? `: next=${nextSteps}` : ''}`;
+  }
+
+  return `user-rules=${(content.rules ?? []).slice(0, 3).join('; ') || 'n/a'}`;
 }
 
-export async function getContextInjection(currentTask, projectId, { projectRoot, maxTokens = 1000, limit = 5 } = {}) {
+function buildContextRequestKey({
+  currentTask,
+  projectId,
+  maxTokens,
+  limit,
+  inputCompression,
+  selectedItems,
+}) {
+  return buildCompactMachineKey('memory-recall-v1', {
+    currentTask: normalize(currentTask),
+    projectId: projectId ?? null,
+    maxTokens,
+    limit,
+    inputCompression,
+    items: selectedItems.map((item) => ({
+      id: item.id,
+      timestamp: getTimestamp(item),
+    })),
+  });
+}
+
+export async function getContextInjection(
+  currentTask,
+  projectId,
+  {
+    projectRoot,
+    maxTokens = 1000,
+    limit = 5,
+    promptCache = false,
+    inputCompression = true,
+  } = {},
+) {
   const items = await listMemoryItems(projectRoot);
   const rankedItems = await search(currentTask, 'all', limit * 2, { projectRoot, projectId });
   const chosenIds = rankedItems.map((item) => item.id);
@@ -240,10 +301,73 @@ export async function getContextInjection(currentTask, projectId, { projectRoot,
     return '';
   }
 
-  const lines = [
-    '## Previous Context',
-    ...selectedItems.map((item) => `- [${item.type}] ${buildInjectionSnippet(item)}`),
-  ];
+  const requestKey = buildContextRequestKey({
+    currentTask,
+    projectId,
+    maxTokens,
+    limit,
+    inputCompression,
+    selectedItems,
+  });
 
-  return trimToTokenBudget(lines, maxTokens).join('\n');
+  if (promptCache) {
+    const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
+    if (cached?.content) {
+      return cached.content;
+    }
+  }
+
+  const rawBodyLines = selectedItems.map((item) => `- [${item.type}] ${buildDetailedInjectionSnippet(item)}`);
+  const bodyLines = selectedItems.map((item) => `- ${buildInjectionSnippet(item)}`);
+  const rawLines = ['## Previous Context', ...rawBodyLines];
+  const rawText = rawLines.join('\n');
+  const conciseText = ['## Previous Context', ...bodyLines].join('\n');
+  const compacted = inputCompression
+    ? compactContextBlock(bodyLines, {
+        header: '## Previous Context',
+        maxTokens,
+        maxLines: Math.max(4, limit + 2),
+        anchorLines: bodyLines.slice(0, 2),
+        maxAnchors: 2,
+      })
+    : {
+        text: conciseText,
+        tokensBefore: 0,
+        tokensAfter: 0,
+        savedTokens: 0,
+      };
+
+  const output = compacted.text || conciseText;
+
+  if (promptCache) {
+    await writePromptCacheEntry(projectRoot, {
+      requestKey,
+      kind: 'memory-recall',
+      updatedAt: Date.now(),
+      tokensBefore: compacted.tokensBefore,
+      tokensAfter: compacted.tokensAfter,
+      savedTokens: compacted.savedTokens,
+      content: output,
+      metadata: {
+        projectId,
+        limit,
+        selectedIds: selectedItems.map((item) => item.id),
+      },
+    });
+  }
+
+  if (inputCompression) {
+    await recordCompaction(projectRoot, {
+      source: 'memory-recall',
+      beforeText: rawText,
+      afterText: output,
+      metadata: {
+        projectId,
+        limit,
+        selectedIds: selectedItems.map((item) => item.id),
+      },
+    });
+  }
+
+  return output;
 }

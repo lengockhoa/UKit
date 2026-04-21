@@ -1,0 +1,328 @@
+import crypto from 'node:crypto';
+import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { buildRuntimePaths } from '../runtimePaths.js';
+
+export const DEFAULT_PROMPT_CACHE_MAX_ENTRIES = 20;
+
+const HEADER_RE = /^\s*(?:#{1,6}\s|={3,}|-{3,})/;
+const CODE_FENCE_RE = /^\s*```/;
+const BULLET_RE = /^(\s*[-*]\s+)(.*)$/;
+const COMMAND_RE = /^\s*(?:[$>#]\s*)?(?:node|npm|pnpm|yarn|bun|python(?:3)?|pip|git|docker|kubectl|make|cargo|go|java|pytest|vitest|npx)\b/i;
+const STRUCTURED_LINE_RE = /https?:\/\/|(?:^|[\s(])(?:src|tests?|docs|ukit|\.claude|\.codex|app|lib|packages|scripts)\//i;
+const VERBOSE_REPLACEMENTS = [
+  [/\bplease\b/gi, ''],
+  [/\bremember to\b/gi, ''],
+  [/\bmake sure to\b/gi, 'ensure '],
+  [/\bin order to\b/gi, 'to'],
+  [/\bfor the current task\b/gi, 'for this task'],
+  [/\bcurrent task\b/gi, 'task'],
+  [/\bprevious context block\b/gi, 'context block'],
+  [/\bshould still\b/gi, 'still'],
+  [/\bdo not wait for the user to\b/gi, "don't wait for the user to"],
+];
+
+export function estimateTokenCount(value) {
+  const text = String(value ?? '').trim();
+  if (!text) {
+    return 0;
+  }
+
+  return Math.max(1, Math.ceil(text.length / 4));
+}
+
+export function buildCompactMachineKey(prefix, payload = {}) {
+  return `${prefix}:${crypto.createHash('sha256').update(JSON.stringify(payload)).digest('base64url')}`;
+}
+
+function isStructuredLine(line) {
+  return (
+    CODE_FENCE_RE.test(line)
+    || HEADER_RE.test(line)
+    || COMMAND_RE.test(line)
+    || STRUCTURED_LINE_RE.test(line)
+    || line.includes('`')
+  );
+}
+
+function normalizeWhitespace(value) {
+  return value
+    .replace(/\s+\|\s+/g, ' | ')
+    .replace(/\s*[:;]\s*/g, ': ')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function compressLine(line) {
+  const raw = String(line ?? '');
+  if (!raw.trim()) {
+    return '';
+  }
+
+  const trimmed = raw.trim();
+  if (isStructuredLine(trimmed)) {
+    return trimmed;
+  }
+
+  const bulletMatch = raw.match(BULLET_RE);
+  const prefix = bulletMatch ? '- ' : '';
+  let next = bulletMatch ? bulletMatch[2].trim() : trimmed;
+
+  for (const [pattern, replacement] of VERBOSE_REPLACEMENTS) {
+    next = next.replace(pattern, replacement);
+  }
+
+  next = normalizeWhitespace(next);
+  return prefix ? `${prefix}${next}` : next;
+}
+
+export function compressMarkdownLines(
+  lines,
+  {
+    maxTokens = 300,
+    maxLines = 12,
+    preserveFirstLine = true,
+  } = {},
+) {
+  const sourceLines = Array.isArray(lines) ? lines : [];
+  const selected = [];
+  const seen = new Set();
+  let usedTokens = 0;
+  let nonEmptyCount = 0;
+  let pendingBlankLine = false;
+
+  for (const [index, line] of sourceLines.entries()) {
+    const compressed = compressLine(line);
+    if (!compressed) {
+      pendingBlankLine = selected.length > 0 && selected[selected.length - 1] !== '';
+      continue;
+    }
+
+    const dedupeKey = compressed.toLowerCase();
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
+
+    const tokens = estimateTokenCount(compressed);
+    const wouldOverflow = selected.length > 0 && (usedTokens + tokens) > maxTokens;
+    const wouldExceedLines = index > 0 && nonEmptyCount >= maxLines;
+
+    if (wouldOverflow || wouldExceedLines) {
+      break;
+    }
+
+    if (pendingBlankLine && selected.length > 0) {
+      selected.push('');
+      pendingBlankLine = false;
+    }
+
+    selected.push(compressed);
+    seen.add(dedupeKey);
+    usedTokens += tokens;
+    nonEmptyCount += 1;
+  }
+
+  if (preserveFirstLine && selected.length === 0 && sourceLines.length > 0) {
+    const fallback = compressLine(sourceLines[0]);
+    if (fallback) {
+      return [fallback];
+    }
+  }
+
+  return selected;
+}
+
+export function compressPromptBlock(text, options = {}) {
+  const rawText = String(text ?? '');
+  const rawLines = rawText.split(/\r?\n/);
+  const compactedLines = compressMarkdownLines(rawLines, options);
+  const compactedText = compactedLines.join('\n').trim();
+  const tokensBefore = estimateTokenCount(rawText);
+  const tokensAfter = estimateTokenCount(compactedText);
+
+  return {
+    text: compactedText,
+    tokensBefore,
+    tokensAfter,
+    savedTokens: Math.max(0, tokensBefore - tokensAfter),
+  };
+}
+
+function normalizePromptCacheEntry(entry) {
+  if (!entry || typeof entry !== 'object') {
+    return null;
+  }
+
+  const requestKey = typeof entry.requestKey === 'string' ? entry.requestKey.trim() : '';
+  if (!requestKey) {
+    return null;
+  }
+
+  const updatedAt = Number(entry.updatedAt);
+  const hitCount = Number(entry.hitCount);
+  const lastHitAt = Number(entry.lastHitAt);
+  const normalizedEntry = {
+    ...entry,
+    requestKey,
+    updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
+    hitCount: Number.isFinite(hitCount) && hitCount >= 0 ? hitCount : 0,
+    lastHitAt: Number.isFinite(lastHitAt) ? lastHitAt : null,
+  };
+  delete normalizedEntry.entries;
+  return normalizedEntry;
+}
+
+function normalizePromptCacheDocument(raw, { maxEntries = DEFAULT_PROMPT_CACHE_MAX_ENTRIES } = {}) {
+  const candidates = [];
+
+  if (Array.isArray(raw?.entries)) {
+    candidates.push(...raw.entries);
+  }
+
+  if (
+    !Array.isArray(raw?.entries)
+    && raw
+    && typeof raw === 'object'
+    && typeof raw.requestKey === 'string'
+    && raw.requestKey.trim()
+  ) {
+    candidates.push(raw);
+  }
+
+  const entries = candidates
+    .map((entry) => normalizePromptCacheEntry(entry))
+    .filter(Boolean)
+    .sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0))
+    .filter((entry, index, list) => list.findIndex((candidate) => candidate.requestKey === entry.requestKey) === index)
+    .slice(0, maxEntries);
+
+  return {
+    entries,
+  };
+}
+
+async function readPromptCacheDocument(projectRoot, options = {}) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const raw = await readJsonIfExists(runtimePaths.promptCachePath);
+  return normalizePromptCacheDocument(raw, options);
+}
+
+async function writePromptCacheDocument(projectRoot, document) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  await writeJson(runtimePaths.promptCachePath, document);
+}
+
+export async function readPromptCache(projectRoot, options = {}) {
+  return readPromptCacheDocument(projectRoot, options);
+}
+
+export async function readPromptCacheEntry(
+  projectRoot,
+  requestKey,
+  {
+    maxEntries = DEFAULT_PROMPT_CACHE_MAX_ENTRIES,
+    touch = false,
+  } = {},
+) {
+  if (typeof requestKey !== 'string' || !requestKey.trim()) {
+    return null;
+  }
+
+  const cache = await readPromptCacheDocument(projectRoot, { maxEntries });
+  const entryIndex = cache.entries.findIndex((entry) => entry.requestKey === requestKey);
+  if (entryIndex < 0) {
+    return null;
+  }
+
+  const entry = cache.entries[entryIndex];
+  if (!touch) {
+    return entry;
+  }
+
+  const touchedEntry = {
+    ...entry,
+    updatedAt: Date.now(),
+    lastHitAt: Date.now(),
+    hitCount: (entry.hitCount ?? 0) + 1,
+  };
+  const entries = [
+    touchedEntry,
+    ...cache.entries.slice(0, entryIndex),
+    ...cache.entries.slice(entryIndex + 1),
+  ].slice(0, maxEntries);
+  const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
+  await writePromptCacheDocument(projectRoot, nextDocument);
+  return nextDocument.entries[0] ?? touchedEntry;
+}
+
+export async function writePromptCacheEntry(
+  projectRoot,
+  entry,
+  {
+    maxEntries = DEFAULT_PROMPT_CACHE_MAX_ENTRIES,
+  } = {},
+) {
+  const normalizedEntry = normalizePromptCacheEntry(entry);
+  if (!normalizedEntry) {
+    return readPromptCacheDocument(projectRoot, { maxEntries });
+  }
+
+  const cache = await readPromptCacheDocument(projectRoot, { maxEntries });
+  const entries = [
+    normalizedEntry,
+    ...cache.entries.filter((existingEntry) => existingEntry.requestKey !== normalizedEntry.requestKey),
+  ].slice(0, maxEntries);
+  const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
+  await writePromptCacheDocument(projectRoot, nextDocument);
+  return nextDocument;
+}
+
+export function buildPromptCacheStats(rawCache) {
+  const cache = normalizePromptCacheDocument(rawCache);
+  const totalEntries = cache.entries.length;
+  const totalHits = cache.entries.reduce((sum, entry) => sum + (entry.hitCount ?? 0), 0);
+  const totalBefore = cache.entries.reduce((sum, entry) => sum + (entry.tokensBefore ?? 0), 0);
+  const totalSaved = cache.entries.reduce((sum, entry) => sum + (entry.savedTokens ?? 0), 0);
+  const savingsPercent = totalBefore > 0 ? Math.trunc((totalSaved / totalBefore) * 100) : 0;
+  const byKindMap = new Map();
+
+  for (const entry of cache.entries) {
+    const kind = typeof entry.kind === 'string' && entry.kind.trim()
+      ? entry.kind.trim()
+      : 'unknown';
+    const bucket = byKindMap.get(kind) ?? {
+      kind,
+      entryCount: 0,
+      totalHits: 0,
+      totalBefore: 0,
+      totalSaved: 0,
+    };
+    bucket.entryCount += 1;
+    bucket.totalHits += Number(entry.hitCount ?? 0);
+    bucket.totalBefore += Number(entry.tokensBefore ?? 0);
+    bucket.totalSaved += Number(entry.savedTokens ?? 0);
+    byKindMap.set(kind, bucket);
+  }
+
+  const byKind = [...byKindMap.values()]
+    .map((bucket) => ({
+      ...bucket,
+      savingsLabel: bucket.entryCount > 0 && bucket.totalBefore > 0
+        ? `${Math.trunc((bucket.totalSaved / bucket.totalBefore) * 100)}% avg`
+        : 'n/a',
+    }))
+    .sort((left, right) => (
+      right.totalHits - left.totalHits
+      || right.totalSaved - left.totalSaved
+      || left.kind.localeCompare(right.kind)
+    ));
+
+  return {
+    entryCount: totalEntries,
+    totalHits,
+    totalBefore,
+    totalSaved,
+    savingsLabel: totalEntries > 0 && totalBefore > 0 ? `${savingsPercent}% avg` : 'n/a',
+    byKind,
+  };
+}

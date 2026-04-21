@@ -1,0 +1,294 @@
+import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { buildRuntimePaths } from '../runtimePaths.js';
+import { compressLine, compressMarkdownLines, estimateTokenCount } from '../token/index.js';
+
+export const DEFAULT_COMPACT_HISTORY_MAX_ENTRIES = 50;
+const DEFAULT_MAX_COMPACT_ANCHORS = 3;
+
+function normalizeCompactHistoryEntry(entry) {
+  if (!entry || typeof entry !== 'object') {
+    return null;
+  }
+
+  const timestamp = Number(entry.timestamp);
+  const tokensBefore = Number(entry.tokensBefore);
+  const tokensAfter = Number(entry.tokensAfter);
+  const savedTokens = Number(entry.savedTokens);
+
+  return {
+    ...entry,
+    timestamp: Number.isFinite(timestamp) ? timestamp : Date.now(),
+    tokensBefore: Number.isFinite(tokensBefore) ? tokensBefore : 0,
+    tokensAfter: Number.isFinite(tokensAfter) ? tokensAfter : 0,
+    savedTokens: Number.isFinite(savedTokens) ? savedTokens : 0,
+  };
+}
+
+function normalizeCompactHistoryDocument(raw, { maxEntries = DEFAULT_COMPACT_HISTORY_MAX_ENTRIES } = {}) {
+  const candidates = Array.isArray(raw?.entries)
+    ? raw.entries
+    : Array.isArray(raw)
+      ? raw
+      : [];
+
+  return {
+    entries: candidates
+      .map((entry) => normalizeCompactHistoryEntry(entry))
+      .filter(Boolean)
+      .sort((left, right) => (right.timestamp ?? 0) - (left.timestamp ?? 0))
+      .slice(0, maxEntries),
+  };
+}
+
+export function compactContextBlock(
+  lines,
+  {
+    header = null,
+    maxTokens = 300,
+    maxLines = 10,
+    anchorLines = [],
+    anchorPatterns = [],
+    maxAnchors = DEFAULT_MAX_COMPACT_ANCHORS,
+  } = {},
+) {
+  const contentLines = Array.isArray(lines)
+    ? lines.filter((line) => typeof line === 'string')
+    : [];
+  const rawLines = header ? [header, ...contentLines] : [...contentLines];
+  const rawText = rawLines.join('\n');
+  const normalizedMaxLines = header ? maxLines + 1 : maxLines;
+  const normalizedAnchorLines = resolveAnchorLines(rawLines, {
+    header,
+    anchorLines,
+    anchorPatterns,
+    maxAnchors,
+  });
+  const compactedLines = buildCompactedContextLines(rawLines, {
+    maxTokens,
+    maxLines: normalizedMaxLines,
+    preserveFirstLine: Boolean(header),
+    forceFirstCount: header ? 1 : 0,
+  });
+  let text = compactedLines.join('\n').trim();
+  let validationMode = 'default';
+
+  if (normalizedAnchorLines.length > 0 && findMissingAnchors(text, normalizedAnchorLines).length > 0) {
+    const anchorFirstLines = buildCompactedContextLines(
+      header
+        ? [header, ...normalizedAnchorLines, ...contentLines]
+        : [...normalizedAnchorLines, ...contentLines],
+      {
+        maxTokens,
+        maxLines: normalizedMaxLines,
+        preserveFirstLine: Boolean(header),
+        forceFirstCount: (header ? 1 : 0) + normalizedAnchorLines.length,
+      },
+    );
+    const anchorFirstText = anchorFirstLines.join('\n').trim();
+
+    if (findMissingAnchors(anchorFirstText, normalizedAnchorLines).length === 0) {
+      text = anchorFirstText;
+      validationMode = 'anchor-first';
+    } else {
+      text = buildCompactedContextLines(
+        header
+          ? [header, ...normalizedAnchorLines]
+          : [...normalizedAnchorLines],
+        {
+          maxTokens,
+          maxLines: normalizedMaxLines,
+          preserveFirstLine: Boolean(header),
+          forceFirstCount: (header ? 1 : 0) + normalizedAnchorLines.length,
+        },
+      ).join('\n').trim();
+      validationMode = 'forced-anchors';
+    }
+  }
+
+  const tokensBefore = estimateTokenCount(rawText);
+  const tokensAfter = estimateTokenCount(text);
+
+  return {
+    text,
+    tokensBefore,
+    tokensAfter,
+    savedTokens: Math.max(0, tokensBefore - tokensAfter),
+    validationMode,
+    anchorCount: normalizedAnchorLines.length,
+  };
+}
+
+function normalizeAnchorPattern(pattern) {
+  if (pattern instanceof RegExp) {
+    return (line) => pattern.test(line);
+  }
+  if (typeof pattern === 'string' && pattern.trim()) {
+    const prefix = pattern.trim();
+    return (line) => line.startsWith(prefix);
+  }
+  if (typeof pattern === 'function') {
+    return pattern;
+  }
+  return null;
+}
+
+function normalizeLineForDedupe(line) {
+  return String(line ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function uniqueLines(lines) {
+  const seen = new Set();
+  const unique = [];
+
+  for (const line of lines) {
+    const trimmed = String(line ?? '').trim();
+    const normalized = normalizeLineForDedupe(trimmed);
+    if (!normalized || seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    unique.push(trimmed);
+  }
+
+  return unique;
+}
+
+function resolveAnchorLines(rawLines, { header = null, anchorLines = [], anchorPatterns = [], maxAnchors = DEFAULT_MAX_COMPACT_ANCHORS } = {}) {
+  const predicates = anchorPatterns
+    .map((pattern) => normalizeAnchorPattern(pattern))
+    .filter(Boolean);
+  const explicitAnchorLines = Array.isArray(anchorLines) ? anchorLines : [];
+  const matchedPatternLines = predicates.length > 0
+    ? rawLines.filter((line) => {
+        const trimmed = String(line ?? '').trim();
+        return trimmed && predicates.some((predicate) => predicate(trimmed));
+      })
+    : [];
+
+  return uniqueLines([
+    ...explicitAnchorLines,
+    ...matchedPatternLines,
+  ])
+    .filter((line) => !header || normalizeLineForDedupe(line) !== normalizeLineForDedupe(header))
+    .slice(0, Math.max(0, maxAnchors));
+}
+
+function buildCompactedContextLines(
+  lines,
+  {
+    maxTokens = 300,
+    maxLines = 10,
+    preserveFirstLine = true,
+    forceFirstCount = 0,
+  } = {},
+) {
+  const sourceLines = Array.isArray(lines) ? lines : [];
+  const selected = [];
+  const seen = new Set();
+  let usedTokens = 0;
+  let nonEmptyCount = 0;
+
+  for (const line of sourceLines) {
+    const compressed = compressLine(line);
+    if (!compressed) {
+      continue;
+    }
+
+    const dedupeKey = compressed.toLowerCase();
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
+
+    const tokens = estimateTokenCount(compressed);
+    const forceLine = nonEmptyCount < forceFirstCount;
+    const wouldOverflow = selected.length > 0 && (usedTokens + tokens) > maxTokens;
+    const wouldExceedLines = nonEmptyCount >= maxLines;
+
+    if (!forceLine && (wouldOverflow || wouldExceedLines)) {
+      break;
+    }
+    if (forceLine && wouldExceedLines) {
+      break;
+    }
+
+    selected.push(compressed);
+    seen.add(dedupeKey);
+    usedTokens += tokens;
+    nonEmptyCount += 1;
+  }
+
+  if (selected.length === 0) {
+    return compressMarkdownLines(sourceLines, {
+      maxTokens,
+      maxLines,
+      preserveFirstLine,
+    });
+  }
+
+  return selected;
+}
+
+function findMissingAnchors(text, anchorLines) {
+  const normalizedText = String(text ?? '').toLowerCase();
+  return anchorLines.filter((line) => {
+    const compressed = compressLine(line).toLowerCase();
+    return compressed && !normalizedText.includes(compressed);
+  });
+}
+
+export async function readCompactHistory(projectRoot, options = {}) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const raw = await readJsonIfExists(runtimePaths.compactHistoryPath);
+  return normalizeCompactHistoryDocument(raw, options);
+}
+
+export async function appendCompactHistory(
+  projectRoot,
+  entry,
+  {
+    maxEntries = DEFAULT_COMPACT_HISTORY_MAX_ENTRIES,
+  } = {},
+) {
+  const normalizedEntry = normalizeCompactHistoryEntry(entry);
+  if (!normalizedEntry) {
+    return readCompactHistory(projectRoot, { maxEntries });
+  }
+
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const history = await readCompactHistory(projectRoot, { maxEntries });
+  const nextDocument = normalizeCompactHistoryDocument({
+    entries: [normalizedEntry, ...history.entries],
+  }, { maxEntries });
+  await writeJson(runtimePaths.compactHistoryPath, nextDocument);
+  return nextDocument;
+}
+
+export async function recordCompaction(
+  projectRoot,
+  {
+    source = 'unknown',
+    beforeText = '',
+    afterText = '',
+    timestamp = Date.now(),
+    metadata = null,
+  } = {},
+) {
+  const tokensBefore = estimateTokenCount(beforeText);
+  const tokensAfter = estimateTokenCount(afterText);
+  const savedTokens = Math.max(0, tokensBefore - tokensAfter);
+
+  if (savedTokens <= 0) {
+    return null;
+  }
+
+  const entry = {
+    timestamp,
+    source,
+    tokensBefore,
+    tokensAfter,
+    savedTokens,
+    metadata,
+  };
+  await appendCompactHistory(projectRoot, entry);
+  return entry;
+}

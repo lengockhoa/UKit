@@ -14,6 +14,8 @@ const {
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } = indexCore;
+const CONTEXT_DISPLAY_LIMIT = 2;
+const CONTEXT_REASON_LIMIT = 2;
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
@@ -227,8 +229,51 @@ function printContextResult(result) {
 }
 
 function printContextGroup(label, filePaths = [], explanations = []) {
-  console.log(`${label}: ${filePaths.join(', ') || 'none'}`);
-  for (const item of explanations ?? []) {
+  console.log(`${label}: ${formatCompactDisplayList(filePaths)}`);
+
+  const normalizedExplanations = uniqueContextExplanations(explanations);
+  for (const item of normalizedExplanations.slice(0, CONTEXT_REASON_LIMIT)) {
     console.log(`  - ${item.filePath}: ${item.reason}`);
   }
+
+  const remainingReasonCount = normalizedExplanations.length - Math.min(normalizedExplanations.length, CONTEXT_REASON_LIMIT);
+  if (remainingReasonCount > 0) {
+    console.log(`  - +${remainingReasonCount} more reasons`);
+  }
+}
+
+function formatCompactDisplayList(values = [], limit = CONTEXT_DISPLAY_LIMIT) {
+  const normalized = [...new Set((values ?? []).filter(Boolean))];
+  if (normalized.length === 0) {
+    return 'none';
+  }
+
+  const shown = normalized.slice(0, limit);
+  const remaining = normalized.length - shown.length;
+  return remaining > 0
+    ? `${shown.join(', ')}, +${remaining} more`
+    : shown.join(', ');
+}
+
+function uniqueContextExplanations(explanations = []) {
+  const seen = new Set();
+  const unique = [];
+
+  for (const item of explanations ?? []) {
+    const filePath = String(item?.filePath ?? '').trim();
+    const reason = String(item?.reason ?? '').trim();
+    if (!filePath && !reason) {
+      continue;
+    }
+
+    const key = `${filePath}::${reason}`;
+    if (seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    unique.push({ filePath, reason });
+  }
+
+  return unique;
 }

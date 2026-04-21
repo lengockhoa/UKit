@@ -16,7 +16,7 @@ beforeEach(async () => {
   await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
-    version: '1.1.0',
+    version: '1.1.2',
     agent: 'claude-code',
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -135,9 +135,64 @@ describe('runMemory', () => {
     expect(combined).toContain('Implement status command');
   });
 
+  it('compacts long memory recall snippets while preserving anchor decisions and actions', async () => {
+    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+      id: 'demo-project',
+      name: 'demo-project',
+      decisions: [
+        { id: 'd1', what: 'Use PostgreSQL', why: 'ACID', when: 1713650000000 },
+        { id: 'd2', what: 'Use Prisma', why: 'schema sync', when: 1713651000000 },
+        { id: 'd3', what: 'Partition auth tables', why: 'growth', when: 1713652000000 },
+      ],
+      conventions: ['small diffs'],
+      architecture: 'Installer + adapters',
+      techStack: ['node'],
+      activeRules: ['quality first', 'avoid token waste', 'keep diffs small'],
+      sessions: [],
+      updatedAt: 1713652000000,
+    }, null, 2));
+    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
+      id: 's1',
+      projectId: 'demo-project',
+      startedAt: 1713650000000,
+      endedAt: 1713653600000,
+      taskDescription: 'Implement status command',
+      outcome: 'done',
+      keyActions: ['added status', 'added prompt cache stats', 'added output compression stats'],
+      decisionsMade: [],
+      filesChanged: ['src/cli/commands/status.js'],
+      nextSteps: ['build memory cli', 'add route-state metrics'],
+      tokenCount: 1234,
+    }, null, 2));
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('project=demo-project: decisions=Use PostgreSQL (+2 more): rules=quality first (+2 more)');
+    expect(combined).toContain('session=Implement status command: outcome=done: actions=added status (+2 more): next=build memory cli (+1 more)');
+    expect(combined).toContain('Use PostgreSQL');
+    expect(combined).toContain('+2 more');
+    expect(combined).toContain('quality first');
+    expect(combined).toContain('added status');
+    expect(combined).toContain('build memory cli');
+    expect(combined).not.toContain('demo-project — decisions: Use PostgreSQL');
+    expect(combined).not.toContain('Implement status command — outcome: done');
+    expect(combined).not.toContain('Partition auth tables');
+    expect(combined).not.toContain('added output compression stats');
+  });
+
   it('fails recall when progressive retrieval is disabled in runtime config', async () => {
     await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
-      version: '1.1.0',
+      version: '1.1.2',
       agent: 'claude-code',
       compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
       tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },

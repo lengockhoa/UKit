@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { compactContextBlock, readCompactHistory, recordCompaction } from '../../src/core/compact/index.js';
+import {
+  buildPromptCacheStats,
+  compressPromptBlock,
+  readPromptCacheEntry,
+  writePromptCacheEntry,
+} from '../../src/core/token/index.js';
+
+let tmpDir;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-token-pipeline-'));
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('token pipeline', () => {
+  it('compresses prompt blocks while preserving structured commands and paths', () => {
+    const raw = [
+      '## Previous Context',
+      '- Please remember to read docs/MEMORY.md for the current task.',
+      '- Please remember to read docs/MEMORY.md for the current task.',
+      '- node .claude/ukit/index/resolve-context.mjs "Fix auth bug" --target src/auth/login.js --type non-trivial',
+      '- Recent routed lane: task=non-trivial | targets=src/auth/login.js | next=yarn test tests/auth/login.test.js',
+    ].join('\n');
+
+    const compacted = compressPromptBlock(raw, { maxTokens: 120, maxLines: 5 });
+
+    expect(compacted.savedTokens).toBeGreaterThan(0);
+    expect(compacted.text).toContain('docs/MEMORY.md');
+    expect(compacted.text).toContain('src/auth/login.js');
+    expect(compacted.text).toContain('yarn test tests/auth/login.test.js');
+  });
+
+  it('stores prompt-cache entries and tracks hits', async () => {
+    await writePromptCacheEntry(tmpDir, {
+      requestKey: 'memory-recall:test',
+      updatedAt: Date.now(),
+      tokensBefore: 120,
+      tokensAfter: 60,
+      savedTokens: 60,
+      content: '## Previous Context\n- cached',
+    });
+
+    const cached = await readPromptCacheEntry(tmpDir, 'memory-recall:test', { touch: true });
+    expect(cached?.content).toContain('cached');
+    expect(cached?.hitCount).toBe(1);
+
+    const cacheDoc = JSON.parse(await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'));
+    const stats = buildPromptCacheStats(cacheDoc);
+    expect(stats.entryCount).toBe(1);
+    expect(stats.totalHits).toBe(1);
+    expect(stats.savingsLabel).toBe('50% avg');
+  });
+});
+
+describe('compact runtime history', () => {
+  it('builds compact blocks and records compaction savings', async () => {
+    const compacted = compactContextBlock([
+      '- Please remember to read docs/MEMORY.md for the current task.',
+      '- Please remember to read docs/MEMORY.md for the current task.',
+      '- Recent routed lane: task=simple | targets=src/core/fileOps.js | next=yarn test tests/core/fileOps.test.js',
+    ], {
+      header: '## Previous Context',
+      maxTokens: 80,
+      maxLines: 4,
+    });
+
+    expect(compacted.text).toContain('## Previous Context');
+    expect(compacted.text).toContain('src/core/fileOps.js');
+    expect(compacted.savedTokens).toBeGreaterThan(0);
+
+    await recordCompaction(tmpDir, {
+      source: 'unit-test',
+      beforeText: [
+        '## Previous Context',
+        '- Please remember to read docs/MEMORY.md for the current task and use docs/PROJECT.md for the current task.',
+        '- Please remember to read docs/MEMORY.md for the current task and use docs/PROJECT.md for the current task.',
+        '- Recent routed lane: task=simple | targets=src/core/fileOps.js | next=yarn test tests/core/fileOps.test.js',
+      ].join('\n'),
+      afterText: [
+        '## Previous Context',
+        '- read docs/MEMORY.md + docs/PROJECT.md.',
+        '- Recent routed lane: task=simple | targets=src/core/fileOps.js | next=yarn test tests/core/fileOps.test.js',
+      ].join('\n'),
+    });
+
+    const history = await readCompactHistory(tmpDir);
+    expect(history.entries.length).toBe(1);
+    expect(history.entries[0]?.source).toBe('unit-test');
+    expect(history.entries[0]?.savedTokens).toBeGreaterThan(0);
+  });
+});

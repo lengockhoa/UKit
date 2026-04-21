@@ -15,6 +15,9 @@ const {
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } = indexCore;
+const VERIFY_COMMAND_DISPLAY_LIMIT = 2;
+const VERIFY_REASON_DISPLAY_LIMIT = 2;
+const VERIFY_NOTE_DISPLAY_LIMIT = 1;
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
@@ -417,9 +420,9 @@ function printVerificationPlan(plan) {
   console.log('[ukit:verify]');
   console.log(`taskType: ${plan.taskType}`);
   console.log(`mode: ${plan.mode}`);
-  console.log(`commands: ${plan.commands.join(', ') || 'none'}`);
-  console.log(`fallback: ${plan.fallbackCommands.join(', ') || 'none'}`);
-  console.log(`reasons: ${plan.reasons.join(', ') || 'none'}`);
+  console.log(`commands: ${formatCompactCommandDisplayList(plan.commands, VERIFY_COMMAND_DISPLAY_LIMIT)}`);
+  console.log(`fallback: ${formatCompactCommandDisplayList(plan.fallbackCommands, VERIFY_COMMAND_DISPLAY_LIMIT)}`);
+  console.log(`reasons: ${formatCompactDisplayList(plan.reasons, VERIFY_REASON_DISPLAY_LIMIT)}`);
   if (plan.executionPolicy) {
     console.log(`policy: ${plan.executionPolicy.policyMode}`);
     console.log(`autoRunPrimary: ${plan.executionPolicy.shouldAutoRunPrimaryCommands ? 'yes' : 'no'}`);
@@ -427,8 +430,134 @@ function printVerificationPlan(plan) {
     console.log(`confirmBroad: ${plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky ? 'yes' : 'no'}`);
   }
   if ((plan.notes ?? []).length > 0) {
-    console.log(`notes: ${plan.notes.join(' | ')}`);
+    console.log(`notes: ${formatCompactNoteDisplayList(plan.notes, VERIFY_NOTE_DISPLAY_LIMIT)}`);
   }
+}
+
+function formatCompactDisplayList(values = [], limit = VERIFY_COMMAND_DISPLAY_LIMIT, separator = ', ') {
+  const normalized = unique(values);
+  if (normalized.length === 0) {
+    return 'none';
+  }
+
+  const shown = normalized.slice(0, limit);
+  const remaining = normalized.length - shown.length;
+  return remaining > 0
+    ? `${shown.join(separator)}${separator}+${remaining} more`
+    : shown.join(separator);
+}
+
+function formatCompactNoteDisplayList(values = [], limit = VERIFY_NOTE_DISPLAY_LIMIT) {
+  const normalized = unique(values)
+    .map(compactVerificationDisplayNote)
+    .filter(Boolean);
+
+  return formatCompactDisplayList(normalized, limit, ' | ');
+}
+
+function formatCompactCommandDisplayList(values = [], limit = VERIFY_COMMAND_DISPLAY_LIMIT) {
+  const normalized = unique(values);
+  if (normalized.length === 0) {
+    return 'none';
+  }
+
+  const sharedTargetFamily = deriveSharedTargetCommandFamily(normalized);
+  if (!sharedTargetFamily) {
+    return formatCompactDisplayList(normalized, limit);
+  }
+
+  const [firstTarget, ...remainingTargets] = sharedTargetFamily.targets;
+  const firstCommand = `${sharedTargetFamily.prefix} ${firstTarget}`;
+  const shownSiblingCount = Math.max(0, Math.min(remainingTargets.length, limit - 1));
+  const shownSiblings = remainingTargets.slice(0, shownSiblingCount);
+  const hiddenSiblingCount = remainingTargets.length - shownSiblings.length;
+
+  if (shownSiblings.length === 0) {
+    return hiddenSiblingCount > 0
+      ? `${firstCommand} | same-command: +${hiddenSiblingCount} more`
+      : firstCommand;
+  }
+
+  const siblingSummary = shownSiblings.join(', ');
+  return hiddenSiblingCount > 0
+    ? `${firstCommand} | same-command: ${siblingSummary}, +${hiddenSiblingCount} more`
+    : `${firstCommand} | same-command: ${siblingSummary}`;
+}
+
+function deriveSharedTargetCommandFamily(commands = []) {
+  if (commands.length < 2) {
+    return null;
+  }
+
+  const parsed = commands.map(parseSharedTargetCommand);
+  if (parsed.some((entry) => !entry)) {
+    return null;
+  }
+
+  const prefix = parsed[0].prefix;
+  if (!prefix || parsed.some((entry) => entry.prefix !== prefix)) {
+    return null;
+  }
+
+  return {
+    prefix,
+    targets: parsed.map((entry) => entry.target),
+  };
+}
+
+function parseSharedTargetCommand(command) {
+  const normalized = String(command || '').trim();
+  if (!normalized) {
+    return null;
+  }
+
+  const parts = normalized.split(/\s+/);
+  if (parts.length < 3) {
+    return null;
+  }
+
+  const target = parts.at(-1);
+  if (!isLikelyCommandTarget(target)) {
+    return null;
+  }
+
+  const prefix = parts.slice(0, -1).join(' ').trim();
+  return prefix
+    ? { prefix, target }
+    : null;
+}
+
+function isLikelyCommandTarget(value) {
+  if (!value) {
+    return false;
+  }
+
+  return value.startsWith('./')
+    || value.startsWith('../')
+    || value.startsWith('/')
+    || value.includes('/')
+    || /\.[a-z0-9]+$/i.test(value);
+}
+
+function compactVerificationDisplayNote(note) {
+  const normalized = String(note || '').trim();
+  if (!normalized) {
+    return '';
+  }
+
+  if (normalized.startsWith('Run related tests first:')) {
+    return `related-tests-first: ${normalized.slice('Run related tests first:'.length).trim()}`;
+  }
+
+  if (normalized.startsWith('Docs-focused change:')) {
+    return 'docs-only: prefer docs syntax/format checks; broad tests not default';
+  }
+
+  if (normalized === 'Match verification effort to scope; no project test/lint/typecheck scripts were detected.') {
+    return 'no test/lint/typecheck scripts detected; match verification effort to scope';
+  }
+
+  return normalized;
 }
 
 function buildScriptCommand(packageManager, scriptName, args = []) {

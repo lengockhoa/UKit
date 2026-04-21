@@ -13,6 +13,12 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 
 (async () => {
+  const STOPWORDS = new Set([
+    'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
+    'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
+    'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
+  ]);
+
   function readJson(filePath, fallback = null) {
     try {
       return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -23,6 +29,59 @@ const { pathToFileURL } = require('url');
 
   function ensureDir(filePath) {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  }
+
+  function defaultRuntimeConfig() {
+    return {
+      memory: {
+        enabled: true,
+        progressiveRetrieval: true,
+      },
+    };
+  }
+
+  function deepMerge(base, override) {
+    if (!override || typeof override !== 'object' || Array.isArray(override)) {
+      return override === undefined ? base : override;
+    }
+
+    const merged = { ...base };
+    for (const [key, value] of Object.entries(override)) {
+      if (
+        value
+        && typeof value === 'object'
+        && !Array.isArray(value)
+        && merged[key]
+        && typeof merged[key] === 'object'
+        && !Array.isArray(merged[key])
+      ) {
+        merged[key] = deepMerge(merged[key], value);
+        continue;
+      }
+
+      merged[key] = value;
+    }
+
+    return merged;
+  }
+
+  function buildRuntimePaths(projectRoot) {
+    const runtimeRoot = path.join(projectRoot, 'ukit');
+    const storageRoot = path.join(runtimeRoot, 'storage');
+    const memoryRoot = path.join(storageRoot, 'memory');
+
+    return {
+      configPath: path.join(storageRoot, 'config.json'),
+      userMemoryPath: path.join(memoryRoot, 'user.json'),
+      projectsDir: path.join(memoryRoot, 'projects'),
+      sessionsDir: path.join(memoryRoot, 'sessions'),
+    };
+  }
+
+  function loadRuntimeConfig(projectRoot) {
+    const runtimePaths = buildRuntimePaths(projectRoot);
+    const raw = readJson(runtimePaths.configPath, {});
+    return deepMerge(defaultRuntimeConfig(), raw && typeof raw === 'object' ? raw : {});
   }
 
   function readIndexGeneratedAtMs(projectRoot) {
@@ -157,6 +216,7 @@ const { pathToFileURL } = require('url');
     projectFingerprint = null,
     activeSkills = [],
     routingContext = {},
+    previousContextFingerprint = null,
   }) {
     return buildCompactMachineKey('route-v2', {
       commandNamespace,
@@ -171,17 +231,21 @@ const { pathToFileURL } = require('url');
       targetFile: routingContext.targetFile || '',
       contextIntent: routingContext.contextIntent || '',
       taskType: routingContext.taskType || '',
+      previousContextFingerprint: previousContextFingerprint || null,
     });
   }
 
   function buildRouteStateFingerprint({
     activeSkills = [],
     routingContext = {},
+    previousContext = null,
     routeSummary = null,
   } = {}) {
     return buildCompactMachineKey('routefp-v3', {
       skills: activeSkills.map((item) => item.id),
       taskType: routingContext?.taskType || null,
+      previousContextLine: previousContext?.line || null,
+      previousContextIds: unique(previousContext?.selectedIds ?? []),
       policyMode: routeSummary?.policyMode || null,
       delegateHint: routeSummary?.delegateHint || null,
       nextActionType: routeSummary?.nextActionType || null,
@@ -202,6 +266,10 @@ const { pathToFileURL } = require('url');
       .createHash('sha256')
       .update(JSON.stringify(payload))
       .digest('base64url');
+  }
+
+  function unique(values = []) {
+    return [...new Set((values || []).filter(Boolean))];
   }
 
   function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
@@ -363,6 +431,218 @@ const { pathToFileURL } = require('url');
     return {
       entries,
       fingerprint: JSON.stringify(entries),
+    };
+  }
+
+  function detectProjectId(projectRoot) {
+    const pkg = readJson(path.join(projectRoot, 'package.json'), null);
+    if (typeof pkg?.name === 'string' && pkg.name.trim()) {
+      return pkg.name.trim();
+    }
+
+    return path.basename(projectRoot);
+  }
+
+  function readDirectoryJsonItems(dirPath) {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+
+    const items = [];
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) {
+        continue;
+      }
+
+      const fullPath = path.join(dirPath, entry.name);
+      const content = readJson(fullPath, null);
+      if (content && typeof content === 'object') {
+        items.push({
+          fileName: entry.name,
+          filePath: fullPath,
+          content,
+        });
+      }
+    }
+
+    return items.sort((left, right) => left.fileName.localeCompare(right.fileName));
+  }
+
+  function listMemoryItems(projectRoot) {
+    const runtimePaths = buildRuntimePaths(projectRoot);
+    const userMemory = readJson(runtimePaths.userMemoryPath, null) ?? { preferences: {}, rules: [] };
+    const projectMemories = readDirectoryJsonItems(runtimePaths.projectsDir);
+    const sessionMemories = readDirectoryJsonItems(runtimePaths.sessionsDir);
+
+    return [
+      {
+        id: 'user:user',
+        type: 'user',
+        content: userMemory,
+      },
+      ...projectMemories.map((item) => ({
+        id: `project:${item.content.id ?? item.fileName.replace(/\.json$/, '')}`,
+        type: 'project',
+        content: item.content,
+      })),
+      ...sessionMemories.map((item) => ({
+        id: `session:${item.content.id ?? item.fileName.replace(/\.json$/, '')}`,
+        type: 'session',
+        content: item.content,
+      })),
+    ];
+  }
+
+  function normalizeMemoryText(text) {
+    return String(text ?? '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function tokenizeMemoryText(text) {
+    return normalizeMemoryText(text)
+      .split(/\s+/)
+      .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
+  }
+
+  function getMemoryTimestamp(item) {
+    return item.content?.updatedAt
+      ?? item.content?.endedAt
+      ?? item.content?.startedAt
+      ?? 0;
+  }
+
+  function buildMemorySegments(item) {
+    const content = item.content ?? {};
+    if (item.type === 'project') {
+      return [
+        { text: content.name, weight: 2 },
+        { text: content.architecture, weight: 3 },
+        { text: (content.techStack ?? []).join(' '), weight: 2 },
+        { text: (content.activeRules ?? []).join(' '), weight: 2 },
+        { text: (content.decisions ?? []).map((decision) => `${decision.what} ${decision.why}`).join(' '), weight: 7 },
+      ];
+    }
+
+    if (item.type === 'session') {
+      return [
+        { text: content.taskDescription, weight: 4 },
+        { text: content.outcome, weight: 1 },
+        { text: (content.keyActions ?? []).join(' '), weight: 3 },
+        { text: (content.nextSteps ?? []).join(' '), weight: 2 },
+        { text: (content.filesChanged ?? []).join(' '), weight: 1 },
+        { text: (content.decisionsMade ?? []).map((decision) => `${decision.what} ${decision.why}`).join(' '), weight: 4 },
+      ];
+    }
+
+    return [
+      { text: JSON.stringify(content.preferences ?? {}), weight: 1 },
+      { text: (content.rules ?? []).join(' '), weight: 2 },
+    ];
+  }
+
+  function scoreMemoryItem(item, queryTokens) {
+    if (queryTokens.length === 0) {
+      return 0;
+    }
+
+    let score = 0;
+    for (const segment of buildMemorySegments(item)) {
+      const segmentTokens = new Set(tokenizeMemoryText(segment.text));
+      for (const token of queryTokens) {
+        if (segmentTokens.has(token)) {
+          score += segment.weight;
+        }
+      }
+    }
+
+    if (score === 0) {
+      return 0;
+    }
+
+    const recencyBonus = getMemoryTimestamp(item) > 0 ? Math.min(1, getMemoryTimestamp(item) / Date.now()) : 0;
+    return score + recencyBonus;
+  }
+
+  function buildPreviousContextSnippet(item) {
+    const content = item.content ?? {};
+    if (item.type === 'project') {
+      const decisions = (content.decisions ?? []).map((decision) => decision.what).slice(0, 2).join('; ');
+      const rules = (content.activeRules ?? []).slice(0, 2).join('; ');
+      return `[project] ${content.name ?? content.id ?? 'project'} — decisions: ${decisions || 'n/a'}${rules ? ` — rules: ${rules}` : ''}`;
+    }
+
+    if (item.type === 'session') {
+      const actions = (content.keyActions ?? []).slice(0, 2).join('; ');
+      const nextSteps = (content.nextSteps ?? []).slice(0, 1).join('; ');
+      return `[session] ${content.taskDescription ?? item.id} — outcome: ${content.outcome ?? 'unknown'}${actions ? ` — actions: ${actions}` : ''}${nextSteps ? ` — next: ${nextSteps}` : ''}`;
+    }
+
+    const rules = (content.rules ?? []).slice(0, 2).join('; ');
+    return `[user] rules: ${rules || 'n/a'}`;
+  }
+
+  function buildPreviousContextSnapshot({
+    projectRoot,
+    routingContext = {},
+    config = defaultRuntimeConfig(),
+  } = {}) {
+    if (!config?.memory?.enabled || !config?.memory?.progressiveRetrieval) {
+      return null;
+    }
+
+    const taskQuery = String(
+      routingContext?.lastExplicitUserPromptText
+      || routingContext?.promptText
+      || routingContext?.targetFile
+      || ''
+    ).trim();
+    if (!taskQuery) {
+      return null;
+    }
+
+    const projectId = detectProjectId(projectRoot);
+    const items = listMemoryItems(projectRoot);
+    const queryTokens = tokenizeMemoryText(taskQuery);
+    const rankedItems = items
+      .filter((item) => item.type !== 'user')
+      .filter((item) => (
+        item.type === 'project'
+          ? (item.content?.id === projectId)
+          : (item.type === 'session' ? item.content?.projectId === projectId : true)
+      ))
+      .map((item) => ({
+        item,
+        score: scoreMemoryItem(item, queryTokens),
+      }))
+      .filter((entry) => entry.score > 0)
+      .sort((left, right) => (
+        right.score - left.score
+        || getMemoryTimestamp(right.item) - getMemoryTimestamp(left.item)
+      ))
+      .slice(0, 2)
+      .map((entry) => entry.item);
+
+    if (rankedItems.length === 0) {
+      return null;
+    }
+
+    return {
+      line: rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | '),
+      selectedIds: rankedItems.map((item) => item.id),
+      fingerprint: buildCompactMachineKey('route-memory-v1', {
+        taskQuery: normalizeMemoryText(taskQuery),
+        projectId,
+        items: rankedItems.map((item) => ({
+          id: item.id,
+          timestamp: getMemoryTimestamp(item),
+        })),
+      }),
     };
   }
 
@@ -825,11 +1105,48 @@ const { pathToFileURL } = require('url');
     return String(value || '').replace(/^['"]|['"]$/g, '');
   }
 
+  function deriveCanonicalSkillPath(skillId) {
+    const normalized = String(skillId || '').trim();
+    if (!normalized) {
+      return null;
+    }
+
+    return `.claude/skills/${normalized}/SKILL.md`;
+  }
+
+  function getActiveSkillPath(skill = {}) {
+    const explicitPath = typeof skill?.path === 'string' ? skill.path.trim() : '';
+    if (explicitPath) {
+      return explicitPath;
+    }
+
+    return deriveCanonicalSkillPath(skill?.id);
+  }
+
+  function getActiveSkillPaths(activeSkills = []) {
+    return unique(activeSkills.map((item) => getActiveSkillPath(item)).filter(Boolean));
+  }
+
   function compactActiveSkills(activeSkills = []) {
     return activeSkills.map((item) => ({
       id: item.id,
-      path: item.path,
     }));
+  }
+
+  function compactPreviousContext(previousContext = null) {
+    if (!previousContext || typeof previousContext !== 'object') {
+      return null;
+    }
+
+    const line = typeof previousContext.line === 'string' ? previousContext.line.trim() : '';
+    if (!line) {
+      return null;
+    }
+
+    return {
+      line,
+      selectedIds: unique(previousContext.selectedIds ?? []).slice(0, 3),
+    };
   }
 
   function compactRoutingContext(routingContext = {}) {
@@ -920,7 +1237,17 @@ const { pathToFileURL } = require('url');
       return '';
     }
 
-    return String(routeSummary.nextActionCommand ?? routeSummary.nextActionType ?? '').trim();
+    const nextActionCommand = String(routeSummary.nextActionCommand ?? '').trim();
+    if (nextActionCommand) {
+      return nextActionCommand;
+    }
+
+    const nextActionType = String(routeSummary.nextActionType ?? '').trim();
+    if (!nextActionType || nextActionType === 'read-skill-instructions') {
+      return '';
+    }
+
+    return nextActionType;
   }
 
   const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
@@ -949,6 +1276,7 @@ const { pathToFileURL } = require('url');
   const routeCachePath = path.join(projectRoot, '.claude', 'ukit', 'route-cache.json');
   const cacheUtilsPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'cache-utils.mjs');
   const previous = readJson(statePath, {});
+  const runtimeConfig = loadRuntimeConfig(projectRoot);
 
   let payload = {};
   try {
@@ -984,9 +1312,15 @@ const { pathToFileURL } = require('url');
       contextIntent: '',
       taskType: '',
     };
+    const previousContext = buildPreviousContextSnapshot({
+      projectRoot,
+      routingContext,
+      config: runtimeConfig,
+    });
     const fingerprint = buildRouteStateFingerprint({
       activeSkills: [],
       routingContext,
+      previousContext,
       routeSummary: null,
     });
 
@@ -1007,6 +1341,7 @@ const { pathToFileURL } = require('url');
       source: 'skill-router',
       activeSkills: [],
       routingContext: compactRoutingContext(routingContext),
+      ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
     }));
     process.exit(0);
   }
@@ -1036,6 +1371,11 @@ const { pathToFileURL } = require('url');
     contextIntent,
     taskType,
   };
+  const previousContext = buildPreviousContextSnapshot({
+    projectRoot,
+    routingContext,
+    config: runtimeConfig,
+  });
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: selected,
     targetFile: filePath,
@@ -1052,6 +1392,7 @@ const { pathToFileURL } = require('url');
     projectFingerprint: projectVerification?.fingerprint || null,
     activeSkills: selected,
     routingContext,
+    previousContextFingerprint: previousContext?.fingerprint || null,
   });
   let cacheUtils = null;
   if (fs.existsSync(cacheUtilsPath)) {
@@ -1095,7 +1436,7 @@ const { pathToFileURL } = require('url');
     ensureDir(statePath);
     fs.writeFileSync(statePath, JSON.stringify(reusedState));
 
-    process.stdout.write(`[ukit-skill-router] Read skills: ${(reusedState.activeSkills || []).map((entry) => entry.path).join(', ')}\n`);
+    process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(reusedState.activeSkills || []).join(', ')}\n`);
     process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(reusedState.routeSummary, reusedState.routingContext)}\n`);
     const reusedNextDisplay = formatDisplayNextAction(reusedState.routeSummary);
     if (reusedNextDisplay) {
@@ -1144,6 +1485,7 @@ const { pathToFileURL } = require('url');
   const fingerprint = buildRouteStateFingerprint({
     activeSkills: selected,
     routingContext,
+    previousContext,
     routeSummary,
   });
 
@@ -1163,6 +1505,7 @@ const { pathToFileURL } = require('url');
     source: 'skill-router',
     activeSkills: compactActiveSkills(selected),
     routingContext: compactRoutingContext(routingContext),
+    ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
     ...(helpers ? { helpers } : {}),
     routeSummary: compactRouteSummary(routeSummary),
   };
@@ -1173,7 +1516,7 @@ const { pathToFileURL } = require('url');
     });
   }
 
-  process.stdout.write(`[ukit-skill-router] Read skills: ${selected.map((entry) => entry.path).join(', ')}\n`);
+  process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(selected).join(', ')}\n`);
   process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(routeSummary, routingContext)}\n`);
   const nextDisplay = formatDisplayNextAction(routeSummary);
   if (nextDisplay) {

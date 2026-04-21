@@ -16,7 +16,7 @@ beforeEach(async () => {
   await fs.writeFile(path.join(tmpDir, '.codex', 'settings.json'), '{}');
   await fs.writeFile(path.join(tmpDir, 'opencode.json'), '{}');
   await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
-    version: '1.1.0',
+    version: '1.1.2',
     agent: 'claude-code',
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -25,7 +25,25 @@ beforeEach(async () => {
     validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
   }, null, 2));
   await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'), JSON.stringify({
-    entries: [{ timestamp: Date.UTC(2026, 3, 21, 2, 0, 0), tokensBefore: 120000, tokensAfter: 45000, savedTokens: 75000 }],
+    entries: [
+      { timestamp: Date.UTC(2026, 3, 21, 2, 0, 0), source: 'memory-recall', tokensBefore: 2000, tokensAfter: 900, savedTokens: 1100 },
+      { timestamp: Date.UTC(2026, 3, 21, 2, 30, 0), source: 'precompact-reinject', tokensBefore: 1000, tokensAfter: 600, savedTokens: 400 },
+      { timestamp: Date.UTC(2026, 3, 21, 3, 0, 0), source: 'tool-output', tokensBefore: 500, tokensAfter: 200, savedTokens: 300 },
+    ],
+  }, null, 2));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), JSON.stringify({
+    entries: [
+      { requestKey: 'tool-output:test', kind: 'tool-output', updatedAt: Date.UTC(2026, 3, 21, 3, 0, 0), hitCount: 5, tokensBefore: 500, tokensAfter: 200, savedTokens: 300, content: 'cached' },
+      { requestKey: 'memory-recall:test', kind: 'memory-recall', updatedAt: Date.UTC(2026, 3, 21, 2, 30, 0), hitCount: 3, tokensBefore: 2000, tokensAfter: 900, savedTokens: 1100, content: 'cached' },
+      { requestKey: 'precompact:test', kind: 'precompact-reinject', updatedAt: Date.UTC(2026, 3, 21, 2, 45, 0), hitCount: 1, tokensBefore: 1000, tokensAfter: 600, savedTokens: 400, content: 'cached' },
+    ],
+  }, null, 2));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'), JSON.stringify({
+    entries: [
+      { command: 'rg "invalid token" src tests', profile: 'search', summary: '- Recent command: rg "invalid token" src tests (exit 0)', timestamp: Date.UTC(2026, 3, 21, 3, 0, 0), tokensBefore: 200, tokensAfter: 100, savedTokens: 100 },
+      { command: 'find src tests docs -type f', profile: 'paths', summary: '- Recent command: find src tests docs -type f (exit 0)', timestamp: Date.UTC(2026, 3, 21, 3, 5, 0), tokensBefore: 160, tokensAfter: 80, savedTokens: 80 },
+      { command: 'git diff --stat', profile: 'git', summary: '- Recent command: git diff --stat (exit 0)', timestamp: Date.UTC(2026, 3, 21, 3, 10, 0), tokensBefore: 150, tokensAfter: 90, savedTokens: 60 },
+    ],
   }, null, 2));
   await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
     preferences: { response_style: 'concise' },
@@ -76,12 +94,17 @@ describe('runStatus', () => {
     }
 
     const combined = output.join('\n');
-    expect(combined).toContain('UKit v1.1.0 — Status');
+    expect(combined).toContain('UKit v1.1.2 — Status');
     expect(combined).toContain('Project:        demo-project');
     expect(combined).toContain('Adapters:       Claude Code, OpenAI Codex, OpenCode');
     expect(combined).toContain('Memory items:   1 project / 1 session / 2 user');
-    expect(combined).toContain('Last compact:   2026-04-21T02:00:00.000Z');
-    expect(combined).toContain('Token savings:  62% avg');
+    expect(combined).toContain('Last compact:   2026-04-21T03:00:00.000Z');
+    expect(combined).toContain('Token savings:  51% avg');
+    expect(combined).toContain('Compact lanes:  memory-recall 1 / 55% avg; precompact-reinject 1 / 40% avg; tool-output 1 / 60% avg');
+    expect(combined).toContain('Prompt cache:   3 entries / 9 hits');
+    expect(combined).toContain('Cache lanes:    tool-output 5 hits; memory-recall 3 hits; precompact-reinject 1 hit');
+    expect(combined).toContain('Output comp.:   3 entries / 47% avg');
+    expect(combined).toContain('Output lanes:   search 1 / 50% avg; paths 1 / 50% avg; git 1 / 40% avg');
     expect(combined).toContain('Model:          claude-sonnet-4-6 (advisor: on)');
   });
 });

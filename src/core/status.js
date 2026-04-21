@@ -2,6 +2,8 @@ import path from 'node:path';
 import { pathExists, readJsonIfExists } from './fileOps.js';
 import { buildRuntimePaths } from './runtimePaths.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
+import { summarizeOutputHistory } from './output/index.js';
+import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 
@@ -48,6 +50,7 @@ function buildCompactSummary(entries) {
     return {
       lastCompact: 'never',
       savingsLabel: 'n/a',
+      bySource: [],
     };
   }
 
@@ -56,15 +59,59 @@ function buildCompactSummary(entries) {
   const totalBefore = sorted.reduce((sum, item) => sum + (item.tokensBefore ?? 0), 0);
   const totalSaved = sorted.reduce((sum, item) => sum + (item.savedTokens ?? 0), 0);
   const percentage = totalBefore > 0 ? Math.trunc((totalSaved / totalBefore) * 100) : 0;
+  const bySourceMap = new Map();
+
+  for (const entry of sorted) {
+    const source = typeof entry.source === 'string' && entry.source.trim()
+      ? entry.source.trim()
+      : 'unknown';
+    const bucket = bySourceMap.get(source) ?? {
+      source,
+      entryCount: 0,
+      totalBefore: 0,
+      totalSaved: 0,
+    };
+    bucket.entryCount += 1;
+    bucket.totalBefore += Number(entry.tokensBefore ?? 0);
+    bucket.totalSaved += Number(entry.savedTokens ?? 0);
+    bySourceMap.set(source, bucket);
+  }
+
+  const bySource = [...bySourceMap.values()]
+    .map((bucket) => ({
+      ...bucket,
+      savingsLabel: bucket.entryCount > 0 && bucket.totalBefore > 0
+        ? `${Math.trunc((bucket.totalSaved / bucket.totalBefore) * 100)}% avg`
+        : 'n/a',
+    }))
+    .sort((left, right) => (
+      right.totalSaved - left.totalSaved
+      || right.entryCount - left.entryCount
+      || left.source.localeCompare(right.source)
+    ));
 
   return {
     lastCompact: latest.timestamp ? new Date(latest.timestamp).toISOString() : 'unknown',
     savingsLabel: `${percentage}% avg`,
+    bySource,
   };
 }
 
 function padLabel(label) {
   return `${label}:`.padEnd(15, ' ');
+}
+
+function formatBreakdown(entries, formatter, { fallback = 'n/a', maxItems = 3 } = {}) {
+  const normalized = Array.isArray(entries) ? entries : [];
+  if (normalized.length === 0) {
+    return fallback;
+  }
+
+  return normalized
+    .slice(0, maxItems)
+    .map((entry) => formatter(entry))
+    .filter(Boolean)
+    .join('; ') || fallback;
 }
 
 export async function buildStatusReport(projectRoot) {
@@ -78,6 +125,8 @@ export async function buildStatusReport(projectRoot) {
   const config = await loadRuntimeConfig(projectRoot);
   const compactHistory = normalizeCompactEntries(await readJsonIfExists(runtimePaths.compactHistoryPath));
   const compactSummary = buildCompactSummary(compactHistory);
+  const promptCacheStats = buildPromptCacheStats(await readJsonIfExists(runtimePaths.promptCachePath));
+  const outputCompressionStats = summarizeOutputHistory(await readJsonIfExists(runtimePaths.outputHistoryPath));
   const memoryCounts = await countMemoryItems(projectRoot);
   const adapters = await detectAdapterLabels(projectRoot, config.agent);
 
@@ -88,6 +137,20 @@ export async function buildStatusReport(projectRoot) {
     memoryCounts,
     lastCompact: compactSummary.lastCompact,
     tokenSavings: compactSummary.savingsLabel,
+    compactLanes: formatBreakdown(
+      compactSummary.bySource,
+      (entry) => `${entry.source} ${entry.entryCount} / ${entry.savingsLabel}`,
+    ),
+    promptCache: `${promptCacheStats.entryCount} entries / ${promptCacheStats.totalHits} hits`,
+    cacheLanes: formatBreakdown(
+      promptCacheStats.byKind,
+      (entry) => `${entry.kind} ${entry.totalHits} hit${entry.totalHits === 1 ? '' : 's'}`,
+    ),
+    outputCompression: `${outputCompressionStats.entryCount} entries / ${outputCompressionStats.savingsLabel}`,
+    outputLanes: formatBreakdown(
+      outputCompressionStats.byProfile,
+      (entry) => `${entry.profile} ${entry.entryCount} / ${entry.savingsLabel}`,
+    ),
     defaultModel: config.router.defaultModel,
     advisorEnabled: Boolean(config.router.advisorEnabled),
   };
@@ -102,6 +165,11 @@ export function formatStatusReport(report) {
     `${padLabel('Memory items')} ${report.memoryCounts.projectCount} project / ${report.memoryCounts.sessionCount} session / ${report.memoryCounts.userCount} user`,
     `${padLabel('Last compact')} ${report.lastCompact}`,
     `${padLabel('Token savings')} ${report.tokenSavings}`,
+    `${padLabel('Compact lanes')} ${report.compactLanes}`,
+    `${padLabel('Prompt cache')} ${report.promptCache}`,
+    `${padLabel('Cache lanes')} ${report.cacheLanes}`,
+    `${padLabel('Output comp.')} ${report.outputCompression}`,
+    `${padLabel('Output lanes')} ${report.outputLanes}`,
     `${padLabel('Model')} ${report.defaultModel} (advisor: ${report.advisorEnabled ? 'on' : 'off'})`,
   ];
 }

@@ -1,0 +1,1096 @@
+#!/usr/bin/env node
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+  buildCompactMachineKey,
+  buildRuntimePaths,
+  compressLine,
+  compressMarkdownLines,
+  estimateTokenCount,
+  readJson,
+  readPromptCacheEntry,
+  recordCompaction,
+  writePromptCacheEntry,
+} from './token-utils.mjs';
+
+const ANSI_RE = /\u001b\[[0-9;]*m/g;
+const DEFAULT_MAX_OUTPUT_TOKENS = 180;
+const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
+const GENERIC_NOISE_PATTERNS = [
+  /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/,
+  /^\[[=\-#>\s]{6,}\]/,
+  /^progress[:\s]/i,
+  /^download(ed|ing)?\b/i,
+  /^debug\b/i,
+  /^[.+-]{16,}$/,
+  /^[╭╰│─└┌┬┴├┤┼\s]+$/u,
+  /^\.+$/,
+];
+const GENERIC_IMPORTANT_PATTERNS = [
+  /\b(error|fail(?:ed)?|warning|assertionerror|exception|fatal)\b/i,
+  /(^|\s)(tests?|specs?)\//i,
+  /(^|\s)(src|app|lib|docs|ukit|\.claude|\.codex)\//i,
+  /(^|\s)at\s+.*:\d+:\d+/i,
+  /\b(Test Files|Tests|Duration|Start at|Summary|Ran all)\b/i,
+  /^stderr\s*\|/i,
+  /^stdout\s*\|/i,
+  /^\s*[✓✗×❯]/,
+  /^\s*FAIL(?:ED)?\s+/i,
+  /^\s*E\s+/,
+];
+const GENERIC_ANCHOR_PATTERNS = [
+  /\b(error|fail(?:ed)?|assertionerror|exception|fatal)\b/i,
+  /(^|\s)(tests?|specs?)\//i,
+  /(^|\s)(src|app|lib|docs|ukit|\.claude|\.codex)\//i,
+  /(^|\s)at\s+.*:\d+:\d+/i,
+  /\b(Test Files|Tests|Duration|Start at|Summary|Ran all)\b/i,
+  /^stderr\s*\|/i,
+  /^\s*[✗×❯]/,
+  /^\s*FAIL(?:ED)?\s+/i,
+  /^\s*AssertionError:/i,
+];
+const GENERIC_TAIL_PATTERNS = [
+  /^\s*(Test Files|Tests|Duration|Start at)\b/i,
+  /^\s*=+ .* in [0-9.]+s =+\s*$/i,
+  /^\s*short test summary info\b/i,
+];
+const OUTPUT_PROFILES = [
+  {
+    id: 'paths',
+    commandPatterns: [
+      /\brg\s+--files\b/i,
+      /\bgit\s+ls-files\b/i,
+      /(?:^|\s)(?:find|fd)\b/i,
+      /(?:^|\s)tree\b/i,
+      /\bls\b[^\n]*\s-R(?:\s|$)/i,
+    ],
+    importantPatterns: [],
+    anchorPatterns: [],
+    tailPatterns: [],
+    noisePatterns: [],
+  },
+  {
+    id: 'search',
+    commandPatterns: [
+      /(?:^|\s)(?:rg|ripgrep)\b/i,
+      /(?:^|\s)grep\b/i,
+      /\bgit\s+grep\b/i,
+    ],
+    importantPatterns: [],
+    anchorPatterns: [],
+    tailPatterns: [],
+    noisePatterns: [],
+  },
+  {
+    id: 'package-install',
+    commandPatterns: [
+      /\b(?:npm|pnpm|yarn|bun)\b.*\b(?:install|add|ci|update)\b/i,
+    ],
+    importantPatterns: [
+      /\b(?:deprecated|unmet peer|peer dependenc(?:y|ies)|ignored build scripts|approve-builds)\b/i,
+      /\b(?:vulnerab(?:ility|ilities)|audited \d+ packages|added \d+ packages|removed \d+ packages|changed \d+ packages)\b/i,
+      /\b(?:npm ERR!|ERR_PNPM|ELIFECYCLE|ERESOLVE|ENOENT|EACCES)\b/i,
+      /^Packages:\s*[+~-]?\d+/i,
+      /^Done in\b/i,
+    ],
+    anchorPatterns: [
+      /\b(?:deprecated|unmet peer|peer dependenc(?:y|ies)|ignored build scripts)\b/i,
+      /\b(?:vulnerab(?:ility|ilities)|npm ERR!|ERR_PNPM|ELIFECYCLE|ERESOLVE|ENOENT|EACCES)\b/i,
+      /^Packages:\s*[+~-]?\d+/i,
+      /^Done in\b/i,
+    ],
+    tailPatterns: [
+      /^Done in\b/i,
+    ],
+    noisePatterns: [
+      /^Progress:\s/i,
+      /^\+\+\++$/,
+      /^\s*(?:dependencies|devDependencies|optionalDependencies):\s*$/i,
+      /^[+]\s+\S+/,
+    ],
+  },
+  {
+    id: 'test-runner',
+    commandPatterns: [
+      /\b(?:vitest|jest|mocha|ava|pytest|py\.test)\b/i,
+      /\b(?:npm|pnpm|yarn|bun)\s+test\b/i,
+    ],
+    importantPatterns: [
+      /^\s*FAIL(?:ED)?\b/i,
+      /^\s*PASS\b/i,
+      /^\s*AssertionError:/i,
+      /^\s*short test summary info\b/i,
+    ],
+    anchorPatterns: [
+      /^\s*FAIL(?:ED)?\b/i,
+      /^\s*AssertionError:/i,
+      /^\s*short test summary info\b/i,
+    ],
+    tailPatterns: [
+      /^\s*short test summary info\b/i,
+      /^\s*=+ .* in [0-9.]+s =+\s*$/i,
+    ],
+    noisePatterns: [
+      /^\s*collected \d+ items?\s*$/i,
+    ],
+  },
+  {
+    id: 'git',
+    commandPatterns: [
+      /\bgit\s+status\b/i,
+      /\bgit\s+diff\b/i,
+    ],
+    importantPatterns: [
+      /^(?:M|A|D|R|C|UU|\?\?)\s+/,
+      /\bfiles? changed\b/i,
+      /\binsertions?\(\+\)/i,
+      /\bdeletions?\(-\)/i,
+      /^diff --git\b/i,
+    ],
+    anchorPatterns: [
+      /^(?:M|A|D|R|C|UU|\?\?)\s+/,
+      /\bfiles? changed\b/i,
+      /\binsertions?\(\+\)/i,
+      /\bdeletions?\(-\)/i,
+    ],
+    tailPatterns: [
+      /\bfiles? changed\b/i,
+      /\binsertions?\(\+\)/i,
+      /\bdeletions?\(-\)/i,
+    ],
+    noisePatterns: [],
+  },
+  {
+    id: 'docker-logs',
+    commandPatterns: [
+      /\bdocker(?:\s+compose)?\s+logs\b/i,
+    ],
+    importantPatterns: [
+      /\b(error|exception|warn|fatal|traceback|exited with code)\b/i,
+      /^[a-z0-9_.-]+(?:-\d+)?\s+\|/i,
+    ],
+    anchorPatterns: [
+      /\b(error|exception|fatal|traceback|exited with code)\b/i,
+      /^[a-z0-9_.-]+(?:-\d+)?\s+\|.*\b(error|exception|fatal|traceback)\b/i,
+    ],
+    tailPatterns: [],
+    noisePatterns: [
+      /^Attaching to\b/i,
+    ],
+  },
+];
+
+async function readStdin() {
+  if (process.stdin.isTTY) return '';
+
+  const chunks = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(typeof chunk === 'string' ? chunk : chunk.toString('utf8'));
+  }
+  return chunks.join('');
+}
+
+function stripAnsi(value) {
+  return String(value ?? '').replace(ANSI_RE, '');
+}
+
+function splitLines(value) {
+  return stripAnsi(value)
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+$/g, ''));
+}
+
+function normalizeLineForDedupe(line) {
+  return String(line ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function matchesAnyPattern(line, patterns = []) {
+  return patterns.some((pattern) => pattern.test(line));
+}
+
+function detectOutputProfile(command) {
+  const commandText = String(command ?? '').trim();
+  return OUTPUT_PROFILES.find((profile) => matchesAnyPattern(commandText, profile.commandPatterns)) ?? null;
+}
+
+function escapeRegExp(value) {
+  return String(value ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildProjectRootVariants(projectRoot) {
+  const trimmed = String(projectRoot ?? '').trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  const resolved = path.resolve(trimmed).replace(/[\\/]+$/g, '');
+  return [...new Set([
+    resolved,
+    resolved.replace(/\\/g, '/'),
+    resolved.replace(/\//g, '\\'),
+  ].filter(Boolean))];
+}
+
+function shortenProjectRootSegments(value, projectRoot) {
+  let next = String(value ?? '');
+  if (!next.trim()) {
+    return next;
+  }
+
+  for (const variant of buildProjectRootVariants(projectRoot)) {
+    const escaped = escapeRegExp(variant);
+    next = next
+      .replace(new RegExp(`${escaped}(?:[\\\\/])`, 'g'), '')
+      .replace(new RegExp(`${escaped}(?=$|[\\s)'":])`, 'g'), '.');
+  }
+
+  return next;
+}
+
+function isProgressNoise(line, profile = null) {
+  const normalized = String(line ?? '').trim();
+  if (!normalized) return true;
+  return matchesAnyPattern(normalized, [
+    ...GENERIC_NOISE_PATTERNS,
+    ...(profile?.noisePatterns ?? []),
+  ]);
+}
+
+function isImportantLine(line, profile = null) {
+  const normalized = String(line ?? '').trim();
+  if (!normalized) return false;
+  return matchesAnyPattern(normalized, [
+    ...GENERIC_IMPORTANT_PATTERNS,
+    ...(profile?.importantPatterns ?? []),
+  ]);
+}
+
+function isAnchorLine(line, profile = null) {
+  const normalized = String(line ?? '').trim();
+  if (!normalized) return false;
+  return matchesAnyPattern(normalized, [
+    ...GENERIC_ANCHOR_PATTERNS,
+    ...(profile?.anchorPatterns ?? []),
+  ]);
+}
+
+function isTailSummaryLine(line, profile = null) {
+  const normalized = String(line ?? '').trim();
+  if (!normalized) return false;
+  return matchesAnyPattern(normalized, [
+    ...GENERIC_TAIL_PATTERNS,
+    ...(profile?.tailPatterns ?? []),
+  ]);
+}
+
+function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = 10, forceFirstCount = 1 } = {}) {
+  const sourceLines = Array.isArray(lines) ? lines : [];
+  const selected = [];
+  const seen = new Set();
+  let usedTokens = 0;
+  let nonEmptyCount = 0;
+
+  for (const line of sourceLines) {
+    const compressed = compressLine(line);
+    if (!compressed) continue;
+
+    const dedupeKey = compressed.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+
+    const tokens = estimateTokenCount(compressed);
+    const forceLine = nonEmptyCount < forceFirstCount;
+    const wouldOverflow = selected.length > 0 && (usedTokens + tokens) > maxTokens;
+    const wouldExceedLines = nonEmptyCount >= maxLines;
+
+    if (!forceLine && (wouldOverflow || wouldExceedLines)) {
+      break;
+    }
+    if (forceLine && wouldExceedLines) {
+      break;
+    }
+
+    selected.push(compressed);
+    seen.add(dedupeKey);
+    usedTokens += tokens;
+    nonEmptyCount += 1;
+  }
+
+  if (selected.length === 0 && sourceLines.length > 0) {
+    return compressMarkdownLines(sourceLines, { maxTokens, maxLines, preserveFirstLine: true });
+  }
+
+  return selected;
+}
+
+function findMissingAnchors(summary, anchorLines) {
+  const summaryText = String(summary ?? '').toLowerCase();
+  return anchorLines.filter((line) => {
+    const compressed = compressLine(line).toLowerCase();
+    return compressed && !summaryText.includes(compressed);
+  });
+}
+
+function uniqueLines(lines) {
+  const seen = new Set();
+  const unique = [];
+  for (const line of lines) {
+    const normalized = normalizeLineForDedupe(line);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    unique.push(String(line ?? '').trim());
+  }
+  return unique;
+}
+
+function looksLikeSearchPath(filePath) {
+  const normalized = String(filePath ?? '').trim();
+  if (!normalized) return false;
+  return /[\\/]/.test(normalized) || normalized.startsWith('.') || /\.(?:[a-z0-9]{1,10})(?:$|:)/i.test(normalized);
+}
+
+function parseSearchMatchLine(line) {
+  const trimmed = String(line ?? '').trim().replace(/^stderr:\s*/i, '');
+  if (!trimmed) return null;
+
+  let match = trimmed.match(/^(.+?):(\d+):(\d+):(.*)$/);
+  if (match && looksLikeSearchPath(match[1])) {
+    return {
+      rawLine: trimmed,
+      filePath: match[1],
+      anchor: `${match[1]}:${match[2]}:${match[3]}`,
+    };
+  }
+
+  match = trimmed.match(/^(.+?):(\d+):(.*)$/);
+  if (match && looksLikeSearchPath(match[1])) {
+    return {
+      rawLine: trimmed,
+      filePath: match[1],
+      anchor: `${match[1]}:${match[2]}`,
+    };
+  }
+
+  match = trimmed.match(/^(.+?):(.*)$/);
+  if (match && looksLikeSearchPath(match[1])) {
+    return {
+      rawLine: trimmed,
+      filePath: match[1],
+      anchor: match[1],
+    };
+  }
+
+  return null;
+}
+
+function buildSearchResultSelection(lines) {
+  const matches = [];
+  const extras = [];
+  const seenRaw = new Set();
+  for (const line of lines) {
+    const trimmed = String(line ?? '').trim();
+    if (!trimmed) continue;
+    const parsed = parseSearchMatchLine(trimmed);
+    if (parsed) {
+      const key = normalizeLineForDedupe(parsed.rawLine);
+      if (!seenRaw.has(key)) {
+        seenRaw.add(key);
+        matches.push(parsed);
+      }
+      continue;
+    }
+
+    if (/^Binary file .* matches$/i.test(trimmed) || /^\d+\s+matches?$/i.test(trimmed)) {
+      extras.push(trimmed);
+    }
+  }
+  if (matches.length === 0) {
+    return null;
+  }
+  const detailedMatches = [];
+  const usedDetailedKeys = new Set();
+  const seenDetailedFiles = new Set();
+  for (const match of matches) {
+    if (detailedMatches.length >= 2) break;
+    if (seenDetailedFiles.has(match.filePath)) continue;
+    detailedMatches.push(match);
+    usedDetailedKeys.add(normalizeLineForDedupe(match.rawLine));
+    seenDetailedFiles.add(match.filePath);
+  }
+
+  for (const match of matches) {
+    if (detailedMatches.length >= 2) break;
+    const key = normalizeLineForDedupe(match.rawLine);
+    if (usedDetailedKeys.has(key)) continue;
+    detailedMatches.push(match);
+    usedDetailedKeys.add(key);
+  }
+  const remainingAnchors = uniqueLines(
+    matches
+      .filter((match) => !usedDetailedKeys.has(normalizeLineForDedupe(match.rawLine)))
+      .map((match) => match.anchor),
+  );
+  const shownAnchors = remainingAnchors.slice(0, 3);
+  const remainingAnchorCount = Math.max(0, remainingAnchors.length - shownAnchors.length);
+
+  return {
+    anchorLines: uniqueLines([
+      ...detailedMatches.map((match) => match.rawLine),
+      ...remainingAnchors.slice(0, 6),
+    ]),
+    candidateLines: uniqueLines([
+      ...detailedMatches.map((match) => match.rawLine),
+      shownAnchors.length > 0
+        ? `Match anchors: ${shownAnchors.join(', ')}${remainingAnchorCount > 0 ? `, +${remainingAnchorCount} more` : ''}`
+        : null,
+      ...extras.slice(0, 1),
+    ].filter(Boolean)),
+  };
+}
+
+function parsePathListLine(line) {
+  const trimmed = String(line ?? '').trim().replace(/^stderr:\s*/i, '');
+  if (!trimmed || /[:*?"<>|]$/.test(trimmed) || /\s{2,}/.test(trimmed)) return null;
+  if (!(/[\\/]/.test(trimmed) || trimmed.startsWith('.') || /\.[a-z0-9]{1,10}$/i.test(trimmed))) return null;
+  return trimmed;
+}
+
+function cleanStructuredPathSegment(value) {
+  return String(value ?? '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/[\\/]+$/g, '');
+}
+
+function normalizeStructuredPath(parts) {
+  return (Array.isArray(parts) ? parts : [parts])
+    .flatMap((part) => String(part ?? '').split(/[\\/]/))
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+    .join('/');
+}
+
+function filterLeafStructuredPaths(paths) {
+  const uniquePaths = uniqueLines(paths);
+  const parentPaths = new Set();
+
+  for (const filePath of uniquePaths) {
+    const parts = String(filePath ?? '').split('/').filter(Boolean);
+    while (parts.length > 1) {
+      parts.pop();
+      parentPaths.add(parts.join('/'));
+    }
+  }
+
+  const leafPaths = uniquePaths.filter((filePath) => !parentPaths.has(filePath));
+  return leafPaths.length > 0 ? leafPaths : uniquePaths;
+}
+
+function buildTreePathList(lines) {
+  const paths = [];
+  const stack = [];
+  let rootOffset = 0;
+
+  for (const line of lines) {
+    const raw = String(line ?? '')
+      .replace(/^stderr:\s*/i, '')
+      .replace(/\s+$/g, '');
+    const trimmed = raw.trim();
+    if (!trimmed || /^\d+\s+directories?,\s+\d+\s+files?$/i.test(trimmed)) continue;
+
+    if (trimmed === '.' || trimmed === './') {
+      stack.length = 0;
+      rootOffset = 0;
+      continue;
+    }
+
+    const branchMatch = raw.match(/^((?:[│ ]{4})*)(?:[├└]── )(.+)$/u);
+    if (branchMatch) {
+      const depth = Math.floor(branchMatch[1].length / 4) + rootOffset;
+      const name = cleanStructuredPathSegment(branchMatch[2]);
+      if (!name || name === '.' || name === '..') continue;
+      stack[depth] = name;
+      stack.length = depth + 1;
+      const filePath = normalizeStructuredPath(stack);
+      if (filePath) paths.push(filePath);
+      continue;
+    }
+
+    if (/^[│├└]/u.test(trimmed) || /:$/.test(trimmed) || /^total\s+\d+/i.test(trimmed)) {
+      continue;
+    }
+
+    const name = cleanStructuredPathSegment(trimmed);
+    if (!name || name === '.' || name === '..') continue;
+    stack[0] = name;
+    stack.length = 1;
+    rootOffset = 1;
+    const filePath = normalizeStructuredPath(stack);
+    if (filePath) paths.push(filePath);
+  }
+
+  return filterLeafStructuredPaths(paths);
+}
+
+function buildRecursiveListingPathList(lines) {
+  const sectionDirs = new Set();
+  const paths = [];
+  let currentDir = null;
+
+  for (const line of lines) {
+    const trimmed = String(line ?? '')
+      .trim()
+      .replace(/^stderr:\s*/i, '');
+    if (!trimmed || /^total\s+\d+/i.test(trimmed)) continue;
+
+    const sectionMatch = trimmed.match(/^(.+):$/);
+    if (sectionMatch) {
+      const sectionPath = cleanStructuredPathSegment(sectionMatch[1]);
+      if (!sectionPath) continue;
+      currentDir = sectionPath === '.'
+        ? '.'
+        : normalizeStructuredPath(sectionPath);
+      if (currentDir && currentDir !== '.') {
+        sectionDirs.add(currentDir);
+      }
+      continue;
+    }
+
+    if (!currentDir || trimmed === '.' || trimmed === '..') continue;
+
+    const entryName = cleanStructuredPathSegment(trimmed);
+    if (!entryName) continue;
+
+    const filePath = currentDir === '.'
+      ? normalizeStructuredPath([entryName])
+      : normalizeStructuredPath([currentDir, entryName]);
+    if (filePath) {
+      paths.push(filePath);
+    }
+  }
+
+  const leafPaths = uniqueLines(paths.filter((filePath) => !sectionDirs.has(filePath)));
+  return leafPaths.length > 0 ? leafPaths : uniqueLines(paths);
+}
+
+function extractPathCandidates(lines) {
+  const treePaths = buildTreePathList(lines);
+  const recursivePaths = buildRecursiveListingPathList(lines);
+  const directPaths = uniqueLines(lines.map((line) => parsePathListLine(line)).filter(Boolean));
+  const hasRecursiveSections = lines.some((line) => /^.+:\s*$/.test(String(line ?? '').trim().replace(/^stderr:\s*/i, '')));
+
+  if (hasRecursiveSections && recursivePaths.length > 0) {
+    return recursivePaths;
+  }
+  if (treePaths.length > 0 && treePaths.length >= recursivePaths.length && treePaths.length >= directPaths.length) {
+    return treePaths;
+  }
+  if (recursivePaths.length > 0 && recursivePaths.length >= directPaths.length) {
+    return recursivePaths;
+  }
+  return directPaths;
+}
+
+function getPathAreaKey(filePath) {
+  const parts = String(filePath ?? '').split(/[\\/]/).filter(Boolean);
+  if (parts[0] === '.') parts.shift();
+  if (parts.length === 0) return String(filePath ?? '');
+  if (parts[0] === 'docs') return 'docs';
+  if (parts.length >= 2 && ['src', 'tests', 'test', 'app', 'lib'].includes(parts[0])) return `${parts[0]}/${parts[1]}`;
+  return parts[0];
+}
+
+function getPathTopLevelKey(filePath) {
+  const parts = String(filePath ?? '').split(/[\\/]/).filter(Boolean);
+  if (parts[0] === '.') parts.shift();
+  return parts[0] || String(filePath ?? '');
+}
+
+function buildPathListSelection(lines) {
+  const paths = extractPathCandidates(lines);
+  if (paths.length === 0) return null;
+  if (paths.length <= 6) return { anchorLines: paths, candidateLines: paths };
+
+  const detailedPaths = [];
+  const usedAreas = new Set();
+  for (const filePath of paths) {
+    const areaKey = getPathAreaKey(filePath);
+    if (usedAreas.has(areaKey)) continue;
+    detailedPaths.push(filePath);
+    usedAreas.add(areaKey);
+    if (detailedPaths.length >= 4) break;
+  }
+  for (const filePath of paths) {
+    if (detailedPaths.length >= 4) break;
+    if (detailedPaths.includes(filePath)) continue;
+    detailedPaths.push(filePath);
+  }
+
+  const remainingPaths = paths.filter((filePath) => !detailedPaths.includes(filePath));
+  const shownAnchors = [];
+  const shownAnchorTopLevels = new Set();
+  for (const filePath of remainingPaths) {
+    const topLevelKey = getPathTopLevelKey(filePath);
+    if (shownAnchorTopLevels.has(topLevelKey)) continue;
+    shownAnchors.push(filePath);
+    shownAnchorTopLevels.add(topLevelKey);
+    if (shownAnchors.length >= 2) break;
+  }
+  for (const filePath of remainingPaths) {
+    if (shownAnchors.length >= 2) break;
+    if (shownAnchors.includes(filePath)) continue;
+    shownAnchors.push(filePath);
+  }
+
+  return {
+    anchorLines: uniqueLines([...detailedPaths, ...shownAnchors]),
+    candidateLines: uniqueLines([
+      ...detailedPaths,
+      shownAnchors.length > 0
+        ? `Path anchors: ${shownAnchors.join(', ')}${remainingPaths.length > shownAnchors.length ? `, +${remainingPaths.length - shownAnchors.length} more` : ''}`
+        : null,
+    ].filter(Boolean)),
+  };
+}
+
+function parseGitChangeLine(line) {
+  const trimmed = String(line ?? '').trim().replace(/^stderr:\s*/i, '');
+  if (!trimmed) return null;
+
+  const statusMatch = trimmed.match(/^([ MADRCU?]{1,2})\s+(.+)$/);
+  if (statusMatch && looksLikeSearchPath(statusMatch[2].split(' -> ').at(-1))) {
+    const status = statusMatch[1].replace(/\s+/g, ' ').trim() || '?';
+    const filePath = statusMatch[2].split(' -> ').at(-1);
+    return { rawLine: trimmed, anchor: `${status} ${filePath}`, filePath, kind: 'status' };
+  }
+
+  const statMatch = trimmed.match(/^(.+?)\s+\|\s+\d+\s+[+\-]+$/);
+  if (statMatch && looksLikeSearchPath(statMatch[1].trim())) {
+    const filePath = statMatch[1].trim();
+    return { rawLine: trimmed, anchor: filePath, filePath, kind: 'stat' };
+  }
+
+  const filePath = parsePathListLine(trimmed);
+  return filePath ? { rawLine: filePath, anchor: filePath, filePath, kind: 'path' } : null;
+}
+
+function buildGitSelection(lines) {
+  const summaryLines = uniqueLines(lines.filter((line) => /\bfiles? changed\b|\binsertions?\(\+\)|\bdeletions?\(-\)/i.test(String(line ?? '').trim())));
+  const entries = [];
+  const seen = new Set();
+  for (const line of lines) {
+    const entry = parseGitChangeLine(line);
+    if (!entry) continue;
+    const key = normalizeLineForDedupe(entry.rawLine);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    entries.push(entry);
+  }
+  if (entries.length === 0 || (entries.length <= 4 && summaryLines.length <= 1)) return null;
+
+  const detailed = [];
+  const addDetailed = (predicate) => {
+    const entry = entries.find((item) => !detailed.includes(item) && predicate(item));
+    if (entry) detailed.push(entry);
+  };
+  addDetailed((item) => /^(?:src|app|lib)\//.test(item.filePath));
+  if (summaryLines.length > 0) addDetailed((item) => /^(?:src|app|lib)\//.test(item.filePath));
+  addDetailed((item) => /^(?:tests?|specs?)\//.test(item.filePath));
+  if (summaryLines.length === 0) addDetailed((item) => /^docs\//.test(item.filePath));
+  while (detailed.length < 3) {
+    const entry = entries.find((item) => !detailed.includes(item));
+    if (!entry) break;
+    detailed.push(entry);
+  }
+
+  const remaining = entries.filter((item) => !detailed.includes(item));
+  const shownAnchor = remaining.find((item) => /^docs\//.test(item.filePath)) || remaining[0] || null;
+  return {
+    anchorLines: uniqueLines([...detailed.map((item) => item.rawLine), ...(shownAnchor ? [shownAnchor.anchor] : []), ...summaryLines]),
+    candidateLines: uniqueLines([
+      ...detailed.map((item) => item.rawLine),
+      shownAnchor ? `Changed paths: ${shownAnchor.anchor}${remaining.length > 1 ? `, +${remaining.length - 1} more` : ''}` : null,
+      ...summaryLines,
+    ].filter(Boolean)),
+  };
+}
+
+function selectCandidateLines(lines, profile = null) {
+  if (profile?.id === 'git') {
+    const gitSelection = buildGitSelection(lines);
+    if (gitSelection) return gitSelection;
+  }
+  if (profile?.id === 'paths') {
+    const pathSelection = buildPathListSelection(lines);
+    if (pathSelection) return pathSelection;
+  }
+  if (profile?.id === 'search') {
+    const searchSelection = buildSearchResultSelection(lines);
+    if (searchSelection) {
+      return searchSelection;
+    }
+  }
+
+  const important = [];
+  const anchors = [];
+  const fallback = [];
+  const tail = [];
+  const seen = new Set();
+  const hasFailureSignal = lines.some((line) => /\b(error|fail(?:ed)?|assertionerror|exception|fatal)\b/i.test(String(line ?? '')));
+
+  for (const line of lines) {
+    const trimmed = String(line ?? '').trim();
+    const normalized = normalizeLineForDedupe(trimmed);
+    if (!normalized || seen.has(normalized)) continue;
+
+    const progressNoise = isProgressNoise(trimmed, profile);
+    const importantLine = isImportantLine(trimmed, profile);
+    const anchorLine = isAnchorLine(trimmed, profile);
+    const shouldDropOnFailure = hasFailureSignal && (/^\s*RUN\b/i.test(trimmed) || /^\s*✓\s+/i.test(trimmed) || /^stdout\s*\|/i.test(trimmed));
+
+    if (anchorLine && !shouldDropOnFailure) {
+      anchors.push(trimmed);
+      important.push(trimmed);
+      seen.add(normalized);
+      continue;
+    }
+
+    if (importantLine && !shouldDropOnFailure) {
+      important.push(trimmed);
+      seen.add(normalized);
+      continue;
+    }
+
+    if (!progressNoise && !shouldDropOnFailure && fallback.length < 3) {
+      fallback.push(trimmed);
+      seen.add(normalized);
+    }
+  }
+
+  for (const line of [...lines].reverse()) {
+    const trimmed = String(line ?? '').trim();
+    const normalized = normalizeLineForDedupe(trimmed);
+    if (!normalized || seen.has(normalized) || isProgressNoise(trimmed, profile)) continue;
+
+    if (isTailSummaryLine(trimmed, profile)) {
+      tail.unshift(trimmed);
+      seen.add(normalized);
+    }
+    if (tail.length >= 4) break;
+  }
+
+  return {
+    anchorLines: uniqueLines([...anchors, ...tail]).slice(0, 6),
+    candidateLines: uniqueLines([...important, ...tail, ...fallback]),
+  };
+}
+
+function compressToolOutput({
+  command = '',
+  stdout = '',
+  stderr = '',
+  exitCode = null,
+  maxTokens = DEFAULT_MAX_OUTPUT_TOKENS,
+  projectRoot = null,
+} = {}) {
+  const commandText = String(command ?? '').trim();
+  const displayCommand = shortenProjectRootSegments(commandText, projectRoot).trim() || commandText;
+  const profile = detectOutputProfile(displayCommand);
+  const stdoutLines = splitLines(stdout).map((line) => shortenProjectRootSegments(line, projectRoot));
+  const stderrLines = splitLines(stderr).map((line) => shortenProjectRootSegments(line, projectRoot));
+  const allLines = [
+    ...stdoutLines,
+    ...stderrLines.map((line) => (line.trim() ? `stderr: ${line}` : line)),
+  ];
+  const rawText = [commandText, stdout, stderr].filter(Boolean).join('\n');
+  const { candidateLines, anchorLines } = selectCandidateLines(allLines, profile);
+  const headerLine = `- Recent command: ${displayCommand || 'unknown command'}${exitCode === null || exitCode === undefined ? '' : ` (exit ${exitCode})`}`;
+  const compactedLines = buildCompactedSummaryLines([headerLine, ...candidateLines.map((line) => `- ${line}`)], {
+    maxTokens,
+    maxLines: 10,
+  });
+  let summary = compactedLines.join('\n').trim();
+  const missingAnchors = findMissingAnchors(summary, anchorLines);
+
+  if (missingAnchors.length > 0) {
+    const anchorFirstSummary = buildCompactedSummaryLines([
+      headerLine,
+      ...anchorLines.map((line) => `- ${line}`),
+      ...candidateLines.map((line) => `- ${line}`),
+    ], {
+      maxTokens,
+      maxLines: 10,
+      forceFirstCount: Math.min(1 + anchorLines.length, 5),
+    }).join('\n').trim();
+
+    if (findMissingAnchors(anchorFirstSummary, anchorLines).length === 0) {
+      summary = anchorFirstSummary;
+    } else {
+      const compactHeaderLine = `- Cmd: ${displayCommand || 'unknown'}${exitCode === null || exitCode === undefined ? '' : ` (exit ${exitCode})`}`;
+      summary = buildCompactedSummaryLines([
+        compactHeaderLine,
+        ...anchorLines.map((line) => `- ${line}`),
+      ], {
+        maxTokens,
+        maxLines: 10,
+        forceFirstCount: Math.min(1 + anchorLines.length, 5),
+      }).join('\n').trim();
+    }
+  }
+
+  const tokensBefore = estimateTokenCount(rawText);
+  const tokensAfter = estimateTokenCount(summary);
+
+  return {
+    summary,
+    tokensBefore,
+    tokensAfter,
+    savedTokens: Math.max(0, tokensBefore - tokensAfter),
+    command: displayCommand,
+    exitCode,
+  };
+}
+
+function extractCommand(payload) {
+  return String(payload?.tool_input?.command || payload?.command || '').trim();
+}
+
+function extractExitCode(payload) {
+  const candidates = [
+    payload?.tool_output?.exitCode,
+    payload?.tool_output?.exit_code,
+    payload?.tool_result?.exitCode,
+    payload?.tool_result?.exit_code,
+    payload?.exitCode,
+    payload?.exit_code,
+  ];
+  for (const candidate of candidates) {
+    const value = Number(candidate);
+    if (Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
+function extractText(payload, preferredKeys = []) {
+  const queue = [payload];
+  const seen = new Set();
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current || typeof current !== 'object' || seen.has(current)) continue;
+    seen.add(current);
+
+    for (const key of preferredKeys) {
+      if (typeof current[key] === 'string' && current[key].trim()) {
+        return current[key];
+      }
+    }
+
+    for (const value of Object.values(current)) {
+      if (typeof value === 'string' && value.trim() && preferredKeys.length === 0) {
+        return value;
+      }
+      if (value && typeof value === 'object') {
+        queue.push(value);
+      }
+    }
+  }
+
+  return '';
+}
+
+function normalizeOutputHistoryEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const command = typeof entry.command === 'string' ? entry.command.trim() : '';
+  const summary = typeof entry.summary === 'string' ? entry.summary.trim() : '';
+  if (!command || !summary) return null;
+
+  return {
+    ...entry,
+    command,
+    summary,
+    timestamp: Number.isFinite(Number(entry.timestamp)) ? Number(entry.timestamp) : Date.now(),
+    tokensBefore: Number.isFinite(Number(entry.tokensBefore)) ? Number(entry.tokensBefore) : 0,
+    tokensAfter: Number.isFinite(Number(entry.tokensAfter)) ? Number(entry.tokensAfter) : 0,
+    savedTokens: Number.isFinite(Number(entry.savedTokens)) ? Number(entry.savedTokens) : 0,
+  };
+}
+
+function normalizeOutputHistoryDocument(raw) {
+  const candidates = Array.isArray(raw?.entries)
+    ? raw.entries
+    : Array.isArray(raw)
+      ? raw
+      : [];
+
+  return {
+    entries: candidates
+      .map((entry) => normalizeOutputHistoryEntry(entry))
+      .filter(Boolean)
+      .sort((left, right) => (right.timestamp ?? 0) - (left.timestamp ?? 0))
+      .slice(0, DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES),
+  };
+}
+
+async function writeJson(filePath, value) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+async function appendOutputHistory(projectRoot, entry) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
+  const normalizedEntry = normalizeOutputHistoryEntry(entry);
+  if (!normalizedEntry) return current;
+  const dedupedExistingEntries = current.entries.filter((candidate) => !(
+    candidate.command === normalizedEntry.command
+    && candidate.summary === normalizedEntry.summary
+  ));
+
+  const nextDocument = normalizeOutputHistoryDocument({
+    entries: [normalizedEntry, ...dedupedExistingEntries],
+  });
+  await writeJson(runtimePaths.outputHistoryPath, nextDocument);
+  return nextDocument;
+}
+
+function shouldCompress(config) {
+  return Boolean(config?.tokenPipeline?.outputCompression);
+}
+
+function mergeDeep(base, override) {
+  if (!override || typeof override !== 'object' || Array.isArray(override)) {
+    return override === undefined ? base : override;
+  }
+
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    if (value && typeof value === 'object' && !Array.isArray(value) && merged[key] && typeof merged[key] === 'object' && !Array.isArray(merged[key])) {
+      merged[key] = mergeDeep(merged[key], value);
+    } else {
+      merged[key] = value;
+    }
+  }
+  return merged;
+}
+
+async function loadRuntimeConfig(projectRoot) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  return mergeDeep({
+    tokenPipeline: {
+      outputCompression: true,
+      promptCache: true,
+    },
+  }, await readJson(runtimePaths.configPath, {}));
+}
+
+async function main() {
+  const rawInput = await readStdin();
+  const payload = (() => {
+    try {
+      return JSON.parse(rawInput || '{}');
+    } catch {
+      return {};
+    }
+  })();
+
+  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const config = await loadRuntimeConfig(projectRoot);
+  if (!shouldCompress(config)) {
+    process.exit(0);
+    return;
+  }
+
+  const command = extractCommand(payload);
+  if (!command) {
+    process.exit(0);
+    return;
+  }
+
+  const stdout = extractText(payload?.tool_output ?? payload?.tool_result ?? payload, ['stdout', 'output', 'result']);
+  const stderr = extractText(payload?.tool_output ?? payload?.tool_result ?? payload, ['stderr', 'error']);
+  const exitCode = extractExitCode(payload);
+  if (!stdout.trim() && !stderr.trim()) {
+    process.exit(0);
+    return;
+  }
+
+  const requestKey = buildCompactMachineKey('tool-output-v1', {
+    command,
+    stdoutHash: buildCompactMachineKey('stdout', stripAnsi(stdout)),
+    stderrHash: buildCompactMachineKey('stderr', stripAnsi(stderr)),
+    exitCode,
+  });
+
+  if (config?.tokenPipeline?.promptCache) {
+    const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
+    if (cached?.content) {
+      const cachedCommand = String(cached.metadata?.command ?? command ?? '').trim();
+      const cachedDisplayCommand = shortenProjectRootSegments(cachedCommand, projectRoot).trim() || cachedCommand;
+      const cachedProfile = typeof cached.metadata?.profile === 'string' && cached.metadata.profile.trim()
+        ? cached.metadata.profile.trim()
+        : (detectOutputProfile(cachedDisplayCommand)?.id ?? 'generic');
+      await appendOutputHistory(projectRoot, {
+        timestamp: Date.now(),
+        command: cachedCommand,
+        profile: cachedProfile,
+        summary: String(cached.content),
+        tokensBefore: cached.tokensBefore ?? 0,
+        tokensAfter: cached.tokensAfter ?? 0,
+        savedTokens: cached.savedTokens ?? 0,
+        exitCode,
+      });
+      process.stdout.write(String(cached.content));
+      return;
+    }
+  }
+
+  const result = compressToolOutput({
+    command,
+    stdout,
+    stderr,
+    exitCode,
+    projectRoot,
+  });
+  await appendOutputHistory(projectRoot, {
+    timestamp: Date.now(),
+    command: result.command,
+    profile: result.profile,
+    summary: result.summary,
+    tokensBefore: result.tokensBefore,
+    tokensAfter: result.tokensAfter,
+    savedTokens: result.savedTokens,
+    exitCode,
+  });
+  await recordCompaction(projectRoot, {
+    timestamp: Date.now(),
+    source: 'tool-output',
+    tokensBefore: result.tokensBefore,
+    tokensAfter: result.tokensAfter,
+    savedTokens: result.savedTokens,
+    metadata: { command: result.command, exitCode },
+  });
+
+  if (config?.tokenPipeline?.promptCache) {
+    await writePromptCacheEntry(projectRoot, {
+      requestKey,
+      kind: 'tool-output',
+      updatedAt: Date.now(),
+      tokensBefore: result.tokensBefore,
+      tokensAfter: result.tokensAfter,
+      savedTokens: result.savedTokens,
+      content: result.summary,
+      metadata: {
+        command: result.command,
+        exitCode,
+        profile: result.profile,
+      },
+    });
+  }
+
+  process.stdout.write(result.summary);
+}
+
+main().catch((error) => {
+  console.error('[UKit] Failed to compress tool output:', error?.message || String(error));
+  process.exitCode = 1;
+});

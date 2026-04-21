@@ -20,7 +20,11 @@ let tmpDir;
 function computeStructuredRouteFingerprint(state) {
   const payload = {
     skills: (state.activeSkills ?? []).map((item) => item.id),
+    adapter: state.routingContext?.adapter ?? null,
     taskType: state.routingContext?.taskType ?? null,
+    previousContextLine: state.previousContext?.line ?? null,
+    previousContextIds: [...new Set((state.previousContext?.selectedIds ?? []).filter(Boolean))],
+    recentOutputLine: state.recentOutput?.line ?? null,
     policyMode: state.routeSummary?.policyMode ?? null,
     delegateHint: state.routeSummary?.delegateHint ?? null,
     nextActionType: state.routeSummary?.nextActionType ?? null,
@@ -112,6 +116,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     const runtimeConfigExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'config.json'));
     const promptCacheExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'));
     const compactHistoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'));
+    const outputHistoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'));
     const userMemoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'));
     const projectMemorySeedExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', '.gitkeep'));
     const sessionMemorySeedExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', '.gitkeep'));
@@ -136,6 +141,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(runtimeConfigExists).toBe(true);
     expect(promptCacheExists).toBe(true);
     expect(compactHistoryExists).toBe(true);
+    expect(outputHistoryExists).toBe(true);
     expect(userMemoryExists).toBe(true);
     expect(projectMemorySeedExists).toBe(true);
     expect(sessionMemorySeedExists).toBe(true);
@@ -642,6 +648,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(claudeMd).toContain('auto-activate the matching skill immediately');
     expect(agentsMd).toContain('auto-activate the matching skill immediately');
     expect(codexReadme).toContain('auto-activate the matching skill immediately');
+    expect(claudeMd).toContain('Do not ask normal contributors to run internal helper commands');
+    expect(codexReadme).toContain('Treat helper commands as internal orchestration');
     expect(codexReadme).toContain('ukit/storage/config.json');
     expect(codexReadme).toContain('ukit status');
     expect(codexSettings.skillRouter.autoActivateOnPromptOrToolSignals).toBe(true);
@@ -696,6 +704,28 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(
       (readOnlyMatcherEntry.hooks || []).some((hook) => String(hook.command || '').includes('skill-router.sh')),
     ).toBe(true);
+  });
+
+  it('installs the Claude output compression hook on PostToolUse for Bash commands', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const settings = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'settings.json'), 'utf8'),
+    );
+
+    expect(await fileExists(path.join(tmpDir, '.claude', 'hooks', 'compress-output.sh'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'runtime', 'output-compression.mjs'))).toBe(true);
+
+    const postToolHookCommands = (settings.hooks.PostToolUse || [])
+      .filter((entry) => entry.matcher === 'Bash')
+      .flatMap((entry) => entry.hooks || [])
+      .map((hook) => hook.command || '');
+
+    expect(postToolHookCommands.some((command) => command.includes('compress-output.sh'))).toBe(true);
   });
 
   it('installs the Claude verification guard hook before skill-router on Bash commands', async () => {
@@ -2397,6 +2427,751 @@ export async function getIndexArtifactGeneratedAt() {
     expect(sharedState.routeSummary).not.toHaveProperty('styleFiles');
   });
 
+  it('runs the installed canonical route-task helper for shared adapter routes too', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/core/fileOps.test.js'),
+      `import { writeFileAtomic } from '../../src/core/fileOps.js';\ntest('writeFileAtomic', async () => await expect(writeFileAtomic()).resolves.toBe(true));\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('[ukit:route]');
+    expect(stdout).toContain('skills: debugging-toolkit');
+    expect(stdout).toContain('summary: task=simple');
+    expect(stdout).toContain('targets=src/core/fileOps.js');
+    expect(stdout).toContain('next: yarn test tests/core/fileOps.test.js');
+    expect(sharedState.routeSummary.nextActionCommand).toBe('yarn test tests/core/fileOps.test.js');
+    expect(sharedState.fingerprint).toBe(computeStructuredRouteFingerprint(sharedState));
+  });
+
+  it('keeps OpenCode route state distinct from shared Claude route state while reusing canonical helper lanes', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/core/fileOps.test.js'),
+      `import { writeFileAtomic } from '../../src/core/fileOps.js';\ntest('writeFileAtomic', async () => await expect(writeFileAtomic()).resolves.toBe(true));\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+      ],
+      { cwd: tmpDir },
+    );
+    const claudeState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+        '--adapter',
+        'opencode',
+      ],
+      { cwd: tmpDir },
+    );
+    const opencodeState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('[ukit:route]');
+    expect(stdout).toContain('skills: debugging-toolkit');
+    expect(opencodeState.routingContext.adapter).toBe('opencode');
+    expect(claudeState.routingContext.adapter).toBe('claude');
+    expect(opencodeState.requestKey).not.toBe(claudeState.requestKey);
+    expect(opencodeState.fingerprint).not.toBe(claudeState.fingerprint);
+    expect(opencodeState.fingerprint).toBe(computeStructuredRouteFingerprint(opencodeState));
+  });
+
+  it('runs the installed Antigravity-native route-task helper with native helper lanes', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/core/fileOps.test.js'),
+      `import { writeFileAtomic } from '../../src/core/fileOps.js';\ntest('writeFileAtomic', async () => await expect(writeFileAtomic()).resolves.toBe(true));\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.antigravity/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('[ukit:route]');
+    expect(stdout).toContain('skills: debugging-toolkit');
+    expect(stdout).toContain('summary: task=simple');
+    expect(stdout).toContain('targets=src/core/fileOps.js');
+    expect(stdout).toContain('helper: resolve-context.mjs type=simple');
+    expect(stdout).not.toContain('helper: resolve-context.mjs target=src/core/fileOps.js type=simple');
+    expect(sharedState).not.toHaveProperty('helpers');
+    expect(sharedState.routeSummary.helperHint).toBe('resolve-context.mjs target=src/core/fileOps.js type=simple');
+    expect(sharedState.routeSummary.nextActionType).toBe('pull-indexed-context');
+    expect(sharedState.routeSummary.nextActionCommand).toBeNull();
+    expect(sharedState.fingerprint).toBe(computeStructuredRouteFingerprint(sharedState));
+  });
+
+  it('bridges compact previous context into the installed Codex route-task shared state automatically', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/auth'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/auth/login.js'),
+      `export function login() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/auth/login.test.js'),
+      `import { login } from '../../src/auth/login.js';\ntest('login', () => expect(login()).toBe(true));\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      JSON.stringify({
+        id: 'demo-project',
+        name: 'Demo Project',
+        decisions: [
+          { what: 'Use PostgreSQL', why: 'Need ACID guarantees', when: Date.UTC(2026, 3, 21, 8, 0, 0) },
+        ],
+        activeRules: ['quality first'],
+        updatedAt: Date.UTC(2026, 3, 21, 8, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'auth-flow.json'),
+      JSON.stringify({
+        id: 'auth-flow',
+        projectId: 'demo-project',
+        taskDescription: 'Implement authentication flow',
+        outcome: 'done',
+        keyActions: ['added login endpoint'],
+        nextSteps: ['add refresh token flow'],
+        endedAt: Date.UTC(2026, 3, 21, 9, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Implement PostgreSQL authentication flow',
+        '--target',
+        'src/auth/login.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('previous-context:');
+    expect(stdout).toContain('Use PostgreSQL');
+    expect(stdout).toContain('Implement authentication flow');
+    expect(sharedState.previousContext?.line).toContain('Use PostgreSQL');
+    expect(sharedState.previousContext?.line).toContain('Implement authentication flow');
+    expect(sharedState.previousContext?.selectedIds).toContain('project:demo-project');
+    expect(sharedState.previousContext?.selectedIds).toContain('session:auth-flow');
+  });
+
+  it('compacts long previous context snapshots before storing them in shared route state', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/auth'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/auth/login.js'),
+      `export function login() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/auth/login.test.js'),
+      `import { login } from '../../src/auth/login.js';\ntest('login', () => expect(login()).toBe(true));\n`,
+      'utf8',
+    );
+
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      JSON.stringify({
+        id: 'demo-project',
+        name: 'Demo Project',
+        decisions: [
+          { what: 'Use PostgreSQL', why: 'Need ACID guarantees', when: Date.UTC(2026, 3, 21, 8, 0, 0) },
+          { what: 'Use Prisma', why: 'Need schema sync', when: Date.UTC(2026, 3, 21, 8, 10, 0) },
+          { what: 'Partition auth tables', why: 'Need scale', when: Date.UTC(2026, 3, 21, 8, 20, 0) },
+        ],
+        activeRules: ['quality first', 'avoid token waste', 'keep diffs small'],
+        updatedAt: Date.UTC(2026, 3, 21, 8, 20, 0),
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'auth-flow.json'),
+      JSON.stringify({
+        id: 'auth-flow',
+        projectId: 'demo-project',
+        taskDescription: 'Implement authentication flow',
+        outcome: 'done',
+        keyActions: ['added login endpoint', 'added token guard', 'added audit trail'],
+        nextSteps: ['add refresh token flow', 'add e2e coverage'],
+        endedAt: Date.UTC(2026, 3, 21, 9, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Implement PostgreSQL authentication flow',
+        '--target',
+        'src/auth/login.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('previous-context:');
+    expect(stdout).toContain('project=Demo Project');
+    expect(stdout).toContain('session=Implement authentication flow');
+    expect(stdout).toContain('Use PostgreSQL');
+    expect(stdout).toContain('quality first');
+    expect(stdout).toContain('added login endpoint');
+    expect(stdout).toContain('add refresh token flow');
+    expect(stdout).toContain('+2 more');
+    expect(stdout).not.toContain('[project]');
+    expect(stdout).not.toContain('[session]');
+    expect(stdout).not.toContain('Partition auth tables');
+    expect(stdout).not.toContain('added audit trail');
+    expect(sharedState.previousContext?.line).toContain('+2 more');
+    expect(sharedState.previousContext?.line).toContain('Use PostgreSQL');
+    expect(sharedState.previousContext?.line).not.toContain('Partition auth tables');
+  });
+
+  it('invalidates installed route-task reuse when shared previous context changes for the same prompt', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/auth'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/auth/login.js'),
+      `export function login() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/auth/login.test.js'),
+      `import { login } from '../../src/auth/login.js';\ntest('login', () => expect(login()).toBe(true));\n`,
+      'utf8',
+    );
+
+    const projectMemoryPath = path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json');
+    const sessionMemoryPath = path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'auth-flow.json');
+
+    await fs.writeFile(
+      projectMemoryPath,
+      JSON.stringify({
+        id: 'demo-project',
+        name: 'Demo Project',
+        decisions: [
+          { what: 'Use PostgreSQL', why: 'Need ACID guarantees', when: Date.UTC(2026, 3, 21, 8, 0, 0) },
+        ],
+        activeRules: ['quality first'],
+        updatedAt: Date.UTC(2026, 3, 21, 8, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      sessionMemoryPath,
+      JSON.stringify({
+        id: 'auth-flow',
+        projectId: 'demo-project',
+        taskDescription: 'Implement authentication flow',
+        outcome: 'done',
+        keyActions: ['added login endpoint'],
+        nextSteps: ['add refresh token flow'],
+        endedAt: Date.UTC(2026, 3, 21, 9, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const first = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Implement PostgreSQL authentication flow',
+        '--target',
+        'src/auth/login.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    const firstState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    await fs.writeFile(
+      projectMemoryPath,
+      JSON.stringify({
+        id: 'demo-project',
+        name: 'Demo Project',
+        decisions: [
+          { what: 'Use PostgreSQL schema-per-tenant', why: 'Need isolated auth data', when: Date.UTC(2026, 3, 21, 10, 0, 0) },
+        ],
+        activeRules: ['quality first'],
+        updatedAt: Date.UTC(2026, 3, 21, 10, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+
+    const second = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Implement PostgreSQL authentication flow',
+        '--target',
+        'src/auth/login.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    const secondState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(first.stdout).toContain('Use PostgreSQL');
+    expect(second.stdout).toContain('Use PostgreSQL schema-per-tenant');
+    expect(second.stdout).not.toContain('previous-context: [project] Demo Project — decisions: Use PostgreSQL — rules: quality first');
+    expect(firstState.previousContext?.line).not.toBe(secondState.previousContext?.line);
+    expect(firstState.requestKey).not.toBe(secondState.requestKey);
+  });
+
+  it('bridges recent compressed command output into the installed Codex route-task shared state automatically', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/core/fileOps.test.js'),
+      `import { writeFileAtomic } from '../../src/core/fileOps.js';\ntest('writeFileAtomic', async () => await expect(writeFileAtomic()).resolves.toBe(true));\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      JSON.stringify({
+        entries: [
+          {
+            command: 'npx vitest run',
+            summary: '- Recent command: npx vitest run (exit 1)\n- Error: invalid token\n- Tests 1 failed | 42 passed (43)',
+            timestamp: Date.now(),
+            tokensBefore: 500,
+            tokensAfter: 200,
+            savedTokens: 300,
+          },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('recent-output:');
+    expect(stdout).toContain('invalid token');
+    expect(stdout).toContain('1 failed | 42 passed');
+    expect(sharedState.recentOutput?.line).toContain('invalid token');
+    expect(sharedState.recentOutput?.line).toContain('1 failed | 42 passed');
+  });
+
+  it('compacts long recent output snapshots before storing them in shared route state', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/core/fileOps.test.js'),
+      `import { writeFileAtomic } from '../../src/core/fileOps.js';\ntest('writeFileAtomic', async () => await expect(writeFileAtomic()).resolves.toBe(true));\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      JSON.stringify({
+        entries: [
+          {
+            command: 'npx vitest run',
+            summary: [
+              '- Recent command: npx vitest run (exit 1)',
+              '- FAIL tests/core/fileOps.test.js > file ops > writes atomically',
+              '- Error: EACCES permission denied',
+              '- at src/core/fileOps.js:41:13',
+              '- AssertionError: expected true to be false',
+              '- Tests 1 failed | 42 passed (43)',
+              '- Duration 1.23s',
+            ].join('\n'),
+            timestamp: Date.now(),
+            tokensBefore: 900,
+            tokensAfter: 280,
+            savedTokens: 620,
+          },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('recent-output:');
+    expect(stdout).toContain('recent-output: cmd=npx vitest run (exit 1)');
+    expect(stdout).toContain('FAIL tests/core/fileOps.test.js');
+    expect(stdout).toContain('EACCES permission denied');
+    expect(stdout).toContain('src/core/fileOps.js:41:13');
+    expect(stdout).toContain('Tests 1 failed | 42 passed');
+    expect(stdout).toContain('+2 more');
+    expect(stdout).not.toContain('recent-output: - Recent command:');
+    expect(stdout).not.toContain('Duration 1.23s');
+    expect(sharedState.recentOutput?.line).toContain('+2 more');
+    expect(sharedState.recentOutput?.line).toContain('src/core/fileOps.js:41:13');
+    expect(sharedState.recentOutput?.line).not.toContain('Duration 1.23s');
+  });
+
+  it('invalidates installed route-task reuse when recent compressed command output changes for the same prompt', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/core/fileOps.test.js'),
+      `import { writeFileAtomic } from '../../src/core/fileOps.js';\ntest('writeFileAtomic', async () => await expect(writeFileAtomic()).resolves.toBe(true));\n`,
+      'utf8',
+    );
+
+    const outputHistoryPath = path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json');
+    await fs.writeFile(
+      outputHistoryPath,
+      JSON.stringify({
+        entries: [
+          {
+            command: 'npx vitest run',
+            summary: '- Recent command: npx vitest run (exit 1)\n- Error: invalid token\n- Tests 1 failed | 42 passed (43)',
+            timestamp: Date.now(),
+            tokensBefore: 500,
+            tokensAfter: 200,
+            savedTokens: 300,
+          },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const first = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    const firstState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    await fs.writeFile(
+      outputHistoryPath,
+      JSON.stringify({
+        entries: [
+          {
+            command: 'npx vitest run',
+            summary: '- Recent command: npx vitest run (exit 1)\n- Error: unexpected semicolon\n- Tests 2 failed | 41 passed (43)',
+            timestamp: Date.now() + 1_000,
+            tokensBefore: 520,
+            tokensAfter: 220,
+            savedTokens: 300,
+          },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    const second = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    const secondState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(first.stdout).toContain('invalid token');
+    expect(second.stdout).toContain('unexpected semicolon');
+    expect(firstState.recentOutput?.line).not.toBe(secondState.recentOutput?.line);
+    expect(firstState.requestKey).not.toBe(secondState.requestKey);
+  });
+
   it('keeps installed context-only route summaries compact and surfaces the resolver as a helper hint', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -2433,7 +3208,8 @@ export async function getIndexArtifactGeneratedAt() {
     expect(stdout).toContain('summary: task=simple');
     expect(stdout).toContain('targets=src/core/fileOps.js');
     expect(stdout).toContain('next: pull-indexed-context');
-    expect(stdout).toContain('helper: resolve-context.mjs target=src/core/fileOps.js type=simple');
+    expect(stdout).toContain('helper: resolve-context.mjs type=simple');
+    expect(stdout).not.toContain('helper: resolve-context.mjs target=src/core/fileOps.js type=simple');
     expect(stdout).not.toContain('summary: task=simple | targets=src/core/fileOps.js | next=node .codex/ukit/index/resolve-context.mjs');
     expect(stdout).not.toContain('summary: task=simple | targets=src/core/fileOps.js | next=pull-indexed-context | helper=');
     expect(sharedState).not.toHaveProperty('helpers');
@@ -3518,7 +4294,7 @@ export async function getIndexArtifactGeneratedAt() {
       { cwd: tmpDir },
     );
     expect(pdfStdout).toContain('pdf');
-    expect(pdfStdout).toContain('next: read-skill-instructions');
+    expect(pdfStdout).not.toContain('next: read-skill-instructions');
     expect(pdfStdout).not.toContain('helper: resolve-context.mjs');
     const pdfState = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
@@ -3586,7 +4362,7 @@ export async function getIndexArtifactGeneratedAt() {
     );
     expect(pdfProStdout).toContain('pdf-processing-pro');
     expect(pdfProStdout).toContain('pdf');
-    expect(pdfProStdout).toContain('next: read-skill-instructions');
+    expect(pdfProStdout).not.toContain('next: read-skill-instructions');
     expect(pdfProStdout).not.toContain('helper: resolve-context.mjs');
     const pdfProState = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
@@ -3649,7 +4425,7 @@ export async function getIndexArtifactGeneratedAt() {
     );
 
     expect(stdout).toContain('pdf');
-    expect(stdout).toContain('next: read-skill-instructions');
+    expect(stdout).not.toContain('next: read-skill-instructions');
     expect(stdout).not.toContain('helper: resolve-context.mjs');
     expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
@@ -3695,7 +4471,7 @@ export async function getIndexArtifactGeneratedAt() {
     );
 
     expect(stdout).toContain('docker-packaging');
-    expect(stdout).toContain('next: read-skill-instructions');
+    expect(stdout).not.toContain('next: read-skill-instructions');
     expect(stdout).not.toContain('helper: resolve-context.mjs');
     expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'resolve-context-cache.json'))).toBe(false);
@@ -4186,6 +4962,255 @@ export async function getIndexArtifactGeneratedAt() {
     expect(resolveResult.stdout).toContain('relatedTests: tests/pages/LoginFlow.js');
     expect(verifyResult.stdout).toContain('mode: targeted-tests-first');
     expect(verifyResult.stdout).toContain('commands: yarn test tests/pages/LoginFlow.js');
+  });
+
+  it('compacts long fallback verification lanes in the shipped verify-context helper output', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/pages', 'AdminHome.js'), 'export function AdminHome() { return true; }\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, 'tests/pages', 'AdminHome.test.js'), 'test("a", () => expect(true).toBe(true));\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, 'tests/pages', 'AdminHome.a11y.test.js'), 'test("b", () => expect(true).toBe(true));\n', 'utf8');
+
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      `
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType || 'non-trivial',
+    primaryTargets: [targetFile || 'src/pages/AdminHome.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: ['tests/pages/AdminHome.test.js', 'tests/pages/AdminHome.a11y.test.js'],
+    styleFiles: [],
+  };
+}
+
+export async function buildCodeIndex() {
+  return {
+    fileCount: 0,
+    symbolCount: 0,
+    importCount: 0,
+    testsMapCount: 0,
+    hotspotCount: 0,
+    parsedCodeFileCount: 0,
+    reusedCodeFileCount: 0,
+    indexDir: '.cache/index',
+    generatedAtMs: 1700000000000,
+  };
+}
+
+export async function getIndexArtifactGeneratedAt() {
+  return 1700000000000;
+}
+      `.trimStart(),
+      'utf8',
+    );
+
+    const verifyResult = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/verify-context.mjs',
+        'review auth ui flow',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--type',
+        'non-trivial',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(verifyResult.stdout).toContain('mode: targeted-tests-first');
+    expect(verifyResult.stdout).toContain('commands: yarn test tests/pages/AdminHome.test.js | same-command: tests/pages/AdminHome.a11y.test.js');
+    expect(verifyResult.stdout).toContain('fallback: yarn test, yarn lint, +1 more');
+    expect(verifyResult.stdout).toContain('reasons: relatedTests, riskySkillOrTask');
+    expect(verifyResult.stdout).not.toContain('commands: yarn test tests/pages/AdminHome.test.js, yarn test tests/pages/AdminHome.a11y.test.js');
+    expect(verifyResult.stdout).not.toContain('fallback: yarn test, yarn lint, yarn typecheck');
+  });
+
+  it('compacts repeated npm targeted verification commands without hiding the shared executable prefix', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'npm@10.9.0',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/pages', 'AdminHome.js'), 'export function AdminHome() { return true; }\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, 'tests/pages', 'AdminHome.test.js'), 'test("a", () => expect(true).toBe(true));\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, 'tests/pages', 'AdminHome.a11y.test.js'), 'test("b", () => expect(true).toBe(true));\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, 'tests/pages', 'AdminHome.visual.test.js'), 'test("c", () => expect(true).toBe(true));\n', 'utf8');
+
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      `
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType || 'simple',
+    primaryTargets: [targetFile || 'src/pages/AdminHome.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [
+      'tests/pages/AdminHome.test.js',
+      'tests/pages/AdminHome.a11y.test.js',
+      'tests/pages/AdminHome.visual.test.js',
+    ],
+    styleFiles: [],
+  };
+}
+
+export async function buildCodeIndex() {
+  return {
+    fileCount: 0,
+    symbolCount: 0,
+    importCount: 0,
+    testsMapCount: 0,
+    hotspotCount: 0,
+    parsedCodeFileCount: 0,
+    reusedCodeFileCount: 0,
+    indexDir: '.cache/index',
+    generatedAtMs: 1700000000000,
+  };
+}
+
+export async function getIndexArtifactGeneratedAt() {
+  return 1700000000000;
+}
+      `.trimStart(),
+      'utf8',
+    );
+
+    const verifyResult = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/verify-context.mjs',
+        'review auth ui flow',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--type',
+        'simple',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(verifyResult.stdout).toContain('mode: targeted-tests-first');
+    expect(verifyResult.stdout).toContain('commands: npm test -- tests/pages/AdminHome.test.js | same-command: tests/pages/AdminHome.a11y.test.js');
+    expect(verifyResult.stdout).not.toContain('commands: npm test -- tests/pages/AdminHome.test.js, npm test -- tests/pages/AdminHome.a11y.test.js');
+    expect(verifyResult.stdout).not.toContain('AdminHome.visual.test.js');
+    expect(verifyResult.stdout).toContain('fallback: npm run lint, npm run typecheck');
+    expect(verifyResult.stdout).toContain('policy: auto-run-targeted');
+  });
+
+  it('compacts docs-only verification notes in the shipped verify-context helper output', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          lint: 'eslint docs --ext .md',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), '# Demo Project\n', 'utf8');
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      `
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType || 'simple',
+    primaryTargets: [targetFile || 'docs/PROJECT.md'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [],
+    styleFiles: [],
+  };
+}
+
+export async function buildCodeIndex() {
+  return {
+    fileCount: 0,
+    symbolCount: 0,
+    importCount: 0,
+    testsMapCount: 0,
+    hotspotCount: 0,
+    parsedCodeFileCount: 0,
+    reusedCodeFileCount: 0,
+    indexDir: '.cache/index',
+    generatedAtMs: 1700000000000,
+  };
+}
+
+export async function getIndexArtifactGeneratedAt() {
+  return 1700000000000;
+}
+      `.trimStart(),
+      'utf8',
+    );
+
+    const verifyResult = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/verify-context.mjs',
+        'refresh project docs',
+        '--target',
+        'docs/PROJECT.md',
+        '--type',
+        'simple',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(verifyResult.stdout).toContain('mode: docs-only');
+    expect(verifyResult.stdout).toContain('fallback: yarn lint');
+    expect(verifyResult.stdout).toContain('notes: docs-only: prefer docs syntax/format checks; broad tests not default');
+    expect(verifyResult.stdout).not.toContain('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
   });
 
   it('reuses route-seeded helper caches for target-only helper invocations', async () => {
@@ -4871,8 +5896,49 @@ export async function getIndexArtifactGeneratedAt() {
     expect(config.default_agent).toBe('build');
     expect(config.share).toBe('disabled');
     expect(config.compaction).toEqual({ auto: true, prune: true, reserved: 10000 });
+    expect(config.agent.build.description).toContain('ukit install');
+    expect(config.agent.build.description).toContain('internal');
     expect(config.agent.build.permission.bash['node .claude/ukit/index/*']).toBe('allow');
     expect(config.agent.build.permission.bash['rm *']).toBe('deny');
+    expect(config.command['ukit-route'].description).toContain('Internal');
+    expect(config.command['ukit-route'].description).toContain('shared UKit route');
+    expect(config.command['ukit-route'].agent).toBe('build');
+    expect(config.command['ukit-route'].template).toContain('node .claude/ukit/index/route-task.mjs');
+    expect(config.command['ukit-route'].template).toContain('--adapter opencode');
+    expect(config.command['ukit-route'].template).toContain('.claude/ukit/skill-router-state.json');
+    expect(config.command['ukit-context'].description).toContain('Internal');
+    expect(config.command['ukit-context'].template).toContain('node .claude/ukit/index/resolve-context.mjs');
+    expect(config.command['ukit-index'].description).toContain('Internal');
+    expect(config.command['ukit-index'].template).toContain('node .claude/ukit/index/refresh-index.mjs');
+    expect(config.command['ukit-verify'].description).toContain('Internal');
+    expect(config.command['ukit-verify'].template).toContain('node .claude/ukit/index/verify-context.mjs');
+    expect(config.command['ukit-triage'].description).toContain('Internal');
+    expect(config.command['ukit-triage'].template).toContain('node .claude/ukit/index/triage.mjs');
+    expect(config.command['ukit-query'].description).toContain('Internal');
+    expect(config.command['ukit-query'].template).toContain('node .claude/ukit/index/query-index.mjs');
+  });
+
+  it('installs shared route/output reuse guidance for OpenCode and Antigravity adapters', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const agentsDoc = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
+    const antigravityRules = await fs.readFile(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'), 'utf8');
+
+    expect(agentsDoc).toContain('.claude/ukit/skill-router-state.json');
+    expect(agentsDoc).toContain('node .claude/ukit/index/route-task.mjs');
+    expect(agentsDoc).toContain('ukit/storage/cache/output-history.json');
+    expect(agentsDoc).toContain('recent-output');
+    expect(agentsDoc).toContain('opencode.json');
+    expect(agentsDoc).toContain('never ask end users to run them');
+    expect(antigravityRules).toContain('.claude/ukit/skill-router-state.json');
+    expect(antigravityRules).toContain('never ask users to run them');
+    expect(antigravityRules).toContain('node .antigravity/ukit/index/route-task.mjs');
+    expect(antigravityRules).toContain('ukit/storage/cache/output-history.json');
+    expect(antigravityRules).toContain('recent-output');
   });
 
   it('multi-tool adapters are idempotent on second run', async () => {

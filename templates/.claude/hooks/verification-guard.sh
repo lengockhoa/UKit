@@ -32,6 +32,23 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+function formatCompactCommandList(values, {
+  limit = 2,
+  separator = ' | ',
+  empty = 'none',
+} = {}) {
+  const normalized = unique((values || []).map(normalizeCommand).filter(Boolean));
+  if (normalized.length === 0) {
+    return empty;
+  }
+
+  const shown = normalized.slice(0, limit);
+  const remaining = normalized.length - shown.length;
+  return remaining > 0
+    ? `${shown.join(separator)}${separator}+${remaining} more`
+    : shown.join(separator);
+}
+
 function stripShellQuotes(value) {
   return String(value || '').replace(/^['"]|['"]$/g, '');
 }
@@ -206,7 +223,8 @@ const helperSource = routeSummary?.helperHint
   || '';
 const helperCommand = helperSource ? ` Helper: ${helperSource}` : '';
 const missingPrimary = primaryCommands.filter((item) => !attemptedCommands.has(item));
-const preferredText = preferredOrder.length > 0 ? preferredOrder.join(' -> ') : 'none';
+const preferredText = formatCompactCommandList(preferredOrder, { separator: ' -> ' });
+const missingPrimaryText = formatCompactCommandList(missingPrimary);
 
 if (policyMode === 'confirm-then-broad' && !explicitBroadRequested) {
   deny(
@@ -216,7 +234,7 @@ if (policyMode === 'confirm-then-broad' && !explicitBroadRequested) {
 
 if ((policyMode === 'auto-run-targeted' || policyMode === 'auto-run-targeted-then-fallback') && !isPrimaryCommand && missingPrimary.length > 0) {
   deny(
-    `BLOCKED: Run targeted verification first. Routed policy is ${policyMode} and the preferred first command(s) are: ${missingPrimary.join(' | ')}.${helperCommand}`,
+    `BLOCKED: Run targeted verification first. Routed policy is ${policyMode} and the preferred first command(s) are: ${missingPrimaryText}.${helperCommand}`,
   );
 }
 

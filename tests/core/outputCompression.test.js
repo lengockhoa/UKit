@@ -1,0 +1,376 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  captureCompressedToolOutput,
+  compressToolOutput,
+  summarizeOutputHistory,
+} from '../../src/core/output/index.js';
+
+let tmpDir;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-output-core-'));
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('output compression', () => {
+  it('compresses noisy terminal output while preserving failures, files, and final summaries', () => {
+    const raw = [
+      ' RUN  v2.1.9 /repo',
+      ' ✓ tests/a.test.js (3 tests) 10ms',
+      ' ✓ tests/a.test.js (3 tests) 10ms',
+      'stdout | tests/auth/login.test.js > login flow > prints debug noise',
+      'DEBUG request payload size=18231',
+      'DEBUG request payload size=18231',
+      'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+      'Error: invalid token',
+      '    at src/auth/login.js:41:13',
+      ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+      'AssertionError: expected 401 to be 403',
+      ' Test Files  1 failed | 5 passed (6)',
+      '      Tests  1 failed | 42 passed (43)',
+      '   Start at  10:00:00',
+      '   Duration  1.23s',
+    ].join('\n');
+
+    const result = compressToolOutput({
+      command: 'npx vitest run',
+      stdout: raw,
+      stderr: '',
+      exitCode: 1,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('npx vitest run');
+    expect(result.summary).toContain('invalid token');
+    expect(result.summary).toContain('src/auth/login.js:41:13');
+    expect(result.summary).toContain('1 failed | 42 passed');
+    expect(result.summary).not.toContain('DEBUG request payload size=18231\nDEBUG request payload size=18231');
+    expect(result.savedTokens).toBeGreaterThan(0);
+  });
+
+  it('keeps package-manager install summaries and hard failure anchors while dropping progress noise', () => {
+    const stdout = [
+      'Progress: resolved 1, reused 0, downloaded 0, added 0',
+      'Progress: resolved 214, reused 0, downloaded 126, added 0',
+      ' WARN  deprecated inflight@1.0.6: This module is not supported, and leaks memory.',
+      ' WARN  Issues with peer dependencies found',
+      '.',
+      '└─┬ eslint-config-next 14.2.0',
+      '  └── ✕ unmet peer eslint@^8.57.0: found 9.1.0',
+      'Packages: +342',
+      '++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++',
+      'Progress: resolved 342, reused 0, downloaded 342, added 342, done',
+      'dependencies:',
+      '+ next 14.2.0',
+      '+ react 18.3.1',
+      '',
+      '╭ Warning ─────────────────────────────────────────────────────────────────────╮',
+      '│                                                                              │',
+      '│   Ignored build scripts: sharp.                                              │',
+      '│   Run "pnpm approve-builds" to pick which dependencies should be allowed     │',
+      '│   to run scripts.                                                            │',
+      '│                                                                              │',
+      '╰──────────────────────────────────────────────────────────────────────────────╯',
+      '',
+      'Done in 18.4s',
+    ].join('\n');
+
+    const result = compressToolOutput({
+      command: 'pnpm install',
+      stdout,
+      stderr: '',
+      exitCode: 0,
+      maxTokens: 110,
+    });
+
+    expect(result.summary).toContain('pnpm install');
+    expect(result.summary).toContain('deprecated inflight@1.0.6');
+    expect(result.summary).toContain('unmet peer eslint@^8.57.0');
+    expect(result.summary).toContain('Packages: +342');
+    expect(result.summary).toContain('Done in 18.4s');
+    expect(result.summary).not.toContain('resolved 214, reused 0, downloaded 126');
+    expect(result.savedTokens).toBeGreaterThan(0);
+  });
+
+  it('falls back to anchor-first compression when the token budget is too tight for the default ordering', () => {
+    const stdout = [
+      'WARN retrying request to registry mirror #1',
+      'WARN retrying request to registry mirror #2',
+      'WARN retrying request to registry mirror #3',
+      'WARN retrying request to registry mirror #4',
+      'WARN retrying request to registry mirror #5',
+      'ERROR build failed for service api',
+      'src/server/api/auth.ts:88:12',
+      'AssertionError: expected status 401 to equal 403',
+      'Tests  1 failed | 12 passed (13)',
+      'Duration  4.51s',
+    ].join('\n');
+
+    const result = compressToolOutput({
+      command: 'pnpm vitest run tests/auth.test.ts',
+      stdout,
+      stderr: '',
+      exitCode: 1,
+      maxTokens: 26,
+    });
+
+    expect(result.summary).toContain('pnpm vitest run tests/auth.test.ts');
+    expect(result.summary).toContain('ERROR build failed for service api');
+    expect(result.summary).toContain('src/server/api/auth.ts:88:12');
+    expect(result.summary).toContain('AssertionError: expected status 401 to equal 403');
+    expect(result.summary).not.toContain('WARN retrying request to registry mirror #1');
+  });
+
+  it('shortens project-root absolute paths in compressed command output', () => {
+    const projectRoot = path.join(tmpDir, 'demo-project');
+    const absoluteScript = path.join(projectRoot, '.claude', 'ukit', 'index', 'triage.mjs');
+    const absoluteSource = path.join(projectRoot, 'src', 'auth', 'login.js');
+
+    const result = compressToolOutput({
+      projectRoot,
+      command: `node ${absoluteScript} "invalid token"`,
+      stdout: [
+        'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+        'Error: invalid token',
+        `    at ${absoluteSource}:41:13`,
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('node .claude/ukit/index/triage.mjs "invalid token"');
+    expect(result.summary).toContain('src/auth/login.js:41:13');
+    expect(result.summary).not.toContain(projectRoot);
+    expect(result.command).toBe('node .claude/ukit/index/triage.mjs "invalid token"');
+  });
+
+  it('summarizes output history into status-friendly metrics', () => {
+    const summary = summarizeOutputHistory({
+      entries: [
+        { timestamp: Date.UTC(2026, 3, 21, 10, 0, 0), tokensBefore: 500, tokensAfter: 200, savedTokens: 300 },
+        { timestamp: Date.UTC(2026, 3, 21, 11, 0, 0), tokensBefore: 300, tokensAfter: 180, savedTokens: 120 },
+      ],
+    });
+
+    expect(summary.lastCompressedAt).toBe('2026-04-21T11:00:00.000Z');
+    expect(summary.savingsLabel).toBe('52% avg');
+    expect(summary.entryCount).toBe(2);
+  });
+
+  it('dedupes repeated output-history entries when different raw logs compress to the same summary', async () => {
+    const projectRoot = path.join(tmpDir, 'demo-project');
+
+    const first = await captureCompressedToolOutput(projectRoot, {
+      command: 'npx vitest run',
+      stdout: [
+        'DEBUG retry attempt=1',
+        'Error: invalid token',
+        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+      maxTokens: 120,
+    });
+
+    const second = await captureCompressedToolOutput(projectRoot, {
+      command: 'npx vitest run',
+      stdout: [
+        'DEBUG retry attempt=2',
+        'DEBUG payload bytes=18231',
+        'Error: invalid token',
+        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+      maxTokens: 120,
+    });
+
+    expect(second.summary).toBe(first.summary);
+
+    const outputHistory = JSON.parse(
+      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+
+    expect(outputHistory.entries).toHaveLength(1);
+    expect(outputHistory.entries[0]?.summary).toBe(first.summary);
+  });
+
+  it('refreshes recent output history timestamps when a prompt-cache hit reuses the same compressed summary', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-04-21T10:00:00Z'));
+
+    const projectRoot = path.join(tmpDir, 'demo-project');
+    const payload = {
+      command: 'npx vitest run',
+      stdout: [
+        ' RUN  v2.1.9 /repo',
+        'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+        'Error: invalid token',
+        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+        '      Tests  1 failed | 42 passed (43)',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: true,
+      maxTokens: 120,
+    };
+
+    const first = await captureCompressedToolOutput(projectRoot, payload);
+    const firstHistory = JSON.parse(
+      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+    const firstTimestamp = firstHistory.entries[0]?.timestamp;
+
+    vi.setSystemTime(new Date('2026-04-21T10:05:00Z'));
+
+    const second = await captureCompressedToolOutput(projectRoot, payload);
+    const secondHistory = JSON.parse(
+      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+
+    expect(first.fromCache).toBe(false);
+    expect(second.fromCache).toBe(true);
+    expect(second.summary).toBe(first.summary);
+    expect(secondHistory.entries).toHaveLength(1);
+    expect(secondHistory.entries[0]?.timestamp).toBe(Date.parse('2026-04-21T10:05:00Z'));
+    expect(secondHistory.entries[0]?.timestamp).toBeGreaterThan(firstTimestamp);
+  });
+
+  it('compresses ripgrep-style search output while preserving top match details and remaining anchors', () => {
+    const result = compressToolOutput({
+      command: 'rg "invalid token" src tests',
+      stdout: [
+        'src/auth/login.js:41:throw new Error("invalid token");',
+        'src/auth/login.js:57:return formatError("invalid token");',
+        'src/auth/tokenStore.js:12:const INVALID_TOKEN = "invalid token";',
+        'src/auth/tokenStore.js:28:logger.warn("invalid token");',
+        'tests/auth/login.test.js:33:expect(error.message).toContain("invalid token");',
+        'tests/auth/tokenStore.test.js:12:expect(validate("bad")).toBe(false);',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 0,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('rg "invalid token" src tests');
+    expect(result.summary).toContain('src/auth/login.js:41:throw new Error("invalid token");');
+    expect(result.summary).toContain('src/auth/tokenStore.js:12:const INVALID_TOKEN = "invalid token";');
+    expect(result.summary).toContain('Match anchors:');
+    expect(result.summary).toContain('tests/auth/login.test.js:33');
+    expect(result.summary).toContain('+1 more');
+    expect(result.summary).not.toContain('src/auth/login.js:57:return formatError("invalid token");');
+    expect(result.summary).not.toContain('tests/auth/tokenStore.test.js:12:expect(validate("bad")).toBe(false);');
+  });
+
+  it('compresses long file-list output while preserving representative path anchors', () => {
+    const result = compressToolOutput({
+      command: 'find src tests docs -type f',
+      stdout: [
+        'src/auth/login.js',
+        'src/auth/tokenStore.js',
+        'src/core/fileOps.js',
+        'src/core/router.js',
+        'tests/auth/login.test.js',
+        'tests/auth/tokenStore.test.js',
+        'docs/MEMORY.md',
+        'docs/WORKLOG.md',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 0,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('find src tests docs -type f');
+    expect(result.summary).toContain('src/auth/login.js');
+    expect(result.summary).toContain('tests/auth/login.test.js');
+    expect(result.summary).toContain('docs/MEMORY.md');
+    expect(result.summary).toContain('Path anchors:');
+    expect(result.summary).toContain('src/core/fileOps.js');
+    expect(result.summary).toContain('+2 more');
+    expect(result.summary).not.toContain('src/core/router.js');
+    expect(result.summary).not.toContain('docs/WORKLOG.md');
+  });
+
+  it('compresses tree-style directory output into representative path anchors', () => {
+    const result = compressToolOutput({
+      command: 'tree src tests docs',
+      stdout: [
+        'src',
+        '├── auth',
+        '│   ├── login.js',
+        '│   └── tokenStore.js',
+        '├── core',
+        '│   ├── fileOps.js',
+        '│   └── router.js',
+        'tests',
+        '└── auth',
+        '    ├── login.test.js',
+        '    └── tokenStore.test.js',
+        'docs',
+        '├── MEMORY.md',
+        '└── WORKLOG.md',
+        '',
+        '5 directories, 8 files',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 0,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('tree src tests docs');
+    expect(result.summary).toContain('src/auth/login.js');
+    expect(result.summary).toContain('src/core/fileOps.js');
+    expect(result.summary).toContain('tests/auth/login.test.js');
+    expect(result.summary).toContain('docs/MEMORY.md');
+    expect(result.summary).toContain('Path anchors:');
+    expect(result.summary).toContain('+2 more');
+    expect(result.summary).not.toContain('├── login.js');
+    expect(result.summary).not.toContain('src/core/router.js');
+    expect(result.summary).not.toContain('docs/WORKLOG.md');
+  });
+
+  it('compresses long git diff --stat output while preserving key file stats and final change summary', () => {
+    const result = compressToolOutput({
+      command: 'git diff --stat',
+      stdout: [
+        ' src/auth/login.js | 12 ++++++++----',
+        ' src/auth/tokenStore.js | 8 ++++++--',
+        ' src/core/router.js | 7 ++++---',
+        ' tests/auth/login.test.js | 11 ++++++++++-',
+        ' docs/MEMORY.md | 4 ++--',
+        ' docs/WORKLOG.md | 3 ++-',
+        ' 6 files changed, 29 insertions(+), 16 deletions(-)',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 0,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('git diff --stat');
+    expect(result.summary).toContain('src/auth/login.js | 12');
+    expect(result.summary).toContain('tests/auth/login.test.js | 11');
+    expect(result.summary).toContain('6 files changed, 29 insertions(+), 16 deletions(-)');
+    expect(result.summary).toContain('Changed paths:');
+    expect(result.summary).toContain('docs/MEMORY.md');
+    expect(result.summary).toContain('+2 more');
+    expect(result.summary).not.toContain('src/core/router.js | 7');
+    expect(result.summary).not.toContain('docs/WORKLOG.md | 3');
+  });
+});

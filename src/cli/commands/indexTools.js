@@ -20,6 +20,11 @@ import {
 } from './indexArgs.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
+const CONTEXT_DISPLAY_LIMIT = 2;
+const CONTEXT_REASON_LIMIT = 2;
+const VERIFY_COMMAND_DISPLAY_LIMIT = 2;
+const VERIFY_REASON_DISPLAY_LIMIT = 2;
+const VERIFY_NOTE_DISPLAY_LIMIT = 1;
 
 export async function runIndexTools({ projectRoot, argv = [] }) {
   const [subcommandRaw, ...rest] = argv;
@@ -146,9 +151,9 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     console.log('[UKit] Suggested verification:');
     console.log(`taskType: ${result.taskType}`);
     console.log(`mode: ${result.mode}`);
-    console.log(`commands: ${result.commands.join(', ') || 'none'}`);
-    console.log(`fallback: ${result.fallbackCommands.join(', ') || 'none'}`);
-    console.log(`reasons: ${result.reasons.join(', ') || 'none'}`);
+    console.log(`commands: ${formatCompactCommandDisplayList(result.commands, VERIFY_COMMAND_DISPLAY_LIMIT)}`);
+    console.log(`fallback: ${formatCompactCommandDisplayList(result.fallbackCommands, VERIFY_COMMAND_DISPLAY_LIMIT)}`);
+    console.log(`reasons: ${formatCompactDisplayList(result.reasons, VERIFY_REASON_DISPLAY_LIMIT)}`);
     if (result.executionPolicy) {
       console.log(`policy: ${result.executionPolicy.policyMode}`);
       console.log(`autoRunPrimary: ${result.executionPolicy.shouldAutoRunPrimaryCommands ? 'yes' : 'no'}`);
@@ -156,7 +161,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       console.log(`confirmBroad: ${result.executionPolicy.requiresHumanConfirmationForBroadOrRisky ? 'yes' : 'no'}`);
     }
     if ((result.notes ?? []).length > 0) {
-      console.log(`notes: ${result.notes.join(' | ')}`);
+      console.log(`notes: ${formatCompactNoteDisplayList(result.notes, VERIFY_NOTE_DISPLAY_LIMIT)}`);
     }
     return;
   }
@@ -282,10 +287,166 @@ async function refreshIndexIfStale(rootDir) {
 }
 
 function printContextGroup(label, filePaths = [], explanations = []) {
-  console.log(`${label}: ${filePaths.join(', ') || 'none'}`);
-  for (const item of explanations ?? []) {
+  console.log(`${label}: ${formatCompactDisplayList(filePaths)}`);
+
+  const normalizedExplanations = uniqueContextExplanations(explanations);
+  for (const item of normalizedExplanations.slice(0, CONTEXT_REASON_LIMIT)) {
     console.log(`  - ${item.filePath}: ${item.reason}`);
   }
+
+  const remainingReasonCount = normalizedExplanations.length - Math.min(normalizedExplanations.length, CONTEXT_REASON_LIMIT);
+  if (remainingReasonCount > 0) {
+    console.log(`  - +${remainingReasonCount} more reasons`);
+  }
+}
+
+function formatCompactDisplayList(values = [], limit = CONTEXT_DISPLAY_LIMIT, separator = ', ') {
+  const normalized = [...new Set((values ?? []).filter(Boolean))];
+  if (normalized.length === 0) {
+    return 'none';
+  }
+
+  const shown = normalized.slice(0, limit);
+  const remaining = normalized.length - shown.length;
+  return remaining > 0
+    ? `${shown.join(separator)}${separator}+${remaining} more`
+    : shown.join(separator);
+}
+
+function formatCompactNoteDisplayList(values = [], limit = VERIFY_NOTE_DISPLAY_LIMIT) {
+  const normalized = [...new Set((values ?? []).filter(Boolean))]
+    .map(compactVerificationDisplayNote)
+    .filter(Boolean);
+
+  return formatCompactDisplayList(normalized, limit, ' | ');
+}
+
+function formatCompactCommandDisplayList(values = [], limit = VERIFY_COMMAND_DISPLAY_LIMIT) {
+  const normalized = [...new Set((values ?? []).filter(Boolean))];
+  if (normalized.length === 0) {
+    return 'none';
+  }
+
+  const sharedTargetFamily = deriveSharedTargetCommandFamily(normalized);
+  if (!sharedTargetFamily) {
+    return formatCompactDisplayList(normalized, limit);
+  }
+
+  const [firstTarget, ...remainingTargets] = sharedTargetFamily.targets;
+  const firstCommand = `${sharedTargetFamily.prefix} ${firstTarget}`;
+  const shownSiblingCount = Math.max(0, Math.min(remainingTargets.length, limit - 1));
+  const shownSiblings = remainingTargets.slice(0, shownSiblingCount);
+  const hiddenSiblingCount = remainingTargets.length - shownSiblings.length;
+
+  if (shownSiblings.length === 0) {
+    return hiddenSiblingCount > 0
+      ? `${firstCommand} | same-command: +${hiddenSiblingCount} more`
+      : firstCommand;
+  }
+
+  const siblingSummary = shownSiblings.join(', ');
+  return hiddenSiblingCount > 0
+    ? `${firstCommand} | same-command: ${siblingSummary}, +${hiddenSiblingCount} more`
+    : `${firstCommand} | same-command: ${siblingSummary}`;
+}
+
+function deriveSharedTargetCommandFamily(commands = []) {
+  if (commands.length < 2) {
+    return null;
+  }
+
+  const parsed = commands.map(parseSharedTargetCommand);
+  if (parsed.some((entry) => !entry)) {
+    return null;
+  }
+
+  const prefix = parsed[0].prefix;
+  if (!prefix || parsed.some((entry) => entry.prefix !== prefix)) {
+    return null;
+  }
+
+  return {
+    prefix,
+    targets: parsed.map((entry) => entry.target),
+  };
+}
+
+function parseSharedTargetCommand(command) {
+  const normalized = String(command || '').trim();
+  if (!normalized) {
+    return null;
+  }
+
+  const parts = normalized.split(/\s+/);
+  if (parts.length < 3) {
+    return null;
+  }
+
+  const target = parts.at(-1);
+  if (!isLikelyCommandTarget(target)) {
+    return null;
+  }
+
+  const prefix = parts.slice(0, -1).join(' ').trim();
+  return prefix
+    ? { prefix, target }
+    : null;
+}
+
+function isLikelyCommandTarget(value) {
+  if (!value) {
+    return false;
+  }
+
+  return value.startsWith('./')
+    || value.startsWith('../')
+    || value.startsWith('/')
+    || value.includes('/')
+    || /\.[a-z0-9]+$/i.test(value);
+}
+
+function compactVerificationDisplayNote(note) {
+  const normalized = String(note || '').trim();
+  if (!normalized) {
+    return '';
+  }
+
+  if (normalized.startsWith('Run related tests first:')) {
+    return `related-tests-first: ${normalized.slice('Run related tests first:'.length).trim()}`;
+  }
+
+  if (normalized.startsWith('Docs-focused change:')) {
+    return 'docs-only: prefer docs syntax/format checks; broad tests not default';
+  }
+
+  if (normalized === 'Match verification effort to scope; no project test/lint/typecheck scripts were detected.') {
+    return 'no test/lint/typecheck scripts detected; match verification effort to scope';
+  }
+
+  return normalized;
+}
+
+function uniqueContextExplanations(explanations = []) {
+  const seen = new Set();
+  const unique = [];
+
+  for (const item of explanations ?? []) {
+    const filePath = String(item?.filePath ?? '').trim();
+    const reason = String(item?.reason ?? '').trim();
+    if (!filePath && !reason) {
+      continue;
+    }
+
+    const key = `${filePath}::${reason}`;
+    if (seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    unique.push({ filePath, reason });
+  }
+
+  return unique;
 }
 
 function hasRouteSummaryField(routeSummary, field) {
@@ -334,5 +495,15 @@ function formatDisplayNextAction(routeSummary = null) {
     return '';
   }
 
-  return String(routeSummary.nextActionCommand ?? routeSummary.nextActionType ?? '').trim();
+  const nextActionCommand = String(routeSummary.nextActionCommand ?? '').trim();
+  if (nextActionCommand) {
+    return nextActionCommand;
+  }
+
+  const nextActionType = String(routeSummary.nextActionType ?? '').trim();
+  if (!nextActionType || nextActionType === 'read-skill-instructions') {
+    return '';
+  }
+
+  return nextActionType;
 }

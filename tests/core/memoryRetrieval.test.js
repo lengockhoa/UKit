@@ -91,6 +91,51 @@ describe('memory retrieval', () => {
     });
 
     expect(injection).toContain('## Previous Context');
+    expect(injection).toContain('- project=Demo Project: decisions=Use PostgreSQL');
+    expect(injection).toContain('- session=Implement authentication flow: outcome=done');
+    expect(injection).not.toContain('- [project] Demo Project');
+    expect(injection).not.toContain('Demo Project — decisions: Use PostgreSQL');
+  });
+
+  it('uses prompt cache and records compaction history for recall blocks', async () => {
+    const first = await getContextInjection('Implement PostgreSQL auth storage', 'demo-project', {
+      projectRoot: tmpDir,
+      maxTokens: 80,
+      limit: 3,
+      promptCache: true,
+      inputCompression: true,
+    });
+
+    const second = await getContextInjection('Implement PostgreSQL auth storage', 'demo-project', {
+      projectRoot: tmpDir,
+      maxTokens: 80,
+      limit: 3,
+      promptCache: true,
+      inputCompression: true,
+    });
+
+    expect(second).toBe(first);
+
+    const promptCache = JSON.parse(await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'));
+    expect(promptCache.entries.length).toBe(1);
+    expect(promptCache.entries[0]?.kind).toBe('memory-recall');
+    expect(promptCache.entries[0]?.hitCount).toBe(1);
+
+    const compactHistory = JSON.parse(await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'), 'utf8'));
+    expect(compactHistory.entries.length).toBe(1);
+    expect(compactHistory.entries[0]?.source).toBe('memory-recall');
+    expect(compactHistory.entries[0]?.savedTokens).toBeGreaterThan(0);
+  });
+
+  it('preserves top-ranked context anchors when the recall token budget is very tight', async () => {
+    const injection = await getContextInjection('Implement PostgreSQL authentication flow', 'demo-project', {
+      projectRoot: tmpDir,
+      maxTokens: 22,
+      limit: 3,
+      inputCompression: true,
+    });
+
+    expect(injection).toContain('## Previous Context');
     expect(injection).toContain('Use PostgreSQL');
     expect(injection).toContain('Implement authentication flow');
   });

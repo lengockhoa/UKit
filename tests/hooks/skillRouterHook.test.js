@@ -36,6 +36,8 @@ function computeStructuredRouteFingerprint(state) {
   const payload = {
     skills: (state.activeSkills ?? []).map((item) => item.id),
     taskType: state.routingContext?.taskType ?? null,
+    previousContextLine: state.previousContext?.line ?? null,
+    previousContextIds: [...new Set((state.previousContext?.selectedIds ?? []).filter(Boolean))],
     policyMode: state.routeSummary?.policyMode ?? null,
     delegateHint: state.routeSummary?.delegateHint ?? null,
     nextActionType: state.routeSummary?.nextActionType ?? null,
@@ -96,6 +98,57 @@ async function createIndexCoreStub(contents) {
   await fs.copyFile(CACHE_UTILS_TEMPLATE, path.join(indexDir, 'cache-utils.mjs'));
 }
 
+async function seedSharedMemory({
+  projectId = 'demo-project',
+  projectDecision = 'Use PostgreSQL',
+  projectRule = 'quality first',
+  sessionId = 'auth-flow',
+  sessionTask = 'Implement authentication flow',
+  sessionAction = 'added login endpoint',
+  sessionNextStep = 'add refresh token flow',
+  projectUpdatedAt = Date.now(),
+  sessionEndedAt = Date.now(),
+} = {}) {
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+  await fs.writeFile(
+    path.join(tmpDir, 'package.json'),
+    JSON.stringify({ name: projectId }, null, 2) + '\n',
+    'utf8',
+  );
+  await fs.writeFile(
+    path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+    JSON.stringify({
+      memory: { enabled: true, progressiveRetrieval: true },
+    }, null, 2) + '\n',
+    'utf8',
+  );
+  await fs.writeFile(
+    path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', `${projectId}.json`),
+    JSON.stringify({
+      id: projectId,
+      name: 'Demo Project',
+      decisions: [{ what: projectDecision, why: 'Need reliable persistence' }],
+      activeRules: [projectRule],
+      updatedAt: projectUpdatedAt,
+    }, null, 2) + '\n',
+    'utf8',
+  );
+  await fs.writeFile(
+    path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', `${sessionId}.json`),
+    JSON.stringify({
+      id: sessionId,
+      projectId,
+      taskDescription: sessionTask,
+      outcome: 'done',
+      keyActions: [sessionAction],
+      nextSteps: [sessionNextStep],
+      endedAt: sessionEndedAt,
+    }, null, 2) + '\n',
+    'utf8',
+  );
+}
+
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-skill-router-'));
   await fs.mkdir(path.join(tmpDir, '.claude', 'skills'), { recursive: true });
@@ -139,6 +192,68 @@ describe('skill-router hook', () => {
     });
 
     expect(output).toContain('.claude/skills/debugging-toolkit/SKILL.md');
+  });
+
+  it('stores compact previous context in shared route state for Claude prompts automatically', async () => {
+    await createSkill('delivery');
+    await seedSharedMemory();
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Implement PostgreSQL authentication flow',
+      },
+    });
+
+    const state = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(state.previousContext?.line).toContain('Use PostgreSQL');
+    expect(state.previousContext?.line).toContain('Implement authentication flow');
+    expect(state.previousContext?.selectedIds).toContain('project:demo-project');
+    expect(state.previousContext?.selectedIds).toContain('session:auth-flow');
+  });
+
+  it('invalidates Claude skill-router reuse when shared previous context changes for the same prompt', async () => {
+    await createSkill('delivery');
+    await seedSharedMemory({
+      projectDecision: 'Use PostgreSQL',
+      sessionNextStep: 'add refresh token flow',
+      projectUpdatedAt: 1_700_000_000_000,
+      sessionEndedAt: 1_700_000_100_000,
+    });
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Implement PostgreSQL authentication flow',
+      },
+    });
+
+    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
+    const firstState = JSON.parse(await fs.readFile(statePath, 'utf8'));
+
+    await seedSharedMemory({
+      projectDecision: 'Use Supabase Postgres',
+      sessionNextStep: 'add MFA flow',
+      projectUpdatedAt: 1_700_000_200_000,
+      sessionEndedAt: 1_700_000_300_000,
+    });
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Implement PostgreSQL authentication flow',
+      },
+    });
+
+    const secondState = JSON.parse(await fs.readFile(statePath, 'utf8'));
+
+    expect(secondState.requestKey).not.toBe(firstState.requestKey);
+    expect(secondState.fingerprint).not.toBe(firstState.fingerprint);
+    expect(secondState.previousContext?.line).not.toBe(firstState.previousContext?.line);
+    expect(secondState.previousContext?.line).toContain('add MFA flow');
   });
 
   it('routes edit signals on docs files to docs-quality', async () => {
@@ -355,7 +470,7 @@ describe('skill-router hook', () => {
     });
     expect(plansOutput).toContain('.claude/skills/executing-plans/SKILL.md');
     expect(plansOutput).toContain('[ukit-skill-router] Route: task=simple');
-    expect(plansOutput).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(plansOutput).not.toContain('[ukit-skill-router] Next: read-skill-instructions');
     expect(plansOutput).toContain('[ukit-skill-router] Delegate: subagent-driven-development');
     const plansState = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
@@ -380,7 +495,7 @@ describe('skill-router hook', () => {
       },
     });
     expect(pdfOutput).toContain('.claude/skills/pdf/SKILL.md');
-    expect(pdfOutput).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(pdfOutput).not.toContain('[ukit-skill-router] Next: read-skill-instructions');
     expect(pdfOutput).not.toContain('resolve-context.mjs');
     const pdfState = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
@@ -417,7 +532,7 @@ describe('skill-router hook', () => {
     });
     expect(pdfProOutput).toContain('.claude/skills/pdf-processing-pro/SKILL.md');
     expect(pdfProOutput).toContain('.claude/skills/pdf/SKILL.md');
-    expect(pdfProOutput).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(pdfProOutput).not.toContain('[ukit-skill-router] Next: read-skill-instructions');
     expect(pdfProOutput).not.toContain('resolve-context.mjs');
     const pdfProState = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
@@ -454,7 +569,7 @@ describe('skill-router hook', () => {
     });
 
     expect(output).toContain('.claude/skills/pdf/SKILL.md');
-    expect(output).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(output).not.toContain('[ukit-skill-router] Next: read-skill-instructions');
   });
 
   it('routes docker compose specialist prompts without reading index metadata first', async () => {
@@ -474,7 +589,7 @@ describe('skill-router hook', () => {
     });
 
     expect(output).toContain('.claude/skills/docker-packaging/SKILL.md');
-    expect(output).toContain('[ukit-skill-router] Next: read-skill-instructions');
+    expect(output).not.toContain('[ukit-skill-router] Next: read-skill-instructions');
     expect(output).not.toContain('resolve-context.mjs');
   });
 
@@ -671,6 +786,8 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(routeCache.entries).toHaveLength(2);
     expect(routeCache.entries[0]).not.toHaveProperty('source');
     expect(routeCache.entries[0]).not.toHaveProperty('ts');
+    expect(routeCache.entries[0].activeSkills).toEqual([{ id: 'debugging-toolkit' }]);
+    expect(routeCache.entries[1].activeSkills).toEqual([{ id: 'debugging-toolkit' }]);
 
     const state = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
@@ -885,6 +1002,7 @@ export async function resolveContext({ intent, targetFile, taskType }) {
     expect(state.routingContext.lastExplicitUserPromptText).toBe('Fix this writeFileAtomic EACCES bug');
     expect(state.routingContext).not.toHaveProperty('targetFile');
     expect(state.routingContext).not.toHaveProperty('contextIntent');
+    expect(state.activeSkills).toEqual([{ id: 'debugging-toolkit' }]);
     expect(state.activeSkills[0]).not.toHaveProperty('reasons');
     expect(state.activeSkills[0]).not.toHaveProperty('score');
     expect(state.routeSummary.nextActionType).toBe('pull-indexed-context');
@@ -898,6 +1016,7 @@ export async function resolveContext({ intent, targetFile, taskType }) {
     expect(state.routeSummary).not.toHaveProperty('relatedTests');
     expect(state.routeSummary).not.toHaveProperty('styleFiles');
     expect(state.routeSummary).not.toHaveProperty('nextAction');
+    expect(rawState).not.toContain('.claude/skills/debugging-toolkit/SKILL.md');
     expect(rawState).not.toContain('\n  "');
   });
 

@@ -844,6 +844,18 @@ items:
     packs:
       - core
 
+  - id: hook-compress-output
+    type: hook
+    sourceTemplate: .claude/hooks/compress-output.sh
+    targetPath: .claude/hooks/compress-output.sh
+    requires:
+      - ukit-runtime-output-compression-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-auto-prune-bash
     type: hook
     sourceTemplate: .claude/hooks/auto-prune-bash.sh
@@ -992,6 +1004,40 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/cache-utils.mjs
     targetPath: .claude/ukit/index/cache-utils.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-token-utils-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/token-utils.mjs
+    targetPath: .claude/ukit/runtime/token-utils.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-reinject-context-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/reinject-context.mjs
+    targetPath: .claude/ukit/runtime/reinject-context.mjs
+    requires:
+      - ukit-runtime-token-utils-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-output-compression-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/output-compression.mjs
+    targetPath: .claude/ukit/runtime/output-compression.mjs
+    requires:
+      - ukit-runtime-token-utils-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

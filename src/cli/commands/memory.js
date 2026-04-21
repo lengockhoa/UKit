@@ -76,6 +76,8 @@ export async function runMemory({ projectRoot, argv = [] }) {
     const injection = await getContextInjection(query, projectContext.project.name, {
       projectRoot,
       maxTokens: runtimeConfig.memory.maxInjectionTokens,
+      promptCache: Boolean(runtimeConfig.tokenPipeline?.promptCache),
+      inputCompression: Boolean(runtimeConfig.tokenPipeline?.inputCompression),
     });
 
     if (!injection) {

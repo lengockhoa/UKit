@@ -18,6 +18,23 @@ const {
 } = indexCore;
 
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
+const STOPWORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
+  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
+  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
+]);
+const INLINE_SUMMARY_MAX_SEGMENTS = 5;
+const INLINE_SUMMARY_SIGNAL_PATTERNS = [
+  /\b(error|fail(?:ed)?|warning|assertionerror|exception|fatal|deprecated|unmet peer|ignored build scripts)\b/i,
+  /(^|\s)(src|app|lib|docs|ukit|\.claude|\.codex|tests?)\//i,
+  /^\s*FAIL\b/i,
+  /^\s*stderr\s*\|/i,
+  /^\s*stdout\s*\|/i,
+];
+const INLINE_SUMMARY_TAIL_PATTERNS = [
+  /\b(Test Files|Tests|Packages:|Done in|short test summary info)\b/i,
+  /\b(Duration|Start at)\b/i,
+];
 
 async function main() {
   const args = process.argv.slice(2);
@@ -32,14 +49,16 @@ async function main() {
     ?? previousState?.routingContext?.lastExplicitUserPromptText
     ?? '';
   const adapter = readFlagValue(args, '--adapter') ?? inferAdapterFromInvocation(process.argv[1] || '');
-  const commandNamespace = adapter === 'codex' ? '.codex' : '.claude';
+  const commandNamespace = adapter === 'codex'
+    ? '.codex'
+    : (adapter === 'antigravity' ? '.antigravity' : '.claude');
   const promptText = args
     .filter((arg, index) => !isFlagOrValue(args, index))
     .join(' ')
     .trim();
 
   if (!promptText && !commandText && !targetFile) {
-    console.error('Usage: node .codex/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--adapter codex|claude]');
+    console.error('Usage: node .codex/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--adapter codex|claude|antigravity|opencode]');
     process.exitCode = 1;
     return;
   }
@@ -50,8 +69,16 @@ async function main() {
     commandText,
     targetFile,
     taskType,
+    adapter,
     lastExplicitUserPromptText: lastPrompt,
     commandNamespace,
+  });
+  const previousContextSnapshot = await buildPreviousContextSnapshot({
+    rootDir,
+    routingContext: preparedRoute?.routingContext ?? {},
+  });
+  const recentOutputSnapshot = await buildRecentOutputSnapshot({
+    rootDir,
   });
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: preparedRoute.activeSkills,
@@ -72,6 +99,8 @@ async function main() {
     projectFingerprint: projectVerification?.fingerprint ?? null,
     activeSkills: preparedRoute.activeSkills,
     routingContext: preparedRoute.routingContext,
+    previousContextSnapshot,
+    recentOutputSnapshot,
   });
   const reusableState = reuseSharedRouteState({
     previousState,
@@ -116,6 +145,8 @@ async function main() {
     cachedContextResult: helperCacheSnapshot.contextResult,
     cachedVerificationPlan: helperCacheSnapshot.verificationPlan,
     useIndexedContext,
+    previousContextSnapshot,
+    recentOutputSnapshot,
   });
   await seedHelperCaches({
     rootDir,
@@ -173,6 +204,7 @@ async function prepareTaskRoute({
   commandText = '',
   targetFile = null,
   taskType = null,
+  adapter = 'claude',
   lastExplicitUserPromptText = '',
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
@@ -203,6 +235,7 @@ async function prepareTaskRoute({
     rootDir: absoluteRoot,
     activeSkills,
     routingContext: {
+      adapter: String(adapter || 'claude').trim() || 'claude',
       promptText: normalizedPrompt,
       lastExplicitUserPromptText: preservedPrompt,
       commandText: normalizedCommand,
@@ -221,6 +254,8 @@ async function finalizeTaskRoute({
   cachedContextResult = null,
   cachedVerificationPlan = null,
   useIndexedContext = true,
+  previousContextSnapshot = null,
+  recentOutputSnapshot = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const activeSkills = preparedRoute?.activeSkills ?? [];
@@ -288,6 +323,8 @@ async function finalizeTaskRoute({
   return {
     activeSkills,
     routingContext,
+    previousContext: previousContextSnapshot,
+    recentOutput: recentOutputSnapshot,
     contextRecommendation,
     verificationRecommendation,
     resolvedContextResult: contextResult,
@@ -300,8 +337,17 @@ async function finalizeTaskRoute({
 function printRouteState(state) {
   const compactSummary = formatDisplayRouteSummary(state.routeSummary, state.routingContext);
   const nextDisplay = formatDisplayNextAction(state.routeSummary);
+  const previousContextDisplay = formatDisplayPreviousContext(state.previousContext);
+  const recentOutputDisplay = formatDisplayRecentOutput(state.recentOutput);
+  const helperDisplay = formatDisplayHelperHint(state.routeSummary, compactSummary);
   console.log('[ukit:route]');
   console.log(`skills: ${(state.activeSkills ?? []).map((item) => item.id).join(', ') || 'none'}`);
+  if (previousContextDisplay) {
+    console.log(`previous-context: ${previousContextDisplay}`);
+  }
+  if (recentOutputDisplay) {
+    console.log(`recent-output: ${recentOutputDisplay}`);
+  }
   console.log(`summary: ${compactSummary}`);
   if (nextDisplay) {
     console.log(`next: ${nextDisplay}`);
@@ -309,8 +355,8 @@ function printRouteState(state) {
   if (state.routeSummary?.delegateHint) {
     console.log(`delegate: ${state.routeSummary.delegateHint}`);
   }
-  if (state.routeSummary?.helperHint && !state.routeSummary?.nextActionCommand) {
-    console.log(`helper: ${state.routeSummary.helperHint}`);
+  if (helperDisplay) {
+    console.log(`helper: ${helperDisplay}`);
   }
 }
 
@@ -329,6 +375,11 @@ function extractRouteLineSegment(line, label) {
 
   const match = line.match(new RegExp(`(?:^|\\|\\s*)${label}=([^|]+)`, 'i'));
   return match ? `${label}=${String(match[1] || '').trim()}` : null;
+}
+
+function extractRouteLineValue(line, label) {
+  const segment = extractRouteLineSegment(line, label);
+  return segment ? String(segment.slice(label.length + 1) || '').trim() : '';
 }
 
 function formatDisplayRouteSummary(routeSummary = null, routingContext = {}) {
@@ -360,7 +411,71 @@ function formatDisplayNextAction(routeSummary = null) {
     return '';
   }
 
-  return String(routeSummary.nextActionCommand ?? routeSummary.nextActionType ?? '').trim();
+  const nextActionCommand = String(routeSummary.nextActionCommand ?? '').trim();
+  if (nextActionCommand) {
+    return nextActionCommand;
+  }
+
+  const nextActionType = String(routeSummary.nextActionType ?? '').trim();
+  if (!nextActionType || nextActionType === 'read-skill-instructions') {
+    return '';
+  }
+
+  return nextActionType;
+}
+
+function formatDisplayPreviousContext(previousContext = null) {
+  const line = typeof previousContext?.line === 'string' ? previousContext.line.trim() : '';
+  if (!line) {
+    return '';
+  }
+
+  return line
+    .split(/\s+\|\s+/)
+    .map((segment) => String(segment || '').trim())
+    .filter(Boolean)
+    .map((segment) => segment
+      .replace(/^\[(project|session|user)\]\s*/i, (_, label) => `${String(label || '').toLowerCase()}=`)
+      .replace(/\s+—\s+/g, '; ')
+      .replace(/\b(decisions|rules|outcome|actions|next):\s*/gi, '$1=')
+      .replace(/\(\+(\d+)\s+more\)/gi, '+$1 more'))
+    .join(' | ');
+}
+
+function formatDisplayRecentOutput(recentOutput = null) {
+  const line = typeof recentOutput?.line === 'string' ? recentOutput.line.trim() : '';
+  if (!line) {
+    return '';
+  }
+
+  return line
+    .replace(/^-\s*/, '')
+    .replace(/^Recent command:\s*/i, 'cmd=')
+    .replace(/\s+\|\s+-\s+/g, ' | ')
+    .trim();
+}
+
+function formatDisplayHelperHint(routeSummary = null, compactSummary = '') {
+  if (!routeSummary || typeof routeSummary !== 'object') {
+    return '';
+  }
+
+  if (String(routeSummary.nextActionCommand ?? '').trim()) {
+    return '';
+  }
+
+  let helperHint = String(routeSummary.helperHint ?? '').trim().replace(/\s+/g, ' ');
+  if (!helperHint) {
+    return '';
+  }
+
+  const helperTargetMatch = helperHint.match(/(?:^|\s)target=([^\s]+)/);
+  const summaryTargets = extractRouteLineValue(compactSummary, 'targets');
+  if (helperTargetMatch && summaryTargets && summaryTargets === String(helperTargetMatch[1] || '').trim()) {
+    helperHint = helperHint.replace(` target=${helperTargetMatch[1]}`, '');
+  }
+
+  return helperHint.trim();
 }
 
 async function seedHelperCaches({
@@ -1178,7 +1293,9 @@ function isFlagOrValue(argv, index) {
 }
 
 function inferAdapterFromInvocation(invocationPath) {
-  return invocationPath.includes('.codex/') ? 'codex' : 'claude';
+  if (invocationPath.includes('.codex/')) return 'codex';
+  if (invocationPath.includes('.antigravity/')) return 'antigravity';
+  return 'claude';
 }
 
 function buildResolveContextRequestKey({
@@ -1217,16 +1334,21 @@ function buildRouteRequestKey({
   projectFingerprint = null,
   activeSkills = [],
   routingContext = {},
+  previousContextSnapshot = null,
+  recentOutputSnapshot = null,
 } = {}) {
   return buildCompactMachineKey('route-v2', {
     commandNamespace,
     indexGeneratedAtMs,
     projectFingerprint,
+    previousContextFingerprint: previousContextSnapshot?.fingerprint ?? null,
+    recentOutputFingerprint: recentOutputSnapshot?.fingerprint ?? null,
     skillIds: activeSkills.map((item) => item.id),
     skillPaths: activeSkills.map((item) => item.path),
     skillContextModes: activeSkills.map((item) => item.contextMode ?? 'indexed'),
     promptText: routingContext.promptText ?? '',
     lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? '',
+    adapter: routingContext.adapter ?? 'claude',
     commandText: routingContext.commandText ?? '',
     targetFile: routingContext.targetFile ?? '',
     contextIntent: routingContext.contextIntent ?? '',
@@ -1242,7 +1364,11 @@ function buildStructuredRouteFingerprintPayload(route = {}) {
   const routeSummary = route.routeSummary ?? null;
   return {
     skills: (route.activeSkills ?? []).map((item) => item.id),
+    adapter: route.routingContext?.adapter ?? null,
     taskType: route.routingContext?.taskType ?? null,
+    previousContextLine: route.previousContext?.line ?? null,
+    previousContextIds: unique(route.previousContext?.selectedIds ?? []),
+    recentOutputLine: route.recentOutput?.line ?? null,
     policyMode: routeSummary?.policyMode ?? null,
     delegateHint: routeSummary?.delegateHint ?? null,
     nextActionType: routeSummary?.nextActionType ?? null,
@@ -1294,6 +1420,8 @@ function createSharedRouteState({
     source,
     activeSkills: compactActiveSkills(route.activeSkills ?? []),
     routingContext: compactRoutingContext(route.routingContext ?? {}),
+    ...(route.previousContext ? { previousContext: compactPreviousContext(route.previousContext) } : {}),
+    ...(route.recentOutput ? { recentOutput: compactRecentOutput(route.recentOutput) } : {}),
     ...(helpers ? { helpers } : {}),
     routeSummary: compactRouteSummary(route.routeSummary ?? null),
   };
@@ -1313,12 +1441,12 @@ function compactRouteCacheState(sharedState = {}) {
 function compactActiveSkills(activeSkills = []) {
   return activeSkills.map((item) => ({
     id: item.id,
-    path: item.path,
   }));
 }
 
 function compactRoutingContext(routingContext = {}) {
   return {
+    adapter: routingContext.adapter ?? 'claude',
     lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? '',
     taskType: routingContext.taskType ?? null,
   };
@@ -1338,6 +1466,37 @@ function compactHelpers({
 
   return {
     verificationHelperHint,
+  };
+}
+
+function compactPreviousContext(previousContext = null) {
+  if (!previousContext || typeof previousContext !== 'object') {
+    return null;
+  }
+
+  const line = typeof previousContext.line === 'string' ? previousContext.line.trim() : '';
+  if (!line) {
+    return null;
+  }
+
+  return {
+    line,
+    selectedIds: unique(previousContext.selectedIds ?? []).slice(0, 3),
+  };
+}
+
+function compactRecentOutput(recentOutput = null) {
+  if (!recentOutput || typeof recentOutput !== 'object') {
+    return null;
+  }
+
+  const line = typeof recentOutput.line === 'string' ? recentOutput.line.trim() : '';
+  if (!line) {
+    return null;
+  }
+
+  return {
+    line,
   };
 }
 
@@ -1370,6 +1529,316 @@ async function readJson(filePath, fallback = null) {
 async function writeJson(filePath, value) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, JSON.stringify(value), 'utf8');
+}
+
+function normalize(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenize(text) {
+  return normalize(text)
+    .split(/\s+/)
+    .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
+}
+
+function getMemoryTimestamp(item) {
+  return item.content?.updatedAt
+    ?? item.content?.endedAt
+    ?? item.content?.startedAt
+    ?? 0;
+}
+
+function buildMemorySegments(item) {
+  const content = item.content ?? {};
+  if (item.type === 'project') {
+    return [
+      { text: content.name, weight: 2 },
+      { text: content.architecture, weight: 3 },
+      { text: (content.techStack ?? []).join(' '), weight: 2 },
+      { text: (content.activeRules ?? []).join(' '), weight: 2 },
+      { text: (content.decisions ?? []).map((decision) => `${decision.what} ${decision.why}`).join(' '), weight: 7 },
+    ];
+  }
+
+  if (item.type === 'session') {
+    return [
+      { text: content.taskDescription, weight: 4 },
+      { text: content.outcome, weight: 1 },
+      { text: (content.keyActions ?? []).join(' '), weight: 3 },
+      { text: (content.nextSteps ?? []).join(' '), weight: 2 },
+      { text: (content.filesChanged ?? []).join(' '), weight: 1 },
+      { text: (content.decisionsMade ?? []).map((decision) => `${decision.what} ${decision.why}`).join(' '), weight: 4 },
+    ];
+  }
+
+  return [
+    { text: JSON.stringify(content.preferences ?? {}), weight: 1 },
+    { text: (content.rules ?? []).join(' '), weight: 2 },
+  ];
+}
+
+function scoreMemoryItem(item, queryTokens) {
+  if (queryTokens.length === 0) {
+    return 0;
+  }
+
+  let score = 0;
+  for (const segment of buildMemorySegments(item)) {
+    const segmentTokens = new Set(tokenize(segment.text));
+    for (const token of queryTokens) {
+      if (segmentTokens.has(token)) {
+        score += segment.weight;
+      }
+    }
+  }
+
+  if (score === 0) {
+    return 0;
+  }
+
+  const recencyBonus = getMemoryTimestamp(item) > 0 ? Math.min(1, getMemoryTimestamp(item) / Date.now()) : 0;
+  return score + recencyBonus;
+}
+
+async function readDirectoryJsonItems(dirPath) {
+  let entries = [];
+  try {
+    entries = await fs.readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const items = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) {
+      continue;
+    }
+
+    const fullPath = path.join(dirPath, entry.name);
+    const content = await readJson(fullPath, null);
+    if (content && typeof content === 'object') {
+      items.push({
+        fileName: entry.name,
+        filePath: fullPath,
+        content,
+      });
+    }
+  }
+
+  return items.sort((left, right) => left.fileName.localeCompare(right.fileName));
+}
+
+async function detectProjectId(rootDir) {
+  const pkg = await readJson(path.join(rootDir, 'package.json'), null);
+  if (typeof pkg?.name === 'string' && pkg.name.trim()) {
+    return pkg.name.trim();
+  }
+
+  return path.basename(rootDir);
+}
+
+async function listMemoryItems(rootDir) {
+  const runtimeRoot = path.join(rootDir, 'ukit', 'storage', 'memory');
+  const userMemory = (await readJson(path.join(runtimeRoot, 'user.json'), null)) ?? { preferences: {}, rules: [] };
+  const projectMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'projects'));
+  const sessionMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'sessions'));
+
+  return [
+    {
+      id: 'user:user',
+      type: 'user',
+      content: userMemory,
+    },
+    ...projectMemories.map((item) => ({
+      id: `project:${item.content.id ?? item.fileName.replace(/\.json$/, '')}`,
+      type: 'project',
+      content: item.content,
+    })),
+    ...sessionMemories.map((item) => ({
+      id: `session:${item.content.id ?? item.fileName.replace(/\.json$/, '')}`,
+      type: 'session',
+      content: item.content,
+    })),
+  ];
+}
+
+function buildPreviousContextSnippet(item) {
+  const content = item.content ?? {};
+  if (item.type === 'project') {
+    const decisions = compactPhraseList((content.decisions ?? []).map((decision) => decision.what), { limit: 1 });
+    const rules = compactPhraseList(content.activeRules ?? [], { limit: 1 });
+    return `[project] ${content.name ?? content.id ?? 'project'} — decisions: ${decisions || 'n/a'}${rules ? ` — rules: ${rules}` : ''}`;
+  }
+
+  if (item.type === 'session') {
+    const actions = compactPhraseList(content.keyActions ?? [], { limit: 1 });
+    const nextSteps = compactPhraseList(content.nextSteps ?? [], { limit: 1 });
+    return `[session] ${content.taskDescription ?? item.id} — outcome: ${content.outcome ?? 'unknown'}${actions ? ` — actions: ${actions}` : ''}${nextSteps ? ` — next: ${nextSteps}` : ''}`;
+  }
+
+  const rules = compactPhraseList(content.rules ?? [], { limit: 1 });
+  return `[user] rules: ${rules || 'n/a'}`;
+}
+
+function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
+  const normalized = unique(
+    (values ?? [])
+      .map((value) => String(value ?? '').trim())
+      .filter(Boolean),
+  );
+
+  if (normalized.length === 0) {
+    return fallback;
+  }
+
+  const shown = normalized.slice(0, limit);
+  const remaining = normalized.length - shown.length;
+  return remaining > 0
+    ? `${shown.join('; ')} (+${remaining} more)`
+    : shown.join('; ');
+}
+
+async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingContext = {} } = {}) {
+  const taskQuery = String(
+    routingContext?.lastExplicitUserPromptText
+    || routingContext?.promptText
+    || routingContext?.targetFile
+    || ''
+  ).trim();
+  if (!taskQuery) {
+    return null;
+  }
+
+  const projectId = await detectProjectId(rootDir);
+  const items = await listMemoryItems(rootDir);
+  const queryTokens = tokenize(taskQuery);
+  const rankedItems = items
+    .filter((item) => item.type !== 'user')
+    .filter((item) => (
+      item.type === 'project'
+        ? (item.content?.id === projectId)
+        : (item.type === 'session' ? item.content?.projectId === projectId : true)
+    ))
+    .map((item) => ({
+      item,
+      score: scoreMemoryItem(item, queryTokens),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((left, right) => (
+      right.score - left.score
+      || getMemoryTimestamp(right.item) - getMemoryTimestamp(left.item)
+    ))
+    .slice(0, 2)
+    .map((entry) => entry.item);
+
+  if (rankedItems.length === 0) {
+    return null;
+  }
+
+  return {
+    line: rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | '),
+    selectedIds: rankedItems.map((item) => item.id),
+    fingerprint: buildCompactMachineKey('route-memory-v1', {
+      taskQuery: normalize(taskQuery),
+      projectId,
+      items: rankedItems.map((item) => ({
+        id: item.id,
+        timestamp: getMemoryTimestamp(item),
+      })),
+    }),
+  };
+}
+
+async function buildRecentOutputSnapshot({ rootDir = process.cwd() } = {}) {
+  const outputHistoryPath = path.join(rootDir, 'ukit', 'storage', 'cache', 'output-history.json');
+  const outputHistory = await readJson(outputHistoryPath, { entries: [] });
+  const entries = Array.isArray(outputHistory?.entries) ? outputHistory.entries : [];
+  const freshEntries = entries
+    .filter((entry) => (
+      typeof entry?.timestamp === 'number'
+      && (Date.now() - entry.timestamp) <= (30 * 60 * 1000)
+      && typeof entry?.summary === 'string'
+      && entry.summary.trim()
+    ))
+    .sort((left, right) => Number(right?.timestamp || 0) - Number(left?.timestamp || 0));
+  const entry = freshEntries[0];
+  if (!entry) {
+    return null;
+  }
+
+  return {
+    line: compactInlineSummary(entry.summary),
+    fingerprint: buildCompactMachineKey('route-output-v1', {
+      command: String(entry.command || ''),
+      summary: String(entry.summary || ''),
+      timestamp: entry.timestamp,
+      savedTokens: Number.isFinite(entry.savedTokens) ? entry.savedTokens : null,
+    }),
+  };
+}
+
+function compactInlineSummary(summary, { maxSegments = INLINE_SUMMARY_MAX_SEGMENTS } = {}) {
+  const lines = unique(
+    String(summary || '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+  if (lines.length === 0) {
+    return '';
+  }
+
+  if (lines.length <= maxSegments) {
+    return lines.join(' | ');
+  }
+
+  const firstLine = lines[0];
+  const middleLines = lines.slice(1, -1);
+  const selectedMiddle = [];
+
+  for (const line of middleLines) {
+    if (selectedMiddle.length >= Math.max(0, maxSegments - 2)) {
+      break;
+    }
+    if (!INLINE_SUMMARY_SIGNAL_PATTERNS.some((pattern) => pattern.test(line))) {
+      continue;
+    }
+    if (!selectedMiddle.includes(line)) {
+      selectedMiddle.push(line);
+    }
+  }
+
+  for (const line of middleLines) {
+    if (selectedMiddle.length >= Math.max(0, maxSegments - 2)) {
+      break;
+    }
+    if (!selectedMiddle.includes(line)) {
+      selectedMiddle.push(line);
+    }
+  }
+
+  const tailLine = selectInlineSummaryTail(lines);
+  const selected = unique([firstLine, ...selectedMiddle, tailLine]).slice(0, maxSegments);
+  const remaining = Math.max(0, lines.length - selected.length);
+  return remaining > 0
+    ? `${selected.join(' | ')} | +${remaining} more`
+    : selected.join(' | ');
+}
+
+function selectInlineSummaryTail(lines = []) {
+  for (const pattern of INLINE_SUMMARY_TAIL_PATTERNS) {
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      if (pattern.test(lines[index])) {
+        return lines[index];
+      }
+    }
+  }
+
+  return lines[lines.length - 1] ?? '';
 }
 
 await main();

@@ -63,12 +63,12 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `ukit/` — shared runtime storage for config, cache, and cross-agent memory
 - `docs/` — PROJECT / MEMORY / WORKLOG baseline
 
-## UKit v1.1.0 Runtime
+## UKit v1.1.2 Runtime
 
 UKit now installs a shared local runtime at `ukit/` for production-oriented state that should survive across agent sessions:
 
 - `ukit/storage/config.json` — runtime defaults for compact/router/memory/validation
-- `ukit/storage/cache/` — reusable prompt-cache + compact history
+- `ukit/storage/cache/` — reusable prompt-cache, compact history, and output summaries
 - `ukit/storage/memory/` — cross-agent local memory
 
 For maintainers, the runtime is inspectable with:

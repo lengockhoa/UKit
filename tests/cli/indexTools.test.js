@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveContext } from '../../src/index/resolveContext.js';
+import { deriveVerificationPlan } from '../../src/index/verificationPlan.js';
 
 vi.mock('../../src/index/buildIndex.js', () => ({
   buildCodeIndex: vi.fn().mockResolvedValue({
@@ -160,6 +162,73 @@ describe('runIndexTools', () => {
     }
   });
 
+  it('compacts oversized context output without dropping anchor files or reasons', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.mocked(resolveContext).mockResolvedValueOnce({
+      taskType: 'non-trivial',
+      contextBudget: { minFiles: 4, maxFiles: 8, taskType: 'non-trivial' },
+      primaryTargets: [
+        'src/runtime/a.js',
+        'src/runtime/b.js',
+        'src/runtime/c.js',
+        'src/runtime/d.js',
+      ],
+      analogFiles: [
+        'src/analog/a.js',
+        'src/analog/b.js',
+        'src/analog/c.js',
+      ],
+      sharedAbstractions: ['src/shared/cache.js'],
+      relatedTests: [
+        'tests/runtime/a.test.js',
+        'tests/runtime/b.test.js',
+        'tests/runtime/c.test.js',
+      ],
+      styleFiles: [],
+      explanations: {
+        primaryTargets: [
+          { filePath: 'src/runtime/a.js', reason: 'explicit target' },
+          { filePath: 'src/runtime/b.js', reason: 'route sibling' },
+          { filePath: 'src/runtime/c.js', reason: 'shared runtime dependency' },
+          { filePath: 'src/runtime/d.js', reason: 'hot path dependency' },
+        ],
+        analogFiles: [
+          { filePath: 'src/analog/a.js', reason: 'analog match A' },
+          { filePath: 'src/analog/b.js', reason: 'analog match B' },
+          { filePath: 'src/analog/c.js', reason: 'analog match C' },
+        ],
+        sharedAbstractions: [
+          { filePath: 'src/shared/cache.js', reason: 'shared cache layer' },
+        ],
+        relatedTests: [
+          { filePath: 'tests/runtime/a.test.js', reason: 'targeted regression A' },
+          { filePath: 'tests/runtime/b.test.js', reason: 'targeted regression B' },
+          { filePath: 'tests/runtime/c.test.js', reason: 'targeted regression C' },
+        ],
+        styleFiles: [],
+      },
+    });
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['context', 'tighten', 'runtime', '--target', 'src/runtime/a.js', '--type', 'non-trivial'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('primaryTargets: src/runtime/a.js, src/runtime/b.js, +2 more');
+      expect(output).toContain('analogFiles: src/analog/a.js, src/analog/b.js, +1 more');
+      expect(output).toContain('relatedTests: tests/runtime/a.test.js, tests/runtime/b.test.js, +1 more');
+      expect(output).toContain('explicit target');
+      expect(output).toContain('route sibling');
+      expect(output).toContain('+2 more reasons');
+      expect(output).not.toContain('src/runtime/c.js: shared runtime dependency');
+      expect(output).not.toContain('tests/runtime/c.test.js: targeted regression C');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it('help text lists the context subcommand', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -193,6 +262,170 @@ describe('runIndexTools', () => {
       expect(output).toContain('autoRunPrimary: yes');
       expect(output).toContain('autoRunFallbacks: no');
       expect(output).toContain('confirmBroad: no');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('compacts oversized verification output without dropping the first actionable commands', async () => {
+    vi.mocked(deriveVerificationPlan).mockResolvedValueOnce({
+      taskType: 'non-trivial',
+      packageManager: 'yarn',
+      mode: 'targeted-tests-first',
+      commands: [
+        'yarn test tests/pages/AdminHome.test.js',
+        'yarn test tests/pages/AdminHome.a11y.test.js',
+        'yarn test tests/pages/AdminHome.visual.test.js',
+      ],
+      fallbackCommands: [
+        'yarn test',
+        'yarn lint',
+        'yarn typecheck',
+      ],
+      reasons: ['relatedTests', 'riskySkillOrTask', 'sharedScope'],
+      notes: [
+        'Run related tests first: tests/pages/AdminHome.test.js, tests/pages/AdminHome.a11y.test.js, tests/pages/AdminHome.visual.test.js',
+        'Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.',
+      ],
+      executionPolicy: {
+        policyMode: 'auto-run-targeted-then-fallback',
+        shouldAutoRunPrimaryCommands: true,
+        shouldAutoRunTargetedVerification: true,
+        shouldEscalateToFallbacks: true,
+        shouldAutoRunFallbacks: true,
+        requiresHumanConfirmationForBroadOrRisky: false,
+        preferredOrder: [
+          'yarn test tests/pages/AdminHome.test.js',
+          'yarn test tests/pages/AdminHome.a11y.test.js',
+          'yarn test tests/pages/AdminHome.visual.test.js',
+          'yarn test',
+          'yarn lint',
+          'yarn typecheck',
+        ],
+        reasons: ['relatedTests', 'riskySkillOrTask', 'sharedScope'],
+      },
+      context: {
+        primaryTargets: ['src/pages/AdminHome.js'],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+      },
+    });
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['verify', 'fix', 'AdminHome', '--target', 'src/pages/AdminHome.js', '--type', 'non-trivial'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('commands: yarn test tests/pages/AdminHome.test.js | same-command: tests/pages/AdminHome.a11y.test.js, +1 more');
+      expect(output).toContain('fallback: yarn test, yarn lint, +1 more');
+      expect(output).toContain('reasons: relatedTests, riskySkillOrTask, +1 more');
+      expect(output).toContain('notes: related-tests-first: tests/pages/AdminHome.test.js, tests/pages/AdminHome.a11y.test.js, tests/pages/AdminHome.visual.test.js | +1 more');
+      expect(output).not.toContain('commands: yarn test tests/pages/AdminHome.test.js, yarn test tests/pages/AdminHome.a11y.test.js, +1 more');
+      expect(output).not.toContain('yarn typecheck');
+      expect(output).toContain('policy: auto-run-targeted-then-fallback');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('keeps npm targeted verification output compact without repeating the shared command prefix', async () => {
+    vi.mocked(deriveVerificationPlan).mockResolvedValueOnce({
+      taskType: 'simple',
+      packageManager: 'npm',
+      mode: 'targeted-tests-first',
+      commands: [
+        'npm test -- tests/pages/AdminHome.test.js',
+        'npm test -- tests/pages/AdminHome.a11y.test.js',
+        'npm test -- tests/pages/AdminHome.visual.test.js',
+      ],
+      fallbackCommands: [
+        'npm run lint',
+        'npm run typecheck',
+      ],
+      reasons: ['relatedTests'],
+      notes: [],
+      executionPolicy: {
+        policyMode: 'auto-run-targeted',
+        shouldAutoRunPrimaryCommands: true,
+        shouldAutoRunTargetedVerification: true,
+        shouldEscalateToFallbacks: false,
+        shouldAutoRunFallbacks: false,
+        requiresHumanConfirmationForBroadOrRisky: false,
+        preferredOrder: [
+          'npm test -- tests/pages/AdminHome.test.js',
+          'npm test -- tests/pages/AdminHome.a11y.test.js',
+          'npm test -- tests/pages/AdminHome.visual.test.js',
+          'npm run lint',
+          'npm run typecheck',
+        ],
+        reasons: ['relatedTests'],
+      },
+      context: {
+        primaryTargets: ['src/pages/AdminHome.js'],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+      },
+    });
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['verify', 'fix', 'AdminHome', '--target', 'src/pages/AdminHome.js', '--type', 'simple'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('commands: npm test -- tests/pages/AdminHome.test.js | same-command: tests/pages/AdminHome.a11y.test.js, +1 more');
+      expect(output).not.toContain('commands: npm test -- tests/pages/AdminHome.test.js, npm test -- tests/pages/AdminHome.a11y.test.js');
+      expect(output).toContain('fallback: npm run lint, npm run typecheck');
+      expect(output).toContain('policy: auto-run-targeted');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('compacts docs-only verification notes into a shorter canonical display line', async () => {
+    vi.mocked(deriveVerificationPlan).mockResolvedValueOnce({
+      taskType: 'simple',
+      packageManager: 'yarn',
+      mode: 'docs-only',
+      commands: [],
+      fallbackCommands: ['yarn lint'],
+      reasons: ['docsOnly'],
+      notes: [
+        'Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.',
+      ],
+      executionPolicy: {
+        policyMode: 'docs-light',
+        shouldAutoRunPrimaryCommands: false,
+        shouldAutoRunTargetedVerification: false,
+        shouldEscalateToFallbacks: false,
+        shouldAutoRunFallbacks: false,
+        requiresHumanConfirmationForBroadOrRisky: false,
+        preferredOrder: ['yarn lint'],
+        reasons: ['docsOnly'],
+      },
+      context: {
+        primaryTargets: ['docs/PROJECT.md'],
+        relatedTests: [],
+      },
+    });
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['verify', 'refresh', 'docs', '--target', 'docs/PROJECT.md', '--type', 'simple'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('mode: docs-only');
+      expect(output).toContain('notes: docs-only: prefer docs syntax/format checks; broad tests not default');
+      expect(output).not.toContain('Docs-focused change: prefer docs syntax/format verification if available; broad test runs are not the default.');
     } finally {
       logSpy.mockRestore();
     }
