@@ -32,6 +32,14 @@ ukit install
 
 This creates or refreshes the UKit workspace (`.claude/`, adapters, metadata, and `docs/`).
 
+It also provisions the shared runtime in `ukit/storage/`, including:
+- memory state
+- prompt/output caches
+- compact history
+- threshold-based compact pressure tracking
+
+End users do not need to manage any of that manually.
+
 ### 3) Fill in the docs baseline
 
 Complete these files before first serious use:
@@ -50,6 +58,8 @@ After install, give natural-language requests such as:
 No slash command is required.
 Teammates also should not need to know skill names — Claude Code / Codex should auto-detect and use the right project-local skill from the prompt plus the files/tools involved.
 The workspace should also lean on indexed source code to find files/tests fast and prefer targeted verification before broad blanket checks.
+When long sessions grow large, the shared runtime should compact old safe-zone context automatically near its configured threshold without changing the human workflow.
+By default, the soft threshold comes from the configured compact token threshold and the hard threshold is about 20% above that; UKit should compact logs/history first while preserving the active task, rules, decisions, and current code focus.
 
 ---
 

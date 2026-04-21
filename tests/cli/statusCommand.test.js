@@ -45,6 +45,19 @@ beforeEach(async () => {
       { command: 'git diff --stat', profile: 'git', summary: '- Recent command: git diff --stat (exit 0)', timestamp: Date.UTC(2026, 3, 21, 3, 10, 0), tokensBefore: 150, tokensAfter: 90, savedTokens: 60 },
     ],
   }, null, 2));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'), JSON.stringify({
+    updatedAt: Date.UTC(2026, 3, 21, 3, 10, 0),
+    softThreshold: 100000,
+    hardThreshold: 120000,
+    estimatedTotalTokens: 108400,
+    phase: 'soft',
+    taskMode: 'coding',
+    stats: {
+      thresholdHits: 2,
+      softHits: 1,
+      hardHits: 1,
+    },
+  }, null, 2));
   await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
     preferences: { response_style: 'concise' },
     rules: ['quality > token'],
@@ -101,6 +114,8 @@ describe('runStatus', () => {
     expect(combined).toContain('Last compact:   2026-04-21T03:00:00.000Z');
     expect(combined).toContain('Token savings:  51% avg');
     expect(combined).toContain('Compact lanes:  memory-recall 1 / 55% avg; precompact-reinject 1 / 40% avg; tool-output 1 / 60% avg');
+    expect(combined).toContain('Ctx pressure:   108400 est / soft 100000 / hard 120000 (soft)');
+    expect(combined).toContain('Threshold cmp:  2 runs (soft 1 / hard 1)');
     expect(combined).toContain('Prompt cache:   3 entries / 9 hits');
     expect(combined).toContain('Cache lanes:    tool-output 5 hits; memory-recall 3 hits; precompact-reinject 1 hit');
     expect(combined).toContain('Output comp.:   3 entries / 47% avg');

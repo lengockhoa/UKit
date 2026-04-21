@@ -55,6 +55,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
     runtimeConfigValid: runtimeConfigInspection.valid,
     promptCacheExists: await pathExists(runtimePaths.promptCachePath),
     compactHistoryExists: await pathExists(runtimePaths.compactHistoryPath),
+    compactPressureExists: await pathExists(runtimePaths.compactPressurePath),
     outputHistoryExists: await pathExists(runtimePaths.outputHistoryPath),
     userMemoryExists: await pathExists(runtimePaths.userMemoryPath),
     projectMemoryDirExists: await pathExists(runtimePaths.projectsDir),
@@ -95,6 +96,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   console.log(`[UKit]   ${ok(checks.runtimeConfigValid)}  Runtime config valid`);
   console.log(`[UKit]   ${ok(checks.promptCacheExists)}  ukit/storage/cache/prompt-cache.json`);
   console.log(`[UKit]   ${ok(checks.compactHistoryExists)}  ukit/storage/cache/compact-history.json`);
+  console.log(`[UKit]   ${ok(checks.compactPressureExists)}  ukit/storage/cache/compact-pressure.json`);
   console.log(`[UKit]   ${ok(checks.outputHistoryExists)}  ukit/storage/cache/output-history.json`);
   console.log(`[UKit]   ${ok(checks.userMemoryExists)}  ukit/storage/memory/user.json`);
   console.log(`[UKit]   ${ok(checks.projectMemoryDirExists)}  ukit/storage/memory/projects/`);

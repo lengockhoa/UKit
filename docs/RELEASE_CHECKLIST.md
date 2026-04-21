@@ -38,9 +38,8 @@ yarn release:verify
 ```
 
 This executes the same checks below in sequence and stops on first failure.
-It runs the packed-artifact smoke, then the core Vitest suite without rerunning that same artifact test, then the npm publish dry-run.
-That keeps release verification faster without dropping coverage.
-The helper also pins the publish dry-run to the real npm registry (`https://registry.npmjs.org/`) so release output matches the intended public publish target instead of inheriting a Yarn-flavored registry hint.
+It runs the packed-artifact smoke, then the core Vitest suite without rerunning that same artifact test, then a local `npm pack --dry-run --json` packaging check.
+That keeps release verification faster without dropping coverage and avoids touching npmjs during the normal release-ready lane.
 
 ### Core automated suite
 
@@ -62,18 +61,27 @@ This must prove that the packed npm artifact can:
 - support default adapters
 - support nested DuraOne activation
 
-### npm publish dry-run
+### Local package dry-run
 
 Use a writable temp cache if the local npm cache is dirty or permission-broken:
 
 ```bash
-npm_config_cache=/tmp/ukit-npm-cache npm publish --dry-run
+npm_config_cache=/tmp/ukit-npm-cache npm pack --dry-run --json
 ```
 
 Pass criteria:
 - no missing-file/install failure
 - no packaging/runtime blocker
 - tarball contents look sane for a public release
+
+### Optional registry / publish dry-run
+
+Only run this when you are intentionally preparing a real public publish and you explicitly want the npm-registry-facing check.
+Do **not** make this part of the default repo verification path.
+
+```bash
+npm_config_cache=/tmp/ukit-npm-cache npm publish --dry-run
+```
 
 ---
 
@@ -136,7 +144,7 @@ Typical sequence:
 ```bash
 # final confidence check
 yarn test
-npm_config_cache=/tmp/ukit-npm-cache npm publish --dry-run
+npm_config_cache=/tmp/ukit-npm-cache npm pack --dry-run --json
 
 # real publish (when credentials + registry are ready)
 npm publish
@@ -171,7 +179,7 @@ Call UKit production-ready only when all of these are true:
 
 - repo suite passes
 - packed artifact passes smoke tests
-- `npm publish --dry-run` passes cleanly
+- local `npm pack --dry-run --json` passes cleanly
 - docs and runtime behavior still honor the one-command team UX
 - no known blocker remains for install, index, routing, or adapter runtime
 

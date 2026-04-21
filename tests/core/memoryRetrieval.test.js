@@ -139,6 +139,56 @@ describe('memory retrieval', () => {
     expect(injection).toContain('Use PostgreSQL');
     expect(injection).toContain('Implement authentication flow');
   });
+
+  it('tightens recall budgets under hard compact pressure while still preserving project anchors', async () => {
+    const relaxed = await getContextInjection('', 'demo-project', {
+      projectRoot: tmpDir,
+      maxTokens: 160,
+      limit: 5,
+      inputCompression: true,
+    });
+
+    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'),
+      JSON.stringify({
+        updatedAt: Date.now(),
+        softThreshold: 600,
+        hardThreshold: 720,
+        estimatedTotalTokens: 860,
+        phase: 'hard',
+        taskMode: 'coding',
+        recentPrompts: [
+          {
+            kind: 'prompt',
+            timestamp: Date.now(),
+            tokens: 320,
+            summary: 'Implement auth flow in src/auth/login.js and keep PostgreSQL decision intact.',
+          },
+        ],
+        recentOutputs: [],
+        stats: {
+          thresholdHits: 2,
+          softHits: 1,
+          hardHits: 1,
+        },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+
+    const pressured = await getContextInjection('', 'demo-project', {
+      projectRoot: tmpDir,
+      maxTokens: 160,
+      limit: 5,
+      inputCompression: true,
+    });
+
+    expect(relaxed).toContain('user-rules=quality first');
+    expect(pressured).toContain('project=Demo Project');
+    expect(pressured).toContain('Use PostgreSQL');
+    expect(pressured).not.toContain('user-rules=quality first');
+    expect(pressured.length).toBeLessThan(relaxed.length);
+  });
 });
 
 describe('memory hygiene', () => {

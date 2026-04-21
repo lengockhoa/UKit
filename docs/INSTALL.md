@@ -52,6 +52,7 @@ ukit install
 ```
 
 This creates or refreshes the UKit workspace, including project AI config, hooks, hidden skills, adapters, metadata, and docs scaffolding.
+It also provisions the shared runtime in `ukit/storage/`, including memory state, prompt/output caches, compact history, and compact-pressure state.
 
 ### 3) Fill the docs baseline
 
@@ -111,6 +112,18 @@ UKit should prefer:
 3. then broader verification only when justified
 
 This keeps speed high **without wasting tokens or compute**.
+
+### 4) Safe auto-compact near the runtime threshold
+
+When long sessions grow large, the shared runtime should compact old **safe-zone** context automatically near its configured threshold.
+
+Default behavior:
+- soft threshold = configured compact token threshold
+- hard threshold = about 20% above soft
+- old summaries/log noise get compacted first
+- active task, rules, decisions, and current code focus are preserved first
+
+The goal is to save tokens without making output quality worse than the safe v1.1.0 baseline.
 
 ---
 

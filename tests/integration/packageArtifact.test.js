@@ -109,10 +109,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
     // v1.1.2 now ships live compact/compress runtime modules, hooks, shared-memory routing,
     // conservative search/file-list/tree compression lanes, git-aware output compaction,
-    // compact verify/route/reinject display lanes, compact verification note display, and per-lane status metrics for compact/cache/output observability.
-    // Keep the release artifact tight, but allow a small budget increase for the added runtime lane.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_515_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_668_000);
+    // compact verify/route/reinject display lanes, compact verification note display,
+    // per-lane status metrics for compact/cache/output observability, and the new
+    // threshold-based compact pressure planner/runtime state lane.
+    // Keep the release artifact tight, but allow a modest budget increase for that live runtime slice.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_533_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_743_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

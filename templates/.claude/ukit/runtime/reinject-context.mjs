@@ -11,6 +11,11 @@ import {
   recordCompaction,
   writePromptCacheEntry,
 } from './token-utils.mjs';
+import {
+  buildThresholdCompactPlan,
+  readCompactPressureState,
+  writeThresholdCompactPlan,
+} from './compact-threshold.mjs';
 
 const STATE_TTL_MS = 30 * 60 * 1000;
 const STOPWORDS = new Set([
@@ -55,6 +60,7 @@ async function main() {
 
   const rawBodyLines = [...rawStaticLines, ...dynamicLines];
   const bodyLines = [...staticLines, ...dynamicLines];
+  const pressureState = await readCompactPressureState(projectRoot, config);
   const anchorLines = dynamicLines.filter((line) => (
     line.startsWith('- Recent routed lane:')
     || line.startsWith('- Previous context:')
@@ -62,13 +68,23 @@ async function main() {
     || line.startsWith('- Recent delegation hint:')
   ));
   const maxTokens = Math.max(160, Math.min(320, Number(config.memory?.maxInjectionTokens) || 320));
+  const thresholdPlan = buildThresholdCompactPlan({
+    state: pressureState,
+    config,
+    routeState: state,
+    staticLines,
+    dynamicLines,
+    maxTokens,
+  });
   const requestKey = buildCompactMachineKey('precompact-reinject-v1', {
     maxTokens,
     taskPrompt: String(state?.routingContext?.lastExplicitUserPromptText || state?.routingContext?.promptText || '').trim(),
     targetFile: state?.routingContext?.targetFile || null,
     routeSummary: state?.routeSummary || null,
     activeSkills: Array.isArray(state?.activeSkills) ? state.activeSkills.map((item) => getActiveSkillPath(item)) : [],
-    bodyLines,
+    bodyLines: thresholdPlan.active ? thresholdPlan.lines : bodyLines,
+    thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : 'monitor',
+    estimatedTotalTokens: thresholdPlan.active ? thresholdPlan.estimatedTotalTokens : pressureState.estimatedTotalTokens,
   });
 
   if (config.tokenPipeline?.promptCache) {
@@ -80,47 +96,73 @@ async function main() {
   }
 
   const rawText = [header, ...rawBodyLines, footer].join('\n');
-  const compactedBody = compressEnabled
-    ? compactContextBlock(bodyLines, {
-        maxTokens,
-        maxLines: 12,
-        anchorLines: anchorLines.slice(0, 3),
-        maxAnchors: 3,
-      })
-    : {
-        text: bodyLines.join('\n'),
-        tokensBefore: estimateTokenCount(bodyLines.join('\n')),
-        tokensAfter: estimateTokenCount(bodyLines.join('\n')),
-        savedTokens: 0,
-      };
+  const compactedBody = thresholdPlan.active
+    ? {
+        text: thresholdPlan.lines.join('\n'),
+        tokensBefore: estimateTokenCount(rawBodyLines.join('\n')),
+        tokensAfter: estimateTokenCount(thresholdPlan.lines.join('\n')),
+        savedTokens: Math.max(0, estimateTokenCount(rawBodyLines.join('\n')) - estimateTokenCount(thresholdPlan.lines.join('\n'))),
+      }
+    : (
+      compressEnabled
+        ? compactContextBlock(bodyLines, {
+            maxTokens,
+            maxLines: 12,
+            anchorLines: anchorLines.slice(0, 3),
+            maxAnchors: 3,
+          })
+        : {
+            text: bodyLines.join('\n'),
+            tokensBefore: estimateTokenCount(bodyLines.join('\n')),
+            tokensAfter: estimateTokenCount(bodyLines.join('\n')),
+            savedTokens: 0,
+          }
+    );
   const compactedLines = compactedBody.text ? compactedBody.text.split(/\r?\n/) : [];
   const output = [header, ...compactedLines, footer].join('\n');
+
+  if (thresholdPlan.active) {
+    await writeThresholdCompactPlan(projectRoot, {
+      ...thresholdPlan,
+      tokensBefore: compactedBody.tokensBefore,
+      tokensAfter: compactedBody.tokensAfter,
+      savedTokens: compactedBody.savedTokens,
+    }, config);
+  }
+
+  const compactSource = thresholdPlan.active
+    ? `threshold-${thresholdPlan.phase}-precompact`
+    : 'precompact-reinject';
+  const rawTokens = estimateTokenCount(rawText);
+  const outputTokens = estimateTokenCount(output);
 
   if (config.tokenPipeline?.promptCache) {
     await writePromptCacheEntry(projectRoot, {
       requestKey,
-      kind: 'precompact-reinject',
+      kind: compactSource,
       updatedAt: Date.now(),
-      tokensBefore: estimateTokenCount(rawText),
-      tokensAfter: estimateTokenCount(output),
-      savedTokens: Math.max(0, estimateTokenCount(rawText) - estimateTokenCount(output)),
+      tokensBefore: rawTokens,
+      tokensAfter: outputTokens,
+      savedTokens: Math.max(0, rawTokens - outputTokens),
       content: output,
       metadata: {
         hasRouteSummary: Boolean(state?.routeSummary),
         hasPreviousContext: dynamicLines.some((line) => line.startsWith('- Previous context:')),
+        thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : null,
       },
     });
   }
 
   await recordCompaction(projectRoot, {
     timestamp: Date.now(),
-    source: 'precompact-reinject',
-    tokensBefore: estimateTokenCount(rawText),
-    tokensAfter: estimateTokenCount(output),
-    savedTokens: Math.max(0, estimateTokenCount(rawText) - estimateTokenCount(output)),
+    source: compactSource,
+    tokensBefore: rawTokens,
+    tokensAfter: outputTokens,
+    savedTokens: Math.max(0, rawTokens - outputTokens),
     metadata: {
       hasRouteSummary: Boolean(state?.routeSummary),
       hasPreviousContext: dynamicLines.some((line) => line.startsWith('- Previous context:')),
+      thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : null,
     },
   });
 

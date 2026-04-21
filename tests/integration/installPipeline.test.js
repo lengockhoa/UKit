@@ -116,6 +116,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     const runtimeConfigExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'config.json'));
     const promptCacheExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'));
     const compactHistoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'));
+    const compactPressureExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'));
     const outputHistoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'));
     const userMemoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'));
     const projectMemorySeedExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', '.gitkeep'));
@@ -141,6 +142,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(runtimeConfigExists).toBe(true);
     expect(promptCacheExists).toBe(true);
     expect(compactHistoryExists).toBe(true);
+    expect(compactPressureExists).toBe(true);
     expect(outputHistoryExists).toBe(true);
     expect(userMemoryExists).toBe(true);
     expect(projectMemorySeedExists).toBe(true);

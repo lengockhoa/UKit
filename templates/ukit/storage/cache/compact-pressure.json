@@ -1,0 +1,1 @@
+{"updatedAt":0,"softThreshold":100000,"hardThreshold":120000,"baselineTokens":18000,"estimatedContextTokens":0,"estimatedTotalTokens":0,"phase":"monitor","taskMode":"chat","routingContext":{},"recentPrompts":[],"recentOutputs":[],"latestPlan":null,"historyLayers":[],"stats":{"thresholdHits":0,"softHits":0,"hardHits":0}}

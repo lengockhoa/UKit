@@ -19,13 +19,12 @@ const steps = [
     env: process.env,
   },
   {
-    label: 'npm publish dry-run',
+    label: 'Local package dry-run',
     command: 'npm',
-    args: ['publish', '--dry-run'],
+    args: ['pack', '--dry-run', '--json', '--cache', npmCacheDir],
     env: {
       ...process.env,
       npm_config_cache: npmCacheDir,
-      npm_config_registry: 'https://registry.npmjs.org/',
     },
   },
 ];

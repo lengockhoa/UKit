@@ -1,4 +1,5 @@
 import { compactContextBlock, recordCompaction } from '../compact/index.js';
+import { readCompactPressureState } from '../compact/threshold.js';
 import {
   buildCompactMachineKey,
   readPromptCacheEntry,
@@ -258,6 +259,93 @@ function buildInjectionSnippet(item) {
   return `user-rules=${(content.rules ?? []).slice(0, 3).join('; ') || 'n/a'}`;
 }
 
+function normalizePressurePhase(phase) {
+  const normalized = String(phase ?? '').trim().toLowerCase();
+  return ['monitor', 'soft', 'hard'].includes(normalized) ? normalized : 'monitor';
+}
+
+function resolveRecallPressurePlan({
+  maxTokens = 1000,
+  limit = 5,
+  pressureState = null,
+} = {}) {
+  const phase = normalizePressurePhase(pressureState?.phase);
+  if (phase === 'hard') {
+    return {
+      phase,
+      maxTokens: Math.min(maxTokens, Math.max(96, Math.round(maxTokens * 0.72))),
+      limit: Math.max(1, Math.min(limit, 3)),
+      includeUserMemory: false,
+    };
+  }
+
+  if (phase === 'soft') {
+    return {
+      phase,
+      maxTokens: Math.min(maxTokens, Math.max(112, Math.round(maxTokens * 0.88))),
+      limit: Math.max(1, Math.min(limit, 4)),
+      includeUserMemory: true,
+    };
+  }
+
+  return {
+    phase,
+    maxTokens,
+    limit: Math.max(1, limit),
+    includeUserMemory: true,
+  };
+}
+
+function isProjectAnchor(item, projectId) {
+  return Boolean(item && item.type === 'project' && (!projectId || item.content?.id === projectId));
+}
+
+function isSessionAnchor(item, projectId) {
+  return Boolean(item && item.type === 'session' && (!projectId || item.content?.projectId === projectId));
+}
+
+function dedupeItemsById(items) {
+  const seen = new Set();
+  const unique = [];
+  for (const item of items ?? []) {
+    if (!item?.id || seen.has(item.id)) {
+      continue;
+    }
+    seen.add(item.id);
+    unique.push(item);
+  }
+  return unique;
+}
+
+function selectContextItems({
+  items = [],
+  rankedItems = [],
+  projectId,
+  limit = 5,
+  includeUserMemory = true,
+  allowProjectFallback = false,
+} = {}) {
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const rankedSelection = rankedItems
+    .map((entry) => itemById.get(entry.id))
+    .filter(Boolean)
+    .filter((item) => includeUserMemory || item.type !== 'user');
+  if (rankedSelection.length === 0 && !allowProjectFallback) {
+    return [];
+  }
+  const projectAnchor = projectId
+    ? items.find((item) => item.type === 'project' && item.content?.id === projectId)
+    : rankedSelection.find((item) => item.type === 'project');
+  const prioritized = dedupeItemsById([
+    rankedSelection.length > 0 || allowProjectFallback ? projectAnchor : null,
+    ...rankedSelection.filter((item) => isSessionAnchor(item, projectId)),
+    ...rankedSelection.filter((item) => isProjectAnchor(item, projectId) && item.id !== projectAnchor?.id),
+    ...rankedSelection.filter((item) => item.type !== 'session' && item.type !== 'project'),
+  ]);
+
+  return prioritized.slice(0, Math.max(1, limit));
+}
+
 function buildContextRequestKey({
   currentTask,
   projectId,
@@ -265,6 +353,7 @@ function buildContextRequestKey({
   limit,
   inputCompression,
   selectedItems,
+  pressurePhase,
 }) {
   return buildCompactMachineKey('memory-recall-v1', {
     currentTask: normalize(currentTask),
@@ -272,6 +361,7 @@ function buildContextRequestKey({
     maxTokens,
     limit,
     inputCompression,
+    pressurePhase,
     items: selectedItems.map((item) => ({
       id: item.id,
       timestamp: getTimestamp(item),
@@ -291,11 +381,21 @@ export async function getContextInjection(
   } = {},
 ) {
   const items = await listMemoryItems(projectRoot);
-  const rankedItems = await search(currentTask, 'all', limit * 2, { projectRoot, projectId });
-  const chosenIds = rankedItems.map((item) => item.id);
-  const selectedItems = chosenIds
-    .map((id) => items.find((item) => item.id === id))
-    .filter(Boolean);
+  const pressureState = await readCompactPressureState(projectRoot);
+  const recallPlan = resolveRecallPressurePlan({
+    maxTokens,
+    limit,
+    pressureState,
+  });
+  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId });
+  const selectedItems = selectContextItems({
+    items,
+    rankedItems,
+    projectId,
+    limit: recallPlan.limit,
+    includeUserMemory: recallPlan.includeUserMemory,
+    allowProjectFallback: !String(currentTask ?? '').trim(),
+  });
 
   if (selectedItems.length === 0) {
     return '';
@@ -304,10 +404,11 @@ export async function getContextInjection(
   const requestKey = buildContextRequestKey({
     currentTask,
     projectId,
-    maxTokens,
-    limit,
+    maxTokens: recallPlan.maxTokens,
+    limit: recallPlan.limit,
     inputCompression,
     selectedItems,
+    pressurePhase: recallPlan.phase,
   });
 
   if (promptCache) {
@@ -325,8 +426,8 @@ export async function getContextInjection(
   const compacted = inputCompression
     ? compactContextBlock(bodyLines, {
         header: '## Previous Context',
-        maxTokens,
-        maxLines: Math.max(4, limit + 2),
+        maxTokens: recallPlan.maxTokens,
+        maxLines: Math.max(4, recallPlan.limit + 2),
         anchorLines: bodyLines.slice(0, 2),
         maxAnchors: 2,
       })
@@ -350,7 +451,8 @@ export async function getContextInjection(
       content: output,
       metadata: {
         projectId,
-        limit,
+        limit: recallPlan.limit,
+        pressurePhase: recallPlan.phase,
         selectedIds: selectedItems.map((item) => item.id),
       },
     });
@@ -363,7 +465,8 @@ export async function getContextInjection(
       afterText: output,
       metadata: {
         projectId,
-        limit,
+        limit: recallPlan.limit,
+        pressurePhase: recallPlan.phase,
         selectedIds: selectedItems.map((item) => item.id),
       },
     });

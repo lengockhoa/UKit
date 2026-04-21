@@ -164,6 +164,37 @@ afterEach(async () => {
 });
 
 describe('skill-router hook', () => {
+  it('tracks prompt pressure into shared compact state for threshold-based compaction', async () => {
+    await createSkill('delivery');
+    await seedSharedMemory();
+    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        compact: { enabled: true, tokenThreshold: 600, askBeforeDrop: true },
+        tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
+        memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 240 },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Implement authentication flow in src/auth/login.js and keep the existing PostgreSQL decision, quality-first rule, and refresh token follow-up intact. '.repeat(11),
+      },
+    });
+
+    const pressureState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'), 'utf8'),
+    );
+
+    expect(pressureState.phase).toBe('soft');
+    expect(pressureState.taskMode).toBe('coding');
+    expect(pressureState.recentPrompts[0]?.summary).toContain('src/auth/login.js');
+    expect(pressureState.recentPrompts[0]?.summary).toContain('authentication flow');
+  });
+
   it('routes prompt signals to the smallest matching installed skill set', async () => {
     await createSkill('code-review');
     await createSkill('discover-security');

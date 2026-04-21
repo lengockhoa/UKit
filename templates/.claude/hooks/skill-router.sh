@@ -5,6 +5,8 @@
 INPUT=$(cat)
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+THRESHOLD_SCRIPT="$HOOK_DIR/../ukit/runtime/compact-threshold.mjs"
 
 INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" node <<'NODE'
 const fs = require('fs');
@@ -1532,5 +1534,9 @@ const { pathToFileURL } = require('url');
   process.exit(0);
 });
 NODE
+
+if [ -f "$THRESHOLD_SCRIPT" ]; then
+  printf '%s' "$INPUT" | CLAUDE_PROJECT_DIR="$PROJECT_ROOT" node "$THRESHOLD_SCRIPT" prompt >/dev/null 2>&1 || true
+fi
 
 exit 0

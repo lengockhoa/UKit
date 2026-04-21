@@ -12,6 +12,7 @@ import {
   recordCompaction,
   writePromptCacheEntry,
 } from './token-utils.mjs';
+import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
 
 const ANSI_RE = /\u001b\[[0-9;]*m/g;
 const DEFAULT_MAX_OUTPUT_TOKENS = 180;
@@ -1039,6 +1040,16 @@ async function main() {
         savedTokens: cached.savedTokens ?? 0,
         exitCode,
       });
+      await updateCompactPressureFromOutput(projectRoot, {
+        timestamp: Date.now(),
+        command: cachedCommand,
+        profile: cachedProfile,
+        summary: String(cached.content),
+        tokensBefore: cached.tokensBefore ?? 0,
+        tokensAfter: cached.tokensAfter ?? 0,
+        savedTokens: cached.savedTokens ?? 0,
+        exitCode,
+      }, config);
       process.stdout.write(String(cached.content));
       return;
     }
@@ -1069,6 +1080,16 @@ async function main() {
     savedTokens: result.savedTokens,
     metadata: { command: result.command, exitCode },
   });
+  await updateCompactPressureFromOutput(projectRoot, {
+    timestamp: Date.now(),
+    command: result.command,
+    profile: result.profile,
+    summary: result.summary,
+    tokensBefore: result.tokensBefore,
+    tokensAfter: result.tokensAfter,
+    savedTokens: result.savedTokens,
+    exitCode,
+  }, config);
 
   if (config?.tokenPipeline?.promptCache) {
     await writePromptCacheEntry(projectRoot, {

@@ -397,6 +397,186 @@ describe('reinject-context hook', () => {
     expect(output).toContain('1 failed | 42 passed');
   });
 
+  it('switches to layered threshold compact mode when estimated pressure crosses the configured threshold', async () => {
+    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        compact: { enabled: true, tokenThreshold: 600, askBeforeDrop: true },
+        tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: false },
+        memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 260 },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'),
+      JSON.stringify({
+        updatedAt: Date.now(),
+        softThreshold: 600,
+        hardThreshold: 720,
+        estimatedTotalTokens: 760,
+        phase: 'hard',
+        taskMode: 'coding',
+        recentPrompts: [
+          {
+            kind: 'prompt',
+            timestamp: Date.now(),
+            tokens: 340,
+            summary: 'Implement authentication flow in src/auth/login.js and keep refresh token follow-up intact.',
+          },
+          {
+            kind: 'prompt',
+            timestamp: Date.now() - 2_000,
+            tokens: 260,
+            summary: 'Keep the PostgreSQL decision and quality-first rule; compact repeated chatter only.',
+          },
+        ],
+        recentOutputs: [
+          {
+            kind: 'output',
+            timestamp: Date.now(),
+            command: 'npx vitest run tests/auth/login.test.js',
+            profile: 'test-runner',
+            tokensBefore: 240,
+            tokensAfter: 96,
+            savedTokens: 144,
+            summary: [
+              '- Recent command: npx vitest run tests/auth/login.test.js (exit 1)',
+              '- FAIL tests/auth/login.test.js > login flow > should reject invalid token',
+              '- Error: invalid token',
+              '- at src/auth/login.js:41:13',
+            ].join('\n'),
+          },
+        ],
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routingContext: {
+            taskType: 'non-trivial',
+            targetFile: 'src/auth/login.js',
+            promptText: 'Implement PostgreSQL authentication flow',
+            lastExplicitUserPromptText: 'Implement PostgreSQL authentication flow',
+          },
+          previousContext: {
+            line: '[project] Demo Project — decisions: Use PostgreSQL — rules: quality first | [session] Implement authentication flow — outcome: done — actions: added login endpoint — next: add refresh token flow',
+            selectedIds: ['project:demo-project', 'session:auth-flow'],
+          },
+          routeSummary: {
+            line: 'task=non-trivial | targets=src/auth/login.js | next=yarn test tests/auth/login.test.js',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Threshold compact');
+    expect(output).toContain('hard');
+    expect(output).toContain('Memory bridge');
+    expect(output).toContain('Recent routed lane');
+    expect(output).toContain('Previous context');
+    expect(output).toContain('Recent command output');
+    expect(output).toContain('Ask-before-drop');
+  });
+
+  it('keeps threshold compact active across a small pressure dip and uses a tighter hard-phase reinject budget', async () => {
+    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        compact: { enabled: true, tokenThreshold: 600, askBeforeDrop: true },
+        tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: false },
+        memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 320 },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'),
+      JSON.stringify({
+        updatedAt: Date.now(),
+        softThreshold: 600,
+        hardThreshold: 720,
+        estimatedTotalTokens: 700,
+        phase: 'hard',
+        taskMode: 'coding',
+        recentPrompts: [
+          {
+            kind: 'prompt',
+            timestamp: Date.now(),
+            tokens: 320,
+            summary: 'Implement auth flow in src/auth/login.js and keep PostgreSQL decision intact.',
+          },
+          {
+            kind: 'prompt',
+            timestamp: Date.now() - 2_000,
+            tokens: 280,
+            summary: 'Keep quality-first rule, active task, and refresh token follow-up.',
+          },
+        ],
+        recentOutputs: [
+          {
+            kind: 'output',
+            timestamp: Date.now(),
+            command: 'npx vitest run tests/auth/login.test.js',
+            profile: 'test-runner',
+            tokensBefore: 260,
+            tokensAfter: 100,
+            savedTokens: 160,
+            summary: [
+              '- Recent command: npx vitest run tests/auth/login.test.js (exit 1)',
+              '- FAIL tests/auth/login.test.js > login flow > should reject invalid token',
+              '- Error: invalid token',
+              '- at src/auth/login.js:41:13',
+            ].join('\n'),
+          },
+        ],
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routingContext: {
+            taskType: 'non-trivial',
+            targetFile: 'src/auth/login.js',
+            promptText: 'Implement PostgreSQL authentication flow',
+            lastExplicitUserPromptText: 'Implement PostgreSQL authentication flow',
+          },
+          previousContext: {
+            line: '[project] Demo Project — decisions: Use PostgreSQL — rules: quality first | [session] Implement authentication flow — outcome: done — actions: added login endpoint — next: add refresh token flow',
+          },
+          routeSummary: {
+            line: 'task=non-trivial | targets=src/auth/login.js | next=yarn test tests/auth/login.test.js',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Threshold compact');
+    expect(output).toContain('hard');
+    expect(output).toContain('Recent routed lane');
+    expect(output).toContain('Previous context');
+    expect(output).toContain('Recent command output');
+    expect(output).not.toContain('WORKLOG: read only for continuation/debugging.');
+  });
+
   it('compacts long recent command output to anchor lines before reinjection', async () => {
     await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(

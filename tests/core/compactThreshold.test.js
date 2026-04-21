@@ -1,0 +1,292 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildCompactPressureState,
+  buildCompactThresholds,
+  buildThresholdCompactPlan,
+  registerOutputPressure,
+  registerPromptPressure,
+  registerThresholdCompactPlan,
+  resolveThresholdCompactBudget,
+} from '../../src/core/compact/threshold.js';
+
+describe('compact threshold planning', () => {
+  it('derives a soft threshold and a 20% higher hard threshold', () => {
+    expect(buildCompactThresholds({
+      compact: {
+        tokenThreshold: 100_000,
+      },
+    })).toMatchObject({
+      softThreshold: 100_000,
+      hardThreshold: 120_000,
+    });
+  });
+
+  it('tracks prompt and output pressure and escalates from soft to hard compact phases', () => {
+    let state = buildCompactPressureState(null, {
+      compact: {
+        tokenThreshold: 600,
+      },
+    });
+
+    state = registerPromptPressure(state, {
+      promptText: 'Implement authentication flow in src/auth/login.js and keep quality-first routing intact. '.repeat(24),
+      routingContext: {
+        taskType: 'non-trivial',
+        targetFile: 'src/auth/login.js',
+        lastExplicitUserPromptText: 'Implement authentication flow in src/auth/login.js',
+      },
+    });
+
+    expect(state.phase).toBe('soft');
+    expect(state.taskMode).toBe('coding');
+    expect(state.recentPrompts[0]?.summary).toContain('src/auth/login.js');
+
+    state = registerOutputPressure(state, {
+      command: 'npx vitest run tests/auth/login.test.js',
+      profile: 'test-runner',
+      summary: [
+        '- Recent command: npx vitest run tests/auth/login.test.js (exit 1)',
+        '- FAIL tests/auth/login.test.js > login flow > should reject invalid token',
+        '- Error: invalid token',
+        '- at src/auth/login.js:41:13',
+      ].join('\n'),
+      tokensBefore: 240,
+      tokensAfter: 96,
+      savedTokens: 144,
+      exitCode: 1,
+    });
+
+    expect(state.phase).toBe('hard');
+    expect(state.recentOutputs[0]?.summary).toContain('invalid token');
+    expect(state.estimatedTotalTokens).toBeGreaterThanOrEqual(720);
+  });
+
+  it('builds a layered threshold compact plan that preserves critical anchors and flags ask-before-drop', () => {
+    const state = buildCompactPressureState({
+      estimatedTotalTokens: 760,
+      taskMode: 'coding',
+      recentPrompts: [
+        {
+          kind: 'prompt',
+          timestamp: Date.now(),
+          tokens: 340,
+          summary: 'Implement authentication flow in src/auth/login.js and keep refresh token follow-up intact.',
+        },
+        {
+          kind: 'prompt',
+          timestamp: Date.now() - 1_000,
+          tokens: 280,
+          summary: 'Review duplicate auth context, keep decisions and rules, skip repeated chatter.',
+        },
+      ],
+      recentOutputs: [
+        {
+          kind: 'output',
+          timestamp: Date.now(),
+          command: 'npx vitest run tests/auth/login.test.js',
+          profile: 'test-runner',
+          tokensBefore: 240,
+          tokensAfter: 96,
+          savedTokens: 144,
+          summary: [
+            '- Recent command: npx vitest run tests/auth/login.test.js (exit 1)',
+            '- FAIL tests/auth/login.test.js > login flow > should reject invalid token',
+            '- Error: invalid token',
+            '- at src/auth/login.js:41:13',
+          ].join('\n'),
+        },
+      ],
+    }, {
+      compact: {
+        tokenThreshold: 600,
+        askBeforeDrop: true,
+      },
+    });
+
+    const plan = buildThresholdCompactPlan({
+      state,
+      config: {
+        compact: {
+          tokenThreshold: 600,
+          askBeforeDrop: true,
+        },
+      },
+      routeState: {
+        routingContext: {
+          taskType: 'non-trivial',
+          targetFile: 'src/auth/login.js',
+          lastExplicitUserPromptText: 'Implement authentication flow in src/auth/login.js',
+        },
+        routeSummary: {
+          line: 'task=non-trivial | targets=src/auth/login.js | next=yarn test tests/auth/login.test.js',
+        },
+        previousContext: {
+          line: '[project] Demo Project — decisions: Use PostgreSQL — rules: quality first | [session] Implement authentication flow — outcome: done — actions: added login endpoint — next: add refresh token flow',
+        },
+      },
+      dynamicLines: [
+        '- Recent routed lane: task=non-trivial | targets=src/auth/login.js | next=yarn test tests/auth/login.test.js',
+        '- Previous context: [project] Demo Project — decisions: Use PostgreSQL — rules: quality first | [session] Implement authentication flow — outcome: done — actions: added login endpoint — next: add refresh token flow',
+        '- Recent command output: npx vitest run tests/auth/login.test.js | invalid token | src/auth/login.js:41:13',
+        '- Debug noise: progress resolved 214 reused 0 downloaded 126',
+      ],
+      staticLines: [
+        '- Current lane: non-trivial => read docs/MEMORY.md + docs/PROJECT.md + docs/CODE_MAP.md.',
+        '- WORKLOG: read only for continuation/debugging.',
+      ],
+      maxTokens: 240,
+    });
+
+    const text = plan.lines.join('\n');
+
+    expect(plan.phase).toBe('hard');
+    expect(text).toContain('Threshold compact');
+    expect(text).toContain('Recent routed lane');
+    expect(text).toContain('Previous context');
+    expect(text).toContain('Recent command output');
+    expect(text).toContain('Memory bridge');
+    expect(text).toContain('Ask-before-drop');
+    expect(text).toContain('decision=Use PostgreSQL');
+    expect(text).toContain('rule=quality first');
+    expect(text).toContain('task=Implement authentication flow');
+    expect(text).not.toContain('Memory bridge: [project] Demo Project');
+    expect(text).not.toContain('Memory bridge: [project] Demo Project — decisions: Use PostgreSQL — rules: quality first | [session] Implement authentication flow — outcome: done — actions: added login endpoint — next: add refresh token flow');
+    expect(text).not.toContain('progress resolved 214');
+  });
+
+  it('uses hysteresis so pressure phases do not flap immediately when token pressure dips slightly', () => {
+    const hardState = buildCompactPressureState({
+      softThreshold: 600,
+      hardThreshold: 720,
+      estimatedTotalTokens: 700,
+      phase: 'hard',
+      taskMode: 'coding',
+      recentPrompts: [
+        {
+          kind: 'prompt',
+          timestamp: Date.now(),
+          tokens: 320,
+          summary: 'Implement auth flow in src/auth/login.js',
+        },
+      ],
+    });
+    const softenedState = buildCompactPressureState({
+      softThreshold: 600,
+      hardThreshold: 720,
+      estimatedTotalTokens: 650,
+      phase: 'hard',
+      taskMode: 'coding',
+      recentPrompts: [
+        {
+          kind: 'prompt',
+          timestamp: Date.now(),
+          tokens: 320,
+          summary: 'Implement auth flow in src/auth/login.js',
+        },
+      ],
+    });
+    const stickySoftState = buildCompactPressureState({
+      softThreshold: 600,
+      hardThreshold: 720,
+      estimatedTotalTokens: 560,
+      phase: 'soft',
+      taskMode: 'coding',
+    });
+    const releasedState = buildCompactPressureState({
+      softThreshold: 600,
+      hardThreshold: 720,
+      estimatedTotalTokens: 520,
+      phase: 'soft',
+      taskMode: 'coding',
+    });
+
+    expect(hardState.phase).toBe('hard');
+    expect(softenedState.phase).toBe('soft');
+    expect(stickySoftState.phase).toBe('soft');
+    expect(releasedState.phase).toBe('monitor');
+  });
+
+  it('applies cooldown so repeated threshold plans do not over-count compact hits', () => {
+    const now = Date.now();
+    const state = buildCompactPressureState({
+      softThreshold: 600,
+      hardThreshold: 720,
+      estimatedTotalTokens: 760,
+      phase: 'hard',
+      taskMode: 'coding',
+      cooldownUntil: now + 60_000,
+      latestPlan: {
+        phase: 'hard',
+        updatedAt: now - 10_000,
+        estimatedTotalTokens: 748,
+        fingerprint: 'prev-plan',
+        tokensBefore: 200,
+        tokensAfter: 120,
+        savedTokens: 80,
+        summary: [
+          '- Threshold compact: hard',
+          '- Memory bridge: keep auth decision',
+        ].join('\n'),
+      },
+      stats: {
+        thresholdHits: 1,
+        softHits: 0,
+        hardHits: 1,
+      },
+    });
+
+    const repeated = registerThresholdCompactPlan(state, {
+      active: true,
+      phase: 'hard',
+      estimatedTotalTokens: 756,
+      lines: [
+        '- Threshold compact: hard',
+        '- Memory bridge: keep auth decision',
+      ],
+      layers: [],
+      tokensBefore: 200,
+      tokensAfter: 120,
+      savedTokens: 80,
+    });
+
+    const escalated = registerThresholdCompactPlan(repeated, {
+      active: true,
+      phase: 'hard',
+      estimatedTotalTokens: 860,
+      lines: [
+        '- Threshold compact: hard',
+        '- Memory bridge: keep auth decision',
+        '- Layer 2 summary: refresh token follow-up',
+      ],
+      layers: ['- Layer 2 summary: refresh token follow-up'],
+      tokensBefore: 240,
+      tokensAfter: 118,
+      savedTokens: 122,
+    });
+
+    expect(repeated.stats.thresholdHits).toBe(1);
+    expect(repeated.stats.hardHits).toBe(1);
+    expect(repeated.latestPlan?.reusedCooldown).toBe(true);
+
+    expect(escalated.stats.thresholdHits).toBe(2);
+    expect(escalated.stats.hardHits).toBe(2);
+    expect(escalated.cooldownUntil).toBeGreaterThan(now);
+  });
+
+  it('tightens compaction budgets more aggressively in hard phase than soft phase', () => {
+    const softBudget = resolveThresholdCompactBudget({
+      phase: 'soft',
+      maxTokens: 300,
+      maxLines: 12,
+    });
+    const hardBudget = resolveThresholdCompactBudget({
+      phase: 'hard',
+      maxTokens: 300,
+      maxLines: 12,
+    });
+
+    expect(softBudget.maxTokens).toBeLessThan(300);
+    expect(hardBudget.maxTokens).toBeLessThan(softBudget.maxTokens);
+    expect(hardBudget.maxLines).toBeLessThan(softBudget.maxLines);
+  });
+});

@@ -11,6 +11,39 @@ For each significant action, append:
 
 ---
 
+## 2026-04-22 — Prepared UKit v1.1.2 for release packaging with threshold compact docs + local-first release verify
+
+**Action**: Finalized the release-facing documentation and maintainer verification posture for the v1.1.2 compact/compress lane.
+
+**Why this mattered**:
+- v1.1.2 now has a real threshold-based compact-pressure lane, so release docs needed to explain the honest product shape: smarter runtime, still conservative
+- the repo already had detailed 1.1.0 release notes/sign-off, but 1.1.2 still needed the same packaging-level documentation discipline
+- the user explicitly asked to avoid npmjs access, so the default release verification path needed to stay local-first instead of hitting the registry during routine sign-off work
+
+**Changes applied**:
+- updated release tooling:
+  - `scripts/release/verify-release.mjs`
+- updated release-facing docs:
+  - `CHANGELOG.md`
+  - `README.md`
+  - `docs/INSTALL.md`
+  - `docs/RELEASE_CHECKLIST.md`
+  - `docs/RELEASE_1_1_2_VS_1_1_0.md`
+  - `docs/RELEASE_1_1_2.md`
+  - `docs/RELEASE_1_1_2_SIGNOFF.md`
+  - `templates/docs/INSTALL.md`
+  - `templates/ukit/README.md`
+- updated durable repo memory:
+  - `docs/MEMORY.md`
+
+**Verification**:
+- `node ./scripts/release/verify-release.mjs`
+
+**Outcome**:
+- v1.1.2 now has explicit release notes and sign-off docs matching the live compact/compress runtime behavior
+- the default release verify lane is local-first (`npm pack --dry-run --json`) and no longer depends on npmjs access for normal release readiness
+- the one-command user promise remains intact: end users still only need `ukit install`
+
 ## 2026-04-21 — Added a product constitution for UKit CoDev
 
 **Action**: Added a maintainer-facing product-principles document to keep UKit development aligned while pushing v1.1.0 toward production.

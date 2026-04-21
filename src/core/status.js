@@ -5,6 +5,7 @@ import { loadRuntimeConfig } from './runtimeConfig.js';
 import { summarizeOutputHistory } from './output/index.js';
 import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
+import { readCompactPressureState } from './compact/threshold.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 
 function formatPrimaryAgent(agentKey) {
@@ -125,6 +126,7 @@ export async function buildStatusReport(projectRoot) {
   const config = await loadRuntimeConfig(projectRoot);
   const compactHistory = normalizeCompactEntries(await readJsonIfExists(runtimePaths.compactHistoryPath));
   const compactSummary = buildCompactSummary(compactHistory);
+  const compactPressure = await readCompactPressureState(projectRoot, config);
   const promptCacheStats = buildPromptCacheStats(await readJsonIfExists(runtimePaths.promptCachePath));
   const outputCompressionStats = summarizeOutputHistory(await readJsonIfExists(runtimePaths.outputHistoryPath));
   const memoryCounts = await countMemoryItems(projectRoot);
@@ -141,6 +143,8 @@ export async function buildStatusReport(projectRoot) {
       compactSummary.bySource,
       (entry) => `${entry.source} ${entry.entryCount} / ${entry.savingsLabel}`,
     ),
+    contextPressure: `${compactPressure.estimatedTotalTokens} est / soft ${compactPressure.softThreshold} / hard ${compactPressure.hardThreshold} (${compactPressure.phase})`,
+    thresholdCompact: `${compactPressure.stats.thresholdHits} runs (soft ${compactPressure.stats.softHits} / hard ${compactPressure.stats.hardHits})`,
     promptCache: `${promptCacheStats.entryCount} entries / ${promptCacheStats.totalHits} hits`,
     cacheLanes: formatBreakdown(
       promptCacheStats.byKind,
@@ -166,6 +170,8 @@ export function formatStatusReport(report) {
     `${padLabel('Last compact')} ${report.lastCompact}`,
     `${padLabel('Token savings')} ${report.tokenSavings}`,
     `${padLabel('Compact lanes')} ${report.compactLanes}`,
+    `${padLabel('Ctx pressure')} ${report.contextPressure}`,
+    `${padLabel('Threshold cmp')} ${report.thresholdCompact}`,
     `${padLabel('Prompt cache')} ${report.promptCache}`,
     `${padLabel('Cache lanes')} ${report.cacheLanes}`,
     `${padLabel('Output comp.')} ${report.outputCompression}`,

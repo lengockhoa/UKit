@@ -68,8 +68,15 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 UKit now installs a shared local runtime at `ukit/` for production-oriented state that should survive across agent sessions:
 
 - `ukit/storage/config.json` — runtime defaults for compact/router/memory/validation
-- `ukit/storage/cache/` — reusable prompt-cache, compact history, and output summaries
+- `ukit/storage/cache/` — reusable prompt-cache, compact history, compact-pressure state, and output summaries
 - `ukit/storage/memory/` — cross-agent local memory
+
+When long sessions approach the compact threshold, UKit now uses a conservative pressure lane:
+
+- soft threshold = configured compact token threshold
+- hard threshold = roughly 20% above soft
+- compact only safe-zone history/noise
+- preserve active task, rules, decisions, and current code focus
 
 For maintainers, the runtime is inspectable with:
 
