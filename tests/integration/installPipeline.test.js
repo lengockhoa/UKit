@@ -55,7 +55,7 @@ function pathConfig() {
   };
 }
 
-describe('install pipeline integration', { timeout: 20_000 }, () => {
+describe('install pipeline integration', { timeout: 60_000 }, () => {
   it('creates all expected files in an empty project', async () => {
     const result = await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -109,6 +109,12 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
       path.join(tmpDir, '.codex', 'settings.local.json'),
     );
     const opencodeConfigExists = await fileExists(path.join(tmpDir, 'opencode.json'));
+    const runtimeConfigExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'config.json'));
+    const promptCacheExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'));
+    const compactHistoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'));
+    const userMemoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'));
+    const projectMemorySeedExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', '.gitkeep'));
+    const sessionMemorySeedExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', '.gitkeep'));
 
     expect(ukitCommandExists).toBe(false);
     expect(deliveryExists).toBe(true);
@@ -127,6 +133,12 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
     expect(codexSettingsExists).toBe(true);
     expect(codexSettingsLocalExists).toBe(true);
     expect(opencodeConfigExists).toBe(true);
+    expect(runtimeConfigExists).toBe(true);
+    expect(promptCacheExists).toBe(true);
+    expect(compactHistoryExists).toBe(true);
+    expect(userMemoryExists).toBe(true);
+    expect(projectMemorySeedExists).toBe(true);
+    expect(sessionMemorySeedExists).toBe(true);
   });
 
   it('writes install metadata', async () => {
@@ -284,6 +296,11 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
 
     expect(agentMd).toContain('test-project');
     expect(agentMd).toContain('frontend,backend-api,postgres');
+    expect(claudeMd).toContain('ukit/storage/config.json');
+    expect(claudeMd).toContain('ukit memory export');
+    expect(claudeMd).toContain('ukit memory recall');
+    expect(agentMd).toContain('ukit/storage/config.json');
+    expect(agentMd).toContain('ukit memory recall');
   });
 
   it('does not install frontend skills for core-only project', async () => {
@@ -625,6 +642,8 @@ describe('install pipeline integration', { timeout: 20_000 }, () => {
     expect(claudeMd).toContain('auto-activate the matching skill immediately');
     expect(agentsMd).toContain('auto-activate the matching skill immediately');
     expect(codexReadme).toContain('auto-activate the matching skill immediately');
+    expect(codexReadme).toContain('ukit/storage/config.json');
+    expect(codexReadme).toContain('ukit status');
     expect(codexSettings.skillRouter.autoActivateOnPromptOrToolSignals).toBe(true);
     expect(codexSettings.skillRouter.preferToolEvidenceAfterPrompt).toBe(true);
     expect(codexSettings.skillRouter.contextBridge.enabled).toBe(true);

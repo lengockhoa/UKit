@@ -60,6 +60,7 @@ const ALLOWED_UNINSTALL_PREFIXES = [
   '.claude/',
   '.antigravity/',
   '.codex/',
+  'ukit/',
   'opencode.json',
 ];
 

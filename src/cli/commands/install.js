@@ -257,7 +257,8 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   if (missingDocs.length > 0) {
     console.log(`[UKit] Missing docs — fill these in before first use: ${missingDocs.join(', ')}`);
   } else {
-    console.log('[UKit] Docs baseline: all present.');
+    console.log('[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/WORKLOG.md');
+    console.log('[UKit] Fill them once with real project context for the best results.');
   }
 
   let indexSummary;
@@ -287,6 +288,6 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   console.log('[UKit] Install completed.');
   console.log('[UKit] Team rule: remember only `ukit install`.');
   console.log(
-    '[UKit] Next: open your AI tool and give a natural-language task. No slash command needed; other UKit subcommands are maintainer/debug tools.',
+    '[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.',
   );
 }

@@ -61,11 +61,13 @@ ukit install
 Typical output looks like:
 
 ```text
-[UKit] Install completed.
 [UKit] Project: my-awesome-app
 [UKit] Summary: create=92, update=0, unchanged=0, skip=0
+[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/WORKLOG.md
+[UKit] Fill them once with real project context for the best results.
+[UKit] Install completed.
 [UKit] Team rule: remember only `ukit install`.
-[UKit] Next: open your AI tool and give a natural-language task.
+[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.
 ```
 
 ---
@@ -141,3 +143,15 @@ Advanced UKit subcommands still exist for maintainers and debugging, but they ar
 If you are onboarding developers, keep the message simple:
 
 > install UKit once, then remember only `ukit install`.
+
+## Maintainer runtime checks (optional)
+
+If you are validating the UKit runtime itself, use:
+
+```bash
+ukit status
+ukit memory list
+ukit doctor
+```
+
+Normal contributors should still just rerun `ukit install` when they need a refresh.

@@ -1,0 +1,84 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { runDoctor } from '../../src/cli/commands/doctor.js';
+
+const PACKAGE_ROOT = '/Users/lenk/DATA/WORKING/AI PROJECT/UKit';
+
+let tmpDir;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-doctor-'));
+  process.exitCode = undefined;
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+  process.exitCode = undefined;
+});
+
+async function seedRuntime({ invalidConfig = false } = {}) {
+  await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', '.ukit'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json'), JSON.stringify({ tool: 'ukit', files: [] }));
+  await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), '# project\n');
+  await fs.writeFile(path.join(tmpDir, 'docs', 'MEMORY.md'), '# memory\n');
+  await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# worklog\n');
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'README.md'), '# runtime\n');
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), invalidConfig
+    ? JSON.stringify({ version: '1.1.0', compact: { tokenThreshold: 'bad' } })
+    : JSON.stringify({
+        version: '1.1.0',
+        agent: 'claude-code',
+        compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
+        tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
+        router: { enabled: true, defaultModel: 'claude-sonnet-4-6', advisorModel: 'claude-opus-4-6', advisorEnabled: true, maxAdvisorCalls: 3 },
+        memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 1000, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
+        validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
+      }));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), JSON.stringify({ entries: [] }));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'), JSON.stringify({ entries: [] }));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'), JSON.stringify({ preferences: {}, rules: [], updatedAt: 0 }));
+}
+
+describe('runDoctor', () => {
+  it('passes when the shared ukit runtime is healthy', async () => {
+    await seedRuntime();
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: [] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('ukit/README.md');
+    expect(combined).toContain('ukit/storage/config.json');
+    expect(combined).toContain('Runtime config valid');
+    expect(combined).toContain('All checks passed.');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('fails when runtime config is invalid', async () => {
+    await seedRuntime({ invalidConfig: true });
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: [] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('Runtime config valid');
+    expect(combined).toContain('Some checks failed');
+    expect(process.exitCode).toBe(1);
+  });
+});

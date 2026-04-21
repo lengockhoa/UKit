@@ -19,14 +19,22 @@ vi.mock('../../src/cli/commands/uninstall.js', () => ({
 vi.mock('../../src/cli/commands/indexTools.js', () => ({
   runIndexTools: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('../../src/cli/commands/status.js', () => ({
+  runStatus: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../../src/cli/commands/memory.js', () => ({
+  runMemory: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { runInstall } from '../../src/cli/commands/install.js';
 import { runDiff } from '../../src/cli/commands/diff.js';
 import { runDoctor } from '../../src/cli/commands/doctor.js';
 import { runUninstall } from '../../src/cli/commands/uninstall.js';
 import { runIndexTools } from '../../src/cli/commands/indexTools.js';
+import { runStatus } from '../../src/cli/commands/status.js';
+import { runMemory } from '../../src/cli/commands/memory.js';
 
-const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.0.1' };
+const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.1.0' };
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -67,6 +75,18 @@ describe('runCli — command routing', () => {
     await runCli({ ...base, argv: ['build', 'index'] });
     expect(runIndexTools).toHaveBeenCalledWith(
       expect.objectContaining({ projectRoot: '/proj', argv: ['build'] }),
+    );
+  });
+
+  it('routes status command', async () => {
+    await runCli({ ...base, argv: ['status'] });
+    expect(runStatus).toHaveBeenCalledOnce();
+  });
+
+  it('routes memory command', async () => {
+    await runCli({ ...base, argv: ['memory', 'list'] });
+    expect(runMemory).toHaveBeenCalledWith(
+      expect.objectContaining({ projectRoot: '/proj', argv: ['list'] }),
     );
   });
 
@@ -132,7 +152,10 @@ describe('runCli — command routing', () => {
 
     const combined = output.join('\n');
     expect(combined).toContain('remember only `ukit install`');
+    expect(combined).toContain('fill the docs baseline once');
     expect(combined).toContain('Values: claude, antigravity, codex, opencode');
     expect(combined).toContain('Advanced / maintainer commands:');
+    expect(combined).toContain('status             Show UKit runtime status');
+    expect(combined).toContain('memory             Inspect shared UKit memory');
   });
 });

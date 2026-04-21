@@ -29,6 +29,7 @@ describe('ensureGitignore', () => {
     expect(content).toContain('.antigravity/');
     expect(content).toContain('.claude/');
     expect(content).toContain('.codex/');
+    expect(content).toContain('ukit/');
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
@@ -81,7 +82,7 @@ describe('ensureGitignore', () => {
     // Pre-seeded with template gitignore entries (no marker block)
     await fs.writeFile(
       path.join(tmpDir, '.gitignore'),
-      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
+      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\nukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
     );
 
     const changed = await ensureGitignore(tmpDir);
@@ -105,6 +106,7 @@ describe('ensureGitignore', () => {
     expect(content).toContain('.antigravity/');
     expect(content).toContain('.claude/');
     expect(content).toContain('.codex/');
+    expect(content).toContain('ukit/');
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
@@ -130,6 +132,7 @@ describe('ensureGitignore', () => {
     expect(content).toContain('.antigravity/');
     expect(content).toContain('.claude/');
     expect(content).toContain('.codex/');
+    expect(content).toContain('ukit/');
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');

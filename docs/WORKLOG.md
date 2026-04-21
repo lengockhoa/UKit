@@ -11,6 +11,100 @@ For each significant action, append:
 
 ---
 
+## 2026-04-21 — Added a product constitution for UKit CoDev
+
+**Action**: Added a maintainer-facing product-principles document to keep UKit development aligned while pushing v1.1.0 toward production.
+
+**Why this mattered**:
+- the product now has enough moving parts that the team needs explicit guardrails, not just implicit intent
+- the user explicitly wants UKit to stay centered on output quality, speed without recklessness, token efficiency without waste, and the one-command `ukit install` workflow
+- a written constitution reduces the chance that future improvements drift away from the real end-user promise
+
+**Changes applied**:
+- added `docs/UKIT_CODEV_PRINCIPLES.md`
+- linked the repo README to that document for maintainers working on UKit itself
+
+**Outcome**:
+- the repo now has a clear “non-negotiable principles” reference for future design and release decisions
+- this does not change runtime behavior for end users and does not alter the production path for v1.1.0
+
+## 2026-04-21 — Added a safe memory recall lane for non-trivial session starts
+
+**Action**: Added a low-risk shared-memory recall surface and wired installed adapter guidance to use it before asking users to restate old decisions.
+
+**Why this mattered**:
+- UKit v1.1.0 now has real shared local memory under `ukit/storage/memory/`, but the runtime still needed a safe way to consume that memory without broad auto-wiring
+- the user explicitly asked for production-safe changes only, so the next step had to stay deterministic, local-only, and easy to verify
+- session starts are a high-leverage place to reduce repeated context without changing the teammate workflow (`ukit install` still remains the only command normal users need to remember)
+
+**Changes applied**:
+- added `ukit memory recall "<task>"`:
+  - reads runtime config
+  - respects `memory.enabled` + `memory.progressiveRetrieval`
+  - prints a compact `## Previous Context` block using ranked shared memory retrieval
+- tightened retrieval so empty recall results return cleanly instead of emitting a header-only block
+- updated installed adapter/session-start templates to prefer `ukit memory recall "<current task>"` before widening docs/context for non-trivial work
+
+**Files changed**:
+- runtime / CLI:
+  - `src/cli/commands/memory.js`
+  - `src/core/memory/retrieval.js`
+- installed guidance:
+  - `templates/.claude/hooks/session-start.md`
+  - `templates/CLAUDE.md`
+  - `templates/AGENTS.md`
+  - `templates/.codex/README.md`
+  - `templates/docs/PROJECT.md`
+- regression coverage:
+  - `tests/cli/memoryCommand.test.js`
+  - `tests/integration/installPipeline.test.js`
+
+**Verification**:
+- `npm test -- tests/cli/memoryCommand.test.js tests/integration/installPipeline.test.js`
+
+**Outcome**:
+- recall stays local, deterministic, and read-only
+- installed adapters now have a production-safe way to reuse shared memory before asking the user to repeat known context
+- no change to the team-facing rule: normal contributors still just rerun `ukit install` when they need a refresh
+
+## 2026-04-21 — Pre-ship safety audit hardened memory recall before end-user release
+
+**Action**: Ran a dedicated pre-ship audit for the new v1.1.0 memory/runtime lane and fixed the blockers found before treating it as end-user safe.
+
+**Why this mattered**:
+- a memory feature that recalls the wrong project context is worse than having no memory at all
+- runtime corruption should fail closed, not silently continue with defaults
+- the user explicitly asked to prioritize safety before shipping
+
+**Blockers found and fixed**:
+- `ukit memory recall` could surface memory from an unrelated project when another project matched the query more strongly
+- `ukit memory recall` could still run when `ukit/storage/config.json` was corrupted because runtime defaults masked the failure
+
+**Changes applied**:
+- scoped recall to the detected current project
+- made recall validate runtime config strictly and fail with a clear recovery hint when config is invalid
+- expanded CLI regression coverage for:
+  - cross-project memory isolation
+  - corrupted runtime config fail-closed behavior
+
+**Verification**:
+- `npm test -- tests/cli/memoryCommand.test.js`
+- `npm test -- tests/cli/memoryCommand.test.js tests/core/memoryRetrieval.test.js tests/integration/installPipeline.test.js`
+- `yarn release:verify`
+- clean temp-project smoke:
+  - `ukit install`
+  - `ukit doctor`
+  - `ukit status`
+  - `ukit memory list`
+  - `ukit memory recall "<task>"`
+  - corruption smoke for `ukit/storage/config.json`
+  - reinstall smoke
+
+**Outcome**:
+- recall now stays inside the current project boundary
+- corrupt runtime config now fails closed and is reported clearly by both `ukit doctor` and `ukit memory recall`
+- release verification still passed after the safety fixes
+
 ## 2026-04-21 — Patch release bump to 1.0.1 for OpenCode support
 
 **Action**: Promoted the OpenCode adapter work from a code change into the next ship target by bumping UKit from `1.0.0` to `1.0.1`.
@@ -6463,3 +6557,75 @@ Changes:
 - refreshed repo docs/package metadata to advertise OpenCode support
 
 Verification pending in this entry is captured by the fresh targeted test run recorded in the paired MEMORY milestone.
+
+## 2026-04-21 — v1.1.0 runtime foundation: shared `ukit/` storage + status/memory CLI
+
+- added a new **project-local `ukit/` runtime folder** during `ukit install` so v1.1.0 features can share file-based state across Claude Code, Codex, Antigravity, and OpenCode
+- seeded the runtime with:
+  - `ukit/storage/config.json`
+  - `ukit/storage/cache/prompt-cache.json`
+  - `ukit/storage/cache/compact-history.json`
+  - `ukit/storage/memory/user.json`
+  - `ukit/storage/memory/projects/.gitkeep`
+  - `ukit/storage/memory/sessions/.gitkeep`
+- kept the installer internals in `.claude/ukit/.ukit/`, but separated the new cross-agent runtime state into `ukit/` so the hidden installer metadata and the shared runtime no longer compete conceptually
+- extended `.gitignore` management so `ukit/` stays local-only by default
+- added maintainer-facing runtime commands:
+  - `ukit status` — summarize adapters, memory counts, compaction history, and routed model defaults
+  - `ukit memory list|search|forget|export` — inspect and manage shared memory files
+- added runtime helpers in source for:
+  - default v1.1.0 config loading/merging
+  - shared runtime path resolution
+  - file-based memory listing/search/export/forget
+  - status report building/formatting
+
+### Why this matters
+
+This creates the storage and CLI foundation required by the PRD before wiring heavier runtime behaviors like automatic compact triggers, token compression hooks, advisor escalation, or output validation retries into every adapter. It also aligns better with the v1.1.0 requirement that memory be **shared and agent-agnostic**.
+
+### Verification
+
+- `yarn vitest run tests/cli/index.test.js tests/core/ensureGitignore.test.js tests/integration/installPipeline.test.js tests/cli/statusCommand.test.js tests/cli/memoryCommand.test.js`
+
+### Next recommended slice
+
+- implement pure core modules for compact / router / validation logic under `src/core/*`
+- wire status output to real compact/token metrics as runtime events start being captured
+- teach adapters to read/write the new `ukit/storage/` memory + cache files automatically during sessions
+
+
+## 2026-04-21 — v1.1.0 lifecycle hardening + release bump
+
+- bumped package version from `1.0.1` → `1.1.0` for the runtime-enabled production slice
+- hardened `ukit doctor` so it validates the new `ukit/storage/` runtime files and flags invalid runtime config
+- hardened uninstall so tracked runtime files under `ukit/` are removable like the rest of UKit-managed outputs
+- updated installed Claude / AGENTS / Codex guidance to reference the shared runtime explicitly
+- fixed npm packaging so `templates/adapter-presets/opencode/opencode.json` is shipped even though `opencode.json` is globally gitignored
+
+### Verification
+
+- `yarn vitest run tests/core/uninstall.test.js tests/cli/doctorCommand.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js`
+- `yarn vitest run tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/statusCommand.test.js tests/cli/memoryCommand.test.js tests/core/ensureGitignore.test.js tests/core/uninstall.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js`
+
+## 2026-04-21 — v1.1.0 production sign-off
+
+- added `docs/RELEASE_1_1_0_SIGNOFF.md` to freeze the final ship position for UKit `1.1.0`
+- documented what is production-ready now versus what is intentionally not auto-wired yet
+- recorded the verified release gates that must stay green before shipping end-user artifacts
+- kept the end-user promise explicit: teammates still remember only `ukit install`
+
+### Why this matters
+
+This gives the release a clean maintainer-facing stop point before git/publish:
+
+- what can be shipped confidently is explicit
+- what is deferred is explicit
+- verification expectations are explicit
+- end-user expectations are explicit
+
+### Verification
+
+- `yarn release:verify`
+  - artifact smoke: pass
+  - core suite: 34/34 test files, 508/508 tests pass
+  - `npm publish --dry-run`: pass

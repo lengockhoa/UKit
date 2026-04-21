@@ -1,0 +1,202 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { runMemory } from '../../src/cli/commands/memory.js';
+
+let tmpDir;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-memory-'));
+  await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({
+    name: 'demo-project',
+    packageManager: 'npm@10.0.0',
+  }, null, 2));
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
+    version: '1.1.0',
+    agent: 'claude-code',
+    compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
+    tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
+    router: { enabled: true, defaultModel: 'claude-sonnet-4-6', advisorModel: 'claude-opus-4-6', advisorEnabled: true, maxAdvisorCalls: 3 },
+    memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
+    validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
+  }, null, 2));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
+    preferences: { response_style: 'concise' },
+    rules: ['quality > token'],
+    updatedAt: 1713650000000,
+  }, null, 2));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+    id: 'demo-project',
+    name: 'demo-project',
+    decisions: [{ id: 'd1', what: 'Use PostgreSQL', why: 'ACID', when: 1713650000000 }],
+    conventions: ['small diffs'],
+    architecture: 'Installer + adapters',
+    techStack: ['node'],
+    activeRules: ['quality first'],
+    sessions: [],
+    updatedAt: 1713650000000,
+  }, null, 2));
+  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
+    id: 's1',
+    projectId: 'demo-project',
+    startedAt: 1713650000000,
+    endedAt: 1713653600000,
+    taskDescription: 'Implement status command',
+    outcome: 'done',
+    keyActions: ['added status'],
+    decisionsMade: [],
+    filesChanged: ['src/cli/commands/status.js'],
+    nextSteps: ['build memory cli'],
+    tokenCount: 1234,
+  }, null, 2));
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('runMemory', () => {
+  it('lists shared memory items', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['list'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('user:user');
+    expect(combined).toContain('project:demo-project');
+    expect(combined).toContain('session:s1');
+  });
+
+  it('searches memory by content', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['search', 'postgresql'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(output.join('\n')).toContain('project:demo-project');
+  });
+
+  it('forgets a session memory item by id', async () => {
+    await runMemory({ projectRoot: tmpDir, argv: ['forget', 'session:s1'] });
+
+    await expect(fs.access(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'))).rejects.toThrow();
+  });
+
+  it('exports full memory as JSON', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['export'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const exported = JSON.parse(output.join('\n'));
+    expect(exported.user.preferences.response_style).toBe('concise');
+    expect(exported.projects).toHaveLength(1);
+    expect(exported.sessions).toHaveLength(1);
+  });
+
+  it('recalls a compact previous-context block for a task', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('## Previous Context');
+    expect(combined).toContain('Use PostgreSQL');
+    expect(combined).toContain('Implement status command');
+  });
+
+  it('fails recall when progressive retrieval is disabled in runtime config', async () => {
+    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
+      version: '1.1.0',
+      agent: 'claude-code',
+      compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
+      tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
+      router: { enabled: true, defaultModel: 'claude-sonnet-4-6', advisorModel: 'claude-opus-4-6', advisorEnabled: true, maxAdvisorCalls: 3 },
+      memory: { enabled: true, autoCapture: true, progressiveRetrieval: false, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
+      validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
+    }, null, 2));
+
+    await expect(
+      runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] }),
+    ).rejects.toThrow('Memory recall is disabled');
+  });
+
+  it('does not recall unrelated project memory into the current project', async () => {
+    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+      id: 'demo-project',
+      name: 'demo-project',
+      decisions: [{ id: 'd1', what: 'Use SQLite', why: 'local dev only', when: 1713650000000 }],
+      conventions: ['small diffs'],
+      architecture: 'Installer + adapters',
+      techStack: ['node'],
+      activeRules: ['quality first'],
+      sessions: [],
+      updatedAt: 1713650000000,
+    }, null, 2));
+    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'other-project.json'), JSON.stringify({
+      id: 'other-project',
+      name: 'other-project',
+      decisions: [{ id: 'd2', what: 'Use PostgreSQL', why: 'remote prod only', when: 1713655000000 }],
+      conventions: ['large infra'],
+      architecture: 'Different project',
+      techStack: ['node'],
+      activeRules: ['not for this repo'],
+      sessions: [],
+      updatedAt: 1713655000000,
+    }, null, 2));
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql infra task'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('No relevant memory context found');
+    expect(combined).not.toContain('other-project');
+    expect(combined).not.toContain('Use PostgreSQL');
+  });
+
+  it('fails recall when runtime config is corrupted', async () => {
+    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), '{ bad json');
+
+    await expect(
+      runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] }),
+    ).rejects.toThrow('Runtime config is invalid');
+  });
+});

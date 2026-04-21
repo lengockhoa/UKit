@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { pathExists, readJsonIfExists } from '../../core/fileOps.js';
 import { buildPathConfig } from '../../core/paths.js';
+import { buildRuntimePaths } from '../../core/runtimePaths.js';
+import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';
@@ -29,10 +31,12 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   }
 
   const pathConfig = buildPathConfig({ packageRoot, projectRoot });
+  const runtimePaths = buildRuntimePaths(projectRoot);
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stack = await detectStack(projectRoot);
   const providers = await detectProviders(projectRoot);
   const installMeta = await readJsonIfExists(pathConfig.installMetaPath);
+  const runtimeConfigInspection = await inspectRuntimeConfig(projectRoot);
 
   const trackedPaths = Array.isArray(installMeta?.files)
     ? installMeta.files
@@ -45,6 +49,15 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
     manifestLoaded: Boolean(manifest?.name),
     templatesDirExists: await pathExists(pathConfig.templatesRoot),
     ukitStateDirExists: await pathExists(pathConfig.ukitRoot),
+    runtimeDirExists: await pathExists(runtimePaths.runtimeRoot),
+    runtimeReadmeExists: await pathExists(path.join(projectRoot, 'ukit', 'README.md')),
+    runtimeConfigExists: runtimeConfigInspection.exists,
+    runtimeConfigValid: runtimeConfigInspection.valid,
+    promptCacheExists: await pathExists(runtimePaths.promptCachePath),
+    compactHistoryExists: await pathExists(runtimePaths.compactHistoryPath),
+    userMemoryExists: await pathExists(runtimePaths.userMemoryPath),
+    projectMemoryDirExists: await pathExists(runtimePaths.projectsDir),
+    sessionMemoryDirExists: await pathExists(runtimePaths.sessionsDir),
     docsProjectExists: await pathExists(path.join(projectRoot, 'docs', 'PROJECT.md')),
     docsMemoryExists: await pathExists(path.join(projectRoot, 'docs', 'MEMORY.md')),
     docsWorklogExists: await pathExists(path.join(projectRoot, 'docs', 'WORKLOG.md')),
@@ -75,6 +88,15 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   console.log(`[UKit]   ${ok(checks.manifestLoaded)}  Manifest loaded`);
   console.log(`[UKit]   ${ok(checks.templatesDirExists)}  Templates directory`);
   console.log(`[UKit]   ${ok(checks.ukitStateDirExists)}  UKit state directory`);
+  console.log(`[UKit]   ${ok(checks.runtimeDirExists)}  ukit/`);
+  console.log(`[UKit]   ${ok(checks.runtimeReadmeExists)}  ukit/README.md`);
+  console.log(`[UKit]   ${ok(checks.runtimeConfigExists)}  ukit/storage/config.json`);
+  console.log(`[UKit]   ${ok(checks.runtimeConfigValid)}  Runtime config valid`);
+  console.log(`[UKit]   ${ok(checks.promptCacheExists)}  ukit/storage/cache/prompt-cache.json`);
+  console.log(`[UKit]   ${ok(checks.compactHistoryExists)}  ukit/storage/cache/compact-history.json`);
+  console.log(`[UKit]   ${ok(checks.userMemoryExists)}  ukit/storage/memory/user.json`);
+  console.log(`[UKit]   ${ok(checks.projectMemoryDirExists)}  ukit/storage/memory/projects/`);
+  console.log(`[UKit]   ${ok(checks.sessionMemoryDirExists)}  ukit/storage/memory/sessions/`);
   console.log(`[UKit]   ${ok(checks.docsProjectExists)}  docs/PROJECT.md`);
   console.log(`[UKit]   ${ok(checks.docsMemoryExists)}  docs/MEMORY.md`);
   console.log(`[UKit]   ${ok(checks.docsWorklogExists)}  docs/WORKLOG.md`);
@@ -84,6 +106,10 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
     console.log(`[UKit]   ${ok(checks.codexSettingsLocalExists)}  .codex/settings.local.json`);
   }
   console.log(`[UKit]   ${ok(checks.allProvidersConfigured)}  All providers configured`);
+
+  if (runtimeConfigInspection.errors.length > 0) {
+    console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);
+  }
 
   const allPassed = Object.values(checks).every(Boolean);
   if (!allPassed) {

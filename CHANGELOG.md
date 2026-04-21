@@ -2,6 +2,22 @@
 
 All notable changes to UKit are documented here.
 
+## 1.1.0 - 2026-04-21
+
+### Production-ready v1.1.0 runtime foundation
+
+- Promoted UKit to **v1.1.0** with a shared project-local runtime at `ukit/` for config, cache, and cross-agent memory.
+- Added maintainer-facing runtime commands:
+  - `ukit status`
+  - `ukit memory list|search|recall|forget|export`
+- Hardened lifecycle commands around the new runtime:
+  - `ukit doctor` now validates `ukit/storage/` health and runtime config integrity
+  - uninstall now removes tracked runtime config/cache files under `ukit/` safely
+- Updated installed Claude/Codex/AGENTS guidance so adapters know to reuse `ukit/storage/config.json`, `ukit/storage/memory/`, and the shared runtime cache files.
+- Added a safe recall lane for non-trivial work: `ukit memory recall "<task>"` now prints a compact `## Previous Context` block from shared local memory before widening docs/context.
+- Hardened recall before release so it stays inside the current project boundary and fails closed when `ukit/storage/config.json` is corrupted.
+- Fixed publish packaging so the OpenCode adapter preset is included in the npm artifact even though `opencode.json` is globally gitignored in the repo.
+
 ## 1.0.1 - 2026-04-21
 
 ### Patch release

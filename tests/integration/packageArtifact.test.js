@@ -199,6 +199,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.antigravity', 'README.md'))).rejects.toThrow();
     await expect(fs.access(path.join(projectDir, '.claude', 'ukit', 'index', 'build-index.mjs'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, 'ukit', 'storage', 'config.json'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'))).resolves.toBeUndefined();
 
     await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], {
       cwd: projectDir,

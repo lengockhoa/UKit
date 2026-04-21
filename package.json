@@ -1,6 +1,6 @@
 {
   "name": "@ukit/cli",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Install/update an index-first AI workspace for Claude Code, Antigravity, OpenAI Codex, and OpenCode.",
   "license": "MIT",
   "type": "module",
@@ -36,7 +36,8 @@
     "templates/CLAUDE.md",
     "templates/AGENTS.md",
     "templates/.gitignore",
-    "manifests/"
+    "manifests/",
+    "templates/adapter-presets/opencode/opencode.template.json"
   ],
   "publishConfig": {
     "access": "public"

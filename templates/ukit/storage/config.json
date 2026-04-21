@@ -1,0 +1,37 @@
+{
+  "version": "1.1.0",
+  "agent": "claude-code",
+  "compact": {
+    "enabled": true,
+    "tokenThreshold": 100000,
+    "contextRotDetection": true,
+    "askBeforeDrop": true
+  },
+  "tokenPipeline": {
+    "inputCompression": true,
+    "outputCompression": true,
+    "promptCache": true
+  },
+  "router": {
+    "enabled": true,
+    "defaultModel": "claude-sonnet-4-6",
+    "advisorModel": "claude-opus-4-6",
+    "advisorEnabled": true,
+    "maxAdvisorCalls": 3
+  },
+  "memory": {
+    "enabled": true,
+    "autoCapture": true,
+    "progressiveRetrieval": true,
+    "maxInjectionTokens": 1000,
+    "archiveAfterDays": 30,
+    "maxSessions": 20,
+    "redactSecrets": true
+  },
+  "validation": {
+    "enabled": true,
+    "autoRetry": true,
+    "maxRetries": 1,
+    "confidenceThreshold": 50
+  }
+}

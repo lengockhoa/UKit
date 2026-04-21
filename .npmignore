@@ -16,3 +16,6 @@ Thumbs.db
 !templates/.claude/**
 !templates/.codex/**
 !templates/adapter-presets/**
+
+!templates/adapter-presets/opencode/
+!templates/adapter-presets/opencode/**

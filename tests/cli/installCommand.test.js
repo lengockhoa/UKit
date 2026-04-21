@@ -54,7 +54,7 @@ describe('runInstall', () => {
     await runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.0.1',
+      packageVersion: '1.1.0',
       argv: [],
     });
 
@@ -68,7 +68,7 @@ describe('runInstall', () => {
     await expect(runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.0.1',
+      packageVersion: '1.1.0',
       argv: [],
     })).resolves.toBeUndefined();
   });
@@ -83,7 +83,7 @@ describe('runInstall', () => {
       await runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.0.1',
+        packageVersion: '1.1.0',
         argv: [],
       });
     } finally {
@@ -93,6 +93,8 @@ describe('runInstall', () => {
     const combined = output.join('\n');
     expect(combined).toContain('remember only `ukit install`');
     expect(combined).not.toContain('ukit doctor');
+    expect(combined).toContain('Docs baseline ready');
+    expect(combined).toContain('Fill them once');
   });
 
   it('does not claim install completed before the required source index succeeds', async () => {
@@ -108,7 +110,7 @@ describe('runInstall', () => {
       await expect(runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.0.1',
+        packageVersion: '1.1.0',
         argv: [],
       })).rejects.toThrow('synthetic index failure');
     } finally {

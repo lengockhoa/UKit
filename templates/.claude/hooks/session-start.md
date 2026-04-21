@@ -3,6 +3,7 @@
 - Trivial (typo, màu, label, rename) → làm ngay, không overhead.
 - Simple → đọc `docs/MEMORY.md` (constraints + known bugs) là đủ.
 - Non-trivial → đọc `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`; WORKLOG chỉ đọc phần gần đây khi cần.
+- Trước khi hỏi user nhắc lại quyết định cũ cho task non-trivial, chạy `ukit memory recall "<task hiện tại>"`; nếu block `## Previous Context` liên quan xuất hiện thì reuse trước.
 - Routing by natural language: lỗi/bug/crash → fix flow | tính năng/thêm/tạo → build flow | review/kiểm tra → review flow | test/kiểm thử → test flow | ý tưởng/thiết kế → brainstorm flow.
 - Auto-activate matching project-local skills from prompt + tool/file signals; end users should not need to know skill names.
 - After routing skill + context, prefer verification derived from related tests/context bundle before broad test runs.

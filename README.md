@@ -59,8 +59,26 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `opencode.json` — OpenCode project config with UKit-safe guardrails
 
 **Project support files**
-- `.claude/ukit/.ukit/` — manifests, metadata, backups
+- `.claude/ukit/.ukit/` — installer manifests, metadata, backups
+- `ukit/` — shared runtime storage for config, cache, and cross-agent memory
 - `docs/` — PROJECT / MEMORY / WORKLOG baseline
+
+## UKit v1.1.0 Runtime
+
+UKit now installs a shared local runtime at `ukit/` for production-oriented state that should survive across agent sessions:
+
+- `ukit/storage/config.json` — runtime defaults for compact/router/memory/validation
+- `ukit/storage/cache/` — reusable prompt-cache + compact history
+- `ukit/storage/memory/` — cross-agent local memory
+
+For maintainers, the runtime is inspectable with:
+
+- `ukit status`
+- `ukit memory list`
+- `ukit memory recall "<current task>"`
+- `ukit memory export`
+
+Normal teammates should still only need **`ukit install`**.
 
 ## Installer Behavior
 
@@ -109,12 +127,19 @@ These commands are still available, but they are **advanced workflows**, not def
 - `ukit diff` — preview file changes before install
 - `ukit doctor` — validate UKit state and docs baseline
 - `ukit uninstall` — remove UKit-managed assets
+- `ukit status` — inspect shared UKit runtime state
+- `ukit memory ...` — inspect/export/forget shared memory items
 - `ukit index ...` — run repo indexing/query/triage tools directly
 - `ukit build index` — alias for `ukit index build`
 
 Use them when maintaining UKit, debugging workspace setup, or developing the CLI itself — not as the day-to-day path every teammate must learn.
 
 ## Repo Development
+
+For maintainers evolving **UKit itself**, the key repo references live in:
+
+- `docs/UKIT_CODEV_PRINCIPLES.md`
+- `docs/RELEASE_1_1_0_SIGNOFF.md`
 
 Run the test suite from the UKit repo root:
 

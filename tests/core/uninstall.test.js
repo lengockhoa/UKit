@@ -142,6 +142,23 @@ describe('uninstallUkit — install guard', () => {
 
     expect(await exists('opencode.json')).toBe(false);
   });
+
+  it('removes tracked ukit runtime config files', async () => {
+    await markAsInstalled([
+      { p: 'ukit/README.md', t: 'config' },
+      { p: 'ukit/storage/config.json', t: 'config' },
+      { p: 'ukit/storage/cache/prompt-cache.json', t: 'config' },
+    ]);
+    await createFile('ukit/README.md');
+    await createFile('ukit/storage/config.json');
+    await createFile('ukit/storage/cache/prompt-cache.json');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('ukit/README.md')).toBe(false);
+    expect(await exists('ukit/storage/config.json')).toBe(false);
+    expect(await exists('ukit/storage/cache/prompt-cache.json')).toBe(false);
+  });
 });
 
 describe('uninstallUkit — ownership tracking (files list)', () => {

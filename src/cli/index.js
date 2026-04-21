@@ -3,6 +3,8 @@ import { runDiff } from './commands/diff.js';
 import { runDoctor, printDoctorHelp, DOCTOR_HELP_FLAGS } from './commands/doctor.js';
 import { runUninstall } from './commands/uninstall.js';
 import { runIndexTools } from './commands/indexTools.js';
+import { runStatus } from './commands/status.js';
+import { runMemory } from './commands/memory.js';
 
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
@@ -46,6 +48,16 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'status') {
+    await runStatus({ projectRoot, argv: commandArgv });
+    return;
+  }
+
+  if (command === 'memory') {
+    await runMemory({ projectRoot, argv: commandArgv });
+    return;
+  }
+
   if (command === 'build' && (commandArgv[0] ?? '').toLowerCase() === 'index') {
     await runIndexTools({ projectRoot, argv: ['build', ...commandArgv.slice(1)] });
     return;
@@ -61,7 +73,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('Usage: ukit [command] [options]');
     console.log('');
     console.log('Team workflow: remember only `ukit install`.');
-    console.log('After install, open your AI tool and work in natural language.');
+    console.log('After the first install, fill the docs baseline once, then open your AI tool and work in natural language.');
     console.log('');
     console.log('Primary command:');
     console.log('  install (default)  Install/update UKit assets into the current project');
@@ -71,6 +83,8 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  doctor             Validate manifest, stack, docs, and UKit state');
     console.log('  uninstall          Remove all UKit-managed assets');
     console.log('  index              Codebase index tools (build/query/triage)');
+    console.log('  status             Show UKit runtime status');
+    console.log('  memory             Inspect shared UKit memory');
     console.log('  version            Show UKit version');
     console.log('');
     console.log('Options (install / diff):');

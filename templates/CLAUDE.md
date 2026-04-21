@@ -74,6 +74,17 @@ No slash command is required.
 - If the workspace needs refreshing, tell them to rerun `ukit install`.
 - After install, default to natural-language work inside the AI tool.
 
+
+## UKit v1.1.0 Shared Runtime
+
+- Shared runtime state lives in `ukit/storage/`.
+- Treat `ukit/storage/config.json` as the source of runtime toggles for compact, token pipeline, router, memory, and validation behavior.
+- Reuse `ukit/storage/memory/` before asking users to restate previous decisions or project preferences.
+- For non-trivial work, prefer `ukit memory recall "<current task>"` to pull a compact `## Previous Context` block before widening doc reads.
+- `ukit/storage/cache/prompt-cache.json` and `ukit/storage/cache/compact-history.json` hold reusable cache/compact state.
+- Maintainers can inspect this state with `ukit status` and `ukit memory export`, but normal teammates should still only need `ukit install`.
+- If these runtime files are missing or corrupt, tell maintainers to rerun `ukit install`.
+
 ## Upstream Skill / Agent Sourcing Policy (maintainer-only)
 
 If the task is about improving **UKit itself**, creating/upgrading skills, or comparing agent workflows:
