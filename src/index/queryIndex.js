@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
+import { buildSearchDescriptor } from './languageTools.js';
 
 const ARTIFACT_CACHE = new Map();
 const QUERY_SEARCH_BUNDLE_CACHE = new Map();
@@ -21,7 +22,9 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
   const absoluteRoot = path.resolve(rootDir);
   const normalizedQuery = String(query).trim();
-  const queryDescriptor = buildTextSearchDescriptor(normalizedQuery);
+  const queryDescriptor = buildSearchDescriptor(normalizedQuery, {
+    expandVietnameseAliases: true,
+  });
   if (queryDescriptor.tokens.size === 0) {
     return Object.freeze([]);
   }
@@ -221,14 +224,6 @@ async function loadQuerySupportBundle(rootDir) {
   return QUERY_SUPPORT_BUNDLE_CACHE.get(absoluteRoot);
 }
 
-function tokenize(query) {
-  return query
-    .toLowerCase()
-    .split(/[^a-z0-9_./-]+/)
-    .map((token) => token.trim())
-    .filter((token) => token.length >= 2);
-}
-
 function dedupe(values) {
   return [...new Set(values)];
 }
@@ -331,22 +326,7 @@ function createFileSearchDescriptor({ filePath, symbols }) {
 }
 
 function buildTextSearchDescriptor(value) {
-  const withCamelBoundaries = String(value)
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
-  const rawLower = withCamelBoundaries.toLowerCase();
-  const tokens = new Set(
-    rawLower
-      .split(/[^a-z0-9]+/)
-      .map((token) => token.trim())
-      .filter((token) => token.length >= 2),
-  );
-
-  return {
-    rawLower,
-    tokens,
-    compact: [...tokens].join(''),
-  };
+  return buildSearchDescriptor(value);
 }
 
 function inferPreferredArchetypes(tokens) {

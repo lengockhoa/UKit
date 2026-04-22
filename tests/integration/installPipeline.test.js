@@ -1821,6 +1821,107 @@ export async function getIndexArtifactGeneratedAt() {
     expect(await fs.readFile(accessCountPath, 'utf8')).toBe('0');
   });
 
+  it('skips lockfile fingerprint probes in verify-context helper when packageManager is declared in package.json', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(path.join(tmpDir, 'yarn.lock'), '# yarn lock\n', 'utf8');
+
+    const statCountPath = path.join(tmpDir, 'verify-context-lock-stat-count.txt');
+    await fs.writeFile(statCountPath, '0', 'utf8');
+
+    const preloadPath = path.join(tmpDir, 'count-verify-lock-stat.cjs');
+    await fs.writeFile(
+      preloadPath,
+      `
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { syncBuiltinESMExports } = require('node:module');
+
+const tracked = new Set(['pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock', 'package-lock.json']);
+const counterPath = ${JSON.stringify(statCountPath)};
+const originalStat = fsp.stat.bind(fsp);
+
+fsp.stat = async function patchedStat(filePath, ...args) {
+  const basename = path.basename(String(filePath ?? ''));
+  if (tracked.has(basename)) {
+    const current = Number.parseInt(await fs.promises.readFile(counterPath, 'utf8'), 10) || 0;
+    await fs.promises.writeFile(counterPath, String(current + 1), 'utf8');
+  }
+  return originalStat(filePath, ...args);
+};
+
+fs.promises.stat = fsp.stat;
+syncBuiltinESMExports();
+      `.trimStart(),
+      'utf8',
+    );
+
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      `
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    primaryTargets: [targetFile || 'src/pages/AdminHome.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: ['tests/pages/AdminHome.test.js'],
+    styleFiles: [],
+  };
+}
+
+export async function buildCodeIndex() {
+  return { fileCount: 0, symbolCount: 0, importCount: 0, testsMapCount: 0, hotspotCount: 0, parsedCodeFileCount: 0, reusedCodeFileCount: 0, indexDir: '.cache/index' };
+}
+
+export async function getIndexArtifactGeneratedAt() {
+  return Date.now();
+}
+      `.trimStart(),
+      'utf8',
+    );
+
+    await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/verify-context.mjs',
+        'Fix failing AdminHome test',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--type',
+        'simple',
+      ],
+      {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          NODE_OPTIONS: `${process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : ''}--require=${preloadPath}`,
+        },
+      },
+    );
+
+    expect(await fs.readFile(statCountPath, 'utf8')).toBe('0');
+  });
+
   it('reuses cached verify-context helper results when the request and verification env are unchanged', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -2429,6 +2530,75 @@ export async function getIndexArtifactGeneratedAt() {
     expect(sharedState.routeSummary).not.toHaveProperty('styleFiles');
   });
 
+  it('routes Vietnamese security review prompts through the installed Codex route-task helper', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/sessionGate.js'),
+      `export function sessionGate() { return true; }\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Kiểm tra thay đổi xác thực đăng nhập và quyền truy cập',
+        '--target',
+        'src/core/sessionGate.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).toContain('skills:');
+    expect(stdout).toContain('code-review');
+    expect(stdout).toContain('discover-security');
+    expect(sharedState.activeSkills.map((item) => item.id)).toEqual([
+      'code-review',
+      'discover-security',
+    ]);
+    expect(sharedState.routingContext.taskType).toBe('non-trivial');
+  });
+
+  it('finds English code paths from Vietnamese queries in the installed query-index helper', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/routeCache.js'),
+      `export function readRouteCacheEntry() { return 'cache'; }\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/query-index.mjs',
+        'sửa lỗi bộ nhớ đệm đường dẫn',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(stdout).toContain('src/core/routeCache.js');
+  });
+
   it('runs the installed canonical route-task helper for shared adapter routes too', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -2791,6 +2961,96 @@ export async function getIndexArtifactGeneratedAt() {
     expect(sharedState.previousContext?.line).not.toContain('Partition auth tables');
   });
 
+  it('skips previous-context memory injection for simple direct-target installed route-task lanes', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/AdminHome.js'),
+      `export function AdminHome() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/pages/AdminHome.test.js'),
+      `import { AdminHome } from '../../src/pages/AdminHome.js';\ntest('AdminHome', () => expect(AdminHome()).toBe(true));\n`,
+      'utf8',
+    );
+
+    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        memory: { enabled: true, progressiveRetrieval: true },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      JSON.stringify({
+        id: 'demo-project',
+        name: 'Demo Project',
+        decisions: [{ what: 'Keep AdminHome tests stable', why: 'avoid regressions' }],
+        activeRules: ['quality first'],
+        updatedAt: Date.UTC(2026, 3, 21, 8, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'adminhome-test.json'),
+      JSON.stringify({
+        id: 'adminhome-test',
+        projectId: 'demo-project',
+        taskDescription: 'Fix failing AdminHome test',
+        outcome: 'done',
+        keyActions: ['updated AdminHome assertions'],
+        nextSteps: ['add coverage'],
+        endedAt: Date.UTC(2026, 3, 21, 9, 0, 0),
+      }, null, 2),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Fix failing AdminHome test and add coverage',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).not.toContain('previous-context:');
+    expect(sharedState.routingContext.taskType).toBe('simple');
+    expect(sharedState).not.toHaveProperty('previousContext');
+  });
+
   it('invalidates installed route-task reuse when shared previous context changes for the same prompt', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -3066,6 +3326,113 @@ export async function getIndexArtifactGeneratedAt() {
     expect(sharedState.recentOutput?.line).toContain('+2 more');
     expect(sharedState.recentOutput?.line).toContain('src/core/fileOps.js:41:13');
     expect(sharedState.recentOutput?.line).not.toContain('Duration 1.23s');
+  });
+
+  it('skips recent-output snapshot reads for simple direct-target testing lanes in installed route-task', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/AdminHome.js'),
+      `export function AdminHome() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/pages/AdminHome.test.js'),
+      `import { AdminHome } from '../../src/pages/AdminHome.js';\ntest('AdminHome', () => expect(AdminHome()).toBe(true));\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      JSON.stringify({
+        entries: [
+          {
+            command: 'npx vitest run',
+            summary: '- Recent command: npx vitest run (exit 1)\n- FAIL tests/pages/AdminHome.test.js\n- Tests 1 failed | 42 passed (43)',
+            timestamp: Date.now(),
+            tokensBefore: 500,
+            tokensAfter: 200,
+            savedTokens: 300,
+          },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    const readCountPath = path.join(tmpDir, 'route-task-output-read-count.txt');
+    await fs.writeFile(readCountPath, '0', 'utf8');
+
+    const preloadPath = path.join(tmpDir, 'count-route-output-history-read.cjs');
+    await fs.writeFile(
+      preloadPath,
+      `
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { syncBuiltinESMExports } = require('node:module');
+
+const counterPath = ${JSON.stringify(readCountPath)};
+const originalReadFile = fsp.readFile.bind(fsp);
+
+fsp.readFile = async function patchedReadFile(filePath, ...args) {
+  const normalizedPath = String(filePath ?? '');
+  if (normalizedPath.endsWith(path.join('ukit', 'storage', 'cache', 'output-history.json'))) {
+    const current = Number.parseInt(await originalReadFile(counterPath, 'utf8'), 10) || 0;
+    await fs.promises.writeFile(counterPath, String(current + 1), 'utf8');
+  }
+  return originalReadFile(filePath, ...args);
+};
+
+fs.promises.readFile = fsp.readFile;
+syncBuiltinESMExports();
+      `.trimStart(),
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Fix failing AdminHome test and add coverage',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--adapter',
+        'codex',
+      ],
+      {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          NODE_OPTIONS: `${process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : ''}--require=${preloadPath}`,
+        },
+      },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(stdout).not.toContain('recent-output:');
+    expect(sharedState).not.toHaveProperty('recentOutput');
+    expect(await fs.readFile(readCountPath, 'utf8')).toBe('0');
   });
 
   it('invalidates installed route-task reuse when recent compressed command output changes for the same prompt', async () => {
@@ -4966,6 +5333,59 @@ export async function getIndexArtifactGeneratedAt() {
     expect(verifyResult.stdout).toContain('commands: yarn test tests/pages/LoginFlow.js');
   });
 
+  it('keeps shipped resolve-context output compact for simple direct-target tasks that already have direct tests', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.mkdir(path.join(tmpDir, 'src/composables'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'src/composables/useAuth.js'),
+      `export function useAuth() { return { login: () => true }; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/AdminHome.js'),
+      `import { useAuth } from '../composables/useAuth.js';\nexport function AdminHome() { return useAuth(); }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/AdminReports.js'),
+      `import { useAuth } from '../composables/useAuth.js';\nexport function AdminReports() { return useAuth(); }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/pages/AdminHome.test.js'),
+      `import { AdminHome } from '../../src/pages/AdminHome.js';\ntest('AdminHome renders', () => { expect(AdminHome()).toBeTruthy(); });\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/resolve-context.mjs',
+        'Fix failing AdminHome test',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--type',
+        'simple',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(stdout).toContain('primaryTargets: src/pages/AdminHome.js');
+    expect(stdout).toContain('relatedTests: tests/pages/AdminHome.test.js');
+    expect(stdout).toContain('sharedAbstractions: none');
+    expect(stdout).toContain('analogFiles: none');
+  });
+
   it('compacts long fallback verification lanes in the shipped verify-context helper output', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -5614,6 +6034,107 @@ export async function getIndexArtifactGeneratedAt() {
     );
 
     expect(await fs.readFile(accessCountPath, 'utf8')).toBe('0');
+  });
+
+  it('skips lockfile fingerprint probes in route-task helper when packageManager is declared in package.json', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(path.join(tmpDir, 'yarn.lock'), '# yarn lock\n', 'utf8');
+
+    const statCountPath = path.join(tmpDir, 'route-task-lock-stat-count.txt');
+    await fs.writeFile(statCountPath, '0', 'utf8');
+
+    const preloadPath = path.join(tmpDir, 'count-route-lock-stat.cjs');
+    await fs.writeFile(
+      preloadPath,
+      `
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const { syncBuiltinESMExports } = require('node:module');
+
+const tracked = new Set(['pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock', 'package-lock.json']);
+const counterPath = ${JSON.stringify(statCountPath)};
+const originalStat = fsp.stat.bind(fsp);
+
+fsp.stat = async function patchedStat(filePath, ...args) {
+  const basename = path.basename(String(filePath ?? ''));
+  if (tracked.has(basename)) {
+    const current = Number.parseInt(await fs.promises.readFile(counterPath, 'utf8'), 10) || 0;
+    await fs.promises.writeFile(counterPath, String(current + 1), 'utf8');
+  }
+  return originalStat(filePath, ...args);
+};
+
+fs.promises.stat = fsp.stat;
+syncBuiltinESMExports();
+      `.trimStart(),
+      'utf8',
+    );
+
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      `
+export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    primaryTargets: [targetFile || 'src/pages/AdminHome.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: ['tests/pages/AdminHome.test.js'],
+    styleFiles: [],
+  };
+}
+
+export async function buildCodeIndex() {
+  return { fileCount: 0, symbolCount: 0, importCount: 0, testsMapCount: 0, hotspotCount: 0, parsedCodeFileCount: 0, reusedCodeFileCount: 0, indexDir: '.cache/index' };
+}
+
+export async function getIndexArtifactGeneratedAt() {
+  return Date.now();
+}
+      `.trimStart(),
+      'utf8',
+    );
+
+    await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Fix failing AdminHome test and add coverage',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--adapter',
+        'codex',
+      ],
+      {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          NODE_OPTIONS: `${process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : ''}--require=${preloadPath}`,
+        },
+      },
+    );
+
+    expect(await fs.readFile(statCountPath, 'utf8')).toBe('0');
   });
 
   it('reuses a recent non-last routed snapshot on route-task helper calls to avoid recomputing context', async () => {

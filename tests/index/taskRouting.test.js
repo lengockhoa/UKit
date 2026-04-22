@@ -127,6 +127,32 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.fallbackCommands).toEqual(['yarn lint']);
   });
 
+  it('expands Vietnamese route signals into the matching review and security skills', async () => {
+    await createSkill('code-review');
+    await createSkill('discover-security');
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/sessionGate.js'),
+      `export function sessionGate() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Kiểm tra thay đổi xác thực đăng nhập và quyền truy cập',
+      targetFile: 'src/core/sessionGate.js',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual([
+      'code-review',
+      'discover-security',
+    ]);
+    expect(route.routingContext.taskType).toBe('non-trivial');
+  });
+
   it('keeps context-only helper lanes compact instead of embedding full resolver commands in the route summary', async () => {
     await createSkill('debugging-toolkit');
     await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });

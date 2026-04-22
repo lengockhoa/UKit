@@ -11,6 +11,55 @@ For each significant action, append:
 
 ---
 
+## 2026-04-22 — Prepared UKit v1.1.3 for production release
+
+**Action**: Promoted the latency/retrieval hardening work into a real `1.1.3` release candidate, updated the current runtime/version surfaces, and completed the maintainer release gate.
+
+**Why this mattered**:
+- the user explicitly wanted to move beyond brainstorming and ship the current speed work toward production
+- local evidence showed the main pain was not raw index speed, but multilingual retrieval misses plus redundant startup/context/verification overhead
+- a production push needed both honest package versioning/docs and a fresh release-verify result, not just green targeted tests
+
+**Changes applied**:
+- promoted the current version/runtime surfaces to `1.1.3`:
+  - `package.json`
+  - `src/core/runtimeConfig.js`
+  - `templates/ukit/storage/config.json`
+  - current runtime docs in `README.md`, `CLAUDE.md`, `AGENTS.md`, `.codex/README.md`, `templates/.codex/README.md`, `templates/ukit/README.md`
+- finalized the v1.1.3 release-facing docs:
+  - `CHANGELOG.md`
+  - `docs/RELEASE_1_1_3.md`
+  - `docs/RELEASE_1_1_3_SIGNOFF.md`
+- updated release/supporting repo docs:
+  - `docs/CODE_MAP.md`
+  - `docs/MEMORY.md`
+  - `docs/WORKLOG.md`
+- updated version-sensitive regression coverage:
+  - `tests/cli/installCommand.test.js`
+  - `tests/cli/index.test.js`
+  - `tests/cli/statusCommand.test.js`
+  - `tests/cli/memoryCommand.test.js`
+  - `tests/cli/doctorCommand.test.js`
+- adjusted the package-artifact size budget to the new honest `1.1.3` baseline after confirming the growth came from real runtime/helper code, not accidental package bloat:
+  - `tests/integration/packageArtifact.test.js`
+
+**Verification**:
+- `yarn vitest run tests/cli/installCommand.test.js tests/cli/index.test.js tests/cli/statusCommand.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js`
+- `yarn test:artifact`
+- `yarn release:verify`
+
+**Outcome**:
+- UKit `1.1.3` now has bumped release metadata, current runtime docs, public release notes, and maintainer sign-off
+- the maintainer release gate passed locally:
+  - artifact smoke: **1 file / 6 tests**
+  - core suite: **38 files / 586 tests**
+  - local `npm pack --dry-run --json`: **passed**
+- current observed package dry-run baseline:
+  - packed size: **1,537,443 bytes**
+  - unpacked size: **4,764,991 bytes**
+  - file count: **344**
+- the one-command team promise remains intact: normal users still just rerun `ukit install`
+
 ## 2026-04-22 — Prepared UKit v1.1.2 for release packaging with threshold compact docs + local-first release verify
 
 **Action**: Finalized the release-facing documentation and maintainer verification posture for the v1.1.2 compact/compress lane.

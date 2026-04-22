@@ -30,7 +30,9 @@
 - `src/manifest/selectItems.js`    — filters items by pack + enabledByDefault
 - `src/render/renderTemplate.js`   — variable substitution
 - `src/index/buildIndex.js`        — scans repo + writes index artifacts under `.cache/index`
+- `src/index/languageTools.js`     — shared Unicode-aware normalization + Vietnamese alias expansion for query/routing
 - `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
+- `src/index/verificationPlan.js`  — derives scoped verification plans + execution policy from indexed context
 - `src/bug/triageBug.js`           — maps bug signature to fast/deep lane + suspects + test hint
 - `manifests/platform.full.yaml`   — manifest: every installable item defined here
 - `bin/ukit`                       — CLI entry point

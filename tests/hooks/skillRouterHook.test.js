@@ -210,6 +210,21 @@ describe('skill-router hook', () => {
     expect(output).toContain('.claude/skills/discover-security/SKILL.md');
   });
 
+  it('routes Vietnamese review and security prompts through normalized route signals', async () => {
+    await createSkill('code-review');
+    await createSkill('discover-security');
+
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Kiểm tra thay đổi xác thực đăng nhập và quyền truy cập',
+      },
+    });
+
+    expect(output).toContain('.claude/skills/code-review/SKILL.md');
+    expect(output).toContain('.claude/skills/discover-security/SKILL.md');
+  });
+
   it('routes tool signals from triage commands to debugging-toolkit', async () => {
     await createSkill('debugging-toolkit');
 
@@ -285,6 +300,33 @@ describe('skill-router hook', () => {
     expect(secondState.fingerprint).not.toBe(firstState.fingerprint);
     expect(secondState.previousContext?.line).not.toBe(firstState.previousContext?.line);
     expect(secondState.previousContext?.line).toContain('add MFA flow');
+  });
+
+  it('skips previous-context memory injection for simple direct-target Claude routes', async () => {
+    await createSkill('testing-quality');
+    await seedSharedMemory({
+      projectDecision: 'Keep AdminHome tests stable',
+      sessionTask: 'Fix failing AdminHome test',
+      sessionAction: 'updated AdminHome assertions',
+      sessionNextStep: 'add coverage',
+    });
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fix failing AdminHome test and add coverage',
+        tool_input: {
+          file_path: 'src/pages/AdminHome.js',
+        },
+      },
+    });
+
+    const state = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(state.routingContext?.taskType).toBe('simple');
+    expect(state).not.toHaveProperty('previousContext');
   });
 
   it('routes edit signals on docs files to docs-quality', async () => {
@@ -1109,6 +1151,83 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(state.routeSummary.nextActionCommand).toBe('yarn test tests/core/applyPlan.test.js');
     expect(state.routeSummary.primaryCommands).toEqual(['yarn test tests/core/applyPlan.test.js']);
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint', 'yarn typecheck']);
+  });
+
+  it('skips lockfile fingerprint probes in the skill-router hook when packageManager is declared in package.json', async () => {
+    await createSkill('testing-quality');
+    await createIndexCoreStub(`
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: taskType ?? 'simple' },
+    primaryTargets: [targetFile || 'src/pages/AdminHome.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: ['tests/pages/AdminHome.test.js'],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: targetFile || 'src/pages/AdminHome.js', reason: 'explicit target' }],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: [{ filePath: 'tests/pages/AdminHome.test.js', reason: 'test linked' }],
+      styleFiles: [],
+    },
+  };
+}
+`);
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(path.join(tmpDir, 'yarn.lock'), '# yarn lock\n', 'utf8');
+
+    const statCountPath = path.join(tmpDir, 'skill-router-lock-stat-count.txt');
+    await fs.writeFile(statCountPath, '0', 'utf8');
+
+    const preloadPath = path.join(tmpDir, 'count-skill-router-lock-stat.cjs');
+    await fs.writeFile(
+      preloadPath,
+      `
+const fs = require('node:fs');
+const path = require('node:path');
+
+const tracked = new Set(['pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock', 'package-lock.json']);
+const counterPath = ${JSON.stringify(statCountPath)};
+const originalStatSync = fs.statSync.bind(fs);
+
+fs.statSync = function patchedStatSync(filePath, ...args) {
+  const basename = path.basename(String(filePath ?? ''));
+  if (tracked.has(basename)) {
+    const current = Number.parseInt(fs.readFileSync(counterPath, 'utf8'), 10) || 0;
+    fs.writeFileSync(counterPath, String(current + 1), 'utf8');
+  }
+  return originalStatSync(filePath, ...args);
+};
+      `.trimStart(),
+      'utf8',
+    );
+
+    runHookSync({
+      cwd: tmpDir,
+      env: {
+        NODE_OPTIONS: `${process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : ''}--require=${preloadPath}`,
+      },
+      input: {
+        prompt: 'Fix failing AdminHome test and add coverage',
+        tool_input: {
+          file_path: 'src/pages/AdminHome.js',
+        },
+      },
+    });
+
+    expect(await fs.readFile(statCountPath, 'utf8')).toBe('0');
   });
 
   it('preserves the last explicit user prompt across later tool-only rerouting', async () => {

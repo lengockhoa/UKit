@@ -54,6 +54,7 @@ export async function deriveVerificationPlan({
       rootDir: absoluteRoot,
       projectFingerprint: projectVerification.fingerprint,
       fingerprintEntries: projectVerification.entries,
+      pkg: projectVerification.pkg,
     });
     const scripts = projectEnvironment.scripts;
     const packageManager = projectEnvironment.packageManager;
@@ -186,8 +187,33 @@ async function readPackageJson(rootDir) {
 
 async function readProjectVerificationFingerprint(rootDir) {
   const entries = [];
+  let pkg = null;
 
-  for (const relativePath of TRACKED_VERIFICATION_FILES) {
+  try {
+    const packageJsonPath = path.join(rootDir, 'package.json');
+    const [raw, stat] = await Promise.all([
+      fs.readFile(packageJsonPath, 'utf8'),
+      fs.stat(packageJsonPath),
+    ]);
+    pkg = JSON.parse(raw);
+    entries.push({
+      filePath: 'package.json',
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+    });
+  } catch {
+    entries.push({
+      filePath: 'package.json',
+      size: null,
+      mtimeMs: null,
+    });
+  }
+
+  const trackedFiles = getDeclaredPackageManager(pkg)
+    ? []
+    : TRACKED_VERIFICATION_FILES.slice(1);
+
+  for (const relativePath of trackedFiles) {
     const absolutePath = path.join(rootDir, relativePath);
     try {
       const stat = await fs.stat(absolutePath);
@@ -206,6 +232,7 @@ async function readProjectVerificationFingerprint(rootDir) {
   }
 
   return {
+    pkg,
     entries,
     fingerprint: JSON.stringify(entries),
   };
@@ -215,6 +242,7 @@ async function loadProjectVerificationEnvironment({
   rootDir,
   projectFingerprint,
   fingerprintEntries = [],
+  pkg = null,
 }) {
   const cacheKey = JSON.stringify({
     rootDir,
@@ -225,11 +253,11 @@ async function loadProjectVerificationEnvironment({
     return cachedEnvironment;
   }
 
-  const environmentPromise = readPackageJson(rootDir)
-    .then((pkg) => ({
-      pkg,
-      scripts: extractScripts(pkg),
-      packageManager: detectPackageManager({ fingerprintEntries, pkg }),
+  const environmentPromise = Promise.resolve(pkg ?? readPackageJson(rootDir))
+    .then((resolvedPkg) => ({
+      pkg: resolvedPkg,
+      scripts: extractScripts(resolvedPkg),
+      packageManager: detectPackageManager({ fingerprintEntries, pkg: resolvedPkg }),
     }))
     .catch((error) => {
       PROJECT_VERIFICATION_ENV_CACHE.delete(cacheKey);
@@ -250,11 +278,8 @@ function extractScripts(pkg = null) {
 }
 
 function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
+  const declaredPackageManager = getDeclaredPackageManager(pkg);
+  if (declaredPackageManager) return declaredPackageManager;
 
   const existingFiles = new Set(
     fingerprintEntries
@@ -276,6 +301,15 @@ function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
   }
 
   return 'npm';
+}
+
+function getDeclaredPackageManager(pkg = null) {
+  const declared = String(pkg?.packageManager ?? '').toLowerCase();
+  if (declared.startsWith('pnpm')) return 'pnpm';
+  if (declared.startsWith('yarn')) return 'yarn';
+  if (declared.startsWith('bun')) return 'bun';
+  if (declared.startsWith('npm')) return 'npm';
+  return null;
 }
 
 function buildScriptCommand(packageManager, scriptName, args = []) {

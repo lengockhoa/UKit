@@ -69,6 +69,47 @@ const DEFAULT_ALIAS_RULES = [
 ];
 const ALIAS_CONTEXT_CACHE = new Map();
 const ROOT_ALIAS_CONFIG_FILES = ['tsconfig.json', 'jsconfig.json'];
+const GENERIC_STOPWORDS = new Set([
+  'a', 'an', 'and', 'as', 'at', 'be', 'by', 'do', 'for', 'from', 'help', 'i', 'in', 'into',
+  'is', 'it', 'me', 'my', 'of', 'on', 'or', 'please', 'the', 'this', 'that', 'to', 'with',
+  'ban', 'cho', 'cua', 'di', 'dung', 'giup', 'hay', 'khong', 'la', 'lam', 'luon', 'mot', 'nay',
+  'neu', 'nhung', 'nua', 'roi', 'toi', 'tren', 'truoc', 'va', 'voi',
+]);
+const VIETNAMESE_PHRASE_ALIASES = [
+  { regex: /\bbo nho dem\b/gu, expansions: ['cache'] },
+  { regex: /\bduong dan\b/gu, expansions: ['route', 'path'] },
+  { regex: /\bxac thuc\b/gu, expansions: ['auth', 'authentication'] },
+  { regex: /\bdang nhap\b/gu, expansions: ['login', 'signin', 'auth'] },
+  { regex: /\bquyen truy cap\b/gu, expansions: ['permission', 'access'] },
+  { regex: /\bkiem tra\b/gu, expansions: ['review', 'check', 'verify'] },
+  { regex: /\bbao mat\b/gu, expansions: ['security'] },
+  { regex: /\bco so du lieu\b/gu, expansions: ['database'] },
+  { regex: /\btai lieu\b/gu, expansions: ['docs', 'documentation'] },
+  { regex: /\bgiao dien\b/gu, expansions: ['ui', 'interface', 'frontend'] },
+  { regex: /\bthanh phan\b/gu, expansions: ['component'] },
+  { regex: /\bkiem thu\b/gu, expansions: ['test', 'testing'] },
+  { regex: /\bbo cuc\b/gu, expansions: ['layout'] },
+];
+const VIETNAMESE_TOKEN_ALIASES = new Map([
+  ['sua', ['fix']],
+  ['loi', ['bug', 'error']],
+  ['them', ['add']],
+  ['xoa', ['delete', 'remove']],
+  ['quyen', ['permission', 'access']],
+  ['token', ['token']],
+  ['cache', ['cache']],
+  ['route', ['route', 'path']],
+  ['path', ['path', 'route']],
+  ['helper', ['helper']],
+  ['docker', ['docker']],
+  ['compose', ['compose']],
+  ['page', ['page']],
+  ['component', ['component']],
+  ['test', ['test', 'testing']],
+  ['soat', ['review', 'audit']],
+  ['trien', ['implement', 'build', 'ship']],
+  ['khai', ['implement', 'build', 'ship']],
+]);
 
 // ── Build Index ──
 
@@ -347,7 +388,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
   const absoluteRoot = path.resolve(rootDir);
   const normalizedQuery = String(query).trim();
-  const queryDescriptor = buildTextSearchDescriptor(normalizedQuery);
+  const queryDescriptor = buildSearchDescriptor(normalizedQuery, { expandVietnameseAliases: true });
   if (queryDescriptor.tokens.size === 0) return Object.freeze([]);
   const queryCacheKey = JSON.stringify({
     rootDir: absoluteRoot,
@@ -558,6 +599,7 @@ export async function resolveContext({
 } = {}) {
   const classifiedType = taskType ?? classifyTask(intent);
   const budget = TASK_TYPE_BUDGETS[classifiedType] ?? TASK_TYPE_BUDGETS.simple;
+  const queryWasUsed = shouldQueryIndex({ intent, targetFile, taskType: classifiedType });
 
   const result = {
     taskType: classifiedType,
@@ -580,7 +622,7 @@ export async function resolveContext({
     addExplainedFile(result, 'primaryTargets', targetFile, 'explicit target');
   }
 
-  if (shouldQueryIndex({ intent, targetFile, taskType: classifiedType })) {
+  if (queryWasUsed) {
     const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: budget.maxFiles });
     for (const qr of queryResults) {
       addExplainedFile(result, 'primaryTargets', qr.filePath, buildQueryReason(qr));
@@ -598,12 +640,6 @@ export async function resolveContext({
 
   for (const primary of result.primaryTargets) {
     const rels = relationsMap.get(primary) ?? {};
-    for (const absType of ['composables', 'utils', 'services']) {
-      for (const absPath of rels[absType] ?? []) {
-        if (result.primaryTargets.includes(absPath)) continue;
-        addExplainedFile(result, 'sharedAbstractions', absPath, `related ${absType} used by ${primary}`);
-      }
-    }
     for (const testPath of rels.tests ?? []) {
       addExplainedFile(result, 'relatedTests', testPath, `test linked to ${primary}`);
     }
@@ -612,15 +648,34 @@ export async function resolveContext({
     }
   }
 
-  const inferredTests = inferRelatedTestsFromArtifacts({
-    candidateFiles: result.primaryTargets,
-    analogsMap: new Map(),
-    relationsMap,
-    limit: budget.maxFiles,
+  const preferLocalizedDirectContext = shouldPreferLocalizedDirectTargetContext({
+    result,
+    taskType: classifiedType,
+    targetFile,
+    queryWasUsed,
   });
 
-  for (const inferredTest of inferredTests) {
-    addExplainedFile(result, 'relatedTests', inferredTest.filePath, inferredTest.reason);
+  if (!preferLocalizedDirectContext) {
+    for (const primary of result.primaryTargets) {
+      const rels = relationsMap.get(primary) ?? {};
+      for (const absType of ['composables', 'utils', 'services']) {
+        for (const absPath of rels[absType] ?? []) {
+          if (result.primaryTargets.includes(absPath)) continue;
+          addExplainedFile(result, 'sharedAbstractions', absPath, `related ${absType} used by ${primary}`);
+        }
+      }
+    }
+
+    const inferredTests = inferRelatedTestsFromArtifacts({
+      candidateFiles: result.primaryTargets,
+      analogsMap: new Map(),
+      relationsMap,
+      limit: budget.maxFiles,
+    });
+
+    for (const inferredTest of inferredTests) {
+      addExplainedFile(result, 'relatedTests', inferredTest.filePath, inferredTest.reason);
+    }
   }
 
   if (shouldLoadAnalogArtifacts({
@@ -628,7 +683,8 @@ export async function resolveContext({
     taskType: classifiedType,
     targetFile,
     maxFiles: budget.maxFiles,
-    queryWasUsed: shouldQueryIndex({ intent, targetFile, taskType: classifiedType }),
+    queryWasUsed,
+    preferLocalizedDirectContext,
   })) {
     const { analogsMap } = await loadRelatedTestArtifacts({
       rootDir,
@@ -749,9 +805,14 @@ function shouldLoadAnalogArtifacts({
   targetFile = null,
   maxFiles = 5,
   queryWasUsed = false,
+  preferLocalizedDirectContext = false,
 } = {}) {
   const selectedCount = countSelectedFiles(result);
   if (selectedCount >= maxFiles) {
+    return false;
+  }
+
+  if (preferLocalizedDirectContext) {
     return false;
   }
 
@@ -765,6 +826,24 @@ function shouldLoadAnalogArtifacts({
   }
 
   return true;
+}
+
+function shouldPreferLocalizedDirectTargetContext({
+  result,
+  taskType = 'simple',
+  targetFile = null,
+  queryWasUsed = false,
+} = {}) {
+  if (queryWasUsed || !targetFile) {
+    return false;
+  }
+
+  if (taskType !== 'simple' && taskType !== 'trivial') {
+    return false;
+  }
+
+  return isTestLikeFile(targetFile)
+    || (result.relatedTests?.length ?? 0) > 0;
 }
 
 function countSelectedFiles(result) {
@@ -1771,7 +1850,7 @@ async function readArtifactIfExists(rootDir, artifactName) {
 }
 
 function tokenize(query) {
-  return query.toLowerCase().split(/[^a-z0-9_./-]+/).map((x) => x.trim()).filter((x) => x.length >= 2);
+  return tokenizeFoldedText(foldTextForSearch(addCamelBoundaries(query)));
 }
 
 function scoreDirectFileMatch({ queryDescriptor, filePath, searchDescriptor }) {
@@ -1926,22 +2005,91 @@ function createFileSearchDescriptor({ filePath, symbols }) {
 }
 
 function buildTextSearchDescriptor(value) {
-  const withCamelBoundaries = String(value)
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
-  const rawLower = withCamelBoundaries.toLowerCase();
-  const tokens = new Set(
-    rawLower
-      .split(/[^a-z0-9]+/)
-      .map((token) => token.trim())
-      .filter((token) => token.length >= 2),
-  );
+  return buildSearchDescriptor(value);
+}
+
+export function buildRouteSignalText(...values) {
+  const baseText = values
+    .map((value) => String(value || '').trim())
+    .filter(Boolean)
+    .join('\n');
+
+  if (!baseText) {
+    return '';
+  }
+
+  const withCamelBoundaries = addCamelBoundaries(baseText);
+  const foldedLower = foldTextForSearch(withCamelBoundaries);
+  const baseTokens = tokenizeFoldedText(foldedLower);
+  const aliasTokens = collectVietnameseAliasTokens(foldedLower, baseTokens);
+
+  return [
+    String(baseText).toLowerCase(),
+    foldedLower,
+    [...new Set([...baseTokens, ...aliasTokens])].join(' '),
+  ].filter(Boolean).join('\n');
+}
+
+export function buildSearchDescriptor(value, { expandVietnameseAliases = false } = {}) {
+  const withCamelBoundaries = addCamelBoundaries(value);
+  const foldedLower = foldTextForSearch(withCamelBoundaries);
+  const tokens = new Set(tokenizeFoldedText(foldedLower));
+
+  if (expandVietnameseAliases) {
+    for (const token of collectVietnameseAliasTokens(foldedLower, tokens)) {
+      tokens.add(token);
+    }
+  }
 
   return {
-    rawLower,
+    rawLower: foldedLower,
     tokens,
     compact: [...tokens].join(''),
   };
+}
+
+function addCamelBoundaries(value) {
+  return String(value || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+}
+
+function tokenizeFoldedText(value) {
+  return String(value || '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 2 && !GENERIC_STOPWORDS.has(token));
+}
+
+function collectVietnameseAliasTokens(foldedLower, baseTokens) {
+  const aliases = [];
+
+  for (const entry of VIETNAMESE_PHRASE_ALIASES) {
+    entry.regex.lastIndex = 0;
+    if (!entry.regex.test(foldedLower)) {
+      continue;
+    }
+    aliases.push(...entry.expansions);
+  }
+
+  for (const token of baseTokens) {
+    aliases.push(...(VIETNAMESE_TOKEN_ALIASES.get(token) ?? []));
+  }
+
+  return [...new Set(
+    aliases
+      .map((token) => foldTextForSearch(token))
+      .filter((token) => token.length >= 2 && !GENERIC_STOPWORDS.has(token)),
+  )];
+}
+
+function foldTextForSearch(value) {
+  return String(value || '')
+    .replaceAll('đ', 'd')
+    .replaceAll('Đ', 'D')
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase();
 }
 
 function inferPreferredArchetypes(tokens) {

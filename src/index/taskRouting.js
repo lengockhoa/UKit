@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { ROUTE_CATALOG } from './routeCatalog.js';
+import { buildRouteSignalText } from './languageTools.js';
 import { resolveContext } from './resolveContext.js';
 import { deriveVerificationPlan } from './verificationPlan.js';
 
@@ -181,9 +182,15 @@ export function buildRouteSummary({
 }
 
 async function selectActiveSkills({ rootDir, promptText, commandText, targetFile }) {
-  const eventText = `${promptText}\n${commandText}\n${targetFile || ''}`.toLowerCase();
+  const routeSignals = {
+    promptRawText: String(promptText || '').toLowerCase(),
+    promptNormalizedText: buildRouteSignalText(promptText),
+    commandRawText: String(commandText || '').toLowerCase(),
+    commandNormalizedText: buildRouteSignalText(commandText),
+    fileText: String(targetFile || '').toLowerCase(),
+  };
   const scoredEntries = ROUTE_CATALOG
-    .map((entry) => scoreSkillRouteEntry(entry, eventText))
+    .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.order - b.order);
   const active = [];
@@ -200,17 +207,29 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   return active.map(({ order, ...rest }) => rest);
 }
 
-function scoreSkillRouteEntry(entry, eventText) {
+function scoreSkillRouteEntry(entry, routeSignals = {}) {
   let score = 0;
   const reasons = [];
 
   for (const signal of entry.signals) {
-    if (!signal.regex.test(eventText)) {
+    const {
+      directText,
+      normalizedText,
+    } = getSignalTexts(signal.type, routeSignals);
+    signal.regex.lastIndex = 0;
+    const directMatch = signal.regex.test(directText);
+    signal.regex.lastIndex = 0;
+    const normalizedMatch = !directMatch && Boolean(normalizedText) && signal.regex.test(normalizedText);
+    if (!directMatch && !normalizedMatch) {
       continue;
     }
-    score += signal.score;
+    score += directMatch
+      ? signal.score
+      : Math.max(1, signal.score - 1);
     reasons.push(signal.type);
   }
+
+  score += deriveSkillPriorityBoost(entry.id, routeSignals);
 
   return {
     id: entry.id,
@@ -219,6 +238,45 @@ function scoreSkillRouteEntry(entry, eventText) {
     reasons: [...new Set(reasons)],
     score,
     order: entry.order,
+  };
+}
+
+function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
+  const combinedPromptSignals = [
+    routeSignals.promptRawText ?? '',
+    routeSignals.promptNormalizedText ?? '',
+    routeSignals.commandRawText ?? '',
+    routeSignals.commandNormalizedText ?? '',
+  ].join('\n');
+
+  if (
+    skillId === 'testing-quality'
+    && /\b(test|tests|spec|coverage|mock|fixture|assert|vitest|jest|playwright)\b/.test(combinedPromptSignals)
+  ) {
+    return 1;
+  }
+
+  return 0;
+}
+
+function getSignalTexts(signalType, routeSignals = {}) {
+  if (signalType === 'command') {
+    return {
+      directText: routeSignals.commandRawText ?? '',
+      normalizedText: routeSignals.commandNormalizedText ?? '',
+    };
+  }
+
+  if (signalType === 'file') {
+    return {
+      directText: routeSignals.fileText ?? '',
+      normalizedText: '',
+    };
+  }
+
+  return {
+    directText: routeSignals.promptRawText ?? '',
+    normalizedText: routeSignals.promptNormalizedText ?? '',
   };
 }
 
@@ -474,7 +532,7 @@ function deriveContextIntent({ promptText, commandText, targetFile, selectedIds 
 }
 
 function inferTaskType({ promptText, commandText, selectedIds }) {
-  const lower = `${promptText}\n${commandText}`.toLowerCase();
+  const lower = buildRouteSignalText(promptText, commandText);
 
   if (
     selectedIds.includes('discover-security')

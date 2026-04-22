@@ -63,7 +63,7 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `ukit/` — shared runtime storage for config, cache, and cross-agent memory
 - `docs/` — PROJECT / MEMORY / WORKLOG baseline
 
-## UKit v1.1.2 Runtime
+## UKit v1.1.3 Runtime
 
 UKit now installs a shared local runtime at `ukit/` for production-oriented state that should survive across agent sessions:
 
@@ -77,6 +77,12 @@ When long sessions approach the compact threshold, UKit now uses a conservative 
 - hard threshold = roughly 20% above soft
 - compact only safe-zone history/noise
 - preserve active task, rules, decisions, and current code focus
+
+UKit v1.1.3 also tightens the fast path for everyday coding work:
+
+- Vietnamese prompts now normalize more effectively for English-heavy code symbols and paths
+- localized simple direct-target lanes skip extra previous-context / recent-output work when it would not change the next action
+- routed verification lanes reuse declared `packageManager` metadata so helpers/hooks stop probing every lockfile candidate unnecessarily
 
 For maintainers, the runtime is inspectable with:
 
@@ -146,7 +152,7 @@ Use them when maintaining UKit, debugging workspace setup, or developing the CLI
 For maintainers evolving **UKit itself**, the key repo references live in:
 
 - `docs/UKIT_CODEV_PRINCIPLES.md`
-- `docs/RELEASE_1_1_0_SIGNOFF.md`
+- `docs/RELEASE_1_1_3_SIGNOFF.md`
 
 Run the test suite from the UKit repo root:
 

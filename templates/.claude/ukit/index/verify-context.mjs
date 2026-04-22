@@ -70,6 +70,7 @@ if (!intent && !targetFile) {
       taskType,
       contextResult: expandHelperContext(cachedContext?.result ?? null),
       fingerprintEntries: projectVerification.entries,
+      pkg: projectVerification.pkg,
     });
 
   if (!cached) {
@@ -120,6 +121,7 @@ async function deriveVerificationPlan({
   taskType = null,
   contextResult = null,
   fingerprintEntries = [],
+  pkg = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const context = expandHelperContext(contextResult ?? await resolveContext({
@@ -129,9 +131,9 @@ async function deriveVerificationPlan({
     taskType,
   }));
 
-  const pkg = await readPackageJson(absoluteRoot);
-  const scripts = pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
-  const packageManager = detectPackageManager({ fingerprintEntries, pkg });
+  const resolvedPkg = pkg ?? await readPackageJson(absoluteRoot);
+  const scripts = resolvedPkg?.scripts && typeof resolvedPkg.scripts === 'object' ? resolvedPkg.scripts : {};
+  const packageManager = detectPackageManager({ fingerprintEntries, pkg: resolvedPkg });
   const primaryTargets = unique([
     ...(context?.primaryTargets ?? []),
     ...(targetFile ? [targetFile] : []),
@@ -235,11 +237,8 @@ async function readPackageJson(rootDir) {
 }
 
 function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
+  const declaredPackageManager = getDeclaredPackageManager(pkg);
+  if (declaredPackageManager) return declaredPackageManager;
 
   const existingFiles = new Set(
     fingerprintEntries
@@ -265,15 +264,38 @@ function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
 }
 
 async function readProjectVerificationFingerprint(rootDir) {
-  const trackedFiles = [
-    'package.json',
-    'package-lock.json',
-    'pnpm-lock.yaml',
-    'yarn.lock',
-    'bun.lockb',
-    'bun.lock',
-  ];
   const entries = [];
+  let pkg = null;
+
+  try {
+    const packageJsonPath = path.join(rootDir, 'package.json');
+    const [raw, stat] = await Promise.all([
+      fs.readFile(packageJsonPath, 'utf8'),
+      fs.stat(packageJsonPath),
+    ]);
+    pkg = JSON.parse(raw);
+    entries.push({
+      filePath: 'package.json',
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+    });
+  } catch {
+    entries.push({
+      filePath: 'package.json',
+      size: null,
+      mtimeMs: null,
+    });
+  }
+
+  const trackedFiles = getDeclaredPackageManager(pkg)
+    ? []
+    : [
+        'package-lock.json',
+        'pnpm-lock.yaml',
+        'yarn.lock',
+        'bun.lockb',
+        'bun.lock',
+      ];
 
   for (const relativePath of trackedFiles) {
     const absolutePath = path.join(rootDir, relativePath);
@@ -294,9 +316,19 @@ async function readProjectVerificationFingerprint(rootDir) {
   }
 
   return {
+    pkg,
     entries,
     fingerprint: JSON.stringify(entries),
   };
+}
+
+function getDeclaredPackageManager(pkg = null) {
+  const declared = String(pkg?.packageManager ?? '').toLowerCase();
+  if (declared.startsWith('pnpm')) return 'pnpm';
+  if (declared.startsWith('yarn')) return 'yarn';
+  if (declared.startsWith('bun')) return 'bun';
+  if (declared.startsWith('npm')) return 'npm';
+  return null;
 }
 
 function buildRequestKey({

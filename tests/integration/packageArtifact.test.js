@@ -107,14 +107,12 @@ async function installPackedCli({ projectDir, args = [] }) {
 describe('release artifact smoke', { timeout: 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
-    // v1.1.2 now ships live compact/compress runtime modules, hooks, shared-memory routing,
-    // conservative search/file-list/tree compression lanes, git-aware output compaction,
-    // compact verify/route/reinject display lanes, compact verification note display,
-    // per-lane status metrics for compact/cache/output observability, and the new
-    // threshold-based compact pressure planner/runtime state lane.
-    // Keep the release artifact tight, but allow a modest budget increase for that live runtime slice.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_533_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_743_000);
+    // v1.1.3 keeps the live compact/compress runtime slice and now also ships
+    // Vietnamese-friendly retrieval normalization plus tighter route/verify/hook fast paths.
+    // Keep the release artifact tight, but allow only a modest budget increase for
+    // those additional source/helper surfaces.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_545_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_780_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

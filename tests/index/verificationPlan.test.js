@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -13,11 +13,12 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(tmpDir, { recursive: true, force: true });
 });
 
 describe('deriveVerificationPlan', () => {
-  it('auto-runs targeted verification first and escalates fallbacks for shared abstractions', async () => {
+  it('auto-runs targeted verification first and escalates fallbacks when shared abstractions are present in context', async () => {
     await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
     await fs.mkdir(path.join(tmpDir, 'src/composables'), { recursive: true });
     await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
@@ -55,6 +56,14 @@ describe('deriveVerificationPlan', () => {
       rootDir: tmpDir,
       targetFile: 'src/pages/AdminHome.js',
       taskType: 'simple',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: ['src/composables/useAuth.js'],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+        styleFiles: [],
+      },
     });
 
     expect(plan.executionPolicy.policyMode).toBe('auto-run-targeted-then-fallback');
@@ -211,6 +220,50 @@ describe('deriveVerificationPlan', () => {
     expect(plan.mode).toBe('targeted-tests-first');
     expect(plan.commands).toContain('yarn test tests/pages/LoginFlow.js');
     expect(plan.reasons).toContain('relatedTests');
+  });
+
+  it('skips lockfile fingerprint probes when packageManager is declared in package.json', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo-project',
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(path.join(tmpDir, 'yarn.lock'), '# yarn lock\n', 'utf8');
+
+    const tracked = new Set(['pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock', 'package-lock.json']);
+    let lockfileStatCount = 0;
+    const originalStat = fs.stat.bind(fs);
+    vi.spyOn(fs, 'stat').mockImplementation(async (filePath, ...args) => {
+      const basename = path.basename(String(filePath ?? ''));
+      if (tracked.has(basename)) {
+        lockfileStatCount += 1;
+      }
+      return originalStat(filePath, ...args);
+    });
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.packageManager).toBe('yarn');
+    expect(lockfileStatCount).toBe(0);
   });
 
   it('asks for confirmation before broad risky verification when no related tests exist', async () => {

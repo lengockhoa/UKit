@@ -36,6 +36,14 @@ const INLINE_SUMMARY_TAIL_PATTERNS = [
   /\b(Duration|Start at)\b/i,
 ];
 
+const buildNormalizedRouteSignalText = typeof indexCore.buildRouteSignalText === 'function'
+  ? indexCore.buildRouteSignalText
+  : (...values) => values
+      .map((value) => String(value || '').trim())
+      .filter(Boolean)
+      .join('\n')
+      .toLowerCase();
+
 async function main() {
   const args = process.argv.slice(2);
   const rootDir = getRootDir(args);
@@ -73,17 +81,28 @@ async function main() {
     lastExplicitUserPromptText: lastPrompt,
     commandNamespace,
   });
-  const previousContextSnapshot = await buildPreviousContextSnapshot({
-    rootDir,
-    routingContext: preparedRoute?.routingContext ?? {},
-  });
-  const recentOutputSnapshot = await buildRecentOutputSnapshot({
-    rootDir,
-  });
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: preparedRoute.activeSkills,
     targetFile: preparedRoute.routingContext?.targetFile ?? null,
   });
+  const recentOutputSnapshot = shouldIncludeRecentOutput({
+    activeSkills: preparedRoute.activeSkills,
+    routingContext: preparedRoute?.routingContext ?? {},
+    useIndexedContext,
+  })
+    ? await buildRecentOutputSnapshot({
+        rootDir,
+      })
+    : null;
+  const previousContextSnapshot = shouldIncludePreviousContext({
+    routingContext: preparedRoute?.routingContext ?? {},
+    useIndexedContext,
+  })
+    ? await buildPreviousContextSnapshot({
+        rootDir,
+        routingContext: preparedRoute?.routingContext ?? {},
+      })
+    : null;
   const indexGeneratedAtMs = useIndexedContext
     ? await ensureFreshIndex({
         rootDir,
@@ -291,6 +310,7 @@ async function finalizeTaskRoute({
         contextResult: enrichedContextResult,
         skillIds: selectedIds,
         fingerprintEntries: verificationSnapshot.entries,
+        pkg: verificationSnapshot.pkg,
       })
     : null;
   const contextCommand = buildHelperCommand({ commandNamespace, scriptName: 'resolve-context.mjs', intent: contextIntent, targetFile: normalizedTarget, taskType: inferredTaskType });
@@ -604,9 +624,15 @@ async function readHelperCacheSnapshot({
 }
 
 async function selectActiveSkills({ rootDir, promptText, commandText, targetFile }) {
-  const eventText = `${promptText}\n${commandText}\n${targetFile || ''}`.toLowerCase();
+  const routeSignals = {
+    promptRawText: String(promptText || '').toLowerCase(),
+    promptNormalizedText: buildNormalizedRouteSignalText(promptText),
+    commandRawText: String(commandText || '').toLowerCase(),
+    commandNormalizedText: buildNormalizedRouteSignalText(commandText),
+    fileText: String(targetFile || '').toLowerCase(),
+  };
   const scoredEntries = ROUTE_CATALOG
-    .map((entry) => scoreSkillRouteEntry(entry, eventText))
+    .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.order - b.order);
   const active = [];
@@ -623,15 +649,24 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   return active.map(({ order, ...rest }) => rest);
 }
 
-function scoreSkillRouteEntry(entry, eventText) {
+function scoreSkillRouteEntry(entry, routeSignals = {}) {
   let score = 0;
   const reasons = [];
 
   for (const signal of entry.signals) {
-    if (!signal.regex.test(eventText)) continue;
-    score += signal.score;
+    const { directText, normalizedText } = getSignalTexts(signal.type, routeSignals);
+    signal.regex.lastIndex = 0;
+    const directMatch = signal.regex.test(directText);
+    signal.regex.lastIndex = 0;
+    const normalizedMatch = !directMatch && Boolean(normalizedText) && signal.regex.test(normalizedText);
+    if (!directMatch && !normalizedMatch) continue;
+    score += directMatch
+      ? signal.score
+      : Math.max(1, signal.score - 1);
     reasons.push(signal.type);
   }
+
+  score += deriveSkillPriorityBoost(entry.id, routeSignals);
 
   return {
     id: entry.id,
@@ -640,6 +675,45 @@ function scoreSkillRouteEntry(entry, eventText) {
     reasons: [...new Set(reasons)],
     score,
     order: entry.order,
+  };
+}
+
+function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
+  const combinedPromptSignals = [
+    routeSignals.promptRawText ?? '',
+    routeSignals.promptNormalizedText ?? '',
+    routeSignals.commandRawText ?? '',
+    routeSignals.commandNormalizedText ?? '',
+  ].join('\n');
+
+  if (
+    skillId === 'testing-quality'
+    && /\b(test|tests|spec|coverage|mock|fixture|assert|vitest|jest|playwright)\b/.test(combinedPromptSignals)
+  ) {
+    return 1;
+  }
+
+  return 0;
+}
+
+function getSignalTexts(signalType, routeSignals = {}) {
+  if (signalType === 'command') {
+    return {
+      directText: routeSignals.commandRawText ?? '',
+      normalizedText: routeSignals.commandNormalizedText ?? '',
+    };
+  }
+
+  if (signalType === 'file') {
+    return {
+      directText: routeSignals.fileText ?? '',
+      normalizedText: '',
+    };
+  }
+
+  return {
+    directText: routeSignals.promptRawText ?? '',
+    normalizedText: routeSignals.promptNormalizedText ?? '',
   };
 }
 
@@ -699,6 +773,7 @@ async function deriveVerificationPlan({
   contextResult = null,
   skillIds = [],
   fingerprintEntries = [],
+  pkg = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const context = contextResult ?? await resolveContext({
@@ -708,9 +783,9 @@ async function deriveVerificationPlan({
     taskType,
   });
 
-  const pkg = await readPackageJson(absoluteRoot);
-  const scripts = pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
-  const packageManager = detectPackageManager({ fingerprintEntries, pkg });
+  const resolvedPkg = pkg ?? await readPackageJson(absoluteRoot);
+  const scripts = resolvedPkg?.scripts && typeof resolvedPkg.scripts === 'object' ? resolvedPkg.scripts : {};
+  const packageManager = detectPackageManager({ fingerprintEntries, pkg: resolvedPkg });
   const primaryTargets = unique([
     ...(context?.primaryTargets ?? []),
     ...(targetFile ? [targetFile] : []),
@@ -1069,7 +1144,7 @@ function deriveContextIntent({ promptText, commandText, targetFile, selectedIds 
 }
 
 function inferTaskType({ promptText, commandText, selectedIds }) {
-  const lower = `${promptText}\n${commandText}`.toLowerCase();
+  const lower = buildNormalizedRouteSignalText(promptText, commandText);
   if (
     selectedIds.includes('discover-security')
     || selectedIds.includes('repo-maintenance')
@@ -1159,11 +1234,8 @@ async function readPackageJson(rootDir) {
 }
 
 function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
+  const declaredPackageManager = getDeclaredPackageManager(pkg);
+  if (declaredPackageManager) return declaredPackageManager;
 
   const existingFiles = new Set(
     fingerprintEntries
@@ -1189,15 +1261,38 @@ function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
 }
 
 async function readProjectVerificationFingerprint(rootDir) {
-  const trackedFiles = [
-    'package.json',
-    'package-lock.json',
-    'pnpm-lock.yaml',
-    'yarn.lock',
-    'bun.lockb',
-    'bun.lock',
-  ];
   const entries = [];
+  let pkg = null;
+
+  try {
+    const packageJsonPath = path.join(rootDir, 'package.json');
+    const [raw, stat] = await Promise.all([
+      fs.readFile(packageJsonPath, 'utf8'),
+      fs.stat(packageJsonPath),
+    ]);
+    pkg = JSON.parse(raw);
+    entries.push({
+      filePath: 'package.json',
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+    });
+  } catch {
+    entries.push({
+      filePath: 'package.json',
+      size: null,
+      mtimeMs: null,
+    });
+  }
+
+  const trackedFiles = getDeclaredPackageManager(pkg)
+    ? []
+    : [
+        'package-lock.json',
+        'pnpm-lock.yaml',
+        'yarn.lock',
+        'bun.lockb',
+        'bun.lock',
+      ];
 
   for (const relativePath of trackedFiles) {
     const absolutePath = path.join(rootDir, relativePath);
@@ -1218,9 +1313,19 @@ async function readProjectVerificationFingerprint(rootDir) {
   }
 
   return {
+    pkg,
     entries,
     fingerprint: JSON.stringify(entries),
   };
+}
+
+function getDeclaredPackageManager(pkg = null) {
+  const declared = String(pkg?.packageManager ?? '').toLowerCase();
+  if (declared.startsWith('pnpm')) return 'pnpm';
+  if (declared.startsWith('yarn')) return 'yarn';
+  if (declared.startsWith('bun')) return 'bun';
+  if (declared.startsWith('npm')) return 'npm';
+  return null;
 }
 
 function buildScriptCommand(packageManager, scriptName, args = []) {
@@ -1516,6 +1621,51 @@ function compactRouteSummary(routeSummary = null) {
     nextActionCommand: routeSummary.nextActionCommand ?? null,
     helperHint: routeSummary.helperHint ?? null,
   };
+}
+
+function shouldIncludePreviousContext({
+  routingContext = {},
+  useIndexedContext = true,
+} = {}) {
+  const taskType = String(routingContext?.taskType ?? '').trim();
+  const hasExplicitTarget = Boolean(String(routingContext?.targetFile ?? '').trim());
+
+  if (!hasExplicitTarget) {
+    return true;
+  }
+
+  if (!useIndexedContext) {
+    return true;
+  }
+
+  return taskType !== 'simple' && taskType !== 'trivial';
+}
+
+function shouldIncludeRecentOutput({
+  activeSkills = [],
+  routingContext = {},
+  useIndexedContext = true,
+} = {}) {
+  const taskType = String(routingContext?.taskType ?? '').trim();
+  const hasExplicitTarget = Boolean(String(routingContext?.targetFile ?? '').trim());
+  const primarySkillId = String(activeSkills?.[0]?.id ?? '').trim();
+
+  if (!useIndexedContext) {
+    return false;
+  }
+
+  if (!hasExplicitTarget) {
+    return true;
+  }
+
+  if (
+    (taskType === 'simple' || taskType === 'trivial')
+    && primarySkillId === 'testing-quality'
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 async function readJson(filePath, fallback = null) {

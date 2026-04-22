@@ -44,6 +44,7 @@ export async function resolveContext({
 } = {}) {
   const classifiedType = taskType ?? classifyTask(intent);
   const budget = TASK_TYPE_BUDGETS[classifiedType] ?? TASK_TYPE_BUDGETS.simple;
+  const queryWasUsed = shouldQueryIndex({ intent, targetFile, taskType: classifiedType });
 
   const result = {
     taskType: classifiedType,
@@ -67,7 +68,7 @@ export async function resolveContext({
     addExplainedFile(result, 'primaryTargets', targetFile, 'explicit target');
   }
 
-  if (shouldQueryIndex({ intent, targetFile, taskType: classifiedType })) {
+  if (queryWasUsed) {
     const queryResults = await queryCodeIndex({ rootDir, query: intent, limit: budget.maxFiles });
     for (const qr of queryResults) {
       addExplainedFile(result, 'primaryTargets', qr.filePath, buildQueryReason(qr));
@@ -87,16 +88,6 @@ export async function resolveContext({
   for (const primary of result.primaryTargets) {
     const rels = relationsMap.get(primary) ?? {};
 
-    // Shared abstractions: composables, utils, services
-    for (const absType of ['composables', 'utils', 'services']) {
-      for (const absPath of rels[absType] ?? []) {
-        if (result.primaryTargets.includes(absPath)) {
-          continue;
-        }
-        addExplainedFile(result, 'sharedAbstractions', absPath, `related ${absType} used by ${primary}`);
-      }
-    }
-
     // Related tests
     for (const testPath of rels.tests ?? []) {
       addExplainedFile(result, 'relatedTests', testPath, `test linked to ${primary}`);
@@ -107,15 +98,37 @@ export async function resolveContext({
     }
   }
 
-  const inferredTests = inferRelatedTestsFromArtifacts({
-    candidateFiles: result.primaryTargets,
-    analogsMap: new Map(),
-    relationsMap,
-    limit: budget.maxFiles,
+  const preferLocalizedDirectContext = shouldPreferLocalizedDirectTargetContext({
+    result,
+    taskType: classifiedType,
+    targetFile,
+    queryWasUsed,
   });
 
-  for (const inferredTest of inferredTests) {
-    addExplainedFile(result, 'relatedTests', inferredTest.filePath, inferredTest.reason);
+  if (!preferLocalizedDirectContext) {
+    for (const primary of result.primaryTargets) {
+      const rels = relationsMap.get(primary) ?? {};
+
+      for (const absType of ['composables', 'utils', 'services']) {
+        for (const absPath of rels[absType] ?? []) {
+          if (result.primaryTargets.includes(absPath)) {
+            continue;
+          }
+          addExplainedFile(result, 'sharedAbstractions', absPath, `related ${absType} used by ${primary}`);
+        }
+      }
+    }
+
+    const inferredTests = inferRelatedTestsFromArtifacts({
+      candidateFiles: result.primaryTargets,
+      analogsMap: new Map(),
+      relationsMap,
+      limit: budget.maxFiles,
+    });
+
+    for (const inferredTest of inferredTests) {
+      addExplainedFile(result, 'relatedTests', inferredTest.filePath, inferredTest.reason);
+    }
   }
 
   if (shouldLoadAnalogArtifacts({
@@ -123,7 +136,8 @@ export async function resolveContext({
     taskType: classifiedType,
     targetFile,
     maxFiles: budget.maxFiles,
-    queryWasUsed: shouldQueryIndex({ intent, targetFile, taskType: classifiedType }),
+    queryWasUsed,
+    preferLocalizedDirectContext,
   })) {
     const { analogsMap } = await loadRelatedTestArtifacts({
       rootDir,
@@ -257,9 +271,14 @@ function shouldLoadAnalogArtifacts({
   targetFile = null,
   maxFiles = 5,
   queryWasUsed = false,
+  preferLocalizedDirectContext = false,
 } = {}) {
   const selectedCount = countSelectedFiles(result);
   if (selectedCount >= maxFiles) {
+    return false;
+  }
+
+  if (preferLocalizedDirectContext) {
     return false;
   }
 
@@ -273,6 +292,24 @@ function shouldLoadAnalogArtifacts({
   }
 
   return true;
+}
+
+function shouldPreferLocalizedDirectTargetContext({
+  result,
+  taskType = 'simple',
+  targetFile = null,
+  queryWasUsed = false,
+} = {}) {
+  if (queryWasUsed || !targetFile) {
+    return false;
+  }
+
+  if (taskType !== 'simple' && taskType !== 'trivial') {
+    return false;
+  }
+
+  return isTestLikeFile(targetFile)
+    || (result.relatedTests?.length ?? 0) > 0;
 }
 
 function countSelectedFiles(result) {

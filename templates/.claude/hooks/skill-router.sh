@@ -8,7 +8,7 @@ STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 THRESHOLD_SCRIPT="$HOOK_DIR/../ukit/runtime/compact-threshold.mjs"
 
-INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" node <<'NODE'
+INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" HOOK_DIR="$HOOK_DIR" node <<'NODE'
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -111,20 +111,60 @@ const { pathToFileURL } = require('url');
     }
   }
 
+  async function loadLanguageTools(projectRoot) {
+    const candidatePaths = [
+      path.join(projectRoot, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      process.env.HOOK_DIR
+        ? path.resolve(process.env.HOOK_DIR, '..', 'ukit', 'index', 'lib', 'index-core.mjs')
+        : null,
+    ].filter(Boolean);
+
+    for (const indexCorePath of candidatePaths) {
+      if (!fs.existsSync(indexCorePath)) {
+        continue;
+      }
+
+      try {
+        const mod = await import(pathToFileURL(indexCorePath).href);
+        if (typeof mod.buildRouteSignalText === 'function') {
+          return {
+            buildRouteSignalText: mod.buildRouteSignalText,
+          };
+        }
+      } catch {}
+    }
+
+    return {
+      buildRouteSignalText: (...values) => values
+        .map((value) => String(value || '').trim())
+        .filter(Boolean)
+        .join('\n')
+        .toLowerCase(),
+    };
+  }
+
   function existsSkill(projectRoot, relativePath) {
     return fs.existsSync(path.join(projectRoot, relativePath));
   }
 
-  function scoreSkillRouteEntry(entry, eventText) {
+  function scoreSkillRouteEntry(entry, routeSignals = {}) {
     let score = 0;
     const reasons = [];
 
     for (const signal of entry.signals) {
+      const { directText, normalizedText } = getSignalTexts(signal.type, routeSignals);
       signal.regex.lastIndex = 0;
-      if (!signal.regex.test(eventText)) continue;
-      score += signal.score;
+      const directMatch = signal.regex.test(directText);
+      signal.regex.lastIndex = 0;
+      const normalizedMatch = !directMatch && Boolean(normalizedText) && signal.regex.test(normalizedText);
+      if (!directMatch && !normalizedMatch) continue;
+      score += directMatch
+        ? signal.score
+        : Math.max(1, signal.score - 1);
       reasons.push(signal.type);
     }
+
+    score += deriveSkillPriorityBoost(entry.id, routeSignals);
 
     return {
       id: entry.id,
@@ -133,6 +173,45 @@ const { pathToFileURL } = require('url');
       score,
       order: entry.order,
       reasons: [...new Set(reasons)],
+    };
+  }
+
+  function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
+    const combinedPromptSignals = [
+      routeSignals.promptRawText || '',
+      routeSignals.promptNormalizedText || '',
+      routeSignals.commandRawText || '',
+      routeSignals.commandNormalizedText || '',
+    ].join('\n');
+
+    if (
+      skillId === 'testing-quality'
+      && /\b(test|tests|spec|coverage|mock|fixture|assert|vitest|jest|playwright)\b/.test(combinedPromptSignals)
+    ) {
+      return 1;
+    }
+
+    return 0;
+  }
+
+  function getSignalTexts(signalType, routeSignals = {}) {
+    if (signalType === 'command') {
+      return {
+        directText: routeSignals.commandRawText || '',
+        normalizedText: routeSignals.commandNormalizedText || '',
+      };
+    }
+
+    if (signalType === 'file') {
+      return {
+        directText: routeSignals.fileText || '',
+        normalizedText: '',
+      };
+    }
+
+    return {
+      directText: routeSignals.promptRawText || '',
+      normalizedText: routeSignals.promptNormalizedText || '',
     };
   }
 
@@ -307,8 +386,8 @@ const { pathToFileURL } = require('url');
     return '';
   }
 
-  function inferTaskType({ promptText, commandText, selectedIds }) {
-    const lower = `${promptText}\n${commandText}`.toLowerCase();
+  function inferTaskType({ promptText, commandText, selectedIds, buildRouteSignalText }) {
+    const lower = buildRouteSignalText(promptText, commandText);
 
     if (
       selectedIds.includes('discover-security')
@@ -405,15 +484,37 @@ const { pathToFileURL } = require('url');
   }
 
   function readProjectVerificationFingerprint(projectRoot) {
-    const trackedFiles = [
-      'package.json',
-      'package-lock.json',
-      'pnpm-lock.yaml',
-      'yarn.lock',
-      'bun.lockb',
-      'bun.lock',
-    ];
-    const entries = trackedFiles.map((relativePath) => {
+    let pkg = null;
+    const entries = [];
+
+    try {
+      const packageJsonPath = path.join(projectRoot, 'package.json');
+      const raw = fs.readFileSync(packageJsonPath, 'utf8');
+      const stat = fs.statSync(packageJsonPath);
+      pkg = JSON.parse(raw);
+      entries.push({
+        filePath: 'package.json',
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+      });
+    } catch {
+      entries.push({
+        filePath: 'package.json',
+        size: null,
+        mtimeMs: null,
+      });
+    }
+
+    const trackedFiles = getDeclaredPackageManager(pkg)
+      ? []
+      : [
+          'package-lock.json',
+          'pnpm-lock.yaml',
+          'yarn.lock',
+          'bun.lockb',
+          'bun.lock',
+        ];
+    entries.push(...trackedFiles.map((relativePath) => {
       try {
         const stat = fs.statSync(path.join(projectRoot, relativePath));
         return {
@@ -428,12 +529,24 @@ const { pathToFileURL } = require('url');
           mtimeMs: null,
         };
       }
-    });
+    }));
 
     return {
+      pkg,
       entries,
       fingerprint: JSON.stringify(entries),
     };
+  }
+
+  function getDeclaredPackageManager(pkg) {
+    const declared = typeof pkg?.packageManager === 'string'
+      ? pkg.packageManager.split('@')[0]
+      : null;
+    if (declared && ['npm', 'yarn', 'pnpm', 'bun'].includes(declared)) {
+      return declared;
+    }
+
+    return null;
   }
 
   function detectProjectId(projectRoot) {
@@ -649,12 +762,8 @@ const { pathToFileURL } = require('url');
   }
 
   function detectPackageManager(projectRoot, pkg) {
-    const declared = typeof pkg?.packageManager === 'string'
-      ? pkg.packageManager.split('@')[0]
-      : null;
-    if (declared && ['npm', 'yarn', 'pnpm', 'bun'].includes(declared)) {
-      return declared;
-    }
+    const declared = getDeclaredPackageManager(pkg);
+    if (declared) return declared;
 
     if (fs.existsSync(path.join(projectRoot, 'pnpm-lock.yaml'))) return 'pnpm';
     if (fs.existsSync(path.join(projectRoot, 'yarn.lock'))) return 'yarn';
@@ -687,10 +796,11 @@ const { pathToFileURL } = require('url');
     contextIntent,
     targetFile,
     taskType,
+    pkg = null,
   }) {
-    const pkg = readProjectPackage(projectRoot) || {};
-    const scripts = typeof pkg.scripts === 'object' && pkg.scripts ? pkg.scripts : {};
-    const packageManager = detectPackageManager(projectRoot, pkg);
+    const resolvedPkg = pkg || readProjectPackage(projectRoot) || {};
+    const scripts = typeof resolvedPkg.scripts === 'object' && resolvedPkg.scripts ? resolvedPkg.scripts : {};
+    const packageManager = detectPackageManager(projectRoot, resolvedPkg);
     const preview = contextRecommendation?.preview || {};
     const relatedTests = [...new Set([
       ...(Array.isArray(preview.relatedTests) ? preview.relatedTests : []),
@@ -1193,6 +1303,21 @@ const { pathToFileURL } = require('url');
     };
   }
 
+  function shouldIncludePreviousContext({ routingContext = {}, useIndexedContext = true } = {}) {
+    const taskType = String(routingContext?.taskType || '').trim();
+    const hasExplicitTarget = Boolean(String(routingContext?.targetFile || '').trim());
+
+    if (!hasExplicitTarget) {
+      return true;
+    }
+
+    if (!useIndexedContext) {
+      return true;
+    }
+
+    return taskType !== 'simple' && taskType !== 'trivial';
+  }
+
   function hasRouteSummaryField(routeSummary, field) {
     return Boolean(
       routeSummary
@@ -1290,12 +1415,19 @@ const { pathToFileURL } = require('url');
   const promptText = extractPrompt(payload);
   const commandText = payload.tool_input?.command || payload.command || '';
   const filePath = normalizeRelativeFile(projectRoot, payload.tool_input?.file_path || payload.file_path || '');
-  const eventText = `${promptText}\n${commandText}\n${filePath || ''}`.toLowerCase();
+  const { buildRouteSignalText } = await loadLanguageTools(projectRoot);
+  const routeSignals = {
+    promptRawText: String(promptText || '').toLowerCase(),
+    promptNormalizedText: buildRouteSignalText(promptText),
+    commandRawText: String(commandText || '').toLowerCase(),
+    commandNormalizedText: buildRouteSignalText(commandText),
+    fileText: String(filePath || '').toLowerCase(),
+  };
 
   const catalog = await loadRouteCatalog(projectRoot);
 
   const active = catalog
-    .map((entry) => scoreSkillRouteEntry(entry, eventText))
+    .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
     .filter((entry) => entry.score > 0 && existsSkill(projectRoot, entry.path));
 
   const now = Date.now();
@@ -1361,6 +1493,7 @@ const { pathToFileURL } = require('url');
     promptText,
     commandText,
     selectedIds,
+    buildRouteSignalText,
   });
   const lastExplicitUserPromptText = promptText.trim()
     || previous?.routingContext?.lastExplicitUserPromptText
@@ -1373,15 +1506,20 @@ const { pathToFileURL } = require('url');
     contextIntent,
     taskType,
   };
-  const previousContext = buildPreviousContextSnapshot({
-    projectRoot,
-    routingContext,
-    config: runtimeConfig,
-  });
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: selected,
     targetFile: filePath,
   });
+  const previousContext = shouldIncludePreviousContext({
+    routingContext,
+    useIndexedContext,
+  })
+    ? buildPreviousContextSnapshot({
+        projectRoot,
+        routingContext,
+        config: runtimeConfig,
+      })
+    : null;
   const indexGeneratedAtMs = useIndexedContext
     ? readIndexGeneratedAtMs(projectRoot)
     : null;
@@ -1469,6 +1607,7 @@ const { pathToFileURL } = require('url');
         contextIntent,
         targetFile: filePath,
         taskType,
+        pkg: projectVerification?.pkg,
       })
     : null;
   const nextAction = deriveNextAction({

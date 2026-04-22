@@ -228,6 +228,31 @@ describe('code index pipeline', () => {
     expect(results[0].score).toBeGreaterThan(0);
   });
 
+  it('matches Vietnamese coding prompts against English code paths through normalized query aliases', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-vietnamese-query-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/core'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'src/core/routeCache.js'),
+        `export function readRouteCacheEntry() { return 'cache'; }\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const results = await queryCodeIndex({
+        rootDir: appDir,
+        query: 'sửa lỗi bộ nhớ đệm đường dẫn',
+        limit: 3,
+      });
+
+      expect(results.length).toBeGreaterThan(0);
+      expect(results[0].filePath).toBe('src/core/routeCache.js');
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
   it('skips enrichment artifact reads for queries with no direct indexed match', async () => {
     await buildCodeIndex({ rootDir: tmpDir });
 
@@ -1503,7 +1528,7 @@ describe('code index pipeline', () => {
     }
   });
 
-  it('reuses cached analog and relation lookups across repeated context resolutions in one process', async () => {
+  it('reuses cached relation lookups across repeated localized context resolutions in one process', async () => {
     const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-context-cache-'));
 
     try {
@@ -1546,7 +1571,7 @@ describe('code index pipeline', () => {
         const analogReads = readPaths.filter((filePath) => filePath.endsWith(`${path.sep}.cache${path.sep}index${path.sep}analogs.json`));
         const relationReads = readPaths.filter((filePath) => filePath.endsWith(`${path.sep}.cache${path.sep}index${path.sep}relations.json`));
 
-        expect(analogReads).toHaveLength(1);
+        expect(analogReads).toHaveLength(0);
         expect(relationReads).toHaveLength(1);
       } finally {
         readSpy.mockRestore();
@@ -1589,6 +1614,61 @@ describe('code index pipeline', () => {
 
         expect(result.primaryTargets).toEqual(['src/pages/AdminHome.js']);
         expect(result.relatedTests).toContain('tests/pages/AdminHome.test.js');
+        expect(result.analogFiles).toEqual([]);
+
+        const readPaths = readSpy.mock.calls.map(([filePath]) => String(filePath));
+        const analogReads = readPaths.filter((filePath) => filePath.endsWith(`${path.sep}.cache${path.sep}index${path.sep}analogs.json`));
+        const relationReads = readPaths.filter((filePath) => filePath.endsWith(`${path.sep}.cache${path.sep}index${path.sep}relations.json`));
+
+        expect(analogReads).toHaveLength(0);
+        expect(relationReads).toHaveLength(1);
+      } finally {
+        readSpy.mockRestore();
+      }
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps simple direct-target context compact when direct related tests already localize the change', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-simple-direct-test-context-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/composables'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'tests/pages'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'src/composables/useAuth.js'),
+        `export function useAuth() { return { login: () => true }; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/AdminHome.js'),
+        `import { useAuth } from '../composables/useAuth.js';\nexport function AdminHome() { return useAuth(); }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/AdminReports.js'),
+        `import { useAuth } from '../composables/useAuth.js';\nexport function AdminReports() { return useAuth(); }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'tests/pages/AdminHome.test.js'),
+        `import { AdminHome } from '../../src/pages/AdminHome.js';\ntest('AdminHome renders', () => { expect(AdminHome()).toBeTruthy(); });\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const readSpy = vi.spyOn(fs, 'readFile');
+      try {
+        const result = await resolveContext({
+          rootDir: appDir,
+          intent: 'fix failing AdminHome test',
+          targetFile: 'src/pages/AdminHome.js',
+          taskType: 'simple',
+        });
+
+        expect(result.primaryTargets).toEqual(['src/pages/AdminHome.js']);
+        expect(result.relatedTests).toContain('tests/pages/AdminHome.test.js');
+        expect(result.sharedAbstractions).toEqual([]);
         expect(result.analogFiles).toEqual([]);
 
         const readPaths = readSpy.mock.calls.map(([filePath]) => String(filePath));
@@ -1680,7 +1760,7 @@ describe('code index pipeline', () => {
         rootDir: appDir,
         intent: '',
         targetFile: 'src/pages/AdminHome.js',
-        taskType: 'simple',
+        taskType: 'non-trivial',
       });
 
       expect(result.explanations.primaryTargets[0].filePath).toBe('src/pages/AdminHome.js');
