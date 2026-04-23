@@ -11,6 +11,57 @@ For each significant action, append:
 
 ---
 
+## 2026-04-23 — Prepared UKit v1.1.5 for owned-scope npm publication
+
+**Action**: Promoted a clean patch release that changes only the npm distribution identity from `@ukit/cli` to `@ngockhoale/ukit`, while keeping the same `ukit` binary and the same in-project workflow.
+
+**Why this mattered**:
+- `v1.1.4` was already implemented, tagged, and pushed on GitHub, so rewriting that release just to change package identity would create unnecessary history churn
+- the actual publish blocker was npm ownership/scope, not runtime behavior
+- the user explicitly preferred a practical package name that can ship now without adding product complexity
+
+**Changes applied**:
+- promoted the current package/version surfaces to `@ngockhoale/ukit` / `1.1.5`:
+  - `package.json`
+  - `src/core/runtimeConfig.js`
+  - `templates/ukit/storage/config.json`
+- updated current install/runtime documentation to the owned npm scope while keeping the end-user command unchanged:
+  - `README.md`
+  - `docs/INSTALL.md`
+  - `templates/docs/INSTALL.md`
+  - `templates/ukit/README.md`
+  - `templates/.codex/README.md`
+  - `docs/PROJECT.md`
+  - `docs/CODE_MAP.md`
+  - `docs/PRD_CODEBASE_INDEX_FAST_BUGFIX.md`
+- added release-facing docs for the package-identity alignment patch:
+  - `CHANGELOG.md`
+  - `docs/RELEASE_1_1_5.md`
+  - `docs/RELEASE_1_1_5_SIGNOFF.md`
+- updated version-sensitive regression coverage:
+  - `tests/cli/index.test.js`
+  - `tests/cli/installCommand.test.js`
+  - `tests/cli/statusCommand.test.js`
+  - `tests/cli/memoryCommand.test.js`
+  - `tests/cli/doctorCommand.test.js`
+  - `tests/integration/packageArtifact.test.js`
+
+**Verification**:
+- `yarn release:verify`
+
+**Outcome**:
+- UKit is now prepared to publish as `@ngockhoale/ukit@1.1.5`
+- the shipped tarball still exposes the same `ukit` binary and install-first workflow
+- the maintainer release gate passed locally for `1.1.5`:
+  - artifact smoke: **1 file / 6 tests**
+  - core suite: **38 files / 588 tests**
+  - local `npm pack --dry-run --json`: **passed**
+- current observed package dry-run baseline:
+  - packed size: **1,541,455 bytes**
+  - unpacked size: **4,782,467 bytes**
+  - file count: **344**
+  - tarball: **`ngockhoale-ukit-1.1.5.tgz`**
+
 ## 2026-04-23 — Implemented UKit v1.1.4 “Recovery-Safe Output Compaction”
 
 **Action**: Extended the existing output-compression lane so high-value raw tool output is preserved in the shared runtime, while summaries and history stay compact and route-friendly.

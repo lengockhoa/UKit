@@ -19,7 +19,7 @@ How the CLI binary itself gets installed or updated can stay a maintainer/platfo
 ### 1) Install the UKit CLI
 
 ```bash
-npm install -g @ukit/cli
+npm install -g @ngockhoale/ukit
 ```
 
 ### 2) Install UKit into this project
@@ -80,7 +80,7 @@ UKit is designed so first install and later refreshes use the same command.
 ### `ukit` command not found
 
 ```bash
-npm install -g @ukit/cli
+npm install -g @ngockhoale/ukit
 ```
 
 ### Workspace files seem stale

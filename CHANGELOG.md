@@ -4,6 +4,15 @@ All notable changes to UKit are documented here.
 
 ## Unreleased
 
+## 1.1.5 - 2026-04-23
+
+### Owned-Scope npm Distribution Alignment
+
+- Realigned the published npm package name from `@ukit/cli` to `@ngockhoale/ukit` so release distribution uses a maintainer-owned scope that can actually publish today.
+- Kept the installed CLI binary name as `ukit`, so the human-facing workflow inside projects remains exactly the same: teammates still only need `ukit install`.
+- Preserved the existing GitHub `v1.1.4` release history and cut the package-identity change as a clean follow-up patch release instead of rewriting an already-pushed tag.
+- Updated current install/documentation surfaces to point maintainers at `npm install -g @ngockhoale/ukit` while keeping UKit’s install-first product contract unchanged.
+
 ## 1.1.4 - 2026-04-23
 
 ### Recovery-Safe Output Compaction

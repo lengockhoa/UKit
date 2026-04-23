@@ -19,6 +19,9 @@ Do **not** onboard the whole team around `ukit doctor`, `ukit diff`, `ukit unins
 ## Team Workflow
 
 1. Install the UKit CLI globally.
+   ```bash
+   npm install -g @ngockhoale/ukit
+   ```
 2. Open any project root in the terminal.
 3. Run:
 
@@ -63,7 +66,7 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `ukit/` — shared runtime storage for config, cache, and cross-agent memory
 - `docs/` — PROJECT / MEMORY / WORKLOG baseline
 
-## UKit v1.1.3 Runtime
+## UKit v1.1.5 Runtime
 
 UKit now installs a shared local runtime at `ukit/` for production-oriented state that should survive across agent sessions:
 
@@ -78,7 +81,13 @@ When long sessions approach the compact threshold, UKit now uses a conservative 
 - compact only safe-zone history/noise
 - preserve active task, rules, decisions, and current code focus
 
-UKit v1.1.3 also tightens the fast path for everyday coding work:
+UKit v1.1.5 keeps the same shared runtime contract while the npm distribution now lives under the owned maintainer scope:
+
+- install globally with `npm install -g @ngockhoale/ukit`
+- keep using the exact same human workflow inside projects: `ukit install`
+- preserve the same `ukit` binary, runtime layout, hooks, and install-first orchestration
+
+UKit v1.1.5 also keeps the fast path improvements from the recent runtime releases:
 
 - Vietnamese prompts now normalize more effectively for English-heavy code symbols and paths
 - localized simple direct-target lanes skip extra previous-context / recent-output work when it would not change the next action

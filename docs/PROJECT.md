@@ -1,7 +1,8 @@
-# @ukit/cli — Project Context
+# UKit — Project Context
 
 ## Stack
 
+- Distribution package: `@ngockhoale/ukit`
 - Runtime: Node v20.18.1 | OS: darwin | PM: yarn
 - Frontend: false | Backend API: false | PostgreSQL: false
 - Provider: true

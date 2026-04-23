@@ -40,7 +40,7 @@ In short: **one install command, then natural-language work**.
 ### 1) Install the UKit CLI
 
 ```bash
-npm install -g @ukit/cli
+npm install -g @ngockhoale/ukit
 ```
 
 ### 2) Install or refresh the project workspace
@@ -149,7 +149,7 @@ Same command for first install and refresh.
 ### `ukit` command not found
 
 ```bash
-npm install -g @ukit/cli
+npm install -g @ngockhoale/ukit
 ```
 
 ### Workspace looks stale

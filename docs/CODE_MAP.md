@@ -1,4 +1,4 @@
-# Code Map — @ukit/cli
+# Code Map — UKit (`@ngockhoale/ukit`)
 
 > Navigation aid for AI sessions. Source code is ground truth.
 > If this conflicts with source → source wins. Update this file to match source.

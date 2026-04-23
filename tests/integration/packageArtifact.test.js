@@ -107,8 +107,8 @@ async function installPackedCli({ projectDir, args = [] }) {
 describe('release artifact smoke', { timeout: 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
-    // v1.1.4 keeps the live compact/compress runtime slice and now also ships
-    // recovery-safe output compaction metadata plus the new release/runtime docs.
+    // v1.1.5 keeps the same runtime slice but realigns the npm distribution to
+    // the owned maintainer scope and ships the updated release/runtime docs.
     // Keep the release artifact tight, but allow only a modest budget increase for
     // those additional source/helper surfaces.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_545_000);

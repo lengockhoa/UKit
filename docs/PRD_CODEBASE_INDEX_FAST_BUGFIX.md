@@ -1,6 +1,6 @@
 # PRD — Codebase Context Index + Fast Bugfix Workflow
 
-- **Project**: @ukit/cli
+- **Project**: UKit (`@ngockhoale/ukit`)
 - **Owner**: Engineering
 - **Status**: Draft v1
 - **Date**: 2026-03-23
@@ -44,7 +44,7 @@ Thiết kế workflow bugfix **index-first** để:
 
 ## 4) Primary Users
 
-- Dev/AI agent sửa bug hằng ngày trên @ukit/cli.
+- Dev/AI agent sửa bug hằng ngày trên UKit (`@ngockhoale/ukit`).
 - Reviewer cần xác nhận fix nhanh, ít noise.
 
 ## 5) Requirements
