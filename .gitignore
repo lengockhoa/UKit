@@ -42,12 +42,6 @@ Thumbs.db
 # Claude Code per-machine config
 .claude/settings.local.json
 
-# UKit generated files
-.claude/ukit/.ukit/
-.claude/ukit/permission-usage.json
-.claude/ukit/permission-audit.log
-.cache/
-
 # Database
 *.sqlite
 *.db
