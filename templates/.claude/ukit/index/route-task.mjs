@@ -1792,7 +1792,7 @@ async function detectProjectId(rootDir) {
 }
 
 async function listMemoryItems(rootDir) {
-  const runtimeRoot = path.join(rootDir, 'ukit', 'storage', 'memory');
+  const runtimeRoot = path.join(rootDir, '.ukit', 'storage', 'memory');
   const userMemory = (await readJson(path.join(runtimeRoot, 'user.json'), null)) ?? { preferences: {}, rules: [] };
   const projectMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'projects'));
   const sessionMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'sessions'));
@@ -1904,7 +1904,7 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
 }
 
 async function buildRecentOutputSnapshot({ rootDir = process.cwd() } = {}) {
-  const outputHistoryPath = path.join(rootDir, 'ukit', 'storage', 'cache', 'output-history.json');
+  const outputHistoryPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'output-history.json');
   const outputHistory = await readJson(outputHistoryPath, { entries: [] });
   const entries = Array.isArray(outputHistory?.entries) ? outputHistory.entries : [];
   const freshEntries = entries

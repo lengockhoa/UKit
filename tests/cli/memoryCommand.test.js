@@ -12,11 +12,11 @@ beforeEach(async () => {
     name: 'demo-project',
     packageManager: 'npm@10.0.0',
   }, null, 2));
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
-    version: '1.1.5',
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({
+    version: '1.1.6',
     agent: 'claude-code',
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -24,12 +24,12 @@ beforeEach(async () => {
     memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
     validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
   }, null, 2));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
     preferences: { response_style: 'concise' },
     rules: ['quality > token'],
     updatedAt: 1713650000000,
   }, null, 2));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
     id: 'demo-project',
     name: 'demo-project',
     decisions: [{ id: 'd1', what: 'Use PostgreSQL', why: 'ACID', when: 1713650000000 }],
@@ -40,7 +40,7 @@ beforeEach(async () => {
     sessions: [],
     updatedAt: 1713650000000,
   }, null, 2));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
     id: 's1',
     projectId: 'demo-project',
     startedAt: 1713650000000,
@@ -96,7 +96,7 @@ describe('runMemory', () => {
   it('forgets a session memory item by id', async () => {
     await runMemory({ projectRoot: tmpDir, argv: ['forget', 'session:s1'] });
 
-    await expect(fs.access(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'))).rejects.toThrow();
+    await expect(fs.access(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's1.json'))).rejects.toThrow();
   });
 
   it('exports full memory as JSON', async () => {
@@ -136,7 +136,7 @@ describe('runMemory', () => {
   });
 
   it('compacts long memory recall snippets while preserving anchor decisions and actions', async () => {
-    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
       id: 'demo-project',
       name: 'demo-project',
       decisions: [
@@ -151,7 +151,7 @@ describe('runMemory', () => {
       sessions: [],
       updatedAt: 1713652000000,
     }, null, 2));
-    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
       id: 's1',
       projectId: 'demo-project',
       startedAt: 1713650000000,
@@ -191,8 +191,8 @@ describe('runMemory', () => {
   });
 
   it('fails recall when progressive retrieval is disabled in runtime config', async () => {
-    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
-      version: '1.1.5',
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({
+      version: '1.1.6',
       agent: 'claude-code',
       compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
       tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -207,7 +207,7 @@ describe('runMemory', () => {
   });
 
   it('does not recall unrelated project memory into the current project', async () => {
-    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
       id: 'demo-project',
       name: 'demo-project',
       decisions: [{ id: 'd1', what: 'Use SQLite', why: 'local dev only', when: 1713650000000 }],
@@ -218,7 +218,7 @@ describe('runMemory', () => {
       sessions: [],
       updatedAt: 1713650000000,
     }, null, 2));
-    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'other-project.json'), JSON.stringify({
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'other-project.json'), JSON.stringify({
       id: 'other-project',
       name: 'other-project',
       decisions: [{ id: 'd2', what: 'Use PostgreSQL', why: 'remote prod only', when: 1713655000000 }],
@@ -248,7 +248,7 @@ describe('runMemory', () => {
   });
 
   it('fails recall when runtime config is corrupted', async () => {
-    await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), '{ bad json');
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), '{ bad json');
 
     await expect(
       runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] }),

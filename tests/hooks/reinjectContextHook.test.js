@@ -132,15 +132,15 @@ describe('reinject-context hook', () => {
   });
 
   it('injects previous context from shared memory and records compact runtime metrics', async () => {
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
       JSON.stringify({ name: 'demo-project' }, null, 2) + '\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -149,7 +149,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
       JSON.stringify({
         id: 'demo-project',
         name: 'Demo Project',
@@ -160,7 +160,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's1.json'),
       JSON.stringify({
         id: 's1',
         projectId: 'demo-project',
@@ -202,28 +202,28 @@ describe('reinject-context hook', () => {
     expect(second).toBe(first);
 
     const promptCache = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'),
     );
     expect(promptCache.entries[0]?.kind).toBe('precompact-reinject');
     expect(promptCache.entries[0]?.hitCount).toBe(1);
 
     const compactHistory = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-history.json'), 'utf8'),
     );
     expect(compactHistory.entries[0]?.source).toBe('precompact-reinject');
     expect(compactHistory.entries[0]?.savedTokens).toBeGreaterThan(0);
   });
 
   it('compacts long previous context from shared memory before reinjection', async () => {
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
       JSON.stringify({ name: 'demo-project' }, null, 2) + '\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: false },
@@ -232,7 +232,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
       JSON.stringify({
         id: 'demo-project',
         name: 'Demo Project',
@@ -247,7 +247,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's1.json'),
       JSON.stringify({
         id: 's1',
         projectId: 'demo-project',
@@ -293,15 +293,15 @@ describe('reinject-context hook', () => {
   });
 
   it('keeps routed lane and previous-context anchors even under a tight compaction budget', async () => {
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),
       JSON.stringify({ name: 'demo-project' }, null, 2) + '\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: false },
@@ -310,7 +310,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
       JSON.stringify({
         id: 'demo-project',
         name: 'Demo Project',
@@ -321,7 +321,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's1.json'),
       JSON.stringify({
         id: 's1',
         projectId: 'demo-project',
@@ -363,9 +363,9 @@ describe('reinject-context hook', () => {
   });
 
   it('surfaces recent compressed command output from shared runtime cache', async () => {
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -374,7 +374,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'),
       JSON.stringify({
         entries: [
           {
@@ -398,9 +398,9 @@ describe('reinject-context hook', () => {
   });
 
   it('switches to layered threshold compact mode when estimated pressure crosses the configured threshold', async () => {
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true, tokenThreshold: 600, askBeforeDrop: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: false },
@@ -409,7 +409,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
       JSON.stringify({
         updatedAt: Date.now(),
         softThreshold: 600,
@@ -489,9 +489,9 @@ describe('reinject-context hook', () => {
   });
 
   it('keeps threshold compact active across a small pressure dip and uses a tighter hard-phase reinject budget', async () => {
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true, tokenThreshold: 600, askBeforeDrop: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: false },
@@ -500,7 +500,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
       JSON.stringify({
         updatedAt: Date.now(),
         softThreshold: 600,
@@ -578,9 +578,9 @@ describe('reinject-context hook', () => {
   });
 
   it('compacts long recent command output to anchor lines before reinjection', async () => {
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -589,7 +589,7 @@ describe('reinject-context hook', () => {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'),
       JSON.stringify({
         entries: [
           {

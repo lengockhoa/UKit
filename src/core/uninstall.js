@@ -60,7 +60,7 @@ const ALLOWED_UNINSTALL_PREFIXES = [
   '.claude/',
   '.antigravity/',
   '.codex/',
-  'ukit/',
+  '.ukit/',
   'opencode.json',
 ];
 
@@ -115,6 +115,7 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.antigravity', 'README.md'),
       path.join(projectRoot, '.codex', 'README.md'),
       path.join(projectRoot, 'opencode.json'),
+      path.join(projectRoot, '.ukit'),
       stateDir,
     ],
     linkPaths: [

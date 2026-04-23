@@ -10,7 +10,7 @@ import { diffInstallPlan } from './diffPlan.js';
 import { applyDiffResults } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
-import { cleanupLegacyPaths } from './migrateLegacy.js';
+import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
 
@@ -254,6 +254,10 @@ export async function runInstallPipeline({
   // files that happen to share a legacy path name (e.g. .claude/skills/delivery.md).
   const installMetaData = await readJsonIfExists(pathConfig.installMetaPath);
   const isReinstall = Boolean(installMetaData?.tool === 'ukit');
+
+  if (isReinstall && !dryRun) {
+    await migrateLegacyRuntimeRoot(pathConfig.projectRoot);
+  }
 
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stackContext = await detectStack(pathConfig.projectRoot);

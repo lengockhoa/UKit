@@ -175,6 +175,7 @@ describe('output compression', () => {
       command: 'npx vitest run',
       stdout: [
         'DEBUG retry attempt=1',
+        'DEBUG payload bytes=18230',
         'Error: invalid token',
         `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
         ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
@@ -183,7 +184,7 @@ describe('output compression', () => {
       stderr: '',
       exitCode: 1,
       promptCache: false,
-      maxTokens: 120,
+      maxTokens: 180,
     });
 
     const second = await captureCompressedToolOutput(projectRoot, {
@@ -199,13 +200,13 @@ describe('output compression', () => {
       stderr: '',
       exitCode: 1,
       promptCache: false,
-      maxTokens: 120,
+      maxTokens: 180,
     });
 
     expect(second.summary).toBe(first.summary);
 
     const outputHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
 
     expect(outputHistory.entries).toHaveLength(1);
@@ -236,7 +237,7 @@ describe('output compression', () => {
 
     const first = await captureCompressedToolOutput(projectRoot, payload);
     const firstHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
     const firstTimestamp = firstHistory.entries[0]?.timestamp;
 
@@ -244,7 +245,7 @@ describe('output compression', () => {
 
     const second = await captureCompressedToolOutput(projectRoot, payload);
     const secondHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
 
     expect(first.fromCache).toBe(false);
@@ -275,15 +276,15 @@ describe('output compression', () => {
       maxTokens: 120,
     });
 
-    expect(result.summary).toContain('Full output: ukit/storage/cache/tee/');
+    expect(result.summary).toContain('Full output: .ukit/storage/cache/tee/');
 
     const outputHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
     expect(outputHistory.entries).toHaveLength(1);
     expect(outputHistory.entries[0]?.rawSaved).toBe(true);
     expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
-    expect(outputHistory.entries[0]?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
+    expect(outputHistory.entries[0]?.rawPath).toMatch(/^\.ukit\/storage\/cache\/tee\/.+\.log$/);
     expect(outputHistory.entries[0]?.rawBytes).toBeGreaterThan(0);
 
     const rawFailureOutput = await fs.readFile(

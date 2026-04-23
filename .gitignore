@@ -44,6 +44,8 @@ Thumbs.db
 
 # UKit generated files
 .claude/ukit/.ukit/
+.claude/ukit/permission-usage.json
+.claude/ukit/permission-audit.log
 .cache/
 
 # Database
@@ -55,7 +57,7 @@ Thumbs.db
 .antigravity/
 .claude/
 .codex/
-ukit/
+.ukit/
 !templates/ukit/
 !templates/ukit/**
 opencode.json

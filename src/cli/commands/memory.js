@@ -69,7 +69,7 @@ export async function runMemory({ projectRoot, argv = [] }) {
 
     const runtimeConfig = runtimeConfigInspection.config;
     if (!runtimeConfig.memory?.enabled || !runtimeConfig.memory?.progressiveRetrieval) {
-      throw new Error('Memory recall is disabled in ukit/storage/config.json.');
+      throw new Error('Memory recall is disabled in .ukit/storage/config.json.');
     }
 
     const projectContext = await detectProjectContext(projectRoot);
@@ -118,7 +118,7 @@ export function printMemoryHelp() {
   console.log('Usage: ukit memory <list|search|recall|forget|export> [args]');
   console.log('');
   console.log('Subcommands:');
-  console.log('  list               List memory items in shared ukit/storage/memory');
+  console.log('  list               List memory items in shared .ukit/storage/memory');
   console.log('  search <query>     Search memory summaries and content');
   console.log('  recall <task>      Print a compact previous-context block for the current task');
   console.log('  forget <id>        Remove one memory item by id');

@@ -32,11 +32,13 @@ ukit install
 
 This creates or refreshes the UKit workspace (`.claude/`, adapters, metadata, and `docs/`).
 
-It also provisions the shared runtime in `ukit/storage/`, including:
+It also provisions the shared runtime in `.ukit/storage/`, including:
 - memory state
 - prompt/output caches
 - compact history
 - threshold-based compact pressure tracking
+
+If the repo still has a legacy visible `ukit/` runtime from older installs, rerunning `ukit install` now migrates that shared runtime into hidden `.ukit/` when it is safe to do so.
 
 End users do not need to manage any of that manually.
 

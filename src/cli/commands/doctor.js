@@ -50,7 +50,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
     templatesDirExists: await pathExists(pathConfig.templatesRoot),
     ukitStateDirExists: await pathExists(pathConfig.ukitRoot),
     runtimeDirExists: await pathExists(runtimePaths.runtimeRoot),
-    runtimeReadmeExists: await pathExists(path.join(projectRoot, 'ukit', 'README.md')),
+    runtimeReadmeExists: await pathExists(path.join(projectRoot, '.ukit', 'README.md')),
     runtimeConfigExists: runtimeConfigInspection.exists,
     runtimeConfigValid: runtimeConfigInspection.valid,
     promptCacheExists: await pathExists(runtimePaths.promptCachePath),
@@ -90,17 +90,17 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   console.log(`[UKit]   ${ok(checks.manifestLoaded)}  Manifest loaded`);
   console.log(`[UKit]   ${ok(checks.templatesDirExists)}  Templates directory`);
   console.log(`[UKit]   ${ok(checks.ukitStateDirExists)}  UKit state directory`);
-  console.log(`[UKit]   ${ok(checks.runtimeDirExists)}  ukit/`);
-  console.log(`[UKit]   ${ok(checks.runtimeReadmeExists)}  ukit/README.md`);
-  console.log(`[UKit]   ${ok(checks.runtimeConfigExists)}  ukit/storage/config.json`);
+  console.log(`[UKit]   ${ok(checks.runtimeDirExists)}  .ukit/`);
+  console.log(`[UKit]   ${ok(checks.runtimeReadmeExists)}  .ukit/README.md`);
+  console.log(`[UKit]   ${ok(checks.runtimeConfigExists)}  .ukit/storage/config.json`);
   console.log(`[UKit]   ${ok(checks.runtimeConfigValid)}  Runtime config valid`);
-  console.log(`[UKit]   ${ok(checks.promptCacheExists)}  ukit/storage/cache/prompt-cache.json`);
-  console.log(`[UKit]   ${ok(checks.compactHistoryExists)}  ukit/storage/cache/compact-history.json`);
-  console.log(`[UKit]   ${ok(checks.compactPressureExists)}  ukit/storage/cache/compact-pressure.json`);
-  console.log(`[UKit]   ${ok(checks.outputHistoryExists)}  ukit/storage/cache/output-history.json`);
-  console.log(`[UKit]   ${ok(checks.userMemoryExists)}  ukit/storage/memory/user.json`);
-  console.log(`[UKit]   ${ok(checks.projectMemoryDirExists)}  ukit/storage/memory/projects/`);
-  console.log(`[UKit]   ${ok(checks.sessionMemoryDirExists)}  ukit/storage/memory/sessions/`);
+  console.log(`[UKit]   ${ok(checks.promptCacheExists)}  .ukit/storage/cache/prompt-cache.json`);
+  console.log(`[UKit]   ${ok(checks.compactHistoryExists)}  .ukit/storage/cache/compact-history.json`);
+  console.log(`[UKit]   ${ok(checks.compactPressureExists)}  .ukit/storage/cache/compact-pressure.json`);
+  console.log(`[UKit]   ${ok(checks.outputHistoryExists)}  .ukit/storage/cache/output-history.json`);
+  console.log(`[UKit]   ${ok(checks.userMemoryExists)}  .ukit/storage/memory/user.json`);
+  console.log(`[UKit]   ${ok(checks.projectMemoryDirExists)}  .ukit/storage/memory/projects/`);
+  console.log(`[UKit]   ${ok(checks.sessionMemoryDirExists)}  .ukit/storage/memory/sessions/`);
   console.log(`[UKit]   ${ok(checks.docsProjectExists)}  docs/PROJECT.md`);
   console.log(`[UKit]   ${ok(checks.docsMemoryExists)}  docs/MEMORY.md`);
   console.log(`[UKit]   ${ok(checks.docsWorklogExists)}  docs/WORKLOG.md`);

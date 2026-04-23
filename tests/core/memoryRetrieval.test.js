@@ -9,16 +9,16 @@ let tmpDir;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-memory-retrieval-'));
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
 
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
     preferences: { response_style: 'concise' },
     rules: ['quality first'],
     updatedAt: 1713650000000,
   }, null, 2));
 
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
     id: 'demo-project',
     name: 'Demo Project',
     decisions: [
@@ -33,7 +33,7 @@ beforeEach(async () => {
     updatedAt: 1713651000000,
   }, null, 2));
 
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's1.json'), JSON.stringify({
     id: 's1',
     projectId: 'demo-project',
     startedAt: 1713650000000,
@@ -47,7 +47,7 @@ beforeEach(async () => {
     tokenCount: 1234,
   }, null, 2));
 
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 's2.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 's2.json'), JSON.stringify({
     id: 's2',
     projectId: 'demo-project',
     startedAt: 1713736400000,
@@ -116,12 +116,12 @@ describe('memory retrieval', () => {
 
     expect(second).toBe(first);
 
-    const promptCache = JSON.parse(await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'));
+    const promptCache = JSON.parse(await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'));
     expect(promptCache.entries.length).toBe(1);
     expect(promptCache.entries[0]?.kind).toBe('memory-recall');
     expect(promptCache.entries[0]?.hitCount).toBe(1);
 
-    const compactHistory = JSON.parse(await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'), 'utf8'));
+    const compactHistory = JSON.parse(await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-history.json'), 'utf8'));
     expect(compactHistory.entries.length).toBe(1);
     expect(compactHistory.entries[0]?.source).toBe('memory-recall');
     expect(compactHistory.entries[0]?.savedTokens).toBeGreaterThan(0);
@@ -148,9 +148,9 @@ describe('memory retrieval', () => {
       inputCompression: true,
     });
 
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
       JSON.stringify({
         updatedAt: Date.now(),
         softThreshold: 600,

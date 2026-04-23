@@ -109,22 +109,22 @@ async function seedSharedMemory({
   projectUpdatedAt = Date.now(),
   sessionEndedAt = Date.now(),
 } = {}) {
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(
     path.join(tmpDir, 'package.json'),
     JSON.stringify({ name: projectId }, null, 2) + '\n',
     'utf8',
   );
   await fs.writeFile(
-    path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+    path.join(tmpDir, '.ukit', 'storage', 'config.json'),
     JSON.stringify({
       memory: { enabled: true, progressiveRetrieval: true },
     }, null, 2) + '\n',
     'utf8',
   );
   await fs.writeFile(
-    path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', `${projectId}.json`),
+    path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', `${projectId}.json`),
     JSON.stringify({
       id: projectId,
       name: 'Demo Project',
@@ -135,7 +135,7 @@ async function seedSharedMemory({
     'utf8',
   );
   await fs.writeFile(
-    path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', `${sessionId}.json`),
+    path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', `${sessionId}.json`),
     JSON.stringify({
       id: sessionId,
       projectId,
@@ -167,9 +167,9 @@ describe('skill-router hook', () => {
   it('tracks prompt pressure into shared compact state for threshold-based compaction', async () => {
     await createSkill('delivery');
     await seedSharedMemory();
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true, tokenThreshold: 600, askBeforeDrop: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -186,7 +186,7 @@ describe('skill-router hook', () => {
     });
 
     const pressureState = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'), 'utf8'),
     );
 
     expect(pressureState.phase).toBe('soft');

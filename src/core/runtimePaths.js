@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 export function buildRuntimePaths(projectRoot) {
-  const runtimeRoot = path.join(projectRoot, 'ukit');
+  const runtimeRoot = path.join(projectRoot, '.ukit');
   const storageRoot = path.join(runtimeRoot, 'storage');
   const memoryRoot = path.join(storageRoot, 'memory');
   const cacheRoot = path.join(storageRoot, 'cache');

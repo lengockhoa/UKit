@@ -63,16 +63,18 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 
 **Project support files**
 - `.claude/ukit/.ukit/` — installer manifests, metadata, backups
-- `ukit/` — shared runtime storage for config, cache, and cross-agent memory
+- `.ukit/` — hidden shared runtime storage for config, cache, and cross-agent memory
 - `docs/` — PROJECT / MEMORY / WORKLOG baseline
 
-## UKit v1.1.5 Runtime
+## UKit v1.1.6 Runtime
 
-UKit now installs a shared local runtime at `ukit/` for production-oriented state that should survive across agent sessions:
+UKit now installs a hidden shared local runtime at `.ukit/` for production-oriented state that should survive across agent sessions:
 
-- `ukit/storage/config.json` — runtime defaults for compact/router/memory/validation
-- `ukit/storage/cache/` — reusable prompt-cache, compact history, compact-pressure state, and output summaries
-- `ukit/storage/memory/` — cross-agent local memory
+- `.ukit/storage/config.json` — runtime defaults for compact/router/memory/validation
+- `.ukit/storage/cache/` — reusable prompt-cache, compact history, compact-pressure state, and output summaries
+- `.ukit/storage/memory/` — cross-agent local memory
+
+If an older repo still has a visible legacy `ukit/` runtime folder, rerunning `ukit install` now migrates the shared runtime into hidden `.ukit/` when the target paths are free.
 
 When long sessions approach the compact threshold, UKit now uses a conservative pressure lane:
 
@@ -81,13 +83,13 @@ When long sessions approach the compact threshold, UKit now uses a conservative 
 - compact only safe-zone history/noise
 - preserve active task, rules, decisions, and current code focus
 
-UKit v1.1.5 keeps the same shared runtime contract while the npm distribution now lives under the owned maintainer scope:
+UKit v1.1.6 keeps the same shared runtime contract while the npm distribution now lives under the owned maintainer scope:
 
 - install globally with `npm install -g @ngockhoale/ukit`
 - keep using the exact same human workflow inside projects: `ukit install`
-- preserve the same `ukit` binary, runtime layout, hooks, and install-first orchestration
+- preserve the same `ukit` binary, hooks, and install-first orchestration while standardizing the runtime root as hidden `.ukit/`
 
-UKit v1.1.5 also keeps the fast path improvements from the recent runtime releases:
+UKit v1.1.6 also keeps the fast path improvements from the recent runtime releases:
 
 - Vietnamese prompts now normalize more effectively for English-heavy code symbols and paths
 - localized simple direct-target lanes skip extra previous-context / recent-output work when it would not change the next action

@@ -113,14 +113,14 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
       path.join(tmpDir, '.codex', 'settings.local.json'),
     );
     const opencodeConfigExists = await fileExists(path.join(tmpDir, 'opencode.json'));
-    const runtimeConfigExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'config.json'));
-    const promptCacheExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'));
-    const compactHistoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'));
-    const compactPressureExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'));
-    const outputHistoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'));
-    const userMemoryExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'));
-    const projectMemorySeedExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', '.gitkeep'));
-    const sessionMemorySeedExists = await fileExists(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', '.gitkeep'));
+    const runtimeConfigExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'config.json'));
+    const promptCacheExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'));
+    const compactHistoryExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-history.json'));
+    const compactPressureExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'));
+    const outputHistoryExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'));
+    const userMemoryExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'));
+    const projectMemorySeedExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', '.gitkeep'));
+    const sessionMemorySeedExists = await fileExists(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', '.gitkeep'));
 
     expect(ukitCommandExists).toBe(false);
     expect(deliveryExists).toBe(true);
@@ -147,6 +147,37 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(userMemoryExists).toBe(true);
     expect(projectMemorySeedExists).toBe(true);
     expect(sessionMemorySeedExists).toBe(true);
+  });
+
+  it('migrates the legacy visible ukit runtime into hidden .ukit/ on reinstall', async () => {
+    const pc = pathConfig();
+
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', '.ukit'), { recursive: true });
+    await fs.writeFile(
+      pc.installMetaPath,
+      JSON.stringify({ tool: 'ukit', version: '1.1.5', files: [] }, null, 2),
+    );
+    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'ukit', 'README.md'), '# legacy runtime\n');
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      JSON.stringify({ version: '1.1.5', agent: 'claude-code' }, null, 2),
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'),
+      JSON.stringify({ entries: [] }, null, 2),
+    );
+
+    await runInstallPipeline({
+      packageVersion: '1.1.6',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    expect(await fileExists(path.join(tmpDir, '.ukit', 'README.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.ukit', 'storage', 'config.json'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, 'ukit'))).toBe(false);
   });
 
   it('writes install metadata', async () => {
@@ -304,10 +335,10 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     expect(agentMd).toContain('test-project');
     expect(agentMd).toContain('frontend,backend-api,postgres');
-    expect(claudeMd).toContain('ukit/storage/config.json');
+    expect(claudeMd).toContain('.ukit/storage/config.json');
     expect(claudeMd).toContain('ukit memory export');
     expect(claudeMd).toContain('ukit memory recall');
-    expect(agentMd).toContain('ukit/storage/config.json');
+    expect(agentMd).toContain('.ukit/storage/config.json');
     expect(agentMd).toContain('ukit memory recall');
   });
 
@@ -652,7 +683,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(codexReadme).toContain('auto-activate the matching skill immediately');
     expect(claudeMd).toContain('Do not ask normal contributors to run internal helper commands');
     expect(codexReadme).toContain('Treat helper commands as internal orchestration');
-    expect(codexReadme).toContain('ukit/storage/config.json');
+    expect(codexReadme).toContain('.ukit/storage/config.json');
     expect(codexReadme).toContain('ukit status');
     expect(codexSettings.skillRouter.autoActivateOnPromptOrToolSignals).toBe(true);
     expect(codexSettings.skillRouter.preferToolEvidenceAfterPrompt).toBe(true);
@@ -2811,7 +2842,7 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
       JSON.stringify({
         id: 'demo-project',
         name: 'Demo Project',
@@ -2824,7 +2855,7 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'auth-flow.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 'auth-flow.json'),
       JSON.stringify({
         id: 'auth-flow',
         projectId: 'demo-project',
@@ -2898,7 +2929,7 @@ export async function getIndexArtifactGeneratedAt() {
     );
 
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
       JSON.stringify({
         id: 'demo-project',
         name: 'Demo Project',
@@ -2913,7 +2944,7 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'auth-flow.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 'auth-flow.json'),
       JSON.stringify({
         id: 'auth-flow',
         projectId: 'demo-project',
@@ -2994,17 +3025,17 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
 
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-    await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         memory: { enabled: true, progressiveRetrieval: true },
       }, null, 2) + '\n',
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
       JSON.stringify({
         id: 'demo-project',
         name: 'Demo Project',
@@ -3015,7 +3046,7 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'adminhome-test.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 'adminhome-test.json'),
       JSON.stringify({
         id: 'adminhome-test',
         projectId: 'demo-project',
@@ -3084,8 +3115,8 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
 
-    const projectMemoryPath = path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects', 'demo-project.json');
-    const sessionMemoryPath = path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions', 'auth-flow.json');
+    const projectMemoryPath = path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json');
+    const sessionMemoryPath = path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 'auth-flow.json');
 
     await fs.writeFile(
       projectMemoryPath,
@@ -3200,7 +3231,7 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'),
       JSON.stringify({
         entries: [
           {
@@ -3272,7 +3303,7 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'),
       JSON.stringify({
         entries: [
           {
@@ -3360,7 +3391,7 @@ export async function getIndexArtifactGeneratedAt() {
       'utf8',
     );
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'),
       JSON.stringify({
         entries: [
           {
@@ -3466,7 +3497,7 @@ syncBuiltinESMExports();
       'utf8',
     );
 
-    const outputHistoryPath = path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json');
+    const outputHistoryPath = path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json');
     await fs.writeFile(
       outputHistoryPath,
       JSON.stringify({
@@ -6453,14 +6484,14 @@ export async function getIndexArtifactGeneratedAt() {
 
     expect(agentsDoc).toContain('.claude/ukit/skill-router-state.json');
     expect(agentsDoc).toContain('node .claude/ukit/index/route-task.mjs');
-    expect(agentsDoc).toContain('ukit/storage/cache/output-history.json');
+    expect(agentsDoc).toContain('.ukit/storage/cache/output-history.json');
     expect(agentsDoc).toContain('recent-output');
     expect(agentsDoc).toContain('opencode.json');
     expect(agentsDoc).toContain('never ask end users to run them');
     expect(antigravityRules).toContain('.claude/ukit/skill-router-state.json');
     expect(antigravityRules).toContain('never ask users to run them');
     expect(antigravityRules).toContain('node .antigravity/ukit/index/route-task.mjs');
-    expect(antigravityRules).toContain('ukit/storage/cache/output-history.json');
+    expect(antigravityRules).toContain('.ukit/storage/cache/output-history.json');
     expect(antigravityRules).toContain('recent-output');
   });
 

@@ -24,7 +24,7 @@ const VERBOSE_REPLACEMENTS = [
 ];
 
 export function buildRuntimePaths(projectRoot) {
-  const runtimeRoot = path.join(projectRoot, 'ukit');
+  const runtimeRoot = path.join(projectRoot, '.ukit');
   const storageRoot = path.join(runtimeRoot, 'storage');
   const cacheRoot = path.join(storageRoot, 'cache');
   const memoryRoot = path.join(storageRoot, 'memory');

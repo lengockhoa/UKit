@@ -11,6 +11,72 @@ For each significant action, append:
 
 ---
 
+## 2026-04-23 — Prepared UKit v1.1.6 “Hidden Runtime Root”
+
+**Action**: Moved the shared runtime install target from visible root `ukit/` to hidden `.ukit/`, added safe reinstall migration for legacy repos, and aligned current docs/tests/release checks with that runtime layout.
+
+**Why this mattered**:
+- the user explicitly did not want a visible `ukit/` folder mixed into project root beside `.claude/ukit/`
+- `.claude/ukit/` already has a clear role for helper/index/hook machinery, so reusing it as a mutable runtime cache root would create ownership confusion
+- existing installed repos still needed a conservative migration path so rerunning `ukit install` does not force people to manually clean legacy runtime state
+
+**Changes applied**:
+- standardized current runtime/install code on hidden `.ukit/`:
+  - `src/core/runtimePaths.js`
+  - `src/core/ensureGitignore.js`
+  - `src/core/uninstall.js`
+  - `manifests/platform.full.yaml`
+  - `templates/.claude/ukit/runtime/token-utils.mjs`
+  - `templates/.claude/hooks/skill-router.sh`
+  - `templates/.claude/ukit/index/route-task.mjs`
+- added conservative reinstall migration from legacy `ukit/` into `.ukit/` when target paths are free:
+  - `src/core/migrateLegacy.js`
+  - `src/core/runInstallPipeline.js`
+  - `tests/core/migrateLegacy.test.js`
+  - `tests/integration/installPipeline.test.js`
+- repaired repo/runtime ownership surfaces and updated current docs/versioned release surfaces:
+  - `.gitignore`
+  - `README.md`
+  - `AGENTS.md`
+  - `CLAUDE.md`
+  - `docs/INSTALL.md`
+  - `templates/AGENTS.md`
+  - `templates/CLAUDE.md`
+  - `templates/.codex/README.md`
+  - `templates/docs/INSTALL.md`
+  - `CHANGELOG.md`
+  - `package.json`
+  - `src/core/runtimeConfig.js`
+  - `templates/ukit/README.md`
+  - `templates/ukit/storage/config.json`
+- refreshed version-sensitive and artifact/runtime regression coverage:
+  - `tests/core/ensureGitignore.test.js`
+  - `tests/core/outputCompression.test.js`
+  - `tests/hooks/outputCompressionHook.test.js`
+  - `tests/cli/installCommand.test.js`
+  - `tests/cli/memoryCommand.test.js`
+  - `tests/cli/doctorCommand.test.js`
+  - `tests/cli/statusCommand.test.js`
+  - `tests/cli/index.test.js`
+  - `tests/integration/packageArtifact.test.js`
+
+**Verification**:
+- `yarn vitest run tests/core/ensureGitignore.test.js tests/core/migrateLegacy.test.js tests/core/uninstall.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/cli/statusCommand.test.js tests/integration/installPipeline.test.js`
+- `yarn release:verify`
+
+**Outcome**:
+- UKit now hides shared runtime state under `.ukit/` instead of showing a confusing `ukit/` folder at project root
+- rerunning `ukit install` migrates legacy runtime state into `.ukit/` when it is safe, while preserving unknown user files under old `ukit/`
+- current release gate passed locally for `1.1.6`:
+  - artifact smoke: **1 test file / 6 tests passed**
+  - core suite: **38 test files / 592 tests passed**
+  - local `npm pack --dry-run --json`: **passed**
+  - package id: **`@ngockhoale/ukit@1.1.6`**
+  - packed size: **1,542,097 bytes**
+  - unpacked size: **4,785,410 bytes**
+  - packed file count: **344**
+  - tarball: **`ngockhoale-ukit-1.1.6.tgz`**
+
 ## 2026-04-23 — Prepared UKit v1.1.5 for owned-scope npm publication
 
 **Action**: Promoted a clean patch release that changes only the npm distribution identity from `@ukit/cli` to `@ngockhoale/ukit`, while keeping the same `ukit` binary and the same in-project workflow.

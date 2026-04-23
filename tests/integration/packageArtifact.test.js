@@ -107,12 +107,12 @@ async function installPackedCli({ projectDir, args = [] }) {
 describe('release artifact smoke', { timeout: 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
-    // v1.1.5 keeps the same runtime slice but realigns the npm distribution to
-    // the owned maintainer scope and ships the updated release/runtime docs.
+    // v1.1.6 preserves the same owned npm distribution and ships the updated
+    // hidden-runtime docs/helpers.
     // Keep the release artifact tight, but allow only a modest budget increase for
     // those additional source/helper surfaces.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_545_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_785_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_786_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -203,8 +203,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.antigravity', 'README.md'))).rejects.toThrow();
     await expect(fs.access(path.join(projectDir, '.claude', 'ukit', 'index', 'build-index.mjs'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, 'ukit', 'storage', 'config.json'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.ukit', 'storage', 'config.json'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'))).resolves.toBeUndefined();
 
     await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], {
       cwd: projectDir,

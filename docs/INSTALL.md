@@ -52,7 +52,8 @@ ukit install
 ```
 
 This creates or refreshes the UKit workspace, including project AI config, hooks, hidden skills, adapters, metadata, and docs scaffolding.
-It also provisions the shared runtime in `ukit/storage/`, including memory state, prompt/output caches, compact history, and compact-pressure state.
+It also provisions the shared runtime in `.ukit/storage/`, including memory state, prompt/output caches, compact history, and compact-pressure state.
+If the repo still has a legacy visible `ukit/` runtime from older installs, rerunning `ukit install` now migrates that shared runtime into hidden `.ukit/` when it is safe to do so.
 
 ### 3) Fill the docs baseline
 

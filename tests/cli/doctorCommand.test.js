@@ -25,14 +25,14 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), '# project\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'MEMORY.md'), '# memory\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# worklog\n');
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'projects'), { recursive: true });
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'memory', 'sessions'), { recursive: true });
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'README.md'), '# runtime\n');
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), invalidConfig
-    ? JSON.stringify({ version: '1.1.5', compact: { tokenThreshold: 'bad' } })
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'README.md'), '# runtime\n');
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), invalidConfig
+    ? JSON.stringify({ version: '1.1.6', compact: { tokenThreshold: 'bad' } })
     : JSON.stringify({
-        version: '1.1.5',
+        version: '1.1.6',
         agent: 'claude-code',
         compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -40,9 +40,9 @@ async function seedRuntime({ invalidConfig = false } = {}) {
         memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 1000, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
         validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
       }));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), JSON.stringify({ entries: [] }));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-history.json'), JSON.stringify({ entries: [] }));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'), JSON.stringify({
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'), JSON.stringify({ entries: [] }));
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-history.json'), JSON.stringify({ entries: [] }));
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'), JSON.stringify({
     updatedAt: 0,
     softThreshold: 100000,
     hardThreshold: 120000,
@@ -53,8 +53,8 @@ async function seedRuntime({ invalidConfig = false } = {}) {
     recentOutputs: [],
     stats: { thresholdHits: 0, softHits: 0, hardHits: 0 },
   }));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'), JSON.stringify({ entries: [] }));
-  await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'memory', 'user.json'), JSON.stringify({ preferences: {}, rules: [], updatedAt: 0 }));
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), JSON.stringify({ entries: [] }));
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'), JSON.stringify({ preferences: {}, rules: [], updatedAt: 0 }));
 }
 
 describe('runDoctor', () => {
@@ -70,10 +70,10 @@ describe('runDoctor', () => {
     }
 
     const combined = output.join('\n');
-    expect(combined).toContain('ukit/README.md');
-    expect(combined).toContain('ukit/storage/config.json');
-    expect(combined).toContain('ukit/storage/cache/compact-pressure.json');
-    expect(combined).toContain('ukit/storage/cache/output-history.json');
+    expect(combined).toContain('.ukit/README.md');
+    expect(combined).toContain('.ukit/storage/config.json');
+    expect(combined).toContain('.ukit/storage/cache/compact-pressure.json');
+    expect(combined).toContain('.ukit/storage/cache/output-history.json');
     expect(combined).toContain('Runtime config valid');
     expect(combined).toContain('All checks passed.');
     expect(process.exitCode).toBeUndefined();

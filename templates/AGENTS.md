@@ -41,15 +41,16 @@
 - If a concrete verification lane is needed, prefer `node .claude/ukit/index/verify-context.mjs ...`.
 - These helper/index commands are internal orchestration. Run them yourself when needed; never turn them into required end-user workflow.
 
-## UKit v1.1.2 Shared Runtime
+## UKit v1.1.6 Shared Runtime
 
-- Shared runtime state lives in `ukit/storage/`.
-- Treat `ukit/storage/config.json` as the source of runtime toggles for compact, token pipeline, router, memory, and validation behavior.
-- Reuse `ukit/storage/memory/` before asking users to restate prior decisions.
+- Shared runtime state lives in `.ukit/storage/`.
+- Treat `.ukit/storage/config.json` as the source of runtime toggles for compact, token pipeline, router, memory, and validation behavior.
+- Reuse `.ukit/storage/memory/` before asking users to restate prior decisions.
 - For non-trivial work, prefer `ukit memory recall "<current task>"` before widening doc reads.
-- Reusable runtime cache lives in `ukit/storage/cache/prompt-cache.json`, `ukit/storage/cache/compact-history.json`, and `ukit/storage/cache/output-history.json`.
+- Reusable runtime cache lives in `.ukit/storage/cache/prompt-cache.json`, `.ukit/storage/cache/compact-history.json`, and `.ukit/storage/cache/output-history.json`.
 - Shared route memory lives in `.claude/ukit/skill-router-state.json`.
 - If shared route state already includes compact `previous-context` or `recent-output` lines, reuse those first before rescanning memory or replaying noisy logs.
+- If an older repo still has a visible `ukit/` runtime root, rerun `ukit install`; UKit should migrate the shared runtime into hidden `.ukit/` when safe.
 - Maintainers can inspect runtime state with `ukit status` and `ukit memory export`, but normal teammates should still only need `ukit install`.
 - If runtime files are missing/corrupt, tell maintainers to rerun `ukit install`.
 

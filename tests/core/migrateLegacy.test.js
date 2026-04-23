@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { cleanupLegacyPaths } from '../../src/core/migrateLegacy.js';
+import {
+  cleanupLegacyPaths,
+  migrateLegacyRuntimeRoot,
+} from '../../src/core/migrateLegacy.js';
 
 let tmpDir;
 
@@ -35,6 +38,51 @@ async function exists(relPath) {
     return false;
   }
 }
+
+describe('migrateLegacyRuntimeRoot', () => {
+  it('moves the legacy runtime root from ukit/ to .ukit/ when target paths are free', async () => {
+    await createFile('ukit/README.md');
+    await createFile('ukit/storage/config.json');
+    await createFile('ukit/storage/cache/output-history.json');
+
+    const result = await migrateLegacyRuntimeRoot(tmpDir);
+
+    expect(result).toEqual({ migrated: true, moved: 2, skipped: 0 });
+    expect(await exists('.ukit/README.md')).toBe(true);
+    expect(await exists('.ukit/storage/config.json')).toBe(true);
+    expect(await exists('.ukit/storage/cache/output-history.json')).toBe(true);
+    expect(await exists('ukit')).toBe(false);
+  });
+
+  it('preserves unknown files under legacy ukit/ while still moving runtime entries', async () => {
+    await createFile('ukit/README.md');
+    await createFile('ukit/storage/config.json');
+    await createFile('ukit/custom-notes.txt');
+
+    const result = await migrateLegacyRuntimeRoot(tmpDir);
+
+    expect(result).toEqual({ migrated: true, moved: 2, skipped: 0 });
+    expect(await exists('.ukit/README.md')).toBe(true);
+    expect(await exists('.ukit/storage/config.json')).toBe(true);
+    expect(await exists('ukit/custom-notes.txt')).toBe(true);
+    expect(await exists('ukit')).toBe(true);
+  });
+
+  it('does not overwrite existing .ukit runtime entries', async () => {
+    await createFile('ukit/README.md');
+    await createFile('ukit/storage/config.json');
+    await createFile('.ukit/README.md');
+    await createFile('.ukit/storage/config.json');
+
+    const result = await migrateLegacyRuntimeRoot(tmpDir);
+
+    expect(result).toEqual({ migrated: false, moved: 0, skipped: 2 });
+    expect(await exists('ukit/README.md')).toBe(true);
+    expect(await exists('ukit/storage/config.json')).toBe(true);
+    expect(await exists('.ukit/README.md')).toBe(true);
+    expect(await exists('.ukit/storage/config.json')).toBe(true);
+  });
+});
 
 describe('cleanupLegacyPaths', () => {
   it('removes legacy ukit/ sub-paths when they exist', async () => {

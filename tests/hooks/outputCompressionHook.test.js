@@ -24,9 +24,9 @@ function runHook({ cwd, input }) {
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-output-hook-'));
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
   await fs.writeFile(
-    path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+    path.join(tmpDir, '.ukit', 'storage', 'config.json'),
     JSON.stringify({
       compact: { enabled: true },
       tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -61,7 +61,7 @@ describe('compress-output hook', () => {
 
     const first = runHook({ cwd: tmpDir, input: payload });
     const firstHistory = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
     const firstTimestamp = firstHistory.entries[0]?.timestamp;
 
@@ -74,21 +74,21 @@ describe('compress-output hook', () => {
     expect(second).toBe(first);
 
     const outputHistory = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
     expect(outputHistory.entries.length).toBe(1);
     expect(outputHistory.entries[0]?.command).toBe('npx vitest run');
     expect(outputHistory.entries[0]?.savedTokens).toBeGreaterThan(0);
     expect(outputHistory.entries[0]?.timestamp).toBeGreaterThan(firstTimestamp);
     expect(outputHistory.entries[0]?.rawSaved).toBe(true);
-    expect(outputHistory.entries[0]?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
+    expect(outputHistory.entries[0]?.rawPath).toMatch(/^\.ukit\/storage\/cache\/tee\/.+\.log$/);
 
     const promptCache = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'),
     );
     expect(promptCache.entries[0]?.kind).toBe('tool-output');
     expect(promptCache.entries[0]?.hitCount).toBe(1);
-    expect(promptCache.entries[0]?.metadata?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
+    expect(promptCache.entries[0]?.metadata?.rawPath).toMatch(/^\.ukit\/storage\/cache\/tee\/.+\.log$/);
   });
 
   it('applies package-manager-aware compression and preserves install anchors in the runtime hook', async () => {
@@ -139,14 +139,14 @@ describe('compress-output hook', () => {
     });
 
     const output = runHook({ cwd: tmpDir, input: payload });
-    expect(output).toContain('Full output: ukit/storage/cache/tee/');
+    expect(output).toContain('Full output: .ukit/storage/cache/tee/');
 
     const outputHistory = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
     expect(outputHistory.entries[0]?.rawSaved).toBe(true);
     expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
-    expect(outputHistory.entries[0]?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
+    expect(outputHistory.entries[0]?.rawPath).toMatch(/^\.ukit\/storage\/cache\/tee\/.+\.log$/);
 
     const rawFailureOutput = await fs.readFile(
       path.join(tmpDir, outputHistory.entries[0].rawPath),
@@ -158,7 +158,7 @@ describe('compress-output hook', () => {
 
   it('shortens project-root absolute paths and dedupes repeated compressed history entries when prompt cache is off', async () => {
     await fs.writeFile(
-      path.join(tmpDir, 'ukit', 'storage', 'config.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
       JSON.stringify({
         compact: { enabled: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: false },
@@ -207,7 +207,7 @@ describe('compress-output hook', () => {
     expect(second).toBe(first);
 
     const outputHistory = JSON.parse(
-      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
     expect(outputHistory.entries).toHaveLength(1);
     expect(outputHistory.entries[0]?.summary).toBe(first);

@@ -29,7 +29,7 @@ describe('ensureGitignore', () => {
     expect(content).toContain('.antigravity/');
     expect(content).toContain('.claude/');
     expect(content).toContain('.codex/');
-    expect(content).toContain('ukit/');
+    expect(content).toContain('.ukit/');
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
@@ -82,7 +82,7 @@ describe('ensureGitignore', () => {
     // Pre-seeded with template gitignore entries (no marker block)
     await fs.writeFile(
       path.join(tmpDir, '.gitignore'),
-      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\nukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
+      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\n.ukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
     );
 
     const changed = await ensureGitignore(tmpDir);
@@ -106,7 +106,7 @@ describe('ensureGitignore', () => {
     expect(content).toContain('.antigravity/');
     expect(content).toContain('.claude/');
     expect(content).toContain('.codex/');
-    expect(content).toContain('ukit/');
+    expect(content).toContain('.ukit/');
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
@@ -132,7 +132,7 @@ describe('ensureGitignore', () => {
     expect(content).toContain('.antigravity/');
     expect(content).toContain('.claude/');
     expect(content).toContain('.codex/');
-    expect(content).toContain('ukit/');
+    expect(content).toContain('.ukit/');
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
@@ -174,7 +174,7 @@ describe('removeGitignoreBlock', () => {
   it('preserves user content above and below the block', async () => {
     await fs.writeFile(
       path.join(tmpDir, '.gitignore'),
-      'node_modules/\ndist/\n\n# UKit generated (do not edit)\n.claude/ukit/.ukit/\n# /UKit\n\nlogs/\n',
+      'node_modules/\ndist/\n\n# UKit generated (do not edit)\n.ukit/\n# /UKit\n\nlogs/\n',
     );
 
     await removeGitignoreBlock(tmpDir);
@@ -219,6 +219,7 @@ describe('removeGitignoreBlock', () => {
     const content = await readGitignore();
     expect(content).toContain('node_modules/');
     expect(content).toContain('# UKit generated');
+    expect(content).toContain('.ukit/');
     // Only one block
     const count = (content.match(/# UKit generated/g) ?? []).length;
     expect(count).toBe(1);

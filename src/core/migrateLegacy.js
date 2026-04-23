@@ -2,13 +2,101 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { removeFileOrLinkOnly } from './fileOps.js';
 
+async function statIfExists(targetPath) {
+  try {
+    return await fs.lstat(targetPath);
+  } catch {
+    return null;
+  }
+}
+
+async function removeDirIfEmpty(dirPath) {
+  try {
+    const entries = await fs.readdir(dirPath);
+    if (entries.length === 0) {
+      await fs.rmdir(dirPath);
+      return true;
+    }
+  } catch {
+    // Directory does not exist or is not accessible — nothing to do.
+  }
+  return false;
+}
+
+/**
+ * Move legacy shared runtime data from ukit/ to .ukit/ without overwriting
+ * any newer runtime state that may already exist.
+ */
+export async function migrateLegacyRuntimeRoot(projectRoot) {
+  const legacyRuntimeRoot = path.join(projectRoot, 'ukit');
+  const runtimeRoot = path.join(projectRoot, '.ukit');
+
+  const legacyRootStat = await statIfExists(legacyRuntimeRoot);
+  if (!legacyRootStat?.isDirectory()) {
+    return { migrated: false, moved: 0, skipped: 0 };
+  }
+
+  const runtimeRootStat = await statIfExists(runtimeRoot);
+  if (runtimeRootStat && !runtimeRootStat.isDirectory()) {
+    return { migrated: false, moved: 0, skipped: 2 };
+  }
+
+  const runtimeEntries = [
+    {
+      legacyPath: path.join(legacyRuntimeRoot, 'README.md'),
+      targetPath: path.join(runtimeRoot, 'README.md'),
+      isExpectedType: (stat) => stat.isFile(),
+    },
+    {
+      legacyPath: path.join(legacyRuntimeRoot, 'storage'),
+      targetPath: path.join(runtimeRoot, 'storage'),
+      isExpectedType: (stat) => stat.isDirectory(),
+    },
+  ];
+
+  let moved = 0;
+  let skipped = 0;
+
+  for (const entry of runtimeEntries) {
+    const sourceStat = await statIfExists(entry.legacyPath);
+    if (!sourceStat) {
+      continue;
+    }
+
+    if (!entry.isExpectedType(sourceStat)) {
+      skipped += 1;
+      continue;
+    }
+
+    if (await statIfExists(entry.targetPath)) {
+      skipped += 1;
+      continue;
+    }
+
+    await fs.mkdir(path.dirname(entry.targetPath), { recursive: true });
+    await fs.rename(entry.legacyPath, entry.targetPath);
+    moved += 1;
+  }
+
+  if (moved > 0) {
+    await removeDirIfEmpty(legacyRuntimeRoot);
+  }
+
+  return {
+    migrated: moved > 0,
+    moved,
+    skipped,
+  };
+}
+
 /**
  * Remove old flat-file skill paths that were replaced by folder/SKILL.md format.
  * This runs after install to clean up files from previous UKit versions.
  */
 export async function cleanupLegacyPaths(projectRoot) {
   const legacySkillFiles = [
-    // ukit/ moved to .claude/ukit/ — remove known sub-paths only, not the root.
+    // Old installer leftovers stayed under ukit/ in earlier releases. Remove
+    // only known UKit-owned sub-paths, not the root.
     // The root is only removed below if empty, to avoid deleting user-owned directories.
     // Only delete the specific file UKit created — NOT the directory.
     // Users may have added their own scripts to ukit/scripts/; deleting the
@@ -31,19 +119,6 @@ export async function cleanupLegacyPaths(projectRoot) {
     if (await removeFileOrLinkOnly(legacyPath)) {
       cleaned += 1;
     }
-  }
-
-  async function removeDirIfEmpty(dirPath) {
-    try {
-      const entries = await fs.readdir(dirPath);
-      if (entries.length === 0) {
-        await fs.rmdir(dirPath);
-        return true;
-      }
-    } catch {
-      // Directory does not exist or is not accessible — nothing to do.
-    }
-    return false;
   }
 
   // Prune known legacy directories if they became empty.

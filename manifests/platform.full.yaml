@@ -33,7 +33,7 @@ items:
   - id: runtime-readme
     type: config
     sourceTemplate: ukit/README.md
-    targetPath: ukit/README.md
+    targetPath: .ukit/README.md
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -44,7 +44,7 @@ items:
   - id: runtime-config
     type: config
     sourceTemplate: ukit/storage/config.json
-    targetPath: ukit/storage/config.json
+    targetPath: .ukit/storage/config.json
     requires:
       - runtime-readme
     mergeStrategy: overwrite_with_backup
@@ -56,7 +56,7 @@ items:
   - id: runtime-cache
     type: config
     sourceTemplate: ukit/storage/cache
-    targetPath: ukit/storage/cache
+    targetPath: .ukit/storage/cache
     requires:
       - runtime-config
     mergeStrategy: overwrite_with_backup
@@ -68,7 +68,7 @@ items:
   - id: runtime-memory
     type: config
     sourceTemplate: ukit/storage/memory
-    targetPath: ukit/storage/memory
+    targetPath: .ukit/storage/memory
     requires:
       - runtime-readme
     mergeStrategy: skip

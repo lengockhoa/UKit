@@ -14,7 +14,7 @@ let tmpDir;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-token-pipeline-'));
-  await fs.mkdir(path.join(tmpDir, 'ukit', 'storage', 'cache'), { recursive: true });
+  await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
 });
 
 afterEach(async () => {
@@ -53,7 +53,7 @@ describe('token pipeline', () => {
     expect(cached?.content).toContain('cached');
     expect(cached?.hitCount).toBe(1);
 
-    const cacheDoc = JSON.parse(await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'));
+    const cacheDoc = JSON.parse(await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'));
     const stats = buildPromptCacheStats(cacheDoc);
     expect(stats.entryCount).toBe(1);
     expect(stats.totalHits).toBe(1);
