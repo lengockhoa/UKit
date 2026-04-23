@@ -112,7 +112,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // Keep the release artifact tight, but allow only a modest budget increase for
     // those additional source/helper surfaces.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_545_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_786_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_790_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

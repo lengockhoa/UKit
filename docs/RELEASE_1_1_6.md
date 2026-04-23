@@ -94,7 +94,7 @@ At the time of this release note, the verified repo state is:
 - core suite: **38 test files / 592 tests passed**
 - local `npm pack --dry-run --json`: **passed**
   - package id: **`@ngockhoale/ukit@1.1.6`**
-  - packed size: **1,542,097 bytes**
-  - unpacked size: **4,785,410 bytes**
+  - packed size: **1,542,294 bytes**
+  - unpacked size: **4,786,498 bytes**
   - packed file count: **344**
   - tarball filename: **`ngockhoale-ukit-1.1.6.tgz`**
