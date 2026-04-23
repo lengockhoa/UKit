@@ -115,6 +115,11 @@ function formatBreakdown(entries, formatter, { fallback = 'n/a', maxItems = 3 } 
     .join('; ') || fallback;
 }
 
+function formatRecoveryLabel(count) {
+  if (!count) return '';
+  return ` / ${count} recover${count === 1 ? 'y' : 'ies'}`;
+}
+
 export async function buildStatusReport(projectRoot) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const runtimeExists = await pathExists(runtimePaths.runtimeRoot);
@@ -150,7 +155,7 @@ export async function buildStatusReport(projectRoot) {
       promptCacheStats.byKind,
       (entry) => `${entry.kind} ${entry.totalHits} hit${entry.totalHits === 1 ? '' : 's'}`,
     ),
-    outputCompression: `${outputCompressionStats.entryCount} entries / ${outputCompressionStats.savingsLabel}`,
+    outputCompression: `${outputCompressionStats.entryCount} entries / ${outputCompressionStats.savingsLabel}${formatRecoveryLabel(outputCompressionStats.recoveryCount)}`,
     outputLanes: formatBreakdown(
       outputCompressionStats.byProfile,
       (entry) => `${entry.profile} ${entry.entryCount} / ${entry.savingsLabel}`,

@@ -11,6 +11,58 @@ For each significant action, append:
 
 ---
 
+## 2026-04-23 — Implemented UKit v1.1.4 “Recovery-Safe Output Compaction”
+
+**Action**: Extended the existing output-compression lane so high-value raw tool output is preserved in the shared runtime, while summaries and history stay compact and route-friendly.
+
+**Why this mattered**:
+- the v1.1.4 research pass showed UKit already had command-aware compression, prompt-cache reuse, output-history metrics, and recent-output route bridging, so the missing value was recovery safety rather than a second optimization subsystem
+- the user explicitly wanted implementation that avoids duplicated ideas and avoids “nhét tất cả vào”, so the change needed to extend existing runtime artifacts instead of inventing a new product surface
+- failed or heavily compressed tool output should stay recoverable without forcing a rerun of the command or teaching end users new commands
+
+**Changes applied**:
+- extended shared runtime path handling to include preserved raw tool output under `ukit/storage/cache/tee/`:
+  - `src/core/runtimePaths.js`
+  - `templates/.claude/ukit/runtime/token-utils.mjs`
+- extended source/runtime output compression to preserve raw output for high-value recovery cases and keep that metadata inside the existing `output-history` / prompt-cache lane:
+  - `src/core/output/index.js`
+  - `templates/.claude/ukit/runtime/output-compression.mjs`
+- extended maintainer visibility so `ukit status` can report output recovery counts:
+  - `src/core/status.js`
+- promoted current runtime/version surfaces to `1.1.4` and updated current shared-runtime docs:
+  - `package.json`
+  - `src/core/runtimeConfig.js`
+  - `templates/ukit/storage/config.json`
+  - `templates/ukit/README.md`
+  - `templates/.codex/README.md`
+  - `templates/adapter-presets/antigravity/rules.md`
+- updated version-sensitive regression coverage and added recovery-safe output tests:
+  - `tests/core/outputCompression.test.js`
+  - `tests/hooks/outputCompressionHook.test.js`
+  - `tests/cli/statusCommand.test.js`
+  - `tests/cli/index.test.js`
+  - `tests/cli/installCommand.test.js`
+  - `tests/cli/memoryCommand.test.js`
+  - `tests/cli/doctorCommand.test.js`
+
+**Verification**:
+- `yarn test tests/core/outputCompression.test.js tests/hooks/outputCompressionHook.test.js tests/cli/statusCommand.test.js tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js`
+- `yarn release:verify`
+
+**Outcome**:
+- UKit now preserves raw high-value command output in the shared runtime without creating a second recent-output/history system
+- compressed summaries can surface a compact `Full output:` hint when that still keeps net token savings honest
+- repeated output-history entries still dedupe even when recovery metadata exists, so the feature stays lean instead of inflating runtime history
+- the teammate workflow remains unchanged: normal users still only need `ukit install`
+- the maintainer release gate passed locally for `1.1.4`:
+  - artifact smoke: **1 file / 6 tests**
+  - core suite: **38 files / 588 tests**
+  - local `npm pack --dry-run --json`: **passed**
+- current observed package dry-run baseline:
+  - packed size: **1,541,056 bytes**
+  - unpacked size: **4,781,286 bytes**
+  - file count: **344**
+
 ## 2026-04-22 — Prepared UKit v1.1.3 for production release
 
 **Action**: Promoted the latency/retrieval hardening work into a real `1.1.3` release candidate, updated the current runtime/version surfaces, and completed the maintainer release gate.

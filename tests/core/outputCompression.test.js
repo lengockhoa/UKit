@@ -156,14 +156,16 @@ describe('output compression', () => {
   it('summarizes output history into status-friendly metrics', () => {
     const summary = summarizeOutputHistory({
       entries: [
-        { timestamp: Date.UTC(2026, 3, 21, 10, 0, 0), tokensBefore: 500, tokensAfter: 200, savedTokens: 300 },
-        { timestamp: Date.UTC(2026, 3, 21, 11, 0, 0), tokensBefore: 300, tokensAfter: 180, savedTokens: 120 },
+        { timestamp: Date.UTC(2026, 3, 21, 10, 0, 0), profile: 'test-runner', tokensBefore: 500, tokensAfter: 200, savedTokens: 300, rawSaved: true },
+        { timestamp: Date.UTC(2026, 3, 21, 11, 0, 0), profile: 'search', tokensBefore: 300, tokensAfter: 180, savedTokens: 120, rawSaved: false },
       ],
     });
 
     expect(summary.lastCompressedAt).toBe('2026-04-21T11:00:00.000Z');
     expect(summary.savingsLabel).toBe('52% avg');
     expect(summary.entryCount).toBe(2);
+    expect(summary.recoveryCount).toBe(1);
+    expect(summary.byProfile[0]).toMatchObject({ profile: 'test-runner', recoveryCount: 1 });
   });
 
   it('dedupes repeated output-history entries when different raw logs compress to the same summary', async () => {
@@ -251,6 +253,45 @@ describe('output compression', () => {
     expect(secondHistory.entries).toHaveLength(1);
     expect(secondHistory.entries[0]?.timestamp).toBe(Date.parse('2026-04-21T10:05:00Z'));
     expect(secondHistory.entries[0]?.timestamp).toBeGreaterThan(firstTimestamp);
+  });
+
+  it('preserves raw failure output in tee storage and records recovery metadata without creating a second history system', async () => {
+    const projectRoot = path.join(tmpDir, 'demo-project');
+
+    const result = await captureCompressedToolOutput(projectRoot, {
+      command: 'npx vitest run tests/auth/login.test.js',
+      stdout: [
+        ' RUN  v2.1.9 /repo',
+        'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+        'Error: invalid token',
+        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+        '      Tests  1 failed | 42 passed (43)',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('Full output: ukit/storage/cache/tee/');
+
+    const outputHistory = JSON.parse(
+      await fs.readFile(path.join(projectRoot, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+    expect(outputHistory.entries).toHaveLength(1);
+    expect(outputHistory.entries[0]?.rawSaved).toBe(true);
+    expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
+    expect(outputHistory.entries[0]?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
+    expect(outputHistory.entries[0]?.rawBytes).toBeGreaterThan(0);
+
+    const rawFailureOutput = await fs.readFile(
+      path.join(projectRoot, outputHistory.entries[0].rawPath),
+      'utf8',
+    );
+    expect(rawFailureOutput).toContain('Error: invalid token');
+    expect(rawFailureOutput).toContain('AssertionError: expected 401 to be 403');
   });
 
   it('compresses ripgrep-style search output while preserving top match details and remaining anchors', () => {

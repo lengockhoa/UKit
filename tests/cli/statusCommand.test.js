@@ -16,7 +16,7 @@ beforeEach(async () => {
   await fs.writeFile(path.join(tmpDir, '.codex', 'settings.json'), '{}');
   await fs.writeFile(path.join(tmpDir, 'opencode.json'), '{}');
   await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'config.json'), JSON.stringify({
-    version: '1.1.3',
+    version: '1.1.4',
     agent: 'claude-code',
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -42,7 +42,7 @@ beforeEach(async () => {
     entries: [
       { command: 'rg "invalid token" src tests', profile: 'search', summary: '- Recent command: rg "invalid token" src tests (exit 0)', timestamp: Date.UTC(2026, 3, 21, 3, 0, 0), tokensBefore: 200, tokensAfter: 100, savedTokens: 100 },
       { command: 'find src tests docs -type f', profile: 'paths', summary: '- Recent command: find src tests docs -type f (exit 0)', timestamp: Date.UTC(2026, 3, 21, 3, 5, 0), tokensBefore: 160, tokensAfter: 80, savedTokens: 80 },
-      { command: 'git diff --stat', profile: 'git', summary: '- Recent command: git diff --stat (exit 0)', timestamp: Date.UTC(2026, 3, 21, 3, 10, 0), tokensBefore: 150, tokensAfter: 90, savedTokens: 60 },
+      { command: 'git diff --stat', profile: 'git', summary: '- Recent command: git diff --stat (exit 1)\n- Full output: ukit/storage/cache/tee/git-diff.log', timestamp: Date.UTC(2026, 3, 21, 3, 10, 0), tokensBefore: 150, tokensAfter: 90, savedTokens: 60, rawSaved: true, rawPath: 'ukit/storage/cache/tee/git-diff.log', recoveryReason: 'failure', rawBytes: 512 },
     ],
   }, null, 2));
   await fs.writeFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'compact-pressure.json'), JSON.stringify({
@@ -107,7 +107,7 @@ describe('runStatus', () => {
     }
 
     const combined = output.join('\n');
-    expect(combined).toContain('UKit v1.1.3 — Status');
+    expect(combined).toContain('UKit v1.1.4 — Status');
     expect(combined).toContain('Project:        demo-project');
     expect(combined).toContain('Adapters:       Claude Code, OpenAI Codex, OpenCode');
     expect(combined).toContain('Memory items:   1 project / 1 session / 2 user');
@@ -118,7 +118,7 @@ describe('runStatus', () => {
     expect(combined).toContain('Threshold cmp:  2 runs (soft 1 / hard 1)');
     expect(combined).toContain('Prompt cache:   3 entries / 9 hits');
     expect(combined).toContain('Cache lanes:    tool-output 5 hits; memory-recall 3 hits; precompact-reinject 1 hit');
-    expect(combined).toContain('Output comp.:   3 entries / 47% avg');
+    expect(combined).toContain('Output comp.:   3 entries / 47% avg / 1 recovery');
     expect(combined).toContain('Output lanes:   search 1 / 50% avg; paths 1 / 50% avg; git 1 / 40% avg');
     expect(combined).toContain('Model:          claude-sonnet-4-6 (advisor: on)');
   });

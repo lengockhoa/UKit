@@ -1,9 +1,9 @@
 # UKit Shared Runtime
 
-This folder stores shared UKit runtime state for v1.1.3 features.
+This folder stores shared UKit runtime state for v1.1.4 features.
 
 - `storage/config.json` — runtime feature flags and defaults
-- `storage/cache/` — prompt-cache, compact history, compact pressure state, and output summaries
+- `storage/cache/` — prompt-cache, compact history, compact pressure state, output summaries, and preserved raw tool outputs under `storage/cache/tee/`
 - `storage/memory/` — shared file-based memory across agents
 
 The compact-pressure state is used to trigger conservative auto-compact behavior near the configured session threshold:

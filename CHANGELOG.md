@@ -4,6 +4,18 @@ All notable changes to UKit are documented here.
 
 ## Unreleased
 
+## 1.1.4 - 2026-04-23
+
+### Recovery-Safe Output Compaction
+
+- Added recovery-safe output compaction on top of the existing command-aware compression lane instead of introducing a second output/history subsystem.
+- Preserved raw tool output in `ukit/storage/cache/tee/` for high-value recovery cases such as failed commands, large raw outputs, or unusually high token savings.
+- Extended output-history entries with recovery metadata (`rawSaved`, `rawPath`, `rawBytes`, `recoveryReason`) so routed/runtime consumers can reuse the same shared artifact instead of rerunning noisy commands blindly.
+- Appended a compact `Full output:` recovery hint only when it still preserves net token savings; when it would erase the savings, UKit still keeps the raw artifact and metadata without bloating the inline summary.
+- Kept source runtime behavior and shipped Claude hook behavior aligned for recovery-safe compaction, including prompt-cache reuse of recovery metadata and history dedupe that ignores the recovery-hint line.
+- Extended `ukit status` output-compression reporting to show recovery counts so maintainers can see when the runtime preserved raw evidence in addition to saving tokens.
+- Updated shared runtime docs/version surfaces to reflect the new v1.1.4 recovery-safe compaction lane while keeping the teammate workflow centered on `ukit install`.
+
 ## 1.1.3 - 2026-04-22
 
 ### Vietnamese-friendly retrieval + routing hardening

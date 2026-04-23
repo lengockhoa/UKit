@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { recordCompaction } from '../compact/index.js';
@@ -14,6 +15,8 @@ import {
 export const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
 const ANSI_RE = /\u001b\[[0-9;]*m/g;
 const FRESH_OUTPUT_WINDOW_MS = 30 * 60 * 1000;
+const RAW_OUTPUT_SAVE_MIN_TOKENS = 600;
+const RAW_OUTPUT_SAVE_MIN_SAVED_TOKENS = 250;
 const GENERIC_NOISE_PATTERNS = [
   /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/,
   /^\[[=\-#>\s]{6,}\]/,
@@ -233,6 +236,156 @@ function shortenProjectRootSegments(value, projectRoot) {
   }
 
   return next;
+}
+
+function normalizeRuntimeRelativePath(filePath) {
+  return String(filePath ?? '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '');
+}
+
+function buildRawOutputRecoveryReason({ exitCode = null, tokensBefore = 0, savedTokens = 0 } = {}) {
+  if (Number.isFinite(Number(exitCode)) && Number(exitCode) !== 0) {
+    return 'failure';
+  }
+  if (Number(tokensBefore) >= RAW_OUTPUT_SAVE_MIN_TOKENS) {
+    return 'large-output';
+  }
+  if (Number(savedTokens) >= RAW_OUTPUT_SAVE_MIN_SAVED_TOKENS) {
+    return 'high-savings';
+  }
+  return null;
+}
+
+function sanitizeFileComponent(value, { fallback = 'output', maxLength = 48 } = {}) {
+  const normalized = String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, maxLength);
+  return normalized || fallback;
+}
+
+function buildRecoveryFileName({
+  command = '',
+  summary = '',
+  profile = 'generic',
+  exitCode = null,
+} = {}) {
+  const slug = sanitizeFileComponent(String(command).split(/\s+/).slice(0, 3).join('-'), {
+    fallback: sanitizeFileComponent(profile, { fallback: 'output', maxLength: 16 }),
+    maxLength: 24,
+  });
+  const fingerprint = buildCompactMachineKey('tool-output-recovery-v1', {
+    command: String(command ?? '').trim(),
+    summary: String(summary ?? '').trim(),
+    profile: String(profile ?? 'generic').trim(),
+    exitCode: Number.isFinite(Number(exitCode)) ? Number(exitCode) : null,
+  }).split(':').at(-1)?.replace(/[^a-z0-9_-]/gi, '-').slice(0, 16) || 'recovery';
+  return `${slug}-${fingerprint}.log`;
+}
+
+function buildRawOutputText({ command = '', stdout = '', stderr = '', exitCode = null } = {}) {
+  const sections = [
+    `Command: ${String(command ?? '').trim() || 'unknown command'}`,
+  ];
+
+  if (Number.isFinite(Number(exitCode))) {
+    sections.push(`Exit code: ${Number(exitCode)}`);
+  }
+
+  sections.push('');
+
+  if (String(stdout ?? '').length > 0) {
+    sections.push('--- stdout ---');
+    sections.push(String(stdout));
+    sections.push('');
+  }
+
+  if (String(stderr ?? '').length > 0) {
+    sections.push('--- stderr ---');
+    sections.push(String(stderr));
+    sections.push('');
+  }
+
+  return `${sections.join('\n').trimEnd()}\n`;
+}
+
+function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0 } = {}) {
+  const recoveryLine = `- Full output: ${rawPath}`;
+  const summaryLines = String(summary ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (summaryLines.length === 0) {
+    return null;
+  }
+
+  const directCandidate = [...summaryLines, recoveryLine].join('\n');
+  if (estimateTokenCount(directCandidate) < tokensBefore) {
+    return directCandidate;
+  }
+
+  const removalPatterns = [
+    /^-\s*stderr\s*\|/i,
+    /^-\s*FAIL(?:ED)?\b/i,
+    /^-\s*PASS\b/i,
+    /^-\s*(?:Test Files|Tests|Duration|Start at)\b/i,
+  ];
+
+  for (const pattern of removalPatterns) {
+    const index = summaryLines.findIndex((line, lineIndex) => lineIndex > 0 && pattern.test(line));
+    if (index < 0) continue;
+    const candidate = [...summaryLines.slice(0, index), ...summaryLines.slice(index + 1), recoveryLine].join('\n');
+    if (estimateTokenCount(candidate) < tokensBefore) {
+      return candidate;
+    }
+  }
+
+  for (let index = summaryLines.length - 1; index >= 1; index -= 1) {
+    const candidate = [...summaryLines.slice(0, index), ...summaryLines.slice(index + 1), recoveryLine].join('\n');
+    if (estimateTokenCount(candidate) < tokensBefore) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+async function persistRawOutput(projectRoot, {
+  command = '',
+  summary = '',
+  profile = 'generic',
+  stdout = '',
+  stderr = '',
+  exitCode = null,
+} = {}) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const teeCacheDir = runtimePaths.teeCacheDir ?? path.join(runtimePaths.cacheRoot, 'tee');
+  const fileName = buildRecoveryFileName({
+    command,
+    summary,
+    profile,
+    exitCode,
+  });
+  const absolutePath = path.join(teeCacheDir, fileName);
+  const rawOutputText = buildRawOutputText({
+    command,
+    stdout,
+    stderr,
+    exitCode,
+  });
+
+  await fs.mkdir(teeCacheDir, { recursive: true });
+  await fs.writeFile(absolutePath, rawOutputText, 'utf8');
+
+  return {
+    rawSaved: true,
+    rawPath: normalizeRuntimeRelativePath(path.relative(projectRoot, absolutePath)),
+    rawBytes: Buffer.byteLength(rawOutputText, 'utf8'),
+  };
 }
 
 function isProgressNoise(line, profile = null) {
@@ -857,6 +1010,10 @@ function normalizeOutputHistoryEntry(entry) {
   const savedTokens = Number(entry.savedTokens);
   const command = typeof entry.command === 'string' ? entry.command.trim() : '';
   const summary = typeof entry.summary === 'string' ? entry.summary : '';
+  const rawPath = typeof entry.rawPath === 'string' ? normalizeRuntimeRelativePath(entry.rawPath) : '';
+  const rawBytes = Number(entry.rawBytes);
+  const recoveryReason = typeof entry.recoveryReason === 'string' ? entry.recoveryReason.trim() : '';
+  const truncated = typeof entry.truncated === 'boolean' ? entry.truncated : false;
 
   return {
     ...entry,
@@ -866,7 +1023,27 @@ function normalizeOutputHistoryEntry(entry) {
     tokensBefore: Number.isFinite(tokensBefore) ? tokensBefore : 0,
     tokensAfter: Number.isFinite(tokensAfter) ? tokensAfter : 0,
     savedTokens: Number.isFinite(savedTokens) ? savedTokens : 0,
+    rawSaved: Boolean(entry.rawSaved),
+    rawPath,
+    rawBytes: Number.isFinite(rawBytes) ? rawBytes : 0,
+    recoveryReason: recoveryReason || null,
+    truncated,
   };
+}
+
+function normalizeOutputSummaryForDedupe(summary) {
+  return String(summary ?? '')
+    .split(/\r?\n/)
+    .map((line) => String(line ?? '').trim())
+    .filter((line) => line && !/^- Full output:\s+/i.test(line))
+    .join('\n');
+}
+
+function buildOutputHistoryDedupeKey(entry) {
+  return [
+    String(entry?.command ?? '').trim(),
+    normalizeOutputSummaryForDedupe(entry?.summary),
+  ].join('\n').trim().toLowerCase();
 }
 
 function normalizeOutputHistoryDocument(raw, { maxEntries = DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES } = {}) {
@@ -899,9 +1076,9 @@ export async function appendOutputHistory(projectRoot, entry, options = {}) {
 
   const runtimePaths = buildRuntimePaths(projectRoot);
   const history = await readOutputHistory(projectRoot, options);
+  const normalizedKey = buildOutputHistoryDedupeKey(normalizedEntry);
   const dedupedExistingEntries = history.entries.filter((candidate) => !(
-    candidate.command === normalizedEntry.command
-    && candidate.summary === normalizedEntry.summary
+    buildOutputHistoryDedupeKey(candidate) === normalizedKey
   ));
   const nextDocument = normalizeOutputHistoryDocument({
     entries: [normalizedEntry, ...dedupedExistingEntries],
@@ -917,12 +1094,14 @@ export function summarizeOutputHistory(rawHistory) {
       lastCompressedAt: 'never',
       savingsLabel: 'n/a',
       entryCount: 0,
+      recoveryCount: 0,
       byProfile: [],
     };
   }
 
   const totalBefore = history.entries.reduce((sum, entry) => sum + (entry.tokensBefore ?? 0), 0);
   const totalSaved = history.entries.reduce((sum, entry) => sum + (entry.savedTokens ?? 0), 0);
+  const recoveryCount = history.entries.reduce((sum, entry) => sum + (entry.rawSaved ? 1 : 0), 0);
   const latest = history.entries[0];
   const percentage = totalBefore > 0 ? Math.trunc((totalSaved / totalBefore) * 100) : 0;
   const byProfileMap = new Map();
@@ -936,10 +1115,12 @@ export function summarizeOutputHistory(rawHistory) {
       entryCount: 0,
       totalBefore: 0,
       totalSaved: 0,
+      recoveryCount: 0,
     };
     bucket.entryCount += 1;
     bucket.totalBefore += Number(entry.tokensBefore ?? 0);
     bucket.totalSaved += Number(entry.savedTokens ?? 0);
+    bucket.recoveryCount += entry.rawSaved ? 1 : 0;
     byProfileMap.set(profile, bucket);
   }
 
@@ -960,6 +1141,7 @@ export function summarizeOutputHistory(rawHistory) {
     lastCompressedAt: latest.timestamp ? new Date(latest.timestamp).toISOString() : 'unknown',
     savingsLabel: `${percentage}% avg`,
     entryCount: history.entries.length,
+    recoveryCount,
     byProfile,
   };
 }
@@ -1000,6 +1182,11 @@ export async function captureCompressedToolOutput(
         tokensAfter: cached.tokensAfter ?? 0,
         savedTokens: cached.savedTokens ?? 0,
         exitCode,
+        rawSaved: Boolean(cached.metadata?.rawSaved),
+        rawPath: cached.metadata?.rawPath ?? '',
+        rawBytes: cached.metadata?.rawBytes ?? 0,
+        recoveryReason: cached.metadata?.recoveryReason ?? null,
+        truncated: Boolean(cached.metadata?.truncated),
       });
       return {
         requestKey,
@@ -1009,6 +1196,10 @@ export async function captureCompressedToolOutput(
         savedTokens: cached.savedTokens ?? 0,
         command: String(command ?? '').trim(),
         exitCode,
+        rawSaved: Boolean(cached.metadata?.rawSaved),
+        rawPath: cached.metadata?.rawPath ?? '',
+        rawBytes: cached.metadata?.rawBytes ?? 0,
+        recoveryReason: cached.metadata?.recoveryReason ?? null,
         fromCache: true,
       };
     }
@@ -1022,6 +1213,42 @@ export async function captureCompressedToolOutput(
     maxTokens,
     projectRoot,
   });
+  const recoveryReason = buildRawOutputRecoveryReason({
+    exitCode,
+    tokensBefore: result.tokensBefore,
+    savedTokens: result.savedTokens,
+  });
+  let rawOutputMetadata = {
+    rawSaved: false,
+    rawPath: '',
+    rawBytes: 0,
+    recoveryReason: null,
+    truncated: false,
+  };
+
+  if (recoveryReason) {
+    rawOutputMetadata = {
+      ...rawOutputMetadata,
+      ...(await persistRawOutput(projectRoot, {
+        command,
+        summary: result.summary,
+        profile: result.profile,
+        stdout,
+        stderr,
+        exitCode,
+      })),
+      recoveryReason,
+    };
+    const summaryWithRecoveryHint = buildRecoveryHintSummary(result.summary, rawOutputMetadata.rawPath, {
+      tokensBefore: result.tokensBefore,
+    });
+    if (summaryWithRecoveryHint) {
+      result.summary = summaryWithRecoveryHint;
+      result.tokensAfter = estimateTokenCount(result.summary);
+      result.savedTokens = Math.max(0, result.tokensBefore - result.tokensAfter);
+      result.keptLineCount = result.summary.split(/\r?\n/).filter((line) => line.trim()).length;
+    }
+  }
   await appendOutputHistory(projectRoot, {
     timestamp: Date.now(),
     command: result.command,
@@ -1031,6 +1258,7 @@ export async function captureCompressedToolOutput(
     tokensAfter: result.tokensAfter,
     savedTokens: result.savedTokens,
     exitCode,
+    ...rawOutputMetadata,
   });
 
   await recordCompaction(projectRoot, {
@@ -1056,6 +1284,11 @@ export async function captureCompressedToolOutput(
         command: result.command,
         exitCode,
         profile: result.profile,
+        rawSaved: rawOutputMetadata.rawSaved,
+        rawPath: rawOutputMetadata.rawPath,
+        rawBytes: rawOutputMetadata.rawBytes,
+        recoveryReason: rawOutputMetadata.recoveryReason,
+        truncated: rawOutputMetadata.truncated,
       },
     });
   }
@@ -1063,6 +1296,7 @@ export async function captureCompressedToolOutput(
   return {
     requestKey,
     ...result,
+    ...rawOutputMetadata,
     fromCache: false,
   };
 }

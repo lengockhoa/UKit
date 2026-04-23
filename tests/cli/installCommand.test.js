@@ -54,7 +54,7 @@ describe('runInstall', () => {
     await runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.1.3',
+      packageVersion: '1.1.4',
       argv: [],
     });
 
@@ -68,7 +68,7 @@ describe('runInstall', () => {
     await expect(runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.1.3',
+      packageVersion: '1.1.4',
       argv: [],
     })).resolves.toBeUndefined();
   });
@@ -83,7 +83,7 @@ describe('runInstall', () => {
       await runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.1.3',
+        packageVersion: '1.1.4',
         argv: [],
       });
     } finally {
@@ -110,7 +110,7 @@ describe('runInstall', () => {
       await expect(runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.1.3',
+        packageVersion: '1.1.4',
         argv: [],
       })).rejects.toThrow('synthetic index failure');
     } finally {

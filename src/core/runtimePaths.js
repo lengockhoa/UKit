@@ -11,6 +11,7 @@ export function buildRuntimePaths(projectRoot) {
     storageRoot,
     cacheRoot,
     memoryRoot,
+    teeCacheDir: path.join(cacheRoot, 'tee'),
     configPath: path.join(storageRoot, 'config.json'),
     promptCachePath: path.join(cacheRoot, 'prompt-cache.json'),
     compactHistoryPath: path.join(cacheRoot, 'compact-history.json'),

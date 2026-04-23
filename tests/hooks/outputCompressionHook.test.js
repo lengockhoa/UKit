@@ -80,12 +80,15 @@ describe('compress-output hook', () => {
     expect(outputHistory.entries[0]?.command).toBe('npx vitest run');
     expect(outputHistory.entries[0]?.savedTokens).toBeGreaterThan(0);
     expect(outputHistory.entries[0]?.timestamp).toBeGreaterThan(firstTimestamp);
+    expect(outputHistory.entries[0]?.rawSaved).toBe(true);
+    expect(outputHistory.entries[0]?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
 
     const promptCache = JSON.parse(
       await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'prompt-cache.json'), 'utf8'),
     );
     expect(promptCache.entries[0]?.kind).toBe('tool-output');
     expect(promptCache.entries[0]?.hitCount).toBe(1);
+    expect(promptCache.entries[0]?.metadata?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
   });
 
   it('applies package-manager-aware compression and preserves install anchors in the runtime hook', async () => {
@@ -115,6 +118,42 @@ describe('compress-output hook', () => {
     expect(output).toContain('Packages: +342');
     expect(output).toContain('Done in 18.4s');
     expect(output).not.toContain('resolved 214, reused 0, downloaded 126');
+  });
+
+  it('stores raw failure output in tee storage and surfaces a recovery hint in the compact summary', async () => {
+    const payload = JSON.stringify({
+      tool_input: { command: 'npx vitest run tests/auth/login.test.js' },
+      tool_output: {
+        stdout: [
+          ' RUN  v2.1.9 /repo',
+          'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+          'Error: invalid token',
+          `    at ${path.join(tmpDir, 'src', 'auth', 'login.js')}:41:13`,
+          ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+          'AssertionError: expected 401 to be 403',
+          '      Tests  1 failed | 42 passed (43)',
+        ].join('\n'),
+        stderr: '',
+        exitCode: 1,
+      },
+    });
+
+    const output = runHook({ cwd: tmpDir, input: payload });
+    expect(output).toContain('Full output: ukit/storage/cache/tee/');
+
+    const outputHistory = JSON.parse(
+      await fs.readFile(path.join(tmpDir, 'ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+    expect(outputHistory.entries[0]?.rawSaved).toBe(true);
+    expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
+    expect(outputHistory.entries[0]?.rawPath).toMatch(/^ukit\/storage\/cache\/tee\/.+\.log$/);
+
+    const rawFailureOutput = await fs.readFile(
+      path.join(tmpDir, outputHistory.entries[0].rawPath),
+      'utf8',
+    );
+    expect(rawFailureOutput).toContain('Error: invalid token');
+    expect(rawFailureOutput).toContain('AssertionError: expected 401 to be 403');
   });
 
   it('shortens project-root absolute paths and dedupes repeated compressed history entries when prompt cache is off', async () => {
