@@ -52,8 +52,6 @@ Thumbs.db
 .claude/
 .codex/
 .ukit/
-!templates/ukit/
-!templates/ukit/**
 opencode.json
 AGENTS.md
 CLAUDE.md
