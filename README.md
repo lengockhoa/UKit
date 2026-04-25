@@ -66,7 +66,7 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `.ukit/` — hidden shared runtime storage for config, cache, and cross-agent memory
 - `docs/` — PROJECT / MEMORY / WORKLOG baseline
 
-## UKit v1.1.6 Runtime
+## UKit v1.1.7 Runtime
 
 UKit now installs a hidden shared local runtime at `.ukit/` for production-oriented state that should survive across agent sessions:
 
@@ -83,13 +83,15 @@ When long sessions approach the compact threshold, UKit now uses a conservative 
 - compact only safe-zone history/noise
 - preserve active task, rules, decisions, and current code focus
 
-UKit v1.1.6 keeps the same shared runtime contract while the npm distribution now lives under the owned maintainer scope:
+UKit v1.1.7 keeps the same shared runtime contract while adding impact-confidence routing for shared runtime/template changes:
 
 - install globally with `npm install -g @ngockhoale/ukit`
 - keep using the exact same human workflow inside projects: `ukit install`
 - preserve the same `ukit` binary, hooks, and install-first orchestration while standardizing the runtime root as hidden `.ukit/`
+- route shared index/helper/hook/template edits as higher-impact work instead of treating them like ordinary simple changes
+- surface mirror-counterpart and impact-test hints so agents verify source/runtime/template changes with better confidence
 
-UKit v1.1.6 also keeps the fast path improvements from the recent runtime releases:
+UKit v1.1.7 also keeps the fast path improvements from the recent runtime releases:
 
 - Vietnamese prompts now normalize more effectively for English-heavy code symbols and paths
 - localized simple direct-target lanes skip extra previous-context / recent-output work when it would not change the next action

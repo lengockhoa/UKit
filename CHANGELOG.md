@@ -4,6 +4,17 @@ All notable changes to UKit are documented here.
 
 ## Unreleased
 
+## 1.1.7 - 2026-04-25
+
+### Impact Confidence
+
+- Added impact-confidence indexing for changed shared/runtime files, including lightweight call extraction and `calls.json` artifacts.
+- Added shared-impact classification so source index runtime, install/runtime core, shipped hooks/helpers, manifests, and templates are routed as higher-confidence verification work instead of ordinary simple edits.
+- Added mirror-counterpart guidance between source modules and installed helper mirrors, helping agents catch source/template drift before release.
+- Added shipped `impact-context.mjs` helper and manifest coverage so installed workspaces can resolve impact context after `ukit install`.
+- Tightened verification planning and guard behavior so impact-test lanes run targeted checks first, while broad verification remains advisory unless explicitly enforced.
+- Added package-artifact, hook, indexing, impact-context, and impact-catalog coverage for the new release surface.
+
 ## 1.1.6 - 2026-04-23
 
 ### Hidden Runtime Root

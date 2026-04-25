@@ -11,6 +11,38 @@ For each significant action, append:
 
 ---
 
+
+## 2026-04-25 — Prepared UKit v1.1.7 “Impact Confidence”
+
+**Action**: Promoted Claude’s v1.1.7 impact-confidence implementation into release-ready metadata/docs/runtime surfaces and prepared the package verification/publish lane.
+
+**Why this mattered**:
+- the source commits added v1.1.7 behavior, but release metadata still identified the package/runtime as `1.1.6`
+- shared index/helper/hook/template edits need stronger impact confidence than ordinary simple changes
+- the teammate workflow must remain unchanged: install or refresh with `ukit install`, then let Claude/Codex/OpenCode route internally
+
+**Changes applied**:
+- promoted version-sensitive release/runtime surfaces to `1.1.7`:
+  - `package.json`
+  - `src/core/runtimeConfig.js`
+  - `templates/ukit/storage/config.json`
+  - template adapter guidance headings
+  - version-sensitive CLI/install/status/memory/doctor tests
+- documented the release in:
+  - `CHANGELOG.md`
+  - `README.md`
+  - `docs/MEMORY.md`
+  - `docs/WORKLOG.md`
+
+**Verification**:
+- `yarn test tests/cli/statusCommand.test.js tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js tests/integration/installPipeline.test.js` — 6 files / 152 tests passed
+- `yarn release:verify` — artifact smoke 1 file / 6 tests passed; core suite 40 files / 608 tests passed; local `npm pack --dry-run --json` passed
+
+**Outcome**:
+- local package tarball created at `dist/ngockhoale-ukit-1.1.7.tgz`
+- package dry-run metadata: **`@ngockhoale/ukit@1.1.7`**, size **1,548,212 bytes**, unpacked size **4,827,130 bytes**, file count **347**
+- pending git commit/tag/push and npm publish for `@ngockhoale/ukit@1.1.7`
+
 ## 2026-04-23 — Prepared UKit v1.1.6 “Hidden Runtime Root”
 
 **Action**: Moved the shared runtime install target from visible root `ukit/` to hidden `.ukit/`, added safe reinstall migration for legacy repos, and aligned current docs/tests/release checks with that runtime layout.

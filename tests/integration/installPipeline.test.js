@@ -173,7 +173,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     );
 
     await runInstallPipeline({
-      packageVersion: '1.1.6',
+      packageVersion: '1.1.7',
       pathConfig: pc,
       dryRun: false,
     });

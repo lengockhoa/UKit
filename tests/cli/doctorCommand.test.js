@@ -30,9 +30,9 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, '.ukit', 'README.md'), '# runtime\n');
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), invalidConfig
-    ? JSON.stringify({ version: '1.1.6', compact: { tokenThreshold: 'bad' } })
+    ? JSON.stringify({ version: '1.1.7', compact: { tokenThreshold: 'bad' } })
     : JSON.stringify({
-        version: '1.1.6',
+        version: '1.1.7',
         agent: 'claude-code',
         compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },

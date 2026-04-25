@@ -145,13 +145,14 @@
 
 ## Session Handoff
 
-- Last worked on: Promoted the hidden runtime-root migration into UKit `1.1.6` (“Hidden Runtime Root”), moving the shared runtime target from visible `ukit/` to hidden `.ukit/`, adding safe reinstall migration/cleanup, and aligning current docs/tests/release checks. Verified by: `yarn vitest run tests/core/ensureGitignore.test.js tests/core/migrateLegacy.test.js tests/core/uninstall.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/cli/statusCommand.test.js tests/integration/installPipeline.test.js` and `yarn release:verify`.
-- Next step: If publish credentials are ready, the remaining maintainer move is commit/tag/push/publish for `1.1.6` under `@ngockhoale/ukit`, keeping the same `ukit install` user contract.
+- Last worked on: Preparing UKit `1.1.7` (“Impact Confidence”) after Claude’s implementation by aligning release/version metadata, docs, runtime config defaults, templates, and version-sensitive tests. Release verification passed locally for `@ngockhoale/ukit@1.1.7`; publish/tag lane is in progress.
+- Next step: Commit/tag/push and publish `@ngockhoale/ukit@1.1.7`, keeping the same `ukit install` user contract.
 
 ## Completed Milestones
 
 <!-- Significant shipped work. For historical context. One line per milestone. -->
 <!-- Format: [YYYY-MM-DD] Milestone: X. Verified by: Y. -->
+- [2026-04-25] Milestone: Added impact-confidence routing/indexing for shared source/runtime/template changes, including call artifacts, impact-context helper output, mirror-counterpart hints, and targeted impact-test verification lanes for UKit `1.1.7`. Verified by: `yarn test tests/cli/statusCommand.test.js tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js tests/integration/installPipeline.test.js` and `yarn release:verify`.
 - [2026-04-23] Milestone: Standardized the shared runtime root as hidden `.ukit/`, added safe reinstall migration from legacy `ukit/`, and aligned manifest/gitignore/uninstall/package-smoke surfaces around the new runtime layout for UKit `1.1.6`. Verified by: `yarn vitest run tests/core/ensureGitignore.test.js tests/core/migrateLegacy.test.js tests/core/uninstall.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/cli/statusCommand.test.js tests/integration/installPipeline.test.js` and `yarn release:verify`.
 - [2026-04-23] Milestone: Realigned UKit’s npm distribution to `@ngockhoale/ukit` and promoted the packaging/doc/version surfaces to `1.1.5`, while preserving the same `ukit` binary and the same install-first teammate contract. Verified by: `yarn release:verify`.
 - [2026-04-23] Milestone: Promoted recovery-safe output compaction into UKit `1.1.4` by preserving raw high-value tool output in `.ukit/storage/cache/tee/`, extending `output-history`/prompt-cache metadata with recovery hints, and surfacing recovery counts in `ukit status` without introducing a second runtime history system. Verified by: `yarn test tests/core/outputCompression.test.js tests/hooks/outputCompressionHook.test.js tests/cli/statusCommand.test.js tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js` and `yarn release:verify`.

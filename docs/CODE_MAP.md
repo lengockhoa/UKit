@@ -33,6 +33,8 @@
 - `src/index/languageTools.js`     — shared Unicode-aware normalization + Vietnamese alias expansion for query/routing
 - `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
 - `src/index/verificationPlan.js`  — derives scoped verification plans + execution policy from indexed context
+- `src/index/impactCatalog.js`      — classifies shared/runtime/template impact risk and source↔installed mirror counterparts
+- `src/index/impactContext.js`      — resolves call/import/test/mirror impact context for changed files
 - `src/bug/triageBug.js`           — maps bug signature to fast/deep lane + suspects + test hint
 - `manifests/platform.full.yaml`   — manifest: every installable item defined here
 - `bin/ukit`                       — CLI entry point
@@ -69,4 +71,4 @@ None. UKit is a pure CLI tool — no network calls, no DB.
 - `src/core/applyPlan.js` — writes/links to FS; always run tests before modifying
 - `src/core/migrateLegacy.js` — handles older install formats; fragile, minimal test coverage
 - Template variable resolution: missing vars render silently as `""` — no runtime error
-- Index ranking is heuristic (not semantic) — always validate with failing test/stack trace before patching
+- Index ranking and impact confidence are heuristic (not semantic) — always validate with targeted tests and source evidence before patching
