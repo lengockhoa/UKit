@@ -5,6 +5,7 @@ export const INDEX_ARTIFACTS = {
   files: 'files.json',
   symbols: 'symbols.json',
   imports: 'imports.json',
+  calls: 'calls.json',
   testsMap: 'tests-map.json',
   hotspots: 'hotspots.json',
   archetypes: 'archetypes.json',

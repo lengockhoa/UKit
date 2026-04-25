@@ -120,6 +120,43 @@ describe('deriveVerificationPlan', () => {
     expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(false);
   });
 
+  it('includes impact recommended tests before broad fallback', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ scripts: { test: 'vitest run' } }),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      taskType: 'shared-simple',
+      contextResult: {
+        taskType: 'shared-simple',
+        primaryTargets: ['src/index/buildIndex.js'],
+        relatedTests: [],
+        sharedAbstractions: [],
+        analogFiles: [],
+        styleFiles: [],
+      },
+      impactContext: {
+        recommendedTestFiles: [
+          'tests/index/indexing.test.js',
+          'tests/integration/installPipeline.test.js',
+        ],
+        riskLabels: ['shared-index-runtime'],
+        requiresImpactCheck: true,
+      },
+    });
+
+    expect(plan.mode).toBe('impact-tests-first');
+    expect(plan.commands).toEqual([
+      'npm test -- tests/index/indexing.test.js',
+      'npm test -- tests/integration/installPipeline.test.js',
+    ]);
+    expect(plan.reasons).toContain('impactTests');
+    expect(plan.executionPolicy.policyMode).toMatch(/impact|targeted/);
+  });
+
   it('keeps docs-only verification lightweight', async () => {
     await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
     await fs.writeFile(

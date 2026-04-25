@@ -386,7 +386,7 @@ const { pathToFileURL } = require('url');
     return '';
   }
 
-  function inferTaskType({ promptText, commandText, selectedIds, buildRouteSignalText }) {
+  function inferTaskType({ promptText, commandText, selectedIds, buildRouteSignalText, targetFile = null }) {
     const lower = buildRouteSignalText(promptText, commandText);
 
     if (

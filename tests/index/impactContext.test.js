@@ -1,0 +1,104 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, test } from 'vitest';
+
+import { buildCodeIndex } from '../../src/index/buildIndex.js';
+import { formatImpactConfidenceSummary, resolveImpactContext } from '../../src/index/impactContext.js';
+
+describe('resolveImpactContext', () => {
+  test('returns callees and callers for a changed symbol', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-impact-context-'));
+
+    try {
+      await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+      await fs.mkdir(path.join(tmpDir, 'tests'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(tmpDir, 'src/math.js'),
+        `
+        export function addOne(value) {
+          return normalize(value) + 1;
+        }
+        function normalize(value) { return Number(value); }
+      `,
+      );
+      await fs.writeFile(
+        path.join(tmpDir, 'src/useMath.js'),
+        `
+        import { addOne } from './math.js';
+        export function run() { return addOne(1); }
+      `,
+      );
+      await fs.writeFile(
+        path.join(tmpDir, 'tests/math.test.js'),
+        `
+        import { run } from '../src/useMath.js';
+        test('run', () => expect(run()).toBe(2));
+      `,
+      );
+
+      await buildCodeIndex({ rootDir: tmpDir });
+
+      const impact = await resolveImpactContext({
+        rootDir: tmpDir,
+        changedFiles: ['src/math.js'],
+        changedSymbols: ['addOne'],
+      });
+
+      expect(impact.changedFiles).toEqual(['src/math.js']);
+      expect(impact.changedSymbols).toEqual(['addOne']);
+      expect(impact.callees).toContainEqual(expect.objectContaining({ symbol: 'normalize', fromSymbol: 'addOne' }));
+      expect(impact.callers).toContainEqual(expect.objectContaining({ filePath: 'src/useMath.js' }));
+      expect(impact.importers).toContain('src/useMath.js');
+      expect(impact.relatedTests).toContain('tests/math.test.js');
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('returns mirror counterparts and risk labels for shared source files', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-impact-context-shared-'));
+
+    try {
+      await fs.mkdir(path.join(tmpDir, 'src/index'), { recursive: true });
+      await fs.mkdir(path.join(tmpDir, 'templates/.claude/ukit/index/lib'), { recursive: true });
+
+      await fs.writeFile(path.join(tmpDir, 'src/index/buildIndex.js'), 'export function buildCodeIndex() {}');
+      await fs.writeFile(path.join(tmpDir, 'templates/.claude/ukit/index/lib/index-core.mjs'), 'export function buildCodeIndex() {}');
+
+      await buildCodeIndex({ rootDir: tmpDir });
+
+      const impact = await resolveImpactContext({
+        rootDir: tmpDir,
+        changedFiles: ['src/index/buildIndex.js'],
+      });
+
+      expect(impact.riskLabels).toContain('shared-index-runtime');
+      expect(impact.mirrorCounterparts).toContainEqual(expect.objectContaining({
+        filePath: 'templates/.claude/ukit/index/lib/index-core.mjs',
+      }));
+      expect(impact.requiresImpactCheck).toBe(true);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('formats compact confidence summary', () => {
+    const summary = formatImpactConfidenceSummary({
+      changedFiles: ['src/index/buildIndex.js'],
+      changedSymbols: ['buildCodeIndex'],
+      riskLabels: ['shared-index-runtime'],
+      callees: [{ symbol: 'collectFiles' }],
+      callers: [{ filePath: 'src/cli/commands/install.js' }],
+      mirrorCounterparts: [{ filePath: 'templates/.claude/ukit/index/lib/index-core.mjs' }],
+      relatedTests: ['tests/index/indexing.test.js'],
+      recommendedTestFiles: ['tests/index/indexing.test.js'],
+    });
+
+    expect(summary).toContain('Changed: src/index/buildIndex.js');
+    expect(summary).toContain('Symbols: buildCodeIndex');
+    expect(summary).toContain('Risk: shared-index-runtime');
+    expect(summary).toContain('Mirrors: templates/.claude/ukit/index/lib/index-core.mjs');
+  });
+});

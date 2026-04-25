@@ -34,6 +34,9 @@ const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx'
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const INDEX_PARSE_BATCH_SIZE = 8;
+const CALL_IGNORE_WORDS = new Set([
+  'if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'typeof',
+]);
 
 export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
   const absoluteRoot = path.resolve(rootDir);
@@ -89,6 +92,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
 
   const symbols = [];
   const imports = [];
+  const calls = [];
   const reusableCodeFiles = [];
   let filesToParse = [];
   let reusedCodeFileCount = 0;
@@ -109,20 +113,24 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
   }
 
   if (reusableCodeFiles.length > 0) {
-    const [previousSymbolsArtifact, previousImportsArtifact] = await Promise.all([
+    const [previousSymbolsArtifact, previousImportsArtifact, previousCallsArtifact] = await Promise.all([
       readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.symbols),
       readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.imports),
+      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.calls),
     ]);
     canReuseParsedArtifacts = previousSymbolsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
-      && previousImportsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
+      && previousImportsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
+      && previousCallsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
 
     if (canReuseParsedArtifacts) {
       const previousSymbolsByPath = groupBy(previousSymbolsArtifact.items ?? [], (item) => item.filePath);
       const previousImportsByPath = groupBy(previousImportsArtifact.items ?? [], (item) => item.from);
+      const previousCallsByPath = groupBy(previousCallsArtifact.items ?? [], (item) => item.filePath);
 
       for (const filePath of reusableCodeFiles) {
         symbols.push(...(previousSymbolsByPath.get(filePath) ?? []));
         imports.push(...(previousImportsByPath.get(filePath) ?? []));
+        calls.push(...(previousCallsByPath.get(filePath) ?? []));
         reusedCodeFileCount += 1;
       }
     } else {
@@ -145,6 +153,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
             ...extractImports(filePath, scriptContent),
             ...extractSupplementalImports(filePath, content),
           ],
+          calls: extractFunctionCalls(filePath, scriptContent),
         };
       } catch {
         return null;
@@ -154,6 +163,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
     for (const parsedFile of parsedBatch) {
       symbols.push(...parsedFile.symbols);
       imports.push(...parsedFile.imports);
+      calls.push(...parsedFile.calls);
     }
   }
 
@@ -278,6 +288,12 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
       generatedAt,
       rootDir: absoluteRoot,
       items: imports,
+    });
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      items: calls,
     });
   }
   if (!canReuseTestsMap) {
@@ -577,6 +593,76 @@ function extractSupplementalImports(filePath, content) {
   }
 
   return imports;
+}
+
+function extractFunctionBlocks(content) {
+  const blocks = [];
+
+  for (const match of content.matchAll(/export\s+(async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+    blocks.push({ symbol: match[2], exported: true, bodyStart: match.index + match[0].length });
+  }
+
+  for (const match of content.matchAll(/function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+    const prefix = content.slice(Math.max(0, match.index - 16), match.index);
+    if (/export\s+$/.test(prefix)) {
+      continue;
+    }
+    blocks.push({ symbol: match[1], exported: false, bodyStart: match.index + match[0].length });
+  }
+
+  for (const match of content.matchAll(/export\s+const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+    blocks.push({ symbol: match[1], exported: true, bodyStart: match.index + match[0].length });
+  }
+
+  for (const match of content.matchAll(/const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+    const prefix = content.slice(Math.max(0, match.index - 16), match.index);
+    if (/export\s+$/.test(prefix)) {
+      continue;
+    }
+    blocks.push({ symbol: match[1], exported: false, bodyStart: match.index + match[0].length });
+  }
+
+  return blocks
+    .map((block) => ({ ...block, body: sliceBalancedBlock(content, block.bodyStart) }))
+    .filter((block) => block.body);
+}
+
+function sliceBalancedBlock(content, startIndex) {
+  let depth = 1;
+  for (let index = startIndex; index < content.length; index += 1) {
+    const char = content[index];
+    if (char === '{') {
+      depth += 1;
+    }
+    if (char === '}') {
+      depth -= 1;
+    }
+    if (depth === 0) {
+      return content.slice(startIndex, index);
+    }
+  }
+  return '';
+}
+
+function extractFunctionCalls(filePath, content) {
+  return extractFunctionBlocks(content).map((block) => {
+    const calls = [];
+    for (const match of block.body.matchAll(/(?:\b|\.)([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g)) {
+      const name = match[1];
+      if (!name || CALL_IGNORE_WORDS.has(name)) {
+        continue;
+      }
+      if (!calls.includes(name)) {
+        calls.push(name);
+      }
+    }
+    return {
+      filePath,
+      symbol: block.symbol,
+      exported: block.exported,
+      calls,
+    };
+  });
 }
 
 function buildTestsMap(fileRecords) {

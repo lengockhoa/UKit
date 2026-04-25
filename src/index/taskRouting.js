@@ -5,6 +5,7 @@ import { ROUTE_CATALOG } from './routeCatalog.js';
 import { buildRouteSignalText } from './languageTools.js';
 import { resolveContext } from './resolveContext.js';
 import { deriveVerificationPlan } from './verificationPlan.js';
+import { isSharedImpactFile } from './impactCatalog.js';
 
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
 
@@ -42,6 +43,7 @@ export async function deriveTaskRoute({
     promptText: normalizedPrompt,
     commandText: normalizedCommand,
     selectedIds,
+    targetFile: normalizedTarget,
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
   const contextResult = useIndexedContext && (contextIntent || normalizedTarget)
@@ -531,7 +533,7 @@ function deriveContextIntent({ promptText, commandText, targetFile, selectedIds 
   return '';
 }
 
-function inferTaskType({ promptText, commandText, selectedIds }) {
+function inferTaskType({ promptText, commandText, selectedIds, targetFile = null }) {
   const lower = buildRouteSignalText(promptText, commandText);
 
   if (
@@ -542,11 +544,16 @@ function inferTaskType({ promptText, commandText, selectedIds }) {
     return 'non-trivial';
   }
 
+  let inferred = 'simple';
   if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)) {
-    return 'trivial';
+    inferred = 'trivial';
   }
 
-  return 'simple';
+  if ((inferred === 'simple' || inferred === 'trivial') && isSharedImpactFile(targetFile)) {
+    return 'shared-simple';
+  }
+
+  return inferred;
 }
 
 function shellEscape(str) {

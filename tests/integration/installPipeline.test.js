@@ -107,6 +107,9 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     const indexLibExists = await fileExists(
       path.join(tmpDir, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
     );
+    const impactContextExists = await fileExists(
+      path.join(tmpDir, '.claude', 'ukit', 'index', 'impact-context.mjs'),
+    );
     const codexReadmeExists = await fileExists(path.join(tmpDir, '.codex', 'README.md'));
     const codexSettingsExists = await fileExists(path.join(tmpDir, '.codex', 'settings.json'));
     const codexSettingsLocalExists = await fileExists(
@@ -135,6 +138,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(agentMdExists).toBe(true);
     expect(indexBuildExists).toBe(true);
     expect(indexLibExists).toBe(true);
+    expect(impactContextExists).toBe(true);
     expect(codexReadmeExists).toBe(true);
     expect(codexSettingsExists).toBe(true);
     expect(codexSettingsLocalExists).toBe(true);

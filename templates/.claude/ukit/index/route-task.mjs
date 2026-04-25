@@ -247,6 +247,7 @@ async function prepareTaskRoute({
     promptText: normalizedPrompt,
     commandText: normalizedCommand,
     selectedIds,
+    targetFile: normalizedTarget,
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
 
@@ -1143,7 +1144,7 @@ function deriveContextIntent({ promptText, commandText, targetFile, selectedIds 
   return '';
 }
 
-function inferTaskType({ promptText, commandText, selectedIds }) {
+function inferTaskType({ promptText, commandText, selectedIds, targetFile = null }) {
   const lower = buildNormalizedRouteSignalText(promptText, commandText);
   if (
     selectedIds.includes('discover-security')
@@ -1152,10 +1153,17 @@ function inferTaskType({ promptText, commandText, selectedIds }) {
   ) {
     return 'non-trivial';
   }
+
+  let inferred = 'simple';
   if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)) {
-    return 'trivial';
+    inferred = 'trivial';
   }
-  return 'simple';
+
+  if ((inferred === 'simple' || inferred === 'trivial') && isSharedImpactFile(targetFile)) {
+    return 'shared-simple';
+  }
+
+  return inferred;
 }
 
 function buildHelperCommand({ commandNamespace = '.claude', scriptName, intent = '', targetFile = null, taskType = null }) {
@@ -1164,6 +1172,24 @@ function buildHelperCommand({ commandNamespace = '.claude', scriptName, intent =
   if (targetFile) parts.push('--target', JSON.stringify(targetFile));
   if (taskType) parts.push('--type', taskType);
   return parts.join(' ');
+}
+
+const SHARED_IMPACT_PATTERNS = [
+  /^src\/index\//,
+  /^src\/core\/(runInstallPipeline|applyPlan|buildPlan|diffPlan|metadata|migrateLegacy|uninstall|runtimeConfig|runtimePaths)\.js$/,
+  /^src\/core\/(output|token|compact)\//,
+  /^templates\/\.claude\/hooks\//,
+  /^templates\/\.claude\/ukit\//,
+  /^manifests\/platform\.full\.yaml$/,
+  /^templates\//,
+];
+
+function isSharedImpactFile(filePath) {
+  const normalized = String(filePath ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!normalized) {
+    return false;
+  }
+  return SHARED_IMPACT_PATTERNS.some((pattern) => pattern.test(normalized));
 }
 
 function isTestLikeFile(filePath) {

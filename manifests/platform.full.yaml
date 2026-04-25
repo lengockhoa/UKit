@@ -1000,6 +1000,19 @@ items:
     packs:
       - core
 
+  - id: ukit-index-impact-context-script
+    type: config
+    sourceTemplate: .claude/ukit/index/impact-context.mjs
+    targetPath: .claude/ukit/index/impact-context.mjs
+    requires:
+      - ukit-index-core-lib
+      - ukit-index-cache-utils-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-cache-utils-script
     type: config
     sourceTemplate: .claude/ukit/index/cache-utils.mjs

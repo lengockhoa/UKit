@@ -4,6 +4,7 @@ import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from './rela
 const TASK_TYPE_BUDGETS = {
   trivial: { minFiles: 1, maxFiles: 2 },
   simple: { minFiles: 2, maxFiles: 5 },
+  'shared-simple': { minFiles: 3, maxFiles: 8 },
   'non-trivial': { minFiles: 4, maxFiles: 8 },
 };
 

@@ -23,6 +23,7 @@ export async function deriveVerificationPlan({
   targetFile = null,
   taskType = null,
   contextResult = null,
+  impactContext = null,
   skillIds = [],
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
@@ -72,7 +73,15 @@ export async function deriveVerificationPlan({
     const notes = [];
     const docsOnly = primaryTargets.length > 0
       && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
+    const impactTests = unique(impactContext?.recommendedTestFiles ?? []);
+    const impactRisk = Boolean(
+      impactContext?.requiresImpactCheck
+      || (impactContext?.riskLabels ?? []).length > 0,
+    );
+    const sharedSimple = effectiveTaskType === 'shared-simple' || taskType === 'shared-simple';
     const risky = effectiveTaskType === 'non-trivial'
+      || sharedSimple
+      || impactRisk
       || skillIds.some((skillId) => RISKY_SKILL_IDS.has(skillId));
 
     let mode = 'minimal';
@@ -95,6 +104,14 @@ export async function deriveVerificationPlan({
           }
         } else {
           notes.push(`Run related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
+        }
+      }
+
+      if (impactTests.length > 0 && scripts.test) {
+        mode = relatedTests.length > 0 ? mode : 'impact-tests-first';
+        reasons.push('impactTests');
+        for (const testFile of impactTests.slice(0, 2)) {
+          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
         }
       }
 
@@ -345,7 +362,7 @@ function deriveExecutionPolicy({
     || reasons.includes('riskySkillOrTask')
     || reasons.includes('highRiskFallback');
   const hasPrimaryCommands = commands.length > 0;
-  const hasTargetedPrimaryCommands = mode === 'targeted-tests-first' && hasPrimaryCommands;
+  const hasTargetedPrimaryCommands = (mode === 'targeted-tests-first' || mode === 'impact-tests-first') && hasPrimaryCommands;
   const sharedScope = sharedAbstractions.length > 0;
   const noRelatedTests = relatedTests.length === 0;
   const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;

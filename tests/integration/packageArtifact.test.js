@@ -107,12 +107,11 @@ async function installPackedCli({ projectDir, args = [] }) {
 describe('release artifact smoke', { timeout: 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
-    // v1.1.6 preserves the same owned npm distribution and ships the updated
-    // hidden-runtime docs/helpers.
-    // Keep the release artifact tight, but allow only a modest budget increase for
-    // those additional source/helper surfaces.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_545_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_790_000);
+    // v1.1.7 adds impact-confidence source, helper, and installed mirror
+    // surfaces. Keep the release artifact tight, but allow only a modest budget
+    // increase for those additional source/helper surfaces.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_555_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_835_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

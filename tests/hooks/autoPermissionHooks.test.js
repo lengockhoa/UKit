@@ -347,7 +347,7 @@ describe('verification-guard hook', () => {
     expect(progress.attemptedCommands).toContain('yarn test tests/pages/AdminHome.test.js');
   });
 
-  it('blocks broad fallback verification until targeted commands were attempted first', async () => {
+  it('advises before broad fallback verification until targeted commands were attempted first', async () => {
     await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
@@ -392,9 +392,9 @@ describe('verification-guard hook', () => {
       }),
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain('Run targeted verification first');
-    expect(result.stderr).toContain('yarn test tests/pages/AdminHome.test.js');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADVISORY: Run targeted verification first');
+    expect(result.stdout).toContain('yarn test tests/pages/AdminHome.test.js');
   });
 
   it('compacts long targeted-first guard messages so they keep the first commands without dumping the full lane', async () => {
@@ -448,10 +448,10 @@ describe('verification-guard hook', () => {
       }),
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain('Run targeted verification first');
-    expect(result.stderr).toContain('yarn test tests/pages/AdminHome.test.js | yarn test tests/pages/AdminHome.a11y.test.js | +1 more');
-    expect(result.stderr).not.toContain('yarn test tests/pages/AdminHome.visual.test.js');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADVISORY: Run targeted verification first');
+    expect(result.stdout).toContain('yarn test tests/pages/AdminHome.test.js | yarn test tests/pages/AdminHome.a11y.test.js | +1 more');
+    expect(result.stdout).not.toContain('yarn test tests/pages/AdminHome.visual.test.js');
   });
 
   it('can enforce verification order from compact routeSummary state without the verbose recommendation payload', async () => {
@@ -491,9 +491,9 @@ describe('verification-guard hook', () => {
       }),
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain('Run targeted verification first');
-    expect(result.stderr).toContain('verify-context.mjs target=src/pages/AdminHome.js type=simple');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADVISORY: Run targeted verification first');
+    expect(result.stdout).toContain('verify-context.mjs target=src/pages/AdminHome.js type=simple');
   });
 
   it('prefers the current recommendation helper over stale legacy nextAction helper text', async () => {
@@ -538,10 +538,10 @@ describe('verification-guard hook', () => {
       }),
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain('Run targeted verification first');
-    expect(result.stderr).toContain('verify-context.mjs target=src/pages/AdminHome.js type=simple');
-    expect(result.stderr).not.toContain('src/legacy/OldAdminHome.js');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADVISORY: Run targeted verification first');
+    expect(result.stdout).toContain('verify-context.mjs target=src/pages/AdminHome.js type=simple');
+    expect(result.stdout).not.toContain('src/legacy/OldAdminHome.js');
   });
 
   it('allows broader fallback verification after targeted commands were already attempted', async () => {
@@ -661,13 +661,13 @@ describe('verification-guard hook', () => {
       }),
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain('Broader verification is not the default');
-    expect(result.stderr).toContain('Preferred order: yarn test tests/pages/AdminHome.test.js -> yarn lint -> +2 more');
-    expect(result.stderr).not.toContain('-> yarn typecheck -> yarn test');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADVISORY: Broader verification is not the default');
+    expect(result.stdout).toContain('Preferred order: yarn test tests/pages/AdminHome.test.js -> yarn lint -> +2 more');
+    expect(result.stdout).not.toContain('-> yarn typecheck -> yarn test');
   });
 
-  it('blocks broad verification that requires explicit user confirmation', async () => {
+  it('advises before broad verification that requires explicit user confirmation', async () => {
     await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
@@ -710,8 +710,8 @@ describe('verification-guard hook', () => {
       }),
     });
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain('Ask the user before broad verification');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADVISORY: Ask the user before broad verification');
   });
 
   it('allows broad verification when the user explicitly requested the full suite', async () => {
@@ -798,6 +798,320 @@ describe('verification-guard hook', () => {
       },
       input: JSON.stringify({
         tool_input: { command: 'yarn test' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  it('allows broad verification when Vietnamese plan execution wording explicitly asks for the full PRD plan', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-4-vn-prd',
+          routingContext: {
+            lastExplicitUserPromptText: 'chạy full luôn cả PRD plan rồi verify giúp tôi',
+          },
+          routeSummary: {
+            policyMode: 'confirm-then-broad',
+            primaryCommands: ['yarn test'],
+            fallbackCommands: ['yarn lint'],
+            preferredOrder: ['yarn test', 'yarn lint'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  it('allows broad verification when a later route overwrote prompt text but recent route cache preserved broad consent', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          requestKey: 'route-current',
+          fingerprint: 'verify-plan-4-vn-prd-overwritten',
+          routingContext: {
+            lastExplicitUserPromptText: 'fix hook guard wording',
+          },
+          routeSummary: {
+            policyMode: 'confirm-then-broad',
+            primaryCommands: ['yarn test'],
+            fallbackCommands: ['yarn lint'],
+            preferredOrder: ['yarn test', 'yarn lint'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'route-cache.json'),
+      JSON.stringify(
+        {
+          entries: [
+            {
+              requestKey: 'route-current',
+              updatedAt: Date.now(),
+              routingContext: {
+                lastExplicitUserPromptText: 'fix hook guard wording',
+              },
+            },
+            {
+              requestKey: 'route-previous',
+              updatedAt: Date.now(),
+              routingContext: {
+                lastExplicitUserPromptText: 'chạy full luôn cả PRD plan rồi verify giúp tôi',
+              },
+            },
+          ],
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  it('keeps targeted verification progress when route fingerprint changes between hook calls', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-new-fingerprint',
+          routeSummary: {
+            policyMode: 'auto-run-targeted-then-fallback',
+            primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test'],
+            preferredOrder: [
+              'yarn test tests/pages/AdminHome.test.js',
+              'yarn test',
+            ],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-old-fingerprint',
+          updatedAt: Date.now(),
+          attemptedCommands: ['yarn test tests/pages/AdminHome.test.js'],
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  it('allows confirm-then-broad when a recent targeted route lane was already completed', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          requestKey: 'route-current-confirm',
+          fingerprint: 'verify-plan-current-confirm',
+          routingContext: {
+            lastExplicitUserPromptText: 'continue implementation',
+          },
+          routeSummary: {
+            policyMode: 'confirm-then-broad',
+            primaryCommands: ['yarn test'],
+            fallbackCommands: ['yarn lint'],
+            preferredOrder: ['yarn test', 'yarn lint'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'route-cache.json'),
+      JSON.stringify(
+        {
+          entries: [
+            {
+              requestKey: 'route-current-confirm',
+              updatedAt: Date.now(),
+              routeSummary: {
+                policyMode: 'confirm-then-broad',
+                primaryCommands: ['yarn test'],
+                fallbackCommands: ['yarn lint'],
+              },
+            },
+            {
+              requestKey: 'route-previous-targeted',
+              updatedAt: Date.now(),
+              routeSummary: {
+                policyMode: 'auto-run-targeted-then-fallback',
+                primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+                fallbackCommands: ['yarn test'],
+              },
+            },
+          ],
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-previous-targeted',
+          updatedAt: Date.now(),
+          recentAttempts: [
+            {
+              command: 'yarn test tests/pages/AdminHome.test.js',
+              ts: Date.now(),
+            },
+          ],
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  it('allows a different targeted test when related-file work moves beyond the originally routed primary command', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-related-file-target',
+          routeSummary: {
+            policyMode: 'auto-run-targeted-then-fallback',
+            primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test'],
+            preferredOrder: [
+              'yarn test tests/pages/AdminHome.test.js',
+              'yarn test',
+            ],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test tests/pages/AdminHome.related.test.js' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+
+    const progress = await readJson(path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json'));
+    expect(progress.attemptedCommands).toContain('yarn test tests/pages/AdminHome.related.test.js');
+  });
+
+  it('allows targeted tests under confirm-then-broad because only broad verification needs confirmation', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-confirm-targeted',
+          routingContext: {
+            lastExplicitUserPromptText: 'continue related implementation',
+          },
+          routeSummary: {
+            policyMode: 'confirm-then-broad',
+            primaryCommands: ['yarn test'],
+            fallbackCommands: ['yarn lint'],
+            preferredOrder: ['yarn test', 'yarn lint'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test tests/pages/AdminHome.related.test.js' },
       }),
     });
 

@@ -72,6 +72,37 @@ describe('code index pipeline', () => {
     }
   });
 
+  it('builds function call artifact for exported functions', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-calls-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'src/math.js'),
+        `export function addOne(value) {\n  return normalize(value) + 1;\n}\n\nfunction normalize(value) {\n  return Number(value);\n}\n\nconst ignored = () => normalize(1);\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const calls = JSON.parse(await fs.readFile(path.join(appDir, '.cache/index/calls.json'), 'utf8'));
+      expect(calls.schemaVersion).toBe(6);
+      expect(calls.items).toContainEqual(expect.objectContaining({
+        filePath: 'src/math.js',
+        symbol: 'addOne',
+        exported: true,
+        calls: expect.arrayContaining(['normalize']),
+      }));
+      expect(calls.items).toContainEqual(expect.objectContaining({
+        filePath: 'src/math.js',
+        symbol: 'normalize',
+        exported: false,
+        calls: expect.arrayContaining(['Number']),
+      }));
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
   it('skips secondary artifact reads on a fresh index build with no previous cache', async () => {
     const readSpy = vi.spyOn(fs, 'readFile');
 
