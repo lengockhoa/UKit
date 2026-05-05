@@ -24,15 +24,16 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), '# project\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'MEMORY.md'), '# memory\n');
+  await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# status\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# worklog\n');
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, '.ukit', 'README.md'), '# runtime\n');
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), invalidConfig
-    ? JSON.stringify({ version: '1.1.7', compact: { tokenThreshold: 'bad' } })
+    ? JSON.stringify({ version: '1.1.8', compact: { tokenThreshold: 'bad' } })
     : JSON.stringify({
-        version: '1.1.7',
+        version: '1.1.8',
         agent: 'claude-code',
         compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },

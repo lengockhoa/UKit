@@ -90,6 +90,9 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     const docsProjectExists = await fileExists(
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
+    const docsStatusExists = await fileExists(
+      path.join(tmpDir, 'docs', 'STATUS.md'),
+    );
     const docsInstallExists = await fileExists(
       path.join(tmpDir, 'docs', 'INSTALL.md'),
     );
@@ -131,6 +134,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(featureImplementerExists).toBe(true);
     expect(bugDebuggerExists).toBe(true);
     expect(docsProjectExists).toBe(true);
+    expect(docsStatusExists).toBe(true);
     expect(docsInstallExists).toBe(false);
     expect(docsUsageGuideExists).toBe(false);
     expect(docsMcpSummaryExists).toBe(false);
@@ -173,7 +177,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     );
 
     await runInstallPipeline({
-      packageVersion: '1.1.7',
+      packageVersion: '1.1.8',
       pathConfig: pc,
       dryRun: false,
     });
@@ -218,6 +222,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     expect(trackedPaths.has('docs/PROJECT.md')).toBe(false);
     expect(trackedPaths.has('docs/MEMORY.md')).toBe(false);
+    expect(trackedPaths.has('docs/STATUS.md')).toBe(false);
     expect(trackedPaths.has('docs/WORKLOG.md')).toBe(false);
     expect(trackedPaths.has('CLAUDE.md')).toBe(false);
     expect(trackedPaths.has('AGENTS.md')).toBe(false);
@@ -425,6 +430,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'code-review', 'SKILL.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'repo-maintenance', 'SKILL.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'docs-quality', 'SKILL.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'next-step', 'SKILL.md'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'update-status', 'SKILL.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'testing-quality', 'SKILL.md'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.claude', 'skills', 'docker-packaging', 'SKILL.md'))).toBe(true);
 
@@ -2632,6 +2639,65 @@ export async function getIndexArtifactGeneratedAt() {
     );
 
     expect(stdout).toContain('src/core/routeCache.js');
+  });
+
+  it('routes installed living-status helper lanes without hijacking concrete docs edits', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: { test: 'vitest' },
+      }, null, 2),
+      'utf8',
+    );
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const openEnded = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Project đang ở đâu, nên làm gì tiếp theo?',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    expect(openEnded.stdout).toContain('skills: next-step');
+
+    const explicitStatusUpdate = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Wrap up this session and update STATUS.md with current state',
+        '--target',
+        'docs/WORKLOG.md',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    expect(explicitStatusUpdate.stdout).toContain('skills: update-status');
+
+    const docsEdit = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Update STATUS.md template wording only',
+        '--target',
+        'docs/STATUS.md',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    expect(docsEdit.stdout).toContain('skills: docs-quality');
+    expect(docsEdit.stdout).not.toContain('skills: update-status');
   });
 
   it('runs the installed canonical route-task helper for shared adapter routes too', async () => {

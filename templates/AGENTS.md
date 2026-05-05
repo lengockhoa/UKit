@@ -31,6 +31,8 @@
 - bug / error / crash / triage / failing path → `.claude/skills/debugging-toolkit/SKILL.md`
 - test / spec / coverage / fixture → `.claude/skills/testing-quality/SKILL.md`
 - docs / README / changelog / handoff / editing `docs/` → `.claude/skills/docs-quality/SKILL.md`
+- open-ended next step / project status / continue with no concrete target → `.claude/skills/next-step/SKILL.md`
+- explicit handoff / wrap up / update `docs/STATUS.md` → `.claude/skills/update-status/SKILL.md`
 - auth / security / token / permission / validation / risky shell-path-delete-db work → `.claude/skills/discover-security/SKILL.md`
 - stale workspace / reinstall / cleanup / maintenance → `.claude/skills/repo-maintenance/SKILL.md`
 
@@ -41,7 +43,7 @@
 - If a concrete verification lane is needed, prefer `node .claude/ukit/index/verify-context.mjs ...`.
 - These helper/index commands are internal orchestration. Run them yourself when needed; never turn them into required end-user workflow.
 
-## UKit v1.1.7 Shared Runtime
+## UKit v1.1.8 Shared Runtime
 
 - Shared runtime state lives in `.ukit/storage/`.
 - Treat `.ukit/storage/config.json` as the source of runtime toggles for compact, token pipeline, router, memory, and validation behavior.
@@ -59,8 +61,17 @@
 - **Trivial**: no docs, no index query unless the file target is unclear.
 - **Simple**: default to `docs/MEMORY.md` only; pull related files/tests with the resolver.
 - **Non-trivial**: read `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`.
+- `docs/STATUS.md`: read for open-ended status/continue prompts or meaningful continuation context; treat stale status as orientation only and verify against source/index.
 - `docs/WORKLOG.md`: only recent, relevant entries for continuation/debugging.
 - Follow routed verification policy: targeted first when localized, widen in order for shared/risky scope, ask before blanket broad runs when no related-test evidence exists.
+
+## Living Status Workflow
+
+- `docs/STATUS.md` is compact current state, not a transcript and not source truth.
+- When the user asks “what next?”, “continue”, or “project đang ở đâu?” without a concrete target, use the `next-step` skill and show a freshness cue (fresh / possibly stale / stale / missing).
+- Concrete debug/implementation/review prompts beat open-ended wording; use the concrete skill first and only use status as background.
+- After meaningful work, use `update-status` to record state, verification, blockers, and next candidates; skip trivial/no-state-change tasks.
+- Detailed task context files such as `docs/context/<slug>.md` are a future extension, not required baseline workflow.
 
 ## Subagent Policy (internal only)
 

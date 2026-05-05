@@ -44,7 +44,8 @@
 
 1. Run `ukit memory recall "<current task>"` for non-trivial work; reuse relevant `## Previous Context` before asking the user to restate prior decisions
 2. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs
-3. Read `docs/CODE_MAP.md` if it exists — structural navigation index
-4. Use the installed source-code index / routed helpers to localize the smallest relevant file + test set first
-5. Scan recent `docs/WORKLOG.md` entries if continuing prior work
-6. Verify understanding against source before acting — **docs orient, source is truth; keep the index-first workflow intact**
+3. Read `docs/STATUS.md` for open-ended status/continue prompts or meaningful continuation context; treat stale status as orientation only
+4. Read `docs/CODE_MAP.md` if it exists — structural navigation index
+5. Use the installed source-code index / routed helpers to localize the smallest relevant file + test set first
+6. Scan recent `docs/WORKLOG.md` entries if continuing prior work
+7. Verify understanding against source before acting — **docs orient, source is truth; keep the index-first workflow intact**

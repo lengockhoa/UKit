@@ -143,6 +143,22 @@ items:
     packs:
       - core
 
+  - id: docs-status
+    type: config
+    sourceTemplate: docs/STATUS.md
+    targetPath: docs/STATUS.md
+    requires:
+      - docs-project
+      - docs-memory
+      - docs-worklog
+      - docs-code-map
+    mergeStrategy: skip
+    variables:
+      - project.name
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: docs-bugfix
     type: config
     sourceTemplate: docs/BUGFIX.md
@@ -454,6 +470,32 @@ items:
     targetPath: .claude/skills/docs-quality/SKILL.md
     requires:
       - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: next-step-skill
+    type: skill
+    sourceTemplate: .claude/skills/next-step/SKILL.md
+    targetPath: .claude/skills/next-step/SKILL.md
+    requires:
+      - docs-quality-skill
+      - docs-status
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: update-status-skill
+    type: skill
+    sourceTemplate: .claude/skills/update-status/SKILL.md
+    targetPath: .claude/skills/update-status/SKILL.md
+    requires:
+      - docs-quality-skill
+      - docs-status
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

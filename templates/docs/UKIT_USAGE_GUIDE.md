@@ -14,6 +14,7 @@ UKit should handle:
 - hidden skill selection
 - source-code indexing
 - compact context selection
+- living project status for open-ended continuation prompts
 - targeted verification
 - optional internal delegation when it is actually useful
 
@@ -126,6 +127,21 @@ Expected UKit behavior:
 1. if the DuraOne skill is installed, auto-load it
 2. use DuraOne references only when the repo actually matches that domain/shape
 3. keep the user away from manual skill selection
+
+### F) Continue / what next
+
+User says:
+
+```text
+Project đang ở đâu, làm gì tiếp?
+```
+
+Expected UKit behavior:
+1. auto-load the hidden next-step lane
+2. read `docs/STATUS.md` first and show whether it is fresh, possibly stale, stale, or missing
+3. suggest only a few actionable next candidates
+4. if status is stale, verify with source/index before treating any candidate as authoritative
+5. if the prompt names a concrete bug/feature/review target, keep the concrete workflow primary instead of producing a global roadmap
 
 ---
 

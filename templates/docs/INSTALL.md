@@ -47,6 +47,7 @@ End users do not need to manage any of that manually.
 Complete these files before first serious use:
 - `docs/PROJECT.md`
 - `docs/MEMORY.md`
+- `docs/STATUS.md`
 - `docs/WORKLOG.md`
 
 ### 4) Open your AI tool
@@ -96,6 +97,7 @@ ukit install
 Check that the docs baseline files exist and are filled in:
 - `docs/PROJECT.md`
 - `docs/MEMORY.md`
+- `docs/STATUS.md`
 - `docs/WORKLOG.md`
 
 ---

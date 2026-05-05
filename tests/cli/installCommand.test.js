@@ -44,17 +44,19 @@ import { runInstall } from '../../src/cli/commands/install.js';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../src/index/gitHooks.js';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
+import { pathExists } from '../../src/core/fileOps.js';
 
 describe('runInstall', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    pathExists.mockResolvedValue(true);
   });
 
   it('builds index cache and installs auto-refresh hooks after install', async () => {
     await runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.1.7',
+      packageVersion: '1.1.8',
       argv: [],
     });
 
@@ -68,7 +70,7 @@ describe('runInstall', () => {
     await expect(runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.1.7',
+      packageVersion: '1.1.8',
       argv: [],
     })).resolves.toBeUndefined();
   });
@@ -83,7 +85,7 @@ describe('runInstall', () => {
       await runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.1.7',
+        packageVersion: '1.1.8',
         argv: [],
       });
     } finally {
@@ -95,6 +97,30 @@ describe('runInstall', () => {
     expect(combined).not.toContain('ukit doctor');
     expect(combined).toContain('Docs baseline ready');
     expect(combined).toContain('Fill them once');
+  });
+
+  it('includes docs/STATUS.md in the missing docs baseline warning', async () => {
+    pathExists.mockImplementation(async (filePath) => filePath !== '/proj/docs/STATUS.md');
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runInstall({
+        packageRoot: '/pkg',
+        projectRoot: '/proj',
+        packageVersion: '1.1.8',
+        argv: [],
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('Missing docs');
+    expect(combined).toContain('docs/STATUS.md');
+    expect(combined).not.toContain('Docs baseline ready');
   });
 
   it('does not claim install completed before the required source index succeeds', async () => {
@@ -110,7 +136,7 @@ describe('runInstall', () => {
       await expect(runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.1.7',
+        packageVersion: '1.1.8',
         argv: [],
       })).rejects.toThrow('synthetic index failure');
     } finally {

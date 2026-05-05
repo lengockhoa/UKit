@@ -16,6 +16,7 @@
 - `scripts/index/`        — executable entrypoints: index build/refresh/query
 - `scripts/bug/`          — executable entrypoint: bug triage
 - `templates/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
+- `templates/docs/STATUS.md` — living project-state template for AI continuity; installed with skip merge strategy
 - `templates/`            — all asset templates installed into target projects
 - `manifests/`            — platform manifests (platform.full.yaml is the only active one)
 - `tests/`                — vitest unit + integration tests
@@ -32,6 +33,8 @@
 - `src/index/buildIndex.js`        — scans repo + writes index artifacts under `.cache/index`
 - `src/index/languageTools.js`     — shared Unicode-aware normalization + Vietnamese alias expansion for query/routing
 - `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
+- `src/index/taskRouting.js`       — derives active skill, intent mode, indexed context, verification, and next action from prompts/tool evidence
+- `src/index/routeCatalog.js`      — source route catalog for auto-activated skills such as debug/docs/status/implementation lanes
 - `src/index/verificationPlan.js`  — derives scoped verification plans + execution policy from indexed context
 - `src/index/impactCatalog.js`      — classifies shared/runtime/template impact risk and source↔installed mirror counterparts
 - `src/index/impactContext.js`      — resolves call/import/test/mirror impact context for changed files

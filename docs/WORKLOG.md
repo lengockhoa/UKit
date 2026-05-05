@@ -12,6 +12,49 @@ For each significant action, append:
 ---
 
 
+
+## 2026-05-05 — Prepared UKit v1.1.8 “Living Project Status”
+
+**Action**: Added a compact `docs/STATUS.md` workflow plus auto-routed `next-step` and `update-status` skills for continuity-safe AI sessions.
+
+**Why this mattered**:
+- open-ended “continue / what next?” prompts need fast current-state orientation without scanning the whole repo
+- status can drift, so `next-step` must show freshness and treat stale data as orientation only
+- concrete debug/implementation/review prompts must remain source/index-first and must not be hijacked by global roadmap suggestions
+- the human workflow must remain one remembered command: `ukit install`
+
+**Changes applied**:
+- added living status assets:
+  - `templates/docs/STATUS.md`
+  - `templates/.claude/skills/next-step/SKILL.md`
+  - `templates/.claude/skills/update-status/SKILL.md`
+- registered `docs-status`, `next-step-skill`, and `update-status-skill` in `manifests/platform.full.yaml`
+- extended routing with intent modes and concrete-task precedence in:
+  - `src/index/taskRouting.js`
+  - `src/index/routeCatalog.js`
+  - `templates/.claude/ukit/index/route-task.mjs`
+  - `templates/.claude/ukit/index/route-catalog.mjs`
+- aligned installer/doctor/uninstall messages and package/runtime version surfaces for `1.1.8`
+- updated docs and current workspace guidance around `docs/STATUS.md` boundaries
+- pre-release hardening after review:
+  - included `docs/STATUS.md` in `ukit install` missing-doc checks
+  - kept concrete `STATUS.md` template/wording edits on `docs-quality`
+  - kept explicit `STATUS.md` state updates on `update-status` even when an incidental docs target is present
+  - added installed-helper regression coverage for living-status routing
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/cli/installCommand.test.js` — 32 tests passed
+- `yarn test tests/integration/installPipeline.test.js -t "living-status helper|creates all expected files|consolidated skills|skip-strategy docs"` — 4 tests passed
+- targeted pre-release regression lane — 11 tests passed
+- targeted CLI/install suite (`statusCommand`, `index`, `installCommand`, `memoryCommand`, `doctorCommand`, `installPipeline`) — 152 tests passed
+- `yarn test tests/integration/packageArtifact.test.js` — 6 tests passed
+- fresh `yarn release:verify` — artifact smoke 6 tests passed; core suite 40 files / 617 tests passed; local `npm pack --dry-run --json` passed
+
+**Outcome**:
+- release gate passed locally for `@ngockhoale/ukit@1.1.8`
+- package dry-run metadata: size **1,560,856 bytes**, unpacked size **4,856,856 bytes**, file count **350**
+- pending only maintainer release actions: commit/tag/push/publish
+
 ## 2026-04-25 — Prepared UKit v1.1.7 “Impact Confidence”
 
 **Action**: Promoted Claude’s v1.1.7 impact-confidence implementation into release-ready metadata/docs/runtime surfaces and prepared the package verification/publish lane.

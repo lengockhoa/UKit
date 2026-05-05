@@ -230,11 +230,17 @@ async function prepareTaskRoute({
   const normalizedPrompt = String(promptText || '').trim();
   const normalizedCommand = String(commandText || '').trim();
   const normalizedTarget = normalizeRelativeFile(absoluteRoot, targetFile);
+  const intentMode = deriveIntentMode({
+    promptText: normalizedPrompt,
+    commandText: normalizedCommand,
+    targetFile: normalizedTarget,
+  });
   const activeSkills = await selectActiveSkills({
     rootDir: absoluteRoot,
     promptText: normalizedPrompt,
     commandText: normalizedCommand,
     targetFile: normalizedTarget,
+    intentMode,
   });
   const selectedIds = activeSkills.map((entry) => entry.id);
   const contextIntent = deriveContextIntent({
@@ -262,6 +268,7 @@ async function prepareTaskRoute({
       targetFile: normalizedTarget,
       contextIntent,
       taskType: inferredTaskType,
+      intentMode,
     },
   };
 }
@@ -624,7 +631,7 @@ async function readHelperCacheSnapshot({
   };
 }
 
-async function selectActiveSkills({ rootDir, promptText, commandText, targetFile }) {
+async function selectActiveSkills({ rootDir, promptText, commandText, targetFile, intentMode = null }) {
   const routeSignals = {
     promptRawText: String(promptText || '').toLowerCase(),
     promptNormalizedText: buildNormalizedRouteSignalText(promptText),
@@ -635,6 +642,7 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   const scoredEntries = ROUTE_CATALOG
     .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
     .filter((entry) => entry.score > 0)
+    .filter((entry) => shouldKeepRouteEntryForIntent(entry, intentMode))
     .sort((a, b) => b.score - a.score || a.order - b.order);
   const active = [];
 
@@ -648,6 +656,22 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   }
 
   return active.map(({ order, ...rest }) => rest);
+}
+
+function shouldKeepRouteEntryForIntent(entry, intentMode) {
+  if (entry.id === 'next-step' && ['scoped-advice', 'docs-specific'].includes(intentMode)) {
+    return false;
+  }
+
+  if (entry.id === 'update-status' && intentMode === 'docs-specific') {
+    return false;
+  }
+
+  if (entry.id === 'docs-quality' && ['open-ended-status', 'status-update'].includes(intentMode)) {
+    return false;
+  }
+
+  return true;
 }
 
 function scoreSkillRouteEntry(entry, routeSignals = {}) {
@@ -716,6 +740,116 @@ function getSignalTexts(signalType, routeSignals = {}) {
     directText: routeSignals.promptRawText ?? '',
     normalizedText: routeSignals.promptNormalizedText ?? '',
   };
+}
+
+function deriveIntentMode({ promptText = '', commandText = '', targetFile = null } = {}) {
+  const lower = buildNormalizedRouteSignalText(promptText, commandText);
+  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
+  const docsSpecific = hasDocsSpecificTaskSignal(lower, raw, targetFile);
+  const statusUpdate = hasStatusUpdateSignal(lower, raw);
+  const openEndedStatus = hasOpenEndedStatusSignal(lower, raw);
+  const concreteTask = hasConcreteTaskSignal(lower, raw, targetFile);
+
+  if (docsSpecific) {
+    return 'docs-specific';
+  }
+
+  if (statusUpdate) {
+    return 'status-update';
+  }
+
+  if (concreteTask && openEndedStatus) {
+    return 'scoped-advice';
+  }
+
+  if (openEndedStatus) {
+    return 'open-ended-status';
+  }
+
+  if (concreteTask) {
+    if (/\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|login|timeout)\b/.test(lower)) {
+      return 'debug-specific';
+    }
+    if (/\b(review|audit|diff|pr feedback|code review|kiem tra|soat)\b/.test(lower)) {
+      return 'review-specific';
+    }
+    if (/\b(implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature)\b/.test(lower)) {
+      return 'implement-specific';
+    }
+  }
+
+  return null;
+}
+
+function hasStatusUpdateSignal(lower, raw) {
+  return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
+    || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
+    || /\b(wrap up|handoff|end this session|ending this session|session summary|before final)\b/.test(lower)
+    || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
+    || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
+}
+
+function hasOpenEndedStatusSignal(lower, raw) {
+  return /\b(what next|what is next|what's next|next step|next steps|project status|current status|where are we|continue|continue from last session|roadmap|status\.md)\b/.test(lower)
+    || /\b(lam gi tiep|buoc tiep theo|tiep theo lam gi|lam tiep|dang o dau|trang thai project|tinh trang project)\b/.test(lower)
+    || /\b(làm gì tiếp|bước tiếp theo|tiếp theo làm gì|làm tiếp|đang ở đâu|trạng thái project|tình trạng project)\b/.test(raw);
+}
+
+function hasConcreteTaskSignal(lower, raw, targetFile) {
+  if (targetFile && !isStatusFileTarget(targetFile)) {
+    return true;
+  }
+
+  return /\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|review|audit|diff|pr feedback|code review|auth|login|api|endpoint|test|spec)\b/.test(lower)
+    || /\b(sửa|fix|lỗi|bug|debug|implement|cài|thêm|review|kiểm tra|soát|đăng nhập)\b/.test(raw);
+}
+
+function hasDocsSpecificTaskSignal(lower, raw, targetFile) {
+  if (!targetFile || !isDocsTarget(targetFile)) {
+    return false;
+  }
+
+  const targetName = path.posix.basename(String(targetFile || '').replaceAll('\\', '/')).toLowerCase();
+  const explicitStatusUpdate = hasExplicitStatusUpdateSignal(lower, raw);
+
+  if (!isStatusFileTarget(targetFile)) {
+    if (explicitStatusUpdate && !mentionsTargetDoc(lower, targetName)) {
+      return false;
+    }
+
+    return mentionsTargetDoc(lower, targetName)
+      || /\b(edit|write|improve|document|docs?|readme|changelog|worklog|memory|code map|template|wording|copy|grammar|format|structure|heading|section|handoff notes?)\b/.test(lower)
+      || /\b(câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu|ghi chú bàn giao)\b/.test(raw);
+  }
+
+  return /\b(template|wording|edit|copy|grammar|format|structure|heading|section|docs?)\b/.test(lower)
+    || /\b(mẫu|câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu)\b/.test(raw);
+}
+
+function hasExplicitStatusUpdateSignal(lower, raw) {
+  return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
+    || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
+    || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
+    || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
+}
+
+function mentionsTargetDoc(lower, targetName) {
+  if (!targetName) {
+    return false;
+  }
+
+  const escaped = targetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const withoutExt = escaped.replace(/\\\.md$/i, '');
+  return new RegExp(`\\b(?:${escaped}|${withoutExt})\\b`, 'i').test(lower);
+}
+
+function isStatusFileTarget(targetFile) {
+  return /(?:^|\/)docs\/STATUS\.md$|(?:^|\/)STATUS\.md$/i.test(String(targetFile || ''));
+}
+
+function isDocsTarget(targetFile) {
+  const normalized = String(targetFile || '').replaceAll('\\', '/');
+  return /(?:^|\/)docs\/.+\.md$|(?:^|\/)(?:README|CHANGELOG|AGENTS|CLAUDE|STATUS)\.md$/i.test(normalized);
 }
 
 function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
@@ -1063,6 +1197,7 @@ function buildRouteSummary({
     fallbackCommands,
     preferredOrder,
     policyMode,
+    intentMode: routingContext.intentMode ?? null,
     delegateHint: delegationRecommendation?.hint ?? null,
     nextActionType: nextAction?.type ?? null,
     nextActionCommand,
@@ -1580,6 +1715,7 @@ function compactRoutingContext(routingContext = {}) {
     adapter: routingContext.adapter ?? 'claude',
     lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? '',
     taskType: routingContext.taskType ?? null,
+    intentMode: routingContext.intentMode ?? null,
   };
 }
 

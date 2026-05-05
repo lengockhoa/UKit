@@ -640,6 +640,157 @@ describe('deriveTaskRoute', () => {
     expect(route.nextAction.type).toBe('pull-indexed-context');
   });
 
+  it('routes open-ended continuity prompts to next-step without requiring users to name the skill', async () => {
+    await createSkill('next-step');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# Project Status\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Project đang ở đâu, nên làm gì tiếp theo?',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['next-step']);
+    expect(route.routingContext.intentMode).toBe('open-ended-status');
+    expect(route.contextRecommendation).toBeNull();
+    expect(route.verificationRecommendation).toBeNull();
+    expect(route.nextAction.type).toBe('read-skill-instructions');
+    expect(route.routeSummary.intentMode).toBe('open-ended-status');
+  });
+
+  it('routes explicit session handoff/status updates to update-status', async () => {
+    await createSkill('update-status');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# Project Status\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Wrap up this session and update STATUS.md with current state and next candidates',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['update-status']);
+    expect(route.routingContext.intentMode).toBe('status-update');
+    expect(route.contextRecommendation).toBeNull();
+    expect(route.verificationRecommendation).toBeNull();
+    expect(route.nextAction.type).toBe('read-skill-instructions');
+    expect(route.routeSummary.intentMode).toBe('status-update');
+  });
+
+  it('keeps explicit STATUS.md state updates primary even when an incidental docs target is present', async () => {
+    await createSkill('update-status');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# Project Status\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# Worklog\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Wrap up this session and update STATUS.md with current state',
+      targetFile: 'docs/WORKLOG.md',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['update-status']);
+    expect(route.routingContext.intentMode).toBe('status-update');
+    expect(route.contextRecommendation).toBeNull();
+  });
+
+  it('keeps direct STATUS.md edits on docs-quality unless the prompt asks for project next-step', async () => {
+    await createSkill('next-step');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# Project Status\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Edit this status template wording',
+      targetFile: 'docs/STATUS.md',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['docs-quality']);
+    expect(route.routingContext.intentMode).toBe('docs-specific');
+  });
+
+  it('keeps STATUS.md template wording edits on docs-quality even when the prompt says update', async () => {
+    await createSkill('update-status');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# Project Status\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Update STATUS.md template wording only',
+      targetFile: 'docs/STATUS.md',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['docs-quality']);
+    expect(route.routingContext.intentMode).toBe('docs-specific');
+  });
+
+  it('keeps concrete handoff docs edits on docs-quality instead of update-status', async () => {
+    await createSkill('update-status');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# Worklog\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Write handoff notes in WORKLOG.md for this docs task',
+      targetFile: 'docs/WORKLOG.md',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['docs-quality']);
+    expect(route.routingContext.intentMode).toBe('docs-specific');
+  });
+
+  it('keeps concrete debug prompts primary even when they ask for the next approach', async () => {
+    await createSkill('debugging-toolkit');
+    await createSkill('next-step');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'src', 'auth'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# Project Status\n', 'utf8');
+    await fs.writeFile(
+      path.join(tmpDir, 'src', 'auth', 'login.js'),
+      `export function login() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Tôi đang fix bug login nhưng không chắc bước tiếp theo nên debug theo hướng nào',
+      targetFile: 'src/auth/login.js',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['debugging-toolkit']);
+    expect(route.routingContext.intentMode).toBe('scoped-advice');
+    expect(route.contextRecommendation?.command).toContain('resolve-context.mjs');
+    expect(route.nextAction.type).toBe('pull-indexed-context');
+    expect(route.routeSummary.intentMode).toBe('scoped-advice');
+  });
+
   it('skips skill file existence checks entirely when no routing signals match', async () => {
     await createSkill('debugging-toolkit');
     await createSkill('testing-quality');

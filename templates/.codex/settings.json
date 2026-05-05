@@ -65,6 +65,12 @@
       ],
       "maintenance": [
         "repo-maintenance"
+      ],
+      "nextStep": [
+        "next-step"
+      ],
+      "statusUpdate": [
+        "update-status"
       ]
     },
     "toolSignals": {
@@ -89,7 +95,8 @@
     },
     "routingRule": {
       "endUserShouldNotNeedSkillNames": true,
-      "selectSmallestUsefulSkillSet": true
+      "selectSmallestUsefulSkillSet": true,
+      "concreteTaskBeatsOpenEndedStatus": true
     },
     "delegationBridge": {
       "enabled": true,

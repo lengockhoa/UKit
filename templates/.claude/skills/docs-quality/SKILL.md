@@ -61,7 +61,7 @@ Docs should **not** become:
 
 - update README / docs after code changes
 - fix source-vs-doc drift
-- improve `docs/PROJECT.md`, `docs/MEMORY.md`, `docs/WORKLOG.md`, `docs/CODE_MAP.md`
+- improve `docs/PROJECT.md`, `docs/MEMORY.md`, `docs/STATUS.md`, `docs/WORKLOG.md`, `docs/CODE_MAP.md`
 - prepare durable handoff notes
 - tighten or remove stale setup instructions
 - document newly discovered module boundaries, dangerous areas, or bug patterns
@@ -96,6 +96,14 @@ Use for durable knowledge:
 - milestones
 
 Prefer short entries that future sessions can scan in seconds.
+
+#### `docs/STATUS.md`
+Use for compact current state:
+- current focus / active work
+- live debug threads, blockers, and verification status
+- next candidates for open-ended continuation
+
+Do **not** treat it as source truth or duplicate full session history here.
 
 #### `docs/WORKLOG.md`
 Use for session-level execution history:
