@@ -87,11 +87,17 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     const bugDebuggerExists = await fileExists(
       path.join(tmpDir, '.claude', 'agents', 'bug-debugger.md'),
     );
+    const smallTaskMaintainerExists = await fileExists(
+      path.join(tmpDir, '.claude', 'agents', 'ukit-small-task-maintainer.md'),
+    );
     const docsProjectExists = await fileExists(
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
     const docsStatusExists = await fileExists(
       path.join(tmpDir, 'docs', 'STATUS.md'),
+    );
+    const docsTasksExists = await fileExists(
+      path.join(tmpDir, 'docs', 'TASKS.md'),
     );
     const docsInstallExists = await fileExists(
       path.join(tmpDir, 'docs', 'INSTALL.md'),
@@ -133,8 +139,10 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(orchestratorExists).toBe(false);
     expect(featureImplementerExists).toBe(true);
     expect(bugDebuggerExists).toBe(true);
+    expect(smallTaskMaintainerExists).toBe(true);
     expect(docsProjectExists).toBe(true);
     expect(docsStatusExists).toBe(true);
+    expect(docsTasksExists).toBe(true);
     expect(docsInstallExists).toBe(false);
     expect(docsUsageGuideExists).toBe(false);
     expect(docsMcpSummaryExists).toBe(false);
@@ -177,7 +185,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     );
 
     await runInstallPipeline({
-      packageVersion: '1.1.8',
+      packageVersion: '1.2.1',
       pathConfig: pc,
       dryRun: false,
     });
@@ -223,6 +231,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(trackedPaths.has('docs/PROJECT.md')).toBe(false);
     expect(trackedPaths.has('docs/MEMORY.md')).toBe(false);
     expect(trackedPaths.has('docs/STATUS.md')).toBe(false);
+    expect(trackedPaths.has('docs/TASKS.md')).toBe(false);
     expect(trackedPaths.has('docs/WORKLOG.md')).toBe(false);
     expect(trackedPaths.has('CLAUDE.md')).toBe(false);
     expect(trackedPaths.has('AGENTS.md')).toBe(false);
@@ -377,7 +386,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(deliveryExists).toBe(true);
   });
 
-  it('installs minimal agent set (feature + bug)', async () => {
+  it('installs core agent set (feature + bug + UKit small-task maintainer)', async () => {
     const result = await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -392,9 +401,15 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
       path.join(tmpDir, '.claude', 'agents', 'bug-debugger.md'),
       'utf8',
     );
+    const smallTaskContent = await fs.readFile(
+      path.join(tmpDir, '.claude', 'agents', 'ukit-small-task-maintainer.md'),
+      'utf8',
+    );
 
     expect(featureContent).toContain('Implement requested behavior');
     expect(bugContent).toContain('Systematic debugging');
+    expect(smallTaskContent).toContain("UKit's internal small-task maintainer");
+    expect(smallTaskContent).toContain('UKIT_SMALL_TASK_MODEL');
   });
 
   it('installs frontend skills when frontend stack is detected', async () => {
@@ -2482,6 +2497,29 @@ export async function getIndexArtifactGeneratedAt() {
       'routeSummary.policyMode',
     ]);
     expect(codexSettings.skillRouter.delegationBridge.preferIndexFirstBeforeDelegating).toBe(true);
+    expect(codexSettings.skillRouter.smallTaskModel).toMatchObject({
+      env: 'UKIT_SMALL_TASK_MODEL',
+      default: 'unic-lite',
+      agent: 'ukit-small-task-maintainer',
+      internalOnly: true,
+    });
+    expect(codexSettings.skillRouter.smallTaskModel.useFor).toContain('task-cleanup');
+    expect(codexSettings.skillRouter.smallTaskModel.useFor).toContain('compact-decision');
+    expect(codexSettings.skillRouter.smallTaskModel.useFor).toContain('codex-context-budget');
+    expect(codexSettings.skillRouter.smallTaskModel.useFor).toContain('doc-summarization');
+    expect(codexSettings.skillRouter.smallTaskModel.keepMainModelFor).toContain('security');
+    expect(codexSettings.skillRouter.smallTaskModel.keepMainModelFor).toContain('deep-reasoning');
+    expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.nonBlocking).toBe(true);
+    expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.executionMode).toBe('sidecar-parallel');
+    expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.mustNotBlockMainTask).toBe(true);
+    expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.maxSidecarWaitMs).toBe(0);
+    expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.decisions).toContain('step-budget-enough');
+    expect(codexSettings.skillRouter.smallTaskModel.agentContext.preserveClaudePreCompact).toBe(true);
+    expect(codexSettings.skillRouter.smallTaskModel.agentContext.preserveOpenCodeCompaction).toBe(true);
+    expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTarget).toBe(150);
+    expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTargetUnit).toBe('lines');
+    expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTargetRecommendedRange).toEqual([120, 170]);
+    expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTargetMax).toBe(170);
   });
 
   it('runs the installed route-task helper to suggest a concrete Codex next step from indexed context', async () => {
@@ -2698,6 +2736,34 @@ export async function getIndexArtifactGeneratedAt() {
     );
     expect(docsEdit.stdout).toContain('skills: docs-quality');
     expect(docsEdit.stdout).not.toContain('skills: update-status');
+
+    const tasksCleanup = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Dọn TASKS.md, clean completed duplicate tasks only',
+        '--target',
+        'docs/TASKS.md',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    expect(tasksCleanup.stdout).toContain('skills: docs-quality');
+
+    const queuedNext = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Pick next task from TASKS.md Ready for AI',
+        '--target',
+        'docs/TASKS.md',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    expect(queuedNext.stdout).toContain('skills: next-step');
   });
 
   it('runs the installed canonical route-task helper for shared adapter routes too', async () => {

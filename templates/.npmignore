@@ -1,0 +1,5 @@
+# npm publish rules for the templates/ package payload.
+# Do not mirror templates/.gitignore here: that file is installed into target
+# projects and intentionally ignores local generated files such as docs/STATUS.md
+# and docs/TASKS.md. The template sources themselves must still be published.
+.DS_Store

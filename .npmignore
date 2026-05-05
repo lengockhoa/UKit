@@ -19,3 +19,5 @@ Thumbs.db
 
 !templates/adapter-presets/opencode/
 !templates/adapter-presets/opencode/**
+!templates/docs/STATUS.md
+!templates/docs/TASKS.md

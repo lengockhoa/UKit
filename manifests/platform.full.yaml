@@ -77,6 +77,18 @@ items:
     packs:
       - core
 
+  - id: ukit-env-example
+    type: config
+    sourceTemplate: .claude/ukit/.env.example
+    targetPath: .claude/ukit/.env.example
+    requires:
+      - runtime-config
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: root-claude-md
     type: config
     sourceTemplate: CLAUDE.md
@@ -152,6 +164,19 @@ items:
       - docs-memory
       - docs-worklog
       - docs-code-map
+    mergeStrategy: skip
+    variables:
+      - project.name
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: docs-tasks
+    type: config
+    sourceTemplate: docs/TASKS.md
+    targetPath: docs/TASKS.md
+    requires:
+      - docs-status
     mergeStrategy: skip
     variables:
       - project.name
@@ -483,6 +508,7 @@ items:
     requires:
       - docs-quality-skill
       - docs-status
+      - docs-tasks
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -496,6 +522,7 @@ items:
     requires:
       - docs-quality-skill
       - docs-status
+      - docs-tasks
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -785,6 +812,19 @@ items:
     sourceTemplate: .claude/agents/bug-debugger.md
     targetPath: .claude/agents/bug-debugger.md
     requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: agent-ukit-small-task-maintainer
+    type: agent
+    sourceTemplate: .claude/agents/ukit-small-task-maintainer.md
+    targetPath: .claude/agents/ukit-small-task-maintainer.md
+    requires:
+      - ukit-env-example
     mergeStrategy: overwrite_with_backup
     variables:
       - ukit.version

@@ -1,11 +1,65 @@
 {
-  "version": "1.1.8",
+  "version": "1.2.1",
   "agent": "claude-code",
   "compact": {
     "enabled": true,
     "tokenThreshold": 100000,
     "contextRotDetection": true,
-    "askBeforeDrop": true
+    "askBeforeDrop": true,
+    "codexContext": {
+      "enabled": true,
+      "autoCompact": true,
+      "budgetTokens": 60000,
+      "compactTarget": 150,
+      "compactTargetUnit": "lines",
+      "decisionModelEnv": "UKIT_SMALL_TASK_MODEL",
+      "decisionAgent": "ukit-small-task-maintainer",
+      "mode": "soft-handoff",
+      "preserve": [
+        "current-goal",
+        "non-negotiable-rules",
+        "active-files",
+        "decisions",
+        "unresolved-failures",
+        "verification-evidence",
+        "next-actions"
+      ],
+      "compactTargetRecommendedRange": [
+        120,
+        170
+      ],
+      "compactTargetMax": 170
+    },
+    "agentContext": {
+      "enabled": true,
+      "decisionModelEnv": "UKIT_SMALL_TASK_MODEL",
+      "decisionAgent": "ukit-small-task-maintainer",
+      "executionMode": "sidecar-parallel",
+      "mustNotBlockMainTask": true,
+      "targets": {
+        "claude": {
+          "autoCompact": true,
+          "mode": "precompact-reinject",
+          "preserveExistingHooks": true
+        },
+        "opencode": {
+          "autoCompact": true,
+          "mode": "native-auto-prune",
+          "preserveExistingCompaction": true
+        },
+        "codex": {
+          "autoCompact": true,
+          "mode": "soft-handoff",
+          "compactTarget": 150,
+          "compactTargetUnit": "lines",
+          "compactTargetRecommendedRange": [
+            120,
+            170
+          ],
+          "compactTargetMax": 170
+        }
+      }
+    }
   },
   "tokenPipeline": {
     "inputCompression": true,
@@ -33,5 +87,65 @@
     "autoRetry": true,
     "maxRetries": 1,
     "confidenceThreshold": 50
+  },
+  "subagents": {
+    "enabled": true,
+    "smallTaskModel": "unic-lite",
+    "smallTaskAgent": "ukit-small-task-maintainer",
+    "smallTaskUseCases": [
+      "task-cleanup",
+      "compact-decision",
+      "codex-context-budget",
+      "doc-summarization",
+      "classification",
+      "small-decision",
+      "auto-triage",
+      "queue-maintenance",
+      "workspace-maintenance"
+    ],
+    "keepMainModelFor": [
+      "security",
+      "risky-code-change",
+      "release",
+      "data-loss",
+      "architecture-decision",
+      "deep-reasoning"
+    ],
+    "decisionPolicy": {
+      "nonBlocking": true,
+      "endUserInvisible": true,
+      "handBackOnRisk": true,
+      "optimizeOrder": [
+        "quality",
+        "safety",
+        "speed",
+        "token-discipline"
+      ],
+      "decisions": [
+        "fast-vs-slow-lane",
+        "safe-vs-risky-lane",
+        "skill-routing-needed",
+        "step-budget-enough",
+        "compact-now-or-later",
+        "summarize-docs-or-keep-detail"
+      ],
+      "stepBudgets": {
+        "trivial": {
+          "maxSteps": 1,
+          "verification": "skip-unless-risky"
+        },
+        "simple": {
+          "maxSteps": 2,
+          "verification": "targeted-if-covered"
+        },
+        "nonTrivial": {
+          "maxSteps": 4,
+          "verification": "targeted-then-widen-on-risk"
+        }
+      },
+      "executionMode": "sidecar-parallel",
+      "mustNotBlockMainTask": true,
+      "maxSidecarWaitMs": 0
+    }
   }
 }

@@ -241,13 +241,14 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     .join(', ');
   console.log(`[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`);
 
-  const docsPaths = [
-    path.join(projectRoot, 'docs', 'PROJECT.md'),
-    path.join(projectRoot, 'docs', 'MEMORY.md'),
-    path.join(projectRoot, 'docs', 'STATUS.md'),
-    path.join(projectRoot, 'docs', 'WORKLOG.md'),
+  const docsLabels = [
+    'docs/PROJECT.md',
+    'docs/MEMORY.md',
+    'docs/STATUS.md',
+    'docs/TASKS.md',
+    'docs/WORKLOG.md',
   ];
-  const docsLabels = ['docs/PROJECT.md', 'docs/MEMORY.md', 'docs/STATUS.md', 'docs/WORKLOG.md'];
+  const docsPaths = docsLabels.map((label) => path.join(projectRoot, ...label.split('/')));
   const missingDocs = [];
   for (let i = 0; i < docsPaths.length; i++) {
     if (!(await pathExists(docsPaths[i]))) {
@@ -258,7 +259,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   if (missingDocs.length > 0) {
     console.log(`[UKit] Missing docs — fill these in before first use: ${missingDocs.join(', ')}`);
   } else {
-    console.log('[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/STATUS.md, docs/WORKLOG.md');
+    console.log('[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/STATUS.md, docs/TASKS.md, docs/WORKLOG.md');
     console.log('[UKit] Fill them once with real project context for the best results.');
   }
 

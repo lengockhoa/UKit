@@ -107,11 +107,12 @@ async function installPackedCli({ projectDir, args = [] }) {
 describe('release artifact smoke', { timeout: 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
-    // v1.1.8 adds living-status docs, two small skills, and installed route
-    // guardrails. Keep the release artifact tight, but allow only a modest
-    // budget increase for those source/helper surfaces.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_565_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_865_000);
+    // v1.2.1 keeps living-status routing and adds a small local TASKS.md
+    // queue template plus one compact internal small-task maintainer agent and context-budget policy metadata.
+    // Keep the release artifact tight while allowing only a modest budget
+    // for those source/helper surfaces.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_575_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_900_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -136,7 +137,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       const absoluteDir = path.join(PACKAGE_ROOT, publishDir);
       const files = await walkFiles(absoluteDir);
       for (const filePath of files) {
-        requiredPublishFiles.push(path.relative(PACKAGE_ROOT, filePath).replace(/\\/g, '/'));
+        const relativePath = path.relative(PACKAGE_ROOT, filePath).replace(/\\/g, '/');
+        if (path.posix.basename(relativePath) === '.npmignore') {
+          continue;
+        }
+        requiredPublishFiles.push(relativePath);
       }
     }
 

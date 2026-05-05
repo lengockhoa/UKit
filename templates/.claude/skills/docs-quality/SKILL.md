@@ -61,7 +61,7 @@ Docs should **not** become:
 
 - update README / docs after code changes
 - fix source-vs-doc drift
-- improve `docs/PROJECT.md`, `docs/MEMORY.md`, `docs/STATUS.md`, `docs/WORKLOG.md`, `docs/CODE_MAP.md`
+- improve `docs/PROJECT.md`, `docs/MEMORY.md`, `docs/STATUS.md`, `docs/TASKS.md`, `docs/WORKLOG.md`, `docs/CODE_MAP.md`
 - prepare durable handoff notes
 - tighten or remove stale setup instructions
 - document newly discovered module boundaries, dangerous areas, or bug patterns
@@ -104,6 +104,20 @@ Use for compact current state:
 - next candidates for open-ended continuation
 
 Do **not** treat it as source truth or duplicate full session history here.
+
+#### `docs/TASKS.md`
+Use for:
+- local AI task queue items the human or an AI may hand to another AI/agent later
+- `Inbox` ideas that still need acceptance/verification details
+- `Ready for AI` tasks that are specific enough to implement without scanning the whole repo
+
+Default cleanup when reading/updating it:
+- remove exact duplicates
+- prune `Done Recently` to 10 compact lines
+- move stale/vague/blocked tasks to `Deferred / Needs Human Review`
+- only delete unfinished human-authored tasks when explicitly asked and clearly obsolete/duplicated
+
+Do **not** treat it as a roadmap, project history, or source truth. It is local working state.
 
 #### `docs/WORKLOG.md`
 Use for session-level execution history:

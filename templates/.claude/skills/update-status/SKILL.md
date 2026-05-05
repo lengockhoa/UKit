@@ -22,7 +22,8 @@ Do **not** run for trivial typo-only edits, pure Q&A, or exploration with no dur
 - End users should not need to know this skill name.
 - Do not ask users to run a `update-status` command. The human workflow remains `ukit install` + natural language.
 - Keep `docs/STATUS.md` compact. It is not `docs/WORKLOG.md` and not a raw session transcript.
-- Source code and tests are truth. If status conflicts with source, update status to match source or mark uncertainty.
+- Keep `docs/TASKS.md` compact when the completed/active work is related to queued tasks; this queue is local working state and should stay gitignored.
+- Source code and tests are truth. If status/tasks conflict with source, update the docs to match source or mark uncertainty.
 - Do not invent verification. Record only commands actually run and their outcome.
 - Preserve user edits and rewrite the smallest relevant section.
 
@@ -35,6 +36,7 @@ Before editing, ask internally:
 3. Was a root cause, decision, blocker, or next action confirmed?
 4. What verification ran?
 5. Will future sessions be faster if this is recorded?
+6. Did any `docs/TASKS.md` queued task become done, duplicate, stale, or blocked?
 
 If all answers are no, skip the update and mention that no status change was needed.
 
@@ -85,4 +87,16 @@ Avoid:
 
 ## Future Context Note
 
-Do not create task-scoped `CONTEXT.md` as part of v1.1.8 unless the project already has that convention. If detailed bug/feature context is needed, note it as a v1.2 candidate or link to an existing `docs/context/<slug>.md` file.
+Do not create task-scoped `CONTEXT.md` by default unless the project already has that convention. If detailed bug/feature context is needed, note it as a v1.2 candidate or link to an existing `docs/context/<slug>.md` file.
+
+## TASKS.md Cleanup
+
+When the session touched queued work or the user asks to clean/dọn tasks:
+
+- Read `docs/TASKS.md` if it exists; do not create noisy task entries just to summarize the session.
+- Auto-remove exact duplicate tasks.
+- Auto-prune `Done Recently` to max 10 compact lines.
+- Remove a task from active sections only after all are true: it is done, verification is recorded, and completion is summarized in `docs/WORKLOG.md` or `Done Recently`.
+- Move stale, vague, or blocked tasks to `Deferred / Needs Human Review` instead of deleting uncertain human intent.
+- Do not delete non-completed human-authored tasks unless the user explicitly asked for cleanup and the task is clearly obsolete or duplicated.
+- Report the cleanup in one compact line: removed duplicates, moved deferred, pruned done, or no safe cleanup.

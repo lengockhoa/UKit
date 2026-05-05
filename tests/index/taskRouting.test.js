@@ -572,6 +572,17 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.delegateHint).toBe('bug-debugger');
   });
 
+  it('recommends the UKit small-task maintainer for safe queue, compact, and summarization decisions', async () => {
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'UKit cần tự dọn docs/TASKS.md, quyết định compact và summarize docs bằng small model',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.routeSummary.delegateHint).toBe('ukit-small-task-maintainer');
+    expect(route.routeSummary.line).toContain('delegate=ukit-small-task-maintainer');
+  });
+
   it('auto-routes pdf-processing-pro and sharing-skills from explicit specialist prompts', async () => {
     await createSkill('pdf-processing-pro');
     await createSkill('pdf');
@@ -741,6 +752,45 @@ describe('deriveTaskRoute', () => {
 
     expect(route.activeSkills.map((item) => item.id)).toEqual(['docs-quality']);
     expect(route.routingContext.intentMode).toBe('docs-specific');
+  });
+
+  it('routes TASKS.md cleanup to docs-quality so queue pruning is explicit and local', async () => {
+    await createSkill('docs-quality');
+    await createSkill('next-step');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'TASKS.md'), '# AI Task Queue\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Dọn TASKS.md, clean completed duplicate tasks only',
+      targetFile: 'docs/TASKS.md',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['docs-quality']);
+    expect(route.routingContext.intentMode).toBe('docs-specific');
+  });
+
+  it('routes queued next-task selection from TASKS.md to next-step, not docs editing', async () => {
+    await createSkill('docs-quality');
+    await createSkill('next-step');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'TASKS.md'), '# AI Task Queue\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Pick next task from TASKS.md Ready for AI',
+      targetFile: 'docs/TASKS.md',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['next-step']);
+    expect(route.routingContext.intentMode).toBe('open-ended-status');
+    expect(route.contextRecommendation).toBeNull();
   });
 
   it('keeps concrete handoff docs edits on docs-quality instead of update-status', async () => {

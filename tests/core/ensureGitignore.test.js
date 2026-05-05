@@ -33,6 +33,8 @@ describe('ensureGitignore', () => {
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
+    expect(content).toContain('docs/STATUS.md');
+    expect(content).toContain('docs/TASKS.md');
     expect(content).toContain('.claude/ukit/.ukit/');
     expect(content).toContain('.claude/ukit/permission-usage.json');
     expect(content).toContain('.claude/ukit/permission-audit.log');
@@ -82,7 +84,7 @@ describe('ensureGitignore', () => {
     // Pre-seeded with template gitignore entries (no marker block)
     await fs.writeFile(
       path.join(tmpDir, '.gitignore'),
-      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\n.ukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
+      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\n.ukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\ndocs/STATUS.md\ndocs/TASKS.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
     );
 
     const changed = await ensureGitignore(tmpDir);
@@ -110,6 +112,8 @@ describe('ensureGitignore', () => {
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
+    expect(content).toContain('docs/STATUS.md');
+    expect(content).toContain('docs/TASKS.md');
     expect(content).toContain('.claude/ukit/.ukit/');
     expect(content).toContain('.claude/ukit/permission-usage.json');
     expect(content).toContain('.claude/ukit/permission-audit.log');
@@ -136,6 +140,8 @@ describe('ensureGitignore', () => {
     expect(content).toContain('opencode.json');
     expect(content).toContain('AGENTS.md');
     expect(content).toContain('CLAUDE.md');
+    expect(content).toContain('docs/STATUS.md');
+    expect(content).toContain('docs/TASKS.md');
     expect(content).toContain('.claude/ukit/.ukit/');
     expect(content).toContain('.claude/ukit/permission-usage.json');
     expect(content).toContain('.claude/ukit/permission-audit.log');

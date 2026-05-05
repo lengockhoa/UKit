@@ -139,9 +139,10 @@ Project đang ở đâu, làm gì tiếp?
 Expected UKit behavior:
 1. auto-load the hidden next-step lane
 2. read `docs/STATUS.md` first and show whether it is fresh, possibly stale, stale, or missing
-3. suggest only a few actionable next candidates
-4. if status is stale, verify with source/index before treating any candidate as authoritative
-5. if the prompt names a concrete bug/feature/review target, keep the concrete workflow primary instead of producing a global roadmap
+3. read `docs/TASKS.md` only when selecting queued work or when status points at queued tasks
+4. suggest only a few actionable next candidates
+5. if status/tasks are stale, verify with source/index before treating any candidate as authoritative
+6. if the prompt names a concrete bug/feature/review target, keep the concrete workflow primary instead of producing a global roadmap
 
 ---
 

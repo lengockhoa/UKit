@@ -12,6 +12,39 @@ For each significant action, append:
 ---
 
 
+## 2026-05-05 — Prepared UKit v1.2.1 “AI Task Queue + Small-Task Maintainer”
+
+**Action**: Added a local AI task queue template plus an internal `ukit-small-task-maintainer` lane powered by optional `UKIT_SMALL_TASK_MODEL=unic-lite` for safe UKit cleanup/compact/summarization/classification decisions plus fast-vs-slow/safe-vs-risky lane, skill-routing, step-budget, and Codex context-budget hints.
+
+**Why this mattered**:
+- `docs/STATUS.md` and `docs/TASKS.md` are living local AI state and should not pollute end-user commits
+- users want one AI/agent to write queued tasks and another AI/agent to implement them later
+- task queues can grow quickly, so AI needs safe default cleanup rules that do not delete unfinished human intent
+- small task cleanup, compact decisions, doc summarization, fast-vs-slow/safe-vs-risky lane hints, skill-routing/step-budget hints, Codex compact handoff targeting (150 lines default, hard max 170), classification, auto-triage, and queue maintenance can use a lighter model (`unic-lite`) without changing the end-user workflow
+
+**Changes applied**:
+- added `templates/docs/TASKS.md` with Inbox / Ready for AI / In Progress / Blocked / Deferred / Done Recently sections
+- added safe cleanup rules to `TASKS.md`, `next-step`, `update-status`, and `docs-quality`
+- gitignored `docs/STATUS.md` and `docs/TASKS.md` in generated `.gitignore` and root/template gitignore surfaces
+- registered `docs-tasks` as skip-merge in `manifests/platform.full.yaml`
+- added `ukit-small-task-maintainer` agent plus optional `.claude/ukit/.env.example` with `UKIT_SMALL_TASK_MODEL=unic-lite`
+- added `subagents.smallTaskModel` / `subagents.smallTaskAgent` / `decisionPolicy` plus `compact.codexContext` runtime config defaults/use-cases and validation
+- updated route catalogs/helpers so queued-task selection routes to `next-step`, task cleanup/editing routes to `docs-quality`, and safe UKit decision prompts delegate to `ukit-small-task-maintainer`
+- added `templates/.npmignore` so npm packaging still includes ignored template docs
+- promoted package/runtime/docs/test version surfaces to `1.2.1`
+
+**Verification**:
+- targeted regression lane: `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — 9 files / 208 tests passed
+- focused small-task lanes: `yarn test tests/index/taskRouting.test.js -t "small-task maintainer"`, `yarn test tests/integration/installPipeline.test.js -t "core agent set|task-routing helper"`, `yarn test tests/core/runtimeConfig.test.js tests/cli/doctorCommand.test.js`, and `yarn test tests/core/runtimeConfig.test.js tests/integration/installPipeline.test.js -t "runtime config|task-routing helper"` passed
+- fresh `yarn release:verify` — artifact smoke 6 tests passed; core suite 41 files / 625 tests passed; local `npm pack --dry-run --json` passed
+
+**Outcome**:
+- release gate passed locally for `@ngockhoale/ukit@1.2.1`
+- Claude PreCompact/reinject and OpenCode native auto/prune compaction were preserved; Codex gained a soft handoff compact target of 150 lines with hard max 170
+- package dry-run metadata: size **1,570,696 bytes**, unpacked size **4,896,095 bytes**, file count **353**
+- pending only maintainer release actions: commit/tag/push/publish
+
+
 
 ## 2026-05-05 — Prepared UKit v1.1.8 “Living Project Status”
 

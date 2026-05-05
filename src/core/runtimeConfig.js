@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { buildRuntimePaths } from './runtimePaths.js';
 
 const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'opencode']);
@@ -38,17 +39,155 @@ function pushPositiveNumberError(errors, value, label) {
   }
 }
 
+function pushNonEmptyStringError(errors, value, label) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    errors.push(`${label} must be a non-empty string.`);
+  }
+}
+
+function parseRuntimeEnv(content = '') {
+  const result = {};
+  for (const rawLine of String(content || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || !line.includes('=')) {
+      continue;
+    }
+    const index = line.indexOf('=');
+    const key = line.slice(0, index).trim();
+    let value = line.slice(index + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"'))
+      || (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    result[key] = value;
+  }
+  return result;
+}
+
+async function loadRuntimeEnv(projectRoot) {
+  const envPath = path.join(projectRoot, '.claude', 'ukit', '.env');
+  try {
+    return parseRuntimeEnv(await fs.readFile(envPath, 'utf8'));
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      throw error;
+    }
+    return {};
+  }
+}
+
+function parsePositiveIntegerEnv(value) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return null;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function buildEnvOverrides(env = process.env) {
+  const overrides = {};
+  const smallTaskModel = env.UKIT_SMALL_TASK_MODEL;
+  if (typeof smallTaskModel === 'string' && smallTaskModel.trim() !== '') {
+    overrides.subagents = {
+      ...(overrides.subagents ?? {}),
+      smallTaskModel: smallTaskModel.trim(),
+    };
+  }
+
+  const rawCodexCompactTarget = parsePositiveIntegerEnv(env.UKIT_CODEX_COMPACT_TARGET);
+  const codexCompactTarget = rawCodexCompactTarget ? Math.min(rawCodexCompactTarget, 170) : null;
+  const codexContextBudget = parsePositiveIntegerEnv(env.UKIT_CODEX_CONTEXT_BUDGET);
+  const codexAutoCompact = typeof env.UKIT_CODEX_AUTO_COMPACT === 'string'
+    ? !['0', 'false', 'no', 'off'].includes(env.UKIT_CODEX_AUTO_COMPACT.trim().toLowerCase())
+    : null;
+
+  if (codexCompactTarget || codexContextBudget || codexAutoCompact !== null) {
+    overrides.compact = {
+      ...(overrides.compact ?? {}),
+      agentContext: {
+        enabled: true,
+        decisionModelEnv: 'UKIT_SMALL_TASK_MODEL',
+        decisionAgent: 'ukit-small-task-maintainer',
+        executionMode: 'sidecar-parallel',
+        mustNotBlockMainTask: true,
+        targets: {
+          claude: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true },
+          opencode: { autoCompact: true, mode: 'native-auto-prune', preserveExistingCompaction: true },
+          codex: {
+            autoCompact: true,
+            mode: 'soft-handoff',
+            compactTarget: 150,
+            compactTargetUnit: 'lines',
+            compactTargetRecommendedRange: [120, 170],
+            compactTargetMax: 170,
+          },
+        },
+      },
+      codexContext: {
+        ...(overrides.compact?.codexContext ?? {}),
+        ...(codexCompactTarget ? { compactTarget: codexCompactTarget } : {}),
+        ...(codexContextBudget ? { budgetTokens: codexContextBudget } : {}),
+        ...(codexAutoCompact !== null ? { autoCompact: codexAutoCompact } : {}),
+      },
+    };
+  }
+
+  return overrides;
+}
+
 export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.1.8',
+    version: '1.2.1',
     agent: 'claude-code',
     compact: {
       enabled: true,
       tokenThreshold: 100_000,
       contextRotDetection: true,
       askBeforeDrop: true,
+      agentContext: {
+        enabled: true,
+        decisionModelEnv: 'UKIT_SMALL_TASK_MODEL',
+        decisionAgent: 'ukit-small-task-maintainer',
+        executionMode: 'sidecar-parallel',
+        mustNotBlockMainTask: true,
+        targets: {
+          claude: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true },
+          opencode: { autoCompact: true, mode: 'native-auto-prune', preserveExistingCompaction: true },
+          codex: {
+            autoCompact: true,
+            mode: 'soft-handoff',
+            compactTarget: 150,
+            compactTargetUnit: 'lines',
+            compactTargetRecommendedRange: [120, 170],
+            compactTargetMax: 170,
+          },
+        },
+      },
+      codexContext: {
+        enabled: true,
+        autoCompact: true,
+        budgetTokens: 60_000,
+        compactTarget: 150,
+        compactTargetUnit: 'lines',
+        compactTargetRecommendedRange: [120, 170],
+        compactTargetMax: 170,
+        decisionModelEnv: 'UKIT_SMALL_TASK_MODEL',
+        decisionAgent: 'ukit-small-task-maintainer',
+        mode: 'soft-handoff',
+        preserve: [
+          'current-goal',
+          'non-negotiable-rules',
+          'active-files',
+          'decisions',
+          'unresolved-failures',
+          'verification-evidence',
+          'next-actions',
+        ],
+      },
     },
     tokenPipeline: {
       inputCompression: true,
@@ -77,6 +216,53 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxRetries: 1,
       confidenceThreshold: 50,
     },
+    subagents: {
+      enabled: true,
+      smallTaskModel: 'unic-lite',
+      smallTaskAgent: 'ukit-small-task-maintainer',
+      smallTaskUseCases: [
+        'task-cleanup',
+        'compact-decision',
+        'codex-context-budget',
+        'doc-summarization',
+        'classification',
+        'small-decision',
+        'auto-triage',
+        'queue-maintenance',
+        'workspace-maintenance',
+      ],
+      keepMainModelFor: [
+        'security',
+        'risky-code-change',
+        'release',
+        'data-loss',
+        'architecture-decision',
+        'deep-reasoning',
+      ],
+      decisionPolicy: {
+        nonBlocking: true,
+        endUserInvisible: true,
+        handBackOnRisk: true,
+        executionMode: 'sidecar-parallel',
+        mustNotBlockMainTask: true,
+        maxSidecarWaitMs: 0,
+        optimizeOrder: ['quality', 'safety', 'speed', 'token-discipline'],
+        decisions: [
+          'fast-vs-slow-lane',
+          'safe-vs-risky-lane',
+          'skill-routing-needed',
+          'step-budget-enough',
+          'compact-now-or-later',
+          'codex-context-budget',
+          'summarize-docs-or-keep-detail',
+        ],
+        stepBudgets: {
+          trivial: { maxSteps: 1, verification: 'skip-unless-risky' },
+          simple: { maxSteps: 2, verification: 'targeted-if-covered' },
+          nonTrivial: { maxSteps: 4, verification: 'targeted-then-widen-on-risk' },
+        },
+      },
+    },
   }, safeOverrides);
 }
 
@@ -102,6 +288,40 @@ export function validateRuntimeConfig(config) {
     pushPositiveNumberError(errors, config.compact.tokenThreshold, 'compact.tokenThreshold');
     pushBooleanError(errors, config.compact.contextRotDetection, 'compact.contextRotDetection');
     pushBooleanError(errors, config.compact.askBeforeDrop, 'compact.askBeforeDrop');
+    if (!isPlainObject(config.compact.agentContext)) {
+      errors.push('compact.agentContext must be an object.');
+    } else {
+      pushBooleanError(errors, config.compact.agentContext.enabled, 'compact.agentContext.enabled');
+      pushNonEmptyStringError(errors, config.compact.agentContext.decisionModelEnv, 'compact.agentContext.decisionModelEnv');
+      pushNonEmptyStringError(errors, config.compact.agentContext.decisionAgent, 'compact.agentContext.decisionAgent');
+      pushNonEmptyStringError(errors, config.compact.agentContext.executionMode, 'compact.agentContext.executionMode');
+      pushBooleanError(errors, config.compact.agentContext.mustNotBlockMainTask, 'compact.agentContext.mustNotBlockMainTask');
+      if (!isPlainObject(config.compact.agentContext.targets)) {
+        errors.push('compact.agentContext.targets must be an object.');
+      }
+    }
+    if (!isPlainObject(config.compact.codexContext)) {
+      errors.push('compact.codexContext must be an object.');
+    } else {
+      pushBooleanError(errors, config.compact.codexContext.enabled, 'compact.codexContext.enabled');
+      pushBooleanError(errors, config.compact.codexContext.autoCompact, 'compact.codexContext.autoCompact');
+      pushPositiveNumberError(errors, config.compact.codexContext.budgetTokens, 'compact.codexContext.budgetTokens');
+      pushPositiveNumberError(errors, config.compact.codexContext.compactTarget, 'compact.codexContext.compactTarget');
+      pushNonEmptyStringError(errors, config.compact.codexContext.compactTargetUnit, 'compact.codexContext.compactTargetUnit');
+      if (!Array.isArray(config.compact.codexContext.compactTargetRecommendedRange)) {
+        errors.push('compact.codexContext.compactTargetRecommendedRange must be an array.');
+      }
+      pushPositiveNumberError(errors, config.compact.codexContext.compactTargetMax, 'compact.codexContext.compactTargetMax');
+      if (Number(config.compact.codexContext.compactTarget) > Number(config.compact.codexContext.compactTargetMax)) {
+        errors.push('compact.codexContext.compactTarget must be <= compact.codexContext.compactTargetMax.');
+      }
+      pushNonEmptyStringError(errors, config.compact.codexContext.decisionModelEnv, 'compact.codexContext.decisionModelEnv');
+      pushNonEmptyStringError(errors, config.compact.codexContext.decisionAgent, 'compact.codexContext.decisionAgent');
+      pushNonEmptyStringError(errors, config.compact.codexContext.mode, 'compact.codexContext.mode');
+      if (!Array.isArray(config.compact.codexContext.preserve)) {
+        errors.push('compact.codexContext.preserve must be an array.');
+      }
+    }
   }
 
   if (!isPlainObject(config.tokenPipeline)) {
@@ -147,6 +367,23 @@ export function validateRuntimeConfig(config) {
     pushPositiveNumberError(errors, config.validation.confidenceThreshold, 'validation.confidenceThreshold');
   }
 
+  if (!isPlainObject(config.subagents)) {
+    errors.push('subagents must be an object.');
+  } else {
+    pushBooleanError(errors, config.subagents.enabled, 'subagents.enabled');
+    pushNonEmptyStringError(errors, config.subagents.smallTaskModel, 'subagents.smallTaskModel');
+    pushNonEmptyStringError(errors, config.subagents.smallTaskAgent, 'subagents.smallTaskAgent');
+    if (!Array.isArray(config.subagents.smallTaskUseCases)) {
+      errors.push('subagents.smallTaskUseCases must be an array.');
+    }
+    if (!Array.isArray(config.subagents.keepMainModelFor)) {
+      errors.push('subagents.keepMainModelFor must be an array.');
+    }
+    if (!isPlainObject(config.subagents.decisionPolicy)) {
+      errors.push('subagents.decisionPolicy must be an object.');
+    }
+  }
+
   return {
     valid: errors.length === 0,
     errors,
@@ -170,16 +407,31 @@ export async function inspectRuntimeConfig(projectRoot) {
     }
   }
 
-  const config = buildDefaultRuntimeConfig(rawConfig);
+  let runtimeEnv = {};
+  let envError = null;
+  try {
+    runtimeEnv = await loadRuntimeEnv(projectRoot);
+  } catch (error) {
+    envError = error?.message ?? String(error);
+  }
+
+  const config = buildDefaultRuntimeConfig(
+    mergeObjects(rawConfig ?? {}, buildEnvOverrides({ ...runtimeEnv, ...process.env })),
+  );
   const validation = validateRuntimeConfig(config);
-  const errors = parseError ? [`config.json parse error: ${parseError}`, ...validation.errors] : validation.errors;
+  const errors = [
+    ...(parseError ? [`config.json parse error: ${parseError}`] : []),
+    ...(envError ? [`runtime .env error: ${envError}`] : []),
+    ...validation.errors,
+  ];
 
   return {
     exists,
     rawConfig,
+    runtimeEnv,
     config,
     parseError,
-    valid: exists && !parseError && validation.valid,
+    valid: exists && !parseError && !envError && validation.valid,
     errors,
   };
 }

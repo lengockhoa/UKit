@@ -56,7 +56,7 @@ describe('runInstall', () => {
     await runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.1.8',
+      packageVersion: '1.2.1',
       argv: [],
     });
 
@@ -70,7 +70,7 @@ describe('runInstall', () => {
     await expect(runInstall({
       packageRoot: '/pkg',
       projectRoot: '/proj',
-      packageVersion: '1.1.8',
+      packageVersion: '1.2.1',
       argv: [],
     })).resolves.toBeUndefined();
   });
@@ -85,7 +85,7 @@ describe('runInstall', () => {
       await runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.1.8',
+        packageVersion: '1.2.1',
         argv: [],
       });
     } finally {
@@ -96,11 +96,12 @@ describe('runInstall', () => {
     expect(combined).toContain('remember only `ukit install`');
     expect(combined).not.toContain('ukit doctor');
     expect(combined).toContain('Docs baseline ready');
+    expect(combined).toContain('docs/TASKS.md');
     expect(combined).toContain('Fill them once');
   });
 
-  it('includes docs/STATUS.md in the missing docs baseline warning', async () => {
-    pathExists.mockImplementation(async (filePath) => filePath !== '/proj/docs/STATUS.md');
+  it('includes docs/STATUS.md and docs/TASKS.md in the missing docs baseline warning', async () => {
+    pathExists.mockImplementation(async (filePath) => !['/proj/docs/STATUS.md', '/proj/docs/TASKS.md'].includes(filePath));
     const output = [];
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
       output.push(args.join(' '));
@@ -110,7 +111,7 @@ describe('runInstall', () => {
       await runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.1.8',
+        packageVersion: '1.2.1',
         argv: [],
       });
     } finally {
@@ -120,6 +121,7 @@ describe('runInstall', () => {
     const combined = output.join('\n');
     expect(combined).toContain('Missing docs');
     expect(combined).toContain('docs/STATUS.md');
+    expect(combined).toContain('docs/TASKS.md');
     expect(combined).not.toContain('Docs baseline ready');
   });
 
@@ -136,7 +138,7 @@ describe('runInstall', () => {
       await expect(runInstall({
         packageRoot: '/pkg',
         projectRoot: '/proj',
-        packageVersion: '1.1.8',
+        packageVersion: '1.2.1',
         argv: [],
       })).rejects.toThrow('synthetic index failure');
     } finally {

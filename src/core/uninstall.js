@@ -200,7 +200,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     }
   } else {
     // Old format (no files list): fall back to hardcoded managed paths.
-    // NOTE: docs/PROJECT.md, MEMORY.md, STATUS.md, WORKLOG.md are intentionally excluded.
+    // NOTE: docs/PROJECT.md, MEMORY.md, STATUS.md, TASKS.md, WORKLOG.md are intentionally excluded.
     // These are user-created content (mergeStrategy: skip) — deleting them
     // would cause data loss. Users must remove them manually if desired.
     const fallback = buildFallbackPaths(projectRoot);

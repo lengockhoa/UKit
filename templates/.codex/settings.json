@@ -33,9 +33,18 @@
     "maxAnalogFiles": 3,
     "maxSharedAbstractions": 2,
     "contextBudgetByTier": {
-      "trivial": { "minFiles": 1, "maxFiles": 2 },
-      "simple": { "minFiles": 2, "maxFiles": 5 },
-      "non-trivial": { "minFiles": 4, "maxFiles": 8 }
+      "trivial": {
+        "minFiles": 1,
+        "maxFiles": 2
+      },
+      "simple": {
+        "minFiles": 2,
+        "maxFiles": 5
+      },
+      "non-trivial": {
+        "minFiles": 4,
+        "maxFiles": 8
+      }
     }
   },
   "skillRouter": {
@@ -137,6 +146,119 @@
         "askBeforeBroadVerificationWithoutRelatedTests": true,
         "preferCommandOrderFromVerificationPlan": true
       }
+    },
+    "smallTaskModel": {
+      "env": "UKIT_SMALL_TASK_MODEL",
+      "default": "unic-lite",
+      "agent": "ukit-small-task-maintainer",
+      "useFor": [
+        "task-cleanup",
+        "compact-decision",
+        "codex-context-budget",
+        "doc-summarization",
+        "classification",
+        "small-decision",
+        "auto-triage",
+        "queue-maintenance",
+        "workspace-maintenance"
+      ],
+      "keepMainModelFor": [
+        "security",
+        "risky-code-change",
+        "release",
+        "data-loss",
+        "architecture-decision",
+        "deep-reasoning"
+      ],
+      "internalOnly": true,
+      "decisionPolicy": {
+        "nonBlocking": true,
+        "endUserInvisible": true,
+        "handBackOnRisk": true,
+        "optimizeOrder": [
+          "quality",
+          "safety",
+          "speed",
+          "token-discipline"
+        ],
+        "decisions": [
+          "fast-vs-slow-lane",
+          "safe-vs-risky-lane",
+          "skill-routing-needed",
+          "step-budget-enough",
+          "compact-now-or-later",
+          "summarize-docs-or-keep-detail"
+        ],
+        "stepBudgets": {
+          "trivial": {
+            "maxSteps": 1,
+            "verification": "skip-unless-risky"
+          },
+          "simple": {
+            "maxSteps": 2,
+            "verification": "targeted-if-covered"
+          },
+          "nonTrivial": {
+            "maxSteps": 4,
+            "verification": "targeted-then-widen-on-risk"
+          }
+        },
+        "executionMode": "sidecar-parallel",
+        "mustNotBlockMainTask": true,
+        "maxSidecarWaitMs": 0
+      },
+      "codexContext": {
+        "autoCompact": true,
+        "budgetTokens": 60000,
+        "compactTarget": 150,
+        "compactTargetUnit": "lines",
+        "targetEnv": "UKIT_CODEX_COMPACT_TARGET",
+        "budgetEnv": "UKIT_CODEX_CONTEXT_BUDGET",
+        "autoCompactEnv": "UKIT_CODEX_AUTO_COMPACT",
+        "mode": "soft-handoff",
+        "preserve": [
+          "current-goal",
+          "non-negotiable-rules",
+          "active-files",
+          "decisions",
+          "unresolved-failures",
+          "verification-evidence",
+          "next-actions"
+        ],
+        "compactTargetRecommendedRange": [
+          120,
+          170
+        ],
+        "compactTargetMax": 170
+      },
+      "agentContext": {
+        "preserveClaudePreCompact": true,
+        "preserveOpenCodeCompaction": true,
+        "codexSoftHandoff": {
+          "autoCompact": true,
+          "budgetTokens": 60000,
+          "compactTarget": 150,
+          "compactTargetUnit": "lines",
+          "targetEnv": "UKIT_CODEX_COMPACT_TARGET",
+          "budgetEnv": "UKIT_CODEX_CONTEXT_BUDGET",
+          "autoCompactEnv": "UKIT_CODEX_AUTO_COMPACT",
+          "mode": "soft-handoff",
+          "preserve": [
+            "current-goal",
+            "non-negotiable-rules",
+            "active-files",
+            "decisions",
+            "unresolved-failures",
+            "verification-evidence",
+            "next-actions"
+          ],
+          "compactTargetRecommendedRange": [
+            120,
+            170
+          ],
+          "compactTargetMax": 170
+        }
+      }
     }
   },
   "execution": {
@@ -158,7 +280,7 @@
         "autoAllowInWorkspaceOnly": [
           "build",
           "format",
-        "safe file writes"
+          "safe file writes"
         ]
       },
       "high": {

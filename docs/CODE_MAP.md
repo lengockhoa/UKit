@@ -17,6 +17,7 @@
 - `scripts/bug/`          — executable entrypoint: bug triage
 - `templates/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
 - `templates/docs/STATUS.md` — living project-state template for AI continuity; installed with skip merge strategy
+- `templates/docs/TASKS.md` — local AI task queue template; gitignored skip-merge state with safe cleanup rules
 - `templates/`            — all asset templates installed into target projects
 - `manifests/`            — platform manifests (platform.full.yaml is the only active one)
 - `tests/`                — vitest unit + integration tests

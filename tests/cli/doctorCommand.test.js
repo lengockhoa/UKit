@@ -25,21 +25,30 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), '# project\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'MEMORY.md'), '# memory\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# status\n');
+  await fs.writeFile(path.join(tmpDir, 'docs', 'TASKS.md'), '# tasks\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# worklog\n');
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, '.ukit', 'README.md'), '# runtime\n');
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), invalidConfig
-    ? JSON.stringify({ version: '1.1.8', compact: { tokenThreshold: 'bad' } })
+    ? JSON.stringify({ version: '1.2.1', compact: { tokenThreshold: 'bad' } })
     : JSON.stringify({
-        version: '1.1.8',
+        version: '1.2.1',
         agent: 'claude-code',
-        compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
+        compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true, codexContext: { enabled: true, autoCompact: true, budgetTokens: 60000, compactTarget: 150, compactTargetUnit: 'lines', decisionModelEnv: 'UKIT_SMALL_TASK_MODEL', decisionAgent: 'ukit-small-task-maintainer', mode: 'soft-handoff', preserve: ['current-goal'] } },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
         router: { enabled: true, defaultModel: 'claude-sonnet-4-6', advisorModel: 'claude-opus-4-6', advisorEnabled: true, maxAdvisorCalls: 3 },
         memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 1000, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
         validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
+        subagents: {
+          enabled: true,
+          smallTaskModel: 'unic-lite',
+          smallTaskAgent: 'ukit-small-task-maintainer',
+          smallTaskUseCases: ['task-cleanup', 'compact-decision', 'doc-summarization', 'classification'],
+          keepMainModelFor: ['security', 'release', 'deep-reasoning'],
+          decisionPolicy: { nonBlocking: true, endUserInvisible: true, handBackOnRisk: true, executionMode: 'sidecar-parallel', mustNotBlockMainTask: true, maxSidecarWaitMs: 0 },
+        },
       }));
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'), JSON.stringify({ entries: [] }));
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-history.json'), JSON.stringify({ entries: [] }));
@@ -75,6 +84,8 @@ describe('runDoctor', () => {
     expect(combined).toContain('.ukit/storage/config.json');
     expect(combined).toContain('.ukit/storage/cache/compact-pressure.json');
     expect(combined).toContain('.ukit/storage/cache/output-history.json');
+    expect(combined).toContain('Runtime config valid');
+    expect(combined).toContain('docs/TASKS.md');
     expect(combined).toContain('Runtime config valid');
     expect(combined).toContain('All checks passed.');
     expect(process.exitCode).toBeUndefined();

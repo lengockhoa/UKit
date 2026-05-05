@@ -48,6 +48,7 @@ Complete these files before first serious use:
 - `docs/PROJECT.md`
 - `docs/MEMORY.md`
 - `docs/STATUS.md`
+- `docs/TASKS.md`
 - `docs/WORKLOG.md`
 
 ### 4) Open your AI tool
@@ -98,6 +99,7 @@ Check that the docs baseline files exist and are filled in:
 - `docs/PROJECT.md`
 - `docs/MEMORY.md`
 - `docs/STATUS.md`
+- `docs/TASKS.md`
 - `docs/WORKLOG.md`
 
 ---

@@ -54,6 +54,8 @@ Thumbs.db
 opencode.json
 AGENTS.md
 CLAUDE.md
+docs/STATUS.md
+docs/TASKS.md
 .codex/settings.local.json
 
 # Keep tracked template hook sources under templates/.claude/hooks/

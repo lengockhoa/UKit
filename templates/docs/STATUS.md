@@ -78,4 +78,4 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Future Candidate: Task Context Files
 
-v1.2 candidate: task-scoped `docs/context/<slug>.md` files for granular bug/feature context. Keep this out of v1.1.8 scope unless a project already uses that folder.
+v1.2 candidate: task-scoped `docs/context/<slug>.md` files for granular bug/feature context. Keep this out of default scope unless a project already uses that folder.
