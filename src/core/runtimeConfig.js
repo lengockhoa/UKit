@@ -45,103 +45,11 @@ function pushNonEmptyStringError(errors, value, label) {
   }
 }
 
-function parseRuntimeEnv(content = '') {
-  const result = {};
-  for (const rawLine of String(content || '').split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#') || !line.includes('=')) {
-      continue;
-    }
-    const index = line.indexOf('=');
-    const key = line.slice(0, index).trim();
-    let value = line.slice(index + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"'))
-      || (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    result[key] = value;
-  }
-  return result;
-}
-
-async function loadRuntimeEnv(projectRoot) {
-  const envPath = path.join(projectRoot, '.claude', 'ukit', '.env');
-  try {
-    return parseRuntimeEnv(await fs.readFile(envPath, 'utf8'));
-  } catch (error) {
-    if (error?.code !== 'ENOENT') {
-      throw error;
-    }
-    return {};
-  }
-}
-
-function parsePositiveIntegerEnv(value) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    return null;
-  }
-  const parsed = Number.parseInt(value.trim(), 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-function buildEnvOverrides(env = process.env) {
-  const overrides = {};
-  const smallTaskModel = env.UKIT_SMALL_TASK_MODEL;
-  if (typeof smallTaskModel === 'string' && smallTaskModel.trim() !== '') {
-    overrides.subagents = {
-      ...(overrides.subagents ?? {}),
-      smallTaskModel: smallTaskModel.trim(),
-    };
-  }
-
-  const rawCodexCompactTarget = parsePositiveIntegerEnv(env.UKIT_CODEX_COMPACT_TARGET);
-  const codexCompactTarget = rawCodexCompactTarget ? Math.min(rawCodexCompactTarget, 170) : null;
-  const codexContextBudget = parsePositiveIntegerEnv(env.UKIT_CODEX_CONTEXT_BUDGET);
-  const codexAutoCompact = typeof env.UKIT_CODEX_AUTO_COMPACT === 'string'
-    ? !['0', 'false', 'no', 'off'].includes(env.UKIT_CODEX_AUTO_COMPACT.trim().toLowerCase())
-    : null;
-
-  if (codexCompactTarget || codexContextBudget || codexAutoCompact !== null) {
-    overrides.compact = {
-      ...(overrides.compact ?? {}),
-      agentContext: {
-        enabled: true,
-        decisionModelEnv: 'UKIT_SMALL_TASK_MODEL',
-        decisionAgent: 'ukit-small-task-maintainer',
-        executionMode: 'sidecar-parallel',
-        mustNotBlockMainTask: true,
-        targets: {
-          claude: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true },
-          opencode: { autoCompact: true, mode: 'native-auto-prune', preserveExistingCompaction: true },
-          codex: {
-            autoCompact: true,
-            mode: 'soft-handoff',
-            compactTarget: 150,
-            compactTargetUnit: 'lines',
-            compactTargetRecommendedRange: [120, 170],
-            compactTargetMax: 170,
-          },
-        },
-      },
-      codexContext: {
-        ...(overrides.compact?.codexContext ?? {}),
-        ...(codexCompactTarget ? { compactTarget: codexCompactTarget } : {}),
-        ...(codexContextBudget ? { budgetTokens: codexContextBudget } : {}),
-        ...(codexAutoCompact !== null ? { autoCompact: codexAutoCompact } : {}),
-      },
-    };
-  }
-
-  return overrides;
-}
-
 export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.2.1',
+    version: '1.2.2',
     agent: 'claude-code',
     compact: {
       enabled: true,
@@ -150,7 +58,6 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       askBeforeDrop: true,
       agentContext: {
         enabled: true,
-        decisionModelEnv: 'UKIT_SMALL_TASK_MODEL',
         decisionAgent: 'ukit-small-task-maintainer',
         executionMode: 'sidecar-parallel',
         mustNotBlockMainTask: true,
@@ -170,12 +77,11 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       codexContext: {
         enabled: true,
         autoCompact: true,
-        budgetTokens: 60_000,
+        budgetTokens: 100_000,
         compactTarget: 150,
         compactTargetUnit: 'lines',
         compactTargetRecommendedRange: [120, 170],
         compactTargetMax: 170,
-        decisionModelEnv: 'UKIT_SMALL_TASK_MODEL',
         decisionAgent: 'ukit-small-task-maintainer',
         mode: 'soft-handoff',
         preserve: [
@@ -292,7 +198,6 @@ export function validateRuntimeConfig(config) {
       errors.push('compact.agentContext must be an object.');
     } else {
       pushBooleanError(errors, config.compact.agentContext.enabled, 'compact.agentContext.enabled');
-      pushNonEmptyStringError(errors, config.compact.agentContext.decisionModelEnv, 'compact.agentContext.decisionModelEnv');
       pushNonEmptyStringError(errors, config.compact.agentContext.decisionAgent, 'compact.agentContext.decisionAgent');
       pushNonEmptyStringError(errors, config.compact.agentContext.executionMode, 'compact.agentContext.executionMode');
       pushBooleanError(errors, config.compact.agentContext.mustNotBlockMainTask, 'compact.agentContext.mustNotBlockMainTask');
@@ -315,7 +220,6 @@ export function validateRuntimeConfig(config) {
       if (Number(config.compact.codexContext.compactTarget) > Number(config.compact.codexContext.compactTargetMax)) {
         errors.push('compact.codexContext.compactTarget must be <= compact.codexContext.compactTargetMax.');
       }
-      pushNonEmptyStringError(errors, config.compact.codexContext.decisionModelEnv, 'compact.codexContext.decisionModelEnv');
       pushNonEmptyStringError(errors, config.compact.codexContext.decisionAgent, 'compact.codexContext.decisionAgent');
       pushNonEmptyStringError(errors, config.compact.codexContext.mode, 'compact.codexContext.mode');
       if (!Array.isArray(config.compact.codexContext.preserve)) {
@@ -407,31 +311,19 @@ export async function inspectRuntimeConfig(projectRoot) {
     }
   }
 
-  let runtimeEnv = {};
-  let envError = null;
-  try {
-    runtimeEnv = await loadRuntimeEnv(projectRoot);
-  } catch (error) {
-    envError = error?.message ?? String(error);
-  }
-
-  const config = buildDefaultRuntimeConfig(
-    mergeObjects(rawConfig ?? {}, buildEnvOverrides({ ...runtimeEnv, ...process.env })),
-  );
+  const config = buildDefaultRuntimeConfig(rawConfig ?? {});
   const validation = validateRuntimeConfig(config);
   const errors = [
     ...(parseError ? [`config.json parse error: ${parseError}`] : []),
-    ...(envError ? [`runtime .env error: ${envError}`] : []),
     ...validation.errors,
   ];
 
   return {
     exists,
     rawConfig,
-    runtimeEnv,
     config,
     parseError,
-    valid: exists && !parseError && !envError && validation.valid,
+    valid: exists && !parseError && validation.valid,
     errors,
   };
 }

@@ -16,7 +16,7 @@ beforeEach(async () => {
   await fs.writeFile(path.join(tmpDir, '.codex', 'settings.json'), '{}');
   await fs.writeFile(path.join(tmpDir, 'opencode.json'), '{}');
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({
-    version: '1.2.1',
+    version: '1.2.2',
     agent: 'claude-code',
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -107,7 +107,7 @@ describe('runStatus', () => {
     }
 
     const combined = output.join('\n');
-    expect(combined).toContain('UKit v1.2.1 — Status');
+    expect(combined).toContain('UKit v1.2.2 — Status');
     expect(combined).toContain('Project:        demo-project');
     expect(combined).toContain('Adapters:       Claude Code, OpenAI Codex, OpenCode');
     expect(combined).toContain('Memory items:   1 project / 1 session / 2 user');

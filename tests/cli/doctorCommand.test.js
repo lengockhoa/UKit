@@ -32,11 +32,11 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, '.ukit', 'README.md'), '# runtime\n');
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), invalidConfig
-    ? JSON.stringify({ version: '1.2.1', compact: { tokenThreshold: 'bad' } })
+    ? JSON.stringify({ version: '1.2.2', compact: { tokenThreshold: 'bad' } })
     : JSON.stringify({
-        version: '1.2.1',
+        version: '1.2.2',
         agent: 'claude-code',
-        compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true, codexContext: { enabled: true, autoCompact: true, budgetTokens: 60000, compactTarget: 150, compactTargetUnit: 'lines', decisionModelEnv: 'UKIT_SMALL_TASK_MODEL', decisionAgent: 'ukit-small-task-maintainer', mode: 'soft-handoff', preserve: ['current-goal'] } },
+        compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true, agentContext: { enabled: true, decisionAgent: 'ukit-small-task-maintainer', executionMode: 'sidecar-parallel', mustNotBlockMainTask: true, targets: { claude: {}, opencode: {}, codex: {} } }, codexContext: { enabled: true, autoCompact: true, budgetTokens: 100000, compactTarget: 150, compactTargetUnit: 'lines', compactTargetRecommendedRange: [120, 170], compactTargetMax: 170, decisionAgent: 'ukit-small-task-maintainer', mode: 'soft-handoff', preserve: ['current-goal'] } },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
         router: { enabled: true, defaultModel: 'claude-sonnet-4-6', advisorModel: 'claude-opus-4-6', advisorEnabled: true, maxAdvisorCalls: 3 },
         memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 1000, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },

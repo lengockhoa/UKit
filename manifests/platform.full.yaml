@@ -77,18 +77,6 @@ items:
     packs:
       - core
 
-  - id: ukit-env-example
-    type: config
-    sourceTemplate: .claude/ukit/.env.example
-    targetPath: .claude/ukit/.env.example
-    requires:
-      - runtime-config
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: root-claude-md
     type: config
     sourceTemplate: CLAUDE.md
@@ -824,7 +812,7 @@ items:
     sourceTemplate: .claude/agents/ukit-small-task-maintainer.md
     targetPath: .claude/agents/ukit-small-task-maintainer.md
     requires:
-      - ukit-env-example
+      - runtime-config
     mergeStrategy: overwrite_with_backup
     variables:
       - ukit.version

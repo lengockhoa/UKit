@@ -185,7 +185,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     );
 
     await runInstallPipeline({
-      packageVersion: '1.2.1',
+      packageVersion: '1.2.2',
       pathConfig: pc,
       dryRun: false,
     });
@@ -409,7 +409,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(featureContent).toContain('Implement requested behavior');
     expect(bugContent).toContain('Systematic debugging');
     expect(smallTaskContent).toContain("UKit's internal small-task maintainer");
-    expect(smallTaskContent).toContain('UKIT_SMALL_TASK_MODEL');
+    expect(smallTaskContent).toContain('.ukit/storage/config.json');
   });
 
   it('installs frontend skills when frontend stack is detected', async () => {
@@ -2485,6 +2485,13 @@ export async function getIndexArtifactGeneratedAt() {
     );
 
     expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'index', 'route-task.mjs'))).toBe(true);
+    const runtimeConfig = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), 'utf8'),
+    );
+
+    expect(runtimeConfig._help.README.muc_dich).toContain('file cấu hình runtime duy nhất');
+    expect(runtimeConfig._help.cac_chinh_sua_thuong_gap.compact_codex_khi_gan_150k_token.co_the_tang_len).toBe(150000);
+    expect(runtimeConfig.compact.codexContext.budgetTokens).toBe(100000);
     expect(codexSettings.skillRouter.helperCommand).toContain('node .codex/ukit/index/route-task.mjs');
     expect(codexSettings.skillRouter.preferHelperForComplexRouting).toBe(true);
     expect(codexSettings.skillRouter.sharedStateFile).toBe('.claude/ukit/skill-router-state.json');
@@ -2498,7 +2505,8 @@ export async function getIndexArtifactGeneratedAt() {
     ]);
     expect(codexSettings.skillRouter.delegationBridge.preferIndexFirstBeforeDelegating).toBe(true);
     expect(codexSettings.skillRouter.smallTaskModel).toMatchObject({
-      env: 'UKIT_SMALL_TASK_MODEL',
+      configPath: '.ukit/storage/config.json',
+      configField: 'subagents.smallTaskModel',
       default: 'unic-lite',
       agent: 'ukit-small-task-maintainer',
       internalOnly: true,
@@ -2516,6 +2524,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.decisions).toContain('step-budget-enough');
     expect(codexSettings.skillRouter.smallTaskModel.agentContext.preserveClaudePreCompact).toBe(true);
     expect(codexSettings.skillRouter.smallTaskModel.agentContext.preserveOpenCodeCompaction).toBe(true);
+    expect(codexSettings.skillRouter.smallTaskModel.codexContext.budgetTokens).toBe(100000);
     expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTarget).toBe(150);
     expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTargetUnit).toBe('lines');
     expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTargetRecommendedRange).toEqual([120, 170]);
@@ -3956,6 +3965,36 @@ syncBuiltinESMExports();
     const trackedPaths = (metadata.files || []).map((entry) => (typeof entry === 'string' ? entry : entry?.p));
     expect(trackedPaths).not.toContain('.claude/skills/duraone/SKILL.md');
     expect(trackedPaths).not.toContain('.claude/skills/duraone/references/frontend.md');
+  });
+
+
+  it('prunes the obsolete managed UKit env example on reinstall', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const envExamplePath = path.join(tmpDir, '.claude', 'ukit', '.env.example');
+    await fs.mkdir(path.dirname(envExamplePath), { recursive: true });
+    await fs.writeFile(envExamplePath, 'UKIT_SMALL_TASK_MODEL=unic-lite\n', 'utf8');
+
+    const metadataPath = path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json');
+    const metadata = JSON.parse(await fs.readFile(metadataPath, 'utf8'));
+    metadata.files = [...(metadata.files || []), { p: '.claude/ukit/.env.example', t: 'config' }];
+    await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2), 'utf8');
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    expect(await fileExists(envExamplePath)).toBe(false);
+
+    const updatedMetadata = JSON.parse(await fs.readFile(metadataPath, 'utf8'));
+    const trackedPaths = (updatedMetadata.files || []).map((entry) => (typeof entry === 'string' ? entry : entry?.p));
+    expect(trackedPaths).not.toContain('.claude/ukit/.env.example');
   });
 
   it('auto-routes installed frontend-vue, backend-api, and postgres skills from natural prompt + target signals', async () => {

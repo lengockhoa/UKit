@@ -148,7 +148,6 @@
       }
     },
     "smallTaskModel": {
-      "env": "UKIT_SMALL_TASK_MODEL",
       "default": "unic-lite",
       "agent": "ukit-small-task-maintainer",
       "useFor": [
@@ -209,12 +208,9 @@
       },
       "codexContext": {
         "autoCompact": true,
-        "budgetTokens": 60000,
+        "budgetTokens": 100000,
         "compactTarget": 150,
         "compactTargetUnit": "lines",
-        "targetEnv": "UKIT_CODEX_COMPACT_TARGET",
-        "budgetEnv": "UKIT_CODEX_CONTEXT_BUDGET",
-        "autoCompactEnv": "UKIT_CODEX_AUTO_COMPACT",
         "mode": "soft-handoff",
         "preserve": [
           "current-goal",
@@ -229,19 +225,20 @@
           120,
           170
         ],
-        "compactTargetMax": 170
+        "compactTargetMax": 170,
+        "configPath": ".ukit/storage/config.json",
+        "targetField": "compact.codexContext.compactTarget",
+        "budgetField": "compact.codexContext.budgetTokens",
+        "autoCompactField": "compact.codexContext.autoCompact"
       },
       "agentContext": {
         "preserveClaudePreCompact": true,
         "preserveOpenCodeCompaction": true,
         "codexSoftHandoff": {
           "autoCompact": true,
-          "budgetTokens": 60000,
+          "budgetTokens": 100000,
           "compactTarget": 150,
           "compactTargetUnit": "lines",
-          "targetEnv": "UKIT_CODEX_COMPACT_TARGET",
-          "budgetEnv": "UKIT_CODEX_CONTEXT_BUDGET",
-          "autoCompactEnv": "UKIT_CODEX_AUTO_COMPACT",
           "mode": "soft-handoff",
           "preserve": [
             "current-goal",
@@ -258,7 +255,9 @@
           ],
           "compactTargetMax": 170
         }
-      }
+      },
+      "configPath": ".ukit/storage/config.json",
+      "configField": "subagents.smallTaskModel"
     }
   },
   "execution": {

@@ -18,6 +18,10 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
 ];
 
+const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
+  '.claude/ukit/.env.example',
+]);
+
 function normalizeRelativePath(relativePath) {
   if (typeof relativePath !== 'string') {
     return null;
@@ -49,7 +53,8 @@ function buildTrackedManagedRelativePathSet(plan, projectRoot) {
 }
 
 function shouldAutoPruneObsoletePath(relativePath) {
-  return AUTO_PRUNE_OBSOLETE_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
+  return AUTO_PRUNE_OBSOLETE_PATHS.has(relativePath)
+    || AUTO_PRUNE_OBSOLETE_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
 }
 
 async function isDirEmpty(dirPath) {
