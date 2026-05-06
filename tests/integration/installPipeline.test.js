@@ -60,6 +60,29 @@ function pathConfig() {
 }
 
 describe('install pipeline integration', { timeout: 60_000 }, () => {
+  it('continues install when the optional packaged .gitignore template is missing', async () => {
+    const templatesWithoutGitignore = path.join(tmpDir, 'templates-without-gitignore');
+    await fs.cp(path.join(PACKAGE_ROOT, 'templates'), templatesWithoutGitignore, { recursive: true });
+    await fs.rm(path.join(templatesWithoutGitignore, '.gitignore'), { force: true });
+
+    const pc = {
+      ...pathConfig(),
+      templatesRoot: templatesWithoutGitignore,
+    };
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+    });
+
+    await expect(fs.access(path.join(tmpDir, 'AGENTS.md'))).resolves.toBeUndefined();
+    const gitignore = await fs.readFile(path.join(tmpDir, '.gitignore'), 'utf8');
+    expect(gitignore).toContain('node_modules/');
+    expect(gitignore).toContain('# UKit generated (do not edit)');
+    expect(gitignore).toContain('.ukit/');
+  });
+
   it('creates all expected files in an empty project', async () => {
     const result = await runInstallPipeline({
       packageVersion: '0.1.0-test',

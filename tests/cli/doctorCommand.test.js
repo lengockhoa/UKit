@@ -32,9 +32,9 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, '.ukit', 'README.md'), '# runtime\n');
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), invalidConfig
-    ? JSON.stringify({ version: '1.3.0', compact: { tokenThreshold: 'bad' } })
+    ? JSON.stringify({ version: '1.3.1', compact: { tokenThreshold: 'bad' } })
     : JSON.stringify({
-        version: '1.3.0',
+        version: '1.3.1',
         agent: 'claude-code',
         compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true, agentContext: { enabled: true, decisionAgent: 'ukit-small-task-maintainer', executionMode: 'sidecar-parallel', mustNotBlockMainTask: true, targets: { claude: {}, opencode: {}, codex: {} } }, codexContext: { enabled: true, autoCompact: true, budgetTokens: 100000, compactTarget: 150, compactTargetUnit: 'lines', compactTargetRecommendedRange: [120, 170], compactTargetMax: 170, decisionAgent: 'ukit-small-task-maintainer', mode: 'soft-handoff', preserve: ['current-goal'] } },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },

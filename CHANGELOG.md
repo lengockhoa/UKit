@@ -4,6 +4,16 @@ All notable changes to UKit are documented here.
 
 ## Unreleased
 
+## 1.3.1 - 2026-05-06
+
+### Fixed
+
+- Fixed `ukit install` failing with `ENOENT` when a published/global package is missing optional `templates/.gitignore`; install now uses a built-in fallback.
+
+### Tests
+
+- Added a regression test for package artifacts without `templates/.gitignore`.
+
 ## 1.3.0 - 2026-05-06
 
 ### Added

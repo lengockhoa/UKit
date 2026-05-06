@@ -16,7 +16,7 @@ beforeEach(async () => {
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({
-    version: '1.3.0',
+    version: '1.3.1',
     agent: 'claude-code',
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
@@ -192,7 +192,7 @@ describe('runMemory', () => {
 
   it('fails recall when progressive retrieval is disabled in runtime config', async () => {
     await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({
-      version: '1.3.0',
+      version: '1.3.1',
       agent: 'claude-code',
       compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
       tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },

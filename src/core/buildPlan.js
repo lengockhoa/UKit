@@ -25,6 +25,14 @@ const BINARY_TEMPLATE_EXTENSIONS = new Set([
   '.pdf',
 ]);
 
+const FALLBACK_ROOT_GITIGNORE_TEMPLATE = 'node_modules/\n.env\n*.log\n.DS_Store\n';
+
+function isRootGitignoreItem(item) {
+  return item?.id === 'gitignore-root'
+    && item?.sourceTemplate === '.gitignore'
+    && item?.targetPath === '.gitignore';
+}
+
 function safeResolve(basePath, relativePath) {
   const resolvedPath = path.resolve(basePath, relativePath);
   const relativeToBase = path.relative(basePath, resolvedPath);
@@ -118,7 +126,27 @@ export async function buildInstallPlan({
       });
     } else {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
-      const stat = await fs.stat(sourcePath);
+      let stat;
+      try {
+        stat = await fs.stat(sourcePath);
+      } catch (error) {
+        if (error?.code === 'ENOENT' && isRootGitignoreItem(item)) {
+          const targetPath = safeResolve(projectRoot, item.targetPath);
+          explicitTargetPaths.add(targetPath);
+          planEntries.push({
+            id: item.id,
+            type: item.type,
+            sourcePath: null,
+            targetPath,
+            mergeStrategy: item.mergeStrategy,
+            renderedContent: FALLBACK_ROOT_GITIGNORE_TEMPLATE,
+            requires: item.requires ?? [],
+            mode: 0o644,
+          });
+          continue;
+        }
+        throw error;
+      }
       if (stat.isDirectory()) {
         const nestedFiles = await walkDirectory(sourcePath);
         const nestedStats = await Promise.all(nestedFiles.map((filePath) => fs.stat(filePath)));

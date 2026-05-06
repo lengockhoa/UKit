@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-06 19:33
+- Last meaningful update: 2026-05-06 20:19
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,14 +14,20 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.3.0 Safe Patch Protocol including post-edit delta hardening is release-verified locally; tag/push/publish still pending.
-- Health: green after targeted regressions and full `yarn release:verify`.
-- Branch/state: local v1.3.0 post-edit delta implementation is complete and release gate green; tag/push/publish still pending.
-- Release/version: package/runtime/template surfaces point at `1.3.0`.
+- Current focus: v1.3.1 install resilience patch for a published/global package missing `templates/.gitignore`.
+- Health: green after regression, targeted integration/package checks, and full `yarn release:verify`.
+- Branch/state: local v1.3.1 patch is implemented and release gate green; tag/push/publish still pending.
+- Release/version: package/runtime/template surfaces point at `1.3.1`.
 
 ## Active Work
 
-None active after v1.3.0 release verification; only maintainer release actions remain.
+None active after v1.3.1 release verification; only maintainer release actions remain.
+
+## v1.3.1 Fix Scope
+
+- Root cause: install planning treated manifest item `gitignore-root` as a mandatory packaged template and crashed before `ensureGitignore()` could recover when the global npm artifact lacked `templates/.gitignore`.
+- Fix: `buildInstallPlan()` now uses a small built-in root `.gitignore` fallback only for the optional `gitignore-root` item when its source file is missing; all other missing manifest templates still fail loudly.
+- Added a regression test that copies `templates/`, deletes `.gitignore`, runs `runInstallPipeline()`, and verifies install still writes core files plus a safe `.gitignore` with UKit entries.
 
 ## v1.3.0 Implemented Scope
 
@@ -49,6 +55,10 @@ None active after v1.3.0 release verification; only maintainer release actions r
 - `git diff --check` — passed.
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 635 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
 - Package dry-run metadata: size **1,585,161 bytes**, unpacked size **4,948,807 bytes**, file count **362**.
+- `yarn test tests/integration/installPipeline.test.js -t "optional packaged .gitignore"` — passed: 1 regression test.
+- `yarn test tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js tests/core/ensureGitignore.test.js tests/manifest/validateManifest.test.js tests/cli/statusCommand.test.js tests/cli/installCommand.test.js tests/cli/index.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js` — passed: 9 files / 205 tests.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 636 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.1`.
+- Package dry-run metadata: size **1,585,527 bytes**, unpacked size **4,949,968 bytes**, file count **362**.
 
 ## Current Debug Threads
 
@@ -56,12 +66,12 @@ None active.
 
 ## Decisions Pending
 
-1. Whether to tag/push/publish `@ngockhoale/ukit@1.3.0`.
+1. Whether to tag/push/publish `@ngockhoale/ukit@1.3.1`.
 
 ## Next Candidates
 
-1. Tag/push/publish v1.3.0
-   - Why now: release gate is green and version surfaces are already `1.3.0`.
+1. Tag/push/publish v1.3.1
+   - Why now: release gate is green and version surfaces are already `1.3.1`.
    - Verification: already passed `yarn release:verify`; rerun only if new source/template/test edits happen.
    - Risk: package publish is irreversible for the version.
 2. Consider future Safe Patch hardening
@@ -70,6 +80,7 @@ None active.
 
 ## Recently Completed
 
+- 2026-05-06 — Fixed global `ukit install` resilience for missing optional packaged `templates/.gitignore` and verified v1.3.1 locally.
 - 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback after release-review notes.
 - 2026-05-06 — Continued v1.3.0 Safe Patch Protocol with post-edit delta hardening after the initial release-ready commit.
 - 2026-05-06 — Implemented v1.3.0 Safe Patch Protocol and completed full release verification locally.

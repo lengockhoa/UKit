@@ -11,6 +11,25 @@ For each significant action, append:
 
 ---
 
+## 2026-05-06 — Fixed global install .gitignore artifact resilience
+
+**Action**: Investigated a reported `ukit install` failure after `npm install -g @ngockhoale/ukit@1.3.0` where the global package lacked `templates/.gitignore` and install crashed with `ENOENT`.
+
+**Changes applied**:
+- added a narrow built-in `.gitignore` fallback for the optional `gitignore-root` manifest item when its packaged source is missing
+- kept all other missing manifest template sources as hard failures
+- added an install-pipeline regression test that deletes `templates/.gitignore` from a copied template root and verifies install still completes
+- bumped package/runtime/template/test surfaces to `1.3.1`
+
+**Verification**:
+- `yarn test tests/integration/installPipeline.test.js -t "optional packaged .gitignore"` — passed: 1 regression test
+- `yarn test tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js tests/core/ensureGitignore.test.js tests/manifest/validateManifest.test.js tests/cli/statusCommand.test.js tests/cli/installCommand.test.js tests/cli/index.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js` — passed: 9 files / 205 tests
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 636 tests, local npm pack dry-run passed for `@ngockhoale/ukit@1.3.1`
+- package dry-run metadata: size **1,585,527 bytes**, unpacked size **4,949,968 bytes**, file count **362**
+
+**Outcome**:
+- v1.3.1 is release-verified locally and ready for tag/push/publish as a patch release.
+
 ## 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback
 
 **Action**: Addressed release-review notes around backup growth, post-edit diff scalability, and intentional strict template handling.
