@@ -26,9 +26,11 @@ For each significant action, append:
 - `yarn test tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js tests/core/ensureGitignore.test.js tests/manifest/validateManifest.test.js tests/cli/statusCommand.test.js tests/cli/installCommand.test.js tests/cli/index.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js` — passed: 9 files / 205 tests
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 636 tests, local npm pack dry-run passed for `@ngockhoale/ukit@1.3.1`
 - package dry-run metadata: size **1,585,527 bytes**, unpacked size **4,949,968 bytes**, file count **362**
+- `npm view @ngockhoale/ukit@1.3.1 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.3.1`, latest `1.3.1`
+- registry smoke installed `@ngockhoale/ukit@1.3.1` into a temp global prefix and ran `ukit install --tools=codex` in a temp project — passed; artifact still exposes the template as `templates/.npmignore`, and fallback wrote the target `.gitignore`
 
 **Outcome**:
-- v1.3.1 is release-verified locally and ready for tag/push/publish as a patch release.
+- v1.3.1 was committed, tagged, pushed, published to npm, and verified from the registry.
 
 ## 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback
 

@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-06 20:19
+- Last meaningful update: 2026-05-06 20:28
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,14 +14,14 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.3.1 install resilience patch for a published/global package missing `templates/.gitignore`.
-- Health: green after regression, targeted integration/package checks, and full `yarn release:verify`.
-- Branch/state: local v1.3.1 patch is implemented and release gate green; tag/push/publish still pending.
+- Current focus: v1.3.1 install resilience patch is published.
+- Health: green after regression, targeted integration/package checks, full `yarn release:verify`, npm publish, and registry install smoke.
+- Branch/state: `main` and tag `v1.3.1` were pushed; npm `latest` points at `@ngockhoale/ukit@1.3.1`.
 - Release/version: package/runtime/template surfaces point at `1.3.1`.
 
 ## Active Work
 
-None active after v1.3.1 release verification; only maintainer release actions remain.
+None active after v1.3.1 publish and registry install smoke.
 
 ## v1.3.1 Fix Scope
 
@@ -59,6 +59,8 @@ None active after v1.3.1 release verification; only maintainer release actions r
 - `yarn test tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js tests/core/ensureGitignore.test.js tests/manifest/validateManifest.test.js tests/cli/statusCommand.test.js tests/cli/installCommand.test.js tests/cli/index.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js` — passed: 9 files / 205 tests.
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 636 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.1`.
 - Package dry-run metadata: size **1,585,527 bytes**, unpacked size **4,949,968 bytes**, file count **362**.
+- `npm view @ngockhoale/ukit@1.3.1 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.3.1`, `latest` is `1.3.1`.
+- Registry smoke: installed `@ngockhoale/ukit@1.3.1` into a temp global prefix and ran `ukit install --tools=codex` in a temp project — passed; installed artifact still has `templates/.npmignore` instead of `templates/.gitignore`, and the fallback created a safe target `.gitignore`.
 
 ## Current Debug Threads
 
@@ -66,14 +68,13 @@ None active.
 
 ## Decisions Pending
 
-1. Whether to tag/push/publish `@ngockhoale/ukit@1.3.1`.
+None.
 
 ## Next Candidates
 
-1. Tag/push/publish v1.3.1
-   - Why now: release gate is green and version surfaces are already `1.3.1`.
-   - Verification: already passed `yarn release:verify`; rerun only if new source/template/test edits happen.
-   - Risk: package publish is irreversible for the version.
+1. Monitor external install feedback for v1.3.1
+   - Why: npm still converts the packaged template `.gitignore` into `.npmignore`, so the fallback is the runtime safety net.
+   - Verification: registry smoke passed after publish.
 2. Consider future Safe Patch hardening
    - Why later: current v1.3.0 covers stale-spec, anchors, encoding profile, backup, and post-edit delta budgets; deeper verify-context integration can be deferred.
    - Risk: avoid adding more automatic behavior before this release ships.
