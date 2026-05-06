@@ -282,4 +282,52 @@ describe('safe patch protocol helpers', () => {
     expect(result.stderr).toContain('delta budget');
     expect(result.stderr).toContain(relativePath);
   });
+
+  it('post-edit verifier uses bounded fallback instead of LCS matrix for very large diffs', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ safePatch: { deltaMaxChangedLines: 20, deltaMaxDiffCells: 10 } }),
+      'utf8',
+    );
+    const beforeText = Array.from({ length: 50 }, (_, index) => `const value${index} = ${index};`).join('\n') + '\n';
+    const { target, payload } = await prepareBackedUpSharedRiskFile(relativePath, beforeText);
+
+    const afterText = Array.from({ length: 50 }, (_, index) => `const replacement${index} = ${index + 1};`).join('\n') + '\n';
+    await fs.writeFile(target, afterText, 'utf8');
+
+    const result = runNodeResult(POST_EDIT_VERIFY, ['--json'], { input: JSON.stringify(payload) });
+    expect(result.status).toBe(2);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.delta.algorithm).toBe('bounded-fallback');
+    expect(parsed.delta.changedLines).toBeGreaterThan(50);
+  });
+
+  it('pre-edit backup prunes old dated backup folders but keeps current and non-date folders', async () => {
+    await installSafePatchRuntime();
+    const target = path.join(tmpDir, '.claude', 'ukit', 'index', 'route-task.mjs');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, 'export const value = 1;\n', 'utf8');
+    const backupsRoot = path.join(tmpDir, '.ukit', 'storage', 'backups');
+    await fs.mkdir(path.join(backupsRoot, '2000-01-01', 'files'), { recursive: true });
+    await fs.writeFile(path.join(backupsRoot, '2000-01-01', 'manifest.jsonl'), '{}\n', 'utf8');
+    await fs.mkdir(path.join(backupsRoot, 'not-a-date', 'files'), { recursive: true });
+
+    runNode(PRE_EDIT_BACKUP, [], {
+      input: JSON.stringify({
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: '.claude/ukit/index/route-task.mjs',
+          old_string: 'export const value = 1;',
+          new_string: 'export const value = 2;',
+        },
+      }),
+    });
+
+    const today = new Date().toISOString().slice(0, 10);
+    await expect(fs.access(path.join(backupsRoot, '2000-01-01'))).rejects.toThrow();
+    await expect(fs.access(path.join(backupsRoot, 'not-a-date'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(backupsRoot, today, 'manifest.jsonl'))).resolves.toBeUndefined();
+  });
 });

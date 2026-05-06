@@ -7,8 +7,10 @@ export const DEFAULT_SAFE_PATCH_CONFIG = {
   largeFileLineThreshold: 800,
   largeFileByteThreshold: 200_000,
   backupEnabled: true,
+  backupRetentionDays: 30,
   deltaMaxChangedLines: 120,
   deltaMaxHunks: 3,
+  deltaMaxDiffCells: 2_000_000,
 };
 
 const SHARED_RISK_PATTERNS = [
@@ -21,6 +23,8 @@ const SHARED_RISK_PATTERNS = [
   /^src\/core\/(runInstallPipeline|applyPlan|buildPlan|diffPlan|metadata|migrateLegacy|uninstall|runtimeConfig|runtimePaths)\.js$/,
   /^src\/core\/(output|token|compact)\//,
   /^manifests\/platform\.full\.yaml$/,
+  // Intentional for UKit development: template edits become installed runtime behavior after `ukit install`,
+  // so templates stay in the strict shared-risk lane rather than being treated as ordinary docs/assets.
   /^templates\//,
   /^scripts\//,
   /(^|\/)(AGENTS|CLAUDE)\.md$/,

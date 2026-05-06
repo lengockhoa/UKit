@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-06 19:28
+- Last meaningful update: 2026-05-06 19:33
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -32,6 +32,7 @@ None active after v1.3.0 release verification; only maintainer release actions r
 - Extended shared-risk classification to installed runtime paths such as `.claude/hooks/**`, `.claude/ukit/**`, and `.codex/**`.
 - Added internal `editGuard=anchor-required` route hint for shared-risk edit targets.
 - Added post-edit delta verification for backed-up shared-risk edits, including after-hash manifest entries and broad rewrite blocking against configured hunk/changed-line budgets.
+- Added Safe Patch backup retention and bounded delta fallback so old dated rollback folders are pruned safely and very large diffs avoid unbounded LCS memory use.
 - Added `safePatch` runtime config defaults and Vietnamese `_help` in `.ukit/storage/config.json`.
 - Updated README/Codex/Claude/AGENTS docs to keep Safe Patch internal and preserve the `ukit install` end-user workflow.
 
@@ -42,12 +43,12 @@ None active after v1.3.0 release verification; only maintainer release actions r
 - `yarn test tests/hooks/safePatchProtocol.test.js tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/index/impactCatalog.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — passed: 6 files / 188 tests.
 - `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/cli/statusCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js tests/hooks/safePatchProtocol.test.js` — passed: 12 files / 219 tests.
 - `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
-- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 7 tests.
-- `yarn test tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 4 files / 159 tests.
+- `yarn test tests/core/runtimeConfig.test.js tests/hooks/safePatchProtocol.test.js` — passed: 2 files / 12 tests.
+- `yarn test tests/core/runtimeConfig.test.js tests/hooks/safePatchProtocol.test.js tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 5 files / 165 tests.
 - `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed.
 - `git diff --check` — passed.
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 633 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
-- Package dry-run metadata: size **1,583,917 bytes**, unpacked size **4,945,885 bytes**, file count **362**.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 635 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
+- Package dry-run metadata: size **1,585,161 bytes**, unpacked size **4,948,807 bytes**, file count **362**.
 
 ## Current Debug Threads
 
@@ -69,6 +70,7 @@ None active.
 
 ## Recently Completed
 
+- 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback after release-review notes.
 - 2026-05-06 — Continued v1.3.0 Safe Patch Protocol with post-edit delta hardening after the initial release-ready commit.
 - 2026-05-06 — Implemented v1.3.0 Safe Patch Protocol and completed full release verification locally.
 - 2026-05-06 — Imported Update Helper safe patch research into `docs/research/2026-05-06_update-helper-safe-patch-ideas.md` and promoted the scope from v1.2.3 idea to v1.3.0 upgrade.

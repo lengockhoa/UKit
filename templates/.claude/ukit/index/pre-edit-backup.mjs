@@ -21,9 +21,24 @@ function getToolName(payload = {}) {
   return String(payload.tool_name || payload.tool || payload.name || '').trim() || 'Edit/Write';
 }
 
+async function pruneOldBackups(projectRoot, config) {
+  const retentionDays = Number(config.backupRetentionDays || 30);
+  if (!Number.isFinite(retentionDays) || retentionDays <= 0) return;
+  const backupsRoot = path.join(projectRoot, '.ukit', 'storage', 'backups');
+  const entries = await fs.readdir(backupsRoot, { withFileTypes: true }).catch(() => []);
+  const cutoffMs = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  await Promise.all(entries.map(async (entry) => {
+    if (!entry.isDirectory() || !/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) return;
+    const backupTime = Date.parse(`${entry.name}T00:00:00.000Z`);
+    if (!Number.isFinite(backupTime) || backupTime >= cutoffMs) return;
+    await fs.rm(path.join(backupsRoot, entry.name), { recursive: true, force: true });
+  }));
+}
+
 async function backupIfNeeded({ projectRoot, payload }) {
   const config = await readRuntimeSafePatchConfig(projectRoot);
   if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
+  await pruneOldBackups(projectRoot, config);
   const filePath = getFilePath(payload);
   if (!filePath) return { status: 'skipped', reason: 'no-file' };
   const resolved = resolveProjectFile(projectRoot, filePath);

@@ -56,9 +56,14 @@ async function findLatestBackup(projectRoot, relativePath) {
   return null;
 }
 
-function diffLineStats(beforeText, afterText) {
+function diffLineStats(beforeText, afterText, { maxCells = 2_000_000 } = {}) {
   const before = String(beforeText ?? '').split(/\n/);
   const after = String(afterText ?? '').split(/\n/);
+  const cellCount = (before.length + 1) * (after.length + 1);
+  if (cellCount > Number(maxCells || 2_000_000)) {
+    return boundedDiffLineStats(before, after, cellCount);
+  }
+
   const rows = before.length + 1;
   const cols = after.length + 1;
   const dp = Array.from({ length: rows }, () => Array(cols).fill(0));
@@ -94,7 +99,31 @@ function diffLineStats(beforeText, afterText) {
     }
   }
 
-  return { changedLines, hunkCount };
+  return { changedLines, hunkCount, algorithm: 'lcs', cellCount };
+}
+
+function boundedDiffLineStats(before, after, cellCount) {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) {
+    start += 1;
+  }
+
+  let beforeEnd = before.length - 1;
+  let afterEnd = after.length - 1;
+  while (beforeEnd >= start && afterEnd >= start && before[beforeEnd] === after[afterEnd]) {
+    beforeEnd -= 1;
+    afterEnd -= 1;
+  }
+
+  const removed = Math.max(0, beforeEnd - start + 1);
+  const added = Math.max(0, afterEnd - start + 1);
+  const changedLines = removed + added;
+  return {
+    changedLines,
+    hunkCount: changedLines > 0 ? 1 : 0,
+    algorithm: 'bounded-fallback',
+    cellCount,
+  };
 }
 
 async function appendPostEditEntry(manifestPath, entry) {
@@ -118,7 +147,7 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
   const afterProfile = await analyzeTextFile(resolved.absolute);
   const risk = classifySafePatchRisk(resolved.relative, afterProfile, config);
   const delta = beforeProfile.utf8Valid && afterProfile.utf8Valid
-    ? diffLineStats(beforeProfile.text, afterProfile.text)
+    ? diffLineStats(beforeProfile.text, afterProfile.text, { maxCells: Number(config.deltaMaxDiffCells || 2_000_000) })
     : { changedLines: Number.POSITIVE_INFINITY, hunkCount: Number.POSITIVE_INFINITY };
 
   const overChangedLines = delta.changedLines > Number(config.deltaMaxChangedLines || 120);

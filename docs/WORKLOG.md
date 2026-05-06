@@ -11,6 +11,29 @@ For each significant action, append:
 
 ---
 
+## 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback
+
+**Action**: Addressed release-review notes around backup growth, post-edit diff scalability, and intentional strict template handling.
+
+**Changes applied**:
+- added `safePatch.backupRetentionDays` default/validation/config help with a 30-day default
+- pruned only dated `.ukit/storage/backups/YYYY-MM-DD` folders older than retention during risky pre-edit backup
+- added `safePatch.deltaMaxDiffCells` default/validation/config help with a bounded fallback when LCS diff would allocate too much memory
+- documented that `templates/**` strict shared-risk handling is intentional because templates become installed runtime behavior
+- added tests for runtime config validation, backup pruning, and bounded diff fallback
+
+**Verification**:
+- `yarn test tests/core/runtimeConfig.test.js tests/hooks/safePatchProtocol.test.js` — passed: 2 files / 12 tests
+- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed
+- `git diff --check` — passed
+- `yarn test tests/core/runtimeConfig.test.js tests/hooks/safePatchProtocol.test.js tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 5 files / 165 tests
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 635 tests, local npm pack dry-run passed
+- package dry-run metadata: size **1,585,161 bytes**, unpacked size **4,948,807 bytes**, file count **362**
+
+**Outcome**:
+- v1.3.0 remains release-ready with safer backup storage hygiene and bounded post-edit diff memory behavior
+
+
 ## 2026-05-06 — Hardened Safe Patch verifier test invocation
 
 **Action**: Removed the remaining test fragility around post-edit verifier execution by ensuring tests exercise the real shell hook path and never coerce non-numeric process errors into `NaN`.

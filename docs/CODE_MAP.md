@@ -79,3 +79,4 @@ None. UKit is a pure CLI tool — no network calls, no DB.
 - Template variable resolution: missing vars render silently as `""` — no runtime error
 - Index ranking and impact confidence are heuristic (not semantic) — always validate with targeted tests and source evidence before patching
 - Safe Patch hooks must stay bounded and end-user invisible: they improve output quality by blocking stale/ambiguous/risky edits and unexpected broad post-edit deltas, but normal teammates should still only need `ukit install`.
+- Safe Patch backup retention prunes only dated `.ukit/storage/backups/YYYY-MM-DD` folders, and post-edit delta verification falls back to bounded linear stats when an LCS matrix would be too large.

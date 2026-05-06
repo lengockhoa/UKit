@@ -128,8 +128,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       largeFileLineThreshold: 800,
       largeFileByteThreshold: 200_000,
       backupEnabled: true,
+      backupRetentionDays: 30,
       deltaMaxChangedLines: 120,
       deltaMaxHunks: 3,
+      deltaMaxDiffCells: 2_000_000,
     },
     subagents: {
       enabled: true,
@@ -288,8 +290,10 @@ export function validateRuntimeConfig(config) {
     pushPositiveNumberError(errors, config.safePatch.largeFileLineThreshold, 'safePatch.largeFileLineThreshold');
     pushPositiveNumberError(errors, config.safePatch.largeFileByteThreshold, 'safePatch.largeFileByteThreshold');
     pushBooleanError(errors, config.safePatch.backupEnabled, 'safePatch.backupEnabled');
+    pushPositiveNumberError(errors, config.safePatch.backupRetentionDays, 'safePatch.backupRetentionDays');
     pushPositiveNumberError(errors, config.safePatch.deltaMaxChangedLines, 'safePatch.deltaMaxChangedLines');
     pushPositiveNumberError(errors, config.safePatch.deltaMaxHunks, 'safePatch.deltaMaxHunks');
+    pushPositiveNumberError(errors, config.safePatch.deltaMaxDiffCells, 'safePatch.deltaMaxDiffCells');
   }
 
   if (!isPlainObject(config.subagents)) {

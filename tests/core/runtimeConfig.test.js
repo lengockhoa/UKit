@@ -49,8 +49,10 @@ describe('runtime config', () => {
     expect(config.safePatch.largeFileLineThreshold).toBe(800);
     expect(config.safePatch.largeFileByteThreshold).toBe(200000);
     expect(config.safePatch.backupEnabled).toBe(true);
+    expect(config.safePatch.backupRetentionDays).toBe(30);
     expect(config.safePatch.deltaMaxChangedLines).toBe(120);
     expect(config.safePatch.deltaMaxHunks).toBe(3);
+    expect(config.safePatch.deltaMaxDiffCells).toBe(2000000);
     expect(config.subagents.decisionPolicy.nonBlocking).toBe(true);
     expect(config.subagents.decisionPolicy.endUserInvisible).toBe(true);
     expect(config.subagents.decisionPolicy.executionMode).toBe('sidecar-parallel');
@@ -70,8 +72,10 @@ describe('runtime config', () => {
         largeFileLineThreshold: 0,
         largeFileByteThreshold: -1,
         backupEnabled: 'yes',
+        backupRetentionDays: 0,
         deltaMaxChangedLines: 0,
         deltaMaxHunks: 0,
+        deltaMaxDiffCells: 0,
       },
     });
 
@@ -83,8 +87,10 @@ describe('runtime config', () => {
     expect(validation.errors).toContain('safePatch.largeFileLineThreshold must be a positive number.');
     expect(validation.errors).toContain('safePatch.largeFileByteThreshold must be a positive number.');
     expect(validation.errors).toContain('safePatch.backupEnabled must be boolean.');
+    expect(validation.errors).toContain('safePatch.backupRetentionDays must be a positive number.');
     expect(validation.errors).toContain('safePatch.deltaMaxChangedLines must be a positive number.');
     expect(validation.errors).toContain('safePatch.deltaMaxHunks must be a positive number.');
+    expect(validation.errors).toContain('safePatch.deltaMaxDiffCells must be a positive number.');
   });
 
   it('rejects malformed subagent runtime config', () => {
