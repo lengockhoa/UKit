@@ -49,7 +49,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.2.2',
+    version: '1.3.0',
     agent: 'claude-code',
     compact: {
       enabled: true,
@@ -121,6 +121,15 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       autoRetry: true,
       maxRetries: 1,
       confidenceThreshold: 50,
+    },
+    safePatch: {
+      enabled: true,
+      strictSharedRisk: true,
+      largeFileLineThreshold: 800,
+      largeFileByteThreshold: 200_000,
+      backupEnabled: true,
+      deltaMaxChangedLines: 120,
+      deltaMaxHunks: 3,
     },
     subagents: {
       enabled: true,
@@ -269,6 +278,18 @@ export function validateRuntimeConfig(config) {
     pushBooleanError(errors, config.validation.autoRetry, 'validation.autoRetry');
     pushPositiveNumberError(errors, config.validation.maxRetries, 'validation.maxRetries');
     pushPositiveNumberError(errors, config.validation.confidenceThreshold, 'validation.confidenceThreshold');
+  }
+
+  if (!isPlainObject(config.safePatch)) {
+    errors.push('safePatch must be an object.');
+  } else {
+    pushBooleanError(errors, config.safePatch.enabled, 'safePatch.enabled');
+    pushBooleanError(errors, config.safePatch.strictSharedRisk, 'safePatch.strictSharedRisk');
+    pushPositiveNumberError(errors, config.safePatch.largeFileLineThreshold, 'safePatch.largeFileLineThreshold');
+    pushPositiveNumberError(errors, config.safePatch.largeFileByteThreshold, 'safePatch.largeFileByteThreshold');
+    pushBooleanError(errors, config.safePatch.backupEnabled, 'safePatch.backupEnabled');
+    pushPositiveNumberError(errors, config.safePatch.deltaMaxChangedLines, 'safePatch.deltaMaxChangedLines');
+    pushPositiveNumberError(errors, config.safePatch.deltaMaxHunks, 'safePatch.deltaMaxHunks');
   }
 
   if (!isPlainObject(config.subagents)) {

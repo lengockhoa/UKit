@@ -1,5 +1,5 @@
 {
-  "version": "1.2.2",
+  "version": "1.3.0",
   "agent": "claude-code",
   "compact": {
     "enabled": true,
@@ -85,6 +85,15 @@
     "autoRetry": true,
     "maxRetries": 1,
     "confidenceThreshold": 50
+  },
+  "safePatch": {
+    "enabled": true,
+    "strictSharedRisk": true,
+    "largeFileLineThreshold": 800,
+    "largeFileByteThreshold": 200000,
+    "backupEnabled": true,
+    "deltaMaxChangedLines": 120,
+    "deltaMaxHunks": 3
   },
   "subagents": {
     "enabled": true,
@@ -273,6 +282,15 @@
         "decisions": "Nhóm quyết định sidecar được phép hỗ trợ.",
         "stepBudgets": "Gợi ý số bước planning tối đa theo độ lớn task trước khi reassess."
       }
+    },
+    "safePatch": {
+      "enabled": "Bật Safe Patch Protocol: UKit âm thầm chặn patch stale/ambiguous trên file rủi ro và giữ an toàn encoding khi helper nội bộ sửa file.",
+      "strictSharedRisk": "Nếu true, file runtime/shared-risk như .claude/hooks hoặc .claude/ukit sẽ bị guard chặt hơn; người dùng vẫn không cần nhớ command mới.",
+      "largeFileLineThreshold": "Số dòng từ đó file được xem là lớn và cần anchor/spec guard kỹ hơn.",
+      "largeFileByteThreshold": "Kích thước byte từ đó file được xem là lớn/rủi ro khi agent edit.",
+      "backupEnabled": "Nếu true, UKit tạo rollback bytes dưới .ukit/storage/backups cho edit rủi ro.",
+      "deltaMaxChangedLines": "Ngân sách dòng đổi mặc định cho kiểm tra delta sau này.",
+      "deltaMaxHunks": "Ngân sách hunk đổi mặc định cho kiểm tra delta sau này."
     }
   }
 }

@@ -34,7 +34,7 @@ import { runIndexTools } from '../../src/cli/commands/indexTools.js';
 import { runStatus } from '../../src/cli/commands/status.js';
 import { runMemory } from '../../src/cli/commands/memory.js';
 
-const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.2.2' };
+const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.3.0' };
 
 beforeEach(() => vi.clearAllMocks());
 

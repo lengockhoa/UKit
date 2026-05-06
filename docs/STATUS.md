@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-05 22:48
+- Last meaningful update: 2026-05-06 19:09
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,31 +14,35 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.2.2 ready for release.
+- Current focus: v1.3.0 Safe Patch Protocol is release-verified locally; tag/push/publish still pending.
 - Health: green after targeted regressions and full `yarn release:verify`.
-- Branch/state: local v1.2.2 implementation complete; commit/tag/publish still pending.
-- Release/version: package/runtime/template surfaces point at `1.2.2`.
+- Branch/state: local v1.3.0 implementation complete and release gate green; tag/push/publish still pending.
+- Release/version: package/runtime/template surfaces point at `1.3.0`.
 
 ## Active Work
 
-None active after v1.2.2 release verification; only maintainer release actions remain.
+None active after v1.3.0 release verification; only maintainer release actions remain.
 
-## v1.2.2 Completed Scope
+## v1.3.0 Implemented Scope
 
-- Runtime config is now config-file only: `.ukit/storage/config.json` is the single source for model/compact tuning.
-- Removed the shipped `.claude/ukit/.env.example` runtime config surface and stopped reading `.claude/ukit/.env` overrides from `src/core/runtimeConfig.js`.
-- Added full Vietnamese `_help` guidance inside `templates/ukit/storage/config.json` so Vietnamese end users can safely tune behavior without memorizing env vars.
-- Set Codex Desktop compact budget default to `100000` tokens, with soft handoff target `150` lines, recommended `120-150`, hard max `170` lines.
-- Kept `subagents.smallTaskModel = "unic-lite"` and `ukit-small-task-maintainer` as an internal sidecar/parallel/non-blocking decision lane.
-- Preserved existing compact behavior for Claude PreCompact/reinject and OpenCode native auto/prune compaction; Codex remains soft-handoff based because the desktop app cannot be forcibly compacted by UKit without an exposed app API/hook.
-- Updated Codex/Claude/AGENTS/README/CHANGELOG/test/package surfaces for config-only runtime tuning and v1.2.2.
+- Added internal Safe Patch Protocol helpers: `text-profile.mjs`, `safe-patch-core.mjs`, `anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, and `pre-edit-backup.mjs`.
+- Wired Claude `Edit|Write` hooks as `protect-files` → `stale-spec-guard` → `pre-edit-backup` → `skill-router`.
+- Added stale/ambiguous `old_string` detection for risky shared edits and blocked whole-file `Write` to existing shared-risk runtime files.
+- Added byte-first UTF-8/BOM/newline text profile handling and helper-mediated safe patching that preserves BOM/no-BOM, LF/CRLF, Vietnamese/CJK/emoji text.
+- Extended shared-risk classification to installed runtime paths such as `.claude/hooks/**`, `.claude/ukit/**`, and `.codex/**`.
+- Added internal `editGuard=anchor-required` route hint for shared-risk edit targets.
+- Added `safePatch` runtime config defaults and Vietnamese `_help` in `.ukit/storage/config.json`.
+- Updated README/Codex/Claude/AGENTS docs to keep Safe Patch internal and preserve the `ukit install` end-user workflow.
 
 ## Verification
 
-- `yarn test tests/integration/installPipeline.test.js -t "core agent set|task-routing helper" && yarn test tests/integration/packageArtifact.test.js` — passed: install focused 2 tests, package artifact 6 tests.
-- `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — passed: 10 files / 238 tests.
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 41 files / 623 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.2.2`.
-- Package dry-run metadata: size **1,571,576 bytes**, unpacked size **4,901,417 bytes**, file count **352**.
+- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 4 tests.
+- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed.
+- `yarn test tests/hooks/safePatchProtocol.test.js tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/index/impactCatalog.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — passed: 6 files / 188 tests.
+- `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/cli/statusCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js tests/hooks/safePatchProtocol.test.js` — passed: 12 files / 219 tests.
+- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 630 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
+- Package dry-run metadata: size **1,581,173 bytes**, unpacked size **4,937,810 bytes**, file count **360**.
 
 ## Current Debug Threads
 
@@ -46,26 +50,23 @@ None active.
 
 ## Decisions Pending
 
-1. Whether to commit/tag/push/publish `@ngockhoale/ukit@1.2.2` now.
+1. Whether to tag/push/publish `@ngockhoale/ukit@1.3.0` now.
 
 ## Next Candidates
 
-1. Commit/tag/publish v1.2.2
-   - Why now: release gate is green and version surfaces are already `1.2.2`.
-   - Expected files: current v1.2.2 config-only runtime patch set only.
+1. Tag/push/publish v1.3.0
+   - Why now: release gate is green and version surfaces are already `1.3.0`.
    - Verification: already passed `yarn release:verify`; rerun only if new edits happen.
    - Risk: package publish is irreversible for the version.
-2. Add deeper automation around small-task model later
-   - Why later: current release installs the small-task maintainer contract/config/routing; deeper runtime dispatch can be expanded separately.
-   - Expected files: router/subagent orchestration modules and tests.
-   - Verification: route/subagent tests plus release gate.
-   - Risk: accidental over-delegation or using lite model for risky decisions.
+2. Expand post-edit delta verification later
+   - Why later: v1.3.0 already blocks stale/ambiguous/risky edit paths and preserves encoding through safe helpers; post-edit hunk budget can be a follow-up hardening lane.
+   - Expected files: post-edit hook/helper and tests.
 
 ## Recently Completed
 
-- 2026-05-05 — v1.2.2 config.json-only runtime tuning + Vietnamese help reached release verification: targeted tests and full `yarn release:verify` passed.
-- 2026-05-05 — v1.2.1 local AI task queue + internal small-task maintainer decision lane + optional `subagents.smallTaskModel=unic-lite` orchestration was published before this patch.
-- 2026-05-05 — v1.1.8 living status workflow was shipped before this patch.
+- 2026-05-06 — Implemented v1.3.0 Safe Patch Protocol and completed full release verification locally.
+- 2026-05-06 — Imported Update Helper safe patch research into `docs/research/2026-05-06_update-helper-safe-patch-ideas.md` and promoted the scope from v1.2.3 idea to v1.3.0 upgrade.
+- 2026-05-05 — v1.2.2 config.json-only runtime tuning + Vietnamese help reached release verification before the Safe Patch upgrade.
 
 ## Notes for Next AI Session
 

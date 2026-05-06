@@ -1,0 +1,192 @@
+import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import {
+  classifySafePatchRisk,
+  countOccurrences,
+  lineNumberForIndex,
+  parseJsonInput,
+  pathExists,
+  readRuntimeSafePatchConfig,
+  resolveProjectFile,
+  summarizeSnippet,
+} from '../runtime/safe-patch-core.mjs';
+
+function getToolName(payload = {}) {
+  return String(payload.tool_name || payload.tool || payload.name || '').trim();
+}
+
+function getFilePath(payload = {}) {
+  return payload.tool_input?.file_path || payload.file_path || '';
+}
+
+function getOldString(payload = {}) {
+  return payload.tool_input?.old_string ?? payload.old_string;
+}
+
+function formatRisk(risk) {
+  return risk.labels.length > 0 ? risk.labels.join(',') : 'low';
+}
+
+export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {} } = {}) {
+  const config = await readRuntimeSafePatchConfig(projectRoot);
+  if (config.enabled === false) {
+    return { status: 'disabled' };
+  }
+
+  const toolName = getToolName(payload);
+  const filePath = getFilePath(payload);
+  if (!filePath) return { status: 'skipped', reason: 'no-file' };
+  const resolved = resolveProjectFile(projectRoot, filePath);
+  const exists = await pathExists(resolved.absolute);
+
+  let profile = null;
+  let risk = classifySafePatchRisk(resolved.relative, null, config);
+  if (exists) {
+    profile = await analyzeTextFile(resolved.absolute);
+    risk = classifySafePatchRisk(resolved.relative, profile, config);
+  }
+  const strict = Boolean(config.strictSharedRisk) && risk.strict;
+
+  if (profile?.shebangHasBom && strict) {
+    return {
+      status: 'blocked',
+      code: 'shebang-bom',
+      message: `BLOCKED: shebang file '${resolved.relative}' has a UTF-8 BOM before #!. Use safe-patch.mjs after removing/handling BOM intentionally.`,
+      file: resolved.relative,
+      risk,
+      profile: publicTextProfile(profile),
+    };
+  }
+
+  if (profile && (profile.binaryLike || !profile.utf8Valid) && strict) {
+    return {
+      status: 'blocked',
+      code: 'non-text',
+      message: `BLOCKED: '${resolved.relative}' is not strict UTF-8 text. Refusing risky agent edit to avoid corruption.`,
+      file: resolved.relative,
+      risk,
+      profile: publicTextProfile(profile),
+    };
+  }
+
+  if (/write/i.test(toolName) && exists && strict) {
+    return {
+      status: 'blocked',
+      code: 'shared-risk-write',
+      message: `BLOCKED: whole-file Write to existing shared-risk file '${resolved.relative}'. Use anchored Edit or node .claude/ukit/index/safe-patch.mjs with a unique anchor.`,
+      file: resolved.relative,
+      risk,
+      profile: profile ? publicTextProfile(profile) : null,
+    };
+  }
+
+  if (!/edit/i.test(toolName)) {
+    return { status: 'skipped', reason: 'not-edit', file: resolved.relative, risk };
+  }
+
+  const oldString = getOldString(payload);
+  if (!exists) {
+    return { status: 'skipped', reason: 'new-file', file: resolved.relative, risk };
+  }
+  if (typeof oldString !== 'string' || oldString.length === 0) {
+    if (strict) {
+      return {
+        status: 'blocked',
+        code: 'missing-old-string',
+        message: `BLOCKED: missing old_string for shared-risk edit '${resolved.relative}'. Use a unique current-file anchor and exact old_string.`,
+        file: resolved.relative,
+        risk,
+        profile: publicTextProfile(profile),
+      };
+    }
+    return { status: 'warn', code: 'missing-old-string', file: resolved.relative, risk };
+  }
+
+  const occurrence = countOccurrences(profile.text, oldString);
+  if (occurrence.count === 1) {
+    return {
+      status: 'ok',
+      specStatus: 'exact',
+      file: resolved.relative,
+      risk,
+      profile: publicTextProfile(profile),
+      line: lineNumberForIndex(profile.text, occurrence.indexes[0]),
+    };
+  }
+
+  const code = occurrence.count === 0 ? 'stale-spec' : 'ambiguous-spec';
+  const message = occurrence.count === 0
+    ? `BLOCKED: stale spec for '${resolved.relative}' — old_string was not found in current file. Re-read current source, then choose Apply as-is / Adapt to current code / Skip.`
+    : `BLOCKED: ambiguous spec for '${resolved.relative}' — old_string matched ${occurrence.count} times. Use a unique anchor or narrower old_string.`;
+
+  if (strict) {
+    return {
+      status: 'blocked',
+      code,
+      message,
+      file: resolved.relative,
+      risk,
+      profile: publicTextProfile(profile),
+      matches: occurrence.indexes.slice(0, 5).map((index) => ({
+        line: lineNumberForIndex(profile.text, index),
+        snippet: summarizeSnippet(profile.text.slice(index, index + Math.min(oldString.length, 180))),
+      })),
+    };
+  }
+
+  return {
+    status: 'warn',
+    code,
+    message: message.replace(/^BLOCKED:/, 'WARNING:'),
+    file: resolved.relative,
+    risk,
+    profile: publicTextProfile(profile),
+  };
+}
+
+async function readStdin() {
+  return await new Promise((resolve) => {
+    let raw = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => { raw += chunk; });
+    process.stdin.on('end', () => resolve(raw));
+  });
+}
+
+function parseArgs(argv = process.argv.slice(2)) {
+  return {
+    json: argv.includes('--json'),
+    help: argv.includes('--help') || argv.includes('-h'),
+  };
+}
+
+async function main() {
+  const args = parseArgs();
+  if (args.help) {
+    const help = 'Usage: stale-spec-check.mjs < Claude hook JSON on stdin';
+    process.stdout.write(args.json ? `${JSON.stringify({ help })}\n` : `${help}\n`);
+    return;
+  }
+  const payload = parseJsonInput(await readStdin(), {});
+  const result = await checkStaleSpec({ projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(), payload });
+  if (args.json) {
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+  } else if (result.status === 'ok') {
+    process.stdout.write(`[ukit-safe-patch] spec=exact file=${result.file} line=${result.line} risk=${formatRisk(result.risk)}\n`);
+  } else if (result.status === 'warn') {
+    process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
+  }
+
+  if (result.status === 'blocked') {
+    process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
+    process.exit(2);
+  }
+}
+
+if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
+  main().catch((error) => {
+    process.stderr.write(`[ukit-safe-patch] ERROR: ${error?.message || error}\n`);
+    process.exit(1);
+  });
+}

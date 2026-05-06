@@ -1,0 +1,194 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+
+const PROJECT_ROOT = path.resolve(process.cwd());
+const TEMPLATE_ROOT = path.join(PROJECT_ROOT, 'templates');
+const ANCHOR_SEARCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'anchor-search.mjs');
+const SAFE_PATCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'safe-patch.mjs');
+const STALE_SPEC_HOOK = path.join(TEMPLATE_ROOT, '.claude', 'hooks', 'stale-spec-guard.sh');
+
+let tmpDir;
+
+function runNode(script, args = [], { cwd = tmpDir, input = '' } = {}) {
+  return execFileSync(process.execPath, [script, ...args], {
+    cwd,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
+    input,
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+}
+
+function runHookResult(script, { cwd = tmpDir, input = {} } = {}) {
+  try {
+    const stdout = execFileSync(script, [], {
+      cwd,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
+      input: JSON.stringify(input),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    return { status: 0, stdout, stderr: '' };
+  } catch (error) {
+    return {
+      status: Number(error.status ?? error.code ?? 1),
+      stdout: error.stdout?.toString?.() ?? '',
+      stderr: error.stderr?.toString?.() ?? '',
+    };
+  }
+}
+
+async function copyTemplateFile(relativePath) {
+  const from = path.join(TEMPLATE_ROOT, relativePath);
+  const to = path.join(tmpDir, relativePath);
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  await fs.copyFile(from, to);
+}
+
+async function installSafePatchRuntime() {
+  for (const rel of [
+    '.claude/ukit/runtime/text-profile.mjs',
+    '.claude/ukit/runtime/safe-patch-core.mjs',
+    '.claude/ukit/index/stale-spec-check.mjs',
+    '.claude/ukit/index/anchor-search.mjs',
+    '.claude/ukit/index/safe-patch.mjs',
+  ]) {
+    await copyTemplateFile(rel);
+  }
+}
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-safe-patch-'));
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('safe patch protocol helpers', () => {
+  it('safe-patch preserves UTF-8 BOM, CRLF, Vietnamese, CJK, and emoji bytes profile', async () => {
+    const filePath = path.join(tmpDir, 'notes.md');
+    const beforeText = 'Title: Xin chào 世界 😀\r\nBody: giữ nguyên CRLF\r\n';
+    await fs.writeFile(filePath, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(beforeText, 'utf8')]));
+
+    const output = runNode(SAFE_PATCH, [
+      '--file', 'notes.md',
+      '--anchor', 'Title:',
+      '--old', 'Xin chào 世界 😀',
+      '--new', 'Xin chào Việt Nam 世界 😀',
+      '--json',
+    ]);
+
+    const result = JSON.parse(output);
+    expect(result.status).toBe('patched');
+    expect(result.before.profile.hasBom).toBe(true);
+    expect(result.before.profile.newline).toBe('CRLF');
+
+    const after = await fs.readFile(filePath);
+    expect([...after.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const afterText = after.slice(3).toString('utf8');
+    expect(afterText).toContain('Xin chào Việt Nam 世界 😀');
+    expect(afterText).toContain('\r\n');
+    expect(afterText).not.toMatch(/[^\r]\n/);
+  });
+
+  it('anchor-search reports unique, ambiguous, and missing anchors without trusting line numbers', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'app.js'),
+      [
+        'function first() { return 1; }',
+        'const uniqueLogString = "only-here";',
+        'function second() { return 2; }',
+        'const repeated = true;',
+        'const repeated = false;',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const unique = JSON.parse(runNode(ANCHOR_SEARCH, ['--file', 'app.js', '--query', 'uniqueLogString', '--json']));
+    expect(unique.status).toBe('unique');
+    expect(unique.count).toBe(1);
+    expect(unique.matches[0].line).toBe(2);
+    expect(unique.window.text).toContain('uniqueLogString');
+
+    const ambiguous = JSON.parse(runNode(ANCHOR_SEARCH, ['--file', 'app.js', '--query', 'const repeated', '--json']));
+    expect(ambiguous.status).toBe('ambiguous');
+    expect(ambiguous.count).toBe(2);
+    expect(ambiguous.matches.map((match) => match.line)).toEqual([4, 5]);
+
+    const missing = JSON.parse(runNode(ANCHOR_SEARCH, ['--file', 'app.js', '--query', 'notInCurrentFile', '--json']));
+    expect(missing.status).toBe('not-found');
+    expect(missing.count).toBe(0);
+  });
+
+  it('stale-spec guard blocks stale and ambiguous old_string edits in shared-risk files', async () => {
+    await installSafePatchRuntime();
+    const target = path.join(tmpDir, '.claude', 'ukit', 'index', 'route-task.mjs');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, 'const repeated = 1;\nconst repeated = 2;\nconst unique = 3;\n', 'utf8');
+
+    const stale = runHookResult(STALE_SPEC_HOOK, {
+      input: {
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: '.claude/ukit/index/route-task.mjs',
+          old_string: 'const missing = 0;',
+          new_string: 'const missing = 1;',
+        },
+      },
+    });
+    expect(stale.status).toBe(2);
+    expect(stale.stderr).toContain('stale spec');
+
+    const ambiguous = runHookResult(STALE_SPEC_HOOK, {
+      input: {
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: '.claude/ukit/index/route-task.mjs',
+          old_string: 'const repeated',
+          new_string: 'const changed',
+        },
+      },
+    });
+    expect(ambiguous.status).toBe(2);
+    expect(ambiguous.stderr).toContain('ambiguous spec');
+
+    const exact = runHookResult(STALE_SPEC_HOOK, {
+      input: {
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: '.claude/ukit/index/route-task.mjs',
+          old_string: 'const unique = 3;',
+          new_string: 'const unique = 4;',
+        },
+      },
+    });
+    expect(exact.status).toBe(0);
+    expect(exact.stdout).toContain('spec=exact');
+  });
+
+  it('stale-spec guard blocks whole-file Write to existing shared-risk files', async () => {
+    await installSafePatchRuntime();
+    const target = path.join(tmpDir, '.claude', 'hooks', 'skill-router.sh');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, '#!/bin/bash\necho existing\n', 'utf8');
+
+    const result = runHookResult(STALE_SPEC_HOOK, {
+      input: {
+        tool_name: 'Write',
+        tool_input: {
+          file_path: '.claude/hooks/skill-router.sh',
+          content: '#!/bin/bash\necho replacement\n',
+        },
+      },
+    });
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('whole-file Write');
+    expect(result.stderr).toContain('safe-patch.mjs');
+  });
+});

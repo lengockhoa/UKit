@@ -2828,6 +2828,9 @@ async function detectPackageManager(rootDir) {
 }
 
 const IMPACT_SHARED_PATTERNS = [
+  { regex: /^\.claude\/hooks\//, label: 'installed-hook-runtime' },
+  { regex: /^\.claude\/ukit\//, label: 'installed-helper-runtime' },
+  { regex: /^\.codex\//, label: 'installed-codex-runtime' },
   { regex: /^src\/index\//, label: 'shared-index-runtime' },
   {
     regex: /^src\/core\/(runInstallPipeline|applyPlan|buildPlan|diffPlan|metadata|migrateLegacy|uninstall|runtimeConfig|runtimePaths)\.js$/,

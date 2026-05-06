@@ -107,12 +107,14 @@ async function installPackedCli({ projectDir, args = [] }) {
 describe('release artifact smoke', { timeout: 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
-    // v1.2.2 keeps living-status routing and adds a small local TASKS.md
-    // queue template plus one compact internal small-task maintainer agent and context-budget policy metadata plus Vietnamese runtime config help.
+    // v1.3.0 keeps living-status routing and adds Safe Patch Protocol helpers,
+    // a small local TASKS.md queue template, one compact internal small-task
+    // maintainer agent, context-budget policy metadata, and Vietnamese runtime
+    // config help.
     // Keep the release artifact tight while allowing only a modest budget
     // for those source/helper surfaces.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_575_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_920_000);
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_590_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_950_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

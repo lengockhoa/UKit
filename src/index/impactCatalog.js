@@ -1,5 +1,17 @@
 const SHARED_IMPACT_PATTERNS = [
   {
+    regex: /^\.claude\/hooks\//,
+    label: 'installed-hook-runtime',
+  },
+  {
+    regex: /^\.claude\/ukit\//,
+    label: 'installed-helper-runtime',
+  },
+  {
+    regex: /^\.codex\//,
+    label: 'installed-codex-runtime',
+  },
+  {
     regex: /^src\/index\//,
     label: 'shared-index-runtime',
   },

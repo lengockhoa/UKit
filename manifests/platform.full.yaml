@@ -838,6 +838,8 @@ items:
     targetPath: .claude/settings.json
     requires:
       - hook-protect-files
+      - hook-stale-spec-guard
+      - hook-pre-edit-backup
       - hook-auto-allow-bash
       - hook-block-dangerous
       - hook-auto-prune-bash
@@ -863,6 +865,30 @@ items:
     sourceTemplate: .claude/hooks/protect-files.sh
     targetPath: .claude/hooks/protect-files.sh
     requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-stale-spec-guard
+    type: hook
+    sourceTemplate: .claude/hooks/stale-spec-guard.sh
+    targetPath: .claude/hooks/stale-spec-guard.sh
+    requires:
+      - ukit-index-stale-spec-check-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-pre-edit-backup
+    type: hook
+    sourceTemplate: .claude/hooks/pre-edit-backup.sh
+    targetPath: .claude/hooks/pre-edit-backup.sh
+    requires:
+      - ukit-index-pre-edit-backup-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -955,6 +981,80 @@ items:
     sourceTemplate: .claude/hooks/reinject-context.sh
     targetPath: .claude/hooks/reinject-context.sh
     requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-text-profile-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/text-profile.mjs
+    targetPath: .claude/ukit/runtime/text-profile.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-safe-patch-core-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/safe-patch-core.mjs
+    targetPath: .claude/ukit/runtime/safe-patch-core.mjs
+    requires:
+      - ukit-runtime-text-profile-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-anchor-search-script
+    type: config
+    sourceTemplate: .claude/ukit/index/anchor-search.mjs
+    targetPath: .claude/ukit/index/anchor-search.mjs
+    requires:
+      - ukit-runtime-text-profile-script
+      - ukit-runtime-safe-patch-core-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-safe-patch-script
+    type: config
+    sourceTemplate: .claude/ukit/index/safe-patch.mjs
+    targetPath: .claude/ukit/index/safe-patch.mjs
+    requires:
+      - ukit-index-anchor-search-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-stale-spec-check-script
+    type: config
+    sourceTemplate: .claude/ukit/index/stale-spec-check.mjs
+    targetPath: .claude/ukit/index/stale-spec-check.mjs
+    requires:
+      - ukit-runtime-text-profile-script
+      - ukit-runtime-safe-patch-core-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-pre-edit-backup-script
+    type: config
+    sourceTemplate: .claude/ukit/index/pre-edit-backup.mjs
+    targetPath: .claude/ukit/index/pre-edit-backup.mjs
+    requires:
+      - ukit-runtime-text-profile-script
+      - ukit-runtime-safe-patch-core-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

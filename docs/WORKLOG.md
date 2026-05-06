@@ -12,7 +12,43 @@ For each significant action, append:
 ---
 
 
-## 2026-05-05 — Prepared UKit v1.2.2 “config.json-only runtime help”
+
+## 2026-05-06 — Implemented UKit v1.3.0 Safe Patch Protocol
+
+**Action**: Promoted the Update Helper safe patch ideas into a UKit-native v1.3.0 Safe Patch Protocol implementation while keeping the end-user workflow centered on `ukit install`.
+
+**Changes applied**:
+- added text-profile, safe-patch-core, anchor-search, safe-patch, stale-spec-check, and pre-edit-backup installed helpers
+- wired Claude `Edit|Write` hooks with stale-spec guard and pre-edit risky rollback bytes before skill-router
+- added `safePatch` runtime config defaults and Vietnamese help
+- extended shared-risk classification to installed runtime paths and added `editGuard=anchor-required` route summary hints
+- updated README/Codex/Claude/AGENTS/CODE_MAP/CHANGELOG/test/package surfaces for v1.3.0
+
+**Verification**:
+- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 4 tests
+- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed
+- targeted affected suite — passed: 12 files / 219 tests
+- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 630 tests, local npm pack dry-run passed
+- package dry-run metadata: size **1,581,173 bytes**, unpacked size **4,937,810 bytes**, file count **360**
+
+**Outcome**:
+- v1.3.0 Safe Patch Protocol is release-ready locally; tag/push/publish remain as maintainer release actions
+
+## 2026-05-06 — Safe Patch Protocol research captured
+
+**Action**: Imported the user-provided Update Helper safe patch research into the real UKit source repo as a v1.3.0 planning note.
+
+**Changes applied**:
+- added `docs/research/2026-05-06_update-helper-safe-patch-ideas.md`
+- added a `docs/TASKS.md` Ready for AI item for the v1.3.0 Safe Patch Protocol
+- updated `docs/STATUS.md` to note the docs-only research/task update while preserving v1.3.0 release state
+
+**Verification**:
+- source spot-check only: confirmed `package.json` version is `1.3.0` and `.claude/settings.json` `Edit|Write` hooks currently route through `protect-files.sh` + `skill-router.sh`
+- no tests run because no source behavior changed
+
+## 2026-05-05 — Prepared UKit v1.3.0 “config.json-only runtime help”
 
 **Action**: Moved runtime tuning fully into `.ukit/storage/config.json`, removed the shipped env config surface, and added full Vietnamese help for end-user tuning.
 
@@ -23,7 +59,7 @@ For each significant action, append:
 - internal `unic-lite` decisions must remain sidecar/parallel/non-blocking and must not replace the main task model
 
 **Changes applied**:
-- bumped package/runtime surfaces to `1.2.2`
+- bumped package/runtime surfaces to `1.3.0`
 - removed `templates/.claude/ukit/.env.example` from the install manifest and package templates
 - stopped `src/core/runtimeConfig.js` from parsing `.claude/ukit/.env` or `UKIT_*` env overrides
 - pruned obsolete managed `.claude/ukit/.env.example` on reinstall and kept uninstall fallback cleanup for that legacy managed file
@@ -39,7 +75,7 @@ For each significant action, append:
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 41 files / 623 tests, local npm pack dry-run passed
 
 **Outcome**:
-- v1.2.2 is release-ready locally pending commit/tag/publish
+- v1.3.0 is release-ready locally pending commit/tag/publish
 - package dry-run metadata: size **1,571,576 bytes**, unpacked size **4,901,417 bytes**, file count **352**
 
 

@@ -185,7 +185,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     );
 
     await runInstallPipeline({
-      packageVersion: '1.2.2',
+      packageVersion: '1.3.0',
       pathConfig: pc,
       dryRun: false,
     });
@@ -811,6 +811,46 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(guardIndex).toBeGreaterThanOrEqual(0);
     expect(routerIndex).toBeGreaterThanOrEqual(0);
     expect(guardIndex).toBeLessThan(routerIndex);
+  });
+
+  it('installs Safe Patch Protocol helpers and wires them before skill-router on Edit/Write', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const settings = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'settings.json'), 'utf8'),
+    );
+
+    for (const rel of [
+      '.claude/hooks/stale-spec-guard.sh',
+      '.claude/hooks/pre-edit-backup.sh',
+      '.claude/ukit/runtime/text-profile.mjs',
+      '.claude/ukit/runtime/safe-patch-core.mjs',
+      '.claude/ukit/index/stale-spec-check.mjs',
+      '.claude/ukit/index/anchor-search.mjs',
+      '.claude/ukit/index/safe-patch.mjs',
+      '.claude/ukit/index/pre-edit-backup.mjs',
+    ]) {
+      expect(await fileExists(path.join(tmpDir, rel))).toBe(true);
+    }
+
+    const editWriteHookCommands = settings.hooks.PreToolUse
+      .filter((entry) => entry.matcher === 'Edit|Write')
+      .flatMap((entry) => entry.hooks || [])
+      .map((hook) => hook.command || '');
+
+    const protectIndex = editWriteHookCommands.findIndex((command) => command.includes('protect-files.sh'));
+    const staleIndex = editWriteHookCommands.findIndex((command) => command.includes('stale-spec-guard.sh'));
+    const backupIndex = editWriteHookCommands.findIndex((command) => command.includes('pre-edit-backup.sh'));
+    const routerIndex = editWriteHookCommands.findIndex((command) => command.includes('skill-router.sh'));
+
+    expect(protectIndex).toBeGreaterThanOrEqual(0);
+    expect(staleIndex).toBeGreaterThan(protectIndex);
+    expect(backupIndex).toBeGreaterThan(staleIndex);
+    expect(routerIndex).toBeGreaterThan(backupIndex);
   });
 
   it('teaches post-compaction context to reuse compact routed lanes from shared route memory', async () => {

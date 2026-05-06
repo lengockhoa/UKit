@@ -182,6 +182,20 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.line).not.toContain('node .codex/ukit/index/resolve-context.mjs');
   });
 
+  it('adds an anchor-required edit guard hint for installed shared-risk runtime targets', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'hooks'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.claude', 'hooks', 'skill-router.sh'), '#!/bin/bash\n', 'utf8');
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Change a small label in this hook',
+      targetFile: '.claude/hooks/skill-router.sh',
+    });
+
+    expect(route.routeSummary.editGuardHint).toBe('anchor-required');
+    expect(route.routeSummary.line).toContain('editGuard=anchor-required');
+  });
+
   it('loads the hidden duraone skill when DuraOne-specific prompt or file signals appear', async () => {
     await createSkill('duraone');
     await fs.mkdir(path.join(tmpDir, 'FE_DuraOne', 'src', 'composables'), { recursive: true });

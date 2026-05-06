@@ -44,6 +44,13 @@ describe('runtime config', () => {
     expect(config.compact.codexContext.compactTargetUnit).toBe('lines');
     expect(config.compact.codexContext.compactTargetRecommendedRange).toEqual([120, 170]);
     expect(config.compact.codexContext.compactTargetMax).toBe(170);
+    expect(config.safePatch.enabled).toBe(true);
+    expect(config.safePatch.strictSharedRisk).toBe(true);
+    expect(config.safePatch.largeFileLineThreshold).toBe(800);
+    expect(config.safePatch.largeFileByteThreshold).toBe(200000);
+    expect(config.safePatch.backupEnabled).toBe(true);
+    expect(config.safePatch.deltaMaxChangedLines).toBe(120);
+    expect(config.safePatch.deltaMaxHunks).toBe(3);
     expect(config.subagents.decisionPolicy.nonBlocking).toBe(true);
     expect(config.subagents.decisionPolicy.endUserInvisible).toBe(true);
     expect(config.subagents.decisionPolicy.executionMode).toBe('sidecar-parallel');
@@ -53,6 +60,31 @@ describe('runtime config', () => {
     expect(config.subagents.decisionPolicy.decisions).toContain('step-budget-enough');
     expect(config.subagents.decisionPolicy.stepBudgets.simple.maxSteps).toBe(2);
     expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('rejects malformed safe patch runtime config', () => {
+    const config = buildDefaultRuntimeConfig({
+      safePatch: {
+        enabled: 'yes',
+        strictSharedRisk: 'yes',
+        largeFileLineThreshold: 0,
+        largeFileByteThreshold: -1,
+        backupEnabled: 'yes',
+        deltaMaxChangedLines: 0,
+        deltaMaxHunks: 0,
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('safePatch.enabled must be boolean.');
+    expect(validation.errors).toContain('safePatch.strictSharedRisk must be boolean.');
+    expect(validation.errors).toContain('safePatch.largeFileLineThreshold must be a positive number.');
+    expect(validation.errors).toContain('safePatch.largeFileByteThreshold must be a positive number.');
+    expect(validation.errors).toContain('safePatch.backupEnabled must be boolean.');
+    expect(validation.errors).toContain('safePatch.deltaMaxChangedLines must be a positive number.');
+    expect(validation.errors).toContain('safePatch.deltaMaxHunks must be a positive number.');
   });
 
   it('rejects malformed subagent runtime config', () => {

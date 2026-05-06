@@ -1,0 +1,69 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
+import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, resolveProjectFile } from '../runtime/safe-patch-core.mjs';
+import { fileURLToPath } from 'node:url';
+
+async function readStdin() {
+  return await new Promise((resolve) => {
+    let raw = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => { raw += chunk; });
+    process.stdin.on('end', () => resolve(raw));
+  });
+}
+
+function getFilePath(payload = {}) {
+  return payload.tool_input?.file_path || payload.file_path || '';
+}
+
+function getToolName(payload = {}) {
+  return String(payload.tool_name || payload.tool || payload.name || '').trim() || 'Edit/Write';
+}
+
+async function backupIfNeeded({ projectRoot, payload }) {
+  const config = await readRuntimeSafePatchConfig(projectRoot);
+  if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
+  const filePath = getFilePath(payload);
+  if (!filePath) return { status: 'skipped', reason: 'no-file' };
+  const resolved = resolveProjectFile(projectRoot, filePath);
+  if (!(await pathExists(resolved.absolute))) return { status: 'skipped', reason: 'new-file', file: resolved.relative };
+  const profile = await analyzeTextFile(resolved.absolute);
+  const risk = classifySafePatchRisk(resolved.relative, profile, config);
+  if (!risk.strict) return { status: 'skipped', reason: 'low-risk', file: resolved.relative };
+
+  const session = new Date().toISOString().slice(0, 10);
+  const backupRoot = path.join(projectRoot, '.ukit', 'storage', 'backups', session);
+  const filesDir = path.join(backupRoot, 'files');
+  await fs.mkdir(filesDir, { recursive: true });
+  const backupName = `${profile.sha256}-before`;
+  const rollbackPath = path.join(filesDir, backupName);
+  await fs.copyFile(resolved.absolute, rollbackPath);
+  const manifestPath = path.join(backupRoot, 'manifest.jsonl');
+  const entry = {
+    file: resolved.relative,
+    beforeHash: profile.sha256,
+    profile: publicTextProfile(profile),
+    tool: getToolName(payload),
+    timestamp: new Date().toISOString(),
+    riskLabels: risk.labels,
+    rollbackPath: path.relative(projectRoot, rollbackPath).replace(/\\/g, '/'),
+  };
+  await fs.appendFile(manifestPath, `${JSON.stringify(entry)}\n`, 'utf8');
+  return { status: 'backed-up', ...entry };
+}
+
+async function main() {
+  const payload = parseJsonInput(await readStdin(), {});
+  const result = await backupIfNeeded({ projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(), payload });
+  if (result.status === 'backed-up') {
+    process.stdout.write(`[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}\n`);
+  }
+}
+
+if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
+  main().catch((error) => {
+    process.stderr.write(`[ukit-safe-patch] backup ERROR: ${error?.message || error}\n`);
+    process.exit(1);
+  });
+}
