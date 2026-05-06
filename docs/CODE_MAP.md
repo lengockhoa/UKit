@@ -16,7 +16,7 @@
 - `scripts/index/`        — executable entrypoints: index build/refresh/query
 - `scripts/bug/`          — executable entrypoint: bug triage
 - `templates/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
-- `templates/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs` — internal Safe Patch Protocol helpers for risky agent edits
+- `templates/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs`, `post-edit-verify.mjs` — internal Safe Patch Protocol helpers for risky agent edits
 - `templates/.claude/ukit/runtime/text-profile.mjs`, `safe-patch-core.mjs` — byte-first text profile and shared Safe Patch utilities
 - `templates/docs/STATUS.md` — living project-state template for AI continuity; installed with skip merge strategy
 - `templates/docs/TASKS.md` — local AI task queue template; gitignored skip-merge state with safe cleanup rules
@@ -78,4 +78,4 @@ None. UKit is a pure CLI tool — no network calls, no DB.
 - `src/core/migrateLegacy.js` — handles older install formats; fragile, minimal test coverage
 - Template variable resolution: missing vars render silently as `""` — no runtime error
 - Index ranking and impact confidence are heuristic (not semantic) — always validate with targeted tests and source evidence before patching
-- Safe Patch hooks must stay bounded and end-user invisible: they improve output quality by blocking stale/ambiguous/risky edits, but normal teammates should still only need `ukit install`.
+- Safe Patch hooks must stay bounded and end-user invisible: they improve output quality by blocking stale/ambiguous/risky edits and unexpected broad post-edit deltas, but normal teammates should still only need `ukit install`.

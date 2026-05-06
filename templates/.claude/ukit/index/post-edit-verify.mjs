@@ -1,0 +1,177 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { analyzeTextBuffer, analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
+import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, resolveProjectFile } from '../runtime/safe-patch-core.mjs';
+
+async function readStdin() {
+  return await new Promise((resolve) => {
+    let raw = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => { raw += chunk; });
+    process.stdin.on('end', () => resolve(raw));
+  });
+}
+
+function getFilePath(payload = {}) {
+  return payload.tool_input?.file_path || payload.file_path || '';
+}
+
+async function listManifestPaths(backupsRoot) {
+  const dates = await fs.readdir(backupsRoot, { withFileTypes: true }).catch(() => []);
+  return dates
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(backupsRoot, entry.name, 'manifest.jsonl'))
+    .sort()
+    .reverse();
+}
+
+async function readJsonl(filePath) {
+  const raw = await fs.readFile(filePath, 'utf8').catch(() => '');
+  return raw
+    .split(/\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+
+async function findLatestBackup(projectRoot, relativePath) {
+  const backupsRoot = path.join(projectRoot, '.ukit', 'storage', 'backups');
+  for (const manifestPath of await listManifestPaths(backupsRoot)) {
+    const entries = await readJsonl(manifestPath);
+    for (let index = entries.length - 1; index >= 0; index -= 1) {
+      const entry = entries[index];
+      if (entry.file === relativePath && entry.rollbackPath && !entry.afterHash) {
+        return { entry, manifestPath };
+      }
+    }
+  }
+  return null;
+}
+
+function diffLineStats(beforeText, afterText) {
+  const before = String(beforeText ?? '').split(/\n/);
+  const after = String(afterText ?? '').split(/\n/);
+  const rows = before.length + 1;
+  const cols = after.length + 1;
+  const dp = Array.from({ length: rows }, () => Array(cols).fill(0));
+
+  for (let i = before.length - 1; i >= 0; i -= 1) {
+    for (let j = after.length - 1; j >= 0; j -= 1) {
+      dp[i][j] = before[i] === after[j]
+        ? dp[i + 1][j + 1] + 1
+        : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  let i = 0;
+  let j = 0;
+  let changedLines = 0;
+  let hunkCount = 0;
+  let inHunk = false;
+  while (i < before.length || j < after.length) {
+    if (i < before.length && j < after.length && before[i] === after[j]) {
+      inHunk = false;
+      i += 1;
+      j += 1;
+    } else if (j < after.length && (i === before.length || dp[i][j + 1] >= dp[i + 1]?.[j])) {
+      changedLines += 1;
+      if (!inHunk) hunkCount += 1;
+      inHunk = true;
+      j += 1;
+    } else if (i < before.length) {
+      changedLines += 1;
+      if (!inHunk) hunkCount += 1;
+      inHunk = true;
+      i += 1;
+    }
+  }
+
+  return { changedLines, hunkCount };
+}
+
+async function appendPostEditEntry(manifestPath, entry) {
+  await fs.appendFile(manifestPath, `${JSON.stringify(entry)}\n`, 'utf8');
+}
+
+export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {} } = {}) {
+  const config = await readRuntimeSafePatchConfig(projectRoot);
+  if (config.enabled === false || config.backupEnabled === false) return { status: 'disabled' };
+  const filePath = getFilePath(payload);
+  if (!filePath) return { status: 'skipped', reason: 'no-file' };
+  const resolved = resolveProjectFile(projectRoot, filePath);
+  if (!(await pathExists(resolved.absolute))) return { status: 'skipped', reason: 'missing-after', file: resolved.relative };
+
+  const latest = await findLatestBackup(projectRoot, resolved.relative);
+  if (!latest) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
+
+  const rollbackPath = path.resolve(projectRoot, latest.entry.rollbackPath);
+  const beforeBuffer = await fs.readFile(rollbackPath);
+  const beforeProfile = analyzeTextBuffer(beforeBuffer);
+  const afterProfile = await analyzeTextFile(resolved.absolute);
+  const risk = classifySafePatchRisk(resolved.relative, afterProfile, config);
+  const delta = beforeProfile.utf8Valid && afterProfile.utf8Valid
+    ? diffLineStats(beforeProfile.text, afterProfile.text)
+    : { changedLines: Number.POSITIVE_INFINITY, hunkCount: Number.POSITIVE_INFINITY };
+
+  const overChangedLines = delta.changedLines > Number(config.deltaMaxChangedLines || 120);
+  const overHunks = delta.hunkCount > Number(config.deltaMaxHunks || 3);
+  const status = risk.strict && (overChangedLines || overHunks) ? 'blocked' : 'ok';
+  const postEntry = {
+    event: 'post-edit',
+    file: resolved.relative,
+    beforeHash: beforeProfile.sha256,
+    afterHash: afterProfile.sha256,
+    timestamp: new Date().toISOString(),
+    delta,
+    riskLabels: risk.labels,
+    profile: publicTextProfile(afterProfile),
+    rollbackPath: latest.entry.rollbackPath,
+    status,
+  };
+  await appendPostEditEntry(latest.manifestPath, postEntry);
+
+  return {
+    ...postEntry,
+    message: status === 'blocked'
+      ? `BLOCKED: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
+      : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
+  };
+}
+
+async function main() {
+  const json = process.argv.includes('--json');
+  const help = process.argv.includes('--help') || process.argv.includes('-h');
+  if (help) {
+    const text = 'Usage: post-edit-verify.mjs < Claude hook JSON on stdin';
+    process.stdout.write(json ? `${JSON.stringify({ help: text })}\n` : `${text}\n`);
+    return;
+  }
+  const result = await verifyPostEdit({
+    projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(),
+    payload: parseJsonInput(await readStdin(), {}),
+  });
+  if (json) {
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+  } else if (result.status === 'ok') {
+    process.stdout.write(`[ukit-safe-patch] ${result.message}\n`);
+  }
+  if (result.status === 'blocked') {
+    process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
+    process.exit(2);
+  }
+}
+
+if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
+  main().catch((error) => {
+    process.stderr.write(`[ukit-safe-patch] post-edit ERROR: ${error?.message || error}\n`);
+    process.exit(1);
+  });
+}

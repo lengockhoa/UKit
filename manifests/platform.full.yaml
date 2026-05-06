@@ -840,6 +840,7 @@ items:
       - hook-protect-files
       - hook-stale-spec-guard
       - hook-pre-edit-backup
+      - hook-post-edit-verify
       - hook-auto-allow-bash
       - hook-block-dangerous
       - hook-auto-prune-bash
@@ -889,6 +890,18 @@ items:
     targetPath: .claude/hooks/pre-edit-backup.sh
     requires:
       - ukit-index-pre-edit-backup-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-post-edit-verify
+    type: hook
+    sourceTemplate: .claude/hooks/post-edit-verify.sh
+    targetPath: .claude/hooks/post-edit-verify.sh
+    requires:
+      - ukit-index-post-edit-verify-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1052,6 +1065,19 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/pre-edit-backup.mjs
     targetPath: .claude/ukit/index/pre-edit-backup.mjs
+    requires:
+      - ukit-runtime-text-profile-script
+      - ukit-runtime-safe-patch-core-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-post-edit-verify-script
+    type: config
+    sourceTemplate: .claude/ukit/index/post-edit-verify.mjs
+    targetPath: .claude/ukit/index/post-edit-verify.mjs
     requires:
       - ukit-runtime-text-profile-script
       - ukit-runtime-safe-patch-core-script

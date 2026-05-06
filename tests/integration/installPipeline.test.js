@@ -827,12 +827,14 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     for (const rel of [
       '.claude/hooks/stale-spec-guard.sh',
       '.claude/hooks/pre-edit-backup.sh',
+      '.claude/hooks/post-edit-verify.sh',
       '.claude/ukit/runtime/text-profile.mjs',
       '.claude/ukit/runtime/safe-patch-core.mjs',
       '.claude/ukit/index/stale-spec-check.mjs',
       '.claude/ukit/index/anchor-search.mjs',
       '.claude/ukit/index/safe-patch.mjs',
       '.claude/ukit/index/pre-edit-backup.mjs',
+      '.claude/ukit/index/post-edit-verify.mjs',
     ]) {
       expect(await fileExists(path.join(tmpDir, rel))).toBe(true);
     }
@@ -851,6 +853,12 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(staleIndex).toBeGreaterThan(protectIndex);
     expect(backupIndex).toBeGreaterThan(staleIndex);
     expect(routerIndex).toBeGreaterThan(backupIndex);
+
+    const postEditHookCommands = (settings.hooks.PostToolUse || [])
+      .filter((entry) => entry.matcher === 'Edit|Write')
+      .flatMap((entry) => entry.hooks || [])
+      .map((hook) => hook.command || '');
+    expect(postEditHookCommands.some((command) => command.includes('post-edit-verify.sh'))).toBe(true);
   });
 
   it('teaches post-compaction context to reuse compact routed lanes from shared route memory', async () => {

@@ -8,6 +8,8 @@ const PROJECT_ROOT = path.resolve(process.cwd());
 const TEMPLATE_ROOT = path.join(PROJECT_ROOT, 'templates');
 const ANCHOR_SEARCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'anchor-search.mjs');
 const SAFE_PATCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'safe-patch.mjs');
+const PRE_EDIT_BACKUP = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'pre-edit-backup.mjs');
+const POST_EDIT_VERIFY = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'post-edit-verify.mjs');
 const STALE_SPEC_HOOK = path.join(TEMPLATE_ROOT, '.claude', 'hooks', 'stale-spec-guard.sh');
 
 let tmpDir;
@@ -20,6 +22,19 @@ function runNode(script, args = [], { cwd = tmpDir, input = '' } = {}) {
     encoding: 'utf8',
     stdio: ['pipe', 'pipe', 'pipe'],
   });
+}
+
+function runNodeResult(script, args = [], { cwd = tmpDir, input = '' } = {}) {
+  try {
+    const stdout = runNode(script, args, { cwd, input });
+    return { status: 0, stdout, stderr: '' };
+  } catch (error) {
+    return {
+      status: Number(error.status ?? error.code ?? 1),
+      stdout: error.stdout?.toString?.() ?? '',
+      stderr: error.stderr?.toString?.() ?? '',
+    };
+  }
 }
 
 function runHookResult(script, { cwd = tmpDir, input = {} } = {}) {
@@ -55,9 +70,28 @@ async function installSafePatchRuntime() {
     '.claude/ukit/index/stale-spec-check.mjs',
     '.claude/ukit/index/anchor-search.mjs',
     '.claude/ukit/index/safe-patch.mjs',
+    '.claude/ukit/index/pre-edit-backup.mjs',
+    '.claude/ukit/index/post-edit-verify.mjs',
   ]) {
     await copyTemplateFile(rel);
   }
+}
+
+async function prepareBackedUpSharedRiskFile(relativePath, beforeText) {
+  await installSafePatchRuntime();
+  const target = path.join(tmpDir, relativePath);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, beforeText, 'utf8');
+  const payload = {
+    tool_name: 'Edit',
+    tool_input: {
+      file_path: relativePath,
+      old_string: beforeText,
+      new_string: beforeText,
+    },
+  };
+  runNode(PRE_EDIT_BACKUP, [], { input: JSON.stringify(payload) });
+  return { target, payload };
 }
 
 beforeEach(async () => {
@@ -190,5 +224,40 @@ describe('safe patch protocol helpers', () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('whole-file Write');
     expect(result.stderr).toContain('safe-patch.mjs');
+  });
+
+  it('post-edit verifier records after hash and bounded one-hunk delta for backed-up risky edits', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    const { target, payload } = await prepareBackedUpSharedRiskFile(
+      relativePath,
+      'export function demo() {\n  return 1;\n}\n',
+    );
+
+    await fs.writeFile(target, 'export function demo() {\n  return 2;\n}\n', 'utf8');
+
+    const result = JSON.parse(runNode(POST_EDIT_VERIFY, ['--json'], { input: JSON.stringify(payload) }));
+    expect(result.status).toBe('ok');
+    expect(result.delta.hunkCount).toBe(1);
+    expect(result.delta.changedLines).toBeGreaterThan(0);
+    expect(result.delta.changedLines).toBeLessThanOrEqual(4);
+    expect(result.afterHash).toMatch(/^[a-f0-9]{64}$/);
+
+    const manifestPath = path.join(tmpDir, '.ukit', 'storage', 'backups', new Date().toISOString().slice(0, 10), 'manifest.jsonl');
+    const manifestLines = (await fs.readFile(manifestPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+    expect(manifestLines.some((entry) => entry.event === 'post-edit' && entry.file === relativePath && entry.afterHash === result.afterHash)).toBe(true);
+  });
+
+  it('post-edit verifier blocks unexpected broad rewrites of shared-risk files', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    const beforeText = Array.from({ length: 140 }, (_, index) => `const value${index} = ${index};`).join('\n') + '\n';
+    const { target, payload } = await prepareBackedUpSharedRiskFile(relativePath, beforeText);
+
+    const afterText = Array.from({ length: 140 }, (_, index) => `const replacement${index} = ${index + 1};`).join('\n') + '\n';
+    await fs.writeFile(target, afterText, 'utf8');
+
+    const result = runNodeResult(POST_EDIT_VERIFY, [], { input: JSON.stringify(payload) });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('delta budget');
+    expect(result.stderr).toContain(relativePath);
   });
 });

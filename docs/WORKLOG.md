@@ -11,6 +11,32 @@ For each significant action, append:
 
 ---
 
+## 2026-05-06 — Continued UKit v1.3.0 Safe Patch Protocol post-edit delta hardening
+
+**Action**: Added post-edit delta verification after the initial v1.3.0 release-ready commit so backed-up shared-risk edits now record after hashes and flag broad rewrites.
+
+**Changes applied**:
+- added `templates/.claude/ukit/index/post-edit-verify.mjs`
+- added `templates/.claude/hooks/post-edit-verify.sh`
+- wired Claude `PostToolUse` for `Edit|Write` to run the post-edit verifier
+- registered the new hook/helper in `manifests/platform.full.yaml`
+- expanded Safe Patch tests for one-hunk delta recording and broad-rewrite blocking
+- updated install wiring coverage for the new PostToolUse hook
+
+**Verification**:
+- `yarn test tests/hooks/safePatchProtocol.test.js tests/integration/installPipeline.test.js -t "Safe Patch Protocol|post-edit verifier"` — passed: 3 focused tests
+- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 6 tests
+- `yarn test tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 3 files / 153 tests
+- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed
+- `git diff --check` — passed
+- `yarn test tests/hooks/safePatchProtocol.test.js tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 4 files / 159 tests
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 632 tests, local npm pack dry-run passed
+- package dry-run metadata: size **1,583,917 bytes**, unpacked size **4,945,885 bytes**, file count **362**
+
+**Outcome**:
+- post-edit Safe Patch hardening is implemented and targeted/integration/package checks are green
+- `yarn release:verify` passed after this continuation; remaining work is tag/push/publish
+
 
 
 ## 2026-05-06 — Implemented UKit v1.3.0 Safe Patch Protocol

@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-06 19:09
+- Last meaningful update: 2026-05-06 19:15
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,9 +14,9 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.3.0 Safe Patch Protocol is release-verified locally; tag/push/publish still pending.
+- Current focus: v1.3.0 Safe Patch Protocol including post-edit delta hardening is release-verified locally; tag/push/publish still pending.
 - Health: green after targeted regressions and full `yarn release:verify`.
-- Branch/state: local v1.3.0 implementation complete and release gate green; tag/push/publish still pending.
+- Branch/state: local v1.3.0 post-edit delta implementation is complete and release gate green; tag/push/publish still pending.
 - Release/version: package/runtime/template surfaces point at `1.3.0`.
 
 ## Active Work
@@ -31,6 +31,7 @@ None active after v1.3.0 release verification; only maintainer release actions r
 - Added byte-first UTF-8/BOM/newline text profile handling and helper-mediated safe patching that preserves BOM/no-BOM, LF/CRLF, Vietnamese/CJK/emoji text.
 - Extended shared-risk classification to installed runtime paths such as `.claude/hooks/**`, `.claude/ukit/**`, and `.codex/**`.
 - Added internal `editGuard=anchor-required` route hint for shared-risk edit targets.
+- Added post-edit delta verification for backed-up shared-risk edits, including after-hash manifest entries and broad rewrite blocking against configured hunk/changed-line budgets.
 - Added `safePatch` runtime config defaults and Vietnamese `_help` in `.ukit/storage/config.json`.
 - Updated README/Codex/Claude/AGENTS docs to keep Safe Patch internal and preserve the `ukit install` end-user workflow.
 
@@ -41,8 +42,12 @@ None active after v1.3.0 release verification; only maintainer release actions r
 - `yarn test tests/hooks/safePatchProtocol.test.js tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/index/impactCatalog.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — passed: 6 files / 188 tests.
 - `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/cli/statusCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js tests/hooks/safePatchProtocol.test.js` — passed: 12 files / 219 tests.
 - `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 630 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
-- Package dry-run metadata: size **1,581,173 bytes**, unpacked size **4,937,810 bytes**, file count **360**.
+- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 6 tests.
+- `yarn test tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 4 files / 159 tests.
+- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed.
+- `git diff --check` — passed.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 632 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
+- Package dry-run metadata: size **1,583,917 bytes**, unpacked size **4,945,885 bytes**, file count **362**.
 
 ## Current Debug Threads
 
@@ -50,20 +55,21 @@ None active.
 
 ## Decisions Pending
 
-1. Whether to tag/push/publish `@ngockhoale/ukit@1.3.0` now.
+1. Whether to tag/push/publish `@ngockhoale/ukit@1.3.0`.
 
 ## Next Candidates
 
 1. Tag/push/publish v1.3.0
    - Why now: release gate is green and version surfaces are already `1.3.0`.
-   - Verification: already passed `yarn release:verify`; rerun only if new edits happen.
+   - Verification: already passed `yarn release:verify`; rerun only if new source/template/test edits happen.
    - Risk: package publish is irreversible for the version.
-2. Expand post-edit delta verification later
-   - Why later: v1.3.0 already blocks stale/ambiguous/risky edit paths and preserves encoding through safe helpers; post-edit hunk budget can be a follow-up hardening lane.
-   - Expected files: post-edit hook/helper and tests.
+2. Consider future Safe Patch hardening
+   - Why later: current v1.3.0 covers stale-spec, anchors, encoding profile, backup, and post-edit delta budgets; deeper verify-context integration can be deferred.
+   - Risk: avoid adding more automatic behavior before this release ships.
 
 ## Recently Completed
 
+- 2026-05-06 — Continued v1.3.0 Safe Patch Protocol with post-edit delta hardening after the initial release-ready commit.
 - 2026-05-06 — Implemented v1.3.0 Safe Patch Protocol and completed full release verification locally.
 - 2026-05-06 — Imported Update Helper safe patch research into `docs/research/2026-05-06_update-helper-safe-patch-ideas.md` and promoted the scope from v1.2.3 idea to v1.3.0 upgrade.
 - 2026-05-05 — v1.2.2 config.json-only runtime tuning + Vietnamese help reached release verification before the Safe Patch upgrade.
