@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-06 19:15
+- Last meaningful update: 2026-05-06 19:28
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -42,11 +42,11 @@ None active after v1.3.0 release verification; only maintainer release actions r
 - `yarn test tests/hooks/safePatchProtocol.test.js tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/index/impactCatalog.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — passed: 6 files / 188 tests.
 - `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/cli/statusCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js tests/hooks/safePatchProtocol.test.js` — passed: 12 files / 219 tests.
 - `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
-- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 6 tests.
+- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 7 tests.
 - `yarn test tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 4 files / 159 tests.
 - `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed.
 - `git diff --check` — passed.
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 632 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 633 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.3.0`.
 - Package dry-run metadata: size **1,583,917 bytes**, unpacked size **4,945,885 bytes**, file count **362**.
 
 ## Current Debug Threads

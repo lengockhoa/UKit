@@ -11,6 +11,24 @@ For each significant action, append:
 
 ---
 
+## 2026-05-06 — Hardened Safe Patch verifier test invocation
+
+**Action**: Removed the remaining test fragility around post-edit verifier execution by ensuring tests exercise the real shell hook path and never coerce non-numeric process errors into `NaN`.
+
+**Changes applied**:
+- normalized caught process exit status in Safe Patch test helpers so `EACCES`-style errors report status `1`, not `NaN`
+- copied `post-edit-verify.sh` into the temp test runtime when Safe Patch helpers are installed
+- added coverage that executes `post-edit-verify.sh`, proving the runtime path invokes the `.mjs` verifier through `node`
+
+**Verification**:
+- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 7 tests
+- `git diff --check` — passed
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 633 tests, local npm pack dry-run passed
+
+**Outcome**:
+- v1.3.0 remains release-ready, with stronger test coverage for the post-edit hook execution path
+
+
 ## 2026-05-06 — Continued UKit v1.3.0 Safe Patch Protocol post-edit delta hardening
 
 **Action**: Added post-edit delta verification after the initial v1.3.0 release-ready commit so backed-up shared-risk edits now record after hashes and flag broad rewrites.

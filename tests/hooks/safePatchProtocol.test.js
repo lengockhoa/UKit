@@ -11,6 +11,7 @@ const SAFE_PATCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'safe-pa
 const PRE_EDIT_BACKUP = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'pre-edit-backup.mjs');
 const POST_EDIT_VERIFY = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'post-edit-verify.mjs');
 const STALE_SPEC_HOOK = path.join(TEMPLATE_ROOT, '.claude', 'hooks', 'stale-spec-guard.sh');
+const POST_EDIT_HOOK = path.join(TEMPLATE_ROOT, '.claude', 'hooks', 'post-edit-verify.sh');
 
 let tmpDir;
 
@@ -24,13 +25,18 @@ function runNode(script, args = [], { cwd = tmpDir, input = '' } = {}) {
   });
 }
 
+function normalizeExitStatus(error) {
+  const status = Number(error?.status);
+  return Number.isFinite(status) ? status : 1;
+}
+
 function runNodeResult(script, args = [], { cwd = tmpDir, input = '' } = {}) {
   try {
     const stdout = runNode(script, args, { cwd, input });
     return { status: 0, stdout, stderr: '' };
   } catch (error) {
     return {
-      status: Number(error.status ?? error.code ?? 1),
+      status: normalizeExitStatus(error),
       stdout: error.stdout?.toString?.() ?? '',
       stderr: error.stderr?.toString?.() ?? '',
     };
@@ -49,7 +55,7 @@ function runHookResult(script, { cwd = tmpDir, input = {} } = {}) {
     return { status: 0, stdout, stderr: '' };
   } catch (error) {
     return {
-      status: Number(error.status ?? error.code ?? 1),
+      status: normalizeExitStatus(error),
       stdout: error.stdout?.toString?.() ?? '',
       stderr: error.stderr?.toString?.() ?? '',
     };
@@ -72,6 +78,7 @@ async function installSafePatchRuntime() {
     '.claude/ukit/index/safe-patch.mjs',
     '.claude/ukit/index/pre-edit-backup.mjs',
     '.claude/ukit/index/post-edit-verify.mjs',
+    '.claude/hooks/post-edit-verify.sh',
   ]) {
     await copyTemplateFile(rel);
   }
@@ -245,6 +252,21 @@ describe('safe patch protocol helpers', () => {
     const manifestPath = path.join(tmpDir, '.ukit', 'storage', 'backups', new Date().toISOString().slice(0, 10), 'manifest.jsonl');
     const manifestLines = (await fs.readFile(manifestPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
     expect(manifestLines.some((entry) => entry.event === 'post-edit' && entry.file === relativePath && entry.afterHash === result.afterHash)).toBe(true);
+  });
+
+  it('post-edit hook runs the verifier through node on the real hook path', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    const { target, payload } = await prepareBackedUpSharedRiskFile(
+      relativePath,
+      'export function demo() {\n  return 1;\n}\n',
+    );
+
+    await fs.writeFile(target, 'export function demo() {\n  return 2;\n}\n', 'utf8');
+
+    const result = runHookResult(POST_EDIT_HOOK, { input: payload });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('delta changedLines=');
+    expect(result.stdout).toContain(relativePath);
   });
 
   it('post-edit verifier blocks unexpected broad rewrites of shared-risk files', async () => {
