@@ -25,6 +25,7 @@ export async function deriveVerificationPlan({
   contextResult = null,
   impactContext = null,
   skillIds = [],
+  autonomyLevel = 'balanced',
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const resolvedContext = contextResult ?? await resolveContext({
@@ -43,6 +44,7 @@ export async function deriveVerificationPlan({
     taskType: effectiveTaskType,
     skillIds,
     context,
+    autonomyLevel,
   });
 
   const cachedPlan = getRecentCacheEntry(VERIFICATION_PLAN_CACHE, verificationPlanCacheKey);
@@ -160,6 +162,7 @@ export async function deriveVerificationPlan({
         fallbackCommands: fallbackCommandList,
         reasons: reasonList,
         context,
+        autonomyLevel,
       }),
       context,
     };
@@ -354,6 +357,7 @@ function deriveExecutionPolicy({
   fallbackCommands = [],
   reasons = [],
   context = {},
+  autonomyLevel = 'balanced',
 } = {}) {
   const relatedTests = context.relatedTests ?? [];
   const sharedAbstractions = context.sharedAbstractions ?? [];
@@ -366,10 +370,12 @@ function deriveExecutionPolicy({
   const sharedScope = sharedAbstractions.length > 0;
   const noRelatedTests = relatedTests.length === 0;
   const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
-  const requiresHumanConfirmationForBroadOrRisky = risky && broadOnlyPrimary;
+  const isConservative = autonomyLevel === 'conservative';
+  const isFreeRun = autonomyLevel === 'free-run';
+  const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
   const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
   const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
-  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky;
+  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
 
   let policyMode = 'recommend-only';
   if (docsOnly) {
@@ -409,6 +415,7 @@ function buildVerificationPlanCacheKey({
   taskType,
   skillIds = [],
   context = {},
+  autonomyLevel = 'balanced',
 } = {}) {
   return JSON.stringify({
     rootDir,
@@ -417,6 +424,7 @@ function buildVerificationPlanCacheKey({
     taskType: String(taskType || '').trim(),
     skillIds: unique(skillIds).sort(),
     context,
+    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
   });
 }
 

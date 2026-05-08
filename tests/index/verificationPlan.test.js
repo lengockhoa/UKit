@@ -433,4 +433,144 @@ describe('deriveVerificationPlan', () => {
     expect(second).not.toBe(first);
     expect(second.fallbackCommands).toContain('yarn typecheck');
   });
+
+  it('conservative autonomy does not auto-run fallbacks and asks before broad risky escalation', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      taskType: 'non-trivial',
+      autonomyLevel: 'conservative',
+      contextResult: {
+        taskType: 'non-trivial',
+        primaryTargets: ['src/auth/tokenStore.js'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: [],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(true);
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(false);
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(false);
+  });
+
+  it('free-run autonomy auto-runs fallback verification', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      autonomyLevel: 'free-run',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: ['src/composables/useAuth.js'],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(true);
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(true);
+  });
+
+  it('conservative autonomy does not auto-run fallbacks even with shared scope', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      autonomyLevel: 'conservative',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: ['src/composables/useAuth.js'],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.executionPolicy.shouldEscalateToFallbacks).toBe(true);
+    expect(plan.executionPolicy.shouldAutoRunFallbacks).toBe(false);
+    expect(plan.executionPolicy.shouldAutoRunPrimaryCommands).toBe(true);
+  });
+
+  it('includes autonomyLevel in cache key so different levels produce different plans', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+        },
+      }),
+      'utf8',
+    );
+
+    const contextResult = {
+      taskType: 'simple',
+      primaryTargets: ['src/pages/AdminHome.js'],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: ['tests/pages/AdminHome.test.js'],
+      styleFiles: [],
+    };
+
+    const balanced = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult,
+      autonomyLevel: 'balanced',
+    });
+
+    const conservative = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult,
+      autonomyLevel: 'conservative',
+    });
+
+    expect(conservative).not.toBe(balanced);
+  });
 });

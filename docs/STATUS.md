@@ -5,8 +5,8 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-06 20:28
-- Updated by: Codex
+- Last meaningful update: 2026-05-09 00:00
+- Updated by: Claude
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,14 +14,22 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.3.1 install resilience patch is published.
-- Health: green after regression, targeted integration/package checks, full `yarn release:verify`, npm publish, and registry install smoke.
-- Branch/state: `main` and tag `v1.3.1` were pushed; npm `latest` points at `@ngockhoale/ukit@1.3.1`.
-- Release/version: package/runtime/template surfaces point at `1.3.1`.
+- Current focus: v1.4.0 Adaptive Autonomy local release is implemented and release-verified.
+- Health: green after targeted autonomy/routing/verification tests, CLI/install/index regression suites, `git diff --check`, and full `yarn release:verify`.
+- Branch/state: `main` has local v1.4.0 changes ready for commit/push/publish.
+- Release/version: package/runtime/template surfaces point at `1.4.0`.
 
 ## Active Work
 
-None active after v1.3.1 publish and registry install smoke.
+- Finish v1.4.0 release operations: commit local release changes, then push and publish only after final local checks pass.
+
+## v1.4.0 Adaptive Autonomy Scope
+
+- Added runtime `autonomy.level` config with `conservative`, `balanced`, and `free-run` modes, plus verification/delegation toggles.
+- Added LITE/FULL route metadata while preserving existing task types.
+- Made verification policy autonomy-aware: balanced preserves current behavior, conservative avoids fallback auto-runs, and free-run can auto-run local/reversible fallback verification.
+- Made delegation recommendations autonomy-aware while preserving safety rails for release, security, data-loss, architecture, and deep reasoning risks.
+- Synced installed helper templates and hook policy with source routing/verification behavior.
 
 ## v1.3.1 Fix Scope
 
@@ -61,6 +69,11 @@ None active after v1.3.1 publish and registry install smoke.
 - Package dry-run metadata: size **1,585,527 bytes**, unpacked size **4,949,968 bytes**, file count **362**.
 - `npm view @ngockhoale/ukit@1.3.1 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.3.1`, `latest` is `1.3.1`.
 - Registry smoke: installed `@ngockhoale/ukit@1.3.1` into a temp global prefix and ran `ukit install --tools=codex` in a temp project — passed; installed artifact still has `templates/.npmignore` instead of `templates/.gitignore`, and the fallback created a safe target `.gitignore`.
+- `yarn test tests/core/runtimeConfig.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` — passed: targeted Adaptive Autonomy tests, 53 tests.
+- `yarn test tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/integration/installPipeline.test.js tests/index/indexing.test.js` — passed: CLI/install/index regression coverage, 221 tests.
+- `git diff --check` — passed.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 647 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.0`.
+- Package dry-run metadata: size **1,588,035 bytes**, unpacked size **4,958,155 bytes**, file count **362**.
 
 ## Current Debug Threads
 
@@ -72,15 +85,18 @@ None.
 
 ## Next Candidates
 
-1. Monitor external install feedback for v1.3.1
-   - Why: npm still converts the packaged template `.gitignore` into `.npmignore`, so the fallback is the runtime safety net.
-   - Verification: registry smoke passed after publish.
-2. Consider future Safe Patch hardening
-   - Why later: current v1.3.0 covers stale-spec, anchors, encoding profile, backup, and post-edit delta budgets; deeper verify-context integration can be deferred.
-   - Risk: avoid adding more automatic behavior before this release ships.
+1. Publish and registry-smoke v1.4.0
+   - Why: local release verification is green; npm latest still needs to move after commit/push.
+   - Verification: after publish, install `@ngockhoale/ukit@1.4.0` from registry into a temp prefix and run `ukit install` in a temp project.
+2. Monitor Adaptive Autonomy feedback
+   - Why: free-run/conservative policy changes are intentionally bounded but affect workflow feel.
+   - Verification: check real install/routing behavior before widening autonomy further.
+3. Consider future Safe Patch hardening
+   - Why later: current Safe Patch coverage is stable; avoid mixing deeper edit-guard changes into the autonomy release.
 
 ## Recently Completed
 
+- 2026-05-09 — Implemented and release-verified UKit v1.4.0 Adaptive Autonomy locally.
 - 2026-05-06 — Fixed global `ukit install` resilience for missing optional packaged `templates/.gitignore` and verified v1.3.1 locally.
 - 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback after release-review notes.
 - 2026-05-06 — Continued v1.3.0 Safe Patch Protocol with post-edit delta hardening after the initial release-ready commit.

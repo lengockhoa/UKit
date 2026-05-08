@@ -17,6 +17,7 @@ export async function deriveTaskRoute({
   taskType = null,
   lastExplicitUserPromptText = '',
   commandNamespace = '.claude',
+  autonomyLevel = 'balanced',
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const normalizedPrompt = String(promptText || '').trim();
@@ -79,6 +80,7 @@ export async function deriveTaskRoute({
         taskType: inferredTaskType,
         contextResult: enrichedContextResult,
         skillIds: selectedIds,
+        autonomyLevel,
       })
     : null;
 
@@ -109,6 +111,7 @@ export async function deriveTaskRoute({
       contextIntent,
       taskType: inferredTaskType,
       intentMode,
+      autonomyLevel,
     },
     contextRecommendation,
     verificationRecommendation,
@@ -125,6 +128,7 @@ export async function deriveTaskRoute({
       contextIntent,
       taskType: inferredTaskType,
       intentMode,
+      autonomyLevel,
     },
     contextRecommendation,
     verificationRecommendation,
@@ -140,11 +144,13 @@ export function buildRouteSummary({
   verificationRecommendation = null,
   nextAction = null,
 } = {}) {
+  const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
     activeSkills,
     routingContext,
     contextRecommendation,
     verificationRecommendation,
+    autonomyLevel,
   });
   const preview = contextRecommendation?.preview ?? {};
   const primaryTargets = summarizeCompactList(preview.primaryTargets ?? [], 2);
@@ -158,6 +164,8 @@ export function buildRouteSummary({
   );
   const policyMode = verificationRecommendation?.executionPolicy?.policyMode ?? null;
   const editGuardHint = isSharedImpactFile(routingContext.targetFile) ? 'anchor-required' : null;
+  const taskType = routingContext.taskType ?? null;
+  const contextMode = deriveContextMode(taskType);
   const compactHelperLane = nextAction?.type === 'pull-indexed-context'
     && typeof contextRecommendation?.command === 'string'
     && contextRecommendation.command.trim();
@@ -179,6 +187,7 @@ export function buildRouteSummary({
     editGuardHint ? `editGuard=${editGuardHint}` : null,
     delegationRecommendation?.hint ? `delegate=${delegationRecommendation.hint}` : null,
     policyMode ? `policy=${policyMode}` : null,
+    contextMode ? `mode=${contextMode}` : null,
   ].filter(Boolean).join(' | ');
 
   return {
@@ -192,8 +201,15 @@ export function buildRouteSummary({
     nextActionType: nextAction?.type ?? null,
     nextActionCommand,
     helperHint,
+    contextMode,
     line: summaryLine || 'task=unknown',
   };
+}
+
+function deriveContextMode(taskType) {
+  if (taskType === 'trivial' || taskType === 'simple') return 'LITE';
+  if (taskType === 'non-trivial' || taskType === 'shared-simple') return 'FULL';
+  return null;
 }
 
 async function selectActiveSkills({ rootDir, promptText, commandText, targetFile, intentMode = null }) {
@@ -598,6 +614,7 @@ function deriveDelegationRecommendation({
   routingContext = {},
   contextRecommendation = null,
   verificationRecommendation = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   const skillIds = activeSkills.map((item) => item.id);
   const lower = `${routingContext.promptText ?? ''}\n${routingContext.commandText ?? ''}`.toLowerCase();
@@ -622,6 +639,21 @@ function deriveDelegationRecommendation({
     return null;
   }
 
+  if (autonomyLevel === 'conservative') {
+    if (
+      skillIds.includes('executing-plans')
+      || /\b(execute this plan|follow this plan|implementation plan|rollout plan|controlled batches?|review checkpoints?|batch execution|execute in batches)\b/.test(lower)
+    ) {
+      return {
+        hint: 'subagent-driven-development',
+        when,
+        reason: 'Explicit plan/batch execution is separable enough for deliberate subagent passes.',
+      };
+    }
+
+    return null;
+  }
+
   if (
     skillIds.includes('executing-plans')
     || /\b(execute this plan|follow this plan|implementation plan|rollout plan|controlled batches?|review checkpoints?|batch execution|execute in batches)\b/.test(lower)
@@ -638,7 +670,8 @@ function deriveDelegationRecommendation({
     || /\b(debug|error|crash|stack(?: trace)?|failing|flake|flaky|timeout|triage|root cause)\b/.test(lower)
     || verificationRecommendation?.executionPolicy?.policyMode === 'confirm-then-broad'
   );
-  if (noisyDebugLane && (!localizedIndexedLane || !hasRelatedTests || contextBreadth >= 4)) {
+  const debugDelegationThreshold = autonomyLevel === 'free-run' ? 3 : 4;
+  if (noisyDebugLane && (!localizedIndexedLane || !hasRelatedTests || contextBreadth >= debugDelegationThreshold)) {
     return {
       hint: 'bug-debugger',
       when,
@@ -649,11 +682,15 @@ function deriveDelegationRecommendation({
   const hasImplementationSkill = skillIds.some((id) => DELEGATABLE_IMPLEMENTATION_SKILL_IDS.has(id));
   const clearImplementationSignal = /\b(implement|build|create|add|ship|deliver|refactor|integrat(?:e|ion)|scaffold|feature)\b/.test(lower);
   const multiLaneSignal = /\b(multiple|several|parallel|independent|across files|across modules|batch)\b/.test(lower);
+  const featureDelegationTaskType = autonomyLevel === 'free-run'
+    ? (routingContext.taskType === 'non-trivial' || routingContext.taskType === 'simple')
+    : routingContext.taskType === 'non-trivial';
+  const featureDelegationBreadth = autonomyLevel === 'free-run' ? 3 : 4;
   if (
     hasImplementationSkill
     && clearImplementationSignal
-    && routingContext.taskType === 'non-trivial'
-    && (!localizedIndexedLane || !hasExplicitTarget || contextBreadth >= 4 || multiLaneSignal)
+    && featureDelegationTaskType
+    && (autonomyLevel === 'free-run' || !localizedIndexedLane || !hasExplicitTarget || contextBreadth >= featureDelegationBreadth || multiLaneSignal)
   ) {
     return {
       hint: 'feature-implementer',

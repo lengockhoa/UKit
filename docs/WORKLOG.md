@@ -11,6 +11,28 @@ For each significant action, append:
 
 ---
 
+## 2026-05-09 — Implemented UKit v1.4.0 Adaptive Autonomy
+
+**Action**: Promoted the autonomy-rule synthesis into a full UKit v1.4.0 local release while keeping `ukit install` as the human-facing workflow.
+
+**Changes applied**:
+- added runtime `autonomy.level` config with `conservative`, `balanced`, and `free-run` levels plus verification/delegation toggles
+- added LITE/FULL route metadata mapped from existing task complexity without replacing the task type system
+- made verification and delegation policy autonomy-aware while preserving destructive/release/security/business-logic safety rails
+- synced source routing/verification behavior into installed helper templates and Claude hook policy
+- bumped package/runtime/template/test surfaces to `1.4.0`
+- updated changelog, CLAUDE/Codex/runtime docs, package artifact budget, and targeted tests
+
+**Verification**:
+- `yarn test tests/core/runtimeConfig.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` — passed: targeted Adaptive Autonomy tests, 53 tests
+- `yarn test tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/integration/installPipeline.test.js tests/index/indexing.test.js` — passed: CLI/install/index regression coverage, 221 tests
+- `git diff --check` — passed
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 647 tests, local npm pack dry-run passed for `@ngockhoale/ukit@1.4.0`
+- package dry-run metadata: size **1,588,035 bytes**, unpacked size **4,958,155 bytes**, file count **362**
+
+**Outcome**:
+- v1.4.0 Adaptive Autonomy is implemented and release-verified locally; next operations are commit, push, publish, and registry smoke.
+
 ## 2026-05-06 — Fixed global install .gitignore artifact resilience
 
 **Action**: Investigated a reported `ukit install` failure after `npm install -g @ngockhoale/ukit@1.3.0` where the global package lacked `templates/.gitignore` and install crashed with `ENOENT`.

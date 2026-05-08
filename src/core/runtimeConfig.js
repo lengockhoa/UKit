@@ -49,8 +49,13 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.3.1',
+    version: '1.4.0',
     agent: 'claude-code',
+    autonomy: {
+      level: 'balanced',
+      affectVerification: true,
+      affectDelegation: true,
+    },
     compact: {
       enabled: true,
       tokenThreshold: 100_000,
@@ -174,9 +179,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
           'summarize-docs-or-keep-detail',
         ],
         stepBudgets: {
-          trivial: { maxSteps: 1, verification: 'skip-unless-risky' },
-          simple: { maxSteps: 2, verification: 'targeted-if-covered' },
-          nonTrivial: { maxSteps: 4, verification: 'targeted-then-widen-on-risk' },
+          trivial: { maxSteps: 1, verification: 'skip-unless-risky', label: 'LITE' },
+          simple: { maxSteps: 2, verification: 'targeted-if-covered', label: 'LITE' },
+          sharedSimple: { maxSteps: 3, verification: 'targeted-then-widen-on-risk', label: 'FULL' },
+          nonTrivial: { maxSteps: 4, verification: 'targeted-then-widen-on-risk', label: 'FULL' },
         },
       },
     },
@@ -192,6 +198,17 @@ export function validateRuntimeConfig(config) {
 
   if (typeof config.version !== 'string' || config.version.trim() === '') {
     errors.push('version must be a non-empty string.');
+  }
+
+  const VALID_AUTONOMY_LEVELS = new Set(['conservative', 'balanced', 'free-run']);
+  if (!isPlainObject(config.autonomy)) {
+    errors.push('autonomy must be an object.');
+  } else {
+    if (!VALID_AUTONOMY_LEVELS.has(config.autonomy.level)) {
+      errors.push(`autonomy.level must be one of: ${[...VALID_AUTONOMY_LEVELS].join(', ')}.`);
+    }
+    pushBooleanError(errors, config.autonomy.affectVerification, 'autonomy.affectVerification');
+    pushBooleanError(errors, config.autonomy.affectDelegation, 'autonomy.affectDelegation');
   }
 
   if (!VALID_AGENTS.has(config.agent)) {

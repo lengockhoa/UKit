@@ -919,4 +919,114 @@ describe('deriveTaskRoute', () => {
       accessSpy.mockRestore();
     }
   });
+
+  it('includes autonomyLevel in routingContext and routeSummary', async () => {
+    await createSkill('debugging-toolkit');
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix writeFileAtomic bug',
+      targetFile: 'src/core/fileOps.js',
+      commandNamespace: '.codex',
+      autonomyLevel: 'conservative',
+    });
+
+    expect(route.routingContext.autonomyLevel).toBe('conservative');
+  });
+
+  it('includes contextMode LITE for simple tasks and FULL for non-trivial tasks in route summary', async () => {
+    await createSkill('testing-quality');
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: { test: 'vitest' },
+      }),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/Home.js'),
+      `export function Home() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/pages/Home.test.js'),
+      `test('Home', () => expect(true).toBe(true));\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const simpleRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix Home test',
+      targetFile: 'src/pages/Home.js',
+    });
+    expect(simpleRoute.routeSummary.contextMode).toBe('LITE');
+    expect(simpleRoute.routeSummary.line).toContain('mode=LITE');
+
+    const nonTrivialRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix auth token security vulnerability',
+      targetFile: 'src/pages/Home.js',
+      taskType: 'non-trivial',
+    });
+    expect(nonTrivialRoute.routeSummary.contextMode).toBe('FULL');
+    expect(nonTrivialRoute.routeSummary.line).toContain('mode=FULL');
+  });
+
+  it('conservative autonomy suppresses debug delegation for noisy lanes', async () => {
+    await createSkill('debugging-toolkit');
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/checkoutWorker.js'),
+      `export async function runCheckoutWorker() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Debug this flaky timeout crash stack trace in the checkout worker',
+      targetFile: 'src/core/checkoutWorker.js',
+      commandNamespace: '.codex',
+      autonomyLevel: 'conservative',
+    });
+
+    expect(route.routeSummary.delegateHint).toBeNull();
+  });
+
+  it('free-run autonomy lowers feature delegation threshold', async () => {
+    await createSkill('delivery');
+    await fs.mkdir(path.join(tmpDir, 'src/lib'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/lib/invoiceExport.js'),
+      `export function invoiceExport() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Implement invoice export feature end to end',
+      targetFile: 'src/lib/invoiceExport.js',
+      commandNamespace: '.codex',
+      autonomyLevel: 'free-run',
+      taskType: 'simple',
+    });
+
+    expect(route.routeSummary.delegateHint).toBe('feature-implementer');
+  });
 });

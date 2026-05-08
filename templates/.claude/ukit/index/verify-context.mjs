@@ -23,6 +23,7 @@ const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const targetFile = readFlagValue(args, '--target');
 const taskType = readFlagValue(args, '--type');
+const autonomyLevel = readFlagValue(args, '--autonomy') ?? 'balanced';
 const intent = collectPositionalArgs(args, ['--root', '--target', '--type']);
 const effectiveIntent = deriveHelperIntent({ intent, targetFile });
 
@@ -42,6 +43,7 @@ if (!intent && !targetFile) {
     intent: effectiveIntent,
     targetFile,
     taskType,
+    autonomyLevel,
   });
   const cached = await readRecentCacheEntry(cachePath, requestKey, {
     maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
@@ -71,6 +73,7 @@ if (!intent && !targetFile) {
       contextResult: expandHelperContext(cachedContext?.result ?? null),
       fingerprintEntries: projectVerification.entries,
       pkg: projectVerification.pkg,
+      autonomyLevel,
     });
 
   if (!cached) {
@@ -122,6 +125,7 @@ async function deriveVerificationPlan({
   contextResult = null,
   fingerprintEntries = [],
   pkg = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const context = expandHelperContext(contextResult ?? await resolveContext({
@@ -223,6 +227,7 @@ async function deriveVerificationPlan({
       fallbackCommands: fallbackCommandList,
       reasons: reasonList,
       context: summarizedContext,
+      autonomyLevel,
     }),
   };
 }
@@ -614,6 +619,7 @@ function deriveExecutionPolicy({
   fallbackCommands = [],
   reasons = [],
   context = {},
+  autonomyLevel = 'balanced',
 } = {}) {
   const relatedTests = context.relatedTests ?? [];
   const sharedAbstractions = context.sharedAbstractions ?? [];
@@ -626,10 +632,12 @@ function deriveExecutionPolicy({
   const sharedScope = sharedAbstractions.length > 0;
   const noRelatedTests = relatedTests.length === 0;
   const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
-  const requiresHumanConfirmationForBroadOrRisky = risky && broadOnlyPrimary;
+  const isConservative = autonomyLevel === 'conservative';
+  const isFreeRun = autonomyLevel === 'free-run';
+  const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
   const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
   const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
-  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky;
+  const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
 
   let policyMode = 'recommend-only';
   if (docsOnly) {

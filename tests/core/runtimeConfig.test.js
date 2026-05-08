@@ -61,6 +61,14 @@ describe('runtime config', () => {
     expect(config.subagents.decisionPolicy.decisions).toContain('skill-routing-needed');
     expect(config.subagents.decisionPolicy.decisions).toContain('step-budget-enough');
     expect(config.subagents.decisionPolicy.stepBudgets.simple.maxSteps).toBe(2);
+    expect(config.subagents.decisionPolicy.stepBudgets.trivial.label).toBe('LITE');
+    expect(config.subagents.decisionPolicy.stepBudgets.simple.label).toBe('LITE');
+    expect(config.subagents.decisionPolicy.stepBudgets.sharedSimple.label).toBe('FULL');
+    expect(config.subagents.decisionPolicy.stepBudgets.sharedSimple.maxSteps).toBe(3);
+    expect(config.subagents.decisionPolicy.stepBudgets.nonTrivial.label).toBe('FULL');
+    expect(config.autonomy.level).toBe('balanced');
+    expect(config.autonomy.affectVerification).toBe(true);
+    expect(config.autonomy.affectDelegation).toBe(true);
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
@@ -112,5 +120,39 @@ describe('runtime config', () => {
     expect(validation.errors).toContain('subagents.smallTaskAgent must be a non-empty string.');
     expect(validation.errors).toContain('subagents.smallTaskUseCases must be an array.');
     expect(validation.errors).toContain('subagents.decisionPolicy must be an object.');
+  });
+
+  it('rejects invalid autonomy config', () => {
+    const config = buildDefaultRuntimeConfig({
+      autonomy: {
+        level: 'aggressive',
+        affectVerification: 'yes',
+        affectDelegation: 'no',
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('autonomy.level must be one of: conservative, balanced, free-run.');
+    expect(validation.errors).toContain('autonomy.affectVerification must be boolean.');
+    expect(validation.errors).toContain('autonomy.affectDelegation must be boolean.');
+  });
+
+  it('accepts all valid autonomy levels', () => {
+    for (const level of ['conservative', 'balanced', 'free-run']) {
+      const config = buildDefaultRuntimeConfig({ autonomy: { level } });
+      expect(validateRuntimeConfig(config).valid).toBe(true);
+      expect(config.autonomy.level).toBe(level);
+    }
+  });
+
+  it('rejects autonomy when it is not an object', () => {
+    const config = buildDefaultRuntimeConfig({ autonomy: 'balanced' });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('autonomy must be an object.');
   });
 });

@@ -945,10 +945,13 @@ const { pathToFileURL } = require('url');
     const sharedScope = sharedAbstractions.length > 0;
     const noRelatedTests = relatedTests.length === 0;
     const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
-    const requiresHumanConfirmationForBroadOrRisky = risky && broadOnlyPrimary;
+    const autonomyLevel = runtimeConfig?.autonomy?.level || 'balanced';
+    const isConservative = autonomyLevel === 'conservative';
+    const isFreeRun = autonomyLevel === 'free-run';
+    const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
     const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
     const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
-    const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky;
+    const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
 
     let policyMode = 'recommend-only';
     if (docsOnly) {

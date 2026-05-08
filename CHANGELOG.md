@@ -4,7 +4,31 @@ All notable changes to UKit are documented here.
 
 ## Unreleased
 
-## 1.3.1 - 2026-05-06
+## 1.4.0 - 2026-05-09
+
+### Added
+
+- Added Adaptive Autonomy runtime config (`autonomy`) with three levels: `conservative`, `balanced` (default), and `free-run`.
+  - `conservative`: asks before fallback verification and broad/risky escalation; suppresses non-essential delegation except explicit plan/batch execution and small-task maintainer.
+  - `balanced`: default behavior unchanged — targeted verification auto-runs, broad risky asks confirmation, delegation follows existing thresholds.
+  - `free-run`: auto-runs fallback verification, removes broad verification confirmation for escalation-only, lowers feature/debug delegation thresholds slightly.
+- Added `autonomy.level`, `autonomy.affectVerification`, and `autonomy.affectDelegation` to runtime config defaults and validation.
+- Added LITE/FULL context mode labels to stepBudgets (`trivial`/`simple` = LITE, `sharedSimple`/`nonTrivial` = FULL) for subagent model selection hints.
+- Added `contextMode` (LITE/FULL) to route summary output and `mode=` segment in summary line.
+- Added `autonomyLevel` to routing context and verification plan cache key for autonomy-aware plan reuse.
+
+### Changed
+
+- `deriveTaskRoute`, `deriveVerificationPlan`, and `deriveExecutionPolicy` now accept `autonomyLevel` parameter.
+- `deriveDelegationRecommendation` now respects `autonomyLevel`: conservative suppresses non-essential delegation; free-run relaxes bug-debugger and feature-implementer thresholds.
+- Updated `CLAUDE.md`, `.codex/README.md`, and `ukit/README.md` templates with v1.4.0 version wording and Adaptive Autonomy policy.
+- Added Vietnamese `_help` for autonomy config in `config.json` template.
+
+### Tests
+
+- Added targeted tests for autonomy validation, conservative/free-run execution policy, and delegation behavior.
+
+## 1.4.0 - 2026-05-06
 
 ### Fixed
 
