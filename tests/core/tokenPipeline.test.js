@@ -39,6 +39,19 @@ describe('token pipeline', () => {
     expect(compacted.text).toContain('yarn test tests/auth/login.test.js');
   });
 
+  it('preserves semicolons while normalizing delimiter spacing', () => {
+    const compacted = compressPromptBlock([
+      'timeout:30s;retries:3',
+      'a ; b',
+      'a:b;c:d',
+    ].join('\n'), { maxTokens: 120, maxLines: 3 });
+
+    expect(compacted.text).toContain('timeout: 30s; retries: 3');
+    expect(compacted.text).toContain('a; b');
+    expect(compacted.text).toContain('a: b; c: d');
+    expect(compacted.text).not.toContain('timeout: 30s: retries: 3');
+  });
+
   it('stores prompt-cache entries and tracks hits', async () => {
     await writePromptCacheEntry(tmpDir, {
       requestKey: 'memory-recall:test',

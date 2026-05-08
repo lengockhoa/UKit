@@ -48,6 +48,21 @@ describe('route catalog drift guard', () => {
     );
   });
 
+  it('does not rely on duplicate route order values for precedence', () => {
+    const orderOwners = new Map();
+    for (const entry of ROUTE_CATALOG) {
+      const existing = orderOwners.get(entry.order) ?? [];
+      existing.push(entry.id);
+      orderOwners.set(entry.order, existing);
+    }
+
+    const duplicates = [...orderOwners.entries()]
+      .filter(([, ids]) => ids.length > 1)
+      .map(([order, ids]) => ({ order, ids }));
+
+    expect(duplicates).toEqual([]);
+  });
+
   it('ensures every default-installed skill is either auto-routed or explicitly manual', async () => {
     const manifest = YAML.parse(await fs.readFile(MANIFEST_PATH, 'utf8'));
     const defaultSkillIds = extractDefaultInstalledSkillIds(manifest);

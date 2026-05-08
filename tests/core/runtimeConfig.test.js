@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -6,6 +6,7 @@ import os from 'node:os';
 import {
   buildDefaultRuntimeConfig,
   inspectRuntimeConfig,
+  loadRuntimeConfig,
   validateRuntimeConfig,
 } from '../../src/core/runtimeConfig.js';
 
@@ -17,6 +18,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(tmpDir, { recursive: true, force: true });
 });
 
@@ -154,5 +156,28 @@ describe('runtime config', () => {
 
     expect(validation.valid).toBe(false);
     expect(validation.errors).toContain('autonomy must be an object.');
+  });
+});
+
+
+describe('loadRuntimeConfig diagnostics', () => {
+  it('warns and falls back to defaults for corrupt config JSON', async () => {
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), '{ invalid json');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const config = await loadRuntimeConfig(tmpDir);
+
+    expect(config.version).toBe(buildDefaultRuntimeConfig().version);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid UKit runtime config'));
+  });
+
+  it('warns and falls back to defaults for schema-invalid config JSON', async () => {
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({ tokenPipeline: { inputCompression: 'yes' } }));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const config = await loadRuntimeConfig(tmpDir);
+
+    expect(config.tokenPipeline.inputCompression).toBe(buildDefaultRuntimeConfig().tokenPipeline.inputCompression);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid UKit runtime config'));
   });
 });

@@ -111,17 +111,17 @@ export async function removeTrackedPathsFromMetadata({
     return;
   }
 
-  const normalizedTargets = new Set(
-    removeRelativePaths.map((relPath) => relPath && relPath.replace(/\\/g, '/')),
-  );
+  const targetPaths = [...new Set(removeRelativePaths
+    .map((relPath) => (typeof relPath === 'string' ? relPath.trim().replace(/\\/g, '/') : ''))
+    .filter(Boolean))];
 
   const filteredFiles = metadata.files.filter((entry) => {
     const p = typeof entry === 'string' ? entry : entry?.p;
     if (!p) {
       return true;
     }
-    const normalized = p.replace(/\\/g, '/');
-    return ![...normalizedTargets].some((targetPath) => isSameOrDescendantPath(normalized, targetPath));
+    const normalized = p.trim().replace(/\\/g, '/');
+    return !targetPaths.some((targetPath) => isSameOrDescendantPath(normalized, targetPath));
   });
 
   if (filteredFiles.length === metadata.files.length) {

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, normalizeRelative } from './paths.js';
+import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath, normalizeRelative } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpecifier } from './importResolution.js';
 import { clearIndexArtifactCache } from './queryIndex.js';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
@@ -466,15 +466,162 @@ async function collectFiles(scanRoots) {
   return result;
 }
 
+
+function stripCommentsStringAware(content) {
+  let result = '';
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+  let regexCharClass = false;
+
+  for (let index = 0; index < content.length; index += 1) {
+    const char = content[index];
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') {
+        result += char;
+        state = 'normal';
+      }
+      continue;
+    }
+
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
+    }
+
+    result += char;
+
+    if (state === 'single' || state === 'double' || state === 'template' || state === 'regex') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      if (state === 'double' && char === '"') state = 'normal';
+      if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      if (state === 'regex') {
+        if (char === '[') regexCharClass = true;
+        else if (char === ']') regexCharClass = false;
+        else if (char === '/' && !regexCharClass) state = 'normal';
+      }
+      continue;
+    }
+
+    if (char === '/' && next === '/') {
+      result = result.slice(0, -1);
+      state = 'line-comment';
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      result = result.slice(0, -1);
+      state = 'block-comment';
+      index += 1;
+      continue;
+    }
+    if (char === "'") state = 'single';
+    else if (char === '"') state = 'double';
+    else if (char === '`') state = 'template';
+    else if (char === '/' && isRegexLiteralStart(result.slice(0, -1))) {
+      state = 'regex';
+      regexCharClass = false;
+    }
+  }
+
+  return result;
+}
+
+function isRegexLiteralStart(prefix) {
+  const trimmed = prefix.trimEnd();
+  return !trimmed || /(?:[=(:,!&|?{};\[\n]|\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\s*)$/.test(trimmed);
+}
+
+function findScriptClose(content, startIndex) {
+  const lower = content.toLowerCase();
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+
+  for (let index = startIndex; index < content.length; index += 1) {
+    const char = content[index];
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') state = 'normal';
+      continue;
+    }
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
+    }
+    if (state === 'single' || state === 'double' || state === 'template') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      else if (state === 'double' && char === '"') state = 'normal';
+      else if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      continue;
+    }
+
+    if (lower.startsWith('</script>', index)) return index;
+    if (char === '/' && next === '/') {
+      state = 'line-comment';
+      index += 1;
+    } else if (char === '/' && next === '*') {
+      state = 'block-comment';
+      index += 1;
+    } else if (char === "'") state = 'single';
+    else if (char === '"') state = 'double';
+    else if (char === '`') state = 'template';
+  }
+
+  return -1;
+}
+
 function extractScriptContent(filePath, content) {
   if (!filePath.endsWith('.vue')) {
     return content;
   }
 
-  const allMatches = [...content.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
-  if (allMatches.length === 0) return '';
-  return allMatches.map((m) => m[1]).join('\n');
+  const scripts = [];
+  const startTagPattern = /<script[^>]*>/gi;
+  for (const match of content.matchAll(startTagPattern)) {
+    const bodyStart = match.index + match[0].length;
+    const bodyEnd = findScriptClose(content, bodyStart);
+    if (bodyEnd !== -1) {
+      scripts.push(content.slice(bodyStart, bodyEnd));
+    }
+  }
+  if (scripts.length === 0) return '';
+  return scripts.join('\n');
 }
+
 
 function extractSymbols(filePath, content) {
   const symbols = [];
@@ -529,13 +676,10 @@ function extractSymbols(filePath, content) {
 }
 
 function extractImports(filePath, content) {
-  // Strip comments to avoid false-positive imports from commented-out code
-  const stripped = content
-    .replace(/\/\*[\s\S]*?\*\//g, '')  // block comments
-    .replace(/\/\/.*$/gm, '');              // line comments
+  const stripped = stripCommentsStringAware(content);
   const imports = [];
 
-  for (const match of stripped.matchAll(/import\s+(?:[^'";]+?\s+from\s+)?['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])\s*import\s+(?:[^'";]+?\s+from\s+)?['"]([^'"]+)['"]/g)) {
     imports.push({
       from: filePath,
       to: match[1],
@@ -559,7 +703,7 @@ function extractImports(filePath, content) {
     });
   }
 
-  for (const match of stripped.matchAll(/export\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])\s*export\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]([^'"]+)['"]/g)) {
     imports.push({
       from: filePath,
       to: match[1],
@@ -567,7 +711,7 @@ function extractImports(filePath, content) {
     });
   }
 
-  for (const match of stripped.matchAll(/export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s+from\s+['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])\s*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s+from\s+['"]([^'"]+)['"]/g)) {
     imports.push({
       from: filePath,
       to: match[1],
@@ -629,18 +773,71 @@ function extractFunctionBlocks(content) {
 
 function sliceBalancedBlock(content, startIndex) {
   let depth = 1;
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+
   for (let index = startIndex; index < content.length; index += 1) {
     const char = content[index];
-    if (char === '{') {
-      depth += 1;
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') state = 'normal';
+      continue;
     }
-    if (char === '}') {
-      depth -= 1;
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
     }
-    if (depth === 0) {
-      return content.slice(startIndex, index);
+    if (state === 'single' || state === 'double' || state === 'template') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      else if (state === 'double' && char === '"') state = 'normal';
+      else if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      continue;
     }
+
+    if (char === '/' && next === '/') {
+      state = 'line-comment';
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      state = 'block-comment';
+      index += 1;
+      continue;
+    }
+    if (char === "'") {
+      state = 'single';
+      continue;
+    }
+    if (char === '"') {
+      state = 'double';
+      continue;
+    }
+    if (char === '`') {
+      state = 'template';
+      continue;
+    }
+    if (char === '{') depth += 1;
+    if (char === '}') depth -= 1;
+    if (depth === 0) return content.slice(startIndex, index);
   }
+
   return '';
 }
 
@@ -666,8 +863,8 @@ function extractFunctionCalls(filePath, content) {
 }
 
 function buildTestsMap(fileRecords) {
-  const testFiles = fileRecords.filter((file) => isLikelyTestFile(file.filePath));
-  const sourceFiles = fileRecords.filter((file) => CODE_EXTENSIONS.has(file.ext) && !isLikelyTestFile(file.filePath));
+  const testFiles = fileRecords.filter((file) => isLikelyTestFilePath(file.filePath));
+  const sourceFiles = fileRecords.filter((file) => CODE_EXTENSIONS.has(file.ext) && !isLikelyTestFilePath(file.filePath));
 
   return sourceFiles.map((sourceFile) => {
     const matches = testFiles
@@ -769,35 +966,6 @@ function shouldSkipDirectory(name) {
   }
 
   return name.startsWith('.') && name !== '.claude' && name !== '.codex' && name !== '.antigravity';
-}
-
-function isLikelyTestFile(filePath) {
-  const lower = filePath.toLowerCase();
-  return (
-    lower.startsWith('__tests__/')
-    || lower.startsWith('test/')
-    || lower.startsWith('tests/')
-    || lower.startsWith('spec/')
-    || lower.startsWith('specs/')
-    || lower.includes('/__tests__/')
-    || lower.includes('/test/')
-    || lower.includes('/spec/')
-    || lower.includes('/specs/')
-    || lower.endsWith('.test.js')
-    || lower.endsWith('.test.ts')
-    || lower.endsWith('.test.vue')
-    || lower.endsWith('.test.tsx')
-    || lower.endsWith('.test.jsx')
-    || lower.endsWith('.test.mjs')
-    || lower.endsWith('.test.cjs')
-    || lower.endsWith('.spec.js')
-    || lower.endsWith('.spec.ts')
-    || lower.endsWith('.spec.vue')
-    || lower.endsWith('.spec.tsx')
-    || lower.endsWith('.spec.jsx')
-    || lower.endsWith('.spec.mjs')
-    || lower.endsWith('.spec.cjs')
-  );
 }
 
 function createSourceFingerprint(rootDir, discoveredFiles) {
@@ -985,7 +1153,7 @@ function classifyArchetypes(fileRecords, symbols) {
   return fileRecords
     .filter((f) => CODE_EXTENSIONS.has(f.ext))
     .map((file) => {
-      if (isLikelyTestFile(file.filePath)) {
+      if (isLikelyTestFilePath(file.filePath)) {
         return {
           filePath: file.filePath,
           archetype: 'test',

@@ -141,8 +141,24 @@ function archiveSessions(projectMemory, config) {
   return archived;
 }
 
-export function runHygiene(projectMemory, config = {}) {
+function normalizeConfig(config = {}) {
   const mergedConfig = { ...DEFAULT_CONFIG, ...config };
+  return {
+    ...mergedConfig,
+    archiveAfterDays: Number.isFinite(mergedConfig.archiveAfterDays) && mergedConfig.archiveAfterDays > 0
+      ? mergedConfig.archiveAfterDays
+      : DEFAULT_CONFIG.archiveAfterDays,
+    maxSessionsKept: Number.isInteger(mergedConfig.maxSessionsKept) && mergedConfig.maxSessionsKept > 0
+      ? mergedConfig.maxSessionsKept
+      : DEFAULT_CONFIG.maxSessionsKept,
+    redactPatterns: Array.isArray(mergedConfig.redactPatterns)
+      ? mergedConfig.redactPatterns
+      : DEFAULT_CONFIG.redactPatterns,
+  };
+}
+
+export function runHygiene(projectMemory, config = {}) {
+  const mergedConfig = normalizeConfig(config);
   const nextMemory = redactValue(clone(projectMemory), mergedConfig.redactPatterns);
 
   nextMemory.conventions = uniqueStrings(nextMemory.conventions);

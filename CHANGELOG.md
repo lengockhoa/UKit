@@ -4,6 +4,10 @@ All notable changes to UKit are documented here.
 
 ## Unreleased
 
+## 1.4.1 - 2026-05-09
+
+- Completed cleanup and 1.4.1 template alignment.
+
 ## 1.4.0 - 2026-05-09
 
 ### Added

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { compactContextBlock } from '../../src/core/compact/index.js';
+import { estimateTokenCount } from '../../src/core/token/index.js';
 import {
   buildCompactPressureState,
   buildCompactThresholds,
@@ -10,6 +12,22 @@ import {
 } from '../../src/core/compact/threshold.js';
 
 describe('compact threshold planning', () => {
+  it('bounds forced anchors when compact context anchor lines are too large', () => {
+    const longAnchor = `Important anchor ${'detail '.repeat(160)}`;
+    const result = compactContextBlock([
+      'Small useful line',
+      `Second anchor ${'context '.repeat(160)}`,
+    ], {
+      maxTokens: 40,
+      maxLines: 5,
+      anchorLines: [longAnchor],
+      maxAnchors: 1,
+    });
+
+    expect(estimateTokenCount(result.text)).toBeLessThanOrEqual(80);
+    expect(result.text).toContain('Important anchor');
+  });
+
   it('derives a soft threshold and a 20% higher hard threshold', () => {
     expect(buildCompactThresholds({
       compact: {

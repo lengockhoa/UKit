@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { detectPackageManagerFromFingerprint, getDeclaredPackageManager } from '../core/packageManager.js';
 import { resolveContext } from './resolveContext.js';
 
 const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
@@ -277,7 +278,7 @@ async function loadProjectVerificationEnvironment({
     .then((resolvedPkg) => ({
       pkg: resolvedPkg,
       scripts: extractScripts(resolvedPkg),
-      packageManager: detectPackageManager({ fingerprintEntries, pkg: resolvedPkg }),
+      packageManager: detectPackageManagerFromFingerprint({ fingerprintEntries, pkg: resolvedPkg }),
     }))
     .catch((error) => {
       PROJECT_VERIFICATION_ENV_CACHE.delete(cacheKey);
@@ -295,41 +296,6 @@ async function loadProjectVerificationEnvironment({
 
 function extractScripts(pkg = null) {
   return pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
-}
-
-function detectPackageManager({ fingerprintEntries = [], pkg = null } = {}) {
-  const declaredPackageManager = getDeclaredPackageManager(pkg);
-  if (declaredPackageManager) return declaredPackageManager;
-
-  const existingFiles = new Set(
-    fingerprintEntries
-      .filter((entry) => entry && entry.mtimeMs !== null)
-      .map((entry) => entry.filePath),
-  );
-  const checks = [
-    ['pnpm-lock.yaml', 'pnpm'],
-    ['yarn.lock', 'yarn'],
-    ['bun.lockb', 'bun'],
-    ['bun.lock', 'bun'],
-    ['package-lock.json', 'npm'],
-  ];
-
-  for (const [lockFile, pm] of checks) {
-    if (existingFiles.has(lockFile)) {
-      return pm;
-    }
-  }
-
-  return 'npm';
-}
-
-function getDeclaredPackageManager(pkg = null) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
-  return null;
 }
 
 function buildScriptCommand(packageManager, scriptName, args = []) {

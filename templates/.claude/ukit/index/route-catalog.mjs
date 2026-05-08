@@ -66,7 +66,7 @@ export const ROUTE_CATALOG = [
   {
     id: 'postgres',
     path: '.claude/skills/postgres/SKILL.md',
-    order: 4,
+    order: 4.5,
     signals: [
       { type: 'prompt', regex: /\b(sql|postgres|postgresql|migration|schema|table|view|index|trigger|function|stored procedure|materialized view|query plan|explain)\b/i, score: 5 },
       { type: 'command', regex: /\b(psql|prisma|drizzle|knex|sequelize|typeorm)\b/i, score: 4 },

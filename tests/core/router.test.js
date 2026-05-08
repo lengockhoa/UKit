@@ -43,6 +43,18 @@ describe('router', () => {
     expect(classification.recommendedTier).toBe('powerful');
   });
 
+  it('does not route substring keyword false positives', () => {
+    expect(classifyTask('transform information').type).toBe('simple_chat');
+    expect(classifyTask('classify this task').type).toBe('simple_chat');
+    expect(classifyTask('can you help me profile this?').type).toBe('simple_chat');
+    expect(classifyTask('read config.json').type).toBe('simple_chat');
+  });
+
+  it('still routes explicit review and coding keywords', () => {
+    expect(classifyTask('review this code').type).toBe('review');
+    expect(classifyTask('please update src/core/fileOps.js').type).toBe('coding');
+  });
+
   it('maps the selected tier to the configured model name', () => {
     const model = selectModel(
       { recommendedTier: 'balanced' },

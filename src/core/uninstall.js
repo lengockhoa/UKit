@@ -1,47 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  cleanupEmptyParents,
   readJsonIfExists,
   removeLinkOrDir,
   removeLinkOnly,
   resolveProjectRelativePath,
 } from './fileOps.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
-
-async function isDirEmpty(dirPath) {
-  try {
-    const entries = await fs.readdir(dirPath);
-    return entries.length === 0;
-  } catch {
-    return false;
-  }
-}
-
-async function cleanupEmptyParents(targetPath, projectRoot) {
-  let currentDir = path.dirname(targetPath);
-  const stopDir = path.resolve(projectRoot);
-
-  while (currentDir.startsWith(stopDir) && currentDir !== stopDir) {
-    let stat;
-    try {
-      stat = await fs.lstat(currentDir);
-    } catch {
-      currentDir = path.dirname(currentDir);
-      continue;
-    }
-
-    if (!stat.isDirectory()) {
-      break;
-    }
-
-    if (!(await isDirEmpty(currentDir))) {
-      break;
-    }
-
-    await fs.rmdir(currentDir);
-    currentDir = path.dirname(currentDir);
-  }
-}
 
 // Use lstat (not access) so broken symlinks are also detected as existing.
 async function pathExistsLstat(targetPath) {
@@ -134,7 +100,12 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   // An attacker (or confused user) could forge the file to trigger uninstall of
   // the hardcoded managed paths. Requiring 'tool: ukit' ensures the file was
   // written by the UKit installer, not created manually.
-  const installData = await readJsonIfExists(installMetaPath);
+  let installData;
+  try {
+    installData = await readJsonIfExists(installMetaPath);
+  } catch {
+    return { removed: 0, attempted: 0, wasInstalled: false };
+  }
   if (!installData || installData.tool !== 'ukit') {
     return { removed: 0, attempted: 0, wasInstalled: false };
   }
@@ -233,13 +204,19 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   // Clean up .gitignore block added during install
   await removeGitignoreBlock(projectRoot);
 
-  // Cleanup empty parent directories sequentially (order matters)
   let removed = 0;
+  const removedPaths = [];
   for (const { abs, didRemove } of results) {
     if (didRemove) {
       removed += 1;
-      await cleanupEmptyParents(abs, projectRoot);
+      removedPaths.push(abs);
     }
+  }
+
+  const deepestRemovedPaths = [...new Set(removedPaths)]
+    .sort((left, right) => right.length - left.length);
+  for (const removedPath of deepestRemovedPaths) {
+    await cleanupEmptyParents(removedPath, projectRoot);
   }
 
   return { removed, attempted: allEntries.length, wasInstalled: true };

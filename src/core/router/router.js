@@ -30,6 +30,22 @@ function normalize(text) {
   return String(text ?? '').toLowerCase();
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesKeyword(text, keyword) {
+  if (keyword.startsWith('.')) {
+    return new RegExp(`(?:^|[\\s/\\\\])[^\\s/\\\\]+${escapeRegExp(keyword)}(?:$|[\\s)\\],.;:])`).test(text);
+  }
+
+  if (keyword.includes(' ')) {
+    return new RegExp(`\\b${keyword.split(/\\s+/).map(escapeRegExp).join('\\\\s+')}\\b`).test(text);
+  }
+
+  return new RegExp(`\\b${escapeRegExp(keyword)}\\b`).test(text);
+}
+
 function countFileHints(text) {
   const explicitCount = Number.parseInt(normalize(text).match(/\b(\d+)\s+files?\b/)?.[1] ?? '0', 10);
   const pathMatches = normalize(text).match(/\b[\w./-]+\.(?:js|ts|tsx|jsx|json|md|yaml|yml)\b/g) ?? [];
@@ -41,8 +57,8 @@ export function detectComplexity(message, context = '') {
   const wordCount = combined.split(/\s+/).filter(Boolean).length;
   const fileHints = countFileHints(combined);
   const hasRetryPattern = /\b(retry|failed|failure|attempt)\b/.test(combined);
-  const highSignals = HIGH_COMPLEXITY_KEYWORDS.filter((keyword) => combined.includes(keyword)).length;
-  const lowSignals = LOW_COMPLEXITY_KEYWORDS.filter((keyword) => combined.includes(keyword)).length;
+  const highSignals = HIGH_COMPLEXITY_KEYWORDS.filter((keyword) => matchesKeyword(combined, keyword)).length;
+  const lowSignals = LOW_COMPLEXITY_KEYWORDS.filter((keyword) => matchesKeyword(combined, keyword)).length;
 
   if (highSignals > 0 || fileHints > 5 || (hasRetryPattern && /\b(debug|error|crash|stack trace)\b/.test(combined))) {
     return 'high';
@@ -58,19 +74,19 @@ export function detectComplexity(message, context = '') {
 function detectTaskType(message, context = '', complexity = 'medium') {
   const combined = normalize(`${message}\n${context}`);
 
-  if (DEBUG_KEYWORDS.some((keyword) => combined.includes(keyword)) && complexity === 'high') {
+  if (DEBUG_KEYWORDS.some((keyword) => matchesKeyword(combined, keyword)) && complexity === 'high') {
     return 'debug_hard';
   }
 
-  if (HIGH_COMPLEXITY_KEYWORDS.some((keyword) => combined.includes(keyword))) {
+  if (HIGH_COMPLEXITY_KEYWORDS.some((keyword) => matchesKeyword(combined, keyword))) {
     return 'reasoning';
   }
 
-  if (REVIEW_KEYWORDS.some((keyword) => combined.includes(keyword))) {
+  if (REVIEW_KEYWORDS.some((keyword) => matchesKeyword(combined, keyword))) {
     return 'review';
   }
 
-  if (CODING_HINTS.some((keyword) => combined.includes(keyword))) {
+  if (CODING_HINTS.some((keyword) => matchesKeyword(combined, keyword))) {
     return 'coding';
   }
 

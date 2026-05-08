@@ -27,6 +27,17 @@ const DEFAULT_ALIAS_RULES = [
 ];
 const ALIAS_CONTEXT_CACHE = new Map();
 const ROOT_ALIAS_CONFIG_FILES = ['tsconfig.json', 'jsconfig.json'];
+const MAX_CACHE_ENTRIES = 100;
+
+function setBoundedCacheEntry(map, key, value, maxEntries = MAX_CACHE_ENTRIES) {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    map.delete(map.keys().next().value);
+  }
+}
 
 export async function loadImportAliasContext({ rootDir }) {
   const loaded = await loadImportAliasContextState({ rootDir });
@@ -49,7 +60,7 @@ export async function loadImportAliasContextState({ rootDir }) {
       ALIAS_CONTEXT_CACHE.delete(absoluteRoot);
       throw error;
     });
-  ALIAS_CONTEXT_CACHE.set(absoluteRoot, contextPromise);
+  setBoundedCacheEntry(ALIAS_CONTEXT_CACHE, absoluteRoot, contextPromise);
 
   return contextPromise;
 }
@@ -225,9 +236,9 @@ async function loadAliasConfig(configPath, visited = new Set(), tracker = null) 
 
   let inherited = null;
   const extendsValue = typeof parsed?.extends === 'string' ? parsed.extends.trim() : '';
-  if (extendsValue && (extendsValue.startsWith('.') || extendsValue.startsWith('/'))) {
-    const inheritedPath = resolveExtendedConfigPath(configDir, extendsValue);
-    inherited = await loadAliasConfig(inheritedPath, visited, tracker);
+  if (extendsValue) {
+    const inheritedPath = await resolveExtendedConfigPath(configDir, extendsValue);
+    inherited = inheritedPath ? await loadAliasConfig(inheritedPath, visited, tracker) : null;
   }
 
   const inheritedRules = inherited?.pathRules ?? [];
@@ -279,11 +290,48 @@ function buildBaseUrlDirs({ rootDir, compilerOptions }) {
   return [path.resolve(rootDir, baseUrl)];
 }
 
-function resolveExtendedConfigPath(configDir, extendsValue) {
+async function resolveExtendedConfigPath(configDir, extendsValue) {
   const withExtension = extendsValue.endsWith('.json')
     ? extendsValue
     : `${extendsValue}.json`;
-  return path.resolve(configDir, withExtension);
+  if (withExtension.startsWith('.') || withExtension.startsWith('/')) {
+    return path.resolve(configDir, withExtension);
+  }
+
+  const parts = withExtension.split('/').filter(Boolean);
+  if (parts.length === 0) {
+    return null;
+  }
+
+  const packageName = withExtension.startsWith('@')
+    ? parts.slice(0, 2).join('/')
+    : parts[0];
+  const packageRest = parts.slice(packageName.startsWith('@') ? 2 : 1).join('/');
+  const packageRoot = await findNodeModulePackageRoot(configDir, packageName);
+  if (!packageRoot) {
+    return null;
+  }
+
+  return path.join(packageRoot, packageRest || 'tsconfig.json');
+}
+
+async function findNodeModulePackageRoot(startDir, packageName) {
+  let currentDir = path.resolve(startDir);
+  while (true) {
+    const candidate = path.join(currentDir, 'node_modules', packageName);
+    try {
+      const stat = await fs.stat(candidate);
+      if (stat.isDirectory()) {
+        return candidate;
+      }
+    } catch {}
+
+    const parentDir = path.dirname(currentDir);
+    if (parentDir === currentDir) {
+      return null;
+    }
+    currentDir = parentDir;
+  }
 }
 
 async function isAliasSnapshotValid(snapshot = []) {
@@ -319,18 +367,16 @@ function isSameSnapshotEntry(current, previous) {
 
 function parseJsonc(raw) {
   const withoutBom = raw.replace(/^\uFEFF/, '');
-  const withoutBlockComments = withoutBom.replace(/\/\*[\s\S]*?\*\//g, '');
-  const withoutLineComments = stripLineComments(withoutBlockComments);
-  const withoutTrailingCommas = withoutLineComments.replace(/,\s*([}\]])/g, '$1');
+  const withoutComments = stripJsoncComments(withoutBom);
+  const withoutTrailingCommas = stripJsoncTrailingCommas(withoutComments);
 
   return JSON.parse(withoutTrailingCommas);
 }
 
-function stripLineComments(raw) {
+function stripJsoncComments(raw) {
   let result = '';
   let inString = false;
-  let stringQuote = '';
-  let isEscaped = false;
+  let escaped = false;
 
   for (let index = 0; index < raw.length; index += 1) {
     const char = raw[index];
@@ -338,32 +384,63 @@ function stripLineComments(raw) {
 
     if (inString) {
       result += char;
-      if (isEscaped) {
-        isEscaped = false;
-      } else if (char === '\\') {
-        isEscaped = true;
-      } else if (char === stringQuote) {
-        inString = false;
-        stringQuote = '';
-      }
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
       continue;
     }
 
-    if (char === '"' || char === '\'') {
+    if (char === '"') {
       inString = true;
-      stringQuote = char;
       result += char;
       continue;
     }
 
     if (char === '/' && nextChar === '/') {
-      while (index < raw.length && raw[index] !== '\n') {
-        index += 1;
-      }
-      if (index < raw.length) {
-        result += '\n';
-      }
+      while (index < raw.length && raw[index] !== '\n') index += 1;
+      if (index < raw.length) result += '\n';
       continue;
+    }
+
+    if (char === '/' && nextChar === '*') {
+      index += 2;
+      while (index < raw.length && !(raw[index] === '*' && raw[index + 1] === '/')) index += 1;
+      index += 1;
+      continue;
+    }
+
+    result += char;
+  }
+
+  return result;
+}
+
+function stripJsoncTrailingCommas(raw) {
+  let result = '';
+  let inString = false;
+  let escaped = false;
+
+  for (let index = 0; index < raw.length; index += 1) {
+    const char = raw[index];
+
+    if (inString) {
+      result += char;
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+
+    if (char === '"') {
+      inString = true;
+      result += char;
+      continue;
+    }
+
+    if (char === ',') {
+      let nextIndex = index + 1;
+      while (/\s/.test(raw[nextIndex] ?? '')) nextIndex += 1;
+      if (raw[nextIndex] === '}' || raw[nextIndex] === ']') continue;
     }
 
     result += char;

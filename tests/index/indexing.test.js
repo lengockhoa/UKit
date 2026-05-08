@@ -259,6 +259,23 @@ describe('code index pipeline', () => {
     expect(results[0].score).toBeGreaterThan(0);
   });
 
+  it('extracts imports after regex literals containing comment-like sequences', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/regexImport.js'),
+      `const urlPattern = /https?:\\/\\/example\\.com\\/api/;\nimport { writeFileAtomic } from './fileOps.js';\nexport function usesRegex() { return urlPattern.test('https://example.com/api'); }\n`,
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const imports = await readIndexArtifact(tmpDir, 'imports.json');
+    expect(
+      imports.items.some((item) =>
+        item.from === 'src/core/regexImport.js'
+        && item.to === './fileOps.js'
+        && item.kind === 'import'),
+    ).toBe(true);
+  });
+
   it('matches Vietnamese coding prompts against English code paths through normalized query aliases', async () => {
     const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-vietnamese-query-'));
 
@@ -374,12 +391,13 @@ describe('code index pipeline', () => {
     try {
       await fs.mkdir(path.join(appDir, 'src/composables'), { recursive: true });
       await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'node_modules', '@scope', 'tsconfig'), { recursive: true });
 
       await fs.writeFile(
-        path.join(appDir, 'tsconfig.base.json'),
+        path.join(appDir, 'node_modules', '@scope', 'tsconfig', 'base.json'),
         JSON.stringify({
           compilerOptions: {
-            baseUrl: '.',
+            baseUrl: '../../../',
             paths: {
               '#/*': ['src/*'],
             },
@@ -389,7 +407,7 @@ describe('code index pipeline', () => {
       await fs.writeFile(
         path.join(appDir, 'tsconfig.json'),
         JSON.stringify({
-          extends: './tsconfig.base',
+          extends: '@scope/tsconfig/base.json',
         }, null, 2),
       );
       await fs.writeFile(
@@ -416,6 +434,47 @@ describe('code index pipeline', () => {
       const pageResult = results.find((item) => item.filePath === 'src/pages/AdminHome.js');
       expect(pageResult).toBeDefined();
       expect(pageResult.reasons).toContain('imports_match:src/composables/useAuth.js');
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+
+  it('parses JSONC aliases without altering string values that look like comments or trailing commas', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-jsonc-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/composables'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+      await fs.writeFile(
+        path.join(appDir, 'tsconfig.json'),
+        [
+          '{',
+          '  // real line comment',
+          '  "compilerOptions": {',
+          '    "baseUrl": ".",',
+          '    "note": "keep /* build */ and , } and , ] in strings",',
+          '    /* real block comment */',
+          '    "paths": {',
+          '      "#/*": ["src/*"],',
+          '    },',
+          '  },',
+          '}',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      await fs.writeFile(path.join(appDir, 'src/composables/useAuth.js'), `export function useAuth() { return true; }\n`);
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/AdminHome.js'),
+        `import { useAuth } from '#/composables/useAuth';\nexport function AdminHome() { return useAuth(); }\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const relations = await readIndexArtifact(appDir, 'relations.json');
+      const adminHomeRelations = relations.items.find((item) => item.filePath === 'src/pages/AdminHome.js');
+      expect(adminHomeRelations.relations.composables).toContain('src/composables/useAuth.js');
     } finally {
       await fs.rm(appDir, { recursive: true, force: true });
     }
@@ -1035,6 +1094,71 @@ describe('code index pipeline', () => {
       const relations = await readIndexArtifact(appDir, 'relations.json');
       const adminHomeRelations = relations.items.find((item) => item.filePath === 'src/pages/AdminHome.js');
       expect(adminHomeRelations.relations.utils).toEqual(['src/utils/liveUtil.js']);
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
+
+  it('handles parser edge cases in imports, Vue scripts, and function blocks', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-parser-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/components'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'src/utils'), { recursive: true });
+      await fs.writeFile(path.join(appDir, 'src/utils/liveUtil.js'), `export function liveUtil() { return true; }\n`);
+      await fs.writeFile(path.join(appDir, 'src/utils/extra.js'), `export function extra() { return true; }\n`);
+      await fs.writeFile(path.join(appDir, 'src/utils/dead.js'), `export function dead() { return false; }\n`);
+      await fs.writeFile(path.join(appDir, 'src/components/Inner.vue'), `<script>export default { name: "Inner" }</script>\n`);
+      await fs.writeFile(
+        path.join(appDir, 'src/components/ParserEdge.vue'),
+        [
+          '<script setup>',
+          "const html = '</script>';",
+          "import { liveUtil } from '../utils/liveUtil.js';",
+          '</script>',
+          '<script>',
+          "import { extra } from '../utils/extra.js';",
+          'export default { name: "ParserEdge" };',
+          '</script>',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      await fs.writeFile(
+        path.join(appDir, 'src/parser.js'),
+        [
+          'const url = "https://example.com/* not comment */";',
+          "const literal = 'import deadLiteral from \"../utils/dead.js\"';",
+          "// import deadLine from '../utils/dead.js';",
+          "/* import deadBlock from '../utils/dead.js'; */",
+          "import { liveUtil } from './utils/liveUtil.js';",
+          'export function runParserEdge() {',
+          '  const text = "}";',
+          '  const pattern = /[{}]/g;',
+          '  // } should not close the function',
+          '  const tpl = `${text} ${liveUtil()}`;',
+          '  return liveUtil(tpl);',
+          '}',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const imports = await readIndexArtifact(appDir, 'imports.json');
+      const parserImports = imports.items.filter((item) => item.from === 'src/parser.js').map((item) => item.to);
+      expect(parserImports).toEqual(['./utils/liveUtil.js']);
+      const vueImports = imports.items.filter((item) => item.from === 'src/components/ParserEdge.vue').map((item) => item.to);
+      expect(vueImports).toEqual(expect.arrayContaining(['../utils/liveUtil.js', '../utils/extra.js']));
+
+      const calls = JSON.parse(await fs.readFile(path.join(appDir, '.cache/index/calls.json'), 'utf8'));
+      expect(calls.items).toContainEqual(expect.objectContaining({
+        filePath: 'src/parser.js',
+        symbol: 'runParserEdge',
+        calls: expect.arrayContaining(['liveUtil']),
+      }));
     } finally {
       await fs.rm(appDir, { recursive: true, force: true });
     }

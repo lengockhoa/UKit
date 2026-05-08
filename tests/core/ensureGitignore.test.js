@@ -91,6 +91,23 @@ describe('ensureGitignore', () => {
     expect(changed).toBe(false);
   });
 
+  it('adds block when required entries only appear as similar paths', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      ['.claude-backup/', 'docs/STATUS.md.bak', 'docs/TASKS.md.bak', '.claude/ukit/.ukit-backup/', ''].join('\n'),
+    );
+
+    const changed = await ensureGitignore(tmpDir);
+
+    expect(changed).toBe(true);
+    const content = await readGitignore();
+    expect(content).toContain('.claude/');
+    expect(content).toContain('docs/STATUS.md');
+    expect(content).toContain('docs/TASKS.md');
+    expect(content).toContain('.claude/ukit/.ukit/');
+  });
+
+
   it('P1: adds block when entry only appears in a comment (false-negative fix)', async () => {
     // The entry appears only as part of a comment — should NOT be treated as active
     await fs.writeFile(

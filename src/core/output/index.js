@@ -8,7 +8,9 @@ import {
   compressLine,
   compressMarkdownLines,
   estimateTokenCount,
+  normalizeLineForDedupe,
   readPromptCacheEntry,
+  uniqueLines,
   writePromptCacheEntry,
 } from '../token/index.js';
 
@@ -191,10 +193,6 @@ function splitLines(value) {
     .map((line) => line.replace(/\s+$/g, ''));
 }
 
-function normalizeLineForDedupe(line) {
-  return String(line ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-}
-
 function matchesAnyPattern(line, patterns = []) {
   return patterns.some((pattern) => pattern.test(line));
 }
@@ -284,7 +282,8 @@ function buildRecoveryFileName({
     profile: String(profile ?? 'generic').trim(),
     exitCode: Number.isFinite(Number(exitCode)) ? Number(exitCode) : null,
   }).split(':').at(-1)?.replace(/[^a-z0-9_-]/gi, '-').slice(0, 16) || 'recovery';
-  return `${slug}-${fingerprint}.log`;
+  const uniqueSuffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${slug}-${uniqueSuffix}-${fingerprint}.log`;
 }
 
 function buildRawOutputText({ command = '', stdout = '', stderr = '', exitCode = null } = {}) {
@@ -425,6 +424,7 @@ function isTailSummaryLine(line, profile = null) {
 }
 
 function buildCompactedSummaryLines(lines, { maxTokens = 180, maxLines = 10, forceFirstCount = 1 } = {}) {
+  const hardTokenCap = Math.max(maxTokens, Math.ceil(maxTokens * 2));
   const sourceLines = Array.isArray(lines) ? lines : [];
   const selected = [];
   const seen = new Set();
@@ -440,19 +440,24 @@ function buildCompactedSummaryLines(lines, { maxTokens = 180, maxLines = 10, for
 
     const tokens = estimateTokenCount(compressed);
     const forceLine = nonEmptyCount < forceFirstCount;
-    const wouldOverflow = selected.length > 0 && (usedTokens + tokens) > maxTokens;
     const wouldExceedLines = nonEmptyCount >= maxLines;
 
-    if (!forceLine && (wouldOverflow || wouldExceedLines)) {
-      break;
-    }
-    if (forceLine && wouldExceedLines) {
+    if (wouldExceedLines || (!forceLine && selected.length > 0 && (usedTokens + tokens) > maxTokens)) {
       break;
     }
 
-    selected.push(compressed);
+    const selectedLine = forceLine && (usedTokens + tokens) > hardTokenCap
+      ? truncateToTokenBudget(compressed, hardTokenCap - usedTokens)
+      : compressed;
+    const selectedTokens = estimateTokenCount(selectedLine);
+
+    if (!selectedLine) {
+      break;
+    }
+
+    selected.push(selectedLine);
     seen.add(dedupeKey);
-    usedTokens += tokens;
+    usedTokens += selectedTokens;
     nonEmptyCount += 1;
   }
 
@@ -471,16 +476,11 @@ function findMissingAnchors(summary, anchorLines) {
   });
 }
 
-function uniqueLines(lines) {
-  const seen = new Set();
-  const unique = [];
-  for (const line of lines) {
-    const normalized = normalizeLineForDedupe(line);
-    if (!normalized || seen.has(normalized)) continue;
-    seen.add(normalized);
-    unique.push(String(line ?? '').trim());
-  }
-  return unique;
+function truncateToTokenBudget(line, maxTokens) {
+  if (maxTokens <= 0) return '';
+  const maxChars = Math.max(1, (maxTokens * 4) - 4);
+  const value = String(line ?? '');
+  return value.length <= maxChars ? value : `${value.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
 }
 
 function looksLikeSearchPath(filePath) {

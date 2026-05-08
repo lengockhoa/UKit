@@ -49,7 +49,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.4.0',
+    version: '1.4.1',
     agent: 'claude-code',
     autonomy: {
       level: 'balanced',
@@ -268,10 +268,10 @@ export function validateRuntimeConfig(config) {
     errors.push('router must be an object.');
   } else {
     pushBooleanError(errors, config.router.enabled, 'router.enabled');
-    if (typeof config.router.defaultModel !== 'string' || config.router.defaultModel.trim() == '') {
+    if (typeof config.router.defaultModel !== 'string' || config.router.defaultModel.trim() === '') {
       errors.push('router.defaultModel must be a non-empty string.');
     }
-    if (typeof config.router.advisorModel !== 'string' || config.router.advisorModel.trim() == '') {
+    if (typeof config.router.advisorModel !== 'string' || config.router.advisorModel.trim() === '') {
       errors.push('router.advisorModel must be a non-empty string.');
     }
     pushBooleanError(errors, config.router.advisorEnabled, 'router.advisorEnabled');
@@ -372,5 +372,9 @@ export async function inspectRuntimeConfig(projectRoot) {
 
 export async function loadRuntimeConfig(projectRoot) {
   const inspection = await inspectRuntimeConfig(projectRoot);
+  if (inspection.exists && !inspection.valid) {
+    console.warn(`[UKit] Invalid UKit runtime config: ${inspection.errors.join('; ')}`);
+    return buildDefaultRuntimeConfig();
+  }
   return inspection.config;
 }

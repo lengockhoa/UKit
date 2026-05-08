@@ -59,7 +59,7 @@ export async function ensureGitignore(projectRoot) {
     .split('\n')
     .map((l) => l.trim())
     .filter((trimmed) => trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('!'));
-  const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l.includes(e)));
+  const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l === e));
   if (missing.length === 0) {
     return false;
   }

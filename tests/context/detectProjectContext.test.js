@@ -98,6 +98,24 @@ describe('detectProjectContext — package manager inference', () => {
     const ctx = await detectProjectContext(tmpDir);
     expect(ctx.runtime.packageManager).toBe('pnpm');
   });
+
+  it('P1: detects bun from packageManager field', async () => {
+    await writePackageJson({ name: 'app', packageManager: 'bun@1.1.0' });
+    const ctx = await detectProjectContext(tmpDir);
+    expect(ctx.runtime.packageManager).toBe('bun');
+  });
+
+  it('P1: detects bun from bun.lock file', async () => {
+    await fs.writeFile(path.join(tmpDir, 'bun.lock'), '');
+    const ctx = await detectProjectContext(tmpDir);
+    expect(ctx.runtime.packageManager).toBe('bun');
+  });
+
+  it('P1: detects bun from bun.lockb file', async () => {
+    await fs.writeFile(path.join(tmpDir, 'bun.lockb'), '');
+    const ctx = await detectProjectContext(tmpDir);
+    expect(ctx.runtime.packageManager).toBe('bun');
+  });
 });
 
 describe('detectProjectContext — runtime info', () => {

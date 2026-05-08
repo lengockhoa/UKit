@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { search, expand, getContextInjection } from '../../src/core/memory/retrieval.js';
+import { forgetMemoryItem } from '../../src/core/memory/store.js';
 import { detectConflict, runHygiene } from '../../src/core/memory/hygiene.js';
 
 let tmpDir;
@@ -191,6 +192,51 @@ describe('memory retrieval', () => {
   });
 });
 
+
+describe('memory forget', () => {
+  it('does not delete files outside the sessions memory directory through traversal ids', async () => {
+    const outsidePath = path.join(tmpDir, '.ukit', 'storage', 'memory', 'outside.json');
+    await fs.writeFile(outsidePath, JSON.stringify({ id: 'outside' }, null, 2));
+
+    const result = await forgetMemoryItem(tmpDir, 'session:../outside');
+
+    expect(result).toEqual({ removed: false, type: 'session', path: null });
+    await expect(fs.readFile(outsidePath, 'utf8')).resolves.toContain('outside');
+  });
+
+  it('treats url-encoded traversal as a literal memory id only', async () => {
+    const outsidePath = path.join(tmpDir, '.ukit', 'storage', 'memory', 'outside.json');
+    await fs.writeFile(outsidePath, JSON.stringify({ id: 'outside' }, null, 2));
+
+    const result = await forgetMemoryItem(tmpDir, 'session:..%2Foutside');
+
+    expect(result.removed).toBe(false);
+    expect(result.type).toBe('session');
+    expect(result.path).toBe(null);
+    await expect(fs.readFile(outsidePath, 'utf8')).resolves.toContain('outside');
+  });
+
+  it('removes valid session memory ids', async () => {
+    const sessionPath = path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 'abc123.json');
+    await fs.writeFile(sessionPath, JSON.stringify({ id: 'abc123' }, null, 2));
+
+    const result = await forgetMemoryItem(tmpDir, 'session:abc123');
+
+    expect(result).toEqual({ removed: true, type: 'session', path: sessionPath });
+    await expect(fs.stat(sessionPath)).rejects.toThrow();
+  });
+
+  it('preserves colon-containing project memory ids as literal filenames', async () => {
+    const projectPath = path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'abc:def.json');
+    await fs.writeFile(projectPath, JSON.stringify({ id: 'abc:def' }, null, 2));
+
+    const result = await forgetMemoryItem(tmpDir, 'project:abc:def');
+
+    expect(result).toEqual({ removed: true, type: 'project', path: projectPath });
+    await expect(fs.stat(projectPath)).rejects.toThrow();
+  });
+});
+
 describe('memory hygiene', () => {
   it('detects conflicting decisions in the same category', () => {
     const conflict = detectConflict(
@@ -202,6 +248,29 @@ describe('memory hygiene', () => {
     );
 
     expect(conflict?.id).toBe('db-old');
+  });
+
+  it('does not archive every session or crash with malformed hygiene config values', () => {
+    const result = runHygiene({
+      id: 'demo-project',
+      name: 'Demo Project',
+      architecture: 'No secrets here.',
+      conventions: [],
+      techStack: [],
+      activeRules: [],
+      decisions: [],
+      sessions: [
+        { id: 'recent-session', taskDescription: 'Recent', endedAt: Date.now() },
+      ],
+      updatedAt: Date.now(),
+    }, {
+      archiveAfterDays: null,
+      maxSessionsKept: 0,
+      redactPatterns: null,
+    });
+
+    expect(result.projectMemory.sessions.map((item) => item.id)).toEqual(['recent-session']);
+    expect(result.archivedSessions).toEqual([]);
   });
 
   it('archives old sessions, redacts secrets, and supersedes older decisions', () => {

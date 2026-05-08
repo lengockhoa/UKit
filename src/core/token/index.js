@@ -30,6 +30,25 @@ export function estimateTokenCount(value) {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
+export function normalizeLineForDedupe(line) {
+  return String(line ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function uniqueLines(lines) {
+  const seen = new Set();
+  const unique = [];
+  for (const line of lines) {
+    const trimmed = String(line ?? '').trim();
+    const normalized = normalizeLineForDedupe(trimmed);
+    if (!normalized || seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    unique.push(trimmed);
+  }
+  return unique;
+}
+
 export function buildCompactMachineKey(prefix, payload = {}) {
   return `${prefix}:${crypto.createHash('sha256').update(JSON.stringify(payload)).digest('base64url')}`;
 }
@@ -47,7 +66,8 @@ function isStructuredLine(line) {
 function normalizeWhitespace(value) {
   return value
     .replace(/\s+\|\s+/g, ' | ')
-    .replace(/\s*[:;]\s*/g, ': ')
+    .replace(/\s*:\s*/g, ': ')
+    .replace(/\s*;\s*/g, '; ')
     .replace(/\s*,\s*/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();

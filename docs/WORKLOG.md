@@ -11,6 +11,54 @@ For each significant action, append:
 
 ---
 
+## 2026-05-09 — Completed TASKS.md Batch 6 P2 performance and resource cleanup
+
+**Action**: Finished the Batch 6 P2 performance/resource/correctness edge tasks from `docs/TASKS.md`.
+
+**Changes applied**:
+- bounded forced-anchor output/compact lines with hard-cap truncation
+- made raw output recovery filenames collision-resistant while preserving readable slugs
+- verified recovery hints survive tight summaries after multiple line removals
+- normalized metadata removal targets once and trimmed tracked paths before matching
+- resolved package-style `tsconfig.json` extends from `node_modules` for alias indexing
+- deduped impact callers by file/symbol and removed changed-file self-caller noise
+- added bounded cache insertion for query, related-test, and alias-context caches
+
+**Verification**:
+- `yarn test tests/core/outputCompression.test.js tests/core/compactThreshold.test.js` — passed: 22 tests
+- `yarn test tests/cli/install-prune.test.js tests/integration/installPipeline.test.js` — passed: 128 tests
+- `yarn test tests/index/indexing.test.js` — passed: 66 tests
+- `yarn test tests/index/impactContext.test.js tests/index/impactCatalog.test.js` — passed: 9 tests
+- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/cli/indexTools.test.js` — passed: 91 tests
+
+**Outcome**:
+- Batch 6 is complete and verified; Batch 7 cleanup/DRY remains next in `docs/TASKS.md`.
+
+---
+
+## 2026-05-09 — Completed TASKS.md Batch 5 P2 data-safety cleanup
+
+**Action**: Finished the Batch 5 P2 error-handling and data-safety fixes from `docs/TASKS.md`.
+
+**Changes applied**:
+- made `readJsonIfExists()` only swallow missing files and adjusted invalid JSON callers/tests
+- surfaced invalid runtime config diagnostics while falling back safely
+- fixed exact `.gitignore` entry detection and memory hygiene config normalization
+- hardened uninstall invalid metadata handling plus safe deepest-first parent cleanup
+- repaired git hook partial managed blocks without breaking reinstall idempotency
+- added degraded route handling for unreadable index artifacts without crashing task classification
+
+**Verification**:
+- `yarn test tests/core/runtimeConfig.test.js tests/core/memoryRetrieval.test.js tests/integration/installPipeline.test.js` — passed: 142 tests
+- `yarn test tests/core/runtimeConfig.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js` — passed: 11 tests
+- `yarn test tests/core/ensureGitignore.test.js` — passed: 16 tests
+- `yarn test tests/core/uninstall.test.js tests/cli/uninstall.test.js` — passed: 40 tests
+- `yarn test tests/index/gitHooks.test.js` — passed: 5 tests
+- `yarn test tests/index/taskRouting.test.js` — passed: 34 tests
+
+**Outcome**:
+- Batch 5 is complete and verified; Batch 6 remains next in `docs/TASKS.md`.
+
 ## 2026-05-09 — Implemented UKit v1.4.0 Adaptive Autonomy
 
 **Action**: Promoted the autonomy-rule synthesis into a full UKit v1.4.0 local release while keeping `ukit install` as the human-facing workflow.
@@ -7182,3 +7230,77 @@ This gives the repo a versioned release note that can be linked from GitHub or s
 
 - reviewed final release note content in `docs/RELEASE_1_1_0.md`
 - confirmed repo status contains only the expected docs changes before git step
+## 2026-05-09 — TASKS.md Batch 0 baseline
+
+- Captured the pre-fix verification baseline before starting the queued security/correctness cleanup.
+- All listed Batch 0 suites were already green; no source changes were made for this batch.
+
+### Verification
+
+- `yarn test tests/core/memoryRetrieval.test.js tests/core/tokenPipeline.test.js tests/core/outputCompression.test.js` — 3 files / 23 tests passed
+- `yarn test tests/cli/install-prune.test.js tests/cli/installCommand.test.js tests/integration/installPipeline.test.js` — 3 files / 132 tests passed
+- `yarn test tests/core/router.test.js tests/index/taskRouting.test.js tests/index/indexing.test.js tests/index/impactContext.test.js` — 4 files / 106 tests passed
+- `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js` — 4 files / 61 tests passed
+## 2026-05-09 — TASKS.md Batch 1 P0 memory forget traversal fix
+
+- Added regression coverage for `forgetMemoryItem` traversal IDs, encoded traversal-like IDs, valid session deletion, and colon-containing project IDs.
+- Hardened `forgetMemoryItem` so memory IDs split only on the first colon, invalid IDs fail closed, and resolved targets must stay inside the selected memory directory.
+
+### Verification
+
+- RED: `yarn test tests/core/memoryRetrieval.test.js -t "memory forget"` — failed for traversal deletion and colon ID splitting before the fix
+- GREEN: `yarn test tests/core/memoryRetrieval.test.js -t "memory forget"` — 4 targeted tests passed
+- `yarn test tests/core/memoryRetrieval.test.js` — 1 file / 12 tests passed
+- `yarn test tests/cli/memoryCommand.test.js` — 1 file / 9 tests passed
+## 2026-05-09 — TASKS.md Batch 2 P1 correctness cleanup
+
+- Added a token pipeline regression proving semicolons stay semicolons during whitespace normalization, then split colon and semicolon normalization into separate replacements.
+- Confirmed the Batch 2 colon-containing memory ID parsing task was satisfied by the Batch 1 first-colon split and path-safety fix.
+- Consolidated package-manager detection into `src/core/packageManager.js` and reused it from project context, bug triage, and verification planning; Bun declared package managers and `bun.lock` / `bun.lockb` are now handled consistently.
+
+### Verification
+
+- RED: `yarn test tests/core/tokenPipeline.test.js -t "preserves semicolons"` — failed before the token normalization fix
+- RED: `yarn test tests/context/detectProjectContext.test.js tests/index/verificationPlan.test.js -t "P1: detects bun|detects bun from bun"` — project-context Bun detection failed before consolidation
+- `yarn test tests/core/tokenPipeline.test.js tests/core/outputCompression.test.js` — 2 files / 16 tests passed
+- `yarn test tests/core/memoryRetrieval.test.js tests/cli/memoryCommand.test.js` — 2 files / 21 tests passed
+- `yarn test tests/context/detectProjectContext.test.js tests/index/verificationPlan.test.js` — 2 files / 34 tests passed
+- `yarn test tests/stack/detectStack.test.js` — 1 file / 27 tests passed
+## 2026-05-09 — TASKS.md Batch 3 P1 install metadata and routing
+
+- Fixed deselected-adapter pruning so retained files stay tracked in install metadata when cleanup is skipped in non-interactive mode or declined interactively.
+- Added router keyword matching that avoids substring false positives while preserving phrase, extension, review, and source-path routing.
+
+### Verification
+
+- RED: `yarn test tests/cli/install-prune.test.js -t "retained managed paths"` — failed before retained paths were populated
+- GREEN: `yarn test tests/cli/install-prune.test.js -t "retained managed paths"` — 2 targeted tests passed
+- RED: `yarn test tests/core/router.test.js -t "substring keyword|explicit review"` — failed before keyword matching used boundaries
+- GREEN: `yarn test tests/core/router.test.js -t "substring keyword|explicit review"` — 2 targeted tests passed
+- `yarn test tests/cli/install-prune.test.js tests/cli/installCommand.test.js tests/integration/installPipeline.test.js` — 3 files / 133 tests passed
+- `yarn test tests/core/router.test.js tests/index/taskRouting.test.js` — 2 files / 41 tests passed
+## 2026-05-09 — TASKS.md Batch 4 P1 indexing/parser correctness
+
+- Replaced raw brace counting in function block slicing with a string/comment/template-aware scanner.
+- Made import extraction comment stripping string-aware and tightened static import/export matching so import-looking string literals do not become false edges.
+- Replaced Vue script extraction's lazy regex with a scanner that ignores `</script>` inside JS strings/comments/templates and still collects multiple script blocks.
+- Replaced JSONC comment and trailing-comma cleanup with string-aware scanners for alias config parsing.
+
+### Verification
+
+- RED: `yarn test tests/index/indexing.test.js -t "parser edge cases"` — failed before parser fixes due to false import/string and Vue script extraction behavior
+- GREEN: `yarn test tests/index/indexing.test.js -t "parses JSONC aliases|parser edge cases"` — 2 targeted tests passed
+- `yarn test tests/index/indexing.test.js` — 1 file / 66 tests passed
+## 2026-05-09 — Completed TASKS.md cleanup queue and prepared v1.4.1
+
+- Finished Batch 7 P3 cleanup: removed dead memory search scoring, shared test-file detection, shared parent cleanup, shared output/compact line dedupe, reused `escapeRegExp`, confirmed `areSourceFingerprintsEqual` usage, and made `frontend-design` delegatable with coverage.
+- Applied patch bump from 1.4.0 to 1.4.1 across package/runtime/template surfaces and changelog.
+- Marked Batch 7 and Batch 8 tasks complete in `docs/TASKS.md`.
+
+### Verification
+
+- RED: `yarn test tests/index/taskRouting.test.js -t "delegates frontend-design implementation lanes"` — failed before `frontend-design` was delegatable.
+- GREEN: `yarn test tests/index/taskRouting.test.js -t "delegates frontend-design implementation lanes"` — passed.
+- `yarn test tests/core/memoryRetrieval.test.js tests/cli/memoryCommand.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/index/gitHooks.test.js tests/index/indexing.test.js tests/index/taskRouting.test.js tests/core/outputCompression.test.js tests/core/compactThreshold.test.js` — passed: 9 files / 191 tests.
+- `yarn test tests/core/memoryRetrieval.test.js tests/cli/memoryCommand.test.js tests/core/tokenPipeline.test.js tests/core/outputCompression.test.js tests/core/compactThreshold.test.js tests/cli/install-prune.test.js tests/cli/installCommand.test.js tests/integration/installPipeline.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/core/router.test.js tests/index/taskRouting.test.js tests/index/indexing.test.js tests/index/impactContext.test.js tests/index/routeCatalog.test.js tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js` — passed: 19 files / 365 tests.
+- `git diff --check && yarn test && yarn release:verify` — passed: full suite 43 files / 683 tests; release verify artifact smoke 6 tests, core suite 42 files / 677 tests, local package dry-run for `@ngockhoale/ukit@1.4.1`.

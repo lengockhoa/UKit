@@ -106,6 +106,9 @@ export async function pruneDeselectedAdapters({
   createInterface = readline.createInterface,
 }) {
   const retainedManagedPaths = [];
+  const retainPaths = (paths) => {
+    retainedManagedPaths.push(...paths);
+  };
   const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
   const deselectedKeys = getDeselectedAdapterKeys(optionalToolKeys);
   if (deselectedKeys.length === 0) {
@@ -139,11 +142,7 @@ export async function pruneDeselectedAdapters({
   const { input: inputStream, output: outputStream } = io;
   if (!inputStream?.isTTY || !outputStream?.isTTY) {
     const adapterNames = existingDeselectedAdapters.map(({ adapter }) => adapter.label).join(', ');
-    await removeTrackedPathsFromMetadata({
-      installMetaPath,
-      projectRoot,
-      removeRelativePaths: existingDeselectedAdapters.flatMap(({ existingManagedPaths }) => existingManagedPaths),
-    });
+    retainPaths(existingDeselectedAdapters.flatMap(({ existingManagedPaths }) => existingManagedPaths));
     console.log(
       `[UKit] Deselected adapters with existing files detected (${adapterNames}). Skipping removal in non-interactive mode.`,
     );
@@ -160,11 +159,7 @@ export async function pruneDeselectedAdapters({
       );
 
       if (!shouldRemove) {
-        await removeTrackedPathsFromMetadata({
-          installMetaPath,
-          projectRoot,
-          removeRelativePaths: existingManagedPaths,
-        });
+        retainPaths(existingManagedPaths);
         continue;
       }
 

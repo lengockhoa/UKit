@@ -57,6 +57,46 @@ describe('resolveImpactContext', () => {
     }
   });
 
+  test('dedupes callers by file and symbol and excludes changed-file self callers without symbol filters', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-impact-context-callers-'));
+
+    try {
+      await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(tmpDir, 'src/service.js'),
+        `
+        export function target() { return true; }
+        export function wrapper() { return target(); }
+        export function changedSelf() { return wrapper(); }
+      `,
+      );
+      await fs.writeFile(
+        path.join(tmpDir, 'src/consumer.js'),
+        `
+        import { target } from './service.js';
+        export function caller() {
+          target();
+          return target();
+        }
+      `,
+      );
+
+      await buildCodeIndex({ rootDir: tmpDir });
+
+      const impact = await resolveImpactContext({
+        rootDir: tmpDir,
+        changedFiles: ['src/service.js'],
+      });
+      const consumerCallers = impact.callers.filter((item) => item.filePath === 'src/consumer.js' && item.symbol === 'caller');
+
+      expect(consumerCallers).toHaveLength(1);
+      expect(impact.callers.some((item) => item.filePath === 'src/service.js')).toBe(false);
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   test('returns mirror counterparts and risk labels for shared source files', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-impact-context-shared-'));
 

@@ -24,6 +24,26 @@ afterEach(async () => {
 });
 
 describe('deriveTaskRoute', () => {
+  it('returns a degraded route when index artifacts cannot be read', async () => {
+    await createSkill('testing-quality');
+    await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.cache', 'index'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/app.js'), 'export function app() { return true; }\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, '.cache', 'index', 'files.json'), '{ broken json', 'utf8');
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Add tests for app',
+      targetFile: 'src/app.js',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toContain('testing-quality');
+    expect(route.routingContext.taskType).toBe('simple');
+    expect(route.degradedWarnings[0]).toContain('resolve-context failed');
+    expect(route.contextRecommendation).toBeNull();
+    expect(route.verificationRecommendation).toBeNull();
+  });
+
   it('routes prompt + target into matching skills, indexed context, and a targeted next verification step', async () => {
     await createSkill('debugging-toolkit');
     await createSkill('testing-quality');
@@ -787,6 +807,27 @@ describe('deriveTaskRoute', () => {
     expect(route.routingContext.intentMode).toBe('docs-specific');
   });
 
+  it('normalizes inside absolute target paths and ignores outside absolute paths', async () => {
+    await createSkill('testing-quality');
+    await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/app.js'), 'export function app() { return true; }\n', 'utf8');
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const inside = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Add tests for app',
+      targetFile: path.join(tmpDir, 'src/app.js'),
+    });
+    const outside = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Add tests for app',
+      targetFile: path.join(os.tmpdir(), 'outside.js'),
+    });
+
+    expect(inside.routingContext.targetFile).toBe('src/app.js');
+    expect(outside.routingContext.targetFile).toBeNull();
+  });
+
   it('routes queued next-task selection from TASKS.md to next-step, not docs editing', async () => {
     await createSkill('docs-quality');
     await createSkill('next-step');
@@ -1005,6 +1046,29 @@ describe('deriveTaskRoute', () => {
     });
 
     expect(route.routeSummary.delegateHint).toBeNull();
+  });
+
+  it('delegates frontend-design implementation lanes', async () => {
+    await createSkill('frontend-design');
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/Home.jsx'),
+      `export function Home() { return null; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Build a premium UI landing page with a strong visual direction across files',
+      targetFile: 'src/pages/Home.jsx',
+      commandNamespace: '.codex',
+      taskType: 'non-trivial',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toContain('frontend-design');
+    expect(route.routeSummary.delegateHint).toBe('feature-implementer');
   });
 
   it('free-run autonomy lowers feature delegation threshold', async () => {

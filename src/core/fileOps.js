@@ -14,13 +14,52 @@ export async function readJsonIfExists(filePath) {
   try {
     const raw = await fs.readFile(filePath, 'utf8');
     return JSON.parse(raw);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
   }
 }
 
 export function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function isDirEmpty(dirPath) {
+  try {
+    const entries = await fs.readdir(dirPath);
+    return entries.length === 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function cleanupEmptyParents(targetPath, projectRoot) {
+  let currentDir = path.dirname(targetPath);
+  const stopDir = path.resolve(projectRoot);
+
+  while (currentDir !== stopDir) {
+    const relative = path.relative(stopDir, currentDir);
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+      break;
+    }
+
+    let stat;
+    try {
+      stat = await fs.lstat(currentDir);
+    } catch {
+      currentDir = path.dirname(currentDir);
+      continue;
+    }
+
+    if (!stat.isDirectory() || !(await isDirEmpty(currentDir))) {
+      break;
+    }
+
+    await fs.rmdir(currentDir);
+    currentDir = path.dirname(currentDir);
+  }
 }
 
 export function resolveProjectRelativePath(projectRoot, relPath) {

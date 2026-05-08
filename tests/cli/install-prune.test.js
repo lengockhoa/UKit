@@ -96,7 +96,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
 
     await fs.symlink(target, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
     await writeInstallMetadata([
-      { p: '.antigravity/skills', t: 'link' },
+      { p: ' .antigravity/skills ', t: 'link' },
       { p: '.antigravity/skills/custom/SKILL.md', t: 'skill' },
     ]);
 
@@ -112,7 +112,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     const metadata = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
     );
-    expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills', t: 'link' });
+    expect(metadata.files).not.toContainEqual({ p: ' .antigravity/skills ', t: 'link' });
     expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills/custom/SKILL.md', t: 'skill' });
   });
 
@@ -168,7 +168,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     expect(result.retainedManagedPaths).toEqual([]);
   });
 
-  it('returns retained managed paths when adapter cleanup is skipped in non-interactive mode', async () => {
+  it('returns retained managed paths and keeps metadata when adapter cleanup is skipped in non-interactive mode', async () => {
     const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
     await fs.mkdir(path.dirname(settingsPath), { recursive: true });
     await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
@@ -182,14 +182,39 @@ describe('pruneDeselectedAdapters — removal safety', () => {
         io: { input: { isTTY: false }, output: { isTTY: false } },
       });
 
-      expect(result.retainedManagedPaths).toEqual([]);
+      expect(result.retainedManagedPaths).toEqual(['.codex/settings.json']);
+      await expect(fs.lstat(settingsPath)).resolves.toBeDefined();
 
       const metadata = JSON.parse(
         await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
       );
-      expect(metadata.files).not.toContainEqual({ p: '.codex/settings.json', t: 'config' });
+      expect(metadata.files).toContainEqual({ p: '.codex/settings.json', t: 'config' });
     } finally {
       logSpy.mockRestore();
     }
+  });
+
+  it('returns retained managed paths and keeps metadata when the user declines removal', async () => {
+    const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
+    await writeInstallMetadata([{ p: '.codex/settings.json', t: 'config' }]);
+
+    const line = createLineMock('n');
+
+    const result = await pruneDeselectedAdapters({
+      projectRoot: tmpDir,
+      optionalToolKeys: [],
+      io: yesIO(),
+      createInterface: () => line,
+    });
+
+    expect(result.retainedManagedPaths).toEqual(['.codex/settings.json']);
+    await expect(fs.lstat(settingsPath)).resolves.toBeDefined();
+
+    const metadata = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
+    );
+    expect(metadata.files).toContainEqual({ p: '.codex/settings.json', t: 'config' });
   });
 });

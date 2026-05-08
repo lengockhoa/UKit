@@ -1,6 +1,6 @@
 import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { buildRuntimePaths } from '../runtimePaths.js';
-import { compressLine, compressMarkdownLines, estimateTokenCount } from '../token/index.js';
+import { compressLine, compressMarkdownLines, estimateTokenCount, normalizeLineForDedupe, uniqueLines } from '../token/index.js';
 
 export const DEFAULT_COMPACT_HISTORY_MAX_ENTRIES = 50;
 const DEFAULT_MAX_COMPACT_ANCHORS = 3;
@@ -132,27 +132,6 @@ function normalizeAnchorPattern(pattern) {
   return null;
 }
 
-function normalizeLineForDedupe(line) {
-  return String(line ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-}
-
-function uniqueLines(lines) {
-  const seen = new Set();
-  const unique = [];
-
-  for (const line of lines) {
-    const trimmed = String(line ?? '').trim();
-    const normalized = normalizeLineForDedupe(trimmed);
-    if (!normalized || seen.has(normalized)) {
-      continue;
-    }
-    seen.add(normalized);
-    unique.push(trimmed);
-  }
-
-  return unique;
-}
-
 function resolveAnchorLines(rawLines, { header = null, anchorLines = [], anchorPatterns = [], maxAnchors = DEFAULT_MAX_COMPACT_ANCHORS } = {}) {
   const predicates = anchorPatterns
     .map((pattern) => normalizeAnchorPattern(pattern))
@@ -182,6 +161,7 @@ function buildCompactedContextLines(
     forceFirstCount = 0,
   } = {},
 ) {
+  const hardTokenCap = Math.max(maxTokens, Math.ceil(maxTokens * 2));
   const sourceLines = Array.isArray(lines) ? lines : [];
   const selected = [];
   const seen = new Set();
@@ -201,19 +181,24 @@ function buildCompactedContextLines(
 
     const tokens = estimateTokenCount(compressed);
     const forceLine = nonEmptyCount < forceFirstCount;
-    const wouldOverflow = selected.length > 0 && (usedTokens + tokens) > maxTokens;
     const wouldExceedLines = nonEmptyCount >= maxLines;
 
-    if (!forceLine && (wouldOverflow || wouldExceedLines)) {
-      break;
-    }
-    if (forceLine && wouldExceedLines) {
+    if (wouldExceedLines || (!forceLine && selected.length > 0 && (usedTokens + tokens) > maxTokens)) {
       break;
     }
 
-    selected.push(compressed);
+    const selectedLine = forceLine && (usedTokens + tokens) > hardTokenCap
+      ? truncateToTokenBudget(compressed, hardTokenCap - usedTokens)
+      : compressed;
+    const selectedTokens = estimateTokenCount(selectedLine);
+
+    if (!selectedLine) {
+      break;
+    }
+
+    selected.push(selectedLine);
     seen.add(dedupeKey);
-    usedTokens += tokens;
+    usedTokens += selectedTokens;
     nonEmptyCount += 1;
   }
 
@@ -234,6 +219,13 @@ function findMissingAnchors(text, anchorLines) {
     const compressed = compressLine(line).toLowerCase();
     return compressed && !normalizedText.includes(compressed);
   });
+}
+
+function truncateToTokenBudget(line, maxTokens) {
+  if (maxTokens <= 0) return '';
+  const maxChars = Math.max(1, (maxTokens * 4) - 4);
+  const value = String(line ?? '');
+  return value.length <= maxChars ? value : `${value.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
 }
 
 export async function readCompactHistory(projectRoot, options = {}) {

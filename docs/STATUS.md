@@ -14,14 +14,22 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.4.0 Adaptive Autonomy is published.
-- Health: green after targeted autonomy/routing/verification tests, CLI/install/index regression suites, `git diff --check`, full `yarn release:verify`, npm publish, and registry install smoke.
-- Branch/state: `main` commit `af19aa0` was pushed to origin.
-- Release/version: package/runtime/template surfaces point at `1.4.0`; npm `latest` points at `@ngockhoale/ukit@1.4.0`.
+- Current focus: TASKS.md cleanup queue is complete and v1.4.1 is locally release-verified.
+- Health: green after Batch 8 targeted verification, `git diff --check`, full `yarn test`, and `yarn release:verify`.
+- Branch/state: local working tree contains the completed cleanup and patch bump; not pushed/published in this session.
+- Release/version: package/runtime/template surfaces point at `1.4.1`; npm registry status was not changed.
 
 ## Active Work
 
-None active after v1.4.0 publish and registry install smoke.
+None active after completing the TASKS.md cleanup queue.
+
+## v1.4.1 Cleanup Scope
+
+- Completed remaining P3 cleanup/DRY tasks from `docs/TASKS.md`.
+- Removed dead memory search scoring from `src/core/memory/store.js`; active memory retrieval remains in `src/core/memory/retrieval.js`.
+- Shared test-file detection through `src/index/paths.js`, parent cleanup through `src/core/fileOps.js`, and output/compact line dedupe through `src/core/token/index.js`.
+- Reused shared `escapeRegExp` in git hooks and made `frontend-design` implementation lanes explicitly delegatable with test coverage.
+- Applied patch bump to `1.4.1` locally.
 
 ## v1.4.0 Adaptive Autonomy Scope
 
@@ -76,6 +84,10 @@ None active after v1.4.0 publish and registry install smoke.
 - Package dry-run metadata: size **1,588,035 bytes**, unpacked size **4,958,155 bytes**, file count **362**.
 - `npm view @ngockhoale/ukit@1.4.0 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.0`, `latest` is `1.4.0`.
 - Registry smoke: installed `@ngockhoale/ukit@1.4.0` into a temp global prefix and ran `ukit install --tools=codex` in a temp project — passed; `ukit --version` returned `ukit 1.4.0`.
+- `yarn test tests/core/memoryRetrieval.test.js tests/cli/memoryCommand.test.js tests/core/tokenPipeline.test.js tests/core/outputCompression.test.js tests/core/compactThreshold.test.js tests/cli/install-prune.test.js tests/cli/installCommand.test.js tests/integration/installPipeline.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/core/router.test.js tests/index/taskRouting.test.js tests/index/indexing.test.js tests/index/impactContext.test.js tests/index/routeCatalog.test.js tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js` — passed: 19 files / 365 tests.
+- `git diff --check` — passed.
+- `yarn test` — passed: 43 files / 683 tests.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 677 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.1`.
 
 ## Current Debug Threads
 
@@ -87,14 +99,18 @@ None.
 
 ## Next Candidates
 
-1. Monitor Adaptive Autonomy feedback
+1. Publish or tag v1.4.1 if desired
+   - Why: local package and release verification are complete, but this session did not push or publish.
+   - Verification: registry smoke after publish.
+2. Monitor Adaptive Autonomy feedback
    - Why: free-run/conservative policy changes are intentionally bounded but affect workflow feel.
    - Verification: check real install/routing behavior before widening autonomy further.
-2. Consider future Safe Patch hardening
+3. Consider future Safe Patch hardening
    - Why later: current Safe Patch coverage is stable; avoid mixing deeper edit-guard changes into the autonomy release.
 
 ## Recently Completed
 
+- 2026-05-09 — Completed TASKS.md cleanup queue and locally release-verified v1.4.1.
 - 2026-05-09 — Implemented and release-verified UKit v1.4.0 Adaptive Autonomy locally.
 - 2026-05-06 — Fixed global `ukit install` resilience for missing optional packaged `templates/.gitignore` and verified v1.3.1 locally.
 - 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback after release-review notes.

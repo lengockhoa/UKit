@@ -303,6 +303,58 @@ describe('deriveVerificationPlan', () => {
     expect(lockfileStatCount).toBe(0);
   });
 
+  it('detects bun from bun.lock fingerprint entries', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'demo-project', scripts: { test: 'vitest' } }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(path.join(tmpDir, 'bun.lock'), '', 'utf8');
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.packageManager).toBe('bun');
+    expect(plan.commands).toContain('bun test tests/pages/AdminHome.test.js');
+  });
+
+  it('detects bun from bun.lockb fingerprint entries', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'demo-project', scripts: { test: 'vitest' } }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(path.join(tmpDir, 'bun.lockb'), '', 'utf8');
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.packageManager).toBe('bun');
+    expect(plan.commands).toContain('bun test tests/pages/AdminHome.test.js');
+  });
+
   it('asks for confirmation before broad risky verification when no related tests exist', async () => {
     await fs.mkdir(path.join(tmpDir, 'src/auth'), { recursive: true });
     await fs.writeFile(

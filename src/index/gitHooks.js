@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { escapeRegExp } from '../core/fileOps.js';
+
 const HOOK_NAMES = ['post-commit', 'post-merge', 'post-checkout'];
 const BEGIN = '# UKit index auto-refresh (begin)';
 const END = '# UKit index auto-refresh (end)';
@@ -17,12 +19,13 @@ export async function installIndexRefreshHooks({ projectRoot }) {
     const existing = await readTextOrEmpty(hookPath);
     const base = existing || '#!/bin/sh\n';
 
-    if (hasManagedBlock(base)) {
+    if (hasCompleteManagedBlock(base)) {
       unchanged += 1;
       continue;
     }
 
-    const next = `${base.trimEnd()}\n\n${buildManagedBlock()}\n`;
+    const cleanedBase = removeManagedBlockFragments(base);
+    const next = `${cleanedBase.trimEnd()}\n\n${buildManagedBlock()}\n`;
     await fs.writeFile(hookPath, next, { mode: 0o755 });
     await fs.chmod(hookPath, 0o755);
     installed += 1;
@@ -45,7 +48,7 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
   for (const hookName of HOOK_NAMES) {
     const hookPath = path.join(hooksDir, hookName);
     const existing = await readTextOrEmpty(hookPath);
-    if (!existing || !hasManagedBlock(existing)) {
+    if (!existing || !hasCompleteManagedBlock(existing)) {
       unchanged += 1;
       continue;
     }
@@ -75,8 +78,10 @@ function buildManagedBlock() {
   ].join('\n');
 }
 
-function hasManagedBlock(content) {
-  return content.includes(BEGIN) && content.includes(END);
+function hasCompleteManagedBlock(content) {
+  const beginIndex = content.indexOf(BEGIN);
+  const endIndex = content.indexOf(END, beginIndex + BEGIN.length);
+  return beginIndex >= 0 && endIndex > beginIndex;
 }
 
 function removeManagedBlock(content) {
@@ -84,8 +89,28 @@ function removeManagedBlock(content) {
   return content.replace(pattern, '').replace(/\n{3,}/g, '\n\n');
 }
 
-function escapeRegExp(input) {
-  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function removeManagedBlockFragments(content) {
+  const lines = content.split('\n');
+  const kept = [];
+  let skipping = false;
+
+  for (const line of lines) {
+    if (line === BEGIN) {
+      skipping = true;
+      continue;
+    }
+
+    if (line === END) {
+      skipping = false;
+      continue;
+    }
+
+    if (!skipping) {
+      kept.push(line);
+    }
+  }
+
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
 async function ensureHooksDir(hooksDir) {

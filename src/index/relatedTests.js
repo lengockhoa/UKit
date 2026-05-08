@@ -12,6 +12,17 @@ const RELATED_TEST_RELATION_TYPES = [
 ];
 const RELATED_TEST_ARTIFACT_CACHE = new Map();
 const RELATED_TEST_LOOKUP_CACHE = new Map();
+const MAX_CACHE_ENTRIES = 100;
+
+function setBoundedCacheEntry(map, key, value, maxEntries = MAX_CACHE_ENTRIES) {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    map.delete(map.keys().next().value);
+  }
+}
 
 export async function inferRelatedTests({
   rootDir = process.cwd(),
@@ -48,7 +59,8 @@ export async function loadRelatedTestArtifacts({
 
   if (!analogsArtifact && !relationsArtifact) {
     if (!RELATED_TEST_LOOKUP_CACHE.has(absoluteRoot)) {
-      RELATED_TEST_LOOKUP_CACHE.set(
+      setBoundedCacheEntry(
+        RELATED_TEST_LOOKUP_CACHE,
         absoluteRoot,
         Promise.all([
           readArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs),
@@ -193,7 +205,8 @@ async function readArtifact(rootDir, artifactName) {
   const artifactPath = getArtifactPath(path.resolve(rootDir), artifactName);
 
   if (!RELATED_TEST_ARTIFACT_CACHE.has(artifactPath)) {
-    RELATED_TEST_ARTIFACT_CACHE.set(
+    setBoundedCacheEntry(
+      RELATED_TEST_ARTIFACT_CACHE,
       artifactPath,
       fs.readFile(artifactPath, 'utf8')
         .then((content) => JSON.parse(content))

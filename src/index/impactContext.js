@@ -38,6 +38,17 @@ function unique(values = []) {
   return [...new Set(values.filter(Boolean))];
 }
 
+function dedupeCallers(callers = []) {
+  const byKey = new Map();
+  for (const caller of callers) {
+    const key = `${caller.filePath}\0${caller.symbol}`;
+    if (!byKey.has(key)) {
+      byKey.set(key, caller);
+    }
+  }
+  return [...byKey.values()];
+}
+
 function resolveImportTarget(fromFilePath, specifier) {
   const from = normalizePath(fromFilePath);
   const to = String(specifier ?? '').trim();
@@ -119,10 +130,7 @@ export async function resolveImpactContext({
         continue;
       }
 
-      if (
-        changedFileSet.has(normalizePath(record.filePath))
-        && changedSymbolSet.has(record.symbol)
-      ) {
+      if (changedFileSet.has(normalizePath(record.filePath))) {
         continue;
       }
 
@@ -161,13 +169,15 @@ export async function resolveImpactContext({
     ...risk.riskLabels.flatMap((label) => RISK_TEST_RECOMMENDATIONS[label] ?? []),
   ]);
 
+  const dedupedCallers = dedupeCallers(callers).slice(0, budget.maxCallers);
+
   return {
     changedFiles: normalizedChangedFiles,
     changedSymbols: normalizedChangedSymbols,
     riskLabels: risk.riskLabels,
     requiresImpactCheck: risk.requiresImpactCheck,
     callees: unique(callees.map((item) => JSON.stringify(item))).map((value) => JSON.parse(value)).slice(0, budget.maxCallees),
-    callers: unique(callers.map((item) => JSON.stringify(item))).map((value) => JSON.parse(value)).slice(0, budget.maxCallers),
+    callers: dedupedCallers,
     importers: unique(importers).slice(0, budget.maxImporters),
     dependencies: unique(dependencies).slice(0, budget.maxImporters),
     mirrorCounterparts,
@@ -175,7 +185,7 @@ export async function resolveImpactContext({
     recommendedTestFiles,
     explanations: {
       callees: changedRecords.map((record) => `${record.filePath}:${record.symbol}`),
-      callers: callers.map((entry) => `${entry.filePath}:${entry.symbol}`),
+      callers: dedupedCallers.map((entry) => `${entry.filePath}:${entry.symbol}`),
       importers,
       relatedTests,
       mirrorCounterparts: mirrorCounterparts.map((entry) => `${entry.source} -> ${entry.filePath}`),

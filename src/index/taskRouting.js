@@ -53,17 +53,28 @@ export async function deriveTaskRoute({
     targetFile: normalizedTarget,
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
-  const contextResult = useIndexedContext && (contextIntent || normalizedTarget)
-    ? await resolveContext({
-        rootDir: absoluteRoot,
-        intent: contextIntent,
-        targetFile: normalizedTarget,
-        taskType: inferredTaskType,
-      })
-    : null;
+  const degradedWarnings = [];
+  let contextResult = null;
+  if (useIndexedContext && (contextIntent || normalizedTarget)) {
+    const indexReadError = await findUnreadableIndexArtifact(absoluteRoot);
+    if (indexReadError) {
+      degradedWarnings.push(`resolve-context failed: ${indexReadError.message}`);
+    } else {
+      try {
+        contextResult = await resolveContext({
+          rootDir: absoluteRoot,
+          intent: contextIntent,
+          targetFile: normalizedTarget,
+          taskType: inferredTaskType,
+        });
+      } catch (error) {
+        degradedWarnings.push(`resolve-context failed: ${error?.message ?? String(error)}`);
+      }
+    }
+  }
   const enrichedContextResult = expandRouteContext(contextResult);
 
-  const contextRecommendation = useIndexedContext
+  const contextRecommendation = useIndexedContext && degradedWarnings.length === 0
     ? buildContextRecommendation({
         commandNamespace,
         contextIntent,
@@ -72,8 +83,10 @@ export async function deriveTaskRoute({
         contextResult: enrichedContextResult,
       })
     : null;
-  const verificationPlan = useIndexedContext
-    ? await deriveVerificationPlan({
+  let verificationPlan = null;
+  if (useIndexedContext && contextResult) {
+    try {
+      verificationPlan = await deriveVerificationPlan({
         rootDir: absoluteRoot,
         intent: contextIntent,
         targetFile: normalizedTarget,
@@ -81,8 +94,11 @@ export async function deriveTaskRoute({
         contextResult: enrichedContextResult,
         skillIds: selectedIds,
         autonomyLevel,
-      })
-    : null;
+      });
+    } catch (error) {
+      degradedWarnings.push(`verify-context failed: ${error?.message ?? String(error)}`);
+    }
+  }
 
   const verificationRecommendation = verificationPlan
     ? {
@@ -134,6 +150,7 @@ export async function deriveTaskRoute({
     verificationRecommendation,
     nextAction,
     routeSummary,
+    ...(degradedWarnings.length > 0 ? { degradedWarnings } : {}),
   };
 }
 
@@ -857,10 +874,34 @@ function normalizeRelativeFile(rootDir, rawFilePath) {
     if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
       return relative.replaceAll('\\', '/');
     }
-    return trimmed.replaceAll('\\', '/');
+    return null;
   }
 
   return trimmed.replace(/^\.\/+/, '').replaceAll('\\', '/');
+}
+
+async function findUnreadableIndexArtifact(rootDir) {
+  const indexDir = path.join(rootDir, '.cache', 'index');
+  let entries;
+  try {
+    entries = await fs.readdir(indexDir);
+  } catch {
+    return null;
+  }
+
+  for (const entry of entries) {
+    if (!entry.endsWith('.json')) {
+      continue;
+    }
+
+    try {
+      JSON.parse(await fs.readFile(path.join(indexDir, entry), 'utf8'));
+    } catch (error) {
+      return new Error(`${entry}: ${error?.message ?? String(error)}`);
+    }
+  }
+
+  return null;
 }
 
 async function pathExists(filePath) {
@@ -879,6 +920,7 @@ function unique(values) {
 const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
   'delivery',
   'frontend',
+  'frontend-design',
   'frontend-vue',
   'backend-api',
   'postgres',

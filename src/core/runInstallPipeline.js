@@ -12,7 +12,7 @@ import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
-import { readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
+import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -55,41 +55,6 @@ function buildTrackedManagedRelativePathSet(plan, projectRoot) {
 function shouldAutoPruneObsoletePath(relativePath) {
   return AUTO_PRUNE_OBSOLETE_PATHS.has(relativePath)
     || AUTO_PRUNE_OBSOLETE_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
-}
-
-async function isDirEmpty(dirPath) {
-  try {
-    const entries = await fs.readdir(dirPath);
-    return entries.length === 0;
-  } catch {
-    return false;
-  }
-}
-
-async function cleanupEmptyParents(targetPath, projectRoot) {
-  let currentDir = path.dirname(targetPath);
-  const stopDir = path.resolve(projectRoot);
-
-  while (currentDir.startsWith(stopDir) && currentDir !== stopDir) {
-    let stat;
-    try {
-      stat = await fs.lstat(currentDir);
-    } catch {
-      currentDir = path.dirname(currentDir);
-      continue;
-    }
-
-    if (!stat.isDirectory()) {
-      break;
-    }
-
-    if (!(await isDirEmpty(currentDir))) {
-      break;
-    }
-
-    await fs.rmdir(currentDir);
-    currentDir = path.dirname(currentDir);
-  }
 }
 
 async function isTrackedManagedDirectoryTree({

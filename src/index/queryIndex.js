@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS } from './paths.js';
+import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, isLikelyTestFilePath } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
 import { buildSearchDescriptor } from './languageTools.js';
 
@@ -10,7 +10,18 @@ const QUERY_SEARCH_BUNDLE_CACHE = new Map();
 const QUERY_SUPPORT_BUNDLE_CACHE = new Map();
 const QUERY_RESULT_CACHE = new Map();
 const ANALOG_RESULT_CACHE = new Map();
+const MAX_CACHE_ENTRIES = 100;
 const MAX_IMPORTER_HOPS = 2;
+
+function setBoundedCacheEntry(map, key, value, maxEntries = MAX_CACHE_ENTRIES) {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    map.delete(map.keys().next().value);
+  }
+}
 
 export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5 } = {}) {
   if (!query || !query.trim()) {
@@ -115,7 +126,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     throw error;
   });
 
-  QUERY_RESULT_CACHE.set(queryCacheKey, queryPromise);
+  setBoundedCacheEntry(QUERY_RESULT_CACHE, queryCacheKey, queryPromise);
   return queryPromise;
 }
 
@@ -123,7 +134,8 @@ async function readArtifact(rootDir, artifactName) {
   const artifactPath = getArtifactPath(path.resolve(rootDir), artifactName);
 
   if (!ARTIFACT_CACHE.has(artifactPath)) {
-    ARTIFACT_CACHE.set(
+    setBoundedCacheEntry(
+      ARTIFACT_CACHE,
       artifactPath,
       fs.readFile(artifactPath, 'utf8')
         .then((content) => {
@@ -148,7 +160,8 @@ async function loadQuerySearchBundle(rootDir) {
   const absoluteRoot = path.resolve(rootDir);
 
   if (!QUERY_SEARCH_BUNDLE_CACHE.has(absoluteRoot)) {
-    QUERY_SEARCH_BUNDLE_CACHE.set(
+    setBoundedCacheEntry(
+      QUERY_SEARCH_BUNDLE_CACHE,
       absoluteRoot,
       Promise.all([
         readArtifact(absoluteRoot, INDEX_ARTIFACTS.files),
@@ -177,7 +190,8 @@ async function loadQuerySupportBundle(rootDir) {
   const absoluteRoot = path.resolve(rootDir);
 
   if (!QUERY_SUPPORT_BUNDLE_CACHE.has(absoluteRoot)) {
-    QUERY_SUPPORT_BUNDLE_CACHE.set(
+    setBoundedCacheEntry(
+      QUERY_SUPPORT_BUNDLE_CACHE,
       absoluteRoot,
       loadQuerySearchBundle(absoluteRoot)
         .then(({ files }) => Promise.all([
@@ -517,35 +531,6 @@ function buildResolvedImportGraphs(rootDir, imports, indexedFileSet, importAlias
   };
 }
 
-function isLikelyTestFilePath(filePath) {
-  const lower = filePath.toLowerCase();
-  return (
-    lower.startsWith('__tests__/')
-    || lower.startsWith('test/')
-    || lower.startsWith('tests/')
-    || lower.startsWith('spec/')
-    || lower.startsWith('specs/')
-    || lower.includes('/__tests__/')
-    || lower.includes('/test/')
-    || lower.includes('/spec/')
-    || lower.includes('/specs/')
-    || lower.endsWith('.test.js')
-    || lower.endsWith('.test.ts')
-    || lower.endsWith('.test.tsx')
-    || lower.endsWith('.test.jsx')
-    || lower.endsWith('.test.vue')
-    || lower.endsWith('.test.mjs')
-    || lower.endsWith('.test.cjs')
-    || lower.endsWith('.spec.js')
-    || lower.endsWith('.spec.ts')
-    || lower.endsWith('.spec.tsx')
-    || lower.endsWith('.spec.jsx')
-    || lower.endsWith('.spec.vue')
-    || lower.endsWith('.spec.mjs')
-    || lower.endsWith('.spec.cjs')
-  );
-}
-
 // ── Index V2: Analog Query ──
 
 export async function queryAnalog({ rootDir = process.cwd(), filePath, limit = 5 } = {}) {
@@ -577,7 +562,7 @@ export async function queryAnalog({ rootDir = process.cwd(), filePath, limit = 5
       throw error;
     });
 
-  ANALOG_RESULT_CACHE.set(analogCacheKey, analogPromise);
+  setBoundedCacheEntry(ANALOG_RESULT_CACHE, analogCacheKey, analogPromise);
   return analogPromise;
 }
 

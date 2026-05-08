@@ -43,6 +43,39 @@ describe('index git hooks', () => {
     expect(count).toBe(1);
   });
 
+  it('repairs a partial managed block instead of appending a duplicate', async () => {
+    const hookPath = path.join(tmpDir, '.git', 'hooks', 'post-commit');
+    await fs.writeFile(
+      hookPath,
+      '#!/bin/sh\necho "before"\n# UKit index auto-refresh (begin)\nROOT="broken"\n',
+      'utf8',
+    );
+
+    await installIndexRefreshHooks({ projectRoot: tmpDir });
+
+    const content = await fs.readFile(hookPath, 'utf8');
+    expect(content).toContain('echo "before"');
+    expect((content.match(/UKit index auto-refresh \(begin\)/g) ?? []).length).toBe(1);
+    expect((content.match(/UKit index auto-refresh \(end\)/g) ?? []).length).toBe(1);
+    expect(content).not.toContain('ROOT="broken"');
+  });
+
+  it('repairs an end-before-begin managed block marker ordering', async () => {
+    const hookPath = path.join(tmpDir, '.git', 'hooks', 'post-commit');
+    await fs.writeFile(
+      hookPath,
+      '#!/bin/sh\n# UKit index auto-refresh (end)\necho "middle"\n# UKit index auto-refresh (begin)\nROOT="broken"\n',
+      'utf8',
+    );
+
+    await installIndexRefreshHooks({ projectRoot: tmpDir });
+
+    const content = await fs.readFile(hookPath, 'utf8');
+    expect(content).toContain('echo "middle"');
+    expect((content.match(/UKit index auto-refresh \(begin\)/g) ?? []).length).toBe(1);
+    expect((content.match(/UKit index auto-refresh \(end\)/g) ?? []).length).toBe(1);
+  });
+
   it('removes only managed block and preserves custom hook content', async () => {
     const hookPath = path.join(tmpDir, '.git', 'hooks', 'post-commit');
     await fs.writeFile(

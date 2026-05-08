@@ -85,28 +85,6 @@ function createSearchableText(type, content) {
   ].filter(Boolean).join('\n');
 }
 
-function computeRelevance(searchableText, query) {
-  if (!query) {
-    return 1;
-  }
-
-  const haystack = searchableText.toLowerCase();
-  const needle = query.toLowerCase();
-  if (!haystack.includes(needle)) {
-    return 0;
-  }
-
-  const parts = needle.split(/\s+/).filter(Boolean);
-  let score = 1;
-  for (const part of parts) {
-    if (haystack.includes(part)) {
-      score += 1;
-    }
-  }
-
-  return score;
-}
-
 export async function exportMemory(projectRoot) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const user = (await readJsonIfExists(runtimePaths.userMemoryPath)) ?? defaultUserMemory();
@@ -150,18 +128,6 @@ export async function listMemoryItems(projectRoot) {
   ];
 }
 
-export async function searchMemoryItems(projectRoot, query, { limit = 10 } = {}) {
-  const items = await listMemoryItems(projectRoot);
-  return items
-    .map((item) => ({
-      ...item,
-      relevanceScore: computeRelevance(`${item.summary}\n${item.searchableText}`, query),
-    }))
-    .filter((item) => item.relevanceScore > 0)
-    .sort((left, right) => right.relevanceScore - left.relevanceScore)
-    .slice(0, limit);
-}
-
 export async function forgetMemoryItem(projectRoot, memoryId) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   if (memoryId === 'user:user' || memoryId === 'user') {
@@ -169,9 +135,16 @@ export async function forgetMemoryItem(projectRoot, memoryId) {
     return { removed: true, type: 'user', path: runtimePaths.userMemoryPath };
   }
 
-  const [type, rawId] = String(memoryId).split(':');
-  if (!type || !rawId) {
+  const id = String(memoryId);
+  const separatorIndex = id.indexOf(':');
+  if (separatorIndex <= 0 || separatorIndex === id.length - 1) {
     return { removed: false, type: null, path: null };
+  }
+
+  const type = id.slice(0, separatorIndex);
+  const rawId = id.slice(separatorIndex + 1);
+  if (rawId.includes('/') || rawId.includes('\\') || rawId === '..') {
+    return { removed: false, type, path: null };
   }
 
   const baseDir = type === 'project'
@@ -184,6 +157,11 @@ export async function forgetMemoryItem(projectRoot, memoryId) {
   }
 
   const targetPath = path.join(baseDir, `${rawId}.json`);
+  const relativeTarget = path.relative(path.resolve(baseDir), path.resolve(targetPath));
+  if (!relativeTarget || relativeTarget.startsWith('..') || path.isAbsolute(relativeTarget)) {
+    return { removed: false, type, path: null };
+  }
+
   try {
     await fs.unlink(targetPath);
     return { removed: true, type, path: targetPath };

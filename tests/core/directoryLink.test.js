@@ -178,11 +178,10 @@ describe('readJsonIfExists', () => {
     expect(result).toBeNull();
   });
 
-  it('returns null for invalid JSON', async () => {
+  it('throws for invalid JSON', async () => {
     const filePath = path.join(tmpDir, 'bad.json');
     await fs.writeFile(filePath, 'not json {{{');
-    const result = await readJsonIfExists(filePath);
-    expect(result).toBeNull();
+    await expect(readJsonIfExists(filePath)).rejects.toThrow();
   });
 });
 

@@ -7,6 +7,7 @@ import {
   compressToolOutput,
   summarizeOutputHistory,
 } from '../../src/core/output/index.js';
+import { estimateTokenCount } from '../../src/core/token/index.js';
 
 let tmpDir;
 
@@ -127,6 +128,25 @@ describe('output compression', () => {
     expect(result.summary).not.toContain('WARN retrying request to registry mirror #1');
   });
 
+  it('bounds forced anchor output when important lines are too large', () => {
+    const hugeError = `ERROR ${'failure detail '.repeat(120)}`;
+    const result = compressToolOutput({
+      command: 'yarn test tests/huge.test.js',
+      stdout: [
+        hugeError,
+        `src/huge.js:12:1 ${'trace '.repeat(120)}`,
+        `AssertionError: ${'expected value '.repeat(120)}`,
+        'Tests 1 failed | 0 passed (1)',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      maxTokens: 40,
+    });
+
+    expect(estimateTokenCount(result.summary)).toBeLessThanOrEqual(80);
+    expect(result.summary).toContain('ERROR');
+  });
+
   it('shortens project-root absolute paths in compressed command output', () => {
     const projectRoot = path.join(tmpDir, 'demo-project');
     const absoluteScript = path.join(projectRoot, '.claude', 'ukit', 'index', 'triage.mjs');
@@ -203,14 +223,17 @@ describe('output compression', () => {
       maxTokens: 180,
     });
 
-    expect(second.summary).toBe(first.summary);
+    expect(second.summary.replace(/tee\/.+\.log/g, 'tee/<raw>.log')).toBe(
+      first.summary.replace(/tee\/.+\.log/g, 'tee/<raw>.log'),
+    );
 
     const outputHistory = JSON.parse(
       await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
     );
 
     expect(outputHistory.entries).toHaveLength(1);
-    expect(outputHistory.entries[0]?.summary).toBe(first.summary);
+    expect(outputHistory.entries[0]?.rawPath).toBe(second.rawPath);
+    expect(second.rawPath).not.toBe(first.rawPath);
   });
 
   it('refreshes recent output history timestamps when a prompt-cache hit reuses the same compressed summary', async () => {
@@ -254,6 +277,49 @@ describe('output compression', () => {
     expect(secondHistory.entries).toHaveLength(1);
     expect(secondHistory.entries[0]?.timestamp).toBe(Date.parse('2026-04-21T10:05:00Z'));
     expect(secondHistory.entries[0]?.timestamp).toBeGreaterThan(firstTimestamp);
+  });
+
+  it('writes distinct recovery files for repeated identical command failures', async () => {
+    const projectRoot = path.join(tmpDir, 'demo-project');
+    const payload = {
+      command: 'npx vitest run tests/auth/login.test.js',
+      stdout: [
+        'Error: invalid token',
+        ' FAIL tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+      maxTokens: 120,
+    };
+
+    const first = await captureCompressedToolOutput(projectRoot, payload);
+    const second = await captureCompressedToolOutput(projectRoot, payload);
+
+    expect(second.rawPath).not.toBe(first.rawPath);
+    await expect(fs.readFile(path.join(projectRoot, first.rawPath), 'utf8')).resolves.toContain('invalid token');
+    await expect(fs.readFile(path.join(projectRoot, second.rawPath), 'utf8')).resolves.toContain('invalid token');
+  });
+
+  it('keeps the recovery hint when multiple summary lines must be removed', async () => {
+    const projectRoot = path.join(tmpDir, 'demo-project');
+    const result = await captureCompressedToolOutput(projectRoot, {
+      command: 'npx vitest run tests/huge.test.js',
+      stdout: [
+        `Error: ${'very long failure '.repeat(80)}`,
+        ` FAIL tests/huge.test.js > huge failure ${'details '.repeat(80)}`,
+        `AssertionError: ${'expected '.repeat(80)}`,
+        `Tests 1 failed | ${'summary '.repeat(80)}`,
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+      maxTokens: 90,
+    });
+
+    expect(result.summary).toContain('Full output: .ukit/storage/cache/tee/');
+    expect(result.rawSaved).toBe(true);
   });
 
   it('preserves raw failure output in tee storage and records recovery metadata without creating a second history system', async () => {
