@@ -31,7 +31,9 @@ For each significant action, append:
 - package dry-run metadata: size **1,588,035 bytes**, unpacked size **4,958,155 bytes**, file count **362**
 
 **Outcome**:
-- v1.4.0 Adaptive Autonomy is implemented and release-verified locally; next operations are commit, push, publish, and registry smoke.
+- v1.4.0 Adaptive Autonomy was committed as `af19aa0`, pushed to `origin/main`, published to npm as `@ngockhoale/ukit@1.4.0`, and verified from the registry.
+- `npm view @ngockhoale/ukit@1.4.0 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.0`, latest `1.4.0`
+- registry smoke installed `@ngockhoale/ukit@1.4.0` into a temp global prefix, ran `ukit install --tools=codex` in a temp project, and confirmed `ukit --version` returned `ukit 1.4.0`.
 
 ## 2026-05-06 — Fixed global install .gitignore artifact resilience
 

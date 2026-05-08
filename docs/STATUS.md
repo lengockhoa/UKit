@@ -14,14 +14,14 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.4.0 Adaptive Autonomy local release is implemented and release-verified.
-- Health: green after targeted autonomy/routing/verification tests, CLI/install/index regression suites, `git diff --check`, and full `yarn release:verify`.
-- Branch/state: `main` has local v1.4.0 changes ready for commit/push/publish.
-- Release/version: package/runtime/template surfaces point at `1.4.0`.
+- Current focus: v1.4.0 Adaptive Autonomy is published.
+- Health: green after targeted autonomy/routing/verification tests, CLI/install/index regression suites, `git diff --check`, full `yarn release:verify`, npm publish, and registry install smoke.
+- Branch/state: `main` commit `af19aa0` was pushed to origin.
+- Release/version: package/runtime/template surfaces point at `1.4.0`; npm `latest` points at `@ngockhoale/ukit@1.4.0`.
 
 ## Active Work
 
-- Finish v1.4.0 release operations: commit local release changes, then push and publish only after final local checks pass.
+None active after v1.4.0 publish and registry install smoke.
 
 ## v1.4.0 Adaptive Autonomy Scope
 
@@ -74,6 +74,8 @@ If this file is stale, AI must treat it as orientation only and verify against s
 - `git diff --check` — passed.
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 647 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.0`.
 - Package dry-run metadata: size **1,588,035 bytes**, unpacked size **4,958,155 bytes**, file count **362**.
+- `npm view @ngockhoale/ukit@1.4.0 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.0`, `latest` is `1.4.0`.
+- Registry smoke: installed `@ngockhoale/ukit@1.4.0` into a temp global prefix and ran `ukit install --tools=codex` in a temp project — passed; `ukit --version` returned `ukit 1.4.0`.
 
 ## Current Debug Threads
 
@@ -85,13 +87,10 @@ None.
 
 ## Next Candidates
 
-1. Publish and registry-smoke v1.4.0
-   - Why: local release verification is green; npm latest still needs to move after commit/push.
-   - Verification: after publish, install `@ngockhoale/ukit@1.4.0` from registry into a temp prefix and run `ukit install` in a temp project.
-2. Monitor Adaptive Autonomy feedback
+1. Monitor Adaptive Autonomy feedback
    - Why: free-run/conservative policy changes are intentionally bounded but affect workflow feel.
    - Verification: check real install/routing behavior before widening autonomy further.
-3. Consider future Safe Patch hardening
+2. Consider future Safe Patch hardening
    - Why later: current Safe Patch coverage is stable; avoid mixing deeper edit-guard changes into the autonomy release.
 
 ## Recently Completed
