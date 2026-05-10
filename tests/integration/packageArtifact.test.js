@@ -107,9 +107,10 @@ async function installPackedCli({ projectDir, args = [] }) {
 describe('release artifact smoke', { timeout: 60_000 }, () => {
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
-    // Keep the release artifact tight while allowing a modest budget for runtime/router helper surfaces.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_592_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(4_970_000);
+    // Keep the release artifact tight while allowing a modest budget for runtime/router
+    // + approach-selector/continuation-rescue helper surfaces.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_601_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_035_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

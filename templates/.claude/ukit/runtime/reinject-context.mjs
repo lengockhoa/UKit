@@ -51,6 +51,7 @@ async function main() {
 
   const dynamicLines = [
     ...await buildRouteStateLines(state),
+    ...buildApproachSelectorLines(state),
     ...await buildPreviousContextLines(projectRoot, state, config),
     ...await buildRecentOutputLines(projectRoot, config),
     ...await buildResolverHintLines(projectRoot, state),
@@ -63,6 +64,11 @@ async function main() {
   const pressureState = await readCompactPressureState(projectRoot, config);
   const anchorLines = dynamicLines.filter((line) => (
     line.startsWith('- Recent routed lane:')
+    || line.startsWith('- Current approach:')
+    || line.startsWith('- Completion debt:')
+    || line.startsWith('- Continuation required:')
+    || line.startsWith('- Stuck-lane rescue:')
+    || line.startsWith('- Continue rule:')
     || line.startsWith('- Previous context:')
     || line.startsWith('- Recent command output:')
     || line.startsWith('- Recent delegation hint:')
@@ -394,9 +400,16 @@ function deriveNextActionSegment(state) {
 }
 
 function deriveNextActionType(state) {
-  return hasStructuredRouteSummaryField(state, 'nextActionType')
-    ? (state?.routeSummary?.nextActionType || '')
-    : (state?.nextAction?.type || '');
+  if (hasStructuredRouteSummaryField(state, 'nextActionType')) {
+    return state?.routeSummary?.nextActionType || '';
+  }
+
+  if (state?.nextAction?.type) {
+    return state.nextAction.type;
+  }
+
+  const nextSegment = extractSegment(state?.routeSummary?.line || '', 'next');
+  return nextSegment ? String(nextSegment).replace(/^next=/, '').trim() : '';
 }
 
 function inferTargetSegmentFromHelperHint(helperHint) {
@@ -523,6 +536,110 @@ async function buildRouteStateLines(state) {
   }
 
   return lines;
+}
+
+function buildApproachSelectorLines(state = {}) {
+  const approachSelector = deriveApproachSelector(state);
+  const lines = [];
+  if (approachSelector) {
+    const approachSegments = [
+      approachSelector.executionMode || null,
+      approachSelector.riskLevel ? `risk=${approachSelector.riskLevel}` : null,
+      approachSelector.contextPolicy ? `context=${approachSelector.contextPolicy}` : null,
+      approachSelector.verificationPolicy ? `verify=${approachSelector.verificationPolicy}` : null,
+    ].filter(Boolean);
+
+    if (approachSegments.length > 0) {
+      lines.push('- Current approach: ' + approachSegments.join(' | '));
+    }
+
+    const missingEvidence = unique(state?.routeSummary?.completionState?.missingEvidence ?? []);
+    if (missingEvidence.length > 0) {
+      const completionRule = approachSelector.completionRule
+        || state?.routeSummary?.executionContract?.completionRule
+        || null;
+      lines.push('- Completion debt: ' + missingEvidence.join(', ') + (completionRule ? ` | gate=${completionRule}` : ''));
+      lines.push('- Continue rule: while completion debt remains, do not end with done/applied/fixed language unless a real blocker is found.');
+    }
+  }
+
+  const continuationState = deriveContinuationState(state);
+  if (continuationState?.required) {
+    const reasonText = unique(continuationState.reasons ?? []).join(', ');
+    lines.push('- Continuation required: yes' + (reasonText ? ` | reasons=${reasonText}` : '') + (continuationState.nextMilestone ? ` | next=${continuationState.nextMilestone}` : ''));
+    if (Number(continuationState.repeatCount ?? 0) >= 2 || continuationState.rescueMode) {
+      lines.push('- Stuck-lane rescue: active'
+        + ` | repeats=${Number(continuationState.repeatCount ?? 0)}`
+        + (continuationState.stuckRisk ? ` | risk=${continuationState.stuckRisk}` : '')
+        + (continuationState.rescueMode ? ` | mode=${continuationState.rescueMode}` : ''));
+    }
+    if ((continuationState.reasons ?? []).includes('pending-bounded-context')) {
+      lines.push('- Continue rule: pull-indexed-context is an internal continuation step; after the bounded read, continue to edit/verify in the same turn when safe.');
+    }
+  }
+
+  return lines;
+}
+
+function deriveApproachSelector(state = {}) {
+  const explicit = state?.routeSummary?.approachSelector;
+  if (explicit && typeof explicit === 'object') {
+    return explicit;
+  }
+
+  const executionMode = state?.routeSummary?.executionMode
+    || state?.routingContext?.executionMode
+    || null;
+  if (!executionMode) {
+    return null;
+  }
+
+  return {
+    executionMode,
+    verificationPolicy: state?.routeSummary?.executionContract?.verificationPolicy || null,
+    completionRule: state?.routeSummary?.executionContract?.completionRule || null,
+  };
+}
+
+function deriveContinuationState(state = {}) {
+  const explicit = state?.routeSummary?.continuationState;
+  if (explicit && typeof explicit === 'object') {
+    return explicit;
+  }
+
+  const nextActionType = deriveNextActionType(state);
+  const missingEvidence = unique(state?.routeSummary?.completionState?.missingEvidence ?? []);
+  const reasons = [];
+
+  if (nextActionType === 'pull-indexed-context') {
+    reasons.push('pending-bounded-context');
+  }
+  if (missingEvidence.includes('write-evidence')) {
+    reasons.push('missing-write-evidence');
+  }
+  if (missingEvidence.includes('verification-evidence') || missingEvidence.includes('verification-plan')) {
+    reasons.push('missing-verification-evidence');
+  }
+  if (missingEvidence.includes('impact-evidence')) {
+    reasons.push('missing-impact-evidence');
+  }
+
+  if (reasons.length === 0) {
+    return null;
+  }
+
+  return {
+    required: true,
+    reasons,
+    doneLanguageBlocked: true,
+    stopAllowedOnlyFor: ['real-blocker'],
+    nextMilestone: reasons.includes('pending-bounded-context')
+      ? 'complete-bounded-context-then-continue'
+      : null,
+    repeatCount: 1,
+    stuckRisk: null,
+    rescueMode: null,
+  };
 }
 
 async function buildRecentOutputLines(projectRoot, config) {

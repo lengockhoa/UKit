@@ -36,6 +36,17 @@ function computeStructuredRouteFingerprint(state) {
   const payload = {
     skills: (state.activeSkills ?? []).map((item) => item.id),
     taskType: state.routingContext?.taskType ?? null,
+    executionMode: state.routeSummary?.executionMode ?? null,
+    approachRiskLevel: state.routeSummary?.approachSelector?.riskLevel ?? null,
+    approachContextPolicy: state.routeSummary?.approachSelector?.contextPolicy ?? null,
+    approachVerificationPolicy: state.routeSummary?.approachSelector?.verificationPolicy ?? null,
+    approachCompletionRule: state.routeSummary?.approachSelector?.completionRule ?? null,
+    continuationRequired: state.routeSummary?.continuationState?.required ?? null,
+    continuationReasons: [...new Set((state.routeSummary?.continuationState?.reasons ?? []).filter(Boolean))],
+    continuationMilestone: state.routeSummary?.continuationState?.nextMilestone ?? null,
+    continuationRepeatCount: state.routeSummary?.continuationState?.repeatCount ?? null,
+    continuationStuckRisk: state.routeSummary?.continuationState?.stuckRisk ?? null,
+    continuationRescueMode: state.routeSummary?.continuationState?.rescueMode ?? null,
     previousContextLine: state.previousContext?.line ?? null,
     previousContextIds: [...new Set((state.previousContext?.selectedIds ?? []).filter(Boolean))],
     policyMode: state.routeSummary?.policyMode ?? null,
@@ -43,6 +54,8 @@ function computeStructuredRouteFingerprint(state) {
     nextActionType: state.routeSummary?.nextActionType ?? null,
     nextActionCommand: state.routeSummary?.nextActionCommand ?? null,
     helperHint: state.routeSummary?.helperHint ?? null,
+    completionRule: state.routeSummary?.executionContract?.completionRule ?? null,
+    completionMissingEvidence: [...new Set((state.routeSummary?.completionState?.missingEvidence ?? []).filter(Boolean))],
     primaryCommands: [...new Set((state.routeSummary?.primaryCommands ?? []).filter(Boolean))],
     fallbackCommands: [...new Set((state.routeSummary?.fallbackCommands ?? []).filter(Boolean))],
     preferredOrder: [...new Set((state.routeSummary?.preferredOrder ?? []).filter(Boolean))],
@@ -679,8 +692,8 @@ describe('skill-router hook', () => {
 
     expect(output).toContain('.claude/skills/docker-packaging/SKILL.md');
     expect(output).toContain('.claude/skills/frontend/SKILL.md');
-    expect(output).toContain('[ukit-skill-router] Next: pull-indexed-context');
-    expect(output).toContain('[ukit-skill-router] Helper: resolve-context.mjs type=simple');
+    expect(output).not.toContain('[ukit-skill-router] Next: pull-indexed-context');
+    expect(output).not.toContain('[ukit-skill-router] Helper: resolve-context.mjs type=simple');
   });
 
   it('suppresses duplicate output for the same routed skills', async () => {
@@ -866,6 +879,12 @@ export async function resolveContext({ targetFile, taskType }) {
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
     expect(state).not.toHaveProperty('indexGeneratedAtMs');
+    expect(state.routeSummary.continuationState).toMatchObject({
+      required: true,
+      repeatCount: 2,
+      stuckRisk: 'elevated',
+      rescueMode: 'finish-current-milestone-before-more-reading',
+    });
   });
 
   it('touches route-cache only once when reviving a non-last cached route', async () => {
@@ -1073,6 +1092,7 @@ export async function resolveContext({ intent, targetFile, taskType }) {
     expect(state.fingerprint).toBe(computeStructuredRouteFingerprint(state));
     expect(state).not.toHaveProperty('indexGeneratedAtMs');
     expect(state.routingContext.lastExplicitUserPromptText).toBe('Fix this writeFileAtomic EACCES bug');
+    expect(state.routingContext.executionMode).toBe(state.routeSummary.executionMode);
     expect(state.routingContext).not.toHaveProperty('targetFile');
     expect(state.routingContext).not.toHaveProperty('contextIntent');
     expect(state.activeSkills).toEqual([{ id: 'debugging-toolkit' }]);
@@ -1081,6 +1101,17 @@ export async function resolveContext({ intent, targetFile, taskType }) {
     expect(state.routeSummary.nextActionType).toBe('pull-indexed-context');
     expect(state.routeSummary.nextActionCommand).toBeNull();
     expect(state.routeSummary.helperHint).toBe('resolve-context.mjs target=src/core/fileOps.js type=simple');
+    expect(state.routeSummary.approachSelector).toMatchObject({
+      executionMode: state.routeSummary.executionMode,
+      completionRule: state.routeSummary.executionContract.completionRule,
+      verificationPolicy: state.routeSummary.executionContract.verificationPolicy,
+    });
+    expect(state.routeSummary.continuationState).toMatchObject({
+      required: true,
+      doneLanguageBlocked: true,
+      nextMilestone: 'complete-bounded-context-then-continue',
+    });
+    expect(state.routeSummary.continuationState.reasons).toContain('pending-bounded-context');
     expect(state.routeSummary.line).not.toContain('next=');
     expect(state.routeSummary.line).not.toContain('helper=');
     expect(state.routeSummary.line).not.toContain('node .claude/ukit/index/resolve-context.mjs');

@@ -199,6 +199,7 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.helperHint).toBe('resolve-context.mjs target=src/core/fileOps.js type=simple');
     expect(route.routeSummary.line).not.toContain('next=');
     expect(route.routeSummary.line).not.toContain('helper=');
+    expect(route.routeSummary.line).not.toContain('mode=');
     expect(route.routeSummary.line).not.toContain('node .codex/ukit/index/resolve-context.mjs');
   });
 
@@ -983,7 +984,7 @@ describe('deriveTaskRoute', () => {
     expect(route.routingContext.autonomyLevel).toBe('conservative');
   });
 
-  it('includes contextMode LITE for simple tasks and FULL for non-trivial tasks in route summary', async () => {
+  it('keeps contextMode structured-only so LITE/FULL hints do not leak into route summary prose', async () => {
     await createSkill('testing-quality');
     await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
     await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
@@ -1014,7 +1015,7 @@ describe('deriveTaskRoute', () => {
       targetFile: 'src/pages/Home.js',
     });
     expect(simpleRoute.routeSummary.contextMode).toBe('LITE');
-    expect(simpleRoute.routeSummary.line).toContain('mode=LITE');
+    expect(simpleRoute.routeSummary.line).not.toContain('mode=LITE');
 
     const nonTrivialRoute = await deriveTaskRoute({
       rootDir: tmpDir,
@@ -1023,7 +1024,170 @@ describe('deriveTaskRoute', () => {
       taskType: 'non-trivial',
     });
     expect(nonTrivialRoute.routeSummary.contextMode).toBe('FULL');
-    expect(nonTrivialRoute.routeSummary.line).toContain('mode=FULL');
+    expect(nonTrivialRoute.routeSummary.line).not.toContain('mode=FULL');
+  });
+
+  it('routes tiny direct edits into tiny-fix', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      'export const label = 0;\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Change 0 to - in src/core/fileOps.js',
+      targetFile: 'src/core/fileOps.js',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('tiny-fix');
+    expect(route.routeSummary.executionScores.editCertainty).toBeGreaterThanOrEqual(2);
+    expect(route.routeSummary.approachSelector).toMatchObject({
+      executionMode: 'tiny-fix',
+      riskLevel: 'minimal',
+      contextPolicy: 'confirm-target-only',
+      completionRule: 'never-claim-done-without-write',
+    });
+    expect(route.routeSummary.continuationState).toMatchObject({
+      required: true,
+      doneLanguageBlocked: true,
+      nextMilestone: 'complete-bounded-context-then-continue',
+    });
+    expect(route.routeSummary.continuationState.reasons).toContain('pending-bounded-context');
+    expect(route.routeSummary.continuationState.reasons).toContain('missing-write-evidence');
+    expect(route.routeSummary.completionState.claimAllowed).toBe(false);
+    expect(route.routeSummary.completionState.missingEvidence).toContain('write-evidence');
+  });
+
+  it('routes small explicit local edits into local-fix', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/adapter.js'),
+      'export function adapt() { return true; }\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Adjust this adapter flow and keep compatibility with existing behavior',
+      targetFile: 'src/core/adapter.js',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('local-fix');
+  });
+
+  it('routes local implementation into local-build', async () => {
+    await createSkill('frontend-vue');
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/Home.js'),
+      'export function Home() { return true; }\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Update Home page to add a summary card and keep existing layout',
+      targetFile: 'src/pages/Home.js',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('local-build');
+  });
+
+  it('routes debug investigation into find-cause', async () => {
+    await createSkill('debugging-toolkit');
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      'export async function writeFileAtomic() { return true; }\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Find the root cause of this writeFileAtomic EACCES bug',
+      targetFile: 'src/core/fileOps.js',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('find-cause');
+  });
+
+  it('routes shared runtime edits into shared-edit and requires verification evidence', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'hooks'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.claude', 'hooks', 'skill-router.sh'), '#!/bin/bash\n', 'utf8');
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Update this hook to hide helper leakage',
+      targetFile: '.claude/hooks/skill-router.sh',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('shared-edit');
+    expect(route.routeSummary.approachSelector).toMatchObject({
+      executionMode: 'shared-edit',
+      riskLevel: 'shared',
+      contextPolicy: 'bounded-with-related-tests',
+      verificationPolicy: 'targeted-then-widen-on-risk',
+    });
+    expect(route.routeSummary.continuationState).toMatchObject({
+      required: true,
+      doneLanguageBlocked: true,
+    });
+    expect(route.routeSummary.continuationState.reasons).toContain('missing-write-evidence');
+    expect(route.routeSummary.continuationState.reasons).toContain('missing-verification-evidence');
+    expect(route.routeSummary.completionState.missingEvidence).toContain('verification-evidence');
+  });
+
+  it('routes review prompts into review-release', async () => {
+    await createSkill('code-review');
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/router.js'),
+      'export function route() { return true; }\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Review this routing change and verify release readiness',
+      targetFile: 'src/core/router.js',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('review-release');
+  });
+
+  it('biases uncertain direct-edit prompts upward to local-build instead of overcommitting to tiny-fix', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      'export const label = 0;\n',
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Change 0 to - in the fileOps helper',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('local-build');
+    expect(route.routeSummary.approachSelector).toMatchObject({
+      executionMode: 'local-build',
+      riskLevel: 'local',
+      contextPolicy: 'bounded-with-related-files',
+    });
   });
 
   it('conservative autonomy suppresses debug delegation for noisy lanes', async () => {
@@ -1046,6 +1210,30 @@ describe('deriveTaskRoute', () => {
     });
 
     expect(route.routeSummary.delegateHint).toBeNull();
+  });
+
+  it('does not misroute implementation prompts as code review just because a target path contains Review* tokens', async () => {
+    await createSkill('code-review');
+    await createSkill('frontend-vue');
+    await createSkill('delivery');
+    await fs.mkdir(path.join(tmpDir, 'pages', 'Collect_Point', 'ReviewTransaction'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'pages', 'Collect_Point', 'ReviewTransaction', '[id].vue'),
+      `<template><div /></template>\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Update pages/Collect_Point/ReviewTransaction/[id].vue to keep the same summary table and inject Group4 detail rows',
+      targetFile: 'pages/Collect_Point/ReviewTransaction/[id].vue',
+    });
+
+    expect(route.routingContext.intentMode).toBe('implement-specific');
+    expect(route.activeSkills.map((item) => item.id)).not.toContain('code-review');
+    expect(route.activeSkills.map((item) => item.id)).toContain('frontend-vue');
   });
 
   it('delegates frontend-design implementation lanes', async () => {

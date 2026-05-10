@@ -11,6 +11,49 @@ For each significant action, append:
 
 ---
 
+## 2026-05-10 — Finished v1.4.2 stuck-lane rescue hardening
+
+**Action**: Continued the anti-micro-step patch and finished the “same unfinished task comes back again” rescue lane so UKit escalates repeated partial routes instead of stalling in tiny increments.
+
+**Changes applied**:
+- added structured continuation rescue fields (`repeatCount`, `stuckRisk`, `rescueMode`) to source routing, installed `route-task`, Claude hook state, and reinject continuity output
+- surfaced rescue guidance in reinjected context so repeated unfinished milestones explicitly push the model to finish the current bounded milestone before widening analysis
+- fixed the installed `templates/.claude/ukit/index/route-task.mjs` handoff bug where `previous` was referenced instead of `previousState`
+- updated package-artifact smoke thresholds narrowly to reflect the intentional orchestration/runtime growth introduced by the new rescue contract
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 217 tests
+- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests
+- `git diff --check` — passed
+- `yarn test` — passed: 43 files / 696 tests
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 690 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.2`
+- package dry-run metadata: size **1,600,218 bytes**, unpacked size **5,032,944 bytes**, file count **363**
+
+**Outcome**:
+- the current v1.4.2 patch no longer just remembers “continuation required”; it now detects repeated unfinished returns and escalates into an explicit rescue mode aimed at getting the model to actually finish the active milestone
+- local release verification is green again after the rescue patch, so this lane is ready for maintainer publish/tag work if desired
+
+## 2026-05-10 — Implemented UKit v1.4.2 micro-step UX fix
+
+**Action**: Patched the routed agent flow so a tiny implementation request no longer gets nudged into “read a little, stop, wait for another prompt” behavior.
+
+**Changes applied**:
+- removed user/model-facing leakage of context-only helper prose (`pull-indexed-context`, `resolve-context`, `mode=LITE/FULL`) while preserving structured internal route state
+- fixed implementation-vs-review routing so `Review*` path tokens do not hijack implementation prompts into `code-review`
+- added explicit installed Claude/Codex execution-contract rules forbidding “done/applied/fixed” claims after read-only inspection alone
+- bumped package/runtime/template surfaces to `1.4.2`
+- adjusted packed-artifact unpacked-size threshold to fit the small instruction growth without cutting quality guidance
+
+**Verification**:
+- `yarn test tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 5 files / 202 tests
+- `git diff --check` — passed
+- `yarn test` — passed: 43 files / 685 tests
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 679 tests, local npm pack dry-run passed for `@ngockhoale/ukit@1.4.2`
+- package dry-run metadata: size **1,590,844 bytes**, unpacked size **4,971,605 bytes**, file count **363**
+
+**Outcome**:
+- v1.4.2 is locally release-ready and directly targets the user pain where a trivial change could require 4 prompts instead of one uninterrupted implementation pass.
+
 ## 2026-05-09 — Completed TASKS.md Batch 6 P2 performance and resource cleanup
 
 **Action**: Finished the Batch 6 P2 performance/resource/correctness edge tasks from `docs/TASKS.md`.
@@ -7304,3 +7347,44 @@ This gives the repo a versioned release note that can be linked from GitHub or s
 - `yarn test tests/core/memoryRetrieval.test.js tests/cli/memoryCommand.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/index/gitHooks.test.js tests/index/indexing.test.js tests/index/taskRouting.test.js tests/core/outputCompression.test.js tests/core/compactThreshold.test.js` — passed: 9 files / 191 tests.
 - `yarn test tests/core/memoryRetrieval.test.js tests/cli/memoryCommand.test.js tests/core/tokenPipeline.test.js tests/core/outputCompression.test.js tests/core/compactThreshold.test.js tests/cli/install-prune.test.js tests/cli/installCommand.test.js tests/integration/installPipeline.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/core/router.test.js tests/index/taskRouting.test.js tests/index/indexing.test.js tests/index/impactContext.test.js tests/index/routeCatalog.test.js tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js` — passed: 19 files / 365 tests.
 - `git diff --check && yarn test && yarn release:verify` — passed: full suite 43 files / 683 tests; release verify artifact smoke 6 tests, core suite 42 files / 677 tests, local package dry-run for `@ngockhoale/ukit@1.4.1`.
+
+## 2026-05-10 — Wired the approach-selector sidecar through runtime + templates
+
+- added an explicit `approachSelector` execution-contract object to source task routing, the installed `route-task` mirror, and persisted Claude hook route state
+- kept the existing orchestrator as the only execution coordinator while the new sidecar now selects the 7-rung ladder (`tiny-fix` → `review-release`)
+- preserved current lane continuity by surfacing the selected approach + completion debt inside reinjected runtime context
+- updated route-state fingerprint expectations for Claude/Codex/OpenCode/Antigravity shared helpers so state reuse stays deterministic after the new sidecar fields
+- moved review intent detection ahead of implement verbs so prompts like “review this auth token change” still keep the review lane instead of getting filtered as implementation-only
+- refreshed package-artifact regression budgets to reflect the measured helper/runtime growth from the new sidecar surfaces while keeping release verification strict
+
+### Verification
+
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js`
+- `yarn test tests/integration/packageArtifact.test.js`
+- `git diff --check`
+- `yarn test`
+- `yarn release:verify`
+
+## 2026-05-10 — Anti-stop-early hardening for routed continuation lanes
+
+- strengthened reinjected runtime guidance so unresolved completion debt explicitly blocks “done/applied/fixed” language
+- taught routed session guidance that `pull-indexed-context` is an internal continuation step, not a stopping point after read-only inspection
+- updated installed Claude / Codex / AGENTS instruction surfaces so bounded context pulls are followed through into edit/verify work when safe
+- added regression coverage for the new continuation guidance in reinject-context and install-pipeline instruction output
+
+### Verification
+
+- `yarn test tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js`
+- `git diff --check`
+
+## 2026-05-10 — Structured continuation enforcement for anti-stop-early lanes
+
+- added machine-readable `continuationState` to source route summaries, installed route-task mirrors, and persisted Claude hook shared state
+- fingerprints now include continuation requirements so cached/reused routed lanes cannot forget that work is still in progress
+- reinjected runtime context now surfaces `Continuation required` lines with the next milestone when helper/read-only continuation is still pending
+- covered the new continuation state through source routing, Claude hook persistence, reinject continuity, and install-pipeline mirror regressions
+
+### Verification
+
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js`
+- `git diff --check`

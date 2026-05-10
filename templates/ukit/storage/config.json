@@ -1,5 +1,5 @@
 {
-  "version": "1.4.1",
+  "version": "1.4.2",
   "agent": "claude-code",
   "autonomy": {
     "level": "balanced",
@@ -75,6 +75,59 @@
     "advisorModel": "claude-opus-4-6",
     "advisorEnabled": true,
     "maxAdvisorCalls": 3
+  },
+  "orchestration": {
+    "enabled": true,
+    "orchestratorModel": "claude-sonnet-4-6",
+    "advisorEnabled": true,
+    "contracts": {
+      "tiny-fix": {
+        "maxReadPasses": 0,
+        "maxContextPulls": 0,
+        "verificationPolicy": "minimal-or-targeted",
+        "completionRule": "never-claim-done-without-write",
+        "delegationPolicy": "disallow"
+      },
+      "local-fix": {
+        "maxReadPasses": 1,
+        "maxContextPulls": 1,
+        "verificationPolicy": "targeted-if-covered",
+        "completionRule": "require-write",
+        "delegationPolicy": "disallow"
+      },
+      "local-build": {
+        "maxReadPasses": 2,
+        "maxContextPulls": 1,
+        "verificationPolicy": "targeted-if-covered",
+        "completionRule": "require-write",
+        "delegationPolicy": "disallow-by-default"
+      },
+      "find-cause": {
+        "maxReadPassesBeforeReassess": 3,
+        "verificationPolicy": "root-cause-then-targeted",
+        "completionRule": "never-claim-fixed-without-write-and-verification",
+        "delegationPolicy": "allow-specialized-debug-lane"
+      },
+      "shared-edit": {
+        "maxReadPasses": 2,
+        "maxContextPulls": 2,
+        "verificationPolicy": "targeted-then-widen-on-risk",
+        "completionRule": "require-write-and-verification",
+        "delegationPolicy": "allow-qualified-sidecar"
+      },
+      "map-impact": {
+        "maxReadPasses": 3,
+        "maxContextPulls": 3,
+        "verificationPolicy": "impact-first-then-targeted-then-widen-on-risk",
+        "completionRule": "require-impact-evidence-before-edit-claim",
+        "delegationPolicy": "allow-impact-sidecar"
+      },
+      "review-release": {
+        "verificationPolicy": "evidence-first",
+        "completionRule": "report-findings-not-implementation",
+        "delegationPolicy": "allow-review-sidecar"
+      }
+    }
   },
   "memory": {
     "enabled": true,
@@ -270,6 +323,12 @@
       "advisorEnabled": "Cho phép advisor-style planning cho task phức tạp.",
       "maxAdvisorCalls": "Giới hạn số lần gọi advisor để không lãng phí."
     },
+    "orchestration": {
+      "enabled": "Bật ladder điều phối nội bộ của UKit. Ladder này thay cách nghĩ LITE/FULL cứng nhắc bằng các tầng tiny-fix → review-release an toàn hơn.",
+      "orchestratorModel": "Model điều phối chất lượng cao để chọn execution layer. Đây là model quan trọng cho chất lượng completion, không nên dùng model quá yếu.",
+      "advisorEnabled": "Cho phép UKit dùng advisor-style reasoning khi chọn layer trong tình huống mơ hồ.",
+      "contracts": "Bộ contract cho 7 tầng điều phối: tiny-fix, local-fix, local-build, find-cause, shared-edit, map-impact, review-release. Khi mơ hồ, UKit nên lệch lên tầng an toàn hơn dù tốn token hơn."
+    },
     "memory": {
       "enabled": "Bật memory local của UKit.",
       "autoCapture": "Cho phép UKit lưu decision/rule bền vững khi an toàn.",
@@ -287,7 +346,7 @@
     },
     "subagents": {
       "enabled": "Cho phép UKit dùng các lane subagent nội bộ khi hữu ích.",
-      "smallTaskModel": "Model sidecar nội bộ cho quyết định nhỏ/an toàn của UKit. Đổi key này nếu muốn đổi model nội bộ.",
+      "smallTaskModel": "Model sidecar nội bộ cho quyết định nhỏ/an toàn của UKit. Đổi key này nếu muốn đổi model nội bộ. Nó không thay thế orchestration.orchestratorModel.",
       "smallTaskAgent": "Tên agent nội bộ phụ trách quyết định nhỏ không block task chính.",
       "smallTaskUseCases": "Các loại việc an toàn sidecar có thể xử lý: dọn task, compact decision, phân loại, triage, queue maintenance, workspace maintenance.",
       "keepMainModelFor": "Các việc rủi ro phải giữ ở main model: security, code risky, release, data-loss, architecture, deep reasoning.",

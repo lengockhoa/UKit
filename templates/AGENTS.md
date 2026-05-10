@@ -107,6 +107,9 @@
 - Do not teach normal contributors `ukit doctor`, `ukit diff`, `ukit uninstall`, or `ukit index ...` unless they are explicitly debugging UKit itself.
 - If the workspace needs a refresh, prefer telling them to rerun `ukit install`.
 - Keep scope tight, prefer the smallest correct change set, reuse existing code, and update docs when source changes.
+- For explicit implement/apply/fix work, if routed state still says `pull-indexed-context`, treat it as internal continuation, not a stopping point; continue through the bounded read into edit/verify when safe.
+- If routed state shows `continuation required` or a stuck-lane rescue mode, finish the named milestone before widening reads or repeating a partial progress report.
+- Never end with “done/applied/fixed” language while write/verification evidence is still missing unless there is a real blocker.
 
 ## Environment Snapshot
 

@@ -23,6 +23,8 @@ cat <<'FALLBACK'
 - Auto-activate matching project-local skills from prompt + tool/file signals.
 - Reuse existing code. Use yarn. Run tests after code changes.
 - Scope-based verification: match verify effort to change scope.
+- If a routed lane still needs `pull-indexed-context` or still has completion debt, treat that as internal continuation work, not a stopping point.
+- Do not end with “done/applied/fixed” language while write/verification evidence is still missing unless a real blocker is found.
 - If broad verification gets blocked by a Claude hook, follow the routed targeted order or ask for explicit full-suite confirmation.
 === END ===
 FALLBACK

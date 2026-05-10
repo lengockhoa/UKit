@@ -49,7 +49,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.4.1',
+    version: '1.4.2',
     agent: 'claude-code',
     autonomy: {
       level: 'balanced',
@@ -111,6 +111,59 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       advisorModel: 'claude-opus-4-6',
       advisorEnabled: true,
       maxAdvisorCalls: 3,
+    },
+    orchestration: {
+      enabled: true,
+      orchestratorModel: 'claude-sonnet-4-6',
+      advisorEnabled: true,
+      contracts: {
+        'tiny-fix': {
+          maxReadPasses: 0,
+          maxContextPulls: 0,
+          verificationPolicy: 'minimal-or-targeted',
+          completionRule: 'never-claim-done-without-write',
+          delegationPolicy: 'disallow',
+        },
+        'local-fix': {
+          maxReadPasses: 1,
+          maxContextPulls: 1,
+          verificationPolicy: 'targeted-if-covered',
+          completionRule: 'require-write',
+          delegationPolicy: 'disallow',
+        },
+        'local-build': {
+          maxReadPasses: 2,
+          maxContextPulls: 1,
+          verificationPolicy: 'targeted-if-covered',
+          completionRule: 'require-write',
+          delegationPolicy: 'disallow-by-default',
+        },
+        'find-cause': {
+          maxReadPassesBeforeReassess: 3,
+          verificationPolicy: 'root-cause-then-targeted',
+          completionRule: 'never-claim-fixed-without-write-and-verification',
+          delegationPolicy: 'allow-specialized-debug-lane',
+        },
+        'shared-edit': {
+          maxReadPasses: 2,
+          maxContextPulls: 2,
+          verificationPolicy: 'targeted-then-widen-on-risk',
+          completionRule: 'require-write-and-verification',
+          delegationPolicy: 'allow-qualified-sidecar',
+        },
+        'map-impact': {
+          maxReadPasses: 3,
+          maxContextPulls: 3,
+          verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
+          completionRule: 'require-impact-evidence-before-edit-claim',
+          delegationPolicy: 'allow-impact-sidecar',
+        },
+        'review-release': {
+          verificationPolicy: 'evidence-first',
+          completionRule: 'report-findings-not-implementation',
+          delegationPolicy: 'allow-review-sidecar',
+        },
+      },
     },
     memory: {
       enabled: true,
@@ -276,6 +329,17 @@ export function validateRuntimeConfig(config) {
     }
     pushBooleanError(errors, config.router.advisorEnabled, 'router.advisorEnabled');
     pushPositiveNumberError(errors, config.router.maxAdvisorCalls, 'router.maxAdvisorCalls');
+  }
+
+  if (!isPlainObject(config.orchestration)) {
+    errors.push('orchestration must be an object.');
+  } else {
+    pushBooleanError(errors, config.orchestration.enabled, 'orchestration.enabled');
+    pushNonEmptyStringError(errors, config.orchestration.orchestratorModel, 'orchestration.orchestratorModel');
+    pushBooleanError(errors, config.orchestration.advisorEnabled, 'orchestration.advisorEnabled');
+    if (!isPlainObject(config.orchestration.contracts)) {
+      errors.push('orchestration.contracts must be an object.');
+    }
   }
 
   if (!isPlainObject(config.memory)) {

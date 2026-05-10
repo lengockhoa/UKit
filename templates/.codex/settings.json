@@ -258,6 +258,59 @@
       },
       "configPath": ".ukit/storage/config.json",
       "configField": "subagents.smallTaskModel"
+    },
+    "orchestration": {
+      "enabled": true,
+      "configPath": ".ukit/storage/config.json",
+      "modelField": "orchestration.orchestratorModel",
+      "advisorField": "orchestration.advisorEnabled",
+      "defaultModel": "claude-sonnet-4-6",
+      "internalOnly": true,
+      "qualityFirst": true,
+      "safeUpwardBias": true,
+      "layers": [
+        "tiny-fix",
+        "local-fix",
+        "local-build",
+        "find-cause",
+        "shared-edit",
+        "map-impact",
+        "review-release"
+      ],
+      "contracts": {
+        "tiny-fix": {
+          "maxReadPasses": 0,
+          "maxContextPulls": 0,
+          "completionRule": "never-claim-done-without-write"
+        },
+        "local-fix": {
+          "maxReadPasses": 1,
+          "maxContextPulls": 1,
+          "completionRule": "require-write"
+        },
+        "local-build": {
+          "maxReadPasses": 2,
+          "maxContextPulls": 1,
+          "completionRule": "require-write"
+        },
+        "find-cause": {
+          "maxReadPassesBeforeReassess": 3,
+          "completionRule": "never-claim-fixed-without-write-and-verification"
+        },
+        "shared-edit": {
+          "maxReadPasses": 2,
+          "maxContextPulls": 2,
+          "completionRule": "require-write-and-verification"
+        },
+        "map-impact": {
+          "maxReadPasses": 3,
+          "maxContextPulls": 3,
+          "completionRule": "require-impact-evidence-before-edit-claim"
+        },
+        "review-release": {
+          "completionRule": "report-findings-not-implementation"
+        }
+      }
     }
   },
   "execution": {

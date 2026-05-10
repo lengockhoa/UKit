@@ -73,6 +73,104 @@ describe('reinject-context hook', () => {
     expect(output).not.toContain('Non-trivial: read docs/MEMORY.md + docs/PROJECT.md + docs/CODE_MAP.md.');
   });
 
+  it('preserves the current approach-selector lane and completion debt from shared route state', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routingContext: {
+            taskType: 'non-trivial',
+            executionMode: 'shared-edit',
+            promptText: 'Update the shared hook safely',
+            lastExplicitUserPromptText: 'Update the shared hook safely',
+          },
+          routeSummary: {
+            line: 'task=non-trivial | targets=.claude/hooks/skill-router.sh',
+            executionMode: 'shared-edit',
+            approachSelector: {
+              executionMode: 'shared-edit',
+              riskLevel: 'shared',
+              contextPolicy: 'bounded-with-related-tests',
+              verificationPolicy: 'targeted-then-widen-on-risk',
+              completionRule: 'require-write-and-verification',
+            },
+            executionContract: {
+              verificationPolicy: 'targeted-then-widen-on-risk',
+              completionRule: 'require-write-and-verification',
+            },
+            completionState: {
+              claimAllowed: false,
+              missingEvidence: ['write-evidence', 'verification-evidence'],
+              reason: 'implement request has not produced an edit yet',
+            },
+            continuationState: {
+              required: true,
+              reasons: ['missing-write-evidence', 'missing-verification-evidence'],
+              doneLanguageBlocked: true,
+              stopAllowedOnlyFor: ['real-blocker'],
+              nextMilestone: 'produce-write-evidence',
+              repeatCount: 2,
+              stuckRisk: 'elevated',
+              rescueMode: 'finish-write-before-more-analysis',
+            },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Current approach: shared-edit | risk=shared | context=bounded-with-related-tests | verify=targeted-then-widen-on-risk');
+    expect(output).toContain('Completion debt: write-evidence, verification-evidence | gate=require-write-and-verification');
+    expect(output).toContain('Continuation required: yes | reasons=missing-write-evidence, missing-verification-evidence');
+    expect(output).toContain('Stuck-lane rescue: active | repeats=2 | risk=elevated | mode=finish-write-before-more-analysis');
+    expect(output).toContain('while completion debt remains, do not end with done/applied/fixed language');
+  });
+
+  it('surfaces the anti-stop continue rule when routed work is still waiting on indexed context', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        compact: { enabled: false },
+        tokenPipeline: { inputCompression: false, outputCompression: false, promptCache: false },
+        memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 320 },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routingContext: {
+            taskType: 'simple',
+            promptText: 'Fix writeFileAtomic EACCES bug',
+            lastExplicitUserPromptText: 'Fix writeFileAtomic EACCES bug',
+          },
+          routeSummary: {
+            nextActionType: 'pull-indexed-context',
+            line: 'task=simple | targets=src/core/fileOps.js',
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Continuation required: yes | reasons=pending-bounded-context');
+    expect(output).toContain('pull-indexed-context is an internal continuation step');
+  });
+
   it('surfaces recent skill signals discovered from tool usage', async () => {
     await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
     await fs.writeFile(

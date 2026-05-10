@@ -26,10 +26,23 @@ function computeStructuredRouteFingerprint(state) {
     previousContextIds: [...new Set((state.previousContext?.selectedIds ?? []).filter(Boolean))],
     recentOutputLine: state.recentOutput?.line ?? null,
     policyMode: state.routeSummary?.policyMode ?? null,
+    executionMode: state.routeSummary?.executionMode ?? null,
+    approachRiskLevel: state.routeSummary?.approachSelector?.riskLevel ?? null,
+    approachContextPolicy: state.routeSummary?.approachSelector?.contextPolicy ?? null,
+    approachVerificationPolicy: state.routeSummary?.approachSelector?.verificationPolicy ?? null,
+    approachCompletionRule: state.routeSummary?.approachSelector?.completionRule ?? null,
+    continuationRequired: state.routeSummary?.continuationState?.required ?? null,
+    continuationReasons: [...new Set((state.routeSummary?.continuationState?.reasons ?? []).filter(Boolean))],
+    continuationMilestone: state.routeSummary?.continuationState?.nextMilestone ?? null,
+    continuationRepeatCount: state.routeSummary?.continuationState?.repeatCount ?? null,
+    continuationStuckRisk: state.routeSummary?.continuationState?.stuckRisk ?? null,
+    continuationRescueMode: state.routeSummary?.continuationState?.rescueMode ?? null,
     delegateHint: state.routeSummary?.delegateHint ?? null,
     nextActionType: state.routeSummary?.nextActionType ?? null,
     nextActionCommand: state.routeSummary?.nextActionCommand ?? null,
     helperHint: state.routeSummary?.helperHint ?? null,
+    completionRule: state.routeSummary?.executionContract?.completionRule ?? null,
+    completionMissingEvidence: [...new Set((state.routeSummary?.completionState?.missingEvidence ?? []).filter(Boolean))],
     primaryCommands: [...new Set((state.routeSummary?.primaryCommands ?? []).filter(Boolean))],
     fallbackCommands: [...new Set((state.routeSummary?.fallbackCommands ?? []).filter(Boolean))],
     preferredOrder: [...new Set((state.routeSummary?.preferredOrder ?? []).filter(Boolean))],
@@ -732,6 +745,9 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(codexReadme).toContain('auto-activate the matching skill immediately');
     expect(claudeMd).toContain('Do not ask normal contributors to run internal helper commands');
     expect(codexReadme).toContain('Treat helper commands as internal orchestration');
+    expect(claudeMd).toContain('treat it as an internal continuation step, not a stopping point');
+    expect(agentsMd).toContain('treat it as internal continuation, not a stopping point');
+    expect(codexReadme).toContain('treat it as an internal continuation step, not a stopping point');
     expect(codexReadme).toContain('.ukit/storage/config.json');
     expect(codexReadme).toContain('ukit status');
     expect(codexSettings.skillRouter.autoActivateOnPromptOrToolSignals).toBe(true);
@@ -3016,7 +3032,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(stdout).toContain('skills: debugging-toolkit');
     expect(stdout).toContain('summary: task=simple');
     expect(stdout).toContain('targets=src/core/fileOps.js');
-    expect(stdout).toContain('helper: resolve-context.mjs type=simple');
+    expect(stdout).not.toContain('helper: resolve-context.mjs type=simple');
     expect(stdout).not.toContain('helper: resolve-context.mjs target=src/core/fileOps.js type=simple');
     expect(sharedState).not.toHaveProperty('helpers');
     expect(sharedState.routeSummary.helperHint).toBe('resolve-context.mjs target=src/core/fileOps.js type=simple');
@@ -3823,8 +3839,8 @@ syncBuiltinESMExports();
     expect(stdout).toContain('[ukit:route]');
     expect(stdout).toContain('summary: task=simple');
     expect(stdout).toContain('targets=src/core/fileOps.js');
-    expect(stdout).toContain('next: pull-indexed-context');
-    expect(stdout).toContain('helper: resolve-context.mjs type=simple');
+    expect(stdout).not.toContain('next: pull-indexed-context');
+    expect(stdout).not.toContain('helper: resolve-context.mjs type=simple');
     expect(stdout).not.toContain('helper: resolve-context.mjs target=src/core/fileOps.js type=simple');
     expect(stdout).not.toContain('summary: task=simple | targets=src/core/fileOps.js | next=node .codex/ukit/index/resolve-context.mjs');
     expect(stdout).not.toContain('summary: task=simple | targets=src/core/fileOps.js | next=pull-indexed-context | helper=');
@@ -4299,8 +4315,8 @@ syncBuiltinESMExports();
 
     expect(stdout).toContain('docker-packaging');
     expect(stdout).toContain('frontend');
-    expect(stdout).toContain('next: pull-indexed-context');
-    expect(stdout).toContain('helper: resolve-context.mjs type=simple');
+    expect(stdout).not.toContain('next: pull-indexed-context');
+    expect(stdout).not.toContain('helper: resolve-context.mjs type=simple');
     expect(await fileExists(path.join(tmpDir, '.cache', 'index', 'files.json'))).toBe(true);
   });
 

@@ -5,8 +5,8 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-09 00:00
-- Updated by: Claude
+- Last meaningful update: 2026-05-10 14:21
+- Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,14 +14,26 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: TASKS.md cleanup queue is complete and v1.4.1 is locally release-verified.
-- Health: green after Batch 8 targeted verification, `git diff --check`, full `yarn test`, and `yarn release:verify`.
-- Branch/state: local working tree contains the completed cleanup and patch bump; not pushed/published in this session.
-- Release/version: package/runtime/template surfaces point at `1.4.1`; npm registry status was not changed.
+- Current focus: v1.4.2 patch now includes continuation-rescue escalation so repeated unfinished routes stop looping in tiny partial steps.
+- Health: green after targeted route/hook/install/package verification, fresh full `yarn test`, `git diff --check`, and fresh `yarn release:verify`.
+- Branch/state: local working tree contains the completed v1.4.2 patch; not pushed/published in this session.
+- Release/version: package/runtime/template surfaces point at `1.4.2`; npm registry status was not changed.
 
 ## Active Work
 
-None active after completing the TASKS.md cleanup queue.
+None active after completing the local v1.4.2 rescue/verification lane. Publish remains a maintainer choice, not a code blocker.
+
+## v1.4.2 Micro-step UX Fix Scope
+
+- Root cause 1: route prose leaked internal context-only helper hints (`pull-indexed-context`, `resolve-context`, `mode=LITE/FULL`) into the main output, nudging models toward stop-and-wait behavior instead of quietly continuing internal orchestration.
+- Root cause 2: implementation prompts could be misclassified as `code-review` when target paths contained `Review*` tokens, even when the user clearly asked to update/change/apply code.
+- Root cause 3: installed agent instructions did not explicitly forbid claiming “done/applied/fixed” after read-only inspection steps.
+- Root cause 4: repeated returns to the same unfinished milestone were not escalated structurally, so the route state could stay “continuation required” without clearly switching into a rescue lane.
+- Fix: kept `nextActionType`, `helperHint`, and `contextMode` structured-only while suppressing user/model-facing helper leakage in source routing, installed `route-task`, and the Claude skill-router hook.
+- Fix: strengthened implementation intent detection (`update|change|modify|inject|apply`), evaluated review language from raw prompt text, and added an explicit negative priority/suppression path so `code-review` does not win on implementation requests without real review wording.
+- Fix: updated installed Claude/Codex guidance so implement/apply/fix requests must continue until a real edit or blocker exists, and completion language requires concrete Edit/Write evidence.
+- Fix: added structured continuation rescue fields (`repeatCount`, `stuckRisk`, `rescueMode`) across source routing, installed route mirrors, Claude hook state, and reinject summaries so “same unfinished task again” escalates instead of quietly repeating.
+- Fix: repaired the installed `route-task.mjs` continuation handoff bug (`previous` → `previousState`) and aligned the package-artifact budget assertions with the intentional routing/runtime growth of the v1.4.2 orchestration contract.
 
 ## v1.4.1 Cleanup Scope
 
@@ -60,6 +72,12 @@ None active after completing the TASKS.md cleanup queue.
 
 ## Verification
 
+- `yarn test` — passed: 43 files / 696 tests.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 690 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.2`.
+- Package dry-run metadata: size **1,600,218 bytes**, unpacked size **5,032,944 bytes**, file count **363**.
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 217 tests.
+- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
+- `git diff --check` — passed.
 - `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 4 tests.
 - `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed.
 - `yarn test tests/hooks/safePatchProtocol.test.js tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/index/impactCatalog.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — passed: 6 files / 188 tests.
@@ -88,6 +106,24 @@ None active after completing the TASKS.md cleanup queue.
 - `git diff --check` — passed.
 - `yarn test` — passed: 43 files / 683 tests.
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 677 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.1`.
+- `yarn test tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 5 files / 202 tests.
+- `git diff --check` — passed.
+- `yarn test` — passed: 43 files / 685 tests.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 679 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.2`.
+- Package dry-run metadata: size **1,590,844 bytes**, unpacked size **4,971,605 bytes**, file count **363**.
+
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 216 tests.
+- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
+- `git diff --check` — passed.
+- `yarn test` — passed: 43 files / 695 tests.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 689 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.2`.
+- Package dry-run metadata: size **1,598,393 bytes**, unpacked size **5,017,750 bytes**, file count **363**.
+
+- `yarn test tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` — passed: 2 files / 143 tests.
+- `git diff --check` — passed.
+
+- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 217 tests.
+- `git diff --check` — passed.
 
 ## Current Debug Threads
 
@@ -99,17 +135,23 @@ None.
 
 ## Next Candidates
 
-1. Publish or tag v1.4.1 if desired
-   - Why: local package and release verification are complete, but this session did not push or publish.
+1. Publish or tag v1.4.2 if desired
+   - Why: local release verification is complete, but this session did not push or publish.
    - Verification: registry smoke after publish.
-2. Monitor Adaptive Autonomy feedback
-   - Why: free-run/conservative policy changes are intentionally bounded but affect workflow feel.
+2. Watch for any remaining “done too early” reports in real prompt flows
+   - Why: route continuity, anti-stop guidance, and structured continuation enforcement are now stronger, but real-user prompts remain the best regression signal.
    - Verification: check real install/routing behavior before widening autonomy further.
-3. Consider future Safe Patch hardening
-   - Why later: current Safe Patch coverage is stable; avoid mixing deeper edit-guard changes into the autonomy release.
+3. Consider follow-up only if evidence shows another hidden stop condition
+   - Why later: avoid speculative orchestration changes without a new verified root cause.
 
 ## Recently Completed
 
+- 2026-05-10 — Re-ran full `yarn test` and `yarn release:verify` after the stuck-lane rescue patch; both passed, and the local `npm pack --dry-run --json` footprint settled at 1,600,218 bytes compressed / 5,032,944 unpacked.
+- 2026-05-10 — Added stuck-lane rescue escalation (`repeatCount`, `stuckRisk`, `rescueMode`) plus the installed route-task handoff fix so repeated unfinished prompts escalate toward finishing instead of looping.
+- 2026-05-10 — Added structured `continuationState` to route summaries and shared hook state so UKit can explicitly remember when the model must keep going past helper/read-only steps.
+- 2026-05-10 — Hardened anti-stop-early model guidance so `pull-indexed-context` and unresolved completion debt are treated as continuation work, not stopping points.
+- 2026-05-10 — Wired the `approach-selector` sidecar ladder through source routing, installed mirrors, Claude hook state, and reinject continuity so lane + completion debt persist across turns.
+- 2026-05-10 — Implemented and locally release-verified v1.4.2 to stop helper leakage, Review* misrouting, and read-only completion claims that caused repeated micro-prompts.
 - 2026-05-09 — Completed TASKS.md cleanup queue and locally release-verified v1.4.1.
 - 2026-05-09 — Implemented and release-verified UKit v1.4.0 Adaptive Autonomy locally.
 - 2026-05-06 — Fixed global `ukit install` resilience for missing optional packaged `templates/.gitignore` and verified v1.3.1 locally.

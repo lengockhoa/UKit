@@ -74,6 +74,22 @@ describe('runtime config', () => {
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
+  it('includes orchestration ladder defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.orchestration.enabled).toBe(true);
+    expect(config.orchestration.orchestratorModel).toBe('claude-sonnet-4-6');
+    expect(config.orchestration.advisorEnabled).toBe(true);
+    expect(config.orchestration.contracts['tiny-fix'].maxReadPasses).toBe(0);
+    expect(config.orchestration.contracts['local-fix'].maxReadPasses).toBe(1);
+    expect(config.orchestration.contracts['local-build'].verificationPolicy).toBe('targeted-if-covered');
+    expect(config.orchestration.contracts['find-cause'].completionRule).toBe('never-claim-fixed-without-write-and-verification');
+    expect(config.orchestration.contracts['shared-edit'].completionRule).toBe('require-write-and-verification');
+    expect(config.orchestration.contracts['map-impact'].verificationPolicy).toBe('impact-first-then-targeted-then-widen-on-risk');
+    expect(config.orchestration.contracts['review-release'].completionRule).toBe('report-findings-not-implementation');
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
   it('rejects malformed safe patch runtime config', () => {
     const config = buildDefaultRuntimeConfig({
       safePatch: {
@@ -122,6 +138,25 @@ describe('runtime config', () => {
     expect(validation.errors).toContain('subagents.smallTaskAgent must be a non-empty string.');
     expect(validation.errors).toContain('subagents.smallTaskUseCases must be an array.');
     expect(validation.errors).toContain('subagents.decisionPolicy must be an object.');
+  });
+
+  it('rejects malformed orchestration ladder config', () => {
+    const config = buildDefaultRuntimeConfig({
+      orchestration: {
+        enabled: 'yes',
+        orchestratorModel: '',
+        advisorEnabled: 'sometimes',
+        contracts: null,
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('orchestration.enabled must be boolean.');
+    expect(validation.errors).toContain('orchestration.orchestratorModel must be a non-empty string.');
+    expect(validation.errors).toContain('orchestration.advisorEnabled must be boolean.');
+    expect(validation.errors).toContain('orchestration.contracts must be an object.');
   });
 
   it('rejects invalid autonomy config', () => {
