@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-10 14:21
+- Last meaningful update: 2026-05-10 14:31
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -15,13 +15,13 @@ If this file is stale, AI must treat it as orientation only and verify against s
 ## Snapshot
 
 - Current focus: v1.4.2 patch now includes continuation-rescue escalation so repeated unfinished routes stop looping in tiny partial steps.
-- Health: green after targeted route/hook/install/package verification, fresh full `yarn test`, `git diff --check`, and fresh `yarn release:verify`.
-- Branch/state: local working tree contains the completed v1.4.2 patch; not pushed/published in this session.
-- Release/version: package/runtime/template surfaces point at `1.4.2`; npm registry status was not changed.
+- Health: green after targeted route/hook/install/package verification, fresh full `yarn test`, fresh `yarn release:verify`, GitHub push/tag, npm publish, and post-publish registry smoke.
+- Branch/state: `main` includes the released v1.4.2 commit (`866c1f7`), and tag `v1.4.2` points at the same commit.
+- Release/version: `@ngockhoale/ukit@1.4.2` is published on npm and `latest` now points to `1.4.2`.
 
 ## Active Work
 
-None active after completing the local v1.4.2 rescue/verification lane. Publish remains a maintainer choice, not a code blocker.
+None active. v1.4.2 has passed the local + registry publish lane.
 
 ## v1.4.2 Micro-step UX Fix Scope
 
@@ -72,6 +72,13 @@ None active after completing the local v1.4.2 rescue/verification lane. Publish 
 
 ## Verification
 
+- `git push origin main && git push origin v1.4.2` — passed: GitHub now has commit `866c1f7` on `main` and tag `v1.4.2`.
+- `npm publish` — passed: published `@ngockhoale/ukit@1.4.2`.
+- `npm view @ngockhoale/ukit@1.4.2 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.2`, `latest` is `1.4.2`.
+- fresh registry smoke:
+  - `npm install @ngockhoale/ukit@1.4.2` in `/private/tmp/ukit-registry-smoke` — passed
+  - `./node_modules/.bin/ukit install --tools=codex` — passed
+  - `node .codex/ukit/index/route-task.mjs "fix route-task stopping too early after read-only step" --adapter codex` — passed: installed route helper returned a valid route summary
 - `yarn test` — passed: 43 files / 696 tests.
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 690 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.2`.
 - Package dry-run metadata: size **1,600,218 bytes**, unpacked size **5,032,944 bytes**, file count **363**.
@@ -135,17 +142,18 @@ None.
 
 ## Next Candidates
 
-1. Publish or tag v1.4.2 if desired
-   - Why: local release verification is complete, but this session did not push or publish.
-   - Verification: registry smoke after publish.
-2. Watch for any remaining “done too early” reports in real prompt flows
+1. Watch for any remaining “done too early” reports in real prompt flows
    - Why: route continuity, anti-stop guidance, and structured continuation enforcement are now stronger, but real-user prompts remain the best regression signal.
    - Verification: check real install/routing behavior before widening autonomy further.
-3. Consider follow-up only if evidence shows another hidden stop condition
+2. Consider follow-up only if evidence shows another hidden stop condition
    - Why later: avoid speculative orchestration changes without a new verified root cause.
+3. Optionally prepare a short public release note for v1.4.2
+   - Why: the patch is now shipped; public-facing summary can focus on “finish the task instead of stopping after internal helper steps”.
+   - Verification: release note matches shipped behavior and changelog.
 
 ## Recently Completed
 
+- 2026-05-10 — Published `@ngockhoale/ukit@1.4.2`, pushed commit/tag to GitHub, and passed fresh registry smoke in a temp project.
 - 2026-05-10 — Re-ran full `yarn test` and `yarn release:verify` after the stuck-lane rescue patch; both passed, and the local `npm pack --dry-run --json` footprint settled at 1,600,218 bytes compressed / 5,032,944 unpacked.
 - 2026-05-10 — Added stuck-lane rescue escalation (`repeatCount`, `stuckRisk`, `rescueMode`) plus the installed route-task handoff fix so repeated unfinished prompts escalate toward finishing instead of looping.
 - 2026-05-10 — Added structured `continuationState` to route summaries and shared hook state so UKit can explicitly remember when the model must keep going past helper/read-only steps.

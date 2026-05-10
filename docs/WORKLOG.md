@@ -33,6 +33,27 @@ For each significant action, append:
 - the current v1.4.2 patch no longer just remembers “continuation required”; it now detects repeated unfinished returns and escalates into an explicit rescue mode aimed at getting the model to actually finish the active milestone
 - local release verification is green again after the rescue patch, so this lane is ready for maintainer publish/tag work if desired
 
+## 2026-05-10 — Published UKit v1.4.2 and passed registry smoke
+
+**Action**: Completed the maintainer release lane for v1.4.2 by tagging, pushing, publishing to npm, and validating the shipped package from the registry in a fresh temp project.
+
+**Changes applied**:
+- added a durable architecture-memory note for the execution-contract ladder decision before publish
+- amended the local release commit, moved tag `v1.4.2` onto commit `866c1f7`, then pushed `main` and the tag to GitHub
+- published `@ngockhoale/ukit@1.4.2` to npm
+- performed a fresh registry smoke install in `/private/tmp/ukit-registry-smoke`, ran `ukit install --tools=codex`, and exercised the installed route helper
+
+**Verification**:
+- `git push origin main && git push origin v1.4.2` — passed
+- `npm publish` — passed: `@ngockhoale/ukit@1.4.2`
+- `npm view @ngockhoale/ukit@1.4.2 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.2`, `latest` = `1.4.2`
+- `npm install @ngockhoale/ukit@1.4.2` in `/private/tmp/ukit-registry-smoke` — passed
+- `./node_modules/.bin/ukit install --tools=codex` — passed
+- `node .codex/ukit/index/route-task.mjs "fix route-task stopping too early after read-only step" --adapter codex` — passed
+
+**Outcome**:
+- v1.4.2 is no longer just locally verified; it is now pushed, tagged, published, and smoke-validated from the public registry
+
 ## 2026-05-10 — Implemented UKit v1.4.2 micro-step UX fix
 
 **Action**: Patched the routed agent flow so a tiny implementation request no longer gets nudged into “read a little, stop, wait for another prompt” behavior.
