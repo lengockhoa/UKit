@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-10 16:14
+- Last meaningful update: 2026-05-10 16:18
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,14 +14,14 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: `1.4.3` is now published with execute-first orchestration guardrails, compact route audit trails, stronger repeated-write rescue bias, and refreshed package-artifact budgets.
-- Health: green after fresh targeted route/hook/install/package verification, full `yarn test`, fresh `yarn release:verify`, npm publish, dist-tag verification, and fresh registry smoke.
-- Branch/state: local release content is ready for commit/tag/push finalization; published npm state is already on `1.4.3`.
+- Current focus: `1.4.3` is now fully shipped with execute-first orchestration guardrails, compact route audit trails, stronger repeated-write rescue bias, and refreshed package-artifact budgets.
+- Health: green after fresh targeted route/hook/install/package verification, full `yarn test`, fresh `yarn release:verify`, npm publish, dist-tag verification, fresh registry smoke, and GitHub push/tag.
+- Branch/state: `main` includes the released `1.4.3` commit (`abc4c37`), and tag `v1.4.3` points at the same release commit.
 - Release/version: `@ngockhoale/ukit@1.4.3` is published on npm and `latest` now points to `1.4.3`.
 
 ## Active Work
 
-None active. `1.4.3` has passed the publish + registry-smoke lane; only VCS finalization remains.
+None active. `1.4.3` has passed publish, registry smoke, and VCS release finalization.
 
 ## v1.4.2 Micro-step UX Fix Scope
 
@@ -92,6 +92,7 @@ None active. `1.4.3` has passed the publish + registry-smoke lane; only VCS fina
 - Package dry-run metadata: size **1,606,155 bytes**, unpacked size **5,060,283 bytes**, file count **363**.
 - `npm publish` — passed: published `@ngockhoale/ukit@1.4.3`.
 - `npm view @ngockhoale/ukit@1.4.3 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.3`, `latest` is `1.4.3`.
+- `git push origin main && git push origin v1.4.3` — passed: GitHub now has commit `abc4c37` on `main` and tag `v1.4.3`.
 - fresh registry smoke:
   - `npm install @ngockhoale/ukit@1.4.3` in `/private/tmp/ukit-registry-smoke-143` — passed
   - `../node_modules/.bin/ukit install --tools=codex` — passed
@@ -156,15 +157,12 @@ None.
 
 ## Next Candidates
 
-1. Push/tag the published `1.4.3` release commit
-   - Why: npm is already published; repository release history should match the shipped package cleanly.
-   - Verification: `git push origin main && git push origin v1.4.3`
-2. Watch for any remaining “done too early” reports in real prompt flows
+1. Watch for any remaining “done too early” reports in real prompt flows
    - Why: route continuity, anti-stop guidance, execute-first instruction bias, and structured continuation enforcement are now stronger, but real-user prompts remain the best regression signal.
    - Verification: check real install/routing behavior before widening autonomy further.
-3. Consider follow-up only if evidence shows another hidden stop condition
+2. Consider follow-up only if evidence shows another hidden stop condition
    - Why later: avoid speculative orchestration changes without a new verified root cause.
-4. Optionally prepare a short public release note for v1.4.3
+3. Optionally prepare a short public release note for v1.4.3
    - Why: the next patch now cleanly groups execute-first routing, route-audit visibility, and bounded artifact-budget refresh.
    - Verification: release note matches shipped behavior and changelog.
 

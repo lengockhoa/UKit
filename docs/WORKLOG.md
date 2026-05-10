@@ -48,6 +48,17 @@ For each significant action, append:
 **Outcome**:
 - `1.4.3` is now published and smoke-validated from the registry; only repository commit/tag/push finalization remains
 
+## 2026-05-10 — Finalized GitHub release state for v1.4.3
+
+**Action**: Matched the published npm patch with repository release history by committing the verified release content and pushing both `main` and tag `v1.4.3`.
+
+**Verification**:
+- `git push origin main` — passed
+- `git push origin v1.4.3` — passed
+
+**Outcome**:
+- GitHub and npm now both reflect the same shipped `1.4.3` patch
+
 ## 2026-05-10 — Added execute-first orchestration guardrails and compact route audit coverage
 
 **Action**: Continued the orchestration hardening pass so UKit now favors execute-first behavior when one safe path is clear, asks only when a real user decision is needed, and records compact route-audit evidence for routing/rescue decisions.
