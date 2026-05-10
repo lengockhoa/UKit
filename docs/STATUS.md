@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-10 14:31
+- Last meaningful update: 2026-05-10 16:14
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,14 +14,14 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: v1.4.2 patch now includes continuation-rescue escalation so repeated unfinished routes stop looping in tiny partial steps.
-- Health: green after targeted route/hook/install/package verification, fresh full `yarn test`, fresh `yarn release:verify`, GitHub push/tag, npm publish, and post-publish registry smoke.
-- Branch/state: `main` includes the released v1.4.2 commit (`866c1f7`), and tag `v1.4.2` points at the same commit.
-- Release/version: `@ngockhoale/ukit@1.4.2` is published on npm and `latest` now points to `1.4.2`.
+- Current focus: `1.4.3` is now published with execute-first orchestration guardrails, compact route audit trails, stronger repeated-write rescue bias, and refreshed package-artifact budgets.
+- Health: green after fresh targeted route/hook/install/package verification, full `yarn test`, fresh `yarn release:verify`, npm publish, dist-tag verification, and fresh registry smoke.
+- Branch/state: local release content is ready for commit/tag/push finalization; published npm state is already on `1.4.3`.
+- Release/version: `@ngockhoale/ukit@1.4.3` is published on npm and `latest` now points to `1.4.3`.
 
 ## Active Work
 
-None active. v1.4.2 has passed the local + registry publish lane.
+None active. `1.4.3` has passed the publish + registry-smoke lane; only VCS finalization remains.
 
 ## v1.4.2 Micro-step UX Fix Scope
 
@@ -33,6 +33,9 @@ None active. v1.4.2 has passed the local + registry publish lane.
 - Fix: strengthened implementation intent detection (`update|change|modify|inject|apply`), evaluated review language from raw prompt text, and added an explicit negative priority/suppression path so `code-review` does not win on implementation requests without real review wording.
 - Fix: updated installed Claude/Codex guidance so implement/apply/fix requests must continue until a real edit or blocker exists, and completion language requires concrete Edit/Write evidence.
 - Fix: added structured continuation rescue fields (`repeatCount`, `stuckRisk`, `rescueMode`) across source routing, installed route mirrors, Claude hook state, and reinject summaries so “same unfinished task again” escalates instead of quietly repeating.
+- Fix: added compact `route-audit.json` entries for installed route-task + Claude hook routing so maintainers can inspect lane selection/rescue behavior without leaking raw prompt text.
+- Fix: biased reinjected guidance toward “execute when one safe path is clear, ask only for real choices or genuine risk confirmation,” plus explicit minimal-explanation execution wording for write-debt lanes.
+- Fix: refreshed package-artifact size budgets to match the intentional runtime/router growth of the execute-first + route-audit patch while keeping the one-command install artifact bounded.
 - Fix: repaired the installed `route-task.mjs` continuation handoff bug (`previous` → `previousState`) and aligned the package-artifact budget assertions with the intentional routing/runtime growth of the v1.4.2 orchestration contract.
 
 ## v1.4.1 Cleanup Scope
@@ -82,7 +85,18 @@ None active. v1.4.2 has passed the local + registry publish lane.
 - `yarn test` — passed: 43 files / 696 tests.
 - `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 690 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.2`.
 - Package dry-run metadata: size **1,600,218 bytes**, unpacked size **5,032,944 bytes**, file count **363**.
-- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 217 tests.
+- `yarn test tests/index/taskRouting.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 221 tests.
+- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
+- `yarn test` — passed: 43 files / 700 tests.
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 694 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.3`.
+- Package dry-run metadata: size **1,606,155 bytes**, unpacked size **5,060,283 bytes**, file count **363**.
+- `npm publish` — passed: published `@ngockhoale/ukit@1.4.3`.
+- `npm view @ngockhoale/ukit@1.4.3 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.3`, `latest` is `1.4.3`.
+- fresh registry smoke:
+  - `npm install @ngockhoale/ukit@1.4.3` in `/private/tmp/ukit-registry-smoke-143` — passed
+  - `../node_modules/.bin/ukit install --tools=codex` — passed
+  - `node .codex/ukit/index/route-task.mjs "fix route-task stopping too early after read-only step" --adapter codex` — passed: installed route helper returned a valid route summary
+- `git diff --check` — passed.
 - `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests.
 - `git diff --check` — passed.
 - `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 4 tests.
@@ -142,19 +156,25 @@ None.
 
 ## Next Candidates
 
-1. Watch for any remaining “done too early” reports in real prompt flows
-   - Why: route continuity, anti-stop guidance, and structured continuation enforcement are now stronger, but real-user prompts remain the best regression signal.
+1. Push/tag the published `1.4.3` release commit
+   - Why: npm is already published; repository release history should match the shipped package cleanly.
+   - Verification: `git push origin main && git push origin v1.4.3`
+2. Watch for any remaining “done too early” reports in real prompt flows
+   - Why: route continuity, anti-stop guidance, execute-first instruction bias, and structured continuation enforcement are now stronger, but real-user prompts remain the best regression signal.
    - Verification: check real install/routing behavior before widening autonomy further.
-2. Consider follow-up only if evidence shows another hidden stop condition
+3. Consider follow-up only if evidence shows another hidden stop condition
    - Why later: avoid speculative orchestration changes without a new verified root cause.
-3. Optionally prepare a short public release note for v1.4.2
-   - Why: the patch is now shipped; public-facing summary can focus on “finish the task instead of stopping after internal helper steps”.
+4. Optionally prepare a short public release note for v1.4.3
+   - Why: the next patch now cleanly groups execute-first routing, route-audit visibility, and bounded artifact-budget refresh.
    - Verification: release note matches shipped behavior and changelog.
 
 ## Recently Completed
 
 - 2026-05-10 — Published `@ngockhoale/ukit@1.4.2`, pushed commit/tag to GitHub, and passed fresh registry smoke in a temp project.
 - 2026-05-10 — Re-ran full `yarn test` and `yarn release:verify` after the stuck-lane rescue patch; both passed, and the local `npm pack --dry-run --json` footprint settled at 1,600,218 bytes compressed / 5,032,944 unpacked.
+- 2026-05-10 — Added golden ladder coverage, compact route audit trails, and execute-first / ask-only-when-needed reinject guidance so UKit is less likely to stop and explain when a single safe implementation path is already clear.
+- 2026-05-10 — Bumped the local package/runtime surfaces to `1.4.3`, refreshed package-artifact budgets, and re-passed full `yarn test` + `yarn release:verify`.
+- 2026-05-10 — Published `@ngockhoale/ukit@1.4.3`, confirmed `latest` dist-tag, and passed fresh registry smoke in a temp project.
 - 2026-05-10 — Added stuck-lane rescue escalation (`repeatCount`, `stuckRisk`, `rescueMode`) plus the installed route-task handoff fix so repeated unfinished prompts escalate toward finishing instead of looping.
 - 2026-05-10 — Added structured `continuationState` to route summaries and shared hook state so UKit can explicitly remember when the model must keep going past helper/read-only steps.
 - 2026-05-10 — Hardened anti-stop-early model guidance so `pull-indexed-context` and unresolved completion debt are treated as continuation work, not stopping points.

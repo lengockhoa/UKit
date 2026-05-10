@@ -114,6 +114,8 @@ describe('reinject-context hook', () => {
               repeatCount: 2,
               stuckRisk: 'elevated',
               rescueMode: 'finish-write-before-more-analysis',
+              wideningBlocked: true,
+              milestonePriority: 'execute-current-milestone',
             },
           },
         },
@@ -128,8 +130,11 @@ describe('reinject-context hook', () => {
     expect(output).toContain('Current approach: shared-edit | risk=shared | context=bounded-with-related-tests | verify=targeted-then-widen-on-risk');
     expect(output).toContain('Completion debt: write-evidence, verification-evidence | gate=require-write-and-verification');
     expect(output).toContain('Continuation required: yes | reasons=missing-write-evidence, missing-verification-evidence');
-    expect(output).toContain('Stuck-lane rescue: active | repeats=2 | risk=elevated | mode=finish-write-before-more-analysis');
     expect(output).toContain('while completion debt remains, do not end with done/applied/fixed language');
+    expect(output).toContain('Execution rule: execute the next safe milestone first');
+    expect(output).toContain('Stuck-lane rescue: active | repeats=2 | risk=elevated | mode=finish-write-before-more-analysis');
+    expect(output).toContain('Rescue rule: do not widen reads yet');
+    expect(output).toContain('If one safe path is clear, execute it');
   });
 
   it('surfaces the anti-stop continue rule when routed work is still waiting on indexed context', async () => {

@@ -66,9 +66,12 @@ async function main() {
     line.startsWith('- Recent routed lane:')
     || line.startsWith('- Current approach:')
     || line.startsWith('- Completion debt:')
+    || line.startsWith('- Execution rule:')
     || line.startsWith('- Continuation required:')
     || line.startsWith('- Stuck-lane rescue:')
+    || line.startsWith('- Rescue rule:')
     || line.startsWith('- Continue rule:')
+    || line.startsWith('- Decision rule:')
     || line.startsWith('- Previous context:')
     || line.startsWith('- Recent command output:')
     || line.startsWith('- Recent delegation hint:')
@@ -113,9 +116,9 @@ async function main() {
       compressEnabled
         ? compactContextBlock(bodyLines, {
             maxTokens,
-            maxLines: 12,
-            anchorLines: anchorLines.slice(0, 3),
-            maxAnchors: 3,
+            maxLines: 14,
+            anchorLines: anchorLines.slice(0, 6),
+            maxAnchors: 6,
           })
         : {
             text: bodyLines.join('\n'),
@@ -284,7 +287,7 @@ function buildStaticGuidanceLines(state = {}, { compact = true } = {}) {
       '- Simple: read docs/MEMORY.md; use context resolver for related files.',
       '- Non-trivial: read docs/MEMORY.md + docs/PROJECT.md + docs/CODE_MAP.md.',
       '- WORKLOG: read only for continuation/debugging.',
-      '- If confidence is low or the area is high-risk, escalate analysis or ask 1 short clarify question.',
+      '- If one safe path is clear, execute it; ask only when choices or risk need a user decision.',
       '- Reuse existing code. Use yarn. Run tests after code changes.',
       '- Scope-based verification: match verify effort to change scope.',
       '- Auto-activate matching project-local skills from prompt + tool/file signals.',
@@ -306,7 +309,7 @@ function buildStaticGuidanceLines(state = {}, { compact = true } = {}) {
   return [
     currentLaneLine,
     '- WORKLOG: read only for continuation/debugging.',
-    '- If confidence is low or the area is high-risk, escalate analysis or ask 1 short clarify question.',
+    '- If one safe path is clear, execute it; ask only when choices or risk need a user decision.',
     '- Reuse existing code; use yarn; verify after changes with scope-matched effort.',
     '- Auto-activate matching project-local skills from prompt + tool/file signals.',
   ];
@@ -560,6 +563,9 @@ function buildApproachSelectorLines(state = {}) {
         || null;
       lines.push('- Completion debt: ' + missingEvidence.join(', ') + (completionRule ? ` | gate=${completionRule}` : ''));
       lines.push('- Continue rule: while completion debt remains, do not end with done/applied/fixed language unless a real blocker is found.');
+      if (missingEvidence.includes('write-evidence')) {
+        lines.push('- Execution rule: execute the next safe milestone first; explain only if blocked or the risk changes.');
+      }
     }
   }
 
@@ -572,6 +578,9 @@ function buildApproachSelectorLines(state = {}) {
         + ` | repeats=${Number(continuationState.repeatCount ?? 0)}`
         + (continuationState.stuckRisk ? ` | risk=${continuationState.stuckRisk}` : '')
         + (continuationState.rescueMode ? ` | mode=${continuationState.rescueMode}` : ''));
+    }
+    if (continuationState.wideningBlocked) {
+      lines.push('- Rescue rule: do not widen reads yet; execute the current milestone before more analysis.');
     }
     if ((continuationState.reasons ?? []).includes('pending-bounded-context')) {
       lines.push('- Continue rule: pull-indexed-context is an internal continuation step; after the bounded read, continue to edit/verify in the same turn when safe.');
@@ -639,6 +648,8 @@ function deriveContinuationState(state = {}) {
     repeatCount: 1,
     stuckRisk: null,
     rescueMode: null,
+    wideningBlocked: false,
+    milestonePriority: 'normal',
   };
 }
 

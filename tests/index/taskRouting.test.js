@@ -5,6 +5,7 @@ import os from 'node:os';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { deriveTaskRoute } from '../../src/index/taskRouting.js';
+import { ORCHESTRATION_LADDER_CASES } from '../fixtures/orchestrationLadderCases.js';
 
 let tmpDir;
 
@@ -12,6 +13,38 @@ async function createSkill(skillName) {
   const skillDir = path.join(tmpDir, '.claude', 'skills', skillName);
   await fs.mkdir(skillDir, { recursive: true });
   await fs.writeFile(path.join(skillDir, 'SKILL.md'), `# ${skillName}\n`, 'utf8');
+}
+
+async function createRouteFixtureFile(relativePath, contents = 'export default true;\n') {
+  const absolutePath = path.join(tmpDir, relativePath);
+  await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+  await fs.writeFile(absolutePath, contents, 'utf8');
+}
+
+async function seedOrchestrationLadderFixtureProject() {
+  await fs.writeFile(
+    path.join(tmpDir, 'package.json'),
+    JSON.stringify({
+      packageManager: 'yarn@1.22.22',
+      scripts: {
+        test: 'vitest',
+        lint: 'eslint .',
+        typecheck: 'tsc --noEmit',
+      },
+    }, null, 2),
+    'utf8',
+  );
+
+  await createRouteFixtureFile('src/core/fileOps.js', 'export function writeFileAtomic(input) { return input; }\n');
+  await createRouteFixtureFile('src/core/applyPlan.js', 'export function applyPlan(plan) { return plan; }\n');
+  await createRouteFixtureFile('src/pages/AdminHome.js', 'export function AdminHome() { return true; }\n');
+  await createRouteFixtureFile('src/api/auth/login.js', 'export async function login() { return { ok: true }; }\n');
+  await createRouteFixtureFile('.claude/hooks/skill-router.sh', '#!/bin/bash\necho skill-router\n');
+  await createRouteFixtureFile('templates/.claude/ukit/runtime/reinject-context.mjs', 'export function reinject() { return true; }\n');
+  await createRouteFixtureFile('templates/.claude/ukit/index/route-task.mjs', 'export function routeTask() { return true; }\n');
+  await createRouteFixtureFile('templates/ukit/storage/config.json', '{ "version": "1.4.2" }\n');
+
+  await buildCodeIndex({ rootDir: tmpDir });
 }
 
 beforeEach(async () => {
@@ -24,6 +57,37 @@ afterEach(async () => {
 });
 
 describe('deriveTaskRoute', () => {
+  it('keeps a golden execution ladder pack aligned with the intended rung selection contract', async () => {
+    await seedOrchestrationLadderFixtureProject();
+
+    for (const testCase of ORCHESTRATION_LADDER_CASES) {
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: testCase.prompt,
+        targetFile: testCase.targetFile,
+        commandNamespace: '.codex',
+      });
+
+      expect(route.routingContext.executionMode, testCase.name).toBe(testCase.expectedMode);
+      expect(route.routeSummary.executionMode, testCase.name).toBe(testCase.expectedMode);
+      expect(route.routeSummary.approachSelector?.executionMode, testCase.name).toBe(testCase.expectedMode);
+    }
+  });
+
+  it('biases to the safer adjacent rung when a shared implementation request also asks for impact mapping', async () => {
+    await seedOrchestrationLadderFixtureProject();
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Add a small shared runtime change and inspect impact across all affected adapters first',
+      targetFile: 'templates/ukit/storage/config.json',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.routingContext.executionMode).toBe('map-impact');
+    expect(route.routeSummary.approachSelector?.competingMode).toBe('shared-edit');
+  });
+
   it('returns a degraded route when index artifacts cannot be read', async () => {
     await createSkill('testing-quality');
     await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });

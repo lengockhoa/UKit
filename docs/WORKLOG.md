@@ -11,6 +11,59 @@ For each significant action, append:
 
 ---
 
+## 2026-05-10 — Bumped verified local patch candidate to 1.4.3
+
+**Action**: Promoted the newly verified orchestration fixes from a working patch into a clean local patch-version bump so the repo is ready for the next maintainer release lane.
+
+**Changes applied**:
+- bumped package/runtime/template version surfaces from `1.4.2` to `1.4.3`
+- refreshed package-artifact smoke budgets to fit the intentional route-audit / execute-first guidance growth without weakening the install-size guardrail
+- re-ran artifact smoke, full suite, and release verification after the bump
+
+**Verification**:
+- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests
+- `yarn test` — passed: 43 files / 700 tests
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 694 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.3`
+- `git diff --check` — passed
+
+**Outcome**:
+- the repo now carries a verified local `1.4.3` patch candidate, while the published npm release remains `1.4.2` until maintainer publish/tag work is executed
+
+## 2026-05-10 — Published UKit v1.4.3 and passed registry smoke
+
+**Action**: Completed the publish lane for `1.4.3` after the execute-first routing and route-audit patch was fully verified locally.
+
+**Changes applied**:
+- published `@ngockhoale/ukit@1.4.3` to npm
+- verified the npm dist-tag moved `latest` to `1.4.3`
+- ran fresh registry smoke in `/private/tmp/ukit-registry-smoke-143` using the published package, installed Codex tooling, and exercised the installed route helper
+
+**Verification**:
+- `npm publish` — passed: `@ngockhoale/ukit@1.4.3`
+- `npm view @ngockhoale/ukit@1.4.3 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.3`, `latest` = `1.4.3`
+- `npm install @ngockhoale/ukit@1.4.3` in `/private/tmp/ukit-registry-smoke-143` — passed
+- `../node_modules/.bin/ukit install --tools=codex` — passed
+- `node .codex/ukit/index/route-task.mjs "fix route-task stopping too early after read-only step" --adapter codex` — passed
+
+**Outcome**:
+- `1.4.3` is now published and smoke-validated from the registry; only repository commit/tag/push finalization remains
+
+## 2026-05-10 — Added execute-first orchestration guardrails and compact route audit coverage
+
+**Action**: Continued the orchestration hardening pass so UKit now favors execute-first behavior when one safe path is clear, asks only when a real user decision is needed, and records compact route-audit evidence for routing/rescue decisions.
+
+**Changes applied**:
+- added golden execution-ladder coverage for the new rung-selection contract, including an execute-first imperative case and safer adjacent-rung bias expectations
+- fixed routing edge cases that previously misread `login` as a debug signal, treated review prose containing “change” like an implementation command, or overcommitted targetless direct-edit prompts to `tiny-fix`
+- added compact hook + installed route-task audit assertions so `.ukit/storage/cache/route-audit.json` captures execution mode / rescue state without storing raw prompt text
+- strengthened reinjected guidance with execute-first wording and an explicit “ask only for real choices or risk confirmation” rule
+
+**Verification**:
+- `yarn test tests/index/taskRouting.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 221 tests
+
+**Outcome**:
+- UKit now has both routing-side and reinjected-guidance-side protection against the “explain first, stop early, ask again” failure mode, while still preserving user confirmation when there are multiple real options or genuine risk decisions to make.
+
 ## 2026-05-10 — Finished v1.4.2 stuck-lane rescue hardening
 
 **Action**: Continued the anti-micro-step patch and finished the “same unfinished task comes back again” rescue lane so UKit escalates repeated partial routes instead of stalling in tiny increments.

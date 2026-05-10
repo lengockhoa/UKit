@@ -2,7 +2,13 @@
 
 All notable changes to UKit are documented here.
 
-## Unreleased
+## 1.4.3 - 2026-05-10
+
+### Changed
+
+- Tightened execute-first orchestration guidance so one clear safe path runs directly, while real user-choice or risk-confirmation moments still ask.
+- Added compact route-audit coverage and repeated write-lane rescue bias to reduce stop-and-explain loops.
+- Published patch `1.4.3` after fresh full-suite, release-verify, and registry-smoke validation.
 
 ## 1.4.2 - 2026-05-10
 

@@ -1042,7 +1042,7 @@ export async function resolveContext({ targetFile, taskType }) {
 
     expect(output).toContain('[ukit-skill-router] Route: task=simple | targets=src/core/fileOps.js');
     expect(output).not.toContain('policy=auto-run-targeted');
-    expect(output).not.toContain('[ukit-skill-router] Next:');
+    expect(output).not.toContain('yarn test tests/core/fileOps.test.js');
   });
 
   it('stores a resolve-context recommendation when index helpers are available', async () => {
@@ -1122,6 +1122,58 @@ export async function resolveContext({ intent, targetFile, taskType }) {
     expect(state.routeSummary).not.toHaveProperty('nextAction');
     expect(rawState).not.toContain('.claude/skills/debugging-toolkit/SKILL.md');
     expect(rawState).not.toContain('\n  "');
+  });
+
+  it('writes a compact route audit trail without leaking raw prompt text', async () => {
+    await createSkill('debugging-toolkit');
+    await createIndexCoreStub(`
+export async function resolveContext({ intent, targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: taskType ?? 'simple' },
+    primaryTargets: [targetFile || 'src/core/fileOps.js'],
+    analogFiles: ['src/core/applyPlan.js'],
+    sharedAbstractions: [],
+    relatedTests: ['tests/core/applyPlan.test.js'],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: targetFile || 'src/core/fileOps.js', reason: 'explicit target' }],
+      analogFiles: [{ filePath: 'src/core/applyPlan.js', reason: 'analog match' }],
+      sharedAbstractions: [],
+      relatedTests: [{ filePath: 'tests/core/applyPlan.test.js', reason: 'test linked' }],
+      styleFiles: [],
+    },
+  };
+}
+`);
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fix this writeFileAtomic EACCES bug',
+        tool_input: {
+          file_path: 'src/core/fileOps.js',
+        },
+      },
+    });
+
+    const audit = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'route-audit.json'), 'utf8'),
+    );
+
+    expect(Array.isArray(audit.entries)).toBe(true);
+    expect(audit.entries.length).toBeGreaterThan(0);
+    expect(audit.entries[0]).toMatchObject({
+      source: 'skill-router',
+      adapter: 'claude',
+      executionMode: 'find-cause',
+      nextActionType: 'pull-indexed-context',
+    });
+    expect(audit.entries[0].promptFingerprint).toBeTruthy();
+    expect(audit.entries[0].candidateModes[0]).toMatchObject({
+      mode: 'find-cause',
+    });
+    expect(JSON.stringify(audit)).not.toContain('Fix this writeFileAtomic EACCES bug');
   });
 
   it('stores a verification recommendation aligned to related tests and risky skill context', async () => {

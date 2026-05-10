@@ -2706,6 +2706,129 @@ export async function getIndexArtifactGeneratedAt() {
     expect(sharedState.routeSummary).not.toHaveProperty('styleFiles');
   });
 
+  it('records compact route audit entries and flips repeated write-only routes into execute-current-milestone', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: {
+          test: 'vitest',
+          lint: 'eslint .',
+          typecheck: 'tsc --noEmit',
+        },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/pages'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, 'tests/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/pages/AdminHome.js'),
+      `export function AdminHome() { return true; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export function writeFileAtomic(input) { return input; }\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/pages/AdminHome.test.js'),
+      `import { AdminHome } from '../../src/pages/AdminHome.js';\ntest('AdminHome', () => expect(AdminHome()).toBe(true));\n`,
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, 'tests/core/fileOps.test.js'),
+      `import { writeFileAtomic } from '../../src/core/fileOps.js';\ntest('writeFileAtomic', () => expect(writeFileAtomic(true)).toBe(true));\n`,
+      'utf8',
+    );
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+    await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Update the small loading message in this page',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Add a one-line guard when the input is null',
+        '--target',
+        'src/core/fileOps.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+    await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'Update the small loading message in this page',
+        '--target',
+        'src/pages/AdminHome.js',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    const sharedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    const audit = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'route-audit.json'), 'utf8'),
+    );
+
+    expect(sharedState.routeSummary.continuationState).toMatchObject({
+      required: true,
+      reasons: ['missing-write-evidence'],
+      repeatCount: 2,
+      stuckRisk: 'elevated',
+      rescueMode: 'finish-write-before-more-analysis',
+      wideningBlocked: true,
+      milestonePriority: 'execute-current-milestone',
+      nextMilestone: 'finish-write-before-more-analysis',
+    });
+    expect(sharedState.routeSummary.nextActionType).toBe('execute-current-milestone');
+    expect(sharedState.routeSummary.nextActionCommand).toBeNull();
+    expect(sharedState.routeSummary.helperHint).toBeNull();
+
+    expect(Array.isArray(audit.entries)).toBe(true);
+    expect(audit.entries.length).toBeGreaterThan(0);
+    expect(audit.entries[0]).toMatchObject({
+      source: 'task-route',
+      adapter: 'codex',
+      executionMode: 'local-fix',
+      nextActionType: 'execute-current-milestone',
+      nextMilestone: 'finish-write-before-more-analysis',
+      repeatCount: 2,
+      rescueMode: 'finish-write-before-more-analysis',
+      wideningBlocked: true,
+    });
+    expect(audit.entries[0].promptFingerprint).toBeTruthy();
+    expect(audit.entries[0].candidateModes[0]).toMatchObject({
+      mode: 'local-fix',
+    });
+    expect(audit.entries.some((entry) => entry.targetFile === 'src/pages/AdminHome.js')).toBe(true);
+    expect(JSON.stringify(audit)).not.toContain('Update the small loading message in this page');
+  });
+
   it('routes Vietnamese security review prompts through the installed Codex route-task helper', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
