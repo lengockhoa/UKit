@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-11 18:59
+- Last meaningful update: 2026-05-11 19:07
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,15 +14,15 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: local patch candidate `1.4.4` for install hygiene so a fresh `ukit install` no longer floods `git status` with `.claude/` / `.codex/` files from the shipped `.gitignore` template.
-- Health: green after full local patch verification for `1.4.4` (`yarn release:verify`) plus targeted fresh-repo git-status repro; shared docs like `docs/PROJECT.md`, `docs/MEMORY.md`, and `docs/WORKLOG.md` still remain intentionally visible to git.
-- Branch/state: `main` still reflects the released `1.4.3` commit (`abc4c37`) and tag `v1.4.3`; working tree now carries an uncommitted `1.4.4` patch candidate for the fresh-install git-noise fix.
-- Release/version: `@ngockhoale/ukit@1.4.3` is the last published npm release; local repo version is now `1.4.4` pending maintainer publish/tag work.
+- Current focus: published patch `1.4.4` for install hygiene so a fresh `ukit install` no longer floods `git status` with `.claude/` / `.codex/` files from the shipped `.gitignore` template.
+- Health: green after full local release verification, npm publish, `npm view` confirmation, and fresh registry smoke for `1.4.4`; shared docs like `docs/PROJECT.md`, `docs/MEMORY.md`, and `docs/WORKLOG.md` still remain intentionally visible to git.
+- Branch/state: local `main` now includes the published `1.4.4` release work; repository push/tag finalization is the only remaining maintainer follow-through.
+- Release/version: `@ngockhoale/ukit@1.4.4` is now published on npm and `latest` points to `1.4.4`.
 
 ## Active Work
 
-- Verified local `1.4.4` install hygiene patch: removed source-repo-only negated patterns (`!.claude/`, `!.codex/`, and child exceptions) from `templates/.gitignore`, added install-pipeline regression coverage, and bumped package/runtime/template version surfaces to `1.4.4`.
-- Pending only normal maintainer follow-through (commit/review/release decision); no active blocker found in local verification.
+- Published `1.4.4` install hygiene patch: removed source-repo-only negated patterns (`!.claude/`, `!.codex/`, and child exceptions) from `templates/.gitignore`, added install-pipeline regression coverage, bumped package/runtime/template version surfaces to `1.4.4`, and passed registry smoke from the public package.
+- Pending only repository push/tag finalization; no active blocker found in release verification or registry validation.
 
 ## v1.4.2 Micro-step UX Fix Scope
 
@@ -162,13 +162,14 @@ None.
 
 1. Decide whether additional installed docs should stay tracked or become optional
    - Why: the major `.claude/` / `.codex/` noise is fixed, but fresh empty repos still surface shared docs like `docs/PROJECT.md`, `docs/MEMORY.md`, and `docs/WORKLOG.md` by design.
-2. If a patch release is cut, include a quick fresh-repo git-status smoke in release verification
+2. Keep a quick fresh-repo git-status smoke in release verification for future template changes
    - Why: this failure mode came from shipped template content, so package/install smoke is the best guardrail.
-3. Decide whether to publish/tag `1.4.4` after maintainer review
-   - Why: the local patch candidate is verified; the remaining choice is release timing, not technical readiness.
+3. Finalize repository release history for `1.4.4`
+   - Why: npm is published and smoke-validated; remaining work is just pushing `main` and tagging `v1.4.4`.
 
 ## Recently Completed
 
+- 2026-05-11 — Published `@ngockhoale/ukit@1.4.4`, confirmed `latest` via `npm view`, and passed fresh registry smoke in `/private/tmp/ukit-registry-smoke-144`.
 - 2026-05-11 — Re-passed full local release verification for `1.4.4`: artifact smoke 6 tests, core suite 42 files / 697 tests, plus local `npm pack --dry-run --json`.
 - 2026-05-11 — Bumped local package/runtime/template version surfaces from `1.4.3` to `1.4.4` for the fresh-install git-noise fix.
 - 2026-05-11 — Fixed fresh-install git noise by removing shipped `.gitignore` negations that unignored `.claude/` / `.codex/` files, and added an install-pipeline regression test that initializes git and checks fresh-repo status output.

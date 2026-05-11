@@ -28,6 +28,25 @@ For each significant action, append:
 **Outcome**:
 - the repo now carries a verified local `1.4.4` patch candidate for the fresh-install git-noise fix
 
+## 2026-05-11 — Published UKit v1.4.4 and passed registry smoke
+
+**Action**: Published the fresh-install git-noise patch as `@ngockhoale/ukit@1.4.4` after local release verification, then validated the package from the public registry in a fresh temp project.
+
+**Changes applied**:
+- published `@ngockhoale/ukit@1.4.4` to npm
+- verified the npm dist-tag moved `latest` to `1.4.4`
+- ran fresh registry smoke in `/private/tmp/ukit-registry-smoke-144` using the published package, installed Codex tooling, and exercised the installed route helper on the git-noise fix prompt
+
+**Verification**:
+- `npm publish` — passed: `@ngockhoale/ukit@1.4.4`
+- `npm view @ngockhoale/ukit@1.4.4 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.4`, `latest` = `1.4.4`
+- `npm install @ngockhoale/ukit@1.4.4` in `/private/tmp/ukit-registry-smoke-144` — passed
+- `./node_modules/.bin/ukit install --tools=codex` — passed
+- `node .codex/ukit/index/route-task.mjs "fix fresh install git status noise after ukit install" --adapter codex` — passed
+
+**Outcome**:
+- `1.4.4` is now published and smoke-validated from the registry; only repository push/tag finalization remains
+
 ## 2026-05-10 — Bumped verified local patch candidate to 1.4.3
 
 **Action**: Promoted the newly verified orchestration fixes from a working patch into a clean local patch-version bump so the repo is ready for the next maintainer release lane.
