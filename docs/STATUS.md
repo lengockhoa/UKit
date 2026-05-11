@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-10 16:18
+- Last meaningful update: 2026-05-11 15:58
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,14 +14,15 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: `1.4.3` is now fully shipped with execute-first orchestration guardrails, compact route audit trails, stronger repeated-write rescue bias, and refreshed package-artifact budgets.
-- Health: green after fresh targeted route/hook/install/package verification, full `yarn test`, fresh `yarn release:verify`, npm publish, dist-tag verification, fresh registry smoke, and GitHub push/tag.
-- Branch/state: `main` includes the released `1.4.3` commit (`abc4c37`), and tag `v1.4.3` points at the same release commit.
+- Current focus: post-`1.4.3` router hardening for a PDF false-positive lane, so debug prompts mentioning `PDF-only parameter` no longer auto-route the `pdf` skill unless the user is actually asking to work on a PDF task/file.
+- Health: green after targeted routing + installed-template verification for the PDF false-positive fix; released `1.4.3` state remains the last published baseline.
+- Branch/state: `main` still reflects the released `1.4.3` commit (`abc4c37`) and tag `v1.4.3`; working tree now has an uncommitted router/test patch for the PDF false-positive fix.
 - Release/version: `@ngockhoale/ukit@1.4.3` is published on npm and `latest` now points to `1.4.3`.
 
 ## Active Work
 
-None active. `1.4.3` has passed publish, registry smoke, and VCS release finalization.
+- Unreleased router hardening patch: narrowed the `pdf` prompt signal in `src/index/routeCatalog.js` and the installed template mirror so generic debug text like `PDF-only parameter` stays on `debugging-toolkit` instead of spuriously activating `pdf`.
+- Pending only normal maintainer follow-through (review/commit/release decision); no active blocker found in targeted verification.
 
 ## v1.4.2 Micro-step UX Fix Scope
 
@@ -75,6 +76,7 @@ None active. `1.4.3` has passed publish, registry smoke, and VCS release finaliz
 
 ## Verification
 
+- `yarn test tests/index/taskRouting.test.js tests/integration/installPipeline.test.js` — passed: 2 files / 170 tests, including new coverage that `PDF-only parameter` debug prompts do **not** auto-route `pdf`, while real PDF extraction/parser prompts still do.
 - `git push origin main && git push origin v1.4.2` — passed: GitHub now has commit `866c1f7` on `main` and tag `v1.4.2`.
 - `npm publish` — passed: published `@ngockhoale/ukit@1.4.2`.
 - `npm view @ngockhoale/ukit@1.4.2 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.2`, `latest` is `1.4.2`.
@@ -149,7 +151,7 @@ None active. `1.4.3` has passed publish, registry smoke, and VCS release finaliz
 
 ## Current Debug Threads
 
-None active.
+- Resolved locally: `pdf` routing was too broad and matched generic error text that merely mentioned `PDF-only parameter`; root cause was the bare `pdf` prompt regex, not a bad PDF script/tool implementation in the skill body.
 
 ## Decisions Pending
 
@@ -157,17 +159,17 @@ None.
 
 ## Next Candidates
 
-1. Watch for any remaining “done too early” reports in real prompt flows
-   - Why: route continuity, anti-stop guidance, execute-first instruction bias, and structured continuation enforcement are now stronger, but real-user prompts remain the best regression signal.
-   - Verification: check real install/routing behavior before widening autonomy further.
-2. Consider follow-up only if evidence shows another hidden stop condition
-   - Why later: avoid speculative orchestration changes without a new verified root cause.
-3. Optionally prepare a short public release note for v1.4.3
-   - Why: the next patch now cleanly groups execute-first routing, route-audit visibility, and bounded artifact-budget refresh.
-   - Verification: release note matches shipped behavior and changelog.
+1. Decide whether to land the PDF false-positive router patch as the next small maintenance release
+   - Why: the bug is narrow, reproduced, and now covered in both source-routing and install-pipeline tests.
+   - Verification: rerun targeted route/hook/package checks if the patch is widened further.
+2. Watch for any remaining “done too early” or specialist-skill false positives in real prompt flows
+   - Why: this fix closes one concrete misroute, but real-user prompts are still the best signal for adjacent routing drift.
+3. Optionally add hook-level regression coverage for the same `PDF-only parameter` false-positive lane
+   - Why: source routing + install pipeline are covered now; hook coverage would close the last mirror explicitly.
 
 ## Recently Completed
 
+- 2026-05-11 — Narrowed the `pdf` route prompt matcher so `PDF-only parameter` debug/error text no longer auto-activates `pdf`; verified with targeted source-routing and install-pipeline tests while preserving real PDF extraction/parser routing.
 - 2026-05-10 — Published `@ngockhoale/ukit@1.4.2`, pushed commit/tag to GitHub, and passed fresh registry smoke in a temp project.
 - 2026-05-10 — Re-ran full `yarn test` and `yarn release:verify` after the stuck-lane rescue patch; both passed, and the local `npm pack --dry-run --json` footprint settled at 1,600,218 bytes compressed / 5,032,944 unpacked.
 - 2026-05-10 — Added golden ladder coverage, compact route audit trails, and execute-first / ask-only-when-needed reinject guidance so UKit is less likely to stop and explain when a single safe implementation path is already clear.

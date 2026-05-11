@@ -5217,6 +5217,42 @@ syncBuiltinESMExports();
     expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', 'verify-context-cache.json'))).toBe(false);
   });
 
+  it('does not auto-route installed pdf skill for debug prompts that only mention a PDF-only parameter error', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'pdf-debug-routing-demo',
+        packageManager: 'yarn@1.22.22',
+      }, null, 2),
+      'utf8',
+    );
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await execFileAsync('node', ['.claude/ukit/index/build-index.mjs'], { cwd: tmpDir });
+
+    const { stdout } = await execFileAsync(
+      'node',
+      [
+        '.codex/ukit/index/route-task.mjs',
+        'The read failed because a PDF-only parameter was included, so I’ll retry without it. Tôi hay bị lỗi này.',
+        '--adapter',
+        'codex',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(stdout).toContain('debugging-toolkit');
+    const routeState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(routeState.activeSkills.map((item) => item.id)).toEqual(['debugging-toolkit']);
+  });
+
   it('routes docker compose specialist prompts without forcing index build or helper-cache writes', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'package.json'),

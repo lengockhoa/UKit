@@ -726,6 +726,22 @@ describe('deriveTaskRoute', () => {
     expect(sharingRoute.nextAction.type).toBe('read-skill-instructions');
   });
 
+  it('does not auto-route pdf for debug prompts that only mention a PDF-only parameter error', async () => {
+    await createSkill('pdf');
+    await createSkill('debugging-toolkit');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'The read failed because a PDF-only parameter was included, so I’ll retry without it. Tôi hay bị lỗi này.',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['debugging-toolkit']);
+    expect(route.nextAction.type).toBe('pull-indexed-context');
+  });
+
   it('keeps indexed context enabled when a standalone specialist prompt still targets code files', async () => {
     await createSkill('pdf');
     await createSkill('debugging-toolkit');
