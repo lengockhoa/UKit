@@ -11,6 +11,23 @@ For each significant action, append:
 
 ---
 
+## 2026-05-11 — Bumped verified local patch candidate to 1.4.4
+
+**Action**: Promoted the fresh-install git-noise fix into the next local patch candidate so the repo is ready for maintainer review/release work.
+
+**Changes applied**:
+- removed source-repo-only `.gitignore` negations from the shipped install template so fresh installs stop surfacing `.claude/` / `.codex/` changes
+- added an install-pipeline regression test that initializes git and checks fresh-repo status output after `runInstallPipeline`
+- bumped package/runtime/template version surfaces from `1.4.3` to `1.4.4`
+
+**Verification**:
+- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 697 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.4`
+- package dry-run metadata: size **1,606,534 bytes**, unpacked size **5,060,885 bytes**, file count **363**
+- `git diff --check` — passed
+
+**Outcome**:
+- the repo now carries a verified local `1.4.4` patch candidate for the fresh-install git-noise fix
+
 ## 2026-05-10 — Bumped verified local patch candidate to 1.4.3
 
 **Action**: Promoted the newly verified orchestration fixes from a working patch into a clean local patch-version bump so the repo is ready for the next maintainer release lane.

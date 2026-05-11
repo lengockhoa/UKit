@@ -201,6 +201,29 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(sessionMemorySeedExists).toBe(true);
   });
 
+  it('keeps installed UKit files ignored in a fresh git repo', async () => {
+    await execFileAsync('git', ['init', '-q'], { cwd: tmpDir });
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    const { stdout } = await execFileAsync(
+      'git',
+      ['status', '--short', '--untracked-files=all'],
+      { cwd: tmpDir },
+    );
+
+    expect(stdout).not.toContain('.claude/');
+    expect(stdout).not.toContain('.codex/');
+    expect(stdout).not.toContain('AGENTS.md');
+    expect(stdout).not.toContain('CLAUDE.md');
+    expect(stdout).not.toContain('docs/STATUS.md');
+    expect(stdout).not.toContain('docs/TASKS.md');
+  });
+
   it('migrates the legacy visible ukit runtime into hidden .ukit/ on reinstall', async () => {
     const pc = pathConfig();
 

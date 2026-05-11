@@ -57,20 +57,6 @@ docs/STATUS.md
 docs/TASKS.md
 .codex/settings.local.json
 
-# Keep tracked template hook sources under templates/.claude/hooks/
-!.claude/
-!.claude/hooks/
-!.claude/hooks/skill-router.sh
-!.claude/hooks/verification-guard.sh
-!.claude/ukit/
-!.claude/ukit/index/
-!.claude/ukit/index/resolve-context.mjs
-!.claude/ukit/index/verify-context.mjs
-!.claude/ukit/index/route-task.mjs
-!.codex/
-!.codex/README.md
-!.codex/settings.json
-
 # Database
 *.sqlite
 *.db

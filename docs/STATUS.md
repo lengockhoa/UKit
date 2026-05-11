@@ -5,7 +5,7 @@
 
 ## Freshness
 
-- Last meaningful update: 2026-05-11 15:58
+- Last meaningful update: 2026-05-11 18:59
 - Updated by: Codex
 - Status confidence: high
 - Stale after: 72h
@@ -14,15 +14,15 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Snapshot
 
-- Current focus: post-`1.4.3` router hardening for a PDF false-positive lane, so debug prompts mentioning `PDF-only parameter` no longer auto-route the `pdf` skill unless the user is actually asking to work on a PDF task/file.
-- Health: green after targeted routing + installed-template verification for the PDF false-positive fix; released `1.4.3` state remains the last published baseline.
-- Branch/state: `main` still reflects the released `1.4.3` commit (`abc4c37`) and tag `v1.4.3`; working tree now has an uncommitted router/test patch for the PDF false-positive fix.
-- Release/version: `@ngockhoale/ukit@1.4.3` is published on npm and `latest` now points to `1.4.3`.
+- Current focus: local patch candidate `1.4.4` for install hygiene so a fresh `ukit install` no longer floods `git status` with `.claude/` / `.codex/` files from the shipped `.gitignore` template.
+- Health: green after full local patch verification for `1.4.4` (`yarn release:verify`) plus targeted fresh-repo git-status repro; shared docs like `docs/PROJECT.md`, `docs/MEMORY.md`, and `docs/WORKLOG.md` still remain intentionally visible to git.
+- Branch/state: `main` still reflects the released `1.4.3` commit (`abc4c37`) and tag `v1.4.3`; working tree now carries an uncommitted `1.4.4` patch candidate for the fresh-install git-noise fix.
+- Release/version: `@ngockhoale/ukit@1.4.3` is the last published npm release; local repo version is now `1.4.4` pending maintainer publish/tag work.
 
 ## Active Work
 
-- Unreleased router hardening patch: narrowed the `pdf` prompt signal in `src/index/routeCatalog.js` and the installed template mirror so generic debug text like `PDF-only parameter` stays on `debugging-toolkit` instead of spuriously activating `pdf`.
-- Pending only normal maintainer follow-through (review/commit/release decision); no active blocker found in targeted verification.
+- Verified local `1.4.4` install hygiene patch: removed source-repo-only negated patterns (`!.claude/`, `!.codex/`, and child exceptions) from `templates/.gitignore`, added install-pipeline regression coverage, and bumped package/runtime/template version surfaces to `1.4.4`.
+- Pending only normal maintainer follow-through (commit/review/release decision); no active blocker found in local verification.
 
 ## v1.4.2 Micro-step UX Fix Scope
 
@@ -151,7 +151,8 @@ If this file is stale, AI must treat it as orientation only and verify against s
 
 ## Current Debug Threads
 
-- Resolved locally: `pdf` routing was too broad and matched generic error text that merely mentioned `PDF-only parameter`; root cause was the bare `pdf` prompt regex, not a bad PDF script/tool implementation in the skill body.
+- Resolved locally: fresh installs that copied `templates/.gitignore` into repos without an existing `.gitignore` also copied `!.claude/` / `!.codex/` exceptions meant only for the UKit source repo, which unignored large parts of the installed runtime/templates and produced massive git noise.
+- Root cause/fix: remove those negated exceptions from the shipped template and lock behavior with an integration test that initializes git, runs `runInstallPipeline`, and asserts `git status --short --untracked-files=all` no longer shows `.claude/`, `.codex/`, `AGENTS.md`, `CLAUDE.md`, `docs/STATUS.md`, or `docs/TASKS.md`.
 
 ## Decisions Pending
 
@@ -159,16 +160,18 @@ None.
 
 ## Next Candidates
 
-1. Decide whether to land the PDF false-positive router patch as the next small maintenance release
-   - Why: the bug is narrow, reproduced, and now covered in both source-routing and install-pipeline tests.
-   - Verification: rerun targeted route/hook/package checks if the patch is widened further.
-2. Watch for any remaining “done too early” or specialist-skill false positives in real prompt flows
-   - Why: this fix closes one concrete misroute, but real-user prompts are still the best signal for adjacent routing drift.
-3. Optionally add hook-level regression coverage for the same `PDF-only parameter` false-positive lane
-   - Why: source routing + install pipeline are covered now; hook coverage would close the last mirror explicitly.
+1. Decide whether additional installed docs should stay tracked or become optional
+   - Why: the major `.claude/` / `.codex/` noise is fixed, but fresh empty repos still surface shared docs like `docs/PROJECT.md`, `docs/MEMORY.md`, and `docs/WORKLOG.md` by design.
+2. If a patch release is cut, include a quick fresh-repo git-status smoke in release verification
+   - Why: this failure mode came from shipped template content, so package/install smoke is the best guardrail.
+3. Decide whether to publish/tag `1.4.4` after maintainer review
+   - Why: the local patch candidate is verified; the remaining choice is release timing, not technical readiness.
 
 ## Recently Completed
 
+- 2026-05-11 — Re-passed full local release verification for `1.4.4`: artifact smoke 6 tests, core suite 42 files / 697 tests, plus local `npm pack --dry-run --json`.
+- 2026-05-11 — Bumped local package/runtime/template version surfaces from `1.4.3` to `1.4.4` for the fresh-install git-noise fix.
+- 2026-05-11 — Fixed fresh-install git noise by removing shipped `.gitignore` negations that unignored `.claude/` / `.codex/` files, and added an install-pipeline regression test that initializes git and checks fresh-repo status output.
 - 2026-05-11 — Narrowed the `pdf` route prompt matcher so `PDF-only parameter` debug/error text no longer auto-activates `pdf`; verified with targeted source-routing and install-pipeline tests while preserving real PDF extraction/parser routing.
 - 2026-05-10 — Published `@ngockhoale/ukit@1.4.2`, pushed commit/tag to GitHub, and passed fresh registry smoke in a temp project.
 - 2026-05-10 — Re-ran full `yarn test` and `yarn release:verify` after the stuck-lane rescue patch; both passed, and the local `npm pack --dry-run --json` footprint settled at 1,600,218 bytes compressed / 5,032,944 unpacked.

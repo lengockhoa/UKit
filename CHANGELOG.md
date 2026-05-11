@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 1.4.4 - 2026-05-11
+
+### Fixed
+
+- Removed shipped `.gitignore` negations that accidentally unignored installed `.claude/` and `.codex/` files in fresh repos, preventing large post-install `git status` noise.
+- Kept the intended local-only ignores for `AGENTS.md`, `CLAUDE.md`, `docs/STATUS.md`, `docs/TASKS.md`, runtime cache, and adapter state intact.
+
+### Tests
+
+- Added install-pipeline regression coverage that initializes a fresh git repo, runs `ukit install`, and asserts managed UKit files stay ignored.
+
 ## 1.4.3 - 2026-05-10
 
 ### Changed
