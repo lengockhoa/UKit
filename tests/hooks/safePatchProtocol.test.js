@@ -304,6 +304,62 @@ describe('safe patch protocol helpers', () => {
     expect(parsed.delta.changedLines).toBeGreaterThan(50);
   });
 
+it('stale-spec guard switches to advisory (exit 0) when safePatch.advisoryOnly=true', async () => {
+    await installSafePatchRuntime();
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ safePatch: { advisoryOnly: true } }),
+      'utf8',
+    );
+    const target = path.join(tmpDir, '.claude', 'ukit', 'index', 'route-task.mjs');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, 'const unique = 3;\n', 'utf8');
+
+    const stale = runHookResult(STALE_SPEC_HOOK, {
+      input: {
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: '.claude/ukit/index/route-task.mjs',
+          old_string: 'const missing = 0;',
+          new_string: 'const missing = 1;',
+        },
+      },
+    });
+    expect(stale.status).toBe(0);
+    expect(stale.stderr).toContain('ADVISORY');
+    expect(stale.stderr).toContain('stale spec');
+    expect(stale.stderr).toContain('advisoryOnly=true');
+  });
+
+  it('post-edit verifier switches to advisory (exit 0) when env UKIT_SAFE_PATCH_ADVISORY=1', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    const beforeText = Array.from({ length: 140 }, (_, index) => `const value${index} = ${index};`).join('\n') + '\n';
+    const { target, payload } = await prepareBackedUpSharedRiskFile(relativePath, beforeText);
+
+    const afterText = Array.from({ length: 140 }, (_, index) => `const replacement${index} = ${index + 1};`).join('\n') + '\n';
+    await fs.writeFile(target, afterText, 'utf8');
+
+    let status = 0;
+    let stderr = '';
+    try {
+      execFileSync(process.execPath, [POST_EDIT_VERIFY], {
+        cwd: tmpDir,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_SAFE_PATCH_ADVISORY: '1' },
+        input: JSON.stringify(payload),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      status = Number(error?.status ?? 1);
+      stderr = error.stderr?.toString?.() ?? '';
+    }
+    expect(status).toBe(0);
+    expect(stderr).toContain('ADVISORY');
+    expect(stderr).toContain('delta budget');
+    expect(stderr).toContain('advisoryOnly=true');
+  });
+
   it('pre-edit backup prunes old dated backup folders but keeps current and non-date folders', async () => {
     await installSafePatchRuntime();
     const target = path.join(tmpDir, '.claude', 'ukit', 'index', 'route-task.mjs');

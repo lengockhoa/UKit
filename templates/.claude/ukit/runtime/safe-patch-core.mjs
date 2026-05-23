@@ -4,6 +4,7 @@ import path from 'node:path';
 export const DEFAULT_SAFE_PATCH_CONFIG = {
   enabled: true,
   strictSharedRisk: true,
+  advisoryOnly: false,
   largeFileLineThreshold: 800,
   largeFileByteThreshold: 200_000,
   backupEnabled: true,
@@ -12,6 +13,15 @@ export const DEFAULT_SAFE_PATCH_CONFIG = {
   deltaMaxHunks: 3,
   deltaMaxDiffCells: 2_000_000,
 };
+
+// When advisoryOnly is true (via config or env UKIT_SAFE_PATCH_ADVISORY=1),
+// safe-patch hooks downgrade exit 2 (block) to exit 0 + WARNING. This keeps
+// Claude/Codex from stalling mid-task on stale/ambiguous spec or delta-budget
+// trips without losing the diagnostic message.
+export function isSafePatchAdvisoryOnly(config = DEFAULT_SAFE_PATCH_CONFIG) {
+  if (process.env.UKIT_SAFE_PATCH_ADVISORY === '1') return true;
+  return Boolean(config?.advisoryOnly);
+}
 
 const SHARED_RISK_PATTERNS = [
   /^\.claude\/hooks\//,

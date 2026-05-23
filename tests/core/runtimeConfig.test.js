@@ -48,6 +48,7 @@ describe('runtime config', () => {
     expect(config.compact.codexContext.compactTargetMax).toBe(170);
     expect(config.safePatch.enabled).toBe(true);
     expect(config.safePatch.strictSharedRisk).toBe(true);
+    expect(config.safePatch.advisoryOnly).toBe(false);
     expect(config.safePatch.largeFileLineThreshold).toBe(800);
     expect(config.safePatch.largeFileByteThreshold).toBe(200000);
     expect(config.safePatch.backupEnabled).toBe(true);
@@ -95,6 +96,7 @@ describe('runtime config', () => {
       safePatch: {
         enabled: 'yes',
         strictSharedRisk: 'yes',
+        advisoryOnly: 'yes',
         largeFileLineThreshold: 0,
         largeFileByteThreshold: -1,
         backupEnabled: 'yes',
@@ -110,6 +112,7 @@ describe('runtime config', () => {
     expect(validation.valid).toBe(false);
     expect(validation.errors).toContain('safePatch.enabled must be boolean.');
     expect(validation.errors).toContain('safePatch.strictSharedRisk must be boolean.');
+    expect(validation.errors).toContain('safePatch.advisoryOnly must be boolean.');
     expect(validation.errors).toContain('safePatch.largeFileLineThreshold must be a positive number.');
     expect(validation.errors).toContain('safePatch.largeFileByteThreshold must be a positive number.');
     expect(validation.errors).toContain('safePatch.backupEnabled must be boolean.');

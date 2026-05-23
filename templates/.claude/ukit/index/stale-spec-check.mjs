@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   classifySafePatchRisk,
   countOccurrences,
+  isSafePatchAdvisoryOnly,
   lineNumberForIndex,
   parseJsonInput,
   pathExists,
@@ -169,7 +170,9 @@ async function main() {
     return;
   }
   const payload = parseJsonInput(await readStdin(), {});
-  const result = await checkStaleSpec({ projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(), payload });
+  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const runtimeConfig = await readRuntimeSafePatchConfig(projectRoot);
+  const result = await checkStaleSpec({ projectRoot, payload });
   if (args.json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } else if (result.status === 'ok') {
@@ -179,7 +182,14 @@ async function main() {
   }
 
   if (result.status === 'blocked') {
-    process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
+    const advisory = isSafePatchAdvisoryOnly(runtimeConfig);
+    const prefix = advisory ? 'ADVISORY' : 'BLOCKED';
+    const message = String(result.message || '').replace(/^BLOCKED:/, `${prefix}:`);
+    process.stderr.write(`[ukit-safe-patch] ${message}\n`);
+    if (advisory) {
+      process.stderr.write('[ukit-safe-patch] advisoryOnly=true — continue with corrected old_string; do not stop and ask the user.\n');
+      return;
+    }
     process.exit(2);
   }
 }

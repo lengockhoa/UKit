@@ -49,7 +49,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.4.4',
+    version: '1.4.5',
     agent: 'claude-code',
     autonomy: {
       level: 'balanced',
@@ -183,6 +183,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     safePatch: {
       enabled: true,
       strictSharedRisk: true,
+      advisoryOnly: false,
       largeFileLineThreshold: 800,
       largeFileByteThreshold: 200_000,
       backupEnabled: true,
@@ -368,6 +369,7 @@ export function validateRuntimeConfig(config) {
   } else {
     pushBooleanError(errors, config.safePatch.enabled, 'safePatch.enabled');
     pushBooleanError(errors, config.safePatch.strictSharedRisk, 'safePatch.strictSharedRisk');
+    pushBooleanError(errors, config.safePatch.advisoryOnly, 'safePatch.advisoryOnly');
     pushPositiveNumberError(errors, config.safePatch.largeFileLineThreshold, 'safePatch.largeFileLineThreshold');
     pushPositiveNumberError(errors, config.safePatch.largeFileByteThreshold, 'safePatch.largeFileByteThreshold');
     pushBooleanError(errors, config.safePatch.backupEnabled, 'safePatch.backupEnabled');

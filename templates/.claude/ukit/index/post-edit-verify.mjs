@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeTextBuffer, analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
-import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, resolveProjectFile } from '../runtime/safe-patch-core.mjs';
+import { classifySafePatchRisk, isSafePatchAdvisoryOnly, parseJsonInput, pathExists, readRuntimeSafePatchConfig, resolveProjectFile } from '../runtime/safe-patch-core.mjs';
 
 async function readStdin() {
   return await new Promise((resolve) => {
@@ -183,8 +183,10 @@ async function main() {
     process.stdout.write(json ? `${JSON.stringify({ help: text })}\n` : `${text}\n`);
     return;
   }
+  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const runtimeConfig = await readRuntimeSafePatchConfig(projectRoot);
   const result = await verifyPostEdit({
-    projectRoot: process.env.CLAUDE_PROJECT_DIR || process.cwd(),
+    projectRoot,
     payload: parseJsonInput(await readStdin(), {}),
   });
   if (json) {
@@ -193,7 +195,14 @@ async function main() {
     process.stdout.write(`[ukit-safe-patch] ${result.message}\n`);
   }
   if (result.status === 'blocked') {
-    process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
+    const advisory = isSafePatchAdvisoryOnly(runtimeConfig);
+    const prefix = advisory ? 'ADVISORY' : 'BLOCKED';
+    const message = String(result.message || '').replace(/^BLOCKED:/, `${prefix}:`);
+    process.stderr.write(`[ukit-safe-patch] ${message}\n`);
+    if (advisory) {
+      process.stderr.write('[ukit-safe-patch] advisoryOnly=true — change is already written; continue planned follow-up without stopping.\n');
+      return;
+    }
     process.exit(2);
   }
 }
