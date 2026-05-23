@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.0 - 2026-05-24
+
+### Fixed
+
+- Switched safe-patch release regressions to `spawnSync`-based helpers so advisory-mode assertions capture `stderr` correctly even when the hook exits `0`.
+- Raised the packed artifact size budget slightly to preserve the shipped canvas font lane and recent runtime/router surfaces without failing release smoke on a 625-byte overage.
+
+### Changed
+
+- Bumped package and shared runtime version metadata to `1.5.0`.
+
 ## 1.4.5 - 2026-05-24
 
 ### Fixed

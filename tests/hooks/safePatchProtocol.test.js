@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const TEMPLATE_ROOT = path.join(PROJECT_ROOT, 'templates');
@@ -30,36 +30,32 @@ function normalizeExitStatus(error) {
   return Number.isFinite(status) ? status : 1;
 }
 
-function runNodeResult(script, args = [], { cwd = tmpDir, input = '' } = {}) {
-  try {
-    const stdout = runNode(script, args, { cwd, input });
-    return { status: 0, stdout, stderr: '' };
-  } catch (error) {
-    return {
-      status: normalizeExitStatus(error),
-      stdout: error.stdout?.toString?.() ?? '',
-      stderr: error.stderr?.toString?.() ?? '',
-    };
-  }
+function runNodeResult(script, args = [], { cwd = tmpDir, input = '', env: extraEnv = {} } = {}) {
+  const result = spawnSync(process.execPath, [script, ...args], {
+    cwd,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, ...extraEnv },
+    input,
+    encoding: 'utf8',
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
 }
 
-function runHookResult(script, { cwd = tmpDir, input = {} } = {}) {
-  try {
-    const stdout = execFileSync(script, [], {
-      cwd,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
-      input: JSON.stringify(input),
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    return { status: 0, stdout, stderr: '' };
-  } catch (error) {
-    return {
-      status: normalizeExitStatus(error),
-      stdout: error.stdout?.toString?.() ?? '',
-      stderr: error.stderr?.toString?.() ?? '',
-    };
-  }
+function runHookResult(script, { cwd = tmpDir, input = {}, env: extraEnv = {} } = {}) {
+  const result = spawnSync(script, [], {
+    cwd,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, ...extraEnv },
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
 }
 
 async function copyTemplateFile(relativePath) {
@@ -340,24 +336,14 @@ it('stale-spec guard switches to advisory (exit 0) when safePatch.advisoryOnly=t
     const afterText = Array.from({ length: 140 }, (_, index) => `const replacement${index} = ${index + 1};`).join('\n') + '\n';
     await fs.writeFile(target, afterText, 'utf8');
 
-    let status = 0;
-    let stderr = '';
-    try {
-      execFileSync(process.execPath, [POST_EDIT_VERIFY], {
-        cwd: tmpDir,
-        env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_SAFE_PATCH_ADVISORY: '1' },
-        input: JSON.stringify(payload),
-        encoding: 'utf8',
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-    } catch (error) {
-      status = Number(error?.status ?? 1);
-      stderr = error.stderr?.toString?.() ?? '';
-    }
-    expect(status).toBe(0);
-    expect(stderr).toContain('ADVISORY');
-    expect(stderr).toContain('delta budget');
-    expect(stderr).toContain('advisoryOnly=true');
+    const result = runNodeResult(POST_EDIT_VERIFY, [], {
+      input: JSON.stringify(payload),
+      env: { UKIT_SAFE_PATCH_ADVISORY: '1' },
+    });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('ADVISORY');
+    expect(result.stderr).toContain('delta budget');
+    expect(result.stderr).toContain('advisoryOnly=true');
   });
 
   it('pre-edit backup prunes old dated backup folders but keeps current and non-date folders', async () => {
