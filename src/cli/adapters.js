@@ -7,12 +7,14 @@ export const OPTIONAL_ADAPTERS = [
       'multi-antigravity-ukit-link',
       'multi-antigravity-rules',
       'multi-antigravity-readme',
+      'multi-antigravity-agents-link',
     ],
     managedPaths: [
       '.antigravity/skills',
       '.antigravity/ukit',
       '.antigravity/rules/rules.md',
       '.antigravity/README.md',
+      '.antigravity/agents',
     ],
   },
   {
@@ -24,6 +26,7 @@ export const OPTIONAL_ADAPTERS = [
       'multi-codex-readme',
       'multi-codex-settings-json',
       'multi-codex-settings-local',
+      'multi-codex-agents-link',
     ],
     managedPaths: [
       '.codex/skills',
@@ -31,6 +34,7 @@ export const OPTIONAL_ADAPTERS = [
       '.codex/README.md',
       '.codex/settings.json',
       '.codex/settings.local.json',
+      '.codex/agents',
     ],
   },
   {

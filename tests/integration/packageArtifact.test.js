@@ -110,8 +110,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // Keep the release artifact tight while allowing a modest budget for runtime/router
     // + approach-selector/continuation-rescue helper surfaces + compact route audit/execute-first guidance
     // + 1.5.0 safe-patch advisory-mode hook surfaces.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_612_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_070_000);
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_625_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_100_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

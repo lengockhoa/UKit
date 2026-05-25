@@ -4,13 +4,37 @@
 
 - Human-facing UKit workflow should collapse to one remembered command: `ukit install`.
 - After install, default to natural-language work inside Claude/Codex.
-- Optimize for output quality first, then speed, then token discipline.
+- **Quality first, then speed, then token discipline.**
+- **Never stop after read-only steps.** For implement/apply/fix requests, continue to actual Edit/Write and verification in the same turn.
 
 ## Fast Classification
 
 - **Trivial**: act directly, no doc reads, no agents.
 - **Simple**: keep scope tight; use the smallest useful context.
 - **Non-trivial / Risky**: read deeper, verify harder, and avoid shortcuts.
+
+## Execution Contract (mandatory)
+
+- For explicit implement/apply/fix requests, **continue until the actual edit is made** or a real blocker is found.
+- Do NOT stop after a read-only inspection step (Read/Grep/Glob/search).
+- If routed state says `pull-indexed-context`, treat it as internal continuation — after the bounded read, **continue to edit/verify in the same turn** when safe.
+- If routed state shows `continuation required` or a stuck-lane rescue mode, finish the named milestone before widening reads or repeating analysis.
+- **Do NOT say "done", "applied", or "fixed" after Read/Grep/analysis alone.** Completion wording requires concrete Edit/Write evidence in the current turn, and verification when the scope is risky.
+
+## Index-First Loop
+
+For any task that needs code context:
+
+1. Check if index is fresh (`.cache/index/` artifacts). If stale or missing, refresh:
+   - `node .claude/ukit/index/refresh-index.mjs`
+   - fallback: `node .claude/ukit/index/build-index.mjs`
+2. Query likely files:
+   - `node .claude/ukit/index/query-index.mjs "<error|symbol|path>"`
+3. For bug signatures:
+   - `node .claude/ukit/index/triage.mjs "<error signature>"`
+4. Open only the **top 1-3 suspect files first**, then widen if needed.
+
+For clearly non-code specialist lanes (docs-only, status, task queue), skip the source-code index.
 
 ## Automatic Skill Activation (mandatory)
 
@@ -42,24 +66,28 @@
 - **Do not ask normal contributors to run internal helper commands**; run them yourself or tell them to rerun `ukit install`.
 - Do not ask normal contributors to memorize `ukit doctor`, `ukit diff`, `ukit uninstall`, or `ukit index ...` unless they explicitly need maintainer/debug help.
 
-## UKit v1.4.2 Shared Runtime
+## UKit v1.5.0 Shared Runtime
 
 - Shared runtime state lives in `.ukit/storage/`.
 - Treat `.ukit/storage/config.json` as the source of runtime toggles for compact, token pipeline, router, memory, validation, and Safe Patch behavior.
 - Reuse `.ukit/storage/memory/` before asking users to restate decisions.
 - For non-trivial work, prefer `ukit memory recall "<current task>"` before widening doc reads.
-- Reusable cache/compact/output state lives in `.ukit/storage/cache/prompt-cache.json`, `.ukit/storage/cache/compact-history.json`, and `.ukit/storage/cache/output-history.json`.
+- Reusable cache/compact/output state lives in `.ukit/storage/cache/prompt-cache.json`, `.ukit/storage/cache/compact-history.json`, `.ukit/storage/cache/compact-pressure.json`, and `.ukit/storage/cache/output-history.json`.
+- Shared route memory lives in `.claude/ukit/skill-router-state.json`.
+- If shared route state already includes compact `previous-context` or `recent-output`, reuse those first.
 - If an older repo still has a visible `ukit/` runtime root, rerun `ukit install`; UKit should migrate the shared runtime into hidden `.ukit/` when safe.
 - Maintainers can inspect runtime state with `ukit status` and `ukit memory export`.
 - If runtime files are missing or corrupt, tell maintainers to rerun `ukit install`.
-
+- Threshold-based compact pressure is internal orchestration; do not expose it to users.
+- For Codex Desktop long sessions, UKit can use soft auto-compact handoffs. Default `compact.codexContext.compactTarget=150` means about 150 compact handoff lines (120-150 preferred, hard max 170), not 150 tokens.
 
 ## Safe Patch Protocol
 
 - Safe Patch is internal orchestration: normal users still only need `ukit install` and natural language.
 - For risky/shared/large edits, prefer unique current-file anchors over line numbers or stale pasted blocks.
 - Do not silently merge stale specs: if `old_string` is missing or ambiguous, re-read current source and ask whether to apply as-is, adapt, or skip.
-- Preserve UTF-8 BOM/no-BOM and LF/CRLF for existing multilingual/user-authored files; use UKit safe patch helpers internally when normal Edit/Write may normalize bytes.
+- Preserve UTF-8 BOM/no-BOM and LF/CRLF for existing multilingual/user-authored files.
+- Use `node .claude/ukit/index/safe-patch.mjs` internally when normal Edit/Write may normalize bytes or when anchor-based matching is needed.
 
 ## Context + Verification Budget
 
@@ -75,18 +103,19 @@
 
 - `docs/STATUS.md` captures compact current state, active work, debug threads, blockers, verification, and next candidates.
 - It is not source truth and must not replace source/index-first investigation.
-- For “what next?” / “continue” prompts without a concrete target, use `next-step` and show a freshness cue before relying on the status file.
+- For "what next?" / "continue" prompts without a concrete target, use `next-step` and show a freshness cue before relying on the status file.
 - For concrete debug/implementation/review prompts, keep the concrete workflow primary even if the user asks for an approach or next step.
 - After meaningful work, use `update-status`; skip trivial/no-state-change tasks and avoid transcript-style noise.
 - `docs/TASKS.md` is a local AI task queue: prefer `Ready for AI` when asked to pick queued work, and clean duplicates/prune `Done Recently` safely when reading/updating it.
-
 
 ## Small-Task Maintainer (internal)
 
 - UKit may route low-risk internal decisions to the `ukit-small-task-maintainer` subagent using `subagents.smallTaskModel` (default `unic-lite`).
 - Use it for safe/reversible UKit chores: dọn `docs/TASKS.md`, queued-task classification, fast-vs-slow/safe-vs-risky lane decisions, skill-routing/step-budget hints, agent context-budget decisions, compact/summary decisions, docs/status summarization, auto-triage, queue maintenance, and small workspace cleanup.
-- Run it as a sidecar/parallel lane only; do not block, replace, or slow the user task. Do not block the main AI flow: if the small-task lane sees security, risky/shared code, release/publish, data-loss, architecture, deep-reasoning risk, weak context, or quality risk, it hands back to the main model instead of asking the end user to decide.
-- This is optional internal orchestration config from `.ukit/storage/config.json`; never turn it into an end-user workflow. End users still only need `ukit install` and natural-language product work. Always preserve the CoDev priority: quality > safety > speed > token discipline. Keep Claude PreCompact/reinject and OpenCode native auto/prune compaction enabled. For Codex Desktop long sessions, `compact.codexContext.compactTarget` defaults to 150 compact handoff lines (120-150 preferred, hard max 170), decided internally by the small-task maintainer.
+- Run it as a sidecar/parallel lane only; do not block, replace, or slow the user task.
+- If the small-task lane sees security, risky/shared code, release/publish, data-loss, architecture, deep-reasoning risk, weak context, or quality risk, it hands back to the main model.
+- This is optional internal orchestration config from `.ukit/storage/config.json`; never turn it into an end-user workflow.
+- Always preserve the CoDev priority: quality > safety > speed > token discipline.
 
 ## Selective Subagent Policy (internal only)
 
@@ -97,10 +126,7 @@
 
 ## Adaptive Autonomy
 
-- `autonomy.level` in `.ukit/storage/config.json` controls how much UKit acts without asking first: `conservative` (ask more), `balanced` (default, current behavior), `free-run` (auto-run more).
-- `conservative`: do not auto-run fallback verification; ask before broad/risky escalation; suppress non-essential delegation (except explicit plan/batch execution and small-task maintainer).
-- `balanced`: default behavior unchanged — targeted verification auto-runs, broad risky asks confirmation, delegation follows existing thresholds.
-- `free-run`: auto-run fallback verification; remove broad verification confirmation for escalation-only; lower feature/debug delegation thresholds slightly.
+- `autonomy.level` in `.ukit/storage/config.json` controls how much UKit acts without asking first: `conservative` (ask more), `balanced` (default), `free-run` (auto-run more).
 - End users should not need to change this; maintainers may tune it per-project.
 
 ## Project Snapshot
@@ -114,9 +140,9 @@
 - Keep scope tight.
 - Reuse existing code.
 - For explicit implement/apply/fix requests, keep working until the actual edit is made or a real blocker is found; do not stop after a read-only inspection step.
-- If routed state still says `pull-indexed-context`, treat it as an internal continuation step, not a stopping point; after the bounded read, continue to edit/verify in the same turn when safe.
+- If routed state still says `pull-indexed-context`, treat it as an internal continuation step, not a stopping point.
 - If routed state shows `continuation required` or a stuck-lane rescue mode, finish the named milestone before widening reads or rephrasing the same partial status.
-- Never claim “done”, “applied”, or “fixed” after Read/Grep/analysis alone. Completion language requires concrete Edit/Write evidence in the current turn, plus verification when the change is risky.
+- Never claim "done", "applied", or "fixed" after Read/Grep/analysis alone. Completion language requires concrete Edit/Write evidence in the current turn, plus verification when the change is risky.
 - Update `docs/WORKLOG.md` after significant work.
 - If source contradicts docs, update docs immediately.
 - Use `{{runtime.packageManager}}`.

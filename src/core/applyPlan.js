@@ -2,6 +2,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { writeFileAtomic, copyFileSafe, createDirectoryLink, removeLinkOnly } from './fileOps.js';
 
+const TCC_PROTECTED_PREFIXES = ['.codex/', '.antigravity/'];
+
+function isTccProtectedPath(filePath) {
+  const normalized = filePath.replace(/\\/g, '/');
+  return TCC_PROTECTED_PREFIXES.some((prefix) => {
+    const idx = normalized.indexOf(`/${prefix}`);
+    return idx !== -1 || normalized.startsWith(prefix);
+  });
+}
+
 export async function applyDiffResults(diffResults, { backupRoot, projectRoot } = {}) {
   const writes = [];
   let skippedUpdates = 0;
@@ -12,14 +22,9 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
     }
 
     if (entry.type === 'link') {
-      // Remove existing symlink before recreating.
-      // Use removeLinkOnly — NOT removeLinkOrDir — to protect real directories that may
-      // contain user content. If the path is not a symlink, skip and warn instead of
-      // recursively deleting it.
       if (entry.action === 'update') {
         const removed = await removeLinkOnly(entry.targetPath);
         if (!removed) {
-          // Determine what actually exists at this path for a precise warning message.
           let existingKind = 'unknown path';
           try {
             const stat = await fs.lstat(entry.targetPath);
@@ -34,7 +39,18 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
           continue;
         }
       }
-      await createDirectoryLink(entry.linkTarget, entry.targetPath);
+      try {
+        await createDirectoryLink(entry.linkTarget, entry.targetPath);
+      } catch (linkError) {
+        if (linkError.code === 'EPERM' || linkError.code === 'EACCES') {
+          console.warn(
+            `[UKit] Warning: skipping link creation for ${entry.targetPath} — permission denied. Run 'ukit install' from within the target tool to create it.`,
+          );
+          skippedUpdates += 1;
+          continue;
+        }
+        throw linkError;
+      }
       writes.push({
         id: entry.id,
         targetPath: entry.targetPath,
@@ -54,7 +70,18 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
       const relPath = path.relative(projectRoot, entry.targetPath);
       const timestamp = Date.now();
       const backupPath = path.join(backupRoot, `${relPath}.${timestamp}.bak`);
-      await copyFileSafe(entry.targetPath, backupPath);
+      try {
+        await copyFileSafe(entry.targetPath, backupPath);
+      } catch (backupError) {
+        if (backupError.code === 'EPERM' || backupError.code === 'EACCES') {
+          console.warn(
+            `[UKit] Warning: skipping backup for ${entry.targetPath} — permission denied.`,
+          );
+          skippedUpdates += 1;
+          continue;
+        }
+        throw backupError;
+      }
     }
 
     const binaryEntry = Buffer.isBuffer(entry.renderedContent);
@@ -73,7 +100,21 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
           )
           : entry.renderedContent;
 
-    await writeFileAtomic(entry.targetPath, nextContent);
+    try {
+      await writeFileAtomic(entry.targetPath, nextContent);
+    } catch (writeError) {
+      if (
+        (writeError.code === 'EPERM' || writeError.code === 'EACCES') &&
+        isTccProtectedPath(entry.targetPath)
+      ) {
+        console.warn(
+          `[UKit] Warning: skipping write for ${entry.targetPath} — permission denied (macOS TCC). Run 'ukit install' from within the owning tool to update it.`,
+        );
+        skippedUpdates += 1;
+        continue;
+      }
+      throw writeError;
+    }
     if (typeof entry.mode === 'number') {
       await fs.chmod(entry.targetPath, entry.mode);
     }

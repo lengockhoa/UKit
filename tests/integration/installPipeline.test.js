@@ -292,8 +292,9 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(trackedPaths.has('docs/STATUS.md')).toBe(false);
     expect(trackedPaths.has('docs/TASKS.md')).toBe(false);
     expect(trackedPaths.has('docs/WORKLOG.md')).toBe(false);
-    expect(trackedPaths.has('CLAUDE.md')).toBe(false);
-    expect(trackedPaths.has('AGENTS.md')).toBe(false);
+    // CLAUDE.md/AGENTS.md now use overwrite_with_backup — they ARE tracked for uninstall
+    expect(trackedPaths.has('CLAUDE.md')).toBe(true);
+    expect(trackedPaths.has('AGENTS.md')).toBe(true);
     expect(trackedPaths.has('.claude/settings.local.json')).toBe(false);
     expect(trackedPaths.has('.codex/settings.local.json')).toBe(false);
   });
@@ -355,7 +356,9 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
   it('preserves skip files on re-install', async () => {
     const pc = pathConfig();
 
-    // Write conflicting files — CLAUDE.md/AGENTS.md use skip
+    // Write conflicting files — CLAUDE.md/AGENTS.md now use overwrite_with_backup; docs use skip
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs/PROJECT.md'), '# Old Project\n');
     await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), '# Old CLAUDE.md\n');
     await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), '# Old AGENTS.md\n');
 
@@ -367,11 +370,15 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     expect(result.summary.skip).toBeGreaterThan(0);
 
-    // CLAUDE.md and AGENTS.md use skip — user content is preserved
+    // CLAUDE.md and AGENTS.md use overwrite_with_backup — content is overwritten with backup
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
     const agentsMd = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
-    expect(claudeMd).toContain('# Old CLAUDE.md');
-    expect(agentsMd).toContain('# Old AGENTS.md');
+    expect(claudeMd).not.toContain('# Old CLAUDE.md');
+    expect(agentsMd).not.toContain('# Old AGENTS.md');
+
+    // docs/PROJECT.md uses skip — user content is preserved
+    const projectMd = await fs.readFile(path.join(tmpDir, 'docs/PROJECT.md'), 'utf8');
+    expect(projectMd).toContain('# Old Project');
   });
 
   it('renders template variables into output files', async () => {
@@ -769,8 +776,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(claudeMd).toContain('Do not ask normal contributors to run internal helper commands');
     expect(codexReadme).toContain('Treat helper commands as internal orchestration');
     expect(claudeMd).toContain('treat it as an internal continuation step, not a stopping point');
-    expect(agentsMd).toContain('treat it as internal continuation, not a stopping point');
-    expect(codexReadme).toContain('treat it as an internal continuation step, not a stopping point');
+    expect(agentsMd).toContain('treat it as internal continuation');
+    expect(codexReadme).toContain('treat it as internal continuation');
     expect(codexReadme).toContain('.ukit/storage/config.json');
     expect(codexReadme).toContain('ukit status');
     expect(codexSettings.skillRouter.autoActivateOnPromptOrToolSignals).toBe(true);
@@ -6751,10 +6758,12 @@ export async function getIndexArtifactGeneratedAt() {
     const memoryDoc = await fs.readFile(path.join(tmpDir, 'docs', 'MEMORY.md'), 'utf8');
     const claudeMd = await fs.readFile(path.join(tmpDir, 'CLAUDE.md'), 'utf8');
 
-    // skip strategy: existing user content is always preserved on re-install
+    // skip strategy: user docs (PROJECT, MEMORY) preserved; instruction files (CLAUDE.md, AGENTS.md) overwritten with backup
     expect(projectDoc).toContain(existingProject);
     expect(memoryDoc).toContain(existingMemory);
-    expect(claudeMd).toContain(existingClaude);
+    // CLAUDE.md now uses overwrite_with_backup to keep instructions fresh across ukit upgrades
+    // User content in CLAUDE.md is backed up before overwrite
+    expect(claudeMd).not.toContain(existingClaude);
   });
 
   it('does not install unmanaged templates when auto-discovery is disabled', async () => {

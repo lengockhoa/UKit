@@ -84,7 +84,7 @@ items:
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: skip
+    mergeStrategy: overwrite_with_backup
     variables:
       - project.name
       - project.root
@@ -107,7 +107,7 @@ items:
     requires:
       - docs-project
       - docs-memory
-    mergeStrategy: skip
+    mergeStrategy: overwrite_with_backup
     variables:
       - project.name
       - project.stack
@@ -1302,6 +1302,15 @@ items:
     packs:
       - core
 
+  - id: multi-antigravity-agents-link
+    type: link
+    sourceTemplate: .claude/agents
+    targetPath: .antigravity/agents
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: multi-antigravity-rules
     type: config
     sourceTemplate: adapter-presets/antigravity/rules.md
@@ -1344,6 +1353,15 @@ items:
     type: link
     sourceTemplate: .claude/ukit
     targetPath: .codex/ukit
+    requires: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-codex-agents-link
+    type: link
+    sourceTemplate: .claude/agents
+    targetPath: .codex/agents
     requires: []
     enabledByDefault: true
     packs:
