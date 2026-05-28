@@ -86,6 +86,7 @@ describe('runDoctor', () => {
     expect(combined).toContain('.ukit/storage/cache/output-history.json');
     expect(combined).toContain('Runtime config valid');
     expect(combined).toContain('docs/AI_HANDOFF/');
+    expect(combined).toContain('docs/WORKLOG.md under budget');
     expect(combined).toContain('Runtime config valid');
     expect(combined).toContain('All checks passed.');
     expect(process.exitCode).toBeUndefined();
@@ -104,6 +105,27 @@ describe('runDoctor', () => {
 
     const combined = output.join('\n');
     expect(combined).toContain('Runtime config valid');
+    expect(combined).toContain('Some checks failed');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('fails when WORKLOG exceeds line budget', async () => {
+    await seedRuntime();
+    const longContent = Array.from({ length: 650 }, (_, i) => `Line ${i}`).join('\n') + '\n';
+    await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), longContent, 'utf8');
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: [] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('docs/WORKLOG.md under budget');
+    expect(combined).toContain('/600 lines');
     expect(combined).toContain('Some checks failed');
     expect(process.exitCode).toBe(1);
   });

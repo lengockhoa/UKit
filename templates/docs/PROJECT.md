@@ -44,7 +44,7 @@
 
 1. Run `ukit memory recall "<current task>"` for non-trivial work; reuse relevant `## Previous Context` before asking the user to restate prior decisions
 2. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs
-3. Read `docs/AI_HANDOFF.md` when continuing cross-AI planning, task breakdown, or task implementation handoff work
+3. Read `docs/AI_HANDOFF/ACTIVE.md` when continuing cross-AI planning, task breakdown, or task implementation handoff work
 4. Read `docs/CODE_MAP.md` if it exists — structural navigation index
 5. Use the installed source-code index / routed helpers to localize the smallest relevant file + test set first
 6. Scan recent `docs/WORKLOG.md` entries if continuing prior work

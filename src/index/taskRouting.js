@@ -142,6 +142,7 @@ export async function deriveTaskRoute({
   const handoffBudget = intentMode === 'handoff'
     ? await checkHandoffBudget(absoluteRoot)
     : null;
+  const worklogBudget = await checkWorklogBudget(absoluteRoot);
   const routeSummary = buildRouteSummary({
     activeSkills,
     routingContext: {
@@ -161,6 +162,7 @@ export async function deriveTaskRoute({
     verificationRecommendation,
     nextAction,
     handoffBudget,
+    worklogBudget,
   });
   const approachSelector = routeSummary?.approachSelector ?? null;
 
@@ -185,6 +187,7 @@ export async function deriveTaskRoute({
     nextAction,
     routeSummary,
     handoffBudget,
+    worklogBudget,
     ...(degradedWarnings.length > 0 ? { degradedWarnings } : {}),
   };
 }
@@ -196,6 +199,7 @@ export function buildRouteSummary({
   verificationRecommendation = null,
   nextAction = null,
   handoffBudget = null,
+  worklogBudget = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -260,6 +264,7 @@ export function buildRouteSummary({
     delegationRecommendation?.hint ? `delegate=${delegationRecommendation.hint}` : null,
     policyMode ? `policy=${policyMode}` : null,
     handoffBudget?.warning ? `budget=${handoffBudget.warning}` : null,
+    worklogBudget?.warning ? `budget=${worklogBudget.warning}` : null,
   ].filter(Boolean).join(' | ');
 
   return {
@@ -278,6 +283,7 @@ export function buildRouteSummary({
     intentMode: routingContext.intentMode ?? null,
     handoffFile,
     handoffBudget,
+    worklogBudget,
     delegateHint: delegationRecommendation?.hint ?? null,
     nextActionType: nextAction?.type ?? null,
     nextActionCommand,
@@ -1490,6 +1496,8 @@ function unique(values) {
 
 const HANDOFF_BUDGET_MAX_LINES = 200;
 const HANDOFF_FILE_MAX_LINES = 80;
+const WORKLOG_BUDGET_MAX_LINES = 600;
+const WORKLOG_BUDGET_MAX_ENTRIES = 30;
 
 export async function checkHandoffBudget(rootDir) {
   const handoffDir = path.join(rootDir, 'docs', 'AI_HANDOFF');
@@ -1543,6 +1551,49 @@ export async function checkHandoffBudget(rootDir) {
     warning,
     action: warning ? 'clear-handoff' : null,
   };
+}
+
+export async function checkWorklogBudget(rootDir) {
+  const worklogPath = path.join(rootDir, 'docs', 'WORKLOG.md');
+  try {
+    const content = await fs.readFile(worklogPath, 'utf8');
+    const lines = content.split('\n').length;
+    const entryMatches = content.match(/^## \d{4}-\d{2}-\d{2}/gm) ?? [];
+    const entryCount = entryMatches.length;
+
+    const overLineBudget = lines > WORKLOG_BUDGET_MAX_LINES;
+    const overEntryBudget = entryCount > WORKLOG_BUDGET_MAX_ENTRIES;
+    const overBudget = overLineBudget || overEntryBudget;
+
+    let warning = null;
+    if (overLineBudget && overEntryBudget) {
+      warning = 'worklog-lines-and-entries-over';
+    } else if (overLineBudget) {
+      warning = 'worklog-lines-over';
+    } else if (overEntryBudget) {
+      warning = 'worklog-entries-over';
+    }
+
+    return {
+      lines,
+      maxLines: WORKLOG_BUDGET_MAX_LINES,
+      entryCount,
+      maxEntries: WORKLOG_BUDGET_MAX_ENTRIES,
+      overBudget,
+      warning,
+      action: warning ? 'compact-worklog' : null,
+    };
+  } catch {
+    return {
+      lines: 0,
+      maxLines: WORKLOG_BUDGET_MAX_LINES,
+      entryCount: 0,
+      maxEntries: WORKLOG_BUDGET_MAX_ENTRIES,
+      overBudget: false,
+      warning: null,
+      action: null,
+    };
+  }
 }
 
 const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([

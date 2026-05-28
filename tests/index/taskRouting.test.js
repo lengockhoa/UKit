@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { deriveTaskRoute } from '../../src/index/taskRouting.js';
+import { deriveTaskRoute, checkWorklogBudget } from '../../src/index/taskRouting.js';
 import { ORCHESTRATION_LADDER_CASES } from '../fixtures/orchestrationLadderCases.js';
 
 let tmpDir;
@@ -810,6 +810,81 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.intentMode).toBe('handoff');
     expect(route.routeSummary.handoffFile).toBe('docs/AI_HANDOFF/ACTIVE.md');
     expect(route.contextRecommendation.preview.primaryTargets).toContain('docs/AI_HANDOFF/ACTIVE.md');
+  });
+
+  it('returns no worklog budget warning when WORKLOG is under limits', async () => {
+    await createSkill('update-status');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# Worklog\n\nSmall file.\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'What should I work on next?',
+    });
+
+    expect(route.worklogBudget).toBeDefined();
+    expect(route.worklogBudget.overBudget).toBe(false);
+    expect(route.worklogBudget.warning).toBeNull();
+    expect(route.worklogBudget.lines).toBeLessThan(600);
+  });
+
+  it('warns when WORKLOG exceeds line budget', async () => {
+    await createSkill('update-status');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    const longContent = '# Worklog\n\n' + Array.from({ length: 610 }, (_, i) => `Line ${i}`).join('\n') + '\n';
+    await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), longContent, 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'What should I work on next?',
+    });
+
+    expect(route.worklogBudget.overBudget).toBe(true);
+    expect(route.worklogBudget.warning).toBe('worklog-lines-over');
+    expect(route.worklogBudget.action).toBe('compact-worklog');
+    expect(route.routeSummary.line).toContain('budget=worklog-lines-over');
+  });
+
+  it('warns when WORKLOG exceeds entry budget', async () => {
+    await createSkill('update-status');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    const entries = Array.from({ length: 35 }, (_, i) =>
+      `## 2026-01-${String(i + 1).padStart(2, '0')} — Entry ${i + 1}\n\nDetails.\n`
+    ).join('\n');
+    await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), `# Worklog\n\n${entries}`, 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'What should I work on next?',
+    });
+
+    expect(route.worklogBudget.overBudget).toBe(true);
+    expect(route.worklogBudget.warning).toBe('worklog-entries-over');
+    expect(route.worklogBudget.entryCount).toBe(35);
+  });
+
+  it('returns safe default when WORKLOG.md does not exist', async () => {
+    await createSkill('update-status');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    // No WORKLOG.md written
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'What should I work on next?',
+    });
+
+    expect(route.worklogBudget.overBudget).toBe(false);
+    expect(route.worklogBudget.lines).toBe(0);
+    expect(route.worklogBudget.entryCount).toBe(0);
+    expect(route.worklogBudget.warning).toBeNull();
   });
 
   it('routes explicit session handoff/status updates to update-status', async () => {
