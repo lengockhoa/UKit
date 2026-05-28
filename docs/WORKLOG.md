@@ -2,15 +2,37 @@
 
 Track session-level execution details.
 
-For each significant action, append:
-- Date/time
-- Action taken
-- Files changed
-- Verification run
-- Outcome
+## 2026-05-28 — Implemented handoff standardization for UKit v1.5.2
+
+**Action**: Designed and implemented the first-class handoff workflow plus Safe Patch unblock for handoff authoring.
+
+**Why this mattered**:
+- Human brainstorming / idea dumps should auto-capture into a structured handoff that fast/less-smart AI can execute safely.
+- Safe Patch was blocking normal `docs/AI_HANDOFF.md` authoring because large multi-hunk handoff edits exceeded delta budget.
+- `ukit:handoff` prompts needed their own routing intent so they don't fall into generic `update-status` / `next-step`.
+
+**Changes applied**:
+- Added `intentMode: handoff` and `handoffFile` field to source route summary in `src/index/taskRouting.js`.
+- Added `hasHandoffSignal()` matcher for English + Vietnamese handoff prompt detection.
+- Synced handoff routing to template/local mirror route-task helpers.
+- Made Safe Patch advisory for large `docs/AI_HANDOFF.md` authoring deltas in `post-edit-verify.mjs`.
+- Added failing routing tests for explicit handoff/brainstorm-to-task prompts.
+- Updated installed `next-step` skill to read `docs/AI_HANDOFF.md` first for handoff prompts.
+- Made `templates/docs/AI_HANDOFF.md` a concise generic lifecycle template.
+- Added changelog entry for 1.5.2.
+
+**Verification**:
+- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 12 tests.
+- `yarn test tests/index/taskRouting.test.js -t "explicit handoff"` — passed.
+- `yarn test tests/index/taskRouting.test.js` — passed: 48 tests.
+- `node .claude/ukit/index/route-task.mjs "ukit:handoff" --adapter codex` — returned valid handoff route.
+- `git diff --check` — passed.
+
+**Outcome**:
+- Patch `1.5.2` handoff cycle is implementable: `ukit:handoff` routes correctly, handoff authoring no longer blocked, template is generic, route mirrors and skills synced.
+- Remaining: bump version surfaces, `yarn release:verify`, then tag/push/publish.
 
 ---
-
 ## 2026-05-11 — Bumped verified local patch candidate to 1.4.4
 
 **Action**: Promoted the fresh-install git-noise fix into the next local patch candidate so the repo is ready for maintainer review/release work.

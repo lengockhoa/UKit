@@ -788,6 +788,29 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.intentMode).toBe('open-ended-status');
   });
 
+  it('routes explicit handoff prompts to the AI handoff file instead of generic status', async () => {
+    await createSkill('next-step');
+    await createSkill('update-status');
+    await createSkill('docs-quality');
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'docs', 'AI_HANDOFF.md'), '# AI Handoff\n', 'utf8');
+    await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# Project Status\n', 'utf8');
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'ukit:handoff\nTôi muốn brainstorm vài ý tưởng và chia thành task cho AI kế tiếp',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.activeSkills.map((item) => item.id)).toEqual(['docs-quality']);
+    expect(route.routingContext.intentMode).toBe('handoff');
+    expect(route.routeSummary.intentMode).toBe('handoff');
+    expect(route.routeSummary.handoffFile).toBe('docs/AI_HANDOFF.md');
+    expect(route.contextRecommendation.preview.primaryTargets).toContain('docs/AI_HANDOFF.md');
+  });
+
   it('routes explicit session handoff/status updates to update-status', async () => {
     await createSkill('update-status');
     await createSkill('docs-quality');

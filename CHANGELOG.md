@@ -2,6 +2,30 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.2 - 2026-05-28
+
+### Added
+
+- Added first-class `ukit:handoff` prompt detection and routing for explicit handoff/brainstorm-to-task flows.
+- Added `intentMode: handoff` to route summaries so hooks and helpers can prioritize `docs/AI_HANDOFF.md` automatically.
+- Added a reusable generic `docs/AI_HANDOFF.md` handoff template for installed projects.
+
+### Changed
+
+- Handoff prompts now route through `docs-quality` skill instead of generic `update-status`, making `docs/AI_HANDOFF.md` the primary coordination artifact.
+- Updated installed `next-step` skill guidance to read `docs/AI_HANDOFF.md` first for explicit handoff prompts.
+- Updated `route-task` mirror and hook behavior in both source and installed artifact so `ukit install` users get consistent handoff routing.
+
+### Fixed
+
+- Handoff authoring is now advisory (exit 0) in Safe Patch, so large `docs/AI_HANDOFF.md` batches no longer block the handoff workflow.
+- Hard runtime/shared-risk file broad rewrites still block by default unless `advisoryOnly=true` or `UKIT_SAFE_PATCH_ADVISORY=1` is set.
+
+### Tests
+
+- Added explicit handoff routing coverage in `tests/index/taskRouting.test.js`.
+- Verified Safe Patch protocol still passes 12 tests including the new handoff advisory case.
+
 ## 1.5.0 - 2026-05-24
 
 ### Fixed

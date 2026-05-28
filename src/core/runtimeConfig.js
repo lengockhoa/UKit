@@ -49,7 +49,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.5.1',
+    version: '1.5.2',
     agent: 'claude-code',
     autonomy: {
       level: 'balanced',

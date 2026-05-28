@@ -17,6 +17,10 @@ function getFilePath(payload = {}) {
   return payload.tool_input?.file_path || payload.file_path || '';
 }
 
+function isHandoffAuthoringFile(relativePath) {
+  return relativePath === 'docs/AI_HANDOFF.md';
+}
+
 async function listManifestPaths(backupsRoot) {
   const dates = await fs.readdir(backupsRoot, { withFileTypes: true }).catch(() => []);
   return dates
@@ -152,7 +156,8 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
 
   const overChangedLines = delta.changedLines > Number(config.deltaMaxChangedLines || 120);
   const overHunks = delta.hunkCount > Number(config.deltaMaxHunks || 3);
-  const status = risk.strict && (overChangedLines || overHunks) ? 'blocked' : 'ok';
+  const handoffAdvisory = isHandoffAuthoringFile(resolved.relative) && risk.labels.every((label) => ['large-file', 'multilingual-text'].includes(label));
+  const status = risk.strict && (overChangedLines || overHunks) ? (handoffAdvisory ? 'advisory' : 'blocked') : 'ok';
   const postEntry = {
     event: 'post-edit',
     file: resolved.relative,
@@ -169,8 +174,8 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
 
   return {
     ...postEntry,
-    message: status === 'blocked'
-      ? `BLOCKED: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
+    message: status === 'blocked' || status === 'advisory'
+      ? `${status === 'advisory' ? 'ADVISORY' : 'BLOCKED'}: '${resolved.relative}' exceeded Safe Patch delta budget (changedLines=${delta.changedLines}/${config.deltaMaxChangedLines}, hunks=${delta.hunkCount}/${config.deltaMaxHunks}). Review diff or restore from ${latest.entry.rollbackPath}.`
       : `OK: '${resolved.relative}' delta changedLines=${delta.changedLines}, hunks=${delta.hunkCount}.`,
   };
 }
@@ -193,6 +198,9 @@ async function main() {
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } else if (result.status === 'ok') {
     process.stdout.write(`[ukit-safe-patch] ${result.message}\n`);
+  } else if (result.status === 'advisory') {
+    process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
+    process.stderr.write('[ukit-safe-patch] handoff authoring advisory — change is already written; continue updating docs/AI_HANDOFF.md.\n');
   }
   if (result.status === 'blocked') {
     const advisory = isSafePatchAdvisoryOnly(runtimeConfig);

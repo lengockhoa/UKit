@@ -723,11 +723,11 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
 }
 
 function shouldKeepRouteEntryForIntent(entry, intentMode) {
-  if (entry.id === 'next-step' && ['scoped-advice', 'docs-specific'].includes(intentMode)) {
+  if (entry.id === 'next-step' && ['scoped-advice', 'docs-specific', 'handoff'].includes(intentMode)) {
     return false;
   }
 
-  if (entry.id === 'update-status' && intentMode === 'docs-specific') {
+  if (entry.id === 'update-status' && ['docs-specific', 'handoff'].includes(intentMode)) {
     return false;
   }
 
@@ -835,6 +835,10 @@ function deriveIntentMode({ promptText = '', commandText = '', targetFile = null
     return 'docs-specific';
   }
 
+  if (hasHandoffSignal(lower, raw)) {
+    return 'handoff';
+  }
+
   if (statusUpdate) {
     return 'status-update';
   }
@@ -868,6 +872,20 @@ function hasStatusUpdateSignal(lower, raw) {
     || /\b(wrap up|handoff|end this session|ending this session|session summary|before final)\b/.test(lower)
     || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
     || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
+}
+
+function hasHandoffSignal(lower, raw) {
+  return /\bukit:handoff\b/.test(raw)
+    || /\b(ai handoff|handoff phase|handoff mode|clear handoff|update handoff|start handoff|handoff clear)\b/.test(lower)
+    || /\b(brainstorm|idea dump|ideas?).{0,80}\b(handoff|tasks?|taskify|split|breakdown)\b/.test(lower)
+    || /\b(handoff|tasks?|taskify|split|breakdown).{0,80}\b(brainstorm|idea dump|ideas?)\b/.test(lower)
+    || /\b(gom|chia|tach|tách|lên|len|xóa|clear|dọn).{0,80}\b(idea|ý tưởng|y tuong|task|công việc|cong viec|handoff)\b/.test(raw)
+    || /\b(bàn giao|ban giao).{0,80}\b(ai|task|công việc|cong viec)\b/.test(raw);
+}
+
+function hasHandoffClearSignal(lower, raw) {
+  return /\b(clear handoff|handoff clear|dọn handoff|xóa handoff|reset handoff|compact handoff)\b/.test(lower)
+    || (/\bukit:handoff\b/.test(raw) && /\b(clear|dọn|xóa|reset|compact)\b/.test(lower));
 }
 
 function hasOpenEndedStatusSignal(lower, raw) {

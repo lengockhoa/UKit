@@ -44,9 +44,8 @@
 ## Session Start Routine
 
 1. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs
-2. Read `docs/STATUS.md` for open-ended status/continue prompts or meaningful continuation context; treat stale status as orientation only
-3. Read `docs/TASKS.md` only when selecting queued AI work, or when status points at queued tasks; apply safe cleanup without deleting unfinished human intent
-4. Read `docs/CODE_MAP.md` if it exists — structural navigation index
-5. Use the installed source-code index / routed helpers to localize the smallest relevant file + test set first
-6. Scan recent `docs/WORKLOG.md` entries if continuing prior work
-7. Verify understanding against source before acting — **docs orient, source is truth; keep the index-first workflow intact**
+2. Read `docs/AI_HANDOFF.md` when continuing cross-AI planning, task breakdown, or task implementation handoff work
+3. Read `docs/CODE_MAP.md` if it exists — structural navigation index
+4. Use the installed source-code index / routed helpers to localize the smallest relevant file + test set first
+5. Scan recent `docs/WORKLOG.md` entries if continuing prior work
+6. Verify understanding against source before acting — **docs orient, source is truth; keep the index-first workflow intact**

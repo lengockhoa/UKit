@@ -24,8 +24,7 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), '# project\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'MEMORY.md'), '# memory\n');
-  await fs.writeFile(path.join(tmpDir, 'docs', 'STATUS.md'), '# status\n');
-  await fs.writeFile(path.join(tmpDir, 'docs', 'TASKS.md'), '# tasks\n');
+  await fs.writeFile(path.join(tmpDir, 'docs', 'AI_HANDOFF.md'), '# handoff\n');
   await fs.writeFile(path.join(tmpDir, 'docs', 'WORKLOG.md'), '# worklog\n');
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
@@ -85,7 +84,7 @@ describe('runDoctor', () => {
     expect(combined).toContain('.ukit/storage/cache/compact-pressure.json');
     expect(combined).toContain('.ukit/storage/cache/output-history.json');
     expect(combined).toContain('Runtime config valid');
-    expect(combined).toContain('docs/TASKS.md');
+    expect(combined).toContain('docs/AI_HANDOFF.md');
     expect(combined).toContain('Runtime config valid');
     expect(combined).toContain('All checks passed.');
     expect(process.exitCode).toBeUndefined();

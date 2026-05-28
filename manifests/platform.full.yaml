@@ -143,28 +143,15 @@ items:
     packs:
       - core
 
-  - id: docs-status
+  - id: docs-ai-handoff
     type: config
-    sourceTemplate: docs/STATUS.md
-    targetPath: docs/STATUS.md
+    sourceTemplate: docs/AI_HANDOFF.md
+    targetPath: docs/AI_HANDOFF.md
     requires:
       - docs-project
       - docs-memory
       - docs-worklog
       - docs-code-map
-    mergeStrategy: skip
-    variables:
-      - project.name
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: docs-tasks
-    type: config
-    sourceTemplate: docs/TASKS.md
-    targetPath: docs/TASKS.md
-    requires:
-      - docs-status
     mergeStrategy: skip
     variables:
       - project.name
@@ -495,8 +482,7 @@ items:
     targetPath: .claude/skills/next-step/SKILL.md
     requires:
       - docs-quality-skill
-      - docs-status
-      - docs-tasks
+      - docs-ai-handoff
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -509,8 +495,7 @@ items:
     targetPath: .claude/skills/update-status/SKILL.md
     requires:
       - docs-quality-skill
-      - docs-status
-      - docs-tasks
+      - docs-ai-handoff
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

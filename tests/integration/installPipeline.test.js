@@ -129,11 +129,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     const docsProjectExists = await fileExists(
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
-    const docsStatusExists = await fileExists(
-      path.join(tmpDir, 'docs', 'STATUS.md'),
-    );
-    const docsTasksExists = await fileExists(
-      path.join(tmpDir, 'docs', 'TASKS.md'),
+    const docsAiHandoffExists = await fileExists(
+      path.join(tmpDir, 'docs', 'AI_HANDOFF.md'),
     );
     const docsInstallExists = await fileExists(
       path.join(tmpDir, 'docs', 'INSTALL.md'),
@@ -177,8 +174,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(bugDebuggerExists).toBe(true);
     expect(smallTaskMaintainerExists).toBe(true);
     expect(docsProjectExists).toBe(true);
-    expect(docsStatusExists).toBe(true);
-    expect(docsTasksExists).toBe(true);
+    expect(docsAiHandoffExists).toBe(true);
     expect(docsInstallExists).toBe(false);
     expect(docsUsageGuideExists).toBe(false);
     expect(docsMcpSummaryExists).toBe(false);
@@ -220,8 +216,6 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(stdout).not.toContain('.codex/');
     expect(stdout).not.toContain('AGENTS.md');
     expect(stdout).not.toContain('CLAUDE.md');
-    expect(stdout).not.toContain('docs/STATUS.md');
-    expect(stdout).not.toContain('docs/TASKS.md');
   });
 
   it('migrates the legacy visible ukit runtime into hidden .ukit/ on reinstall', async () => {
@@ -289,8 +283,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     expect(trackedPaths.has('docs/PROJECT.md')).toBe(false);
     expect(trackedPaths.has('docs/MEMORY.md')).toBe(false);
-    expect(trackedPaths.has('docs/STATUS.md')).toBe(false);
-    expect(trackedPaths.has('docs/TASKS.md')).toBe(false);
+    expect(trackedPaths.has('docs/AI_HANDOFF.md')).toBe(false);
     expect(trackedPaths.has('docs/WORKLOG.md')).toBe(false);
     // CLAUDE.md/AGENTS.md now use overwrite_with_backup — they ARE tracked for uninstall
     expect(trackedPaths.has('CLAUDE.md')).toBe(true);

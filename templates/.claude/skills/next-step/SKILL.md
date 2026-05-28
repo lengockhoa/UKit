@@ -44,11 +44,12 @@ If stale or missing, downgrade confidence and verify with the smallest current t
 ## Input Order
 
 Read only what is needed:
-1. `docs/STATUS.md` (or existing root `STATUS.md` fallback)
-2. `docs/TASKS.md` only for queued-task prompts, “continue” with no active status, or when status points at queued work
-3. `docs/CODE_MAP.md` only when navigation is needed
-4. `docs/MEMORY.md` only when constraints/decisions affect the suggestion
-5. routed index/tree summary only if status/tasks are stale, missing, or contradicted
+1. `docs/AI_HANDOFF.md` first when the prompt explicitly names handoff / `ukit:handoff` / brainstorm-to-task flow
+2. `docs/STATUS.md` (or existing root `STATUS.md` fallback) for normal status/continue prompts
+3. `docs/TASKS.md` only for queued-task prompts, “continue” with no active status, or when status points at queued work
+4. `docs/CODE_MAP.md` only when navigation is needed
+5. `docs/MEMORY.md` only when constraints/decisions affect the suggestion
+6. routed index/tree summary only if status/tasks are stale, missing, or contradicted
 
 ## Output Shape
 

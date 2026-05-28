@@ -60,8 +60,7 @@ If the repo still has a legacy visible `ukit/` runtime from older installs, reru
 Before serious implementation/debugging, make sure these exist and are useful:
 - `docs/PROJECT.md`
 - `docs/MEMORY.md`
-- `docs/STATUS.md`
-- `docs/TASKS.md`
+- `docs/AI_HANDOFF.md`
 - `docs/WORKLOG.md`
 
 ### 4) Open your AI tool and work naturally
@@ -164,7 +163,10 @@ ukit install
 ### AI is not finding the right files fast enough
 
 Check these first:
-- `docs/PROJECT.md`, `docs/MEMORY.md`, `docs/STATUS.md`, `docs/TASKS.md`, `docs/WORKLOG.md` exist and are not empty
+- `docs/PROJECT.md`
+- `docs/MEMORY.md`
+- `docs/AI_HANDOFF.md`
+- `docs/WORKLOG.md`
 - the workspace was refreshed recently with `ukit install`
 - the repo still contains the source files you expect the AI to index
 

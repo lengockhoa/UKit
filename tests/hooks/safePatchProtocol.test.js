@@ -279,6 +279,26 @@ describe('safe patch protocol helpers', () => {
     expect(result.stderr).toContain(relativePath);
   });
 
+  it('post-edit verifier treats large AI handoff authoring edits as advisory', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ safePatch: { largeFileLineThreshold: 20, deltaMaxChangedLines: 20 } }),
+      'utf8',
+    );
+    const relativePath = 'docs/AI_HANDOFF.md';
+    const beforeText = Array.from({ length: 40 }, (_, index) => `- old handoff task ${index}`).join('\n') + '\n';
+    const { target, payload } = await prepareBackedUpSharedRiskFile(relativePath, beforeText);
+
+    const afterText = Array.from({ length: 40 }, (_, index) => `- new handoff task ${index} — chi tiết`).join('\n') + '\n';
+    await fs.writeFile(target, afterText, 'utf8');
+
+    const result = runNodeResult(POST_EDIT_VERIFY, [], { input: JSON.stringify(payload) });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('ADVISORY');
+    expect(result.stderr).toContain(relativePath);
+  });
+
   it('post-edit verifier uses bounded fallback instead of LCS matrix for very large diffs', async () => {
     const relativePath = '.claude/ukit/index/route-task.mjs';
     await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });

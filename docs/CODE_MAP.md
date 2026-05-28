@@ -18,8 +18,7 @@
 - `templates/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
 - `templates/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs`, `post-edit-verify.mjs` — internal Safe Patch Protocol helpers for risky agent edits
 - `templates/.claude/ukit/runtime/text-profile.mjs`, `safe-patch-core.mjs` — byte-first text profile and shared Safe Patch utilities
-- `templates/docs/STATUS.md` — living project-state template for AI continuity; installed with skip merge strategy
-- `templates/docs/TASKS.md` — local AI task queue template; gitignored skip-merge state with safe cleanup rules
+- `templates/docs/AI_HANDOFF.md` — cross-AI handoff template for plan → task breakdown → task implementation continuity; installed with skip merge strategy
 - `templates/`            — all asset templates installed into target projects
 - `manifests/`            — platform manifests (platform.full.yaml is the only active one)
 - `tests/`                — vitest unit + integration tests
