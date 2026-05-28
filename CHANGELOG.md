@@ -2,6 +2,19 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.4 - 2026-05-28
+
+### Fixed
+
+- Fixed stale `docs/AI_HANDOFF.md` references in next-step skill, INSTALL.md, UKIT_USAGE_GUIDE.md, PROJECT.md (template + local).
+- Fixed mirror `route-task.mjs` not showing `handoff=` in summary — wrong intent order (docsSpecific before handoff) + missing handoffFile field + missing display segment.
+- Added `WORKLOG_ARCHIVE.md` to `.gitignore`.
+
+### Changed
+
+- Compacted `docs/MEMORY.md` from 118KB/298 lines to 7.8KB/78 lines. Old entries archived to `docs/MEMORY_ARCHIVE.md`.
+- Cleared handoff task queue after all cycle 002 tasks resolved.
+
 ## 1.5.3 - 2026-05-28
 
 ### Changed
