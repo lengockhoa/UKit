@@ -96,12 +96,12 @@ describe('runInstall', () => {
     expect(combined).toContain('remember only `ukit install`');
     expect(combined).not.toContain('ukit doctor');
     expect(combined).toContain('Docs baseline ready');
-    expect(combined).toContain('docs/AI_HANDOFF.md');
+    expect(combined).toContain('docs/AI_HANDOFF/');
     expect(combined).toContain('Fill them once');
   });
 
-  it('includes docs/AI_HANDOFF.md in the missing docs baseline warning', async () => {
-    pathExists.mockImplementation(async (filePath) => filePath !== '/proj/docs/AI_HANDOFF.md');
+  it('includes docs/AI_HANDOFF/ in the missing docs baseline warning', async () => {
+    pathExists.mockImplementation(async (filePath) => filePath !== '/proj/docs/AI_HANDOFF/ACTIVE.md');
     const output = [];
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
       output.push(args.join(' '));
@@ -120,7 +120,7 @@ describe('runInstall', () => {
 
     const combined = output.join('\n');
     expect(combined).toContain('Missing docs');
-    expect(combined).toContain('docs/AI_HANDOFF.md');
+    expect(combined).toContain('docs/AI_HANDOFF/');
     expect(combined).not.toContain('Docs baseline ready');
   });
 

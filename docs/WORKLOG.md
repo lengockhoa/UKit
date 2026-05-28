@@ -2,6 +2,32 @@
 
 Track session-level execution details.
 
+## 2026-05-28 — Restructured AI_HANDOFF to folder + token budget + bugfix for v1.5.3
+
+**Action**: Restructured single-file handoff into folder-based architecture with per-task isolation and auto-compact guard.
+
+**Why this mattered**:
+- Single `docs/AI_HANDOFF.md` was growing to 1400+ lines, wasting tokens on every AI read.
+- No isolation between tasks — AI had to read entire backlog to implement one task.
+- No code-level guard against handoff bloat; relied on behavioral rules only.
+- `$(pwd)` literal was creating spurious directory when shell expansion failed.
+
+**Changes applied**:
+- Restructured `docs/AI_HANDOFF.md` → `docs/AI_HANDOFF/` folder: ACTIVE.md, RULES.md, PLAN.md, INDEX.md, HISTORY.md, tasks/, archive/.
+- Each task is an isolated file in `tasks/TASK-xxx.md` — AI reads only the task it implements.
+- Added `checkHandoffBudget()` in `taskRouting.js` — auto-warns when handoff exceeds 200 lines total or 80 lines per file.
+- Added token budget rules in RULES.md: read order, file limits, auto-compact trigger.
+- Updated manifest `platform.full.yaml` to install folder instead of single file.
+- Updated `install.js`, `doctor.js`, `uninstall.js`, `taskRouting.js` for new path.
+- Updated Safe Patch `post-edit-verify.mjs` to match `docs/AI_HANDOFF/` prefix (both template + local mirror).
+- Fixed `$(pwd)` → `$PWD` in `skill-router.sh` and `verification-guard.sh` (template + local + installed).
+- Deleted spurious `$(pwd)/` directory.
+- Updated all test references (43 test files, 707 tests).
+
+**Verification**:
+- `yarn test` — 707/707 pass, 43 test files.
+- `yarn release:verify` — all release checks passed.
+
 ## 2026-05-28 — Implemented handoff standardization for UKit v1.5.2
 
 **Action**: Designed and implemented the first-class handoff workflow plus Safe Patch unblock for handoff authoring.

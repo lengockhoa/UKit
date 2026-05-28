@@ -18,7 +18,8 @@ function getFilePath(payload = {}) {
 }
 
 function isHandoffAuthoringFile(relativePath) {
-  return relativePath === 'docs/AI_HANDOFF.md';
+  return relativePath === 'docs/AI_HANDOFF.md'
+    || relativePath.startsWith('docs/AI_HANDOFF/');
 }
 
 async function listManifestPaths(backupsRoot) {
@@ -200,7 +201,7 @@ async function main() {
     process.stdout.write(`[ukit-safe-patch] ${result.message}\n`);
   } else if (result.status === 'advisory') {
     process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
-    process.stderr.write('[ukit-safe-patch] handoff authoring advisory — change is already written; continue updating docs/AI_HANDOFF.md.\n');
+    process.stderr.write('[ukit-safe-patch] handoff authoring advisory — change is already written; continue updating docs/AI_HANDOFF/.\n');
   }
   if (result.status === 'blocked') {
     const advisory = isSafePatchAdvisoryOnly(runtimeConfig);

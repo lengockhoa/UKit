@@ -44,7 +44,7 @@
 ## Session Start Routine
 
 1. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs
-2. Read `docs/AI_HANDOFF.md` when continuing cross-AI planning, task breakdown, or task implementation handoff work
+2. Read `docs/AI_HANDOFF/ACTIVE.md` + `docs/AI_HANDOFF/INDEX.md` when continuing cross-AI planning, task breakdown, or task implementation handoff work
 3. Read `docs/CODE_MAP.md` if it exists — structural navigation index
 4. Use the installed source-code index / routed helpers to localize the smallest relevant file + test set first
 5. Scan recent `docs/WORKLOG.md` entries if continuing prior work

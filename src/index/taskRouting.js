@@ -139,6 +139,9 @@ export async function deriveTaskRoute({
     contextRecommendation,
     verificationRecommendation,
   });
+  const handoffBudget = intentMode === 'handoff'
+    ? await checkHandoffBudget(absoluteRoot)
+    : null;
   const routeSummary = buildRouteSummary({
     activeSkills,
     routingContext: {
@@ -157,6 +160,7 @@ export async function deriveTaskRoute({
     contextRecommendation,
     verificationRecommendation,
     nextAction,
+    handoffBudget,
   });
   const approachSelector = routeSummary?.approachSelector ?? null;
 
@@ -180,6 +184,7 @@ export async function deriveTaskRoute({
     verificationRecommendation,
     nextAction,
     routeSummary,
+    handoffBudget,
     ...(degradedWarnings.length > 0 ? { degradedWarnings } : {}),
   };
 }
@@ -190,6 +195,7 @@ export function buildRouteSummary({
   contextRecommendation = null,
   verificationRecommendation = null,
   nextAction = null,
+  handoffBudget = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -243,7 +249,7 @@ export function buildRouteSummary({
       ),
   );
   const nextActionCommand = compactHelperLane ? null : nextAction?.command ?? null;
-  const handoffFile = routingContext.intentMode === 'handoff' ? 'docs/AI_HANDOFF.md' : null;
+  const handoffFile = routingContext.intentMode === 'handoff' ? 'docs/AI_HANDOFF/ACTIVE.md' : null;
   const summaryLine = [
     routingContext.taskType ? `task=${routingContext.taskType}` : null,
     handoffFile ? `handoff=${handoffFile}` : null,
@@ -253,6 +259,7 @@ export function buildRouteSummary({
     editGuardHint ? `editGuard=${editGuardHint}` : null,
     delegationRecommendation?.hint ? `delegate=${delegationRecommendation.hint}` : null,
     policyMode ? `policy=${policyMode}` : null,
+    handoffBudget?.warning ? `budget=${handoffBudget.warning}` : null,
   ].filter(Boolean).join(' | ');
 
   return {
@@ -270,6 +277,7 @@ export function buildRouteSummary({
     continuationState,
     intentMode: routingContext.intentMode ?? null,
     handoffFile,
+    handoffBudget,
     delegateHint: delegationRecommendation?.hint ?? null,
     nextActionType: nextAction?.type ?? null,
     nextActionCommand,
@@ -1478,6 +1486,63 @@ async function pathExists(filePath) {
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
+}
+
+const HANDOFF_BUDGET_MAX_LINES = 200;
+const HANDOFF_FILE_MAX_LINES = 80;
+
+export async function checkHandoffBudget(rootDir) {
+  const handoffDir = path.join(rootDir, 'docs', 'AI_HANDOFF');
+  const checkFiles = ['ACTIVE.md', 'INDEX.md'];
+  let totalLines = 0;
+  const fileDetails = [];
+
+  for (const fileName of checkFiles) {
+    const filePath = path.join(handoffDir, fileName);
+    try {
+      const content = await fs.readFile(filePath, 'utf8');
+      const lines = content.split('\n').length;
+      totalLines += lines;
+      fileDetails.push({ file: fileName, lines });
+    } catch {
+      // File may not exist yet — not an error
+    }
+  }
+
+  // Also count task files
+  const tasksDir = path.join(handoffDir, 'tasks');
+  try {
+    const taskFiles = await fs.readdir(tasksDir);
+    for (const taskFile of taskFiles) {
+      if (!taskFile.endsWith('.md')) continue;
+      const content = await fs.readFile(path.join(tasksDir, taskFile), 'utf8');
+      const lines = content.split('\n').length;
+      totalLines += lines;
+      fileDetails.push({ file: `tasks/${taskFile}`, lines });
+    }
+  } catch {
+    // tasks dir may not exist
+  }
+
+  const oversizedFiles = fileDetails.filter((f) => f.lines > HANDOFF_FILE_MAX_LINES);
+  const overBudget = totalLines > HANDOFF_BUDGET_MAX_LINES;
+
+  let warning = null;
+  if (overBudget) {
+    warning = 'over-budget';
+  } else if (oversizedFiles.length > 0) {
+    warning = 'file-oversized';
+  }
+
+  return {
+    totalLines,
+    maxLines: HANDOFF_BUDGET_MAX_LINES,
+    fileDetails,
+    oversizedFiles: oversizedFiles.map((f) => f.file),
+    overBudget,
+    warning,
+    action: warning ? 'clear-handoff' : null,
+  };
 }
 
 const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([

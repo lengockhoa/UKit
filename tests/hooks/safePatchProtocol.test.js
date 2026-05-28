@@ -286,7 +286,7 @@ describe('safe patch protocol helpers', () => {
       JSON.stringify({ safePatch: { largeFileLineThreshold: 20, deltaMaxChangedLines: 20 } }),
       'utf8',
     );
-    const relativePath = 'docs/AI_HANDOFF.md';
+    const relativePath = 'docs/AI_HANDOFF/ACTIVE.md';
     const beforeText = Array.from({ length: 40 }, (_, index) => `- old handoff task ${index}`).join('\n') + '\n';
     const { target, payload } = await prepareBackedUpSharedRiskFile(relativePath, beforeText);
 

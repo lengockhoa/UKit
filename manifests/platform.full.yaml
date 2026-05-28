@@ -145,8 +145,8 @@ items:
 
   - id: docs-ai-handoff
     type: config
-    sourceTemplate: docs/AI_HANDOFF.md
-    targetPath: docs/AI_HANDOFF.md
+    sourceTemplate: docs/AI_HANDOFF
+    targetPath: docs/AI_HANDOFF
     requires:
       - docs-project
       - docs-memory

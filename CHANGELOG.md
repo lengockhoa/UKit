@@ -2,23 +2,35 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.3 - 2026-05-28
+
+### Changed
+
+- Restructured `docs/AI_HANDOFF.md` into `docs/AI_HANDOFF/` folder: ACTIVE.md (snapshot), RULES.md (flow + token budget), PLAN.md (brainstorm), INDEX.md (task index), tasks/ (per-task files), archive/ (completed cycles, max 3).
+- Each task is now an isolated file in `tasks/TASK-xxx.md` — AI reads only the task it implements, not the entire backlog.
+- Added token budget rule: combined handoff reads must stay under 200 lines per request.
+- Added auto-compact rule: if any handoff file exceeds 80 lines, trigger `clear handoff`.
+- Updated template mirror `templates/docs/AI_HANDOFF/` to match new folder structure.
+- Updated `taskRouting.js` handoffFile target from `docs/AI_HANDOFF.md` to `docs/AI_HANDOFF/ACTIVE.md`.
+- Updated `install.js`, `doctor.js`, `uninstall.js` to check for `docs/AI_HANDOFF/ACTIVE.md`.
+
 ## 1.5.2 - 2026-05-28
 
 ### Added
 
 - Added first-class `ukit:handoff` prompt detection and routing for explicit handoff/brainstorm-to-task flows.
-- Added `intentMode: handoff` to route summaries so hooks and helpers can prioritize `docs/AI_HANDOFF.md` automatically.
-- Added a reusable generic `docs/AI_HANDOFF.md` handoff template for installed projects.
+- Added `intentMode: handoff` to route summaries so hooks and helpers can prioritize handoff file automatically.
+- Added a reusable generic handoff template for installed projects.
 
 ### Changed
 
-- Handoff prompts now route through `docs-quality` skill instead of generic `update-status`, making `docs/AI_HANDOFF.md` the primary coordination artifact.
-- Updated installed `next-step` skill guidance to read `docs/AI_HANDOFF.md` first for explicit handoff prompts.
+- Handoff prompts now route through `docs-quality` skill instead of generic `update-status`.
+- Updated installed `next-step` skill guidance to read handoff file first for explicit handoff prompts.
 - Updated `route-task` mirror and hook behavior in both source and installed artifact so `ukit install` users get consistent handoff routing.
 
 ### Fixed
 
-- Handoff authoring is now advisory (exit 0) in Safe Patch, so large `docs/AI_HANDOFF.md` batches no longer block the handoff workflow.
+- Handoff authoring is now advisory (exit 0) in Safe Patch, so large handoff batches no longer block the handoff workflow.
 - Hard runtime/shared-risk file broad rewrites still block by default unless `advisoryOnly=true` or `UKIT_SAFE_PATCH_ADVISORY=1` is set.
 
 ### Tests

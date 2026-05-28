@@ -130,7 +130,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
       path.join(tmpDir, 'docs', 'PROJECT.md'),
     );
     const docsAiHandoffExists = await fileExists(
-      path.join(tmpDir, 'docs', 'AI_HANDOFF.md'),
+      path.join(tmpDir, 'docs', 'AI_HANDOFF', 'ACTIVE.md'),
     );
     const docsInstallExists = await fileExists(
       path.join(tmpDir, 'docs', 'INSTALL.md'),
@@ -283,7 +283,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     expect(trackedPaths.has('docs/PROJECT.md')).toBe(false);
     expect(trackedPaths.has('docs/MEMORY.md')).toBe(false);
-    expect(trackedPaths.has('docs/AI_HANDOFF.md')).toBe(false);
+    expect(trackedPaths.has('docs/AI_HANDOFF/ACTIVE.md')).toBe(false);
     expect(trackedPaths.has('docs/WORKLOG.md')).toBe(false);
     // CLAUDE.md/AGENTS.md now use overwrite_with_backup — they ARE tracked for uninstall
     expect(trackedPaths.has('CLAUDE.md')).toBe(true);

@@ -1,0 +1,11 @@
+# TASK-032 — Clear-handoff workflow as explicit UKit feature
+- Priority: P0 | Size: S | Status: ready
+- Goal: Implement clear-handoff as an explicit UKit command
+- Target files:
+  - `src/cli/commands/handoff.js` (new)
+  - `src/cli/index.js` (register command)
+- Must read: `src/cli/commands/status.js` (reference pattern)
+- Must NOT touch: `src/core/runtimeConfig.js`
+- Acceptance: `ukit handoff clear` archives active cycle to `archive/`, resets ACTIVE.md, INDEX.md, clears tasks/, appends to HISTORY.md
+- Verify: `yarn test tests/cli/handoffCommand.test.js`
+- Stop: command works, tests pass, no regression in existing commands
