@@ -89,6 +89,13 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 - Preserve UTF-8 BOM/no-BOM and LF/CRLF for existing multilingual/user-authored files.
 - Use `node .claude/ukit/index/safe-patch.mjs` internally when normal Edit/Write may normalize bytes or when anchor-based matching is needed.
 
+## Handoff Quality Gate — OPT-IN
+
+CHỈ kích hoạt khi task đi qua `docs/AI_HANDOFF/` (user nói "execute task TASK-xxx" hoặc target là `docs/AI_HANDOFF/tasks/*.md`). Daily prompt → KHÔNG đụng, flow cũ giữ nguyên.
+
+Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+Plan → Create Tasks → Implement+Test → Review+Test) + state machine + comment thread + self-report model. Config: `.ukit/storage/config.json` → `handoff.*`.
+
+
 ## Context + Verification Budget
 
 - **Trivial**: no docs.

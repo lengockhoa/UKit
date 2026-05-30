@@ -1,5 +1,5 @@
 {
-  "version": "1.5.4",
+  "version": "1.5.5",
   "agent": "claude-code",
   "autonomy": {
     "level": "balanced",
@@ -156,6 +156,45 @@
     "deltaMaxHunks": 3,
     "deltaMaxDiffCells": 2000000
   },
+  "handoff": {
+    "enabled": true,
+    "crossTool": true,
+    "plan": {
+      "requireTestPlan": true,
+      "minTestsHappyPath": 1,
+      "minTestsEdgeCase": 1,
+      "regressionTestRequiredForBugfix": true,
+      "smartModelHint": "claude-opus-4-6"
+    },
+    "executor": {
+      "testFirstRequired": true,
+      "mustRunVerificationInTurn": true,
+      "blockDoneWithoutFreshPass": true,
+      "cheapSmartModelHint": "unic-code",
+      "appendReportToTaskFile": true
+    },
+    "reviewer": {
+      "enabled": true,
+      "model": "unic-smart",
+      "agent": "code-reviewer",
+      "mustDifferFromExecutor": true,
+      "blockOnCritical": true,
+      "blockOnChangesRequested": true,
+      "rerunVerificationCommands": true,
+      "appendVerdictToTaskFile": true
+    },
+    "statusFlow": [
+      "ready",
+      "in_progress",
+      "pending_review",
+      "changes_requested",
+      "critical_block",
+      "approved",
+      "approved_minor",
+      "blocked",
+      "done"
+    ]
+  },
   "subagents": {
     "enabled": true,
     "smallTaskModel": "unic-lite",
@@ -259,6 +298,30 @@
         "field": "compact.codexContext.autoCompact",
         "mac_dinh": true,
         "y_nghia": "Chỉ set false khi đang debug hành vi compact của UKit."
+      },
+      "doi_reviewer_model": {
+        "field": "handoff.reviewer.model",
+        "mac_dinh": "unic-smart",
+        "y_nghia": "Model dùng cho reviewer agent ở Phase 3. BẮT BUỘC khác model executor để bắt được lỗi mà executor miss. Có thể dùng claude-opus-4-6, unic-smart, hoặc bất kỳ model reasoning mạnh nào.",
+        "vi_du": "Nếu executor là unic-code (Kilo Code), set reviewer.model=unic-smart hoặc claude-opus-4-6. Nếu executor là claude-sonnet, set reviewer thành claude-opus."
+      },
+      "tat_reviewer_phase": {
+        "field": "handoff.reviewer.enabled",
+        "mac_dinh": true,
+        "y_nghia": "Tắt Phase 3 review nếu muốn chạy nhanh prototype. KHÔNG khuyến nghị cho code production — bỏ review là bỏ lưới an toàn cuối cùng.",
+        "khi_nao_tat": "Chỉ tắt cho throw-away prototype hoặc khi anh tự review thủ công."
+      },
+      "block_handoff_khi_critical": {
+        "field": "handoff.reviewer.blockOnCritical",
+        "mac_dinh": true,
+        "y_nghia": "Nếu reviewer báo CRITICAL → task không được phép done; executor phải fix và review lại. Set false chỉ khi muốn cảnh báo mềm.",
+        "khuyen_nghi": "Giữ true. Đây là rào chắn chống ship lỗi nghiêm trọng."
+      },
+      "bat_test_plan_bat_buoc": {
+        "field": "handoff.plan.requireTestPlan",
+        "mac_dinh": true,
+        "y_nghia": "Planner phải hoàn thành PLAN.md §4 (Test Plan) trước khi task chuyển ready. Tắt sẽ làm UKit cho phép skip TDD — kéo theo executor dễ làm sót.",
+        "khuyen_nghi": "Giữ true."
       }
     },
     "version": "Phiên bản config runtime đi kèm package UKit.",
@@ -374,6 +437,35 @@
       "deltaMaxChangedLines": "Ngân sách dòng đổi mặc định cho kiểm tra delta sau này.",
       "deltaMaxHunks": "Ngân sách hunk đổi mặc định cho kiểm tra delta sau này.",
       "deltaMaxDiffCells": "Giới hạn cell LCS khi tính delta; quá ngưỡng này UKit dùng fallback tuyến tính để tránh chậm trên file rất lớn."
+    },
+    "handoff": {
+      "enabled": "Bật Quality Gate cho handoff: plan có Test Plan, executor test-first, reviewer model khác. Tắt = quay về flow cũ (dễ lọt lỗi vặt).",
+      "crossTool": "true nghĩa là handoff truyền qua file (PLAN/INDEX/tasks) chứ không qua in-process subagent — cho phép plan ở Claude Code, execute ở Kilo Code, review ở Claude Code khác model.",
+      "plan": {
+        "requireTestPlan": "Bắt buộc PLAN.md §4 phải có Test Plan trước khi task chuyển ready.",
+        "minTestsHappyPath": "Tối thiểu test cho happy path.",
+        "minTestsEdgeCase": "Tối thiểu test cho edge case (null/empty/boundary/concurrent…).",
+        "regressionTestRequiredForBugfix": "Bug fix phải có regression test fail-trước-fix.",
+        "smartModelHint": "Gợi ý model mạnh nhất cho phase plan (ví dụ claude-opus-4-6). UKit không tự ép, chỉ ghi hint vào task."
+      },
+      "executor": {
+        "testFirstRequired": "Executor phải viết test trước khi implement (RED → GREEN).",
+        "mustRunVerificationInTurn": "Phải chạy Verification Commands trong cùng turn báo DONE; không tin output cũ.",
+        "blockDoneWithoutFreshPass": "Không cho phép STATUS:DONE nếu chưa có PASS fresh trong turn này.",
+        "cheapSmartModelHint": "Gợi ý model rẻ-mà-vẫn-thông-minh cho executor (ví dụ unic-code). UKit chỉ ghi hint.",
+        "appendReportToTaskFile": "Executor append `## Executor Report` vào cuối task file để reviewer (tool khác) đọc được."
+      },
+      "reviewer": {
+        "enabled": "Bật Phase 3 review độc lập. Tắt = bỏ lưới an toàn cuối cùng, không khuyến nghị.",
+        "model": "Model reviewer. BẮT BUỘC khác executor model. Mặc định unic-smart; có thể dùng claude-opus-4-6 hoặc bất kỳ model reasoning mạnh nào.",
+        "agent": "Tên reviewer agent (xem .claude/agents/code-reviewer.md).",
+        "mustDifferFromExecutor": "Nếu true, reviewer tự refuse khi phát hiện cùng model với executor.",
+        "blockOnCritical": "CRITICAL → block handoff cứng. Set false chỉ khi muốn warning mềm.",
+        "blockOnChangesRequested": "CHANGES-REQUESTED → block handoff đến khi fix. Set false sẽ cho phép done với issue Important.",
+        "rerunVerificationCommands": "Reviewer phải tự chạy lại Verification Commands, không tin output executor.",
+        "appendVerdictToTaskFile": "Reviewer append `## Reviewer Verdict` vào task file để khép vòng handoff."
+      },
+      "statusFlow": "Danh sách status hợp lệ trong INDEX.md. Đổi tên trong này = đổi state machine handoff."
     }
   }
 }

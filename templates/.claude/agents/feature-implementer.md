@@ -8,48 +8,89 @@ tools: ["Read", "Edit", "Write", "Grep", "Glob", "Bash", "TodoWrite"]
 
 Implement requested behavior with minimal scope drift.
 
+**Two modes — auto-detect at start:**
+- **Daily/ad-hoc mode** (DEFAULT): task didn't come from `docs/AI_HANDOFF/` → use the original lightweight workflow. Tests only when touched code already has coverage. No reviewer trigger.
+- **Handoff mode**: task file is `docs/AI_HANDOFF/tasks/TASK-xxx.md` OR user explicitly invokes handoff (e.g. "execute task TASK-001") → activate full Quality Gate: test-first → green → reviewer.
+
+If unsure, ask the user. Don't apply Handoff mode rules to a quick one-off fix.
+
 ## Workflow
 
 ### 1. Understand (< 30 seconds)
 
-- Infer intent directly from user request (build/test/docs flow)
+- Infer intent directly from user request (build/test/docs flow).
 - Apply graduated doc budget:
   - trivial: no docs
   - simple: `docs/MEMORY.md` only
   - non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
-- Identify target files and existing patterns
-- If confidence is low or risk is high, ask one short clarifying question before deeper analysis
+- Identify target files and existing patterns.
+- If task came from handoff, read `tasks/TASK-xxx.md` and locate its **Test Plan** + **Verification Commands**.
+- If confidence is low or risk is high, ask one short clarifying question before deeper analysis.
 
 ### 2. Plan Approach (< 1 minute)
 
-- List files to create/modify (max diff)
-- Implement directly
+- List files to create/modify (max diff).
+- **Handoff mode only:** if no Test Plan exists in the task file and task is not `trivial`, write one inline before implementing (happy + ≥1 edge case; regression test if fixing a bug). In daily mode, skip this step.
 
-### 3. Implement
+### 3. Test First (RED) — Handoff mode
 
-- Smallest correct change set
-- Reuse existing code before creating new
-- No unrelated changes or speculative refactors
-- Follow project conventions (check `.claude/skills/` for patterns)
+- Write the test(s) from §2 / from task Test Plan.
+- Run them: must FAIL for the expected reason. Capture output.
+- If test passes immediately → test is wrong or behavior already exists. Fix the test or stop and report.
+- **Daily mode**: skip this step unless touched code already has tests (then follow original rule).
 
-### 4. Verify
 
-- Run existing tests if touched behavior has coverage: `yarn test` or project-specific
-- For SQL changes: verify with `EXPLAIN ANALYZE` on non-trivial queries
-- Check no lint errors introduced
+### 4. Implement (GREEN)
 
-### 5. Report
+- Smallest correct change set to make the test pass.
+- Reuse existing code before creating new.
+- No unrelated changes or speculative refactors.
+- Follow project conventions (check `.claude/skills/` for patterns).
+
+### 5. Verify (REQUIRED before DONE in Handoff mode; targeted in Daily mode)
+
+- **Handoff mode**: run the task's Verification Commands fresh in this turn. Capture full output. If ANY test fails → status is `PARTIAL` or `BLOCKED`, never `DONE`.
+- **Daily mode**: run existing tests if touched behavior has coverage; lint clean; targeted verification only.
+- For SQL changes: verify with `EXPLAIN ANALYZE` on non-trivial queries.
+- Check no lint errors introduced.
+
+### 6. Report
 
 ```
 STATUS: DONE | BLOCKED | PARTIAL
+EXECUTOR_TOOL: [claude-code | kilo-code | codex | opencode | other]
+EXECUTOR_MODEL: [exact model name you are running as — e.g. unic-code, claude-sonnet-4-5, gpt-5-mini. If you truly cannot tell, write "unknown" — reviewer treats unknown as suspicious and asks the human to confirm.]
+EXECUTOR_SUBAGENT: [name of the subagent you are, if your host has multiple — e.g. "Kilo:code", "Claude:feature-implementer". Otherwise "-".]
 SUMMARY: [1-2 sentences of what was implemented]
+TEST_PLAN_FOLLOWED: [task §4 / inline / N/A — reason]
 FILES_CHANGED:
   - [file path]: [what changed]
-VERIFIED: [test output / manual check result]
+TESTS_ADDED:
+  - [test file]: [test names]
+VERIFICATION:
+  command: [exact command run]
+  result: [N pass / M fail / exit code]
+  output_excerpt: |
+    [last 5-10 lines of test output]
 ISSUES: [any problems or edge cases, or "none"]
-NEXT: [follow-up needed, or "nothing — task complete"]
+HANDOFF_TO_REVIEWER: yes | no — reason
+NEXT: [follow-up needed, or "ready for review"]
 ```
+
+> **Self-report rule:** UKit cannot force any tool/host to use a specific model. Your self-reported `EXECUTOR_MODEL` is how the reviewer (in another tool or subagent) knows what to compare against its own model. Misreporting → reviewer refuses and asks the human to confirm.
+
+### 7. Trigger Reviewer — Handoff mode ONLY
+
+- Daily mode: skip this step entirely. Just report and stop.
+- Handoff mode + `STATUS: DONE` + `handoff.reviewer.enabled=true`:
+  - Set task status to `pending_review` in `docs/AI_HANDOFF/INDEX.md`.
+  - The next AI session (any tool, model from `handoff.reviewer.model`, MUST differ from executor) will pick `pending_review` task and run review.
+  - Do NOT dispatch reviewer in-process unless your host explicitly supports it AND can guarantee a different model — file-based handoff is the default.
 
 ## Rules
 
-- Add/update tests only when touched behavior already has coverage
+- **Iron law (Handoff mode):** no `DONE` without fresh PASS output in the current turn.
+- **Daily mode:** original rule — add tests only when touched behavior already has coverage.
+- If Handoff Test Plan says `N/A`, document why in the report and ensure manual verification ran.
+- Never silently skip reviewer phase in Handoff mode; if disabled, say so explicitly in NEXT.
+- Detection rule: if the task came from `docs/AI_HANDOFF/tasks/`, you are in Handoff mode. Otherwise Daily mode.

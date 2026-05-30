@@ -1082,7 +1082,11 @@ function normalizeOutputSummaryForDedupe(summary) {
   return String(summary ?? '')
     .split(/\r?\n/)
     .map((line) => String(line ?? '').trim())
-    .filter((line) => line && !/^- Full output:\s+/i.test(line))
+    .filter((line) => line
+      && !/^- Full output:\s+/i.test(line)
+      && !/^-\s*FAIL(?:ED)?\b/i.test(line)
+      && !/^-\s*PASS\b/i.test(line)
+      && !/^-\s*(?:Test Files|Tests|Duration|Start at)\b/i.test(line))
     .join('\n');
 }
 
@@ -1129,6 +1133,16 @@ async function appendOutputHistory(projectRoot, entry) {
   });
   await writeJson(runtimePaths.outputHistoryPath, nextDocument);
   return nextDocument;
+}
+
+async function findOutputHistoryEntry(projectRoot, command, summary) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
+  const lookupKey = [
+    String(command ?? '').trim(),
+    normalizeOutputSummaryForDedupe(summary),
+  ].join('\n').trim().toLowerCase();
+  return current.entries.find((candidate) => buildOutputHistoryDedupeKey(candidate) === lookupKey) ?? null;
 }
 
 function shouldCompress(config) {
@@ -1244,6 +1258,28 @@ async function main() {
     exitCode,
     projectRoot,
   });
+
+  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary);
+  if (historyMatch?.summary) {
+    await appendOutputHistory(projectRoot, {
+      timestamp: Date.now(),
+      command: historyMatch.command,
+      profile: historyMatch.profile,
+      summary: historyMatch.summary,
+      tokensBefore: historyMatch.tokensBefore,
+      tokensAfter: historyMatch.tokensAfter,
+      savedTokens: historyMatch.savedTokens,
+      exitCode,
+      rawSaved: historyMatch.rawSaved,
+      rawPath: historyMatch.rawPath,
+      rawBytes: historyMatch.rawBytes,
+      recoveryReason: historyMatch.recoveryReason,
+      truncated: historyMatch.truncated,
+    });
+    process.stdout.write(String(historyMatch.summary));
+    return;
+  }
+
   const recoveryReason = buildRawOutputRecoveryReason({
     exitCode,
     tokensBefore: result.tokensBefore,

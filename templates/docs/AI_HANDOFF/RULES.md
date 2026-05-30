@@ -7,7 +7,7 @@
 - Do NOT read `RULES.md` every request — only when you need flow clarification.
 - Do NOT read multiple task files in one request.
 - If ACTIVE.md + INDEX.md + task file would exceed budget, read only the task file.
-- Auto-compact: if any single handoff file exceeds 80 lines, trigger `clear handoff` immediately.
+- Auto-compact: if any **state file** (`ACTIVE.md`, `INDEX.md`, or any single `tasks/TASK-xxx.md`) exceeds 80 lines, trigger `clear handoff` / split task. `PLAN.md` and `RULES.md` are reference/spec — exempt.
 
 ## How Human Submits Ideas
 
@@ -15,12 +15,90 @@
 - If request is already a concrete task (clear file/logic/output, small enough to do now), bypass handoff and execute directly.
 - If request is broad/ambiguous/multi-step, use handoff.
 
-## Handoff Flow
+## Hard rule — All work stays in `docs/AI_HANDOFF/`
 
-1. Human submits ideas → AI writes to `PLAN.md`.
-2. Human approves plan → AI splits into `tasks/TASK-xxx.md` + updates `INDEX.md`.
-3. AI implementer reads `INDEX.md` → picks task → reads `tasks/TASK-xxx.md` → implements.
-4. After implementation → update `INDEX.md` status, archive cycle if done.
+Mọi giao tiếp giữa các AI trong handoff CHỈ qua file dưới `docs/AI_HANDOFF/`:
+
+- `PLAN.md` — brainstorm + Test Plan tổng (Phase 1).
+- `INDEX.md` — bảng task + status (mọi phase đọc/ghi).
+- `tasks/TASK-xxx.md` — nơi sống của từng task: Goal + Test Cases + Verification + Executor Report + Reviewer Verdict + **Discussion thread**.
+- `ACTIVE.md` — snapshot cycle hiện tại.
+- `archive/` — cycle cũ.
+
+**Cấm**: AI gửi câu hỏi/comment qua chat tool khác, qua commit message, hay qua file ngoài thư mục này. Lý do: cross-tool/cross-subagent chỉ đồng bộ được qua file. AI nào không đọc folder này = không tham gia handoff.
+
+### Discussion thread (AI-to-AI comments)
+
+Khi cần hỏi-lại / push-back / gợi ý cho phase khác, AI ghi vào `## Discussion` của task file (template ở `tasks/_TEMPLATE.md`). Format:
+
+```
+### <YYYY-MM-DD> · <role: planner|executor|reviewer> · <tool/model>
+<nội dung — gửi @planner / @executor / @reviewer nếu có người nhận>
+```
+
+Phase kế tiếp PHẢI đọc Discussion trước khi tiếp tục — coi như inbox.
+
+## Handoff Flow (tool-agnostic, file-based state machine)
+
+UKit handoff hoạt động qua **file state**. Anh tự chọn tool nào cho từng phase — Claude Code / Kilo Code / Codex / OpenCode / tool mới sau này — đều được. UKit chỉ care về **role của model**, không care tool.
+
+3 phase × 3 role model:
+
+- **Plan** — model mạnh nhất anh có (reasoning model). Có thể chạy ở bất kỳ tool nào hỗ trợ planning tốt.
+- **Execute** — model rẻ-mà-vẫn-thông-minh (code model). Có thể là subagent code của Kilo, hay agent build của OpenCode, hay feature-implementer của Claude Code.
+- **Review** — **MODEL KHÁC executor** (reasoning model thường tốt hơn). Có thể là tool khác, hoặc cùng tool nhưng subagent khác model (ví dụ Kilo có subagent code và subagent review riêng).
+
+Hai mô hình triển khai đều hợp lệ:
+- **Cross-tool**: ví dụ Claude (plan) → Kilo (execute) → Claude (review). Bridge qua file.
+- **Same-tool different-subagent**: ví dụ Kilo:plan → Kilo:code → Kilo:review, miễn 3 subagent dùng MODEL khác nhau ở role tương ứng.
+
+Mỗi tool/subagent đọc cùng `INDEX.md` + `tasks/TASK-xxx.md` → chọn task theo `status` → cập nhật status khi xong.
+
+> **Quan trọng — UKit không enforce model:** `handoff.executor.cheapSmartModelHint` và `handoff.reviewer.model` trong `.ukit/storage/config.json` chỉ là **nhãn** để anh biết MUỐN dùng gì. Tool nào dùng model nào là do anh chọn trong settings của tool đó. UKit enforce contract bằng cách bắt executor TỰ KHAI `EXECUTOR_MODEL` trong Executor Report; reviewer so với chính nó và refuse nếu trùng. Vì vậy nếu trong Kilo anh để cả code-subagent và review-subagent đều dùng cùng model → reviewer sẽ tự refuse, không silent-pass.
+
+### Status state machine
+
+```
+brainstorm ──[plan approved]──▶ ready ──[executor pick]──▶ in_progress
+                                                              ├─[PASS]──▶ pending_review
+                                                              └─[FAIL]──▶ blocked
+pending_review ──[reviewer]──▶ approved | approved_minor ──▶ done
+                            ├▶ changes_requested ──[fix]──▶ in_progress
+                            └▶ critical_block      ──[fix]──▶ in_progress
+```
+
+### 4 Phases
+
+**Phase 1 — Idea + Plan** (smart/reasoning model)
+- Human submit ideas (natural language).
+- AI ghi vào `PLAN.md`: §1 Intent, §2 Scope, §3 Approach, **§4 Test Plan (bắt buộc TDD-style)**, §5 Verification Commands, §6 Acceptance Criteria.
+- Output: PLAN.md đầy đủ, chờ human approve.
+
+**Phase 2 — Create Tasks (TDD-embedded, MANDATORY)** (smart/reasoning model, thường cùng phase 1)
+- Human approve plan → AI split `PLAN.md §7` sang nhiều `tasks/TASK-xxx.md`.
+- **Mỗi TASK file BẮT BUỘC có Test Plan của riêng nó**, không chỉ trỏ về PLAN.md. Cụ thể:
+  - `§ Test Cases`: bảng test (loại, tên test, expected) cho phần task này — happy + ≥1 edge case + regression (nếu fix bug).
+  - `§ Test Files`: đường dẫn cụ thể file test sẽ tạo/sửa (ví dụ `tests/auth/login.test.js`).
+  - `§ Verification Commands`: lệnh executor sẽ chạy để xác nhận PASS.
+  - `§ Acceptance Criteria`: checklist.
+- Nếu split mà task nào không kèm được Test Cases + Test Files cụ thể → task đó chưa đủ `ready`, đánh `needs_breakdown`.
+- Update `INDEX.md`: thêm row mỗi task với status `ready`.
+- Đây là **điểm cắt human-approval**: phase này xong, executor được phép pick.
+- Mục tiêu: executor (cheap-smart model) đọc task file là biết NGAY test gì cần viết trước, KHÔNG phải tự suy diễn.
+
+**Phase 3 — Implement + Test** (cheap-smart/code model)
+- User: "execute next task" / "làm TASK-001" / "implement task 1".
+- Executor đọc `INDEX.md` → pick `ready` task → đổi `in_progress` → **viết test trước → RED → implement → GREEN** → chạy Verification Commands fresh trong turn → append `## Executor Report` (gồm `EXECUTOR_TOOL`/`EXECUTOR_MODEL`/`EXECUTOR_SUBAGENT` + verification output) vào cuối task file → đổi status `pending_review`.
+- KHÔNG được claim DONE nếu chưa có PASS fresh.
+
+**Phase 4 — Review + Test** (reviewer model — KHÁC model executor)
+- User: "review pending tasks" / "review TASK-001".
+- Reviewer đọc INDEX → pick `pending_review` → đọc task file + diff → **so model với `EXECUTOR_MODEL`, refuse nếu trùng/unknown** → **re-run Verification Commands fresh** (không tin executor) → áp `code-review` skill → append `## Reviewer Verdict` vào task file (verdict + findings + reviewer model dùng) → đổi status:
+  - `approved` / `approved_minor` → cho phép `done`.
+  - `changes_requested` → executor phải fix Important → lặp Phase 3-4.
+  - `critical_block` → executor PHẢI fix → lặp Phase 3-4.
+
+Nếu `handoff.reviewer.enabled=false`, Phase 4 skip nhưng phải log lý do vào task — bỏ Phase 4 là bỏ lưới an toàn cuối.
 
 ## Task Gate
 
@@ -28,10 +106,12 @@ A task is `ready` only when it has:
 - Clear target files
 - Clear action
 - Dependencies stated
-- Verification command
+- **Test Plan** (PLAN.md §4) — happy path + ≥1 edge case (+ regression test nếu fix bug); hoặc `N/A` kèm lý do
+- Verification command (lệnh executor sẽ chạy)
 - Acceptance criteria
 
 Missing any → `needs_breakdown`, `blocked`, or `needs_human`.
+
 
 ## Clear Handoff
 
