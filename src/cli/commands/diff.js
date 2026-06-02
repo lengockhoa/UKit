@@ -18,6 +18,7 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
   const toolsArg = parseToolsArg(argv);
   const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
   const selectedAdapterItemIds = toSelectedAdapterItemIds(selectedOptionalTools);
+  const withCodegraph = argv.includes('--with-codegraph');
 
   const pathConfig = buildPathConfig({ packageRoot, projectRoot });
 
@@ -26,6 +27,7 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
     pathConfig,
     dryRun: true,
     selectedAdapterItemIds,
+    withCodegraph,
   });
 
   console.log('[UKit] Diff preview:');

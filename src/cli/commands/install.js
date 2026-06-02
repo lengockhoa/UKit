@@ -198,6 +198,7 @@ export async function pruneDeselectedAdapters({
 export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [] }) {
   const toolsArg = parseToolsArg(argv);
   const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
+  const withCodegraph = argv.includes('--with-codegraph');
 
   const pruneResult = await pruneDeselectedAdapters({
     projectRoot,
@@ -213,6 +214,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     dryRun: false,
     selectedAdapterItemIds,
     retainedManagedRelativePaths: pruneResult?.retainedManagedPaths ?? [],
+    withCodegraph,
   });
 
   const { create, update, unchanged, skip } = result.summary;

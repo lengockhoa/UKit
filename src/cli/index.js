@@ -92,6 +92,10 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('                     Values: claude, antigravity, codex, opencode');
     console.log('                     Example: ukit install --tools=claude,codex,opencode');
     console.log('                     Use --tools=none to disable all optional adapters');
+    console.log('  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md');
+    console.log('                     Adds routing rules that prefer codegraph_* tools for');
+    console.log('                     symbol search, context building, and impact analysis.');
+    console.log('                     Omit this flag to remove the section on reinstall.');
     console.log('');
     console.log('Maintainer / debug examples:');
     console.log('  ukit index build');

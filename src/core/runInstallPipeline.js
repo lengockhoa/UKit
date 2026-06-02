@@ -217,6 +217,7 @@ export async function runInstallPipeline({
   dryRun,
   selectedAdapterItemIds,
   retainedManagedRelativePaths = [],
+  withCodegraph = false,
 }) {
   // Check for an existing install before making any changes.
   // cleanupLegacyPaths() is only safe to run on reinstalls: on a fresh install
@@ -239,6 +240,7 @@ export async function runInstallPipeline({
     stackContext,
     packageVersion,
     providerContext,
+    withCodegraph,
   });
 
   const plan = await buildInstallPlan({

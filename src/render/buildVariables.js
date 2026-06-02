@@ -1,4 +1,17 @@
-export function buildTemplateVariables({ projectContext, stackContext, packageVersion, providerContext }) {
+const CODEGRAPH_SECTION = `
+## CodeGraph Integration (active)
+
+CodeGraph MCP is enabled for this project. When \`codegraph_*\` tools appear in your tool list:
+- **Symbol search** → \`codegraph_search\` (replaces \`node .claude/ukit/index/query-index.mjs\`)
+- **Context building** → \`codegraph_context\` (replaces \`resolve-context.mjs\`)
+- **Impact analysis** → \`codegraph_impact\` (replaces \`impact-context.mjs\`)
+- **Call graph** → \`codegraph_trace\`, \`codegraph_callers\`, \`codegraph_callees\` (new capability, no UKit equivalent)
+
+UKit routing, memory, and skill activation remain primary. CodeGraph is the index query layer only.
+To disable: rerun \`ukit install\` without \`--with-codegraph\`.
+`;
+
+export function buildTemplateVariables({ projectContext, stackContext, packageVersion, providerContext, withCodegraph = false }) {
   return {
     project: {
       name: projectContext.project.name,
@@ -35,5 +48,6 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
     user: {
       profile: 'default',
     },
+    codegraphSection: withCodegraph ? CODEGRAPH_SECTION : '',
   };
 }
