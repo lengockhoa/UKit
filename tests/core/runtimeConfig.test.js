@@ -48,7 +48,7 @@ describe('runtime config', () => {
     expect(config.compact.codexContext.compactTargetMax).toBe(170);
     expect(config.safePatch.enabled).toBe(true);
     expect(config.safePatch.strictSharedRisk).toBe(true);
-    expect(config.safePatch.advisoryOnly).toBe(false);
+    expect(config.safePatch.advisoryOnly).toBe(true);
     expect(config.safePatch.largeFileLineThreshold).toBe(800);
     expect(config.safePatch.largeFileByteThreshold).toBe(200000);
     expect(config.safePatch.backupEnabled).toBe(true);
