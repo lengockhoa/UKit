@@ -932,6 +932,7 @@ items:
     targetPath: .claude/hooks/skill-router.sh
     requires:
       - ukit-index-route-catalog-script
+      - ukit-runtime-compact-threshold-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1214,12 +1215,25 @@ items:
     packs:
       - core
 
+  - id: ukit-runtime-compact-threshold-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/compact-threshold.mjs
+    targetPath: .claude/ukit/runtime/compact-threshold.mjs
+    requires:
+      - ukit-runtime-token-utils-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-runtime-reinject-context-script
     type: config
     sourceTemplate: .claude/ukit/runtime/reinject-context.mjs
     targetPath: .claude/ukit/runtime/reinject-context.mjs
     requires:
       - ukit-runtime-token-utils-script
+      - ukit-runtime-compact-threshold-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1232,6 +1246,7 @@ items:
     targetPath: .claude/ukit/runtime/output-compression.mjs
     requires:
       - ukit-runtime-token-utils-script
+      - ukit-runtime-compact-threshold-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
