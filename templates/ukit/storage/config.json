@@ -1,5 +1,5 @@
 {
-  "version": "1.5.6",
+  "version": "1.5.7",
   "agent": "claude-code",
   "autonomy": {
     "level": "balanced",
@@ -147,7 +147,7 @@
   "safePatch": {
     "enabled": true,
     "strictSharedRisk": true,
-    "advisoryOnly": false,
+    "advisoryOnly": true,
     "largeFileLineThreshold": 800,
     "largeFileByteThreshold": 200000,
     "backupEnabled": true,
