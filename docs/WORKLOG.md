@@ -2,6 +2,18 @@
 
 Track session-level execution details.
 
+## 2026-06-05 — Added handoff workflows to OpenCode template for v1.5.14
+
+**Action**: Added 6 handoff slash commands (`ukit-status-handoff`, `ukit-create-handoff`, `ukit-implement-handoff`, `ukit-review-handoff`, `ukit-clear-handoff`, `ukit-abort-handoff`) to `templates/adapter-presets/opencode/opencode.template.json`.
+
+**Why**: Kilo Code and OpenCode read custom slash commands from `opencode.json` `command` section. The handoff commands existed as `.claude/commands/ukit/*.md` but were not wired into the opencode template, so they were invisible in Kilo Code Workflows tab and OpenCode slash command picker.
+
+**Files changed**: `templates/adapter-presets/opencode/opencode.template.json`, `package.json`, `docs/MEMORY.md`, `manifests/platform.full.yaml`, `templates/ukit/storage/config.json` (version template fix from v1.5.13).
+
+**Verification**: 712 tests pass. Template JSON valid (12 commands).
+
+---
+
 ## 2026-05-28 — Restructured AI_HANDOFF to folder + token budget + bugfix for v1.5.3
 
 **Action**: Restructured single-file handoff into folder-based architecture with per-task isolation and auto-compact guard.

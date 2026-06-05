@@ -51,6 +51,7 @@
 
 ## Known Bugs & Root Causes
 
+- [2026-06-05] Bug: `ukit install` did not update version in installed `.ukit/storage/config.json`. Root cause: template had version hardcoded as `"1.5.7"` instead of `{{ukit.version}}`. Fix: use template variable `{{ukit.version}}` so install always writes the current package version. Watch for: template files must use `{{ukit.version}}` not hardcoded strings.
 - [2026-04-17] Bug: prompt-only hybrid routes could skip indexed context. Root cause: `shouldUseIndexedContext()` treated standalone skill as fully standalone. Fix: keep index enabled when any skill is indexed. Watch for: standalone lanes coexisting with indexed code.
 - [2026-04-17] Bug: stray install.json could make UKit delete user files. Root cause: pruning reused `files` without proving UKit ownership. Fix: trust only when `tool === 'ukit'`. Watch for: new reinstall paths must keep ownership proof.
 
@@ -60,8 +61,8 @@
 
 ## Session Handoff
 
-- Last worked on: v1.5.3 — handoff folder restructure + token budget + bugfix.
-- Next step: publish `@ngockhoale/ukit@1.5.3` with OTP.
+- Last worked on: v1.5.14 — added 6 handoff workflows to opencode template (Kilo Code / OpenCode).
+- Next step: publish `@ngockhoale/ukit@1.5.14` with OTP.
 
 ## Completed Milestones
 

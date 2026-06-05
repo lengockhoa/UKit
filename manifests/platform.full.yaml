@@ -48,7 +48,8 @@ items:
     requires:
       - runtime-readme
     mergeStrategy: overwrite_with_backup
-    variables: []
+    variables:
+      - ukit.version
     enabledByDefault: true
     packs:
       - core

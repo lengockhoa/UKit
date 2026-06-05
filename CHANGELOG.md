@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.14 - 2026-06-05
+
+### Added
+
+- Added 6 handoff slash commands to OpenCode template (`ukit-status-handoff`, `ukit-create-handoff`, `ukit-implement-handoff`, `ukit-review-handoff`, `ukit-clear-handoff`, `ukit-abort-handoff`). These now appear as Workflows in Kilo Code and slash commands in OpenCode after `ukit install`.
+
+### Fixed
+
+- `templates/ukit/storage/config.json`: version was hardcoded as `"1.5.7"` instead of `"{{ukit.version}}"` — fixed so install always writes the current package version.
+
 ## 1.5.7 - 2026-06-02
 
 ### Fixed
