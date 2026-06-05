@@ -1,11 +1,12 @@
-# /ukit:review-handoff
+# /ukit:review-handoff — Phase 4: Review
 
-Spawn **code-reviewer** agents (Opus / unic-smart — MUST differ from executor).
-After approval: merge worktree → delete branch + worktree.
+**Role: REVIEWER**
+**Tool: any** (Claude Code / Codex / Antigravity / Kilo / OpenCode — your choice)
+**Model: strong model, MUST differ from executor** (Opus · unic-smart · strongest available)
 
 ## Target (optional)
 $ARGUMENTS
-_Empty = all pending_review tasks. Or: "TASK-001" for a specific task._
+_Empty = all `pending_review` tasks. Or: "TASK-001" for a specific task._
 
 ---
 
@@ -13,34 +14,44 @@ _Empty = all pending_review tasks. Or: "TASK-001" for a specific task._
    - Collect tasks with status `pending_review` (or specific task from $ARGUMENTS)
    - If none → report and stop
 
-2. For each task — spawn a **code-reviewer** agent:
+2. For each task — **MUST use a different model than the executor**:
 
-```
-Review docs/AI_HANDOFF/tasks/TASK-xxx.md
+   ```
+   Read task file: docs/AI_HANDOFF/tasks/TASK-xxx.md
 
-Inputs:
-  - Task file (Test Plan + Verification Commands + Executor Report)
-  - Diff: git -C .worktrees/task-xxx diff main
+   Model isolation check (first thing):
+     Read EXECUTOR_MODEL from Executor Report
+     → REFUSE if your model == EXECUTOR_MODEL (or either is unknown)
+     → This is non-negotiable. Same model reviewing its own work defeats the quality gate.
 
-Steps:
-  1. Read EXECUTOR_MODEL from Executor Report
-     → REFUSE if same as your model (or model unknown)
-  2. Re-run §Verification Commands fresh — do NOT trust executor output
-     → If FAIL → verdict: critical_block, stop
-  3. Review diff: correctness, regression risk, security, maintainability
-  4. Append ## Reviewer Verdict to task file:
-       VERDICT: approved | approved_minor | changes_requested | critical_block
-       REVIEWER_MODEL / EXECUTOR_MODEL
-       VERIFICATION_RERUN: result
-       FINDINGS: critical / important / minor
-       NEXT_STATUS_FOR_INDEX: <status>
+   Re-run §Verification Commands fresh:
+     → Do NOT trust executor's output. Run them yourself.
+     → If FAIL → verdict: critical_block. Stop.
 
-  5. Update INDEX.md: set status = NEXT_STATUS_FOR_INDEX
-```
+   Review diff:
+     git -C .worktrees/task-xxx diff main
+     Check: correctness, regression risk, security, edge cases, maintainability
 
-3. After each agent verdict:
+   Append ## Reviewer Verdict to task file:
+     VERDICT: approved | approved_minor | changes_requested | critical_block
+     REVIEWER_MODEL: <your model>
+     EXECUTOR_MODEL: <from report>
+     VERIFICATION_RERUN: PASS | FAIL
+     FINDINGS:
+       critical: ...
+       important: ...
+       minor: ...
+     NEXT_STATUS_FOR_INDEX: <status>
 
-   **approved / approved_minor:**
+   Update INDEX.md: status = NEXT_STATUS_FOR_INDEX
+   ```
+
+   > Claude Code: spawn `code-reviewer` agent (opus) per task.
+   > Other tools: switch to strong model (different from executor), follow steps above per task.
+
+3. After each verdict:
+
+   **approved / approved_minor →** merge + cleanup:
    ```bash
    git merge handoff/task-xxx --no-ff -m "feat: merge TASK-xxx"
    git worktree remove .worktrees/task-xxx
@@ -48,14 +59,14 @@ Steps:
    # INDEX.md: status → done
    ```
 
-   **changes_requested / critical_block:**
+   **changes_requested / critical_block →** keep worktree for executor to fix:
    ```
-   Keep worktree — executor must fix
-   Write findings in task file §Discussion
+   Write findings in §Discussion of task file
    # INDEX.md: status → changes_requested | critical_block
    ```
 
-4. Report: approved+merged tasks, tasks needing fixes, remaining worktrees
+4. Report: merged tasks, tasks needing fixes, remaining worktrees
 
-> All done? → `/ukit:clear-handoff`
-> Tasks need fixes? → human runs `/ukit:implement-handoff TASK-xxx`
+**Next:**
+- All done → `/ukit:clear-handoff`
+- Has fixes → executor runs `/ukit:implement-handoff TASK-xxx`

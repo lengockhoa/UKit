@@ -1,61 +1,64 @@
-# /ukit:create-handoff
+# /ukit:create-handoff — Phase 1 + 2: Plan
 
-Two-step: **lite model reads context** → **Opus writes plan**.
+**Role: PLANNER**
+**Tool: any** (Claude Code / Codex / Antigravity / Kilo / OpenCode — your choice)
+**Model split:**
+- Read/understand → lite model (haiku · unic-lite · cheapest available)
+- Write plan + tasks → strong model (Opus · unic-smart · strongest available)
 
 ## Problem / feature
 $ARGUMENTS
 
 ---
 
-## Step 1 — Pre-read (Haiku / unic-lite, fast)
+## Step 1 — Read context (lite model)
 
-Spawn Agent:
-- `subagent_type: ukit-small-task-maintainer`
-- `model: haiku`
-- `prompt`:
+Use the lightest/cheapest model available. Read and summarize:
 
-```
-Read and summarize the current handoff state for the planner. Be compact.
+1. `docs/AI_HANDOFF/INDEX.md` → current tasks + statuses (or "empty")
+2. `docs/AI_HANDOFF/ACTIVE.md` → active cycle info (or "no active cycle")
+3. `docs/AI_HANDOFF/RULES.md` → PLAN.md 6-section format + Task Gate required fields
+4. `docs/AI_HANDOFF/tasks/_TEMPLATE.md` → task file structure
 
-1. Read docs/AI_HANDOFF/INDEX.md → list all tasks + statuses (or "empty" if none)
-2. Read docs/AI_HANDOFF/ACTIVE.md → current cycle ID + goal (or "no active cycle")
-3. Read docs/AI_HANDOFF/RULES.md → extract: PLAN.md 6 sections, Task Gate fields, wave grouping rule
-4. Read docs/AI_HANDOFF/tasks/_TEMPLATE.md → paste the template structure
+Return a compact summary. Do NOT write anything yet.
 
-Return a compact summary block the planner can read directly without opening files.
-```
+> Claude Code: spawn `ukit-small-task-maintainer` (haiku) with the above prompt.
+> Other tools: switch to your lite model, run the above steps, keep the summary in context.
 
 ---
 
-## Step 2 — Plan (Opus / unic-smart, strong)
+## Step 2 — Write plan + tasks (strong model)
 
-Take the summary from Step 1. Spawn Agent:
-- `subagent_type: handoff-planner`
-- `model: opus`
-- `prompt`:
+Switch to strongest model. Using the summary from Step 1 (do NOT re-read files):
 
-```
-Problem to plan: $ARGUMENTS
+1. If INDEX.md has undone tasks → warn human: continue old cycle or start fresh?
 
-Pre-read context (from lite agent):
-<insert Step 1 output here>
+2. Write `docs/AI_HANDOFF/PLAN.md` — all 6 sections mandatory:
+   - §1 Intent — problem + success definition
+   - §2 Scope — in / out of scope
+   - §3 Approach — solution, trade-offs, alternatives rejected
+   - §4 Test Plan — happy path + ≥1 edge case + regression if bugfix (non-negotiable)
+   - §5 Verification — exact shell commands executor will run
+   - §6 Acceptance — done checklist
 
-Using the context above (do NOT re-read the same files):
+3. Create `docs/AI_HANDOFF/tasks/TASK-001.md`, `TASK-002.md`... from `_TEMPLATE.md`
+   Every task MUST have:
+   - Target Files (exact paths)
+   - Dependencies (`TASK-xxx` or `none`)
+   - Test Cases (Type | Name | Expected — ≥1 happy + ≥1 edge case)
+   - Test Files (exact paths)
+   - Verification Commands (runnable shell commands)
+   - Acceptance Criteria (checklist)
+   Missing any field → status: `needs_breakdown`, never `ready`
 
-1. If INDEX.md shows undone tasks → warn human: continue old cycle or start fresh?
+4. Update `INDEX.md` — one row per task, `status=ready`
+5. Update `ACTIVE.md` — cycle snapshot + wave structure (Wave 1 = no deps, Wave 2 = depends on Wave 1...)
 
-2. Write docs/AI_HANDOFF/PLAN.md — all 6 sections (from RULES.md format in context):
-   §1 Intent | §2 Scope | §3 Approach | §4 Test Plan | §5 Verification | §6 Acceptance
-   §4 Test Plan: happy path + ≥1 edge case + regression if bugfix — non-negotiable
+6. Report: task IDs, wave map, any `needs_breakdown` + reason
 
-3. Create docs/AI_HANDOFF/tasks/TASK-001.md ... using _TEMPLATE.md structure (from context)
-   Each task MUST have all Task Gate fields. Missing any → needs_breakdown, never ready.
+> Claude Code: spawn `handoff-planner` (opus) with Step 1 summary + problem injected.
+> Other tools: switch to strong model, execute steps 1–6 above.
 
-4. Update INDEX.md — add rows, status=ready
-5. Update ACTIVE.md — cycle snapshot + wave structure
+---
 
-6. Report: task list + IDs, wave map, any needs_breakdown, next step for human
-```
-
-After both agents complete:
-> Switch to **Sonnet / unic-code** → run `/ukit:implement-handoff`
+**Next:** switch to code model → `/ukit:implement-handoff`
