@@ -27,17 +27,20 @@ Fix all tasks first, then re-run /ukit:clear-handoff.
 
 Only continue if ALL tasks are `done`.
 
-## Step 2 — Cleanup worktrees + branches
+## Step 2 — Cleanup branches (safety net)
+
+Task worktrees are deleted immediately during implement — none should remain.
+This step is a safety net + integration branch cleanup:
 
 ```bash
-# Remove any remaining task worktrees (should already be gone after review, but be safe)
+# Safety net: remove any stray task worktrees (should already be gone)
 git worktree list | grep '.worktrees/task-' | awk '{print $1}' | while read wt; do
   name=$(basename $wt)
   git worktree remove $wt --force 2>/dev/null
   git branch -D handoff/$name 2>/dev/null
 done
 
-# Remove integration branch if still exists
+# Integration branch cleanup (removed by review-handoff on success, but safety net here too)
 git branch -D handoff/integration 2>/dev/null
 
 git worktree prune

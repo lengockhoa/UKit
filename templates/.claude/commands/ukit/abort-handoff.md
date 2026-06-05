@@ -16,9 +16,9 @@ Report the current state before doing anything:
 ⚠️  About to ABORT handoff cycle:
   Cycle: <ID>   Goal: <goal>
   Tasks that will be lost: TASK-001 [in_progress], TASK-002 [ready], ...
-  Worktrees to delete: .worktrees/task-001, ...
+  Branch to delete: handoff/integration (task worktrees already cleaned up during implement)
   
-  This will NOT be archived. All work in worktrees will be discarded.
+  This will NOT be archived. All uncommitted work in integration branch will be discarded.
   Respond "confirm abort" to proceed.
 ```
 

@@ -12,89 +12,108 @@ _Empty = all `ready` tasks. Or: "TASK-001" for a specific task._
 
 ## Step 1 — Setup
 
-Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>` (the branch set at plan time).
+Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `ready` tasks (or specific task from $ARGUMENTS).
 If no ready tasks → report and stop.
 
 Create integration branch (once per cycle, skip if already exists):
 ```bash
-git branch handoff/integration $BASE 2>/dev/null || echo "integration branch already exists"
+git branch handoff/integration $BASE 2>/dev/null || echo "already exists"
 ```
 
 ## Step 2 — Build wave groups
 
-Wave structure is inferred from task `Dependencies` fields — read each `tasks/TASK-xxx.md`:
-- Wave 1: tasks where `Dependencies: none` (or all deps already `done`)
-- Wave 2: tasks whose deps are all in Wave 1
-- Wave N+1: tasks whose deps are all in Wave N or earlier
+Read each `tasks/TASK-xxx.md` for `Dependencies` field:
+- Wave 1: `Dependencies: none` (or all deps already `done`)
+- Wave N+1: all deps are in Wave N or earlier
+- Chain A→B→C = 3 waves of 1 task each (sequential, no parallel)
+- Independent A, B, C = 1 wave of 3 tasks (parallel)
 
 ## Step 3 — Execute wave by wave
 
 For each wave:
 
-### 3a — Create worktrees (branch from `handoff/integration`)
+### 3a — Create worktrees (from `handoff/integration`)
 ```bash
-# For each task in this wave:
 git worktree add -b handoff/task-xxx .worktrees/task-xxx handoff/integration
-# (omit -b if branch already exists; worktrees stay open until review-handoff cleans up)
+# (omit -b if branch already exists)
 ```
 
 ### 3b — Run tasks in parallel (one agent/session per task)
 
-Each executor does — **independently, in its own worktree**:
+Each executor does independently in its own worktree:
 
 ```
 Read docs/AI_HANDOFF/tasks/TASK-xxx.md
 
 TDD — mandatory:
   1. Write tests from §Test Cases
-     Run: cd .worktrees/task-xxx && <test command>
-     Confirm RED (if immediately GREEN → test is wrong or feature already exists — flag this)
+     cd .worktrees/task-xxx && <test command>
+     Confirm RED (immediately GREEN → test is wrong — flag this)
   2. Implement → run → confirm GREEN
-  3. Run §Verification Commands from INSIDE the worktree:
+  3. Run §Verification Commands inside the worktree:
      cd .worktrees/task-xxx && <each verification command>
      Paste full output.
 
-Commit in worktree (required before reporting):
+Commit in worktree:
   git -C .worktrees/task-xxx add -A
-  git -C .worktrees/task-xxx commit -m "feat(TASK-xxx): <intent from task §1>"
+  git -C .worktrees/task-xxx commit -m "feat(TASK-xxx): <intent>"
+  COMMIT_SHA=$(git -C .worktrees/task-xxx rev-parse HEAD)
 
 Executor Report (append to task file — do NOT touch INDEX.md):
   ## Executor Report
-  EXECUTOR_TOOL: <tool name>
-  EXECUTOR_MODEL: <exact model ID — mandatory, reviewer will refuse if missing>
-  EXECUTOR_SUBAGENT: <subagent name or "-">
+  EXECUTOR_TOOL: <tool>
+  EXECUTOR_MODEL: <exact model ID — mandatory>
+  EXECUTOR_SUBAGENT: <name or "-">
+  COMMIT_SHA: <sha>
   Verification Output: <paste>
   Status: PASS | FAIL
-  Note: <any issues, or "none">
+  Note: <issues or "none">
 ```
 
 > Claude Code: spawn `feature-implementer` agents in parallel (one per task).
-> Other tools: open each task in a separate session with code model.
+> Other tools: open each task in separate session with code model.
 
-### 3c — After all tasks in wave report back (orchestrator)
+### 3c — Orchestrator: merge + IMMEDIATELY delete worktree
 
-For each task:
-- If `Status: PASS` AND `EXECUTOR_MODEL` present → merge into integration:
-  ```bash
-  if git merge handoff/task-xxx --no-ff -m "wave-merge(TASK-xxx)" --no-commit 2>/dev/null; then
-    git commit -m "wave-merge(TASK-xxx)"
-    # update INDEX.md: status → pending_review
-  else
-    git merge --abort
-    # update INDEX.md: status → merge_conflict
-    # append to task §Discussion: "merge_conflict with <previously merged tasks in this wave>"
-    # report to human: rebase handoff/task-xxx on handoff/integration, re-run
-  fi
-  ```
-- If `Status: FAIL` → update INDEX.md: status → `blocked`
-- If `EXECUTOR_MODEL` missing → update INDEX.md: status → `needs_executor_report`; do not set pending_review
+For each task that reported back:
+
+**PASS + EXECUTOR_MODEL present:**
+```bash
+git checkout handoff/integration
+if git merge handoff/task-xxx --no-ff -m "feat(TASK-xxx)" 2>/dev/null; then
+  # Delete worktree and branch immediately — no lingering
+  git worktree remove .worktrees/task-xxx --force
+  git branch -D handoff/task-xxx
+  # update INDEX.md: status → pending_review
+else
+  git merge --abort
+  git worktree remove .worktrees/task-xxx --force
+  git branch -D handoff/task-xxx
+  # update INDEX.md: status → merge_conflict
+  # append to §Discussion: conflict with <previously merged tasks>
+fi
+```
+
+**FAIL:**
+```bash
+git worktree remove .worktrees/task-xxx --force
+git branch -D handoff/task-xxx
+# update INDEX.md: status → blocked
+```
+
+**EXECUTOR_MODEL missing:**
+```bash
+git worktree remove .worktrees/task-xxx --force
+git branch -D handoff/task-xxx
+# update INDEX.md: status → needs_executor_report
+```
 
 **Orchestrator writes INDEX.md** — agents never touch INDEX directly.
+**Worktrees are always deleted immediately** — no exceptions.
 
 ### 3d — Next wave
-Branch new wave worktrees from `handoff/integration` (which now includes Wave N's code).
-Repeat 3a–3c.
+Branch new worktrees from `handoff/integration` (now includes Wave N). Repeat 3a–3c.
 
 ## Step 4 — Report
 
@@ -103,7 +122,7 @@ Wave summary:
   Wave 1: TASK-001 [pending_review], TASK-002 [blocked]
   Wave 2: TASK-003 [pending_review]
   Merge conflicts: none | TASK-xxx (needs rebase)
-  Worktrees open: .worktrees/task-001, .worktrees/task-003
+No worktrees remaining.
 ```
 
 **Next:** switch to strong model → `/ukit:review-handoff`

@@ -16,39 +16,41 @@ Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `pending_review` tasks (or specific task).
 If none → report and stop.
 
-## Step 2 — Review each task
+Checkout integration branch for verification:
+```bash
+git checkout handoff/integration
+```
 
-**IMPORTANT: run tasks sequentially (not parallel) to avoid INDEX.md race conditions.**
+## Step 2 — Review each task (sequential — no parallel to avoid INDEX race)
 
 For each task:
 
-### 2a — Model isolation check (do this first, always)
+### 2a — Model isolation check (always first)
 
-Read `EXECUTOR_MODEL` from `## Executor Report` in task file.
+Read `EXECUTOR_MODEL` from task file `## Executor Report`.
 
 | Executor model | Your model | Action |
 |----------------|------------|--------|
 | present, ≠ yours | present | proceed |
-| present, == yours | present | REFUSE → `changes_requested`: "reviewer model must differ from executor" |
-| missing / blank | any | REFUSE → `changes_requested`: "EXECUTOR_MODEL not reported — executor must re-run and fill in" |
-| "unknown" | present | proceed, add NOTES: "executor model unverified — human confirm before merge" |
+| present, == yours | present | REFUSE → `changes_requested`: "reviewer ≠ executor required" |
+| missing / blank | any | REFUSE → `changes_requested`: "EXECUTOR_MODEL missing — re-run implement" |
+| "unknown" | present | proceed + NOTES: "executor model unverified — human confirm" |
 
-### 2b — Re-run verification (in the worktree, not main)
+### 2b — Re-run verification (on integration branch, no worktree needed)
 
 ```bash
-# Run INSIDE the task's worktree — not from root:
-cd .worktrees/task-xxx
-<each command from §Verification Commands>
+# Already on handoff/integration from Step 1
+<each command from task §Verification Commands>
 ```
 
-If any command fails → verdict: `critical_block`. Stop — do not review code.
+If any command fails → verdict: `critical_block`. Stop.
 
-### 2c — Review diff
+### 2c — Review diff (per task, using COMMIT_SHA from Executor Report)
 
 ```bash
-# What this task added on top of its wave base:
-BASE_OF_TASK=$(git merge-base handoff/integration handoff/task-xxx)
-git diff $BASE_OF_TASK..handoff/task-xxx
+COMMIT_SHA=<from Executor Report>
+git show $COMMIT_SHA          # what this task changed
+git diff $COMMIT_SHA^..$COMMIT_SHA  # same, as diff format
 ```
 
 Check: correctness, regression risk, security, edge cases, maintainability.
@@ -65,53 +67,42 @@ FINDINGS:
   critical: <file:line — what fails> | none
   important: <file:line — risk> | none
   minor: <style/naming> | none
-NEXT_STATUS_FOR_INDEX: approved | approved_minor | changes_requested | critical_block
+NEXT_STATUS_FOR_INDEX: <status>
 ```
 
 ### 2e — Orchestrator updates INDEX.md
 
-Set `status = NEXT_STATUS_FOR_INDEX` for this task.
-(Reviewer writes verdict to task file; orchestrator writes INDEX — same principle as implement.)
+Set `status = NEXT_STATUS_FOR_INDEX`. Orchestrator writes INDEX, not the reviewer.
 
-## Step 3 — After all tasks reviewed: handle integration
+## Step 3 — After all tasks reviewed
 
-**Only if all tasks are `approved` or `approved_minor`:**
-
+**All `approved` or `approved_minor`:**
 ```bash
-# Merge integration → BASE (single merge, one clean history entry)
 git checkout $BASE
 if git merge handoff/integration --no-ff -m "feat: handoff cycle complete"; then
-  # Cleanup all task worktrees + branches
-  for task in $(git worktree list | grep '.worktrees/task-' | awk '{print $1}'); do
-    name=$(basename $task)
-    git worktree remove $task --force
-    git branch -d handoff/$name 2>/dev/null || git branch -D handoff/$name
-  done
-  git branch -d handoff/integration
+  git branch -D handoff/integration
   # INDEX.md: all approved tasks → done
 else
   git merge --abort
-  # Report: unexpected conflict on integration→BASE merge. Human must resolve manually.
+  # Report: conflict on integration→BASE. Human must resolve manually.
 fi
 ```
 
-**If any task has `changes_requested` or `critical_block`:**
-Keep all worktrees and integration branch open.
-Report which tasks need fixes.
+**Any `changes_requested` or `critical_block`:**
+Keep `handoff/integration` open for next implement round. Report which tasks need fixes.
 
 ## Step 4 — Report
 
 ```
 Review summary:
-  TASK-001: approved — merged
+  TASK-001: approved — merged into BASE
   TASK-002: changes_requested — see §Discussion
-  Integration: pending (TASK-002 needs fix first)
-  Worktrees remaining: .worktrees/task-002
+  Integration: merged to BASE | pending (fix TASK-002 first)
 ```
 
 **Next:**
-- All approved + merged → `/ukit:clear-handoff`
+- All done → `/ukit:clear-handoff`
 - Has fixes → executor re-runs `/ukit:implement-handoff TASK-xxx`
 
-> Claude Code: spawn `code-reviewer` agent (opus) per task for Steps 2a–2e. Orchestrator handles Steps 1, 2e (INDEX write), and Step 3.
-> Other tools: use strong model sequentially per task, same steps.
+> Claude Code: spawn `code-reviewer` (opus) per task for 2a–2d. Orchestrator handles 1, 2e, 3.
+> Other tools: strong model sequentially per task, same steps.
