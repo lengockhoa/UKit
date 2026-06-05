@@ -2,7 +2,7 @@
 
 **Role: CLEANUP**
 **Tool: any**
-**Model: lite model** (haiku · unic-lite · cheapest available — this is just file ops)
+**Model: lite model** (haiku · unic-lite · cheapest — this is file ops only)
 
 **HARD GATE: Will NOT clear if any task is not `done`.**
 
@@ -11,52 +11,61 @@
 ## Step 1 — Gate check (mandatory, cannot skip)
 
 Read `docs/AI_HANDOFF/INDEX.md`. List every task + status.
+Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 
-If ANY task has status ≠ `done` → **STOP**. Report and exit:
+If ANY task status ≠ `done` → **STOP**. Report and exit:
 
 ```
 ⛔ Cannot clear — X task(s) not done:
-  TASK-001 [pending_review]    → run /ukit:review-handoff TASK-001
-  TASK-003 [changes_requested] → run /ukit:implement-handoff TASK-003
-  TASK-005 [ready]             → run /ukit:implement-handoff TASK-005
+  TASK-001 [pending_review]    → /ukit:review-handoff TASK-001
+  TASK-003 [changes_requested] → /ukit:implement-handoff TASK-003
+  TASK-005 [ready]             → /ukit:implement-handoff TASK-005
+  TASK-006 [merge_conflict]    → rebase handoff/task-006 on handoff/integration, re-run implement
 
 Fix all tasks first, then re-run /ukit:clear-handoff.
 ```
 
-Only proceed if ALL tasks are `done`.
+Only continue if ALL tasks are `done`.
 
-## Step 2 — Cleanup worktrees
+## Step 2 — Cleanup worktrees + branches
 
 ```bash
-git worktree list | grep handoff/
-# For each .worktrees/task-xxx:
-git worktree remove .worktrees/task-xxx --force
-git branch -D handoff/task-xxx
+# Remove any remaining task worktrees (should already be gone after review, but be safe)
+git worktree list | grep '.worktrees/task-' | awk '{print $1}' | while read wt; do
+  name=$(basename $wt)
+  git worktree remove $wt --force 2>/dev/null
+  git branch -D handoff/$name 2>/dev/null
+done
+
+# Remove integration branch if still exists
+git branch -D handoff/integration 2>/dev/null
+
 git worktree prune
 ```
 
 ## Step 3 — Archive cycle
 
+Read INDEX.md for cycle ID and task list.
 Write `docs/AI_HANDOFF/archive/cycle-NNN.md`:
 ```
-# Cycle NNN — <YYYY-MM-DD>
+# Cycle NNN — <YYYY-MM-DD>   Base: <BASE>
 ## Summary: <1 paragraph of what was accomplished>
 ## Tasks: <copy INDEX.md table>
 ```
-If `archive/` has > 3 files → delete oldest, append 1-line to `HISTORY.md`.
+If `archive/` has > 3 files → delete oldest, append 1-line summary to `HISTORY.md`.
 
 ## Step 4 — Reset state files
 
 ```
-PLAN.md       → "# PLAN\n_(empty)_"
-INDEX.md      → empty table header only
-ACTIVE.md     → "# ACTIVE\n_(no active cycle)_"
+PLAN.md  → "# PLAN\n_(empty)_"
+INDEX.md → empty table header only
+ACTIVE.md → "# ACTIVE\n_(no active cycle)_"
 tasks/TASK-*.md → delete all (keep _TEMPLATE.md)
 ```
 
 ## Step 5 — Report
 
-Cycle NNN archived. X tasks completed. Worktrees removed. Ready for new cycle.
+Cycle NNN archived. X tasks completed. Base was $BASE. Worktrees removed. Ready for new cycle.
 
 > Claude Code: spawn `ukit-small-task-maintainer` (haiku) with steps 1–5.
 > Other tools: use lite model, follow steps 1–5 above.

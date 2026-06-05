@@ -865,6 +865,30 @@ items:
     packs:
       - core
 
+  - id: command-status-handoff
+    type: command
+    sourceTemplate: .claude/commands/ukit/status-handoff.md
+    targetPath: .claude/commands/ukit/status-handoff.md
+    requires:
+      - command-create-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-abort-handoff
+    type: command
+    sourceTemplate: .claude/commands/ukit/abort-handoff.md
+    targetPath: .claude/commands/ukit/abort-handoff.md
+    requires:
+      - command-create-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: provider-compat-config
     type: config
     sourceTemplate: .claude/config/providers.md

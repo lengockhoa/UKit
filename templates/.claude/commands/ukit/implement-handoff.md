@@ -1,8 +1,8 @@
 # /ukit:implement-handoff — Phase 3: Execute
 
-**Role: EXECUTOR**
+**Role: EXECUTOR (orchestrated)**
 **Tool: any** (Claude Code / Codex / Antigravity / Kilo / OpenCode — your choice)
-**Model: code model** (Sonnet · unic-code · cheap-smart available)
+**Model: code model** (Sonnet · unic-code · cheap-smart)
 
 ## Target (optional)
 $ARGUMENTS
@@ -10,47 +10,100 @@ _Empty = all `ready` tasks. Or: "TASK-001" for a specific task._
 
 ---
 
-1. Read `docs/AI_HANDOFF/INDEX.md`
-   - Collect all tasks with status `ready` (or specific task from $ARGUMENTS)
-   - If none → report and stop
+## Step 1 — Setup
 
-2. Group into waves by dependency:
-   - Wave 1: `dependencies: none` or all deps already `done`
-   - Wave 2+: depends on previous wave
+Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>` (the branch set at plan time).
+Read `docs/AI_HANDOFF/INDEX.md` → collect `ready` tasks (or specific task from $ARGUMENTS).
+If no ready tasks → report and stop.
 
-3. For each wave — run tasks **in parallel** (one agent/session per task):
+Create integration branch (once per cycle, skip if already exists):
+```bash
+git branch handoff/integration $BASE 2>/dev/null || echo "integration branch already exists"
+```
 
-   **Each task executor does:**
+## Step 2 — Build wave groups
 
-   ```
-   Worktree (isolated per task):
-     git worktree add -b handoff/task-xxx .worktrees/task-xxx
-     (omit -b if branch already exists)
+Wave structure is inferred from task `Dependencies` fields — read each `tasks/TASK-xxx.md`:
+- Wave 1: tasks where `Dependencies: none` (or all deps already `done`)
+- Wave 2: tasks whose deps are all in Wave 1
+- Wave N+1: tasks whose deps are all in Wave N or earlier
 
-   TDD — mandatory:
-     1. Read §Test Cases from task file
-     2. Write tests → run → confirm RED
-     3. Implement → run → confirm GREEN
-     4. Run §Verification Commands → paste full output
+## Step 3 — Execute wave by wave
 
-   Executor Report (append to task file):
-     ## Executor Report
-     EXECUTOR_TOOL: <tool name>
-     EXECUTOR_MODEL: <exact model ID — must be honest, reviewer will check>
-     Verification Output: <paste>
-     Status: PASS | FAIL
+For each wave:
 
-   Update INDEX.md: status → pending_review
+### 3a — Create worktrees (branch from `handoff/integration`)
+```bash
+# For each task in this wave:
+git worktree add -b handoff/task-xxx .worktrees/task-xxx handoff/integration
+# (omit -b if branch already exists; worktrees stay open until review-handoff cleans up)
+```
 
-   If FAIL → fix in same worktree before updating status.
-   Never mark pending_review while tests still fail.
-   ```
+### 3b — Run tasks in parallel (one agent/session per task)
 
-   > Claude Code: spawn `feature-implementer` agent per task (parallel).
-   > Other tools: open each task in a separate session/tab with code model, follow steps above.
+Each executor does — **independently, in its own worktree**:
 
-4. Wait for all tasks in wave → run next wave if any
+```
+Read docs/AI_HANDOFF/tasks/TASK-xxx.md
 
-5. Report: PASS/FAIL per task, worktrees created, blockers
+TDD — mandatory:
+  1. Write tests from §Test Cases
+     Run: cd .worktrees/task-xxx && <test command>
+     Confirm RED (if immediately GREEN → test is wrong or feature already exists — flag this)
+  2. Implement → run → confirm GREEN
+  3. Run §Verification Commands from INSIDE the worktree:
+     cd .worktrees/task-xxx && <each verification command>
+     Paste full output.
+
+Commit in worktree (required before reporting):
+  git -C .worktrees/task-xxx add -A
+  git -C .worktrees/task-xxx commit -m "feat(TASK-xxx): <intent from task §1>"
+
+Executor Report (append to task file — do NOT touch INDEX.md):
+  ## Executor Report
+  EXECUTOR_TOOL: <tool name>
+  EXECUTOR_MODEL: <exact model ID — mandatory, reviewer will refuse if missing>
+  EXECUTOR_SUBAGENT: <subagent name or "-">
+  Verification Output: <paste>
+  Status: PASS | FAIL
+  Note: <any issues, or "none">
+```
+
+> Claude Code: spawn `feature-implementer` agents in parallel (one per task).
+> Other tools: open each task in a separate session with code model.
+
+### 3c — After all tasks in wave report back (orchestrator)
+
+For each task:
+- If `Status: PASS` AND `EXECUTOR_MODEL` present → merge into integration:
+  ```bash
+  if git merge handoff/task-xxx --no-ff -m "wave-merge(TASK-xxx)" --no-commit 2>/dev/null; then
+    git commit -m "wave-merge(TASK-xxx)"
+    # update INDEX.md: status → pending_review
+  else
+    git merge --abort
+    # update INDEX.md: status → merge_conflict
+    # append to task §Discussion: "merge_conflict with <previously merged tasks in this wave>"
+    # report to human: rebase handoff/task-xxx on handoff/integration, re-run
+  fi
+  ```
+- If `Status: FAIL` → update INDEX.md: status → `blocked`
+- If `EXECUTOR_MODEL` missing → update INDEX.md: status → `needs_executor_report`; do not set pending_review
+
+**Orchestrator writes INDEX.md** — agents never touch INDEX directly.
+
+### 3d — Next wave
+Branch new wave worktrees from `handoff/integration` (which now includes Wave N's code).
+Repeat 3a–3c.
+
+## Step 4 — Report
+
+```
+Wave summary:
+  Wave 1: TASK-001 [pending_review], TASK-002 [blocked]
+  Wave 2: TASK-003 [pending_review]
+  Merge conflicts: none | TASK-xxx (needs rebase)
+  Worktrees open: .worktrees/task-001, .worktrees/task-003
+```
 
 **Next:** switch to strong model → `/ukit:review-handoff`

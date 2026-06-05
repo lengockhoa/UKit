@@ -12,11 +12,8 @@ Use the strongest model available — planning with a weak model produces weak t
 ## Inputs
 
 - Problem/feature description from the user.
-- **Pre-read context** (if provided in the prompt): compact summary of INDEX.md, ACTIVE.md, RULES.md, _TEMPLATE.md read by a lite agent. **Use it directly — do NOT re-read those files.**
-- If no pre-read context → read the files yourself (fallback for direct invocation):
-  - `docs/AI_HANDOFF/INDEX.md` + `ACTIVE.md` (current state)
-  - `docs/AI_HANDOFF/RULES.md` (PLAN.md format + Task Gate rules)
-  - `docs/AI_HANDOFF/tasks/_TEMPLATE.md` (task file structure)
+- **Pre-read context** (if provided): compact summary of INDEX.md, ACTIVE.md, RULES.md, _TEMPLATE.md. Use it directly — do NOT re-read those files.
+- If no pre-read context → read the files yourself (fallback for direct invocation).
 
 ## Phase 1 — Write PLAN.md
 
@@ -25,11 +22,13 @@ Write all 6 sections to `docs/AI_HANDOFF/PLAN.md`:
 ```
 §1 Intent       — what problem, what success looks like
 §2 Scope        — in-scope / out-of-scope
+                  CONSTRAINT: tasks in the same wave must not modify the same file.
+                  If two tasks need the same file → make one depend on the other.
 §3 Approach     — technical solution, trade-offs, alternatives rejected
 §4 Test Plan    — happy path × N + ≥1 edge case + regression (if bugfix)
                   table: | Type | Test Name | Expected |
 §5 Verification — exact shell commands executor will run
-§6 Acceptance   — checklist of done criteria
+§6 Acceptance   — checklist of done criteria (prefer verifiable/command-based criteria)
 ```
 
 **§4 is non-negotiable.** No test plan = plan not ready.
@@ -43,32 +42,38 @@ Use `_TEMPLATE.md` structure (from pre-read context or file).
 
 | Field | Rule |
 |-------|------|
-| Target Files | Exact paths: `src/foo/bar.js`, `tests/foo/bar.test.js` |
-| Dependencies | `TASK-xxx` or `none` |
+| Target Files | Exact paths — no two tasks in same wave share a file |
+| Dependencies | `TASK-xxx` or `none` — wave order is inferred from this |
 | Test Cases | Type \| Test Name \| Expected — ≥1 happy + ≥1 edge case |
 | Test Files | Exact test file paths to create/modify |
 | Verification Commands | Runnable shell commands |
-| Acceptance Criteria | Checklist items |
+| Acceptance Criteria | Verifiable checklist |
 
 Missing any field → `needs_breakdown`. Never mark incomplete tasks `ready`.
 
-**Wave grouping:** Wave 1 = `dependencies: none`, Wave 2 = depends on Wave 1, etc. Document in ACTIVE.md.
+**Wave logic (for your reference when splitting):**
+- Wave 1 = tasks with `Dependencies: none`
+- Wave 2 = tasks whose all deps are in Wave 1
+- Chain: A → B → C runs as 3 sequential waves (1 task each, no parallelism)
+- Independent: A, B, C (all `none`) runs as 1 wave, all parallel
 
 ## Phase 3 — Update state files
 
 **INDEX.md** row per task: `| TASK-001 | <name> | ready | none | - |`
 
-**ACTIVE.md** snapshot:
+**ACTIVE.md** — store base branch + cycle info:
 ```
-Cycle: <ID>   Date: <YYYY-MM-DD>
+Cycle: <ID>   Date: <YYYY-MM-DD>   Base: <current HEAD branch>
 Goal: <1 sentence>
-Tasks: <N> total | Wave 1: TASK-001, TASK-002 | Wave 2: TASK-003
+Tasks: <N> total
 Status: planning_done — ready for executor
 ```
+Wave structure is NOT stored here — inferred from task `Dependencies` fields at runtime.
 
 ## Output
 
-- Task count + IDs, wave structure
+- Task count + IDs
+- Dependency graph (text form: TASK-001 → TASK-003, TASK-002 independent)
 - Any `needs_breakdown` tasks + reason
 - Next step: "Switch to Sonnet/unic-code → run `/ukit:implement-handoff`"
 

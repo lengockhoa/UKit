@@ -10,63 +10,108 @@ _Empty = all `pending_review` tasks. Or: "TASK-001" for a specific task._
 
 ---
 
-1. Read `docs/AI_HANDOFF/INDEX.md`
-   - Collect tasks with status `pending_review` (or specific task from $ARGUMENTS)
-   - If none → report and stop
+## Step 1 — Setup
 
-2. For each task — **MUST use a different model than the executor**:
+Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
+Read `docs/AI_HANDOFF/INDEX.md` → collect `pending_review` tasks (or specific task).
+If none → report and stop.
 
-   ```
-   Read task file: docs/AI_HANDOFF/tasks/TASK-xxx.md
+## Step 2 — Review each task
 
-   Model isolation check (first thing):
-     Read EXECUTOR_MODEL from Executor Report
-     → REFUSE if your model == EXECUTOR_MODEL (or either is unknown)
-     → This is non-negotiable. Same model reviewing its own work defeats the quality gate.
+**IMPORTANT: run tasks sequentially (not parallel) to avoid INDEX.md race conditions.**
 
-   Re-run §Verification Commands fresh:
-     → Do NOT trust executor's output. Run them yourself.
-     → If FAIL → verdict: critical_block. Stop.
+For each task:
 
-   Review diff:
-     git -C .worktrees/task-xxx diff main
-     Check: correctness, regression risk, security, edge cases, maintainability
+### 2a — Model isolation check (do this first, always)
 
-   Append ## Reviewer Verdict to task file:
-     VERDICT: approved | approved_minor | changes_requested | critical_block
-     REVIEWER_MODEL: <your model>
-     EXECUTOR_MODEL: <from report>
-     VERIFICATION_RERUN: PASS | FAIL
-     FINDINGS:
-       critical: ...
-       important: ...
-       minor: ...
-     NEXT_STATUS_FOR_INDEX: <status>
+Read `EXECUTOR_MODEL` from `## Executor Report` in task file.
 
-   Update INDEX.md: status = NEXT_STATUS_FOR_INDEX
-   ```
+| Executor model | Your model | Action |
+|----------------|------------|--------|
+| present, ≠ yours | present | proceed |
+| present, == yours | present | REFUSE → `changes_requested`: "reviewer model must differ from executor" |
+| missing / blank | any | REFUSE → `changes_requested`: "EXECUTOR_MODEL not reported — executor must re-run and fill in" |
+| "unknown" | present | proceed, add NOTES: "executor model unverified — human confirm before merge" |
 
-   > Claude Code: spawn `code-reviewer` agent (opus) per task.
-   > Other tools: switch to strong model (different from executor), follow steps above per task.
+### 2b — Re-run verification (in the worktree, not main)
 
-3. After each verdict:
+```bash
+# Run INSIDE the task's worktree — not from root:
+cd .worktrees/task-xxx
+<each command from §Verification Commands>
+```
 
-   **approved / approved_minor →** merge + cleanup:
-   ```bash
-   git merge handoff/task-xxx --no-ff -m "feat: merge TASK-xxx"
-   git worktree remove .worktrees/task-xxx
-   git branch -d handoff/task-xxx
-   # INDEX.md: status → done
-   ```
+If any command fails → verdict: `critical_block`. Stop — do not review code.
 
-   **changes_requested / critical_block →** keep worktree for executor to fix:
-   ```
-   Write findings in §Discussion of task file
-   # INDEX.md: status → changes_requested | critical_block
-   ```
+### 2c — Review diff
 
-4. Report: merged tasks, tasks needing fixes, remaining worktrees
+```bash
+# What this task added on top of its wave base:
+BASE_OF_TASK=$(git merge-base handoff/integration handoff/task-xxx)
+git diff $BASE_OF_TASK..handoff/task-xxx
+```
+
+Check: correctness, regression risk, security, edge cases, maintainability.
+
+### 2d — Append verdict to task file
+
+```
+## Reviewer Verdict
+VERDICT: approved | approved_minor | changes_requested | critical_block
+REVIEWER_MODEL: <your exact model ID>
+EXECUTOR_MODEL: <from Executor Report>
+VERIFICATION_RERUN: PASS | FAIL
+FINDINGS:
+  critical: <file:line — what fails> | none
+  important: <file:line — risk> | none
+  minor: <style/naming> | none
+NEXT_STATUS_FOR_INDEX: approved | approved_minor | changes_requested | critical_block
+```
+
+### 2e — Orchestrator updates INDEX.md
+
+Set `status = NEXT_STATUS_FOR_INDEX` for this task.
+(Reviewer writes verdict to task file; orchestrator writes INDEX — same principle as implement.)
+
+## Step 3 — After all tasks reviewed: handle integration
+
+**Only if all tasks are `approved` or `approved_minor`:**
+
+```bash
+# Merge integration → BASE (single merge, one clean history entry)
+git checkout $BASE
+if git merge handoff/integration --no-ff -m "feat: handoff cycle complete"; then
+  # Cleanup all task worktrees + branches
+  for task in $(git worktree list | grep '.worktrees/task-' | awk '{print $1}'); do
+    name=$(basename $task)
+    git worktree remove $task --force
+    git branch -d handoff/$name 2>/dev/null || git branch -D handoff/$name
+  done
+  git branch -d handoff/integration
+  # INDEX.md: all approved tasks → done
+else
+  git merge --abort
+  # Report: unexpected conflict on integration→BASE merge. Human must resolve manually.
+fi
+```
+
+**If any task has `changes_requested` or `critical_block`:**
+Keep all worktrees and integration branch open.
+Report which tasks need fixes.
+
+## Step 4 — Report
+
+```
+Review summary:
+  TASK-001: approved — merged
+  TASK-002: changes_requested — see §Discussion
+  Integration: pending (TASK-002 needs fix first)
+  Worktrees remaining: .worktrees/task-002
+```
 
 **Next:**
-- All done → `/ukit:clear-handoff`
-- Has fixes → executor runs `/ukit:implement-handoff TASK-xxx`
+- All approved + merged → `/ukit:clear-handoff`
+- Has fixes → executor re-runs `/ukit:implement-handoff TASK-xxx`
+
+> Claude Code: spawn `code-reviewer` agent (opus) per task for Steps 2a–2e. Orchestrator handles Steps 1, 2e (INDEX write), and Step 3.
+> Other tools: use strong model sequentially per task, same steps.
