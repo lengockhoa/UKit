@@ -768,6 +768,18 @@ items:
     packs:
       - core
 
+  - id: agent-handoff-planner
+    type: agent
+    sourceTemplate: .claude/agents/handoff-planner.md
+    targetPath: .claude/agents/handoff-planner.md
+    requires:
+      - docs-ai-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: agent-feature-implementer
     type: agent
     sourceTemplate: .claude/agents/feature-implementer.md
@@ -801,6 +813,54 @@ items:
     mergeStrategy: overwrite_with_backup
     variables:
       - ukit.version
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-create-handoff
+    type: command
+    sourceTemplate: .claude/commands/ukit/create-handoff.md
+    targetPath: .claude/commands/ukit/create-handoff.md
+    requires:
+      - docs-ai-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-implement-handoff
+    type: command
+    sourceTemplate: .claude/commands/ukit/implement-handoff.md
+    targetPath: .claude/commands/ukit/implement-handoff.md
+    requires:
+      - command-create-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-review-handoff
+    type: command
+    sourceTemplate: .claude/commands/ukit/review-handoff.md
+    targetPath: .claude/commands/ukit/review-handoff.md
+    requires:
+      - command-create-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: command-clear-handoff
+    type: command
+    sourceTemplate: .claude/commands/ukit/clear-handoff.md
+    targetPath: .claude/commands/ukit/clear-handoff.md
+    requires:
+      - command-create-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
     enabledByDefault: true
     packs:
       - core
