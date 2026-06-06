@@ -97,6 +97,7 @@ items:
       - runtime.os
       - runtime.nodeVersion
       - providers.unic
+      - ukit.version
     enabledByDefault: true
     packs:
       - core
