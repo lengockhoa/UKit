@@ -9,6 +9,8 @@
 ## Problem / feature
 $ARGUMENTS
 
+> **Can be run multiple times.** If the plan or tasks aren't satisfactory after the first run, re-run `/ukit:create-handoff` to refine until the plan is good — as long as no task has been implemented yet.
+
 ---
 
 ## Step 1 — Read context (lite model)
@@ -31,7 +33,10 @@ Return compact summary. Do NOT write anything yet.
 
 Switch to strongest model. Use Step 1 summary — do NOT re-read files.
 
-1. If INDEX.md has undone tasks → warn human: continue old cycle or start fresh?
+1. Check INDEX.md task statuses:
+   - All tasks are `ready` (planning only) → **re-run allowed**: overwrite PLAN.md and TASK-xxx.md freely — this is iterative refinement.
+   - Any task is `pending_review`, `changes_requested`, `merge_conflict`, or `blocked` → **STOP**: warn human — tasks are already in implement/review phase, cannot overwrite safely.
+   - No tasks → fresh cycle, proceed normally.
 
 2. Resolve base branch:
    ```bash
