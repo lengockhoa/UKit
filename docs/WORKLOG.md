@@ -2,6 +2,18 @@
 
 Track session-level execution details.
 
+## 2026-06-06 — Block auto-merge to main in review-handoff for v1.5.15
+
+**Action**: Updated `review-handoff.md` Step 3 — removed automatic `git merge handoff/integration → $BASE`. Now reviewer stops and instructs human to do the final merge manually (or explicitly prompt AI).
+
+**Why**: End user must be the one who commits to main. AI should not autonomously push code to the base branch.
+
+**Files changed**: `templates/.claude/commands/ukit/review-handoff.md`, `package.json`, `docs/MEMORY.md`, `CHANGELOG.md`.
+
+**Verification**: 712 tests pass. Logic change only (no code paths affected by tests).
+
+---
+
 ## 2026-06-05 — Added handoff workflows to OpenCode template for v1.5.14
 
 **Action**: Added 6 handoff slash commands (`ukit-status-handoff`, `ukit-create-handoff`, `ukit-implement-handoff`, `ukit-review-handoff`, `ukit-clear-handoff`, `ukit-abort-handoff`) to `templates/adapter-presets/opencode/opencode.template.json`.

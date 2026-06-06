@@ -77,31 +77,40 @@ Set `status = NEXT_STATUS_FOR_INDEX`. Orchestrator writes INDEX, not the reviewe
 ## Step 3 — After all tasks reviewed
 
 **All `approved` or `approved_minor`:**
-```bash
-git checkout $BASE
-if git merge handoff/integration --no-ff -m "feat: handoff cycle complete"; then
-  git branch -D handoff/integration
-  # INDEX.md: all approved tasks → done
-else
-  git merge --abort
-  # Report: conflict on integration→BASE. Human must resolve manually.
-fi
+
+Update INDEX.md: all approved tasks → `done`.
+
+**DO NOT merge `handoff/integration` into `$BASE`.** Only the human can do this — either manually or by explicitly prompting the AI to do so.
+
+Stop and report:
+
+```
+✅ All tasks approved. handoff/integration is ready.
+
+⚠️  Merge to $BASE is a HUMAN action — AI will not do this automatically.
+
+When ready, run:
+  git checkout $BASE
+  git merge handoff/integration --no-ff
+
+Then clear the cycle:
+  /ukit:clear-handoff
 ```
 
 **Any `changes_requested` or `critical_block`:**
-Keep `handoff/integration` open for next implement round. Report which tasks need fixes.
+Keep `handoff/integration` open. Report which tasks need fixes.
 
 ## Step 4 — Report
 
 ```
 Review summary:
-  TASK-001: approved — merged into BASE
+  TASK-001: approved
   TASK-002: changes_requested — see §Discussion
-  Integration: merged to BASE | pending (fix TASK-002 first)
+  Integration: ready for human merge | pending (fix TASK-002 first)
 ```
 
 **Next:**
-- All done → `/ukit:clear-handoff`
+- All approved → human runs `git merge handoff/integration` on `$BASE`, then `/ukit:clear-handoff`
 - Has fixes → executor re-runs `/ukit:implement-handoff TASK-xxx`
 
 > Claude Code: spawn `code-reviewer` (opus) per task for 2a–2d. Orchestrator handles 1, 2e, 3.

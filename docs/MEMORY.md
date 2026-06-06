@@ -61,8 +61,8 @@
 
 ## Session Handoff
 
-- Last worked on: v1.5.14 — added 6 handoff workflows to opencode template (Kilo Code / OpenCode).
-- Next step: publish `@ngockhoale/ukit@1.5.14` with OTP.
+- Last worked on: v1.5.15 — review-handoff no longer auto-merges to main; human must merge manually.
+- Next step: publish `@ngockhoale/ukit@1.5.15` with OTP.
 
 ## Completed Milestones
 

@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.15 - 2026-06-06
+
+### Changed
+
+- `review-handoff`: removed automatic `git merge handoff/integration → $BASE`. Reviewer now stops after all tasks are approved and instructs the human to merge manually. Only the end user (or an explicit human prompt) may commit to the base branch.
+
 ## 1.5.14 - 2026-06-05
 
 ### Added
