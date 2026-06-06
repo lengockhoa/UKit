@@ -8,6 +8,8 @@
 $ARGUMENTS
 _Empty = all `pending_review` tasks. Or: "TASK-001" for a specific task._
 
+> **NO git commit. NO git push.** Reviewer only reads and reports. Human decides when to commit.
+
 ---
 
 ## Step 1 — Setup
@@ -16,15 +18,15 @@ Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `pending_review` tasks (or specific task).
 If none → report and stop.
 
-Verify we are on `$BASE` with staged changes from implement-handoff:
+Verify there are uncommitted changes from implement-handoff:
 ```bash
-git status          # should show staged changes, no handoff branches/worktrees
-git diff --staged --stat   # summary of everything implement-handoff merged
+git status           # should show modified/new files, no handoff branches/worktrees
+git diff --stat      # summary of all changes
 ```
 
-If `git diff --staged` is empty → implement-handoff was not completed. Stop and re-run it.
+If `git diff` is empty and `git status` is clean → implement-handoff was not completed. Stop and re-run it.
 
-## Step 2 — Review the staged diff
+## Step 2 — Review the diff
 
 ### 2a — Model isolation check (always first)
 
@@ -37,7 +39,7 @@ Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
 | missing / blank | any | REFUSE → `changes_requested`: "EXECUTOR_MODEL missing — re-run implement" |
 | "unknown" | present | proceed + NOTES: "executor model unverified — human confirm" |
 
-### 2b — Re-run verification (on staged working tree)
+### 2b — Re-run verification
 
 ```bash
 <each command from §Verification Commands across all tasks>
@@ -48,7 +50,8 @@ If any command fails → verdict: `critical_block`. Stop.
 ### 2c — Review unified diff
 
 ```bash
-git diff --staged        # full staged diff vs $BASE
+git diff             # all uncommitted changes vs $BASE
+git status           # overview of modified/new/deleted files
 ```
 
 Review as one unified diff — correctness, regression risk, security, edge cases, maintainability.
@@ -79,26 +82,20 @@ Set `status = NEXT_STATUS_FOR_INDEX`. Orchestrator writes INDEX, not the reviewe
 
 Update INDEX.md: all approved tasks → `done`.
 
-Commit the staged changes:
-```bash
-git add docs/AI_HANDOFF/
-git commit -m "feat: complete handoff cycle"
-git push origin $BASE
-```
+**DO NOT commit. DO NOT push.** Leave the working tree as-is for human review.
 
 Report:
 ```
-✅ All tasks approved and committed to $BASE.
-Handoff cycle complete.
+✅ All tasks approved.
+Uncommitted changes are in the working tree — human commits when ready.
+  git diff --stat     ← review summary
+  git add . && git commit -m "..."   ← when ready
 ```
 
 **Any `changes_requested` or `critical_block`:**
 
-Do NOT commit. Unstage all changes and re-open the cycle:
-```bash
-git restore --staged .
-```
-Report which tasks need fixes. Executor re-runs `/ukit:implement-handoff TASK-xxx`.
+Report which files need fixes. Executor re-runs `/ukit:implement-handoff TASK-xxx`.
+Changes from the failed task remain in the working tree — executor fixes them in place (no new worktree needed for simple fixes).
 
 ## Step 4 — Report
 
@@ -106,12 +103,12 @@ Report which tasks need fixes. Executor re-runs `/ukit:implement-handoff TASK-xx
 Review summary:
   TASK-001: approved
   TASK-002: changes_requested — see §Discussion
-  Result: committed to $BASE | changes requested (staged reset, re-implement needed)
+  Working tree: unchanged — human commits when satisfied
 ```
 
 **Next:**
-- All approved → done. Committed to `$BASE`.
-- Has fixes → unstage (`git restore --staged .`) + executor re-runs `/ukit:implement-handoff TASK-xxx`
+- All approved → human reviews `git diff` and commits manually.
+- Has fixes → executor re-runs `/ukit:implement-handoff TASK-xxx`
 
 > Claude Code: spawn `code-reviewer` (opus) per task for 2a–2d. Orchestrator handles 1, 2e, 3.
 > Other tools: strong model sequentially per task, same steps.

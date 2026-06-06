@@ -10,6 +10,7 @@
 $ARGUMENTS
 
 > **Can be run multiple times.** If the plan or tasks aren't satisfactory after the first run, re-run `/ukit:create-handoff` to refine until the plan is good — as long as no task has been implemented yet.
+> **NO git commit. NO git push.** This phase only writes docs files. No code changes.
 
 ---
 

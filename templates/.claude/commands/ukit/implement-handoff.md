@@ -8,6 +8,8 @@
 $ARGUMENTS
 _Empty = all `ready` tasks. Or: "TASK-001" for a specific task._
 
+> **NO git commit. NO git push. Ever.** AI only makes file changes. Human commits when ready.
+
 ---
 
 ## Step 1 — Setup
@@ -16,10 +18,12 @@ Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `ready` tasks (or specific task from $ARGUMENTS).
 If no ready tasks → report and stop.
 
-Create integration branch (once per cycle, skip if already exists):
+Verify working tree is clean before starting:
 ```bash
-git branch handoff/integration $BASE 2>/dev/null || echo "already exists"
+git status   # must be clean — no uncommitted changes
 ```
+
+If working tree is dirty → stop. Ask human to commit or stash first.
 
 ## Step 2 — Build wave groups
 
@@ -33,15 +37,15 @@ Read each `tasks/TASK-xxx.md` for `Dependencies` field:
 
 For each wave:
 
-### 3a — Create worktrees (from `handoff/integration`)
+### 3a — Create worktrees (from `$BASE`, no extra branch)
 ```bash
-git worktree add -b handoff/task-xxx .worktrees/task-xxx handoff/integration
+git worktree add -b handoff/task-xxx .worktrees/task-xxx $BASE
 # (omit -b if branch already exists)
 ```
 
 ### 3b — Run tasks in parallel (one agent/session per task)
 
-Each executor does independently in its own worktree:
+Each executor works independently in its own worktree — **NO git commit, NO git add**:
 
 ```
 Read docs/AI_HANDOFF/tasks/TASK-xxx.md
@@ -55,17 +59,13 @@ TDD — mandatory:
      cd .worktrees/task-xxx && <each verification command>
      Paste full output.
 
-Commit in worktree:
-  git -C .worktrees/task-xxx add -A
-  git -C .worktrees/task-xxx commit -m "feat(TASK-xxx): <intent>"
-  COMMIT_SHA=$(git -C .worktrees/task-xxx rev-parse HEAD)
+DO NOT run: git add, git commit, git push — leave files as-is in worktree.
 
 Executor Report (append to task file — do NOT touch INDEX.md):
   ## Executor Report
   EXECUTOR_TOOL: <tool>
   EXECUTOR_MODEL: <exact model ID — mandatory>
   EXECUTOR_SUBAGENT: <name or "-">
-  COMMIT_SHA: <sha>
   Verification Output: <paste>
   Status: PASS | FAIL
   Note: <issues or "none">
@@ -74,25 +74,31 @@ Executor Report (append to task file — do NOT touch INDEX.md):
 > Claude Code: spawn `feature-implementer` agents in parallel (one per task).
 > Other tools: open each task in separate session with code model.
 
-### 3c — Orchestrator: merge + IMMEDIATELY delete worktree
+### 3c — Orchestrator: copy changes to main + IMMEDIATELY delete worktree
 
 For each task that reported back:
 
 **PASS + EXECUTOR_MODEL present:**
 ```bash
-git checkout handoff/integration
-if git merge handoff/task-xxx --no-ff -m "feat(TASK-xxx)" 2>/dev/null; then
-  # Delete worktree and branch immediately — no lingering
-  git worktree remove .worktrees/task-xxx --force
-  git branch -D handoff/task-xxx
-  # update INDEX.md: status → pending_review
-else
-  git merge --abort
-  git worktree remove .worktrees/task-xxx --force
-  git branch -D handoff/task-xxx
-  # update INDEX.md: status → merge_conflict
-  # append to §Discussion: conflict with <previously merged tasks>
-fi
+WORKTREE=".worktrees/task-xxx"
+
+# Copy modified tracked files to main working tree
+git -C "$WORKTREE" diff --name-only | while read f; do
+  mkdir -p "$(dirname "$f")"
+  cp "$WORKTREE/$f" "$f"
+done
+
+# Copy new untracked files
+git -C "$WORKTREE" ls-files --others --exclude-standard | while read f; do
+  mkdir -p "$(dirname "$f")"
+  cp "$WORKTREE/$f" "$f"
+done
+
+# Delete worktree and branch immediately
+git worktree remove "$WORKTREE" --force
+git branch -D handoff/task-xxx
+
+# update INDEX.md: status → pending_review
 ```
 
 **FAIL:**
@@ -113,31 +119,20 @@ git branch -D handoff/task-xxx
 **Worktrees are always deleted immediately** — no exceptions.
 
 ### 3d — Next wave
-Branch new worktrees from `handoff/integration` (now includes Wave N). Repeat 3a–3c.
+Create new worktrees from `$BASE`. Repeat 3a–3c.
 
-## Step 4 — Finalize: squash merge + cleanup
+## Step 4 — Finalize: verify cleanup
 
-All waves complete. Bring all changes back to `$BASE` as a staged diff — no auto-commit.
+All waves complete. Verify:
 
 ```bash
-git checkout $BASE
-
-# Stage all integration changes without committing
-git merge --squash handoff/integration
-
-# Delete integration branch
-git branch -D handoff/integration
-
-# Safety-net: remove any stray task worktrees/branches
-git worktree list | grep '.worktrees/task-' | awk '{print $1}' | while read wt; do
-  name=$(basename "$wt")
-  git worktree remove "$wt" --force 2>/dev/null
-  git branch -D "handoff/$name" 2>/dev/null
-done
-git worktree prune
+git worktree list        # must show only main worktree
+git branch | grep handoff  # must be empty
+git status               # shows uncommitted changes — this is expected
+git diff --stat          # summary of everything that changed
 ```
 
-All changes are now **staged on `$BASE`**. No branches or worktrees remain.
+All changes are in the **main working tree as uncommitted files**. No branches or worktrees remain.
 
 ## Step 5 — Report
 
@@ -145,8 +140,8 @@ All changes are now **staged on `$BASE`**. No branches or worktrees remain.
 Wave summary:
   Wave 1: TASK-001 [pending_review], TASK-002 [blocked]
   Wave 2: TASK-003 [pending_review]
-All branches and worktrees removed.
-Staged diff on $BASE — ready for review.
+All worktrees and branches removed.
+Uncommitted changes in working tree — human commits when ready.
 ```
 
 **Next:** switch to strong model → `/ukit:review-handoff`
