@@ -16,18 +16,19 @@ Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `pending_review` tasks (or specific task).
 If none → report and stop.
 
-Checkout integration branch for verification:
+Verify we are on `$BASE` with staged changes from implement-handoff:
 ```bash
-git checkout handoff/integration
+git status          # should show staged changes, no handoff branches/worktrees
+git diff --staged --stat   # summary of everything implement-handoff merged
 ```
 
-## Step 2 — Review each task (sequential — no parallel to avoid INDEX race)
+If `git diff --staged` is empty → implement-handoff was not completed. Stop and re-run it.
 
-For each task:
+## Step 2 — Review the staged diff
 
 ### 2a — Model isolation check (always first)
 
-Read `EXECUTOR_MODEL` from task file `## Executor Report`.
+Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
 
 | Executor model | Your model | Action |
 |----------------|------------|--------|
@@ -36,26 +37,24 @@ Read `EXECUTOR_MODEL` from task file `## Executor Report`.
 | missing / blank | any | REFUSE → `changes_requested`: "EXECUTOR_MODEL missing — re-run implement" |
 | "unknown" | present | proceed + NOTES: "executor model unverified — human confirm" |
 
-### 2b — Re-run verification (on integration branch, no worktree needed)
+### 2b — Re-run verification (on staged working tree)
 
 ```bash
-# Already on handoff/integration from Step 1
-<each command from task §Verification Commands>
+<each command from §Verification Commands across all tasks>
 ```
 
 If any command fails → verdict: `critical_block`. Stop.
 
-### 2c — Review diff (per task, using COMMIT_SHA from Executor Report)
+### 2c — Review unified diff
 
 ```bash
-COMMIT_SHA=<from Executor Report>
-git show $COMMIT_SHA          # what this task changed
-git diff $COMMIT_SHA^..$COMMIT_SHA  # same, as diff format
+git diff --staged        # full staged diff vs $BASE
 ```
 
-Check: correctness, regression risk, security, edge cases, maintainability.
+Review as one unified diff — correctness, regression risk, security, edge cases, maintainability.
+Cross-reference with each task's intent in `docs/AI_HANDOFF/tasks/TASK-xxx.md`.
 
-### 2d — Append verdict to task file
+### 2d — Append verdict to each task file
 
 ```
 ## Reviewer Verdict
@@ -80,17 +79,26 @@ Set `status = NEXT_STATUS_FOR_INDEX`. Orchestrator writes INDEX, not the reviewe
 
 Update INDEX.md: all approved tasks → `done`.
 
-**STOP. Do not commit, do not push, do not merge.** Only `docs/AI_HANDOFF/` was touched during this entire cycle. The merge + commit + push happens exclusively in `/ukit:clear-handoff`.
+Commit the staged changes:
+```bash
+git add docs/AI_HANDOFF/
+git commit -m "feat: complete handoff cycle"
+git push origin $BASE
+```
 
 Report:
-
 ```
-✅ All tasks approved. Cycle ready to finalize.
-Run: /ukit:clear-handoff
+✅ All tasks approved and committed to $BASE.
+Handoff cycle complete.
 ```
 
 **Any `changes_requested` or `critical_block`:**
-Keep `handoff/integration` open. Report which tasks need fixes.
+
+Do NOT commit. Unstage all changes and re-open the cycle:
+```bash
+git restore --staged .
+```
+Report which tasks need fixes. Executor re-runs `/ukit:implement-handoff TASK-xxx`.
 
 ## Step 4 — Report
 
@@ -98,12 +106,12 @@ Keep `handoff/integration` open. Report which tasks need fixes.
 Review summary:
   TASK-001: approved
   TASK-002: changes_requested — see §Discussion
-  Integration: ready for clear-handoff | pending (fix TASK-002 first)
+  Result: committed to $BASE | changes requested (staged reset, re-implement needed)
 ```
 
 **Next:**
-- All approved → `/ukit:clear-handoff` (does the merge + commit + push)
-- Has fixes → executor re-runs `/ukit:implement-handoff TASK-xxx`
+- All approved → done. Committed to `$BASE`.
+- Has fixes → unstage (`git restore --staged .`) + executor re-runs `/ukit:implement-handoff TASK-xxx`
 
 > Claude Code: spawn `code-reviewer` (opus) per task for 2a–2d. Orchestrator handles 1, 2e, 3.
 > Other tools: strong model sequentially per task, same steps.

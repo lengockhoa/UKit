@@ -115,14 +115,38 @@ git branch -D handoff/task-xxx
 ### 3d — Next wave
 Branch new worktrees from `handoff/integration` (now includes Wave N). Repeat 3a–3c.
 
-## Step 4 — Report
+## Step 4 — Finalize: squash merge + cleanup
+
+All waves complete. Bring all changes back to `$BASE` as a staged diff — no auto-commit.
+
+```bash
+git checkout $BASE
+
+# Stage all integration changes without committing
+git merge --squash handoff/integration
+
+# Delete integration branch
+git branch -D handoff/integration
+
+# Safety-net: remove any stray task worktrees/branches
+git worktree list | grep '.worktrees/task-' | awk '{print $1}' | while read wt; do
+  name=$(basename "$wt")
+  git worktree remove "$wt" --force 2>/dev/null
+  git branch -D "handoff/$name" 2>/dev/null
+done
+git worktree prune
+```
+
+All changes are now **staged on `$BASE`**. No branches or worktrees remain.
+
+## Step 5 — Report
 
 ```
 Wave summary:
   Wave 1: TASK-001 [pending_review], TASK-002 [blocked]
   Wave 2: TASK-003 [pending_review]
-  Merge conflicts: none | TASK-xxx (needs rebase)
-No worktrees remaining.
+All branches and worktrees removed.
+Staged diff on $BASE — ready for review.
 ```
 
 **Next:** switch to strong model → `/ukit:review-handoff`
