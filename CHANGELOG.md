@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.16 - 2026-06-06
+
+### Changed
+
+- `clear-handoff`: added Step 2 — stage `docs/AI_HANDOFF/`, commit planning artifacts, merge `handoff/integration → $BASE`, push, delete integration branch. This is the **only** git commit+push in the entire handoff flow.
+- `review-handoff`: removed all merge/push instructions from Step 3. Reviewer now stops at "Run /ukit:clear-handoff" after all tasks approved.
+- Rule enforced: `create-handoff`, `implement-handoff`, `review-handoff` may only change files inside `docs/AI_HANDOFF/`. No commits to main, no pushes.
+
 ## 1.5.15 - 2026-06-06
 
 ### Changed

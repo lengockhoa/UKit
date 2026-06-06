@@ -61,8 +61,8 @@
 
 ## Session Handoff
 
-- Last worked on: v1.5.15 — review-handoff no longer auto-merges to main; human must merge manually.
-- Next step: publish `@ngockhoale/ukit@1.5.15` with OTP.
+- Last worked on: v1.5.16 — clear-handoff is the only step that commits+pushes; review/implement/create only touch docs/AI_HANDOFF/.
+- Next step: publish `@ngockhoale/ukit@1.5.16` with OTP.
 
 ## Completed Milestones
 

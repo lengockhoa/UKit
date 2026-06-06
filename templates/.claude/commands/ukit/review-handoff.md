@@ -80,21 +80,13 @@ Set `status = NEXT_STATUS_FOR_INDEX`. Orchestrator writes INDEX, not the reviewe
 
 Update INDEX.md: all approved tasks → `done`.
 
-**DO NOT merge `handoff/integration` into `$BASE`.** Only the human can do this — either manually or by explicitly prompting the AI to do so.
+**STOP. Do not commit, do not push, do not merge.** Only `docs/AI_HANDOFF/` was touched during this entire cycle. The merge + commit + push happens exclusively in `/ukit:clear-handoff`.
 
-Stop and report:
+Report:
 
 ```
-✅ All tasks approved. handoff/integration is ready.
-
-⚠️  Merge to $BASE is a HUMAN action — AI will not do this automatically.
-
-When ready, run:
-  git checkout $BASE
-  git merge handoff/integration --no-ff
-
-Then clear the cycle:
-  /ukit:clear-handoff
+✅ All tasks approved. Cycle ready to finalize.
+Run: /ukit:clear-handoff
 ```
 
 **Any `changes_requested` or `critical_block`:**
@@ -106,11 +98,11 @@ Keep `handoff/integration` open. Report which tasks need fixes.
 Review summary:
   TASK-001: approved
   TASK-002: changes_requested — see §Discussion
-  Integration: ready for human merge | pending (fix TASK-002 first)
+  Integration: ready for clear-handoff | pending (fix TASK-002 first)
 ```
 
 **Next:**
-- All approved → human runs `git merge handoff/integration` on `$BASE`, then `/ukit:clear-handoff`
+- All approved → `/ukit:clear-handoff` (does the merge + commit + push)
 - Has fixes → executor re-runs `/ukit:implement-handoff TASK-xxx`
 
 > Claude Code: spawn `code-reviewer` (opus) per task for 2a–2d. Orchestrator handles 1, 2e, 3.

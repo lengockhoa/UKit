@@ -2,6 +2,14 @@
 
 Track session-level execution details.
 
+## 2026-06-06 — clear-handoff is sole commit+push gate for v1.5.16
+
+**Action**: Enforced the rule that only `clear-handoff` commits and pushes to main. `review-handoff` now stops at "run /ukit:clear-handoff" with no merge instructions. `clear-handoff` Step 2 added: stage docs/AI_HANDOFF/, commit, merge handoff/integration → $BASE, push, delete integration branch.
+
+**Files changed**: `templates/.claude/commands/ukit/clear-handoff.md`, `templates/.claude/commands/ukit/review-handoff.md`, `package.json`, `docs/MEMORY.md`, `CHANGELOG.md`.
+
+---
+
 ## 2026-06-06 — Block auto-merge to main in review-handoff for v1.5.15
 
 **Action**: Updated `review-handoff.md` Step 3 — removed automatic `git merge handoff/integration → $BASE`. Now reviewer stops and instructs human to do the final merge manually (or explicitly prompt AI).

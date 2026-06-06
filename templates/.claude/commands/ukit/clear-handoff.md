@@ -27,26 +27,45 @@ Fix all tasks first, then re-run /ukit:clear-handoff.
 
 Only continue if ALL tasks are `done`.
 
-## Step 2 — Cleanup branches (safety net)
+## Step 2 — Merge + commit + push to $BASE
 
-Task worktrees are deleted immediately during implement — none should remain.
-This step is a safety net + integration branch cleanup:
+This is the **only step in the entire handoff that commits and pushes to the base branch.**
 
 ```bash
-# Safety net: remove any stray task worktrees (should already be gone)
+git checkout $BASE
+
+# Stage handoff planning docs (written to workspace during create-handoff, never committed yet)
+git add docs/AI_HANDOFF/
+if ! git diff --staged --quiet; then
+  git commit -m "docs(handoff): add cycle planning artifacts"
+fi
+
+# Merge integration branch (code changes from implement-handoff worktrees)
+if git merge handoff/integration --no-ff -m "feat: complete handoff cycle"; then
+  git push origin $BASE
+  git branch -D handoff/integration
+else
+  git merge --abort
+  echo "⛔ Merge conflict on handoff/integration → $BASE. Resolve manually, then re-run /ukit:clear-handoff."
+  exit 1
+fi
+```
+
+## Step 3 — Cleanup stray worktrees (safety net)
+
+Task worktrees are deleted immediately during implement — none should remain. Safety net only:
+
+```bash
 git worktree list | grep '.worktrees/task-' | awk '{print $1}' | while read wt; do
   name=$(basename $wt)
   git worktree remove $wt --force 2>/dev/null
   git branch -D handoff/$name 2>/dev/null
 done
 
-# Integration branch cleanup (removed by review-handoff on success, but safety net here too)
-git branch -D handoff/integration 2>/dev/null
-
 git worktree prune
 ```
 
-## Step 3 — Archive cycle
+## Step 4 — Archive cycle
 
 Read INDEX.md for cycle ID and task list.
 Write `docs/AI_HANDOFF/archive/cycle-NNN.md`:
@@ -57,7 +76,7 @@ Write `docs/AI_HANDOFF/archive/cycle-NNN.md`:
 ```
 If `archive/` has > 3 files → delete oldest, append 1-line summary to `HISTORY.md`.
 
-## Step 4 — Reset state files
+## Step 5 — Reset state files
 
 ```
 PLAN.md  → "# PLAN\n_(empty)_"
@@ -66,11 +85,11 @@ ACTIVE.md → "# ACTIVE\n_(no active cycle)_"
 tasks/TASK-*.md → delete all (keep _TEMPLATE.md)
 ```
 
-## Step 5 — Report
+## Step 6 — Report
 
-Cycle NNN archived. X tasks completed. Base was $BASE. Worktrees removed. Ready for new cycle.
+Cycle NNN merged + pushed to $BASE. X tasks completed. Worktrees removed. Ready for new cycle.
 
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku) with steps 1–5.
-> Other tools: use lite model, follow steps 1–5 above.
+> Claude Code: spawn `ukit-small-task-maintainer` (haiku) with steps 1–6.
+> Other tools: use lite model, follow steps 1–6 above.
 
 **Next:** `/ukit:create-handoff <new problem description>`
