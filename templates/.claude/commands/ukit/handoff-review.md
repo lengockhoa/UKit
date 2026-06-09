@@ -1,4 +1,4 @@
-# /ukit:review-handoff — Phase 4: Review
+# /ukit:handoff-review — Phase 4: Review
 
 **Role: REVIEWER**
 **Tool: any** (Claude Code / Codex / Antigravity / Kilo / OpenCode — your choice)
@@ -18,13 +18,13 @@ Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `pending_review` tasks (or specific task).
 If none → report and stop.
 
-Verify there are uncommitted changes from implement-handoff:
+Verify there are uncommitted changes from handoff-implement:
 ```bash
 git status           # should show modified/new files, no handoff branches/worktrees
 git diff --stat      # summary of all changes
 ```
 
-If `git diff` is empty and `git status` is clean → implement-handoff was not completed. Stop and re-run it.
+If `git diff` is empty and `git status` is clean → handoff-implement was not completed. Stop and re-run it.
 
 ## Step 2 — Review the diff
 
@@ -36,7 +36,7 @@ Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
 |----------------|------------|--------|
 | present, ≠ yours | present | proceed |
 | present, == yours | present | REFUSE → `changes_requested`: "reviewer ≠ executor required" |
-| missing / blank | any | REFUSE → `changes_requested`: "EXECUTOR_MODEL missing — re-run implement" |
+| missing / blank | any | REFUSE → `changes_requested`: "EXECUTOR_MODEL missing — re-run handoff-implement" |
 | "unknown" | present | proceed + NOTES: "executor model unverified — human confirm" |
 
 ### 2b — Re-run verification
@@ -94,7 +94,7 @@ Uncommitted changes are in the working tree — human commits when ready.
 
 **Any `changes_requested` or `critical_block`:**
 
-Report which files need fixes. Executor re-runs `/ukit:implement-handoff TASK-xxx`.
+Report which files need fixes. Executor re-runs `/ukit:handoff-implement TASK-xxx`.
 Changes from the failed task remain in the working tree — executor fixes them in place (no new worktree needed for simple fixes).
 
 ## Step 4 — Report
@@ -108,7 +108,7 @@ Review summary:
 
 **Next:**
 - All approved → human reviews `git diff` and commits manually.
-- Has fixes → executor re-runs `/ukit:implement-handoff TASK-xxx`
+- Has fixes → executor re-runs `/ukit:handoff-implement TASK-xxx`
 
 > Claude Code: spawn `code-reviewer` (opus) per task for 2a–2d. Orchestrator handles 1, 2e, 3.
 > Other tools: strong model sequentially per task, same steps.

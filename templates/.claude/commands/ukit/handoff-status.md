@@ -1,4 +1,4 @@
-# /ukit:status-handoff — Dashboard (read-only)
+# /ukit:handoff-status — Dashboard (read-only)
 
 **Role: OBSERVER**
 **Tool: any**
@@ -39,10 +39,10 @@ Integration branch: handoff/integration [exists | not created yet]
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 Next action:
-  pending_review tasks → /ukit:review-handoff
-  ready tasks          → /ukit:implement-handoff
-  all done             → /ukit:clear-handoff
-  no active cycle      → /ukit:create-handoff <description>
+  pending_review tasks → /ukit:handoff-review
+  ready tasks          → /ukit:handoff-implement
+  all done             → /ukit:handoff-clear
+  no active cycle      → /ukit:handoff-create <description>
 ```
 
 > Claude Code: spawn `ukit-small-task-maintainer` (haiku) with the above prompt.

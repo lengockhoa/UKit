@@ -1,4 +1,4 @@
-# /ukit:create-handoff — Phase 1 + 2: Plan
+# /ukit:handoff-create — Phase 1 + 2: Plan
 
 **Role: PLANNER**
 **Tool: any** (Claude Code / Codex / Antigravity / Kilo / OpenCode — your choice)
@@ -9,7 +9,7 @@
 ## Problem / feature
 $ARGUMENTS
 
-> **Can be run multiple times.** If the plan or tasks aren't satisfactory after the first run, re-run `/ukit:create-handoff` to refine until the plan is good — as long as no task has been implemented yet.
+> **Can be run multiple times.** If the plan or tasks aren't satisfactory after the first run, re-run `/ukit:handoff-create` to refine until the plan is good — as long as no task has been implemented yet.
 > **NO git commit. NO git push.** This phase only writes docs files. No code changes.
 
 ---
@@ -80,4 +80,4 @@ Switch to strongest model. Use Step 1 summary — do NOT re-read files.
 
 ---
 
-**Next:** switch to code model → `/ukit:implement-handoff`
+**Next:** switch to code model → `/ukit:handoff-implement`

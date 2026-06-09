@@ -819,10 +819,10 @@ items:
     packs:
       - core
 
-  - id: command-create-handoff
+  - id: command-handoff-create
     type: command
-    sourceTemplate: .claude/commands/ukit/create-handoff.md
-    targetPath: .claude/commands/ukit/create-handoff.md
+    sourceTemplate: .claude/commands/ukit/handoff-create.md
+    targetPath: .claude/commands/ukit/handoff-create.md
     requires:
       - docs-ai-handoff
     mergeStrategy: overwrite_with_backup
@@ -831,48 +831,48 @@ items:
     packs:
       - core
 
-  - id: command-implement-handoff
+  - id: command-handoff-implement
     type: command
-    sourceTemplate: .claude/commands/ukit/implement-handoff.md
-    targetPath: .claude/commands/ukit/implement-handoff.md
+    sourceTemplate: .claude/commands/ukit/handoff-implement.md
+    targetPath: .claude/commands/ukit/handoff-implement.md
     requires:
-      - command-create-handoff
+      - command-handoff-create
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
       - core
 
-  - id: command-review-handoff
+  - id: command-handoff-review
     type: command
-    sourceTemplate: .claude/commands/ukit/review-handoff.md
-    targetPath: .claude/commands/ukit/review-handoff.md
+    sourceTemplate: .claude/commands/ukit/handoff-review.md
+    targetPath: .claude/commands/ukit/handoff-review.md
     requires:
-      - command-create-handoff
+      - command-handoff-create
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
       - core
 
-  - id: command-clear-handoff
+  - id: command-handoff-clear
     type: command
-    sourceTemplate: .claude/commands/ukit/clear-handoff.md
-    targetPath: .claude/commands/ukit/clear-handoff.md
+    sourceTemplate: .claude/commands/ukit/handoff-clear.md
+    targetPath: .claude/commands/ukit/handoff-clear.md
     requires:
-      - command-create-handoff
+      - command-handoff-create
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:
       - core
 
-  - id: command-status-handoff
+  - id: command-handoff-status
     type: command
-    sourceTemplate: .claude/commands/ukit/status-handoff.md
-    targetPath: .claude/commands/ukit/status-handoff.md
+    sourceTemplate: .claude/commands/ukit/handoff-status.md
+    targetPath: .claude/commands/ukit/handoff-status.md
     requires:
-      - command-create-handoff
+      - command-handoff-create
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

@@ -75,7 +75,7 @@ Wave structure is NOT stored here — inferred from task `Dependencies` fields a
 - Task count + IDs
 - Dependency graph (text form: TASK-001 → TASK-003, TASK-002 independent)
 - Any `needs_breakdown` tasks + reason
-- Next step: "Switch to Sonnet/unic-code → run `/ukit:implement-handoff`"
+- Next step: "Switch to Sonnet/unic-code → run `/ukit:handoff-implement`"
 
 ## Rules
 

@@ -1,4 +1,4 @@
-# /ukit:clear-handoff — Emergency Reset
+# /ukit:handoff-clear — Emergency Reset
 
 **Role: CLEANUP UTILITY**
 **Tool: any**
@@ -60,4 +60,4 @@ Handoff docs reset. Ready for new cycle.
 > Claude Code: spawn `ukit-small-task-maintainer` (haiku).
 > Other tools: lite model, follow steps 1–5.
 
-**Next:** `/ukit:create-handoff <new problem description>`
+**Next:** `/ukit:handoff-create <new problem description>`

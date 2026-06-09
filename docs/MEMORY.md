@@ -61,7 +61,7 @@
 
 ## Session Handoff
 
-- Last worked on: v1.5.16 — clear-handoff is the only step that commits+pushes; review/implement/create only touch docs/AI_HANDOFF/.
+- Last worked on: v1.5.16 — handoff-clear is the only step that commits+pushes; handoff-review/handoff-implement/handoff-create only touch docs/AI_HANDOFF/.
 - Next step: publish `@ngockhoale/ukit@1.5.16` with OTP.
 
 ## Completed Milestones

@@ -1,4 +1,4 @@
-# /ukit:implement-handoff — Phase 3: Execute
+# /ukit:handoff-implement — Phase 3: Execute
 
 **Role: EXECUTOR (orchestrated)**
 **Tool: any** (Claude Code / Codex / Antigravity / Kilo / OpenCode — your choice)
@@ -144,4 +144,4 @@ All worktrees and branches removed.
 Uncommitted changes in working tree — human commits when ready.
 ```
 
-**Next:** switch to strong model → `/ukit:review-handoff`
+**Next:** switch to strong model → `/ukit:handoff-review`

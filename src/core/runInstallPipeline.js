@@ -20,7 +20,7 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
 
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
   '.claude/ukit/.env.example',
-  '.claude/commands/ukit/abort-handoff.md',
+  '.claude/commands/ukit/handoff-abort.md',
 ]);
 
 function normalizeRelativePath(relativePath) {

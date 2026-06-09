@@ -1549,7 +1549,7 @@ export async function checkHandoffBudget(rootDir) {
     oversizedFiles: oversizedFiles.map((f) => f.file),
     overBudget,
     warning,
-    action: warning ? 'clear-handoff' : null,
+    action: warning ? 'handoff-clear' : null,
   };
 }
 
