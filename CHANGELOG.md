@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.24 - 2026-06-10
+
+### Fixed
+
+- Register `command-handoff-fullstack` in `manifests/platform.full.yaml` so `ukit install` now copies `handoff-fullstack.md` to target projects. Previously the template existed but was missing from the manifest.
+
 ## 1.5.23 - 2026-06-10
 
 ### Added

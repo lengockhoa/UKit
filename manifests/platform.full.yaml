@@ -879,6 +879,18 @@ items:
     packs:
       - core
 
+  - id: command-handoff-fullstack
+    type: command
+    sourceTemplate: .claude/commands/ukit/handoff-fullstack.md
+    targetPath: .claude/commands/ukit/handoff-fullstack.md
+    requires:
+      - command-handoff-create
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: provider-compat-config
     type: config
     sourceTemplate: .claude/config/providers.md

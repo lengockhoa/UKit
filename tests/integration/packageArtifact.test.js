@@ -111,8 +111,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + approach-selector/continuation-rescue helper surfaces + compact route audit/execute-first guidance
     // + 1.5.0 safe-patch advisory-mode hook surfaces.
     // + 1.5.5 handoff quality gate: task template, agent files, config block.
+    // + 1.5.24 handoff-fullstack command added to manifest + templates.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_650_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_150_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_200_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
