@@ -9,7 +9,11 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Create handoff-fullstack all-in-one command | high | M | done | claude-code | claude-opus-4-8 | tasks/TASK-001.md |
-| TASK-002 | Mirror handoff-fullstack into templates/ | high | S | done | claude-code | claude-opus-4-8 | tasks/TASK-002.md |
+| TASK-001 | Tighten thresholds + cumulative session pressure (source) | high | M | ready | - | - | tasks/TASK-001.md |
+| TASK-002 | Mirror threshold logic into runtime hook (parity) | high | S | ready | - | - | tasks/TASK-002.md |
+| TASK-003 | Ship tightened compact defaults in config | high | S | ready | - | - | tasks/TASK-003.md |
+| TASK-004 | Bump version to 1.6.0 | medium | S | ready | - | - | tasks/TASK-004.md |
+
+Dependencies: TASK-001 → TASK-002, TASK-001 → TASK-003. TASK-004 independent.
 
 Updated: 2026-06-10

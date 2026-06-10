@@ -1,9 +1,9 @@
 # Active Handoff Cycle
 
-- Cycle: 1   Date: 2026-06-10   Base: main
-- Goal: Add a `handoff-fullstack` slash command that runs plan → implement → review → commit/push → cleanup as one model-split pipeline, in both command locations.
-- Tasks: 2 total
-- Status: done — cycle complete
+- Cycle: 2   Date: 2026-06-10   Base: main
+- Goal: Make auto-compact fire reliably in long small-feature sessions — tighten thresholds + add cumulative session pressure, ship as v1.6.0.
+- Tasks: 4 total
+- Status: planning_done — ready for executor
 - Updated: 2026-06-10
 - Updated by: Claude (planner)
 - Human decision needed: `no`

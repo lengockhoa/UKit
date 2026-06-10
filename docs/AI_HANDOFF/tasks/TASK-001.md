@@ -1,88 +1,59 @@
-# TASK-001 — Create handoff-fullstack all-in-one command
+# TASK-001 — Tighten thresholds + cumulative session pressure (source)
 
 - Status: `ready`
 - Owner: `-`
 - Reviewer: `-`
-- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 (A + B)
 
 ## Goal
 
-Create `.claude/commands/ukit/handoff-fullstack.md` — a single slash-command document that
-instructs the AI to run the whole handoff cycle end-to-end (plan → implement → review →
-commit/push → cleanup) with a per-phase model split, auto-commit of the plan, auto-push on
-approval, and a guaranteed clean git state at the end.
+Make auto-compact actually fire during long sessions of many small features. Lower the default
+soft threshold + tighten the hard ratio in `buildCompactThresholds`, and add a cumulative
+`sessionTokens` accumulator so steady small prompts/outputs add up and cross soft/hard phases
+(instead of being capped at the last 12 entries). All changes in the canonical source only.
 
 ## Target Files
 
-- `.claude/commands/ukit/handoff-fullstack.md` — NEW file. Full command content with preamble,
-  Phase 1+2 (Plan), Phase 3 (Implement), Phase 4 (Review), and Cleanup Verification.
-
-The file must contain, at minimum:
-
-- **Preamble:** title + model split explanation (haiku/unic-lite = light work; sonnet/unic-code
-  = implementation; opus/unic-smart = plan + review). Accept `$ARGUMENTS` as the problem
-  description, with a note that if `$ARGUMENTS` is empty the command must ask the user for a
-  problem description before proceeding.
-- **Phase 1+2 — Plan (strong model):** P1 lite reads INDEX/ACTIVE/RULES/_TEMPLATE; P2 strong
-  writes PLAN.md + TASK files + updates INDEX + ACTIVE; P3 lite runs
-  `git add docs/AI_HANDOFF/ && git commit -m "handoff: plan — <goal>"`.
-- **Phase 3 — Implement (code model):** I1 lite reads INDEX ready tasks + checks git clean;
-  I2 infer waves from Dependencies; I3 per wave create worktrees + parallel TDD (code-model
-  agents) + append Executor Report; I4 lite consolidates (copy changes, delete worktrees/
-  branches) + updates INDEX.
-- **Phase 4 — Review (strong model):** R1 lite reads INDEX pending_review + `git diff --stat`;
-  R2 model isolation check (refuse if reviewer == executor); R3 re-run Verification Commands;
-  R4 review unified diff + append Reviewer Verdict; R5 if all approved →
-  `git add . && git commit -m "handoff: implement <goal>" && git push origin $BASE` + INDEX done;
-  if any blocked → report + stop (no push).
-- **Cleanup Verification (always):** `git worktree list` shows only main; `git branch | grep
-  handoff` empty; `git status` clean when fully approved (or expected partial state); force-remove
-  lingering worktrees/branches.
-- **Final report format.**
+- `src/core/compact/threshold.js` —
+  - `buildCompactThresholds()`: lower default `softThreshold` (config `compact.tokenThreshold`
+    default) below 100,000 and tighten the `hardThreshold` multiplier.
+  - Add a cumulative `sessionTokens` field: accumulate prompt/output token cost in
+    `registerPromptPressure` / `registerOutputPressure`; surface it through
+    `buildCompactPressureState`; include it in `computeEstimatedTotalTokens`.
+  - Decay/reset `sessionTokens` inside `registerThresholdCompactPlan` when a hard plan registers
+    (unbounded-growth guard).
+  - Keep config precedence: explicit `compact.tokenThreshold` still wins.
 
 ## Test Cases (REQUIRED — TDD)
 
-Document is an instruction file, not executable code → tests are structural/static assertions.
-
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
 |---|------|----------|----------|---------------------|
-| 1 | structural (happy) | `file_created` | `test -f` succeeds (file exists) | file written |
-| 2 | structural (happy) | `has_four_phases` | `grep -c "Phase"` ≥ 3; contains `Phase 1+2`, `Phase 3`, `Phase 4` | file written |
-| 3 | structural (happy) | `has_cleanup_block` | contains `Cleanup Verification` | file written |
-| 4 | structural | `model_split_present` | matches haiku/unic-lite, sonnet/unic-code, opus/unic-smart | file written |
-| 5 | structural | `git_automation_present` | contains plan auto-commit `git add docs/AI_HANDOFF/` and approved-path `git push origin` | file written |
-| 6 | edge | `empty_arguments_handled` | top note instructs handling empty `$ARGUMENTS` (ask for problem desc) | `$ARGUMENTS` empty |
+| 1 | unit (happy) | `buildCompactThresholds uses new lower default soft threshold` | `softThreshold` < 100,000 and equals new default; `hardThreshold` = tightened multiple of soft | `buildCompactThresholds({})` |
+| 2 | unit (happy) | `cumulative pressure escalates monitor → soft over many small prompts` | After N small prompts (each individually below threshold), `phase` becomes `soft`; before the fix it stayed `monitor` | loop `registerPromptPressure` with small prompt text, lowered `tokenThreshold` |
+| 3 | unit (happy) | `accumulated small session yields active compact plan` | `buildThresholdCompactPlan(...).active === true` for the accumulated state | state from test 2 |
+| 4 | unit (edge) | `sessionTokens decays after hard compact plan registers` | accumulated `sessionTokens` after `registerThresholdCompactPlan({active:true,phase:'hard',...})` is strictly less than before | high-pressure hard state |
+| 5 | unit (edge) | `explicit config tokenThreshold overrides new default` | `buildCompactThresholds({compact:{tokenThreshold:600}}).softThreshold === 600` | explicit config |
+| 6 | regression | existing hysteresis + cooldown assertions | all current `compactThreshold.test.js` cases stay green | existing suite |
 
 ## Test Files
 
-- No separate test files (no test harness for markdown command docs). Verification is the
-  shell grep/test assertions below, run by executor and reviewer.
+- `tests/core/compactThreshold.test.js` — extend with tests 1–5 above; keep existing cases (test 6).
 
 ## Verification Commands
 
 ```bash
-test -f .claude/commands/ukit/handoff-fullstack.md && echo "EXISTS"
-grep -c "Phase" .claude/commands/ukit/handoff-fullstack.md
-grep -q "Phase 1+2" .claude/commands/ukit/handoff-fullstack.md && echo "P12-OK"
-grep -q "Phase 3" .claude/commands/ukit/handoff-fullstack.md && echo "P3-OK"
-grep -q "Phase 4" .claude/commands/ukit/handoff-fullstack.md && echo "P4-OK"
-grep -q "Cleanup Verification" .claude/commands/ukit/handoff-fullstack.md && echo "CLEANUP-OK"
-grep -Eiq "haiku|unic-lite" .claude/commands/ukit/handoff-fullstack.md && echo "LIGHT-OK"
-grep -Eiq "sonnet|unic-code" .claude/commands/ukit/handoff-fullstack.md && echo "CODE-OK"
-grep -Eiq "opus|unic-smart" .claude/commands/ukit/handoff-fullstack.md && echo "SMART-OK"
-grep -q "git add docs/AI_HANDOFF/" .claude/commands/ukit/handoff-fullstack.md && echo "PLAN-COMMIT-OK"
-grep -q "git push origin" .claude/commands/ukit/handoff-fullstack.md && echo "PUSH-OK"
-grep -Eiq "\\\$ARGUMENTS" .claude/commands/ukit/handoff-fullstack.md && echo "ARGS-OK"
+yarn test tests/core/compactThreshold.test.js
+yarn test tests/core/tokenPipeline.test.js
 ```
 
 ## Acceptance Criteria
 
-- [ ] `.claude/commands/ukit/handoff-fullstack.md` exists.
-- [ ] All verification echoes print (EXISTS, P12-OK, P3-OK, P4-OK, CLEANUP-OK, LIGHT-OK,
-      CODE-OK, SMART-OK, PLAN-COMMIT-OK, PUSH-OK, ARGS-OK); `grep -c "Phase"` ≥ 3.
-- [ ] Model split, plan auto-commit, approved commit+push, model isolation, and always-on
-      cleanup are all present in the document.
-- [ ] Empty `$ARGUMENTS` handling note present at top.
+- [ ] Default `softThreshold` < 100,000 and `hardThreshold` tightened (asserted by test 1).
+- [ ] Cumulative `sessionTokens` accumulates across many small prompts → `phase` reaches `soft`
+      (test 2) and `buildThresholdCompactPlan` returns `active: true` (test 3).
+- [ ] `sessionTokens` decays/resets after a hard compact plan registers (test 4).
+- [ ] Explicit `compact.tokenThreshold` still overrides the default (test 5).
+- [ ] All existing `compactThreshold.test.js` assertions still pass (test 6).
 - [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
 
 ## Dependencies
@@ -93,30 +64,10 @@ grep -Eiq "\\\$ARGUMENTS" .claude/commands/ukit/handoff-fullstack.md && echo "AR
 
 ## Discussion
 
-(chưa có comment)
+### 2026-06-10 · planner · claude-opus-4-8
+Root cause: `softThreshold` default 100,000 + estimate capped at last 12 entries → `monitor`
+forever. This task owns `src/core/compact/threshold.js` exclusively. The identical change must be
+mirrored into the runtime hook by TASK-002 (which depends on this). Do NOT edit
+`.claude/ukit/runtime/compact-threshold.mjs` here.
 
 ---
-
-## Executor Report
-EXECUTOR_TOOL: claude-code
-EXECUTOR_MODEL: claude-sonnet-4-6
-EXECUTOR_SUBAGENT: feature-implementer
-Verification Output:
-  EXISTS
-  6
-  P12-OK, P3-OK, P4-OK, CLEANUP-OK, LIGHT-OK, CODE-OK, SMART-OK, PLAN-COMMIT-OK, PUSH-OK, ARGS-OK
-Status: PASS
-Note: none
-
----
-
-## Reviewer Verdict
-VERDICT: approved
-REVIEWER_MODEL: claude-opus-4-8 (reviewer lane, config handoff.reviewer.model=unic-smart)
-EXECUTOR_MODEL: claude-sonnet-4-6
-VERIFICATION_RERUN: PASS (EXISTS, Phase=6, P12/P3/P4/CLEANUP/LIGHT/CODE/SMART/PLAN-COMMIT/PUSH/ARGS all OK)
-FINDINGS:
-  critical: none
-  important: none
-  minor: none
-NEXT_STATUS_FOR_INDEX: approved
