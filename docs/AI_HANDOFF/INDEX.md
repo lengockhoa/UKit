@@ -9,7 +9,7 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Create handoff-fullstack all-in-one command | high | M | approved | claude-code | claude-opus-4-8 | tasks/TASK-001.md |
-| TASK-002 | Mirror handoff-fullstack into templates/ | high | S | approved | claude-code | claude-opus-4-8 | tasks/TASK-002.md |
+| TASK-001 | Create handoff-fullstack all-in-one command | high | M | done | claude-code | claude-opus-4-8 | tasks/TASK-001.md |
+| TASK-002 | Mirror handoff-fullstack into templates/ | high | S | done | claude-code | claude-opus-4-8 | tasks/TASK-002.md |
 
 Updated: 2026-06-10
