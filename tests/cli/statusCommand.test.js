@@ -48,7 +48,7 @@ beforeEach(async () => {
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'), JSON.stringify({
     updatedAt: Date.UTC(2026, 3, 21, 3, 10, 0),
     softThreshold: 100000,
-    hardThreshold: 120000,
+    hardThreshold: 160000,
     estimatedTotalTokens: 108400,
     phase: 'soft',
     taskMode: 'coding',
@@ -114,7 +114,7 @@ describe('runStatus', () => {
     expect(combined).toContain('Last compact:   2026-04-21T03:00:00.000Z');
     expect(combined).toContain('Token savings:  51% avg');
     expect(combined).toContain('Compact lanes:  memory-recall 1 / 55% avg; precompact-reinject 1 / 40% avg; tool-output 1 / 60% avg');
-    expect(combined).toContain('Ctx pressure:   108400 est / soft 100000 / hard 120000 (soft)');
+    expect(combined).toContain('Ctx pressure:   108400 est / soft 100000 / hard 160000 (soft)');
     expect(combined).toContain('Threshold cmp:  2 runs (soft 1 / hard 1)');
     expect(combined).toContain('Prompt cache:   3 entries / 9 hits');
     expect(combined).toContain('Cache lanes:    tool-output 5 hits; memory-recall 3 hits; precompact-reinject 1 hit');

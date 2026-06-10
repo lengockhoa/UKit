@@ -607,8 +607,8 @@ describe('reinject-context hook', () => {
       JSON.stringify({
         updatedAt: Date.now(),
         softThreshold: 600,
-        hardThreshold: 720,
-        estimatedTotalTokens: 700,
+        hardThreshold: 960,
+        estimatedTotalTokens: 1000,
         phase: 'hard',
         taskMode: 'coding',
         recentPrompts: [

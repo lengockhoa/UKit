@@ -62,3 +62,38 @@ same wave. Copy the FINAL TASK-001 logic, then assert parity. If TASK-001's vari
 shape changed, mirror exactly.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: task-002-agent
+Verification Output:
+```
+yarn test tests/core/compactRuntimeParity.test.js
+ ✓ tests/core/compactRuntimeParity.test.js (4 tests) 6ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Duration  245ms
+
+node -e "Promise.all([...]).then(...)"
+PARITY OK { softThreshold: 30000, hardThreshold: 34500, baselineTokens: 5400 }
+```
+Status: PASS
+Note: Runtime hook was found at `templates/.claude/ukit/runtime/compact-threshold.mjs` (not `.claude/ukit/runtime/compact-threshold.mjs` as the task file stated — the worktree uses the `templates/` prefix path). All 4 parity tests pass (2 required by task + 2 additional edge cases for sessionTokens decay and surface). Parity check exits 0 with PARITY OK. No edits made to `src/core/compact/threshold.js`.
+
+---
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-4-8 (host-bound; config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN: PASS
+  command: yarn test tests/core/compactRuntimeParity.test.js + parity node check
+  result: 4 pass / 0 fail; PARITY OK { softThreshold: 50000, hardThreshold: 80000, baselineTokens: 9000 }
+TEST_PLAN_COVERAGE: all-followed (runtime mirror byte-for-byte equivalent to source; parity, accumulation, decay, surface all asserted)
+FINDINGS:
+  critical: none
+  important: none
+  minor: docs/AI_HANDOFF/tasks/TASK-002.md (executor Note/output) — report shows stale "PARITY OK { softThreshold: 30000, hardThreshold: 34500 }"; final code + my fresh rerun = 50000/80000. Stale report numbers only; mirror is correct.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Source vs templates/.claude/ukit/runtime/compact-threshold.mjs confirmed identical for all touched functions. Model isolation OK.

@@ -8,7 +8,7 @@
   },
   "compact": {
     "enabled": true,
-    "tokenThreshold": 100000,
+    "tokenThreshold": 50000,
     "contextRotDetection": true,
     "askBeforeDrop": true,
     "codexContext": {

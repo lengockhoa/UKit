@@ -28,14 +28,14 @@ describe('compact threshold planning', () => {
     expect(result.text).toContain('Important anchor');
   });
 
-  it('derives a soft threshold and a 20% higher hard threshold', () => {
+  it('derives a soft threshold and a 60% higher hard threshold', () => {
     expect(buildCompactThresholds({
       compact: {
         tokenThreshold: 100_000,
       },
     })).toMatchObject({
       softThreshold: 100_000,
-      hardThreshold: 120_000,
+      hardThreshold: 160_000,
     });
   });
 
@@ -68,9 +68,9 @@ describe('compact threshold planning', () => {
         '- Error: invalid token',
         '- at src/auth/login.js:41:13',
       ].join('\n'),
-      tokensBefore: 240,
+      tokensBefore: 400,
       tokensAfter: 96,
-      savedTokens: 144,
+      savedTokens: 304,
       exitCode: 1,
     });
 
@@ -116,7 +116,7 @@ describe('compact threshold planning', () => {
       ],
     }, {
       compact: {
-        tokenThreshold: 600,
+        tokenThreshold: 400,
         askBeforeDrop: true,
       },
     });
@@ -125,7 +125,7 @@ describe('compact threshold planning', () => {
       state,
       config: {
         compact: {
-          tokenThreshold: 600,
+          tokenThreshold: 400,
           askBeforeDrop: true,
         },
       },
@@ -213,7 +213,7 @@ describe('compact threshold planning', () => {
     const releasedState = buildCompactPressureState({
       softThreshold: 600,
       hardThreshold: 720,
-      estimatedTotalTokens: 520,
+      estimatedTotalTokens: 300,
       phase: 'soft',
       taskMode: 'coding',
     });
@@ -306,5 +306,102 @@ describe('compact threshold planning', () => {
     expect(softBudget.maxTokens).toBeLessThan(300);
     expect(hardBudget.maxTokens).toBeLessThan(softBudget.maxTokens);
     expect(hardBudget.maxLines).toBeLessThan(softBudget.maxLines);
+  });
+
+  it('buildCompactThresholds uses new lower default soft threshold', () => {
+    const thresholds = buildCompactThresholds({});
+    expect(thresholds.softThreshold).toBe(50_000);
+    expect(thresholds.hardThreshold).toBe(80_000);
+  });
+
+  it('cumulative pressure escalates monitor to soft over many small prompts', () => {
+    // Use a low threshold to verify cumulative sessionTokens drives phase escalation
+    const threshold = 1_000;
+    let state = buildCompactPressureState(null, {
+      compact: { tokenThreshold: threshold },
+    });
+
+    // Each prompt adds ~20 tokens; after 45 prompts sessionTokens > threshold, phase reaches soft
+    for (let i = 0; i < 45; i++) {
+      state = registerPromptPressure(state, {
+        promptText: `Small feature task ${i}: update handler src/api/handler${i}.js minor change fix bug`,
+        routingContext: {
+          taskType: 'trivial',
+          targetFile: `src/api/handler${i}.js`,
+        },
+      }, { compact: { tokenThreshold: threshold } });
+    }
+
+    expect(state.phase).toBe('soft');
+    expect(state.sessionTokens).toBeGreaterThan(0);
+  });
+
+  it('accumulated small session yields active compact plan', () => {
+    const threshold = 1_000;
+    let state = buildCompactPressureState(null, {
+      compact: { tokenThreshold: threshold },
+    });
+
+    for (let i = 0; i < 50; i++) {
+      state = registerPromptPressure(state, {
+        promptText: `Feature ${i}: implement login handler src/auth/login${i}.js with token validation fix`,
+        routingContext: {
+          taskType: 'trivial',
+          targetFile: `src/auth/login${i}.js`,
+        },
+      }, { compact: { tokenThreshold: threshold } });
+    }
+
+    const plan = buildThresholdCompactPlan({
+      state,
+      config: { compact: { tokenThreshold: threshold } },
+      maxTokens: 280,
+    });
+
+    expect(plan.active).toBe(true);
+  });
+
+  it('sessionTokens decays after hard compact plan registers', () => {
+    const threshold = 1_000;
+    let state = buildCompactPressureState(null, {
+      compact: { tokenThreshold: threshold },
+    });
+
+    for (let i = 0; i < 50; i++) {
+      state = registerPromptPressure(state, {
+        promptText: `Feature ${i}: implement endpoint src/api/route${i}.js with middleware handler`,
+        routingContext: {
+          taskType: 'trivial',
+          targetFile: `src/api/route${i}.js`,
+        },
+      }, { compact: { tokenThreshold: threshold } });
+    }
+
+    const sessionTokensBefore = state.sessionTokens ?? 0;
+
+    // Force hard phase by escalating tokens
+    state = buildCompactPressureState({
+      ...state,
+      estimatedTotalTokens: state.hardThreshold + 1000,
+      phase: 'hard',
+    }, { compact: { tokenThreshold: threshold } });
+
+    const afterRegister = registerThresholdCompactPlan(state, {
+      active: true,
+      phase: 'hard',
+      estimatedTotalTokens: state.estimatedTotalTokens,
+      lines: ['- Threshold compact: hard', '- Memory bridge: keep auth decision'],
+      layers: [],
+      tokensBefore: 200,
+      tokensAfter: 80,
+      savedTokens: 120,
+    }, { compact: { tokenThreshold: threshold } });
+
+    expect(afterRegister.sessionTokens).toBeLessThan(sessionTokensBefore);
+  });
+
+  it('explicit config tokenThreshold overrides new default', () => {
+    const thresholds = buildCompactThresholds({ compact: { tokenThreshold: 600 } });
+    expect(thresholds.softThreshold).toBe(600);
   });
 });

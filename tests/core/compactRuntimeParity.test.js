@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildCompactThresholds as srcBuildCompactThresholds,
+  buildCompactPressureState as srcBuildCompactPressureState,
+  registerPromptPressure as srcRegisterPromptPressure,
+  registerThresholdCompactPlan as srcRegisterThresholdCompactPlan,
+} from '../../src/core/compact/threshold.js';
+import {
+  buildCompactThresholds as runtimeBuildCompactThresholds,
+  buildCompactPressureState as runtimeBuildCompactPressureState,
+  registerPromptPressure as runtimeRegisterPromptPressure,
+  registerThresholdCompactPlan as runtimeRegisterThresholdCompactPlan,
+} from '../../templates/.claude/ukit/runtime/compact-threshold.mjs';
+
+describe('compact runtime parity', () => {
+  it('runtime mirror default thresholds match source', () => {
+    const srcResult = srcBuildCompactThresholds({});
+    const runtimeResult = runtimeBuildCompactThresholds({});
+
+    expect(runtimeResult.softThreshold).toBe(srcResult.softThreshold);
+    expect(runtimeResult.hardThreshold).toBe(srcResult.hardThreshold);
+    expect(runtimeResult.baselineTokens).toBe(srcResult.baselineTokens);
+
+    // Verify the actual expected values
+    expect(runtimeResult.softThreshold).toBe(50_000);
+    expect(runtimeResult.hardThreshold).toBe(80_000);
+  });
+
+  it('runtime mirror accumulates session pressure like source', () => {
+    const config = { compact: { tokenThreshold: 600 } };
+    const promptText = 'Implement feature in src/core/threshold.js and keep tests green always. '.repeat(6);
+
+    // Feed same prompts to both source and runtime
+    let srcState = srcBuildCompactPressureState(null, config);
+    let runtimeState = runtimeBuildCompactPressureState(null, config);
+
+    // Both start with zero sessionTokens
+    expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
+
+    // Register a prompt on both
+    srcState = srcRegisterPromptPressure(srcState, { promptText }, config);
+    runtimeState = runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
+
+    // sessionTokens should accumulate the same way
+    expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
+    expect(runtimeState.sessionTokens).toBeGreaterThan(0);
+
+    // Register a second prompt on both
+    srcState = srcRegisterPromptPressure(srcState, { promptText }, config);
+    runtimeState = runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
+
+    // sessionTokens should keep accumulating identically
+    expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
+
+    // Phase transitions should match
+    expect(runtimeState.phase).toBe(srcState.phase);
+  });
+
+  it('runtime mirror sessionTokens decays on hard compact plan like source', () => {
+    const config = { compact: { tokenThreshold: 600 } };
+    const promptText = 'Implement feature in src/core/threshold.js and keep tests green always always. '.repeat(8);
+
+    let srcState = srcBuildCompactPressureState(null, config);
+    let runtimeState = runtimeBuildCompactPressureState(null, config);
+
+    // Accumulate enough pressure to reach hard phase
+    for (let i = 0; i < 10; i++) {
+      srcState = srcRegisterPromptPressure(srcState, { promptText }, config);
+      runtimeState = runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
+    }
+
+    const srcSessionBefore = srcState.sessionTokens;
+    const runtimeSessionBefore = runtimeState.sessionTokens;
+    expect(runtimeSessionBefore).toBe(srcSessionBefore);
+
+    // Register a hard compact plan on both
+    const hardPlan = {
+      active: true,
+      phase: 'hard',
+      estimatedTotalTokens: srcState.estimatedTotalTokens,
+      lines: ['- Threshold compact: hard'],
+      layers: [],
+      tokensBefore: 100,
+      tokensAfter: 60,
+      savedTokens: 40,
+    };
+
+    srcState = srcRegisterThresholdCompactPlan(srcState, hardPlan, config);
+    runtimeState = runtimeRegisterThresholdCompactPlan(runtimeState, hardPlan, config);
+
+    // sessionTokens should decay identically (reset to recent-window tokens)
+    expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
+  });
+
+  it('runtime mirror surfaced sessionTokens in buildCompactPressureState return value', () => {
+    const config = { compact: { tokenThreshold: 30_000 } };
+    const rawState = {
+      sessionTokens: 12345,
+      recentPrompts: [],
+      recentOutputs: [],
+    };
+
+    const srcResult = srcBuildCompactPressureState(rawState, config);
+    const runtimeResult = runtimeBuildCompactPressureState(rawState, config);
+
+    // sessionTokens must be present in both return values
+    expect(typeof runtimeResult.sessionTokens).toBe('number');
+    expect(runtimeResult.sessionTokens).toBe(srcResult.sessionTokens);
+    expect(runtimeResult.sessionTokens).toBe(12345);
+  });
+});

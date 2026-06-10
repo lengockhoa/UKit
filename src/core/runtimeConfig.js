@@ -58,7 +58,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     compact: {
       enabled: true,
-      tokenThreshold: 100_000,
+      tokenThreshold: 50_000,
       contextRotDetection: true,
       askBeforeDrop: true,
       agentContext: {
