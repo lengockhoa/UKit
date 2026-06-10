@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 1.5.23 - 2026-06-10
+
+### Added
+
+- `handoff-fullstack`: new all-in-one slash command combining `handoff-create` + `handoff-implement` + `handoff-review` into a single pipeline. Per-step model split (haiku/unic-lite for light work, sonnet/unic-code for implementation, opus/unic-smart for planning + review), plan auto-commit, conditional push on full approval, always-on worktree/branch cleanup, guaranteed clean git state at cycle end.
+
+## 1.5.22 - 2026-06-09
+
+### Changed
+
+- Internal: bumped version for release.
+
 ## 1.5.21 - 2026-06-09
 
 ### Changed
