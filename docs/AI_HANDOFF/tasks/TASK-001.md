@@ -1,6 +1,6 @@
 # TASK-001 — Add modelTier to contracts + modelTiers resolver map (config)
 
-- Status: `ready`
+- Status: `pending_review`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
@@ -75,3 +75,36 @@ in `modelTiers` so retuning needs no code change. Reviewer model intentionally u
 ---
 
 (chưa có comment)
+
+---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+```
+$ node tests/handoff/cycle3/config-tiers.test.mjs
+config-tiers OK
+Exit code: 0
+
+$ node -e "JSON.parse(require('fs').readFileSync('.ukit/storage/config.json','utf8')); console.log('config JSON OK')"
+config JSON OK
+Exit code: 0
+```
+Status: PASS
+Note: none
+
+---
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-4-8
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: config-tiers.test.mjs (5 assertions) re-run PASS; JSON valid. All 7 contract tiers, modelTiers map (claude-haiku-4-5/sonnet-4-6/opus-4-6 + unic-*), and handoff.reviewer.model=unic-smart match spec exactly. No unrelated keys touched.

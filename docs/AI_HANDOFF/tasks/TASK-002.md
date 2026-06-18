@@ -1,6 +1,6 @@
 # TASK-002 — Add escalation config block + document 3-tier routing in CLAUDE.md
 
-- Status: `ready`
+- Status: `pending_review`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
@@ -72,3 +72,40 @@ of the shared `config.json` + shared test file (same-wave-same-file constraint).
 ---
 
 (chưa có comment)
+
+---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+```
+$ node tests/handoff/cycle3/config-tiers.test.mjs
+config-tiers OK
+EXIT:0
+
+$ node tests/handoff/cycle3/claudemd-tiers.test.mjs
+claudemd-tiers OK
+EXIT:0
+
+$ node -e "JSON.parse(require('fs').readFileSync('.ukit/storage/config.json','utf8')); console.log('config JSON OK')"
+config JSON OK
+EXIT:0
+```
+Status: PASS
+Note: none
+
+---
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-4-8
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: escalation block exact (enabled=true, debugLoopThreshold=2, tierOrder=[lite,code,smart]). "3-Tier Model Routing" section present and byte-identical in root CLAUDE.md:139 and templates/CLAUDE.md:139, includes all three tier names + escalation rule + internal-orchestration caveat. config-tiers + claudemd-tiers tests re-run PASS.

@@ -433,6 +433,9 @@ function printRouteState(state) {
     console.log(`recent-output: ${recentOutputDisplay}`);
   }
   console.log(`summary: ${compactSummary}`);
+  if (state.routeSummary?.executionContract?.modelTier) {
+    console.log(`modelTier: ${state.routeSummary.executionContract.modelTier}`);
+  }
   if (nextDisplay) {
     console.log(`next: ${nextDisplay}`);
   }
@@ -1655,6 +1658,7 @@ function buildExecutionContract(executionMode = null) {
 
   const contracts = {
     'tiny-fix': {
+      modelTier: 'lite',
       maxReadPasses: 0,
       maxContextPulls: 0,
       verificationPolicy: 'minimal-or-targeted',
@@ -1663,6 +1667,7 @@ function buildExecutionContract(executionMode = null) {
       completionEvidence: ['write-evidence'],
     },
     'local-fix': {
+      modelTier: 'code',
       maxReadPasses: 1,
       maxContextPulls: 1,
       verificationPolicy: 'targeted-if-covered',
@@ -1671,6 +1676,7 @@ function buildExecutionContract(executionMode = null) {
       completionEvidence: ['write-evidence'],
     },
     'local-build': {
+      modelTier: 'code',
       maxReadPasses: 2,
       maxContextPulls: 1,
       verificationPolicy: 'targeted-if-covered',
@@ -1679,6 +1685,7 @@ function buildExecutionContract(executionMode = null) {
       completionEvidence: ['write-evidence'],
     },
     'find-cause': {
+      modelTier: 'smart',
       maxReadPassesBeforeReassess: 3,
       verificationPolicy: 'root-cause-then-targeted',
       completionRule: 'never-claim-fixed-without-write-and-verification',
@@ -1686,6 +1693,7 @@ function buildExecutionContract(executionMode = null) {
       completionEvidence: ['write-evidence', 'verification-evidence'],
     },
     'shared-edit': {
+      modelTier: 'code',
       maxReadPasses: 2,
       maxContextPulls: 2,
       verificationPolicy: 'targeted-then-widen-on-risk',
@@ -1695,6 +1703,7 @@ function buildExecutionContract(executionMode = null) {
       mirrorConsistencyRequired: true,
     },
     'map-impact': {
+      modelTier: 'smart',
       maxReadPasses: 3,
       maxContextPulls: 3,
       verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
@@ -1704,6 +1713,7 @@ function buildExecutionContract(executionMode = null) {
       mirrorConsistencyRequired: true,
     },
     'review-release': {
+      modelTier: 'smart',
       verificationPolicy: 'evidence-first',
       completionRule: 'report-findings-not-implementation',
       delegationPolicy: 'allow-review-sidecar',

@@ -9,9 +9,9 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Add modelTier to contracts + modelTiers resolver map (config) | high | M | ready | - | - | tasks/TASK-001.md |
-| TASK-002 | Add escalation config block + document 3-tier routing in CLAUDE.md | high | S | ready | - | - | tasks/TASK-002.md |
-| TASK-003 | Emit modelTier from route-task.mjs based on selected contract | high | M | ready | - | - | tasks/TASK-003.md |
+| TASK-001 | Add modelTier to contracts + modelTiers resolver map (config) | high | M | done | claude-code | claude-opus-4-8 | tasks/TASK-001.md |
+| TASK-002 | Add escalation config block + document 3-tier routing in CLAUDE.md | high | S | done | claude-code | claude-opus-4-8 | tasks/TASK-002.md |
+| TASK-003 | Emit modelTier from route-task.mjs based on selected contract | high | M | done | claude-code | claude-opus-4-8 | tasks/TASK-003.md |
 
 Dependencies: TASK-002 → depends on TASK-001 (shared config.json + shared test file). TASK-003 independent.
 
