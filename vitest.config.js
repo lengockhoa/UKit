@@ -8,6 +8,7 @@ export default defineConfig({
       '**/build/**',
       '**/.cache/**',
       '**/.claude/worktrees/**',
+      '**/tests/handoff/**',
     ],
   },
 });
