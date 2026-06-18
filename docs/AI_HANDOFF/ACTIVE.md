@@ -1,10 +1,10 @@
 # Active Handoff Cycle
 
-- Cycle: 2   Date: 2026-06-10   Base: main
-- Goal: Make auto-compact fire reliably in long small-feature sessions — tighten thresholds + add cumulative session pressure, ship as v1.6.0.
-- Tasks: 4 total
+- Cycle: 3   Date: 2026-06-18   Base: main
+- Goal: Add 3-tier model routing (lite/code/smart) so UKit hints a cost-appropriate model per orchestration contract instead of always defaulting to the highest-cost model.
+- Tasks: 3 total
 - Status: planning_done — ready for executor
-- Updated: 2026-06-10
+- Updated: 2026-06-18
 - Updated by: Claude (planner)
 - Human decision needed: `no`
 

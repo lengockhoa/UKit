@@ -1,137 +1,157 @@
-# PLAN — Auto-compact tighter & more reliable (v1.6.0)
+# PLAN — 3-Tier Model Routing
 
-Cycle: 2 · Date: 2026-06-10 · Base: main
+- Cycle: 3
+- Date: 2026-06-18
+- Base branch: main
+- Planner: Claude (opus)
 
 ## §1 Intent
 
-**Problem.** Users running long conversations (many small, independent features) burn large
-token budgets but auto-compact never fires. Compaction stays in `monitor` phase the whole
-session, so no soft/hard compact plan is ever produced.
-
-**Root cause (verified in code).**
-`buildCompactThresholds()` in `src/core/compact/threshold.js` sets:
-- `softThreshold = compact.tokenThreshold` (default **100,000**)
-- `hardThreshold = round(soft * 1.2)` = 120,000
-
-`estimatedTotalTokens` is built by `computeEstimatedTotalTokens()` from `baselineTokens`
-(capped at 18k) plus only the **last 12** prompts and **last 12** outputs, each summarized
-to a small token count. Across many *small* features, each prompt/output is tiny and old
-entries are evicted at 12, so the running estimate almost never approaches 100k. Therefore
-`resolveCompactPhase()` returns `monitor` and `buildThresholdCompactPlan()` returns
-`{ active: false }`. No compaction happens.
+**Problem.** UKit currently has no explicit mapping between orchestration complexity and model
+cost. The 7 orchestration contracts (`tiny-fix` … `review-release`) classify task complexity but
+carry **no `modelTier` field**. The skill-router (`route-task.mjs`) emits a chosen execution mode and
+contract but **never tells the caller which model tier that work should run on**. As a result, work
+tends to default to the highest-cost model regardless of whether it is a light read/git/bash task or
+a deep-reasoning task.
 
 **Success looks like.**
-- A long session of many small features crosses soft/hard phases and produces an active
-  compact plan (`active: true`) well before 100k tokens.
-- Pressure **accumulates across the whole session** (cumulative counter) instead of being
-  capped at the last 12 entries, so steady small work still triggers compaction.
-- Threshold defaults are lower and the hard ratio tighter, shipped as config + runtime
-  defaults, version bumped to **1.6.0**.
-- All existing compact/token tests still pass; new tests prove the tighter behavior.
+1. Every orchestration contract in `.ukit/storage/config.json` declares a `modelTier` (`lite` /
+   `code` / `smart`).
+2. A `modelTiers` resolver map in config maps each tier to both a Claude Code model id and a generic
+   provider-agnostic name (`unic-lite` / `unic-code` / `unic-smart`).
+3. An `escalation` config block defines `debugLoopThreshold` (default `2`): when the same file/symbol
+   keeps failing in a session, the next tier up is used.
+4. `route-task.mjs` emits a `modelTier` value in its printed route output, derived from the contract
+   of the selected execution mode.
+5. CLAUDE.md documents the 3-tier contract-based routing rule so the behavior is discoverable to
+   maintainers without exposing any new end-user command.
+
+Tier intent (validated against UKit principles, quality > speed > token discipline):
+
+| Tier | Generic name | Claude id | Contracts that map here | Work profile |
+|------|--------------|-----------|-------------------------|--------------|
+| `lite`  | `unic-lite`  | `claude-haiku-4-5`   | `tiny-fix` | light reads, git ops, bash, summaries, one-line edits |
+| `code`  | `unic-code`  | `claude-sonnet-4-6`  | `local-fix`, `local-build`, `shared-edit` | normal coding / standard implementation |
+| `smart` | `unic-smart` | `claude-opus-4-6`    | `find-cause`, `map-impact`, `review-release` | deep reasoning, impact mapping, review, repeated-debug escalation |
 
 ## §2 Scope
 
-**In scope.**
-- Tighten threshold math + add cumulative session-pressure accumulation in the canonical
-  source `src/core/compact/threshold.js`.
-- Mirror the identical logic change into the runtime hook
-  `.claude/ukit/runtime/compact-threshold.mjs` (kept byte-for-byte in sync today).
-- Lower compact defaults in `src/core/runtimeConfig.js` and
-  `templates/ukit/storage/config.json`.
-- Bump `package.json` version to `1.6.0`.
-- Add/extend tests under `tests/core/`.
+**In scope**
+- Add `modelTier` to each of the 7 orchestration contracts in config (TASK-001).
+- Add `orchestration.modelTiers` resolver map in config (TASK-001).
+- Add `orchestration.escalation` block in config (TASK-002).
+- Update CLAUDE.md routing docs (TASK-002).
+- Emit `modelTier` from `route-task.mjs` based on the selected contract (TASK-003).
 
-**Out of scope.**
-- Rewriting the summarization / layering / memory-bridge formatting.
-- Changing Codex soft-handoff line targets (`compactTarget` lines).
-- Editing the live `.ukit/storage/config.json` runtime state (user-owned; defaults flow via
-  `runtimeConfig.js` on next install).
-- Editing agent prompt docs (CLAUDE.md) beyond what tasks require — none needed.
+**Out of scope**
+- Actually swapping the running model at runtime (UKit only emits hints; adapters/providers act on
+  them). No provider-side model switching is implemented here.
+- Changing `handoff.reviewer.model` (`unic-smart`) — reviewer MUST differ from executor and already
+  routes to the smart tier; left untouched.
+- Implementing live session-state tracking of repeated debug loops. TASK-002 ships only the
+  `debugLoopThreshold` config knob + the documented rule; the counting mechanism is a follow-up
+  cycle.
+- Any new end-user command. Routing stays internal/transparent.
 
-**Same-file constraint (wave safety).**
-`src/core/compact/threshold.js` is touched only by TASK-001. The runtime mirror
-`.claude/ukit/runtime/compact-threshold.mjs` is touched only by TASK-002, which **depends on**
-TASK-001 (so it runs in a later wave and copies the finalized logic). Config defaults
-(`runtimeConfig.js`) and `templates/.../config.json` are split into separate files in TASK-003.
-`package.json` version bump is isolated in TASK-004. No two same-wave tasks share a file.
+**Same-file constraint.** TASK-001 and TASK-002 both edit `config.json`, so TASK-002 depends on
+TASK-001 (different waves). TASK-003 edits only `route-task.mjs` and shares no file with either, so it
+runs in Wave 1 in parallel with TASK-001.
 
 ## §3 Approach
 
-Two coordinated mechanisms, plus config/version plumbing.
+**Carrier of the tier = the contract.** The contract is already the single source of complexity
+classification (it exists both in `config.json` under `orchestration.contracts` and inline in
+`route-task.mjs` `buildExecutionContract()`). Attaching `modelTier` to the contract keeps one
+classification → one model decision, avoiding a second parallel routing axis.
 
-**A. Lower + tighten thresholds (`buildCompactThresholds`).**
-Default `softThreshold` drops from 100,000 to a realistic working budget so compaction can
-actually engage in normal long sessions, and the hard band tightens. Driven by config
-`compact.tokenThreshold` (new default) and a tighter `hardThreshold` multiplier.
-- Trade-off: too low = compaction nags too often; too high = current bug persists. We pick a
-  default that fires for genuinely long sessions but leaves short tasks in `monitor`.
-- Rejected alternative: keep 100k and only fix the estimator. Rejected because real token
-  budgets that matter to users are well under 100k of *summarized* pressure; the threshold
-  itself is the primary blocker.
+**Config (TASK-001).** Add `"modelTier": "<lite|code|smart>"` to each of the 7 contract objects, and
+add a sibling `orchestration.modelTiers` object:
+```json
+"modelTiers": {
+  "lite":  { "claudeModel": "claude-haiku-4-5",  "genericModel": "unic-lite" },
+  "code":  { "claudeModel": "claude-sonnet-4-6", "genericModel": "unic-code" },
+  "smart": { "claudeModel": "claude-opus-4-6",   "genericModel": "unic-smart" }
+}
+```
 
-**B. Cumulative session pressure (sticky accumulator).**
-Add a `sessionTokens` counter that accumulates each registered prompt/output's token cost and
-is NOT evicted with the 12-entry window. `computeEstimatedTotalTokens()` factors in this
-cumulative value so many small features add up and cross the threshold.
-- Trade-off: cumulative value must be resettable (post-hard-compact) so it doesn't grow
-  unbounded forever. We reset/decay it when a hard compact plan registers.
-- Rejected alternative: raise the 12-entry window cap. Rejected — still loses old pressure and
-  doesn't reflect total session cost.
+**Escalation (TASK-002).** Add `orchestration.escalation`:
+```json
+"escalation": {
+  "enabled": true,
+  "debugLoopThreshold": 2,
+  "escalateBy": 1,
+  "tierOrder": ["lite", "code", "smart"],
+  "note": "When the same file/symbol fails debugLoopThreshold times in one session, route the next attempt one tier higher (capped at smart)."
+}
+```
+CLAUDE.md gains a short "3-Tier Model Routing" subsection documenting the tier table and the
+escalation rule, with the explicit caveat that this is internal orchestration (end users still only
+use natural language).
 
-**C. Config + version plumbing.**
-Update default `compact.tokenThreshold` in `runtimeConfig.js` and the template config so fresh
-installs ship the tighter value; bump version to 1.6.0.
+**Emit in route-task.mjs (TASK-003).** `buildExecutionContract()` returns the contract object for the
+chosen mode. Add a `modelTier` field to each of the 7 inline contract objects there (matching the
+config tiers), and add a `modelTier:` line in `printRouteState()` sourced from
+`state.routeSummary?.executionContract?.modelTier`. This keeps the emitted tier consistent with the
+contract that was actually selected.
 
-**Sync invariant.** `src/core/compact/threshold.js` and
-`.claude/ukit/runtime/compact-threshold.mjs` currently contain identical threshold logic. Any
-change in one MUST be mirrored in the other. TASK-002 exists solely to carry TASK-001's change
-into the runtime mirror and assert parity.
+**Trade-offs / alternatives rejected.**
+- *Separate tier-scoring axis in the router* — rejected: duplicates the existing execution-mode
+  scoring and risks drift between "which contract" and "which tier".
+- *Only config, no router emit* — rejected: config alone is inert; the router output is what callers
+  read, so the tier must surface in `printRouteState`.
+- *Hardcode model ids in route-task.mjs* — rejected: tier→model id resolution lives in config
+  (`modelTiers`) so maintainers can retune without editing the script; the script emits the tier
+  *name*, not the resolved id.
 
-## §4 Test Plan (non-negotiable)
+## §4 Test Plan
+
+All tests are Node assertions runnable without a test framework (project has no `test` script wired
+for these paths). Config tests parse JSON and assert structure; router test runs the script and
+inspects stdout. Test files live under `tests/handoff/cycle3/`.
 
 | Type | Test Name | Expected |
 |------|-----------|----------|
-| happy (unit) | `buildCompactThresholds applies new lower default soft threshold` | `softThreshold` equals new default (< 100,000); `hardThreshold` = tightened multiple of soft |
-| happy (unit) | `cumulative session pressure escalates monitor → soft over many small prompts` | After N small prompts whose individual cost is below threshold, `estimatedTotalTokens` accumulates and `phase` becomes `soft` (was `monitor` before fix) |
-| happy (unit) | `long small-feature session yields an active compact plan` | `buildThresholdCompactPlan` returns `active: true` for an accumulated session that previously returned `active: false` |
-| edge (unit) | `cumulative pressure resets/decays after a hard compact plan registers` | After `registerThresholdCompactPlan` with a hard plan, accumulated `sessionTokens` is reduced so it does not grow unbounded |
-| edge (unit) | `explicit config tokenThreshold still overrides the new default` | Passing `compact.tokenThreshold` returns that exact soft threshold (config precedence preserved) |
-| regression (unit) | `existing soft/hard hysteresis + cooldown tests still pass` | All current `tests/core/compactThreshold.test.js` assertions remain green |
-| parity (unit) | `runtime mirror threshold logic matches source defaults` | `.claude/ukit/runtime/compact-threshold.mjs` `buildCompactThresholds` produces the same soft/hard defaults as `src/core/compact/threshold.js` |
-| config (unit) | `runtimeConfig default compact.tokenThreshold equals new tightened value` | default merge returns the new default threshold |
+| Happy | config-contracts-have-modelTier | Every key under `orchestration.contracts` has a `modelTier` ∈ {`lite`,`code`,`smart`} |
+| Happy | config-modelTiers-map-complete | `orchestration.modelTiers` has `lite`/`code`/`smart`, each with non-empty `claudeModel` + `genericModel` |
+| Happy | config-tier-assignment-correct | `tiny-fix`=lite; `local-fix`/`local-build`/`shared-edit`=code; `find-cause`/`map-impact`/`review-release`=smart |
+| Edge | config-still-valid-json | `JSON.parse(config.json)` succeeds after edit (no trailing comma / dup key) |
+| Happy | config-escalation-block-present | `orchestration.escalation.debugLoopThreshold === 2` and `enabled === true` |
+| Happy | config-escalation-tierOrder | `orchestration.escalation.tierOrder` deep-equals `["lite","code","smart"]` |
+| Edge (regression) | config-reviewer-model-unchanged | `handoff.reviewer.model === "unic-smart"` (reviewer tier untouched) |
+| Happy | claudemd-documents-tiers | `CLAUDE.md` contains a "3-Tier Model Routing" section mentioning `unic-lite`, `unic-code`, `unic-smart` |
+| Happy | route-emits-modelTier | Running `route-task.mjs "<tiny one-line fix prompt>"` prints a line matching `/modelTier:\s*(lite\|code\|smart)/` |
+| Happy | route-tier-matches-contract | A clear deep/debug prompt emits `modelTier: smart`; a clear tiny-fix prompt emits `modelTier: lite` |
+| Edge | route-no-crash-non-code-lane | `route-task.mjs "summarize the changelog"` exits 0 and prints a tier or omits the line without error |
 
-Edge case ≥1: cumulative reset after hard compact (unbounded-growth guard) + config override precedence.
-Regression: full existing `compactThreshold.test.js` suite must stay green.
+## §5 Verification Commands
 
-## §5 Verification
+Run from repo root `/Users/lenk/DATA/WORKING/AI PROJECT/UKit`.
 
 ```bash
-# Per-task targeted
-yarn test tests/core/compactThreshold.test.js
-yarn test tests/core/tokenPipeline.test.js
+# TASK-001 + TASK-002 — config structure (parse + field assertions)
+node tests/handoff/cycle3/config-tiers.test.mjs
 
-# Parity check between source and runtime mirror (TASK-002)
-node -e "Promise.all([import('./src/core/compact/threshold.js'), import('./.claude/ukit/runtime/compact-threshold.mjs')]).then(([s, r]) => { const a = s.buildCompactThresholds({}); const b = r.buildCompactThresholds({}); if (a.softThreshold !== b.softThreshold || a.hardThreshold !== b.hardThreshold) { console.error('PARITY FAIL', a, b); process.exit(1); } console.log('PARITY OK', a); })"
+# TASK-002 — CLAUDE.md docs check
+node tests/handoff/cycle3/claudemd-tiers.test.mjs
 
-# Config defaults (TASK-003)
-node -e "import('./src/core/runtimeConfig.js').then(m => { const c = (m.buildRuntimeConfig ? m.buildRuntimeConfig({}) : m.default({})); console.log(c.compact.tokenThreshold); })"
+# TASK-003 — router emits modelTier
+node tests/handoff/cycle3/route-tier.test.mjs
 
-# Version bump (TASK-004)
-node -p "require('./package.json').version"   # expect 1.6.0
+# Sanity: config must remain valid JSON
+node -e "JSON.parse(require('fs').readFileSync('.ukit/storage/config.json','utf8')); console.log('config JSON OK')"
 
-# Full suite (final gate)
-yarn test
+# Sanity: router script still runs and prints a route block
+node .claude/ukit/index/route-task.mjs "fix one-line label typo in src/app.js" --type trivial
 ```
 
-## §6 Acceptance
+## §6 Acceptance Criteria
 
-- [ ] `yarn test tests/core/compactThreshold.test.js` passes (new + existing assertions).
-- [ ] New default `compact.tokenThreshold` < 100,000 and `hardThreshold` tightened, asserted by test.
-- [ ] Cumulative session pressure makes a many-small-feature session reach `soft`/`hard` and
-      yield an `active: true` compact plan (asserted by test that previously expected `monitor`).
-- [ ] Cumulative pressure resets/decays after a hard compact plan registers (no unbounded growth).
-- [ ] Explicit `compact.tokenThreshold` config still overrides the new default.
-- [ ] `.claude/ukit/runtime/compact-threshold.mjs` parity command exits 0.
-- [ ] `src/core/runtimeConfig.js` and `templates/ukit/storage/config.json` ship the new default.
-- [ ] `node -p "require('./package.json').version"` prints `1.6.0`.
-- [ ] `yarn test` (full suite) is green — no regressions.
+- [ ] `node -e "JSON.parse(...config.json)"` prints `config JSON OK` (config stays valid).
+- [ ] All 7 contracts under `orchestration.contracts` have a `modelTier` with the assignment in §1.
+- [ ] `orchestration.modelTiers` resolves `lite`/`code`/`smart` to both `claudeModel` and `genericModel`.
+- [ ] `orchestration.escalation.debugLoopThreshold === 2`, `enabled === true`, `tierOrder === ["lite","code","smart"]`.
+- [ ] `handoff.reviewer.model` is still `unic-smart` (unchanged regression check passes).
+- [ ] `CLAUDE.md` has a "3-Tier Model Routing" section naming all three generic tier names + the escalation rule.
+- [ ] `route-task.mjs` prints a `modelTier:` line; tier value matches the selected contract (lite for tiny-fix, smart for deep/debug).
+- [ ] `node .claude/ukit/index/route-task.mjs "..."` exits 0 on a non-code lane prompt (no crash).
+- [ ] All three cycle-3 test files exit 0.

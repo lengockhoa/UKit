@@ -1,105 +1,69 @@
-# TASK-003 — Ship tightened compact defaults in config
+# TASK-003 — Emit modelTier from route-task.mjs based on selected contract
 
 - Status: `ready`
 - Owner: `-`
 - Reviewer: `-`
-- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 (C)
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
 
 ## Goal
 
-Make fresh installs ship the tightened auto-compact behavior by lowering the default
-`compact.tokenThreshold` in the runtime config defaults and the install template, matching the
-new default chosen in TASK-001.
+Make `route-task.mjs` emit the model tier of the chosen execution mode. Add a `modelTier` field to
+each contract object returned by `buildExecutionContract()` (matching the config tiers), then print a
+`modelTier:` line in `printRouteState()`.
 
 ## Target Files
 
-- `src/core/runtimeConfig.js` — change default `compact.tokenThreshold` (currently `100_000`)
-  to the new tightened default agreed in TASK-001. No other keys touched.
-- `templates/ukit/storage/config.json` — change `compact.tokenThreshold` (currently `100000`)
-  to the same new default. Preserve existing JSON formatting/encoding.
+- `.claude/ukit/index/route-task.mjs` — two edits:
+  1. In `buildExecutionContract()` (the inline contracts map, ~line 1656): add `modelTier` to each of the 7 contract objects — `tiny-fix: 'lite'`; `local-fix`/`local-build`/`shared-edit: 'code'`; `find-cause`/`map-impact`/`review-release: 'smart'`. (Tiers MUST match TASK-001 config assignment.)
+  2. In `printRouteState()` (~line 421): after the `summary:` line, print `modelTier: <tier>` when `state.routeSummary?.executionContract?.modelTier` is set. `executionContract` is already carried on `routeSummary` (built at ~line 1335, returned at ~line 1376), so no plumbing change is needed — only read it and print.
+
+Note: this task edits ONLY `route-task.mjs`. It shares no file with TASK-001/TASK-002, so it runs in Wave 1 in parallel with TASK-001.
 
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
 |---|------|----------|----------|---------------------|
-| 1 | unit (happy) | `runtimeConfig default compact.tokenThreshold is tightened` | merged default config `compact.tokenThreshold` === new default (< 100,000) | call runtime config builder with `{}` |
-| 2 | unit (edge) | `user-provided compact.tokenThreshold overrides default` | passing a config with `compact.tokenThreshold` keeps the user value | merge with explicit value |
-| 3 | unit (edge) | `template config json parses and carries new threshold` | `JSON.parse(templates/ukit/storage/config.json).compact.tokenThreshold` === new default | read template file |
+| 1 | integration | route-emits-modelTier | Stdout of `route-task.mjs "fix one-line label typo in src/app.js" --type trivial` matches `/modelTier:\s*(lite\|code\|smart)/` | spawn node child |
+| 2 | integration | route-tier-tiny-fix-is-lite | A clear tiny-fix prompt (`"change DEBUG to false in src/config.js"`) emits `modelTier: lite` or `code` (bounded, never smart) | spawn node child |
+| 3 | integration | route-tier-debug-is-smart | A clear deep-debug prompt (`"root cause the flaky timeout across the runtime adapters"`) emits `modelTier: smart` | spawn node child |
+| 4 | edge | route-no-crash-non-code-lane | `route-task.mjs "summarize the changelog"` exits 0; if no contract selected, the `modelTier:` line may be absent but the process must not throw | spawn node child |
 
 ## Test Files
 
-- `tests/core/runtimeConfigCompactDefault.test.js` — new file: asserts tests 1–3.
-  (Reads the runtime config builder export from `src/core/runtimeConfig.js` and parses the
-  template JSON.)
+- `tests/handoff/cycle3/route-tier.test.mjs` — NEW file, tests 1-4. Uses `node:child_process` `execFileSync('node', ['.claude/ukit/index/route-task.mjs', ...])` from repo root, inspects stdout/exit code, asserts with `node:assert/strict`, prints `route-tier OK`.
 
 ## Verification Commands
 
 ```bash
-yarn test tests/core/runtimeConfigCompactDefault.test.js
-node -e "console.log(require('./templates/ukit/storage/config.json').compact.tokenThreshold)"
+node tests/handoff/cycle3/route-tier.test.mjs
+node .claude/ukit/index/route-task.mjs "root cause the flaky timeout across the runtime adapters"
+node .claude/ukit/index/route-task.mjs "fix one-line label typo in src/app.js" --type trivial
 ```
 
 ## Acceptance Criteria
 
-- [ ] `src/core/runtimeConfig.js` default `compact.tokenThreshold` matches TASK-001's new default.
-- [ ] `templates/ukit/storage/config.json` `compact.tokenThreshold` matches the same value.
-- [ ] User-provided `compact.tokenThreshold` still overrides the default (test 2).
-- [ ] Template JSON still parses (test 3).
+- [ ] `buildExecutionContract()` returns a `modelTier` on all 7 contracts matching TASK-001 assignment.
+- [ ] `printRouteState()` prints a `modelTier:` line when a contract is selected.
+- [ ] Tiny/bounded prompt → tier `lite` or `code` (never `smart`); deep-debug prompt → tier `smart`.
+- [ ] Non-code-lane prompt exits 0 without throwing.
+- [ ] `route-tier.test.mjs` exits 0 (prints `route-tier OK`).
 - [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
 
 ## Dependencies
 
-- TASK-001 <!-- must know the agreed new default value -->
+- (none)
 
 ---
 
 ## Discussion
 
-### 2026-06-10 · planner · claude-opus-4-8
-Use the exact numeric default decided in TASK-001 so source threshold logic and shipped config
-agree. Do NOT edit the live `.ukit/storage/config.json` (user runtime state) — only the template
-+ the code defaults. These two files are not shared with any other task in the same wave.
+### 2026-06-18 · planner · Claude (opus)
+`executionContract` is already on `routeSummary` (`buildRouteSummary` sets it at ~line 1335, returned
+~line 1376), so emitting the tier is read-only plumbing in `printRouteState` plus a `modelTier` field
+on the inline contracts. Tier values MUST stay in sync with TASK-001's config; reviewer should diff
+both. Independent of config edits (different file), so Wave 1 parallel with TASK-001 — but logically
+the tier *names* are the same vocabulary, so if TASK-001 changes tier names this task must match.
 
 ---
 
-## Executor Report
-EXECUTOR_TOOL: claude-code
-EXECUTOR_MODEL: claude-sonnet-4-6
-EXECUTOR_SUBAGENT: task-003-agent
-Verification Output:
-```
-$ yarn test tests/core/runtimeConfigCompactDefault.test.js
-
- RUN  v2.1.9 /Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-003
-
- ✓ tests/core/runtimeConfigCompactDefault.test.js (3 tests) 2ms
-
- Test Files  1 passed (1)
-      Tests  3 passed (3)
-   Start at  23:03:54
-   Duration  201ms (transform 22ms, setup 0ms, collect 22ms, tests 2ms, environment 0ms, prepare 34ms)
-
-Done in 0.60s.
-
-$ node -e "console.log(require('./templates/ukit/storage/config.json').compact.tokenThreshold)"
-30000
-```
-Status: PASS
-Note: none
-
----
-
-## Reviewer Verdict
-VERDICT: approved_minor
-REVIEWER_MODEL: claude-opus-4-8 (host-bound; config handoff.reviewer.model = unic-smart)
-EXECUTOR_MODEL: claude-sonnet-4-6
-VERIFICATION_RERUN: PASS
-  command: yarn test tests/core/runtimeConfigCompactDefault.test.js
-  result: 3 pass / 0 fail
-TEST_PLAN_COVERAGE: all-followed (src/core/runtimeConfig.js:61 = 50_000; templates/ukit/storage/config.json = 50000; override path tested)
-FINDINGS:
-  critical: none
-  important: none
-  minor: docs/AI_HANDOFF/tasks/TASK-003.md (executor output) — report echoes stale "30000" for template config; actual file = 50000 (confirmed by fresh read + test). Stale report only.
-NEXT_STATUS_FOR_INDEX: approved_minor
-NOTES: Both default sites (source runtimeConfig + template config json) consistent at 50000. Model isolation OK.
+(chưa có comment)
