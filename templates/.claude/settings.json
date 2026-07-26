@@ -1,5 +1,6 @@
 {
-  "fastMode": true,
+  "model": "sonnet",
+  "fastMode": false,
   "fastModePerSessionOptIn": false,
   "alwaysThinkingEnabled": true,
   "effortLevel": "high",
