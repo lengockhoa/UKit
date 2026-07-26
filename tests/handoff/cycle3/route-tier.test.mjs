@@ -69,15 +69,17 @@ function runRouteTask(prompt, extraArgs = []) {
   process.stderr.write('Test 2 PASS: route-tier-tiny-fix-is-lite\n');
 }
 
-// Test 3: A deep-debug prompt should emit modelTier: smart
+// Test 3: A deep-debug prompt routes to find-cause, which is modelTier: code by default
+// (smart is now escalation-only — reached via the debugLoopThreshold repeated-failure rule,
+// not as the first-attempt tier for routine root-cause investigation).
 {
   const stdout = runRouteTask('root cause the flaky timeout across the runtime adapters');
   assert.match(
     stdout,
-    /modelTier:\s*smart/,
-    `Test 3 FAIL: expected modelTier: smart for deep-debug prompt.\nGot:\n${stdout}`,
+    /modelTier:\s*code/,
+    `Test 3 FAIL: expected modelTier: code for deep-debug prompt (find-cause is no longer default-smart).\nGot:\n${stdout}`,
   );
-  process.stderr.write('Test 3 PASS: route-tier-debug-is-smart\n');
+  process.stderr.write('Test 3 PASS: route-tier-debug-is-code\n');
 }
 
 // Test 4: A non-code-lane prompt should exit 0 without throwing

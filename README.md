@@ -162,6 +162,7 @@ These commands are still available, but they are **advanced workflows**, not def
 - `ukit uninstall` — remove UKit-managed assets
 - `ukit status` — inspect shared UKit runtime state
 - `ukit memory ...` — inspect/export/forget shared memory items
+- `ukit update` — upgrade the global UKit CLI to the latest published version (same as `npm install -g @ngockhoale/ukit`)
 - `ukit index ...` — run repo indexing/query/triage tools directly
 - `ukit build index` — alias for `ukit index build`
 

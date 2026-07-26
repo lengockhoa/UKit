@@ -42,8 +42,8 @@ assert.equal(contracts['tiny-fix'].modelTier, 'lite', 'tiny-fix must be lite');
 assert.equal(contracts['local-fix'].modelTier, 'code', 'local-fix must be code');
 assert.equal(contracts['local-build'].modelTier, 'code', 'local-build must be code');
 assert.equal(contracts['shared-edit'].modelTier, 'code', 'shared-edit must be code');
-assert.equal(contracts['find-cause'].modelTier, 'smart', 'find-cause must be smart');
-assert.equal(contracts['map-impact'].modelTier, 'smart', 'map-impact must be smart');
+assert.equal(contracts['find-cause'].modelTier, 'code', 'find-cause must be code');
+assert.equal(contracts['map-impact'].modelTier, 'code', 'map-impact must be code');
 assert.equal(contracts['review-release'].modelTier, 'smart', 'review-release must be smart');
 
 // Test 3: orchestration.modelTiers map completeness

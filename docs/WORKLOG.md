@@ -2,6 +2,42 @@
 
 Track session-level execution details.
 
+## 2026-07-26 — Added `ukit update` command + released v1.6.2
+
+**Action**: New `ukit update` command (`src/core/update.js`, `src/cli/commands/update.js`, wired in `src/cli/index.js`) runs `npm install -g @ngockhoale/ukit` to upgrade the globally installed CLI to the latest published version. Documented in `README.md` maintainer/debug commands list. Bumped `package.json` to `1.6.2`, added a `CHANGELOG.md` entry covering this command plus the two previously-uncommitted fixes from this session (find-cause/map-impact tier downgrade, compact-pressure warning), and updated the hardcoded version assertion in `tests/core/packageVersion.test.js`.
+
+**Why**: User asked for a command so `ukit update` behaves the same as manually running `npm install -g @ngockhoale/ukit`, then asked to cut a new release (git push + npm publish) at version 1.6.2 bundling all pending work.
+
+**Files changed**: `src/core/update.js` (new), `src/cli/commands/update.js` (new), `src/cli/index.js`, `README.md`, `package.json`, `CHANGELOG.md`, `tests/core/update.test.js` (new), `tests/cli/updateCommand.test.js` (new), `tests/cli/index.test.js`, `tests/core/packageVersion.test.js`.
+
+**Verification**: New tests for the update command (core spawn-success/error/non-zero-exit cases + CLI flag handling + routing) all pass. Full suite: 736/736 (`yarn test`). Release gate: `yarn release:verify` — artifact smoke, core suite, and `npm pack --dry-run` all passed.
+
+---
+
+## 2026-07-26 — Surface context-pressure warning to the model when auto-compact phase reaches soft/hard
+
+**Action**: `compact-threshold.mjs` (`.claude/ukit/runtime/` + `templates/` mirror) mode `prompt` now returns the updated pressure state and, when `phase` is `soft` or `hard`, prints `[ukit-skill-router] Context pressure: <phase> (est X / soft Y / hard Z). Suggest running /compact soon, or I will self-summarize before continuing.` to stdout. `skill-router.sh` (`.claude/hooks/` + `templates/` mirror) previously redirected this script's stdout to `/dev/null` — changed to only suppress stderr, so the warning line now reaches the model via the `UserPromptSubmit` hook's additionalContext channel.
+
+**Why**: User reported auto-compact "never really works" and they always have to compact manually. Root cause: `buildThresholdCompactPlan`/`writeThresholdCompactPlan` (the functions that build the human-readable compact plan) are only wired into `reinject-context.mjs`, which runs on the `PreCompact` hook — i.e. only *after* the host (Claude Code) has already started compacting. The `UserPromptSubmit` hook silently tracked token pressure into `.ukit/storage/cache/compact-pressure.json` every turn but never surfaced the soft/hard phase anywhere, so nothing ever prompted the model to suggest/self-compact proactively. User chose the lightweight fix (token-pressure warning only, no task-completion counter) over a bigger change that would also count completed tasks toward the phase.
+
+**Files changed**: `.claude/ukit/runtime/compact-threshold.mjs`, `templates/.claude/ukit/runtime/compact-threshold.mjs`, `.claude/hooks/skill-router.sh`, `templates/.claude/hooks/skill-router.sh`, `tests/hooks/compactThresholdHook.test.js` (new).
+
+**Verification**: New TDD test (`compactThresholdHook.test.js`) — RED before the fix (empty stdout), GREEN after. Full suite: 728/728 tests pass (`yarn test`).
+
+---
+
+## 2026-07-26 — Downgraded find-cause/map-impact orchestration contracts from smart to code tier
+
+**Action**: `orchestration.contracts['find-cause'].modelTier` and `['map-impact'].modelTier` changed from `smart` to `code` in both `route-task.mjs` copies and `.ukit/storage/config.json`. `review-release` stays `smart`. Updated the `CLAUDE.md` "3-Tier Model Routing" table (both copies) to move `find-cause`/`map-impact` into the `code` row and reworded the tier-description row accordingly.
+
+**Why**: User reported the system defaulted to opus/unic-smart on routine debug (`find-cause`) and shared-impact (`map-impact`) work, which was slower than needed. Decision: smart tier should be reserved for release review/audit (where a stronger independent model catches issues before ship) and for the existing escalation path (`debugLoopThreshold`=2 repeated-failure rule), not as the first-attempt default for everyday debugging/impact analysis. Sonnet/unic-code remains default for all edit/execute/implement work.
+
+**Files changed**: `.ukit/storage/config.json`, `.claude/ukit/index/route-task.mjs`, `templates/.claude/ukit/index/route-task.mjs`, `CLAUDE.md`, `templates/CLAUDE.md`, `tests/handoff/cycle3/config-tiers.test.mjs`, `tests/handoff/cycle3/route-tier.test.mjs`.
+
+**Verification**: 726/726 tests pass (`yarn test`), including the 3 handoff cycle3 tier tests run directly.
+
+---
+
 ## 2026-06-06 — handoff-clear is sole commit+push gate for v1.5.16
 
 **Action**: Enforced the rule that only `handoff-clear` commits and pushes to main. `handoff-review` now stops at "run /ukit:handoff-clear" with no merge instructions. `handoff-clear` Step 2 added: stage docs/AI_HANDOFF/, commit, merge handoff/integration → $BASE, push, delete integration branch.

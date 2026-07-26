@@ -1685,7 +1685,7 @@ function buildExecutionContract(executionMode = null) {
       completionEvidence: ['write-evidence'],
     },
     'find-cause': {
-      modelTier: 'smart',
+      modelTier: 'code',
       maxReadPassesBeforeReassess: 3,
       verificationPolicy: 'root-cause-then-targeted',
       completionRule: 'never-claim-fixed-without-write-and-verification',
@@ -1703,7 +1703,7 @@ function buildExecutionContract(executionMode = null) {
       mirrorConsistencyRequired: true,
     },
     'map-impact': {
-      modelTier: 'smart',
+      modelTier: 'code',
       maxReadPasses: 3,
       maxContextPulls: 3,
       verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',

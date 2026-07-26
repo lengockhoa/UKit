@@ -25,6 +25,9 @@ vi.mock('../../src/cli/commands/status.js', () => ({
 vi.mock('../../src/cli/commands/memory.js', () => ({
   runMemory: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('../../src/cli/commands/update.js', () => ({
+  runUpdate: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { runInstall } from '../../src/cli/commands/install.js';
 import { runDiff } from '../../src/cli/commands/diff.js';
@@ -33,6 +36,7 @@ import { runUninstall } from '../../src/cli/commands/uninstall.js';
 import { runIndexTools } from '../../src/cli/commands/indexTools.js';
 import { runStatus } from '../../src/cli/commands/status.js';
 import { runMemory } from '../../src/cli/commands/memory.js';
+import { runUpdate } from '../../src/cli/commands/update.js';
 
 const base = { packageRoot: '/pkg', projectRoot: '/proj', packageVersion: '1.4.0' };
 
@@ -87,6 +91,13 @@ describe('runCli — command routing', () => {
     await runCli({ ...base, argv: ['memory', 'list'] });
     expect(runMemory).toHaveBeenCalledWith(
       expect.objectContaining({ projectRoot: '/proj', argv: ['list'] }),
+    );
+  });
+
+  it('routes update command', async () => {
+    await runCli({ ...base, argv: ['update'] });
+    expect(runUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ packageVersion: '1.4.0', argv: [] }),
     );
   });
 

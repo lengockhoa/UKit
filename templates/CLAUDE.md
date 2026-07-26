@@ -145,16 +145,16 @@ UKit routes tasks to one of three model tiers based on task complexity:
 | Tier | Generic alias | Claude model | Typical tasks |
 |------|--------------|--------------|---------------|
 | lite | `unic-lite` | claude-haiku | Reads, git queries, bash summaries, small doc edits |
-| code | `unic-code` | claude-sonnet | Normal coding, local fixes, shared edits, builds |
-| smart | `unic-smart` | claude-opus | Deep reasoning, root-cause analysis, release review |
+| code | `unic-code` | claude-sonnet | Normal coding, local fixes, shared edits, builds, debugging, impact mapping |
+| smart | `unic-smart` | claude-opus | Release review/audit, and escalated deep reasoning after repeated failure |
 
 ### Contract-to-tier mapping
 
 | Contract | Tier |
 |----------|------|
 | `tiny-fix` | lite |
-| `local-fix`, `local-build`, `shared-edit` | code |
-| `find-cause`, `map-impact`, `review-release` | smart |
+| `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` | code |
+| `review-release` | smart |
 
 ### Escalation rule
 

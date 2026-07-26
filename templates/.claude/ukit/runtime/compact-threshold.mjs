@@ -1019,12 +1019,18 @@ async function runCli() {
       return;
     }
 
-    await updateCompactPressureFromPrompt(projectRoot, {
+    const nextState = await updateCompactPressureFromPrompt(projectRoot, {
       promptText,
       routingContext: routeState?.routingContext ?? {},
       previousContext: routeState?.previousContext ?? null,
       routeSummary: routeState?.routeSummary ?? null,
     }, config);
+
+    if (nextState.phase === 'soft' || nextState.phase === 'hard') {
+      process.stdout.write(
+        `[ukit-skill-router] Context pressure: ${nextState.phase} (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). Suggest running /compact soon, or I will self-summarize before continuing.\n`,
+      );
+    }
   }
 }
 
