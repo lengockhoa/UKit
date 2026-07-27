@@ -34,6 +34,12 @@ Write all 6 sections to `docs/AI_HANDOFF/PLAN.md`:
 **§4 is non-negotiable.** No test plan = plan not ready.
 If zero testable behavior → write `N/A` + explicit justification in each task's Test Cases.
 
+Append this footer to `PLAN.md` — mandatory, checked by a hook before the write is allowed:
+```
+## Planner Report
+PLANNER_MODEL: <your exact model ID — e.g. claude-opus-4-6>
+```
+
 ## Phase 2 — Split into TASK-xxx.md
 
 Use `_TEMPLATE.md` structure (from pre-read context or file).

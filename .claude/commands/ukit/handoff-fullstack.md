@@ -26,7 +26,7 @@ $ARGUMENTS
 
 ### P1 — Read context (lite model)
 
-Use the lightest model available. Read and return a compact summary of:
+**Claude Code — MANDATORY, do this before anything else in P1:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"`. Do NOT read these files yourself in the current session — this step is contracted to the lite tier (haiku/unic-lite), which only the spawned agent's frontmatter model guarantees. Ask it to return a compact summary of:
 
 1. `docs/AI_HANDOFF/INDEX.md` — current tasks + statuses (or "empty / no tasks")
 2. `docs/AI_HANDOFF/ACTIVE.md` — active cycle info (or "no active cycle")
@@ -35,11 +35,13 @@ Use the lightest model available. Read and return a compact summary of:
 
 Return a compact summary. Do NOT write any files yet.
 
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku) for P1.
+> Other tools without subagent support: manually switch to the lite model and run P1 yourself.
 
 ### P2 — Write PLAN.md + task files (strong model)
 
-Switch to strongest model (opus / unic-smart). Use P1 summary — do NOT re-read files.
+**Claude Code — MANDATORY, do this before anything else in P2:** call the Agent tool with `subagent_type: "handoff-planner"`, passing it the P1 summary and `$ARGUMENTS`. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees.
+
+The planner agent does the following (use P1 summary — do NOT re-read files):
 
 1. **Guard — check INDEX statuses:**
    - All tasks are `ready` (planning only) → re-run is allowed: overwrite `PLAN.md` and `TASK-xxx.md` freely (iterative refinement).
@@ -58,6 +60,12 @@ Switch to strongest model (opus / unic-smart). Use P1 summary — do NOT re-read
    - §4 Test Plan — happy path + ≥1 edge case + regression if bugfix (non-negotiable)
    - §5 Verification — exact shell commands executor will run
    - §6 Acceptance — done checklist (prefer verifiable criteria with commands)
+
+   Append a footer — **mandatory, a hook blocks the write without it**:
+   ```
+   ## Planner Report
+   PLANNER_MODEL: <your exact model ID>
+   ```
 
 4. **Create `docs/AI_HANDOFF/tasks/TASK-001.md`, `TASK-002.md`...** from `_TEMPLATE.md`.
    Every task MUST have:
@@ -81,18 +89,16 @@ Switch to strongest model (opus / unic-smart). Use P1 summary — do NOT re-read
 
 7. **Report:** task IDs, dependency graph, any `needs_breakdown` tasks + reason.
 
-> Claude Code: spawn `handoff-planner` (opus) with P1 summary + `$ARGUMENTS` problem.
-
 ### P3 — Commit the plan (lite model)
 
-Use the lightest model. Run:
+**Claude Code — MANDATORY:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"` for this commit step (lite tier — haiku/unic-lite). Run:
 ```bash
 git add docs/AI_HANDOFF/ && git commit -m "handoff: plan — <goal>"
 ```
 
 Replace `<goal>` with the one-sentence goal from ACTIVE.md. This locks the plan in git before any implementation begins.
 
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku) for P3.
+> Other tools without subagent support: manually switch to the lite model for P2/P3.
 
 ---
 
@@ -100,7 +106,7 @@ Replace `<goal>` with the one-sentence goal from ACTIVE.md. This locks the plan 
 
 ### I1 — Setup + verify (lite model)
 
-Use the lightest model. Read:
+**Claude Code — MANDATORY:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"` for I1. Ask it to read:
 - `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`
 - `docs/AI_HANDOFF/INDEX.md` → collect all `ready` tasks
 
@@ -113,8 +119,6 @@ git status   # must be clean — plan commit already done in P3
 
 If working tree is dirty → stop. Ask human to resolve uncommitted changes first.
 
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku) for I1.
-
 ### I2 — Infer wave groups
 
 Read each `docs/AI_HANDOFF/tasks/TASK-xxx.md` for `Dependencies` field:
@@ -124,6 +128,8 @@ Read each `docs/AI_HANDOFF/tasks/TASK-xxx.md` for `Dependencies` field:
 - Independent A, B, C = 1 wave of 3 tasks (parallel)
 
 ### I3 — Execute wave by wave (code model agents)
+
+**Claude Code — MANDATORY, do this before anything else in I3:** for each wave, call the Agent tool once per task (in parallel), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
 
 For each wave:
 
@@ -157,8 +163,6 @@ Executor Report (append to task file — do NOT touch INDEX.md):
   Status: PASS | FAIL
   Note: <issues or "none">
 ```
-
-> Claude Code: spawn `feature-implementer` (sonnet) agents in parallel, one per task in the wave.
 
 **3c — Copy changes back + delete worktrees** (orchestrator, after each task reports):
 
@@ -200,7 +204,7 @@ Worktrees are **always deleted immediately** — no exceptions.
 
 ### I4 — Consolidate + update INDEX (lite model)
 
-After all waves complete:
+**Claude Code — MANDATORY:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"` for I4. After all waves complete, ask it to:
 
 1. Update `docs/AI_HANDOFF/INDEX.md`:
    - PASS tasks → `pending_review`
@@ -214,15 +218,13 @@ After all waves complete:
    git diff --stat             # summary of all uncommitted changes
    ```
 
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku) for I4.
-
 ---
 
 ## Phase 4 — Review (strong model)
 
 ### R1 — Setup (lite model)
 
-Use the lightest model. Read:
+**Claude Code — MANDATORY:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"` for the R1 reads. Ask it to read:
 - `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`
 - `docs/AI_HANDOFF/INDEX.md` → collect `pending_review` tasks
 
@@ -234,11 +236,13 @@ git diff --stat  # summary of all changes
 
 If `git diff` is empty and `git status` is clean → implement was not completed. Stop and re-run Phase 3.
 
-> Claude Code: `ukit-small-task-maintainer` (haiku) for R1 reads; orchestrator handles R1 guard check.
+> Orchestrator (this session) handles the R1 guard check directly.
 
 ### R2 — Model isolation check (strong model, always first)
 
-Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
+**Claude Code — MANDATORY, do this before anything else in R2–R4:** for each `pending_review` task, call the Agent tool with `subagent_type: "code-reviewer"`. Do NOT review the diff yourself in the current session — this step is contracted to the strong tier (opus/unic-smart) and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees.
+
+The spawned reviewer agent reads `EXECUTOR_MODEL` from each task file `## Executor Report`:
 
 | Executor model | Reviewer model | Action |
 |----------------|----------------|--------|
@@ -246,8 +250,6 @@ Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
 | present, == reviewer | present | **REFUSE** → `changes_requested`: "reviewer ≠ executor required" |
 | missing / blank | any | **REFUSE** → `changes_requested`: "EXECUTOR_MODEL missing — re-run Phase 3" |
 | "unknown" | present | proceed + flag: "executor model unverified — human confirm" |
-
-> Claude Code: spawn `code-reviewer` (opus) per task for R2–R4.
 
 ### R3 — Re-run Verification Commands (strong model)
 

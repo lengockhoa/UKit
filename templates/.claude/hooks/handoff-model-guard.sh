@@ -1,0 +1,164 @@
+#!/bin/bash
+# PreToolUse hook: hard-enforce UKit handoff model-tier contract.
+#
+# create (planning) and review must be authored by the strong tier (opus/unic-smart);
+# implement must be authored by at least the code tier (sonnet/unic-code), never lite.
+#
+# Applies identically whether triggered via standalone /ukit:handoff-create,
+# /ukit:handoff-implement, /ukit:handoff-review, or the combined /ukit:handoff-fullstack —
+# the gate is keyed on file content, not on which command was run.
+#
+# Always hard-blocks (exit 2). No advisory/soft mode — the user explicitly asked for
+# strict enforcement of this contract.
+
+INPUT=$(cat)
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
+
+INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
+const fs = require('fs');
+const path = require('path');
+
+const payload = (() => {
+  try { return JSON.parse(process.env.INPUT || '{}'); } catch { return {}; }
+})();
+const projectRoot = process.env.PROJECT_ROOT;
+const toolName = payload?.tool_name || '';
+const input = payload?.tool_input || {};
+
+function block(message) {
+  process.stderr.write(`BLOCKED (handoff model-tier guard): ${message}\n`);
+  process.exit(2);
+}
+
+function tierOf(model) {
+  if (!model) return null;
+  if (/opus|unic-smart/i.test(model)) return 'smart';
+  if (/sonnet|unic-code/i.test(model)) return 'code';
+  if (/haiku|unic-lite/i.test(model)) return 'lite';
+  return 'unknown';
+}
+
+function extractField(text, name) {
+  const matches = [...text.matchAll(new RegExp(name + ':\\s*(.+)', 'g'))];
+  if (matches.length === 0) return '';
+  return matches[matches.length - 1][1].trim();
+}
+
+if (toolName === 'Write' || toolName === 'Edit') {
+  const filePath = String(input.file_path || '');
+  if (!filePath) process.exit(0);
+
+  const relPath = path.relative(projectRoot, filePath).replace(/\\/g, '/');
+  const isPlan = relPath === 'docs/AI_HANDOFF/PLAN.md';
+  const taskMatch = relPath.match(/^docs\/AI_HANDOFF\/tasks\/(TASK-\d+)\.md$/);
+  if (!isPlan && !taskMatch) process.exit(0);
+
+  const fileExists = fs.existsSync(filePath);
+  const currentContent = fileExists ? fs.readFileSync(filePath, 'utf8') : '';
+
+  function resultingContent() {
+    if (toolName === 'Write') {
+      return typeof input.content === 'string' ? input.content : currentContent;
+    }
+    const oldStr = input.old_string;
+    const newStr = input.new_string;
+    if (typeof oldStr !== 'string' || typeof newStr !== 'string') return currentContent;
+    return input.replace_all
+      ? currentContent.split(oldStr).join(newStr)
+      : currentContent.replace(oldStr, newStr);
+  }
+  const newContent = resultingContent();
+
+  if (isPlan && /## Planner Report/.test(newContent)) {
+    const plannerModel = extractField(newContent, 'PLANNER_MODEL');
+    if (!plannerModel || /^unknown$/i.test(plannerModel)) {
+      block('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
+    }
+    if (tierOf(plannerModel) !== 'smart') {
+      block(`PLANNER_MODEL "${plannerModel}" is not strong/opus tier. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart).`);
+    }
+  }
+
+  if (taskMatch) {
+    const taskId = taskMatch[1];
+    const planPath = path.join(projectRoot, 'docs/AI_HANDOFF/PLAN.md');
+
+    const isFreshTaskFile = !fileExists && !/## Executor Report|## Reviewer Verdict/.test(newContent);
+    if (isFreshTaskFile) {
+      const planContent = fs.existsSync(planPath) ? fs.readFileSync(planPath, 'utf8') : '';
+      const plannerModel = extractField(planContent, 'PLANNER_MODEL');
+      if (!plannerModel || tierOf(plannerModel) !== 'smart') {
+        block(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
+      }
+    }
+
+    if (/## Executor Report/.test(newContent) && !/## Executor Report/.test(currentContent)) {
+      const executorModel = extractField(newContent, 'EXECUTOR_MODEL');
+      if (!executorModel || /^unknown$/i.test(executorModel)) {
+        block(`${taskId}: EXECUTOR_MODEL missing/unknown. Implementation must run via Agent tool subagent_type: "feature-implementer" (sonnet/unic-code) and self-report its model.`);
+      }
+      if (tierOf(executorModel) === 'lite') {
+        block(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
+      }
+    }
+
+    if (/## Reviewer Verdict/.test(newContent) && !/## Reviewer Verdict/.test(currentContent)) {
+      const executorModel = extractField(currentContent, 'EXECUTOR_MODEL') || extractField(newContent, 'EXECUTOR_MODEL');
+      const reviewerModel = extractField(newContent, 'REVIEWER_MODEL');
+      if (!reviewerModel || /^unknown$/i.test(reviewerModel)) {
+        block(`${taskId}: REVIEWER_MODEL missing/unknown. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
+      }
+      if (tierOf(reviewerModel) !== 'smart') {
+        block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
+      }
+      if (executorModel && reviewerModel && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {
+        block(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
+      }
+    }
+  }
+  process.exit(0);
+}
+
+if (toolName === 'Bash') {
+  const command = String(input.command || '');
+  if (!/\bgit\s+push\b/.test(command)) process.exit(0);
+
+  const activePath = path.join(projectRoot, 'docs/AI_HANDOFF/ACTIVE.md');
+  const indexPath = path.join(projectRoot, 'docs/AI_HANDOFF/INDEX.md');
+  if (!fs.existsSync(activePath) || !fs.existsSync(indexPath)) process.exit(0); // no handoff cycle here
+
+  const taskIds = [...fs.readFileSync(indexPath, 'utf8').matchAll(/TASK-\d+/g)]
+    .map((m) => m[0])
+    .filter((v, i, a) => a.indexOf(v) === i);
+
+  const problems = [];
+  for (const taskId of taskIds) {
+    const taskPath = path.join(projectRoot, `docs/AI_HANDOFF/tasks/${taskId}.md`);
+    if (!fs.existsSync(taskPath)) continue;
+    const text = fs.readFileSync(taskPath, 'utf8');
+    if (!text.includes('## Reviewer Verdict')) continue; // not yet reviewed, not this push's concern
+
+    const executorModel = extractField(text, 'EXECUTOR_MODEL');
+    const reviewerModel = extractField(text, 'REVIEWER_MODEL');
+
+    if (!executorModel || /^unknown$/i.test(executorModel)) problems.push(`${taskId}: EXECUTOR_MODEL missing/unknown`);
+    else if (tierOf(executorModel) === 'lite') problems.push(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier`);
+
+    if (!reviewerModel || /^unknown$/i.test(reviewerModel)) problems.push(`${taskId}: REVIEWER_MODEL missing/unknown`);
+    else if (tierOf(reviewerModel) !== 'smart') problems.push(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not opus/unic-smart tier`);
+
+    if (executorModel && reviewerModel && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {
+      problems.push(`${taskId}: REVIEWER_MODEL == EXECUTOR_MODEL`);
+    }
+  }
+
+  if (problems.length > 0) {
+    block(`git push refused — handoff model-tier contract violated:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
+  process.exit(0);
+}
+
+process.exit(0);
+NODE
+
+exit $?

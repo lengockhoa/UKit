@@ -914,6 +914,7 @@ items:
       - hook-post-edit-verify
       - hook-auto-allow-bash
       - hook-block-dangerous
+      - hook-handoff-model-guard
       - hook-auto-prune-bash
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1005,6 +1006,17 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.sh
     targetPath: .claude/hooks/block-dangerous.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-handoff-model-guard
+    type: hook
+    sourceTemplate: .claude/hooks/handoff-model-guard.sh
+    targetPath: .claude/hooks/handoff-model-guard.sh
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

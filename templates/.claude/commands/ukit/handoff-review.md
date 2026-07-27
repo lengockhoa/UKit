@@ -28,6 +28,10 @@ If `git diff` is empty and `git status` is clean → handoff-implement was not c
 
 ## Step 2 — Review the diff
 
+**Claude Code — MANDATORY, do this before anything else:** for each `pending_review` task, call the Agent tool with `subagent_type: "code-reviewer"`. Do NOT review the diff yourself in the current session — this step is contracted to the strong tier (opus/unic-smart) and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees. Pass each agent: the task file path, the executor's report, and the diff.
+
+The spawned reviewer agent performs 2a–2d below per task:
+
 ### 2a — Model isolation check (always first)
 
 Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
@@ -110,5 +114,5 @@ Review summary:
 - All approved → human reviews `git diff` and commits manually.
 - Has fixes → executor re-runs `/ukit:handoff-implement TASK-xxx`
 
-> Claude Code: spawn `code-reviewer` (opus) per task for 2a–2d. Orchestrator handles 1, 2e, 3.
-> Other tools: strong model sequentially per task, same steps.
+> Orchestrator (this session) handles Step 1, 2e, and 3 directly — those are not delegated.
+> Other tools without subagent support: manually switch to the strong model, run 2a–2d sequentially per task.

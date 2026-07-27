@@ -16,23 +16,23 @@ $ARGUMENTS
 
 ## Step 1 — Read context (lite model)
 
-Use the lightest model available. Read and summarize:
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"`. Do NOT read these files yourself in the current session — this step is contracted to the lite tier (haiku/unic-lite), which only the spawned agent's frontmatter model guarantees. Ask the agent to:
 
-1. `docs/AI_HANDOFF/INDEX.md` → current tasks + statuses (or "empty")
-2. `docs/AI_HANDOFF/ACTIVE.md` → active cycle info (or "no active cycle")
-3. `docs/AI_HANDOFF/RULES.md` → PLAN.md 6-section format + Task Gate required fields
-4. `docs/AI_HANDOFF/tasks/_TEMPLATE.md` → task file structure
+1. Read `docs/AI_HANDOFF/INDEX.md` → current tasks + statuses (or "empty")
+2. Read `docs/AI_HANDOFF/ACTIVE.md` → active cycle info (or "no active cycle")
+3. Read `docs/AI_HANDOFF/RULES.md` → PLAN.md 6-section format + Task Gate required fields
+4. Read `docs/AI_HANDOFF/tasks/_TEMPLATE.md` → task file structure
+5. Return a compact summary. Do NOT write anything yet.
 
-Return compact summary. Do NOT write anything yet.
-
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku).
-> Other tools: switch to lite model, run above, keep summary in context.
+> Other tools without subagent support: manually switch to the lite model, run the steps above yourself, keep the summary in context.
 
 ---
 
 ## Step 2 — Write plan + tasks (strong model)
 
-Switch to strongest model. Use Step 1 summary — do NOT re-read files.
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "handoff-planner"`, passing it the Step 1 summary and the problem/feature description. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees.
+
+The planner agent does the following (use Step 1 summary — do NOT re-read files):
 
 1. Check INDEX.md task statuses:
    - All tasks are `ready` (planning only) → **re-run allowed**: overwrite PLAN.md and TASK-xxx.md freely — this is iterative refinement.
@@ -51,6 +51,12 @@ Switch to strongest model. Use Step 1 summary — do NOT re-read files.
    - §4 Test Plan — happy path + ≥1 edge case + regression if bugfix (non-negotiable)
    - §5 Verification — exact shell commands executor will run
    - §6 Acceptance — done checklist (prefer verifiable criteria with commands)
+
+   Append a footer — **mandatory, a hook blocks the write without it**:
+   ```
+   ## Planner Report
+   PLANNER_MODEL: <your exact model ID>
+   ```
 
 4. Create `docs/AI_HANDOFF/tasks/TASK-001.md`, `TASK-002.md`... from `_TEMPLATE.md`
    Every task MUST have:
@@ -75,8 +81,7 @@ Switch to strongest model. Use Step 1 summary — do NOT re-read files.
 
 7. Report: task IDs, dependency graph, any `needs_breakdown` + reason
 
-> Claude Code: spawn `handoff-planner` (opus) with Step 1 summary + problem.
-> Other tools: switch to strong model, execute steps 1–7 above.
+> Other tools without subagent support: manually switch to the strong model, execute steps 1–7 above yourself.
 
 ---
 

@@ -45,7 +45,9 @@ git worktree add -b handoff/task-xxx .worktrees/task-xxx $BASE
 
 ### 3b — Run tasks in parallel (one agent/session per task)
 
-Each executor works independently in its own worktree — **NO git commit, NO git add**:
+**Claude Code — MANDATORY, do this before anything else in this wave:** call the Agent tool once per task in the wave (in parallel), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
+
+Each spawned agent works independently in its own worktree — **NO git commit, NO git add**:
 
 ```
 Read docs/AI_HANDOFF/tasks/TASK-xxx.md
@@ -71,8 +73,7 @@ Executor Report (append to task file — do NOT touch INDEX.md):
   Note: <issues or "none">
 ```
 
-> Claude Code: spawn `feature-implementer` agents in parallel (one per task).
-> Other tools: open each task in separate session with code model.
+> Other tools without subagent support: open each task in a separate session with the code model.
 
 ### 3c — Orchestrator: copy changes to main + IMMEDIATELY delete worktree
 
