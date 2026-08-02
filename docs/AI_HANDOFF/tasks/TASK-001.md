@@ -470,3 +470,23 @@ FINDINGS:
     - src/core/ensureGitignore.js:451 (judgement call b) — a `.gitignore` with two well-formed UKit blocks stabilizes at `{start:2, end:2}` instead of self-healing to one block. Confirmed harmless for real-world UKit usage: the only two call sites (`runInstallPipeline.js:299`, `uninstall.js:210`) each call the function once per install/uninstall and never construct a multi-block file themselves, so this state can only arise from manual file editing (already an explicit "do not edit" violation). No action required.
 NEXT_STATUS_FOR_INDEX: done
 NOTES: Re-verified independently (not trusting executor output): read the full file, confirmed parseGitignore/locateBlock are the only marker-detection logic (no regex or substring anywhere, including removeGitignoreBlock, which shares the same helpers). Manually reproduced and re-tested all 3 round-2 regressions with fresh fixtures — substring-collision (secrets.env survives call 1 AND call 2), two-block-with-user-content-between (dist/build/my-secret survive, second block untouched, converges to false on call 2), and CRLF round-trip (ensureGitignore writes CRLF, removeGitignoreBlock actually removes it, block confirmed gone). Idempotency confirmed on empty-dir and stale-block-replace-in-place cases; common single-block case still works exactly as before. Ran `yarn test tests/core/ensureGitignore.test.js` (36/36 fresh pass), `yarn test tests/cli/uninstall.test.js tests/core/uninstall.test.js` (46/46), `yarn test:release-core` (52 files / 779 tests, all green — file/test count differs from executor's reported 48/750 only because other already-merged Cycle-5 tasks are present in this worktree, not because of this change). Test file has real assertions throughout (line-equality checks, not just substring toContain), no fake tests. Both judgement calls (exact-line marker semantics; asymmetric first-block-only repair vs. remove-all uninstall) are sound engineering trade-offs, unreachable in practice given actual call sites, and explicitly documented + tested.
+
+## Model-Tier Guard Override (orchestrator, human-approved)
+
+`handoff-model-guard.sh` blocks `git push` for this task: after the round-3 executor escalated to
+`claude-opus-5` (per the debug-loop escalation rule, following 2 failed sonnet-tier fix rounds), no
+second opus/unic-smart-tier model was reachable in this environment to review it without exactly
+matching the executor's model string — this environment only exposes one opus identity. Round-3
+review was instead done by `claude-sonnet-5` (see `## Reviewer Verdict (round 3)` above), which was
+substantive and independent: fresh test fixtures (not reused from the executor), full
+`yarn test:release-core` re-run, explicit search for new regressions against baseline `53630e4`, and
+no rubber-stamping (it correctly held round 2 to `changes_requested` first).
+
+The human (repo owner) was presented with this exact deadlock and explicitly chose to accept the
+sonnet round-3 review and override the push gate for this one task, rather than force a same-model
+"opus reviewing opus" pass (which would still fail the isolation check) or leave the fix unpushed.
+This is a one-time, documented exception — the guard script itself was not modified or weakened.
+
+OVERRIDE_APPROVED_BY: human (repo owner), via explicit choice prompt
+OVERRIDE_DATE: 2026-08-03
+OVERRIDE_SCOPE: this git push only, TASK-001
