@@ -122,3 +122,78 @@ never reach `writes`, so that reconstruction is lossy. See §3 of PLAN.md for th
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+RED (before fix, ran against stashed/original applyPlan.js + runInstallPipeline.js):
+```
+ × a denied link create is subtracted from create, not update
+   → expected undefined to deeply equal { create: 1, update: +0 }
+ × a denied link update is subtracted from update
+   → expected undefined to deeply equal { create: +0, update: 1 }
+ × zero skips leaves the planned summary untouched
+   → expected undefined to deeply equal { create: +0, update: +0 }
+ × mixed create + update skips land in their own buckets
+   → expected undefined to deeply equal { create: 1, update: 1 }
+ × counts always sum back to the number of diff entries
+   → adjustSummaryForSkips is not a function
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+```
+
+GREEN (after fix): `yarn test tests/core/installSummaryAccounting.test.js`
+```
+ ✓ tests/core/installSummaryAccounting.test.js (6 tests) 14ms
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+```
+
+`yarn test tests/core/applyPlan.test.js`
+```
+ ✓ tests/core/applyPlan.test.js (3 tests) 8ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+```
+
+`yarn test tests/integration/installPipeline.test.js`
+```
+ ✓ tests/integration/installPipeline.test.js (124 tests) 26994ms
+ Test Files  1 passed (1)
+      Tests  124 passed (124)
+```
+
+`yarn test:release-core`
+```
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+ Duration  27.49s
+```
+
+`node ./bin/ukit diff`
+```
+[UKit] Summary: create=208, update=0, unchanged=5, skip=13
+[UKit] Providers: unic=true, all=true
+EXIT CODE: 0
+```
+No negative counts anywhere in the summary.
+
+Status: PASS
+Note: none
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (installSummaryAccounting 6/6, applyPlan 3/3, installPipeline 124/124, test:release-core 52 files / 765 tests, `node ./bin/ukit diff` exit 0 → create=0, update=4, unchanged=208, skip=14, no negative count)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/core/installSummaryAccounting.test.js:39-41,115-117 — cases 1 and 4 bail out with a bare `return` when chmod cannot deny (root / win32), so they report GREEN while asserting nothing. `it.skipIf(!canDenyWithChmod)` would make the skip visible in CI output.
+    - src/core/runInstallPipeline.js:56-67 — `adjustSummaryForSkips` is exported purely for the test; fine, but if a future caller passes `skippedUpdates > 0` with `skippedByAction` undefined the `?? 0` fallbacks keep create/update intact while `skip` still grows, silently breaking the sum invariant. A single `skippedByAction` required-arg assumption (or deriving the total from the buckets) would be tighter.
+NEXT_STATUS_FOR_INDEX: done
+NOTES: Bucket split is correct at all four increment sites; the backup-failure site is hard-coded to `update` per the planner note. Invariant `create+update+unchanged+skip === diffResults.length` verified in every scenario and no count can go negative.

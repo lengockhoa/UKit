@@ -121,3 +121,70 @@ warning. Case 3 exists specifically to catch that mistake.
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+RED (before fix, running new test case 1 alone among the full new describe block):
+```
+ ❯ tests/core/uninstall.test.js (38 tests | 1 failed) 77ms
+   × uninstallUkit — skipped path reporting > warns about out-of-scope tracked paths on a real (non-dry) run 6ms
+     → expected "warn" to be called 1 times, but got 0 times
+ FAIL  tests/core/uninstall.test.js > uninstallUkit — skipped path reporting > warns about out-of-scope tracked paths on a real (non-dry) run
+AssertionError: expected "warn" to be called 1 times, but got 0 times
+ Test Files  1 failed (1)
+      Tests  1 failed | 37 passed (38)
+```
+(Cases 2-6 were already GREEN pre-fix since they exercise pre-existing behaviour; only case 1 — the
+real-run warning — reproduced the bug and was RED as expected.)
+
+GREEN (after fix):
+```
+$ yarn test tests/core/uninstall.test.js
+ ✓ tests/core/uninstall.test.js (38 tests) 77ms
+ Test Files  1 passed (1)
+      Tests  38 passed (38)
+```
+
+```
+$ yarn test tests/cli/uninstall.test.js
+ ✓ tests/cli/uninstall.test.js (8 tests) 4ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+```
+
+```
+$ yarn test:release-core
+ Test Files  48 passed (48)
+      Tests  736 passed (736)
+```
+
+Reproduction snippet (from task spec) output:
+```
+warned: 1
+user file survived: true
+```
+
+`git status --porcelain`:
+```
+ M src/core/uninstall.js
+ M tests/core/uninstall.test.js
+```
+
+Status: PASS
+Note: none
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (core/uninstall 38/38, cli/uninstall 8/8, test:release-core 52 files / 765 tests, repro prints `warned: 1` / `user file survived: true` and `CLAUDE.md` is removed)
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: done
+NOTES: Reporting-only as required — diff touches only the two array declarations, the two push sites and the warn condition; `regularPaths`/`linkPaths` construction, `ALLOWED_UNINSTALL_PREFIXES`, `isAllowedProjectPath` and the return shape are byte-identical, and `tests/cli/uninstall.test.js` passes unmodified. Warning text preserved verbatim; `linkChildPaths` never warns (case 3).

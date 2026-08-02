@@ -11,12 +11,12 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | ensureGitignore — repair an unterminated UKit block instead of silently no-op'ing | high | M | ready | - | - | tasks/TASK-001.md |
-| TASK-002 | Install summary — count denied skips against the action they cancelled (no negative counts) | high | M | ready | - | - | tasks/TASK-002.md |
-| TASK-003 | runtimeConfig — derive default `version` from package.json (kills the 1.5.2 drift) | medium | S | ready | - | - | tasks/TASK-003.md |
-| TASK-004 | runtimeConfig — `mergeObjects` refuses `__proto__`/`constructor`/`prototype` | medium | S | ready | - | - | tasks/TASK-004.md |
-| TASK-005 | buildInstallPlan — missing template for a non-selected item must not abort the install | medium | M | ready | - | - | tasks/TASK-005.md |
-| TASK-006 | uninstall — report out-of-scope tracked paths on real runs, not only `--dry-run` | low | S | ready | - | - | tasks/TASK-006.md |
+| TASK-001 | ensureGitignore — repair an unterminated UKit block instead of silently no-op'ing | high | M | done | - | claude-sonnet-5 | tasks/TASK-001.md |
+| TASK-002 | Install summary — count denied skips against the action they cancelled (no negative counts) | high | M | done | - | claude-opus-5 | tasks/TASK-002.md |
+| TASK-003 | runtimeConfig — derive default `version` from package.json (kills the 1.5.2 drift) | medium | S | done | - | claude-opus-5 | tasks/TASK-003.md |
+| TASK-004 | runtimeConfig — `mergeObjects` refuses `__proto__`/`constructor`/`prototype` | medium | S | done | - | claude-opus-5 | tasks/TASK-004.md |
+| TASK-005 | buildInstallPlan — missing template for a non-selected item must not abort the install | medium | M | done | - | claude-opus-5 | tasks/TASK-005.md |
+| TASK-006 | uninstall — report out-of-scope tracked paths on real runs, not only `--dry-run` | low | S | done | - | claude-opus-5 | tasks/TASK-006.md |
 
 Dependencies:
 - TASK-001, TASK-002, TASK-003, TASK-005, TASK-006 → none
@@ -44,4 +44,4 @@ TASK-004 in Wave 2 — never by two tasks in the same wave. Every other task own
 | TASK-003 (C2) | Ship tightened compact defaults in config | high | S | done | claude-code | claude-opus-4-8 | — |
 | TASK-004 (C2) | Bump version to 1.6.0 | medium | S | done | claude-code | claude-opus-4-8 | — |
 
-Updated: 2026-08-02 (Cycle 5 planned: 6 tasks ready; Cycle 4 tasks + plan moved to archive/cycle-4/)
+Updated: 2026-08-02 (Cycle 5 reviewed by claude-opus-5: TASK-002..006 done; TASK-001 round-2 fix re-reviewed — still changes_requested)

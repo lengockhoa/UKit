@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { escapeRegExp, writeFileAtomic } from './fileOps.js';
+import { writeFileAtomic } from './fileOps.js';
 
 const UKIT_ENTRIES = [
   '.cache/',
@@ -20,6 +20,76 @@ const UKIT_ENTRIES = [
 const MARKER_START = '# UKit generated (do not edit)';
 const MARKER_END = '# /UKit';
 
+/*
+ * Single source of truth for "where is the UKit block in this file".
+ *
+ * Both `ensureGitignore` and `removeGitignoreBlock` go through `parseGitignore`
+ * + `locateBlock`. There is deliberately NO regex/substring notion of a marker
+ * anywhere else in this module — historically the fast path used a substring
+ * regex, the repair path used `line === MARKER`, and the entry guard used
+ * `content.includes(...)`; those three disagreed and silently deleted user
+ * lines that merely *contained* marker-like text.
+ *
+ * Documented behaviour:
+ *  - A marker is ONLY a line that, after stripping a trailing `\r`, is exactly
+ *    equal to MARKER_START / MARKER_END. `# UKit generated (do not edit) v2`
+ *    or a marker with a trailing space is ordinary user content, everywhere.
+ *  - Line endings: the file's *dominant* ending wins (CRLF only if CRLF pairs
+ *    outnumber bare LFs; ties go to LF). A file is only ever rewritten when its
+ *    content actually changes, and a rewrite normalises the whole file to that
+ *    dominant ending — so a mixed-ending file converges after one normalising
+ *    write.
+ *  - Only the FIRST block is managed. Any further marker lines are treated as
+ *    user content so a second, legitimate block — and every user line between
+ *    the two — is never touched.
+ */
+
+/**
+ * Detect the dominant line ending and split into `\r`-free lines.
+ * @param {string} content
+ * @returns {{ eol: string, lines: string[] }}
+ */
+function parseGitignore(content) {
+  const crlfCount = (content.match(/\r\n/g) ?? []).length;
+  const lfCount = (content.match(/\n/g) ?? []).length;
+  const bareLfCount = lfCount - crlfCount;
+  const eol = crlfCount > bareLfCount ? '\r\n' : '\n';
+  const lines = content
+    .split('\n')
+    .map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
+  return { eol, lines };
+}
+
+/**
+ * Locate the first UKit block at or after `from`, using exact-line equality only.
+ *
+ * The block spans `[startIdx, endIdx]` inclusive. The search for the closing
+ * marker is bounded by the NEXT start marker, so an excision can never run past
+ * a second block. If no end marker exists inside that bound the block is
+ * "unterminated" and ends just before the next start marker (or at EOF).
+ *
+ * @param {string[]} lines `\r`-free lines from {@link parseGitignore}
+ * @param {number} [from]
+ * @returns {{ startIdx: number, endIdx: number, terminated: boolean } | null}
+ */
+function locateBlock(lines, from = 0) {
+  const startIdx = lines.indexOf(MARKER_START, from);
+  if (startIdx === -1) return null;
+
+  const next = lines.indexOf(MARKER_START, startIdx + 1);
+  const bound = next === -1 ? lines.length : next;
+
+  // Last end marker *within the bound* — consumes stray/duplicate end markers
+  // that belong to this damaged block without reaching into the next one.
+  let endIdx = -1;
+  for (let i = startIdx + 1; i < bound; i += 1) {
+    if (lines[i] === MARKER_END) endIdx = i;
+  }
+
+  const terminated = endIdx !== -1;
+  return { startIdx, endIdx: terminated ? endIdx : bound - 1, terminated };
+}
+
 export async function ensureGitignore(projectRoot) {
   const gitignorePath = path.join(projectRoot, '.gitignore');
 
@@ -30,48 +100,60 @@ export async function ensureGitignore(projectRoot) {
     // no .gitignore yet
   }
 
-  const newBlock = [
-    MARKER_START,
-    ...UKIT_ENTRIES,
-    MARKER_END,
-  ].join('\n');
+  const { eol, lines } = parseGitignore(content);
+  const blockLines = [MARKER_START, ...UKIT_ENTRIES, MARKER_END];
+  const block = locateBlock(lines);
 
-  if (content.includes(MARKER_START)) {
-    // Replace existing UKit block with current entries
-    const blockPattern = new RegExp(
-      `${escapeRegExp(MARKER_START)}[\\s\\S]*?${escapeRegExp(MARKER_END)}`,
-    );
-    const existingBlock = content.match(blockPattern)?.[0];
-    if (existingBlock === newBlock) {
-      return false; // already up to date
+  let nextLines;
+  if (block) {
+    // Splice the canonical block over the located one, in place. Well-formed,
+    // unterminated and stray-end-marker blocks all take this one path — a
+    // well-formed, current block simply splices to identical content and is
+    // caught by the `next === content` no-op check below, which is what makes
+    // repeated calls converge.
+    nextLines = [
+      ...lines.slice(0, block.startIdx),
+      ...blockLines,
+      ...lines.slice(block.endIdx + 1),
+    ];
+  } else {
+    // No marker block — check if entries are already present as active
+    // (non-comment) lines. Must filter out comment lines to avoid
+    // false-negatives like "# placeholder .claude/ukit/.ukit/" matching the
+    // entry check and incorrectly skipping the block insertion.
+    const activeLines = lines
+      .map((l) => l.trim())
+      .filter((trimmed) => trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('!'));
+    const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l === e));
+    if (missing.length === 0) {
+      return false;
     }
-    const updated = content.replace(blockPattern, newBlock);
-    await writeFileAtomic(gitignorePath, updated);
-    return true;
+
+    // Append the marker block after the existing content.
+    const head = [...lines];
+    while (head.length > 0 && head[head.length - 1].trim() === '') head.pop();
+    nextLines = head.length > 0
+      ? [...head, '', ...blockLines, '']
+      : [...blockLines, ''];
   }
 
-  // No marker block — check if entries are already present as active (non-comment) lines.
-  // Must filter out comment lines to avoid false-negatives like "# placeholder .claude/ukit/.ukit/"
-  // matching the entry check and incorrectly skipping the block insertion.
-  const activeLines = content
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((trimmed) => trimmed && !trimmed.startsWith('#') && !trimmed.startsWith('!'));
-  const missing = UKIT_ENTRIES.filter((e) => !activeLines.some((l) => l === e));
-  if (missing.length === 0) {
-    return false;
+  const next = nextLines.join(eol);
+  if (next === content) {
+    return false; // already up to date
   }
-
-  // Append marker block with missing entries
-  const block = ['', newBlock, ''].join('\n');
-  await writeFileAtomic(gitignorePath, content.trimEnd() + '\n' + block);
+  await writeFileAtomic(gitignorePath, next);
   return true;
 }
 
 /**
- * Remove the UKit-managed block from .gitignore.
+ * Remove the UKit-managed block(s) from .gitignore.
  * Called by uninstall to leave the project in a clean state.
- * @returns {boolean} true if the block was found and removed
+ *
+ * Uses the same detection helpers as `ensureGitignore`, so anything
+ * `ensureGitignore` can write (including a CRLF-joined block) is removable, and
+ * a line that merely contains marker-like text is never matched.
+ *
+ * @returns {boolean} true if a block was found and removed
  */
 export async function removeGitignoreBlock(projectRoot) {
   const gitignorePath = path.join(projectRoot, '.gitignore');
@@ -83,35 +165,29 @@ export async function removeGitignoreBlock(projectRoot) {
     return false; // no .gitignore — nothing to remove
   }
 
-  if (!content.includes(MARKER_START)) {
+  const { eol, lines } = parseGitignore(content);
+
+  let result = lines;
+  let cursor = 0;
+  let removed = false;
+  for (;;) {
+    const block = locateBlock(result, cursor);
+    if (!block) break;
+    removed = true;
+
+    // Drop the blank separator line that ensureGitignore prepended.
+    let from = block.startIdx;
+    if (from > 0 && result[from - 1] === '') from -= 1;
+
+    result = [...result.slice(0, from), ...result.slice(block.endIdx + 1)];
+    cursor = from;
+  }
+
+  if (!removed) {
     return false; // no UKit block present
   }
 
-  // Walk lines and excise the block plus any leading blank line that
-  // ensureGitignore appended before the marker.
-  const lines = content.split('\n');
-  const result = [];
-  let inBlock = false;
-
-  for (const line of lines) {
-    if (line === MARKER_START) {
-      inBlock = true;
-      // Remove the blank separator line that ensureGitignore prepended.
-      if (result.length > 0 && result[result.length - 1] === '') {
-        result.pop();
-      }
-      continue;
-    }
-    if (inBlock) {
-      if (line === MARKER_END) {
-        inBlock = false;
-      }
-      continue;
-    }
-    result.push(line);
-  }
-
-  const joined = result.join('\n').trimEnd();
-  await writeFileAtomic(gitignorePath, joined ? joined + '\n' : '');
+  const joined = result.join(eol).trimEnd();
+  await writeFileAtomic(gitignorePath, joined ? joined + eol : '');
   return true;
 }

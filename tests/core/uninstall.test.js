@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -464,6 +464,95 @@ describe('uninstallUkit — file removal', () => {
     expect(await exists('.claude/agents/orchestrator.md')).toBe(false);
     expect(await exists('.claude/agents')).toBe(true);
     expect(await exists('.claude/agents/user-custom.md')).toBe(true);
+  });
+});
+
+describe('uninstallUkit — skipped path reporting', () => {
+  let warnSpy;
+
+  beforeEach(() => {
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+  });
+
+  it('warns about out-of-scope tracked paths on a real (non-dry) run', async () => {
+    await markAsInstalled([{ p: 'src/user.js' }, { p: 'CLAUDE.md' }]);
+    await createFile('src/user.js');
+    await createFile('CLAUDE.md');
+
+    await uninstallUkit({ projectRoot: tmpDir, dryRun: false });
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0].join(' ')).toContain('src/user.js');
+  });
+
+  it('out-of-scope paths are still not deleted', async () => {
+    await markAsInstalled([{ p: 'src/user.js' }, { p: 'CLAUDE.md' }]);
+    await createFile('src/user.js');
+    await createFile('CLAUDE.md');
+
+    await uninstallUkit({ projectRoot: tmpDir, dryRun: false });
+
+    expect(await exists('src/user.js')).toBe(true);
+    expect(await exists('CLAUDE.md')).toBe(false);
+  });
+
+  it('does not warn when the only skips are children of a tracked link', async () => {
+    await markAsInstalled([
+      { p: '.codex/skills', t: 'link' },
+      { p: '.codex/skills/a.md', t: 'file' },
+    ]);
+    const linkPath = path.join(tmpDir, '.codex', 'skills');
+    await fs.mkdir(path.dirname(linkPath), { recursive: true });
+    await fs.symlink('/non-existent-target-path', linkPath);
+
+    await uninstallUkit({ projectRoot: tmpDir, dryRun: false });
+
+    const invalidPathWarnCalls = warnSpy.mock.calls.filter((call) =>
+      call.join(' ').includes('invalid uninstall paths'),
+    );
+    expect(invalidPathWarnCalls.length).toBe(0);
+  });
+
+  it('does not warn when nothing is skipped', async () => {
+    await markAsInstalled([{ p: 'CLAUDE.md', t: 'file' }]);
+    await createFile('CLAUDE.md');
+
+    await uninstallUkit({ projectRoot: tmpDir, dryRun: false });
+
+    const invalidPathWarnCalls = warnSpy.mock.calls.filter((call) =>
+      call.join(' ').includes('invalid uninstall paths'),
+    );
+    expect(invalidPathWarnCalls.length).toBe(0);
+  });
+
+  it('dry-run still warns (existing behaviour preserved)', async () => {
+    await markAsInstalled([{ p: 'src/user.js' }, { p: 'CLAUDE.md' }]);
+    await createFile('src/user.js');
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir, dryRun: true });
+
+    expect(warnSpy).toHaveBeenCalled();
+    expect(result.removed).toBe(0);
+    expect(result.wouldRemove).toBeDefined();
+    expect(result.wouldRemove.length).toBeGreaterThan(0);
+  });
+
+  it("a forged install.json without tool:'ukit' is still refused", async () => {
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, JSON.stringify({ tool: 'not-ukit', files: [{ p: 'CLAUDE.md' }] }));
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir, dryRun: false });
+
+    expect(result).toEqual({ removed: 0, attempted: 0, wasInstalled: false });
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(await exists('CLAUDE.md')).toBe(true);
   });
 });
 

@@ -15,6 +15,7 @@ function isTccProtectedPath(filePath) {
 export async function applyDiffResults(diffResults, { backupRoot, projectRoot } = {}) {
   const writes = [];
   let skippedUpdates = 0;
+  const skippedByAction = { create: 0, update: 0 };
 
   for (const entry of diffResults) {
     if (entry.action !== 'create' && entry.action !== 'update') {
@@ -36,6 +37,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
             `[UKit] Warning: skipping link update for ${entry.targetPath} — exists as a ${existingKind} (possible user content). Remove it manually if intended.`,
           );
           skippedUpdates += 1;
+          skippedByAction[entry.action] += 1;
           continue;
         }
       }
@@ -47,6 +49,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
             `[UKit] Warning: skipping link creation for ${entry.targetPath} — permission denied. Run 'ukit install' from within the target tool to create it.`,
           );
           skippedUpdates += 1;
+          skippedByAction[entry.action] += 1;
           continue;
         }
         throw linkError;
@@ -78,6 +81,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
             `[UKit] Warning: skipping backup for ${entry.targetPath} — permission denied.`,
           );
           skippedUpdates += 1;
+          skippedByAction.update += 1;
           continue;
         }
         throw backupError;
@@ -111,6 +115,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
           `[UKit] Warning: skipping write for ${entry.targetPath} — permission denied (macOS TCC). Run 'ukit install' from within the owning tool to update it.`,
         );
         skippedUpdates += 1;
+        skippedByAction[entry.action] += 1;
         continue;
       }
       throw writeError;
@@ -126,5 +131,5 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
     });
   }
 
-  return { writes, skippedUpdates };
+  return { writes, skippedUpdates, skippedByAction };
 }

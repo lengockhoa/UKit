@@ -121,3 +121,77 @@ PLAN.md §3 (silent partial installs are worse than a loud packaging error).
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output: |
+
+  RED (before fix) — `yarn test tests/core/buildPlan.test.js`:
+  ```
+   ❯ tests/core/buildPlan.test.js (6 tests | 2 failed) 18ms
+     × ignores a missing template for a non-selected item 7ms
+       → ENOENT: no such file or directory, stat '.../templates/ghost.md'
+     × a missing template for a SELECTED item still throws, naming the item 5ms
+       → expected Error: ENOENT... to match object { cause: ..., message: ... }
+   Test Files  1 failed (1)
+        Tests  2 failed | 4 passed (6)
+  ```
+
+  GREEN (after fix) — `yarn test tests/core/buildPlan.test.js`:
+  ```
+   ✓ tests/core/buildPlan.test.js (6 tests) 11ms
+   Test Files  1 passed (1)
+        Tests  6 passed (6)
+  ```
+
+  `yarn test tests/manifest/selectItems.test.js tests/manifest/validateManifest.test.js`:
+  ```
+   ✓ tests/manifest/validateManifest.test.js (27 tests) 5ms
+   ✓ tests/manifest/selectItems.test.js (18 tests) 4ms
+   Test Files  2 passed (2)
+        Tests  45 passed (45)
+  ```
+
+  `yarn test tests/integration/installPipeline.test.js`:
+  ```
+   ✓ tests/integration/installPipeline.test.js (124 tests) 27038ms
+   Test Files  1 passed (1)
+        Tests  124 passed (124)
+  ```
+
+  `yarn test:release-core`:
+  ```
+   Test Files  49 passed (49)
+        Tests  736 passed (736)
+   Duration  28.14s
+  ```
+
+  `node ./bin/ukit diff`:
+  ```
+  [UKit] Summary: create=208, update=0, unchanged=5, skip=13
+  [UKit] Providers: unic=true, all=true
+  EXIT: 0
+  ```
+
+  Reproduction snippet re-run after fix:
+  ```
+  OK entries: [ 'keep' ]
+  ```
+
+Status: PASS
+Note: none
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (buildPlan 6/6, selectItems+validateManifest 45/45, installPipeline 124/124, test:release-core 52 files / 765 tests, `node ./bin/ukit diff` exit 0, repro prints `OK entries: [ 'keep' ]`)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - src/core/buildPlan.js:158-162 — the wrapper drops `error.code` from the thrown error (it survives only on `.cause`). Checked all consumers: `runInstallPipeline.js:260` is the sole caller and nothing upstream branches on `error.code`, so this is safe today; worth a comment if that ever changes.
+NEXT_STATUS_FOR_INDEX: done
+NOTES: The asymmetry the planner asked for is implemented correctly — excluded items `continue` only on ENOENT (case 5 confirms ENOTDIR still propagates, so the catch was not over-broadened), selected items still fail loudly and the message names both the item id and the sourceTemplate. `isRootGitignoreItem` fallback untouched.

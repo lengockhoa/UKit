@@ -116,3 +116,89 @@ touch anything.
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+RED (before fix, yarn test tests/core/runtimeConfigMergeSafety.test.js):
+```
+ RUN  v2.1.9 /Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-004
+
+ ❯ tests/core/runtimeConfigMergeSafety.test.js (6 tests | 3 failed) 5ms
+   × runtimeConfig mergeObjects prototype-pollution safety > a top-level __proto__ cannot swap the merged object's prototype 3ms
+     → expected 'yes' to be undefined
+   × runtimeConfig mergeObjects prototype-pollution safety > a nested __proto__ is dropped too 0ms
+     → expected 1 to be undefined
+   × runtimeConfig mergeObjects prototype-pollution safety > constructor and prototype keys are ignored 1ms
+     → expected { x: 1 } to be [Function Object] // Object.is equality
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 3 passed (6)
+```
+
+GREEN (after fix, yarn test tests/core/runtimeConfigMergeSafety.test.js):
+```
+ RUN  v2.1.9 /Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-004
+
+ ✓ tests/core/runtimeConfigMergeSafety.test.js (6 tests) 2ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+```
+
+yarn test tests/core/runtimeConfigVersion.test.js tests/core/runtimeConfig.test.js tests/core/runtimeConfigCompactDefault.test.js:
+```
+ ✓ tests/core/runtimeConfigVersion.test.js (5 tests) 2ms
+ ✓ tests/core/runtimeConfigCompactDefault.test.js (3 tests) 2ms
+ ✓ tests/core/runtimeConfig.test.js (10 tests) 17ms
+
+ Test Files  3 passed (3)
+      Tests  18 passed (18)
+```
+
+yarn test tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js:
+```
+ ✓ tests/cli/statusCommand.test.js (1 test) 11ms
+ ✓ tests/cli/doctorCommand.test.js (3 tests) 87ms
+
+ Test Files  2 passed (2)
+      Tests  4 passed (4)
+```
+
+yarn test:release-core:
+```
+ Test Files  50 passed (50)
+      Tests  741 passed (741)
+   Duration  26.86s
+```
+
+Reproduction snippet (after fix):
+```
+cfg.polluted = undefined
+proto intact: true
+valid: true
+nested cfg.router.x = undefined
+```
+
+Status: PASS
+Note: `node_modules` was missing in this worktree (fresh git worktree, no shared install); I
+symlinked it from the main repo root to run the test suite, then removed the symlink again before
+finishing — it does not appear in `git status --porcelain`. `tests/core/runtimeConfigVersion.test.js`
+shows as untracked in `git status --porcelain`; this is pre-existing state from the TASK-003 seed
+(never committed), not something I created or modified — left untouched per instructions.
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (runtimeConfigMergeSafety 6/6, runtimeConfigVersion+runtimeConfig+compactDefault 18/18 together in one run, statusCommand+doctorCommand 4/4, test:release-core 52 files / 765 tests, repro prints `undefined` / `true` / `true` / `undefined` + global `Object.prototype` untouched)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/core/runtimeConfigMergeSafety.test.js:48-50 — case 6 only holds because vitest runs the file's tests in order in one realm; it asserts nothing if the suite is reordered or run with `--shard`. Harmless, and it is what the spec asked for.
+NEXT_STATUS_FOR_INDEX: done
+NOTES: Composition with TASK-003 in the same file verified — `BLOCKED_MERGE_KEYS` (line 12) and `version: PACKAGE_VERSION` (line 62) touch disjoint lines, `version` is not a blocked key so explicit overrides still win, and both task suites pass in a single process. Merged object's prototype remains `Object.prototype`.

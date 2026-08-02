@@ -53,6 +53,19 @@ function buildTrackedManagedRelativePathSet(plan, projectRoot) {
   );
 }
 
+export function adjustSummaryForSkips(plannedSummary, skippedByAction, skippedUpdates) {
+  if (!skippedUpdates) {
+    return plannedSummary;
+  }
+
+  return {
+    ...plannedSummary,
+    create: plannedSummary.create - (skippedByAction?.create ?? 0),
+    update: plannedSummary.update - (skippedByAction?.update ?? 0),
+    skip: plannedSummary.skip + skippedUpdates,
+  };
+}
+
 function shouldAutoPruneObsoletePath(relativePath) {
   return AUTO_PRUNE_OBSOLETE_PATHS.has(relativePath)
     || AUTO_PRUNE_OBSOLETE_PREFIXES.some((prefix) => relativePath.startsWith(prefix));
@@ -271,7 +284,7 @@ export async function runInstallPipeline({
   const plannedSummary = summarizeDiff(diffResults);
 
   if (!dryRun) {
-    const { writes, skippedUpdates } = await applyDiffResults(diffResults, {
+    const { writes, skippedUpdates, skippedByAction } = await applyDiffResults(diffResults, {
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
     });
@@ -291,16 +304,11 @@ export async function runInstallPipeline({
       managedLinkRelativePaths,
     });
 
-    // Adjust summary to reflect link updates that were skipped for safety
-    // (the planned diff counted them as 'update', but apply skipped them).
-    const summary =
-      skippedUpdates > 0
-        ? {
-            ...plannedSummary,
-            update: plannedSummary.update - skippedUpdates,
-            skip: plannedSummary.skip + skippedUpdates,
-          }
-        : plannedSummary;
+    // Adjust summary to reflect entries that were skipped for safety
+    // (the planned diff counted them as 'create'/'update', but apply skipped them).
+    // Subtract from the bucket the skipped entry was actually planned as, so the
+    // adjusted counts never go negative.
+    const summary = adjustSummaryForSkips(plannedSummary, skippedByAction, skippedUpdates);
 
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,

@@ -112,3 +112,84 @@ nothing notices.
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+RED (before fix, `yarn test tests/core/runtimeConfigVersion.test.js`):
+```
+ ❯ tests/core/runtimeConfigVersion.test.js (5 tests | 3 failed) 12ms
+   × runtime config default version > default runtime config version equals package.json version
+     → expected '1.5.2' to be '1.6.5'
+   × runtime config default version > a non-object override argument falls back to the package version
+     → expected '1.5.2' to be '1.6.5'
+   × runtime config default version > no stale version literal remains in the source
+     → expected '...' not to contain '1.5.2'
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+```
+
+GREEN (after fix, `yarn test tests/core/runtimeConfigVersion.test.js`):
+```
+ ✓ tests/core/runtimeConfigVersion.test.js (5 tests) 3ms
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+```
+
+`yarn test tests/core/runtimeConfig.test.js tests/core/runtimeConfigCompactDefault.test.js tests/core/packageVersion.test.js`:
+```
+ ✓ tests/core/runtimeConfigCompactDefault.test.js (3 tests) 2ms
+ ✓ tests/core/packageVersion.test.js (2 tests) 1ms
+ ✓ tests/core/runtimeConfig.test.js (10 tests) 17ms
+ Test Files  3 passed (3)
+      Tests  15 passed (15)
+```
+
+`yarn test tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js`:
+```
+ ✓ tests/cli/statusCommand.test.js (1 test) 10ms
+ ✓ tests/cli/doctorCommand.test.js (3 tests) 83ms
+ Test Files  2 passed (2)
+      Tests  4 passed (4)
+```
+
+`yarn test:release-core`:
+```
+ Test Files  49 passed (49)
+      Tests  735 passed (735)
+   Duration  30.01s
+```
+
+`grep -n "1\.5\.2" src/core/runtimeConfig.js` → no output (exit 1, no match), as required.
+
+`node ./bin/ukit status` (after creating the local, gitignored `.ukit/storage` runtime dirs that this worktree
+doesn't carry, mirroring what `ukit install` produces — no source files touched):
+```
+UKit v1.6.5 — Status
+─────────────────────
+Project:        @ngockhoale/ukit
+Adapters:       Claude Code
+...
+```
+
+Status: PASS
+Note: Fix reads `version` from `package.json` via `createRequire` at module load (sync, per task
+instructions) into `PACKAGE_VERSION`, and uses it as the default instead of the `'1.5.2'` literal;
+`mergeObjects` behavior for explicit `overrides.version` is untouched. `git status --porcelain` in the
+worktree shows only `src/core/runtimeConfig.js` (modified) and `tests/core/runtimeConfigVersion.test.js`
+(new) — matching the acceptance criterion.
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (runtimeConfigVersion 5/5, runtimeConfig+compactDefault+packageVersion 15/15, statusCommand+doctorCommand 4/4, test:release-core 52 files / 765 tests, `grep -n "1\.5\.2" src/core/runtimeConfig.js` → no match, `node ./bin/ukit status` → "UKit v1.6.5 — Status")
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: done
+NOTES: Also ran the excluded `yarn test:artifact` (6/6) to confirm `require('../../package.json')` still resolves from the packed npm tarball, not just in-repo. Case 5 (no stale literal in source) is present and is the guard the planner asked for.

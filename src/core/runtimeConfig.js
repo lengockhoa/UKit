@@ -1,8 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { buildRuntimePaths } from './runtimePaths.js';
 
+const require = createRequire(import.meta.url);
+const { version: PACKAGE_VERSION } = require('../../package.json');
+
 const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'opencode']);
+
+const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -15,6 +21,10 @@ function mergeObjects(base, override) {
 
   const merged = { ...base };
   for (const [key, value] of Object.entries(override)) {
+    if (BLOCKED_MERGE_KEYS.has(key)) {
+      continue;
+    }
+
     const current = merged[key];
     if (isPlainObject(current) && isPlainObject(value)) {
       merged[key] = mergeObjects(current, value);
@@ -49,7 +59,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
   return mergeObjects({
-    version: '1.5.2',
+    version: PACKAGE_VERSION,
     agent: 'claude-code',
     autonomy: {
       level: 'balanced',

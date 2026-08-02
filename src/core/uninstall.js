@@ -124,7 +124,12 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     regularPaths = [stateDir]; // always delete state dir — it's always UKit-owned
     linkPaths = [];
 
-    const skipped = [];
+    // Two arrays for two unrelated meanings: invalidPaths are suspicious (forged
+    // or corrupt metadata pointing outside managed prefixes) and always worth a
+    // warning; linkChildPaths are routine (a tracked file under a tracked link
+    // that gets removed along with its parent) and must never warn.
+    const invalidPaths = [];
+    const linkChildPaths = [];
     const trackedEntries = [];
 
     for (const entry of installData.files) {
@@ -137,7 +142,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
 
       const normalizedRelative = normalizeToProjectRelative(projectRoot, absolutePath);
       if (!isAllowedProjectPath(normalizedRelative)) {
-        skipped.push(relPath ?? normalizedRelative ?? absolutePath);
+        invalidPaths.push(relPath ?? normalizedRelative ?? absolutePath);
         continue;
       }
 
@@ -159,15 +164,15 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       );
 
       if (isUnderTrackedLinkPath) {
-        skipped.push(entry.normalizedRelative);
+        linkChildPaths.push(entry.normalizedRelative);
         continue;
       }
 
       regularPaths.push(entry.absolutePath);
     }
 
-    if (skipped.length > 0 && dryRun) {
-      console.warn('[UKit] Skipping invalid uninstall paths from install metadata:', skipped);
+    if (invalidPaths.length > 0) {
+      console.warn('[UKit] Skipping invalid uninstall paths from install metadata:', invalidPaths);
     }
   } else {
     // Old format (no files list): fall back to hardcoded managed paths.

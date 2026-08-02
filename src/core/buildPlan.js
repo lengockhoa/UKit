@@ -101,7 +101,17 @@ export async function buildInstallPlan({
   for (const item of manifest.items) {
     if (!selectedIds.has(item.id) && item.type !== 'link') {
       const sourcePath = safeResolve(templatesRoot, item.sourceTemplate);
-      const stat = await fs.stat(sourcePath);
+      let stat;
+      try {
+        stat = await fs.stat(sourcePath);
+      } catch (error) {
+        if (error?.code === 'ENOENT') {
+          // An excluded item only contributes an auto-discovery filter, so a
+          // missing source for a pack the user does not have is harmless.
+          continue;
+        }
+        throw error;
+      }
       const sourceDir = (stat.isDirectory() ? sourcePath : path.dirname(sourcePath)) + path.sep;
       excludedSourceDirs.push(sourceDir);
     }
@@ -145,7 +155,11 @@ export async function buildInstallPlan({
           });
           continue;
         }
-        throw error;
+        throw new Error(
+          `Cannot install manifest item "${item.id}": missing or unreadable template `
+            + `"${item.sourceTemplate}".`,
+          { cause: error },
+        );
       }
       if (stat.isDirectory()) {
         const nestedFiles = await walkDirectory(sourcePath);

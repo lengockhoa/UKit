@@ -4,6 +4,35 @@ import path from 'node:path';
 import os from 'node:os';
 import { ensureGitignore, removeGitignoreBlock } from '../../src/core/ensureGitignore.js';
 
+const UKIT_ENTRIES = [
+  '.cache/',
+  '.antigravity/',
+  '.claude/',
+  '.codex/',
+  '.ukit/',
+  'opencode.json',
+  'AGENTS.md',
+  'CLAUDE.md',
+  '.claude/ukit/.ukit/',
+  '.claude/ukit/permission-usage.json',
+  '.claude/ukit/permission-audit.log',
+  '.codex/settings.local.json',
+];
+
+/** Split on either line ending so assertions are eol-agnostic. */
+function splitLines(content) {
+  return content.split(/\r\n|\n/);
+}
+
+/** Count EXACT marker lines (not substring matches). */
+function markerCounts(content) {
+  const lines = splitLines(content);
+  return {
+    start: lines.filter((l) => l === '# UKit generated (do not edit)').length,
+    end: lines.filter((l) => l === '# /UKit').length,
+  };
+}
+
 let tmpDir;
 
 beforeEach(async () => {
@@ -172,6 +201,347 @@ describe('ensureGitignore', () => {
     expect(content).toContain('dist/');
     expect(content).toContain('logs/');
     expect(content).not.toContain('old-entry/');
+  });
+});
+
+describe('ensureGitignore — damaged block repair', () => {
+  it('repairs a block with a start marker but no end marker', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      'node_modules/\n# UKit generated (do not edit)\n.cache/\n',
+    );
+
+    const changed = await ensureGitignore(tmpDir);
+    expect(changed).toBe(true);
+
+    const content = await readGitignore();
+    const startCount = (content.match(/# UKit generated \(do not edit\)/g) ?? []).length;
+    const endCount = (content.match(/# \/UKit/g) ?? []).length;
+    expect(startCount).toBe(1);
+    expect(endCount).toBe(1);
+    expect(content).toContain('.cache/');
+    expect(content).toContain('.antigravity/');
+    expect(content).toContain('.claude/');
+    expect(content).toContain('.codex/');
+    expect(content).toContain('.ukit/');
+    expect(content).toContain('opencode.json');
+    expect(content).toContain('AGENTS.md');
+    expect(content).toContain('CLAUDE.md');
+    expect(content).toContain('.claude/ukit/.ukit/');
+    expect(content).toContain('.claude/ukit/permission-usage.json');
+    expect(content).toContain('.claude/ukit/permission-audit.log');
+    expect(content).toContain('.codex/settings.local.json');
+  });
+
+  it('is idempotent after a repair', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      'node_modules/\n# UKit generated (do not edit)\n.cache/\n',
+    );
+
+    await ensureGitignore(tmpDir);
+    const afterFirst = await readGitignore();
+
+    const changed = await ensureGitignore(tmpDir);
+    expect(changed).toBe(false);
+
+    const afterSecond = await readGitignore();
+    expect(afterSecond).toBe(afterFirst);
+    const startCount = (afterSecond.match(/# UKit generated \(do not edit\)/g) ?? []).length;
+    const endCount = (afterSecond.match(/# \/UKit/g) ?? []).length;
+    expect(startCount).toBe(1);
+    expect(endCount).toBe(1);
+  });
+
+  it('preserves user lines that precede the damaged marker', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      'node_modules/\nmy-secret/\n# UKit generated (do not edit)\n.cache/',
+    );
+
+    await ensureGitignore(tmpDir);
+    const content = await readGitignore();
+    const lines = content.split('\n');
+    const nodeModulesIdx = lines.indexOf('node_modules/');
+    const mySecretIdx = lines.indexOf('my-secret/');
+    expect(nodeModulesIdx).toBeGreaterThanOrEqual(0);
+    expect(mySecretIdx).toBeGreaterThan(nodeModulesIdx);
+  });
+
+  it('repairs an orphan end marker that appears after the damaged block', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      'a/\n# UKit generated (do not edit)\n.cache/\nstray\n# /UKit\n# /UKit\n',
+    );
+
+    const changed = await ensureGitignore(tmpDir);
+    expect(changed).toBe(true);
+
+    const content = await readGitignore();
+    const endCount = (content.match(/# \/UKit/g) ?? []).length;
+    expect(endCount).toBe(1);
+    expect(content).not.toContain('stray');
+    expect(content).toContain('a/');
+  });
+
+  it('still replaces a well-formed stale block in place', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.gitignore'),
+      'before/\n# UKit generated (do not edit)\nOLD-ENTRY\n# /UKit\nafter/\n',
+    );
+
+    const changed = await ensureGitignore(tmpDir);
+    expect(changed).toBe(true);
+
+    const content = await readGitignore();
+    expect(content).not.toContain('OLD-ENTRY');
+    const lines = content.split('\n');
+    const beforeIdx = lines.indexOf('before/');
+    const afterIdx = lines.indexOf('after/');
+    const markerIdx = lines.indexOf('# UKit generated (do not edit)');
+    expect(beforeIdx).toBeLessThan(markerIdx);
+    expect(markerIdx).toBeLessThan(afterIdx);
+  });
+
+  it('still returns false when the block is already current', async () => {
+    await ensureGitignore(tmpDir);
+    const changed = await ensureGitignore(tmpDir);
+    expect(changed).toBe(false);
+  });
+
+  describe('reviewer regressions — round 2 fixes', () => {
+    it('does not silently drop the last line when the marker only appears as a substring of a longer line', async () => {
+      // "# UKit generated (do not edit) v2" contains MARKER_START as a substring
+      // but is NOT an exact-line match — must be treated as ordinary user content,
+      // not as a damaged block whose excision boundary swallows the next line.
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        '# UKit generated (do not edit) v2\nsecrets.env',
+      );
+
+      await ensureGitignore(tmpDir);
+      const content = await readGitignore();
+
+      expect(content).toContain('secrets.env');
+      expect(content).toContain('# UKit generated (do not edit) v2');
+    });
+
+    it('preserves user lines between two separate well-formed UKit blocks', async () => {
+      const content = [
+        'node_modules/',
+        '# UKit generated (do not edit)', 'blockA-entry', '# /UKit',
+        'dist/', 'build/', 'my-secret/',
+        '# UKit generated (do not edit)', 'blockB-entry', '# /UKit',
+        '',
+      ].join('\n');
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), content);
+
+      const changed = await ensureGitignore(tmpDir);
+      expect(changed).toBe(true);
+
+      const out = await readGitignore();
+      expect(out).toContain('dist/');
+      expect(out).toContain('build/');
+      expect(out).toContain('my-secret/');
+      // Second block is untouched by the repair of the first.
+      expect(out).toContain('blockB-entry');
+    });
+
+    it('repairs (not duplicates) a well-formed CRLF-authored block', async () => {
+      const content = [
+        'node_modules/', '# UKit generated (do not edit)', ...UKIT_ENTRIES, '# /UKit', '',
+      ].join('\r\n');
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), content);
+
+      await ensureGitignore(tmpDir);
+      const out = await readGitignore();
+
+      const startCount = (out.match(/# UKit generated \(do not edit\)/g) ?? []).length;
+      const endCount = (out.match(/# \/UKit/g) ?? []).length;
+      expect(startCount).toBe(1);
+      expect(endCount).toBe(1);
+    });
+  });
+
+  describe('reviewer regressions — round 3 (single detection helper)', () => {
+    it('never treats a substring marker as a block, even on repeated calls', async () => {
+      // Round-2 fix only moved the data loss to call 2: the fast-path regex was
+      // still substring-anchored, so once the block had been appended the next
+      // call matched from the "v2" line and deleted the user content.
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        '# UKit generated (do not edit) v2\nsecrets.env',
+      );
+
+      await ensureGitignore(tmpDir);
+      const afterFirst = await readGitignore();
+      const changedSecond = await ensureGitignore(tmpDir);
+      const afterSecond = await readGitignore();
+
+      expect(changedSecond).toBe(false);
+      expect(afterSecond).toBe(afterFirst);
+      expect(afterSecond).toContain('secrets.env');
+      expect(afterSecond).toContain('# UKit generated (do not edit) v2');
+      expect(markerCounts(afterSecond)).toEqual({ start: 1, end: 1 });
+    });
+
+    it('never treats a marker line with a trailing space as a block', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        '# UKit generated (do not edit) \nsecrets.env\n',
+      );
+
+      await ensureGitignore(tmpDir);
+      await ensureGitignore(tmpDir);
+      const content = await readGitignore();
+
+      expect(splitLines(content)).toContain('secrets.env');
+      expect(splitLines(content)).toContain('# UKit generated (do not edit) ');
+      expect(markerCounts(content)).toEqual({ start: 1, end: 1 });
+    });
+
+    it('CRLF round-trip: ensureGitignore writes a block removeGitignoreBlock can remove', async () => {
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), 'node_modules/\r\n');
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const installed = await readGitignore();
+      expect(splitLines(installed)).toContain('.ukit/');
+      // Single consistent line ending across the whole rewritten file.
+      expect(installed).not.toMatch(/[^\r]\n/);
+
+      expect(await removeGitignoreBlock(tmpDir)).toBe(true);
+      const removed = await readGitignore();
+      expect(removed).not.toContain('# UKit generated');
+      expect(removed).not.toContain('# /UKit');
+      expect(splitLines(removed)).not.toContain('.ukit/');
+      expect(splitLines(removed)).toContain('node_modules/');
+    });
+
+    it('CRLF round-trip through the uninstall flow leaves no UKit entries behind', async () => {
+      const content = [
+        'node_modules/', '# UKit generated (do not edit)', ...UKIT_ENTRIES, '# /UKit', '',
+      ].join('\r\n');
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), content);
+
+      const removed = await removeGitignoreBlock(tmpDir);
+      const out = await readGitignore();
+
+      expect(removed).toBe(true);
+      expect(out).not.toContain('# UKit generated');
+      expect(out).not.toContain('# /UKit');
+      expect(splitLines(out)).toContain('node_modules/');
+    });
+
+    it('converges: a two-block file is a no-op on the second call', async () => {
+      const block = ['# UKit generated (do not edit)', 'stale-entry', '# /UKit'];
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        ['a/', ...block, 'mid/', ...block, ''].join('\n'),
+      );
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const afterFirst = await readGitignore();
+      expect(await ensureGitignore(tmpDir)).toBe(false);
+      expect(await readGitignore()).toBe(afterFirst);
+
+      // First block normalised, second block and the user line survive verbatim.
+      expect(splitLines(afterFirst)).toContain('mid/');
+      expect(splitLines(afterFirst)).toContain('stale-entry');
+      expect(markerCounts(afterFirst)).toEqual({ start: 2, end: 2 });
+    });
+
+    it('converges: repairing an unterminated block is a no-op on the second call', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        'node_modules/\n# UKit generated (do not edit)\n.cache/\n',
+      );
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const afterFirst = await readGitignore();
+      expect(await ensureGitignore(tmpDir)).toBe(false);
+      expect(await readGitignore()).toBe(afterFirst);
+      expect(markerCounts(afterFirst)).toEqual({ start: 1, end: 1 });
+    });
+  });
+
+  describe('edge cases — round 3', () => {
+    it('an orphan end marker with no start marker is left as user content and converges', async () => {
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), 'a/\n# /UKit\nb/\n');
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const afterFirst = await readGitignore();
+      expect(await ensureGitignore(tmpDir)).toBe(false);
+      expect(await readGitignore()).toBe(afterFirst);
+
+      const lines = splitLines(afterFirst);
+      expect(lines).toContain('a/');
+      expect(lines).toContain('b/');
+      expect(lines).toContain('.ukit/');
+      // The pre-existing orphan sits before the block and is not adopted.
+      expect(lines.indexOf('# /UKit')).toBeLessThan(
+        lines.indexOf('# UKit generated (do not edit)'),
+      );
+    });
+
+    it('an empty .gitignore gets exactly one block and converges', async () => {
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), '');
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const afterFirst = await readGitignore();
+      expect(await ensureGitignore(tmpDir)).toBe(false);
+      expect(await readGitignore()).toBe(afterFirst);
+
+      expect(markerCounts(afterFirst)).toEqual({ start: 1, end: 1 });
+      expect(splitLines(afterFirst)).toContain('.ukit/');
+    });
+
+    it('two consecutive duplicate start markers: only the first is managed, user lines survive', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        '# UKit generated (do not edit)\n# UKit generated (do not edit)\nkeep-me/\n',
+      );
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const afterFirst = await readGitignore();
+      expect(await ensureGitignore(tmpDir)).toBe(false);
+      expect(await readGitignore()).toBe(afterFirst);
+
+      const lines = splitLines(afterFirst);
+      expect(lines).toContain('keep-me/');
+      expect(lines).toContain('.ukit/');
+      // One managed block; the duplicate start marker is treated as user content.
+      expect(markerCounts(afterFirst)).toEqual({ start: 2, end: 1 });
+    });
+
+    it('mixed line endings normalise to the dominant ending on the write that changes content', async () => {
+      // 3 bare LF vs 1 CRLF → LF dominates → whole file normalises to LF.
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        'a/\r\nb/\nc/\nd/\n',
+      );
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const afterFirst = await readGitignore();
+      expect(afterFirst).not.toContain('\r');
+      expect(splitLines(afterFirst)).toContain('a/');
+
+      expect(await ensureGitignore(tmpDir)).toBe(false);
+      expect(await readGitignore()).toBe(afterFirst);
+    });
+
+    it('mixed line endings with a CRLF majority normalise to CRLF', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        'a/\r\nb/\r\nc/\r\nd/\n',
+      );
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const afterFirst = await readGitignore();
+      expect(afterFirst).not.toMatch(/[^\r]\n/);
+
+      expect(await ensureGitignore(tmpDir)).toBe(false);
+      expect(await readGitignore()).toBe(afterFirst);
+    });
   });
 });
 
