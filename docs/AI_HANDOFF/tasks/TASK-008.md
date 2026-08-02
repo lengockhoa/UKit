@@ -167,3 +167,63 @@ caught and turned into **BLOCK**, not into an accidental exit 0. Wrap each recei
 so one bad file cannot skip the remaining checks.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+```
+$ node tests/handoff/cycle4/vision-gate.test.mjs
+  ok - 1: no pending marker -> Write allowed
+  ok - 2: analyzed by unic-vision -> Write allowed
+  ok - 3: analyzed -> Edit also allowed
+  ok - 4: pending + no receipt -> BLOCKED
+  ok - 5: receipt from unic-code -> BLOCKED
+  ok - 6: receipt from opus/sonnet -> BLOCKED for both
+  ok - 7: Read is NOT blocked while pending
+  ok - 8: Grep and Glob are NOT blocked
+  ok - 9: Bash is NOT blocked
+  ok - 10: 2 pending, 1 analyzed -> BLOCKED naming unanalysed sha
+  ok - 11: 2 pending, both analyzed -> allowed
+  ok - 12: stale marker from another session ignored
+  ok - 13: pending older than 24h ignored
+  ok - 14: corrupt analyzed JSON -> BLOCKED
+  ok - 15: receipt missing the model field -> BLOCKED
+  ok - 16: status NO_IMAGE is a valid terminal outcome
+  ok - 17: malformed stdin -> no crash, no stdout stack trace
+  ok - 18: missing session_id falls back to "default"
+  ok - 19: gate is non-bypassable by tool arg shape
+  ok - 20: mirror parity + exec bit
+vision-gate OK
+
+$ echo '{"tool_name":"Write","session_id":"nope","tool_input":{"file_path":"/tmp/x"}}' | .claude/hooks/vision-gate.sh; echo "exit=$? (expect 0)"
+exit=0 (expect 0)
+
+$ echo '{"tool_name":"Read","session_id":"nope","tool_input":{"file_path":"/tmp/x"}}'  | .claude/hooks/vision-gate.sh; echo "exit=$? (expect 0)"
+exit=0 (expect 0)
+
+$ diff .claude/hooks/vision-gate.sh templates/.claude/hooks/vision-gate.sh
+(no output — byte-identical)
+
+$ test -x .claude/hooks/vision-gate.sh && test -x templates/.claude/hooks/vision-gate.sh && echo "exec bit OK"
+exec bit OK
+
+$ grep -n "exit 2" templates/.claude/hooks/vision-gate.sh
+12:# Always hard-blocks (exit 2). No advisory/soft mode — matches handoff-model-guard.sh's
+
+$ yarn test
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+   Start at  18:50:58
+   Duration  27.48s
+```
+
+Additional manual proof (mktemp sandbox, never touched real `.ukit/storage/`):
+- receipt `model: "unic-code"` for a pending sha -> `Edit` exit=2, message: `receipt model "unic-code" is not vision-capable — treated as absent`.
+- same pending sha, no receipt at all -> `Read` exit=0 (never gated), `Write` exit=2 (`no analysis receipt found`).
+- receipt `model: "unic-vision"`, `status: "OK"` -> `Write` exit=0.
+
+Status: PASS
+Note: none

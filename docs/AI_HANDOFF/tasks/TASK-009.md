@@ -172,3 +172,90 @@ balance. One rung, always.
 current file rather than applying a stale diff (Safe Patch Protocol).
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+```
+$ node tests/handoff/cycle4/route-escalation.test.mjs
+PASS: repeatCount 1 -> no escalation
+PASS: repeatCount 2 -> exactly one rung
+PASS: escalationReason contains repeat-count and threshold
+PASS: modelTier preserved alongside escalatedTier
+PASS: repeatCount 5 -> still capped at smart
+PASS: tiny-fix at repeatCount 2 -> lite to code, not smart
+PASS: review-release at repeatCount 3 -> stays smart (already at cap)
+PASS: custom debugLoopThreshold honoured
+PASS: escalation.enabled false -> never escalates
+PASS: config absent -> behaves like today's hardcoded 2/3
+PASS: missing shared route state -> no escalation, no crash, exit 0
+PASS: corrupt shared route state -> degrades silently, no crash
+PASS: escalatedTier is never "vision"
+PASS: escalation and visionLane coexist
+PASS: stuckRisk/rescueMode/wideningBlocked unchanged at repeatCount 1,2,3
+PASS: cycle-3 route-tier tests still pass
+PASS: route-vision tests still pass
+PASS: mirror parity: the two copies are byte-identical
+route-escalation OK
+EXIT: 0
+
+$ node tests/handoff/cycle4/route-vision.test.mjs
+... (16 checks) ...
+route-vision OK
+EXIT: 0
+
+$ node tests/handoff/cycle3/route-tier.test.mjs
+Test 1 PASS: route-emits-modelTier
+Test 2 PASS: route-tier-tiny-fix-is-lite
+Test 3 PASS: route-tier-debug-is-code
+Test 4 PASS: route-no-crash-non-code-lane
+route-tier OK
+EXIT: 0
+
+$ node tests/handoff/cycle3/config-tiers.test.mjs
+config-tiers OK
+EXIT: 0
+
+$ grep -n "debugLoopThreshold\|escalatedTier\|escalationReason" .claude/ukit/index/route-task.mjs
+582:  if (state.routeSummary?.escalatedTier) {
+583:    console.log(`escalatedTier: ${state.routeSummary.escalatedTier}`);
+584:    if (state.routeSummary.escalationReason) {
+585:      console.log(`escalationReason: ${state.routeSummary.escalationReason}`);
+2051:// and escalatedTier must never take the value 'vision'. Thresholds are read from
+2063:  const debugLoopThreshold = Number.isFinite(raw?.debugLoopThreshold) && raw.debugLoopThreshold > 0
+2064:    ? raw.debugLoopThreshold
+2082:    enabled, debugLoopThreshold, stuckRiskThreshold, tierOrder, cap,
+2088: * escalation is disabled, `repeatCount` hasn't reached `debugLoopThreshold`, or `modelTier` isn't
+2101:  if (!settings.enabled || repeatCount < settings.debugLoopThreshold) {
+2111:  const escalatedTier = settings.tierOrder[escalatedIndex];
+2114:    escalatedTier,
+2115:    escalationReason: `repeat-count=${repeatCount} threshold=${settings.debugLoopThreshold} file=${targetFile ?? 'null'}`,
+2119:/** Attaches escalatedTier/escalationReason to routeSummary, additive alongside modelTier. */
+2133:    routeSummary.escalatedTier = escalation.escalatedTier;
+2134:    routeSummary.escalationReason = escalation.escalationReason;
+2136:    delete routeSummary.escalatedTier;
+2137:    delete routeSummary.escalationReason;
+2148:  const debugLoopThreshold = Number.isFinite(thresholds?.debugLoopThreshold)
+2149:    ? thresholds.debugLoopThreshold
+2177:  const rescueMode = repeatCount >= debugLoopThreshold
+2190:    : (repeatCount === debugLoopThreshold ? 'elevated' : null);
+2191:  const wideningBlocked = repeatCount >= debugLoopThreshold && Boolean(rescueMode);
+2192:  const nextMilestone = repeatCount >= debugLoopThreshold && currentReasons.includes('missing-write-evidence')
+2195:      repeatCount >= debugLoopThreshold && currentReasons.includes('pending-bounded-context')
+2835:    ...(routeSummary.escalatedTier ? {
+2836:      escalatedTier: routeSummary.escalatedTier,
+2837:      escalationReason: routeSummary.escalationReason ?? null,
+
+$ diff .claude/ukit/index/route-task.mjs templates/.claude/ukit/index/route-task.mjs
+(empty — byte-identical)
+
+$ yarn test
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+```
+
+Status: PASS
+Note: **Worktree seeding gap found and fixed (unrelated to my code change, required just to run the CLI at all):** `.claude/ukit/index/lib/index-core.mjs` did not exist in this worktree (only `templates/.claude/ukit/index/lib/index-core.mjs` did), so every `route-task.mjs` invocation failed with `ERR_MODULE_NOT_FOUND` before I touched anything. Verified byte-identical to the main tree's real runtime copy and copied it in — `.claude/ukit/index/lib/index-core.mjs` (new file, gitignored, not part of my code diff). Deviated from the task doc's literal test fixture wording ("seed a route-audit.json at a known repeatCount"): `route-audit.json` is write-only in the real source (append-only audit log via `appendRouteAuditEntry`), never read back — confirmed by grep, zero read-sites. The actual signal `repeatCount` derives from is `previousRouteSummary.continuationState`, persisted in the shared route-state file `.claude/ukit/skill-router-state.json`. Tests seed that file directly (with a deliberately mismatched `requestKey` so the CLI's direct-reuse shortcut doesn't just replay stale output) — this exercises the exact same `advanceContinuationState`/escalation code path a real repeated-failure loop would hit, and is documented inline at the top of the test file. No other issues; `escalatedTier`/`escalationReason` are additive fields (never replace `modelTier`), escalation is exactly one rung per event hard-capped at `orchestration.escalation.cap` (default `smart`), `vision` is excluded from the tier ladder by construction, and config-absent behaviour is bit-for-bit identical to the pre-change literals (test #10).

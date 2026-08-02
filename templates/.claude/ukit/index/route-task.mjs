@@ -167,6 +167,7 @@ async function main() {
   const routeCachePath = path.join(rootDir, '.claude', 'ukit', 'route-cache.json');
   const routeAuditPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'route-audit.json');
   const previousState = await readJson(sharedStatePath, {});
+  const escalationConfig = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
   const targetFile = readFlagValue(args, '--target');
   const taskType = readFlagValue(args, '--type');
   const commandText = readFlagValue(args, '--tool-command') ?? '';
@@ -263,11 +264,16 @@ async function main() {
           continuationState: advanceContinuationState(
             cachedRouteState.routeSummary.continuationState ?? null,
             cachedRouteState.routeSummary.continuationState ?? null,
+            resolveEscalationSettings(escalationConfig),
           ),
         }
       : null;
     if (rescuedRouteSummary) {
       applyRescueBiasToRouteSummary(rescuedRouteSummary);
+      applyEscalationToRouteSummary(rescuedRouteSummary, {
+        config: escalationConfig,
+        targetFile: cachedRouteState.routingContext?.targetFile ?? null,
+      });
     }
     const sharedState = {
       ...cachedRouteState,
@@ -303,6 +309,7 @@ async function main() {
     previousContextSnapshot,
     recentOutputSnapshot,
     previousRouteSummary: previousState?.routeSummary ?? null,
+    escalationConfig,
   });
   await seedHelperCaches({
     rootDir,
@@ -462,6 +469,7 @@ async function finalizeTaskRoute({
   previousContextSnapshot = null,
   recentOutputSnapshot = null,
   previousRouteSummary = null,
+  escalationConfig = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const activeSkills = preparedRoute?.activeSkills ?? [];
@@ -529,8 +537,13 @@ async function finalizeTaskRoute({
   routeSummary.continuationState = advanceContinuationState(
     routeSummary.continuationState,
     previousRouteSummary?.continuationState ?? null,
+    resolveEscalationSettings(escalationConfig),
   );
   applyRescueBiasToRouteSummary(routeSummary);
+  applyEscalationToRouteSummary(routeSummary, {
+    config: escalationConfig,
+    targetFile: routingContext.targetFile ?? null,
+  });
   const approachSelector = routeSummary?.approachSelector ?? null;
 
   return {
@@ -565,6 +578,12 @@ function printRouteState(state) {
   console.log(`summary: ${compactSummary}`);
   if (state.routeSummary?.executionContract?.modelTier) {
     console.log(`modelTier: ${state.routeSummary.executionContract.modelTier}`);
+  }
+  if (state.routeSummary?.escalatedTier) {
+    console.log(`escalatedTier: ${state.routeSummary.escalatedTier}`);
+    if (state.routeSummary.escalationReason) {
+      console.log(`escalationReason: ${state.routeSummary.escalationReason}`);
+    }
   }
   if (state.routeSummary?.visionLane) {
     console.log(`visionLane: ${state.routeSummary.visionLane}`);
@@ -2025,10 +2044,113 @@ function buildContinuationState({
   };
 }
 
-function advanceContinuationState(continuationState = null, previousContinuationState = null) {
+// --- Escalation (TASK-009) ------------------------------------------------------------------
+// Consumes the repeatCount/rescueMode signal `advanceContinuationState` already computes and
+// exposes it to model-tier selection. Escalation is a COST ladder (lite -> code -> smart),
+// orthogonal to the vision capability lane (TASK-007): 'vision' must never appear in tierOrder
+// and escalatedTier must never take the value 'vision'. Thresholds are read from
+// orchestration.escalation (TASK-001); when config is absent or malformed, every threshold falls
+// back to the literal `2` / `3` that shipped before this change, so an unconfigured project sees
+// byte-identical behaviour.
+const DEFAULT_ESCALATION_DEBUG_LOOP_THRESHOLD = 2;
+const DEFAULT_ESCALATION_STUCK_RISK_THRESHOLD = 3;
+const DEFAULT_ESCALATION_TIER_ORDER = ['lite', 'code', 'smart'];
+const DEFAULT_ESCALATION_CAP = 'smart';
+
+function resolveEscalationSettings(config = null) {
+  const raw = config?.orchestration?.escalation;
+  const enabled = typeof raw?.enabled === 'boolean' ? raw.enabled : true;
+  const debugLoopThreshold = Number.isFinite(raw?.debugLoopThreshold) && raw.debugLoopThreshold > 0
+    ? raw.debugLoopThreshold
+    : DEFAULT_ESCALATION_DEBUG_LOOP_THRESHOLD;
+  const stuckRiskThreshold = Number.isFinite(raw?.stuckRiskThreshold) && raw.stuckRiskThreshold > 0
+    ? raw.stuckRiskThreshold
+    : DEFAULT_ESCALATION_STUCK_RISK_THRESHOLD;
+  const tierOrderCandidate = Array.isArray(raw?.tierOrder) && raw.tierOrder.length > 0
+    && raw.tierOrder.every((tier) => typeof tier === 'string' && tier.trim())
+    ? raw.tierOrder
+    : DEFAULT_ESCALATION_TIER_ORDER;
+  // 'vision' is a capability lane, never a cost rung — never let it into the escalation ladder.
+  const tierOrder = tierOrderCandidate.includes('vision')
+    ? DEFAULT_ESCALATION_TIER_ORDER
+    : tierOrderCandidate;
+  const cap = typeof raw?.cap === 'string' && tierOrder.includes(raw.cap)
+    ? raw.cap
+    : (tierOrder.includes(DEFAULT_ESCALATION_CAP) ? DEFAULT_ESCALATION_CAP : tierOrder[tierOrder.length - 1]);
+
+  return {
+    enabled, debugLoopThreshold, stuckRiskThreshold, tierOrder, cap,
+  };
+}
+
+/**
+ * Escalates exactly one rung above `modelTier` on `tierOrder`, capped at `cap`. Returns null when
+ * escalation is disabled, `repeatCount` hasn't reached `debugLoopThreshold`, or `modelTier` isn't
+ * on the cost ladder (e.g. no contract selected). Never returns 'vision'.
+ */
+function computeEscalation({
+  modelTier = null,
+  repeatCount = null,
+  config = null,
+  targetFile = null,
+} = {}) {
+  if (!modelTier || !Number.isFinite(repeatCount)) {
+    return null;
+  }
+  const settings = resolveEscalationSettings(config);
+  if (!settings.enabled || repeatCount < settings.debugLoopThreshold) {
+    return null;
+  }
+  const currentIndex = settings.tierOrder.indexOf(modelTier);
+  if (currentIndex === -1) {
+    return null;
+  }
+  const capIndex = settings.tierOrder.indexOf(settings.cap);
+  const effectiveCapIndex = capIndex === -1 ? settings.tierOrder.length - 1 : capIndex;
+  const escalatedIndex = Math.min(currentIndex + 1, effectiveCapIndex);
+  const escalatedTier = settings.tierOrder[escalatedIndex];
+
+  return {
+    escalatedTier,
+    escalationReason: `repeat-count=${repeatCount} threshold=${settings.debugLoopThreshold} file=${targetFile ?? 'null'}`,
+  };
+}
+
+/** Attaches escalatedTier/escalationReason to routeSummary, additive alongside modelTier. */
+function applyEscalationToRouteSummary(routeSummary = null, { config = null, targetFile = null } = {}) {
+  if (!routeSummary || typeof routeSummary !== 'object') {
+    return routeSummary;
+  }
+
+  const escalation = computeEscalation({
+    modelTier: routeSummary.executionContract?.modelTier ?? null,
+    repeatCount: routeSummary.continuationState?.repeatCount ?? null,
+    config,
+    targetFile,
+  });
+
+  if (escalation) {
+    routeSummary.escalatedTier = escalation.escalatedTier;
+    routeSummary.escalationReason = escalation.escalationReason;
+  } else {
+    delete routeSummary.escalatedTier;
+    delete routeSummary.escalationReason;
+  }
+
+  return routeSummary;
+}
+
+function advanceContinuationState(continuationState = null, previousContinuationState = null, thresholds = null) {
   if (!continuationState || typeof continuationState !== 'object') {
     return continuationState;
   }
+
+  const debugLoopThreshold = Number.isFinite(thresholds?.debugLoopThreshold)
+    ? thresholds.debugLoopThreshold
+    : DEFAULT_ESCALATION_DEBUG_LOOP_THRESHOLD;
+  const stuckRiskThreshold = Number.isFinite(thresholds?.stuckRiskThreshold)
+    ? thresholds.stuckRiskThreshold
+    : DEFAULT_ESCALATION_STUCK_RISK_THRESHOLD;
 
   if (!continuationState.required) {
     return {
@@ -2052,7 +2174,7 @@ function advanceContinuationState(continuationState = null, previousContinuation
   const repeatCount = sameMilestone
     ? Math.max(1, Number(previousContinuationState?.repeatCount ?? 1) + 1)
     : 1;
-  const rescueMode = repeatCount >= 2
+  const rescueMode = repeatCount >= debugLoopThreshold
     ? (
       currentReasons.includes('pending-bounded-context')
         ? 'finish-current-milestone-before-more-reading'
@@ -2063,14 +2185,14 @@ function advanceContinuationState(continuationState = null, previousContinuation
         )
     )
     : null;
-  const stuckRisk = repeatCount >= 3
+  const stuckRisk = repeatCount >= stuckRiskThreshold
     ? 'high'
-    : (repeatCount === 2 ? 'elevated' : null);
-  const wideningBlocked = repeatCount >= 2 && Boolean(rescueMode);
-  const nextMilestone = repeatCount >= 2 && currentReasons.includes('missing-write-evidence')
+    : (repeatCount === debugLoopThreshold ? 'elevated' : null);
+  const wideningBlocked = repeatCount >= debugLoopThreshold && Boolean(rescueMode);
+  const nextMilestone = repeatCount >= debugLoopThreshold && currentReasons.includes('missing-write-evidence')
     ? 'finish-write-before-more-analysis'
     : (
-      repeatCount >= 2 && currentReasons.includes('pending-bounded-context')
+      repeatCount >= debugLoopThreshold && currentReasons.includes('pending-bounded-context')
         ? 'finish-current-milestone-before-more-reading'
         : continuationState.nextMilestone
     );
@@ -2710,6 +2832,10 @@ function compactRouteSummary(routeSummary = null) {
     nextActionType: routeSummary.nextActionType ?? null,
     nextActionCommand: routeSummary.nextActionCommand ?? null,
     helperHint: routeSummary.helperHint ?? null,
+    ...(routeSummary.escalatedTier ? {
+      escalatedTier: routeSummary.escalatedTier,
+      escalationReason: routeSummary.escalationReason ?? null,
+    } : {}),
     ...(routeSummary.visionLane ? {
       visionLane: true,
       visionReason: routeSummary.visionReason ?? null,
