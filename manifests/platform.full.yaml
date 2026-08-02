@@ -819,6 +819,17 @@ items:
     packs:
       - core
 
+  - id: agent-ukit-vision-analyst
+    type: agent
+    sourceTemplate: .claude/agents/ukit-vision-analyst.md
+    targetPath: .claude/agents/ukit-vision-analyst.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-handoff-create
     type: command
     sourceTemplate: .claude/commands/ukit/handoff-create.md
@@ -1031,6 +1042,32 @@ items:
     requires:
       - ukit-index-route-catalog-script
       - ukit-runtime-compact-threshold-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-vision-router
+    type: hook
+    sourceTemplate: .claude/hooks/vision-router.sh
+    targetPath: .claude/hooks/vision-router.sh
+    requires:
+      - ukit-index-extract-image-script
+      - ukit-index-unic-gateway-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-vision-gate
+    type: hook
+    sourceTemplate: .claude/hooks/vision-gate.sh
+    targetPath: .claude/hooks/vision-gate.sh
+    requires:
+      - ukit-index-extract-image-script
+      - ukit-index-unic-gateway-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
