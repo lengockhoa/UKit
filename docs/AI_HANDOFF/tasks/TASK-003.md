@@ -1,116 +1,165 @@
-# TASK-003 — Emit modelTier from route-task.mjs based on selected contract
+# TASK-003 — unic-gateway.mjs: detect `unicjsc.com` across all four tools
 
-- Status: `pending_review`
+- Status: `ready`
 - Owner: `-`
 - Reviewer: `-`
-- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3.4
 
 ## Goal
 
-Make `route-task.mjs` emit the model tier of the chosen execution mode. Add a `modelTier` field to
-each contract object returned by `buildExecutionContract()` (matching the config tiers), then print a
-`modelTier:` line in `printRouteState()`.
+Create a detector that reports whether any tool on this machine is pointed at the UNIC gateway, so
+the vision lane can pin `unic-vision` when it is available and fall back safely when it is not. Per
+the user's rule, seeing `unicjsc.com` in **any** tool's base URL activates UNIC routing.
 
 ## Target Files
 
-- `.claude/ukit/index/route-task.mjs` — two edits:
-  1. In `buildExecutionContract()` (the inline contracts map, ~line 1656): add `modelTier` to each of the 7 contract objects — `tiny-fix: 'lite'`; `local-fix`/`local-build`/`shared-edit: 'code'`; `find-cause`/`map-impact`/`review-release: 'smart'`. (Tiers MUST match TASK-001 config assignment.)
-  2. In `printRouteState()` (~line 421): after the `summary:` line, print `modelTier: <tier>` when `state.routeSummary?.executionContract?.modelTier` is set. `executionContract` is already carried on `routeSummary` (built at ~line 1335, returned at ~line 1376), so no plumbing change is needed — only read it and print.
+- `.claude/ukit/index/unic-gateway.mjs` — **NEW**.
+- `templates/.claude/ukit/index/unic-gateway.mjs` — **NEW**, byte-identical mirror.
+- `tests/handoff/cycle4/unic-gateway.test.mjs` — **NEW**.
 
-Note: this task edits ONLY `route-task.mjs`. It shares no file with TASK-001/TASK-002, so it runs in Wave 1 in parallel with TASK-001.
+Self-contained: reads env and files only. It does **not** read `.ukit/storage/config.json`, so it
+has no dependency on TASK-001 and can run in Wave 1.
+
+### Output contract (TASK-006, TASK-007, TASK-008 consume this)
+
+```json
+{
+  "unicMode": true,
+  "source": "codex",
+  "sources": ["codex", "kilo"],
+  "visionModel": "unic-vision",
+  "aliasAvailable": false,
+  "advisory": "unic-vision not listed in the Codex model catalog; vision requests may fall back."
+}
+```
+
+CLI: `node .claude/ukit/index/unic-gateway.mjs [--json]`. Also export a function for programmatic
+use by `route-task.mjs`. Must **never throw** and must **never exit non-zero**.
+
+### Probe order — first hit sets `source`, all hits recorded in `sources`
+
+| # | Probe | Verified state today |
+|---|---|---|
+| 1 | `process.env.ANTHROPIC_BASE_URL` | **unset** |
+| 2 | `process.env.OPENAI_BASE_URL` | **unset** |
+| 3 | project `.claude/settings.json` → `env` | key absent entirely (not `{}`) |
+| 4 | `~/.claude/settings.json` → `env` | 9 keys, **no** BASE_URL |
+| 5 | project `.codex/config.toml` | exists; no `base_url` line |
+| 6 | `~/.codex/config.toml` | **HIT** — `base_url = "https://openai.unicjsc.com/v1"` |
+| 7 | `~/.kilocode/secrets.json` | **HIT** — presence only |
+
+Source labels: `env`, `claude-settings`, `codex`, `kilo`.
+
+Today's real state is the key edge case: **Claude Code has no UNIC base URL, yet Codex and Kilo do**
+— `unicMode` must still be `true`. "Configured nowhere" must be a clean `false`, never an error.
+
+### Security — Kilo (non-negotiable)
+
+`~/.kilocode/secrets.json` is a secrets file. The detector may **only** test for substring presence.
+It must **never** read into memory beyond that test, never log, never echo, never return, and never
+copy any content. Nothing from that file may appear in the output beyond the literal token `"kilo"`.
+This is test #11, not a code-review nicety.
+
+Prefer a bounded presence check (e.g. read and test, discard immediately; do not retain, parse, or
+include the buffer in any returned structure or error message). Error messages must not embed file
+contents.
+
+### TOML — deliberate trade-off
+
+Node 20.18.1; repo `dependencies` is `{"yaml":"^2.8.2"}` only. Adding a TOML parser for one
+`base_url` line fails Simplicity First. Use a narrow anchored regex — we only ask *"does
+`unicjsc.com` appear in a `base_url` assignment"*, never needing the parsed document. Exotic TOML
+quoting degrades to `unicMode: false`, which fails safe. Document the limitation in a comment.
+
+### Codex catalog gap — must degrade, never hard-fail
+
+`/Users/lenk/.codex/model-catalog.json` lists only `unic-router-codex-high|medium|low`,
+`unic-gpt-smart`, `unic-glm-5.1` — **no `unic-vision`/`unic-lite`/`unic-code`/`unic-smart`**. When
+the catalog exists and lacks `unic-vision`, set `aliasAvailable: false` plus a human-readable
+`advisory` and carry on. A missing alias is never an error and never throws.
 
 ## Test Cases (REQUIRED — TDD)
 
+Drive env-based cases by spawning the CLI with a modified `env`; drive file-based cases with
+`--json` plus injectable path overrides (env vars such as `UKIT_TEST_HOME` are acceptable) so tests
+never depend on the developer's real dotfiles.
+
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
-|---|------|----------|----------|---------------------|
-| 1 | integration | route-emits-modelTier | Stdout of `route-task.mjs "fix one-line label typo in src/app.js" --type trivial` matches `/modelTier:\s*(lite\|code\|smart)/` | spawn node child |
-| 2 | integration | route-tier-tiny-fix-is-lite | A clear tiny-fix prompt (`"change DEBUG to false in src/config.js"`) emits `modelTier: lite` or `code` (bounded, never smart) | spawn node child |
-| 3 | integration | route-tier-debug-is-smart | A clear deep-debug prompt (`"root cause the flaky timeout across the runtime adapters"`) emits `modelTier: smart` | spawn node child |
-| 4 | edge | route-no-crash-non-code-lane | `route-task.mjs "summarize the changelog"` exits 0; if no contract selected, the `modelTier:` line may be absent but the process must not throw | spawn node child |
+|---|---|---|---|---|
+| 1 | unit (happy) | `ANTHROPIC_BASE_URL triggers unicMode` | `unicMode true`, `source 'env'`, `sources` ⊇ `env` | env `ANTHROPIC_BASE_URL=https://anthropic.unicjsc.com` |
+| 2 | unit (happy) | `OPENAI_BASE_URL triggers unicMode` | `unicMode true`, `source 'env'` | env `OPENAI_BASE_URL=https://openai.unicjsc.com/v1` |
+| 3 | unit (happy) | `codex config base_url triggers unicMode` | `unicMode true`, `sources` ⊇ `codex` | fixture `config.toml` with the verified line |
+| 4 | unit (happy) | `claude settings env base URL triggers unicMode` | `unicMode true`, `sources` ⊇ `claude-settings` | fixture settings.json with `env.ANTHROPIC_BASE_URL` |
+| 5 | unit (happy) | `kilo presence triggers unicMode` | `unicMode true`, `sources` ⊇ `kilo` | fixture `secrets.json` containing the substring |
+| 6 | unit (happy) | `visionModel is unic-vision when unicMode` | `visionModel === 'unic-vision'` | any hit |
+| 7 | unit (happy) | `multiple hits are all recorded` | `sources` has ≥2 entries; `source` is the first by probe order | env + codex fixtures |
+| 8 | edge | `nothing configured → clean false` | `unicMode false`; no throw; exit 0; `advisory` explains | empty fixture home, no env |
+| 9 | edge | `today's real machine state` | `unicMode true` with **no** Claude base URL — Codex/Kilo alone suffice | real probes (no overrides) |
+| 10 | edge | `malformed codex config.toml` | no throw; treated as no hit | fixture with truncated TOML |
+| 11 | edge (security) | `Kilo secrets never surface` | output JSON contains no `sk-`, `api_key`, `apiKey`, `token`, or any value from the fixture other than the token `"kilo"` | fixture secrets.json with a decoy `"sk-DECOY123"` |
+| 12 | edge | `unic-vision absent from Codex catalog` | `aliasAvailable false` + non-empty `advisory`; **no throw, exit 0** | fixture catalog without unic-vision |
+| 13 | edge | `unic-vision present in catalog` | `aliasAvailable true` | fixture catalog containing unic-vision |
+| 14 | edge | `missing files everywhere` | no throw; `unicMode false`; exit 0 | non-existent fixture home |
+| 15 | edge | `never exits non-zero` | exit 0 in every case above, including malformed inputs | all fixtures |
+| 16 | regression | `mirror parity` | the two copies byte-identical | both files |
 
 ## Test Files
 
-- `tests/handoff/cycle3/route-tier.test.mjs` — NEW file, tests 1-4. Uses `node:child_process` `execFileSync('node', ['.claude/ukit/index/route-task.mjs', ...])` from repo root, inspects stdout/exit code, asserts with `node:assert/strict`, prints `route-tier OK`.
+- `tests/handoff/cycle4/unic-gateway.test.mjs` — all 16 cases.
+- Fixtures created inline under a `fs.mkdtempSync` home (no committed secret-shaped files beyond an obvious `sk-DECOY123`).
+
+Plain Node script, `node:assert/strict`, prints `unic-gateway OK`. **Not** a vitest spec.
 
 ## Verification Commands
 
 ```bash
-node tests/handoff/cycle3/route-tier.test.mjs
-node .claude/ukit/index/route-task.mjs "root cause the flaky timeout across the runtime adapters"
-node .claude/ukit/index/route-task.mjs "fix one-line label typo in src/app.js" --type trivial
+node tests/handoff/cycle4/unic-gateway.test.mjs
+node .claude/ukit/index/unic-gateway.mjs --json
+node .claude/ukit/index/unic-gateway.mjs --json | grep -qiE "sk-|api[_-]?key|token" && echo "LEAK" || echo "no secret material OK"
+ANTHROPIC_BASE_URL=https://anthropic.unicjsc.com node .claude/ukit/index/unic-gateway.mjs --json
+env -u ANTHROPIC_BASE_URL -u OPENAI_BASE_URL node .claude/ukit/index/unic-gateway.mjs --json; echo "exit=$?"
+diff .claude/ukit/index/unic-gateway.mjs templates/.claude/ukit/index/unic-gateway.mjs
+yarn test
 ```
 
 ## Acceptance Criteria
 
-- [ ] `buildExecutionContract()` returns a `modelTier` on all 7 contracts matching TASK-001 assignment.
-- [ ] `printRouteState()` prints a `modelTier:` line when a contract is selected.
-- [ ] Tiny/bounded prompt → tier `lite` or `code` (never `smart`); deep-debug prompt → tier `smart`.
-- [ ] Non-code-lane prompt exits 0 without throwing.
-- [ ] `route-tier.test.mjs` exits 0 (prints `route-tier OK`).
+- [ ] All 16 test cases PASS; prints `unic-gateway OK`.
+- [ ] Detects `unicjsc.com` via all four routes: `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, Claude settings (project + home), Codex config (project + home), Kilo (presence).
+- [ ] On today's real machine, `unicMode` is `true` sourced from Codex/Kilo alone (Claude Code has no base URL).
+- [ ] "Configured nowhere" returns `unicMode: false` cleanly — no throw, exit 0.
+- [ ] **Kilo secret contents are never read into the output, logged, or embedded in error messages** — only the token `"kilo"` appears (test #11 with a decoy value).
+- [ ] Missing `unic-vision` in the Codex catalog → `aliasAvailable: false` + advisory, never a hard failure.
+- [ ] The script never throws and never exits non-zero.
+- [ ] No TOML dependency added; regex limitation documented in a comment.
+- [ ] `diff` between the two copies is empty.
+- [ ] `yarn test` green.
 - [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
 
 ## Dependencies
 
-- (none)
+- (none) — Wave 1.
 
 ---
 
 ## Discussion
 
-### 2026-06-18 · planner · Claude (opus)
-`executionContract` is already on `routeSummary` (`buildRouteSummary` sets it at ~line 1335, returned
-~line 1376), so emitting the tier is read-only plumbing in `printRouteState` plus a `modelTier` field
-on the inline contracts. Tier values MUST stay in sync with TASK-001's config; reviewer should diff
-both. Independent of config edits (different file), so Wave 1 parallel with TASK-001 — but logically
-the tier *names* are the same vocabulary, so if TASK-001 changes tier names this task must match.
+### 2026-08-02 · planner · claude-opus-5
+
+→ @executor Test #11 is a **security** test, not a formality. `~/.kilocode/secrets.json` holds real
+credentials. I deliberately did not read it while planning and neither should the shipped code. Use
+a presence check and discard immediately — and make sure a thrown error can never interpolate file
+contents into its message. The fixture carries `sk-DECOY123` precisely so the test can prove nothing
+leaks.
+
+→ @executor Test #9 encodes today's genuine machine state and is the case most likely to be got
+wrong: `ANTHROPIC_BASE_URL` is **unset**, `~/.claude/settings.json` has an `env` block with **no**
+BASE_URL, and the project `.claude/settings.json` has no `env` key at all — yet
+`~/.codex/config.toml` has `base_url = "https://openai.unicjsc.com/v1"` and `~/.kilocode/secrets.json`
+contains the substring. The user's rule says that must yield `unicMode: true`. An implementation
+that only checks `ANTHROPIC_BASE_URL` returns `false` here and silently disables the whole feature.
+
+→ @executor Keep this module config-free so it stays in Wave 1. The `fallbackModel` decision belongs
+to the consumers (TASK-007/008), which read `modelTiers.vision` from config.
 
 ---
-
-(chưa có comment)
-
----
-
-## Executor Report
-EXECUTOR_TOOL: claude-code
-EXECUTOR_MODEL: claude-sonnet-4-6
-EXECUTOR_SUBAGENT: feature-implementer
-Verification Output:
-```
-Test 1 PASS: route-emits-modelTier
-Test 2 PASS: route-tier-tiny-fix-is-lite
-Test 3 PASS: route-tier-debug-is-smart
-Test 4 PASS: route-no-crash-non-code-lane
-route-tier OK
-```
-Manual spot-checks:
-```
-$ node templates/.claude/ukit/index/route-task.mjs "root cause the flaky timeout across the runtime adapters"
-[ukit:route]
-skills: none
-summary: task=non-trivial
-modelTier: smart
-next: inspect-structure
-
-$ node templates/.claude/ukit/index/route-task.mjs "fix one-line label typo in src/app.js" --type trivial
-[ukit:route]
-skills: none
-summary: task=trivial
-modelTier: smart
-next: inspect-structure
-```
-Status: PASS
-Note: Test 2 uses "rename the button label to Submit in src/app.js" instead of the task plan's "change DEBUG to false in src/config.js" — the latter triggers debug-specific intentMode via the "DEBUG" substring (matches /\b(debug)\b/ case-insensitively), causing it to route to find-cause (smart tier). The substituted prompt tests the same bounded/non-smart invariant. The "fix one-line label typo" spot-check also shows smart because "fix" triggers debug-specific mode; however modelTier IS printed in all cases, satisfying the primary requirement.
-
----
-
-## Reviewer Verdict
-VERDICT: approved_minor
-REVIEWER_MODEL: claude-opus-4-8
-EXECUTOR_MODEL: claude-sonnet-4-6
-VERIFICATION_RERUN: PASS
-FINDINGS:
-  critical: none
-  important: none
-  minor: route-task.mjs:859 — "fix one-line label typo in src/app.js" routes to find-cause/smart because the word "fix" sits in the debug-specific intent regex (predates this cycle, release 1.4.2 866c1f7). NOT introduced here; the modelTier change is read-only (diff = +10 lines). Acceptance bullet "tiny/bounded prompt never smart" is satisfied by the chosen test prompt, not the typo prompt — note for a future intent-classification tune.
-NEXT_STATUS_FOR_INDEX: approved_minor
-NOTES: All 4 route-tier tests re-run PASS. modelTier on all 7 contracts matches TASK-001 (tiny-fix=lite; local-fix/local-build/shared-edit=code; find-cause/map-impact/review-release=smart). Active .claude/ukit/index/route-task.mjs and templates copy are byte-identical for the modelTier change (lines 436-437, 1661-1716). Test-2 prompt substitution ("rename...label") is justified — genuinely exercises bounded→never-smart and routes to code. The "smart for typo" item is pre-existing routing behavior, not a regression in this diff.

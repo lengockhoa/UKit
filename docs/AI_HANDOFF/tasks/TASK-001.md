@@ -1,110 +1,156 @@
-# TASK-001 — Add modelTier to contracts + modelTiers resolver map (config)
+# TASK-001 — Repair the Cycle-3 config layer + register all 4 UNIC models
 
-- Status: `pending_review`
+- Status: `ready`
 - Owner: `-`
 - Reviewer: `-`
-- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1 Problem 2, §3.5
 
 ## Goal
 
-Attach a `modelTier` (`lite`/`code`/`smart`) to each of the 7 orchestration contracts in
-`.ukit/storage/config.json`, and add a sibling `orchestration.modelTiers` resolver map that maps each
-tier to a Claude Code model id and a generic provider-agnostic name.
+Land the config-driven orchestration layer Cycle 3 claimed to ship but never did: `modelTier` on all
+7 contracts, a `modelTiers` resolver map covering all four UNIC models, and `orchestration.escalation`.
+This is the foundation the vision lane and the escalation consumer plug into.
+
+**`node tests/handoff/cycle3/config-tiers.test.mjs` fails today** — making it pass is the headline
+deliverable.
 
 ## Target Files
 
-- `.ukit/storage/config.json` — add `"modelTier"` to each contract under `orchestration.contracts`; add `orchestration.modelTiers` object. Keep all existing keys/values intact and the file valid JSON. Do NOT touch `_help` text in this task (TASK-002 owns help/escalation edits).
+- `templates/ukit/storage/config.json` — shipped defaults.
+- `.ukit/storage/config.json` — live runtime copy.
+- `src/core/runtimeConfig.js` — mirror the same defaults (`subagents.smallTaskModel` ~line 197; validation helper `pushNonEmptyStringError` ~line 386).
+- `tests/handoff/cycle4/config-orchestration.test.mjs` — **NEW**.
 
-Tier assignment (per PLAN §1):
-- `tiny-fix` → `lite`
-- `local-fix`, `local-build`, `shared-edit` → `code`
-- `find-cause`, `map-impact`, `review-release` → `smart`
+Sole owner of all three config files this cycle.
 
-`orchestration.modelTiers`:
+### Additions — `orchestration.contracts[*].modelTier`
+
+Must match the literals already hardcoded in `route-task.mjs:1661-1716` **and** the pairs asserted
+by `tests/handoff/cycle3/config-tiers.test.mjs` (the test file is the contract — read it first):
+
+| Contract | modelTier |
+|---|---|
+| `tiny-fix` | `lite` |
+| `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` | `code` |
+| `review-release` | `smart` |
+
+### Additions — `orchestration.modelTiers`
+
 ```json
 "modelTiers": {
   "lite":  { "claudeModel": "claude-haiku-4-5",  "genericModel": "unic-lite" },
   "code":  { "claudeModel": "claude-sonnet-4-6", "genericModel": "unic-code" },
-  "smart": { "claudeModel": "claude-opus-4-6",   "genericModel": "unic-smart" }
+  "smart": { "claudeModel": "claude-opus-4-6",   "genericModel": "unic-smart" },
+  "vision": {
+    "claudeModel": "unic-vision",
+    "genericModel": "unic-vision",
+    "fallbackModel": "claude-sonnet-4-6",
+    "capabilityTier": true,
+    "note": "Capability tier, not a cost tier. Orthogonal to lite/code/smart — never insert into escalation.tierOrder. fallbackModel is used when unicMode is off."
+  }
 }
 ```
+
+The cycle-3 test checks those exact six lite/code/smart values — do not change them.
+
+### Additions — `orchestration.escalation`
+
+```json
+"escalation": { "enabled": true, "debugLoopThreshold": 2, "tierOrder": ["lite","code","smart"], "cap": "smart" }
+```
+
+### Additions — `subagents.vision*`
+
+```json
+"visionEnabled": true,
+"visionModel": "unic-vision",
+"visionAgent": "ukit-vision-analyst",
+"visionCacheDir": ".ukit/storage/cache/vision",
+"visionMaxImages": 3,
+"visionMaxBytes": 10485760,
+"visionRetain": 20,
+"visionSessionTtlHours": 24
+```
+
+### Must NOT change
+
+- `handoff.reviewer.model` stays `"unic-smart"`; `subagents.smallTaskModel` stays `"unic-lite"`.
+- `"vision"` must **never** appear in `escalation.tierOrder`; no contract gets `modelTier: "vision"`.
+- `templates/…/config.json` keeps `"version": "{{ukit.version}}"` — do not replace the placeholder.
 
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
-|---|------|----------|----------|---------------------|
-| 1 | unit | config-contracts-have-modelTier | Every key under `orchestration.contracts` has `modelTier` ∈ {lite,code,smart} | parsed config.json |
-| 2 | unit | config-tier-assignment-correct | tiny-fix=lite; local-fix/local-build/shared-edit=code; find-cause/map-impact/review-release=smart | parsed config.json |
-| 3 | unit | config-modelTiers-map-complete | `orchestration.modelTiers.{lite,code,smart}` each has non-empty `claudeModel` + `genericModel` | parsed config.json |
-| 4 | edge | config-still-valid-json | `JSON.parse(config.json)` does not throw (no trailing comma / dup key) | raw file bytes |
-| 5 | regression | config-reviewer-model-unchanged | `handoff.reviewer.model === "unic-smart"` after edit | parsed config.json |
+|---|---|---|---|---|
+| 1 | unit (happy) | `both configs are valid JSON` | `JSON.parse` succeeds on both | both files |
+| 2 | unit (happy) | `all 7 contracts carry a valid modelTier` | every value ∈ {lite,code,smart} | both configs |
+| 3 | unit (happy) | `contract→tier pairs match route-task.mjs` | the 7 pairs above | both configs |
+| 4 | unit (happy) | `modelTiers registers all 4 UNIC models` | lite→`unic-lite`, code→`unic-code`, smart→`unic-smart`, vision→`unic-vision` | both configs |
+| 5 | unit (happy) | `vision tier carries fallback + capability flag` | `capabilityTier === true`, `fallbackModel` non-empty | both configs |
+| 6 | unit (happy) | `escalation block present` | `enabled true`, `debugLoopThreshold 2`, `tierOrder` deep-equals `["lite","code","smart"]`, `cap 'smart'` | both configs |
+| 7 | unit (happy) | `subagents vision keys present` | all 8 `vision*` keys with the specified values | both configs |
+| 8 | unit (happy) | `runtimeConfig.js defaults mirror the template` | same `modelTiers`, `escalation`, `subagents.vision*` | import from `src/` |
+| 9 | edge | `vision is NOT in tierOrder` | deep-equals `["lite","code","smart"]` | both configs |
+| 10 | edge | `no contract has modelTier "vision"` | all 7 ∈ {lite,code,smart} | both configs |
+| 11 | edge | `template/live subtrees deep-equal despite version placeholder` | `orchestration.modelTiers`, `orchestration.escalation`, `subagents` deep-equal; `version` excluded from comparison | both configs |
+| 12 | edge | `template placeholder preserved` | template still has `"version": "{{ukit.version}}"` | template |
+| 13 | regression | `cycle-3 invariants hold` | `handoff.reviewer.model === 'unic-smart'`; `subagents.smallTaskModel === 'unic-lite'`; existing contract fields untouched | both configs |
+| 14 | regression | `cycle-3 config test passes` | `node tests/handoff/cycle3/config-tiers.test.mjs` exits **0** (exits 1 today) | spawn it |
 
 ## Test Files
 
-- `tests/handoff/cycle3/config-tiers.test.mjs` — contains tests 1-5. Reads `.ukit/storage/config.json` via `fs.readFileSync`, `JSON.parse`, asserts with `node:assert/strict`, exits non-zero on any failure, prints `config-tiers OK` on success. (TASK-002 later appends escalation tests to the same file; TASK-002 depends on TASK-001 so there is no concurrent edit.)
+- `tests/handoff/cycle4/config-orchestration.test.mjs` — all 14 cases.
+
+Plain Node script, `node:assert/strict`, prints `config-orchestration OK`. Model on
+`tests/handoff/cycle3/config-tiers.test.mjs`. **Not** a vitest spec (`tests/handoff/**` excluded).
 
 ## Verification Commands
 
 ```bash
-node tests/handoff/cycle3/config-tiers.test.mjs
-node -e "JSON.parse(require('fs').readFileSync('.ukit/storage/config.json','utf8')); console.log('config JSON OK')"
+node tests/handoff/cycle4/config-orchestration.test.mjs
+node tests/handoff/cycle3/config-tiers.test.mjs          # MUST flip from exit 1 to exit 0
+node tests/handoff/cycle3/route-tier.test.mjs
+yarn vitest run tests/core/runtimeConfig.test.js tests/integration/installPipeline.test.js tests/cli/doctorCommand.test.js
+node -e "const a=require('./.ukit/storage/config.json'),b=require('./templates/ukit/storage/config.json');const s=JSON.stringify;for(const k of ['modelTiers','escalation']){if(s(a.orchestration[k])!==s(b.orchestration[k])){console.error('OUT OF SYNC:',k);process.exit(1)}}if(s(a.subagents)!==s(b.subagents)){console.error('subagents OUT OF SYNC');process.exit(1)}console.log('config subtree sync OK')"
+grep -c "{{ukit.version}}" templates/ukit/storage/config.json
+yarn test
 ```
 
 ## Acceptance Criteria
 
-- [ ] Tests 1-5 PASS (script exits 0, prints `config-tiers OK`).
-- [ ] `config JSON OK` printed (file is valid JSON).
-- [ ] All 7 contracts have correct `modelTier`.
-- [ ] `orchestration.modelTiers` complete with both model names per tier.
-- [ ] `handoff.reviewer.model` still `unic-smart`; no unrelated config keys changed.
+- [ ] All 14 test cases PASS; script prints `config-orchestration OK`.
+- [ ] **`node tests/handoff/cycle3/config-tiers.test.mjs` exits 0** (exits 1 today).
+- [ ] All 7 contracts carry `modelTier` matching `route-task.mjs:1661-1716`.
+- [ ] `modelTiers` registers all four UNIC models; vision has `capabilityTier: true` + `fallbackModel`.
+- [ ] `escalation` present with `debugLoopThreshold 2`, `tierOrder ["lite","code","smart"]`, `cap "smart"`.
+- [ ] All 8 `subagents.vision*` keys in both configs.
+- [ ] `src/core/runtimeConfig.js` defaults mirror all three blocks.
+- [ ] `vision` never in `tierOrder`; no contract has `modelTier: "vision"`.
+- [ ] Subtree deep-equality passes; `{{ukit.version}}` placeholder intact.
+- [ ] `runtimeConfig` / `installPipeline` / `doctorCommand` suites green.
+- [ ] `yarn test` green.
 - [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
 
 ## Dependencies
 
-- (none)
+- (none) — Wave 1.
 
 ---
 
 ## Discussion
 
-### 2026-06-18 · planner · Claude (opus)
-modelTier lives ON the contract because the contract is already the single complexity classifier
-(mirrored in config + route-task.mjs). This avoids a second routing axis. Tier→model-id resolution is
-in `modelTiers` so retuning needs no code change. Reviewer model intentionally untouched.
+### 2026-08-02 · planner · claude-opus-5
+
+→ @executor This repairs a **live regression**, not a greenfield feature. Cycle-3 TASK-001 was
+marked `done` and `APPROVED` with this exact verification command listed — and it fails today. Run
+it *before* you start so you see the failure, and again after, so "done" means something this time.
+
+→ @executor Do **not** `diff` the two config files. The template has `"version": "{{ukit.version}}"`
+and the live copy has `"1.6.4"` — legitimately not byte-identical. Compare the three subtrees only
+(test #11).
+
+→ @executor Resist adding `"vision"` to `tierOrder` or to a contract. `tierOf()` in
+`handoff-model-guard.sh:33-37` returns `unknown` for anything outside
+opus|sonnet|haiku|unic-smart|unic-code|unic-lite and **hard-blocks with exit 2**. Tests #9/#10 guard it.
 
 ---
-
-(chưa có comment)
-
----
-
-## Executor Report
-EXECUTOR_TOOL: claude-code
-EXECUTOR_MODEL: claude-sonnet-4-6
-EXECUTOR_SUBAGENT: feature-implementer
-Verification Output:
-```
-$ node tests/handoff/cycle3/config-tiers.test.mjs
-config-tiers OK
-Exit code: 0
-
-$ node -e "JSON.parse(require('fs').readFileSync('.ukit/storage/config.json','utf8')); console.log('config JSON OK')"
-config JSON OK
-Exit code: 0
-```
-Status: PASS
-Note: none
-
----
-
-## Reviewer Verdict
-VERDICT: approved
-REVIEWER_MODEL: claude-opus-4-8
-EXECUTOR_MODEL: claude-sonnet-4-6
-VERIFICATION_RERUN: PASS
-FINDINGS:
-  critical: none
-  important: none
-  minor: none
-NEXT_STATUS_FOR_INDEX: approved
-NOTES: config-tiers.test.mjs (5 assertions) re-run PASS; JSON valid. All 7 contract tiers, modelTiers map (claude-haiku-4-5/sonnet-4-6/opus-4-6 + unic-*), and handoff.reviewer.model=unic-smart match spec exactly. No unrelated keys touched.
