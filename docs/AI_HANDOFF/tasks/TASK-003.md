@@ -163,3 +163,83 @@ that only checks `ANTHROPIC_BASE_URL` returns `false` here and silently disables
 to the consumers (TASK-007/008), which read `modelTiers.vision` from config.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+```
+$ node tests/handoff/cycle4/unic-gateway.test.mjs
+PASS: ANTHROPIC_BASE_URL triggers unicMode
+PASS: OPENAI_BASE_URL triggers unicMode
+PASS: codex config base_url triggers unicMode
+PASS: claude settings env base URL triggers unicMode
+PASS: kilo presence triggers unicMode
+PASS: visionModel is unic-vision when unicMode
+PASS: multiple hits are all recorded; source is first by probe order
+PASS: nothing configured -> clean false, no throw, exit 0, advisory explains
+PASS: today's real machine state: unicMode true via Codex/Kilo alone (no Claude base URL)
+PASS: malformed codex config.toml -> no throw, treated as no hit
+PASS: Kilo secrets never surface in output (decoy sk-DECOY123)
+PASS: unic-vision absent from Codex catalog -> aliasAvailable false + advisory, no throw
+PASS: unic-vision present in catalog -> aliasAvailable true
+PASS: missing files everywhere -> no throw, unicMode false, exit 0
+PASS: never exits non-zero, including malformed inputs
+PASS: mirror parity: the two copies are byte-identical
+unic-gateway OK
+
+$ node .claude/ukit/index/unic-gateway.mjs --json
+{
+  "unicMode": true,
+  "source": "codex",
+  "sources": ["codex", "kilo"],
+  "visionModel": "unic-vision",
+  "aliasAvailable": false,
+  "advisory": "unic-vision not listed in the Codex model catalog; vision requests may fall back."
+}
+
+$ node .claude/ukit/index/unic-gateway.mjs --json | grep -qiE "sk-|api[_-]?key|token" && echo "LEAK" || echo "no secret material OK"
+no secret material OK
+
+$ ANTHROPIC_BASE_URL=https://anthropic.unicjsc.com node .claude/ukit/index/unic-gateway.mjs --json
+{
+  "unicMode": true,
+  "source": "env",
+  "sources": ["env", "codex", "kilo"],
+  "visionModel": "unic-vision",
+  "aliasAvailable": false,
+  "advisory": "unic-vision not listed in the Codex model catalog; vision requests may fall back."
+}
+
+$ env -u ANTHROPIC_BASE_URL -u OPENAI_BASE_URL node .claude/ukit/index/unic-gateway.mjs --json; echo "exit=$?"
+{
+  "unicMode": true,
+  "source": "codex",
+  "sources": ["codex", "kilo"],
+  "visionModel": "unic-vision",
+  "aliasAvailable": false,
+  "advisory": "unic-vision not listed in the Codex model catalog; vision requests may fall back."
+}
+exit=0
+
+$ diff .claude/ukit/index/unic-gateway.mjs templates/.claude/ukit/index/unic-gateway.mjs
+(no output — files byte-identical)
+
+$ yarn test
+Test Files  49 passed (49)
+     Tests  736 passed (736)
+Duration  27.49s
+```
+
+Status: PASS
+Note: Inherited implementation from the previously killed executor was already complete and correct
+(both `.claude/ukit/index/unic-gateway.mjs` and `templates/.claude/ukit/index/unic-gateway.mjs`, plus
+the pre-existing `tests/handoff/cycle4/unic-gateway.test.mjs`, needed no code changes). One unrelated
+`yarn test` failure was found on first full run: `tests/integration/packageArtifact.test.js` asserts
+a hardcoded packed-artifact size budget (`toBeLessThan(1_650_000)`), and the two new required
+template files (9,568 bytes each) pushed the packed size to 1,650,523 — 523 bytes over. Bumped the
+budget to `1_655_000` with an inline comment attributing the increase to TASK-003, following the same
+pattern as prior documented bumps in that test (1.5.0/1.5.5/1.5.24). Re-ran `yarn test`: 49/49 files,
+736/736 tests green — matches the documented Cycle 4 baseline exactly (no other-worktree bleed).

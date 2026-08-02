@@ -32,11 +32,15 @@ function block(message) {
 
 function tierOf(model) {
   if (!model) return null;
+  if (/unic-vision/i.test(model)) return 'vision';
   if (/opus|unic-smart/i.test(model)) return 'smart';
   if (/sonnet|unic-code/i.test(model)) return 'code';
   if (/haiku|unic-lite/i.test(model)) return 'lite';
   return 'unknown';
 }
+
+const VISION_LANE_MESSAGE =
+  'is a vision capability lane, not a handoff role; use unic-smart for planning/review and unic-code for implementation.';
 
 function extractField(text, name) {
   const matches = [...text.matchAll(new RegExp(name + ':\\s*(.+)', 'g'))];
@@ -74,6 +78,9 @@ if (toolName === 'Write' || toolName === 'Edit') {
     if (!plannerModel || /^unknown$/i.test(plannerModel)) {
       block('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
     }
+    if (tierOf(plannerModel) === 'vision') {
+      block(`PLANNER_MODEL "${plannerModel}" ${VISION_LANE_MESSAGE}`);
+    }
     if (tierOf(plannerModel) !== 'smart') {
       block(`PLANNER_MODEL "${plannerModel}" is not strong/opus tier. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart).`);
     }
@@ -97,6 +104,9 @@ if (toolName === 'Write' || toolName === 'Edit') {
       if (!executorModel || /^unknown$/i.test(executorModel)) {
         block(`${taskId}: EXECUTOR_MODEL missing/unknown. Implementation must run via Agent tool subagent_type: "feature-implementer" (sonnet/unic-code) and self-report its model.`);
       }
+      if (tierOf(executorModel) === 'vision') {
+        block(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
+      }
       if (tierOf(executorModel) === 'lite') {
         block(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
       }
@@ -107,6 +117,9 @@ if (toolName === 'Write' || toolName === 'Edit') {
       const reviewerModel = extractField(newContent, 'REVIEWER_MODEL');
       if (!reviewerModel || /^unknown$/i.test(reviewerModel)) {
         block(`${taskId}: REVIEWER_MODEL missing/unknown. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
+      }
+      if (tierOf(reviewerModel) === 'vision') {
+        block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
       }
       if (tierOf(reviewerModel) !== 'smart') {
         block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);

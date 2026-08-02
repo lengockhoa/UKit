@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+/**
+ * model-guard-tier.test.mjs
+ * TDD test for TASK-005: harden tierOf() in handoff-model-guard.sh against vision/unknown models.
+ *
+ * Exercises the guard by spawning the .sh with a JSON payload on stdin, writing PLAN/task
+ * fixtures into a fs.mkdtempSync project root via CLAUDE_PROJECT_DIR so the real
+ * docs/AI_HANDOFF/ is never touched. Plain Node script (node:assert/strict), not a vitest spec.
+ */
+
+import { spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const worktreeRoot = path.resolve(__dirname, '../../..');
+const TEMPLATE_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'handoff-model-guard.sh');
+const LIVE_HOOK = path.join(worktreeRoot, '.claude', 'hooks', 'handoff-model-guard.sh');
+
+function extractTierOf(scriptSource) {
+  const match = scriptSource.match(/function tierOf\(model\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'tierOf function not found in hook script');
+  return vm.runInNewContext(`${match[0]}\ntierOf;`, {});
+}
+
+function makeTmpRoot() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-model-guard-'));
+}
+
+function runHook(hookPath, payload, cwd) {
+  const result = spawnSync('bash', [hookPath], {
+    cwd,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+function writePayload(filePath, content) {
+  return {
+    tool_name: 'Write',
+    tool_input: { file_path: filePath, content },
+  };
+}
+
+const hookSource = fs.readFileSync(TEMPLATE_HOOK, 'utf8');
+const tierOf = extractTierOf(hookSource);
+
+// --- Test 1: unit (happy) — tierOf maps the three cost aliases ---
+{
+  assert.equal(tierOf('unic-smart'), 'smart');
+  assert.equal(tierOf('claude-opus-4-6'), 'smart');
+  assert.equal(tierOf('unic-code'), 'code');
+  assert.equal(tierOf('claude-sonnet-4-6'), 'code');
+  assert.equal(tierOf('unic-lite'), 'lite');
+  assert.equal(tierOf('claude-haiku-4-5'), 'lite');
+  console.error('Test 1 PASS: tierOf maps the three cost aliases');
+}
+
+// --- Test 2: unit (happy) — tierOf recognises unic-vision ---
+{
+  assert.equal(tierOf('unic-vision'), 'vision');
+  assert.notEqual(tierOf('unic-vision'), 'unknown');
+  console.error('Test 2 PASS: tierOf recognises unic-vision');
+}
+
+// --- Test 3: integration (happy) — valid smart PLANNER_MODEL still allowed ---
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
+  const payload = writePayload(filePath, '## Planner Report\nPLANNER_MODEL: claude-opus-4-6\n');
+  const result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(result.status, 0, `Test 3 FAIL: expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+  console.error('Test 3 PASS: valid smart PLANNER_MODEL still allowed');
+}
+
+// --- Test 4: integration (happy) — valid code EXECUTOR_MODEL still allowed ---
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-901.md');
+  const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: claude-sonnet-4-6\n');
+  const result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(result.status, 0, `Test 4 FAIL: expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+  console.error('Test 4 PASS: valid code EXECUTOR_MODEL still allowed');
+}
+
+// --- Test 5: edge (critical) — unic-vision as PLANNER_MODEL is REJECTED ---
+let test5Result;
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
+  const payload = writePayload(filePath, '## Planner Report\nPLANNER_MODEL: unic-vision\n');
+  test5Result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(test5Result.status, 2, `Test 5 FAIL: expected exit 2, got ${test5Result.status}`);
+  assert.match(
+    test5Result.stderr,
+    /vision.*(capability lane|not a handoff role)|(capability lane|not a handoff role).*vision/is,
+    `Test 5 FAIL: stderr should explain vision is a lane, not a handoff role.\nstderr: ${test5Result.stderr}`,
+  );
+  console.error('Test 5 PASS: unic-vision as PLANNER_MODEL is REJECTED');
+}
+
+// --- Test 6: edge (critical) — unic-vision as EXECUTOR_MODEL is REJECTED ---
+let test6Result;
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-902.md');
+  const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: unic-vision\n');
+  test6Result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(test6Result.status, 2, `Test 6 FAIL: expected exit 2, got ${test6Result.status}`);
+  console.error('Test 6 PASS: unic-vision as EXECUTOR_MODEL is REJECTED');
+}
+
+// --- Test 7: edge — branch ordering: vision matched before smart ---
+{
+  assert.equal(
+    tierOf('unic-vision-smart-preview'),
+    'vision',
+    'Test 7 FAIL: a string containing both unic-vision and smart-ish text must classify as vision, never smart',
+  );
+  console.error('Test 7 PASS: branch ordering — vision matched before smart');
+}
+
+// --- Test 8: edge — unknown model still blocks ---
+let test8Result;
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
+  const payload = writePayload(filePath, '## Planner Report\nPLANNER_MODEL: gpt-4\n');
+  test8Result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(test8Result.status, 2, `Test 8 FAIL: expected exit 2, got ${test8Result.status}`);
+  assert.match(
+    test8Result.stderr,
+    /missing\/unknown|not strong\/opus tier/i,
+    `Test 8 FAIL: stderr should mention missing/unknown or not-smart.\nstderr: ${test8Result.stderr}`,
+  );
+  console.error('Test 8 PASS: unknown model still blocks');
+}
+
+// --- Test 9: edge — missing model still blocks ---
+let test9Result;
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
+  const payload = writePayload(filePath, '## Planner Report\n');
+  test9Result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(test9Result.status, 2, `Test 9 FAIL: expected exit 2, got ${test9Result.status}`);
+  console.error('Test 9 PASS: missing model still blocks');
+}
+
+// --- Test 10: edge — lite EXECUTOR_MODEL still blocks ---
+let test10Result;
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-903.md');
+  const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: claude-haiku-4-5\n');
+  test10Result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(test10Result.status, 2, `Test 10 FAIL: expected exit 2, got ${test10Result.status}`);
+  console.error('Test 10 PASS: lite EXECUTOR_MODEL still blocks');
+}
+
+// --- Test 11: edge — reviewer === executor still blocks ---
+let test11Result;
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-904.md');
+  const content =
+    '## Executor Report\nEXECUTOR_MODEL: claude-opus-4-6\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-opus-4-6\n';
+  const payload = writePayload(filePath, content);
+  test11Result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(test11Result.status, 2, `Test 11 FAIL: expected exit 2, got ${test11Result.status}`);
+  console.error('Test 11 PASS: reviewer === executor still blocks');
+}
+
+// --- Test 12: edge — unrelated file path is ignored ---
+{
+  const cwd = makeTmpRoot();
+  const filePath = path.join(cwd, 'src/app.js');
+  const payload = writePayload(filePath, 'console.log("hello");\n');
+  const result = runHook(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(result.status, 0, `Test 12 FAIL: expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+  console.error('Test 12 PASS: unrelated file path is ignored');
+}
+
+// --- Test 13: regression — no advisory/soft mode introduced ---
+{
+  for (const [name, r] of [
+    ['test5', test5Result],
+    ['test6', test6Result],
+    ['test8', test8Result],
+    ['test9', test9Result],
+    ['test10', test10Result],
+    ['test11', test11Result],
+  ]) {
+    assert.equal(r.status, 2, `Test 13 FAIL: ${name} must hard-block with exit 2, got ${r.status}`);
+    assert.equal(r.stdout, '', `Test 13 FAIL: ${name} must not print an advisory warning to stdout on exit 0`);
+  }
+  console.error('Test 13 PASS: no advisory/soft mode introduced');
+}
+
+// --- Test 14: regression — mirror parity + exec bit ---
+{
+  assert.ok(fs.existsSync(TEMPLATE_HOOK), 'Test 14 FAIL: templates hook must exist');
+  assert.ok(fs.existsSync(LIVE_HOOK), 'Test 14 FAIL: live .claude/hooks mirror must exist');
+  const templateContent = fs.readFileSync(TEMPLATE_HOOK, 'utf8');
+  const liveContent = fs.readFileSync(LIVE_HOOK, 'utf8');
+  assert.equal(liveContent, templateContent, 'Test 14 FAIL: live and templates hook copies must be byte-identical');
+
+  const templateMode = fs.statSync(TEMPLATE_HOOK).mode & 0o777;
+  const liveMode = fs.statSync(LIVE_HOOK).mode & 0o777;
+  assert.equal(templateMode, 0o755, `Test 14 FAIL: templates hook must be mode 0755, got ${templateMode.toString(8)}`);
+  assert.equal(liveMode, 0o755, `Test 14 FAIL: live hook must be mode 0755, got ${liveMode.toString(8)}`);
+  console.error('Test 14 PASS: mirror parity + exec bit');
+}
+
+console.log('model-guard-tier OK');

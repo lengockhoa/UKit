@@ -1,0 +1,5 @@
+{"message": broken json,,,
+{"message":{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/tiff","data":"dWtpdC10ZXN0LXRpZmYtcGF5bG9hZA=="}}]},"uuid":"messy-2"}
+{"message":{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"dWtpdC10ZXN0LWltYWdlLXBheWxvYWQtQQ=="}}]},"uuid":"messy-3"}
+{"message":{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"dWtpdC10ZXN0LWltYWdlLXBheWxvYWQtQQ=="}}]},"uuid":"messy-4"}
+{"message":{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"dWtpdC10ZXN0LWltYWdlLXBheWxvYWQtQi1sb25nZXItY29udGVudA=="}}]},"uuid":"messy-5"}

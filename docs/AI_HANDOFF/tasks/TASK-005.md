@@ -136,3 +136,45 @@ prove you did not tighten the gate accidentally.
 valid planner.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+$ node tests/handoff/cycle4/model-guard-tier.test.mjs
+Test 1 PASS: tierOf maps the three cost aliases
+Test 2 PASS: tierOf recognises unic-vision
+Test 3 PASS: valid smart PLANNER_MODEL still allowed
+Test 4 PASS: valid code EXECUTOR_MODEL still allowed
+Test 5 PASS: unic-vision as PLANNER_MODEL is REJECTED
+Test 6 PASS: unic-vision as EXECUTOR_MODEL is REJECTED
+Test 7 PASS: branch ordering — vision matched before smart
+Test 8 PASS: unknown model still blocks
+Test 9 PASS: missing model still blocks
+Test 10 PASS: lite EXECUTOR_MODEL still blocks
+Test 11 PASS: reviewer === executor still blocks
+Test 12 PASS: unrelated file path is ignored
+Test 13 PASS: no advisory/soft mode introduced
+Test 14 PASS: mirror parity + exec bit
+model-guard-tier OK
+
+$ diff .claude/hooks/handoff-model-guard.sh templates/.claude/hooks/handoff-model-guard.sh
+(no output — diff exit 0, files byte-identical)
+
+$ test -x .claude/hooks/handoff-model-guard.sh && test -x templates/.claude/hooks/handoff-model-guard.sh && echo "exec bit OK"
+exec bit OK
+
+$ grep -n "unic-vision" templates/.claude/hooks/handoff-model-guard.sh
+35:  if (/unic-vision/i.test(model)) return 'vision';
+
+$ yarn test
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+   Start at  18:06:02
+   Duration  26.53s
+Done in 27.01s.
+
+Status: PASS
+Note: Inherited state was already complete and correct — both `templates/.claude/hooks/handoff-model-guard.sh` and `.claude/hooks/handoff-model-guard.sh` already contained the `vision` branch in `tierOf()` (ordered before smart/code/lite, matching test #7's "most-specific-first" requirement) plus the three `tierOf(...) === 'vision'` role-check blocks (PLANNER_MODEL, EXECUTOR_MODEL, REVIEWER_MODEL) with the `VISION_LANE_MESSAGE` constant. No further edits were required; I re-ran the full test file and all verification commands fresh to confirm rather than trusting the partial-state description. `git diff` confirms only `templates/.claude/hooks/handoff-model-guard.sh` shows as tracked-modified (`M`); `.claude/hooks/handoff-model-guard.sh` is untracked/gitignored (`.gitignore:51`) so it never appears in `git status`, but content is verified byte-identical to the templates copy (test #14 + manual `diff`). Confirmed via repo-wide grep that `vision` never appears in any tier-order/config JSON — it stays a capability-lane string recognized only inside `tierOf()`, never a valid `modelTier`. `git push` branch (lines ~135-171) untouched, matching "Must NOT change". No `git add`/`commit`/`push` run.

@@ -112,8 +112,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + 1.5.0 safe-patch advisory-mode hook surfaces.
     // + 1.5.5 handoff quality gate: task template, agent files, config block.
     // + 1.5.24 handoff-fullstack command added to manifest + templates.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_650_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_200_000);
+    // + Cycle4 TASK-002 extract-image.mjs (source + templates mirror).
+    // + Cycle4 vision lane, combined: extract-image.mjs + unic-gateway.mjs (each source + mirror)
+    //   + ukit-vision-analyst.md agent + handoff-model-guard.sh vision branch.
+    //   TASK-002 and TASK-003 each sized this budget against their own files alone; the combined
+    //   wave pushed unpackedSize to 5,207,598, so it is raised once here for the whole wave.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_655_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_250_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

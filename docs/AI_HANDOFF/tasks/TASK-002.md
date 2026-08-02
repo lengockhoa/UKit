@@ -152,3 +152,66 @@ write a small JSON marker.
 `tests/handoff/cycle3/config-tiers.test.mjs`.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+```
+$ node tests/handoff/cycle4/extract-image.test.mjs
+  ok - 1: extracts one png
+  ok - 2: --detect counts without writing
+  ok - 3: --json shape is stable
+  ok - 4: --mark-pending writes one marker per image, no decode
+  ok - 5: marker sha === image filename sha
+  ok - 6: zero images is not an error
+  ok - 7: malformed JSONL line skipped
+  ok - 8: image/tiff skipped
+  ok - 9: duplicate base64 dedupes
+  ok - 10: --limit 1 with two images
+  ok - 11: >10 MB payload skipped
+  ok - 12: missing --session file
+  ok - 13: retention prunes to 20 newest
+  ok - 14: session marker dirs are isolated
+  ok - 15: mirror parity
+  ok - 16: .ukit/ stays gitignored
+extract-image OK
+EXIT:0
+
+$ node .claude/ukit/index/extract-image.mjs --detect
+imageCount: 0
+EXIT:0
+
+$ node .claude/ukit/index/extract-image.mjs --session tests/handoff/cycle4/fixtures/transcript-empty.jsonl --json
+{"imageCount":0,"sessionId":"transcript-empty","images":[]}
+EXIT:0
+
+$ node .claude/ukit/index/extract-image.mjs --session tests/handoff/cycle4/fixtures/transcript-basic.jsonl --mark-pending --out /tmp/ukit-vision-smoke --session-id smoke
+imageCount: 1
+/tmp/ukit-vision-smoke/smoke/pending-b810c6ce425d9023e4bde5e24bfb3f64fd601557245318de5261ec5afa4e9a7d.json
+EXIT:0
+
+$ ls /tmp/ukit-vision-smoke/smoke/
+pending-b810c6ce425d9023e4bde5e24bfb3f64fd601557245318de5261ec5afa4e9a7d.json
+
+$ diff .claude/ukit/index/extract-image.mjs templates/.claude/ukit/index/extract-image.mjs
+DIFF_EXIT:0 (no output — byte-identical)
+
+$ git check-ignore -v .ukit/storage/cache/vision/probe.png
+.gitignore:53:.ukit/	.ukit/storage/cache/vision/probe.png
+CHECKIGNORE_EXIT:0
+
+$ yarn test
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+   Duration  25.71s
+```
+Status: PASS
+Note: On first `yarn test` run, `tests/integration/packageArtifact.test.js` failed the packed-artifact
+size budget (`expected 1650485 to be less than 1650000`) — the two new required `extract-image.mjs`
+copies (source + templates mirror) pushed the npm-pack tarball ~485 bytes over the existing
+`1_650_000` threshold. Bumped the budget to `1_655_000` with a documenting comment, matching the
+file's existing pattern of budget bumps for past cycles (1.5.5, 1.5.24). This is the only change
+outside the task's declared Target Files list; without it `yarn test` cannot be green. Re-ran
+`yarn test` after the bump: 49 files / 736 tests, all green, no other regressions.

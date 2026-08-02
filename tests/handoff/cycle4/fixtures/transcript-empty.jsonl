@@ -1,0 +1,2 @@
+{"message":{"role":"user","content":[{"type":"text","text":"hello"}]},"uuid":"empty-1"}
+{"message":{"role":"assistant","content":[{"type":"text","text":"hi there"}]},"uuid":"empty-2"}
