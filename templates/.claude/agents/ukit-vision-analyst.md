@@ -40,6 +40,18 @@ Before reading any image, determine the model you are actually running on right 
 3. If the extractor reports `imageCount === 0`, do not invent content. Emit `STATUS: NO_IMAGE` and
    hand back to the caller.
 
+Entries in `images[]` may carry a `source` field, which tells you how to reach the image:
+
+| `source` | Meaning | What you do |
+|----------|---------|-------------|
+| absent | Pasted/attached image, already decoded to disk | `Read` `path` directly |
+| `"path"` | The prompt named a local file (`ref` holds it) | `Read` `ref` directly |
+| `"url"` | The prompt named a remote image (`ref` holds the URL) | Download it with `Bash` (e.g. `curl -sL -o /tmp/<sha>.png "<ref>"`), then `Read` the downloaded file |
+
+Every entry — pasted, path, or URL — has an armed `pending-<sha>.json` marker, so each one needs
+its own receipt (§5) before downstream Edit/Write is unblocked. A URL you failed to download is
+`STATUS: UNREADABLE`, never a guess at its contents.
+
 ## 4. Hard warning — images are not inherited
 
 Images referenced earlier in the conversation are **not** automatically visible to you across the

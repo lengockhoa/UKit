@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -308,6 +308,108 @@ check('16: .ukit/ stays gitignored', () => {
     encoding: 'utf8',
   });
   assert.equal(res.status, 0, `.ukit/storage/cache/vision/probe.png must be gitignored, got status ${res.status}`);
+});
+
+// ---------------------------------------------------------------------------
+// --ref: local paths / URLs named in a prompt become markers too, so the write gate
+// covers all three input forms and not just pasted images.
+// ---------------------------------------------------------------------------
+
+const { resolveRefs } = await import(pathToFileURL(scriptPath).href);
+
+/** Smallest valid PNG. */
+const PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+function writeTmpImage(name = 'shot.png', bytes = PNG_BYTES) {
+  const dir = mkTmpOut();
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, bytes);
+  return file;
+}
+
+check('17: resolveRefs hashes a local file by its bytes', () => {
+  const file = writeTmpImage();
+  const [ref] = resolveRefs([file]);
+  assert.equal(ref.source, 'path');
+  assert.equal(ref.mediaType, 'image/png');
+  assert.equal(ref.sha, crypto.createHash('sha256').update(PNG_BYTES).digest('hex'));
+});
+
+check('18: resolveRefs hashes a URL by its string, stably', () => {
+  const url = 'https://example.com/a.jpg';
+  const [ref] = resolveRefs([url]);
+  assert.equal(ref.source, 'url');
+  assert.equal(ref.mediaType, 'image/jpeg');
+  assert.equal(ref.sha, crypto.createHash('sha256').update(url, 'utf8').digest('hex'));
+  assert.equal(resolveRefs([url])[0].sha, ref.sha, 'same URL => same sha across calls');
+});
+
+check('19: resolveRefs drops non-images, missing files, and duplicates', () => {
+  const file = writeTmpImage();
+  const refs = resolveRefs([
+    'report.pdf',
+    'notes.txt',
+    '/nope/does-not-exist.png',
+    file,
+    file, // duplicate content => single marker
+    'https://example.com/x.gif',
+    'https://example.com/x.gif',
+  ]);
+  assert.equal(refs.length, 2, `expected 2 refs, got ${JSON.stringify(refs.map((r) => r.value))}`);
+  assert.deepEqual(refs.map((r) => r.source).sort(), ['path', 'url']);
+});
+
+check('20: resolveRefs tolerates query/fragment suffixes on a URL', () => {
+  const [ref] = resolveRefs(['https://example.com/a.png?w=800&h=600']);
+  assert.equal(ref.source, 'url');
+  assert.equal(ref.mediaType, 'image/png');
+});
+
+check('21: --ref --mark-pending writes a marker carrying source + ref', () => {
+  const out = mkTmpOut();
+  const file = writeTmpImage();
+  const res = runCli(['--session', fixtureEmpty, '--out', out, '--mark-pending', '--json', '--ref', file]);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(parsed.images.length, 1);
+  assert.equal(parsed.images[0].source, 'path');
+  assert.equal(parsed.images[0].ref, file);
+
+  const markerDir = path.join(out, parsed.sessionId);
+  const markers = fs.readdirSync(markerDir).filter((n) => n.startsWith('pending-'));
+  assert.equal(markers.length, 1, `expected one marker, got ${markers.join(',')}`);
+  const marker = JSON.parse(fs.readFileSync(path.join(markerDir, markers[0]), 'utf8'));
+  assert.equal(marker.source, 'path');
+  assert.equal(marker.ref, file);
+});
+
+check('22: --detect counts refs alongside pasted images', () => {
+  const out = mkTmpOut();
+  const res = runCli([
+    '--session', fixtureBasic, '--out', out, '--detect', '--mark-pending', '--json',
+    '--ref', 'https://example.com/a.png',
+  ]);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(parsed.imageCount, 2, 'one pasted + one url ref');
+  const markers = fs.readdirSync(path.join(out, parsed.sessionId)).filter((n) => n.startsWith('pending-'));
+  assert.equal(markers.length, 2, `expected 2 markers, got ${markers.join(',')}`);
+});
+
+check('23: a ref never decodes an image file to disk', () => {
+  const out = mkTmpOut();
+  const res = runCli(['--session', fixtureEmpty, '--out', out, '--mark-pending', '--json', '--ref', 'https://example.com/a.png']);
+  assert.equal(res.status, 0);
+  const parsed = JSON.parse(res.stdout);
+  const written = fs.readdirSync(path.join(out, parsed.sessionId));
+  assert.deepEqual(
+    written.filter((n) => !n.startsWith('pending-')),
+    [],
+    'refs are markers only — nothing is downloaded or decoded here',
+  );
 });
 
 // ---------------------------------------------------------------------------

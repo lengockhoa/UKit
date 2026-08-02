@@ -291,3 +291,15 @@ by this executor per instructions — INDEX.md untouched). Orchestrator should d
 packed-artifact size budget once for this wave (mirroring the existing precedent in the test's own comment
 history) before/alongside reviewer pass. TASK-009 may now proceed against `route-task.mjs`; lines
 ~1903-1932 were left untouched.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (14/14 cycle3+cycle4 suites; yarn test 49 files / 736 tests)
+FINDINGS:
+  critical: none
+  important: none — vision is emitted as separate visionLane/visionModel/visionReason fields (route-task.mjs:1551-1555); modelTier never takes the value `vision`; tierOrder is scrubbed at route-task.mjs:2074.
+  minor: tests/handoff/cycle4/route-vision.test.mjs:259 — test 12 renameSync()s the LIVE .claude/ukit/index/extract-image.mjs and restores only via an inner finally. Throws are covered, but SIGINT/process.exit leaves the live extractor renamed to .bak-route-vision-test, silently disarming the vision router. The process.on("exit") snapshot pattern already present at line 43 should cover this rename too.
+NEXT_STATUS_FOR_INDEX: approved_minor

@@ -244,3 +244,40 @@ active it additionally appends one advisory line naming the routed model. Tests 
 seed each sandbox project root with only a copy of `extract-image.mjs` (never `unic-gateway.mjs`),
 so the optional gateway note remains environment-independent and does not affect any of the 15
 required assertions.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (14/14 cycle3+cycle4 suites; yarn test 49 files / 736 tests)
+FINDINGS:
+  critical: none
+  important: templates/.claude/hooks/vision-router.sh:82-85 — only case (a) pasted images arm a pending marker. Case (b) local file path and case (c) image URL produce hint text only, so Edit/Write is NOT gated for them. This matches PLAN/TASK-006.md:33-34 (`no marker — no transcript payload to hash`), so it is a plan-level gap, not an executor deviation — but it leaves enforcement ADVISORY for 2 of the 3 declared image cases, against the stated `all images must go through unic-vision` requirement. Escalated to the human in the cycle report.
+  minor: vision-router.sh:76-79 — an extractor timeout (6s budget) sets pastedImageCount=0 and silently disarms the gate. Inherent to the mandated fail-open posture for UserPromptSubmit; worth a stderr-visible note only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Plan-level enforcement gap on local-path/URL images — needs a human decision, not an executor fix.
+
+## Fix Pass (orchestrator, post-review)
+
+FIXER_MODEL: claude-opus-5
+SCOPE: the "important" finding — cases (b) local path and (c) URL were advisory-only.
+
+Human decision: close the gap, do not leave 2 of 3 image cases ungated.
+
+- `extract-image.mjs` gained `--ref <path|url>` (repeatable) + exported `resolveRefs()`.
+  A local file hashes its bytes; a URL hashes the URL string. Both go through
+  `crypto.createHash` inside the extractor, so it remains the single owner of the sha.
+  Non-image refs, unreadable paths, and duplicates are dropped silently (the hook must
+  never wedge a prompt).
+- `vision-router.sh` now passes `--ref` for every local-path and URL match, and counts
+  markers by their `source` field (`path` / `url` / absent = pasted).
+- Marker files for refs carry `source` and `ref`, so `ukit-vision-analyst` knows whether to
+  `Read` the path directly or download the URL with `Bash` first (documented in the agent).
+- Honesty guard: the hint claims `GATED` only when something was actually armed. A named
+  path that does not resolve from the project root still prints a hint, plus an explicit
+  "did not resolve — do not guess" line, but arms nothing.
+
+VERIFICATION: `node tests/handoff/cycle4/vision-hook.test.mjs` → 21/21 ok;
+`node tests/handoff/cycle4/extract-image.test.mjs` → 23/23 ok.
+STATUS AFTER FIX: PASS

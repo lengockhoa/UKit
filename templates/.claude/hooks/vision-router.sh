@@ -53,9 +53,14 @@ const { pathToFileURL } = require('url');
   const textWithoutUrls = promptText.replace(URL_IMAGE_RE, ' ');
   const localMatches = textWithoutUrls.match(LOCAL_PATH_RE) || [];
 
-  // Case (a): shell out to the single owner of image detection + marker writing.
-  // Runs on every prompt (cheap: --detect --mark-pending only, never decodes).
-  let pastedImageCount = 0;
+  // Shell out to the single owner of image detection + marker writing. Runs on every
+  // prompt (cheap: --detect --mark-pending, never decodes). All three input forms are
+  // armed here, not just pasted images: a path or URL that only produced hint text would
+  // leave Edit/Write ungated, which is exactly the "analyse blind" case this cycle exists
+  // to prevent. --ref hashes a local file's bytes / a URL string inside the extractor.
+  let markedPasted = 0;
+  let markedPath = 0;
+  let markedUrl = 0;
   const extractorPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'extract-image.mjs');
   if (fs.existsSync(extractorPath)) {
     const args = [extractorPath, '--detect', '--mark-pending', '--json'];
@@ -65,6 +70,9 @@ const { pathToFileURL } = require('url');
     if (typeof payload?.session_id === 'string' && payload.session_id.trim()) {
       args.push('--session-id', payload.session_id.trim());
     }
+    for (const ref of [...localMatches, ...urlMatches]) {
+      args.push('--ref', ref);
+    }
     try {
       const out = execFileSync('node', args, {
         cwd: projectRoot,
@@ -72,17 +80,25 @@ const { pathToFileURL } = require('url');
         timeout: 6000,
       });
       const parsed = JSON.parse(out);
-      pastedImageCount = Number(parsed?.imageCount) || 0;
+      const images = Array.isArray(parsed?.images) ? parsed.images : [];
+      // Ref markers carry a `source`; pasted ones do not. Counting this way stays correct
+      // when a named path does not exist on disk and the extractor drops it.
+      markedPasted = images.filter((img) => !img?.source).length;
+      markedPath = images.filter((img) => img?.source === 'path').length;
+      markedUrl = images.filter((img) => img?.source === 'url').length;
     } catch (err) {
-      pastedImageCount = 0;
       process.stderr.write(`vision-router: extractor call skipped (${err?.message ?? err})\n`);
     }
   }
 
+  // `cases` reflects what the PROMPT mentioned; `armed` reflects what actually got a
+  // pending marker. They differ when a named path does not resolve from the project root
+  // — still worth a hint, but the gate is not armed and must not be claimed to be.
   const cases = [];
-  if (pastedImageCount > 0) cases.push('pasted image');
+  if (markedPasted > 0) cases.push('pasted image');
   if (localMatches.length > 0) cases.push('local file path');
   if (urlMatches.length > 0) cases.push('image URL');
+  const armed = markedPasted + markedPath + markedUrl;
 
   if (cases.length === 0) {
     process.exit(0);
@@ -109,16 +125,22 @@ const { pathToFileURL } = require('url');
 
   const lines = [
     `UKIT VISION ROUTE — image input detected (${cases.join(', ')}).`,
-    'unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED',
-    'until a vision analysis exists. Do this before anything else:',
+    armed > 0
+      ? 'unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED\nuntil a vision analysis exists. Do this before anything else:'
+      : 'unic-code / unic-smart cannot read images on this gateway. Do this before anything else:',
     '  1. node .claude/ukit/index/extract-image.mjs --json',
     '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]',
     '     Pass the ABSOLUTE paths from images[].path as text — a subagent does NOT',
     '     inherit image blocks; it can only Read files.',
     '  3. Continue the real task using the returned description.',
   ];
-  if (urlMatches.length > 0) {
-    lines.push('  Image URL detected: WebFetch/save it into .ukit/storage/cache/vision/ first, then delegate.');
+  if (markedUrl > 0) {
+    lines.push('  Image URL detected: ukit-vision-analyst downloads it with Bash into');
+    lines.push('  .ukit/storage/cache/vision/, then Reads the downloaded file.');
+  }
+  if (localMatches.length > markedPath) {
+    lines.push('  A named image path did not resolve from the project root — resolve it before');
+    lines.push('  analysing, and do not guess at its contents.');
   }
   if (unicNote) lines.push(unicNote);
 

@@ -298,6 +298,102 @@ check('15: mirror parity + exec bit', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Ref lanes: a path/URL image must ARM the gate, not just print a hint. A hint-only
+// lane would leave Edit/Write ungated for exactly the "analyse blind" case this cycle
+// exists to prevent.
+// ---------------------------------------------------------------------------
+
+/** Smallest valid PNG — enough for the extractor to hash real bytes off disk. */
+const PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+function markersIn(root, sessionId) {
+  const dir = path.join(cacheVisionDir(root), sessionId);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((n) => /^pending-[0-9a-f]{64}\.json$/.test(n));
+}
+
+function readMarker(root, sessionId, name) {
+  return JSON.parse(fs.readFileSync(path.join(cacheVisionDir(root), sessionId, name), 'utf8'));
+}
+
+check('16 (CRITICAL): existing local image path → pending marker armed', () => {
+  const cwd = makeProjectRoot();
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}`, session_id: 's-path' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+
+  const markers = markersIn(cwd, 's-path');
+  assert.equal(markers.length, 1, `expected one marker, got ${markers.join(',')}`);
+  const marker = readMarker(cwd, 's-path', markers[0]);
+  assert.equal(marker.source, 'path');
+  assert.equal(marker.ref, imgPath);
+  assert.match(res.stdout, /GATED/, 'an armed marker means the hint must say GATED');
+});
+
+check('17 (CRITICAL): image URL → pending marker armed', () => {
+  const cwd = makeProjectRoot();
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'check https://example.com/a.jpg', session_id: 's-url' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+
+  const markers = markersIn(cwd, 's-url');
+  assert.equal(markers.length, 1, `expected one marker, got ${markers.join(',')}`);
+  const marker = readMarker(cwd, 's-url', markers[0]);
+  assert.equal(marker.source, 'url');
+  assert.equal(marker.ref, 'https://example.com/a.jpg');
+  assert.match(res.stdout, /GATED/);
+});
+
+check('18: unresolvable local path → hint, but no marker and no false GATED claim', () => {
+  const cwd = makeProjectRoot();
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/nope.png', session_id: 's-ghost' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, /UKIT VISION ROUTE/);
+  assert.doesNotMatch(res.stdout, /GATED/, 'nothing was armed, so the gate must not be claimed');
+  assert.equal(markersIn(cwd, 's-ghost').length, 0);
+});
+
+check('19: pasted + path + url in one prompt → one marker each, all distinct', () => {
+  const cwd = makeProjectRoot();
+  const imgPath = path.join(cwd, 'a.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const payload = {
+    prompt: `${imgPath} và https://example.com/b.jpg`,
+    transcript_path: fixtureBasic,
+    session_id: 's-mixed',
+  };
+  const res = runHookJson(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+
+  const markers = markersIn(cwd, 's-mixed');
+  assert.equal(markers.length, 3, `expected 3 markers, got ${markers.join(',')}`);
+  assert.equal(new Set(markers).size, 3, 'markers must be distinct');
+  const sources = markers.map((n) => readMarker(cwd, 's-mixed', n).source ?? 'pasted').sort();
+  assert.deepEqual(sources, ['pasted', 'path', 'url']);
+  assert.match(res.stdout, /pasted image, local file path, image URL/);
+});
+
+check('20: URL is not re-matched as a local path (no duplicate marker)', () => {
+  const cwd = makeProjectRoot();
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'https://example.com/x/y.png thôi', session_id: 's-nodup' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  const markers = markersIn(cwd, 's-nodup');
+  assert.equal(markers.length, 1, `expected exactly one marker, got ${markers.join(',')}`);
+  assert.equal(readMarker(cwd, 's-nodup', markers[0]).source, 'url');
+});
+
+check('21: non-image reference (.pdf/.txt) arms nothing and stays silent', () => {
+  const cwd = makeProjectRoot();
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'read report.pdf and notes.txt', session_id: 's-nonimg' }, cwd);
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout.trim(), '');
+  assert.equal(markersIn(cwd, 's-nonimg').length, 0);
+});
+
+// ---------------------------------------------------------------------------
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed.`);

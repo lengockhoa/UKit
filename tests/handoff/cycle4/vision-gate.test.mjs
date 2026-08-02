@@ -320,6 +320,110 @@ check('20: mirror parity + exec bit', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Fallback-model exception: only a gateway that positively reports unicMode:false may
+// grant it. Detection that is missing/broken is UNKNOWN and must deny.
+// ---------------------------------------------------------------------------
+
+function writeFallbackConfig(root, fallbackModel) {
+  const dir = path.join(root, '.ukit', 'storage');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'config.json'),
+    JSON.stringify({ orchestration: { modelTiers: { vision: { fallbackModel } } } }),
+  );
+}
+
+function writeGatewayStub(root, body) {
+  const dir = path.join(root, '.claude', 'ukit', 'index');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'unic-gateway.mjs'), body);
+}
+
+const FALLBACK = 'gpt-fallback-vision';
+
+check('21: gateway reports unicMode:false -> fallback-model receipt allowed', () => {
+  const cwd = makeProjectRoot();
+  writeFallbackConfig(cwd, FALLBACK);
+  writeGatewayStub(cwd, 'export function detectUnicGateway() { return { unicMode: false }; }\n');
+  writePending(cwd, 's1', SHA_A);
+  writeAnalyzed(cwd, 's1', SHA_A, { sha: SHA_A, model: FALLBACK, status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+});
+
+check('22 (CRITICAL): gateway missing -> fallback-model receipt BLOCKED', () => {
+  const cwd = makeProjectRoot();
+  writeFallbackConfig(cwd, FALLBACK);
+  // no unic-gateway.mjs written at all — detection is UNKNOWN, not "off"
+  writePending(cwd, 's1', SHA_A);
+  writeAnalyzed(cwd, 's1', SHA_A, { sha: SHA_A, model: FALLBACK, status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 2, `deleting one gitignored file must not open the gate; stderr=${res.stderr}`);
+  assert.match(res.stderr, /not vision-capable/);
+});
+
+check('23 (CRITICAL): gateway that throws -> fallback-model receipt BLOCKED', () => {
+  const cwd = makeProjectRoot();
+  writeFallbackConfig(cwd, FALLBACK);
+  writeGatewayStub(cwd, 'export function detectUnicGateway() { throw new Error("boom"); }\n');
+  writePending(cwd, 's1', SHA_A);
+  writeAnalyzed(cwd, 's1', SHA_A, { sha: SHA_A, model: FALLBACK, status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 2, `stderr=${res.stderr}`);
+});
+
+check('24 (CRITICAL): gateway reports unicMode:true -> fallback-model receipt BLOCKED', () => {
+  const cwd = makeProjectRoot();
+  writeFallbackConfig(cwd, FALLBACK);
+  writeGatewayStub(cwd, 'export function detectUnicGateway() { return { unicMode: true, visionModel: "unic-vision" }; }\n');
+  writePending(cwd, 's1', SHA_A);
+  writeAnalyzed(cwd, 's1', SHA_A, { sha: SHA_A, model: FALLBACK, status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 2, `stderr=${res.stderr}`);
+});
+
+check('24b (CRITICAL): a model merely CONTAINING "unic-vision" is BLOCKED', () => {
+  for (const lookalike of ['unic-vision-mini', 'not-unic-vision', 'unic-visionary', 'x unic-vision x']) {
+    const cwd = makeProjectRoot();
+    writePending(cwd, 's1', SHA_A);
+    writeAnalyzed(cwd, 's1', SHA_A, { sha: SHA_A, model: lookalike, status: 'OK', description: 'x' });
+    const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+    assert.equal(res.status, 2, `model=${lookalike} must not inherit capability by substring`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Cross-session receipt lookup: the gate keys its dir on the payload's session_id, but
+// the analyst resolves its own sessionId from the newest transcript. Those can diverge,
+// and a receipt stranded in a sibling dir must not hold the gate shut forever.
+// ---------------------------------------------------------------------------
+
+check('25: receipt in a sibling session dir satisfies the pending marker', () => {
+  const cwd = makeProjectRoot();
+  writePending(cwd, 's1', SHA_A);
+  writeAnalyzed(cwd, 'analyst-session-xyz', SHA_A, { sha: SHA_A, model: 'unic-vision', status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+});
+
+check('26: a sibling receipt from a non-vision model still BLOCKS', () => {
+  const cwd = makeProjectRoot();
+  writePending(cwd, 's1', SHA_A);
+  writeAnalyzed(cwd, 'analyst-session-xyz', SHA_A, { sha: SHA_A, model: 'unic-smart', status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 2, `stderr=${res.stderr}`);
+});
+
+check('27: a sibling receipt for a DIFFERENT sha does not satisfy the marker', () => {
+  const cwd = makeProjectRoot();
+  writePending(cwd, 's1', SHA_A);
+  writeAnalyzed(cwd, 'analyst-session-xyz', SHA_B, { sha: SHA_B, model: 'unic-vision', status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 2, `stderr=${res.stderr}`);
+  assert.match(res.stderr, new RegExp(SHA_A));
+});
+
+// ---------------------------------------------------------------------------
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed.`);

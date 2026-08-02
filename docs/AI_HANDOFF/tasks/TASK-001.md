@@ -198,3 +198,16 @@ $ yarn test
 
 Status: PASS
 Note: `.ukit/storage/config.json` did not exist in this fresh worktree (it is gitignored, so worktrees don't inherit it). Seeded it from the main tree's actual live copy (`version: "1.6.4"`) before applying the same `orchestration.contracts[*].modelTier`, `orchestration.modelTiers`, `orchestration.escalation`, and `subagents.vision*` edits made to `templates/ukit/storage/config.json`. Also ran `yarn install` in the worktree since `node_modules` was absent (worktrees don't share installed deps). No other issues; `"vision"` was never added to `escalation.tierOrder` or to any contract's `modelTier`, and the template's `"version": "{{ukit.version}}"` placeholder is intact.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (14/14 cycle3+cycle4 suites; yarn test 49 files / 736 tests)
+FINDINGS:
+  critical: none
+  important: src/core/runtimeConfig.js:172 — orchestration.modelTiers.vision.fallbackModel is the literal string "claude-sonnet-4-6", byte-identical to modelTiers.code.claudeModel:167. vision-gate.sh cannot distinguish a genuine vision-fallback receipt from a code-tier model writing its own name, so the fallback exception is indistinguishable from the thing the gate exists to reject.
+  minor: src/core/runtimeConfig.js:180 — shipped orchestration.escalation omits stuckRiskThreshold; route-task.mjs:2066 silently falls back to 3. Behaviour is correct but config/code drift means the knob is undiscoverable.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: fallbackModel string collision is the root of the TASK-008 finding; consider a distinct sentinel.

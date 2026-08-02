@@ -227,3 +227,46 @@ Additional manual proof (mktemp sandbox, never touched real `.ukit/storage/`):
 
 Status: PASS
 Note: none
+
+## Reviewer Verdict
+
+VERDICT: changes_requested
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (14/14 cycle3+cycle4 suites; yarn test 49 files / 736 tests)
+FINDINGS:
+  critical: none
+  important: templates/.claude/hooks/vision-gate.sh:98-109,170 — detectUnicModeSafe() returns false on EVERY failure (missing .claude/ukit/index/unic-gateway.mjs, import throw, detect throw). That false is then passed as `unicModeIsOff = true` into checkReceipt(), which OPENS the fallback exception at line 115 and makes isVisionCapable() accept a receipt whose model is "claude-sonnet-4-6". So on a real UNIC machine, breaking or deleting one gitignored file downgrades the gate into accepting a sonnet-authored receipt — the exact case the design says must be treated as absent. The model check fails OPEN, contradicting this file own header (lines 6-10, 191-196) and the strict posture the user demanded. Fix: treat gateway-detection failure as UNKNOWN and deny the fallback exception (unicModeIsOff = false on error).
+  minor: vision-gate.sh:114 — /unic-vision/i.test() is a substring match, so `unic-vision-mini` or `not-unic-vision` would pass as vision-capable. Anchor it.
+  - vision-gate.sh:167 — a marker older than 24h is skipped entirely, so an image left unanalysed for a day stops blocking. Deliberate and documented, but it is a time-based escape from a gate advertised as non-bypassable.
+NOTES_DETAIL: Everything else is correct: matcher is Edit|Write only (settings.json PreToolUse), Read/Grep/Glob/Bash are never gated, no env-var escape, no advisory mode, no sha recomputation (filename match only), and the outer catch exits 2.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Single actionable blocker of the cycle: make gateway-detection failure deny, not grant, the fallback exception.
+
+## Fix Pass (orchestrator, post-review)
+
+FIXER_MODEL: claude-opus-5
+SCOPE: the blocker + both minors from the verdict above.
+
+1. **Blocker — detection failure now DENIES the fallback exception.**
+   `detectUnicModeSafe()` is tri-state (`true | false | null`). Only a positive
+   `unicMode:false` from `unic-gateway.mjs` grants the fallback-model exception; a missing
+   module, a missing export, an import throw, or a detect throw all return `null` and the
+   call site passes `unicMode === false`, so unknown denies.
+   Tests: vision-gate 21 (gateway says false → allowed), 22 (gateway missing → BLOCKED),
+   23 (gateway throws → BLOCKED), 24 (unicMode true → BLOCKED).
+
+2. **Minor — anchored the model check.** `/^unic-vision$/i` replaces the substring
+   `/unic-vision/i`. Test 24b covers `unic-vision-mini`, `not-unic-vision`, `unic-visionary`.
+
+3. **Cross-session receipts.** `findReceipt(sha)` checks the payload session dir first,
+   then sibling session dirs. The gate keys on the hook payload's `session_id` while the
+   analyst resolves its own from the newest transcript; divergence used to strand a valid
+   receipt and hold the gate shut. Safe because the sha is content-addressed and the
+   receipt still must be vision-capable. Tests 25-27.
+
+4. **24h bound — kept as-is, deliberately.** It bounds an abandoned session so a stale
+   marker can never brick the repo. Documented in the hook header.
+
+VERIFICATION: `node tests/handoff/cycle4/vision-gate.test.mjs` → 28/28 ok, "vision-gate OK".
+STATUS AFTER FIX: PASS

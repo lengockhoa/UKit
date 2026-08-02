@@ -215,3 +215,30 @@ copies (source + templates mirror) pushed the npm-pack tarball ~485 bytes over t
 file's existing pattern of budget bumps for past cycles (1.5.5, 1.5.24). This is the only change
 outside the task's declared Target Files list; without it `yarn test` cannot be green. Re-ran
 `yarn test` after the bump: 49 files / 736 tests, all green, no other regressions.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (14/14 cycle3+cycle4 suites; yarn test 49 files / 736 tests)
+FINDINGS:
+  critical: none
+  important: templates/.claude/ukit/index/extract-image.mjs:248 — when --session/--session-id are absent, discoverSessionFile() picks the newest-mtime .jsonl in ~/.claude/projects/<slug>. With two Claude sessions open on the same repo the analyst can resolve a different sessionId than the one vision-gate.sh:60 reads from payload.session_id, so analyzed-<sha>.json lands in the wrong dir and the gate stays shut until the 24h TTL. Bounded, not permanent.
+  minor: none — sha ownership verified: extract-image.mjs:51 is the only image sha256 in the vision surface (route-task.mjs:2698 is a pre-existing, unrelated cache digest).
+NEXT_STATUS_FOR_INDEX: approved_minor
+
+## Fix Pass (orchestrator, post-review)
+
+FIXER_MODEL: claude-opus-5
+
+- `--detect` no longer short-circuits `--mark-pending` when both flags are passed
+  together (`if (opts.detect && !opts.markPending)`). vision-router.sh combines them;
+  short-circuiting armed nothing and left the TASK-008 write gate permanently open.
+- `--ref <path|url>` + exported `resolveRefs()` added for TASK-006's path/URL lanes.
+- `main()` now runs only when the file is executed directly. Importing the module (the
+  tests import `resolveRefs`) used to decode images, write markers, and prune the real
+  `.ukit/storage/cache/vision/` as an import side effect.
+
+VERIFICATION: `node tests/handoff/cycle4/extract-image.test.mjs` → 23/23 ok.
+STATUS AFTER FIX: PASS

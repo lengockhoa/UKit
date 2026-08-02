@@ -178,3 +178,15 @@ Done in 27.01s.
 
 Status: PASS
 Note: Inherited state was already complete and correct — both `templates/.claude/hooks/handoff-model-guard.sh` and `.claude/hooks/handoff-model-guard.sh` already contained the `vision` branch in `tierOf()` (ordered before smart/code/lite, matching test #7's "most-specific-first" requirement) plus the three `tierOf(...) === 'vision'` role-check blocks (PLANNER_MODEL, EXECUTOR_MODEL, REVIEWER_MODEL) with the `VISION_LANE_MESSAGE` constant. No further edits were required; I re-ran the full test file and all verification commands fresh to confirm rather than trusting the partial-state description. `git diff` confirms only `templates/.claude/hooks/handoff-model-guard.sh` shows as tracked-modified (`M`); `.claude/hooks/handoff-model-guard.sh` is untracked/gitignored (`.gitignore:51`) so it never appears in `git status`, but content is verified byte-identical to the templates copy (test #14 + manual `diff`). Confirmed via repo-wide grep that `vision` never appears in any tier-order/config JSON — it stays a capability-lane string recognized only inside `tierOf()`, never a valid `modelTier`. `git push` branch (lines ~135-171) untouched, matching "Must NOT change". No `git add`/`commit`/`push` run.
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (14/14 cycle3+cycle4 suites; yarn test 49 files / 736 tests)
+FINDINGS:
+  critical: none
+  important: none
+  minor: handoff-model-guard.sh:35 vision branch is ordered ahead of smart/code/lite and all three role checks (PLANNER/EXECUTOR/REVIEWER) block it. `vision` never enters escalation.tierOrder nor modelTier. Executor report claiming inherited-complete state is accurate — verified by diff and by re-running the suite.
+NEXT_STATUS_FOR_INDEX: approved

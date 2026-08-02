@@ -95,23 +95,31 @@ function loadFallbackModel() {
   return typeof fallback === 'string' && fallback.trim() ? fallback.trim() : null;
 }
 
+// Tri-state on purpose: true | false | null(unknown). Returning false on a detection
+// FAILURE would be read as "unicMode is off", which GRANTS the fallback-model exception
+// below — i.e. deleting or breaking one gitignored file would make the gate accept a
+// plain code-tier receipt. Unknown must deny the exception, not grant it.
 async function detectUnicModeSafe() {
   try {
     const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
-    if (!fs.existsSync(gatewayPath)) return false;
+    if (!fs.existsSync(gatewayPath)) return null;
     const mod = await import(pathToFileURL(gatewayPath).href);
-    if (typeof mod.detectUnicGateway !== 'function') return false;
+    if (typeof mod.detectUnicGateway !== 'function') return null;
     const result = mod.detectUnicGateway({ rootDir: projectRoot });
     return !!result?.unicMode;
   } catch {
-    return false;
+    return null;
   }
 }
 
+// Anchored, not a substring match: "unic-vision-mini" and "not-unic-vision" are different
+// models and must not inherit the real one's capability by sharing a substring.
+// ukit-vision-analyst's frontmatter pins the exact name `unic-vision`; anything else goes
+// through the fallbackModel path, which requires a positive unicMode:false detection.
 function isVisionCapable(model, fallbackModel, unicModeIsOff) {
   if (typeof model !== 'string' || !model.trim()) return false;
   const trimmed = model.trim();
-  if (/unic-vision/i.test(trimmed)) return true;
+  if (/^unic-vision$/i.test(trimmed)) return true;
   if (unicModeIsOff && fallbackModel && trimmed === fallbackModel) return true;
   return false;
 }
@@ -122,8 +130,31 @@ const VALID_STATUSES = new Set(['OK', 'NO_IMAGE', 'UNREADABLE']);
 // sonnet, opus, ...) is treated as ABSENT and still blocks — accepting it would make the
 // whole enforcement design theatre. A JSON.parse throw is caught per-receipt and turned
 // into BLOCK, never an accidental skip-through.
+// The gate keys its directory on the hook payload's session_id, but the analyst resolves
+// its own sessionId by discovering the newest transcript. Those agree in the common case
+// and diverge with concurrent sessions on one repo, which would leave the receipt in a
+// sibling directory and hold the gate shut. The sha is content-addressed, so accepting a
+// receipt from any session dir is safe: it still must exist and be vision-capable.
+function findReceipt(sha) {
+  const own = path.join(sessionDir, `analyzed-${sha}.json`);
+  if (fs.existsSync(own)) return own;
+  const visionRoot = path.join(projectRoot, '.ukit', 'storage', 'cache', 'vision');
+  let entries = [];
+  try {
+    entries = fs.readdirSync(visionRoot, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === sessionId) continue;
+    const candidate = path.join(visionRoot, entry.name, `analyzed-${sha}.json`);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 function checkReceipt(receiptPath, fallbackModel, unicModeIsOff) {
-  if (!fs.existsSync(receiptPath)) {
+  if (!receiptPath || !fs.existsSync(receiptPath)) {
     return { ok: false, reason: 'no analysis receipt found' };
   }
   const receipt = readJsonSafe(receiptPath);
@@ -166,8 +197,8 @@ function checkReceipt(receiptPath, fallbackModel, unicModeIsOff) {
     // Abandoned-session bound: a marker older than 24h can never brick the repo.
     if (now - markerTs > MARKER_MAX_AGE_MS) continue;
 
-    const receiptPath = path.join(sessionDir, `analyzed-${sha}.json`);
-    const result = checkReceipt(receiptPath, fallbackModel, !unicMode);
+    const receiptPath = findReceipt(sha);
+    const result = checkReceipt(receiptPath, fallbackModel, unicMode === false);
     if (!result.ok) {
       unsatisfied.push({ sha, reason: result.reason });
     }

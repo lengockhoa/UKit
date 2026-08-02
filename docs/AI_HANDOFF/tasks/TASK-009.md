@@ -259,3 +259,15 @@ $ yarn test
 
 Status: PASS
 Note: **Worktree seeding gap found and fixed (unrelated to my code change, required just to run the CLI at all):** `.claude/ukit/index/lib/index-core.mjs` did not exist in this worktree (only `templates/.claude/ukit/index/lib/index-core.mjs` did), so every `route-task.mjs` invocation failed with `ERR_MODULE_NOT_FOUND` before I touched anything. Verified byte-identical to the main tree's real runtime copy and copied it in — `.claude/ukit/index/lib/index-core.mjs` (new file, gitignored, not part of my code diff). Deviated from the task doc's literal test fixture wording ("seed a route-audit.json at a known repeatCount"): `route-audit.json` is write-only in the real source (append-only audit log via `appendRouteAuditEntry`), never read back — confirmed by grep, zero read-sites. The actual signal `repeatCount` derives from is `previousRouteSummary.continuationState`, persisted in the shared route-state file `.claude/ukit/skill-router-state.json`. Tests seed that file directly (with a deliberately mismatched `requestKey` so the CLI's direct-reuse shortcut doesn't just replay stale output) — this exercises the exact same `advanceContinuationState`/escalation code path a real repeated-failure loop would hit, and is documented inline at the top of the test file. No other issues; `escalatedTier`/`escalationReason` are additive fields (never replace `modelTier`), escalation is exactly one rung per event hard-capped at `orchestration.escalation.cap` (default `smart`), `vision` is excluded from the tier ladder by construction, and config-absent behaviour is bit-for-bit identical to the pre-change literals (test #10).
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS (14/14 cycle3+cycle4 suites; yarn test 49 files / 736 tests)
+FINDINGS:
+  critical: none
+  important: none
+  minor: route-task.mjs:2055-2058 reproduce the old hardcoded literals exactly (2, 3, [lite,code,smart], smart); diff at advanceContinuationState confirms `repeatCount >= 2` -> debugLoopThreshold and `repeatCount >= 3` -> stuckRiskThreshold with identical defaults, so an unconfigured project is behaviourally unchanged. tierOrder containing `vision` is discarded wholesale at :2074.
+NEXT_STATUS_FOR_INDEX: approved

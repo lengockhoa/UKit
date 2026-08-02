@@ -19,6 +19,10 @@
  *     --limit <n>        max images, default 3 (most recent first)
  *     --out <dir>        default <projectRoot>/.ukit/storage/cache/vision
  *     --session-id <id>  marker subdirectory (default: from transcript filename, else "default")
+ *     --ref <path|url>   repeatable; arm a marker for an image named in the prompt text
+ *                        rather than pasted. Pasted images hash their base64 payload;
+ *                        a local file hashes its bytes and a URL hashes the URL string.
+ *                        Different domains, but the sha only has to be stable and unique.
  *
  * Builtins only (fs, path, crypto, os). No dependencies, no network calls.
  * Never throws: always exits 0, including "no images found" and missing session file.
@@ -28,6 +32,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const MEDIA_EXT = {
   'image/png': 'png',
@@ -51,6 +56,56 @@ export function hashPayload(base64Data) {
   return crypto.createHash('sha256').update(base64Data, 'utf8').digest('hex');
 }
 
+const REF_EXT_RE = /\.(png|jpe?g|gif|webp|bmp)(?:[?#].*)?$/i;
+const EXT_MEDIA = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+};
+
+/**
+ * Turns --ref values (local paths and URLs named in the prompt) into markers.
+ *
+ * Pasted images hash their base64 payload; these have no payload to hash, so a local
+ * file hashes its bytes and a URL hashes the URL string. The domains differ, but the
+ * sha only has to be stable and unique — the gate matches pending-<sha> to
+ * analyzed-<sha> by filename and never recomputes it. Still routed through
+ * crypto.createHash here so this file remains the single owner of the hash.
+ *
+ * Silently drops anything that is not an image ref or cannot be read: this feeds a
+ * hook that must never wedge a prompt.
+ */
+export function resolveRefs(values) {
+  const out = [];
+  const seen = new Set();
+  for (const value of values ?? []) {
+    const match = REF_EXT_RE.exec(value);
+    if (!match) continue;
+    const mediaType = EXT_MEDIA[match[1].toLowerCase()] ?? 'application/octet-stream';
+    const isUrl = /^https?:\/\//i.test(value);
+    let sha;
+    if (isUrl) {
+      sha = crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+    } else {
+      let bytes;
+      try {
+        bytes = fs.readFileSync(path.resolve(value));
+      } catch {
+        continue; // path named in the prompt but not present on disk: nothing to analyse
+      }
+      if (bytes.length > MAX_DECODED_BYTES) continue;
+      sha = crypto.createHash('sha256').update(bytes).digest('hex');
+    }
+    if (seen.has(sha)) continue;
+    seen.add(sha);
+    out.push({ sha, mediaType, source: isUrl ? 'url' : 'path', value });
+  }
+  return out;
+}
+
 function parseArgs(argv) {
   const opts = {
     session: null,
@@ -60,6 +115,7 @@ function parseArgs(argv) {
     limit: DEFAULT_LIMIT,
     out: null,
     sessionId: null,
+    refs: [],
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -81,6 +137,10 @@ function parseArgs(argv) {
       i += 1;
     } else if (arg === '--session-id') {
       opts.sessionId = argv[i + 1];
+      i += 1;
+    } else if (arg === '--ref') {
+      const value = argv[i + 1];
+      if (typeof value === 'string' && value.trim()) opts.refs.push(value.trim());
       i += 1;
     }
   }
@@ -256,18 +316,19 @@ function main() {
   const lines = sessionPath ? readLines(sessionPath) : [];
   const blocks = extractImageBlocks(lines);
   const selected = selectImages(blocks, opts.limit);
+  const refs = resolveRefs(opts.refs);
 
   // --detect is report-only, so it must not short-circuit --mark-pending when both are
   // passed together. vision-router.sh combines them; short-circuiting here would arm
   // nothing and leave the TASK-008 write gate permanently open.
   if (opts.detect && !opts.markPending) {
-    printResult(opts, { imageCount: selected.length, sessionId, images: [] });
+    printResult(opts, { imageCount: selected.length + refs.length, sessionId, images: [] });
     return;
   }
 
   if (opts.markPending) {
     const markerDir = path.join(outDir, sessionId);
-    if (selected.length > 0) {
+    if (selected.length > 0 || refs.length > 0) {
       try {
         fs.mkdirSync(markerDir, { recursive: true });
       } catch (err) {
@@ -284,6 +345,23 @@ function main() {
       try {
         fs.writeFileSync(markerPath, JSON.stringify(marker));
         written.push({ sha: img.sha, path: markerPath, mediaType: img.mediaType, bytes: 0 });
+      } catch (err) {
+        process.stderr.write(`extract-image: failed to write marker ${markerPath}: ${err.message}\n`);
+      }
+    }
+    for (const ref of refs) {
+      const markerPath = path.join(markerDir, `pending-${ref.sha}.json`);
+      const marker = {
+        sha: ref.sha,
+        mediaType: ref.mediaType,
+        ts: Date.now(),
+        sessionId,
+        source: ref.source,
+        ref: ref.value,
+      };
+      try {
+        fs.writeFileSync(markerPath, JSON.stringify(marker));
+        written.push({ sha: ref.sha, path: markerPath, mediaType: ref.mediaType, bytes: 0, source: ref.source, ref: ref.value });
       } catch (err) {
         process.stderr.write(`extract-image: failed to write marker ${markerPath}: ${err.message}\n`);
       }
@@ -333,10 +411,24 @@ function main() {
   printResult(opts, { imageCount: images.length, sessionId, images });
 }
 
-try {
-  main();
-  process.exitCode = 0;
-} catch (err) {
-  process.stderr.write(`extract-image: unexpected error: ${err?.message ?? err}\n`);
-  process.exitCode = 0;
+// Only run as a CLI. Importing this module (tests import resolveRefs/hashPayload) must
+// not decode images, write markers, or prune the real cache as a side effect.
+const invokedDirectly = (() => {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+
+if (invokedDirectly) {
+  try {
+    main();
+    process.exitCode = 0;
+  } catch (err) {
+    process.stderr.write(`extract-image: unexpected error: ${err?.message ?? err}\n`);
+    process.exitCode = 0;
+  }
 }
