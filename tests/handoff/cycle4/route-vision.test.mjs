@@ -24,10 +24,30 @@ const templateRouteTaskPath = path.join(worktreeRoot, 'templates', '.claude', 'u
 const extractImagePath = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'extract-image.mjs');
 const liveConfigPath = path.join(worktreeRoot, '.ukit', 'storage', 'config.json');
 
+// output-history.json feeds `recent-output` into the route summary and grows on every CLI
+// invocation, so leaving it in place makes contract classification drift between runs.
 const cacheFilesToClear = [
   path.join(worktreeRoot, '.claude', 'ukit', 'skill-router-state.json'),
   path.join(worktreeRoot, '.claude', 'ukit', 'route-cache.json'),
+  path.join(worktreeRoot, '.ukit', 'storage', 'cache', 'output-history.json'),
 ];
+
+// These are live route memory in whatever tree the suite runs in, and CLAUDE.md tells the
+// agent to reuse them. Snapshot the originals once and put them back on exit — including
+// on an assertion failure, since an uncaught exception still fires 'exit'.
+const cacheSnapshots = cacheFilesToClear.map((f) => ({
+  file: f,
+  bytes: (() => { try { return fs.readFileSync(f); } catch { return null; } })(),
+}));
+
+process.on('exit', () => {
+  for (const { file, bytes } of cacheSnapshots) {
+    try {
+      if (bytes !== null) fs.writeFileSync(file, bytes);
+      else fs.rmSync(file, { force: true });
+    } catch { /* best effort */ }
+  }
+});
 
 function clearCaches() {
   for (const f of cacheFilesToClear) {

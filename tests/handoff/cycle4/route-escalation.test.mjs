@@ -43,9 +43,32 @@ function writeJson(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data));
 }
 
+// sharedStatePath/routeCachePath are live route memory in whatever tree this runs in, and
+// CLAUDE.md tells the agent to reuse them. Snapshot the originals once and restore on exit —
+// including on an assertion failure, since an uncaught exception still fires 'exit'.
+// output-history.json feeds `recent-output` into the route summary and grows on every CLI
+// invocation, so leaving it in place makes contract classification drift between runs.
+// Clear it alongside the route caches and restore it with them.
+const outputHistoryPath = path.join(worktreeRoot, '.ukit', 'storage', 'cache', 'output-history.json');
+
+const cacheSnapshots = [sharedStatePath, routeCachePath, outputHistoryPath].map((f) => ({
+  file: f,
+  bytes: (() => { try { return fs.readFileSync(f); } catch { return null; } })(),
+}));
+
+process.on('exit', () => {
+  for (const { file, bytes } of cacheSnapshots) {
+    try {
+      if (bytes !== null) fs.writeFileSync(file, bytes);
+      else fs.rmSync(file, { force: true });
+    } catch { /* best effort */ }
+  }
+});
+
 function clearCaches() {
   writeJson(sharedStatePath, {});
   writeJson(routeCachePath, {});
+  try { fs.rmSync(outputHistoryPath, { force: true }); } catch { /* ignore */ }
 }
 
 /**
