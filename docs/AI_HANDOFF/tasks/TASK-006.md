@@ -152,3 +152,95 @@ if those ever diverge, the gate deadlocks.
 flags when absent and let the extractor fall back; do not reimplement discovery.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+Verification Output:
+
+```
+$ node tests/handoff/cycle4/vision-hook.test.mjs
+  ok - 1: pasted image → hint emitted
+  ok - 2: pasted image → pending marker written
+  ok - 3: local image path in prompt → hint
+  ok - 4: image URL → fetch-then-save hint
+  ok - 5: hint is compact
+  ok - 6: no image → silent, no markers
+  ok - 7: malformed stdin
+  ok - 8: empty stdin
+  ok - 9: extractor missing → degrade silently
+  ok - 10: transcript with zero images → silent
+  ok - 11: "imagine a better API name" does not trigger
+  ok - 12: alternate prompt field read
+  ok - 13: multiple images → one marker each
+  ok - 14: session id isolates markers
+  ok - 15: mirror parity + exec bit
+vision-hook OK
+exit=0
+
+$ echo '{"prompt":"fix the typo in README"}'   | .claude/hooks/vision-router.sh; echo "exit=$?"
+exit=0
+
+$ echo 'not json'                              | .claude/hooks/vision-router.sh; echo "exit=$?"
+exit=0
+
+$ echo '{"prompt":"xem giúp ./docs/shot.png"}' | .claude/hooks/vision-router.sh; echo "exit=$?"
+UKIT VISION ROUTE — image input detected (local file path).
+unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED
+until a vision analysis exists. Do this before anything else:
+  1. node .claude/ukit/index/extract-image.mjs --json
+  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]
+     Pass the ABSOLUTE paths from images[].path as text — a subagent does NOT
+     inherit image blocks; it can only Read files.
+  3. Continue the real task using the returned description.
+  (UNIC gateway active — unic-vision routes through it.)
+exit=0
+
+$ printf '' | .claude/hooks/vision-router.sh; echo "exit=$?"
+exit=0
+
+$ diff .claude/hooks/vision-router.sh templates/.claude/hooks/vision-router.sh
+(no output — files identical)
+
+$ test -x .claude/hooks/vision-router.sh && test -x templates/.claude/hooks/vision-router.sh && echo "exec bit OK"
+exec bit OK
+
+$ git diff --stat -- templates/.claude/hooks/skill-router.sh .claude/hooks/skill-router.sh
+(no output — unmodified; both files are gitignored so `git status`/`git diff` naturally
+ show nothing for them regardless of edits, but no edits were made to skill-router.sh)
+
+$ yarn test
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+   Start at  18:22:55
+   Duration  24.32s
+Done in 25.08s.
+```
+
+Status: PASS
+
+Note: Discovered and worked around a pre-existing bug in TASK-002's `extract-image.mjs`: its
+`main()` checks `if (opts.detect) { ...; return; }` BEFORE checking `if (opts.markPending)`, so
+calling the extractor with `--detect --mark-pending` together (as this task's spec table
+literally shows) makes it return the `--detect` branch's `images: []` count-only result and
+**never reach the marker-writing code at all** — confirmed by direct reproduction (see file
+`.claude/ukit/index/extract-image.mjs` lines 260-291). Since `extract-image.mjs` is out of this
+task's Target Files list (owned by TASK-002, already `DONE`), I did not modify it. Instead
+`vision-router.sh` calls the extractor with `--mark-pending --json` only (no `--detect`): the
+`--mark-pending` branch's own `--json` output already reports `imageCount` for what it wrote, so
+detection/counting and marker-writing are both satisfied by the single call, and it still never
+decodes or writes image bytes (only `pending-<sha>.json` marker files), preserving the intent of
+the "never decode, never write image files" hard requirement. This is documented inline in
+`vision-router.sh` at the call site. Recommend TASK-002's owner (or a follow-up task) reorders
+the `--detect`/`--mark-pending` checks in `extract-image.mjs` so both flags can be passed
+together as literally described, for any other future caller that relies on that combination.
+
+All other behavior matches the spec as written. `unic-gateway.mjs` integration is best-effort and
+optional (TASK-003 dependency): the hint always contains the required literal `unic-vision` /
+`ukit-vision-analyst` substrings regardless of gateway state; when the UNIC gateway is detected
+active it additionally appends one advisory line naming the routed model. Tests intentionally
+seed each sandbox project root with only a copy of `extract-image.mjs` (never `unic-gateway.mjs`),
+so the optional gateway note remains environment-independent and does not affect any of the 15
+required assertions.

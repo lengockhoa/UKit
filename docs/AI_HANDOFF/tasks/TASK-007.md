@@ -143,4 +143,151 @@ TASK-008's gate, a *marker*-producing false positive would block writes outright
 so TASK-009 can rebase cleanly. Do not touch lines 1903-1932 (`repeatCount`/`rescueMode`/`stuckRisk`)
 — they belong to TASK-009.
 
+### 2026-08-02 · executor · claude-sonnet-5
+
+→ @reviewer While wiring in TASK-003's `detectUnicGateway` via a static `import`, `yarn test` surfaced
+a **pre-existing manifest gap**, not caused by TASK-003 itself but only exposed once something
+actually depended on the file at install time: `.claude/ukit/index/unic-gateway.mjs` and
+`.claude/ukit/index/extract-image.mjs` were never added to `manifests/platform.full.yaml`, so
+`ukit install` never copied them into a target project. `templates/.claude/ukit/index/route-task.mjs`
+(installed) statically importing `./unic-gateway.mjs` crashed with `ERR_MODULE_NOT_FOUND` in the
+packaged-artifact install tests (`tests/integration/packageArtifact.test.js`) because the file simply
+wasn't there post-install. I added two manifest entries (`ukit-index-unic-gateway-script`,
+`ukit-index-extract-image-script`, both `packs: [core]`, no `requires`) and added both as `requires`
+of `ukit-index-route-task-script`, mirroring the existing `ukit-index-cache-utils-script` /
+`ukit-index-route-catalog-script` pattern exactly. This is outside `route-task.mjs` itself but was
+necessary for my own change to function in a real install, and for the vision lane's `pasted-image`
+detection (which spawns `extract-image.mjs`) to actually work post-install rather than silently
+never firing. Flagging for review since it's a manifest-only fix, not scope I was explicitly assigned,
+but leaving it out would ship a route-task.mjs that crashes on any installed project once anything
+exercises this code path.
+
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: -
+
+SUMMARY: Added a vision-lane capability field (`visionLane`/`visionModel`/`visionReason`/`visionAdvisory`)
+to `route-task.mjs`, emitted alongside (never replacing) the existing `modelTier` cost tier. Detection
+covers pasted images (via best-effort `extract-image.mjs --detect` probe), anchored image file
+extensions/URLs in task text, and an explicit `--vision` flag. Model resolution calls TASK-003's
+`detectUnicGateway()` directly (no CLI spawn) and falls back to `orchestration.modelTiers.vision.fallbackModel`
+from config when `unicMode` is false, omitting `visionModel` with an advisory when neither is available.
+Also fixed a pre-existing install-manifest gap (see Discussion above) so the new static import does not
+break packaged installs.
+
+TEST_PLAN_FOLLOWED: task §Test Cases (all 15 rows) — followed exactly, `tests/handoff/cycle4/route-vision.test.mjs`
+implements all 15 as 16 `check()` calls (case #8 split into "imagery" + "anh" sub-checks).
+
+FILES_CHANGED:
+  - `.claude/ukit/index/route-task.mjs` (untracked/gitignored, MODIFIED — pre-existing file): added vision-lane
+    detection block (`detectVisionReasonFromText`, `detectPastedImageViaExtractor`, `resolveVisionModel`,
+    `resolveVisionLane`), wired `--vision` flag parsing in `main()`, added `visionFlag` param + vision resolution
+    call in `prepareTaskRoute()`, added vision fields to the returned `routingContext`, added vision fields to
+    `buildRouteSummary()`, `compactRouteSummary()`, and `buildRouteRequestKey()`, added vision console-log lines
+    to `printRouteState()`. Did not touch lines ~1903-1932 (`repeatCount`/`rescueMode`/`stuckRisk`/`wideningBlocked`,
+    TASK-009's scope).
+  - `templates/.claude/ukit/index/route-task.mjs` (tracked, MODIFIED — pre-existing file): byte-identical mirror
+    of the above; verified via `diff` (empty output).
+  - `manifests/platform.full.yaml` (tracked, MODIFIED — pre-existing file): added `ukit-index-unic-gateway-script`
+    and `ukit-index-extract-image-script` manifest entries (packs: core, no template variables), and added both
+    as `requires` of `ukit-index-route-task-script`, so `.claude/ukit/index/unic-gateway.mjs` and
+    `.claude/ukit/index/extract-image.mjs` actually get copied into a project on `ukit install` (see Discussion).
+  - `tests/handoff/cycle4/route-vision.test.mjs` (untracked, NEW): the required test file — plain Node script,
+    16 checks, spawns the CLI via `execFileSync`, prints `route-vision OK`.
+
+TESTS_ADDED:
+  - `tests/handoff/cycle4/route-vision.test.mjs`: image-path detection, unicMode visionModel, modelTier+visionLane
+    coexistence, image-URL detection, `--vision` flag, no-image silence, "imagine"/"imagery"/"anh" false-positive
+    guards, modelTier never "vision", fallbackModel resolution, no-gateway-no-config advisory (no blind model
+    named), missing-extractor graceful degrade, all-7-contracts regression, cycle-3 regression re-run, mirror
+    byte-parity.
+
+RED_CONFIRMATION: First run (after fixing an unrelated missing `.claude/ukit/index/lib/index-core.mjs` seed file
+in this worktree) failed as expected before implementation:
+`AssertionError: expected visionLane: true. Got: [ukit:route]\nskills: none\nsummary: task=simple\nmodelTier: code\nnext: inspect-structure`
+
+VERIFICATION:
+  command: node tests/handoff/cycle4/route-vision.test.mjs
+  result: 16/16 checks PASS, `route-vision OK`
+  output_excerpt: |
+    PASS: image path in task -> visionLane true
+    PASS: visionModel is unic-vision under unicMode
+    PASS: modelTier still emitted alongside visionLane
+    PASS: image URL -> visionLane true, visionReason url-in-text
+    PASS: --vision flag forces the lane, visionReason explicit-flag
+    PASS: no image -> no visionLane line
+    PASS: "imagine a better API name" does not trigger
+    PASS: "imagery" does not trigger
+    PASS: "anh" (no diacritic) does not trigger
+    PASS: vision is not a modelTier
+    PASS: unicMode false -> fallbackModel used, not unic-vision
+    PASS: neither gateway nor config -> advisory, no blind model named
+    PASS: extractor missing -> degrade, no crash
+    PASS: all 7 contract modelTiers unchanged
+    PASS: cycle-3 route-tier tests still pass
+    PASS: mirror parity: the two copies are byte-identical
+    route-vision OK
+
+  command: node tests/handoff/cycle3/route-tier.test.mjs
+  result: 4/4 PASS, `route-tier OK`
+  output_excerpt: |
+    Test 1 PASS: route-emits-modelTier
+    Test 2 PASS: route-tier-tiny-fix-is-lite
+    Test 3 PASS: route-tier-debug-is-code
+    Test 4 PASS: route-no-crash-non-code-lane
+    route-tier OK
+
+  command: node .claude/ukit/index/route-task.mjs "fix the layout in ./docs/shot.png" | grep -E "modelTier|visionLane|visionModel"
+  result: PASS
+  output_excerpt: |
+    modelTier: code
+    visionLane: true
+    visionModel: unic-vision
+
+  command: node .claude/ukit/index/route-task.mjs "fix the login bug" | grep -c "visionLane" || echo "no visionLane OK"
+  result: PASS — "no visionLane OK"
+
+  command: node .claude/ukit/index/route-task.mjs "imagine a better API name" | grep -c "visionLane" || echo "no false positive OK"
+  result: PASS — "no false positive OK"
+
+  command: diff .claude/ukit/index/route-task.mjs templates/.claude/ukit/index/route-task.mjs
+  result: PASS — empty diff, byte-identical
+
+  command: yarn test
+  result: 48 files passed / 1 file failed (49 total, matches stated baseline file count); 735 tests passed /
+    1 test failed (736 total, matches stated baseline test count). The 1 failure is
+    `tests/integration/packageArtifact.test.js > release artifact smoke > keeps the packed artifact lean
+    enough for fast one-command installs while preserving the built-in canvas font lane`:
+    `expected 1655248 to be less than 1655000` (packed tarball size is 248 bytes over the current budget;
+    `unpackedSize` is 5,214,442, well within its 5,250,000 budget). Per instructions this budget is NOT
+    silently raised by the executor — reporting exact numbers for the orchestrator to adjust once per wave.
+  output_excerpt: |
+     FAIL  tests/integration/packageArtifact.test.js > release artifact smoke > keeps the packed artifact
+     lean enough for fast one-command installs while preserving the built-in canvas font lane
+    AssertionError: expected 1655248 to be less than 1655000
+     ❯ tests/integration/packageArtifact.test.js:120:40
+    Test Files  1 failed | 48 passed (49)
+         Tests  1 failed | 735 passed (736)
+
+ISSUES:
+  - `tests/integration/packageArtifact.test.js` packed-size budget (`1_655_000` bytes) is exceeded by 248
+    bytes (actual: 1,655,248) after this wave's combined additions. Not fixed here per explicit instruction
+    not to silently raise the budget — flagged for the orchestrator to adjust once per wave, as the same
+    comment block already did once earlier this cycle for TASK-002/TASK-003's combined size.
+  - Found and fixed a pre-existing manifest gap (TASK-002/TASK-003 files never added to
+    `manifests/platform.full.yaml`) that would otherwise crash any installed project's `route-task.mjs`
+    once this task's static import landed. See Discussion entry above for full detail.
+
+HANDOFF_TO_REVIEWER: yes — Handoff mode task, `STATUS: DONE` pending only the pre-existing packed-size
+budget question above (all 15 required test cases pass; `yarn test` fails only on the known, pre-flagged
+budget assertion, not on anything TASK-007 was supposed to fix).
+
+NEXT: Set task status to `pending_review` in `docs/AI_HANDOFF/INDEX.md` per Handoff Phase 3 (not modified
+by this executor per instructions — INDEX.md untouched). Orchestrator should decide whether to raise the
+packed-artifact size budget once for this wave (mirroring the existing precedent in the test's own comment
+history) before/alongside reviewer pass. TASK-009 may now proceed against `route-task.mjs`; lines
+~1903-1932 were left untouched.

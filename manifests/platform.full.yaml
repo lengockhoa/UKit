@@ -1266,6 +1266,26 @@ items:
     packs:
       - core
 
+  - id: ukit-index-unic-gateway-script
+    type: config
+    sourceTemplate: .claude/ukit/index/unic-gateway.mjs
+    targetPath: .claude/ukit/index/unic-gateway.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-extract-image-script
+    type: config
+    sourceTemplate: .claude/ukit/index/extract-image.mjs
+    targetPath: .claude/ukit/index/extract-image.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-task-script
     type: config
     sourceTemplate: .claude/ukit/index/route-task.mjs
@@ -1274,6 +1294,8 @@ items:
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
       - ukit-index-route-catalog-script
+      - ukit-index-unic-gateway-script
+      - ukit-index-extract-image-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

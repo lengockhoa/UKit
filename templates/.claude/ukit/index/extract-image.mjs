@@ -257,7 +257,10 @@ function main() {
   const blocks = extractImageBlocks(lines);
   const selected = selectImages(blocks, opts.limit);
 
-  if (opts.detect) {
+  // --detect is report-only, so it must not short-circuit --mark-pending when both are
+  // passed together. vision-router.sh combines them; short-circuiting here would arm
+  // nothing and leave the TASK-008 write gate permanently open.
+  if (opts.detect && !opts.markPending) {
     printResult(opts, { imageCount: selected.length, sessionId, images: [] });
     return;
   }

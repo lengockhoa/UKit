@@ -117,7 +117,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   + ukit-vision-analyst.md agent + handoff-model-guard.sh vision branch.
     //   TASK-002 and TASK-003 each sized this budget against their own files alone; the combined
     //   wave pushed unpackedSize to 5,207,598, so it is raised once here for the whole wave.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_655_000);
+    // + Cycle4 wave 2: vision-router.sh (source + mirror) + route-task.mjs vision lane took
+    //   size to 1,657,630. Raised once for the rest of the cycle (vision-gate.sh + hook wiring).
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_680_000);
     expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_250_000);
 
     const canvasFontFiles = (packMeta.files || [])

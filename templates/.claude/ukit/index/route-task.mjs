@@ -2,6 +2,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as indexCore from './lib/index-core.mjs';
 import {
   DEFAULT_RECENT_CACHE_MAX_ENTRIES,
@@ -9,6 +11,7 @@ import {
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
 import { ROUTE_CATALOG } from './route-catalog.mjs';
+import { detectUnicGateway } from './unic-gateway.mjs';
 
 const {
   resolveContext,
@@ -44,6 +47,119 @@ const buildNormalizedRouteSignalText = typeof indexCore.buildRouteSignalText ===
       .join('\n')
       .toLowerCase();
 
+// --- Vision lane (TASK-007) ---------------------------------------------------
+// Vision is a CAPABILITY lane, orthogonal to the lite/code/smart COST tier. It is emitted as
+// separate `visionLane`/`visionModel`/`visionReason` fields alongside `modelTier`, never in place
+// of it. `modelTier` must never take the value `vision` (see buildExecutionContract() below).
+const __routeTaskDir = path.dirname(fileURLToPath(import.meta.url));
+const EXTRACT_IMAGE_SCRIPT_PATH = path.join(__routeTaskDir, 'extract-image.mjs');
+const VISION_DETECT_TIMEOUT_MS = 800;
+const VISION_IMAGE_URL_RE = /https?:\/\/\S*\.(?:png|jpe?g|gif|webp|bmp)\b/i;
+const VISION_IMAGE_PATH_RE = /\.(?:png|jpe?g|gif|webp|bmp)\b/i;
+
+/**
+ * Cheap, synchronous, anchored detection against real file extensions / image URLs only.
+ * Deliberately does NOT match loose substrings like "imagine", "imagery", or "anh" — those
+ * contain image-ish text but never a literal `.png`/`.jpg`/etc extension.
+ */
+function detectVisionReasonFromText(text = '') {
+  const value = String(text || '');
+  if (!value) return null;
+  if (VISION_IMAGE_URL_RE.test(value)) return 'url-in-text';
+  if (VISION_IMAGE_PATH_RE.test(value)) return 'path-in-text';
+  return null;
+}
+
+/**
+ * Best-effort probe for a pasted image in the current session transcript, via extract-image.mjs
+ * --detect. Never throws, never blocks the hot path beyond a short timeout: any spawn failure,
+ * non-zero exit, timeout, or malformed JSON degrades to "no image detected".
+ */
+function detectPastedImageViaExtractor({ rootDir = process.cwd() } = {}) {
+  try {
+    const result = spawnSync(process.execPath, [EXTRACT_IMAGE_SCRIPT_PATH, '--detect', '--json'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      timeout: VISION_DETECT_TIMEOUT_MS,
+    });
+    if (!result || result.error || result.status !== 0 || !result.stdout) {
+      return false;
+    }
+    const parsed = JSON.parse(result.stdout);
+    return Number(parsed?.imageCount) > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Gateway-aware model pick (TASK-003 aware). Calls detectUnicGateway() directly (not the CLI) to
+ * avoid a spawn on the hot path. unicMode true -> unic-vision. unicMode false -> read
+ * orchestration.modelTiers.vision.fallbackModel from config (TASK-001). Neither available -> omit
+ * visionModel and return an advisory; a blind model is never silently named.
+ */
+async function resolveVisionModel({ rootDir = process.cwd() } = {}) {
+  let gateway = null;
+  try {
+    gateway = detectUnicGateway({ rootDir });
+  } catch {
+    gateway = null;
+  }
+
+  if (gateway?.unicMode) {
+    return { visionModel: gateway.visionModel || 'unic-vision', visionAdvisory: null };
+  }
+
+  const config = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
+  const fallbackModel = config?.orchestration?.modelTiers?.vision?.fallbackModel;
+  if (typeof fallbackModel === 'string' && fallbackModel.trim()) {
+    return { visionModel: fallbackModel.trim(), visionAdvisory: null };
+  }
+
+  return {
+    visionModel: null,
+    visionAdvisory: 'vision lane detected but no vision model is configured (UNIC gateway inactive '
+      + 'and orchestration.modelTiers.vision.fallbackModel is missing); no model was named to avoid '
+      + 'silently naming a blind model.',
+  };
+}
+
+/**
+ * Detects the vision lane and, when applicable, resolves the model to use for it. Returns null
+ * when the task has no image signal at all (silent when not applicable — no visionLane line, and
+ * the (costlier) extractor probe only runs when the cheap flag/text checks found nothing).
+ */
+async function resolveVisionLane({
+  rootDir = process.cwd(),
+  promptText = '',
+  commandText = '',
+  targetFile = '',
+  visionFlag = false,
+} = {}) {
+  let visionReason = visionFlag ? 'explicit-flag' : null;
+
+  if (!visionReason) {
+    const haystack = [promptText, commandText, targetFile].filter(Boolean).join('\n');
+    visionReason = detectVisionReasonFromText(haystack);
+  }
+
+  if (!visionReason && detectPastedImageViaExtractor({ rootDir })) {
+    visionReason = 'pasted-image';
+  }
+
+  if (!visionReason) {
+    return null;
+  }
+
+  const { visionModel, visionAdvisory } = await resolveVisionModel({ rootDir });
+  return {
+    visionLane: true,
+    visionReason,
+    visionModel,
+    visionAdvisory,
+  };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const rootDir = getRootDir(args);
@@ -54,6 +170,7 @@ async function main() {
   const targetFile = readFlagValue(args, '--target');
   const taskType = readFlagValue(args, '--type');
   const commandText = readFlagValue(args, '--tool-command') ?? '';
+  const visionFlag = args.includes('--vision');
   const lastPrompt = readFlagValue(args, '--last-prompt')
     ?? previousState?.routingContext?.lastExplicitUserPromptText
     ?? '';
@@ -81,6 +198,7 @@ async function main() {
     adapter,
     lastExplicitUserPromptText: lastPrompt,
     commandNamespace,
+    visionFlag,
   });
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: preparedRoute.activeSkills,
@@ -248,6 +366,7 @@ async function prepareTaskRoute({
   taskType = null,
   adapter = 'claude',
   lastExplicitUserPromptText = '',
+  visionFlag = false,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const normalizedPrompt = String(promptText || '').trim();
@@ -301,6 +420,13 @@ async function prepareTaskRoute({
     executionCandidates,
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
+  const visionInfo = await resolveVisionLane({
+    rootDir: absoluteRoot,
+    promptText: normalizedPrompt,
+    commandText: normalizedCommand,
+    targetFile: normalizedTarget,
+    visionFlag: Boolean(visionFlag),
+  });
 
   return {
     rootDir: absoluteRoot,
@@ -317,6 +443,10 @@ async function prepareTaskRoute({
       executionScores,
       executionCandidates,
       executionMode,
+      visionLane: Boolean(visionInfo?.visionLane),
+      visionReason: visionInfo?.visionReason ?? null,
+      visionModel: visionInfo?.visionModel ?? null,
+      visionAdvisory: visionInfo?.visionAdvisory ?? null,
     },
   };
 }
@@ -435,6 +565,18 @@ function printRouteState(state) {
   console.log(`summary: ${compactSummary}`);
   if (state.routeSummary?.executionContract?.modelTier) {
     console.log(`modelTier: ${state.routeSummary.executionContract.modelTier}`);
+  }
+  if (state.routeSummary?.visionLane) {
+    console.log(`visionLane: ${state.routeSummary.visionLane}`);
+    if (state.routeSummary.visionModel) {
+      console.log(`visionModel: ${state.routeSummary.visionModel}`);
+    }
+    if (state.routeSummary.visionReason) {
+      console.log(`visionReason: ${state.routeSummary.visionReason}`);
+    }
+    if (state.routeSummary.visionAdvisory) {
+      console.log(`visionAdvisory: ${state.routeSummary.visionAdvisory}`);
+    }
   }
   if (nextDisplay) {
     console.log(`next: ${nextDisplay}`);
@@ -1355,6 +1497,7 @@ function buildRouteSummary({
   );
   const nextActionCommand = compactHelperLane ? null : nextAction?.command ?? null;
   const handoffFile = routingContext.intentMode === 'handoff' ? 'docs/AI_HANDOFF/ACTIVE.md' : null;
+  const visionLane = Boolean(routingContext.visionLane);
   const line = [
     routingContext.taskType ? `task=${routingContext.taskType}` : null,
     handoffFile ? `handoff=${handoffFile}` : null,
@@ -1386,6 +1529,12 @@ function buildRouteSummary({
     nextActionCommand,
     helperHint,
     contextMode,
+    ...(visionLane ? {
+      visionLane: true,
+      visionReason: routingContext.visionReason ?? null,
+      ...(routingContext.visionModel ? { visionModel: routingContext.visionModel } : {}),
+      ...(routingContext.visionAdvisory ? { visionAdvisory: routingContext.visionAdvisory } : {}),
+    } : {}),
     line: line || 'task=unknown',
   };
 }
@@ -2376,6 +2525,8 @@ function buildRouteRequestKey({
     contextIntent: routingContext.contextIntent ?? '',
     taskType: routingContext.taskType ?? '',
     executionMode: routingContext.executionMode ?? '',
+    visionLane: Boolean(routingContext.visionLane),
+    visionReason: routingContext.visionReason ?? '',
   });
 }
 
@@ -2559,6 +2710,12 @@ function compactRouteSummary(routeSummary = null) {
     nextActionType: routeSummary.nextActionType ?? null,
     nextActionCommand: routeSummary.nextActionCommand ?? null,
     helperHint: routeSummary.helperHint ?? null,
+    ...(routeSummary.visionLane ? {
+      visionLane: true,
+      visionReason: routeSummary.visionReason ?? null,
+      ...(routeSummary.visionModel ? { visionModel: routeSummary.visionModel } : {}),
+      ...(routeSummary.visionAdvisory ? { visionAdvisory: routeSummary.visionAdvisory } : {}),
+    } : {}),
   };
 }
 
