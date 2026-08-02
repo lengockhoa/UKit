@@ -147,3 +147,62 @@ did not actually run on, the entire gate becomes theatre. Say so plainly in the 
 is done via `Bash`, which keeps this lane unable to touch product code.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+```
+$ node tests/handoff/cycle4/vision-agent.test.mjs
+vision-agent test 1: frontmatter is well-formed - PASS
+vision-agent test 2: name and model correct - PASS
+vision-agent test 3: tools list correct - PASS
+vision-agent test 4: body encodes the extract-then-Read protocol - PASS
+vision-agent test 5: body specifies the analyzed receipt contract - PASS
+vision-agent test 6: body defines the STATUS block - PASS
+vision-agent test 7: refusal branch documented - PASS
+vision-agent test 8: no-image branch documented - PASS
+vision-agent test 9: body forbids recomputing sha - PASS
+vision-agent test 10: unic-vision is unique to this agent - PASS
+vision-agent test 11: 5 pre-existing agents untouched - PASS
+vision-agent test 12: mirror parity - PASS
+vision-agent OK
+EXIT: 0
+
+$ diff .claude/agents/ukit-vision-analyst.md templates/.claude/agents/ukit-vision-analyst.md
+(empty output — files are byte-identical)
+
+$ grep -l "unic-vision" templates/.claude/agents/*.md
+templates/.claude/agents/ukit-vision-analyst.md
+
+$ grep -n "^model:" templates/.claude/agents/*.md
+templates/.claude/agents/handoff-planner.md:4:model: opus  # unic-smart
+templates/.claude/agents/bug-debugger.md:4:model: sonnet  # unic-code
+templates/.claude/agents/code-reviewer.md:4:model: opus  # unic-smart
+templates/.claude/agents/feature-implementer.md:4:model: sonnet  # unic-code
+templates/.claude/agents/ukit-small-task-maintainer.md:4:model: haiku  # unic-lite
+templates/.claude/agents/ukit-vision-analyst.md:4:model: unic-vision  # real gateway model name, NOT an alias. unic-code/unic-smart cannot read images on this gateway — do NOT "fix" this to sonnet/opus.
+
+$ yarn test
+...
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+   Start at  15:14:27
+   Duration  25.77s
+Done in 26.90s.
+```
+
+Note on RED confirmation (pre-implementation): before any agent file existed, running
+`node tests/handoff/cycle4/vision-agent.test.mjs` failed with
+`ENOENT: no such file or directory, open '.../templates/.claude/agents/ukit-vision-analyst.md'`
+(exit 1) — the expected RED failure, confirming the test actually exercises the new files rather
+than trivially passing.
+
+Note on `yarn test`: this worktree had no `node_modules` (git worktrees don't carry a separate
+install). Symlinked `node_modules` from the main tree (`ln -s "<repo-root>/node_modules"
+node_modules`) so `vitest` could run; no package files were modified and no install/build step
+touched the main tree.
+Status: PASS
+Note: none

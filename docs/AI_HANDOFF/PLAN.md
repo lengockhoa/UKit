@@ -299,6 +299,29 @@ Wave 4
   010 manifest + settings + CLAUDE.md   deps 002,003,004,006,008,009
 ```
 
+### 3.7 Executor traps found during Wave 1 (added by orchestrator, 2026-08-02)
+
+Two infrastructure gaps the plan did not anticipate. Both were hit for real during Wave 1.
+
+**Trap 1 — `.claude/` is gitignored, so new files there vanish on copy-back.**
+`.gitignore:51` ignores `.claude/`, and `templates/.gitignore:50` ignores `templates/.claude/`. The five
+pre-existing agents under `templates/.claude/agents/` are tracked only because they were force-added
+historically. Any **new** file in either tree is ignored, so the standard handoff copy-back — which uses
+`git diff --name-only` plus `git ls-files --others --exclude-standard` — silently drops it. TASK-004's
+`ukit-vision-analyst.md` was written correctly in its worktree and would have been lost; it was recovered
+by copying the path explicitly.
+
+Affects every task that creates a file under `.claude/` or `templates/.claude/`: **002** (`extract-image.mjs`),
+**003** (`unic-gateway.mjs`), **006** (`vision-router.sh`), **008** (`vision-gate.sh`), **010** (hook wiring).
+
+Executors: create the files normally, but list every new `.claude/**` path explicitly in your report so the
+orchestrator copies it by name. Committing them requires `git add -f`.
+
+**Trap 2 — `.worktrees/` was not excluded from vitest.** Leftover handoff worktrees were collected by
+`yarn test`, producing 4 failures that looked like a regression but came entirely from two aborted
+worktrees; the main tree passed 6/6. Fixed by adding `'**/.worktrees/**'` to `vitest.config.js`. Clean
+baseline is **49 files / 736 tests**. If you see ~294 files / ~4416 tests, you are collecting worktrees.
+
 ---
 
 ## §4 Test Plan

@@ -154,3 +154,47 @@ and the live copy has `"1.6.4"` — legitimately not byte-identical. Compare the
 opus|sonnet|haiku|unic-smart|unic-code|unic-lite and **hard-blocks with exit 2**. Tests #9/#10 guard it.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+Verification Output:
+
+```
+$ node tests/handoff/cycle4/config-orchestration.test.mjs
+config-orchestration OK
+EXIT: 0
+
+$ node tests/handoff/cycle3/config-tiers.test.mjs
+config-tiers OK
+EXIT: 0
+
+$ node tests/handoff/cycle3/route-tier.test.mjs
+Test 1 PASS: route-emits-modelTier
+Test 2 PASS: route-tier-tiny-fix-is-lite
+Test 3 PASS: route-tier-debug-is-code
+Test 4 PASS: route-no-crash-non-code-lane
+route-tier OK
+EXIT: 0
+
+$ yarn vitest run tests/core/runtimeConfig.test.js tests/integration/installPipeline.test.js tests/cli/doctorCommand.test.js
+ ✓ tests/core/runtimeConfig.test.js (10 tests) 17ms
+ ✓ tests/cli/doctorCommand.test.js (3 tests) 83ms
+ ✓ tests/integration/installPipeline.test.js (124 tests) 24314ms
+ Test Files  3 passed (3)
+      Tests  137 passed (137)
+
+$ node -e "const a=require('./.ukit/storage/config.json'),b=require('./templates/ukit/storage/config.json');const s=JSON.stringify;for(const k of ['modelTiers','escalation']){if(s(a.orchestration[k])!==s(b.orchestration[k])){console.error('OUT OF SYNC:',k);process.exit(1)}}if(s(a.subagents)!==s(b.subagents)){console.error('subagents OUT OF SYNC');process.exit(1)}console.log('config subtree sync OK')"
+config subtree sync OK
+
+$ grep -c "{{ukit.version}}" templates/ukit/storage/config.json
+1
+
+$ yarn test
+ Test Files  49 passed (49)
+      Tests  736 passed (736)
+```
+
+Status: PASS
+Note: `.ukit/storage/config.json` did not exist in this fresh worktree (it is gitignored, so worktrees don't inherit it). Seeded it from the main tree's actual live copy (`version: "1.6.4"`) before applying the same `orchestration.contracts[*].modelTier`, `orchestration.modelTiers`, `orchestration.escalation`, and `subagents.vision*` edits made to `templates/ukit/storage/config.json`. Also ran `yarn install` in the worktree since `node_modules` was absent (worktrees don't share installed deps). No other issues; `"vision"` was never added to `escalation.tierOrder` or to any contract's `modelTier`, and the template's `"version": "{{ukit.version}}"` placeholder is intact.
