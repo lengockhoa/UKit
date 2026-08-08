@@ -7,6 +7,26 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 6 — vision gate false-positive deadlock (`unicMode` detection + router remedy)
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-007 | `unic-gateway` — scope `unicMode` to Claude Code's own endpoint (drop Codex/Kilo/OPENAI probes) | high | M | ready | - | - | tasks/TASK-007.md |
+| TASK-008 | `vision-router` — branch the remedy message on `unicMode` (fallback-model override) | high | M | ready | - | - | tasks/TASK-008.md |
+
+Dependencies:
+- TASK-007 → none
+- TASK-008 → TASK-007
+
+Wave structure (inferred from Dependencies):
+- Wave 1: TASK-007
+- Wave 2: TASK-008
+
+File ownership: 007 owns `unic-gateway.mjs` (+ mirror), `unic-gateway.test.mjs`, `CLAUDE.md`
+(+ mirror). 008 owns `vision-router.sh` (+ mirror), `vision-hook.test.mjs`, `CHANGELOG.md`.
+Disjoint sets, and sequential waves anyway. Task numbering continues from Cycle 5 (nothing archived,
+cycle-5 files left intact).
+
 ## Cycle 5 — core install/uninstall pipeline correctness audit
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
@@ -44,4 +64,4 @@ TASK-004 in Wave 2 — never by two tasks in the same wave. Every other task own
 | TASK-003 (C2) | Ship tightened compact defaults in config | high | S | done | claude-code | claude-opus-4-8 | — |
 | TASK-004 (C2) | Bump version to 1.6.0 | medium | S | done | claude-code | claude-opus-4-8 | — |
 
-Updated: 2026-08-02 (Cycle 5 reviewed by claude-opus-5: TASK-002..006 done; TASK-001 round-2 fix re-reviewed — still changes_requested)
+Updated: 2026-08-08 (Cycle 6 planned by handoff-planner/claude-opus-5: TASK-007, TASK-008 ready. Cycle 5 closed — all 6 done.)

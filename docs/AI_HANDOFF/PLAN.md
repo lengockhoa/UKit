@@ -1,122 +1,69 @@
-# PLAN — Cycle 5: core install/uninstall pipeline correctness audit
+# PLAN — Cycle 6: vision gate false-positive deadlock (`unicMode` detection + router remedy)
 
-- Cycle: 5   Date: 2026-08-02   Base: `main`
+- Cycle: 6   Date: 2026-08-08   Base: `main`
 - Planner: handoff-planner (Phase 1)
-- Scope root: `src/core/**` (the install → plan → diff → apply → metadata → uninstall pipeline)
+- Scope root: `.claude/ukit/index/unic-gateway.mjs`, `.claude/hooks/vision-router.sh` (+ `templates/` mirrors)
 
 ---
 
 ## §1 Intent
 
-The user asked for a full review of the core package to find remaining room for improvement, and
-explicitly chose the full handoff pipeline (Plan → Implement → Review) rather than a read-only audit.
+### Problem
 
-I read every file under `src/core/` (30 files, ~2.4k LOC) plus the manifest selector and the CLI
-entrypoint, and probed the suspicious paths with live Node runs against temp directories. This plan
-carries only findings that were **reproduced against the real code** — no speculative architecture work.
+The vision lane has two files that decide whether Edit/Write is hard-blocked after an image is
+mentioned:
 
-Six defects were reproduced. All of them live in the install/uninstall pipeline, all of them fail
-*silently* (wrong output, wrong numbers, or an install that never happens) rather than loudly, and
-none is covered by the existing 49-file test suite.
+- `.claude/hooks/vision-router.sh` (UserPromptSubmit) — arms `pending-<sha>.json` markers.
+- `.claude/hooks/vision-gate.sh` (PreToolUse Edit|Write) — exits 2 until a matching
+  `analyzed-<sha>.json` receipt exists whose `model` is vision-capable.
 
-### Finding 1 — `ensureGitignore` silently gives up on an unterminated UKit block (P1)
+Both ask `.claude/ukit/index/unic-gateway.mjs` → `detectUnicGateway()` whether this session is
+routed through the UNIC gateway (`unicMode`). `unicMode` decides the single escape hatch in
+`vision-gate.sh:119-125` (`isVisionCapable`): a receipt whose `model` equals
+`orchestration.modelTiers.vision.fallbackModel` (today `claude-sonnet-4-6`) is accepted **only**
+when `unicMode === false`.
 
-`src/core/ensureGitignore.js:39-51` gates on `content.includes(MARKER_START)`, then rewrites via a
-regex that requires **both** `MARKER_START` and `MARKER_END`. If a user (or a bad merge, or a truncated
-write) leaves the start marker without the end marker, the regex matches nothing, `String.replace`
-is a no-op, the function writes the file back unchanged — and returns `true`, claiming success.
-
-Reproduced (`.gitignore` = `node_modules/`, `# UKit generated (do not edit)`, `.cache/`):
-
-```
-returned: true
-has .ukit/ entry: false
-```
-
-Consequence: `.claude/`, `.ukit/`, `CLAUDE.md`, `AGENTS.md` and the permission audit log are never
-ignored, and every subsequent `ukit install` repeats the no-op. The user ends up committing generated
-runtime state and local permission logs. This is the highest-impact finding in the cycle.
-
-### Finding 2 — install summary can report a negative `update` count
-
-`applyDiffResults` returns a single `skippedUpdates` counter, but it increments that counter for
-**three** distinct situations (`src/core/applyPlan.js:38,48,80,113`), two of which can fire on entries
-whose planned action is `create` (link creation denied by `EPERM`/`EACCES`; TCC-denied write of a new
-`.codex/` file). `runInstallPipeline.js:296-303` then blindly does
-`update: plannedSummary.update - skippedUpdates` / `skip: plannedSummary.skip + skippedUpdates`.
-
-Reproduced against the real `summarizeDiff` — a fresh install of 3 creates where one link create is
-denied:
+**Bug 1 — `unicMode` is computed from other tools' configuration.** `detectUnicGateway()` runs
+seven probes (`unic-gateway.mjs:159-167`), three of which describe tools that are not Claude Code:
+`OPENAI_BASE_URL`, `~/.codex/config.toml`, `~/.kilocode/secrets.json`. Reproduced live in this
+session:
 
 ```
-planned  { create: 3, update: 0, unchanged: 0, skip: 0 }
-adjusted { create: 3, update: -1, unchanged: 0, skip: 1 }
+$ node .claude/ukit/index/unic-gateway.mjs --json
+{ "unicMode": true, "source": "codex", "sources": ["codex","kilo"], ... }
 ```
 
-`update: -1` is printed to the user, and `create: 3` still counts a file that was never written. The
-same wrong summary is then persisted into `.claude/ukit/.ukit/install.json` by `writeInstallMetadata`.
+with `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` both unset and zero `unicjsc` hits in either
+`.claude/settings.json` (project: 0, `~/.claude/settings.json`: 0). The `true` comes only from
+`~/.codex/config.toml` (`base_url = "https://openai.unicjsc.com/v1"`) and the substring in
+`~/.kilocode/secrets.json`. Grep confirms `detectUnicGateway()` is consumed only from
+`vision-router.sh`, `vision-gate.sh` and `route-task.mjs` — all three run **inside Claude Code**.
+Codex/Kilo config cannot change Claude Code's own outbound endpoint, so it must not decide
+Claude Code's vision capability.
 
-### Finding 3 — the default runtime config version is 4 releases stale
+Impact (a real user hit this today): any machine that ever pointed Codex or Kilo at the gateway
+locks **every** Claude Code project on that machine into `unicMode: true`. The fallback exception is
+then disabled, the only remaining key is a literal `unic-vision` receipt, and `ukit-vision-analyst`
+pins `model: unic-vision` in frontmatter — not an invokable model against a direct Anthropic
+endpoint. Result: permanent Edit/Write deadlock on any prompt that merely names a `.png`. The
+marker had to be deleted by hand to unblock this very session.
 
-`src/core/runtimeConfig.js:52` hardcodes `version: '1.5.2'`; `package.json` is `1.6.5`. The shipped
-template `templates/ukit/storage/config.json` renders `{{ukit.version}}` correctly, so the drift only
-surfaces on the two fallback paths — a missing `config.json`, or an invalid one (`loadRuntimeConfig`
-returns `buildDefaultRuntimeConfig()` on validation failure). Both paths feed `buildStatusReport`,
-which prints `UKit v1.5.2 — Status`. `tests/core/packageVersion.test.js` pins `package.json` to
-`1.6.5` but nothing pins the default config to the same value, so the drift is free to recur at every
-release.
+**Bug 2 — the remedy message is one-size-fits-all.** `vision-router.sh:132` always prints
+`Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]`, whatever `unicMode` says. With
+no gateway there is no reachable `unic-vision`; the caller must instead invoke the analyst with an
+explicit model override to the configured `fallbackModel`, and the analyst must self-report that
+same model so `isVisionCapable()`'s fallback branch accepts the receipt. Nothing tells the caller
+this today.
 
-### Finding 4 — `mergeObjects` merges attacker/typo-controlled `__proto__` from `config.json`
+### Success
 
-`buildDefaultRuntimeConfig` deep-merges the parsed contents of `.ukit/storage/config.json` — a file
-that travels between projects, gets copied from templates, and is edited by hand — using plain
-`merged[key] = value` assignment over `Object.entries` (`src/core/runtimeConfig.js:11-28`).
-`JSON.parse` creates `__proto__` as an *own* property, so it survives into the merge. Reproduced:
-
-```
-cfg.polluted = yes
-Object.getPrototypeOf(cfg) === Object.prototype: false
-valid: true                     ← validateRuntimeConfig does not notice
-cfg2.router.x = 1               ← nested objects are affected too
-```
-
-Every later `config.someUnknownFlag` read resolves through the swapped prototype to attacker-chosen
-values, and the validator reports the config as valid. This is cheap to close and the merge helper is
-used for nothing else.
-
-### Finding 5 — one missing template for a pack you do not use aborts the whole install
-
-`buildInstallPlan` collects the source directories of **non-selected** manifest items so auto-discovery
-skips them (`src/core/buildPlan.js:101-108`). That loop calls `await fs.stat(sourcePath)` with no
-guard. Selected items get an `ENOENT` fallback (`isRootGitignoreItem`, added precisely because npm
-strips `templates/.gitignore` from the published tarball) — excluded items get nothing.
-
-Reproduced with a 2-item manifest where the `frontend`-pack item's template is absent and only `core`
-is detected:
-
-```
-THREW: ENOENT | ENOENT: no such file or directory, stat '…/templates/ghost.md'
-```
-
-The install dies before writing anything, over a file the user was never going to receive, and the
-error does not name the manifest item — leaving the maintainer to grep 127 manifest entries by hand.
-
-### Finding 6 — uninstall hides its skipped paths exactly when it matters
-
-`uninstall.js:169-171` guards the "skipping invalid uninstall paths" warning with
-`skipped.length > 0 && dryRun`. So `ukit uninstall --dry-run` reports the problem and the **real**
-`ukit uninstall` stays silent: files listed in `install.json` that fall outside
-`ALLOWED_UNINSTALL_PREFIXES` are quietly left on disk, and the user is told the uninstall succeeded.
-
-The same `skipped` array is also fed by a *benign* case (`uninstall.js:161-163`, tracked files that
-live under a tracked symlink and are removed with their parent link), so the fix must separate the two
-or every uninstall gains a bogus warning.
-
-### Success looks like
-
-Six reproduced defects fixed, each with a regression test that is RED before the fix and GREEN after,
-`yarn test:release-core` green, and no behaviour change for the happy path (a normal install on a
-clean project produces the same output as today).
+- Case 1 (plain Claude Code): `unicMode: false`; a `claude-sonnet-4-6` receipt clears the gate; the
+  router names that model in its remedy.
+- Case 2 (`ANTHROPIC_BASE_URL=https://anthropic.unicjsc.com`): `unicMode: true`; a fallback receipt
+  is still REJECTED; only a literal `unic-vision` receipt clears the gate; router still says
+  `unic-vision`. **Unchanged and non-negotiable.**
+- Regression: Codex/Kilo configured for `unicjsc.com` while Claude Code is not → `unicMode: false`.
+  On this machine `node .claude/ukit/index/unic-gateway.mjs --json` must flip `true → false`.
 
 ---
 
@@ -124,175 +71,202 @@ clean project produces the same output as today).
 
 ### In scope
 
-| File | Owner task | Change |
-|------|-----------|--------|
-| `src/core/ensureGitignore.js` | TASK-001 | repair unterminated UKit block |
-| `src/core/applyPlan.js` | TASK-002 | report skips broken down by planned action |
-| `src/core/runInstallPipeline.js` | TASK-002 | apply the per-action skip counts to the summary |
-| `src/core/runtimeConfig.js` | TASK-003 → TASK-004 | default version, then prototype-safe merge |
-| `src/core/buildPlan.js` | TASK-005 | tolerate missing excluded templates, name items in errors |
-| `src/core/uninstall.js` | TASK-006 | warn on genuinely-skipped paths in real runs |
+| File | Change | Task |
+|------|--------|------|
+| `.claude/ukit/index/unic-gateway.mjs` | drop cross-tool probes; keep Claude-Code-only sources | TASK-007 |
+| `templates/.claude/ukit/index/unic-gateway.mjs` | byte-identical mirror | TASK-007 |
+| `tests/handoff/cycle4/unic-gateway.test.mjs` | rewrite the tests that encode the bug; add matrix | TASK-007 |
+| `CLAUDE.md` + `templates/CLAUDE.md` | fix the now-false "Gateway detection" bullet (line 169) | TASK-007 |
+| `.claude/hooks/vision-router.sh` | branch the remedy message on `unicMode` | TASK-008 |
+| `templates/.claude/hooks/vision-router.sh` | byte-identical mirror | TASK-008 |
+| `tests/handoff/cycle4/vision-hook.test.mjs` | extend with the branch matrix | TASK-008 |
+| `CHANGELOG.md` | one entry covering both fixes | TASK-008 |
 
-### Out of scope
+### Out of scope (deliberate)
 
-- Anything outside `src/core/` — no `src/index/`, no hooks, no templates, no manifest content.
-- No version bump and no `CHANGELOG.md` entry: this cycle is internal correctness only, and none of
-  the six fixes changes a documented, user-facing contract. The maintainer bumps at release time.
-- No refactor of `runInstallPipeline`'s prune/link-replacement helpers. They are dense but were read
-  end-to-end and no defect was reproduced in them; rewriting working data-loss-adjacent code without a
-  driving bug violates the surgical-changes rule.
-- No perf work (the sequential `fs.stat` loop in `buildPlan` is ~127 stats, immeasurable).
-- `templates/ukit/storage/config.json` is **not** edited — it already renders the right version.
+- `.claude/hooks/vision-gate.sh` — its `isVisionCapable` logic is already correct; it was only ever
+  fed a wrong `unicMode`. Fixing the input fixes the gate. No edit.
+- `.claude/agents/ukit-vision-analyst.md` — §2 already defines vision-capable as "`unic-vision`, or
+  — when `unicMode` is off — `modelTiers.vision.fallbackModel`", and §5 already requires honest
+  `model` self-reporting. Already correct. No edit.
+- `.claude/ukit/index/route-task.mjs` — consumes `detectUnicGateway()` in `resolveVisionModel()`
+  (lines 97-122) and inherits the fix for free (Case 1 will now name `fallbackModel`). No edit.
+- `handoff-model-guard.sh`, `aliasAvailable` semantics, `.claude/settings.local.json` support,
+  `ANTHROPIC_BEDROCK/VERTEX_BASE_URL`, any vision-gate redesign.
+- Weakening Case 2 in any way.
 
-### File-ownership constraint
+### Same-wave file constraint
 
-**CONSTRAINT: tasks in the same wave must not modify the same file.** TASK-003 and TASK-004 both edit
-`src/core/runtimeConfig.js`, so **TASK-004 depends on TASK-003** and lands in Wave 2. Every other task
-owns a disjoint set of source files and a disjoint set of test files:
-
-- TASK-001 → `tests/core/ensureGitignore.test.js` (existing, extended)
-- TASK-002 → `tests/core/installSummaryAccounting.test.js` (new)
-- TASK-003 → `tests/core/runtimeConfigVersion.test.js` (new)
-- TASK-004 → `tests/core/runtimeConfigMergeSafety.test.js` (new)
-- TASK-005 → `tests/core/buildPlan.test.js` (new)
-- TASK-006 → `tests/core/uninstall.test.js` (existing, extended)
+TASK-007 and TASK-008 own disjoint file sets **and** run in different waves (008 depends on 007),
+so no file is touched twice in one wave. `CLAUDE.md` (007) and `CHANGELOG.md` (008) are split on
+purpose so the two tasks never contend for a shared doc.
 
 ---
 
 ## §3 Approach
 
-**TASK-001 — repair, don't bail.** Keep the existing fast path (well-formed block → regex replace).
-Add a repair branch: when `MARKER_START` is present but the block regex does not match, treat the
-file as damaged — excise every line from the first `MARKER_START` to end-of-file (or to the next
-`MARKER_END` if one appears later), then append a fresh, well-formed block. Return value keeps its
-current meaning (`true` = file changed).
+### 3.1 TASK-007 — scope detection to Claude Code's own endpoint
 
-*Alternative rejected:* "if the regex misses, just append a second block". That leaves the orphan
-start marker behind, so `includes(MARKER_START)` keeps hitting the damaged branch forever and the file
-accumulates blocks on every install.
+Keep the probe list, delete the three that describe other tools. Final probe order:
 
-**TASK-002 — count skips by the action they cancelled.** `applyDiffResults` already knows
-`entry.action` at every `skippedUpdates += 1` site. Return `skippedByAction: { create, update }`
-alongside the existing `skippedUpdates` total (kept for back-compat; `runInstallPipeline` is the only
-consumer today, but the shape is exported). `runInstallPipeline` then subtracts from the matching
-bucket: `create -= skippedByAction.create`, `update -= skippedByAction.update`,
-`skip += skippedUpdates`. Counts stay non-negative and sum correctly.
+1. `process.env.ANTHROPIC_BASE_URL` → `env`
+2. project `.claude/settings.json` → `env.ANTHROPIC_BASE_URL` → `claude-settings`
+3. `~/.claude/settings.json` → `env.ANTHROPIC_BASE_URL` → `claude-settings`
 
-*Alternative rejected:* recomputing the summary from the returned `writes` array. That silently
-reclassifies genuinely-unchanged entries and would need `applyDiffResults` to report unchanged/skip
-entries it currently never sees.
+Two behavioural narrowings, both required by the diagnosis:
 
-**TASK-003 — one source of truth for the version.** Read `package.json` once at module load with
-`createRequire(import.meta.url)` and use `version` as the default. `package.json` is always present at
-the package root (`../../package.json` from `src/core/`), both in-repo and in the published tarball
-(`bin/ukit` already reads it the same way). Lock it with a test that asserts
-`buildDefaultRuntimeConfig().version === pkg.version`, so the next release cannot re-open the drift.
+- Remove the `OPENAI_BASE_URL`, `~/.codex/config.toml` (project + home) and
+  `~/.kilocode/secrets.json` probes, plus `CODEX_BASE_URL_UNIC_RE`, `probeCodexConfig()` and
+  `probeKiloSecretsPresence()`. `sources` can now only contain `env` / `claude-settings`.
+- `probeClaudeSettings()` currently scans **every** value in the `env` block
+  (`unic-gateway.mjs:94-96`). Narrow it to the `ANTHROPIC_BASE_URL` key only: an `OPENAI_BASE_URL`
+  parked in `.claude/settings.json` still does not change Claude Code's endpoint.
 
-*Alternative rejected:* bumping the literal to `'1.6.5'`. That fixes today and guarantees the same bug
-at 1.6.6.
+Preserved unchanged: the never-throw / always-exit-0 contract, the `{unicMode, source, sources,
+visionModel, aliasAvailable, advisory}` output shape, `UKIT_TEST_ROOT`/`UKIT_TEST_HOME` overrides,
+and `checkCodexVisionAlias()` (advisory-only; it reports whether the Codex catalog lists the alias
+and is not a gate condition — the task brief says keep its role unchanged). The file header
+docblock and the `CLAUDE.md` "Gateway detection" bullet both assert the old "any tool" rule and
+must be rewritten in the same task, or the code and its own documentation disagree.
 
-**TASK-004 — refuse dangerous keys in the merge.** In `mergeObjects`, skip keys `__proto__`,
-`constructor` and `prototype` while iterating the override. Two lines, no behaviour change for any
-legitimate config (no real UKit config key uses those names — verified against the full default tree
-and the shipped template).
+Because the security-critical secrets probe disappears, the SECURITY docblock and its decoy test go
+with it — a file that is never read cannot leak. The test is replaced by the stronger assertion
+that `~/.kilocode/secrets.json` is not opened at all.
 
-*Alternative rejected:* `structuredClone` + `Object.create(null)` throughout. It changes the returned
-object's prototype, which would break `isPlainObject` checks and JSON round-tripping downstream, for
-no extra safety over key filtering.
+### 3.2 TASK-008 — branch the remedy message
 
-**TASK-005 — excluded items are advisory, selected items must be loud.** In the exclusion loop, wrap
-`fs.stat` and `continue` on `ENOENT` (an excluded item contributes nothing but an auto-discovery
-filter, so a missing source is harmless). Non-`ENOENT` errors still throw. Separately, wrap the
-*selected*-item `fs.stat` failure so the thrown message names the manifest item id and its
-`sourceTemplate` — the existing `isRootGitignoreItem` fallback must keep working unchanged.
+`vision-router.sh` already imports the gateway in-process (lines 111-124) purely to append a note.
+Reuse that call to pick one of three messages, tri-state exactly like `vision-gate.sh`:
 
-*Alternative rejected:* pre-filtering the manifest by "does the template exist". That would silently
-drop items the user *did* select, converting a loud packaging bug into a silent partial install.
+| `unicMode` | Remedy printed |
+|-----------|----------------|
+| `true` | `Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]` + "UNIC gateway active" note (today's text) |
+| `false` + `fallbackModel` readable | `Agent(subagent_type: "ukit-vision-analyst", model: "<fallbackModel>")` + "the analyst must self-report `<fallbackModel>` as `model` in its receipt" |
+| unknown (module missing/broken/`fallbackModel` unreadable) | today's strict `unic-vision` text |
 
-**TASK-006 — split the two skip reasons.** Replace the single `skipped` array with `invalidPaths`
-(failed `isAllowedProjectPath` — genuinely suspicious, possibly forged metadata) and
-`linkChildPaths` (expected: covered by a tracked link that is removed anyway). Warn on
-`invalidPaths` in both dry-run and real runs; never warn on `linkChildPaths`. Deletion behaviour is
-unchanged — out-of-scope paths are still refused.
+`fallbackModel` is read from `.ukit/storage/config.json` →
+`orchestration.modelTiers.vision.fallbackModel`, the same path `vision-gate.sh:91-96` uses, so the
+model the router advertises and the model the gate accepts cannot drift.
 
-*Alternative rejected:* simply dropping the `&& dryRun`. That would fire a scary warning on every
-legacy uninstall that has tracked files under a tracked link.
+The hook's fail-open contract is absolute: message selection is wrapped so any failure degrades to
+the strict variant and still exits 0. In Case 1 the "unic-code / unic-smart cannot read images on
+this gateway" preamble is factually wrong; the non-gateway branch states instead that images must
+be analysed by the vision lane before editing, without claiming a gateway.
+
+### 3.3 Waves
+
+TASK-008 depends on TASK-007. Its Case-1 assertions ("no gateway → fallback remedy") only hold once
+the corrected detector exists — on the developer machine the current detector returns `true` from
+`~/.codex/config.toml` alone, so a Case-1 test written first would be red for the wrong reason.
+Sequential waves also remove any chance of two tasks editing a mirror pair at once.
+
+### 3.4 Alternatives rejected
+
+- **Keep the cross-tool probes, add an opt-out flag.** Rejected: preserves a wrong default that
+  bricks fresh machines, and adds a knob end users must learn (violates "one remembered command").
+- **Let `vision-gate.sh` accept the fallback model even when `unicMode` is true.** Rejected: that is
+  exactly the Case-2 weakening the brief forbids — a gateway session would accept a receipt from a
+  model that structurally cannot see.
+- **Make `aliasAvailable: false` a hard gate condition (auto-fallback when the alias is missing).**
+  Rejected: it is `false` even in genuine Case-2 sessions on this machine (Codex's catalog does not
+  list `unic-vision`), so promoting it would silently disable Case 2. Stays advisory.
+- **Change `ukit-vision-analyst`'s frontmatter to a conditional model.** Rejected: agent frontmatter
+  cannot branch; the caller-side model override in TASK-008's message is the working mechanism.
+- **New `tests/handoff/cycle6/` files.** Rejected: the existing suites already own these modules and
+  several of their cases *encode the bug*; leaving them and adding parallel files would keep a green
+  test asserting the wrong behaviour. Extend in place.
 
 ---
 
 ## §4 Test Plan
 
-Vitest, `tests/**`, temp dirs via `fs.mkdtemp(path.join(os.tmpdir(), …))` and `afterEach` cleanup —
-matching the existing convention in `tests/core/ensureGitignore.test.js` and `tests/core/applyPlan.test.js`.
+Test type key: `happy` = intended behaviour, `edge` = boundary/degraded input, `regression` =
+RED before the fix / GREEN after.
 
-| Type | Test Name | Expected |
-|------|-----------|----------|
-| regression | `ensureGitignore repairs a block with a start marker but no end marker` | RED today (returns `true`, `.ukit/` absent); GREEN after — file contains exactly one well-formed block with all 12 entries |
-| edge | `ensureGitignore is idempotent after a repair` | second call returns `false`; content unchanged; exactly one `# UKit generated` line |
-| happy | `ensureGitignore still replaces a well-formed stale block in place` | existing behaviour preserved; still returns `false` when already current |
-| regression | `install summary never reports a negative update count` | RED today (`update: -1`); GREEN after — `update: 0`, `create: 2`, `skip: 1` for 3 planned creates with 1 denied |
-| happy | `a denied update is subtracted from update, not from create` | `update` decremented by 1, `create` unchanged, `skip` +1 |
-| edge | `zero skips leaves the planned summary untouched` | returned summary deep-equals `summarizeDiff(diffResults)` |
-| regression | `default runtime config version equals package.json version` | RED today (`1.5.2` vs `1.6.5`); GREEN after |
-| edge | `an explicit version override still wins over the package default` | `buildDefaultRuntimeConfig({ version: '9.9.9' }).version === '9.9.9'` |
-| regression | `a config with __proto__ cannot swap the merged object's prototype` | RED today (`cfg.polluted === 'yes'`); GREEN after — `cfg.polluted === undefined`, prototype is `Object.prototype` |
-| edge | `nested __proto__ / constructor / prototype keys are dropped too` | `buildDefaultRuntimeConfig({ router: { __proto__: { x: 1 } } }).router.x === undefined`; `router.defaultModel` still defaulted |
-| happy | `legitimate deep overrides still merge` | `{ router: { defaultModel: 'zzz' } }` overrides only that key; siblings retained; result still `validateRuntimeConfig().valid === true` |
-| regression | `buildInstallPlan ignores a missing template for a non-selected item` | RED today (throws `ENOENT`); GREEN after — plan contains only the selected item |
-| edge | `a missing template for a SELECTED item still throws, naming the item` | throws; message contains the item id and its `sourceTemplate` |
-| happy | `the gitignore-root ENOENT fallback still produces the fallback content` | plan entry for `gitignore-root` has the fallback template as `renderedContent` |
-| regression | `uninstall warns about out-of-scope tracked paths on a real run` | RED today (no warn when `dryRun` is false); GREEN after — `console.warn` called with the offending path |
-| edge | `uninstall does not warn when the only skips are children of a tracked link` | `console.warn` not called with the "invalid uninstall paths" message |
-| happy | `out-of-scope paths are still not deleted` | the out-of-scope file survives the uninstall (existing safety preserved) |
+### Case matrix (the core of this cycle — every row is mandatory)
 
-Regression guard for the whole cycle: `yarn test:release-core` must stay green, and
-`tests/integration/installPipeline.test.js` in particular must pass unchanged — it exercises the real
-pipeline end-to-end against this repo's manifest and templates.
+| # | Type | Test name | Case | Expected | Task |
+|---|------|-----------|------|----------|------|
+| 1 | happy | `no unicjsc anywhere -> unicMode false` | 1 | `unicMode:false`, `sources:[]`, advisory present, exit 0 | 007 |
+| 2 | happy | `ANTHROPIC_BASE_URL unicjsc -> unicMode true` | 2 | `unicMode:true`, `source:'env'` | 007 |
+| 3 | happy | `claude settings env.ANTHROPIC_BASE_URL -> unicMode true` | 2 | `unicMode:true`, `sources` includes `claude-settings` | 007 |
+| 4 | regression | `real machine: Codex+Kilo unicjsc, Claude not -> unicMode false` | reg | `unicMode:false` (RED today: returns `true`, `sources:["codex","kilo"]`) | 007 |
+| 5 | regression | `OPENAI_BASE_URL unicjsc alone -> unicMode false` | reg | `unicMode:false` (RED today) | 007 |
+| 6 | regression | `~/.codex/config.toml base_url unicjsc alone -> unicMode false` | reg | `unicMode:false` (RED today) | 007 |
+| 7 | regression | `~/.kilocode/secrets.json unicjsc alone -> unicMode false` | reg | `unicMode:false` (RED today) | 007 |
+| 8 | edge | `.claude/settings.json env.OPENAI_BASE_URL unicjsc -> unicMode false` | edge | key-scoped probe: not Claude's endpoint → `false` | 007 |
+| 9 | edge | `project .claude/settings.json overrides nothing but still counts` | 2 | project-level `env.ANTHROPIC_BASE_URL` → `unicMode:true` | 007 |
+| 10 | edge | `malformed settings.json / missing files -> no throw, exit 0, unicMode false` | edge | exit 0, `unicMode:false` | 007 |
+| 11 | edge | `kilo secrets file is never read` | edge | decoy secrets file present + unreadable-marker: absent from stdout, no hit | 007 |
+| 12 | happy | `mirror parity` | — | `templates/.claude/ukit/index/unic-gateway.mjs` byte-identical | 007 |
+| 13 | regression | `gate: unicMode false -> fallback receipt ACCEPTED` | 1 | `vision-gate.sh` exit 0 (existing test 21, must stay green) | 007 |
+| 14 | regression | `gate: unicMode true -> fallback receipt BLOCKED` | 2 | `vision-gate.sh` exit 2 (existing test 24, must stay green) | 007 |
+| 15 | happy | `router, unicMode false -> remedy names fallbackModel` | 1 | stdout contains `model: "claude-sonnet-4-6"` and a self-report instruction; no `[model: unic-vision]` | 008 |
+| 16 | happy | `router, unicMode true -> remedy names unic-vision` | 2 | stdout contains `unic-vision` + gateway-active note | 008 |
+| 17 | regression | `router, Codex-only config -> fallback remedy, not unic-vision` | reg | Case-1 message despite Codex fixture | 008 |
+| 18 | edge | `gateway module missing -> strict unic-vision remedy, exit 0` | edge | today's message, hook exits 0 | 008 |
+| 19 | edge | `unicMode false but fallbackModel unreadable -> strict remedy, exit 0` | edge | no `model: ""`/`undefined` ever printed | 008 |
+| 20 | edge | `no image in prompt -> silent, exit 0` | edge | empty stdout, zero markers (existing test 6 stays green) | 008 |
+
+### Regression suites (must stay green, both tasks)
+
+`tests/handoff/cycle4/`: `unic-gateway.test.mjs`, `route-vision.test.mjs`, `vision-gate.test.mjs`,
+`vision-hook.test.mjs`, `claudemd-unic.test.mjs`, `install-wiring.test.mjs`,
+`config-orchestration.test.mjs`, `extract-image.test.mjs`, `vision-agent.test.mjs`,
+`route-escalation.test.mjs`, `model-guard-tier.test.mjs`; plus `yarn test:release-core`.
 
 ---
 
 ## §5 Verification
 
-Run from the repo root, `/Users/lenk/DATA/WORKING/AI PROJECT/UKit`.
-
-Per task:
-
 ```bash
-yarn test tests/core/ensureGitignore.test.js            # TASK-001
-yarn test tests/core/installSummaryAccounting.test.js   # TASK-002
-yarn test tests/core/applyPlan.test.js                  # TASK-002 (no regression)
-yarn test tests/core/runtimeConfigVersion.test.js       # TASK-003
-yarn test tests/core/runtimeConfigMergeSafety.test.js   # TASK-004
-yarn test tests/core/runtimeConfig.test.js              # TASK-003/004 (no regression)
-yarn test tests/core/buildPlan.test.js                  # TASK-005
-yarn test tests/core/uninstall.test.js                  # TASK-006
-```
+# Live repro — must print unicMode true BEFORE, false AFTER (this machine has Codex+Kilo on unicjsc)
+node .claude/ukit/index/unic-gateway.mjs --json
 
-Whole-cycle gate (run once, after the last task):
+# Case 2 must still be true
+ANTHROPIC_BASE_URL=https://anthropic.unicjsc.com node .claude/ukit/index/unic-gateway.mjs --json
 
-```bash
+# Unit + hook suites (plain node scripts; vitest excludes tests/handoff/**)
+node tests/handoff/cycle4/unic-gateway.test.mjs
+node tests/handoff/cycle4/vision-hook.test.mjs
+node tests/handoff/cycle4/vision-gate.test.mjs
+node tests/handoff/cycle4/route-vision.test.mjs
+node tests/handoff/cycle4/claudemd-unic.test.mjs
+node tests/handoff/cycle4/install-wiring.test.mjs
+node tests/handoff/cycle4/config-orchestration.test.mjs
+node tests/handoff/cycle4/route-escalation.test.mjs
+
+# Mirror parity (both must print nothing)
+diff .claude/ukit/index/unic-gateway.mjs templates/.claude/ukit/index/unic-gateway.mjs
+diff .claude/hooks/vision-router.sh templates/.claude/hooks/vision-router.sh
+
+# Repo suite
 yarn test:release-core
-yarn test tests/integration/installPipeline.test.js
-node ./bin/ukit diff            # must exit 0 and print a summary with no negative counts
-node ./bin/ukit status          # must print "UKit v1.6.5 — Status"
-git status --porcelain          # only src/core/**, tests/** and docs/AI_HANDOFF/** should appear
+yarn test:artifact
 ```
 
 ---
 
 ## §6 Acceptance
 
-- [ ] `yarn test:release-core` is green.
-- [ ] Each of the six new/extended test files passes on its own via the commands in §5.
-- [ ] Every regression test in §4 was observed RED before its fix and GREEN after (the executor records
-      the RED output in its Executor Report).
-- [ ] `node ./bin/ukit status` prints `UKit v1.6.5 — Status`.
-- [ ] `node ./bin/ukit diff` exits 0 and prints no negative count.
-- [ ] `grep -n "1\.5\.2" src/core/runtimeConfig.js` returns nothing.
-- [ ] `git status --porcelain` lists only files under `src/core/`, `tests/` and `docs/AI_HANDOFF/`.
-- [ ] No file outside §2's in-scope table was modified; `templates/`, `manifests/`, `package.json`
-      and `CHANGELOG.md` are untouched.
-- [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR on all six tasks.
+- [ ] `node .claude/ukit/index/unic-gateway.mjs --json` on this machine reports `unicMode: false`
+      with `sources: []`, while `~/.codex/config.toml` and `~/.kilocode/secrets.json` still contain
+      `unicjsc.com`.
+- [ ] `ANTHROPIC_BASE_URL=https://anthropic.unicjsc.com node .claude/ukit/index/unic-gateway.mjs
+      --json` still reports `unicMode: true`, `source: "env"`.
+- [ ] `grep -c "kilocode\|codex" .claude/ukit/index/unic-gateway.mjs` returns 0 for the detection
+      probes (a comment naming them as deliberately-excluded is allowed; `checkCodexVisionAlias`'s
+      advisory catalog read is allowed and documented).
+- [ ] `vision-gate.sh` still exits 2 for a `claude-sonnet-4-6` receipt when `unicMode` is true, and
+      exits 0 for the same receipt when `unicMode` is false (cycle4 tests 21 + 24 green).
+- [ ] `vision-router.sh` prints the fallback-model remedy when `unicMode` is false and the
+      `unic-vision` remedy when it is true; never prints an empty/undefined model name.
+- [ ] Both `diff` mirror-parity commands in §5 print nothing.
+- [ ] Every suite listed in §5 passes, plus `yarn test:release-core` and `yarn test:artifact`.
+- [ ] `CLAUDE.md` + `templates/CLAUDE.md` "Gateway detection" bullet describes the Claude-Code-only
+      rule; `CHANGELOG.md` has one entry for the cycle.
+- [ ] No file under `.claude/hooks/vision-gate.sh`, `.claude/agents/ukit-vision-analyst.md`,
+      `route-task.mjs`, or `handoff-model-guard.sh` was modified (`git diff --name-only`).
 
 ---
 
