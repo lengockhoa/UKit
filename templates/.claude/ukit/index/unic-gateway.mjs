@@ -1,39 +1,29 @@
 #!/usr/bin/env node
 /**
- * unic-gateway.mjs (TASK-003)
+ * unic-gateway.mjs (TASK-003, narrowed by TASK-007)
  *
- * Detects whether any locally configured AI tool (Claude Code, Codex, or Kilo Code) is pointed at
- * the UNIC gateway — i.e. its base URL contains "unicjsc.com". Per the user's rule, a hit in ANY
- * tool activates UNIC routing (`unicMode: true`), so the vision lane can pin `unic-vision` when it
- * is available in the Codex model catalog, and fall back safely when it is not.
+ * Detects whether THIS Claude Code session's own outbound endpoint is pointed at the UNIC gateway
+ * — i.e. `ANTHROPIC_BASE_URL` contains "unicjsc.com" — so the vision lane can pin `unic-vision`
+ * when it is available in the Codex model catalog, and fall back safely when it is not.
  *
  * Self-contained: reads only env vars and local files. Does NOT read `.ukit/storage/config.json`,
  * so it has no dependency on TASK-001 and stays usable in Wave 1.
  *
  * Probe order (first hit sets `source`; every hit is recorded in `sources`):
- *   1. process.env.ANTHROPIC_BASE_URL           -> 'env'
- *   2. process.env.OPENAI_BASE_URL              -> 'env'
- *   3. project .claude/settings.json -> env     -> 'claude-settings'
- *   4. ~/.claude/settings.json -> env            -> 'claude-settings'
- *   5. project .codex/config.toml                -> 'codex'
- *   6. ~/.codex/config.toml                       -> 'codex'
- *   7. ~/.kilocode/secrets.json (presence only)   -> 'kilo'
+ *   1. process.env.ANTHROPIC_BASE_URL                        -> 'env'
+ *   2. project .claude/settings.json -> env.ANTHROPIC_BASE_URL -> 'claude-settings'
+ *   3. ~/.claude/settings.json -> env.ANTHROPIC_BASE_URL       -> 'claude-settings'
  *
- * SECURITY (non-negotiable): `~/.kilocode/secrets.json` is a real secrets file. This module only
- * ever tests it for substring presence of "unicjsc.com", then lets the buffer fall out of scope.
- * It never logs, returns, echoes, or otherwise embeds that file's contents anywhere — including in
- * error messages. Nothing derived from that file may appear in this module's output beyond the
- * literal source label "kilo".
- *
- * TOML (deliberate trade-off): no TOML parser dependency is added — repo `dependencies` is
- * `{"yaml":"^2.8.2"}` only, and adding a parser for one `base_url` line fails Simplicity First.
- * Codex config.toml is scanned with a narrow anchored regex that looks for a `base_url = "..."`
- * assignment containing "unicjsc.com" on a single line. It does not attempt real TOML parsing, so
- * exotic quoting/escaping (multi-line strings, unusual escapes) will not match. That degrades to
- * "no hit" (`unicMode: false`), which fails safe rather than throwing or false-negatively passing.
+ * Cross-tool configs are NOT probed. This module is only ever invoked from Claude Code hooks
+ * (vision-router.sh, vision-gate.sh, route-task.mjs) to gate what THIS session does — a Codex
+ * `config.toml` `base_url`, a Kilo `secrets.json` endpoint, or an `OPENAI_BASE_URL` env var
+ * describe a completely different tool's outbound endpoint and say nothing about where Claude
+ * Code itself is sending requests. Treating them as evidence produced permanent false positives
+ * (any machine with Codex/Kilo pointed at the UNIC gateway would report `unicMode: true` for
+ * every plain Claude Code session, deadlocking Edit/Write on any image-mentioning turn).
  *
  * Contract: this module must NEVER throw and must NEVER exit non-zero, in any case (missing files,
- * malformed JSON/TOML, unreadable paths, etc. all degrade to a clean "no hit").
+ * malformed JSON, unreadable paths, etc. all degrade to a clean "no hit").
  *
  * Test overrides: pass { rootDir, homeDir } directly to detectUnicGateway(), or set the env vars
  * UKIT_TEST_ROOT / UKIT_TEST_HOME (used only when explicit options are not supplied) so tests never
@@ -47,10 +37,6 @@ import { fileURLToPath } from 'node:url';
 
 const UNIC_TOKEN = 'unicjsc.com';
 const VISION_MODEL_ALIAS = 'unic-vision';
-
-// Narrow, anchored: a `base_url` key assignment whose quoted value contains the UNIC token.
-// See file header "TOML" note for why this is a regex and not a real parser.
-const CODEX_BASE_URL_UNIC_RE = /\bbase_url\s*=\s*(["'])(?:(?!\1)[^\r\n])*unicjsc\.com(?:(?!\1)[^\r\n])*\1/i;
 
 function safeReadFile(filePath) {
   try {
@@ -87,35 +73,15 @@ function probeEnvVar(name) {
   return typeof value === 'string' && value.includes(UNIC_TOKEN);
 }
 
+// Key-scoped: only the ANTHROPIC_BASE_URL entry of the env block decides Claude Code's own
+// gateway state. A different key (e.g. OPENAI_BASE_URL) parked in the same env block describes
+// some other tool's endpoint and must NOT trip this probe.
 function probeClaudeSettings(filePath) {
   const json = safeReadJson(filePath);
   const envBlock = json && typeof json === 'object' ? json.env : null;
   if (!envBlock || typeof envBlock !== 'object') return false;
-  return Object.values(envBlock).some(
-    (value) => typeof value === 'string' && value.includes(UNIC_TOKEN),
-  );
-}
-
-function probeCodexConfig(filePath) {
-  const raw = safeReadFile(filePath);
-  if (raw == null) return false;
-  return CODEX_BASE_URL_UNIC_RE.test(raw);
-}
-
-/**
- * Presence-only check against a secrets file. Reads the file once, tests for the substring, and
- * returns a boolean. The raw content is never retained, logged, or returned — it falls out of
- * scope as soon as this function returns. A read failure (missing file, permission error, etc.)
- * is swallowed and treated as "no hit"; the error itself is never surfaced (it could, in theory,
- * embed a path — this function does not let it propagate at all).
- */
-function probeKiloSecretsPresence(filePath) {
-  try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    return raw.includes(UNIC_TOKEN);
-  } catch {
-    return false;
-  }
+  const value = envBlock.ANTHROPIC_BASE_URL;
+  return typeof value === 'string' && value.includes(UNIC_TOKEN);
 }
 
 /**
@@ -141,7 +107,7 @@ function checkCodexVisionAlias(catalogPath) {
 }
 
 /**
- * Runs all seven probes in the documented order and returns the output contract object. Never
+ * Runs all three probes in the documented order and returns the output contract object. Never
  * throws — any unexpected error in an individual probe is contained so the overall result still
  * reflects whatever was determined so far.
  *
@@ -158,12 +124,8 @@ export function detectUnicGateway(options = {}) {
 
   const probes = [
     () => recordHit(probeEnvVar('ANTHROPIC_BASE_URL'), 'env'),
-    () => recordHit(probeEnvVar('OPENAI_BASE_URL'), 'env'),
     () => recordHit(probeClaudeSettings(path.join(rootDir, '.claude', 'settings.json')), 'claude-settings'),
     () => recordHit(probeClaudeSettings(path.join(homeDir, '.claude', 'settings.json')), 'claude-settings'),
-    () => recordHit(probeCodexConfig(path.join(rootDir, '.codex', 'config.toml')), 'codex'),
-    () => recordHit(probeCodexConfig(path.join(homeDir, '.codex', 'config.toml')), 'codex'),
-    () => recordHit(probeKiloSecretsPresence(path.join(homeDir, '.kilocode', 'secrets.json')), 'kilo'),
   ];
   for (const probe of probes) {
     try {

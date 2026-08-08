@@ -24,6 +24,15 @@ const templateRouteTaskPath = path.join(worktreeRoot, 'templates', '.claude', 'u
 const extractImagePath = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'extract-image.mjs');
 const liveConfigPath = path.join(worktreeRoot, '.ukit', 'storage', 'config.json');
 
+// extract-image.mjs auto-discovers the transcript from os.homedir() when no --session is
+// given. Without an isolated HOME, "no image" checks read the developer's REAL, LIVE
+// ~/.claude/projects/<slug>.jsonl transcript for this very repo — which is non-deterministic
+// (it reflects whatever the current interactive session has actually pasted) and broke the
+// "no image -> no visionLane line" checks the moment a real image was pasted mid-session.
+// An empty tmp HOME makes discoverSessionFile() hit ENOENT and return null, exactly like a
+// machine with no Claude Code transcripts at all.
+const fakeHomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-route-vision-home-'));
+
 // output-history.json feeds `recent-output` into the route summary and grows on every CLI
 // invocation, so leaving it in place makes contract classification drift between runs.
 const cacheFilesToClear = [
@@ -68,6 +77,7 @@ function runRouteTask(prompt, { args = [], env = {}, stripDefaultEnv = true } = 
     delete baseEnv.OPENAI_BASE_URL;
     delete baseEnv.UKIT_TEST_HOME;
     delete baseEnv.UKIT_TEST_ROOT;
+    baseEnv.HOME = fakeHomeDir;
   }
   const fullEnv = { ...baseEnv, ...env };
   const cliArgs = prompt === null ? [...args] : [prompt, ...args];
@@ -326,6 +336,11 @@ for (const dir of tmpDirs) {
   } catch {
     /* best-effort cleanup */
   }
+}
+try {
+  fs.rmSync(fakeHomeDir, { recursive: true, force: true });
+} catch {
+  /* best-effort cleanup */
 }
 clearCaches();
 

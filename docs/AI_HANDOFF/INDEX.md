@@ -11,8 +11,8 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-007 | `unic-gateway` — scope `unicMode` to Claude Code's own endpoint (drop Codex/Kilo/OPENAI probes) | high | M | ready | - | - | tasks/TASK-007.md |
-| TASK-008 | `vision-router` — branch the remedy message on `unicMode` (fallback-model override) | high | M | ready | - | - | tasks/TASK-008.md |
+| TASK-007 | `unic-gateway` — scope `unicMode` to Claude Code's own endpoint (drop Codex/Kilo/OPENAI probes) | high | M | done | claude-code | claude-opus-5 | tasks/TASK-007.md |
+| TASK-008 | `vision-router` — branch the remedy message on `unicMode` (fallback-model override) | high | M | done | claude-code | claude-opus-5 | tasks/TASK-008.md |
 
 Dependencies:
 - TASK-007 → none
@@ -64,4 +64,4 @@ TASK-004 in Wave 2 — never by two tasks in the same wave. Every other task own
 | TASK-003 (C2) | Ship tightened compact defaults in config | high | S | done | claude-code | claude-opus-4-8 | — |
 | TASK-004 (C2) | Bump version to 1.6.0 | medium | S | done | claude-code | claude-opus-4-8 | — |
 
-Updated: 2026-08-08 (Cycle 6 planned by handoff-planner/claude-opus-5: TASK-007, TASK-008 ready. Cycle 5 closed — all 6 done.)
+Updated: 2026-08-08 (Cycle 6 re-reviewed by claude-opus-5 after a test-harness-only fix to `route-vision.test.mjs` [HOME override for hermeticity, no product code touched]: TASK-007 + TASK-008 now `approved_minor` → `done`. Remaining minors are non-blocking and carried forward: stale advisory string in `unic-gateway.mjs`, bare reason line in `vision-router.sh` fallback branch, and a pre-existing `packageArtifact.test.js` size-budget overage unrelated to this cycle. Cycle 5 closed — all 6 done.)

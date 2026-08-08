@@ -1,14 +1,20 @@
 #!/usr/bin/env node
 /**
  * unic-gateway.test.mjs
- * TDD tests for TASK-003: unic-gateway.mjs detects `unicjsc.com` across all four tools
- * (Claude Code, Codex, Kilo, and env vars) without ever leaking secret content or throwing.
+ * TDD tests for TASK-007: unic-gateway.mjs's `unicMode` must reflect only what changes Claude
+ * Code's OWN outbound endpoint — `process.env.ANTHROPIC_BASE_URL`, and the `env.ANTHROPIC_BASE_URL`
+ * key inside project/home `.claude/settings.json`. Other tools' configs (Codex `config.toml`,
+ * Kilo `secrets.json`, `OPENAI_BASE_URL`) describe a DIFFERENT tool's endpoint entirely and must
+ * NEVER decide this session's `unicMode`.
  *
  * Plain Node script (node:assert/strict), NOT a vitest spec. Prints "unic-gateway OK" on success.
  *
  * File-based cases spawn the CLI with UKIT_TEST_HOME / UKIT_TEST_ROOT overrides pointing at
  * fs.mkdtempSync fixture directories so nothing here ever depends on (or touches) the developer's
- * real dotfiles. Env-based cases spawn the CLI with a modified `env`.
+ * real dotfiles. Env-based cases spawn the CLI with a modified `env`. The regression case for "real
+ * machine state" is the sole exception: it intentionally runs with no overrides at all, against the
+ * developer's real dotfiles, because it is the whole point of TASK-007 (Codex/Kilo pointed at the
+ * UNIC gateway on this machine must NOT flip unicMode true for a plain Claude Code session).
  */
 
 import assert from 'node:assert/strict';
@@ -84,7 +90,18 @@ function check(name, fn) {
   process.stderr.write(`PASS: ${name}\n`);
 }
 
-// --- Test 1: ANTHROPIC_BASE_URL triggers unicMode --------------------------
+// --- Test 1 (case 1, happy): nothing configured -> clean false --------------
+check('nothing configured -> clean false, no throw, exit 0, advisory explains', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false, 'unicMode must be false');
+  assert.deepEqual(result.sources, [], 'sources must be empty');
+  assert.ok(typeof result.advisory === 'string' && result.advisory.length > 0, 'advisory must explain');
+});
+
+// --- Test 2 (case 2, happy/Case 2): ANTHROPIC_BASE_URL triggers unicMode ----
 check('ANTHROPIC_BASE_URL triggers unicMode', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
@@ -101,38 +118,8 @@ check('ANTHROPIC_BASE_URL triggers unicMode', () => {
   assert.ok(result.sources.includes('env'), "sources must include 'env'");
 });
 
-// --- Test 2: OPENAI_BASE_URL triggers unicMode ------------------------------
-check('OPENAI_BASE_URL triggers unicMode', () => {
-  const home = emptyFixtureHome();
-  const root = emptyFixtureRoot();
-  const stdout = runCli({
-    env: {
-      OPENAI_BASE_URL: 'https://openai.unicjsc.com/v1',
-      UKIT_TEST_HOME: home,
-      UKIT_TEST_ROOT: root,
-    },
-  });
-  const result = parseJsonOutput(stdout);
-  assert.equal(result.unicMode, true, 'unicMode must be true');
-  assert.equal(result.source, 'env', "source must be 'env'");
-});
-
-// --- Test 3: codex config base_url triggers unicMode ------------------------
-check('codex config base_url triggers unicMode', () => {
-  const home = emptyFixtureHome();
-  const root = emptyFixtureRoot();
-  writeText(
-    path.join(home, '.codex', 'config.toml'),
-    'model = "unic-glm-5.1"\n\n[model_providers.unic]\nbase_url = "https://openai.unicjsc.com/v1"\nname = "unic"\n',
-  );
-  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
-  const result = parseJsonOutput(stdout);
-  assert.equal(result.unicMode, true, 'unicMode must be true');
-  assert.ok(result.sources.includes('codex'), "sources must include 'codex'");
-});
-
-// --- Test 4: claude settings env base URL triggers unicMode ----------------
-check('claude settings env base URL triggers unicMode', () => {
+// --- Test 3 (case 3, happy/Case 2): home claude settings triggers unicMode --
+check('home claude settings env.ANTHROPIC_BASE_URL triggers unicMode', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
   writeJson(path.join(home, '.claude', 'settings.json'), {
@@ -144,18 +131,37 @@ check('claude settings env base URL triggers unicMode', () => {
   assert.ok(result.sources.includes('claude-settings'), "sources must include 'claude-settings'");
 });
 
-// --- Test 5: kilo presence triggers unicMode --------------------------------
-check('kilo presence triggers unicMode', () => {
+// --- Test 4 (case 4, happy/Case 2): project claude settings triggers unicMode
+check('project claude settings env.ANTHROPIC_BASE_URL triggers unicMode', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
-  writeJson(path.join(home, '.kilocode', 'secrets.json'), {
-    provider: 'unic',
-    baseUrl: 'https://openai.unicjsc.com/v1',
+  writeJson(path.join(root, '.claude', 'settings.json'), {
+    env: { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
   });
   const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
   const result = parseJsonOutput(stdout);
   assert.equal(result.unicMode, true, 'unicMode must be true');
-  assert.ok(result.sources.includes('kilo'), "sources must include 'kilo'");
+  assert.ok(result.sources.includes('claude-settings'), "sources must include 'claude-settings'");
+});
+
+// --- Test 5: multiple hits recorded; source is first by probe order --------
+check('multiple hits are all recorded; source is first by probe order', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  writeJson(path.join(home, '.claude', 'settings.json'), {
+    env: { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
+  });
+  const stdout = runCli({
+    env: {
+      ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
+      UKIT_TEST_HOME: home,
+      UKIT_TEST_ROOT: root,
+    },
+  });
+  const result = parseJsonOutput(stdout);
+  assert.ok(result.sources.length >= 2, 'sources must have at least 2 entries');
+  assert.equal(result.source, 'env', 'source must be the first hit by probe order (env before claude-settings)');
+  assert.ok(result.sources.includes('claude-settings'));
 });
 
 // --- Test 6: visionModel is unic-vision when unicMode -----------------------
@@ -174,64 +180,87 @@ check('visionModel is unic-vision when unicMode', () => {
   assert.equal(result.visionModel, 'unic-vision');
 });
 
-// --- Test 7: multiple hits are all recorded ---------------------------------
-check('multiple hits are all recorded; source is first by probe order', () => {
+// --- Test 7 (case 5, regression): real machine state -------------------------
+check('real machine: Codex+Kilo on unicjsc, Claude not -> false (rewrite of former test 9)', () => {
+  // No overrides at all: real ~/.claude/settings.json (no ANTHROPIC_BASE_URL), real
+  // ~/.codex/config.toml (HAS base_url unicjsc.com), real ~/.kilocode/secrets.json (HAS substring),
+  // env unset. Codex/Kilo config describes THEIR OWN tool's endpoint, not Claude Code's, so it must
+  // never flip this session's unicMode.
+  const stdout = runCli({ env: {}, stripDefaultEnv: true });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false, 'unicMode must be false: Codex/Kilo config must not count');
+  assert.deepEqual(result.sources, [], 'sources must be empty (codex/kilo are no longer probes)');
+});
+
+// --- Test 8 (case 6, regression): OPENAI_BASE_URL alone -> false ------------
+check('OPENAI_BASE_URL alone -> false (regression, was a false-positive hit)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
-  writeText(
-    path.join(home, '.codex', 'config.toml'),
-    'base_url = "https://openai.unicjsc.com/v1"\n',
-  );
   const stdout = runCli({
     env: {
-      ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
+      OPENAI_BASE_URL: 'https://openai.unicjsc.com/v1',
       UKIT_TEST_HOME: home,
       UKIT_TEST_ROOT: root,
     },
   });
   const result = parseJsonOutput(stdout);
-  assert.ok(result.sources.length >= 2, 'sources must have at least 2 entries');
-  assert.equal(result.source, 'env', 'source must be the first hit by probe order (env before codex)');
-  assert.ok(result.sources.includes('codex'));
+  assert.equal(result.unicMode, false, 'unicMode must be false');
+  assert.deepEqual(result.sources, [], 'sources must be empty');
 });
 
-// --- Test 8: nothing configured -> clean false ------------------------------
-check('nothing configured -> clean false, no throw, exit 0, advisory explains', () => {
+// --- Test 9 (case 7, regression): codex config.toml alone -> false ---------
+check('codex config.toml base_url alone -> false (regression, was a false-positive hit)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
+  writeText(
+    path.join(home, '.codex', 'config.toml'),
+    'model = "unic-glm-5.1"\n\n[model_providers.unic]\nbase_url = "https://openai.unicjsc.com/v1"\nname = "unic"\n',
+  );
   const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
   const result = parseJsonOutput(stdout);
   assert.equal(result.unicMode, false, 'unicMode must be false');
-  assert.ok(typeof result.advisory === 'string' && result.advisory.length > 0, 'advisory must explain');
+  assert.ok(!result.sources.includes('codex'), "sources must NOT include 'codex'");
 });
 
-// --- Test 9: today's real machine state -------------------------------------
-check("today's real machine state: unicMode true via Codex/Kilo alone (no Claude base URL)", () => {
-  // No overrides at all: real ~/.claude/settings.json (no BASE_URL), real ~/.codex/config.toml
-  // (HAS base_url unicjsc.com), real ~/.kilocode/secrets.json (HAS substring), env unset.
-  const stdout = runCli({ env: {}, stripDefaultEnv: true });
-  const result = parseJsonOutput(stdout);
-  assert.equal(result.unicMode, true, 'unicMode must be true from real Codex/Kilo config alone');
-  assert.ok(!result.sources.includes('env'), 'env must NOT be a source (ANTHROPIC/OPENAI_BASE_URL are unset)');
-  assert.ok(
-    result.sources.includes('codex') || result.sources.includes('kilo'),
-    'sources must include codex and/or kilo',
-  );
-});
-
-// --- Test 10: malformed codex config.toml -----------------------------------
-check('malformed codex config.toml -> no throw, treated as no hit', () => {
+// --- Test 10 (case 8, regression): kilo secrets alone -> false --------------
+check('kilo secrets alone -> false (regression, was a false-positive hit)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
-  writeText(path.join(home, '.codex', 'config.toml'), 'base_url = "https://openai.unicjsc');
+  writeJson(path.join(home, '.kilocode', 'secrets.json'), {
+    provider: 'unic',
+    baseUrl: 'https://openai.unicjsc.com/v1',
+  });
   const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
   const result = parseJsonOutput(stdout);
-  assert.equal(result.unicMode, false, 'truncated/malformed TOML must not count as a hit');
-  assert.ok(!result.sources.includes('codex'));
+  assert.equal(result.unicMode, false, 'unicMode must be false');
+  assert.ok(!result.sources.includes('kilo'), "sources must NOT include 'kilo'");
 });
 
-// --- Test 11: Kilo secrets never surface (SECURITY) -------------------------
-check('Kilo secrets never surface in output (decoy sk-DECOY123)', () => {
+// --- Test 11 (case 9, edge): settings.json env.OPENAI_BASE_URL is not a hit -
+check('settings.json env.OPENAI_BASE_URL is NOT a hit (key-scoped probe)', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  writeJson(path.join(home, '.claude', 'settings.json'), {
+    env: { OPENAI_BASE_URL: 'https://openai.unicjsc.com/v1' },
+  });
+  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false, 'unicMode must be false');
+  assert.ok(!result.sources.includes('claude-settings'), "sources must NOT include 'claude-settings'");
+});
+
+// --- Test 12 (case 10, edge): malformed settings.json + missing files -------
+check('malformed settings.json + missing files -> no throw, exit 0, unicMode false', () => {
+  const home = emptyFixtureHome();
+  const root = path.join(os.tmpdir(), `unic-gateway-does-not-exist-root-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  writeText(path.join(home, '.claude', 'settings.json'), '{ not json');
+  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false, 'malformed settings.json + missing root must not count as a hit');
+});
+
+// --- Test 13 (case 11, edge): kilo secrets never read and never surface -----
+check('kilo secrets never read and never surface (decoy sk-DECOY123)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
   writeText(
@@ -244,17 +273,46 @@ check('Kilo secrets never surface in output (decoy sk-DECOY123)', () => {
   );
   const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
   const result = parseJsonOutput(stdout);
-  assert.equal(result.unicMode, true, 'unicMode must be true (presence hit)');
-  assert.ok(result.sources.includes('kilo'));
+  assert.equal(result.unicMode, false, 'unicMode must be false: kilo secrets are never read at all now');
+  assert.ok(!result.sources.includes('kilo'), "sources must NOT include 'kilo'");
   assert.ok(!stdout.includes('sk-DECOY123'), 'raw stdout must never contain the decoy secret value');
   assert.ok(!/sk-/i.test(stdout), 'raw stdout must never contain any sk- prefixed value');
   assert.ok(!/api[_-]?key/i.test(stdout), 'raw stdout must never contain apiKey/api_key');
-  assert.ok(!/\btoken\b/i.test(stdout), 'raw stdout must never contain the word token');
-  // The only allowed appearance of file-derived content is the literal source label "kilo".
-  assert.ok(stdout.includes('kilo'), 'the literal source label "kilo" is expected');
+  assert.ok(!stdout.toLowerCase().includes('kilo'), 'the "kilo" label must not appear at all: the probe is gone');
 });
 
-// --- Test 12: unic-vision absent from Codex catalog -------------------------
+// --- Test 14: missing files everywhere ---------------------------------------
+check('missing files everywhere -> no throw, unicMode false, exit 0', () => {
+  const home = path.join(os.tmpdir(), `unic-gateway-does-not-exist-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const root = path.join(os.tmpdir(), `unic-gateway-does-not-exist-root-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false);
+});
+
+// --- Test 15: never exits non-zero -------------------------------------------
+check('never exits non-zero, including malformed inputs', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  writeText(path.join(home, '.codex', 'config.toml'), ' ￿not valid { toml [[[');
+  writeText(path.join(home, '.claude', 'settings.json'), '{ this is not json ');
+  writeText(path.join(home, '.codex', 'model-catalog.json'), '[ not json');
+  let exitCode = null;
+  try {
+    execFileSync('node', [cliPath, '--json'], {
+      cwd: worktreeRoot,
+      encoding: 'utf8',
+      env: { ...process.env, UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root, ANTHROPIC_BASE_URL: '', OPENAI_BASE_URL: '' },
+      timeout: 15000,
+    });
+    exitCode = 0;
+  } catch (err) {
+    exitCode = err.status;
+  }
+  assert.equal(exitCode, 0, `expected exit 0, got ${exitCode}`);
+});
+
+// --- Test 16: unic-vision absent from Codex catalog (advisory only) --------
 check('unic-vision absent from Codex catalog -> aliasAvailable false + advisory, no throw', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
@@ -273,8 +331,8 @@ check('unic-vision absent from Codex catalog -> aliasAvailable false + advisory,
   assert.ok(typeof result.advisory === 'string' && result.advisory.length > 0, 'advisory must be present');
 });
 
-// --- Test 13: unic-vision present in catalog --------------------------------
-check('unic-vision present in catalog -> aliasAvailable true', () => {
+// --- Test 17 (case 13, edge): aliasAvailable still reported ------------------
+check('unic-vision present in catalog -> aliasAvailable true (advisory role unchanged)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
   writeJson(path.join(home, '.codex', 'model-catalog.json'), {
@@ -291,38 +349,7 @@ check('unic-vision present in catalog -> aliasAvailable true', () => {
   assert.equal(result.aliasAvailable, true, 'aliasAvailable must be true');
 });
 
-// --- Test 14: missing files everywhere ---------------------------------------
-check('missing files everywhere -> no throw, unicMode false, exit 0', () => {
-  const home = path.join(os.tmpdir(), `unic-gateway-does-not-exist-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  const root = path.join(os.tmpdir(), `unic-gateway-does-not-exist-root-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
-  const result = parseJsonOutput(stdout);
-  assert.equal(result.unicMode, false);
-});
-
-// --- Test 15: never exits non-zero -------------------------------------------
-check('never exits non-zero, including malformed inputs', () => {
-  const home = emptyFixtureHome();
-  const root = emptyFixtureRoot();
-  writeText(path.join(home, '.codex', 'config.toml'), ' ￿not valid { toml [[[');
-  writeText(path.join(home, '.claude', 'settings.json'), '{ this is not json ');
-  writeText(path.join(home, '.codex', 'model-catalog.json'), '[ not json');
-  let exitCode = null;
-  try {
-    execFileSync('node', [cliPath, '--json'], {
-      cwd: worktreeRoot,
-      encoding: 'utf8',
-      env: { ...process.env, UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root, ANTHROPIC_BASE_URL: '', OPENAI_BASE_URL: '' },
-      timeout: 15000,
-    });
-    exitCode = 0;
-  } catch (err) {
-    exitCode = err.status;
-  }
-  assert.equal(exitCode, 0, `expected exit 0, got ${exitCode}`);
-});
-
-// --- Test 16: mirror parity ---------------------------------------------------
+// --- Test 18 (case 12, happy): mirror parity ---------------------------------
 check('mirror parity: the two copies are byte-identical', () => {
   const a = fs.readFileSync(cliPath);
   const b = fs.readFileSync(templateCliPath);
@@ -338,5 +365,5 @@ for (const dir of tmpDirs) {
   }
 }
 
-assert.equal(passCount, 16, `expected 16 passing checks, got ${passCount}`);
+assert.equal(passCount, 18, `expected 18 passing checks, got ${passCount}`);
 console.log('unic-gateway OK');

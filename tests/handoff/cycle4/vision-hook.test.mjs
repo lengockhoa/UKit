@@ -23,6 +23,7 @@ const worktreeRoot = path.resolve(__dirname, '../../..');
 const TEMPLATE_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'vision-router.sh');
 const LIVE_HOOK = path.join(worktreeRoot, '.claude', 'hooks', 'vision-router.sh');
 const REAL_EXTRACTOR = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'extract-image.mjs');
+const REAL_GATEWAY = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
 
 const fixturesDir = path.join(__dirname, 'fixtures');
 const fixtureBasic = path.join(fixturesDir, 'transcript-basic.jsonl');
@@ -43,21 +44,47 @@ function check(name, fn) {
 
 /** Fresh, isolated project root. Optionally seeds a copy of the real extractor so
  * the hook's "$PROJECT_ROOT/.claude/ukit/index/extract-image.mjs" resolves inside
- * the sandbox rather than reaching into the real repo or missing entirely. */
-function makeProjectRoot({ withExtractor = true } = {}) {
+ * the sandbox rather than reaching into the real repo or missing entirely.
+ *
+ * TASK-008: also optionally seeds `.claude/ukit/index/unic-gateway.mjs` (real copy,
+ * or a raw `gatewayBody` override for broken-module fixtures) and
+ * `.ukit/storage/config.json` (an object, JSON-stringified, or a raw string for
+ * malformed-config fixtures), so tests can exercise the router's tri-state remedy. */
+function makeProjectRoot({ withExtractor = true, withGateway = false, gatewayBody = null, config = undefined } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-vision-hook-'));
   if (withExtractor) {
     const indexDir = path.join(root, '.claude', 'ukit', 'index');
     fs.mkdirSync(indexDir, { recursive: true });
     fs.copyFileSync(REAL_EXTRACTOR, path.join(indexDir, 'extract-image.mjs'));
   }
+  if (withGateway || gatewayBody != null) {
+    const indexDir = path.join(root, '.claude', 'ukit', 'index');
+    fs.mkdirSync(indexDir, { recursive: true });
+    const body = gatewayBody != null ? gatewayBody : fs.readFileSync(REAL_GATEWAY, 'utf8');
+    fs.writeFileSync(path.join(indexDir, 'unic-gateway.mjs'), body);
+  }
+  if (config !== undefined) {
+    const configDir = path.join(root, '.ukit', 'storage');
+    fs.mkdirSync(configDir, { recursive: true });
+    const raw = typeof config === 'string' ? config : JSON.stringify(config);
+    fs.writeFileSync(path.join(configDir, 'config.json'), raw);
+  }
   return root;
 }
 
-function runHook(hookPath, input, cwd) {
+/** Always strips ANTHROPIC_BASE_URL/OPENAI_BASE_URL from the spawned env and pins
+ * UKIT_TEST_HOME to a fresh, empty tmp dir by default, so gateway detection inside
+ * the hook never depends on (or is polluted by) the developer's real dotfiles.
+ * `envOverlay` lets a case set ANTHROPIC_BASE_URL, or point UKIT_TEST_HOME at a
+ * seeded fixture (e.g. a Codex config.toml), on top of that safe baseline. */
+function runHook(hookPath, input, cwd, envOverlay = {}) {
+  const defaultTestHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-vision-hook-home-'));
+  const baseEnv = { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_TEST_HOME: defaultTestHome };
+  delete baseEnv.ANTHROPIC_BASE_URL;
+  delete baseEnv.OPENAI_BASE_URL;
   const result = spawnSync('bash', [hookPath], {
     cwd,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
+    env: { ...baseEnv, ...envOverlay },
     input,
     encoding: 'utf8',
     timeout: 10000,
@@ -69,8 +96,8 @@ function runHook(hookPath, input, cwd) {
   };
 }
 
-function runHookJson(hookPath, payload, cwd) {
-  return runHook(hookPath, JSON.stringify(payload), cwd);
+function runHookJson(hookPath, payload, cwd, envOverlay = {}) {
+  return runHook(hookPath, JSON.stringify(payload), cwd, envOverlay);
 }
 
 function cacheVisionDir(root) {
@@ -391,6 +418,98 @@ check('21: non-image reference (.pdf/.txt) arms nothing and stays silent', () =>
   assert.equal(res.status, 0);
   assert.equal(res.stdout.trim(), '');
   assert.equal(markersIn(cwd, 's-nonimg').length, 0);
+});
+
+// ---------------------------------------------------------------------------
+// TASK-008: tri-state remedy message — branch on unicMode instead of always
+// naming `unic-vision`, which is not invokable when there is no UNIC gateway.
+// ---------------------------------------------------------------------------
+
+const FALLBACK_MODEL = 'claude-sonnet-4-6';
+const visionConfig = (fallbackModel = FALLBACK_MODEL) => ({
+  orchestration: { modelTiers: { vision: { fallbackModel } } },
+});
+
+check('TASK-008 #1: no gateway -> remedy names fallbackModel', () => {
+  const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, new RegExp(`model: "${FALLBACK_MODEL}"`));
+  assert.match(res.stdout, /self-report/i);
+  assert.doesNotMatch(res.stdout, /\[model: unic-vision\]/);
+});
+
+check('TASK-008 #2: gateway active -> remedy names unic-vision', () => {
+  const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
+  const res = runHookJson(
+    TEMPLATE_HOOK,
+    { prompt: 'xem giúp ./docs/shot.png' },
+    cwd,
+    { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
+  );
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, /\[model: unic-vision\]/);
+  assert.match(res.stdout, /UNIC gateway active/);
+  assert.doesNotMatch(res.stdout, new RegExp(FALLBACK_MODEL));
+});
+
+check('TASK-008 #3: Codex/Kilo config present, Claude not -> Case-1 remedy', () => {
+  const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
+  const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-vision-hook-codexhome-'));
+  fs.mkdirSync(path.join(codexHome, '.codex'), { recursive: true });
+  fs.writeFileSync(
+    path.join(codexHome, '.codex', 'config.toml'),
+    'model = "unic-glm-5.1"\n\n[model_providers.unic]\nbase_url = "https://openai.unicjsc.com/v1"\nname = "unic"\n',
+  );
+  const res = runHookJson(
+    TEMPLATE_HOOK,
+    { prompt: 'xem giúp ./docs/shot.png' },
+    cwd,
+    { UKIT_TEST_HOME: codexHome },
+  );
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, new RegExp(`model: "${FALLBACK_MODEL}"`));
+  assert.doesNotMatch(res.stdout, /unic-vision/);
+});
+
+check('TASK-008 #4: gateway module absent -> strict unic-vision remedy', () => {
+  const cwd = makeProjectRoot({ withGateway: false, config: visionConfig() });
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, /\[model: unic-vision\]/);
+  assert.doesNotMatch(res.stdout, new RegExp(FALLBACK_MODEL));
+});
+
+check('TASK-008 #5: unicMode false but config unreadable -> strict remedy', () => {
+  const cwd = makeProjectRoot({ withGateway: true, config: '{ not json' });
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, /\[model: unic-vision\]/);
+  assert.doesNotMatch(res.stdout, /model: ""|model: undefined|model: null/);
+});
+
+check('TASK-008 #6: custom fallbackModel is echoed verbatim', () => {
+  const cwd = makeProjectRoot({ withGateway: true, config: visionConfig('custom-vision-model') });
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, /custom-vision-model/);
+});
+
+check('TASK-008 #8b: broken gateway module -> strict remedy, exit 0', () => {
+  const cwd = makeProjectRoot({ gatewayBody: 'not valid js (((', config: visionConfig() });
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, /\[model: unic-vision\]/);
+});
+
+check('TASK-008 #9: armed marker still says GATED in the fallback branch', () => {
+  const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}`, session_id: 's-fallback-gated' }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stdout, /GATED/);
+  assert.match(res.stdout, new RegExp(`model: "${FALLBACK_MODEL}"`));
 });
 
 // ---------------------------------------------------------------------------

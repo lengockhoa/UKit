@@ -105,8 +105,17 @@ const { pathToFileURL } = require('url');
     return;
   }
 
-  // Optional: name the concrete vision model when the UNIC gateway is active
-  // (TASK-003). Never fatal — a missing/broken gateway module just omits the note.
+  // TASK-008: branch the remedy on whether unic-vision is actually invokable for THIS
+  // session. `remedyMode` is tri-state and defaults to the strict/fail-safe variant:
+  //   'gateway'  — unicMode true: today's `unic-vision` text (unchanged).
+  //   'fallback' — unicMode false + a readable orchestration.modelTiers.vision.fallbackModel
+  //                (same config path vision-gate.sh reads, so the advertised model and the
+  //                accepted model never drift): tell the caller to override the model.
+  //   'strict'   — gateway module missing/broken, or unicMode false but fallbackModel is
+  //                unreadable: today's `unic-vision` text (fail-safe default).
+  // Never fatal — any error in this block falls back to 'strict' and no note.
+  let remedyMode = 'strict';
+  let fallbackModel = null;
   let unicNote = '';
   try {
     const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
@@ -115,25 +124,51 @@ const { pathToFileURL } = require('url');
       if (typeof mod.detectUnicGateway === 'function') {
         const result = mod.detectUnicGateway({ rootDir: projectRoot });
         if (result?.unicMode) {
+          remedyMode = 'gateway';
           unicNote = `  (UNIC gateway active — ${result.visionModel} routes through it.)`;
+        } else {
+          const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
+          const configRaw = fs.readFileSync(configPath, 'utf8');
+          const config = JSON.parse(configRaw);
+          const candidate = config?.orchestration?.modelTiers?.vision?.fallbackModel;
+          if (typeof candidate === 'string' && candidate.trim()) {
+            fallbackModel = candidate.trim();
+            remedyMode = 'fallback';
+          }
         }
       }
     }
   } catch {
+    remedyMode = 'strict';
+    fallbackModel = null;
     unicNote = '';
   }
 
+  const isFallback = remedyMode === 'fallback';
+  const reasonLine = isFallback
+    ? (armed > 0
+        ? 'Edit/Write is now GATED until a vision analysis exists. Do this before anything else:'
+        : 'Do this before anything else:')
+    : (armed > 0
+        ? 'unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED\nuntil a vision analysis exists. Do this before anything else:'
+        : 'unic-code / unic-smart cannot read images on this gateway. Do this before anything else:');
+  const agentLine = isFallback
+    ? `  2. Agent(subagent_type: "ukit-vision-analyst", model: "${fallbackModel}")`
+    : '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]';
+
   const lines = [
     `UKIT VISION ROUTE — image input detected (${cases.join(', ')}).`,
-    armed > 0
-      ? 'unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED\nuntil a vision analysis exists. Do this before anything else:'
-      : 'unic-code / unic-smart cannot read images on this gateway. Do this before anything else:',
+    reasonLine,
     '  1. node .claude/ukit/index/extract-image.mjs --json',
-    '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]',
+    agentLine,
     '     Pass the ABSOLUTE paths from images[].path as text — a subagent does NOT',
     '     inherit image blocks; it can only Read files.',
-    '  3. Continue the real task using the returned description.',
   ];
+  if (isFallback) {
+    lines.push(`     The analyst must self-report "model": "${fallbackModel}" in its receipt —`);
+    lines.push('     otherwise the gate will reject it.');
+  }
+  lines.push('  3. Continue the real task using the returned description.');
   if (markedUrl > 0) {
     lines.push('  Image URL detected: ukit-vision-analyst downloads it with Bash into');
     lines.push('  .ukit/storage/cache/vision/, then Reads the downloaded file.');
