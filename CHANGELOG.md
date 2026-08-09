@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 1.6.8 - 2026-08-09
+
+### Fixed
+
+- **`extract-image.mjs`** no longer re-arms `pending-<sha>.json` for an image that already has an `analyzed-<sha>.json` receipt. `selectImages()` always returns the most recent N images from the whole transcript, so a fully-analyzed image never fell out of that window on its own; since `vision-router.sh` calls `--mark-pending` on every prompt, this re-triggered the vision hint/gate on the same closed-out image forever, even on unrelated prompts. Both `--detect` and `--mark-pending` now skip any sha with an existing analyzed receipt.
+
 ## 1.6.7 - 2026-08-09
 
 ### Fixed
