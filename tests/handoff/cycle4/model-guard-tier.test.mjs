@@ -222,4 +222,60 @@ let test11Result;
   console.error('Test 14 PASS: mirror parity + exec bit');
 }
 
+function bashPushPayload(command) {
+  return { tool_name: 'Bash', tool_input: { command } };
+}
+
+function writeHandoffFixture(cwd, { taskId = 'TASK-950', taskBody }) {
+  fs.mkdirSync(path.join(cwd, 'docs/AI_HANDOFF/tasks'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'docs/AI_HANDOFF/ACTIVE.md'), '# Active\n');
+  fs.writeFileSync(path.join(cwd, 'docs/AI_HANDOFF/INDEX.md'), `| ${taskId} | title | high | M | pending_review | - | - | tasks/${taskId}.md |\n`);
+  fs.writeFileSync(path.join(cwd, `docs/AI_HANDOFF/tasks/${taskId}.md`), taskBody);
+}
+
+// --- Test 15: edge (critical) — git push blocked by a bad REVIEWER_MODEL on an unrelated task ---
+{
+  const cwd = makeTmpRoot();
+  writeHandoffFixture(cwd, {
+    taskBody:
+      '## Executor Report\nEXECUTOR_MODEL: claude-opus-5\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-sonnet-5\n',
+  });
+  const result = runHook(TEMPLATE_HOOK, bashPushPayload('git push origin main'), cwd);
+  assert.equal(result.status, 2, `Test 15 FAIL: expected exit 2, got ${result.status}`);
+  assert.match(result.stderr, /REVIEWER_MODEL.*not opus\/unic-smart tier/i, 'Test 15 FAIL: stderr should name the tier problem');
+  console.error('Test 15 PASS: git push blocked by a bad REVIEWER_MODEL on a reviewed task');
+}
+
+// --- Test 16: regression — a documented human-approved override skips that task's check ---
+{
+  const cwd = makeTmpRoot();
+  writeHandoffFixture(cwd, {
+    taskBody:
+      '## Executor Report\nEXECUTOR_MODEL: claude-opus-5\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-sonnet-5\n\n' +
+      '## Model-Tier Guard Override (orchestrator, human-approved)\n\nOVERRIDE_APPROVED_BY: human (repo owner), via explicit choice prompt\nOVERRIDE_DATE: 2026-08-03\nOVERRIDE_SCOPE: this git push only\n',
+  });
+  const result = runHook(TEMPLATE_HOOK, bashPushPayload('git push origin main'), cwd);
+  assert.equal(result.status, 0, `Test 16 FAIL: expected exit 0 with a documented human override, got ${result.status}\nstderr: ${result.stderr}`);
+  console.error('Test 16 PASS: documented human-approved override skips a closed exception, does not re-block forever');
+}
+
+// --- Test 17: edge — a non-push git command is ignored even with a bad task on record ---
+{
+  const cwd = makeTmpRoot();
+  writeHandoffFixture(cwd, {
+    taskBody: '## Executor Report\nEXECUTOR_MODEL: claude-opus-5\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-sonnet-5\n',
+  });
+  const result = runHook(TEMPLATE_HOOK, bashPushPayload('git status'), cwd);
+  assert.equal(result.status, 0, `Test 17 FAIL: expected exit 0 for a non-push command, got ${result.status}`);
+  console.error('Test 17 PASS: non-push git command is ignored');
+}
+
+// --- Test 18: edge — no active handoff cycle (missing ACTIVE.md/INDEX.md) never blocks push ---
+{
+  const cwd = makeTmpRoot();
+  const result = runHook(TEMPLATE_HOOK, bashPushPayload('git push origin main'), cwd);
+  assert.equal(result.status, 0, `Test 18 FAIL: expected exit 0 with no handoff cycle present, got ${result.status}`);
+  console.error('Test 18 PASS: no active handoff cycle never blocks push');
+}
+
 console.log('model-guard-tier OK');

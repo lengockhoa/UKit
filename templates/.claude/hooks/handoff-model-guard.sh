@@ -151,6 +151,12 @@ if (toolName === 'Bash') {
     const text = fs.readFileSync(taskPath, 'utf8');
     if (!text.includes('## Reviewer Verdict')) continue; // not yet reviewed, not this push's concern
 
+    // A documented, human-approved exception (e.g. an opus-tier executor escalation left no
+    // second opus identity free to review it) is a closed, one-time decision — it must not
+    // re-block every future unrelated push forever just because the task file still contains
+    // the exempted model string.
+    if (/## Model-Tier Guard Override/.test(text) && /OVERRIDE_APPROVED_BY:\s*human/i.test(text)) continue;
+
     const executorModel = extractField(text, 'EXECUTOR_MODEL');
     const reviewerModel = extractField(text, 'REVIEWER_MODEL');
 
