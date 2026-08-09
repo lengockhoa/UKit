@@ -315,8 +315,16 @@ function main() {
 
   const lines = sessionPath ? readLines(sessionPath) : [];
   const blocks = extractImageBlocks(lines);
-  const selected = selectImages(blocks, opts.limit);
-  const refs = resolveRefs(opts.refs);
+  const markerDir = path.join(outDir, sessionId);
+  // selectImages() picks the most recent N images from the WHOLE transcript, so a resolved
+  // image never falls out of that window on its own — without this filter, --mark-pending
+  // (called on every prompt by vision-router.sh) would re-arm pending-<sha>.json for the same
+  // already-analyzed image forever, re-triggering the vision hint/gate on unrelated prompts.
+  // A sha with an existing analyzed-<sha>.json receipt is a closed, content-addressed case:
+  // identical bytes already produced that analysis, so skipping it loses no information.
+  const isAlreadyAnalyzed = (sha) => fs.existsSync(path.join(markerDir, `analyzed-${sha}.json`));
+  const selected = selectImages(blocks, opts.limit).filter((img) => !isAlreadyAnalyzed(img.sha));
+  const refs = resolveRefs(opts.refs).filter((ref) => !isAlreadyAnalyzed(ref.sha));
 
   // --detect is report-only, so it must not short-circuit --mark-pending when both are
   // passed together. vision-router.sh combines them; short-circuiting here would arm
@@ -327,7 +335,6 @@ function main() {
   }
 
   if (opts.markPending) {
-    const markerDir = path.join(outDir, sessionId);
     if (selected.length > 0 || refs.length > 0) {
       try {
         fs.mkdirSync(markerDir, { recursive: true });

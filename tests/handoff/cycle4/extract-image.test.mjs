@@ -413,6 +413,48 @@ check('23: a ref never decodes an image file to disk', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Dedup bug: a fully-analyzed image must not keep re-arming pending-<sha>.json
+// forever just because selectImages() still finds it in the recent window.
+// ---------------------------------------------------------------------------
+
+check('24: --mark-pending does not re-arm an already-analyzed image', () => {
+  const out = mkTmpOut();
+  const first = runCli(['--session', fixtureBasic, '--out', out, '--mark-pending', '--session-id', 'closed', '--json']);
+  assert.equal(first.status, 0);
+  assert.equal(JSON.parse(first.stdout).imageCount, 1, 'first run arms the pending marker');
+
+  const markerDir = path.join(out, 'closed');
+  fs.writeFileSync(
+    path.join(markerDir, `analyzed-${SHA_A}.json`),
+    JSON.stringify({ sha: SHA_A, model: 'test-vision', ts: Date.now() }),
+  );
+  fs.unlinkSync(path.join(markerDir, `pending-${SHA_A}.json`));
+
+  const second = runCli(['--session', fixtureBasic, '--out', out, '--mark-pending', '--session-id', 'closed', '--json']);
+  assert.equal(second.status, 0);
+  const parsed = JSON.parse(second.stdout);
+  assert.equal(parsed.imageCount, 0, 'an already-analyzed sha must not be re-selected');
+  assert.ok(
+    !fs.existsSync(path.join(markerDir, `pending-${SHA_A}.json`)),
+    'pending marker must stay absent once the image is closed out',
+  );
+});
+
+check('25: --detect excludes already-analyzed images from the count', () => {
+  const out = mkTmpOut();
+  const markerDir = path.join(out, 'closed2');
+  fs.mkdirSync(markerDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(markerDir, `analyzed-${SHA_A}.json`),
+    JSON.stringify({ sha: SHA_A, model: 'test-vision', ts: Date.now() }),
+  );
+
+  const res = runCli(['--session', fixtureBasic, '--out', out, '--detect', '--session-id', 'closed2', '--json']);
+  assert.equal(res.status, 0);
+  assert.equal(JSON.parse(res.stdout).imageCount, 0, 'detect must not count an already-analyzed image');
+});
+
+// ---------------------------------------------------------------------------
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed.`);
