@@ -119,8 +119,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   wave pushed unpackedSize to 5,207,598, so it is raised once here for the whole wave.
     // + Cycle4 wave 2: vision-router.sh (source + mirror) + route-task.mjs vision lane took
     //   size to 1,657,630. Raised once for the rest of the cycle (vision-gate.sh + hook wiring).
+    // + Cycle6: unic-gateway.mjs rescoping + vision-router.sh remedy branching + handoff-model-guard.sh
+    //   override handling (each source + templates mirror) took unpackedSize to 5,254,173.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_680_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_250_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_260_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
