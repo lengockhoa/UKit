@@ -76,15 +76,20 @@ export async function runMemory({ projectRoot, argv = [] }) {
   }
 
   if (subcommand === 'approve' || subcommand === 'reject') {
-    const candidateId = rest.join(' ').trim();
+    const projectFlagIndex = rest.indexOf('--project');
+    const explicitProjectId = projectFlagIndex >= 0 ? rest[projectFlagIndex + 1] : null;
+    const candidateArgs = projectFlagIndex >= 0
+      ? [...rest.slice(0, projectFlagIndex), ...rest.slice(projectFlagIndex + 2)]
+      : rest;
+    const candidateId = candidateArgs.join(' ').trim();
     if (!candidateId) {
-      throw new Error(`Missing candidate id. Usage: ukit memory ${subcommand} <candidateId>`);
+      throw new Error(`Missing candidate id. Usage: ukit memory ${subcommand} <candidateId> [--project <id>]`);
     }
 
-    const projectContext = await detectProjectContext(projectRoot);
+    const projectId = explicitProjectId ?? (await detectProjectContext(projectRoot)).project.name;
     const resolved = await resolvePatternCandidate(
       projectRoot,
-      projectContext.project.name,
+      projectId,
       candidateId,
       subcommand === 'approve' ? 'approve' : 'reject',
     );
@@ -190,7 +195,7 @@ export function printMemoryHelp() {
   console.log('  recall <task>      Print a compact previous-context block for the current task');
   console.log('  forget <id>        Remove one memory item by id');
   console.log('  export             Print all memory as JSON');
-  console.log('  approve <id>       Approve a pending pattern candidate into project conventions');
-  console.log('  reject <id>        Reject a pending pattern candidate');
+  console.log('  approve <id> [--project <id>]  Approve a pending pattern candidate into project conventions');
+  console.log('  reject <id> [--project <id>]   Reject a pending pattern candidate');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
 }

@@ -50,8 +50,9 @@ function summarizeUserMemory(userMemory) {
 
 function summarizeProjectMemory(projectMemory) {
   const decisionCount = Array.isArray(projectMemory.decisions) ? projectMemory.decisions.length : 0;
+  const conventionCount = Array.isArray(projectMemory.conventions) ? projectMemory.conventions.length : 0;
   const techStack = Array.isArray(projectMemory.techStack) ? projectMemory.techStack.join(', ') : '';
-  return `${projectMemory.name ?? projectMemory.id ?? 'project'} — ${decisionCount} decisions${techStack ? ` — ${techStack}` : ''}`;
+  return `${projectMemory.name ?? projectMemory.id ?? 'project'} — ${decisionCount} decisions, ${conventionCount} conventions${techStack ? ` — ${techStack}` : ''}`;
 }
 
 function summarizeSessionMemory(sessionMemory) {

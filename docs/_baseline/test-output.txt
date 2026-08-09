@@ -1,0 +1,316 @@
+yarn run v1.22.21
+$ vitest run
+
+ RUN  v2.1.9 /Users/lenk/DATA/WORKING/AI PROJECT/UKit
+
+ ✓ tests/cli/indexTools.test.js (9 tests) 4ms
+stderr | tests/core/uninstall.test.js > uninstallUkit — install guard > P0: ignores malicious metadata entries outside managed prefixes
+[UKit] Skipping invalid uninstall paths from install metadata: [ 'src/unsafe.txt' ]
+
+stderr | tests/core/uninstall.test.js > uninstallUkit — install guard > P0: ignores malicious metadata entries outside managed prefixes
+[UKit] Skipping invalid uninstall paths from install metadata: [ 'src/unsafe.txt' ]
+
+ ✓ tests/core/compactThreshold.test.js (12 tests) 14ms
+ ✓ tests/core/outputCompression.test.js (15 tests) 111ms
+ ✓ tests/core/ensureGitignore.test.js (36 tests) 146ms
+stderr | tests/core/uninstall.test.js > uninstallUkit — metadata sanitization > P0: ignores managed-root directory entries (.claude/.codex/.antigravity) to prevent data loss
+[UKit] Skipping invalid uninstall paths from install metadata: [ '.claude', '.codex', '.antigravity' ]
+
+ ✓ tests/index/verificationPlan.test.js (16 tests) 144ms
+ ✓ tests/core/uninstall.test.js (38 tests) 257ms
+ ✓ tests/core/memoryRetrieval.test.js (13 tests) 117ms
+ ✓ tests/core/runtimeConfig.test.js (10 tests) 47ms
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > a denied link create is subtracted from create, not update
+[UKit] Warning: skipping link creation for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-summary-53eULO/locked-parent/skills — permission denied. Run 'ukit install' from within the target tool to create it.
+
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > a denied link update is subtracted from update
+[UKit] Warning: skipping link update for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-summary-yCfQuK/skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > mixed create + update skips land in their own buckets
+[UKit] Warning: skipping link creation for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-summary-yX97bj/locked-parent/skills — permission denied. Run 'ukit install' from within the target tool to create it.
+[UKit] Warning: skipping link update for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-summary-yX97bj/existing-skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > forgets a session memory item by id
+[UKit] Forgot session:s1.
+
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > counts always sum back to the number of diff entries
+[UKit] Warning: skipping link creation for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-summary-ZzoeIo/scenario1-locked/skills — permission denied. Run 'ukit install' from within the target tool to create it.
+[UKit] Warning: skipping link update for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-summary-ZzoeIo/scenario2-real — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/core/installSummaryAccounting.test.js (6 tests) 39ms
+ ✓ tests/cli/memoryCommand.test.js (9 tests) 127ms
+ ✓ tests/stack/detectStack.test.js (27 tests) 75ms
+ ✓ tests/core/directoryLink.test.js (25 tests) 59ms
+stdout | tests/cli/install-prune.test.js > pruneDeselectedAdapters — removal safety > removes deselected adapter symlinks and updates metadata
+[UKit] Removed 1 Antigravity path(s).
+
+stdout | tests/cli/install-prune.test.js > pruneDeselectedAdapters — removal safety > removes stale tracked descendants under a deselected adapter link path from metadata too
+[UKit] Removed 1 Antigravity path(s).
+
+ ✓ tests/manifest/validateManifest.test.js (27 tests) 5ms
+stdout | tests/cli/install-prune.test.js > pruneDeselectedAdapters — removal safety > removes deselected managed regular files and updates metadata
+[UKit] Removed 1 OpenAI Codex path(s).
+
+ ✓ tests/cli/install-prune.test.js (7 tests) 66ms
+ ✓ tests/core/buildPlan.test.js (6 tests) 24ms
+ ✓ tests/core/migrateLegacy.test.js (14 tests) 90ms
+ ✓ tests/cli/statusCommand.test.js (1 test) 42ms
+ ✓ tests/manifest/selectItems.test.js (18 tests) 4ms
+stdout | tests/cli/index.test.js > runCli — command routing > --help does not call runInstall
+UKit CLI
+Usage: ukit [command] [options]
+
+Team workflow: remember only `ukit install`.
+After the first install, fill the docs baseline once, then open your AI tool and work in natural language.
+
+Primary command:
+  install (default)  Install/update UKit assets into the current project
+
+Advanced / maintainer commands:
+  diff               Preview install actions without writing any files
+  doctor             Validate manifest, stack, docs, and UKit state
+  uninstall          Remove all UKit-managed assets
+  index              Codebase index tools (build/query/triage)
+  status             Show UKit runtime status
+  memory             Inspect shared UKit memory
+  update             Upgrade the global UKit CLI to the latest version
+  version            Show UKit version
+
+Options (install / diff):
+  --tools=<list>     Comma-separated adapters to enable (default: all)
+                     Values: claude, antigravity, codex, opencode
+                     Example: ukit install --tools=claude,codex,opencode
+                     Use --tools=none to disable all optional adapters
+  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md
+                     Adds routing rules that prefer codegraph_* tools for
+                     symbol search, context building, and impact analysis.
+                     Omit this flag to remove the section on reinstall.
+
+Maintainer / debug examples:
+  ukit index build
+  ukit index query "writeFileAtomic EACCES"
+  ukit index triage "writeFileAtomic EACCES"
+  ukit index hooks install
+  ukit build index   # alias
+
+Options (uninstall):
+  --dry-run          Preview what would be removed without deleting anything
+
+stdout | tests/cli/index.test.js > runCli — command routing > -h does not call runInstall
+UKit CLI
+Usage: ukit [command] [options]
+
+Team workflow: remember only `ukit install`.
+After the first install, fill the docs baseline once, then open your AI tool and work in natural language.
+
+Primary command:
+  install (default)  Install/update UKit assets into the current project
+
+Advanced / maintainer commands:
+  diff               Preview install actions without writing any files
+  doctor             Validate manifest, stack, docs, and UKit state
+  uninstall          Remove all UKit-managed assets
+  index              Codebase index tools (build/query/triage)
+  status             Show UKit runtime status
+  memory             Inspect shared UKit memory
+  update             Upgrade the global UKit CLI to the latest version
+  version            Show UKit version
+
+Options (install / diff):
+  --tools=<list>     Comma-separated adapters to enable (default: all)
+                     Values: claude, antigravity, codex, opencode
+                     Example: ukit install --tools=claude,codex,opencode
+                     Use --tools=none to disable all optional adapters
+  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md
+                     Adds routing rules that prefer codegraph_* tools for
+                     symbol search, context building, and impact analysis.
+                     Omit this flag to remove the section on reinstall.
+
+Maintainer / debug examples:
+  ukit index build
+  ukit index query "writeFileAtomic EACCES"
+  ukit index triage "writeFileAtomic EACCES"
+  ukit index hooks install
+  ukit build index   # alias
+
+Options (uninstall):
+  --dry-run          Preview what would be removed without deleting anything
+
+stdout | tests/cli/index.test.js > runCli — command routing > --version does not call runInstall
+ukit 1.4.0
+
+stdout | tests/cli/index.test.js > runCli — command routing > -v does not call runInstall
+ukit 1.4.0
+
+ ✓ tests/cli/index.test.js (20 tests) 6ms
+ ✓ tests/index/taskRouting.test.js (52 tests) 1005ms
+ ✓ tests/cli/doctorCommand.test.js (3 tests) 141ms
+ ✓ tests/core/diffPlan.test.js (11 tests) 14ms
+ ✓ tests/index/impactContext.test.js (4 tests) 34ms
+ ✓ tests/context/detectProjectContext.test.js (18 tests) 20ms
+ ✓ tests/index/indexing.test.js (67 tests) 1222ms
+ ✓ tests/hooks/outputCompressionHook.test.js (8 tests) 1178ms
+stdout | tests/cli/installCommand.test.js > runInstall > builds index cache and installs auto-refresh hooks after install
+[UKit] Project: demo-project
+[UKit] Manifest: ukit-full-platform (v1)
+[UKit] Detected packs: core
+[UKit] Tools selected: Claude Code, Antigravity, OpenAI Codex, OpenCode
+[UKit] Summary: create=1, update=0, unchanged=0, skip=0 (user files, not overwritten)
+[UKit] Providers: openai=true, all=true
+[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md
+[UKit] Fill them once with real project context for the best results.
+[UKit] Index cache ready: files=10, symbols=8, cache=/proj/.cache/index
+[UKit] Index auto-refresh hooks: installed=3, unchanged=0
+[UKit] Install completed.
+[UKit] Team rule: remember only `ukit install`.
+[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.
+
+stdout | tests/cli/installCommand.test.js > runInstall > does not fail install when hook setup is unavailable
+[UKit] Project: demo-project
+[UKit] Manifest: ukit-full-platform (v1)
+[UKit] Detected packs: core
+[UKit] Tools selected: Claude Code, Antigravity, OpenAI Codex, OpenCode
+[UKit] Summary: create=1, update=0, unchanged=0, skip=0 (user files, not overwritten)
+[UKit] Providers: openai=true, all=true
+[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md
+[UKit] Fill them once with real project context for the best results.
+[UKit] Index cache ready: files=10, symbols=8, cache=/proj/.cache/index
+[UKit] Index auto-refresh hooks skipped: No .git/hooks directory found.
+[UKit] Install completed.
+[UKit] Team rule: remember only `ukit install`.
+[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.
+
+ ✓ tests/cli/installCommand.test.js (5 tests) 5ms
+ ✓ tests/core/compactRuntimeParity.test.js (4 tests) 6ms
+ ✓ tests/core/router.test.js (8 tests) 3ms
+ ✓ tests/core/tokenPipeline.test.js (4 tests) 20ms
+ ✓ tests/index/gitHooks.test.js (5 tests) 81ms
+ ✓ tests/index/routeCatalog.test.js (3 tests) 40ms
+ ✓ tests/core/validation.test.js (6 tests) 3ms
+stderr | tests/core/applyPlan.test.js > applyDiffResults — link type > P1: skips link update when target is a real directory (user content protected)
+[UKit] Warning: skipping link update for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-apply-9Vdi1K/skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/core/applyPlan.test.js (3 tests) 7ms
+ ✓ tests/render/renderTemplate.test.js (13 tests) 2ms
+ ✓ tests/hooks/safePatchProtocol.test.js (12 tests) 1773ms
+   ✓ safe patch protocol helpers > stale-spec guard blocks stale and ambiguous old_string edits in shared-risk files 329ms
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > P0: --help does not call uninstallUkit
+Usage: ukit uninstall [options]
+
+Remove all UKit-managed assets from the current project.
+
+Options:
+  --dry-run   Preview what would be removed without deleting anything
+  --help, -h  Show this help message
+
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > P0: -h does not call uninstallUkit
+Usage: ukit uninstall [options]
+
+Remove all UKit-managed assets from the current project.
+
+Options:
+  --dry-run   Preview what would be removed without deleting anything
+  --help, -h  Show this help message
+
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > known flag --dry-run is accepted
+[UKit] Dry-run: the following paths would be removed:
+[UKit] Would remove 0 path(s). Run without --dry-run to actually uninstall.
+
+ ✓ tests/cli/uninstall.test.js (8 tests) 4ms
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > no flags calls uninstallUkit normally
+[UKit] Uninstall complete. Removed 1/1 managed paths.
+[UKit] Note: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md contain user content and were preserved. Delete manually if needed.
+
+ ✓ tests/core/runtimeConfigMergeSafety.test.js (6 tests) 3ms
+ ✓ tests/index/impactCatalog.test.js (5 tests) 3ms
+ ✓ tests/core/runtimeConfigCompactDefault.test.js (3 tests) 2ms
+ ✓ tests/core/runtimeConfigVersion.test.js (5 tests) 3ms
+stdout | tests/cli/updateCommand.test.js > runUpdate — flag handling > P0: --help does not call updateUkit
+Usage: ukit update
+
+Upgrade the globally installed UKit CLI to the latest published version.
+Equivalent to: npm install -g @ngockhoale/ukit
+
+stdout | tests/cli/updateCommand.test.js > runUpdate — flag handling > P0: -h does not call updateUkit
+Usage: ukit update
+
+Upgrade the globally installed UKit CLI to the latest published version.
+Equivalent to: npm install -g @ngockhoale/ukit
+
+ ✓ tests/cli/updateCommand.test.js (4 tests) 4ms
+stdout | tests/cli/updateCommand.test.js > runUpdate — flag handling > no flags calls updateUkit normally
+[UKit] Current version: 1.6.2
+[UKit] Running: npm install -g @ngockhoale/ukit
+[UKit] Update complete. Run `ukit --version` to confirm the new version.
+
+ ✓ tests/hooks/compactThresholdHook.test.js (2 tests) 146ms
+ ✓ tests/manifest/adapterSync.test.js (2 tests) 2ms
+ ✓ tests/core/update.test.js (3 tests) 4ms
+ ✓ tests/cli/adapters.test.js (2 tests) 2ms
+ ✓ tests/context/detectProviders.test.js (1 test) 3ms
+ ✓ tests/core/packageVersion.test.js (2 tests) 2ms
+ ✓ tests/hooks/reinjectContextHook.test.js (22 tests) 2229ms
+stderr | tests/integration/installPipeline.test.js > install pipeline integration > does not replace a previously managed pptx ooxml directory when it also contains an untracked empty subdirectory
+[UKit] Warning: skipping link update for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-integ-install-ipHSLt/.claude/skills/pptx/ooxml — exists as a real directory (possible user content). Remove it manually if intended.
+
+stderr | tests/integration/installPipeline.test.js > install pipeline integration > does not replace an empty real pptx ooxml directory on reinstall when ownership is ambiguous
+[UKit] Warning: skipping link update for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-integ-install-gN61WV/.claude/skills/pptx/ooxml — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/hooks/autoPermissionHooks.test.js (24 tests) 4300ms
+   ✓ auto-allow-bash hook > uses the fast path when an existing safe allow rule contains wildcard characters 2813ms
+ ✓ tests/integration/packageArtifact.test.js (6 tests) 7406ms
+   ✓ release artifact smoke > keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane 1277ms
+   ✓ release artifact smoke > includes every file from package.json publish directories in npm pack output 993ms
+   ✓ release artifact smoke > ships readable regular files and executable entrypoints in the packed artifact metadata 770ms
+   ✓ release artifact smoke > can install a project from the packed artifact and run the shipped index/router helpers 1552ms
+   ✓ release artifact smoke > supports the default packed install path with antigravity + codex adapters intact 1255ms
+   ✓ release artifact smoke > installs and routes the hidden DuraOne lane from the packed artifact on nested monorepo layouts 1558ms
+ ✓ tests/hooks/skillRouterHook.test.js (31 tests) 8039ms
+   ✓ skill-router hook > invalidates Claude skill-router reuse when shared previous context changes for the same prompt 432ms
+   ✓ skill-router hook > routes edit signals on docs files to docs-quality 311ms
+   ✓ skill-router hook > auto-routes frontend-vue, backend-api, and postgres skills from stack-specific prompt + file signals 379ms
+   ✓ skill-router hook > auto-routes generic frontend work to frontend and generic implementation work to delivery 312ms
+   ✓ skill-router hook > auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them 360ms
+   ✓ skill-router hook > auto-routes sql optimization, premium frontend design, and static canvas design skills from explicit prompts 447ms
+   ✓ skill-router hook > auto-routes executing-plans, file-organizer, pdf, and pptx from explicit task prompts 594ms
+   ✓ skill-router hook > routes docker compose specialist prompts without reading index metadata first 312ms
+   ✓ skill-router hook > clears stale routed state when a later prompt does not match any installed skill 364ms
+   ✓ skill-router hook > reuses a recent non-last routed snapshot from cache when the same task returns later 475ms
+   ✓ skill-router hook > touches route-cache only once when reviving a non-last cached route 369ms
+   ✓ skill-router hook > does not resurrect stale cached policy text in Route logs when structured policyMode is explicitly cleared 344ms
+stderr | tests/integration/installPipeline.test.js > install pipeline integration > preserves real directories at symlink paths (user content protected, not replaced)
+[UKit] Warning: skipping link update for /var/folders/q8/20nkd09j11vg7lbq6h3_22b80000gn/T/ukit-integ-install-be2Sui/.antigravity/skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/integration/installPipeline.test.js (124 tests) 27701ms
+   ✓ install pipeline integration > continues install when the optional packaged .gitignore template is missing 675ms
+   ✓ install pipeline integration > creates all expected files in an empty project 341ms
+   ✓ install pipeline integration > keeps installed UKit files ignored in a fresh git repo 579ms
+   ✓ install pipeline integration > keeps multiple recent resolve-context helper results so alternating lookups do not thrash the cache 373ms
+   ✓ install pipeline integration > records compact route audit entries and flips repeated write-only routes into execute-current-milestone 501ms
+   ✓ install pipeline integration > routes installed living-status helper lanes without hijacking concrete docs edits 760ms
+   ✓ install pipeline integration > keeps OpenCode route state distinct from shared Claude route state while reusing canonical helper lanes 395ms
+   ✓ install pipeline integration > invalidates installed route-task reuse when shared previous context changes for the same prompt 410ms
+   ✓ install pipeline integration > compacts long recent output snapshots before storing them in shared route state 350ms
+   ✓ install pipeline integration > invalidates installed route-task reuse when recent compressed command output changes for the same prompt 384ms
+   ✓ install pipeline integration > does not resurrect stale shared-state policy text in installed route-task summaries when structured policyMode is explicitly cleared 382ms
+   ✓ install pipeline integration > loads the hidden duraone skill from the installed route-task helper when DuraOne signals appear 325ms
+   ✓ install pipeline integration > auto-installs the hidden duraone skill on DuraOne-shaped projects with only ukit install 438ms
+   ✓ install pipeline integration > auto-routes installed frontend-vue, backend-api, and postgres skills from natural prompt + target signals 536ms
+   ✓ install pipeline integration > auto-routes installed frontend and delivery skills from natural prompt + target signals 400ms
+   ✓ install pipeline integration > ships immediate stale detection plus co-located .mjs/.cjs test handling in the installed index mirror 300ms
+   ✓ install pipeline integration > auto-routes installed webapp-testing, root-cause-tracing, and research skills from natural prompt + target signals 515ms
+   ✓ install pipeline integration > auto-routes installed sql optimization, premium frontend design, and static canvas design skills from explicit prompts 491ms
+   ✓ install pipeline integration > auto-routes installed executing-plans, file-organizer, pdf, and pptx from explicit task prompts 621ms
+   ✓ install pipeline integration > auto-routes installed pdf-processing-pro and sharing-skills from explicit specialist prompts 430ms
+   ✓ install pipeline integration > does not auto-route installed pdf skill for debug prompts that only mention a PDF-only parameter error 318ms
+   ✓ install pipeline integration > does not rewrite route-cache on an immediate same-request route-task reuse 303ms
+   ✓ install pipeline integration > does not rewrite shared routed state on an immediate same-request route-task reuse 382ms
+   ✓ install pipeline integration > invalidates route-task reuse when verification environment changes under the same index timestamp 301ms
+   ✓ install pipeline integration > reuses a recent non-last routed snapshot on route-task helper calls to avoid recomputing context 388ms
+
+ Test Files  53 passed (53)
+      Tests  785 passed (785)
+   Start at  22:18:43
+   Duration  28.23s (transform 1.05s, setup 0ms, collect 3.24s, tests 56.79s, environment 5ms, prepare 2.10s)
+
+Done in 29.77s.

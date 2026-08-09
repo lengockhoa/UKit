@@ -2,6 +2,37 @@
 
 Track session-level execution details.
 
+## 2026-08-10 — Task 17 (v2.0 plan): shipped v2.0.1 patch fixing the two Pattern Learning CLI gaps
+
+**Action**: Fixed the two gaps `docs/RELEASE_2_0_0_SIGNOFF.md` (Task 16 Step 4) deferred, per the plan's own "fix whatever Task 16 flags" process. Bumped version, re-ran full regression, wrote `docs/RELEASE_2_0_1.md`.
+
+**Fixes applied**:
+- `src/cli/commands/memory.js`: `approve`/`reject` now accept an optional `--project <id>` flag (matching `hygiene`'s existing flag), so a pattern candidate belonging to a non-current project (surfaced by `list --pending`'s cross-project scan) can actually be resolved instead of failing "not found".
+- `src/core/memory/store.js`: `summarizeProjectMemory()` now includes a conventions count (`N decisions, M conventions`) so `ukit memory list` shows the result of an approval, not just decisions/tech stack.
+- `package.json`: version `2.0.0` → `2.0.1`. `templates/ukit/storage/config.json` needed no change — it already uses the `{{ukit.version}}` template variable (fixed as a bug in an earlier release), so `ukit install` writes the current version automatically.
+- Added 2 regression tests in `tests/cli/memoryCommand.test.js` covering both fixes; updated the hardcoded version-pin assertion in `tests/core/packageVersion.test.js` (`2.0.0` → `2.0.1`; the semver-shape test already tolerated any `2.0.x`).
+
+**Verification**:
+- `yarn test` — 812/812 tests passed, 56/56 files (+2 vs. 2.0.0, both new tests for this patch)
+- `yarn test:artifact` — 6/6 tests passed
+- `yarn release:verify` — passed; local `npm pack --dry-run --json`: `@ngockhoale/ukit@2.0.1`, packed 1,684,892 bytes, unpacked 5,292,596 bytes, 411 files, `ngockhoale-ukit-2.0.1.tgz`
+
+**Outcome**:
+- `docs/RELEASE_2_0_1.md` written; release gate passed locally for `@ngockhoale/ukit@2.0.1`
+- pending only maintainer release actions: commit/tag/push/publish
+
+## 2026-08-10 — Task 16 (v2.0 plan): wrote release signoff, found 2 Pattern Learning CLI gaps + fixed missing skill-quality mirror
+
+**Action**: Ran the plan's mandatory pre-ship signoff pass — full automated regression, manual dogfood checklist (install/doctor/memory + live-triggered every modified skill/agent), baseline diff, then wrote `docs/RELEASE_2_0_0_SIGNOFF.md`.
+
+**Verified**: `yarn test` 810/810 (56 files), `yarn test:artifact` 6/6, `yarn test:release-core` 804/804; scratch-project dogfood install/doctor/`doctor --skills`/memory subcommands; 3 live subagent triggers (`handoff-planner` normal + oversized-scope, `code-reviewer` spec mode); structural integrity check on all 17 Task-13-trimmed skills; `code-reviewer` default `code` mode verified via diff (byte-identical Code Review body). Baseline diff: tests 785→810 (+25, all net-additive), skill word count 31,227→25,765 raw words (-17.5%), skill count 35→37.
+
+**Found + fixed inline**: `.claude/skills/skill-quality/` (self-hosted dev mirror) was missing even though a real `ukit install` genuinely ships it — found by a live code-reviewer spec-mode run flagging the repo's own mirror-sync constraint. Copied from `templates/.claude/skills/skill-quality/`, confirmed byte-identical.
+
+**Found + deferred to Task 17** (both fixed in the entry above): (1) `approve`/`reject` single-project-scoped vs. `list --pending`'s cross-project scan, no override flag; (2) approved conventions never surfaced in `ukit memory list`'s summary line.
+
+**Outcome**: v2.0.0 approved to ship conditional on the Task 17 patch; `docs/RELEASE_2_0_0_SIGNOFF.md` written with full findings/verification detail.
+
 ## 2026-08-10 — Task 15 (v2.0.1 plan): version bump to 2.0.0 + pre-existing gitignore gap found
 
 **Finding (pre-existing, not introduced by this plan)**: both root `.gitignore` and `templates/.gitignore` contain a bare `.claude/` rule. Because git applies unanchored gitignore patterns recursively within the directory tree of the `.gitignore` file that declares them, this also matches `templates/.claude/` — so any *new* file created under `templates/.claude/skills/**` is silently excluded from `git add -A` unless force-added, even though it ships fine in the npm artifact (packaging reads the working tree, not git history). Existing tracked files under that path stay tracked (ignore rules don't retroactively untrack), which is why this went unnoticed.
@@ -559,111 +590,5 @@ All 26 self-hosted skills (list confirmed via `ls .claude/skills/`) were mirrore
 - source spot-check only: confirmed `package.json` version is `1.3.0` and `.claude/settings.json` `Edit|Write` hooks currently route through `protect-files.sh` + `skill-router.sh`
 - no tests run because no source behavior changed
 
-## 2026-05-05 — Prepared UKit v1.3.0 “config.json-only runtime help”
+<!-- Entries before 2026-05-05 archived to docs/WORKLOG_ARCHIVE.md. Keep this file < 600 lines. -->
 
-**Action**: Moved runtime tuning fully into `.ukit/storage/config.json`, removed the shipped env config surface, and added full Vietnamese help for end-user tuning.
-
-**Why this mattered**:
-- end users should not have to choose between `.env`, `.env.example`, docs, and config JSON
-- Vietnamese teams need clear inline guidance for each runtime key
-- Codex Desktop context pressure should default to a safer budget than 150k+ while preserving quality better than the old 60k default
-- internal `unic-lite` decisions must remain sidecar/parallel/non-blocking and must not replace the main task model
-
-**Changes applied**:
-- bumped package/runtime surfaces to `1.3.0`
-- removed `templates/.claude/ukit/.env.example` from the install manifest and package templates
-- stopped `src/core/runtimeConfig.js` from parsing `.claude/ukit/.env` or `UKIT_*` env overrides
-- pruned obsolete managed `.claude/ukit/.env.example` on reinstall and kept uninstall fallback cleanup for that legacy managed file
-- made `templates/ukit/storage/config.json` the single source for small-task model and compact tuning
-- added Vietnamese `_help` for config ownership, common edits, recommended values, safety notes, and per-section explanations
-- set Codex context budget default to `100000` tokens, compact target to `150` lines, recommended `120-150`, hard max `170`
-- updated Codex settings/README, Claude/AGENTS guidance, root README, CHANGELOG, manifest, and tests to use config fields instead of env names
-- kept Claude PreCompact/reinject and OpenCode native auto/prune compaction intact; Codex remains a soft handoff lane
-
-**Verification**:
-- `yarn test tests/integration/installPipeline.test.js -t "core agent set|task-routing helper" && yarn test tests/integration/packageArtifact.test.js` — passed: install focused 2 tests, package artifact 6 tests
-- `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — passed: 10 files / 238 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 41 files / 623 tests, local npm pack dry-run passed
-
-**Outcome**:
-- v1.3.0 is release-ready locally pending commit/tag/publish
-- package dry-run metadata: size **1,571,576 bytes**, unpacked size **4,901,417 bytes**, file count **352**
-
-
-## 2026-05-05 — Prepared UKit v1.2.1 “AI Task Queue + Small-Task Maintainer”
-
-**Action**: Added a local AI task queue template plus an internal `ukit-small-task-maintainer` lane powered by optional `subagents.smallTaskModel=unic-lite` for safe UKit cleanup/compact/summarization/classification decisions plus fast-vs-slow/safe-vs-risky lane, skill-routing, step-budget, and Codex context-budget hints.
-
-**Why this mattered**:
-- `docs/STATUS.md` and `docs/TASKS.md` are living local AI state and should not pollute end-user commits
-- users want one AI/agent to write queued tasks and another AI/agent to implement them later
-- task queues can grow quickly, so AI needs safe default cleanup rules that do not delete unfinished human intent
-- small task cleanup, compact decisions, doc summarization, fast-vs-slow/safe-vs-risky lane hints, skill-routing/step-budget hints, Codex compact handoff targeting (150 lines default, hard max 170), classification, auto-triage, and queue maintenance can use a lighter model (`unic-lite`) without changing the end-user workflow
-
-**Changes applied**:
-- added `templates/docs/TASKS.md` with Inbox / Ready for AI / In Progress / Blocked / Deferred / Done Recently sections
-- added safe cleanup rules to `TASKS.md`, `next-step`, `update-status`, and `docs-quality`
-- gitignored `docs/STATUS.md` and `docs/TASKS.md` in generated `.gitignore` and root/template gitignore surfaces
-- registered `docs-tasks` as skip-merge in `manifests/platform.full.yaml`
-- added `ukit-small-task-maintainer` agent plus `templates/ukit/storage/config.json` with `subagents.smallTaskModel=unic-lite`
-- added `subagents.smallTaskModel` / `subagents.smallTaskAgent` / `decisionPolicy` plus `compact.codexContext` runtime config defaults/use-cases and validation
-- updated route catalogs/helpers so queued-task selection routes to `next-step`, task cleanup/editing routes to `docs-quality`, and safe UKit decision prompts delegate to `ukit-small-task-maintainer`
-- added `templates/.npmignore` so npm packaging still includes ignored template docs
-- promoted package/runtime/docs/test version surfaces to `1.2.1`
-
-**Verification**:
-- targeted regression lane: `yarn test tests/core/runtimeConfig.test.js tests/core/ensureGitignore.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/cli/installCommand.test.js tests/cli/doctorCommand.test.js tests/integration/packageArtifact.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js` — 9 files / 208 tests passed
-- focused small-task lanes: `yarn test tests/index/taskRouting.test.js -t "small-task maintainer"`, `yarn test tests/integration/installPipeline.test.js -t "core agent set|task-routing helper"`, `yarn test tests/core/runtimeConfig.test.js tests/cli/doctorCommand.test.js`, and `yarn test tests/core/runtimeConfig.test.js tests/integration/installPipeline.test.js -t "runtime config|task-routing helper"` passed
-- fresh `yarn release:verify` — artifact smoke 6 tests passed; core suite 41 files / 625 tests passed; local `npm pack --dry-run --json` passed
-
-**Outcome**:
-- release gate passed locally for `@ngockhoale/ukit@1.2.1`
-- Claude PreCompact/reinject and OpenCode native auto/prune compaction were preserved; Codex gained a soft handoff compact target of 150 lines with hard max 170
-- package dry-run metadata: size **1,570,696 bytes**, unpacked size **4,896,095 bytes**, file count **353**
-- pending only maintainer release actions: commit/tag/push/publish
-
-
-
-## 2026-05-05 — Prepared UKit v1.1.8 “Living Project Status”
-
-**Action**: Added a compact `docs/STATUS.md` workflow plus auto-routed `next-step` and `update-status` skills for continuity-safe AI sessions.
-
-**Why this mattered**:
-- open-ended “continue / what next?” prompts need fast current-state orientation without scanning the whole repo
-- status can drift, so `next-step` must show freshness and treat stale data as orientation only
-- concrete debug/implementation/review prompts must remain source/index-first and must not be hijacked by global roadmap suggestions
-- the human workflow must remain one remembered command: `ukit install`
-
-**Changes applied**:
-- added living status assets:
-  - `templates/docs/STATUS.md`
-  - `templates/.claude/skills/next-step/SKILL.md`
-  - `templates/.claude/skills/update-status/SKILL.md`
-- registered `docs-status`, `next-step-skill`, and `update-status-skill` in `manifests/platform.full.yaml`
-- extended routing with intent modes and concrete-task precedence in:
-  - `src/index/taskRouting.js`
-  - `src/index/routeCatalog.js`
-  - `templates/.claude/ukit/index/route-task.mjs`
-  - `templates/.claude/ukit/index/route-catalog.mjs`
-- aligned installer/doctor/uninstall messages and package/runtime version surfaces for `1.1.8`
-- updated docs and current workspace guidance around `docs/STATUS.md` boundaries
-- pre-release hardening after review:
-  - included `docs/STATUS.md` in `ukit install` missing-doc checks
-  - kept concrete `STATUS.md` template/wording edits on `docs-quality`
-  - kept explicit `STATUS.md` state updates on `update-status` even when an incidental docs target is present
-  - added installed-helper regression coverage for living-status routing
-
-**Verification**:
-- `yarn test tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/cli/installCommand.test.js` — 32 tests passed
-- `yarn test tests/integration/installPipeline.test.js -t "living-status helper|creates all expected files|consolidated skills|skip-strategy docs"` — 4 tests passed
-- targeted pre-release regression lane — 11 tests passed
-- targeted CLI/install suite (`statusCommand`, `index`, `installCommand`, `memoryCommand`, `doctorCommand`, `installPipeline`) — 152 tests passed
-- `yarn test tests/integration/packageArtifact.test.js` — 6 tests passed
-- fresh `yarn release:verify` — artifact smoke 6 tests passed; core suite 40 files / 617 tests passed; local `npm pack --dry-run --json` passed
-
-**Outcome**:
-- release gate passed locally for `@ngockhoale/ukit@1.1.8`
-- package dry-run metadata: size **1,560,856 bytes**, unpacked size **4,856,856 bytes**, file count **350**
-- pending only maintainer release actions: commit/tag/push/publish
-
-<!-- Entries before 2026-05 archived to docs/WORKLOG_ARCHIVE.md. Keep this file < 600 lines. -->

@@ -62,11 +62,12 @@
 
 ## Session Handoff
 
-- Last worked on: v1.5.16 — handoff-clear is the only step that commits+pushes; handoff-review/handoff-implement/handoff-create only touch docs/AI_HANDOFF/.
-- Next step: publish `@ngockhoale/ukit@1.5.16` with OTP.
+- Last worked on: v2.0.1 — patch shipped fixing the 2 Pattern Learning CLI gaps found during v2.0.0's signoff pass (Task 17 of the Superpowers Upgrade plan).
+- Next step: publish `@ngockhoale/ukit@2.0.1` with OTP.
 
 ## Completed Milestones
 
+- [2026-08-10] v2.0.1: Patch fixing 2 Project Pattern Learning CLI gaps found during v2.0.0 signoff — `approve`/`reject` now accept `--project <id>` (matches `list --pending`'s cross-project scan; previously current-project-only with no override); `ukit memory list` now shows a conventions count (previously approved conventions were invisible in the summary). See `docs/RELEASE_2_0_1.md` and `docs/RELEASE_2_0_0_SIGNOFF.md`. Verified: 812/812 tests, release:verify passed.
 - [2026-08-10] v2.0.0: Superpowers Upgrade — `skill-quality` maintainer skill + `audit-skill.mjs`; sharper `executing-plans` (Preflight/Blocker Classifier) and `handoff-planner` (Scope Explosion/Right-Sizing); `code-reviewer` REVIEW_TARGET_TYPE branching; `ukit doctor --skills` word-count budget report; Project Pattern Learning (`ukit memory list --pending`/`approve`/`reject`, project-local, human-approval-required) + `project-learning` skill; `runHygiene()` wired into live memory flow; skill word count trimmed 31,227 → 25,900 (17%) via companion-file extraction + dedup, no behavior removed. See `docs/RELEASE_2_0_0.md`. Verified: 810/810 tests, release:verify passed.
 - [2026-05-28] v1.5.3: Handoff folder restructure (ACTIVE/INDEX/PLAN/RULES/HISTORY/tasks/archive), per-task isolation, checkHandoffBudget(), token budget rules, $(pwd) bugfix. Verified: 707/707 tests, release:verify passed.
 - [2026-05-28] v1.5.2: Handoff standardization — intentMode:handoff, hasHandoffSignal(), Safe Patch advisory for handoff, route mirrors synced. Verified: 707/707 tests, release:verify passed.

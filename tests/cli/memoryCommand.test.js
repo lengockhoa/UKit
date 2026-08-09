@@ -325,6 +325,55 @@ describe('runMemory', () => {
     expect(projectMemory.conventions ?? []).not.toContain('Use snake_case for SQL columns');
   });
 
+  it('approves a pending pattern candidate in a non-current project via --project', async () => {
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'other-project.json'), JSON.stringify({
+      id: 'other-project',
+      name: 'other-project',
+      decisions: [],
+      conventions: [],
+      techStack: [],
+      activeRules: [],
+      sessions: [],
+      updatedAt: 1713650000000,
+    }, null, 2));
+    const candidate = await proposePatternCandidate(tmpDir, 'other-project', {
+      text: 'Use snake_case for SQL columns',
+    });
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['approve', candidate.id, '--project', 'other-project'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(output.join('\n')).toContain('Approved');
+
+    const projectMemory = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'other-project.json'), 'utf8'),
+    );
+    expect(projectMemory.conventions).toContain('Use snake_case for SQL columns');
+  });
+
+  it('shows convention count in ukit memory list output', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['list'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(output.join('\n')).toContain('1 conventions');
+  });
+
   it('runs a manual hygiene pass that supersedes conflicting decisions and archives sessions', async () => {
     await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
       id: 'demo-project',

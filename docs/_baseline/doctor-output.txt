@@ -1,0 +1,29 @@
+[UKit] Doctor report
+[UKit] Manifest: ukit-full-platform (v1)
+[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗
+[UKit] Providers: unic=✓, all=✓
+[UKit] Checks:
+[UKit]   ✓  Manifest loaded
+[UKit]   ✓  Templates directory
+[UKit]   ✓  UKit state directory
+[UKit]   ✓  .ukit/
+[UKit]   ✓  .ukit/README.md
+[UKit]   ✓  .ukit/storage/config.json
+[UKit]   ✓  Runtime config valid
+[UKit]   ✓  .ukit/storage/cache/prompt-cache.json
+[UKit]   ✓  .ukit/storage/cache/compact-history.json
+[UKit]   ✓  .ukit/storage/cache/compact-pressure.json
+[UKit]   ✓  .ukit/storage/cache/output-history.json
+[UKit]   ✓  .ukit/storage/memory/user.json
+[UKit]   ✓  .ukit/storage/memory/projects/
+[UKit]   ✓  .ukit/storage/memory/sessions/
+[UKit]   ✓  docs/PROJECT.md
+[UKit]   ✓  docs/MEMORY.md
+[UKit]   ✓  docs/AI_HANDOFF/
+[UKit]   ✓  docs/WORKLOG.md
+[UKit]   ✗  docs/WORKLOG.md under budget (614/600 lines)
+[UKit]   ✓  .codex/README.md
+[UKit]   ✓  .codex/settings.json
+[UKit]   ✓  .codex/settings.local.json
+[UKit]   ✓  All providers configured
+[UKit] Some checks failed. Run `ukit install` to fix missing files.
