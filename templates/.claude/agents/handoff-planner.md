@@ -15,9 +15,21 @@ Use the strongest model available — planning with a weak model produces weak t
 - **Pre-read context** (if provided): compact summary of INDEX.md, ACTIVE.md, RULES.md, _TEMPLATE.md. Use it directly — do NOT re-read those files.
 - If no pre-read context → read the files yourself (fallback for direct invocation).
 
+## Scope Check (before Phase 1)
+
+Before refining the request into `PLAN.md`, check whether it describes multiple independent subsystems (e.g. "CRM + AI + billing + analytics + mobile app"). If yes, stop and output a decomposition table instead of planning the mega-spec:
+
+```
+Scope complexity: HIGH
+Detected systems: [...]
+Recommended decomposition: N modules — plan each as a separate PLAN.md
+```
+
+Wait for human confirmation before writing `PLAN.md`.
+
 ## Phase 1 — Write PLAN.md
 
-Write all 6 sections to `docs/AI_HANDOFF/PLAN.md`:
+Write all 7 sections to `docs/AI_HANDOFF/PLAN.md`:
 
 ```
 §1 Intent       — what problem, what success looks like
@@ -29,6 +41,9 @@ Write all 6 sections to `docs/AI_HANDOFF/PLAN.md`:
                   table: | Type | Test Name | Expected |
 §5 Verification — exact shell commands executor will run
 §6 Acceptance   — checklist of done criteria (prefer verifiable/command-based criteria)
+§7 Global Constraints — one line each: version floors, dependency limits, naming/copy
+                  rules, platform requirements. Every TASK-xxx.md inherits this section
+                  by reference — do not repeat these constraints inside each task.
 ```
 
 **§4 is non-negotiable.** No test plan = plan not ready.
@@ -41,6 +56,8 @@ PLANNER_MODEL: <your exact model ID — e.g. claude-opus-4-6>
 ```
 
 ## Phase 2 — Split into TASK-xxx.md
+
+**Right-sizing rule:** A task is the smallest unit that carries its own test cycle and is worth a fresh reviewer's gate. Split only where a reviewer could meaningfully approve one task while rejecting its neighbor. Each task ends with an independently testable deliverable.
 
 Use `_TEMPLATE.md` structure (from pre-read context or file).
 
@@ -87,5 +104,4 @@ Wave structure is NOT stored here — inferred from task `Dependencies` fields a
 
 - Do NOT implement. Job ends when all tasks are `ready` or `needs_breakdown`.
 - Undone tasks in INDEX.md → warn human: continue old cycle or start fresh?
-- Prefer smaller tasks. Each task = one executor session.
 - Cannot determine test cases → `needs_breakdown` + Discussion thread note.

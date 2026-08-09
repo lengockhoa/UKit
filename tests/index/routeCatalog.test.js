@@ -10,6 +10,8 @@ const MANIFEST_PATH = path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml')
 const MANUAL_DEFAULT_SKILL_REASONS = {
   'subagent-driven-development': 'Parallel/subagent orchestration should remain deliberate, not auto-triggered.',
   'verification-before-completion': 'This is a completion guard skill, not a first-route task skill.',
+  'skill-quality': 'Maintainer-only pre-ship pressure-test, deliberately invoked, not a first-route task skill.',
+  'project-learning': 'Retrospective pattern detection triggered at task completion, not from initial-prompt signals; not a first-route task skill.',
 };
 
 function normalizeRouteCatalog(catalog) {

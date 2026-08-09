@@ -109,6 +109,46 @@ describe('runDoctor', () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it('prints a skill word-count report when --skills is passed', async () => {
+    await seedRuntime();
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--skills'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('Skill word-count report:');
+    expect(combined).toContain('Skill | Words | Status');
+    expect(combined).toContain('All checks passed.');
+  });
+
+  it('omits the skill word-count report when --skills is not passed', async () => {
+    await seedRuntime();
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: [] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).not.toContain('Skill word-count report:');
+  });
+
+  it('rejects unknown flags including near-misses of --skills', async () => {
+    await seedRuntime();
+
+    await expect(
+      runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--skill'] }),
+    ).rejects.toThrow('Unknown option: --skill. Supported: --help, -h, --skills');
+  });
+
   it('fails when WORKLOG exceeds line budget', async () => {
     await seedRuntime();
     const longContent = Array.from({ length: 650 }, (_, i) => `Line ${i}`).join('\n') + '\n';

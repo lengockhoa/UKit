@@ -1,7 +1,10 @@
 import fs from 'node:fs/promises';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { loadRuntimeConfig } from '../runtimeConfig.js';
+import { runHygiene } from './hygiene.js';
 
 function defaultUserMemory() {
   return {
@@ -168,6 +171,126 @@ export async function forgetMemoryItem(projectRoot, memoryId) {
   } catch {
     return { removed: false, type, path: targetPath };
   }
+}
+
+function normalizePatternText(text) {
+  return String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function sanitizeProjectId(projectId) {
+  return String(projectId).replace(/[\\/]/g, '-');
+}
+
+function projectMemoryPath(runtimePaths, projectId) {
+  return path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.json`);
+}
+
+async function readProjectMemoryForId(runtimePaths, projectId) {
+  const filePath = projectMemoryPath(runtimePaths, projectId);
+  const existing = await readJsonIfExists(filePath);
+  const memory = {
+    id: projectId,
+    conventions: [],
+    patternCandidates: [],
+    ...existing,
+  };
+  return { filePath, memory };
+}
+
+async function appendSessionArchive(runtimePaths, projectId, archivedSessions) {
+  if (!archivedSessions || archivedSessions.length === 0) {
+    return;
+  }
+
+  const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
+  const existing = (await readJsonIfExists(archivePath)) ?? { sessions: [] };
+  const sessions = Array.isArray(existing.sessions) ? existing.sessions : [];
+  await writeJson(archivePath, { sessions: [...sessions, ...archivedSessions] });
+}
+
+async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory) {
+  const runtimeConfig = await loadRuntimeConfig(projectRoot);
+  const memoryConfig = runtimeConfig.memory ?? {};
+  const hygieneConfig = {
+    archiveAfterDays: memoryConfig.archiveAfterDays,
+    maxSessionsKept: memoryConfig.maxSessions,
+    ...(memoryConfig.redactSecrets === false ? { redactPatterns: [] } : {}),
+  };
+
+  const { projectMemory: hygienicMemory, archivedSessions } = runHygiene(memory, hygieneConfig);
+  await appendSessionArchive(runtimePaths, projectId, archivedSessions);
+  await writeJson(filePath, hygienicMemory);
+  return hygienicMemory;
+}
+
+export async function runProjectHygiene(projectRoot, projectId) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
+  return persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
+}
+
+export async function proposePatternCandidate(projectRoot, projectId, candidate) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
+
+  const normalizedText = normalizePatternText(candidate?.text);
+  if (!normalizedText) {
+    throw new Error('proposePatternCandidate requires candidate.text');
+  }
+
+  const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
+  const existingPending = patternCandidates.find(
+    (entry) => entry.status === 'pending' && normalizePatternText(entry.text) === normalizedText,
+  );
+  if (existingPending) {
+    return existingPending;
+  }
+
+  const entry = {
+    id: `pc_${crypto.randomBytes(6).toString('hex')}`,
+    text: candidate.text,
+    category: candidate?.category ?? null,
+    detectedFrom: candidate?.detectedFrom ?? null,
+    detectedAt: Date.now(),
+    status: 'pending',
+  };
+
+  memory.patternCandidates = [...patternCandidates, entry];
+  await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
+  return entry;
+}
+
+export async function listPendingPatternCandidates(projectRoot, projectId) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const { memory } = await readProjectMemoryForId(runtimePaths, projectId);
+  const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
+  return patternCandidates.filter((entry) => entry.status === 'pending');
+}
+
+export async function resolvePatternCandidate(projectRoot, projectId, candidateId, decision) {
+  if (decision !== 'approve' && decision !== 'reject') {
+    throw new Error(`Unknown decision: ${decision}`);
+  }
+
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
+
+  const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
+  const target = patternCandidates.find((entry) => entry.id === candidateId);
+  if (!target) {
+    throw new Error(`Pattern candidate not found: ${candidateId}`);
+  }
+
+  target.status = decision === 'approve' ? 'approved' : 'rejected';
+  if (decision === 'approve') {
+    const conventions = Array.isArray(memory.conventions) ? memory.conventions : [];
+    if (!conventions.includes(target.text)) {
+      memory.conventions = [...conventions, target.text];
+    }
+  }
+
+  await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
+  return target;
 }
 
 export async function countMemoryItems(projectRoot) {

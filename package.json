@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "1.6.8",
+  "version": "2.0.0",
   "description": "Install/update an index-first AI workspace for Claude Code, Antigravity, OpenAI Codex, and OpenCode.",
   "license": "MIT",
   "type": "module",
@@ -53,6 +53,7 @@
     "index:refresh": "node ./scripts/index/refresh-index.mjs",
     "index:query": "node ./scripts/index/query-index.mjs",
     "bug:triage": "node ./scripts/bug/triage.mjs",
+    "skill:audit": "node ./scripts/skill/audit-skill.mjs",
     "test:artifact": "vitest run tests/integration/packageArtifact.test.js",
     "test:release-core": "vitest run --exclude tests/integration/packageArtifact.test.js",
     "release:verify": "node ./scripts/release/verify-release.mjs",

@@ -686,6 +686,30 @@ items:
     packs:
       - core
 
+  - id: skill-quality-skill
+    type: skill
+    sourceTemplate: .claude/skills/skill-quality
+    targetPath: .claude/skills/skill-quality
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: project-learning-skill
+    type: skill
+    sourceTemplate: .claude/skills/project-learning/SKILL.md
+    targetPath: .claude/skills/project-learning/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: sql-optimization-patterns-skill
     type: skill
     sourceTemplate: .claude/skills/sql-optimization-patterns/SKILL.md

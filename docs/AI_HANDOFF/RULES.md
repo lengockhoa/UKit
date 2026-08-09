@@ -106,6 +106,8 @@ A task is `ready` only when it has:
 - Clear target files
 - Clear action
 - Dependencies stated
+- **Interfaces** — Consumes/Produces với chữ ký thật (function/endpoint/type), không placeholder;
+  `(none)` hợp lệ nếu task không có input/output liên task
 - **Test Plan** (PLAN.md §4) — happy path + ≥1 edge case (+ regression test nếu fix bug); hoặc `N/A` kèm lý do
 - Verification command (lệnh executor sẽ chạy)
 - Acceptance criteria

@@ -2,7 +2,7 @@
 
 <!--
 Template cho mỗi task. Planner copy file này khi split PLAN.md sang task riêng.
-File này BẮT BUỘC giữ structure: Goal + Test Cases + Test Files + Verification + Acceptance.
+File này BẮT BUỘC giữ structure: Goal + Test Cases + Test Files + Verification + Acceptance + Interfaces.
 Mọi AI (planner / executor / reviewer) đọc và ghi vào file NÀY. Không trao đổi ngoài file.
 -->
 
@@ -47,6 +47,17 @@ yarn test tests/path/to/file.test.js
 ## Dependencies
 
 - (none) <!-- hoặc TASK-xxx phải done trước -->
+
+## Interfaces
+
+<!--
+Executor thường CHỈ thấy task file này, không thấy task khác. Block này là cách nó biết đúng
+tên/kiểu mà task khác kỳ vọng — tránh lỗi kiểu "TASK-3 gọi clearLayers() nhưng TASK-7 lại gọi
+clearFullLayers()". Ghi chữ ký thật (function/endpoint/type), không ghi placeholder.
+-->
+
+- Consumes: `<what this task uses from earlier tasks — exact function/endpoint signatures, types>` <!-- hoặc (none) -->
+- Produces: `<what later tasks rely on from this task — exact function/endpoint signatures, types>` <!-- hoặc (none) -->
 
 ---
 

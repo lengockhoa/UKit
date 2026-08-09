@@ -7,9 +7,10 @@ import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';
+import { profileSkills } from '../../core/skillProfile.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
-const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS]);
+const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills']);
 
 export function printDoctorHelp() {
   console.log('Usage: ukit doctor [options]');
@@ -18,12 +19,13 @@ export function printDoctorHelp() {
   console.log('');
   console.log('Options:');
   console.log('  --help, -h      Show this help message');
+  console.log('  --skills        Also print a skill word-count/budget report');
 }
 
 export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   const unknownFlags = argv.filter((flag) => !KNOWN_FLAGS.has(flag));
   if (unknownFlags.length > 0) {
-    throw new Error(`Unknown option: ${unknownFlags[0]}. Supported: --help, -h`);
+    throw new Error(`Unknown option: ${unknownFlags[0]}. Supported: --help, -h, --skills`);
   }
 
   if (argv.some((flag) => DOCTOR_HELP_FLAGS.has(flag))) {
@@ -127,6 +129,24 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
 
   if (runtimeConfigInspection.errors.length > 0) {
     console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);
+  }
+
+  if (argv.includes('--skills')) {
+    const skillsDir = path.join(pathConfig.templatesRoot, '.claude', 'skills');
+    const skillReport = await profileSkills(skillsDir);
+    const overBudgetCount = skillReport.filter((s) => s.status === 'over-budget').length;
+
+    console.log('');
+    console.log('[UKit] Skill word-count report:');
+    console.log('[UKit]   Skill | Words | Status');
+    for (const skill of skillReport) {
+      console.log(`[UKit]   ${skill.name} | ${skill.wordCount} | ${skill.status}`);
+    }
+    console.log(
+      overBudgetCount > 0
+        ? `[UKit]   ${overBudgetCount} skill(s) over budget — consider moving detail to a companion reference file.`
+        : '[UKit]   All skills within budget.',
+    );
   }
 
   const allPassed = Object.values(checks).every(Boolean);

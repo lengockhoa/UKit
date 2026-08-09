@@ -9,6 +9,7 @@
 
 ## Architecture Decisions
 
+- [2026-08-10] Decision: v2.0 plan's Task 1-13 prior-art check confirmed no net-new duplication — `hygiene.js` conflict/session logic reused instead of rebuilt (Task 10/11), `test-pressure-{1,2,3}.md` reused verbatim as skill-quality's worked example (Task 1) instead of authoring a new one. Reason: maintainer explicitly flagged risk of repeated-idea/repeated-source duplication across improvement rounds. Do NOT change: re-litigating this per future plan wastes tokens; check `docs/WORKLOG.md` Task 14 entry first. Separately found (not introduced by this plan): `src/core/router/{router,advisor}.js` and `src/core/validation/{validator,confidence}.js` shipped in v1.1.0 and are only ever imported by their own dedicated test files — legacy 3-Tier-Model-Routing/validation code never wired into a CLI path. Left in place (reads as scaffolded-but-unwired documented behavior, not accidental cruft) pending a maintainer decision to wire it in or remove it.
 - [2026-05-10] Decision: Execute-first by default when one safe path is clear. Reason: user pain was repeated stop-and-explain on simple requests. Do NOT change: re-creates the 3-4 prompt micro-step failure mode.
 - [2026-05-10] Decision: Quality-first execution-contract ladder (tiny-fix → review-release) via approach-selector. Reason: finer stop/verification control without forcing users to learn modes. Do NOT change: two hard modes makes misclassification harsher.
 - [2026-05-05] Decision: `docs/STATUS.md` for compact living state, `MEMORY.md` for durable decisions, `WORKLOG.md` for session history. Reason: fast continuity for "continue" prompts without scanning repo. Do NOT change: making status source-of-truth violates one-command UX.
@@ -66,6 +67,7 @@
 
 ## Completed Milestones
 
+- [2026-08-10] v2.0.0: Superpowers Upgrade — `skill-quality` maintainer skill + `audit-skill.mjs`; sharper `executing-plans` (Preflight/Blocker Classifier) and `handoff-planner` (Scope Explosion/Right-Sizing); `code-reviewer` REVIEW_TARGET_TYPE branching; `ukit doctor --skills` word-count budget report; Project Pattern Learning (`ukit memory list --pending`/`approve`/`reject`, project-local, human-approval-required) + `project-learning` skill; `runHygiene()` wired into live memory flow; skill word count trimmed 31,227 → 25,900 (17%) via companion-file extraction + dedup, no behavior removed. See `docs/RELEASE_2_0_0.md`. Verified: 810/810 tests, release:verify passed.
 - [2026-05-28] v1.5.3: Handoff folder restructure (ACTIVE/INDEX/PLAN/RULES/HISTORY/tasks/archive), per-task isolation, checkHandoffBudget(), token budget rules, $(pwd) bugfix. Verified: 707/707 tests, release:verify passed.
 - [2026-05-28] v1.5.2: Handoff standardization — intentMode:handoff, hasHandoffSignal(), Safe Patch advisory for handoff, route mirrors synced. Verified: 707/707 tests, release:verify passed.
 - [2026-05-11] v1.4.4: Fresh-install git-noise fix. Verified: release:verify passed, registry smoke passed.

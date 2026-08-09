@@ -133,13 +133,12 @@ Xem chi tiết trong `references/workflow.md`.
 ## Quick Rules (Không Được Vi Phạm)
 
 1. **Vue dùng Options API** — KHÔNG dùng `<script setup>` hay Composition API
-2. **ID field luôn prefix `id_`** — `id_agreement`, không phải `agreement_id`
-3. **Boolean field luôn prefix** — `can_edit`, `is_locked`, không phải `editable`, `locked`
-4. **Datetime LUÔN dùng `dayjs()`** — KHÔNG dùng `new Date()`, `Date.now()`, `.getFullYear()`, v.v.
+2. **ID/Boolean field prefix** — xem bảng "Quy Tắc Đặt Tên" ở trên (`id_`, `can_`/`is_`/`has_`/`show_`)
+3. **Datetime LUÔN dùng `dayjs()`** — KHÔNG dùng `new Date()`, `Date.now()`, `.getFullYear()`, v.v.
    - `dayjs().year()` thay `new Date().getFullYear()`
    - `dayjs().startOf("month").format("YYYY-MM-DD")` thay chuỗi string thủ công
    - Mọi biến date trong `data()` phải khởi tạo bằng dayjs
-5. **CẤM TUYỆT ĐỐI GỌI API RAW — KHÔNG fetch(), KHÔNG axios.get/post/put/delete():**
+4. **CẤM TUYỆT ĐỐI GỌI API RAW — KHÔNG fetch(), KHÔNG axios.get/post/put/delete():**
    - MỌI luồng giao tiếp với server BẮT BUỘC phải dùng các hàm định nghĩa sẵn từ `composables/useRequest.js`.
    - **Nếu phát hiện code sinh ra chứa `fetch(...)`, `axios(...)`, `axios.get(...)`, `axios.post(...)` → LÀM LẠI NGAY LẬP TỨC.**
    - Ba hàm hợp lệ DUY NHẤT:
@@ -147,18 +146,15 @@ Xem chi tiết trong `references/workflow.md`.
      - `requestForm(url, formData)` — Dành riêng cho upload file (multipart/form-data)
      - `request_origin(url, data)` — Gọi custom endpoint (không qua generic `/api/select`)
    - KHÔNG CÓ NGOẠI LỆ. Kể cả khi "chỉ test nhanh", "chỉ gọi 1 lần", hay "endpoint bên ngoài" — vẫn phải dùng 3 hàm trên.
-6. **Schema luôn dùng `get_schema()`** — không hardcode `qas` hay `prd`
-7. **Không dùng Vuex/Pinia** — dùng `state.js` reactive trực tiếp
-8. **Error handling**: trả về `[]` hoặc `{}` — không throw exception lên UI
-9. **SQL views luôn có `COALESCE`** cho numeric fields để tránh null
-10. **Dropdown data format**: `{ value: ..., label: ... }` — không đổi key khác
-11. **workingObj pattern** cho form data — một object chứa toàn bộ form fields
-    - Tên biến BẮT BUỘC là `workingObj` — **CẤM dùng từ "form" trong tên biến** (SAI: `formData`, `userForm`, `isFormValid`. ĐÚNG: `workingObj`, `isValid`)
-    - Thuộc tính bên trong **giữ nguyên snake_case** mapping 1:1 với DB columns (SAI: `workingObj.idUser`. ĐÚNG: `workingObj.id_user`)
-12. **Primary Key luôn là UUID varchar** — dùng uuid_in(overlay(...)) pattern, KHÔNG dùng SERIAL/INT
-13. **Foreign key cũng là varchar** — tham chiếu đến UUID của table khác
-14. **workingObj.id mới = `''`** — KHÔNG dùng `= 0`. UUID là varchar, empty string = record mới chưa có id
-15. **Dùng `check_is_null_or_blank(val)`** để check null/blank/array rỗng/object rỗng — hàm này xử lý mọi loại dữ liệu
+5. **Schema luôn dùng `get_schema()`** — không hardcode `qas` hay `prd`
+6. **Error handling**: trả về `[]` hoặc `{}` — không throw exception lên UI
+7. **SQL views luôn có `COALESCE`** cho numeric fields để tránh null
+8. **Dropdown data format**: `{ value: ..., label: ... }` — không đổi key khác
+9. **workingObj pattern** — xem mục "Quy Tắc workingObj & Cấm Từ 'form'" ở trên
+10. **Primary Key luôn là UUID varchar** — dùng uuid_in(overlay(...)) pattern, KHÔNG dùng SERIAL/INT
+11. **Foreign key cũng là varchar** — tham chiếu đến UUID của table khác
+12. **workingObj.id mới = `''`** — KHÔNG dùng `= 0`. UUID là varchar, empty string = record mới chưa có id
+13. **Dùng `check_is_null_or_blank(val)`** để check null/blank/array rỗng/object rỗng — hàm này xử lý mọi loại dữ liệu
 
 ---
 

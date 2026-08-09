@@ -2,6 +2,61 @@
 
 Track session-level execution details.
 
+## 2026-08-10 — Task 15 (v2.0.1 plan): version bump to 2.0.0 + pre-existing gitignore gap found
+
+**Finding (pre-existing, not introduced by this plan)**: both root `.gitignore` and `templates/.gitignore` contain a bare `.claude/` rule. Because git applies unanchored gitignore patterns recursively within the directory tree of the `.gitignore` file that declares them, this also matches `templates/.claude/` — so any *new* file created under `templates/.claude/skills/**` is silently excluded from `git add -A` unless force-added, even though it ships fine in the npm artifact (packaging reads the working tree, not git history). Existing tracked files under that path stay tracked (ignore rules don't retroactively untrack), which is why this went unnoticed.
+
+Force-added (`git add -f`) as part of this plan's own new files, confirmed via `git status`/`git ls-files` before/after: `templates/.claude/skills/skill-quality/` (4 files, Task 1), `templates/.claude/skills/project-learning/SKILL.md` (Task 12), and 4 Task-13 companion files (`debugging-toolkit/reference-tables.md`, `sharing-skills/complete-example.md`, `verification-before-completion/key-patterns.md`, `pptx/template-replacement-reference.md`).
+
+**Left untouched (out of this plan's scope, flagged for a separate maintainer decision)**: other pre-existing untracked companion files under `templates/.claude/skills/**` that predate this plan and aren't part of any task here — `canvas-design/philosophy-examples.md`, `docs-manager/conventions-and-examples.md`, `docx/redlining-reference.md`, `file-organizer/examples-and-practices.md`, `pptx/design-references.md`, `pptx/utilities.md`, `sql-optimization-patterns/references/`, plus possibly-plan-adjacent ones from earlier Task 13 work before this session's compaction (`root-cause-tracing/diagrams.md`, `subagent-driven-development/example-workflow.md`, `pdf-processing-pro/workflows-and-troubleshooting.md`, `systematic-debugging/reference-tables.md`, `test-driven-development/reference-tables.md`, `testing-anti-patterns/reference-tables.md`). Run `git status --short --ignored templates/.claude` to re-list. `.DS_Store` files correctly stay ignored.
+
+## 2026-08-10 — Task 14 (v2.0.1 plan): cross-plan / idea de-duplication review
+
+**Action**: Formal duplication check the maintainer asked for ("nhiều lần cải tiến thì ý tưởng lặp lại và source code cũng bị lặp"). Step 1's prior-art table was pre-computed while writing the plan and carried in verbatim (not re-derived); Step 2 added independent verification specific to Task 13's dead-code investigation; Step 3 checklist below.
+
+Per-task duplication check (Tasks 1-13):
+
+1. skill-quality skill — **found existing X, reused instead of rebuilding**: `systematic-debugging/test-pressure-{1,2,3}.md` + `CREATION-LOG.md` already had a real, run pressure-test worked example; Task 1 Step 2 reused it verbatim instead of authoring a new one.
+2. audit-skill.mjs — checked, no existing equivalent (only `scripts/bug/`, `scripts/index/`, `scripts/release/` existed, none overlap).
+3. executing-plans Preflight/Blocker Classifier — checked, no existing equivalent (prior file only had an unstructured "When to Stop" list).
+4. handoff-planner Scope Explosion/Right-Sizing — checked, no existing equivalent (existing "Wave logic" covers dependency ordering only, no task-granularity or multi-subsystem check).
+5. RULES.md Interfaces block — checked, no existing equivalent (no `Consumes`/`Produces` field existed).
+6. code-reviewer REVIEW_TARGET_TYPE — checked, no existing equivalent (agent was hard-wired to code-diff review only).
+7. skillProfile.js / `doctor --skills` — checked, no existing equivalent (`doctor.js` `KNOWN_FLAGS` had no `--skills`-like flag). Additionally verified this segment: `skillProfile.js`'s word-count budget logic does not overlap `templates/.claude/ukit/runtime/text-profile.mjs` (byte/BOM/encoding analysis for Safe Patch, a different concern despite the similar "text profile" name).
+8. CLAUDE.md skill-quality pointer — doc-only addition, no duplication surface.
+9. Visual Companion feasibility spike — design doc only, no code, no duplication surface.
+10/11. Project pattern learning + hygiene wiring — **found existing X, reused instead of rebuilding**: `hygiene.js` already implemented `detectConflict`/session-consolidation logic, but `runHygiene` was dead code (zero call sites). Wired it up instead of rebuilding.
+12. project-learning skill — checked, no existing equivalent (no skill covered convention/habit proposal).
+13. Simplification/token-reduction pass — N/A (the sweep itself, nothing to duplicate-check against). Its own dead-code sub-step (13e) surfaced one **out-of-scope legacy finding**, not a Task-1-13 duplication: `src/core/router/{router,advisor}.js` + `src/core/validation/{validator,confidence}.js` shipped in v1.1.0 (confirmed via `git log`), predate this plan, and are only imported by their own dedicated tests. Not deleted — read as unwired-but-documented feature code, not accidental cruft; flagged in `docs/MEMORY.md` for a separate maintainer decision.
+
+**Step 2 (post-Task-13 net-new-duplication check)**: diffed the final Task 1-13 file list against `docs/CODE_MAP.md`'s Module Map/Key Files. `CODE_MAP.md` is itself stale (predates this plan, doesn't yet list `src/core/skillProfile.js`, `src/core/router/`, `src/core/validation/`, `scripts/skill/`, or the new skills) — that staleness is Task 15's job to fix, not a duplication signal by itself. No second implementation of an existing concern (second ranking algorithm, second conflict-resolution function, etc.) was found among the Task 1-13 files.
+
+**Why**: Maintainer-required formal check before shipping v2.0.0, per the plan's Task 14.
+
+**Files changed**: `docs/MEMORY.md` (Architecture Decisions entry), `docs/WORKLOG.md` (this entry).
+
+**Verification**: N/A — review-only task, no code changes.
+
+---
+
+## 2026-08-10 — Task 13 (v2.0.1 plan): skill simplification + token-reduction pass
+
+**Action**: Trimmed `templates/.claude/skills/**/SKILL.md` word count from 31,227 → 25,900 words (17%) via two techniques: (1) companion-file extraction — moved reference tables, worked examples, diagrams, and troubleshooting sections verbatim into new or existing companion `.md` files (`reference-tables.md`, `example-workflow.md`, `key-patterns.md`, `complete-example.md`, `diagrams.md`, `workflows-and-troubleshooting.md`, extensions to existing `reference.md`/`template-replacement-reference.md`), leaving a one-line pointer in `SKILL.md`; (2) in-place dedup for `duraone` — collapsed two Quick-Rules restatements that duplicated content stated in full elsewhere in the same file, and removed one line ("Không dùng Vuex/Pinia") that was a 100%-verbatim duplicate of the Stack table's State row. No skill behavior was deleted — only relocated or de-duplicated. Skills trimmed: pptx, sql-optimization-patterns, canvas-design, file-organizer, systematic-debugging (prior segment); docs-manager, test-driven-development, duraone, docx, testing-anti-patterns, pdf-processing-pro, pdf, root-cause-tracing, debugging-toolkit, subagent-driven-development, verification-before-completion, sharing-skills, pptx (2nd pass) (this segment). Left unedited (dense/behavioral, no safe extraction identified, consistent with the plan's "total trending down" criterion rather than a per-skill hard cap): docs-quality, update-status, delivery, next-step, research, frontend-design.
+
+All 26 self-hosted skills (list confirmed via `ls .claude/skills/`) were mirrored byte-identical from `templates/.claude/skills/` to `.claude/skills/` after every edit.
+
+**Dead-code pass**: investigated `src/` and `scripts/` (71 files) for zero-call-site candidates. Deleted 3 trivial barrel `index.js` re-export files with zero importers anywhere in the repo (every real usage already imported the concrete file directly): `src/core/router/index.js`, `src/core/validation/index.js`, `src/core/memory/index.js`. Did **not** delete `src/core/router/{router,advisor}.js` or `src/core/validation/{validator,confidence}.js`, despite having only their own dedicated test files as importers — `git log` shows these shipped in v1.1.0 (2026-04-21), predating this plan entirely, so they're out of this plan's scope, not something Task 13 introduced. They implement the 3-Tier Model Routing / Adaptive Autonomy validation behavior documented in `CLAUDE.md`, so they read as legacy feature code that was built but never wired into a CLI command path, not accidental cruft. Flagged for a separate maintainer decision on whether to wire them in or remove them — not silently deleted under the dead-code gate.
+
+**Package size gate**: `tests/integration/packageArtifact.test.js` failed after the trim (packed size 1,683,032 vs the existing 1,680,000 threshold) because the packed artifact is dominated by binary assets (canvas fonts, OOXML XSD schemas) that trimming can't touch, and companion-file extraction relocates content rather than removing it. Per user decision, raised the threshold once (`1_680_000` → `1_684_000`, `5_283_000` → `5_291_000`) with a comment explaining why, following the same precedent already established in that file's comment history for prior legitimate feature waves.
+
+**Why**: User asked to speed up UKit and to cut redundant/duplicate content ("NHỚ PHẢI BỎ BỚT NHỮNG CÁI THỪA... KHÔNG ĐƯỢC ĐỂ TRÙNG LẶP") as part of running the full v2.0.1 upgrade plan end-to-end.
+
+**Files changed**: see companion-file list above under each skill's directory; `src/core/router/index.js`, `src/core/validation/index.js`, `src/core/memory/index.js` (deleted); `tests/integration/packageArtifact.test.js` (threshold comment + numbers).
+
+**Verification**: `npx vitest run` — 810/810 tests, 56/56 files green. `profileSkills()` total word count confirmed trending down (31,227 → 25,900 across SKILL.md files). `diff -rq` confirmed every edited self-hosted skill's `.claude/skills/` mirror is byte-identical to its `templates/.claude/skills/` source.
+
+---
+
 ## 2026-08-02 — Cycle 4: mechanically forced every image through `unic-vision`
 
 **Action**: Handoff cycle 4, 10 tasks across 4 waves. New enforcement chain: `vision-router.sh` (`UserPromptSubmit`, fails OPEN) detects pasted/path/URL images and shells out to `extract-image.mjs --detect --mark-pending [--ref ...]`, which writes content-addressed `pending-<sha>.json` markers; `vision-gate.sh` (`PreToolUse` on `Edit|Write` only, fails CLOSED with exit 2) refuses the write until an `analyzed-<sha>.json` receipt exists whose self-reported model is vision-capable. A receipt from `unic-code`/`unic-smart`/`sonnet`/`opus` is treated as ABSENT and still blocks. `ukit-vision-analyst` (pinned `model: unic-vision`, tools `Read`/`Glob`/`Bash`) is the only lane that can clear the gate — `Read`/`Grep`/`Glob`/`Bash` are never gated or it would deadlock. `unic-gateway.mjs` detects `unicjsc.com` across Claude Code env, Codex config, Kilo config, and `OPENAI_BASE_URL`. Also repaired the never-shipped Cycle-3 orchestration config: `orchestration.escalation` now has real consumers in `route-task.mjs` (`repeatCount`/`rescueMode`/`stuckRisk` read config instead of hardcoded literals) and emits `escalatedTier` — one rung, capped at `smart`, with `vision` stripped from any configured `tierOrder`. Vision is a capability lane orthogonal to the three cost tiers, never a fourth tier.

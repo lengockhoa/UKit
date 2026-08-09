@@ -2,14 +2,38 @@ import {
   exportMemory,
   forgetMemoryItem,
   listMemoryItems,
+  listPendingPatternCandidates,
+  resolvePatternCandidate,
+  runProjectHygiene,
 } from '../../core/memory/store.js';
 import { getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
+import fs from 'node:fs/promises';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
+
+async function listAllPendingPatternCandidates(projectRoot, runtimePaths) {
+  let entries = [];
+  try {
+    entries = await fs.readdir(runtimePaths.projectsDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const results = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const projectId = entry.name.replace(/\.json$/, '');
+    const pending = await listPendingPatternCandidates(projectRoot, projectId);
+    for (const candidate of pending) {
+      results.push({ ...candidate, projectId });
+    }
+  }
+  return results;
+}
 
 export async function runMemory({ projectRoot, argv = [] }) {
   const runtimePaths = buildRuntimePaths(projectRoot);
@@ -26,6 +50,19 @@ export async function runMemory({ projectRoot, argv = [] }) {
   }
 
   if (subcommand === 'list') {
+    if (rest.includes('--pending')) {
+      const pending = await listAllPendingPatternCandidates(projectRoot, runtimePaths);
+      if (pending.length === 0) {
+        console.log('[UKit] No pending pattern candidates.');
+        return;
+      }
+
+      for (const candidate of pending) {
+        console.log(`${candidate.id} [${candidate.projectId}] — ${candidate.text}`);
+      }
+      return;
+    }
+
     const items = await listMemoryItems(projectRoot);
     if (items.length === 0) {
       console.log('[UKit] No memory items found.');
@@ -35,6 +72,35 @@ export async function runMemory({ projectRoot, argv = [] }) {
     for (const item of items) {
       console.log(`${item.id} — ${item.summary}`);
     }
+    return;
+  }
+
+  if (subcommand === 'approve' || subcommand === 'reject') {
+    const candidateId = rest.join(' ').trim();
+    if (!candidateId) {
+      throw new Error(`Missing candidate id. Usage: ukit memory ${subcommand} <candidateId>`);
+    }
+
+    const projectContext = await detectProjectContext(projectRoot);
+    const resolved = await resolvePatternCandidate(
+      projectRoot,
+      projectContext.project.name,
+      candidateId,
+      subcommand === 'approve' ? 'approve' : 'reject',
+    );
+
+    console.log(`[UKit] ${resolved.status === 'approved' ? 'Approved' : 'Rejected'} ${candidateId}.`);
+    return;
+  }
+
+  if (subcommand === 'hygiene') {
+    const projectFlagIndex = rest.indexOf('--project');
+    const explicitProjectId = projectFlagIndex >= 0 ? rest[projectFlagIndex + 1] : null;
+    const projectId = explicitProjectId ?? (await detectProjectContext(projectRoot)).project.name;
+
+    const result = await runProjectHygiene(projectRoot, projectId);
+    console.log(`[UKit] Ran hygiene for project ${projectId}.`);
+    console.log(`[UKit]   conventions=${result.conventions.length}, decisions=${result.decisions.length}, sessions=${result.sessions.length}`);
     return;
   }
 
@@ -115,12 +181,16 @@ export async function runMemory({ projectRoot, argv = [] }) {
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|recall|forget|export> [args]');
+  console.log('Usage: ukit memory <list|search|recall|forget|export|approve|reject|hygiene> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
+  console.log('  list --pending     List pending pattern candidates awaiting approval');
   console.log('  search <query>     Search memory summaries and content');
   console.log('  recall <task>      Print a compact previous-context block for the current task');
   console.log('  forget <id>        Remove one memory item by id');
   console.log('  export             Print all memory as JSON');
+  console.log('  approve <id>       Approve a pending pattern candidate into project conventions');
+  console.log('  reject <id>        Reject a pending pattern candidate');
+  console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
 }

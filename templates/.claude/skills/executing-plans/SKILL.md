@@ -15,11 +15,23 @@ Load plan, review critically, execute tasks in batches, report for review betwee
 
 ## The Process
 
-### Step 1: Load and Review Plan
+### Step 1: Preflight, then Load and Review Plan
 1. Read plan file
-2. Review critically - identify any questions or concerns about the plan
-3. If concerns: Raise them with your human partner before starting
-4. If no concerns: Create TodoWrite and proceed
+2. Run the preflight checklist — each ✓ needs a real check, not an assumption:
+
+```
+Plan received
+✓ dependencies available   - referenced files/packages/tests exist
+✓ instructions executable  - each step is a concrete action, not a question
+✓ verification possible    - each step's check actually runs
+✓ no contradictory steps   - no step conflicts with an earlier one
+✓ no missing prerequisite  - nothing earlier is silently assumed done
+✓ environment compatible   - required tools/versions installed
+READY TO EXECUTE
+```
+
+3. If any ✓ fails: Raise it with your human partner before starting
+4. If READY TO EXECUTE: Create TodoWrite and proceed
 
 ### Step 2: Execute Batch
 **Default: First 3 tasks**
@@ -49,28 +61,28 @@ After all tasks complete and verified:
 - **REQUIRED SUB-SKILL:** Use superpowers:finishing-a-development-branch
 - Follow that skill to verify tests, present options, execute choice
 
-## When to Stop and Ask for Help
+## Blocker Classifier
 
-**STOP executing immediately when:**
-- Hit a blocker mid-batch (missing dependency, test fails, instruction unclear)
-- Plan has critical gaps preventing starting
-- You don't understand an instruction
-- Verification fails repeatedly
+**Classify every mid-batch blocker before reacting:**
+
+```
+BLOCKER TYPE
+🟡 Recoverable        → retry/fallback, note it, continue
+🟠 Planning defect     → return to Step 1 (Preflight), do not guess a fix
+🔵 Missing information → ask the human partner, do not proceed on assumption
+🔴 Hard stop           → execution unsafe/impossible, stop immediately, explain why
+```
+
+- Missing dependency → 🟠 · Test fails once → 🟡, repeatedly → 🔴
+- Instruction unclear → 🔵 · Critical gap blocks starting → 🔴
+- Partner revises the plan, or approach needs rethinking → return to Preflight
 
 **Ask for clarification rather than guessing.**
 
-## When to Revisit Earlier Steps
-
-**Return to Review (Step 1) when:**
-- Partner updates the plan based on your feedback
-- Fundamental approach needs rethinking
-
-**Don't force through blockers** - stop and ask.
-
 ## Remember
-- Review plan critically first
+- Preflight before executing
 - Follow plan steps exactly
 - Don't skip verifications
 - Reference skills when plan says to
 - Between batches: just report and wait
-- Stop when blocked, don't guess
+- Classify blockers before reacting, don't guess

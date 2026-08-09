@@ -12,9 +12,11 @@
 - `src/context/`          — detect providers (UNIC, OpenAI-compatible, Anthropic-compatible)
 - `src/index/`            — build/query local codebase index artifacts for fast bug triage
 - `src/bug/`              — bug triage helper (lane suggestion + suspect files)
-- `src/cli/`              — CLI commands: install, diff, doctor, uninstall, version
+- `src/cli/`              — CLI commands: install, diff, doctor, uninstall, version, memory (pattern learning)
+- `src/core/memory/`      — memory store, retrieval, and hygiene (conflict-supersede + session consolidation)
 - `scripts/index/`        — executable entrypoints: index build/refresh/query
 - `scripts/bug/`          — executable entrypoint: bug triage
+- `scripts/skill/`        — maintainer-only: `audit-skill.mjs` scaffolds skill-quality pressure-test scenarios (`yarn skill:audit`), not a `ukit` command
 - `templates/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
 - `templates/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs`, `post-edit-verify.mjs` — internal Safe Patch Protocol helpers for risky agent edits
 - `templates/.claude/ukit/runtime/text-profile.mjs`, `safe-patch-core.mjs` — byte-first text profile and shared Safe Patch utilities
@@ -41,8 +43,14 @@
 - `src/index/impactCatalog.js`      — classifies shared/runtime/template impact risk and source↔installed mirror counterparts
 - `src/index/impactContext.js`      — resolves call/import/test/mirror impact context for changed files
 - `src/bug/triageBug.js`           — maps bug signature to fast/deep lane + suspects + test hint
+- `src/core/skillProfile.js`       — word-count budget check for `templates/.claude/skills/*/SKILL.md` (backs `ukit doctor --skills`)
+- `src/core/memory/store.js`       — pattern-candidate propose/approve/reject + memory item storage
+- `src/core/memory/hygiene.js`     — `detectConflict`/`runHygiene`: supersede stale decisions, consolidate session notes; wired into the live memory flow (v2.0.0)
+- `src/core/memory/retrieval.js`   — `search`/`getContextInjection` for recall
 - `manifests/platform.full.yaml`   — manifest: every installable item defined here
 - `bin/ukit`                       — CLI entry point
+
+**Legacy (v1.1.0, unwired):** `src/core/router/{router,advisor}.js`, `src/core/validation/{validator,confidence}.js` implement 3-Tier Model Routing / output validation but are only imported by their own dedicated tests — no CLI command calls them. Not deleted (reads as scaffolded-but-unwired documented behavior, not accidental cruft); see `docs/MEMORY.md` Architecture Decisions [2026-08-10].
 
 ## Data Flow
 

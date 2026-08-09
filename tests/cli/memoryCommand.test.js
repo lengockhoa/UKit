@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { runMemory } from '../../src/cli/commands/memory.js';
+import { proposePatternCandidate } from '../../src/core/memory/store.js';
 
 let tmpDir;
 
@@ -253,5 +254,110 @@ describe('runMemory', () => {
     await expect(
       runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] }),
     ).rejects.toThrow('Runtime config is invalid');
+  });
+
+  it('lists pending pattern candidates with --pending', async () => {
+    const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
+      text: 'Use ControlInput instead of raw <input>',
+    });
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['list', '--pending'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain(candidate.id);
+    expect(combined).toContain('Use ControlInput instead of raw <input>');
+  });
+
+  it('approves a pending pattern candidate into project conventions', async () => {
+    const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
+      text: 'Use ControlInput instead of raw <input>',
+    });
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['approve', candidate.id] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(output.join('\n')).toContain('Approved');
+
+    const projectMemory = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), 'utf8'),
+    );
+    expect(projectMemory.conventions).toContain('Use ControlInput instead of raw <input>');
+  });
+
+  it('rejects a pending pattern candidate without touching conventions', async () => {
+    const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
+      text: 'Use snake_case for SQL columns',
+    });
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['reject', candidate.id] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(output.join('\n')).toContain('Rejected');
+
+    const projectMemory = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), 'utf8'),
+    );
+    expect(projectMemory.conventions ?? []).not.toContain('Use snake_case for SQL columns');
+  });
+
+  it('runs a manual hygiene pass that supersedes conflicting decisions and archives sessions', async () => {
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
+      id: 'demo-project',
+      name: 'demo-project',
+      decisions: [
+        { id: 'db-old', what: 'Use PostgreSQL', why: 'ACID', when: 1 },
+        { id: 'db-new', what: 'Use MySQL', why: 'managed service requirement', when: 2 },
+      ],
+      conventions: [],
+      architecture: 'Installer + adapters',
+      techStack: ['node'],
+      activeRules: [],
+      sessions: Array.from({ length: 25 }, (_, i) => ({
+        id: `session-${i}`,
+        taskDescription: `Task ${i}`,
+        outcome: 'done',
+        endedAt: 1713650000000 + i,
+      })),
+      patternCandidates: [],
+      updatedAt: 1713650000000,
+    }, null, 2));
+
+    await runMemory({ projectRoot: tmpDir, argv: ['hygiene'] });
+
+    const projectMemory = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), 'utf8'),
+    );
+    expect(projectMemory.decisions.find((d) => d.id === 'db-old')?.supersededBy).toBe('db-new');
+    expect(projectMemory.sessions.length).toBeLessThan(25);
+
+    const archive = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.archive.json'), 'utf8'),
+    );
+    expect(archive.sessions.length).toBeGreaterThan(0);
   });
 });

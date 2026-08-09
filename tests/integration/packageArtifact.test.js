@@ -121,8 +121,22 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   size to 1,657,630. Raised once for the rest of the cycle (vision-gate.sh + hook wiring).
     // + Cycle6: unic-gateway.mjs rescoping + vision-router.sh remedy branching + handoff-model-guard.sh
     //   override handling (each source + templates mirror) took unpackedSize to 5,254,173.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_680_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_260_000);
+    // + v2.0.0 wave (skill-quality skill + audit-skill.mjs tooling, executing-plans/handoff-planner/
+    //   RULES.md/_TEMPLATE.md/code-reviewer edits, project pattern-learning schema + CLI wiring in
+    //   store.js/memory.js, more tasks to follow in the same wave): raised once for the whole wave to
+    //   5,283,000.
+    // + Task 13 of the v2.0.1 plan trimmed ~5,300 words out of templates/.claude/skills SKILL.md
+    //   files via companion-file extraction and in-place dedup, and removed 3 orphaned barrel
+    //   index.js re-export files (src/core/router, src/core/validation, src/core/memory). Net effect
+    //   on the packed artifact was small: most of the package is binary assets (canvas fonts, OOXML
+    //   XSD schemas) that trimming can't touch, and relocated skill content ships in companion .md
+    //   files rather than disappearing.
+    // + Task 15 (v2.0.0 release docs): CHANGELOG.md is a packaged file, and its new "2.0.0" entry
+    //   took packed size to 1,684,771 / unpacked to 5,292,105. Raised once here, with headroom for
+    //   the CHANGELOG entries the v2.0.1 signoff/patch release (Tasks 16-17) will still add, to
+    //   1,690,000 / 5,300,000.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_690_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_300_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

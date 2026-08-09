@@ -53,28 +53,7 @@ You MUST complete each phase before proceeding to the next.
    - Git diff, recent commits
    - New dependencies, config changes
 
-4. **Root Cause Tracing (Deep Dive)**
-
-   **Use when error is deep in call stack:**
-
-   **The Tracing Process:**
-   1. **Observe Symptom:** `Error: git init failed in /packages/core`
-   2. **Find Immediate Cause:** `execFile('git', ['init'], { cwd: '' })`
-   3. **Trace Upwards:**
-      - Who called this? `WorktreeManager`
-      - With what arguments? `projectDir = ''`
-   4. **Find Original Trigger:**
-      - Where did empty string come from? `setupCoreTest()` returned empty `tempDir`
-   5. **Fix at Source:** Fix `setupCoreTest`, NOT the immediate caller.
-
-   **Instrumentation:**
-   If manual tracing fails, add logging *before* the failure:
-   ```js
-   console.error('DEBUG context:', {
-     arg: someArg,
-     stack: new Error().stack // crucial!
-   });
-   ```
+4. **Root Cause Tracing (Deep Dive)** — use when error is deep in call stack: trace upwards from symptom to original trigger, fix at source. Worked example + instrumentation snippet: [`reference-tables.md`](reference-tables.md#root-cause-tracing-deep-dive).
 
 5. **Gather Evidence in Multi-Component Systems**
    - Log what enters/exits each component boundary
@@ -146,11 +125,4 @@ If you catch yourself thinking:
 
 **ALL of these mean: STOP. Return to Phase 1.**
 
-## Quick Reference
-
-| Phase | Key Activities | Success Criteria |
-|-------|---------------|------------------|
-| **1. Root Cause** | Read errors, reproduce, trace stack backwards | Understand WHAT and WHY |
-| **2. Pattern** | Find working examples, compare | Identify differences |
-| **3. Hypothesis** | Form theory, test minimally | Confirmed or new hypothesis |
-| **4. Implementation** | Create test, fix, verify | Bug resolved, tests pass |
+Compact per-phase quick-reference table: [`reference-tables.md`](reference-tables.md).
