@@ -437,12 +437,38 @@ export function buildCompactThresholds(config = {}) {
   const softThreshold = Math.max(1, finiteNumber(config?.compact?.tokenThreshold, 50_000));
   const hardThreshold = Math.max(softThreshold + 1, Math.round(softThreshold * 1.6));
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
+  const hardCapTokens = Math.max(hardThreshold + 1, finiteNumber(config?.compact?.hardCapTokens, 220_000));
 
   return {
     softThreshold,
     hardThreshold,
     baselineTokens,
+    hardCapTokens,
   };
+}
+
+// Absolute, non-negotiable ceiling — separate from the soft/hard advisory phases above.
+// Crossing this means the advisory nudges were not followed; real compaction is mandatory.
+export function isHardCapExceeded(estimatedTotalTokens, config = {}) {
+  const { hardCapTokens } = buildCompactThresholds(config);
+  return finiteNumber(estimatedTotalTokens, 0) >= hardCapTokens;
+}
+
+// Called from the PreCompact hook path once real compaction has happened, so the
+// hard-cap gate unblocks on the next tool call instead of staying tripped forever.
+export function resetCompactPressureState(rawState = {}, config = {}) {
+  const current = buildCompactPressureState(rawState, config);
+  return buildCompactPressureState({
+    ...current,
+    updatedAt: Date.now(),
+    sessionTokens: 0,
+    estimatedContextTokens: 0,
+    estimatedTotalTokens: 0,
+    recentPrompts: [],
+    recentOutputs: [],
+    cooldownUntil: 0,
+    latestPlan: null,
+  }, config);
 }
 
 function buildReleaseThresholds(thresholds = buildCompactThresholds()) {

@@ -14,6 +14,8 @@ import {
 import {
   buildThresholdCompactPlan,
   readCompactPressureState,
+  resetCompactPressureState,
+  writeCompactPressureState,
   writeThresholdCompactPlan,
 } from './compact-threshold.mjs';
 
@@ -174,6 +176,12 @@ async function main() {
       thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : null,
     },
   });
+
+  // This hook fires on every real compaction (manual /compact or automatic), so it is
+  // the one reliable signal that context has actually shrunk. Reset the hard-cap tracker
+  // here regardless of thresholdPlan.active, otherwise context-hardcap-gate.sh would stay
+  // tripped forever after a compact that this advisory layer never triggered itself.
+  await writeCompactPressureState(projectRoot, resetCompactPressureState(pressureState, config), config);
 
   process.stdout.write(output);
 }
