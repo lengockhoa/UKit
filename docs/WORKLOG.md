@@ -2,6 +2,20 @@
 
 Track session-level execution details.
 
+## 2026-08-11 — v2.0.2: hard cap would have shipped dead; caught by scratch-project install
+
+**Action**: Post-fix dogfood of the 220k hard cap into an empty project, before release.
+
+**Bug found (would have made the whole feature a no-op for every user)**: both new hooks were wired into `settings.json` but had no entry in `manifests/platform.full.yaml`, so `ukit install` never copied them — real installs got `settings.json` referencing scripts that do not exist. The repo's own `.claude/` tree is a hand-maintained dev mirror, so the gate worked locally and all 812 tests stayed green. Install count went 224 → 226 after adding `hook-context-hardcap-gate` (requires `ukit-runtime-compact-threshold-script`) and `hook-reset-compact-pressure` (`requires: []`, matching the convention of other dependency-free bash hooks).
+
+**Guard added**: `tests/manifest/settingsHookCoverage.test.js` — fails if a hook is wired in template `settings.json` without a manifest entry, if a manifest hook's `sourceTemplate` is missing from disk, or if the live dev mirror and template `settings.json` disagree on hooks. Verified it actually catches the bug by re-running its logic against a simulated pre-fix manifest (reported both missing hooks) rather than trusting a green run.
+
+**Also swept**: every file under `templates/` on disk vs. git-tracked — only `.DS_Store` untracked (correct, and confirmed absent from the tarball). No other template file was at risk of the same "present locally, missing from the artifact" failure.
+
+**Release**: version 2.0.2, `tests/core/packageVersion.test.js` pin updated, CHANGELOG entries added for 2.0.2 and for 2.0.1 (which had shipped with no changelog entry at all).
+
+**Verification**: `yarn test` 815/815 (57 files, +3 from the new guard); `yarn release:verify` all checks passed; `npm pack --dry-run` → `@ngockhoale/ukit@2.0.2`, packed 1,691,071 / unpacked 5,304,855, 413 files, both hooks confirmed present in the tarball.
+
 ## 2026-08-11 — Absolute compact hard cap (220k) + 6 bug fixes found reviewing it
 
 **Action**: Added a new absolute context ceiling that hard-blocks instead of advising, then reviewed the whole change for bugs before shipping. The existing soft/hard advisory phases (50k/80k) were deliberately left untouched — this is a new, separate mark.

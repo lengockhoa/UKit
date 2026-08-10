@@ -1098,6 +1098,29 @@ items:
     packs:
       - core
 
+  - id: hook-context-hardcap-gate
+    type: hook
+    sourceTemplate: .claude/hooks/context-hardcap-gate.sh
+    targetPath: .claude/hooks/context-hardcap-gate.sh
+    requires:
+      - ukit-runtime-compact-threshold-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-reset-compact-pressure
+    type: hook
+    sourceTemplate: .claude/hooks/reset-compact-pressure.sh
+    targetPath: .claude/hooks/reset-compact-pressure.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-compress-output
     type: hook
     sourceTemplate: .claude/hooks/compress-output.sh
