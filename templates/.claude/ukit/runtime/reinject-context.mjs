@@ -64,6 +64,14 @@ async function main() {
   const rawBodyLines = [...rawStaticLines, ...dynamicLines];
   const bodyLines = [...staticLines, ...dynamicLines];
   const pressureState = await readCompactPressureState(projectRoot, config);
+
+  // Reset the hard-cap tracker as early as possible: this hook fires on every real
+  // compaction, and it is the only signal that context actually shrank. It must happen
+  // before the promptCache early-return below, otherwise a cache hit would skip it and
+  // leave context-hardcap-gate.sh permanently tripped. Downstream writes
+  // (writeThresholdCompactPlan) re-read from disk, so they build on the zeroed state and
+  // keep their own stats increments intact.
+  await writeCompactPressureState(projectRoot, resetCompactPressureState(pressureState, config), config);
   const anchorLines = dynamicLines.filter((line) => (
     line.startsWith('- Recent routed lane:')
     || line.startsWith('- Current approach:')
@@ -95,7 +103,10 @@ async function main() {
     activeSkills: Array.isArray(state?.activeSkills) ? state.activeSkills.map((item) => getActiveSkillPath(item)) : [],
     bodyLines: thresholdPlan.active ? thresholdPlan.lines : bodyLines,
     thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : 'monitor',
-    estimatedTotalTokens: thresholdPlan.active ? thresholdPlan.estimatedTotalTokens : pressureState.estimatedTotalTokens,
+    // Only key on the token count when the threshold plan is active — that is the only case
+    // where it changes the rendered output. Keying on the live pressure value while inactive
+    // would miss the cache on every run, since the reset above zeroes it between runs.
+    estimatedTotalTokens: thresholdPlan.active ? thresholdPlan.estimatedTotalTokens : 0,
   });
 
   if (config.tokenPipeline?.promptCache) {
@@ -176,12 +187,6 @@ async function main() {
       thresholdPhase: thresholdPlan.active ? thresholdPlan.phase : null,
     },
   });
-
-  // This hook fires on every real compaction (manual /compact or automatic), so it is
-  // the one reliable signal that context has actually shrunk. Reset the hard-cap tracker
-  // here regardless of thresholdPlan.active, otherwise context-hardcap-gate.sh would stay
-  // tripped forever after a compact that this advisory layer never triggered itself.
-  await writeCompactPressureState(projectRoot, resetCompactPressureState(pressureState, config), config);
 
   process.stdout.write(output);
 }

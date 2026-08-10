@@ -2,6 +2,32 @@
 
 Track session-level execution details.
 
+## 2026-08-11 — Absolute compact hard cap (220k) + 6 bug fixes found reviewing it
+
+**Action**: Added a new absolute context ceiling that hard-blocks instead of advising, then reviewed the whole change for bugs before shipping. The existing soft/hard advisory phases (50k/80k) were deliberately left untouched — this is a new, separate mark.
+
+**Feature**:
+- `compact.hardCapTokens` (220000) + `compact.hardCapBlock` (true) in `.ukit/storage/config.json` + templates mirror, with Vietnamese doc strings.
+- `.claude/hooks/context-hardcap-gate.sh` (new): PreToolUse gate on `Edit|Write|Bash`, exits 2 once `estimatedTotalTokens >= hardCapTokens`. Read/Grep/Glob stay open so the agent can still explain the block — only the user can invoke real compaction.
+- `compact-threshold.mjs`: `isHardCapExceeded()` + `resetCompactPressureState()`; the cap reads straight from config rather than deriving from `hardThreshold`, so raising the advisory threshold can never silently raise the ceiling.
+- `reinject-context.mjs` (PreCompact): resets the pressure tracker, since that hook is the only reliable signal context actually shrank.
+
+**Bugs found and fixed during review** (2 critical):
+- *Critical* — `compact-pressure.json` is one per-project file whose `sessionTokens` only ever accumulates, so it would eventually cross 220k and permanently block Edit/Write/Bash in every future session even with tiny context. Because the gate covers Bash, the documented remedies could not run: a permanent brick. Fixed with `.claude/hooks/reset-compact-pressure.sh` (SessionStart), which also gives the gate a guaranteed escape hatch.
+- *Critical* — the PreCompact reset sat after the promptCache early-`return`, so a cache hit skipped it and left the gate tripped forever. Moved to immediately after the pressure read.
+- The gate compared `tool_name` exactly while the `settings.json` matcher is a regex (`Edit|Write` also matches `NotebookEdit`/`MultiEdit`), so those slipped through a hook that had already fired. Now an explicit `GATED_TOOLS` set.
+- `stats.thresholdHits`/`hardHits` were wiped by the reset; downstream writes now build on the zeroed state and keep their increments.
+- Cap decoupled from `hardThreshold`; remedy lines in the block message spelled out.
+- Two self-inflicted test regressions: `reinject-context.mjs` over-keyed its prompt cache on the live pressure value even when the threshold plan was inactive (where it cannot affect output), so the new reset made every run a cache miss — now keyed only when active. `packageArtifact.test.js` limits raised for the two new hook files; the packed limit had just 254 bytes of headroom left, so both got real room.
+
+**Verification**:
+- `yarn test` — 812/812 passed, 56/56 files
+- gate blocking, tool coverage, SessionStart reset, `hardCapBlock=false` escape, cap decoupling and reset-on-cache-hit each exercised in `mktemp -d` sandboxes with `CLAUDE_PROJECT_DIR` pointed at the temp dir
+- all live `.claude/**` ↔ `templates/.claude/**` mirrors byte-identical; config differs only in the `version` line, as expected; both new hooks are `755`
+- side finding: hooks apply to subagent tool calls too (verified empirically) — which also means `vision-gate.sh` cannot be bypassed by delegating
+
+**Note**: an early test wrote fake `sessionTokens: 250000` into the *real* runtime pressure file instead of a sandbox and tripped the gate against this session. The `NotebookEdit` loophole was not used to escape it — that loophole was one of the bugs above, and using it would have defeated the point. Cleared by deleting the cache file; every later test used a sandbox.
+
 ## 2026-08-10 — Task 17 (v2.0 plan): shipped v2.0.1 patch fixing the two Pattern Learning CLI gaps
 
 **Action**: Fixed the two gaps `docs/RELEASE_2_0_0_SIGNOFF.md` (Task 16 Step 4) deferred, per the plan's own "fix whatever Task 16 flags" process. Bumped version, re-ran full regression, wrote `docs/RELEASE_2_0_1.md`.

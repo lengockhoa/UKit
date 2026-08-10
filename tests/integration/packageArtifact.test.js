@@ -135,8 +135,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   took packed size to 1,684,771 / unpacked to 5,292,105. Raised once here, with headroom for
     //   the CHANGELOG entries the v2.0.1 signoff/patch release (Tasks 16-17) will still add, to
     //   1,690,000 / 5,300,000.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_690_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_300_000);
+    // + Compact hard-cap wave: context-hardcap-gate.sh + reset-compact-pressure.sh (each source +
+    //   templates mirror), plus settings.json hook wiring and compact-threshold.mjs/reinject-context.mjs
+    //   changes, took packed to 1,689,746 / unpacked to 5,301,369. The previous packed limit had only
+    //   254 bytes of headroom left, so both are raised here with real room to breathe.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_700_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_320_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

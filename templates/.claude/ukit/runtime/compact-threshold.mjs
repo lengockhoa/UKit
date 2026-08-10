@@ -437,7 +437,9 @@ export function buildCompactThresholds(config = {}) {
   const softThreshold = Math.max(1, finiteNumber(config?.compact?.tokenThreshold, 50_000));
   const hardThreshold = Math.max(softThreshold + 1, Math.round(softThreshold * 1.6));
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
-  const hardCapTokens = Math.max(hardThreshold + 1, finiteNumber(config?.compact?.hardCapTokens, 220_000));
+  // Deliberately NOT coupled to hardThreshold: this is an absolute ceiling, so raising
+  // the advisory tokenThreshold must never silently raise the cap along with it.
+  const hardCapTokens = Math.max(1, finiteNumber(config?.compact?.hardCapTokens, 220_000));
 
   return {
     softThreshold,
