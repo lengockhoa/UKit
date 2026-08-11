@@ -82,19 +82,6 @@ function readJsonSafe(filePath) {
   }
 }
 
-// Best-effort: a receipt whose model equals modelTiers.vision.fallbackModel counts as
-// vision-capable ONLY when unic-gateway.mjs reports unicMode:false (no real UNIC
-// routing, so the analyst actually ran on the fallback model instead of unic-vision).
-// In-process dynamic import — never a subprocess spawn — and never fatal: any failure
-// just means the fallback exception is unavailable and only the literal "unic-vision"
-// model name is accepted, which is the stricter/safer default.
-function loadFallbackModel() {
-  const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
-  const config = readJsonSafe(configPath);
-  const fallback = config?.orchestration?.modelTiers?.vision?.fallbackModel;
-  return typeof fallback === 'string' && fallback.trim() ? fallback.trim() : null;
-}
-
 // Tri-state on purpose: true | false | null(unknown). Returning false on a detection
 // FAILURE would be read as "unicMode is off", which GRANTS the fallback-model exception
 // below — i.e. deleting or breaking one gitignored file would make the gate accept a
@@ -114,14 +101,11 @@ async function detectUnicModeSafe() {
 
 // Anchored, not a substring match: "unic-vision-mini" and "not-unic-vision" are different
 // models and must not inherit the real one's capability by sharing a substring.
-// ukit-vision-analyst's frontmatter pins the exact name `unic-vision`; anything else goes
-// through the fallbackModel path, which requires a positive unicMode:false detection.
-function isVisionCapable(model, fallbackModel, unicModeIsOff) {
+// Only reached when unicMode is true or unknown — off-gateway sessions already exited
+// above — so `unic-vision` is the only model that can legitimately clear the gate here.
+function isVisionCapable(model) {
   if (typeof model !== 'string' || !model.trim()) return false;
-  const trimmed = model.trim();
-  if (/^unic-vision$/i.test(trimmed)) return true;
-  if (unicModeIsOff && fallbackModel && trimmed === fallbackModel) return true;
-  return false;
+  return /^unic-vision$/i.test(model.trim());
 }
 
 const VALID_STATUSES = new Set(['OK', 'NO_IMAGE', 'UNREADABLE']);
@@ -153,7 +137,7 @@ function findReceipt(sha) {
   return null;
 }
 
-function checkReceipt(receiptPath, fallbackModel, unicModeIsOff) {
+function checkReceipt(receiptPath) {
   if (!receiptPath || !fs.existsSync(receiptPath)) {
     return { ok: false, reason: 'no analysis receipt found' };
   }
@@ -161,7 +145,7 @@ function checkReceipt(receiptPath, fallbackModel, unicModeIsOff) {
   if (!receipt) {
     return { ok: false, reason: 'receipt is not valid JSON' };
   }
-  if (!isVisionCapable(receipt.model, fallbackModel, unicModeIsOff)) {
+  if (!isVisionCapable(receipt.model)) {
     const modelLabel = typeof receipt.model === 'string' && receipt.model.trim() ? receipt.model.trim() : '(missing)';
     return { ok: false, reason: `receipt model "${modelLabel}" is not vision-capable — treated as absent` };
   }
@@ -174,8 +158,24 @@ function checkReceipt(receiptPath, fallbackModel, unicModeIsOff) {
 
 (async () => {
   const now = Date.now();
-  const fallbackModel = loadFallbackModel();
   const unicMode = await detectUnicModeSafe();
+
+  // The gate exists because the UNIC gateway BLINDS the model: unic-code/unic-smart
+  // cannot see images there, so an unanalysed image means guessing. Off the gateway
+  // Claude reads images natively and there is nothing left to enforce.
+  //
+  // This early exit is what makes the gate satisfiable at all off-gateway. The previous
+  // design tried to cover this case by accepting a receipt whose model string equalled
+  // modelTiers.vision.fallbackModel — but the analyst's frontmatter pins `unic-vision`,
+  // so off-gateway it runs on whatever model is actually available and self-reports THAT.
+  // A hardcoded fallback ID could never match it, so no valid receipt was reachable and
+  // one pasted screenshot hard-blocked Edit/Write for the rest of the session.
+  //
+  // Only a POSITIVE false stands the gate down. null (detection failed) still enforces:
+  // breaking one gitignored file must not be a bypass.
+  if (unicMode === false) {
+    process.exit(0);
+  }
 
   const unsatisfied = [];
   for (const markerName of markerNames) {
@@ -198,7 +198,7 @@ function checkReceipt(receiptPath, fallbackModel, unicModeIsOff) {
     if (now - markerTs > MARKER_MAX_AGE_MS) continue;
 
     const receiptPath = findReceipt(sha);
-    const result = checkReceipt(receiptPath, fallbackModel, unicMode === false);
+    const result = checkReceipt(receiptPath);
     if (!result.ok) {
       unsatisfied.push({ sha, reason: result.reason });
     }

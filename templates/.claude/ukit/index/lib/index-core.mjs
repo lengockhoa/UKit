@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 
-const SOURCE_DIRS = ['src', 'tests', 'test', 'specs', 'spec', '__tests__', 'manifests'];
+const GIT_ENUMERATION_TIMEOUT_MS = 15_000;
 const EXCLUDED_DIR_NAMES = new Set([
   'node_modules',
   '.git',
@@ -25,7 +26,7 @@ const EXCLUDED_DIR_NAMES = new Set([
 ]);
 const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue']);
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
-const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.json', '.yaml', '.yml', '.md']);
+const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 const INDEX_SCHEMA_VERSION = 6;
 export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -131,7 +132,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
     previousCodeFileRecords.map((item) => [item.filePath, { mtimeMs: Number(item.mtimeMs ?? -1), size: Number(item.size ?? -1) }]),
   );
 
-  const discoveredFiles = await collectFiles(await resolveScanRoots(absoluteRoot));
+  const discoveredFiles = await discoverProjectFiles(absoluteRoot);
   const sourceFingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
   const styleFilePaths = discoveredFiles
     .map((entry) => {
@@ -2699,23 +2700,69 @@ function normalizeTestStem(testBase) {
     .toLowerCase();
 }
 
-async function resolveScanRoots(rootDir) {
-  const concreteRoots = [];
-  for (const relativeDir of SOURCE_DIRS) {
-    const dirPath = path.join(rootDir, relativeDir);
-    try {
-      const stat = await fs.stat(dirPath);
-      if (stat.isDirectory()) concreteRoots.push(dirPath);
-    } catch {
-      // ignore
-    }
+/*
+ * File discovery is the whole project, always — never a fixed list of "source"
+ * directory names. Scope comes from the project's own ignore rules (git), which
+ * is self-tuning per layout and needs no configuration. Non-git projects fall
+ * back to walking the root with the same exclusion rules.
+ */
+async function discoverProjectFiles(rootDir) {
+  const gitFiles = await collectGitTrackedFiles(rootDir);
+  if (gitFiles) return gitFiles;
+  return collectFiles([rootDir]);
+}
+
+function runGit(rootDir, args) {
+  const result = spawnSync('git', args, {
+    cwd: rootDir,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    timeout: GIT_ENUMERATION_TIMEOUT_MS,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0 || typeof result.stdout !== 'string') return null;
+  return result.stdout;
+}
+
+async function collectGitTrackedFiles(rootDir) {
+  // `-z` also disables git path quoting, which would mangle non-ASCII filenames.
+  const tracked = runGit(rootDir, ['ls-files', '-z']);
+  if (tracked === null) return null;
+  const untracked = runGit(rootDir, ['ls-files', '-z', '--others', '--exclude-standard']) ?? '';
+
+  const relativePaths = new Set();
+  for (const entry of `${tracked}${untracked}`.split('\0')) {
+    if (entry) relativePaths.add(entry);
   }
-  return concreteRoots.length > 0 ? concreteRoots : [rootDir];
+  if (relativePaths.size === 0) return null;
+
+  const candidates = [...relativePaths].filter((relativePath) => {
+    if (!DISCOVERED_EXTENSIONS.has(path.extname(relativePath).toLowerCase())) return false;
+    // Git already applied the project's own ignore rules, so dot-directories it
+    // still lists are deliberate. Only committed build dirs are left to reject.
+    return !relativePath.split('/').some((segment) => EXCLUDED_DIR_NAMES.has(segment));
+  });
+
+  const entries = await Promise.all(candidates.map(async (relativePath) => {
+    const absolutePath = path.join(rootDir, relativePath);
+    try {
+      const stat = await fs.stat(absolutePath);
+      if (!stat.isFile()) return null;
+      return { absolutePath, mtimeMs: Math.floor(stat.mtimeMs), size: stat.size };
+    } catch {
+      return null;
+    }
+  }));
+
+  return entries.filter(Boolean);
 }
 
 function shouldSkipDirectory(name) {
   if (EXCLUDED_DIR_NAMES.has(name)) return true;
-  return name.startsWith('.') && name !== '.claude' && name !== '.codex' && name !== '.antigravity';
+  // Dot-directories are tool scaffolding, not project source. `ukit install`
+  // writes AND gitignores `.claude/`, `.codex/`, `.ukit/`, so the git path never
+  // lists them either -- skipping them keeps both discovery paths agreeing.
+  return name.startsWith('.');
 }
 
 function isLikelyTestFile(filePath) {
@@ -3147,7 +3194,7 @@ export async function isIndexStale({
   if (!metaArtifact?.sourceFingerprint) return true;
   const currentSourceFingerprint = createSourceFingerprint(
     absoluteRoot,
-    await collectFiles(await resolveScanRoots(absoluteRoot)),
+    await discoverProjectFiles(absoluteRoot),
   );
   return !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, currentSourceFingerprint);
 }

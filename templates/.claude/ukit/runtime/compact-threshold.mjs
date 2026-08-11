@@ -439,7 +439,14 @@ export function buildCompactThresholds(config = {}) {
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
   // Deliberately NOT coupled to hardThreshold: this is an absolute ceiling, so raising
   // the advisory tokenThreshold must never silently raise the cap along with it.
-  const hardCapTokens = Math.max(1, finiteNumber(config?.compact?.hardCapTokens, 220_000));
+  //
+  // Must stay BELOW the model's real context window or the cap is unreachable: the API
+  // rejects the request with "input exceeds the context window" long before an estimate
+  // climbing toward a higher number ever trips this. The previous 220_000 default sat
+  // above a 200k window, so the gate could never fire on a standard model — it was dead
+  // code in exactly the situation it existed to prevent. 160_000 leaves real headroom on
+  // a 200k window for the response plus the estimator's own undercount.
+  const hardCapTokens = Math.max(1, finiteNumber(config?.compact?.hardCapTokens, 160_000));
 
   return {
     softThreshold,

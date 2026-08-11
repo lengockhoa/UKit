@@ -320,8 +320,16 @@ check('20: mirror parity + exec bit', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Fallback-model exception: only a gateway that positively reports unicMode:false may
-// grant it. Detection that is missing/broken is UNKNOWN and must deny.
+// Gateway-conditional enforcement. The gate exists because the UNIC gateway blinds the
+// model; off-gateway Claude reads images natively, so a positive unicMode:false stands
+// the gate down entirely. Detection that is missing/broken is UNKNOWN and must ENFORCE.
+//
+// The old design instead tried to accept a receipt whose model equalled a configured
+// fallbackModel. That was unsatisfiable in practice: ukit-vision-analyst's frontmatter
+// pins `unic-vision`, so off-gateway it runs on whatever model is actually available and
+// honestly self-reports THAT — never the hardcoded fallback ID. One pasted screenshot
+// therefore hard-blocked Edit/Write for the rest of the session on every non-UNIC
+// project. Test 21b is the regression guard for that deadlock.
 // ---------------------------------------------------------------------------
 
 function writeFallbackConfig(root, fallbackModel) {
@@ -341,12 +349,35 @@ function writeGatewayStub(root, body) {
 
 const FALLBACK = 'gpt-fallback-vision';
 
-check('21: gateway reports unicMode:false -> fallback-model receipt allowed', () => {
+check('21: gateway reports unicMode:false -> any receipt is allowed', () => {
   const cwd = makeProjectRoot();
   writeFallbackConfig(cwd, FALLBACK);
   writeGatewayStub(cwd, 'export function detectUnicGateway() { return { unicMode: false }; }\n');
   writePending(cwd, 's1', SHA_A);
   writeAnalyzed(cwd, 's1', SHA_A, { sha: SHA_A, model: FALLBACK, status: 'OK', description: 'x' });
+  const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+});
+
+check('21b (CRITICAL): unicMode:false + NO receipt -> allowed, never a deadlock', () => {
+  // The exact shape of the shipped bug: off-gateway, one pasted image, no receipt that
+  // the gate would ever accept. This MUST NOT block, or a single screenshot bricks
+  // Edit/Write for the rest of the session on every non-UNIC project.
+  const cwd = makeProjectRoot();
+  writeGatewayStub(cwd, 'export function detectUnicGateway() { return { unicMode: false }; }\n');
+  writePending(cwd, 's1', SHA_A);
+  for (const tool of ['Write', 'Edit']) {
+    const res = runHookJson(TEMPLATE_HOOK, { tool_name: tool, session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
+    assert.equal(res.status, 0, `${tool} must not be blocked off-gateway; stderr=${res.stderr}`);
+  }
+});
+
+check('21c (CRITICAL): unicMode:false does NOT need a fallbackModel to be configured', () => {
+  // No config.json at all. The old path required a readable fallbackModel to grant any
+  // exception, so an unconfigured project could never clear the gate.
+  const cwd = makeProjectRoot();
+  writeGatewayStub(cwd, 'export function detectUnicGateway() { return { unicMode: false }; }\n');
+  writePending(cwd, 's1', SHA_A);
   const res = runHookJson(TEMPLATE_HOOK, { tool_name: 'Write', session_id: 's1', tool_input: { file_path: '/tmp/x' } }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
 });

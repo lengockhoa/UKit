@@ -1,6 +1,7 @@
 #!/bin/bash
 # PreToolUse hook: hard-enforce an absolute context token cap (compact.hardCapTokens,
-# default 220000), separate from the soft/hard advisory pressure phases in
+# default 160000 — must stay below the model's real context window), separate from the
+# soft/hard advisory pressure phases in
 # compact-threshold.mjs (default soft=50000/hard=80000, which only print a suggestion).
 #
 # Those advisory phases are just injected text — nothing stops the agent from ignoring

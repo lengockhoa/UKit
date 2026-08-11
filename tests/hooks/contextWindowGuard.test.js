@@ -1,0 +1,163 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+
+const PROJECT_ROOT = path.resolve(process.cwd());
+const HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'context-window-guard.sh');
+const MIRROR = path.join(PROJECT_ROOT, '.claude', 'hooks', 'context-window-guard.sh');
+
+let sandbox;
+
+beforeEach(() => {
+  sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-ctx-guard-'));
+  fs.mkdirSync(path.join(sandbox, '.ukit', 'storage'), { recursive: true });
+});
+
+afterEach(() => {
+  fs.rmSync(sandbox, { recursive: true, force: true });
+});
+
+function setCap(hardCapTokens) {
+  fs.writeFileSync(
+    path.join(sandbox, '.ukit', 'storage', 'config.json'),
+    JSON.stringify({ compact: { hardCapTokens } }),
+  );
+}
+
+/** Build a JSONL transcript. `chars` is the approximate content size per message. */
+function writeTranscript(entries) {
+  const file = path.join(sandbox, 'transcript.jsonl');
+  fs.writeFileSync(file, `${entries.map((e) => JSON.stringify(e)).join('\n')}\n`);
+  return file;
+}
+
+function userEntry(chars, extra = {}) {
+  return { type: 'user', message: { role: 'user', content: 'x'.repeat(chars) }, ...extra };
+}
+
+function runHook(payload) {
+  const result = spawnSync('bash', [HOOK], {
+    cwd: sandbox,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+    input: typeof payload === 'string' ? payload : JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: 20000,
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+describe('context-window-guard.sh', () => {
+  it('stays silent well below the cap', () => {
+    setCap(160_000);
+    const transcript = writeTranscript([userEntry(1000)]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('');
+  });
+
+  it('warns between 80% and 100% of the cap', () => {
+    // ~4 chars/token: 400k chars ~= 100k tokens, i.e. 83% of a 120k cap.
+    setCap(120_000);
+    const transcript = writeTranscript([userEntry(400_000)]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT CONTEXT WARNING/);
+    expect(res.stdout).not.toMatch(/UKIT CONTEXT ALERT/);
+  });
+
+  it('escalates to ALERT at or over the cap', () => {
+    setCap(50_000);
+    const transcript = writeTranscript([userEntry(400_000)]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(res.stdout).toMatch(/exceeds the context window/);
+  });
+
+  it('counts only content after the last compact_boundary', () => {
+    // Everything before the boundary is summarised away and NOT in the live context.
+    // Counting it is what makes naive whole-file size estimates useless.
+    setCap(50_000);
+    const transcript = writeTranscript([
+      userEntry(4_000_000),
+      { type: 'system', subtype: 'compact_boundary' },
+      userEntry(1000),
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('');
+  });
+
+  it('reports subagent entries separately without inflating the main estimate', () => {
+    setCap(50_000);
+    const transcript = writeTranscript([
+      userEntry(400_000),
+      userEntry(400_000, { isSidechain: true }),
+      userEntry(400_000, { isSidechain: true }),
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.stdout).toMatch(/2 subagent entries/);
+    // 800k sidechain chars must NOT be added to the main window estimate.
+    const reported = Number(res.stdout.match(/~([\d,]+) tokens/)[1].replace(/,/g, ''));
+    expect(reported).toBeLessThan(120_000);
+  });
+
+  it('is advisory only — never blocks the prompt', () => {
+    // exit 2 on UserPromptSubmit would strand the user: the context is already
+    // accumulated, and /compact fails the same way once it is too large to summarise.
+    setCap(1);
+    const transcript = writeTranscript([userEntry(400_000)]);
+    expect(runHook({ transcript_path: transcript }).status).toBe(0);
+  });
+
+  it('falls back to the 160k default when config is missing or unreadable', () => {
+    const transcript = writeTranscript([userEntry(600_000)]); // ~150k tokens = 93%
+    fs.rmSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), { force: true });
+    const res = runHook({ transcript_path: transcript });
+    expect(res.stdout).toMatch(/160,000 cap/);
+  });
+
+  it('exits quietly on missing, empty, or unreadable transcript_path', () => {
+    setCap(160_000);
+    for (const payload of [{}, { transcript_path: '' }, { transcript_path: '/nope/missing.jsonl' }]) {
+      const res = runHook(payload);
+      expect(res.status).toBe(0);
+      expect(res.stdout).toBe('');
+    }
+  });
+
+  it('survives malformed stdin and malformed transcript lines', () => {
+    setCap(160_000);
+    expect(runHook('not json at all').status).toBe(0);
+
+    const file = path.join(sandbox, 'bad.jsonl');
+    fs.writeFileSync(file, `{"broken\n${JSON.stringify(userEntry(400_000))}\n`);
+    const res = runHook({ transcript_path: file });
+    expect(res.status).toBe(0);
+    expect(res.stderr).not.toMatch(/at Object|node:internal/); // no raw stack trace
+  });
+
+  it('template and installed mirror stay byte-identical', () => {
+    expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
+  });
+
+  it('is registered in the manifest and wired on UserPromptSubmit', () => {
+    // Guards the recurring "wired in settings.json but absent from the manifest" bug,
+    // where ukit install silently never copies the hook into the project.
+    const manifest = fs.readFileSync(path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml'), 'utf8');
+    expect(manifest).toMatch(/id: hook-context-window-guard/);
+    expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-window-guard\.sh/);
+
+    const settings = JSON.parse(
+      fs.readFileSync(path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json'), 'utf8'),
+    );
+    const wired = JSON.stringify(settings.hooks.UserPromptSubmit);
+    expect(wired).toMatch(/context-window-guard\.sh/);
+  });
+});

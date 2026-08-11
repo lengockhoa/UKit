@@ -1,5 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
-import { updateUkit, UKIT_PACKAGE_NAME } from '../../src/core/update.js';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  updateUkit,
+  hasUkitInstalled,
+  resolveGlobalUkitBin,
+  runInstallAfterUpdate,
+  UKIT_PACKAGE_NAME,
+} from '../../src/core/update.js';
 
 describe('updateUkit', () => {
   it('runs npm install -g @ngockhoale/ukit', () => {
@@ -24,5 +33,129 @@ describe('updateUkit', () => {
     const spawnSync = vi.fn().mockReturnValue({ status: 1, error: null });
 
     expect(() => updateUkit({ spawnSync })).toThrow('exited with code 1');
+  });
+});
+
+describe('auto-install after update', () => {
+  let sandbox;
+  let globalRoot;
+
+  beforeEach(() => {
+    sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-update-'));
+    globalRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-globalroot-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+    fs.rmSync(globalRoot, { recursive: true, force: true });
+  });
+
+  /** Lay down a fake globally installed package so resolveGlobalUkitBin finds a real file. */
+  function createGlobalBin() {
+    const binDir = path.join(globalRoot, ...UKIT_PACKAGE_NAME.split('/'), 'bin');
+    fs.mkdirSync(binDir, { recursive: true });
+    const binPath = path.join(binDir, 'ukit');
+    fs.writeFileSync(binPath, '#!/usr/bin/env node\n');
+    return binPath;
+  }
+
+  function npmRootSpawn() {
+    return vi.fn().mockReturnValue({ status: 0, error: null, stdout: `${globalRoot}\n` });
+  }
+
+  describe('hasUkitInstalled', () => {
+    it('is false for a directory with no UKit files', () => {
+      expect(hasUkitInstalled(sandbox)).toBe(false);
+    });
+
+    it.each(['.ukit', '.claude', '.codex'])('is true when %s/ exists', (marker) => {
+      fs.mkdirSync(path.join(sandbox, marker));
+      expect(hasUkitInstalled(sandbox)).toBe(true);
+    });
+
+    it.each(['CLAUDE.md', 'AGENTS.md'])('is true when %s exists', (marker) => {
+      fs.writeFileSync(path.join(sandbox, marker), '');
+      expect(hasUkitInstalled(sandbox)).toBe(true);
+    });
+  });
+
+  describe('resolveGlobalUkitBin', () => {
+    it('resolves bin/ukit under `npm root -g`', () => {
+      const expected = createGlobalBin();
+      expect(resolveGlobalUkitBin({ spawnSync: npmRootSpawn() })).toBe(expected);
+    });
+
+    it('returns null when the resolved bin does not exist', () => {
+      expect(resolveGlobalUkitBin({ spawnSync: npmRootSpawn() })).toBeNull();
+    });
+
+    it('returns null when `npm root -g` fails', () => {
+      const spawnSync = vi.fn().mockReturnValue({ status: 1, error: null, stdout: '' });
+      expect(resolveGlobalUkitBin({ spawnSync })).toBeNull();
+    });
+  });
+
+  describe('runInstallAfterUpdate', () => {
+    it('refuses to scaffold a directory that is not a UKit project', () => {
+      const spawnSync = vi.fn();
+      const result = runInstallAfterUpdate({ projectRoot: sandbox, spawnSync });
+
+      expect(result).toEqual({ ran: false, reason: 'not-a-ukit-project' });
+      expect(spawnSync).not.toHaveBeenCalled();
+    });
+
+    it('spawns the NEWLY installed global bin as a child process', () => {
+      // Critical: after `npm install -g` this process still holds the OLD code, so an
+      // in-process install would redeploy the OLD templates and defeat the update.
+      fs.mkdirSync(path.join(sandbox, '.ukit'));
+      const binPath = createGlobalBin();
+      const spawnSync = vi.fn()
+        .mockReturnValueOnce({ status: 0, error: null, stdout: `${globalRoot}\n` })
+        .mockReturnValueOnce({ status: 0, error: null });
+
+      const result = runInstallAfterUpdate({
+        projectRoot: sandbox,
+        spawnSync,
+        execPath: '/usr/bin/node',
+      });
+
+      expect(result).toEqual({ ran: true, reason: null });
+      expect(spawnSync).toHaveBeenLastCalledWith(
+        '/usr/bin/node',
+        [binPath, 'install'],
+        expect.objectContaining({ cwd: sandbox, stdio: 'inherit' }),
+      );
+    });
+
+    it('reports a non-zero install exit instead of claiming success', () => {
+      fs.mkdirSync(path.join(sandbox, '.ukit'));
+      createGlobalBin();
+      const spawnSync = vi.fn()
+        .mockReturnValueOnce({ status: 0, error: null, stdout: `${globalRoot}\n` })
+        .mockReturnValueOnce({ status: 1, error: null });
+
+      expect(runInstallAfterUpdate({ projectRoot: sandbox, spawnSync }))
+        .toEqual({ ran: false, reason: 'install-exited-1' });
+    });
+
+    it('reports a spawn failure instead of claiming success', () => {
+      fs.mkdirSync(path.join(sandbox, '.ukit'));
+      createGlobalBin();
+      const spawnSync = vi.fn()
+        .mockReturnValueOnce({ status: 0, error: null, stdout: `${globalRoot}\n` })
+        .mockReturnValueOnce({ status: null, error: new Error('ENOENT') });
+
+      const result = runInstallAfterUpdate({ projectRoot: sandbox, spawnSync });
+      expect(result.ran).toBe(false);
+      expect(result.reason).toMatch(/install-failed: ENOENT/);
+    });
+
+    it('reports when the global bin cannot be located', () => {
+      fs.mkdirSync(path.join(sandbox, '.ukit'));
+      const spawnSync = vi.fn().mockReturnValue({ status: 0, error: null, stdout: `${globalRoot}\n` });
+
+      expect(runInstallAfterUpdate({ projectRoot: sandbox, spawnSync }))
+        .toEqual({ ran: false, reason: 'global-bin-not-found' });
+    });
   });
 });

@@ -1,13 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath, normalizeRelative } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpecifier } from './importResolution.js';
 import { clearIndexArtifactCache } from './queryIndex.js';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
 
-const SOURCE_DIRS = ['src', 'tests', 'test', 'specs', 'spec', '__tests__', 'manifests'];
+const GIT_ENUMERATION_TIMEOUT_MS = 15_000;
 const EXCLUDED_DIR_NAMES = new Set([
   'node_modules',
   '.git',
@@ -30,7 +31,9 @@ const EXCLUDED_DIR_NAMES = new Set([
 ]);
 const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue']);
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
-const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.json', '.yaml', '.yml', '.md']);
+// `.sh` is tracked but never parsed, like `.md`/`.json`/`.yaml` — it is matched
+// by path only. Without it every shipped hook script was invisible to the index.
+const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const INDEX_PARSE_BATCH_SIZE = 8;
@@ -52,7 +55,7 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
     previousCodeFileRecords.map((item) => [item.filePath, { mtimeMs: Number(item.mtimeMs ?? -1), size: Number(item.size ?? -1) }]),
   );
 
-  const discoveredFiles = await collectFiles(await resolveScanRoots(absoluteRoot));
+  const discoveredFiles = await discoverProjectFiles(absoluteRoot);
   const sourceFingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
   const styleFilePaths = discoveredFiles
     .map((entry) => {
@@ -942,22 +945,106 @@ function areBugIndexSnapshotsEqual(previousSnapshot, nextSnapshot) {
     && previousSnapshot.size === nextSnapshot.size;
 }
 
-async function resolveScanRoots(rootDir) {
-  const concreteRoots = [];
-
-  for (const relativeDir of SOURCE_DIRS) {
-    const dirPath = path.join(rootDir, relativeDir);
-    try {
-      const stat = await fs.stat(dirPath);
-      if (stat.isDirectory()) {
-        concreteRoots.push(dirPath);
-      }
-    } catch {
-      // ignore
-    }
+/*
+ * File discovery is the whole project, always — never a fixed list of "source"
+ * directory names.
+ *
+ * The old rule scanned `src|tests|test|specs|spec|__tests__|manifests` and only
+ * fell back to the project root when NONE of them existed. Partial matches were
+ * the trap: a repo with a top-level `tests/` but its code in `packages/` indexed
+ * `tests/` and silently nothing else. UKit's own repo hit exactly that — `src`,
+ * `tests` and `manifests` all exist, so `templates/` (the entire shipped payload)
+ * was never indexed, and three releases shipped features that were dead on
+ * arrival because the index kept pointing at `src/` and the hand-maintained
+ * `.claude/` dev mirror instead.
+ *
+ * Scope now comes from the project's OWN ignore rules rather than a guess about
+ * its layout: git lists tracked files plus untracked-not-ignored ones. That is
+ * self-tuning per project and needs no configuration — end users still only run
+ * `ukit install`. It also removes noise the name-based walk cannot see: build
+ * output a project gitignores, and `.claude/`/`.ukit/`, which `ensureGitignore`
+ * writes into every installed project, so UKit's own scaffolding stops competing
+ * with the user's real code in query results.
+ *
+ * Non-git projects fall back to walking the root with the same exclusion rules.
+ */
+async function discoverProjectFiles(rootDir) {
+  const gitFiles = await collectGitTrackedFiles(rootDir);
+  if (gitFiles) {
+    return gitFiles;
   }
 
-  return concreteRoots.length > 0 ? concreteRoots : [rootDir];
+  return collectFiles([rootDir]);
+}
+
+function runGit(rootDir, args) {
+  const result = spawnSync('git', args, {
+    cwd: rootDir,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    timeout: GIT_ENUMERATION_TIMEOUT_MS,
+    windowsHide: true,
+  });
+
+  if (result.error || result.status !== 0 || typeof result.stdout !== 'string') {
+    return null;
+  }
+
+  return result.stdout;
+}
+
+/**
+ * @returns {Promise<Array<{absolutePath: string, mtimeMs: number, size: number}>|null>}
+ *   `null` when this is not a usable git worktree, so the caller can fall back.
+ */
+async function collectGitTrackedFiles(rootDir) {
+  // `-z` matters beyond separators: it also disables git's path quoting, which
+  // would otherwise mangle non-ASCII filenames.
+  const tracked = runGit(rootDir, ['ls-files', '-z']);
+  if (tracked === null) {
+    return null;
+  }
+  const untracked = runGit(rootDir, ['ls-files', '-z', '--others', '--exclude-standard']) ?? '';
+
+  const relativePaths = new Set();
+  for (const entry of `${tracked}${untracked}`.split('\0')) {
+    if (entry) {
+      relativePaths.add(entry);
+    }
+  }
+  if (relativePaths.size === 0) {
+    return null;
+  }
+
+  const candidates = [...relativePaths].filter((relativePath) => {
+    if (!DISCOVERED_EXTENSIONS.has(path.extname(relativePath).toLowerCase())) {
+      return false;
+    }
+    // Git already applied the project's own ignore rules, so dot-directories it
+    // still lists are deliberate (UKit's `templates/.claude/**` is force-added).
+    // All that is left to defend against is a build directory someone committed.
+    return !relativePath.split('/').some((segment) => EXCLUDED_DIR_NAMES.has(segment));
+  });
+
+  const entries = await Promise.all(candidates.map(async (relativePath) => {
+    const absolutePath = path.join(rootDir, relativePath);
+    try {
+      const stat = await fs.stat(absolutePath);
+      if (!stat.isFile()) {
+        return null;
+      }
+      return {
+        absolutePath,
+        mtimeMs: Math.floor(stat.mtimeMs),
+        size: stat.size,
+      };
+    } catch {
+      // staged deletion, or a symlink pointing outside the worktree
+      return null;
+    }
+  }));
+
+  return entries.filter(Boolean);
 }
 
 function shouldSkipDirectory(name) {
@@ -965,7 +1052,12 @@ function shouldSkipDirectory(name) {
     return true;
   }
 
-  return name.startsWith('.') && name !== '.claude' && name !== '.codex' && name !== '.antigravity';
+  // Dot-directories are tool scaffolding, not project source. `.claude/`,
+  // `.codex/` and `.ukit/` matter most: `ukit install` writes them into every
+  // project AND gitignores them, so the git path never lists them either.
+  // Skipping them here keeps both discovery paths agreeing, and stops UKit's own
+  // ~450 scaffolding files from crowding out the user's code in query results.
+  return name.startsWith('.');
 }
 
 function createSourceFingerprint(rootDir, discoveredFiles) {
@@ -1640,7 +1732,7 @@ export async function isIndexStale({
 
   const currentSourceFingerprint = createSourceFingerprint(
     absoluteRoot,
-    await collectFiles(await resolveScanRoots(absoluteRoot)),
+    await discoverProjectFiles(absoluteRoot),
   );
   return !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, currentSourceFingerprint);
 }

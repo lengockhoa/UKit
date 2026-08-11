@@ -33,9 +33,22 @@ Read each `tasks/TASK-xxx.md` for `Dependencies` field:
 - Chain A→B→C = 3 waves of 1 task each (sequential, no parallel)
 - Independent A, B, C = 1 wave of 3 tasks (parallel)
 
+### Batch each wave — mandatory
+
+Read `handoff.maxParallelAgents` from `.ukit/storage/config.json` (default **3**). A wave
+with more tasks than that is split into consecutive batches of at most that many; finish
+one batch completely (including 3c copy-back and worktree deletion) before starting the
+next.
+
+Never spawn a whole wide wave at once. Every background agent carries its own context
+window, and each finished report is injected back into this session — a wave of 20+ is
+the fastest way to blow the orchestrator's own context window, which kills the run and
+leaves worktrees behind. Dependencies still take priority: batching only ever narrows a
+wave, never reorders it across waves.
+
 ## Step 3 — Execute wave by wave
 
-For each wave:
+For each wave (and for each batch within it):
 
 ### 3a — Create worktrees (from `$BASE`, no extra branch)
 ```bash
@@ -45,7 +58,7 @@ git worktree add -b handoff/task-xxx .worktrees/task-xxx $BASE
 
 ### 3b — Run tasks in parallel (one agent/session per task)
 
-**Claude Code — MANDATORY, do this before anything else in this wave:** call the Agent tool once per task in the wave (in parallel), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
+**Claude Code — MANDATORY, do this before anything else in this wave:** call the Agent tool once per task **in the current batch** (in parallel, at most `handoff.maxParallelAgents`), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
 
 Each spawned agent works independently in its own worktree — **NO git commit, NO git add**:
 

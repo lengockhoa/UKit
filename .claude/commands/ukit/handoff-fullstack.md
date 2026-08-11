@@ -61,7 +61,7 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    - §5 Verification — exact shell commands executor will run
    - §6 Acceptance — done checklist (prefer verifiable criteria with commands)
 
-   Append a footer — **mandatory, a hook blocks the write without it**:
+   Append a footer — **mandatory**. The PLAN.md write itself goes through, but a hook then blocks task-file creation and the final push until this footer is present:
    ```
    ## Planner Report
    PLANNER_MODEL: <your exact model ID>
@@ -127,9 +127,19 @@ Read each `docs/AI_HANDOFF/tasks/TASK-xxx.md` for `Dependencies` field:
 - Chain A→B→C = 3 waves of 1 task each (sequential)
 - Independent A, B, C = 1 wave of 3 tasks (parallel)
 
+**Batch each wave — mandatory.** Read `handoff.maxParallelAgents` from
+`.ukit/storage/config.json` (default **3**). A wave with more tasks than that is split
+into consecutive batches of at most that many; finish one batch completely (including 3c
+copy-back and worktree deletion) before starting the next.
+
+Never spawn a whole wide wave at once. Every background agent carries its own context
+window, and each finished report is injected back into this session — a wave of 20+ is
+the fastest way to blow the orchestrator's own context window, which kills the run and
+leaves worktrees behind. Batching only ever narrows a wave, never reorders across waves.
+
 ### I3 — Execute wave by wave (code model agents)
 
-**Claude Code — MANDATORY, do this before anything else in I3:** for each wave, call the Agent tool once per task (in parallel), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
+**Claude Code — MANDATORY, do this before anything else in I3:** for each wave, call the Agent tool once per task **in the current batch** (in parallel, at most `handoff.maxParallelAgents` — default 3), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
 
 For each wave:
 
@@ -139,7 +149,7 @@ git worktree add -b handoff/task-xxx .worktrees/task-xxx $BASE
 # (omit -b if branch already exists)
 ```
 
-**3b — Run tasks in parallel** — one code-model agent per task, each in its own worktree. Each agent:
+**3b — Run the batch in parallel** — one code-model agent per task in the batch (at most `handoff.maxParallelAgents`), each in its own worktree. Each agent:
 ```
 Read docs/AI_HANDOFF/tasks/TASK-xxx.md
 

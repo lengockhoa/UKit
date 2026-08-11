@@ -44,6 +44,33 @@ const { pathToFileURL } = require('url');
 
   const promptText = extractPromptText(payload);
 
+  // Tri-state, same contract as vision-gate.sh: true | false | null(unknown).
+  async function detectUnicModeSafe() {
+    try {
+      const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
+      if (!fs.existsSync(gatewayPath)) return null;
+      const mod = await import(pathToFileURL(gatewayPath).href);
+      if (typeof mod.detectUnicGateway !== 'function') return null;
+      return !!mod.detectUnicGateway({ rootDir: projectRoot })?.unicMode;
+    } catch {
+      return null;
+    }
+  }
+
+  const unicMode = await detectUnicModeSafe();
+
+  // Off the UNIC gateway Claude reads images natively, so there is nothing to route and
+  // nothing to gate. Exit before marking anything: an armed marker that the gate will
+  // stand down on anyway is pure noise, and the advice text used to demand an analyst run
+  // whose receipt could never be accepted. Only a POSITIVE false short-circuits; null
+  // (detection failed) still routes, matching the gate's fail-safe direction.
+  //
+  // Cheaper than the old order, too: this replaces an execFileSync node spawn per prompt
+  // with one local import on the overwhelmingly common off-gateway path.
+  if (unicMode === false) {
+    process.exit(0);
+  }
+
   // URL images are checked first and stripped out so the local-path regex never
   // re-matches the tail of a URL (case c is a hint-only lane — no download here).
   const URL_IMAGE_RE = /https?:\/\/\S+\.(?:png|jpe?g|gif|webp)\b/gi;
@@ -105,56 +132,29 @@ const { pathToFileURL } = require('url');
     return;
   }
 
-  // TASK-008: branch the remedy on whether unic-vision is actually invokable for THIS
-  // session. `remedyMode` is tri-state and defaults to the strict/fail-safe variant:
-  //   'gateway'  — unicMode true: today's `unic-vision` text (unchanged).
-  //   'fallback' — unicMode false + a readable orchestration.modelTiers.vision.fallbackModel
-  //                (same config path vision-gate.sh reads, so the advertised model and the
-  //                accepted model never drift): tell the caller to override the model.
-  //   'strict'   — gateway module missing/broken, or unicMode false but fallbackModel is
-  //                unreadable: today's `unic-vision` text (fail-safe default).
-  // Never fatal — any error in this block falls back to 'strict' and no note.
-  let remedyMode = 'strict';
-  let fallbackModel = null;
+  // Only unicMode true or null reach here; off-gateway already exited. Both remaining
+  // cases get the same strict `unic-vision` remedy, so there is no fallback-model branch
+  // to advertise. There must never be one: the analyst self-reports the model it really
+  // ran on, so telling it to claim some other ID is asking it to falsify the receipt —
+  // which the gate is entitled to reject, and which defeats the point of having a gate.
   let unicNote = '';
-  try {
-    const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
-    if (fs.existsSync(gatewayPath)) {
+  if (unicMode === true) {
+    try {
+      const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
       const mod = await import(pathToFileURL(gatewayPath).href);
-      if (typeof mod.detectUnicGateway === 'function') {
-        const result = mod.detectUnicGateway({ rootDir: projectRoot });
-        if (result?.unicMode) {
-          remedyMode = 'gateway';
-          unicNote = `  (UNIC gateway active — ${result.visionModel} routes through it.)`;
-        } else {
-          const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
-          const configRaw = fs.readFileSync(configPath, 'utf8');
-          const config = JSON.parse(configRaw);
-          const candidate = config?.orchestration?.modelTiers?.vision?.fallbackModel;
-          if (typeof candidate === 'string' && candidate.trim()) {
-            fallbackModel = candidate.trim();
-            remedyMode = 'fallback';
-          }
-        }
+      const result = mod.detectUnicGateway({ rootDir: projectRoot });
+      if (result?.visionModel) {
+        unicNote = `  (UNIC gateway active — ${result.visionModel} routes through it.)`;
       }
+    } catch {
+      unicNote = '';
     }
-  } catch {
-    remedyMode = 'strict';
-    fallbackModel = null;
-    unicNote = '';
   }
 
-  const isFallback = remedyMode === 'fallback';
-  const reasonLine = isFallback
-    ? (armed > 0
-        ? 'Edit/Write is now GATED until a vision analysis exists. Do this before anything else:'
-        : 'Do this before anything else:')
-    : (armed > 0
-        ? 'unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED\nuntil a vision analysis exists. Do this before anything else:'
-        : 'unic-code / unic-smart cannot read images on this gateway. Do this before anything else:');
-  const agentLine = isFallback
-    ? `  2. Agent(subagent_type: "ukit-vision-analyst", model: "${fallbackModel}")`
-    : '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]';
+  const reasonLine = armed > 0
+    ? 'unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED\nuntil a vision analysis exists. Do this before anything else:'
+    : 'unic-code / unic-smart cannot read images on this gateway. Do this before anything else:';
+  const agentLine = '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]';
 
   const lines = [
     `UKIT VISION ROUTE — image input detected (${cases.join(', ')}).`,
@@ -164,10 +164,6 @@ const { pathToFileURL } = require('url');
     '     Pass the ABSOLUTE paths from images[].path as text — a subagent does NOT',
     '     inherit image blocks; it can only Read files.',
   ];
-  if (isFallback) {
-    lines.push(`     The analyst must self-report "model": "${fallbackModel}" in its receipt —`);
-    lines.push('     otherwise the gate will reject it.');
-  }
   lines.push('  3. Continue the real task using the returned description.');
   if (markedUrl > 0) {
     lines.push('  Image URL detected: ukit-vision-analyst downloads it with Bash into');

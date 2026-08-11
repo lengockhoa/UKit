@@ -52,7 +52,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    - §5 Verification — exact shell commands executor will run
    - §6 Acceptance — done checklist (prefer verifiable criteria with commands)
 
-   Append a footer — **mandatory, a hook blocks the write without it**:
+   Append a footer — **mandatory**. The PLAN.md write itself goes through, but a hook then blocks task-file creation and the final push until this footer is present:
    ```
    ## Planner Report
    PLANNER_MODEL: <your exact model ID>

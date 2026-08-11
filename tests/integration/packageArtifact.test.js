@@ -139,8 +139,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   templates mirror), plus settings.json hook wiring and compact-threshold.mjs/reinject-context.mjs
     //   changes, took packed to 1,689,746 / unpacked to 5,301,369. The previous packed limit had only
     //   254 bytes of headroom left, so both are raised here with real room to breathe.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_700_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_320_000);
+    // + v2.0.4 context/vision wave: context-window-guard.sh (source + templates mirror) plus
+    //   vision-gate.sh/vision-router.sh simplification and the handoff batching docs took packed
+    //   to 1,699,791 / unpacked to 5,329,227. Packed had only 209 bytes of headroom left — the
+    //   release's own CHANGELOG entry would have broken it — so both are raised here with room
+    //   for that entry and the next small wave.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_720_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_360_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

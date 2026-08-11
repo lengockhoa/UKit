@@ -1110,6 +1110,17 @@ items:
     packs:
       - core
 
+  - id: hook-context-window-guard
+    type: hook
+    sourceTemplate: .claude/hooks/context-window-guard.sh
+    targetPath: .claude/hooks/context-window-guard.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-reset-compact-pressure
     type: hook
     sourceTemplate: .claude/hooks/reset-compact-pressure.sh
