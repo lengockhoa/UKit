@@ -58,9 +58,9 @@ const tierOf = extractTierOf(hookSource);
 // --- Test 1: unit (happy) — tierOf maps the three cost aliases ---
 {
   assert.equal(tierOf('unic-smart'), 'smart');
-  assert.equal(tierOf('claude-opus-4-6'), 'smart');
+  assert.equal(tierOf('claude-opus-5'), 'smart');
   assert.equal(tierOf('unic-code'), 'code');
-  assert.equal(tierOf('claude-sonnet-4-6'), 'code');
+  assert.equal(tierOf('claude-sonnet-5'), 'code');
   assert.equal(tierOf('unic-lite'), 'lite');
   assert.equal(tierOf('claude-haiku-4-5'), 'lite');
   console.error('Test 1 PASS: tierOf maps the three cost aliases');
@@ -77,7 +77,7 @@ const tierOf = extractTierOf(hookSource);
 {
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/PLAN.md');
-  const payload = writePayload(filePath, '## Planner Report\nPLANNER_MODEL: claude-opus-4-6\n');
+  const payload = writePayload(filePath, '## Planner Report\nPLANNER_MODEL: claude-opus-5\n');
   const result = runHook(TEMPLATE_HOOK, payload, cwd);
   assert.equal(result.status, 0, `Test 3 FAIL: expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
   console.error('Test 3 PASS: valid smart PLANNER_MODEL still allowed');
@@ -87,7 +87,7 @@ const tierOf = extractTierOf(hookSource);
 {
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-901.md');
-  const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: claude-sonnet-4-6\n');
+  const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: claude-sonnet-5\n');
   const result = runHook(TEMPLATE_HOOK, payload, cwd);
   assert.equal(result.status, 0, `Test 4 FAIL: expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
   console.error('Test 4 PASS: valid code EXECUTOR_MODEL still allowed');
@@ -174,7 +174,7 @@ let test11Result;
   const cwd = makeTmpRoot();
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-904.md');
   const content =
-    '## Executor Report\nEXECUTOR_MODEL: claude-opus-4-6\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-opus-4-6\n';
+    '## Executor Report\nEXECUTOR_MODEL: claude-opus-5\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-opus-5\n';
   const payload = writePayload(filePath, content);
   test11Result = runHook(TEMPLATE_HOOK, payload, cwd);
   assert.equal(test11Result.status, 2, `Test 11 FAIL: expected exit 2, got ${test11Result.status}`);

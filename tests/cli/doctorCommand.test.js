@@ -38,7 +38,7 @@ async function seedRuntime({ invalidConfig = false } = {}) {
         agent: 'claude-code',
         compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true, agentContext: { enabled: true, decisionAgent: 'ukit-small-task-maintainer', executionMode: 'sidecar-parallel', mustNotBlockMainTask: true, targets: { claude: {}, opencode: {}, codex: {} } }, codexContext: { enabled: true, autoCompact: true, budgetTokens: 100000, compactTarget: 150, compactTargetUnit: 'lines', compactTargetRecommendedRange: [120, 170], compactTargetMax: 170, decisionAgent: 'ukit-small-task-maintainer', mode: 'soft-handoff', preserve: ['current-goal'] } },
         tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
-        router: { enabled: true, defaultModel: 'claude-sonnet-4-6', advisorModel: 'claude-opus-4-6', advisorEnabled: true, maxAdvisorCalls: 3 },
+        router: { enabled: true, defaultModel: 'claude-sonnet-5', advisorModel: 'claude-opus-5', advisorEnabled: true, maxAdvisorCalls: 3 },
         memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 1000, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
         validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
         subagents: {

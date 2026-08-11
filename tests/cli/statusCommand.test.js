@@ -20,7 +20,7 @@ beforeEach(async () => {
     agent: 'claude-code',
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
-    router: { enabled: true, defaultModel: 'claude-sonnet-4-6', advisorModel: 'claude-opus-4-6', advisorEnabled: true, maxAdvisorCalls: 3 },
+    router: { enabled: true, defaultModel: 'claude-sonnet-5', advisorModel: 'claude-opus-5', advisorEnabled: true, maxAdvisorCalls: 3 },
     memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 1000, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
     validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
   }, null, 2));
@@ -120,6 +120,6 @@ describe('runStatus', () => {
     expect(combined).toContain('Cache lanes:    tool-output 5 hits; memory-recall 3 hits; precompact-reinject 1 hit');
     expect(combined).toContain('Output comp.:   3 entries / 47% avg / 1 recovery');
     expect(combined).toContain('Output lanes:   search 1 / 50% avg; paths 1 / 50% avg; git 1 / 40% avg');
-    expect(combined).toContain('Model:          claude-sonnet-4-6 (advisor: on)');
+    expect(combined).toContain('Model:          claude-sonnet-5 (advisor: on)');
   });
 });

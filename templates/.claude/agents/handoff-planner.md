@@ -52,7 +52,7 @@ If zero testable behavior → write `N/A` + explicit justification in each task'
 Append this footer to `PLAN.md` — mandatory, checked by a hook before the write is allowed:
 ```
 ## Planner Report
-PLANNER_MODEL: <your exact model ID — e.g. claude-opus-4-6>
+PLANNER_MODEL: <your exact model ID — e.g. claude-opus-5>
 ```
 
 ## Phase 2 — Split into TASK-xxx.md

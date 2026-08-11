@@ -2,6 +2,16 @@
 
 Track session-level execution details.
 
+## 2026-08-11 — v2.0.5: model IDs to Claude 5; worktree cleanup
+
+**Action**: user confirmed the current models are `claude-sonnet-5` / `claude-opus-5` and delegated the call, clearing the item deferred in 2.0.4.
+
+**Scope decision — the reason the raw grep count was misleading.** A whole-disk scan found 458 occurrences across 93 files, but most were not editable surfaces: `.ukit/storage/cache/tee/*.log` (91 in one log alone), `.ukit/storage/backups/**` and `.claude/ukit/.ukit/backups/**`, the leftover worktree, plus `docs/AI_HANDOFF/archive/**`, `docs/plans/**` and `docs/WORKLOG.md`. Backups and archived handoff cycles record which model actually ran at the time — rewriting them would falsify the record, and the backups exist precisely to preserve prior bytes. Edited only the 15 live files: 54 replacements across `src/core/runtimeConfig.js`, both `config.json` copies, both `.codex/settings.json` copies, both `handoff-planner.md` copies, and the 8 test files pinning the strings. `claude-haiku-4-5` left as-is — Haiku 4.5 is still current, so the `lite` tier never needed changing.
+
+**Cleanup**: removed the merged leftover worktree `.claude/worktrees/fervent-nightingale-f049d3` — verified first that it had no uncommitted changes, no commits absent from `main`, and that its branch was already merged. Left `~/.codex/worktrees/f65b/UKit` alone: it belongs to Codex Desktop, and removing another tool's worktree could destroy in-progress work.
+
+**Verification**: `yarn test` 853/853 (59 files) after the replacement; `yarn release:verify` all checks passed.
+
 ## 2026-08-11 — v2.0.4: context-window overflow diagnosed; vision gate found unsatisfiable
 
 **Trigger**: user hit `Your input exceeds the context window of this model` repeatedly on the BAGen project — twice in one screenshot, with `/compact` failing in between, `22 background tasks` running and auto mode on. Their own hypothesis ("có thể là subagent bị chứ không phải agent chính bị") turned out to be correct.

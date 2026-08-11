@@ -117,14 +117,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     router: {
       enabled: true,
-      defaultModel: 'claude-sonnet-4-6',
-      advisorModel: 'claude-opus-4-6',
+      defaultModel: 'claude-sonnet-5',
+      advisorModel: 'claude-opus-5',
       advisorEnabled: true,
       maxAdvisorCalls: 3,
     },
     orchestration: {
       enabled: true,
-      orchestratorModel: 'claude-sonnet-4-6',
+      orchestratorModel: 'claude-sonnet-5',
       advisorEnabled: true,
       contracts: {
         'tiny-fix': {
@@ -176,12 +176,12 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       },
       modelTiers: {
         lite: { claudeModel: 'claude-haiku-4-5', genericModel: 'unic-lite' },
-        code: { claudeModel: 'claude-sonnet-4-6', genericModel: 'unic-code' },
-        smart: { claudeModel: 'claude-opus-4-6', genericModel: 'unic-smart' },
+        code: { claudeModel: 'claude-sonnet-5', genericModel: 'unic-code' },
+        smart: { claudeModel: 'claude-opus-5', genericModel: 'unic-smart' },
         vision: {
           claudeModel: 'unic-vision',
           genericModel: 'unic-vision',
-          fallbackModel: 'claude-sonnet-4-6',
+          fallbackModel: 'claude-sonnet-5',
           capabilityTier: true,
           note: 'Capability tier, not a cost tier. Orthogonal to lite/code/smart — never insert into escalation.tierOrder. fallbackModel is used when unicMode is off.',
         },

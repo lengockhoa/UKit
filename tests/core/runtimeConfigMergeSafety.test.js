@@ -33,7 +33,7 @@ describe('runtimeConfig mergeObjects prototype-pollution safety', () => {
     const cfg = buildDefaultRuntimeConfig({ router: { defaultModel: 'zzz' } });
 
     expect(cfg.router.defaultModel).toBe('zzz');
-    expect(cfg.router.advisorModel).toBe('claude-opus-4-6');
+    expect(cfg.router.advisorModel).toBe('claude-opus-5');
     expect(cfg.memory.enabled).toBe(true);
   });
 

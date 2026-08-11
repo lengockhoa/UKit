@@ -264,7 +264,7 @@
       "configPath": ".ukit/storage/config.json",
       "modelField": "orchestration.orchestratorModel",
       "advisorField": "orchestration.advisorEnabled",
-      "defaultModel": "claude-sonnet-4-6",
+      "defaultModel": "claude-sonnet-5",
       "internalOnly": true,
       "qualityFirst": true,
       "safeUpwardBias": true,

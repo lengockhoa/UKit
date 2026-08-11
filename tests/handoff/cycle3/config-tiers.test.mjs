@@ -63,9 +63,9 @@ for (const tier of ['lite', 'code', 'smart']) {
 // Test 3b: specific model values
 assert.equal(modelTiers.lite.claudeModel, 'claude-haiku-4-5', 'lite.claudeModel must be claude-haiku-4-5');
 assert.equal(modelTiers.lite.genericModel, 'unic-lite', 'lite.genericModel must be unic-lite');
-assert.equal(modelTiers.code.claudeModel, 'claude-sonnet-4-6', 'code.claudeModel must be claude-sonnet-4-6');
+assert.equal(modelTiers.code.claudeModel, 'claude-sonnet-5', 'code.claudeModel must be claude-sonnet-5');
 assert.equal(modelTiers.code.genericModel, 'unic-code', 'code.genericModel must be unic-code');
-assert.equal(modelTiers.smart.claudeModel, 'claude-opus-4-6', 'smart.claudeModel must be claude-opus-4-6');
+assert.equal(modelTiers.smart.claudeModel, 'claude-opus-5', 'smart.claudeModel must be claude-opus-5');
 assert.equal(modelTiers.smart.genericModel, 'unic-smart', 'smart.genericModel must be unic-smart');
 
 // Test 5: regression — handoff.reviewer.model unchanged

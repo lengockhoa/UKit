@@ -425,7 +425,7 @@ check('21: non-image reference (.pdf/.txt) arms nothing and stays silent', () =>
 // naming `unic-vision`, which is not invokable when there is no UNIC gateway.
 // ---------------------------------------------------------------------------
 
-const FALLBACK_MODEL = 'claude-sonnet-4-6';
+const FALLBACK_MODEL = 'claude-sonnet-5';
 const visionConfig = (fallbackModel = FALLBACK_MODEL) => ({
   orchestration: { modelTiers: { vision: { fallbackModel } } },
 });

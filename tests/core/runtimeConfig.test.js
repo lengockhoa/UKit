@@ -79,7 +79,7 @@ describe('runtime config', () => {
     const config = buildDefaultRuntimeConfig();
 
     expect(config.orchestration.enabled).toBe(true);
-    expect(config.orchestration.orchestratorModel).toBe('claude-sonnet-4-6');
+    expect(config.orchestration.orchestratorModel).toBe('claude-sonnet-5');
     expect(config.orchestration.advisorEnabled).toBe(true);
     expect(config.orchestration.contracts['tiny-fix'].maxReadPasses).toBe(0);
     expect(config.orchestration.contracts['local-fix'].maxReadPasses).toBe(1);
