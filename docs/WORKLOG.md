@@ -2,6 +2,18 @@
 
 Track session-level execution details.
 
+## 2026-08-11 — v2.0.0 dogfood review: two shipped-dead features found
+
+**Action**: The systematic v2.0.0 review that the earlier hard-cap work never got to. Method was the one that caught the 2.0.2 bug — install into a scratch project and run the new surfaces for real, rather than reading the diff.
+
+**Bug: Project Pattern Learning was unreachable for every user.** `ukit memory list --pending` / `approve` / `reject` all shipped and all work, but nothing could ever create a candidate. `proposePatternCandidate()` had zero production callers (only tests and the plan doc), there was no `ukit memory propose`, and the `project-learning` skill instructed the AI to import the function from `src/core/memory/store.js` — UKit's own source, which does not exist in an installed project. Fixed by adding the `propose` subcommand and repointing the skill at it. Confirmed the pre-fix state empirically by calling the published 2.0.2 `runMemory` directly: `Unknown memory subcommand: propose`.
+
+**Bug: the handoff Interfaces block never shipped.** `Consumes`/`Produces` went into the repo's `docs/AI_HANDOFF/RULES.md` and `tasks/_TEMPLATE.md` but not into `templates/docs/AI_HANDOFF/`. Diff between the two pairs was *exactly and only* the missing feature, so the fix was a clean transplant. Same dev-mirror divergence class as the 2.0.2 hooks — third instance now.
+
+**Checked and cleared (not bugs)**: `runHygiene()` genuinely wired (`store.js:221`, via `persistProjectMemoryWithHygiene`); `yarn skill:audit` works; `REVIEW_TARGET_TYPE` present in the shipped agent; the 3 deleted barrel files have no importers and all 62 `src/` modules smoke-import clean; `.DS_Store` is tracked in `templates/` but excluded from the tarball; the 96 template files "missing" from the live mirror are pack-gated skills on a `core`-only repo; the 2 mirrored `.md` files that differ contain only unrendered template variables.
+
+**Downgraded to UX smell, not a bug**: `ukit doctor --skills` profiles `pathConfig.templatesRoot`, so in a user project it reports on UKit's bundled templates — listing skills the project does not have (`docs-manager`, `frontend-vue`, `postgres`) and omitting ones it does. That matches the 2.0.0 changelog's own wording ("every `templates/.claude/skills/*/SKILL.md`") and is advisory-only, never affecting exit code.
+
 ## 2026-08-11 — v2.0.2: hard cap would have shipped dead; caught by scratch-project install
 
 **Action**: Post-fix dogfood of the 220k hard cap into an empty project, before release.

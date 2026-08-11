@@ -18,7 +18,7 @@ One-off patterns are not conventions. Skip this for anything seen only once.
 
 ## What NOT to do
 
-Never write directly into `conventions`, and never mention this to the human as if it's already decided. Always propose through Task 10's storage path — call `proposePatternCandidate(projectRoot, projectId, candidate)` from `src/core/memory/store.js` (or, from a plain conversation, tell the human to check `ukit memory list --pending`). Phrase the candidate as one falsifiable sentence:
+Never write directly into `conventions`, and never mention this to the human as if it's already decided. Always propose through the CLI — run `ukit memory propose "<text>" [--category <name>]`, then tell the human to check `ukit memory list --pending`. Phrase the candidate as one falsifiable sentence:
 
 - Good: "Use `ControlInput` from `src/components/` instead of raw `<input>` for form fields."
 - Bad: "This project seems to like custom inputs."

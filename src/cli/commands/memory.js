@@ -3,6 +3,7 @@ import {
   forgetMemoryItem,
   listMemoryItems,
   listPendingPatternCandidates,
+  proposePatternCandidate,
   resolvePatternCandidate,
   runProjectHygiene,
 } from '../../core/memory/store.js';
@@ -14,6 +15,15 @@ import { detectProjectContext } from '../../context/detectProjectContext.js';
 import fs from 'node:fs/promises';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
+
+function extractFlag(args, flag) {
+  const index = args.indexOf(flag);
+  if (index < 0) return { value: null, rest: args };
+  return {
+    value: args[index + 1] ?? null,
+    rest: [...args.slice(0, index), ...args.slice(index + 2)],
+  };
+}
 
 async function listAllPendingPatternCandidates(projectRoot, runtimePaths) {
   let entries = [];
@@ -72,6 +82,26 @@ export async function runMemory({ projectRoot, argv = [] }) {
     for (const item of items) {
       console.log(`${item.id} — ${item.summary}`);
     }
+    return;
+  }
+
+  if (subcommand === 'propose') {
+    const projectFlag = extractFlag(rest, '--project');
+    const categoryFlag = extractFlag(projectFlag.rest, '--category');
+    const text = categoryFlag.rest.join(' ').trim();
+    if (!text) {
+      throw new Error('Missing pattern text. Usage: ukit memory propose "<text>" [--category <name>] [--project <id>]');
+    }
+
+    const projectId = projectFlag.value ?? (await detectProjectContext(projectRoot)).project.name;
+    const candidate = await proposePatternCandidate(projectRoot, projectId, {
+      text,
+      category: categoryFlag.value,
+      detectedFrom: 'cli',
+    });
+
+    console.log(`[UKit] Proposed ${candidate.id} (${candidate.status}) for project ${projectId}.`);
+    console.log('[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.');
     return;
   }
 
@@ -186,7 +216,7 @@ export async function runMemory({ projectRoot, argv = [] }) {
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|recall|forget|export|approve|reject|hygiene> [args]');
+  console.log('Usage: ukit memory <list|search|recall|forget|export|propose|approve|reject|hygiene> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
@@ -195,6 +225,7 @@ export function printMemoryHelp() {
   console.log('  recall <task>      Print a compact previous-context block for the current task');
   console.log('  forget <id>        Remove one memory item by id');
   console.log('  export             Print all memory as JSON');
+  console.log('  propose "<text>" [--category <name>] [--project <id>]  Propose a project convention for human approval');
   console.log('  approve <id> [--project <id>]  Approve a pending pattern candidate into project conventions');
   console.log('  reject <id> [--project <id>]   Reject a pending pattern candidate');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');

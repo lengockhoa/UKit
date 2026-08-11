@@ -256,6 +256,58 @@ describe('runMemory', () => {
     ).rejects.toThrow('Runtime config is invalid');
   });
 
+  // Regression guard: v2.0.0 shipped `list --pending` / `approve` / `reject` with no way to
+  // create a candidate. proposePatternCandidate() had zero production callers, and the
+  // project-learning skill told the AI to import it from `src/core/memory/store.js` -- a path
+  // that only exists inside the UKit repo, never in an installed project. The approval loop was
+  // therefore unreachable for every real user. These tests drive the CLI only, so a fix that
+  // works solely via a direct function import cannot make them pass.
+  it('creates a pending candidate through the propose subcommand alone', async () => {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runMemory({ projectRoot: tmpDir, argv: ['propose', 'Use ControlInput instead of raw <input>'] });
+      await runMemory({ projectRoot: tmpDir, argv: ['list', '--pending'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(output.join('\n')).toContain('Use ControlInput instead of raw <input>');
+  });
+
+  it('records category and project on a proposed candidate', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await runMemory({
+        projectRoot: tmpDir,
+        argv: ['propose', 'Use snake_case for SQL columns', '--category', 'sql', '--project', 'other-project'],
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const projectMemory = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'other-project.json'), 'utf8'),
+    );
+    expect(projectMemory.patternCandidates).toHaveLength(1);
+    expect(projectMemory.patternCandidates[0]).toMatchObject({
+      text: 'Use snake_case for SQL columns',
+      category: 'sql',
+      status: 'pending',
+    });
+  });
+
+  it('rejects a propose call with no pattern text', async () => {
+    await expect(runMemory({ projectRoot: tmpDir, argv: ['propose'] })).rejects.toThrow('Missing pattern text');
+    await expect(
+      runMemory({ projectRoot: tmpDir, argv: ['propose', '--category', 'sql'] }),
+    ).rejects.toThrow('Missing pattern text');
+  });
+
   it('lists pending pattern candidates with --pending', async () => {
     const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
       text: 'Use ControlInput instead of raw <input>',

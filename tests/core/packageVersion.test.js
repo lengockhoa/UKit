@@ -5,8 +5,8 @@ const require = createRequire(import.meta.url);
 const pkg = require('../../package.json');
 
 describe('package.json version', () => {
-  it('version is 2.0.2', () => {
-    expect(pkg.version).toBe('2.0.2');
+  it('version is 2.0.3', () => {
+    expect(pkg.version).toBe('2.0.3');
   });
 
   it('version is valid semver major.minor.patch and starts with 2.0.', () => {
