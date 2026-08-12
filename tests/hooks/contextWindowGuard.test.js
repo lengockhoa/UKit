@@ -143,6 +143,41 @@ describe('context-window-guard.sh', () => {
     expect(res.stderr).not.toMatch(/at Object|node:internal/); // no raw stack trace
   });
 
+  it('issues an actionable directive (persist state / split tasks / compact) on first fire', () => {
+    setCap(50_000);
+    const transcript = writeTranscript([userEntry(400_000)]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.stdout).toMatch(/ACTION THIS TURN/);
+    expect(res.stdout).toMatch(/update-status/);
+    expect(res.stdout).toMatch(/docs\/AI_HANDOFF/);
+    expect(res.stdout).toMatch(/\/compact/);
+  });
+
+  it('debounces the full directive on repeat calls within the same phase, but keeps warning', () => {
+    setCap(50_000);
+    const transcript = writeTranscript([userEntry(400_000)]);
+    const first = runHook({ transcript_path: transcript });
+    expect(first.stdout).toMatch(/ACTION THIS TURN/);
+
+    const second = runHook({ transcript_path: transcript });
+    expect(second.stdout).not.toMatch(/ACTION THIS TURN/);
+    expect(second.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(second.stdout).toMatch(/already issued this phase/);
+  });
+
+  it('re-issues the full directive when phase escalates from soft to hard', () => {
+    setCap(120_000);
+    const softTranscript = writeTranscript([userEntry(400_000)]); // ~83%, soft
+    const soft = runHook({ transcript_path: softTranscript });
+    expect(soft.stdout).toMatch(/UKIT CONTEXT WARNING/);
+    expect(soft.stdout).toMatch(/ACTION THIS TURN/);
+
+    const hardTranscript = writeTranscript([userEntry(600_000)]); // ~125%, hard
+    const hard = runHook({ transcript_path: hardTranscript });
+    expect(hard.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(hard.stdout).toMatch(/ACTION THIS TURN/);
+  });
+
   it('template and installed mirror stay byte-identical', () => {
     expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
   });

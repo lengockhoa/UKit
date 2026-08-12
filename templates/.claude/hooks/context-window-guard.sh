@@ -134,21 +134,55 @@ const ratio = estimatedTokens / hardCap;
 if (ratio < 0.8) process.exit(0);
 
 const pct = Math.round(ratio * 100);
+const phase = ratio >= 1 ? 'hard' : 'soft';
+
+// Debounce the directive block so it does not re-print in full every single prompt
+// while the phase is unchanged — that would just be more tokens added to the same
+// oversized context it is warning about. Re-arms on phase change (soft -> hard) or
+// after the cooldown, and resets naturally once a real compaction/new session drops
+// the live transcript back under 0.8, since this whole branch exits early above.
+const GUARD_STATE_PATH = path.join(projectRoot, '.ukit', 'storage', 'cache', 'context-guard-state.json');
+const COOLDOWN_MS = phase === 'hard' ? 3 * 60 * 1000 : 8 * 60 * 1000;
+
+function readGuardState() {
+  try {
+    return JSON.parse(fs.readFileSync(GUARD_STATE_PATH, 'utf8'));
+  } catch {
+    return { lastPhase: null, lastActionAt: 0 };
+  }
+}
+
+function writeGuardState(state) {
+  try {
+    fs.mkdirSync(path.dirname(GUARD_STATE_PATH), { recursive: true });
+    fs.writeFileSync(GUARD_STATE_PATH, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  } catch { /* best-effort only; never block the prompt over this */ }
+}
+
+const guardState = readGuardState();
+const now = Date.now();
+const withinCooldown = guardState.lastPhase === phase
+  && (now - Number(guardState.lastActionAt || 0)) < COOLDOWN_MS;
+
 const lines_out = [];
 if (ratio >= 1) {
   lines_out.push(`UKIT CONTEXT ALERT — live context ~${estimatedTokens.toLocaleString()} tokens, at/over the ${hardCap.toLocaleString()} cap (${pct}%).`);
   lines_out.push('The next few turns risk "Your input exceeds the context window of this model".');
-  lines_out.push('Act now: /compact, or finish this thread and start a fresh session.');
-  lines_out.push('If /compact itself already failed, the context is too large to summarise —');
-  lines_out.push('a new session is the only way out. Work committed to disk is not lost.');
 } else {
   lines_out.push(`UKIT CONTEXT WARNING — live context ~${estimatedTokens.toLocaleString()} tokens (${pct}% of the ${hardCap.toLocaleString()} cap).`);
-  lines_out.push('Wrap up or /compact soon, while compacting still works.');
 }
-if (sidechainEntries > 0) {
-  lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch. Each teammate carries its own`);
-  lines_out.push('context window, and every finished report is injected back here — running many at');
-  lines_out.push('once is the fastest way to overflow this session.');
+
+if (withinCooldown) {
+  lines_out.push('(Directive already issued this phase — act on it now if not already done; this is just a reminder.)');
+} else {
+  lines_out.push('ACTION THIS TURN, before starting new investigation/subagents/pipeline phases:');
+  lines_out.push('1) Persist current progress now (update docs/STATUS.md, e.g. via the update-status skill) so nothing is lost.');
+  lines_out.push('2) If the remaining work still has multiple steps or pipeline phases left (e.g. a handoff-fullstack run with implement/review/deploy still ahead), split what remains into bounded docs/AI_HANDOFF tasks instead of continuing in this one thread — smaller phases keep each turn under the cap.');
+  lines_out.push('3) Otherwise, tell the user plainly: run /compact now, or wrap up and start a fresh session — work already committed/persisted to disk is not lost.');
+  if (sidechainEntries > 0) {
+    lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);
+  }
+  writeGuardState({ lastPhase: phase, lastActionAt: now });
 }
 
 process.stdout.write(`${lines_out.join('\n')}\n`);
