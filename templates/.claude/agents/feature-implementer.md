@@ -30,7 +30,7 @@ If unsure, ask the user. Don't apply Handoff mode rules to a quick one-off fix.
 ### 2. Plan Approach (< 1 minute)
 
 - List files to create/modify (max diff).
-- **Handoff mode only:** if no Test Plan exists in the task file and task is not `trivial`, write one inline before implementing (happy + ≥1 edge case; regression test if fixing a bug). In daily mode, skip this step.
+- **Handoff mode only:** if no Test Plan exists in the task file and task is not `trivial`, write one inline before implementing (happy + ≥2 edge cases of different kinds; regression test if fixing a bug). In daily mode, skip this step.
 
 ### 3. Test First (RED) — Handoff mode
 

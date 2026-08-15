@@ -48,7 +48,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    - §1 Intent — problem + success definition
    - §2 Scope — in / out of scope. **Add a constraint**: same-wave tasks must not modify the same file (prevents merge conflicts). If two tasks need the same file, make one depend on the other.
    - §3 Approach — solution, trade-offs, alternatives rejected
-   - §4 Test Plan — happy path + ≥1 edge case + regression if bugfix (non-negotiable)
+   - §4 Test Plan — happy path + ≥2 edge cases of different kinds + regression if bugfix (non-negotiable)
    - §5 Verification — exact shell commands executor will run
    - §6 Acceptance — done checklist (prefer verifiable criteria with commands)
 
@@ -62,7 +62,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    Every task MUST have:
    - Target Files (exact paths — no two tasks in same wave share a file)
    - Dependencies (`TASK-xxx` or `none` — wave structure inferred from this, not stored separately)
-   - Test Cases (Type | Name | Expected — ≥1 happy + ≥1 edge case)
+   - Test Cases (Type | Name | Expected — ≥1 happy + ≥2 edge cases of different kinds)
    - Test Files (exact paths)
    - Verification Commands (runnable shell commands)
    - Acceptance Criteria (verifiable checklist)
@@ -82,6 +82,20 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
 7. Report: task IDs, dependency graph, any `needs_breakdown` + reason
 
 > Other tools without subagent support: manually switch to the strong model, execute steps 1–7 above yourself.
+
+---
+
+## Step 2.5 — Independent plan review (strong model, separate agent)
+
+**Loop cap — check first:** count `### Round` entries in PLAN.md's `## Plan Review Log` (0 if the section doesn't exist yet). If count ≥ 3 (3 prior rounds already returned `Issues Found`), do NOT invoke the reviewer again — STOP and escalate to the human: show the accumulated findings from all 3 rounds, ask them to manually revise PLAN.md, narrow scope, or explicitly approve an override. Otherwise, proceed below.
+
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "code-reviewer"`, passing `REVIEW_TARGET_TYPE=plan` and the path to `docs/AI_HANDOFF/PLAN.md`. This MUST be a separate agent invocation from Step 2's `handoff-planner` call (fresh context) — same-session self-review defeats the purpose of an independent gate.
+
+1. Reviewer reads `PLAN.md` only (no diff, no task files, no executor report), checks Completeness / Consistency / Clarity / Scope / YAGNI — see `.claude/agents/code-reviewer.md` → Spec/Plan Review — and appends its verdict to PLAN.md's `## Plan Review Log` (new round entry, prior rounds kept).
+2. `Issues Found` → route back to Step 2: planner revises `PLAN.md` and the affected `TASK-xxx.md` files to address every finding, then re-submit for another Step 2.5 review (this becomes the next round). Do NOT commit or hand off to executor on `Issues Found`.
+3. `Approved` → append `PLAN_REVIEW: Approved by <reviewer model>` to PLAN.md's `## Planner Report` footer, then proceed.
+
+> Other tools without subagent support: manually switch to the strong model in a **separate** chat/session from Step 2, paste PLAN.md, review using the Spec/Plan Review checklist in `.claude/agents/code-reviewer.md`.
 
 ---
 

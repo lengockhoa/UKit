@@ -57,7 +57,7 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    - §1 Intent — problem + success definition
    - §2 Scope — in / out of scope; same-wave tasks must not modify the same file (prevents merge conflicts)
    - §3 Approach — solution, trade-offs, alternatives rejected
-   - §4 Test Plan — happy path + ≥1 edge case + regression if bugfix (non-negotiable)
+   - §4 Test Plan — happy path + ≥2 edge cases of different kinds + regression if bugfix (non-negotiable)
    - §5 Verification — exact shell commands executor will run
    - §6 Acceptance — done checklist (prefer verifiable criteria with commands)
 
@@ -71,7 +71,7 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    Every task MUST have:
    - Target Files (exact paths — no two tasks in same wave share a file)
    - Dependencies (`TASK-xxx` or `none` — wave structure inferred from this)
-   - Test Cases (Type | Name | Expected — ≥1 happy + ≥1 edge case)
+   - Test Cases (Type | Name | Expected — ≥1 happy + ≥2 edge cases of different kinds)
    - Test Files (exact paths)
    - Verification Commands (runnable shell commands)
    - Acceptance Criteria (verifiable checklist)
@@ -88,6 +88,18 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    ```
 
 7. **Report:** task IDs, dependency graph, any `needs_breakdown` tasks + reason.
+
+### P2.5 — Independent plan review (strong model, separate agent)
+
+**Loop cap — check first:** count `### Round` entries in PLAN.md's `## Plan Review Log` (0 if the section doesn't exist yet). If count ≥ 3 (3 prior rounds already returned `Issues Found`), do NOT invoke the reviewer again — STOP and escalate to the human: show the accumulated findings from all 3 rounds, ask them to manually revise PLAN.md, narrow scope, or explicitly approve an override. Otherwise, proceed below.
+
+**Claude Code — MANDATORY, do this before anything else in P2.5:** call the Agent tool with `subagent_type: "code-reviewer"`, passing `REVIEW_TARGET_TYPE=plan` and the path to `docs/AI_HANDOFF/PLAN.md`. This MUST be a separate agent invocation from P2's `handoff-planner` call (fresh context) — same-session self-review defeats the purpose of an independent gate.
+
+1. Reviewer reads `PLAN.md` only (no diff, no task files, no executor report), checks Completeness / Consistency / Clarity / Scope / YAGNI — see `.claude/agents/code-reviewer.md` → Spec/Plan Review — and appends its verdict to PLAN.md's `## Plan Review Log` (new round entry, prior rounds kept).
+2. `Issues Found` → route back to P2: `handoff-planner` revises `PLAN.md` and the affected `TASK-xxx.md` files to address every finding, then re-submit for another P2.5 review (this becomes the next round). Do NOT proceed to P3 on `Issues Found`.
+3. `Approved` → append `PLAN_REVIEW: Approved by <reviewer model>` to PLAN.md's `## Planner Report` footer, then proceed to P3.
+
+> Other tools without subagent support: manually switch to the strong model in a **separate** chat/session from P2, paste PLAN.md, review using the Spec/Plan Review checklist in `.claude/agents/code-reviewer.md`.
 
 ### P3 — Commit the plan (lite model)
 
@@ -127,8 +139,16 @@ Read each `docs/AI_HANDOFF/tasks/TASK-xxx.md` for `Dependencies` field:
 - Chain A→B→C = 3 waves of 1 task each (sequential)
 - Independent A, B, C = 1 wave of 3 tasks (parallel)
 
+**Conflict check — mandatory, before spawning any wave.** For every pair of tasks landing
+in the same wave, compare their `Target Files` lists. If any file path appears in both,
+STOP — do not spawn that wave. This is the code-level safety net for the planner's own §2
+Scope constraint (same-wave tasks must not share a file) in case it slipped through
+review. Mark both conflicting tasks `needs_breakdown` in `INDEX.md` and report the
+conflicting file(s) to the human; do not resolve it yourself by reordering or guessing a
+dependency.
+
 **Batch each wave — mandatory.** Read `handoff.maxParallelAgents` from
-`.ukit/storage/config.json` (default **3**). A wave with more tasks than that is split
+`.ukit/storage/config.json` (default **10**). A wave with more tasks than that is split
 into consecutive batches of at most that many; finish one batch completely (including 3c
 copy-back and worktree deletion) before starting the next.
 
@@ -139,7 +159,7 @@ leaves worktrees behind. Batching only ever narrows a wave, never reorders acros
 
 ### I3 — Execute wave by wave (code model agents)
 
-**Claude Code — MANDATORY, do this before anything else in I3:** for each wave, call the Agent tool once per task **in the current batch** (in parallel, at most `handoff.maxParallelAgents` — default 3), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
+**Claude Code — MANDATORY, do this before anything else in I3:** for each wave, call the Agent tool once per task **in the current batch** (in parallel, at most `handoff.maxParallelAgents` — default 10), each with `subagent_type: "feature-implementer"`. Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
 
 For each wave:
 
@@ -156,7 +176,8 @@ Read docs/AI_HANDOFF/tasks/TASK-xxx.md
 TDD — mandatory:
   1. Write tests from §Test Cases
      cd .worktrees/task-xxx && <test command>
-     Confirm RED (immediately GREEN → test is wrong — flag this)
+     Confirm RED — paste the actual failing output, don't just assert it happened
+     (immediately GREEN → test is wrong — flag this)
   2. Implement → run → confirm GREEN
   3. Run §Verification Commands inside the worktree:
      cd .worktrees/task-xxx && <each verification command>
@@ -169,6 +190,8 @@ Executor Report (append to task file — do NOT touch INDEX.md):
   EXECUTOR_TOOL: <tool>
   EXECUTOR_MODEL: <exact model ID — mandatory>
   EXECUTOR_SUBAGENT: <name or "-">
+  RED_OUTPUT: <paste the actual failing-test output from step 1 — a claim like
+               "confirmed" without pasted output is not acceptable>
   Verification Output: <paste full output>
   Status: PASS | FAIL
   Note: <issues or "none">
@@ -250,7 +273,9 @@ If `git diff` is empty and `git status` is clean → implement was not completed
 
 ### R2 — Model isolation check (strong model, always first)
 
-**Claude Code — MANDATORY, do this before anything else in R2–R4:** for each `pending_review` task, call the Agent tool with `subagent_type: "code-reviewer"`. Do NOT review the diff yourself in the current session — this step is contracted to the strong tier (opus/unic-smart) and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees.
+**Batch the review set — mandatory.** Read `handoff.maxParallelAgents` from `.ukit/storage/config.json` (default **10**). If more `pending_review` tasks exist than that, split into consecutive batches of at most that many; finish one batch's verdicts (R2–R4, appended to each task file) before starting the next.
+
+**Claude Code — MANDATORY, do this before anything else in R2–R4:** for each batch, call the Agent tool once per `pending_review` task **in parallel** (at most `handoff.maxParallelAgents`), each with `subagent_type: "code-reviewer"`. Reviewer agents only read the diff and append a verdict to their own task file — no worktree, no shared write target — so running them in parallel carries none of Phase 3's file-conflict risk. Do NOT review the diff yourself in the current session — this step is contracted to the strong tier (opus/unic-smart) and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees.
 
 The spawned reviewer agent reads `EXECUTOR_MODEL` from each task file `## Executor Report`:
 

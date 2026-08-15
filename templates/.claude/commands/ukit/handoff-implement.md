@@ -33,9 +33,18 @@ Read each `tasks/TASK-xxx.md` for `Dependencies` field:
 - Chain A→B→C = 3 waves of 1 task each (sequential, no parallel)
 - Independent A, B, C = 1 wave of 3 tasks (parallel)
 
+### Conflict check — mandatory, before spawning any wave
+
+For every pair of tasks landing in the same wave, compare their `Target Files` lists. If
+any file path appears in both, STOP — do not spawn that wave. This is the code-level
+safety net for the planner's own §2 Scope constraint (same-wave tasks must not share a
+file) in case it slipped through review. Mark both conflicting tasks `needs_breakdown` in
+`INDEX.md` and report the conflicting file(s) to the human; do not resolve it yourself by
+reordering or guessing a dependency.
+
 ### Batch each wave — mandatory
 
-Read `handoff.maxParallelAgents` from `.ukit/storage/config.json` (default **3**). A wave
+Read `handoff.maxParallelAgents` from `.ukit/storage/config.json` (default **10**). A wave
 with more tasks than that is split into consecutive batches of at most that many; finish
 one batch completely (including 3c copy-back and worktree deletion) before starting the
 next.
@@ -68,7 +77,8 @@ Read docs/AI_HANDOFF/tasks/TASK-xxx.md
 TDD — mandatory:
   1. Write tests from §Test Cases
      cd .worktrees/task-xxx && <test command>
-     Confirm RED (immediately GREEN → test is wrong — flag this)
+     Confirm RED — paste the actual failing output, don't just assert it happened
+     (immediately GREEN → test is wrong — flag this)
   2. Implement → run → confirm GREEN
   3. Run §Verification Commands inside the worktree:
      cd .worktrees/task-xxx && <each verification command>
@@ -81,6 +91,8 @@ Executor Report (append to task file — do NOT touch INDEX.md):
   EXECUTOR_TOOL: <tool>
   EXECUTOR_MODEL: <exact model ID — mandatory>
   EXECUTOR_SUBAGENT: <name or "-">
+  RED_OUTPUT: <paste the actual failing-test output from step 1 — a claim like
+               "confirmed" without pasted output is not acceptable>
   Verification Output: <paste>
   Status: PASS | FAIL
   Note: <issues or "none">

@@ -77,9 +77,9 @@ pending_review ──[reviewer]──▶ approved | approved_minor ──▶ don
 **Phase 2 — Create Tasks (TDD-embedded, MANDATORY)** (smart/reasoning model, thường cùng phase 1)
 - Human approve plan → AI split `PLAN.md §7` sang nhiều `tasks/TASK-xxx.md`.
 - **Mỗi TASK file BẮT BUỘC có Test Plan của riêng nó**, không chỉ trỏ về PLAN.md. Cụ thể:
-  - `§ Test Cases`: bảng test (loại, tên test, expected) cho phần task này — happy + ≥1 edge case + regression (nếu fix bug).
+  - `§ Test Cases`: bảng test (loại, tên test, expected) cho phần task này — happy + ≥2 edge case KHÁC loại nhau (vd null/empty + boundary/concurrent, không tính 2 case gần giống nhau) + regression (nếu fix bug).
   - `§ Test Files`: đường dẫn cụ thể file test sẽ tạo/sửa (ví dụ `tests/auth/login.test.js`).
-  - `§ Verification Commands`: lệnh executor sẽ chạy để xác nhận PASS.
+  - `§ Verification Commands`: lệnh executor sẽ chạy để xác nhận PASS. Nếu project có sẵn lint/typecheck script → BẮT BUỘC liệt kê ở đây, không chỉ lệnh test. Project không có thì ghi rõ N/A, không được bỏ qua im lặng.
   - `§ Acceptance Criteria`: checklist.
 - Nếu split mà task nào không kèm được Test Cases + Test Files cụ thể → task đó chưa đủ `ready`, đánh `needs_breakdown`.
 - Update `INDEX.md`: thêm row mỗi task với status `ready`.
@@ -88,7 +88,7 @@ pending_review ──[reviewer]──▶ approved | approved_minor ──▶ don
 
 **Phase 3 — Implement + Test** (cheap-smart/code model)
 - User: "execute next task" / "làm TASK-001" / "implement task 1".
-- Executor đọc `INDEX.md` → pick `ready` task → đổi `in_progress` → **viết test trước → RED → implement → GREEN** → chạy Verification Commands fresh trong turn → append `## Executor Report` (gồm `EXECUTOR_TOOL`/`EXECUTOR_MODEL`/`EXECUTOR_SUBAGENT` + verification output) vào cuối task file → đổi status `pending_review`.
+- Executor đọc `INDEX.md` → pick `ready` task → đổi `in_progress` → **viết test trước → RED (paste output failing thật, không chỉ khai đã confirm) → implement → GREEN** → chạy Verification Commands fresh trong turn → append `## Executor Report` (gồm `EXECUTOR_TOOL`/`EXECUTOR_MODEL`/`EXECUTOR_SUBAGENT`/`RED_OUTPUT` + verification output) vào cuối task file → đổi status `pending_review`.
 - KHÔNG được claim DONE nếu chưa có PASS fresh.
 
 **Phase 4 — Review + Test** (reviewer model — KHÁC model executor)
@@ -108,8 +108,8 @@ A task is `ready` only when it has:
 - Dependencies stated
 - **Interfaces** — Consumes/Produces với chữ ký thật (function/endpoint/type), không placeholder;
   `(none)` hợp lệ nếu task không có input/output liên task
-- **Test Plan** (PLAN.md §4) — happy path + ≥1 edge case (+ regression test nếu fix bug); hoặc `N/A` kèm lý do
-- Verification command (lệnh executor sẽ chạy)
+- **Test Plan** (PLAN.md §4) — happy path + ≥2 edge case khác loại (+ regression test nếu fix bug); hoặc `N/A` kèm lý do
+- Verification command (lệnh executor sẽ chạy) — PHẢI gồm lint/typecheck nếu project có sẵn
 - Acceptance criteria
 
 Missing any → `needs_breakdown`, `blocked`, or `needs_human`.

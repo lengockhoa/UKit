@@ -37,9 +37,15 @@ Write all 7 sections to `docs/AI_HANDOFF/PLAN.md`:
                   CONSTRAINT: tasks in the same wave must not modify the same file.
                   If two tasks need the same file → make one depend on the other.
 §3 Approach     — technical solution, trade-offs, alternatives rejected
-§4 Test Plan    — happy path × N + ≥1 edge case + regression (if bugfix)
+§4 Test Plan    — happy path × N + ≥2 edge cases of DIFFERENT kinds (e.g. null/empty AND
+                  boundary/concurrent — two near-duplicate cases do not satisfy this) +
+                  regression (if bugfix)
                   table: | Type | Test Name | Expected |
-§5 Verification — exact shell commands executor will run
+§5 Verification — exact shell commands executor will run. If the project has a lint or
+                  typecheck script (check package.json `scripts`, or the equivalent for
+                  the project's stack), it MUST be included here, not just the test
+                  command. If the project genuinely has none, state that explicitly —
+                  do not omit silently.
 §6 Acceptance   — checklist of done criteria (prefer verifiable/command-based criteria)
 §7 Global Constraints — one line each: version floors, dependency limits, naming/copy
                   rules, platform requirements. Every TASK-xxx.md inherits this section
@@ -55,6 +61,8 @@ Append this footer to `PLAN.md` — mandatory, checked by a hook before the writ
 PLANNER_MODEL: <your exact model ID — e.g. claude-opus-5>
 ```
 
+Your output does not go straight to implementation: an independent `code-reviewer` pass (`REVIEW_TARGET_TYPE=plan`) reviews `PLAN.md` next. If it returns `Issues Found`, you'll be re-invoked to revise and resubmit — write §1-§7 tight enough to pass on the first pass.
+
 ## Phase 2 — Split into TASK-xxx.md
 
 **Right-sizing rule:** A task is the smallest unit that carries its own test cycle and is worth a fresh reviewer's gate. Split only where a reviewer could meaningfully approve one task while rejecting its neighbor. Each task ends with an independently testable deliverable.
@@ -67,9 +75,9 @@ Use `_TEMPLATE.md` structure (from pre-read context or file).
 |-------|------|
 | Target Files | Exact paths — no two tasks in same wave share a file |
 | Dependencies | `TASK-xxx` or `none` — wave order is inferred from this |
-| Test Cases | Type \| Test Name \| Expected — ≥1 happy + ≥1 edge case |
+| Test Cases | Type \| Test Name \| Expected — ≥1 happy + ≥2 edge cases of different kinds |
 | Test Files | Exact test file paths to create/modify |
-| Verification Commands | Runnable shell commands |
+| Verification Commands | Runnable shell commands — MUST include the project's lint/typecheck command if one exists (see §5 rule above) |
 | Acceptance Criteria | Verifiable checklist |
 
 Missing any field → `needs_breakdown`. Never mark incomplete tasks `ready`.
