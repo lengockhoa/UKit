@@ -8,7 +8,26 @@
 $ARGUMENTS
 _Empty = all `pending_review` tasks. Or: "TASK-001" for a specific task._
 
-> **NO git commit. NO git push.** Reviewer only reads and reports. Human decides when to commit.
+> **The reviewer agents never commit.** The orchestrator does: it checkpoints each fix round
+> and, once the set is approved, pushes. Force-push stays denied.
+
+---
+
+## Autonomy Contract — read before anything else
+
+Review every `pending_review` task and drive the set to a decision in this one invocation.
+The human is not watching.
+
+**Ask nothing after the run starts.** Findings do not end the run — they start the auto-fix
+loop (Step 3). Escalate only for a blocker outside the repo, or a task still failing after
+both fix rounds, and even then finish everything else first.
+
+Never pause mid-review to ask for `/compact`. Reviewer agents return ≤6 lines and write the
+full verdict to disk; a compaction request belongs at the end of the command, never inside it.
+
+Maintain `docs/AI_HANDOFF/RUN.md` (`Command: handoff-review`, `Phase:`, `Cursor:`, `Next:`)
+after every step. If it already exists with `Phase:` not `done`, this is a **continuation**:
+jump to `Next:` instead of restarting, and do not ask whether to continue.
 
 ---
 
@@ -18,13 +37,16 @@ Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `pending_review` tasks (or specific task).
 If none → report and stop.
 
-Verify there are uncommitted changes from handoff-implement:
+`/ukit:handoff-implement` commits one commit per wave, so the changes under review are in
+commits since the plan commit, not only in the working tree. Resolve the review range once:
 ```bash
-git status           # should show modified/new files, no handoff branches/worktrees
-git diff --stat      # summary of all changes
+PLAN_COMMIT=$(git log --format=%H --grep='^handoff: plan' -n 1)
+git diff --stat $PLAN_COMMIT   # every handoff change: wave commits + working tree
+git status                     # no handoff branches/worktrees should remain
 ```
 
-If `git diff` is empty and `git status` is clean → handoff-implement was not completed. Stop and re-run it.
+If that diff is empty → handoff-implement was not completed. Report which tasks are still
+`ready` and stop; there is nothing to review yet.
 
 ## Step 2 — Review the diff
 
@@ -51,13 +73,14 @@ Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
 <each command from §Verification Commands across all tasks>
 ```
 
-If any command fails → verdict: `critical_block`. Stop.
+If any command fails → verdict: `critical_block` for this task. That ends **this task's**
+review, not the run — the orchestrator picks it up in Step 3's auto-fix loop.
 
 ### 2c — Review unified diff
 
 ```bash
-git diff             # all uncommitted changes vs $BASE
-git status           # overview of modified/new/deleted files
+git diff $PLAN_COMMIT   # every handoff change: wave commits + working tree
+git status              # overview of modified/new/deleted files
 ```
 
 Review as one unified diff — correctness, regression risk, security, edge cases, maintainability.
@@ -78,43 +101,89 @@ FINDINGS:
 NEXT_STATUS_FOR_INDEX: <status>
 ```
 
+Then return to the orchestrator **at most 6 lines** — the full verdict is already on disk:
+```
+TASK: TASK-xxx
+VERDICT: approved | approved_minor | changes_requested | critical_block
+REVIEWER_MODEL: <exact model ID>
+VERIFICATION_RERUN: PASS | FAIL
+BLOCKING: <one line per critical/important finding, or "none">
+```
+Do not paste the diff, the findings prose, or verification logs back into the orchestrator.
+
 ### 2e — Orchestrator updates INDEX.md
 
 Set `status = NEXT_STATUS_FOR_INDEX`. Orchestrator writes INDEX, not the reviewer.
 
-## Step 3 — After all tasks reviewed
+## Step 3 — Auto-fix loop (max 2 rounds)
 
-**All `approved` or `approved_minor`:**
+Any task with `changes_requested` or `critical_block` enters this loop. **Do not report to
+the human and stop** — an unattended review that ends in a to-do list is what stretches a
+cycle across days.
 
-Update INDEX.md: all approved tasks → `done`.
+For round in 1..2:
 
-**DO NOT commit. DO NOT push.** Leave the working tree as-is for human review.
+1. Collect every task not yet `approved`/`approved_minor`. If none, exit the loop.
+2. Group them into waves by `Dependencies`, auto-serializing any pair that shares a target
+   file. Spawn one `feature-implementer` per task **in parallel**, at most
+   `handoff.maxParallelAgents`, each in its own worktree. Each agent gets:
+   - the task file path — it reads its own `## Reviewer Verdict` from disk, so do not paste
+     findings into the prompt;
+   - the instruction: fix every `critical` and `important` finding, leave `minor` alone
+     unless trivially safe, keep existing tests green, add a regression test per critical
+     finding, re-run §Verification Commands, and append `## Executor Report (fix round <N>)`
+     to the task file;
+   - a ≤10-line return contract (`TASK` / `STATUS` / `EXECUTOR_MODEL` / `FILES` / `VERIFY` /
+     `NOTE`) — no pasted logs.
+3. Copy changes back, delete worktrees, then checkpoint:
+   ```bash
+   git add -A && git commit -m "handoff: fix round <N> — TASK-00x"
+   ```
+4. Re-review **only the tasks touched this round**, in parallel, per 2a–2e. The reviewer must
+   still differ from the executor model and still re-runs verification itself.
+5. Update `INDEX.md` and `RUN.md`. Exit when everything is approved.
 
-Report:
+After round 2, a task still failing is genuinely stuck: leave it `blocked`, record why in its
+`## Discussion` thread, and name it in the report. **Every other task still proceeds to Step
+4** — one stubborn task must not hold the rest hostage.
+
+## Step 4 — Commit + push
+
+Update `INDEX.md`: approved tasks → `done`; still-failing tasks → `blocked`.
+
+Commit anything left uncommitted, then push once:
+```bash
+git add -A && git commit -m "handoff: review <goal>"   # skip if nothing left to commit
+git push origin $BASE
 ```
-✅ All tasks approved.
-Uncommitted changes are in the working tree — human commits when ready.
-  git diff --stat     ← review summary
-  git add . && git commit -m "..."   ← when ready
-```
 
-**Any `changes_requested` or `critical_block`:**
+Push without asking — `git push` is in the settings `allow` list precisely so an unattended
+run never stalls at the last step. Force-push stays denied, so this can only fast-forward.
 
-Report which files need fixes. Executor re-runs `/ukit:handoff-implement TASK-xxx`.
-Changes from the failed task remain in the working tree — executor fixes them in place (no new worktree needed for simple fixes).
+If some tasks are `blocked`, still push: the approved work is reviewed, tested and
+committed, and the per-wave commits make any subset revertible.
 
-## Step 4 — Report
+Set `Phase: done` in `docs/AI_HANDOFF/RUN.md`.
+
+## Step 5 — Report
 
 ```
 Review summary:
   TASK-001: approved
-  TASK-002: changes_requested — see §Discussion
-  Working tree: unchanged — human commits when satisfied
+  TASK-002: approved (fix round 1)
+  TASK-003: blocked — <one-line reason>
+Fix rounds used: <0|1|2>
+Git: <K> commits pushed to <BASE>
+Blocked (needs you): <TASK-xxx> | none
 ```
 
-**Next:**
-- All approved → human reviews `git diff` and commits manually.
-- Has fixes → executor re-runs `/ukit:handoff-implement TASK-xxx`
+Then, as the last line:
+
+> Cycle finished. Run `/compact` before starting the next cycle — this session carries the
+> whole review history and the next cycle deserves a clean window.
+
+This is the only place this command may ask for a compaction. All state lives in git,
+`INDEX.md` and `RUN.md`, so a compacted or fresh session resumes with nothing lost.
 
 > Orchestrator (this session) handles Step 1, 2e, and 3 directly — those are not delegated.
 > Other tools without subagent support: manually switch to the strong model, run 2a–2d per task (one session at a time).

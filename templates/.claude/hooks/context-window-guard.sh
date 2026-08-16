@@ -164,6 +164,28 @@ const now = Date.now();
 const withinCooldown = guardState.lastPhase === phase
   && (now - Number(guardState.lastActionAt || 0)) < COOLDOWN_MS;
 
+// A one-shot pipeline (handoff-fullstack) is mid-flight when RUN.md exists with a phase
+// other than `done`. Telling the agent to stop and ask for /compact there is actively
+// harmful: the human is deliberately away, the pipeline has a disk cursor that makes it
+// resumable, and a mid-cycle halt is what used to strand a cycle for days. The right
+// directive during a run is "shed context at the next wave boundary and keep going" —
+// compaction is requested once, at the cycle boundary, by the command's Final Report.
+function readRunCursor() {
+  try {
+    const text = fs.readFileSync(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
+    if (!runPhase || /^done$/i.test(runPhase)) return null;
+    return {
+      phase: runPhase,
+      cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const run = readRunCursor();
+
 const lines_out = [];
 if (ratio >= 1) {
   lines_out.push(`UKIT CONTEXT ALERT — live context ~${estimatedTokens.toLocaleString()} tokens, at/over the ${hardCap.toLocaleString()} cap (${pct}%).`);
@@ -174,10 +196,21 @@ if (ratio >= 1) {
 
 if (withinCooldown) {
   lines_out.push('(Directive already issued this phase — act on it now if not already done; this is just a reminder.)');
+} else if (run) {
+  lines_out.push(`A handoff run is mid-flight (RUN.md — Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}). DO NOT stop, DO NOT ask the user to /compact, DO NOT re-scope the remaining work into a new cycle.`);
+  lines_out.push('ACTION THIS TURN — shed context, then keep going:');
+  lines_out.push('1) Finish the step in flight, then update docs/AI_HANDOFF/RUN.md so the cursor is current.');
+  lines_out.push('2) At the next wave boundary, collapse the finished wave to one line per task and stop re-reading task files, executor reports, and earlier diffs — that detail is already on disk.');
+  lines_out.push('3) Make sure spawned agents are returning their short summary form (<=10 lines), not pasted RED/verification logs. Pasted subagent logs are the usual cause of this warning.');
+  lines_out.push('4) Continue to the next wave/phase. The user is asked to /compact once, at the end of the cycle — not now.');
+  if (sidechainEntries > 0) {
+    lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch. Keep concurrency at or below handoff.maxParallelAgents and keep returns short; do not widen the batch while this warning stands.`);
+  }
+  writeGuardState({ lastPhase: phase, lastActionAt: now });
 } else {
   lines_out.push('ACTION THIS TURN, before starting new investigation/subagents/pipeline phases:');
   lines_out.push('1) Persist current progress now (update docs/STATUS.md, e.g. via the update-status skill) so nothing is lost.');
-  lines_out.push('2) If the remaining work still has multiple steps or pipeline phases left (e.g. a handoff-fullstack run with implement/review/deploy still ahead), split what remains into bounded docs/AI_HANDOFF tasks instead of continuing in this one thread — smaller phases keep each turn under the cap.');
+  lines_out.push('2) If the remaining work still has multiple steps or pipeline phases left, split what remains into bounded docs/AI_HANDOFF tasks instead of continuing in this one thread — smaller phases keep each turn under the cap.');
   lines_out.push('3) Otherwise, tell the user plainly: run /compact now, or wrap up and start a fresh session — work already committed/persisted to disk is not lost.');
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);

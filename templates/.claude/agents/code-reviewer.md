@@ -67,6 +67,27 @@ NOTES: [1-2 sentences for human reviewer if needed]
 
 After writing the verdict, update `docs/AI_HANDOFF/INDEX.md` row for this task: set Status = NEXT_STATUS_FOR_INDEX, set Reviewer = your model name.
 
+**Then return to the orchestrator at most 6 lines** — the full verdict is already on disk:
+
+```
+TASK: TASK-xxx
+VERDICT: approved | approved_minor | changes_requested | critical_block
+REVIEWER_MODEL: <exact model ID>
+VERIFICATION_RERUN: PASS | FAIL
+BLOCKING: <one line per critical/important finding, or "none">
+```
+
+Do not paste the diff, the findings prose, or verification output into the returned message.
+The orchestrator is driving a whole pipeline in one context window and re-reads what it needs
+from the task file; pasted reviewer logs are a common reason a run exhausts its context and
+dies before the cycle finishes.
+
+**You may be running unattended.** Findings do not end the run — the caller feeds them to an
+auto-fix round and re-review. So write findings that a fresh executor can act on with no human
+present: point at `file:line`, state the concrete failure, and say what correct looks like. A
+finding phrased as a question ("should this handle null?") is not actionable; phrase it as the
+defect ("`parse()` at foo.js:41 throws on null input; expected an empty result").
+
 ### Model isolation check (FIRST thing you do)
 
 UKit cannot force any tool to use a specific model. The contract is enforced HERE, by you, via self-report comparison.

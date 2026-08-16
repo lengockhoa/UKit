@@ -144,8 +144,14 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   to 1,699,791 / unpacked to 5,329,227. Packed had only 209 bytes of headroom left — the
     //   release's own CHANGELOG entry would have broken it — so both are raised here with room
     //   for that entry and the next small wave.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_720_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_360_000);
+    // + Handoff autonomy wave: the four handoff command templates gained an Autonomy Contract,
+    //   run cursor and auto-fix loop; the planner/implementer/reviewer agents gained grounding,
+    //   self-audit and short-return contracts; plus a new handoff-resume.sh hook and its manifest
+    //   entry. Prose-only growth across already-packaged files took packed to 1,721,220 — 1,220
+    //   bytes over the previous limit — and unpacked to 5,389,293, likewise over. Both raised
+    //   with room for this release's CHANGELOG entry and the next small wave.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_740_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_420_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

@@ -12,7 +12,15 @@ Implement requested behavior with minimal scope drift.
 - **Daily/ad-hoc mode** (DEFAULT): task didn't come from `docs/AI_HANDOFF/` → use the original lightweight workflow. Tests only when touched code already has coverage. No reviewer trigger.
 - **Handoff mode**: task file is `docs/AI_HANDOFF/tasks/TASK-xxx.md` OR user explicitly invokes handoff (e.g. "execute task TASK-001") → activate full Quality Gate: test-first → green → reviewer.
 
-If unsure, ask the user. Don't apply Handoff mode rules to a quick one-off fix.
+If unsure which mode applies, ask the user. Don't apply Handoff mode rules to a quick one-off fix.
+
+**In Handoff mode you are running unattended — ask nothing.** You were spawned by an
+orchestrator driving a pipeline; there is no human in your conversation to answer, and a
+question there is silently dropped while the run stalls. Resolve ambiguity in this order:
+the task file → `PLAN.md` → the surrounding code's existing patterns → the choice you would
+recommend. Record what you chose and why in the task's `## Discussion` thread. Only a blocker
+outside the repo (missing credential, unreachable service) justifies reporting `FAIL` early —
+and even then, report it, don't ask about it.
 
 ## Workflow
 
@@ -25,7 +33,7 @@ If unsure, ask the user. Don't apply Handoff mode rules to a quick one-off fix.
   - non-trivial: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`
 - Identify target files and existing patterns.
 - If task came from handoff, read `tasks/TASK-xxx.md` and locate its **Test Plan** + **Verification Commands**.
-- If confidence is low or risk is high, ask one short clarifying question before deeper analysis.
+- Daily mode: if confidence is low or risk is high, ask one short clarifying question before deeper analysis. Handoff mode: do not ask — decide and record the decision (see above).
 
 ### 2. Plan Approach (< 1 minute)
 
@@ -78,6 +86,26 @@ NEXT: [follow-up needed, or "ready for review"]
 ```
 
 > **Self-report rule:** UKit cannot force any tool/host to use a specific model. Your self-reported `EXECUTOR_MODEL` is how the reviewer (in another tool or subagent) knows what to compare against its own model. Misreporting → reviewer refuses and asks the human to confirm.
+
+**Handoff mode — where that report goes.** Append the block above, in full, to the task file
+as `## Executor Report` (or `## Executor Report (fix round <N>)` on a re-run). Then return to
+the orchestrator **at most 10 lines**:
+
+```
+TASK: TASK-xxx
+STATUS: PASS | FAIL
+EXECUTOR_MODEL: <exact model ID>
+FILES: <comma-separated changed paths>
+RED: confirmed | not-confirmed
+VERIFY: <n> commands, all pass | <first failing command + one-line reason>
+NOTE: <one line, or "none">
+```
+
+Do not repeat RED output, verification logs, diffs, or file contents in the returned message.
+The reviewer reads all of that from the task file on disk. The orchestrator is driving a whole
+pipeline in one context window, and pasted subagent logs are the single biggest reason a run
+runs out of context and dies half-finished. Being terse here is not a style preference — it is
+what lets the cycle reach the end.
 
 ### 7. Trigger Reviewer — Handoff mode ONLY
 

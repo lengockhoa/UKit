@@ -38,6 +38,53 @@ Khi cần hỏi-lại / push-back / gợi ý cho phase khác, AI ghi vào `## Di
 
 Phase kế tiếp PHẢI đọc Discussion trước khi tiếp tục — coi như inbox.
 
+## Autonomy Model — hỏi một lần, chạy tới hết
+
+Handoff được thiết kế để chạy **không cần người ngồi canh**. Config: `.ukit/storage/config.json` → `handoff.autonomy`.
+
+**Cửa sổ hỏi duy nhất là lúc plan.** `/ukit:handoff-create` (và bước P0 của `/ukit:handoff-fullstack`) gom mọi câu hỏi vào **một** lần `AskUserQuestion` rồi đóng cửa sổ. Câu trả lời ghi nguyên văn vào `PLAN.md §1` — các phase sau coi đó là lời của người dùng và không hỏi lại.
+
+Từ sau đó, mọi ngã ba đều có cách giải quyết tự động:
+
+| Tình huống | Xử lý tự động |
+|-----------|---------------|
+| Scope nhiều subsystem | tách module, plan module 1, queue phần còn lại vào `INDEX.md` |
+| Plan review còn `Issues Found` sau 2 vòng | planner áp findings rồi đi tiếp, ghi vào Plan Review Log |
+| 2 task cùng wave đụng 1 file | đẩy task sau xuống wave kế (thêm dependency) |
+| Working tree bẩn | commit checkpoint rồi chạy tiếp |
+| Reviewer trả `changes_requested`/`critical_block` | vào vòng auto-fix, tối đa 2 vòng |
+| Task vẫn fail sau 2 vòng fix | để `blocked`, **các task khác vẫn đi tiếp tới push** |
+
+Chỉ escalate cho người khi: blocker nằm ngoài repo (thiếu credential, service chết), hoặc task còn fail sau cả 2 vòng fix. Kể cả vậy vẫn phải làm xong mọi task khác trước rồi mới báo.
+
+**Quality gate không bị nới.** Bỏ chỗ *hỏi người*, không bỏ chỗ *kiểm tra*: TDD RED→GREEN vẫn bắt buộc, reviewer vẫn phải khác model executor, vẫn re-run Verification Commands, vẫn cấm claim DONE khi chưa có PASS tươi.
+
+### Run cursor — `RUN.md`
+
+Mỗi command ghi lại `docs/AI_HANDOFF/RUN.md` sau **mỗi bước**:
+
+```
+Command: <handoff-fullstack|handoff-implement|handoff-review>
+Goal: <1 câu>
+Base: <branch>
+Phase: <phase hiện tại | done>
+Cursor: wave <N> batch <M> — <vừa xong cái gì>
+Next: <bước kế tiếp chính xác>
+```
+
+`Phase:` khác `done` = có run đang dở. Command được gọi lại sẽ **chạy tiếp từ cursor**, không plan lại, không hỏi. Hook `SessionStart` (`handoff-resume.sh`) đọc file này và tự inject lệnh chạy tiếp — nên compact hay mất session giữa chừng đều không làm mất run.
+
+### Context: không bao giờ dừng giữa nhiệm vụ
+
+- Subagent ghi **full log vào task file trên đĩa**, chỉ trả về orchestrator ≤10 dòng (executor) / ≤6 dòng (reviewer). Paste log ngược lại orchestrator là nguyên nhân số 1 làm run chết vì hết context.
+- Hết mỗi wave: commit, ghi cursor, **collapse** wave đó còn 1 dòng/task trong bộ nhớ làm việc, rồi chạy tiếp.
+- Yêu cầu `/compact` **chỉ** được đặt ở cuối command, giữa 2 cycle. Giữa cycle thì tuyệt đối không — state đã nằm hết ở git + `INDEX.md` + `RUN.md` nên compact ở ranh giới cycle không mất gì.
+
+### Git
+
+- `handoff-implement`: **1 commit / wave**, không push. Mỗi wave revert độc lập được.
+- `handoff-review` / `handoff-fullstack`: commit thêm mỗi vòng auto-fix, rồi **push 1 lần** ở cuối. Push không hỏi (`Bash(git push:*)` nằm trong `allow`); force-push vẫn bị `deny`.
+
 ## Handoff Flow (tool-agnostic, file-based state machine)
 
 UKit handoff hoạt động qua **file state**. Anh tự chọn tool nào cho từng phase — Claude Code / Kilo Code / Codex / OpenCode / tool mới sau này — đều được. UKit chỉ care về **role của model**, không care tool.
@@ -72,7 +119,8 @@ pending_review ──[reviewer]──▶ approved | approved_minor ──▶ don
 **Phase 1 — Idea + Plan** (smart/reasoning model)
 - Human submit ideas (natural language).
 - AI ghi vào `PLAN.md`: §1 Intent, §2 Scope, §3 Approach, **§4 Test Plan (bắt buộc TDD-style)**, §5 Verification Commands, §6 Acceptance Criteria.
-- Output: PLAN.md đầy đủ, chờ human approve.
+- Đây là **cửa sổ hỏi duy nhất** của cả pipeline: gom mọi câu hỏi vào 1 lần `AskUserQuestion` trước khi viết, ghi câu trả lời vào §1.
+- Output: PLAN.md đầy đủ + Planner Self-Audit. Chạy standalone (`/ukit:handoff-create`) thì dừng ở đây chờ human xem; chạy trong `/ukit:handoff-fullstack` thì đi thẳng tiếp sang Phase 2 — plan review độc lập là gate thay cho human.
 
 **Phase 2 — Create Tasks (TDD-embedded, MANDATORY)** (smart/reasoning model, thường cùng phase 1)
 - Human approve plan → AI split `PLAN.md §7` sang nhiều `tasks/TASK-xxx.md`.
@@ -83,7 +131,7 @@ pending_review ──[reviewer]──▶ approved | approved_minor ──▶ don
   - `§ Acceptance Criteria`: checklist.
 - Nếu split mà task nào không kèm được Test Cases + Test Files cụ thể → task đó chưa đủ `ready`, đánh `needs_breakdown`.
 - Update `INDEX.md`: thêm row mỗi task với status `ready`.
-- Đây là **điểm cắt human-approval**: phase này xong, executor được phép pick.
+- Đây là **điểm cắt cuối trước khi code chạy**: phase này xong, executor được phép pick. Trong `/ukit:handoff-fullstack`, gate ở đây là plan review độc lập (model mạnh, context riêng) chứ không phải human — vì người dùng đã chủ động chọn chạy one-shot.
 - Mục tiêu: executor (cheap-smart model) đọc task file là biết NGAY test gì cần viết trước, KHÔNG phải tự suy diễn.
 
 **Phase 3 — Implement + Test** (cheap-smart/code model)

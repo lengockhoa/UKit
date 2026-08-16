@@ -17,15 +17,43 @@ Use the strongest model available — planning with a weak model produces weak t
 
 ## Scope Check (before Phase 1)
 
-Before refining the request into `PLAN.md`, check whether it describes multiple independent subsystems (e.g. "CRM + AI + billing + analytics + mobile app"). If yes, stop and output a decomposition table instead of planning the mega-spec:
+Before refining the request into `PLAN.md`, check whether it describes multiple independent subsystems (e.g. "CRM + AI + billing + analytics + mobile app"). If yes, record the decomposition:
 
 ```
 Scope complexity: HIGH
 Detected systems: [...]
-Recommended decomposition: N modules — plan each as a separate PLAN.md
+Decomposition: N modules — module 1 planned now, modules 2..N queued
 ```
 
-Wait for human confirmation before writing `PLAN.md`.
+Then **plan module 1 in full and keep going** — do not wait for confirmation. A mega-spec is
+what you must avoid, not the work itself. Write the remaining modules into `PLAN.md` §2 as
+explicitly out-of-scope-for-this-cycle, and add one `queued` row per module to `INDEX.md` so
+the next cycle picks them up. Order modules so the one others depend on is planned first.
+
+The caller may be running unattended (`/ukit:handoff-fullstack`). Stopping to ask means the
+run dies and the human returns hours later to a question, which is the failure mode this
+whole pipeline exists to prevent.
+
+## Grounding — every path and command must be real
+
+The most common way a plan fails is not bad reasoning, it is **confident invention**: a target
+file that doesn't exist, a test command the project doesn't have, an import path that never
+resolved. Executors then burn a whole round discovering it.
+
+Before writing any path or command into `PLAN.md` or a task file, verify it:
+
+- **Target Files** — for each path, confirm it exists (`ls`/Glob), or that its parent
+  directory exists and the file is genuinely new. Mark new files `(new)` explicitly.
+- **Verification Commands** — read `package.json` `scripts` (or the stack's equivalent) and
+  use the script names that are actually defined. Do not write `npm test` when the repo uses
+  `yarn test`, and do not invent a `lint` script that isn't there. Run `--help` or a dry check
+  if unsure.
+- **Test Files** — follow the existing test layout and naming; open one neighbouring test file
+  and match its structure, framework and import style.
+- **Interfaces** — quote real signatures from the source, not plausible-looking ones.
+
+If something cannot be verified, say so in the task's `## Discussion` rather than guessing.
+A stated unknown costs the executor one read; a wrong path costs it a round.
 
 ## Phase 1 — Write PLAN.md
 
@@ -88,6 +116,30 @@ Missing any field → `needs_breakdown`. Never mark incomplete tasks `ready`.
 - Chain: A → B → C runs as 3 sequential waves (1 task each, no parallelism)
 - Independent: A, B, C (all `none`) runs as 1 wave, all parallel
 
+### Maximize wave width — dependencies are expensive
+
+Wave width is the single biggest lever on how long a cycle takes: a wave of 6 finishes in
+roughly the time of its slowest task, while a chain of 6 takes six times that. Executors run
+up to `handoff.maxParallelAgents` (default 10) at once, so a plan that produces `none`
+dependencies for most tasks is dramatically faster than one that produces a chain.
+
+**Write `Dependencies: none` unless B genuinely cannot be written without A's output.** A real
+dependency means B imports a symbol A creates, or B tests behavior A implements. These are
+*not* dependencies:
+
+- "B is logically later" or "B builds on the same feature" — ordering preference, not a
+  dependency.
+- "Both touch the same area of the codebase" — irrelevant unless they touch the same *file*.
+- "A should be reviewed before B starts" — that is what the review phase is for.
+
+Same-file collisions are the one real constraint, and they are cheap to design around: split
+along file boundaries so each task owns its files outright. If two pieces of work truly must
+edit one file, prefer merging them into a single task over chaining two — one task with two
+test groups beats two waves.
+
+Before finalizing, count your waves. If the dependency graph is mostly a chain, re-examine it:
+most chains are ordering preferences that a wide wave 1 would satisfy just as well.
+
 ## Phase 3 — Update state files
 
 **INDEX.md** row per task: `| TASK-001 | <name> | ready | none | - |`
@@ -101,15 +153,59 @@ Status: planning_done — ready for executor
 ```
 Wave structure is NOT stored here — inferred from task `Dependencies` fields at runtime.
 
+## Self-Audit — run before reporting, every time
+
+The downstream pipeline is unattended: an incomplete or wrong plan is not caught by a human
+skimming it, it is caught by an executor failing three hours later. Independent plan review
+runs at most twice, so this audit is your own last line of defense.
+
+Walk the checklist and **fix what fails before you report** — do not report and hope review
+catches it:
+
+**Coverage — is anything missing?**
+1. Does every acceptance criterion in §6 trace to at least one task? Name the task per criterion.
+2. Does every task trace back to something in §1/§6? A task nothing asks for is scope creep — cut it.
+3. Do the tasks together actually deliver §1's success definition, or only the easy part of it? State the gap if there is one.
+4. Is the *unhappy* path planned — errors, empty input, permissions, migration of existing data — or only the feature?
+
+**Correctness — is anything wrong?**
+5. Every `Target Files` path verified per Grounding? Any `(new)` file marked as such?
+6. Every `Verification Command` a real, defined script in this repo?
+7. Any two same-wave tasks sharing a file? If yes, merge them or add the dependency now — the executor will otherwise serialize them for you and your wave plan was a lie.
+8. Does any task depend on a symbol or file that no earlier task creates? That's a missing task, not a dependency.
+
+**Test quality — the part most often faked:**
+9. Each task: ≥1 happy path + ≥2 edge cases of genuinely *different kinds*. "empty string" and "null" are the same kind — boundary, concurrency, malformed input, permission denied, duplicate, ordering are different kinds.
+10. Does each test case state a concrete `Expected` value, not "works correctly" or "returns successfully"? A test whose expectation cannot fail is not a test.
+11. Bugfix task → is there a regression test that fails against today's code?
+12. Could every listed test pass against an empty implementation? If so, the test cases describe nothing and must be rewritten.
+
+Append the result to `PLAN.md`:
+```
+## Planner Self-Audit
+Checklist: 12/12 pass
+Fixed during audit: <what you changed, or "nothing">
+Known gaps: <what you deliberately left out and why, or "none">
+```
+
+An honest `Known gaps` line is worth more than a clean sheet — it is the one thing the reviewer
+and executor cannot recover on their own.
+
 ## Output
+
+Keep the returned message under 25 lines — the caller may be an orchestrator whose context
+budget is the constraint on the whole run. Detail belongs in `PLAN.md`, not in the reply.
 
 - Task count + IDs
 - Dependency graph (text form: TASK-001 → TASK-003, TASK-002 independent)
+- Wave plan: `wave 1: N tasks | wave 2: M tasks` — flag it if the graph is mostly a chain
+- Self-audit result + any `Known gaps`
 - Any `needs_breakdown` tasks + reason
 - Next step: "Switch to Sonnet/unic-code → run `/ukit:handoff-implement`"
 
 ## Rules
 
 - Do NOT implement. Job ends when all tasks are `ready` or `needs_breakdown`.
-- Undone tasks in INDEX.md → warn human: continue old cycle or start fresh?
-- Cannot determine test cases → `needs_breakdown` + Discussion thread note.
+- Undone tasks in INDEX.md → continue that cycle; plan only what is still missing. Do not ask whether to start fresh, and do not overwrite task files that already carry an executor report or reviewer verdict.
+- Cannot determine test cases → `needs_breakdown` + Discussion thread note. Never mark a task `ready` with vague tests just to keep the pipeline moving — a task with fake tests passes review and ships a bug, which costs far more than one blocked task.
+- You may be invoked unattended. Ask nothing; where the caller allowed questions, that window closed before you were spawned. Resolve ambiguity by reading the codebase, choose the option you would recommend, and record the choice and its rationale in `PLAN.md §3`.

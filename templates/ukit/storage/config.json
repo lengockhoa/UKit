@@ -187,6 +187,18 @@
     "enabled": true,
     "crossTool": true,
     "maxParallelAgents": 10,
+    "autonomy": {
+      "askWindow": "plan-only",
+      "planReviewRounds": 2,
+      "autoFixRounds": 2,
+      "autoSerializeFileConflicts": true,
+      "resumeFromCursor": true,
+      "runCursorFile": "docs/AI_HANDOFF/RUN.md",
+      "commitPerWave": true,
+      "pushOnComplete": true,
+      "compactAtCycleBoundaryOnly": true,
+      "agentReturnMaxLines": 10
+    },
     "plan": {
       "requireTestPlan": true,
       "minTestsHappyPath": 1,

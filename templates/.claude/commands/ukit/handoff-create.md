@@ -14,6 +14,29 @@ $ARGUMENTS
 
 ---
 
+## Question Policy — this is the one phase that may ask
+
+Planning is the **only** place in the handoff pipeline where asking the human is allowed, and
+it is where every ambiguity must be burned off. Whatever is left unresolved here becomes a
+guess during implementation, where nobody is available to correct it.
+
+**Ask once, up front, batched.** Before Step 1, if `$ARGUMENTS` leaves a choice that changes
+*what gets built* — not how — collect every such question into a **single** `AskUserQuestion`
+call (max 4 questions, each with a `(Recommended)` first option). Then close the window.
+
+Ask about: ambiguous scope boundaries, conflicting interpretations of the request, which
+existing subsystem to extend versus replace, and any acceptance criterion you would otherwise
+invent. Do **not** ask about: file layout, naming, test framework choice, library versions
+already used in the repo, or anything the codebase or `docs/` already answers — resolve those
+by reading, and record the resolution in `PLAN.md §3`.
+
+Record every answer verbatim in `PLAN.md §1 Intent`. Downstream phases treat that section as
+the human's own words and never re-ask.
+
+After the batched call, run Steps 1–2.5 to completion without further questions.
+
+---
+
 ## Step 1 — Read context (lite model)
 
 **Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"`. Do NOT read these files yourself in the current session — this step is contracted to the lite tier (haiku/unic-lite), which only the spawned agent's frontmatter model guarantees. Ask the agent to:
@@ -36,7 +59,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
 
 1. Check INDEX.md task statuses:
    - All tasks are `ready` (planning only) → **re-run allowed**: overwrite PLAN.md and TASK-xxx.md freely — this is iterative refinement.
-   - Any task is `pending_review`, `changes_requested`, `merge_conflict`, or `blocked` → **STOP**: warn human — tasks are already in implement/review phase, cannot overwrite safely.
+   - Any task is `pending_review`, `changes_requested`, `merge_conflict`, or `blocked` → **do not overwrite**: that cycle is mid-flight and its task files carry executor reports and verdicts. Report which tasks are in flight and point the human at `/ukit:handoff-review` (to finish the cycle) or `/ukit:handoff-clear` (to abandon it). Planning is the one phase where stopping is correct — there is nothing safe to do automatically here.
    - No tasks → fresh cycle, proceed normally.
 
 2. Resolve base branch:
@@ -87,7 +110,14 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
 
 ## Step 2.5 — Independent plan review (strong model, separate agent)
 
-**Loop cap — check first:** count `### Round` entries in PLAN.md's `## Plan Review Log` (0 if the section doesn't exist yet). If count ≥ 3 (3 prior rounds already returned `Issues Found`), do NOT invoke the reviewer again — STOP and escalate to the human: show the accumulated findings from all 3 rounds, ask them to manually revise PLAN.md, narrow scope, or explicitly approve an override. Otherwise, proceed below.
+**Loop cap — check first:** count `### Round` entries in PLAN.md's `## Plan Review Log` (0 if the section doesn't exist yet).
+
+- count = 0 → run the review below.
+- count = 1 and the round returned `Issues Found` → planner revises once, then run **one** more review round.
+- count ≥ 2 → do NOT invoke the reviewer again, and do not stop. Have the planner apply every outstanding finding directly to `PLAN.md` and the affected `TASK-xxx.md` files, append `### Round <N> — findings applied without re-review` listing what changed, then finish.
+
+Two independent strong-model passes shape the plan before any code is written — that gate is
+intact. What it no longer does is hand a stalled plan back and wait.
 
 **Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "code-reviewer"`, passing `REVIEW_TARGET_TYPE=plan` and the path to `docs/AI_HANDOFF/PLAN.md`. This MUST be a separate agent invocation from Step 2's `handoff-planner` call (fresh context) — same-session self-review defeats the purpose of an independent gate.
 

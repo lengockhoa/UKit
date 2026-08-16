@@ -14,6 +14,18 @@
 INPUT=$(cat)
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
+# Fast path — skip the node spawn (~70ms) when this hook provably has nothing to say.
+# The two branches below only ever act on (a) Edit/Write under docs/AI_HANDOFF/, or
+# (b) a Bash `git push`. If neither marker appears anywhere in the raw payload, the node
+# program is guaranteed to exit 0, so running it is pure latency — paid on EVERY Bash,
+# Edit and Write in every session and every parallel subagent, which is where a
+# many-agent pipeline quietly loses minutes.
+# Conservative by construction: a payload that merely mentions these strings still falls
+# through to the real check below. This can only skip work, never skip a block.
+if ! printf '%s' "$INPUT" | grep -qE 'AI_HANDOFF|git[[:space:]]+push'; then
+  exit 0
+fi
+
 INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
 const fs = require('fs');
 const path = require('path');

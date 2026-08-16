@@ -1121,6 +1121,17 @@ items:
     packs:
       - core
 
+  - id: hook-handoff-resume
+    type: hook
+    sourceTemplate: .claude/hooks/handoff-resume.sh
+    targetPath: .claude/hooks/handoff-resume.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-reset-compact-pressure
     type: hook
     sourceTemplate: .claude/hooks/reset-compact-pressure.sh

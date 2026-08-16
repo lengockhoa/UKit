@@ -2,6 +2,24 @@
 
 Track session-level execution details.
 
+## 2026-08-16 — v2.1.0: handoff autonomy wave — fullstack runs one-shot
+
+**Trigger**: user reported `/ukit:handoff-fullstack` and `/ukit:handoff-implement` had become slow and question-heavy — five concrete complaints: too many questions during implementation, the run stopping mid-task to demand `/compact`, no true end-to-end one-shot across cycles, the final `git push` waiting on a confirmation while they were away, and tasks serialized so tightly that one task stretched to two days. Their goal statement: "Fullstack là 1 phát ăn ngay… tận dụng tính năng chạy song song."
+
+**Root cause was six separate things, not one.** (1) Six explicit STOP points across the pipeline commands. (2) `context-window-guard.sh`'s v2.0.6 directive text, which correctly told the agent to stop and ask for `/compact` — but had no notion of an unfinished run, so it fired mid-wave. (3) `Bash(git push:*)` sat in the settings `ask` list, a guaranteed halt at the last step of every run. (4) Verbose subagent reports injected back into the orchestrator on completion, which is what actually exhausted the 200k window and produced the compact demands in the first place. (5) The planner defensively chaining `Dependencies` on tasks that were genuinely independent, collapsing wave width to ~1. (6) ~480ms/call of hook overhead, paid on every Bash/Edit/Write in every parallel subagent.
+
+**Design decision — remove the human-question stops, keep every quality gate.** The user was explicit that output quality matters ("KẾT QUẢ ĐẦU RA QUAN TRỌNG. test kỹ và plan kỹ"). So TDD RED→GREEN, reviewer≠executor model isolation, and verification re-run all survived untouched; what changed is that failures now route into an auto-fix loop instead of into a question. Plan review dropped 3 rounds → 2, and that reduction was paid back deliberately with the planner's new Grounding rules (every path and command must be real) and 12-point Self-Audit, including "could every listed test pass against an empty implementation?".
+
+**Context handled structurally rather than by raising caps**, since the user's window is 200k: executor returns capped at 10 lines, reviewer at 6, and each wave boundary collapses to one line per task in working memory. Requesting `/compact` is now allowed only in the Final Report, at a cycle boundary — the user explicitly accepts (even mandates) that, and explicitly rejects mid-task stops.
+
+**Resume path**: `docs/AI_HANDOFF/RUN.md` carries `Phase`/`Cursor`/`Next`; the new `handoff-resume.sh` SessionStart hook replays it as a banner (with extra lines when `source: compact`), and the context guard grew a run-aware branch that says shed-and-continue instead of stop. Both advisory, both always exit 0.
+
+**Scope**: 4 command templates, 3 agents, 2 hooks changed + 1 new hook and its manifest entry, `handoff.autonomy` config block, settings permission change. `git push --force` and `--force-with-lease` deliberately left in `deny` — `deny` beats `allow`, so the autonomy change cannot reach history rewriting.
+
+**Verification**: hook syntax, JSON validity, three resume-hook states (missing / `Phase: done` / active), both context-guard branches, and an old-vs-new `handoff-model-guard.sh` equivalence sweep across 6 payloads — all MATCH, confirming the new bash fast path only skips work, never a block (67ms → 38ms measured). `yarn test` 856/856 across 59 files.
+
+**Version call**: user offered "2.1.1 if the patch is large, 2.0.8 if weak". Shipped as **2.1.0** — this is a minor-level behavior change, and 2.1.1 would skip 2.1.0 for no reason. `tests/core/packageVersion.test.js` also had to drop its `startsWith('2.0.')` assertion to `'2.'`, which would otherwise have failed on any 2.1.x.
+
 ## 2026-08-11 — v2.0.5: model IDs to Claude 5; worktree cleanup
 
 **Action**: user confirmed the current models are `claude-sonnet-5` / `claude-opus-5` and delegated the call, clearing the item deferred in 2.0.4.

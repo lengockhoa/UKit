@@ -5,12 +5,12 @@ const require = createRequire(import.meta.url);
 const pkg = require('../../package.json');
 
 describe('package.json version', () => {
-  it('version is 2.0.6', () => {
-    expect(pkg.version).toBe('2.0.6');
+  it('version is 2.1.0', () => {
+    expect(pkg.version).toBe('2.1.0');
   });
 
-  it('version is valid semver major.minor.patch and starts with 2.0.', () => {
+  it('version is valid semver major.minor.patch and starts with 2.', () => {
     expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(pkg.version.startsWith('2.0.')).toBe(true);
+    expect(pkg.version.startsWith('2.')).toBe(true);
   });
 });
