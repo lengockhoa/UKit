@@ -9,6 +9,10 @@
   "showThinkingSummaries": false,
   "spinnerTipsEnabled": false,
   "defaultView": "chat",
+  "autoCompactEnabled": true,
+  "env": {
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "150000"
+  },
   "permissions": {
     "defaultMode": "bypassPermissions",
     "allow": [
