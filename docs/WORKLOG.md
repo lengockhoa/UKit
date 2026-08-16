@@ -2,6 +2,24 @@
 
 Track session-level execution details.
 
+## 2026-08-16 — v2.1.3: auto-compact never fired because UKit blocked it first
+
+**Trigger**: user asked why `/compact` runs automatically in the VSCode extension but never in the terminal — "Có tính năng đó thì tiết kiệm thời gian cho tôi khá lớn. Research kỹ kỹ đi."
+
+**Root cause: us.** `context-hardcap-gate.sh` blocks Edit/Write/Bash at 160,000 tokens = 80% of a 200k window. Claude Code's auto-compact fires near the real window limit (~90–95%). The gate freezes the session first → the agent cannot call tools → the transcript stops growing → the auto-compact threshold is never reached. Deadlock; the only exit is a human typing `/compact`. The extension differs only because a different session/window shape reaches its threshold before ours.
+
+**Correction to something I told the user earlier.** I had said "no hook can call `/compact`, so you must type it manually." First clause true, conclusion wrong — the client auto-compacts on its own if UKit doesn't block it first. The fix is not to invoke `/compact`, it is to stop standing in front of it.
+
+**Fix**: `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = "150000"` + `autoCompactEnabled: true` in default settings. 150k < 160k, so compaction fires 10k tokens before the gate. The 2.1.2 grace window stays as backstop rather than the normal path.
+
+**Rejected**: tmux `send-keys` and AppleScript keystroke injection to type `/compact`. Both race with the running turn, AppleScript needs accessibility permissions, and no tmux is installed here (only `/usr/bin/screen`). The officially supported env var does the job with none of that.
+
+**Kept**: the 160k ceiling. At ~168k on a 200k window an unconditional bypass risks `input exceeds context window`, where `/compact` itself fails because compaction must resend the transcript — the 2.0.4 failure.
+
+**Verification**: 6 new cases in `tests/core/autoCompactWindow.test.js` pin the ordering invariant so the two numbers can't drift apart silently. Manifest check confirms `claude-settings-json` is `overwrite_with_backup`, so existing installs actually receive the fix on reinstall rather than keeping a stale settings file.
+
+**Landed under the failure being fixed**: the session was at ~195k/126% of cap while writing this. Applied the grace-window doctrine — committed the core settings fix alone (`efa16db`), told the user plainly what was left, and finished the release after they compacted.
+
 ## 2026-08-16 — v2.1.2: hard-cap gate grace window — 2.1.0 patched the wrong hook
 
 **Trigger**: user sent a screenshot from another project where the agent still stopped mid-cycle to demand `/compact` — context ~168,695 tokens, run frozen at S3a. Their words: "Sao tôi vẫn còn bị vậy nè", then "nó không tự auto compact".
