@@ -2,6 +2,22 @@
 
 Track session-level execution details.
 
+## 2026-08-16 — v2.1.2: hard-cap gate grace window — 2.1.0 patched the wrong hook
+
+**Trigger**: user sent a screenshot from another project where the agent still stopped mid-cycle to demand `/compact` — context ~168,695 tokens, run frozen at S3a. Their words: "Sao tôi vẫn còn bị vậy nè", then "nó không tự auto compact".
+
+**My error in 2.1.0, stated plainly.** I made `context-window-guard.sh` run-cursor aware and called the mid-run halt fixed. That hook is UserPromptSubmit and purely advisory. The thing actually freezing the session is `context-hardcap-gate.sh` — a *different* hook, PreToolUse, `exit 2`, refusing Edit/Write/Bash/MultiEdit/NotebookEdit once `estimatedTotalTokens >= 160000`, with "No advisory bypass, no exceptions" written into its own header and zero references to `RUN.md`. The screenshot named it correctly ("hard-cap gate chặn mọi Edit/Write/Bash giữa chừng"); I had grepped the wrong file.
+
+**Why not just exempt runs.** At 168k on a 200k window there is ~31k headroom, and a wave of subagent reports eats that. Unconditional bypass risks `input exceeds the context window`, where `/compact` itself fails because compaction must resend the transcript — the exact 2.0.4 failure. A clean block is better than an unrecoverable session, so the ceiling had to survive. Offered the user three options; they chose the grace window.
+
+**Design**: while `RUN.md` shows `Phase:` != `done`, the gate allows `compact.hardCapGraceCalls` (default 10) further calls with a landing directive (finish edit → commit → cursor → push; no new work, no new files, no agents), then blocks exactly as before. Budget is per over-cap **episode**: it resets only when the estimate actually drops, never on cursor advance — otherwise a long run mints itself unlimited grace and the ceiling is decorative. That's the case `does not top the budget up when only the cursor advances` pins.
+
+**On "nó không tự auto compact"**: correct and not fixable from here — `/compact` is client-only, no hook can invoke it (already documented in 2.0.4). Best available is land-in-grace → user or Claude Code's own auto-compact runs `/compact` → `handoff-resume.sh` replays the cursor. Told the user to enable auto-compact in `/config`.
+
+**Test harness note**: first run of the new suite showed 7 failures all reading "internal error, failing open" — the sandbox copied only `compact-threshold.mjs`, which imports sibling `token-utils.mjs`. Harness bug, not hook bug; fixed by `cpSync` of the whole runtime dir. Worth remembering that this gate fails open by design, so a broken sandbox looks exactly like a passing gate.
+
+**Verification**: 12/12 new cases; the no-run block case genuinely went 0 → 2 after the fix, so the suite is not vacuous.
+
 ## 2026-08-16 — v2.1.0: handoff autonomy wave — fullstack runs one-shot
 
 **Trigger**: user reported `/ukit:handoff-fullstack` and `/ukit:handoff-implement` had become slow and question-heavy — five concrete complaints: too many questions during implementation, the run stopping mid-task to demand `/compact`, no true end-to-end one-shot across cycles, the final `git push` waiting on a confirmation while they were away, and tasks serialized so tightly that one task stretched to two days. Their goal statement: "Fullstack là 1 phát ăn ngay… tận dụng tính năng chạy song song."

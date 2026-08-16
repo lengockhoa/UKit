@@ -16,6 +16,14 @@
 # just brick the session with no way out, since only the user (not the agent) can invoke
 # real compaction.
 #
+# Grace window (compact.hardCapGraceCalls, default 10): blocking the very first tool call
+# past the cap strands a handoff run mid-edit — files half-written, nothing committed, no
+# cursor — which is strictly worse than letting it land. When docs/AI_HANDOFF/RUN.md shows
+# an unfinished run, the gate therefore allows a BOUNDED number of further calls so the run
+# can commit, write its cursor and push; after that it blocks exactly as before. The budget
+# is per over-cap episode, not per wave: it only resets when the estimate actually drops
+# (i.e. a real compaction happened), so a run cannot mint itself fresh grace forever.
+#
 # Config toggle: compact.hardCapBlock (default true). Set to false only to debug this
 # gate itself; it must not become a normal escape hatch.
 
@@ -59,6 +67,22 @@ function readJsonSafe(filePath, fallback = null) {
   }
 }
 
+// An unfinished handoff run — same cursor file the resume hook and the advisory
+// context guard read. `Phase: done` (or no file) means there is nothing in flight.
+function readRunCursor() {
+  try {
+    const text = fs.readFileSync(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
+    if (!runPhase || /^done$/i.test(runPhase)) return null;
+    return {
+      phase: runPhase,
+      cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 (async () => {
   const config = readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'config.json'), {}) || {};
   if (config?.compact?.hardCapBlock === false) {
@@ -78,15 +102,58 @@ function readJsonSafe(filePath, fallback = null) {
   const state = mod.buildCompactPressureState(rawState, config);
   const thresholds = mod.buildCompactThresholds(config);
 
+  const gracePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hardcap-grace.json');
+
   if (state.estimatedTotalTokens < thresholds.hardCapTokens) {
+    // Back under the cap — the episode is over, so the next one starts with a full budget.
+    fs.rmSync(gracePath, { force: true });
     process.exit(0);
     return;
+  }
+
+  const run = readRunCursor();
+  if (run) {
+    const graceCalls = Number.isFinite(config?.compact?.hardCapGraceCalls)
+      ? config.compact.hardCapGraceCalls
+      : 10;
+    const prior = readJsonSafe(gracePath, null);
+    // Reset only when the estimate actually fell since grace started: that is the signal a
+    // real compaction/shed happened. Advancing the cursor alone must NOT top the budget up,
+    // otherwise a long run gets unlimited grace and the ceiling stops meaning anything.
+    const carried =
+      prior && Number.isFinite(prior.startedAtTokens) && state.estimatedTotalTokens >= prior.startedAtTokens
+        ? prior
+        : { startedAtTokens: state.estimatedTotalTokens, used: 0 };
+
+    if (carried.used < graceCalls) {
+      const used = carried.used + 1;
+      try {
+        fs.mkdirSync(path.dirname(gracePath), { recursive: true });
+        fs.writeFileSync(gracePath, JSON.stringify({ ...carried, used }));
+      } catch {
+        // Losing the counter must not block the run; worst case grace restarts.
+      }
+      process.stderr.write(
+        [
+          `CONTEXT OVER CAP — grace ${used}/${graceCalls} (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}).`,
+          `An unfinished run is in flight (Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}), so this call is allowed instead of stranding it mid-edit.`,
+          'Spend the remaining grace on LANDING, not on new work: finish the current edit, commit, update docs/AI_HANDOFF/RUN.md, push.',
+          'Do NOT start a new task, open new files, or spawn agents. When grace runs out the gate blocks hard.',
+          'After the user runs /compact, the SessionStart resume hook replays the cursor and the run continues automatically.',
+        ].join('\n') + '\n',
+      );
+      process.exit(0);
+      return;
+    }
   }
 
   const lines = [
     `BLOCKED (context hard cap): estimated context ~${state.estimatedTotalTokens} tokens >= hard cap ${thresholds.hardCapTokens}.`,
     'This is an absolute ceiling (compact.hardCapTokens), separate from the soft/hard advisory phases — those were apparently not followed.',
     `Edit/Write/Bash refused (tool_name=${toolName}) until real compaction happens.`,
+    run
+      ? 'The unfinished-run grace window (compact.hardCapGraceCalls) is already exhausted — progress should be committed and the cursor written by now.'
+      : 'No unfinished run in docs/AI_HANDOFF/RUN.md, so there is no grace window to spend.',
     'Remedy (any one): run /compact, or start a new session (SessionStart resets the counter), or delete .ukit/storage/cache/compact-pressure.json.',
     'Do not work around this by summarizing inline and continuing, and do not reach for a non-gated write tool.',
   ];

@@ -1,0 +1,191 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+
+const PROJECT_ROOT = path.resolve(process.cwd());
+const HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'context-hardcap-gate.sh');
+const MIRROR = path.join(PROJECT_ROOT, '.claude', 'hooks', 'context-hardcap-gate.sh');
+const RUNTIME_SRC = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+
+let sandbox;
+let hookPath;
+
+beforeEach(() => {
+  sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-hardcap-'));
+  // The gate resolves compact-threshold.mjs relative to its OWN directory, so the hook has
+  // to be exercised from a sandbox layout that mirrors a real install.
+  const hookDir = path.join(sandbox, '.claude', 'hooks');
+  fs.mkdirSync(hookDir, { recursive: true });
+  fs.mkdirSync(path.join(sandbox, '.ukit', 'storage', 'cache'), { recursive: true });
+  fs.mkdirSync(path.join(sandbox, 'docs', 'AI_HANDOFF'), { recursive: true });
+  hookPath = path.join(hookDir, 'context-hardcap-gate.sh');
+  fs.copyFileSync(HOOK, hookPath);
+  // Whole runtime dir: compact-threshold.mjs imports siblings (token-utils.mjs, ...).
+  fs.cpSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
+});
+
+afterEach(() => {
+  fs.rmSync(sandbox, { recursive: true, force: true });
+});
+
+function writeConfig(compact = {}) {
+  fs.writeFileSync(
+    path.join(sandbox, '.ukit', 'storage', 'config.json'),
+    JSON.stringify({ compact: { hardCapTokens: 160_000, ...compact } }),
+  );
+}
+
+/** Park the tracked estimate at `tokens` so the gate sees an over/under-cap session. */
+function setPressure(tokens) {
+  fs.writeFileSync(
+    path.join(sandbox, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
+    JSON.stringify({ estimatedTotalTokens: tokens }),
+  );
+}
+
+function writeRun({ phase = 'I2', cursor = 'wave 2 batch 1 — TASK-003 done' } = {}) {
+  const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'RUN.md'),
+    `Command: handoff-fullstack\nGoal: ship it\nBase: main\nPhase: ${phase}\nCursor: ${cursor}\nNext: run wave 3\n`,
+  );
+}
+
+function runHook(payload = { tool_name: 'Edit', tool_input: { file_path: 'a.js' } }) {
+  const result = spawnSync('bash', [hookPath], {
+    cwd: sandbox,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+    input: typeof payload === 'string' ? payload : JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: 20000,
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+function readGrace() {
+  return JSON.parse(fs.readFileSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'hardcap-grace.json'), 'utf8'));
+}
+
+describe('context-hardcap-gate.sh', () => {
+  it('stays out of the way below the cap', () => {
+    writeConfig();
+    setPressure(100_000);
+    expect(runHook().status).toBe(0);
+  });
+
+  it('blocks over the cap when no run is in flight', () => {
+    writeConfig();
+    setPressure(168_695);
+    const res = runHook();
+    expect(res.status).toBe(2);
+    expect(res.stderr).toMatch(/BLOCKED \(context hard cap\)/);
+    expect(res.stderr).toMatch(/no grace window to spend/);
+  });
+
+  it('treats Phase: done as no run in flight', () => {
+    writeConfig();
+    setPressure(168_695);
+    writeRun({ phase: 'done' });
+    expect(runHook().status).toBe(2);
+  });
+
+  it('grants grace over the cap while a run is unfinished', () => {
+    writeConfig();
+    setPressure(168_695);
+    writeRun();
+    const res = runHook();
+    expect(res.status).toBe(0);
+    expect(res.stderr).toMatch(/grace 1\/10/);
+    expect(res.stderr).toMatch(/Phase: I2/);
+    expect(res.stderr).toMatch(/commit/);
+    expect(readGrace().used).toBe(1);
+  });
+
+  it('blocks once the grace window is exhausted', () => {
+    writeConfig({ hardCapGraceCalls: 3 });
+    setPressure(168_695);
+    writeRun();
+    expect(runHook().status).toBe(0);
+    expect(runHook().status).toBe(0);
+    expect(runHook().status).toBe(0);
+
+    const blocked = runHook();
+    expect(blocked.status).toBe(2);
+    expect(blocked.stderr).toMatch(/grace window .* is already exhausted/);
+  });
+
+  it('does not top the budget up when only the cursor advances', () => {
+    // The whole point of the ceiling: a long run must not mint itself unlimited grace by
+    // moving to the next wave while the context keeps growing.
+    writeConfig({ hardCapGraceCalls: 2 });
+    setPressure(168_695);
+    writeRun({ cursor: 'wave 1 batch 1' });
+    expect(runHook().status).toBe(0);
+    expect(runHook().status).toBe(0);
+
+    writeRun({ phase: 'I3', cursor: 'wave 2 batch 1' });
+    setPressure(171_000); // still climbing
+    expect(runHook().status).toBe(2);
+  });
+
+  it('restores the budget after a real compaction drops the estimate', () => {
+    writeConfig({ hardCapGraceCalls: 2 });
+    setPressure(168_695);
+    writeRun();
+    expect(runHook().status).toBe(0);
+    expect(runHook().status).toBe(0);
+    expect(runHook().status).toBe(2);
+
+    // /compact happened, counter reset below the cap, then the session grew past it again.
+    setPressure(120_000);
+    expect(runHook().status).toBe(0);
+    expect(fs.existsSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'hardcap-grace.json'))).toBe(false);
+
+    setPressure(165_000);
+    const res = runHook();
+    expect(res.status).toBe(0);
+    expect(res.stderr).toMatch(/grace 1\/2/);
+  });
+
+  it('still honours hardCapBlock=false as a full escape hatch', () => {
+    writeConfig({ hardCapBlock: false });
+    setPressure(500_000);
+    expect(runHook().status).toBe(0);
+  });
+
+  it('leaves non-gated tools alone', () => {
+    writeConfig();
+    setPressure(168_695);
+    expect(runHook({ tool_name: 'Read', tool_input: {} }).status).toBe(0);
+  });
+
+  it('fails open on malformed stdin and unreadable state', () => {
+    writeConfig();
+    setPressure(168_695);
+    expect(runHook('not json at all').status).toBe(0);
+
+    fs.writeFileSync(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'), '');
+    expect(runHook().status).toBe(2); // empty cursor file = no run, block as before
+  });
+
+  it('template and installed mirror stay byte-identical', () => {
+    expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
+  });
+
+  it('is registered in the manifest and wired on PreToolUse', () => {
+    const manifest = fs.readFileSync(path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml'), 'utf8');
+    expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-hardcap-gate\.sh/);
+
+    const settings = JSON.parse(
+      fs.readFileSync(path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json'), 'utf8'),
+    );
+    expect(JSON.stringify(settings.hooks.PreToolUse)).toMatch(/context-hardcap-gate\.sh/);
+  });
+});
