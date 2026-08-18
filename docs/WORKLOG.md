@@ -2,6 +2,24 @@
 
 Track session-level execution details.
 
+## 2026-08-18 — C7 wave 1 reviewed: three tasks, three findings, one fix round
+
+**Trigger**: `/ukit:handoff-review` on the three `pending_review` tasks from wave 1 (commit `dd1abff`).
+
+**Review shape**: three `code-reviewer` subagents in parallel on `claude-opus-5`; executor was `unic-code (claude-sonnet)`, so model isolation held. Each re-ran its own task's Verification Commands rather than trusting the pasted output — all three re-runs passed, and all three still came back `changes_requested`. That is the gate working: green tests were never the question.
+
+**What the reviewers caught, and none of it was style.**
+
+- **TASK-001 — the optimisation was a pessimisation.** The worktree early-exit guard spawned `node -e` unconditionally on all three PreToolUse matchers plus UserPromptSubmit. Measured 53ms → 124ms per main-tree call: it cost more than the worktree case it saved. Fixed with a bash `case "$INPUT" in *".worktrees/"*)` pre-check gating the node block, so the main tree never pays.
+- **TASK-002 — two ways to corrupt the repo.** `node_modules` in a provisioned worktree is a *symlink*, which `.gitignore`'s `node_modules/` does not match, so it showed as untracked and the orchestrator's `git add -A` would have committed an absolute machine-local symlink; now hidden via the worktree's own `.git/info/exclude`. And the unconditional `cpSync` of `.claude/` overwrote `.claude/commands/ukit/handoff-fullstack.md` — the single git-tracked file under a directory that is otherwise a gitignored dev mirror; now skipped via `git ls-files`.
+- **TASK-003 — a citation with nothing behind it.** `code-reviewer.md` told reviewers a wave-boundary full `yarn test` regression net existed in RULES.md's test-selection policy. It did not, in either mirror. Since the reconciliation made TASK-005 a reader of RULES.md rather than a writer, nothing downstream would have healed it, and the narrowed per-task scope would have shipped with no compensating full run. The paragraph is now written into both mirrors with a non-vacuous regression test.
+
+**One fix round was enough** (`6f72c09`): three `feature-implementer` agents in parallel on disjoint files, in the main tree rather than worktrees — using the worktree provisioner to fix the worktree provisioner is not a risk worth taking. Re-review returned `approved_minor` on all three, no blocking findings.
+
+**The cycle-boundary full run earned its keep immediately.** 874/875, one failure: `packageArtifact.test.js` unpacked budget, 5,423,206 vs a 5,420,000 ceiling — the new `provision-worktree.mjs` plus mirrors put it 3,206 bytes over. Raised to 1,760,000 / 5,460,000 following the file's own convention of a documenting `+` bullet per wave; packed had 8,726 bytes left, which this release's CHANGELOG entry would have eaten. 875/875 green, then pushed (6 commits, `71faf12..0cfb24b`).
+
+**Still open**: TASK-004 stays `blocked` — environment, not code. Its quiet-box gate (1-min load < 2.0) failed 3/3 retries at loads 4.40 / 5.91 / 4.65, sourced to chronic desktop load rather than the handoff run. The harness and its 10/10 stub tests are green; only the once-only real measurement is withheld so it is not burned on a run the task's own gate would reject. TASK-005 (wave 2) is `ready` but held on that number.
+
 ## 2026-08-18 — hard cap 160k → 220k, auto-compact window 150k → 180k
 
 **Trigger**: user asked to raise the auto-compact cap, saying "160k nó bắt tôi compact liên tục" and, after several rounds, "coi như còn 40k làm việc".
