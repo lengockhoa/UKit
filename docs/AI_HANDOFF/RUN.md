@@ -1,10 +1,6 @@
-Command: handoff-implement
-Goal: Execute Cycle 7 — worktree hook bypass, provisioner, test-selection policy, parallel bench, orchestration wiring (TASK-001..005)
+Command: handoff-review
+Goal: Review Cycle 7 wave 1 — TASK-001 (worktree hook early-exit), TASK-002 (worktree provisioner), TASK-003 (test-selection policy)
 Base: main
-Phase: 3
-Cursor: wave 1 done (commit dd1abff) — TASK-001/002/003 pending_review; TASK-004 blocked on environment, not code
-Next: wave 2 (TASK-005) is HELD — its dependency TASK-004 has no measured `recommended` yet. When the box is quiet (1-min load < 2.0, no vitest), run the measurement command recorded in TASK-004's "Orchestrator Note", paste the table + `recommended` there, flip TASK-004 to pending_review, then re-run /ukit:handoff-implement to execute TASK-005 as wave 2.
-
-Blocked detail: quiet-box gate failed 3/3 retries (loads 4.40 / 5.91 / 4.65; vitest clean each time; no handoff agent live — source is chronic desktop load: CloudMounter ~73% CPU, PyCharm, VS Code, Termius). Harness + 10/10 stub tests are green; only the once-only real measurement is withheld so it is not burned on a run the task's own gate (loadAvgStart[0] < 2.0) would invalidate.
-
-2026-08-17 11:58 update: continuation re-tried the gate twice more (loads 4.27→2.71 then 2.46–3.81 oscillating). CloudMounter was stopped by the human (load 6→~3); residual load = Brave + Termius + WindowServer + this orchestrator session. Auto-retry scheduled in-session at 11:58: gate met → run measurement + wave 2; gate unmet → report and stop.
+Phase: 4
+Cursor: Step 2 done — all three reviewed by claude-opus-5, verification re-run PASS on all three, all three `changes_requested` (TASK-001: guard spawns node unconditionally, +131% per call; TASK-002: node_modules symlink shows as untracked + cpSync overwrites the one tracked .claude file; TASK-003: code-reviewer.md cites a wave-boundary full run that RULES.md never got). Entering Step 3 fix round 1. Step 1 detail: PLAN_COMMIT=27e9882; wave-1 implementation range = 829fa9d..HEAD (dd1abff + 0756722), 20 files / +1452. Working tree clean, no handoff worktrees left. Review set = TASK-001/002/003 (pending_review). TASK-004 stays blocked (environment: box load 4.4-5.9 failed the quiet-box gate 3/3; code + harness green). TASK-005 not started (wave 2, held on TASK-004).
+Next: Step 2 — three code-reviewer subagents in parallel (maxParallelAgents=10, one batch), each doing 2a model isolation (EXECUTOR_MODEL = unic-code (claude-sonnet) on all three) -> 2b re-run verification -> 2c review diff -> 2d append Reviewer Verdict. Then 2e INDEX update, Step 3 auto-fix if needed, Step 4 commit+push.

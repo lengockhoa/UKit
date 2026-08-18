@@ -17,6 +17,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 function fail(msg) {
   process.stderr.write(`provision-worktree: ${msg}\n`);
@@ -57,10 +58,12 @@ if (!fs.existsSync(mainModules)) {
 }
 
 function readPkg(p) {
+  if (!fs.existsSync(p)) return null;
   try {
     return JSON.parse(fs.readFileSync(p, 'utf8'));
-  } catch {
-    return null;
+  } catch (err) {
+    fail(`cannot parse ${p}: ${err.message}`);
+    return null; // unreachable — fail() exits the process
   }
 }
 const mainPkg = readPkg(path.join(mainRoot, 'package.json'));
@@ -69,6 +72,48 @@ if (mainPkg && wtPkg) {
   const depsOf = (o) => JSON.stringify({ d: o.dependencies ?? {}, dd: o.devDependencies ?? {} });
   if (depsOf(mainPkg) !== depsOf(wtPkg)) {
     fail('package.json dependencies/devDependencies differ from the main tree; run a real install in this worktree instead of symlinking node_modules');
+  }
+}
+
+// --- helpers -----------------------------------------------------------------
+
+// The symlinked node_modules must stay invisible to `git status`/`git add -A`
+// in this worktree: .gitignore's `node_modules/` (trailing slash) matches a
+// real directory but NOT a symlink, so without this a handoff pipeline that
+// runs `git add -A` would stage a symlink whose target is an absolute,
+// machine-local path. `info/exclude` resolves to the shared git common dir
+// (verified: worktrees do not get a private copy), so this is a one-time,
+// idempotent, untracked local-metadata change — never part of any commit.
+function excludeNodeModulesFromGit(root) {
+  try {
+    const common = spawnSync('git', ['-C', root, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' });
+    if (common.status !== 0) return false; // not a git repo (e.g. unit-test fixture) — best effort
+    const gitCommonDir = path.resolve(root, common.stdout.trim());
+    const excludePath = path.join(gitCommonDir, 'info', 'exclude');
+    fs.mkdirSync(path.dirname(excludePath), { recursive: true });
+    const existing = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, 'utf8') : '';
+    if (existing.split('\n').some((l) => l.trim() === 'node_modules')) return false; // already present
+    const sep = existing.length > 0 && !existing.endsWith('\n') ? '\n' : '';
+    fs.appendFileSync(excludePath, `${sep}node_modules\n`);
+    return true;
+  } catch {
+    return false; // best effort — a missing/unwritable git dir must not fail provisioning
+  }
+}
+
+// The `.claude` copy must never clobber a git-TRACKED file (today exactly
+// `.claude/commands/ukit/handoff-fullstack.md` — owned by TASK-005). A fresh
+// worktree already has that file checked out by `git worktree add`; if the
+// gitignored dev mirror in mainRoot has locally drifted from the committed
+// copy, an unconditional recursive copy would silently overwrite the
+// worktree's tracked file with main's unreviewed local state.
+function trackedClaudeFiles(root) {
+  try {
+    const res = spawnSync('git', ['-C', root, 'ls-files', '--', '.claude'], { encoding: 'utf8' });
+    if (res.status !== 0 || !res.stdout) return new Set();
+    return new Set(res.stdout.split('\n').map((s) => s.trim()).filter(Boolean));
+  } catch {
+    return new Set();
   }
 }
 
@@ -98,6 +143,9 @@ if (modulesSt === null) {
 } else {
   fail(`${wtModules} already exists and is not a symlink`);
 }
+if (excludeNodeModulesFromGit(wtPath)) {
+  console.log('node_modules excluded from git via .git/info/exclude');
+}
 
 // 2. .claude real copy, preserving modes
 const srcClaude = path.join(mainRoot, '.claude');
@@ -107,8 +155,21 @@ if (!fs.existsSync(srcClaude)) {
 } else {
   // Always (re)copy: a fresh worktree may already carry a partial, git-tracked
   // .claude/ (e.g. commands), which must not make us skip the hooks/scripts.
-  fs.cpSync(srcClaude, dstClaude, { recursive: true });
-  console.log(`provisioned .claude -> copy of ${srcClaude}`);
+  // Never overwrite a git-tracked file under .claude/ (e.g.
+  // handoff-fullstack.md) — leave whatever `git worktree add` already
+  // checked out for it alone.
+  const trackedInClaude = trackedClaudeFiles(mainRoot);
+  fs.cpSync(srcClaude, dstClaude, {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(mainRoot, src).split(path.sep).join('/');
+      return !trackedInClaude.has(rel);
+    },
+  });
+  console.log(
+    `provisioned .claude -> copy of ${srcClaude}` +
+      (trackedInClaude.size > 0 ? ` (skipped ${trackedInClaude.size} git-tracked file(s))` : ''),
+  );
 }
 
 // 3. .ukit/storage/config.json

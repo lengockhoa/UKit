@@ -95,6 +95,18 @@ test('dev mirrors are byte-identical', () => {
   }
 });
 
+// Case 9 — regression: wave/cycle boundary full-suite regression net is documented
+test('wave/cycle boundary full-suite regression net is documented in both RULES.md copies', () => {
+  for (const f of [RULES, T_RULES]) {
+    const t = read(f);
+    const sentence = t.split('\n').find((l) => /wave\/cycle boundary|wave-boundary/i.test(l));
+    assert.ok(sentence, `${f}: no wave/cycle boundary sentence found`);
+    assert.ok(/MUST|BẮT BUỘC/.test(sentence), `${f}: boundary full-suite run not mandatory: ${sentence}`);
+    assert.ok(/yarn test\b(?!:)/.test(sentence), `${f}: boundary sentence does not name plain \`yarn test\`: ${sentence}`);
+    assert.ok(/regression net/i.test(sentence), `${f}: boundary sentence missing "regression net": ${sentence}`);
+  }
+});
+
 for (const c of cases) {
   try {
     c.fn();

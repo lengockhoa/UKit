@@ -76,6 +76,42 @@ function markerExists(cwd) {
   return fs.existsSync(path.join(cwd, 'marker.txt'));
 }
 
+/**
+ * Runs the hook with a `node` wrapper on PATH that logs one line per invocation
+ * before exec'ing the real node, so we can assert HOW MANY node child processes
+ * a run actually spawns (fix-round-1 perf regression: the worktree guard must not
+ * spawn node when the payload carries no ".worktrees/" substring at all).
+ */
+function countNodeInvocations(hookPath, payload, cwd) {
+  const realNode = process.execPath;
+  const binDir = path.join(cwd, '.node-call-bin');
+  fs.mkdirSync(binDir, { recursive: true });
+  const counterFile = path.join(cwd, 'node-call-count.txt');
+  const wrapperPath = path.join(binDir, 'node');
+  fs.writeFileSync(wrapperPath, [
+    '#!/bin/bash',
+    `echo x >> "${counterFile}"`,
+    `exec "${realNode}" "$@"`,
+    '',
+  ].join('\n'));
+  fs.chmodSync(wrapperPath, 0o755);
+  const result = spawnSync('bash', [hookPath], {
+    cwd,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, PATH: `${binDir}:${process.env.PATH}` },
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+  const count = fs.existsSync(counterFile)
+    ? fs.readFileSync(counterFile, 'utf8').split('\n').filter(Boolean).length
+    : 0;
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    count,
+    stderr: result.stderr ?? '',
+  };
+}
+
 /** Replace the copied stale-spec-check.mjs with a stub that drops marker.txt. */
 function installStaleSpecStub(cwd) {
   const stubPath = path.join(cwd, '.claude', 'ukit', 'index', 'stale-spec-check.mjs');
@@ -219,6 +255,21 @@ check('9: protect-files.sh still blocks node_modules inside a worktree', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Case 12: fix-round-1 perf regression (reviewer "important" finding) — the
+// worktree guard must not spawn node at all when the payload has no
+// ".worktrees/" substring, so the common main-tree path pays no extra cost.
+// ---------------------------------------------------------------------------
+check('12: skill-router guard spawns no extra node process for a non-worktree payload', () => {
+  const cwd = makeSandbox();
+  const res = countNodeInvocations(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  // Normal (non-worktree) path spawns node twice regardless of this guard: the main
+  // router heredoc, then the unconditional compact-threshold check. A guard that
+  // spawns node unconditionally (the fix-round-1 finding) adds a THIRD call here.
+  assert.equal(res.count, 2, `expected exactly 2 node invocations (router + compact-threshold, no guard spawn), got ${res.count} — guard is spawning node unconditionally again`);
+});
+
+// ---------------------------------------------------------------------------
 // Cases 10–11: stale-spec-guard — same guard, stub proves invocation
 // ---------------------------------------------------------------------------
 check('10: stale-spec-guard skips worktree Edit path', () => {
@@ -235,6 +286,14 @@ check('11: stale-spec-guard still runs for a normal path', () => {
   const res = runHookJson(STALE_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
   assert.ok(markerExists(cwd), 'stale-spec-check.mjs MUST be invoked');
+});
+
+check('13: stale-spec-guard spawns no extra node process for a non-worktree payload', () => {
+  const cwd = makeSandbox();
+  installStaleSpecStub(cwd);
+  const res = countNodeInvocations(STALE_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.equal(res.count, 1, `expected exactly 1 node invocation (stale-spec-check.mjs only), got ${res.count} — guard is spawning node unconditionally again`);
 });
 
 // ---------------------------------------------------------------------------

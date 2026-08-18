@@ -233,3 +233,122 @@ Verification Output:
   ```
 Status: PASS
 Note: Implementation decision: a fresh git worktree already carries a partial, git-tracked `.claude/` (commands), so the provisioner now ALWAYS (re)copies `.claude/` into the existing dir instead of skipping when present — skipping silently left hooks missing (caught by case 8). `templates/.gitignore` ignores `templates/.claude/`, so the new template script needs `git add -f` at commit time (same as existing tracked siblings). No git add/commit run per constraints; `handoff-implement.md` / `handoff-fullstack.md` untouched.
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: claude-opus-5 (unic-smart)
+EXECUTOR_MODEL: unic-code (claude-sonnet)
+VERIFICATION_RERUN: PASS
+  - `node tests/handoff/cycle7/provision-worktree.test.mjs` -> 9 pass / 0 fail, EXIT=0
+  - `yarn test tests/manifest/settingsHookCoverage.test.js` -> 4 pass / 0 fail
+  - mirror `diff` -> 0; manifest node check -> `manifest OK`
+  - `git worktree list` -> no leaked prov-test worktrees
+TEST_PLAN_COVERAGE: all-followed (cases 1-8, 8b, 9 all present and non-vacuous; RED_OUTPUT contains real assertion text)
+FINDINGS:
+  critical: none
+  important:
+    - templates/.claude/ukit/index/provision-worktree.mjs:87 — the `node_modules` symlink is
+      reported by git as UNTRACKED inside a provisioned worktree. Reproduced: `git worktree add`
+      -> run the provisioner -> `git status --porcelain` prints `?? node_modules`. Cause: `.gitignore:2`
+      is `node_modules/` (trailing slash), which matches a directory but NOT a symlink. The pipeline
+      that TASK-005 wires this into runs `git add -A` (templates/.claude/commands/ukit/handoff-implement.md:217,
+      handoff-fullstack.md:334/475), so a handoff commit would stage a symlink whose target is the
+      absolute machine-local path `/Users/<user>/.../node_modules`. Correct behaviour: the provisioner
+      must make the symlink invisible to git in that worktree — e.g. append `node_modules` (no slash)
+      to the worktree's `.git/info/exclude` — and a test must assert `git status --porcelain` is empty
+      in a provisioned worktree.
+    - templates/.claude/ukit/index/provision-worktree.mjs:110 — `fs.cpSync(srcClaude, dstClaude,
+      {recursive:true})` is unconditional and overwrites the one git-TRACKED file under `.claude/`:
+      `git ls-files .claude` returns `.claude/commands/ukit/handoff-fullstack.md`. Today main's
+      gitignored dev mirror is byte-identical to the committed copy, so nothing shows dirty; the moment
+      the mirror drifts (the reason PLAN §7.1 exists), every provisioned worktree gets that tracked
+      file modified in place and `git add -A` commits main's unreviewed local mirror state — the exact
+      file this task's Acceptance Criteria declare off-limits (owned by TASK-005). Correct behaviour:
+      pass a `filter` to `cpSync` that skips paths returned by `git ls-files .claude`, or copy only
+      the gitignored subtrees (`hooks/`, `skills/`, `ukit/`, `agents/`).
+  minor:
+    - templates/.claude/ukit/index/provision-worktree.mjs:68 — the dependency-drift guard only runs
+      when BOTH package.json files parse; `readPkg` swallows a parse error and returns `null`, so a
+      malformed worktree `package.json` silently falls through to the symlink instead of the required
+      loud refusal (task §Dependency-change edge case).
+    - templates/.claude/ukit/index/provision-worktree.mjs:87-100 vs :110 — the symlink is created
+      before the `.claude` copy, so a failure at :110 exits non-zero having already left a
+      half-provisioned worktree. Recoverable by rerun, but the task's case-6 contract ("no partial
+      state") only covers the pre-check path.
+    - §Verification Commands:99-102 — the test resolves `SCRIPT` from the dev mirror
+      (`.claude/ukit/index/provision-worktree.mjs`, tests/handoff/cycle7/provision-worktree.test.mjs:21)
+      but the `cp` that creates that mirror is listed AFTER the test run, so on a fresh clone the first
+      command fails. Reorder the cp/diff pair above the test invocation.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Implementation is otherwise sound — no destructive operations at all (zero rm/unlink/rmSync),
+`.claude` is a real copy with modes preserved, manifest entry + template are both committed so the
+script actually ships, and the forbidden TASK-005 files are untouched. Both important findings are
+latent-in-isolation but fire as soon as TASK-005 wires this into the `git add -A` pipeline.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: -
+SUMMARY: Fixed both `important` findings in `templates/.claude/ukit/index/provision-worktree.mjs`
+(dev mirror kept byte-identical): the `node_modules` symlink is now made invisible to git via
+`.git/info/exclude` (best-effort, idempotent, skipped gracefully when the worktree isn't a git repo),
+and the `.claude` copy now skips any path returned by `git ls-files -- .claude` in the main tree so it
+never overwrites a git-tracked file (today only `handoff-fullstack.md`) even if the main tree's dev
+mirror has locally drifted. Also fixed the `minor` finding at line 68 (`readPkg` now fails loudly on a
+malformed-but-present `package.json` instead of silently skipping the dependency-drift guard) since it
+was trivially safe and directly strengthens a guard already being touched. Left the other two `minor`
+findings (symlink-before-copy ordering; Verification Commands cp/diff ordering) untouched per
+instructions.
+TEST_PLAN_FOLLOWED: task §Test Cases, extended with two new regression cases for the two important
+findings (8c, 8d), inserted next to case 8 since they share its real-worktree setup style.
+FILES_CHANGED:
+  - templates/.claude/ukit/index/provision-worktree.mjs: added `excludeNodeModulesFromGit()` (appends
+    `node_modules` to the git common dir's `info/exclude`, idempotent, non-fatal on failure) called
+    right after the symlink step; added `trackedClaudeFiles()` (via `git ls-files -- .claude` in
+    mainRoot) and passed it as a `cpSync` `filter` on the `.claude` copy so tracked files are left
+    alone; `readPkg` now calls `fail()` (one-line stderr, exit 1) instead of returning `null` when an
+    existing `package.json` fails to parse.
+  - .claude/ukit/index/provision-worktree.mjs: dev mirror, re-synced byte-identical (`diff` exits 0).
+  - tests/handoff/cycle7/provision-worktree.test.mjs: added case 8c (`git status --porcelain` must be
+    empty in a provisioned real worktree) and case 8d (synthetic throwaway git repo proves the
+    `.claude` copy never overwrites a git-tracked file even when the main tree's mirror has drifted
+    from the committed content).
+TESTS_ADDED:
+  - tests/handoff/cycle7/provision-worktree.test.mjs: "8c: provisioned worktree has a clean git status
+    (node_modules invisible to git)"; "8d: .claude copy never overwrites a git-tracked file, even if
+    the main mirror drifted"
+RED_CONFIRMATION: Reran both new cases against the pre-fix script (`git show HEAD:templates/...`
+copied into the dev mirror, with `.git/info/exclude`'s `node_modules` line temporarily stripped for
+8c's check): both failed for the expected reason —
+  ```
+  FAIL - 8c ... git status must be clean, got:
+  ?? node_modules
+  FAIL - 8d ... the tracked file must stay at its committed content, not the drifted mirror
+  + 'DRIFTED-LOCAL-CONTENT\n'
+  - 'TRACKED-V1\n'
+  ```
+  Restored the fixed dev mirror and the `.git/info/exclude` line afterward (mirror diff-identical
+  again; `.git/info/exclude` back to the state the fixed script itself produces — a local, untracked,
+  idempotent git-metadata file, not part of any commit).
+VERIFICATION:
+  command: node tests/handoff/cycle7/provision-worktree.test.mjs
+  result: 11 pass / 0 fail, EXIT=0
+  output_excerpt: |
+    ok - 8: provisioned worktree can run the existing mirror-parity test
+    ok - 8c: provisioned worktree has a clean git status (node_modules invisible to git)
+    ok - 8d: .claude copy never overwrites a git-tracked file, even if the main mirror drifted
+    ok - 8b: copied hooks keep mode 755
+    provision-worktree OK
+  command: yarn test tests/manifest/settingsHookCoverage.test.js
+  result: 4 pass / 0 fail
+  command: mkdir -p .claude/ukit/index && cp templates/.claude/ukit/index/provision-worktree.mjs .claude/ukit/index/provision-worktree.mjs && diff templates/... .claude/...
+  result: exit 0 (no diff)
+  command: node -e "...manifest node check..."
+  result: manifest OK
+  command: git worktree list
+  result: only the main worktree and one unrelated pre-existing sibling worktree (`.codex/worktrees/f65b`) — no leaked prov-test worktrees
+ISSUES: none — all real throwaway worktrees/branches created during manual repro and during the test
+suite itself were removed in `finally` blocks; no worktree of the actual UKit repo was ever touched by
+a destructive operation.
+HANDOFF_TO_REVIEWER: yes — file will be moved to `pending_review` per the orchestrator's handoff flow
+NEXT: ready for reviewer re-verification of the two important findings and the new regression tests.

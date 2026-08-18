@@ -238,3 +238,115 @@ Verification Output: |
   git status: only the 5 target doc/agent files modified (plus untracked tests/handoff/cycle7/ and pre-existing node_modules). handoff-implement.md, handoff-fullstack.md, config.json untouched.
 Status: PASS
 Note: none
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: claude-opus-5 (unic-smart)
+EXECUTOR_MODEL: unic-code (claude-sonnet)
+VERIFICATION_RERUN: PASS
+  diff x3 (RULES.md, handoff-planner.md, code-reviewer.md mirrors) -> exit 0, byte-identical
+  node tests/handoff/cycle7/test-selection-policy.test.mjs -> 8/8 passing, exit 0
+  lint/typecheck: correctly N/A (package.json has no lint/typecheck script)
+TEST_PLAN_COVERAGE: all-followed (8/8 cases; 5 edge cases of different kinds; RED_OUTPUT messages
+  match the real assert strings in the test file and the pre-change diff confirms cases 1-5 were
+  necessarily RED; executor honestly reported case 7 as GREEN-on-arrival rather than faking a RED)
+FINDINGS:
+  critical:
+    - none. The load-bearing floor the planner flagged is genuinely unconditional:
+      templates/docs/AI_HANDOFF/RULES.md:142 reads "the task MUST fall back to
+      `yarn test:release-core`. An empty selection is never permitted." No `may`/`nên` escape hatch.
+      Reviewer independence (model-must-differ, own fresh run, failed re-run => CRITICAL) and the
+      RED_OUTPUT evidence requirement are textually intact in code-reviewer.md steps 0-1.
+  important:
+    - templates/.claude/agents/code-reviewer.md:33 (+ .claude/ mirror) — the new sentence tells the
+      reviewer to skip the wider suite on non-shared diffs because "the wave-boundary full `yarn test`
+      (see docs/AI_HANDOFF/RULES.md "Test selection") is the regression net". That net is not written
+      anywhere it points: the new RULES.md "Test selection" section (:136-142) never mentions a wave
+      boundary and contains no `yarn test`, and templates/.claude/commands/ukit/handoff-implement.md
+      Step 3d (:210) is commit + context checkpoint only, with no full-suite run. Failure mode: a
+      reviewer follows the citation, finds no boundary rule, and the narrowed per-task scope has no
+      compensating full run — coverage shrinks, which the human's answer #2 forbids. It does not
+      self-heal: INDEX.md:38 records that TASK-005 "no longer edits `RULES.md`", so its Step-3d edit
+      will put the rule in handoff-implement.md while code-reviewer.md keeps citing RULES.md.
+      Correct = add one sentence to the RULES.md "Test selection" section in BOTH mirrors stating
+      that a full `yarn test` at the wave/cycle boundary is mandatory and is the regression net for
+      the narrowed per-task selection, plus a 9th case asserting that sentence exists in both copies
+      (otherwise nothing in the suite detects its removal).
+  minor:
+    - templates/docs/AI_HANDOFF/RULES.md:138 vs :142 — ":138 says Verification Commands MUST NOT
+      default to the full suite; :142 mandates falling back to `yarn test:release-core`, which is the
+      full vitest run minus one integration file. Both are correct (default vs fallback) but a planner
+      reading only these two lines can read them as contradictory. One clause such as "the floor is a
+      fallback, not a default" removes the ambiguity.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Scope discipline was clean — single commit dd1abff touched RULES.md, and
+  handoff-implement.md / handoff-fullstack.md / config.json are untouched per the TASK-005 collision
+  table. The important finding originates in the task spec (:55-57 dictated the reviewer sentence
+  verbatim), not in executor deviation; the executor implemented the spec exactly as written.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: -
+SUMMARY: Fixed the important finding by adding a "Wave/cycle boundary regression net" paragraph to
+  the RULES.md "Test selection" section (both mirrors), stating a full `yarn test` run at each
+  wave/cycle boundary is mandatory and is the regression net that code-reviewer.md's citation points
+  to. Also applied the minor finding as a trivially-safe one-clause addition ("this floor is a
+  fallback ... not a default") to remove the MUST-NOT-default vs MUST-fallback ambiguity the reviewer
+  flagged. No critical findings were reported, so no critical-finding regression test was needed.
+FILES_CHANGED:
+  - templates/docs/AI_HANDOFF/RULES.md: added the wave/cycle boundary regression-net paragraph after
+    step 3 of "Test selection", plus the "fallback, not a default" clarifying clause on step 3 itself.
+  - docs/AI_HANDOFF/RULES.md: dev mirror, refreshed byte-identical from templates/.
+  - tests/handoff/cycle7/test-selection-policy.test.mjs: added case 9 — asserts both RULES.md copies
+    contain a wave/cycle-boundary sentence that is mandatory (`MUST`), names plain `yarn test` (not
+    `yarn test:release-core`), and contains the phrase "regression net". Confirmed RED against the
+    pre-fix RULES.md content (via `git stash` of only the two RULES.md files) before applying the fix,
+    then GREEN after.
+  - `.claude/agents/handoff-planner.md`, `.claude/agents/code-reviewer.md`: refreshed dev mirrors
+    (unchanged content this round — copied to stay byte-identical, no edits were needed to these two
+    agent files for this round's findings).
+TESTS_ADDED:
+  - tests/handoff/cycle7/test-selection-policy.test.mjs: case 9 "wave/cycle boundary full-suite
+    regression net is documented in both RULES.md copies" (regression test for the important finding).
+RED_OUTPUT: |
+  (isolated via `git stash -- docs/AI_HANDOFF/RULES.md templates/docs/AI_HANDOFF/RULES.md`, running
+  the updated test file with only the RULES.md fix reverted)
+  FAIL - wave/cycle boundary full-suite regression net is documented in both RULES.md copies
+         docs/AI_HANDOFF/RULES.md: no wave/cycle boundary sentence found
+  8/9 passing
+  (git stash pop restored the fix; a first attempt using "MANDATORY" instead of "MUST" also failed
+  case 9's `/MUST|BẮT BUỘC/` regex — corrected to "MUST happen" before the run below)
+VERIFICATION:
+  command: |
+    mkdir -p .claude/agents docs/AI_HANDOFF
+    cp templates/docs/AI_HANDOFF/RULES.md docs/AI_HANDOFF/RULES.md
+    cp templates/.claude/agents/handoff-planner.md .claude/agents/handoff-planner.md
+    cp templates/.claude/agents/code-reviewer.md .claude/agents/code-reviewer.md
+    diff templates/docs/AI_HANDOFF/RULES.md docs/AI_HANDOFF/RULES.md
+    diff templates/.claude/agents/handoff-planner.md .claude/agents/handoff-planner.md
+    diff templates/.claude/agents/code-reviewer.md .claude/agents/code-reviewer.md
+    node tests/handoff/cycle7/test-selection-policy.test.mjs
+  result: all three diffs exit 0 (byte-identical); test suite 9/9 passing, exit 0
+  output_excerpt: |
+    ok   - RULES.md documents all three steps in order
+    ok   - planner agent references the resolution order
+    ok   - reviewer agent scopes re-run to the task's own commands
+    ok   - policy text makes the non-empty floor mandatory
+    ok   - fallback is specified as last resort, not first choice
+    ok   - reviewer independence clauses survive
+    ok   - path-convention step names a real existing test dir
+    ok   - dev mirrors are byte-identical
+    ok   - wave/cycle boundary full-suite regression net is documented in both RULES.md copies
+    9/9 passing
+  lint/typecheck: N/A (package.json has no lint/typecheck script — unchanged from round 1).
+ISSUES: none. `git status --short` confirms `handoff-implement.md`, `handoff-fullstack.md`, and both
+  `config.json` files remain untouched; unrelated sibling-agent changes to
+  `templates/.claude/hooks/*`, `docs/AI_HANDOFF/INDEX.md`, `docs/AI_HANDOFF/RUN.md`,
+  `docs/AI_HANDOFF/tasks/TASK-001.md`, `docs/AI_HANDOFF/tasks/TASK-002.md`, and
+  `tests/handoff/cycle7/worktree-hook-bypass.test.mjs` were present in the tree from other in-flight
+  agents and were left alone.
+HANDOFF_TO_REVIEWER: yes — changes_requested round requires re-review before `done`.
+NEXT: ready for review round 2.
+Status: PASS
+Note: none

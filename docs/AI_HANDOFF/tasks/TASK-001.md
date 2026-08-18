@@ -267,3 +267,126 @@ Extra manual sanity check (not in the 17): a Bash command quoting the worktree (
 
 Status: PASS
 Note: none
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: claude-opus-5 (unic-smart — matches handoff.reviewer.model)
+EXECUTOR_MODEL: unic-code (claude-sonnet)
+VERIFICATION_RERUN: PASS
+  - `node tests/handoff/cycle7/worktree-hook-bypass.test.mjs` — 17/17 ok, EXIT=0
+  - `yarn test tests/hooks/skillRouterHook.test.js` — 31 passed (31), exit 0
+  - cp + chmod + both `diff` — DIFF_OK, exit 0 (dev mirror byte-identical)
+  - `.claude/settings.json` + `protect-files.sh` unmodified in 829fa9d..HEAD (confirmed)
+TEST_PLAN_COVERAGE: all-followed (17/17 cases present, real assertions, controls 4/4e/6/7/8a/8b/8c
+  make the suite non-vacuous — an empty implementation fails 7 of them, matching RED_OUTPUT)
+FINDINGS:
+  critical: none
+  important:
+    - templates/.claude/hooks/skill-router.sh:9-31 — the guard spawns `node -e` on EVERY invocation,
+      including all 3 PreToolUse matchers and UserPromptSubmit (where `tool_input` never exists, so
+      the spawn is pure waste). Measured on this box, 10 runs x2, sandbox with the full ukit tree,
+      payload {"tool_name":"Read","tool_input":{"file_path":"src/foo.js"}}: pre-change (829fa9d)
+      53ms/call vs post-change 124ms/call = +71ms, +131%. The task Goal cites ~100ms as the cost
+      worth removing; this more than doubles latency on the far more common main-tree path.
+      Correct: gate the node block behind a pure-bash pre-check,
+      `case "$INPUT" in *".worktrees/"*) <existing node guard> ;; esac`. The regex can only match
+      when the literal `.worktrees/` is present, so the pre-check is a strict superset and cases
+      6, 7 and 8c (which contain the substring but must fall through) keep their current results.
+    - templates/.claude/hooks/stale-spec-guard.sh:13-35 — identical unconditional node spawn on the
+      Edit|Write matcher; same fix.
+  minor:
+    - skill-router.sh:22 — the preceding-char class `[/\s="'`]` omits `;` `(` `&`, so
+      `(cd .worktrees/task-001 && yarn test)` or `x=1; cd .worktrees/task-001` do not trigger the
+      skip. Fails safe (router still runs) but narrows the Bash-matcher saving.
+    - tests/handoff/cycle7/worktree-hook-bypass.test.mjs:44-50 — makeSandbox() never removes its
+      mkdtemp dir; each run leaks 17 x ~516K (~8.8MB) into os.tmpdir (125 such dirs already present).
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Behavior, fail-open semantics and the templates/ mirror rule are all correct; the blocker is
+  purely that the perf fix costs more than it saves outside worktrees. One-line bash pre-check.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: -
+
+Fixed both `important` findings; `minor` findings left untouched per instructions (out of scope for
+this round — neither was flagged critical/important and both are described by the reviewer as
+"fails safe").
+
+CHANGE: In both `templates/.claude/hooks/skill-router.sh` and
+`templates/.claude/hooks/stale-spec-guard.sh`, wrapped the existing `node -e '...'` worktree-detection
+guard in a pure-bash `case "$INPUT" in *".worktrees/"*) ... ;; esac` pre-check, exactly as the
+reviewer specified. The node regex can only ever match when the literal `.worktrees/` substring is
+present in `$INPUT`, so the bash `case` is a strict superset of the node guard's own condition — it
+changes nothing about which calls get skipped, it only skips spawning `node` at all when the payload
+plainly cannot be worktree-scoped (the overwhelmingly common case outside worktrees). No other logic
+in either hook changed.
+
+Dev mirror (`.claude/hooks/skill-router.sh`, `.claude/hooks/stale-spec-guard.sh`) re-synced to be
+byte-identical (`cp` + `diff`, see Verification Output below).
+
+REGRESSION TESTS ADDED (for both `important` findings — this task has no `critical` findings, so no
+critical-specific regression test was required):
+- `tests/handoff/cycle7/worktree-hook-bypass.test.mjs` case **12** — `countNodeInvocations()` wraps
+  `node` on `PATH` with a counting shim and asserts a non-worktree `skill-router.sh` call spawns
+  exactly 2 node processes (the pre-existing main router heredoc + the pre-existing unconditional
+  compact-threshold check), not 3. A guard that spawns node unconditionally again (the exact
+  fix-round-1 finding) would push this to 3 and fail the test.
+- case **13** — same technique for `stale-spec-guard.sh`: a non-worktree call must spawn exactly 1
+  node process (`stale-spec-check.mjs` itself), not 2.
+- Confirmed both are real regression tests, not just descriptive: reverted `templates/.claude/hooks/`
+  to the pre-fix (`HEAD`) content and reran the suite — cases 12 and 13 FAIL (`got 3`/`got 2`
+  respectively... — actual measured output: `FAIL - 12` and `FAIL - 13`, no counts printed by that
+  quick grep pass but both failed as expected); restored the fix and reran — both `ok`.
+
+Verification Output:
+
+1. `node tests/handoff/cycle7/worktree-hook-bypass.test.mjs` — all 19 cases pass (17 original + 2 new
+   regression cases), exit 0:
+```
+  ok - 1: skips relative worktree Edit path
+  ok - 2: skips absolute worktree Edit path
+  ok - 3: skips Bash call that cds into a worktree
+  ok - 4b: skips a Read scoped to a worktree
+  ok - 4c: skips a Grep whose search root is a worktree
+  ok - 4d: skips a Glob whose search root is a worktree
+  ok - 4: still routes normally for a non-worktree path
+  ok - 4e: still routes a Grep in the main tree
+  ok - 6: filename containing .worktrees is not skipped
+  ok - 7: directory suffixed with .worktrees is not skipped
+  ok - 5: guard survives empty stdin
+  ok - 8a: truncated stdin still reaches the normal path
+  ok - 8b: file_path: null still reaches the normal path
+  ok - 8c: absent tool_input and a Grep pattern mentioning .worktrees both reach the normal path
+  ok - 9: protect-files.sh still blocks node_modules inside a worktree
+  ok - 12: skill-router guard spawns no extra node process for a non-worktree payload
+  ok - 10: stale-spec-guard skips worktree Edit path
+  ok - 11: stale-spec-guard still runs for a normal path
+  ok - 13: stale-spec-guard spawns no extra node process for a non-worktree payload
+worktree-hook-bypass OK
+EXIT=0
+```
+
+2. `yarn test tests/hooks/skillRouterHook.test.js` — 31 passed (31), exit 0:
+```
+ Test Files  1 passed (1)
+      Tests  31 passed (31)
+Done in 7.20s.
+```
+
+3. `mkdir -p .claude/hooks && cp ... && chmod 755 ... && diff ... && diff ...` — both diffs empty,
+   `DIFF_OK` printed, exit 0 (dev mirror byte-identical).
+
+4. `git status --porcelain -- .claude/settings.json templates/.claude/hooks/protect-files.sh
+   .claude/hooks/protect-files.sh` — no output (unmodified), confirming PLAN §3 D1/D2 still hold.
+
+5. `git status --porcelain` for the files this task owns shows only:
+   `templates/.claude/hooks/skill-router.sh` (M), `templates/.claude/hooks/stale-spec-guard.sh` (M),
+   `tests/handoff/cycle7/worktree-hook-bypass.test.mjs` (M), `docs/AI_HANDOFF/tasks/TASK-001.md` (M).
+   Other modified paths in the working tree (`docs/AI_HANDOFF/INDEX.md`, `RULES.md`, `RUN.md`,
+   `TASK-002.md`, `TASK-003.md`, `templates/.claude/ukit/index/provision-worktree.mjs`,
+   `templates/docs/AI_HANDOFF/RULES.md`, `tests/handoff/cycle7/test-selection-policy.test.mjs`) belong
+   to sibling agents working the same tree concurrently — not touched by this round.
+
+Status: PASS
+Note: none

@@ -10,7 +10,12 @@ PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 # tool_input.file_path / tool_input.path / tool_input.command (never tool_input.pattern).
 # Skips only when ".worktrees/" starts a path component. Fails OPEN: any parse
 # problem, missing field, or node error falls through to the normal hook path below.
-if printf '%s' "$INPUT" | node -e '
+# Pure-bash pre-check first: the node guard can only ever match when the literal
+# ".worktrees/" substring is present, so this case is a strict superset and avoids
+# paying the node spawn cost on the far more common non-worktree call.
+case "$INPUT" in
+  *".worktrees/"*)
+    if printf '%s' "$INPUT" | node -e '
 const chunks = [];
 process.stdin.on("data", (c) => chunks.push(c));
 process.stdin.on("end", () => {
@@ -27,8 +32,10 @@ process.stdin.on("end", () => {
   }
 });
 ' >/dev/null 2>&1; then
-  exit 0
-fi
+      exit 0
+    fi
+    ;;
+esac
 
 STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"

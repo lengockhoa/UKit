@@ -172,6 +172,100 @@ check('8: provisioned worktree can run the existing mirror-parity test', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Regression (reviewer round-1, important finding 1): the node_modules
+// symlink must not show up as untracked in `git status --porcelain` inside a
+// provisioned worktree — .gitignore's `node_modules/` (trailing slash)
+// matches a real dir but not a symlink, so an unguarded `git add -A` in the
+// wired-in handoff pipeline would stage a machine-local absolute path.
+check('8c: provisioned worktree has a clean git status (node_modules invisible to git)', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-prov-gitstatus-'));
+  const suffix = path.basename(parent).slice('ukit-prov-gitstatus-'.length);
+  const branch = `handoff/prov-test-status-${suffix}`;
+  const wtPath = path.join(parent, 'wt');
+  try {
+    const add = spawnSync('git', ['worktree', 'add', '-b', branch, wtPath], { cwd: repoRoot, encoding: 'utf8' });
+    assert.equal(add.status, 0, `git worktree add failed: ${add.stderr}`);
+    const prov = runProv(wtPath, repoRoot);
+    assert.equal(prov.status, 0, `stderr=${prov.stderr}`);
+    const status = spawnSync('git', ['status', '--porcelain'], { cwd: wtPath, encoding: 'utf8' });
+    assert.equal(status.status, 0, `git status failed: ${status.stderr}`);
+    assert.equal(status.stdout.trim(), '', `git status must be clean, got:\n${status.stdout}`);
+  } finally {
+    spawnSync('git', ['worktree', 'remove', '--force', wtPath], { cwd: repoRoot, encoding: 'utf8' });
+    spawnSync('git', ['branch', '-D', branch], { cwd: repoRoot, encoding: 'utf8' });
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Regression (reviewer round-1, important finding 2): the .claude copy must
+// never overwrite a git-TRACKED file with the main tree's local (possibly
+// drifted) dev-mirror content. Simulated with a throwaway synthetic repo so
+// the real UKit repo's tracked handoff-fullstack.md is never touched.
+check('8d: .claude copy never overwrites a git-tracked file, even if the main mirror drifted', () => {
+  const mainRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-prov-tracked-main-'));
+  const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@test', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@test' };
+  function git(args, cwd) {
+    const res = spawnSync('git', args, { cwd, encoding: 'utf8', env: gitEnv });
+    assert.equal(res.status, 0, `git ${args.join(' ')} failed: ${res.stderr}`);
+    return res;
+  }
+  git(['init', '-b', 'main'], mainRepo);
+  // Mirror the real repo's shape: node_modules/.claude/.ukit/.cache are
+  // gitignored, EXCEPT the one force-tracked file under .claude/.
+  fs.writeFileSync(path.join(mainRepo, '.gitignore'), 'node_modules/\n.cache/\n.claude/\n.ukit/\n');
+  fs.mkdirSync(path.join(mainRepo, '.claude', 'commands', 'ukit'), { recursive: true });
+  const trackedFile = path.join(mainRepo, '.claude', 'commands', 'ukit', 'handoff-fullstack.md');
+  fs.writeFileSync(trackedFile, 'TRACKED-V1\n');
+  fs.writeFileSync(path.join(mainRepo, 'package.json'), JSON.stringify({ name: 'main', dependencies: {} }));
+  git(['add', '.gitignore', 'package.json'], mainRepo);
+  git(['add', '-f', '.claude/commands/ukit/handoff-fullstack.md'], mainRepo);
+  git(['commit', '-m', 'init'], mainRepo);
+
+  // Populate the rest of mainRoot's gitignored content AFTER the commit, so
+  // a fresh `git worktree add` below does not check any of it out.
+  fs.mkdirSync(path.join(mainRepo, 'node_modules', '.bin'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, 'node_modules', 'marker.txt'), 'x');
+  fs.mkdirSync(path.join(mainRepo, '.claude', 'hooks'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, '.claude', 'hooks', 'skill-router.sh'), '#!/bin/bash\necho ok\n');
+  fs.chmodSync(path.join(mainRepo, '.claude', 'hooks', 'skill-router.sh'), 0o755);
+  fs.mkdirSync(path.join(mainRepo, '.ukit', 'storage'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, '.ukit', 'storage', 'config.json'), '{}');
+  fs.mkdirSync(path.join(mainRepo, '.cache', 'index'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, '.cache', 'index', 'meta.json'), '{}');
+
+  const branch = 'handoff/prov-test-tracked';
+  const wtPath = path.join(mainRepo, '..', `${path.basename(mainRepo)}-wt`);
+  try {
+    git(['worktree', 'add', '-b', branch, wtPath], mainRepo);
+    assert.equal(
+      fs.readFileSync(path.join(wtPath, '.claude', 'commands', 'ukit', 'handoff-fullstack.md'), 'utf8'),
+      'TRACKED-V1\n',
+      'sanity: worktree should start with the committed tracked content',
+    );
+    assert.ok(!fs.existsSync(path.join(wtPath, 'node_modules')), 'sanity: fresh worktree has no node_modules yet');
+
+    // Simulate an un-committed, drifted dev mirror in the main tree.
+    fs.writeFileSync(trackedFile, 'DRIFTED-LOCAL-CONTENT\n');
+
+    const prov = runProv(wtPath, mainRepo);
+    assert.equal(prov.status, 0, `stderr=${prov.stderr}`);
+
+    assert.equal(
+      fs.readFileSync(path.join(wtPath, '.claude', 'commands', 'ukit', 'handoff-fullstack.md'), 'utf8'),
+      'TRACKED-V1\n',
+      'the tracked file must stay at its committed content, not the drifted mirror',
+    );
+    // Non-tracked, gitignored subtree must still be copied normally.
+    assert.ok(fs.existsSync(path.join(wtPath, '.claude', 'hooks', 'skill-router.sh')), 'hooks must still be provisioned');
+  } finally {
+    spawnSync('git', ['worktree', 'remove', '--force', wtPath], { cwd: mainRepo, encoding: 'utf8' });
+    fs.rmSync(wtPath, { recursive: true, force: true });
+    fs.rmSync(mainRepo, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
 check('8b: copied hooks keep mode 755', () => {
   const hooks = fs.readdirSync(path.join(wt1, '.claude', 'hooks')).filter((h) => h.endsWith('.sh'));
   assert.ok(hooks.length >= 2, 'fixture hooks expected');
