@@ -1238,6 +1238,19 @@ items:
     packs:
       - core
 
+  - id: ukit-index-provision-worktree-script
+    type: config
+    sourceTemplate: .claude/ukit/index/provision-worktree.mjs
+    targetPath: .claude/ukit/index/provision-worktree.mjs
+    requires:
+      - ukit-runtime-text-profile-script
+      - ukit-runtime-safe-patch-core-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-stale-spec-check-script
     type: config
     sourceTemplate: .claude/ukit/index/stale-spec-check.mjs

@@ -188,3 +188,53 @@ Exact heading names are in docs/AI_HANDOFF/RULES.md — the literal strings are 
 purpose, because handoff-model-guard.sh pattern-matches them and blocks a fresh task file that
 contains them before any executor has actually run.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: unic-code (claude-sonnet)
+EXECUTOR_SUBAGENT: feature-implementer
+SUMMARY: Documented the three-step dependency-aware test-selection policy in RULES.md (Test selection subsection, Phase 2), referenced the resolution order in handoff-planner.md, and replaced the exact reviewer sentence in code-reviewer.md per spec.
+TEST_PLAN_FOLLOWED: task §Test Cases (all 8 cases)
+FILES_CHANGED:
+  - templates/docs/AI_HANDOFF/RULES.md: added "Test selection" subsection (3 ordered steps + mandatory floor)
+  - docs/AI_HANDOFF/RULES.md: dev mirror, byte-identical
+  - templates/.claude/agents/handoff-planner.md: Verification Commands rule now applies the resolution order (tests-map.json + test:release-core floor)
+  - templates/.claude/agents/code-reviewer.md: exact-sentence replacement only; independence clauses untouched
+  - .claude/agents/handoff-planner.md, .claude/agents/code-reviewer.md: dev mirrors, byte-identical
+TESTS_ADDED:
+  - tests/handoff/cycle7/test-selection-policy.test.mjs: all 8 cases from §Test Cases
+RED_OUTPUT: |
+  FAIL - RULES.md documents all three steps in order
+         docs/AI_HANDOFF/RULES.md: missing tests-map.json step
+  FAIL - planner agent references the resolution order
+         planner missing tests-map.json
+  FAIL - reviewer agent scopes re-run to the task's own commands
+         templates/.claude/agents/code-reviewer.md: old sentence still present
+  FAIL - policy text makes the non-empty floor mandatory
+         no test:release-core line
+  FAIL - fallback is specified as last resort, not first choice
+         docs/AI_HANDOFF/RULES.md: ordering wrong
+  ok   - reviewer independence clauses survive
+  ok   - path-convention step names a real existing test dir
+  ok   - dev mirrors are byte-identical
+
+  3/8 passing (cases 1-5 and 7 per spec; note: 7 passed here because tests/hooks, tests/manifest, tests/index all exist in this worktree — the spec listed 7 as RED on the assumption a named dir might be missing; on this machine all three dirs exist, so 7 is a true guard that stays GREEN)
+Verification Output: |
+  # 1 mirror refresh: mkdir -p + 3 cp commands — completed silently
+  # 2 diff templates/docs/AI_HANDOFF/RULES.md docs/AI_HANDOFF/RULES.md        → exit 0
+    diff templates/.claude/agents/handoff-planner.md .claude/agents/handoff-planner.md  → exit 0
+    diff templates/.claude/agents/code-reviewer.md .claude/agents/code-reviewer.md      → exit 0
+    DIFFS OK
+  # 3 node tests/handoff/cycle7/test-selection-policy.test.mjs
+    ok   - RULES.md documents all three steps in order
+    ok   - planner agent references the resolution order
+    ok   - reviewer agent scopes re-run to the task's own commands
+    ok   - policy text makes the non-empty floor mandatory
+    ok   - fallback is specified as last resort, not first choice
+    ok   - reviewer independence clauses survive
+    ok   - path-convention step names a real existing test dir
+    ok   - dev mirrors are byte-identical
+    8/8 passing (exit 0)
+  git status: only the 5 target doc/agent files modified (plus untracked tests/handoff/cycle7/ and pre-existing node_modules). handoff-implement.md, handoff-fullstack.md, config.json untouched.
+Status: PASS
+Note: none

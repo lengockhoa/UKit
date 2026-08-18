@@ -171,3 +171,65 @@ Exact heading names are in docs/AI_HANDOFF/RULES.md — the literal strings are 
 purpose, because handoff-model-guard.sh pattern-matches them and blocks a fresh task file that
 contains them before any executor has actually run.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: unic-code (claude-sonnet)
+EXECUTOR_SUBAGENT: feature-implementer
+SUMMARY: Implemented `provision-worktree.mjs` (template + dev mirror) per the CLI contract, added the `ukit-index-provision-worktree-script` manifest item, and shipped all 10 test cases (1–8b in the new .mjs script; case 9 appended to the vitest spec).
+TEST_PLAN_FOLLOWED: task §Test Cases (all 10 cases).
+FILES_CHANGED:
+  - templates/.claude/ukit/index/provision-worktree.mjs (new)
+  - .claude/ukit/index/provision-worktree.mjs (new, dev mirror, diff-identical)
+  - manifests/platform.full.yaml (new item `ukit-index-provision-worktree-script`)
+  - tests/handoff/cycle7/provision-worktree.test.mjs (new)
+  - tests/manifest/settingsHookCoverage.test.js (appended case 9)
+TESTS_ADDED:
+  - tests/handoff/cycle7/provision-worktree.test.mjs: cases 1,2,3,4,5,6,7,8,8b
+  - tests/manifest/settingsHookCoverage.test.js: "manifest ships the worktree provisioner script (TASK-002 case 9)"
+RED_OUTPUT:
+  All 9 cases RED before implementation (script did not exist), e.g.:
+  ```
+  FAIL - 1: provisions all four items ... Error: Cannot find module '.../.claude/ukit/index/provision-worktree.mjs' ... 1 !== 0
+  FAIL - 2: .claude is a real copy, not a symlink ... ENOENT ... /.claude
+  FAIL - 3: prints one summary line per provisioned item ... expected >=4 summary lines, got 0
+  FAIL - 4: second run is a clean no-op ... ENOENT readlink ... /node_modules
+  FAIL - 5: refuses to symlink when deps differ ... did not match /package\.json/
+  FAIL - 6: clear error on unwritable worktree dir ... stderr must be one line, got 12
+  FAIL - 7: fails loudly when main tree has no node_modules (fixture ENOENT pre-implementation)
+  FAIL - 8: provisioned worktree can run the existing mirror-parity test ... 1 !== 0 (Cannot find module)
+  FAIL - 8b: copied hooks keep mode 755 ... ENOENT scandir ... /.claude/hooks
+  9 test(s) failed. EXIT=1
+  ```
+  Note: case 7's first RED was caused by a fixture gap (main root had no package.json); fixed the fixture before implementation; its intended RED reason (Cannot find module → stderr not naming node_modules) remained.
+Verification Output:
+  ```
+  $ node tests/handoff/cycle7/provision-worktree.test.mjs
+    ok - 1: provisions all four items
+    ok - 2: .claude is a real copy, not a symlink
+    ok - 3: prints one summary line per provisioned item
+    ok - 4: second run is a clean no-op
+    ok - 5: refuses to symlink when deps differ
+    ok - 6: clear error on unwritable worktree dir
+    ok - 7: fails loudly when main tree has no node_modules
+    ok - 8: provisioned worktree can run the existing mirror-parity test
+    ok - 8b: copied hooks keep mode 755
+  provision-worktree OK
+  EXIT=0
+
+  $ yarn test tests/manifest/settingsHookCoverage.test.js
+   ✓ tests/manifest/settingsHookCoverage.test.js (4 tests) 3ms
+   Test Files  1 passed (1) / Tests  4 passed (4) — Done in 1.15s. EXIT=0
+
+  $ mkdir -p .claude/ukit/index && cp templates/.claude/ukit/index/provision-worktree.mjs .claude/ukit/index/provision-worktree.mjs && diff templates/... .claude/...
+  DIFF OK
+
+  $ node -e "...manifest check..."
+  manifest OK
+
+  $ git worktree list
+  /Users/lenk/DATA/WORKING/AI PROJECT/UKit  829fa9d [main]
+  ... (task-001..task-004 worktrees only; no leaked prov-test worktrees)
+  ```
+Status: PASS
+Note: Implementation decision: a fresh git worktree already carries a partial, git-tracked `.claude/` (commands), so the provisioner now ALWAYS (re)copies `.claude/` into the existing dir instead of skipping when present — skipping silently left hooks missing (caught by case 8). `templates/.gitignore` ignores `templates/.claude/`, so the new template script needs `git add -f` at commit time (same as existing tracked siblings). No git add/commit run per constraints; `handoff-implement.md` / `handoff-fullstack.md` untouched.

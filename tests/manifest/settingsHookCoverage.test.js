@@ -53,4 +53,12 @@ describe('settings.json hook coverage', () => {
     // what let the gap above go unnoticed.
     expect([...readHookRefs(liveSettings)].sort()).toEqual([...readHookRefs(templateSettings)].sort());
   });
+
+  it('manifest ships the worktree provisioner script (TASK-002 case 9)', () => {
+    const hit = (manifest.items ?? []).find(
+      (item) => item.targetPath === '.claude/ukit/index/provision-worktree.mjs',
+    );
+    expect(hit).toBeDefined();
+    expect(existsSync(resolve(repoRoot, 'templates', hit.sourceTemplate))).toBe(true);
+  });
 });

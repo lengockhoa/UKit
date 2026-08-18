@@ -210,3 +210,111 @@ Exact heading names are in docs/AI_HANDOFF/RULES.md — the literal strings are 
 purpose, because handoff-model-guard.sh pattern-matches them and blocks a fresh task file that
 contains them before any executor has actually run.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: unic-code (claude-sonnet)
+EXECUTOR_SUBAGENT: feature-implementer
+
+### What was built
+
+- `scripts/bench/parallel-agents.mjs` — new harness: `--levels/--cmd/--out`, spawns N concurrent
+  children per level (shell command), records per-level `{ n, wallClockMs, slowdownFactor,
+  perRunCost, failures, concurrencyHighWaterMark }` (high-water mark incremented on spawn,
+  decremented on exit), computes `recommended` (best `perRunCost` with `slowdownFactor <= 2.0`,
+  level 1 always eligible), records `measurementConditions { loadAvgStart, loadAvgEnd, startedAt,
+  finishedAt, cpuCount }`, prints a human table, overwrites (never appends) `--out`, exits non-zero
+  with one-line stderr on unparseable `--levels`, failing children (reported per level), or
+  unwritable `--out` (no partial JSON left). Honesty note per planner comment #1: this measures
+  concurrent *test-process* contention, not LLM agent wall-clock.
+- `tests/handoff/cycle7/parallel-bench.test.mjs` — all 10 cases from §Test Cases, plain
+  `node:assert/strict` script, fast stub commands only, per-case `fs.mkdtempSync` `--out` dirs.
+
+### RED (before implementation — script did not exist)
+
+All 10 cases failed. Representative excerpt:
+
+```
+  FAIL -
+AssertionError [ERR_ASSERTION]: exit 0, stderr: node:internal/modules/cjs/loader:1228
+  throw err;
+  ^
+
+Error: Cannot find module '/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-004/scripts/bench/parallel-agents.mjs'
+...
+  FAIL - (cases 6–10 same MODULE_NOT_FOUND / missing out-file cause)
+parallel-bench: 10 failure(s)
+EXIT:1
+```
+
+Full RED output is 10 × `Cannot find module .../scripts/bench/parallel-agents.mjs` (cases 1–5, 7,
+8 assert on exit status; case 6 on ENOENT of the out file; cases 9–10 on stderr content).
+
+### Verification Output
+
+Command: `node tests/handoff/cycle7/parallel-bench.test.mjs`
+
+```
+  ok - records one row per requested level
+  ok - reports cpuCount and a recommended level
+  ok - prints a human-readable table
+  ok - runs at a level are genuinely concurrent
+  ok - handles N greater than CPU count
+  ok - a failing child command is reported, not swallowed
+  ok - rejects an unparseable --levels value
+  ok - re-running overwrites rather than appends
+  ok - records measurement conditions
+  ok - unwritable --out path fails loudly
+parallel-bench OK
+```
+
+Exit 0, 10/10 pass.
+
+The second Verification Command (artifact assertion against
+`docs/AI_HANDOFF/bench/parallel-agents-c7.json`) is **deferred to the orchestrator**: it requires
+the real Measurement Run at the wave-1 boundary on a quiet box, which cannot be satisfied from
+inside this worktree while sibling wave-1 agents are live. `docs/AI_HANDOFF/bench/parallel-agents-c7.json`
+was intentionally NOT created here.
+
+### Status
+
+PASS
+
+### Note
+
+- The real Measurement Run (§Measurement Run) is **deferred to the orchestrator** per the wave-1
+  quiet-box rule; no sibling-agent-quietness claim is made from inside this worktree.
+- `recommended maxParallelAgents` will come from the orchestrator's boundary measurement; not
+  reported here because no valid quiet-box numbers exist yet.
+- `.ukit/storage/config.json` and `templates/ukit/storage/config.json` unmodified (git status
+  confirms); no manifest entry (dev-only tool); no git add/commit/push performed.
+
+### Orchestrator Note — Measurement Run blocked on environment (2026-08-17)
+
+The boundary measurement was NOT run: the quiet-box gate could not be met. The mandated retry loop
+(3 attempts, 2 min apart) measured 1-min load averages **4.40 / 5.91 / 4.65** — never below the 2.0
+threshold — with `pgrep -fl vitest` clean at every attempt. No handoff agent was live (all four
+wave-1 agents had finished and their worktrees were deleted). The load is chronic desktop
+background: CloudMounter (~73% CPU, hours), PyCharm, VS Code helpers, Termius, Kilo — none of them
+ours to stop.
+
+Per §Measurement Run rule 3, a run started at `loadAvgStart[0] >= 2.0` is invalid, and the artifact
+assertion in §Verification Commands hard-fails it. Running anyway would burn the executor-only
+"exactly once" run on a number the task's own gate rejects. Therefore: harness + 10/10 stub cases
+are done and green (executor report above); the real measurement is **blocked on environment**, not
+on code.
+
+To unblock (any quiet moment, e.g. after pausing CloudMounter):
+
+```bash
+uptime && pgrep -fl vitest || true    # gate: 1-min load < 2.0, no vitest
+mkdir -p docs/AI_HANDOFF/bench
+node scripts/bench/parallel-agents.mjs --levels 1,3,5,10 --cmd "yarn test:release-core" --out docs/AI_HANDOFF/bench/parallel-agents-c7.json
+node -e "const r=require('./docs/AI_HANDOFF/bench/parallel-agents-c7.json');if(r.measurementConditions.loadAvgStart[0]>=2.0)throw new Error('invalid, re-measure');console.log('recommended',r.recommended)"
+```
+
+Then paste the table here, record `recommended`, and TASK-005 E4 can set `handoff.maxParallelAgents`
+from data. Until then TASK-005 stays `ready` (its dependency on this task's measured number is
+unmet); the current config value 10 remains the unmeasured default TASK-005 was told not to change
+without measurement.

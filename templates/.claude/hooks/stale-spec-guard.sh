@@ -10,4 +10,29 @@ if [ ! -f "$SCRIPT" ]; then
   exit 0
 fi
 
+# Worktree early-exit: when the tool call is scoped to a disposable .worktrees/task-*
+# tree, skip the stale-spec check entirely. Reads tool_input.file_path /
+# tool_input.path / tool_input.command (never tool_input.pattern). Skips only when
+# ".worktrees/" starts a path component. Fails OPEN: any parse problem, missing field,
+# or node error falls through to the normal check below.
+if printf '%s' "$INPUT" | node -e '
+const chunks = [];
+process.stdin.on("data", (c) => chunks.push(c));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    const toolInput = (payload && typeof payload === "object" && payload.tool_input
+      && typeof payload.tool_input === "object") ? payload.tool_input : {};
+    const candidates = [toolInput.file_path, toolInput.path, toolInput.command];
+    const QMARKS = String.fromCharCode(34, 39, 96);
+    const worktreeComponent = new RegExp("(^|[\\/\\s=" + QMARKS + "])\\.worktrees/");
+    process.exit(candidates.some((v) => typeof v === "string" && worktreeComponent.test(v)) ? 0 : 1);
+  } catch {
+    process.exit(1);
+  }
+});
+' >/dev/null 2>&1; then
+  exit 0
+fi
+
 printf '%s' "$INPUT" | node "$SCRIPT"

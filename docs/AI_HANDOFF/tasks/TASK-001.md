@@ -187,3 +187,83 @@ Exact heading names are in docs/AI_HANDOFF/RULES.md — the literal strings are 
 purpose, because handoff-model-guard.sh pattern-matches them and blocks a fresh task file that
 contains them before any executor has actually run.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: unic-code (claude-sonnet)
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (pre-change run of `node tests/handoff/cycle7/worktree-hook-bypass.test.mjs`; exactly the 7 predicted cases failed, all 10 controls GREEN):
+
+```
+  FAIL - 1: skips relative worktree Edit path
+AssertionError [ERR_ASSERTION]: state file must NOT be written
+  FAIL - 2: skips absolute worktree Edit path
+AssertionError [ERR_ASSERTION]: state file must NOT be written
+  FAIL - 3: skips Bash call that cds into a worktree
+AssertionError [ERR_ASSERTION]: state file must NOT be written
+  FAIL - 4b: skips a Read scoped to a worktree
+AssertionError [ERR_ASSERTION]: state file must NOT be written
+  FAIL - 4c: skips a Grep whose search root is a worktree
+AssertionError [ERR_ASSERTION]: state file must NOT be written
+  FAIL - 4d: skips a Glob whose search root is a worktree
+AssertionError [ERR_ASSERTION]: state file must NOT be written
+  ok - 4: still routes normally for a non-worktree path
+  ok - 4e: still routes a Grep in the main tree
+  ok - 6: filename containing .worktrees is not skipped
+  ok - 7: directory suffixed with .worktrees is not skipped
+  ok - 5: guard survives empty stdin
+  ok - 8a: truncated stdin still reaches the normal path
+  ok - 8b: file_path: null still reaches the normal path
+  ok - 8c: absent tool_input and a Grep pattern mentioning .worktrees both reach the normal path
+  ok - 9: protect-files.sh still blocks node_modules inside a worktree
+  FAIL - 10: stale-spec-guard skips worktree Edit path
+AssertionError [ERR_ASSERTION]: stale-spec-check.mjs must NOT be invoked
+  ok - 11: stale-spec-guard still runs for a normal path
+
+7 test(s) failed.
+EXIT=1
+```
+
+Implementation note: the guard is a `printf '%s' "$INPUT" | node -e '...'` block in both template hooks (skill-router.sh: after `PROJECT_ROOT=`, before the heredoc; stale-spec-guard.sh: before `printf '%s' "$INPUT" | node "$SCRIPT"`). It reads `tool_input.file_path`, `tool_input.path`, `tool_input.command` (never `pattern`), skips only when `.worktrees/` starts a path component — the accepted preceding characters are start-of-string, `/`, whitespace, `=`, or a quote (dquote, squote, backtick, injected via `String.fromCharCode(34, 39, 96)` so the embedded JS stays bash-single-quote-safe) — and any parse error, missing field, absent `tool_input`, or node failure exits 1 so the hook falls through to its normal path (fail open).
+
+Verification Output:
+
+1. `node tests/handoff/cycle7/worktree-hook-bypass.test.mjs` — all 17 cases pass, exit 0:
+```
+  ok - 1: skips relative worktree Edit path
+  ok - 2: skips absolute worktree Edit path
+  ok - 3: skips Bash call that cds into a worktree
+  ok - 4b: skips a Read scoped to a worktree
+  ok - 4c: skips a Grep whose search root is a worktree
+  ok - 4d: skips a Glob whose search root is a worktree
+  ok - 4: still routes normally for a non-worktree path
+  ok - 4e: still routes a Grep in the main tree
+  ok - 6: filename containing .worktrees is not skipped
+  ok - 7: directory suffixed with .worktrees is not skipped
+  ok - 5: guard survives empty stdin
+  ok - 8a: truncated stdin still reaches the normal path
+  ok - 8b: file_path: null still reaches the normal path
+  ok - 8c: absent tool_input and a Grep pattern mentioning .worktrees both reach the normal path
+  ok - 9: protect-files.sh still blocks node_modules inside a worktree
+  ok - 10: stale-spec-guard skips worktree Edit path
+  ok - 11: stale-spec-guard still runs for a normal path
+worktree-hook-bypass OK
+EXIT=0
+```
+
+2. `yarn test tests/hooks/skillRouterHook.test.js` — 31 passed (31), exit 0:
+```
+ Test Files  1 passed (1)
+      Tests  31 passed (31)
+Done in 9.93s.
+```
+
+3. cp + chmod + diff mirror sync — both diffs identical (byte-identical mirrors), echo DIFF_OK, exit 0.
+
+4. `git status --porcelain` shows only `templates/.claude/hooks/skill-router.sh`, `templates/.claude/hooks/stale-spec-guard.sh` (M) and `tests/handoff/cycle7/` (new); `.claude/settings.json` and `protect-files.sh` unmodified.
+
+Extra manual sanity check (not in the 17): a Bash command quoting the worktree (`cd ".worktrees/task-001" && ls`, quote-preceded component) also skips the router (exit 0, no state file written).
+
+Status: PASS
+Note: none

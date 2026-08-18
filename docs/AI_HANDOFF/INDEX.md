@@ -11,10 +11,10 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Worktree early-exit guard for the two node-spawning hooks | high | M | ready | - | - | tasks/TASK-001.md |
-| TASK-002 | Deterministic worktree provisioner | high | M | ready | - | - | tasks/TASK-002.md |
-| TASK-003 | Dependency-aware test-selection policy (docs + agents) | high | M | ready | - | - | tasks/TASK-003.md |
-| TASK-004 | Measure parallel-agent capacity on this machine | medium | M | ready | - | - | tasks/TASK-004.md |
+| TASK-001 | Worktree early-exit guard for the two node-spawning hooks | high | M | pending_review | claude-code | - | tasks/TASK-001.md |
+| TASK-002 | Deterministic worktree provisioner | high | M | pending_review | claude-code | - | tasks/TASK-002.md |
+| TASK-003 | Dependency-aware test-selection policy (docs + agents) | high | M | pending_review | claude-code | - | tasks/TASK-003.md |
+| TASK-004 | Measure parallel-agent capacity on this machine | medium | M | blocked | claude-code | - | tasks/TASK-004.md |
 | TASK-005 | Wire provisioning, wave-boundary full suite, measured agent count | high | L | ready | - | - | tasks/TASK-005.md |
 
 Dependencies: TASK-001/002/003/004 = `none` (wave 1, parallel).

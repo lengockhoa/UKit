@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+/**
+ * worktree-hook-bypass.test.mjs — TASK-001
+ * Worktree early-exit guard for the two node-spawning hooks (skill-router.sh,
+ * stale-spec-guard.sh): they must exit 0 immediately when the tool call is scoped
+ * to a `.worktrees/task-*` tree, and fail OPEN (fall through to the normal hook
+ * path) on any parse problem.
+ *
+ * Spawns the real .sh files with a PreToolUse JSON payload on stdin, with
+ * CLAUDE_PROJECT_DIR pointed at an fs.mkdtempSync sandbox. Per PLAN §7.4, the
+ * WHOLE templates/.claude/ukit/index/ and templates/.claude/ukit/runtime/
+ * trees are copied into each sandbox, so a partial-copy fail-open cannot masquerade
+ * as a pass. Plain node:assert/strict script, NOT a vitest spec.
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const worktreeRoot = path.resolve(__dirname, '../../..');
+const ROUTER_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'skill-router.sh');
+const STALE_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'stale-spec-guard.sh');
+const PROTECT_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'protect-files.sh');
+const TEMPLATE_UKIT_INDEX = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'index');
+const TEMPLATE_UKIT_RUNTIME = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'runtime');
+
+let failures = 0;
+function check(name, fn) {
+  try {
+    fn();
+    console.log(`  ok - ${name}`);
+  } catch (err) {
+    failures += 1;
+    console.error(`  FAIL - ${name}`);
+    console.error(err && err.stack ? err.stack : err);
+  }
+}
+
+/** Fresh sandbox with the full template .claude/ukit tree copied in (PLAN §7.4). */
+function makeSandbox() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-worktree-bypass-'));
+  const ukitDir = path.join(root, '.claude', 'ukit');
+  fs.cpSync(TEMPLATE_UKIT_INDEX, path.join(ukitDir, 'index'), { recursive: true });
+  fs.cpSync(TEMPLATE_UKIT_RUNTIME, path.join(ukitDir, 'runtime'), { recursive: true });
+  return root;
+}
+
+function runHook(hookPath, input, cwd) {
+  const result = spawnSync('bash', [hookPath], {
+    cwd,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
+    input,
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+function runHookJson(hookPath, payload, cwd) {
+  return runHook(hookPath, JSON.stringify(payload), cwd);
+}
+
+function stateFileExists(cwd) {
+  return fs.existsSync(path.join(cwd, '.claude', 'ukit', 'skill-router-state.json'));
+}
+
+function markerExists(cwd) {
+  return fs.existsSync(path.join(cwd, 'marker.txt'));
+}
+
+/** Replace the copied stale-spec-check.mjs with a stub that drops marker.txt. */
+function installStaleSpecStub(cwd) {
+  const stubPath = path.join(cwd, '.claude', 'ukit', 'index', 'stale-spec-check.mjs');
+  fs.writeFileSync(stubPath, [
+    "import fs from 'node:fs';",
+    "import path from 'node:path';",
+    "const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();",
+    "fs.writeFileSync(path.join(root, 'marker.txt'), 'ran');",
+    '',
+  ].join('\n'));
+  return stubPath;
+}
+
+// ---------------------------------------------------------------------------
+// Cases 1–3: happy path — worktree-scoped calls are skipped (no state file)
+// ---------------------------------------------------------------------------
+check('1: skips relative worktree Edit path', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: '.worktrees/task-001/src/foo.js' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(!stateFileExists(cwd), 'state file must NOT be written');
+});
+
+check('2: skips absolute worktree Edit path', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: `${cwd}/.worktrees/task-001/src/foo.js` } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(!stateFileExists(cwd), 'state file must NOT be written');
+});
+
+check('3: skips Bash call that cds into a worktree', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Bash', tool_input: { command: 'cd .worktrees/task-001 && yarn test' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(!stateFileExists(cwd), 'state file must NOT be written');
+});
+
+// ---------------------------------------------------------------------------
+// Cases 4b–4d: the Read|Grep|Glob matcher is actually covered
+// ---------------------------------------------------------------------------
+check('4b: skips a Read scoped to a worktree', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Read', tool_input: { file_path: '.worktrees/task-001/src/foo.js' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(!stateFileExists(cwd), 'state file must NOT be written');
+});
+
+check('4c: skips a Grep whose search root is a worktree', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Grep', tool_input: { pattern: 'foo', path: '.worktrees/task-001/src' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(!stateFileExists(cwd), 'state file must NOT be written');
+});
+
+check('4d: skips a Glob whose search root is a worktree', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Glob', tool_input: { pattern: '**/*.js', path: '.worktrees/task-001' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(!stateFileExists(cwd), 'state file must NOT be written');
+});
+
+// ---------------------------------------------------------------------------
+// Cases 4, 4e, 6, 7: controls — the guard did not disable the hook wholesale
+// ---------------------------------------------------------------------------
+check('4: still routes normally for a non-worktree path', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(stateFileExists(cwd), 'state file MUST be written');
+});
+
+check('4e: still routes a Grep in the main tree', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Grep', tool_input: { pattern: 'foo', path: 'src' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(stateFileExists(cwd), 'state file MUST be written');
+});
+
+check('6: filename containing .worktrees is not skipped', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'docs/notes-about-.worktrees.md' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(stateFileExists(cwd), 'state file MUST be written');
+});
+
+check('7: directory suffixed with .worktrees is not skipped', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'docs/about-.worktrees/readme.md' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(stateFileExists(cwd), 'state file MUST be written');
+});
+
+// ---------------------------------------------------------------------------
+// Case 5 + 8a–8c: fail-open edges — guard survives and falls THROUGH
+// ---------------------------------------------------------------------------
+check('5: guard survives empty stdin', () => {
+  const cwd = makeSandbox();
+  const res = runHook(ROUTER_HOOK, '', cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.doesNotMatch(res.stderr, /line \d+:/, 'no bash syntax error');
+  assert.doesNotMatch(res.stderr, /at Object|at Module|\.js:\d+:\d+/, 'no node stack trace');
+});
+
+check('8a: truncated stdin still reaches the normal path', () => {
+  const cwd = makeSandbox();
+  const res = runHook(ROUTER_HOOK, '{"tool_name":"Edit","tool_in', cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(stateFileExists(cwd), 'state file MUST be written (guard fell through)');
+});
+
+check('8b: file_path: null still reaches the normal path', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: null } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(stateFileExists(cwd), 'state file MUST be written');
+});
+
+check('8c: absent tool_input and a Grep pattern mentioning .worktrees both reach the normal path', () => {
+  {
+    const cwd = makeSandbox();
+    const res = runHookJson(ROUTER_HOOK, { tool_name: 'Edit' }, cwd);
+    assert.equal(res.status, 0, `stderr=${res.stderr}`);
+    assert.ok(stateFileExists(cwd), 'state file MUST be written for absent tool_input');
+  }
+  {
+    const cwd = makeSandbox();
+    const res = runHookJson(ROUTER_HOOK, { tool_name: 'Grep', tool_input: { pattern: '.worktrees/', path: 'src' } }, cwd);
+    assert.equal(res.status, 0, `stderr=${res.stderr}`);
+    assert.ok(stateFileExists(cwd), 'state file MUST be written — the guard must never read `pattern`');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Case 9: protect-files.sh stays active inside worktrees (PLAN §3 D1)
+// ---------------------------------------------------------------------------
+check('9: protect-files.sh still blocks node_modules inside a worktree', () => {
+  const cwd = makeSandbox();
+  const res = runHookJson(PROTECT_HOOK, { tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/node_modules/x.js' } }, cwd);
+  assert.equal(res.status, 2, `expected exit 2, got ${res.status}, stderr=${res.stderr}`);
+  assert.match(res.stderr, /BLOCKED/);
+});
+
+// ---------------------------------------------------------------------------
+// Cases 10–11: stale-spec-guard — same guard, stub proves invocation
+// ---------------------------------------------------------------------------
+check('10: stale-spec-guard skips worktree Edit path', () => {
+  const cwd = makeSandbox();
+  installStaleSpecStub(cwd);
+  const res = runHookJson(STALE_HOOK, { tool_name: 'Edit', tool_input: { file_path: '.worktrees/task-001/src/foo.js' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(!markerExists(cwd), 'stale-spec-check.mjs must NOT be invoked');
+});
+
+check('11: stale-spec-guard still runs for a normal path', () => {
+  const cwd = makeSandbox();
+  installStaleSpecStub(cwd);
+  const res = runHookJson(STALE_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(markerExists(cwd), 'stale-spec-check.mjs MUST be invoked');
+});
+
+// ---------------------------------------------------------------------------
+
+if (failures > 0) {
+  console.error(`\n${failures} test(s) failed.`);
+  process.exit(1);
+}
+
+console.log('worktree-hook-bypass OK');
