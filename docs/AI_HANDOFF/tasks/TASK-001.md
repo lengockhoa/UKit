@@ -1,0 +1,189 @@
+# TASK-001 — Worktree early-exit guard for the two node-spawning hooks
+
+- Status: `ready`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 D1–D3, §6 A1–A4
+
+## Goal
+
+Add a fail-open early-exit guard to `skill-router.sh` and `stale-spec-guard.sh` so they return
+immediately (exit 0) when the tool call is scoped to a disposable `.worktrees/task-*` tree. These are
+the only two hooks in the chain that spawn a Node process; `skill-router.sh` alone costs ~100ms and
+is wired into all three PreToolUse matchers, so it runs on every tool call of every spawned agent.
+An executor working from a task file with explicit Target Files, Test Cases and Verification Commands
+has nothing left for the router to route.
+
+## Target Files
+
+- `templates/.claude/hooks/skill-router.sh` — add the guard block immediately after the
+  `INPUT=$(cat)` / `PROJECT_ROOT=` assignments, before the `node <<'NODE'` heredoc. Shipping source
+  of truth.
+- `templates/.claude/hooks/stale-spec-guard.sh` — add the same guard before the
+  `printf '%s' "$INPUT" | node "$SCRIPT"` line.
+- `.claude/hooks/skill-router.sh` — dev mirror, must end byte-identical.
+- `.claude/hooks/stale-spec-guard.sh` — dev mirror, must end byte-identical.
+- `tests/handoff/cycle7/worktree-hook-bypass.test.mjs` **(new)** — the test file below.
+
+**Do NOT modify** `.claude/settings.json`: its matchers key on tool name only and cannot express a
+path condition (PLAN §3 D2). **Do NOT add a guard to `protect-files.sh`** — PLAN §3 D1 keeps it
+active in worktrees on purpose, because TASK-002 symlinks `node_modules` and a write through that
+symlink would corrupt the main tree.
+
+### Detection rule (implement exactly this)
+
+`skill-router.sh` is wired to **all three** matchers, including `Read|Grep|Glob` (verified in
+`.claude/settings.json`), and those are the highest-frequency tools in an exploration-heavy executor
+run. Collect **every** candidate below (not just the first one present) and skip if **any** matches:
+
+| Field | Carried by | Example |
+|---|---|---|
+| `tool_input.file_path` | Edit, Write, Read | `.worktrees/task-001/src/foo.js` |
+| `tool_input.path` | Grep, Glob (search root) | `.worktrees/task-001/src` |
+| `tool_input.command` | Bash (agents run `cd .worktrees/task-xxx && …`; cwd stays repo root) | `cd .worktrees/task-001 && yarn test` |
+
+`tool_input.pattern` is **deliberately excluded**: a Grep run in the main tree *searching for* the
+literal string `.worktrees/` must still be routed normally. Case 8c locks that in.
+
+Today's router reads only `payload.tool_input?.file_path || payload.file_path`
+(`templates/.claude/hooks/skill-router.sh:2276`), which is why the `path` field must be added.
+
+Skip **only** when the literal `.worktrees/` appears at the **start of a path component**, i.e.
+preceded by start-of-string, `/`, whitespace, `=`, or a quote character. This accepts
+`.worktrees/task-001/src/foo.js` and `/Users/…/UKit/.worktrees/task-001/src/foo.js`, and rejects
+`docs/notes-about-.worktrees.md` and `docs/about-.worktrees/readme.md`.
+
+Fail open: if stdin is empty or unparseable, if a field is `null`, if `tool_input` is absent, or if
+anything in the guard errors, the guard must **fall through to the hook's normal path** (not skip it)
+and never exit non-zero itself (PLAN §7.3). "Fail open" here means *the hook still does its work* —
+a guard that swallowed malformed input by skipping would silently disable routing.
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | `skips relative worktree Edit path` | hook exits `0` AND `.claude/ukit/skill-router-state.json` does NOT exist after the call | mktemp sandbox, `{"tool_name":"Edit","tool_input":{"file_path":".worktrees/task-001/src/foo.js"}}` |
+| 2 | happy | `skips absolute worktree Edit path` | exit `0`, no state file written | same sandbox, `file_path` = `<sandbox>/.worktrees/task-001/src/foo.js` |
+| 3 | happy | `skips Bash call that cds into a worktree` | exit `0`, no state file written | `{"tool_name":"Bash","tool_input":{"command":"cd .worktrees/task-001 && yarn test"}}` |
+| 4 | happy (control) | `still routes normally for a non-worktree path` | exit `0` AND `.claude/ukit/skill-router-state.json` **IS** written | `{"tool_name":"Edit","tool_input":{"file_path":"src/foo.js"}}` — proves the guard did not disable the hook wholesale |
+| 5 | edge — malformed input | `guard survives empty stdin` | exit `0`, stderr contains no bash `line \d+:` error and no node stack trace | empty string piped to the hook |
+| 6 | edge — false-positive boundary | `filename containing .worktrees is not skipped` | state file **IS** written (hook ran normally) | `file_path` = `docs/notes-about-.worktrees.md` |
+| 7 | edge — false-positive boundary | `directory suffixed with .worktrees is not skipped` | state file **IS** written | `file_path` = `docs/about-.worktrees/readme.md` |
+| 4b | happy — Read matcher | `skips a Read scoped to a worktree` | exit `0` AND no state file | `{"tool_name":"Read","tool_input":{"file_path":".worktrees/task-001/src/foo.js"}}` — **measured RED today: state file IS written** |
+| 4c | happy — Grep matcher | `skips a Grep whose search root is a worktree` | exit `0` AND no state file | `{"tool_name":"Grep","tool_input":{"pattern":"foo","path":".worktrees/task-001/src"}}` — **measured RED today: state file IS written**; this is the `tool_input.path` gap |
+| 4d | happy — Glob matcher | `skips a Glob whose search root is a worktree` | exit `0` AND no state file | `{"tool_name":"Glob","tool_input":{"pattern":"**/*.js","path":".worktrees/task-001"}}` |
+| 4e | happy (control) — Grep outside | `still routes a Grep in the main tree` | state file **IS** written | `{"tool_name":"Grep","tool_input":{"pattern":"foo","path":"src"}}` |
+| 8a | edge — fail-open (malformed JSON) | `truncated stdin still reaches the normal path` | exit `0` AND state file **IS** written (guard fell through, did not skip) | pipe `{"tool_name":"Edit","tool_in` — GREEN today, must stay GREEN |
+| 8b | edge — fail-open (null field) | `file_path: null still reaches the normal path` | exit `0` AND state file **IS** written | `{"tool_name":"Edit","tool_input":{"file_path":null}}` — GREEN today, must stay GREEN |
+| 8c | edge — fail-open + false positive | `absent tool_input, and a Grep pattern mentioning .worktrees, both reach the normal path` | exit `0` AND state file **IS** written for both `{"tool_name":"Edit"}` and `{"tool_name":"Grep","tool_input":{"pattern":".worktrees/","path":"src"}}` | GREEN today, must stay GREEN — proves the guard reads `path`, never `pattern` |
+| 9 | edge — permission/safety | `protect-files.sh still blocks node_modules inside a worktree` | exit `2` with `BLOCKED` on stderr | `{"tool_name":"Write","tool_input":{"file_path":".worktrees/task-001/node_modules/x.js"}}` piped to `templates/.claude/hooks/protect-files.sh` — locks in PLAN §3 D1 |
+| 10 | happy | `stale-spec-guard skips worktree Edit path` | exit `0` and `stale-spec-check.mjs` is never invoked — assert via a stub that writes `marker.txt`; marker must be ABSENT | sandbox with stub `.claude/ukit/index/stale-spec-check.mjs` writing `marker.txt` |
+| 11 | edge — control for #10 | `stale-spec-guard still runs for a normal path` | `marker.txt` **IS** written | same stub, `file_path` = `src/foo.js` |
+
+17 cases total (1–11 plus 4b–4e and 8a–8c; old case 8 was replaced — see Discussion).
+
+**RED precondition is confirmed real** (PLAN §3 F6/F7, both re-measured this planning session):
+piping cases #1, #4b and #4c into today's `templates/.claude/hooks/skill-router.sh` in a `mktemp -d`
+sandbox exits 0 and **does** write `.claude/ukit/skill-router-state.json`. Cases 1, 2, 3, 4b, 4c, 4d,
+10 must be RED before the change.
+
+**Cases 8a/8b/8c are GREEN today and must stay GREEN** — measured: truncated stdin, `file_path: null`
+and an absent `tool_input` each exit 0 *and* still write the state file. They are the fail-open
+regression net: an implementation whose guard crashes, exits non-zero, or skips on parse failure
+fails them. (They replace the deleted "PATH scrubbed of `jq`" case, which was vacuous: neither hook
+invokes `jq` — both shell out to `node`.)
+
+## Test Files
+
+- `tests/handoff/cycle7/worktree-hook-bypass.test.mjs` **(new)** — all 17 cases above.
+  Plain `node:assert/strict` script following `tests/handoff/cycle4/vision-gate.test.mjs`
+  (`spawnSync` the real `.sh` with a JSON payload on stdin, `CLAUDE_PROJECT_DIR` pointed at an
+  `fs.mkdtempSync` root). **Not** a vitest spec — `vitest.config.js` excludes `**/tests/handoff/**`.
+  Per PLAN §7.4, copy the **whole** `templates/.claude/ukit/index/` and
+  `templates/.claude/ukit/runtime/` directories into the sandbox, not individual files: WORKLOG 2.1.2
+  records that a partial copy makes the hook fail open, which looks identical to passing.
+
+## Verification Commands
+
+```bash
+node tests/handoff/cycle7/worktree-hook-bypass.test.mjs
+yarn test tests/hooks/skillRouterHook.test.js
+mkdir -p .claude/hooks
+cp templates/.claude/hooks/skill-router.sh .claude/hooks/skill-router.sh
+cp templates/.claude/hooks/stale-spec-guard.sh .claude/hooks/stale-spec-guard.sh
+chmod 755 .claude/hooks/skill-router.sh .claude/hooks/stale-spec-guard.sh
+diff templates/.claude/hooks/skill-router.sh .claude/hooks/skill-router.sh
+diff templates/.claude/hooks/stale-spec-guard.sh .claude/hooks/stale-spec-guard.sh
+```
+
+Lint/typecheck: **N/A — this project has no `lint` or `typecheck` script** (PLAN §5). The `cp` +
+`diff` triple is the dev-mirror sync; because the reviewer re-runs these in the MAIN tree, it also
+performs the real main-tree mirror sync (PLAN §3 F1).
+
+## Acceptance Criteria
+
+- [ ] All 17 test cases pass via `node tests/handoff/cycle7/worktree-hook-bypass.test.mjs`.
+- [ ] `RED_OUTPUT` shows cases 1/2/3/4b/4c/4d/10 genuinely failing before the change — the Read and
+      Grep rows are the proof that the `Read|Grep|Glob` matcher is actually covered.
+- [ ] Cases 4, 4e, 6, 7, 11 pass — the guard is narrow and does not disable the hooks generally.
+- [ ] Cases 8a/8b/8c prove fail-open *through to the normal path*: malformed/`null`/absent input
+      yields exit 0 **and** the hook still routes (PLAN §7.3).
+- [ ] Case 9 proves `protect-files.sh` was left active in worktrees (PLAN §3 D1).
+- [ ] `yarn test tests/hooks/skillRouterHook.test.js` passes — no regression in existing router tests.
+- [ ] Both `diff` commands return 0 (dev mirror byte-identical, PLAN §7.1).
+- [ ] `.claude/settings.json` and `protect-files.sh` are unmodified (`git status` shows neither).
+- [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- none
+
+## Interfaces
+
+- Consumes: `(none)`
+- Produces: a shell-level behavioral contract other hooks may reuse — "skip when `.worktrees/`
+  starts a path component of `tool_input.file_path` (Edit/Write/Read), `tool_input.path`
+  (Grep/Glob), or `tool_input.command` (Bash)"; `tool_input.pattern` is deliberately excluded. This
+  is the same three-field list as the detection table above (`:39-43`) — keep them in sync.
+  TASK-005 references this in `handoff-implement.md` prose but does not call it programmatically.
+
+---
+
+## Discussion
+
+### 2026-08-17 · planner · claude-opus-5
+
+Two deviations from the original brief, both deliberate — please do not "fix" them back:
+
+1. **`protect-files.sh` is NOT in the skip list.** The brief listed it, but TASK-002 symlinks
+   `node_modules` from the main tree into each worktree, so a write to
+   `.worktrees/task-x/node_modules/**` would write *through* the symlink into the shared install.
+   `protect-files.sh` is the hook that blocks exactly that, and it is pure bash+jq with no Node
+   spawn, so it is not part of the measured cost. Test case 9 locks this in. → @executor @reviewer
+2. **`.claude/settings.json` is untouched.** Its matchers key on tool name only; a path-conditional
+   skip is not expressible there (PLAN §3 D2). The guard must live inside each hook script.
+
+Round-1 plan review changed two things here — do not revert them: → @executor @reviewer
+
+3. **`tool_input.path` must be read.** `skill-router.sh` is on the `Read|Grep|Glob` matcher, and
+   Grep/Glob carry `path`, not `file_path`. Measured this session: a Grep with
+   `path: ".worktrees/task-001/src"` still runs the full router today. Without `path`, WS1 misses the
+   highest-frequency tools and the headline saving mostly does not happen. Cases 4b–4e cover it.
+4. **The old "PATH scrubbed of `jq`" case was deleted as vacuous** — neither hook calls `jq`, so it
+   exercised no failure path and would have passed against an implementation with no fail-open
+   handling at all. Cases 8a/8b/8c replace it by making the guard's own parser fail and requiring
+   both exit 0 *and* the hook's normal path to still be reached.
+
+Also note PLAN §3 F1: `.claude/` is gitignored, so edits to `.claude/hooks/*.sh` made inside the
+worktree are **discarded** at copy-back. Author the real change in `templates/.claude/hooks/`; the
+`cp` + `diff` block in Verification Commands is what keeps the mirror honest. → @executor
+
+---
+
+<!--
+Phase 3 executor: append the executor-report section below this separator.
+Phase 4 reviewer: append the reviewer-verdict section below that.
+Exact heading names are in docs/AI_HANDOFF/RULES.md — the literal strings are omitted here on
+purpose, because handoff-model-guard.sh pattern-matches them and blocks a fresh task file that
+contains them before any executor has actually run.
+-->

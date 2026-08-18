@@ -7,6 +7,19 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 7 — active (handoff pipeline wall-clock)
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-001 | Worktree early-exit guard for the two node-spawning hooks | high | M | ready | - | - | tasks/TASK-001.md |
+| TASK-002 | Deterministic worktree provisioner | high | M | ready | - | - | tasks/TASK-002.md |
+| TASK-003 | Dependency-aware test-selection policy (docs + agents) | high | M | ready | - | - | tasks/TASK-003.md |
+| TASK-004 | Measure parallel-agent capacity on this machine | medium | M | ready | - | - | tasks/TASK-004.md |
+| TASK-005 | Wire provisioning, wave-boundary full suite, measured agent count | high | L | ready | - | - | tasks/TASK-005.md |
+
+Dependencies: TASK-001/002/003/004 = `none` (wave 1, parallel).
+TASK-005 depends on TASK-002 + TASK-003 + TASK-004 (wave 2).
+
 ## Previous cycles
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
@@ -21,5 +34,11 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 | TASK-002 (C2) | Mirror threshold logic into runtime hook (parity) | high | S | done | claude-code | claude-opus-4-8 | — |
 | TASK-003 (C2) | Ship tightened compact defaults in config | high | S | done | claude-code | claude-opus-4-8 | — |
 | TASK-004 (C2) | Bump version to 1.6.0 | medium | S | done | claude-code | claude-opus-4-8 | — |
+
+Updated: 2026-08-18 (C7 plan reconciled for handoff to a fresh executor. WS5/E5 — `compact.hardCapTokens` 160000 → 220000 plus `CLAUDE_CODE_AUTO_COMPACT_WINDOW` 150000 → 180000 — was applied directly on `main` out of cycle at the human's request, full suite green 874/874. TASK-005 therefore drops E5 as work and keeps it as regression guards (cases 12–17, GREEN on arrival); it is now four edits E1–E4 and 17 cases, and no longer edits `RULES.md` or any `compact.*` key. PLAN §2 WS5 row, §3 D8, §4 test plan, §6 A17/A18 and the self-audit were corrected to match — the earlier "the window is 200k so the cap is inert" premise is retracted; the human's models are mostly 256k. Task count unchanged at 5, all still `ready`, wave shape unchanged.)
+
+Updated: 2026-08-17 (C7 revision pass: all 9 Round-1 review findings applied to TASK-001/002/003/004/005; new edit E5 — `compact.hardCapTokens` 160000 → 220000 — folded into TASK-005 rather than a TASK-006, since TASK-005 already solely owns both `config.json` files at wave 2. Task count unchanged at 5, all still `ready`, wave shape unchanged. Previous entries below.)
+
+Updated: 2026-08-17 (Cycle 7 planned: 5 tasks, all `ready`.)
 
 Updated: 2026-08-10 (Clear Handoff run: Cycle 6 archived to `archive/cycle-6/`; Cycle 5 was already `done` and sitting unarchived past the 80-line task-file budget, archived to `archive/cycle-5/` in the same pass. `tasks/` now holds only `_TEMPLATE.md`. No active cycle.)

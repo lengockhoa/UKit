@@ -442,11 +442,13 @@ export function buildCompactThresholds(config = {}) {
   //
   // Must stay BELOW the model's real context window or the cap is unreachable: the API
   // rejects the request with "input exceeds the context window" long before an estimate
-  // climbing toward a higher number ever trips this. The previous 220_000 default sat
-  // above a 200k window, so the gate could never fire on a standard model — it was dead
-  // code in exactly the situation it existed to prevent. 160_000 leaves real headroom on
-  // a 200k window for the response plus the estimator's own undercount.
-  const hardCapTokens = Math.max(1, finiteNumber(config?.compact?.hardCapTokens, 160_000));
+  // climbing toward a higher number ever trips this. 220_000 is sized for a 256k window
+  // and leaves headroom for the response plus the estimator's own undercount. On a 200k
+  // model this default sits ABOVE the window, so the gate can never fire and is dead code
+  // in exactly the situation it exists to prevent — set compact.hardCapTokens to 160_000
+  // or lower for those. Pair it with env.CLAUDE_CODE_AUTO_COMPACT_WINDOW, which must stay
+  // strictly below this cap so the client auto-compacts before the gate blocks tools.
+  const hardCapTokens = Math.max(1, finiteNumber(config?.compact?.hardCapTokens, 220_000));
 
   return {
     softThreshold,

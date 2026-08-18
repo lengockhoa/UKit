@@ -2,6 +2,22 @@
 
 Track session-level execution details.
 
+## 2026-08-18 — hard cap 160k → 220k, auto-compact window 150k → 180k
+
+**Trigger**: user asked to raise the auto-compact cap, saying "160k nó bắt tôi compact liên tục" and, after several rounds, "coi như còn 40k làm việc".
+
+**I pushed back three times, and was wrong on the premise.** I argued 220000 would be inert because `context-hardcap-gate.sh:107` only blocks at `estimatedTotalTokens >= hardCapTokens`, and `2026-08-16` above records `220_000` doing exactly that on a 200k window. The user then said their models are mostly **256k**, on which 220000 sits below the ceiling and the gate fires normally. The `2026-08-16` entry stays valid for 200k models; it was never a universal rule.
+
+**The part of the pushback that was right, and got acted on.** `hardCapTokens` is not what makes the user compact often — `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` is. Live `compact-pressure.json` read `estimatedTotalTokens: 11519` in a heavy session, confirming defect #3 from `2026-08-16` (the estimator undercounts badly, so the cap rarely fires at all). So both knobs moved: cap 220000, window 180000, leaving the 40k of working room the user asked for. Invariant `autoCompactWindow < hardCapTokens` holds and is still locked by `tests/core/autoCompactWindow.test.js`.
+
+**Applied**: both `config.json` (live + template), both `settings.json`, both `context-hardcap-gate.sh` and `context-window-guard.sh` (fallback `160_000` → `220_000`), both `compact-threshold.mjs`, both `RULES.md`, both `_help` strings. All seven mirror pairs verified byte-identical; configs verified semantically.
+
+**Test rebased, not loosened**: `tests/hooks/contextWindowGuard.test.js:119-124` locked the old default and its fixture was sized to 93% of 160k, so it went silent rather than failing loudly. Fixture scaled to ~205k tokens and the assertion moved to `220,000 cap` — it still tests the fallback it was written for. Full suite 874/874 green.
+
+**Cycle C7 impact**: this was planned as TASK-005's edit E5. Applied out of cycle, so the C7 plan set was reconciled the same day for handoff to a fresh executor — banners alone were not enough, because the task still carried assertions that would now *fail* (case 14 demanded the `160_000` fallbacks that no longer exist, case 13 flagged the deliberate "model 200k thì hạ xuống 160000" guidance as stale prose) and a whole E5 section still narrating the retracted 200k/150000 story.
+
+Reconciled: TASK-005 went from 5 edits / 19 cases to **4 edits (E1–E4) / 17 cases**, with cases 12–17 rewritten as WS5 regression guards (GREEN on arrival, no RED state) and its two verification gates re-pointed at the landed values — both executed against the live repo and passing. It no longer edits `RULES.md` or any `compact.*` key, so TASK-003 is now the sole writer of `RULES.md`. PLAN §2 (WS5 row + collision table), §3 D8 (rewritten around the landed state; the 200k premise retracted), §4 (five WS5 rows), §6 A17/A18, and the self-audit were corrected to match; INDEX/ACTIVE carry the note. Review-log sections left as-is — they are the audit trail of what was believed at the time.
+
 ## 2026-08-16 — v2.1.3: auto-compact never fired because UKit blocked it first
 
 **Trigger**: user asked why `/compact` runs automatically in the VSCode extension but never in the terminal — "Có tính năng đó thì tiết kiệm thời gian cho tôi khá lớn. Research kỹ kỹ đi."

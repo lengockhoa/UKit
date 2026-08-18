@@ -75,7 +75,7 @@ function loadHardCap() {
     const value = JSON.parse(raw)?.compact?.hardCapTokens;
     if (Number.isFinite(value) && value > 0) return value;
   } catch { /* fall through to the default */ }
-  return 160_000;
+  return 220_000;
 }
 
 let text;

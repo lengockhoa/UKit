@@ -116,11 +116,11 @@ describe('context-window-guard.sh', () => {
     expect(runHook({ transcript_path: transcript }).status).toBe(0);
   });
 
-  it('falls back to the 160k default when config is missing or unreadable', () => {
-    const transcript = writeTranscript([userEntry(600_000)]); // ~150k tokens = 93%
+  it('falls back to the 220k default when config is missing or unreadable', () => {
+    const transcript = writeTranscript([userEntry(820_000)]); // ~205k tokens = 93%
     fs.rmSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), { force: true });
     const res = runHook({ transcript_path: transcript });
-    expect(res.stdout).toMatch(/160,000 cap/);
+    expect(res.stdout).toMatch(/220,000 cap/);
   });
 
   it('exits quietly on missing, empty, or unreadable transcript_path', () => {

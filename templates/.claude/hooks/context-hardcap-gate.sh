@@ -1,6 +1,7 @@
 #!/bin/bash
 # PreToolUse hook: hard-enforce an absolute context token cap (compact.hardCapTokens,
-# default 160000 — must stay below the model's real context window), separate from the
+# default 220000, sized for a 256k window — must stay below the model's real context
+# window, so lower it on a 200k model), separate from the
 # soft/hard advisory pressure phases in
 # compact-threshold.mjs (default soft=50000/hard=80000, which only print a suggestion).
 #
