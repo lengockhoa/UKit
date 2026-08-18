@@ -1,6 +1,6 @@
-Command: handoff-review
-Goal: Review Cycle 7 wave 1 — TASK-001 (worktree hook early-exit), TASK-002 (worktree provisioner), TASK-003 (test-selection policy)
-Base: main
+Command: none
+Goal: -
+Base: -
 Phase: done
-Cursor: Review complete. Round 1: all three `changes_requested` (verification re-run PASS on each). Fix round 1 = commit 6f72c09, three feature-implementers in parallel on disjoint files. Re-review: all three `approved_minor`, no blocking findings. Cycle-boundary full suite 875/875 green (packed-artifact budget raised 1_740_000/5_420_000 -> 1_760_000/5_460_000 with the usual documenting bullet; the new provision-worktree.mjs put unpacked 3,206 bytes over). INDEX: TASK-001/002/003 = done.
-Next: Cycle 7 is not finished — TASK-004 is still `blocked` (environment: quiet-box gate failed 3/3, loads 4.40/5.91/4.65 from chronic desktop load; harness and its 10/10 stub tests are green, only the once-only real measurement is withheld). TASK-005 (wave 2) stays `ready`, held on TASK-004's `recommended` value. When the box is quiet (1-min load < 2.0, no vitest running), run the measurement command in TASK-004's "Orchestrator Note", paste the table + `recommended` there, flip TASK-004 to pending_review, then re-run /ukit:handoff-implement for wave 2.
+Cursor: No active handoff run. Cycle 7 was cleared on 2026-08-18 — see docs/AI_HANDOFF/archive/cycle-7/SUMMARY.md.
+Next: Start a new cycle with /ukit:handoff-create.
