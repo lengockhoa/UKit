@@ -390,3 +390,46 @@ Done in 7.20s.
 
 Status: PASS
 Note: none
+
+## Reviewer Verdict (round 2)
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5 (unic-smart — matches handoff.reviewer.model)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS
+  - `node tests/handoff/cycle7/worktree-hook-bypass.test.mjs` — 19/19 ok, EXIT=0
+  - `yarn test tests/hooks/skillRouterHook.test.js` — 31 passed (31), exit 0
+  - cp + chmod + both `diff` — DIFF_OK exit 0; re-confirmed with `cmp` (byte-identical mirrors)
+  - `git diff --name-only 829fa9d..HEAD -- .claude/settings.json templates/.claude/hooks/protect-files.sh` — empty
+ROUND-1 FINDINGS RE-CHECKED (independently measured, not taken from the report):
+  - important #1/#2 (unconditional node spawn) RESOLVED. Node-spawn count via a PATH shim, all three
+    hooks placed in equivalent tree layouts (HOOK_DIR must resolve `../ukit/runtime/`, otherwise the
+    compact-threshold spawn silently disappears and the numbers lie): non-worktree payload — baseline
+    829fa9d = 2, pre-fix = 3, post-fix = 2. Interleaved 10-round timing: 106.7 / 139.1 / 109.6 ms per
+    call. Post-fix is back at baseline within noise.
+  - Guard is NOT a no-op in a worktree: worktree payload post-fix spawns 1 node (the guard) and the
+    router heredoc + compact-threshold never run; cases 1/2/3/4b/4c/4d/10 green.
+  - Pre-check cannot cause a wrong skip: `case` is a strict superset, node still decides; probed
+    `docs/x-.worktrees/readme.md`, `.worktrees` (no slash) and `pattern:".worktrees/"` — all route normally.
+  - Fail open re-verified after the change: empty stdin, truncated JSON, `file_path:null`, absent
+    `tool_input`, binary garbage — every case exit 0, zero stderr, hook's normal path still reached.
+  - Cases 12/13 RED spot-check CONFIRMED (not accepted on report): replayed the suite against
+    `6f72c09~1` hooks in a scratch tree — `FAIL - 12`, `FAIL - 13`, all 17 originals still ok.
+  - No regression in previously-passing cases: same 17 results before and after.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/handoff/cycle7/worktree-hook-bypass.test.mjs:44-50 and :85 — makeSandbox()/
+      countNodeInvocations() never remove their mkdtemp dirs; 285 leaked sandboxes / 144MB in
+      os.tmpdir on this box. Round-1 minor, still open.
+    - templates/.claude/hooks/skill-router.sh:16, stale-spec-guard.sh:21 — the bash pre-check matches
+      the raw literal `.worktrees/`, so a payload with JSON-escaped slashes (`.worktrees\/task-001`)
+      never reaches the node guard and the skip is lost. Fails safe (hook runs normally); Claude Code
+      emits JSON.stringify output, which never escapes `/`. No action required, documented only.
+    - RETRACTED from round 1: the `;` `(` `&` gap in the char class is not real. Verified
+      `(cd .worktrees/task-001 && yarn test)`, `x=1; cd .worktrees/task-001` and
+      `yarn --cwd=.worktrees/task-001 test` all skip — `.worktrees/` is space/`=`-preceded in each.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Both important findings are genuinely fixed, not papered over — the node-spawn count on the
+  common non-worktree path is back to the 829fa9d baseline while worktree skipping still works. Only
+  remaining item is test-harness tmpdir hygiene.

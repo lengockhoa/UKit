@@ -150,8 +150,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   entry. Prose-only growth across already-packaged files took packed to 1,721,220 — 1,220
     //   bytes over the previous limit — and unpacked to 5,389,293, likewise over. Both raised
     //   with room for this release's CHANGELOG entry and the next small wave.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_740_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_420_000);
+    // + Cycle 7 handoff wall-clock wave: a new packaged module (provision-worktree.mjs), the
+    //   worktree early-exit guard in skill-router.sh/stale-spec-guard.sh, and the test-selection
+    //   policy paragraphs in RULES.md — each with its templates mirror — took packed to 1,731,274
+    //   and unpacked to 5,423,206, 3,206 bytes over the previous unpacked limit. Packed had 8,726
+    //   bytes left, which this release's CHANGELOG entry would have eaten, so both are raised.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_760_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_460_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

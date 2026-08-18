@@ -352,3 +352,41 @@ suite itself were removed in `finally` blocks; no worktree of the actual UKit re
 a destructive operation.
 HANDOFF_TO_REVIEWER: yes — file will be moved to `pending_review` per the orchestrator's handoff flow
 NEXT: ready for reviewer re-verification of the two important findings and the new regression tests.
+
+## Reviewer Verdict (round 2)
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5 (unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS
+  - `node tests/handoff/cycle7/provision-worktree.test.mjs` -> 11 pass / 0 fail, EXIT=0
+  - `yarn test tests/manifest/settingsHookCoverage.test.js` -> 4 pass / 0 fail
+  - mirror `diff templates/... .claude/...` -> exit 0 (byte-identical); manifest node check -> `manifest OK`
+  - `git worktree list` -> main + one unrelated pre-existing `.codex/worktrees/f65b` sibling; no leaked prov-test worktrees
+ROUND-1 FINDINGS RE-CHECKED (independent repro in throwaway /tmp git repos, real repo untouched):
+  - important 1 (node_modules untracked) RESOLVED. Pre-fix script in a fresh synthetic worktree -> `?? node_modules`;
+    fixed script -> empty `git status --porcelain`, symlink present. Append is idempotent (1 line after 2 runs) and
+    non-destructive (pre-seeded `# keep me` / `*.log` with no trailing newline survived, newline inserted correctly).
+    The write goes to the git COMMON dir (= main repo `.git/info/exclude`); verified this is the ONLY workable target —
+    a per-worktree `.git/worktrees/<n>/info/exclude` is ignored by git (reproduced). Correct as implemented.
+  - important 2 (cpSync clobbering the tracked file) RESOLVED. Pre-fix -> ` M .claude/commands/ukit/handoff-fullstack.md`
+    with main's `DRIFTED-LOCAL` content; fixed -> file stays at committed content, hooks still copied, stdout reports
+    `skipped 1 git-tracked file(s)`. Case 8d is non-vacuous (a no-op script fails its `hooks must still be provisioned` assert).
+  - minor 1 (readPkg swallowing parse errors) RESOLVED at :60-68.
+  - minor 3/4 from round 1 (symlink-before-copy ordering; Verification Commands cp/diff ordering) left open by design.
+DESTRUCTIVE-OP AUDIT: provisioner still contains zero rm/unlink/rmSync. Test removals target only `fs.mkdtempSync`
+  paths under os.tmpdir(); worktree/branch removal uses mkdtemp-derived unique names (8c) or a synthetic throwaway repo (8d).
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/handoff/cycle7/provision-worktree.test.mjs:192 — 8c asserts only "git status is clean"; it never asserts the
+      symlink exists nor that the exclude line was written. `info/exclude` lives in the shared common dir and persists,
+      so on any machine that already ran the provisioner once (this repo's `.git/info/exclude` now ends with `node_modules`)
+      deleting `excludeNodeModulesFromGit()` would leave 8c green — reproduced with a no-op provisioner. Add
+      `assert.ok(fs.lstatSync(<wt>/node_modules).isSymbolicLink())` + assert the exclude file contains `node_modules`.
+    - templates/.claude/ukit/index/provision-worktree.mjs:113 — `trackedClaudeFiles` fails OPEN: any `git ls-files` failure
+      (non-zero status or empty stdout) returns an empty Set and restores the exact unconditional-overwrite behaviour of
+      finding 2. Needed for the non-git unit fixtures, but "git broken" and "nothing tracked" are indistinguishable and untested.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Side effect worth knowing: provisioning appends `node_modules` to the MAIN repo's `.git/info/exclude` and it persists
+after the worktree is removed. Unavoidable (git has no per-worktree exclude) and already documented at the function's comment.

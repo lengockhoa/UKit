@@ -350,3 +350,49 @@ HANDOFF_TO_REVIEWER: yes — changes_requested round requires re-review before `
 NEXT: ready for review round 2.
 Status: PASS
 Note: none
+
+## Reviewer Verdict (round 2)
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5 (unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS
+  diff x3 (RULES.md, handoff-planner.md, code-reviewer.md mirrors) -> exit 0; md5 confirms
+  byte-identity independently of `diff`
+  node tests/handoff/cycle7/test-selection-policy.test.mjs -> 9/9 passing, exit 0
+  lint/typecheck: correctly N/A (package.json has no lint/typecheck script)
+ROUND-1 FINDING CLOSED: yes. templates/docs/AI_HANDOFF/RULES.md:144 (+ mirror :144) now carries
+  "A full `yarn test` run at each wave/cycle boundary MUST happen and is the regression net for every
+  per-task narrowed selection", and explicitly binds code-reviewer.md's citation to that paragraph.
+  code-reviewer.md:33's "wave-boundary full `yarn test` ... is the regression net" now resolves to
+  real, mandatory text — not loose agreement. Case 9 guards it (asserts MUST + plain `yarn test` via
+  /yarn test\b(?!:)/ so `test:release-core` cannot satisfy it + "regression net").
+RED EVIDENCE (independently reproduced, not taken on trust): ran the post-fix test file against
+  `git show 6f72c09~1` copies of both RULES.md in an isolated tree -> 8/9, case 9 FAIL with the exact
+  message the executor pasted. Case 9 is not vacuous: it asserts policy content, not a heading.
+QUALITY BAR: not lowered. `git diff 829fa9d..HEAD` shows code-reviewer.md step 1 (RED_OUTPUT must be
+  real failing output) and step 0 unchanged; handoff-planner.md's "≥1 happy + ≥2 edge cases of
+  different kinds" unchanged; per-task floor (`MUST fall back`, "never permitted") intact at :142;
+  boundary run is mandatory, no opt-out clause. Case 6 independence guard still GREEN.
+MINOR FIX CHECK: the "fallback ... not a default" clause at :142 is appended after the untouched MUST
+  sentence and is purely descriptive — policy meaning unchanged; case 4 still enforces MUST and the
+  absence of `may`/`nên` on that line.
+SCOPE: handoff-implement.md, handoff-fullstack.md and both config.json are untouched in
+  829fa9d..HEAD (TASK-005 collision table respected); `git status` clean after my re-run.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/handoff/cycle7/test-selection-policy.test.mjs:102 — case 9 uses
+      `.split('\n').find(/wave\/cycle boundary|wave-boundary/i)`, i.e. the FIRST matching line in the
+      whole file, not the policy paragraph specifically. Today only :144 matches (:53/:71/:80/:88 say
+      "wave" but never "wave-boundary"), so it is correct now; a future unrelated line containing
+      "wave-boundary" earlier in RULES.md would make the assertions run against the wrong line.
+      Failure direction is fail-safe (false RED, never a false GREEN), so non-blocking. Correct =
+      anchor the search to the line that also contains "regression net".
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: The operational actor for the boundary run is still absent — handoff-implement.md Step 3d
+  (:210-233) and Step 4 (:235-248) run no tests. That is correctly out of scope here (this task is
+  forbidden from touching handoff-implement.md) and is TASK-005's E3, which is `ready`, depends on
+  TASK-003, and asserts a whole-line `yarn test` before the wave commit in both commands
+  (TASK-005.md:67-76, cases 3 and 5). The policy half of the contract is complete; the wiring half is
+  not merged yet, so the regression net is not live until TASK-005 lands.
