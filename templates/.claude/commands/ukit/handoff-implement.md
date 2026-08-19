@@ -94,7 +94,7 @@ when it is missing required fields — never merely for sharing a file.
 
 ### Batch each wave — mandatory
 
-Read `handoff.maxParallelAgents` from `.ukit/storage/config.json` (default **10**). A wave
+Read `handoff.maxParallelAgents` from `.ukit/storage/config.json`. A wave
 with more tasks than that is split into consecutive batches of at most that many; finish
 one batch completely (including 3c copy-back and worktree deletion) before starting the
 next.

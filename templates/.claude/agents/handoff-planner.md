@@ -120,7 +120,7 @@ Missing any field → `needs_breakdown`. Never mark incomplete tasks `ready`.
 
 Wave width is the single biggest lever on how long a cycle takes: a wave of 6 finishes in
 roughly the time of its slowest task, while a chain of 6 takes six times that. Executors run
-up to `handoff.maxParallelAgents` (default 10) at once, so a plan that produces `none`
+up to `handoff.maxParallelAgents` at once, so a plan that produces `none`
 dependencies for most tasks is dramatically faster than one that produces a chain.
 
 **Write `Dependencies: none` unless B genuinely cannot be written without A's output.** A real
