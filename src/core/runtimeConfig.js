@@ -145,8 +145,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
           maxReadPasses: 2,
           maxContextPulls: 1,
           verificationPolicy: 'targeted-if-covered',
-          completionRule: 'require-write',
+          completionRule: 'require-write-and-verification',
           delegationPolicy: 'disallow-by-default',
+          postEditReviewPolicy: 'sidecar-non-blocking',
         },
         'find-cause': {
           maxReadPassesBeforeReassess: 3,
@@ -160,6 +161,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
           verificationPolicy: 'targeted-then-widen-on-risk',
           completionRule: 'require-write-and-verification',
           delegationPolicy: 'allow-qualified-sidecar',
+          postEditReviewPolicy: 'sidecar-non-blocking',
         },
         'map-impact': {
           maxReadPasses: 3,
@@ -224,6 +226,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       enabled: true,
       smallTaskModel: 'unic-lite',
       smallTaskAgent: 'ukit-small-task-maintainer',
+      diffReviewEnabled: true,
+      diffReviewAgent: 'code-reviewer',
+      diffReviewModel: 'unic-smart',
       visionEnabled: true,
       visionModel: 'unic-vision',
       visionAgent: 'ukit-vision-analyst',

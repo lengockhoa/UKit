@@ -29,6 +29,9 @@ describe('runtime config', () => {
     expect(config.subagents.enabled).toBe(true);
     expect(config.subagents.smallTaskModel).toBe('unic-lite');
     expect(config.subagents.smallTaskAgent).toBe('ukit-small-task-maintainer');
+    expect(config.subagents.diffReviewEnabled).toBe(true);
+    expect(config.subagents.diffReviewAgent).toBe('code-reviewer');
+    expect(config.subagents.diffReviewModel).toBe('unic-smart');
     expect(config.subagents.smallTaskUseCases).toContain('task-cleanup');
     expect(config.subagents.smallTaskUseCases).toContain('compact-decision');
     expect(config.subagents.smallTaskUseCases).toContain('codex-context-budget');
@@ -84,8 +87,11 @@ describe('runtime config', () => {
     expect(config.orchestration.contracts['tiny-fix'].maxReadPasses).toBe(0);
     expect(config.orchestration.contracts['local-fix'].maxReadPasses).toBe(1);
     expect(config.orchestration.contracts['local-build'].verificationPolicy).toBe('targeted-if-covered');
+    expect(config.orchestration.contracts['local-build'].completionRule).toBe('require-write-and-verification');
+    expect(config.orchestration.contracts['local-build'].postEditReviewPolicy).toBe('sidecar-non-blocking');
     expect(config.orchestration.contracts['find-cause'].completionRule).toBe('never-claim-fixed-without-write-and-verification');
     expect(config.orchestration.contracts['shared-edit'].completionRule).toBe('require-write-and-verification');
+    expect(config.orchestration.contracts['shared-edit'].postEditReviewPolicy).toBe('sidecar-non-blocking');
     expect(config.orchestration.contracts['map-impact'].verificationPolicy).toBe('impact-first-then-targeted-then-widen-on-risk');
     expect(config.orchestration.contracts['review-release'].completionRule).toBe('report-findings-not-implementation');
     expect(validateRuntimeConfig(config).valid).toBe(true);

@@ -1278,6 +1278,15 @@ describe('deriveTaskRoute', () => {
     });
 
     expect(route.routeSummary.executionMode).toBe('local-build');
+    expect(route.routeSummary.continuationState.reasons).toContain('missing-write-evidence');
+    expect(route.routeSummary.continuationState.reasons).toContain('missing-verification-evidence');
+    expect(route.routeSummary.completionState.missingEvidence).toContain('verification-evidence');
+    expect(route.routeSummary.postEditReview).toMatchObject({
+      policy: 'sidecar-non-blocking',
+      agent: 'code-reviewer',
+      reviewTargetType: 'diff',
+    });
+    expect(route.routeSummary.line).toContain('review=code-reviewer(diff)');
   });
 
   it('routes debug investigation into find-cause', async () => {
@@ -1324,6 +1333,11 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.continuationState.reasons).toContain('missing-write-evidence');
     expect(route.routeSummary.continuationState.reasons).toContain('missing-verification-evidence');
     expect(route.routeSummary.completionState.missingEvidence).toContain('verification-evidence');
+    expect(route.routeSummary.postEditReview).toMatchObject({
+      policy: 'sidecar-non-blocking',
+      agent: 'code-reviewer',
+      reviewTargetType: 'diff',
+    });
   });
 
   it('routes review prompts into review-release', async () => {

@@ -2,6 +2,24 @@
 
 Track session-level execution details.
 
+## 2026-08-19 — v2.1.5: closed local-build's missing verification gate, added non-blocking sidecar diff review
+
+**Trigger**: user reported their `unic-code` backend was swapped to a weaker model ("mimo2.5") that codes adequately but misses edge cases and produces more silly bugs, and asked for higher output quality without added wait time. They explicitly rejected the two options that already exist but only inside the opt-in `docs/AI_HANDOFF` flow (pre-work todo lists, post-work review) and asked whether something like parallel execution could get the same effect in the daily flow.
+
+**Design decision — deterministic gate change (zero added latency) + non-blocking background review, kept as two separate mechanisms.** `orchestration.contracts` in `src/index/taskRouting.js` is real enforced routing logic, not documentation: `local-build` was the one multi-step contract whose `completionRule` was still `require-write` while `shared-edit`/`find-cause`/`map-impact` already required `require-write-and-verification` — exactly the daily-flow lane a weaker executor hits most and where an unverified "looks right" edit slips through hardest. Changed `local-build.completionRule` to `require-write-and-verification` and its `completionEvidence` to include `verification-evidence`, mirrored in `src/core/runtimeConfig.js` and both `config.json` copies — this part costs nothing extra in wall-clock time since verification was already expected to happen, just not gated on.
+
+**Second mechanism, additive**: both `local-build` and `shared-edit` now carry `postEditReviewPolicy: 'sidecar-non-blocking'`, surfaced through `taskRouting.js`'s `buildRouteSummary()` as `routeSummary.postEditReview` (`{ policy, agent: 'code-reviewer', reviewTargetType: 'diff' }`) and a `review=code-reviewer(diff)` segment in `routeSummary.line`. This is deliberately kept separate from `deriveDelegationRecommendation()` (whole-task delegation) — a different concept entirely, a post-edit second opinion after evidence already exists, not a routing choice for who does the main work. Reused the existing `handoff.reviewer.mustDifferFromExecutor` precedent to pick `unic-smart` as the review model over the weak `unic-code` executor: running in the background means a stronger/slower model doesn't cost the user any wait time.
+
+**New `code-reviewer` mode**: `REVIEW_TARGET_TYPE=diff` added to `templates/.claude/agents/code-reviewer.md` (mirrored byte-identically to `.claude/agents/code-reviewer.md`) — no task file, no executor report, no model-isolation check, just `git diff` + the same Correctness/Regression/Safety/Performance/Maintainability lenses as Code Review, output capped at `STATUS: clean | issues-found` + short findings, explicitly advisory and never blocking. `templates/CLAUDE.md` and this repo's own rendered `CLAUDE.md` both got a new "Post-Edit Sidecar Review (internal)" section instructing the agent to launch it via the Agent tool with `run_in_background: true` only after write + verification evidence already exist, and to never reopen or delay a reported completion on its findings.
+
+**New config fields**: `subagents.diffReviewEnabled` / `diffReviewAgent` / `diffReviewModel` (`true` / `code-reviewer` / `unic-smart`) in both `.ukit/storage/config.json` and `templates/ukit/storage/config.json`.
+
+**Verified against existing tests before editing**: grepped `tests/index/taskRouting.test.js` and `tests/core/runtimeConfig.test.js` first — no existing assertion pinned `local-build.completionRule` to the old value or asserted an exact `routeSummary.line` string, so the contract change and new segment could not silently break anything already locked in. Extended both files' `local-build`/`shared-edit` cases with new assertions for `postEditReview` shape and the new `completionEvidence`/`continuationState` requirement, plus new `runtimeConfig.test.js` assertions for the new config fields.
+
+**Files changed**: `src/index/taskRouting.js`, `src/core/runtimeConfig.js`, `.ukit/storage/config.json`, `templates/ukit/storage/config.json`, `templates/.claude/agents/code-reviewer.md`, `.claude/agents/code-reviewer.md`, `templates/CLAUDE.md`, `CLAUDE.md`, `package.json` (2.1.4 → 2.1.5), `tests/index/taskRouting.test.js`, `tests/core/runtimeConfig.test.js`, `tests/core/packageVersion.test.js`, `CHANGELOG.md`.
+
+**Verification**: full suite 948/948 across 62 files (`yarn vitest run`); `yarn release:verify` — artifact smoke, core suite, and `npm pack --dry-run` all passed. No publish/push performed — those remain separate actions pending explicit confirmation.
+
 ## 2026-08-19 — Killed the config-vs-docs drift class, and gave it a test that runs
 
 **Trigger**: user's hunch — "vẫn còn thiếu gì đó". It was correct, and the thing missing was not a feature.
