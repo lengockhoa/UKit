@@ -2,6 +2,24 @@
 
 Track session-level execution details.
 
+## 2026-08-19 — Killed the config-vs-docs drift class, and gave it a test that runs
+
+**Trigger**: user's hunch — "vẫn còn thiếu gì đó". It was correct, and the thing missing was not a feature.
+
+**The symptom.** `handoff.maxParallelAgents` was 12 in `.ukit/storage/config.json`, while eight doc lines across ten files still said `default **10**` — plus `docs/STATUS.md`, which claimed the value was 10. This was the *second* occurrence: STATUS item 3 recorded a hand-sync of `3 → 10`, then the bump to 12 re-broke every one of those lines.
+
+**The cause, and why the obvious fix was wrong.** The number was hand-copied into prose that already said "read from `.ukit/storage/config.json`". Initial instinct was to deduplicate `handoff-fullstack.md`, which copies 57% (248/434) of the three standalone commands verbatim — I had to make each edit twice. But the token argument for that refactor was wrong and I retracted it: a slash command loads only the invoked file, so the duplication costs **zero** runtime tokens. Refactoring would have bought nothing measurable while breaking the user's stated constraint that UKit stay "1 bộ, không quá rời" — `fullstack` is their default path and must stay self-contained and one-shot. So: duplication kept, drift made impossible instead.
+
+**Fix.** Deleted the restated number from all 8 lines; each already pointed at the config key, so the value now has exactly one home. `docs/AI_HANDOFF/archive/` left untouched as historical record.
+
+**The real gap.** `grep` found *no* test, script, or `src/` file touching `maxParallelAgents` — and worse, `vitest.config.js` excludes `tests/handoff/**` entirely, so the existing handoff policy tests collect **0 files** under `yarn test`. The "active ↔ template must be byte-identical" rule, stated in both `CLAUDE.md` and `STATUS.md`, had zero automated enforcement; today it was still being checked by hand.
+
+**Guard**: new `tests/consistency/configDocsSync.test.js`, placed where vitest actually collects it. Three invariants — template/active byte-parity for the 64 `.md` files without `{{ }}` variables (the 2 that differ, `session-start.md` and `delivery/SKILL.md`, differ only by rendered variables); `handoff` config parity between the two `config.json` copies (compared by value, since key *order* differs and is not meaningful); and no doc restating a numeric `handoff.*` default that contradicts config, in either English or Vietnamese.
+
+**Verified RED before green**: re-injected both bugs, got 3 failures with the precise message `handoff-review.md: says 10, config says 12`, then restored. Full suite **948/948 across 62 files** (was 875/61).
+
+**Autonomy check, no change needed.** Audited the question windows against the user's preference (fullstack + implement one-shot; create + review may ask): current state already matches. `fullstack` keeps its conditional P0 window — the one place it may ask — which the user confirmed they want for getting the plan right before 30 minutes of unattended work.
+
 ## 2026-08-18 — C7 wave 1 reviewed: three tasks, three findings, one fix round
 
 **Trigger**: `/ukit:handoff-review` on the three `pending_review` tasks from wave 1 (commit `dd1abff`).
