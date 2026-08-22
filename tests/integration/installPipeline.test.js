@@ -7115,14 +7115,32 @@ export async function getIndexArtifactGeneratedAt() {
     expect(typeof module.default).toBe('function');
   });
 
-  // case 7
+  // case 7: run the real binary, not resolveOptionalToolKeys. The filesystem assertions
+  // below are only meaningful if something actually tried to install into tmpDir first —
+  // against a never-touched directory they would pass even if the error path did write.
   it('--tools=antigravity fails cleanly with no partial write', async () => {
-    expect(() => resolveOptionalToolKeys('antigravity')).toThrow(/Antigravity/);
-    expect(() => resolveOptionalToolKeys('antigravity')).toThrow(/removed/);
+    const result = await execFileAsync(
+      'node',
+      [path.join(PACKAGE_ROOT, 'bin', 'ukit'), 'install', '--tools=antigravity'],
+      { cwd: tmpDir },
+    ).then(
+      ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
+      (error) => ({ code: error.code ?? 1, stdout: error.stdout ?? '', stderr: error.stderr ?? '' }),
+    );
+
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toMatch(/Antigravity/);
+    expect(result.stderr).toMatch(/removed/);
+    // A raw stack trace here would mean the CLI crashed rather than rejecting the flag.
+    expect(result.stderr).not.toMatch(/^\s+at /m);
 
     await expect(fs.lstat(path.join(tmpDir, '.antigravity'))).rejects.toThrow();
     expect(await fileExists(path.join(tmpDir, '.omp', 'config.yml'))).toBe(false);
     expect(await fileExists(path.join(tmpDir, '.codex', 'settings.json'))).toBe(false);
+    // The rejection must come before any adapter is written, including the always-on one.
+    expect(await fileExists(path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json'))).toBe(
+      false,
+    );
   });
 
   // case 8: legacy migration. A pre-2.2.0 install left .antigravity/ links behind;

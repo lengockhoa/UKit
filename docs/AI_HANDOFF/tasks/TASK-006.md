@@ -205,3 +205,21 @@ detects an uncovered template rather than passing vacuously.
 - `package.json`: unmodified, as the task requires.
 
 ---
+
+## Phase 4 Review — fix applied (2026-08-22)
+
+**`.omp/agents` in `OPTIONAL_ADAPTERS[].managedPaths` was a single entry; it is now six.** Reported
+by the src-wiring reviewer and reproduced directly. The entry was shaped after Codex's
+`.codex/agents`, but Codex's is a symlink and omp's is a real directory of real files (omp skips
+`.claude/agents/*.md`, per the manifest's own design note). In `pruneDeselectedAdapters`,
+`removeFileOrLinkOnly` refuses real directories and returns `false`, so deselecting omp deleted
+nothing — while `removeTrackedPathsFromMetadata` still stripped all six descendants from
+`install.json`. Net effect: six files left on disk, permanently untracked, under a console message
+("because it is not a symlink") written for a different situation entirely.
+
+Fixed by listing the six agent files individually, matching `buildFallbackPaths` in
+`src/core/uninstall.js` 1:1, with a comment explaining why omp's entry cannot follow Codex's shape.
+Regression test added to `tests/cli/install-prune.test.js` ("deselecting omp removes every agent
+file instead of orphaning the directory"): it asserts all six files are gone, that `install.json`
+retains nothing that still exists on disk, and the `Removed 7` count. Full `ukit uninstall` was
+never affected — its own path list was already correct.

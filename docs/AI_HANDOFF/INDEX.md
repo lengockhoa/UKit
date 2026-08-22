@@ -13,15 +13,15 @@ Plan: `PLAN.md` · Base: `main` · Waves are inferred from each task's `Dependen
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Remove the Antigravity adapter (keep legacy cleanup) | high | L | done | claude-code | - | tasks/TASK-001.md |
-| TASK-002 | Agent differential analysis + port all 6 agents to `.omp/agents/` | high | L | done | claude-code | - | tasks/TASK-002.md |
-| TASK-003 | omp context layer: `AGENTS.md`, `RULES.md`, `config.yml` (+ compact window, `memory.backend`) | high | M | done | claude-code | - | tasks/TASK-003.md |
-| TASK-004 | omp hook bridge (incl. compaction lane) + omp-aware UNIC gateway detection | high | L | done | claude-code | - | tasks/TASK-004.md |
-| TASK-005 | `/ukit:*` command cross-runtime parity (Claude Code + omp) | high | M | done | claude-code | - | tasks/TASK-005.md |
-| TASK-006 | Register the omp adapter (CLI + manifest + README) | high | M | done | claude-code | - | tasks/TASK-006.md |
-| TASK-007 | omp lifecycle wiring: gitignore, uninstall, status, TCC, runtime config, routing, compact target | high | M | done | claude-code | - | tasks/TASK-007.md |
-| TASK-008 | End-to-end install/uninstall integration for the omp adapter | high | M | done | claude-code | - | tasks/TASK-008.md |
-| TASK-009 | Documentation + package metadata for omp / Antigravity removal | medium | S | done | claude-code | - | tasks/TASK-009.md |
+| TASK-001 | Remove the Antigravity adapter (keep legacy cleanup) | high | L | done | claude-code | claude-sonnet-5 | tasks/TASK-001.md |
+| TASK-002 | Agent differential analysis + port all 6 agents to `.omp/agents/` | high | L | done | claude-code | claude-sonnet-5 | tasks/TASK-002.md |
+| TASK-003 | omp context layer: `AGENTS.md`, `RULES.md`, `config.yml` (+ compact window, `memory.backend`) | high | M | done | claude-code | claude-sonnet-5 | tasks/TASK-003.md |
+| TASK-004 | omp hook bridge (incl. compaction lane) + omp-aware UNIC gateway detection | high | L | done | claude-code | claude-sonnet-5 | tasks/TASK-004.md |
+| TASK-005 | `/ukit:*` command cross-runtime parity (Claude Code + omp) | high | M | done | claude-code | claude-sonnet-5 | tasks/TASK-005.md |
+| TASK-006 | Register the omp adapter (CLI + manifest + README) | high | M | done | claude-code | claude-sonnet-5 | tasks/TASK-006.md |
+| TASK-007 | omp lifecycle wiring: gitignore, uninstall, status, TCC, runtime config, routing, compact target | high | M | done | claude-code | claude-sonnet-5 | tasks/TASK-007.md |
+| TASK-008 | End-to-end install/uninstall integration for the omp adapter | high | M | done | claude-code | claude-sonnet-5 | tasks/TASK-008.md |
+| TASK-009 | Documentation + package metadata for omp / Antigravity removal | medium | S | done | claude-code | claude-sonnet-5 | tasks/TASK-009.md |
 
 Dependency graph:
 

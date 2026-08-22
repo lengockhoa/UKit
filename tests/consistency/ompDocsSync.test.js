@@ -110,7 +110,10 @@ describe('omp docs + package metadata', () => {
       encoding: 'utf8',
     }).trim();
 
-    if (!base) return; // Squashed or rewritten history — nothing to compare against.
+    // Squashed, rewritten, or shallow-cloned history — nothing to compare against. Note this
+    // makes the case pass vacuously rather than fail: a `git fetch --depth=1` CI job would
+    // silently disable this net. Acceptable while the check runs locally on a full clone.
+    if (!base) return;
 
     const changed = execFileSync('git', ['diff', '--name-only', `${base}^`, '--', ...frozen], {
       cwd: root,
@@ -120,5 +123,81 @@ describe('omp docs + package metadata', () => {
       .filter(Boolean);
 
     expect(changed).toEqual([]);
+  });
+});
+
+// PLAN.md §4 last row / §6: a file-SET assertion, deliberately not an occurrence count.
+// D5 retains the Antigravity legacy-cleanup path, so several source files must keep a live
+// `antigravity` reference. Counting mentions would assert a number no correct implementation
+// can hit, and the easy way to make such a test green is to delete the retention D5 requires
+// — the opposite of the intent. This pins WHICH files may mention it, not how many times.
+describe('Antigravity removal is complete where it must be, retained where D5 says it must be', () => {
+  // Each entry is a retention site with a reason. Adding one is a deliberate act; the plan
+  // says to update this list and explain, never to delete a retention site to go green.
+  const ALLOWED = {
+    'src/cli/adapters.js': 'the --tools=antigravity rejection message',
+    'src/core/applyPlan.js': 'TCC protection for a stale .antigravity/ directory',
+    'src/core/ensureGitignore.js': 'keeps leftovers ignored',
+    'src/core/runInstallPipeline.js':
+      'AUTO_PRUNE_OBSOLETE_PREFIXES — prunes stale links on re-install',
+    'src/core/runtimeConfig.js': 'legacy agent key stays valid for old configs',
+    'src/core/status.js': 'legacy detection',
+    'src/core/uninstall.js': 'uninstall still cleans a legacy install',
+    'src/index/routeCatalog.js': 'routing still scores the legacy path',
+    'templates/.claude/ukit/index/route-catalog.mjs': 'byte-identical mirror of the file above',
+    'templates/.claude/ukit/index/route-task.mjs':
+      '--adapter antigravity stays accepted for legacy invocations',
+    'templates/.gitignore': 'keeps leftovers ignored in user projects',
+  };
+
+  // Walked here rather than shelled out to grep on purpose. A ripgrep-backed `grep` skips
+  // dot-directories by default, which hides templates/.claude/ and templates/.codex/ —
+  // exactly where the stale "Antigravity when installed" copy was still shipping to users.
+  function grepFilesContaining(term, dirs) {
+    const out = [];
+    const visit = (dir) => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          visit(full);
+          continue;
+        }
+        let content;
+        try {
+          content = fs.readFileSync(full, 'utf8');
+        } catch {
+          continue; // binary or unreadable — grep -I would skip it too
+        }
+        if (content.toLowerCase().includes(term)) {
+          out.push(path.relative(root, full).replace(/\\/g, '/'));
+        }
+      }
+    };
+    for (const dir of dirs) visit(abs(dir));
+    return out.sort();
+  }
+
+  it('only the allowlisted legacy-retention files still mention antigravity', () => {
+    const found = grepFilesContaining('antigravity', ['src', 'manifests', 'templates']);
+    expect(found).toEqual(Object.keys(ALLOWED).sort());
+  });
+
+  it('the adapter surface itself is gone', () => {
+    // Asserted positively and separately: these must have ZERO matches, and a file-set
+    // equality check alone would not say which absence broke if the list ever grew.
+    for (const file of [
+      'manifests/platform.full.yaml',
+      'src/cli/index.js',
+      'src/manifest/selectItems.js',
+      'templates/docs/PROJECT.md',
+    ]) {
+      expect(read(file).toLowerCase(), `${file} should not mention antigravity`).not.toContain(
+        'antigravity',
+      );
+    }
+
+    expect(fs.existsSync(abs('templates/.antigravity'))).toBe(false);
+    expect(fs.existsSync(abs('templates/adapter-presets/antigravity'))).toBe(false);
   });
 });

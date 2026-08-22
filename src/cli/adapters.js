@@ -51,7 +51,18 @@ export const OPTIONAL_ADAPTERS = [
       '.omp/config.yml',
       '.omp/README.md',
       '.omp/hooks/pre/ukit-bridge.js',
-      '.omp/agents',
+      // Listed file-by-file, unlike Codex's single '.codex/agents' entry. Codex's is a
+      // symlink; omp's is a real directory of real files (manifest: omp skips .claude/agents,
+      // so these must be real). Deselect calls removeFileOrLinkOnly, which refuses real
+      // directories — a single '.omp/agents' entry would drop all six from install.json
+      // while leaving them on disk, orphaned and no longer tracked. Keep in sync with
+      // buildFallbackPaths in src/core/uninstall.js.
+      '.omp/agents/bug-debugger.md',
+      '.omp/agents/code-reviewer.md',
+      '.omp/agents/feature-implementer.md',
+      '.omp/agents/handoff-planner.md',
+      '.omp/agents/ukit-small-task-maintainer.md',
+      '.omp/agents/ukit-vision-analyst.md',
     ],
   },
 ];

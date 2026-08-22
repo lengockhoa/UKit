@@ -217,4 +217,60 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     );
     expect(metadata.files).toContainEqual({ p: '.codex/settings.json', t: 'config' });
   });
+
+  // Regression: omp's agents are real files in a real directory (omp skips .claude/agents,
+  // so they cannot be symlinks like Codex's). While managedPaths carried a single
+  // '.omp/agents' entry, removeFileOrLinkOnly refused the directory and returned false,
+  // but removeTrackedPathsFromMetadata still dropped every descendant from install.json —
+  // leaving six files on disk that UKit no longer knew about.
+  it('deselecting omp removes every agent file instead of orphaning the directory', async () => {
+    const agentNames = [
+      'bug-debugger',
+      'code-reviewer',
+      'feature-implementer',
+      'handoff-planner',
+      'ukit-small-task-maintainer',
+      'ukit-vision-analyst',
+    ];
+    const agentPaths = agentNames.map((name) => `.omp/agents/${name}.md`);
+
+    await fs.mkdir(path.join(tmpDir, '.omp', 'agents'), { recursive: true });
+    for (const relativePath of agentPaths) {
+      await fs.writeFile(path.join(tmpDir, relativePath), `# ${relativePath}\n`);
+    }
+    await fs.writeFile(path.join(tmpDir, '.omp', 'config.yml'), 'modelRoles: {}\n');
+    await writeInstallMetadata([
+      ...agentPaths.map((p) => ({ p, t: 'agent' })),
+      { p: '.omp/config.yml', t: 'config' },
+    ]);
+
+    const line = createLineMock('y');
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await pruneDeselectedAdapters({
+        projectRoot: tmpDir,
+        optionalToolKeys: ['codex', 'opencode'],
+        io: yesIO(),
+        createInterface: () => line,
+      });
+
+      for (const relativePath of agentPaths) {
+        await expect(
+          fs.lstat(path.join(tmpDir, relativePath)),
+          `${relativePath} should be gone`,
+        ).rejects.toThrow();
+      }
+
+      // Nothing may be dropped from metadata while still sitting on disk.
+      const metadata = JSON.parse(
+        await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
+      );
+      expect(metadata.files).toEqual([]);
+
+      expect(logSpy).toHaveBeenCalledWith('[UKit] Removed 7 Oh My Pi (omp) path(s).');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
 });

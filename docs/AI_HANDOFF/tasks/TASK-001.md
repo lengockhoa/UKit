@@ -293,3 +293,26 @@ Commands list this file as required to pass. Worth a note for whoever finalizes 
 guidance on this file in later tasks (e.g. TASK-006/TASK-007, which touch the same adapter registry).
 
 ---
+
+## Phase 4 Review — fixes applied (2026-08-22)
+
+**PLAN.md §4/§6 allowlist amended, 8 files → 11.** Running the acceptance criterion revealed the
+plan's allowlist was derived from a `grep` that silently skips dot-directories (a ripgrep-backed
+shell function), so `templates/.claude/` and `templates/.codex/` were never scanned when the plan
+was written. A real recursive walk finds six more files:
+
+- **Three joined the allowlist as genuine retention** — `src/core/runInstallPipeline.js`
+  (`AUTO_PRUNE_OBSOLETE_PREFIXES`, added by TASK-008), `templates/.claude/ukit/index/route-catalog.mjs`
+  (byte-identical mirror of `src/index/routeCatalog.js`, so it cannot diverge) and
+  `templates/.claude/ukit/index/route-task.mjs` (`--adapter antigravity` stays accepted).
+- **Three were stale user-facing copy and were rewritten** — `templates/.claude/commands/ukit/handoff-{create,implement,review}.md`
+  advertised "Claude Code / Codex / **Antigravity** / Kilo / OpenCode"; `templates/.codex/README.md`
+  and `templates/AGENTS.md` said "(and Antigravity when installed)"; `templates/AGENTS.md` also gave
+  `.antigravity/skills/` as a live adapter-mirror example. All now name omp. `handoff-fullstack.md`
+  was updated in the same pass for consistency (it listed neither Antigravity nor omp), and the four
+  `.claude/` mirrors were re-synced — `tests/consistency/configDocsSync.test.js` enforces that.
+
+Per PLAN.md's own instruction, the allowlist was updated and the discrepancy reported rather than a
+retention site deleted to go green. The test in `tests/consistency/ompDocsSync.test.js` walks the
+tree itself instead of shelling out to `grep`, so no developer's shell configuration can hide a file
+from it again — that is the root cause of the original miss, not the count.

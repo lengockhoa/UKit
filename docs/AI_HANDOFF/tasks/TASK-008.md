@@ -234,3 +234,17 @@ Unresolved `TODO(verify)` items, in the planner's priority order:
 
 Also unverified: the left column of PLAN.md §3 D1's event table — the omp event *names* come
 from omp's docs, unlike the Claude Code column which is read from `settings.json`.
+
+## Phase 4 Review — fix applied (2026-08-22)
+
+**Case 7 was passing vacuously.** The tests-and-docs reviewer found that
+`--tools=antigravity fails cleanly with no partial write` never invoked the install pipeline: it
+asserted `resolveOptionalToolKeys('antigravity')` throws (a duplicate of
+`tests/cli/adapters.test.js`) and then checked the filesystem of a `beforeEach`-minted, never-touched
+`tmpDir`. Those three assertions would have passed identically if the real error path *did* write —
+which is precisely the failure the case exists to catch.
+
+Rewritten to match the case's own spec: it now spawns the real `bin/ukit` with
+`install --tools=antigravity` in `tmpDir` and asserts a non-zero exit code, `Antigravity` and
+`removed` in stderr, no `at ` stack frame, and that nothing was written — including
+`.claude/ukit/.ukit/install.json`, since the rejection must land before even the always-on adapter.

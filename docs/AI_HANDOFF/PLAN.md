@@ -551,7 +551,7 @@ while `config.json` still looks correct.
 | edge — **byte-level mirror** | `.claude` ↔ `templates/.claude` stay identical | `tests/consistency/configDocsSync.test.js` passes after the command edits; `tests/handoff/cycle4/unic-gateway.test.mjs`'s "mirror parity: the two copies are byte-identical" case passes after the gateway edit |
 | edge — **manifest completeness** | every `.omp/` template has an explicit manifest item | for every file under `templates/.omp/`, `manifests/platform.full.yaml` contains an item whose `sourceTemplate` resolves to it (`autoDiscoverTemplates: false` means a missing item = a silently un-installed file) |
 | regression | adapter registries stay in sync | `tests/manifest/adapterSync.test.js` passes: `OPTIONAL_ADAPTER_ITEM_IDS` ≡ union of `OPTIONAL_ADAPTERS[].itemIds`, with no `multi-antigravity-*` on either side and all `multi-omp-*` on both |
-| regression | no Antigravity **adapter** surface remains, while every D5 legacy-retention site survives | **File-set assertion, not an occurrence count.** `grep -rlniI "antigravity" src/ manifests/ templates/` — run verbatim, since `-i`/`-I` change the result set — returns *exactly* this 8-file allowlist, no more and no less: `src/cli/adapters.js` (rejection message only), `src/core/applyPlan.js`, `src/core/ensureGitignore.js`, `src/core/runtimeConfig.js`, `src/core/status.js`, `src/core/uninstall.js`, `src/index/routeCatalog.js`, `templates/.gitignore`. Absence is asserted separately and positively: `manifests/platform.full.yaml`, `src/cli/index.js`, `src/manifest/selectItems.js` and `templates/docs/PROJECT.md` must return **zero** matches, and `templates/adapter-presets/antigravity/` and `templates/.antigravity/` must not exist. See the note below on why this is not an occurrence count. |
+| regression | no Antigravity **adapter** surface remains, while every D5 legacy-retention site survives | **File-set assertion, not an occurrence count.** A recursive walk of `src/ manifests/ templates/` that **descends dot-directories** returns *exactly* this 11-file allowlist, no more and no less: `src/cli/adapters.js` (rejection message only), `src/core/applyPlan.js`, `src/core/ensureGitignore.js`, `src/core/runInstallPipeline.js`, `src/core/runtimeConfig.js`, `src/core/status.js`, `src/core/uninstall.js`, `src/index/routeCatalog.js`, `templates/.claude/ukit/index/route-catalog.mjs`, `templates/.claude/ukit/index/route-task.mjs`, `templates/.gitignore`. Absence is asserted separately and positively: `manifests/platform.full.yaml`, `src/cli/index.js`, `src/manifest/selectItems.js` and `templates/docs/PROJECT.md` must return **zero** matches, and `templates/adapter-presets/antigravity/` and `templates/.antigravity/` must not exist. See the note below on why this is not an occurrence count. |
 
 > **Why the last row is a file-set assertion and not "only N remaining mentions."** D5 deliberately
 > *retains* the Antigravity legacy-cleanup path — six `src/` files plus `templates/.gitignore` keep a
@@ -562,6 +562,22 @@ while `config.json` still looks correct.
 > where it must be, retention is intact where D5 says it must be) without constraining how many times
 > each file does. TASK-001 owns this test; if it finds the tree disagrees with the allowlist, it
 > updates the allowlist and says so in its report rather than deleting a retention site to go green.
+>
+> **Amended 2026-08-22 (executor), 8 files → 11.** The original allowlist was derived from
+> `grep -rlniI "antigravity" src/ manifests/ templates/`, and this box ran that command against a
+> shell where `grep` is a ripgrep-backed function that **skips dot-directories by default**. The
+> whole of `templates/.claude/` and `templates/.codex/` was therefore invisible when the plan was
+> written. A real recursive walk (`/usr/bin/grep -rlniI`, and the walker the test now uses) finds
+> six more files. Three are genuine retention and joined the allowlist:
+> `src/core/runInstallPipeline.js` (the `AUTO_PRUNE_OBSOLETE_PREFIXES` entry TASK-008 added),
+> `templates/.claude/ukit/index/route-catalog.mjs` (byte-identical mirror of `src/index/routeCatalog.js`)
+> and `templates/.claude/ukit/index/route-task.mjs` (`--adapter antigravity` stays accepted for
+> legacy invocations). The other **three were stale user-facing copy that D5 never sanctioned and
+> that shipped straight into user projects** — `templates/.claude/commands/ukit/handoff-{create,implement,review}.md`
+> ("Claude Code / Codex / **Antigravity** / Kilo / OpenCode"), `templates/.codex/README.md` and
+> `templates/AGENTS.md` ("and Antigravity when installed", plus an `.antigravity/skills/` mirror
+> example). Those were rewritten to name omp instead. The test walks the tree itself rather than
+> shelling out to `grep`, precisely so a developer's shell configuration can never hide a file again.
 
 ---
 
@@ -640,11 +656,11 @@ see §3 D9). No task may cite one.
 - [ ] `ukit install --tools=antigravity` exits non-zero with a message naming the removal, no stack
       trace. *(TASK-001)*
 - [ ] `ukit uninstall` still cleans a legacy `.antigravity/` install. *(TASK-001, TASK-007)*
-- [ ] `grep -rlniI "antigravity" src/ manifests/ templates/` (verbatim flags) returns exactly the §4
-      8-file allowlist — the seven D5 legacy-retention files plus `adapters.js`'s rejection message —
-      and zero matches in `manifests/platform.full.yaml`, `src/cli/index.js`,
-      `src/manifest/selectItems.js`, `templates/docs/PROJECT.md`. Not an occurrence count; see the
-      note under §4. *(TASK-001)*
+- [ ] A dot-directory-descending recursive walk of `src/ manifests/ templates/` returns exactly the
+      §4 **11-file** allowlist — the D5 legacy-retention files plus `adapters.js`'s rejection message
+      — and zero matches in `manifests/platform.full.yaml`, `src/cli/index.js`,
+      `src/manifest/selectItems.js`, `templates/docs/PROJECT.md`. Not an occurrence count, and not a
+      `grep` shell-out; see the note under §4, including the 2026-08-22 amendment. *(TASK-001)*
 - [ ] Every file under `templates/.omp/` has an explicit manifest item, and no `.omp/skills`,
       `.omp/commands` or `.omp/ukit` link is created. *(TASK-006, TASK-008)*
 - [ ] `templates/.omp/README.md` documents the installed tree, the four model roles, the bridge and
