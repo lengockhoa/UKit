@@ -79,10 +79,12 @@ memory:
 # Auto-compact must trigger BEFORE context-hardcap-gate.sh starts blocking tool
 # calls (compact.hardCapTokens, default 220000). Mirrors the Claude Code value
 # env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = 180000 in templates/.claude/settings.json.
-# TODO(verify): the omp key name below is UNVERIFIED — omp is not installed on the
-# planning machine and no omp schema is vendored in this repo. If it is wrong, omp
-# ignores the unknown key and the session simply compacts later, with
-# context-hardcap-gate.sh + hardCapGraceCalls still acting as the backstop.
-# Degrades to "later, harder compact", never to "no gate". See PLAN.md §3 D13.
-compact:
-  autoCompactWindow: 180000   # TODO(verify) key name against a real omp install
+#
+# Key VERIFIED against omp v17.4.2 (2026-08-22): `compaction.thresholdTokens` is a
+# fixed token limit for context maintenance and overrides the percentage threshold
+# when set; omp's own default is -1 ("use compaction.thresholdPercent"). The key this
+# file shipped with in 2.2.1 — `compact.autoCompactWindow` — was a plan-time guess and
+# omp rejects it outright (`omp config get compact.autoCompactWindow` → "Unknown
+# setting"), so auto-compact never moved off omp's default. See PLAN.md §3 D13.
+compaction:
+  thresholdTokens: 180000

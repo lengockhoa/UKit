@@ -115,26 +115,42 @@ describe('omp context layer', () => {
     expect(/D12|\.ukit\/storage\/memory/.test(text)).toBe(true);
   });
 
+  // Cases 9 and 10 were written when the compact key was a plan-time guess
+  // (`compact.autoCompactWindow`) and omp was not installed on any machine that could settle it.
+  // Case 10 therefore guarded the guess with a TODO(verify) marker rather than the value. On
+  // 2026-08-22 omp v17.4.2 was inspected directly: the real key is `compaction.thresholdTokens`
+  // ("Fixed token limit for context maintenance; overrides percentage if set"), and
+  // `omp config get compact.autoCompactWindow` answers "Unknown setting" — the guessed key was
+  // inert, so auto-compact never moved off omp's own default. Both cases are re-anchored to the
+  // verified key; case 10 keeps its shape but now asserts the resolution instead of the marker,
+  // so a silent regression back to an unrecognised key still fails here.
   it('9. auto-compact window is strictly below the hard cap', () => {
     const config = YAML.parse(readText(configPath));
     const activeConfig = JSON.parse(readText(activeConfigJsonPath));
     const hardCapTokens = activeConfig.compact.hardCapTokens;
-    const autoCompactWindow = config.compact?.autoCompactWindow;
+    const autoCompactWindow = config.compaction?.thresholdTokens;
     expect(typeof autoCompactWindow).toBe('number');
     expect(typeof hardCapTokens).toBe('number');
     expect(autoCompactWindow).toBeLessThan(hardCapTokens);
   });
 
-  it('10. TODO(verify) marker accompanies the unverified compact key', () => {
+  it('10. the compact key is the verified omp one, with its provenance recorded', () => {
     const text = readText(configPath);
     const lines = text.split('\n');
-    const keyLineIndex = lines.findIndex((l) => /autoCompactWindow\s*:/.test(l));
-    expect(keyLineIndex).toBeGreaterThan(-1);
-    const windowStart = Math.max(0, keyLineIndex - 6);
+    const keyLineIndex = lines.findIndex((l) => /thresholdTokens\s*:/.test(l));
+    expect(keyLineIndex, 'config should set compaction.thresholdTokens').toBeGreaterThan(-1);
+
+    // The retired guess must not come back, in either the key or a stale comment claiming it works.
+    expect(text).not.toMatch(/^\s*autoCompactWindow\s*:/m);
+
+    const windowStart = Math.max(0, keyLineIndex - 14);
     const windowEnd = Math.min(lines.length, keyLineIndex + 7);
     const windowText = lines.slice(windowStart, windowEnd).join('\n');
-    expect(windowText).toContain('TODO(verify)');
-    expect(/context-hardcap-gate|hardCapGraceCalls/.test(windowText)).toBe(true);
+    expect(windowText, 'the key should carry the omp version it was verified against').toMatch(
+      /VERIFIED against omp v\d+\.\d+\.\d+/,
+    );
+    expect(windowText).not.toContain('TODO(verify)');
+    expect(/context-hardcap-gate|hardCapGraceCalls|hardCapTokens/.test(windowText)).toBe(true);
   });
 
   it('11. modelRoles ships UNIC names, never vendor names', () => {

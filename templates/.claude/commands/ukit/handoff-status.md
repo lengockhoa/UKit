@@ -45,5 +45,5 @@ Next action:
   no active cycle      → /ukit:handoff-create <description>
 ```
 
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku) with the above prompt.
+> Claude Code: spawn `ukit-small-task-maintainer` (haiku) with the above prompt. omp: the `task` tool with `agent: "ukit-small-task-maintainer"`.
 > Other tools: use lite model, run the reads above, format the report.

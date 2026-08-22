@@ -367,22 +367,42 @@ function skip(name, reason) {
   process.stderr.write(`SKIP: ${name} (${reason})\n`);
 }
 
-// --- Test 19 (TASK-004 case 6, edge): omp base URL on unicjsc flips unicMode --
-check('omp base URL on unicjsc flips unicMode (TASK-004 case 6)', () => {
+// --- Test 19 (TASK-004 case 6, edge): an omp session on unicjsc flips unicMode -
+// TASK-004 was written before omp could be installed anywhere, so case 6 asserted a guessed
+// variable, OMP_BASE_URL -> source 'omp-env'. omp v17.4.2 was inspected directly on 2026-08-22
+// and the guess was wrong twice over: OMP_BASE_URL does not exist in omp at all, and omp's
+// anthropic provider reads ANTHROPIC_BASE_URL -- the same variable probe 1 already covered. The
+// probe and its 'omp-env' source were removed rather than left returning a permanent false.
+// The case survives as the property it was really testing (an omp session pointed at the
+// gateway is detected), now asserted on the variable omp actually reads, plus the negative that
+// the retired one is inert.
+check('an omp session pointed at unicjsc flips unicMode via ANTHROPIC_BASE_URL (TASK-004 case 6)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
   const stdout = runCli({
     env: {
-      OMP_BASE_URL: 'https://anthropic.unicjsc.com',
+      ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
       UKIT_TEST_HOME: home,
       UKIT_TEST_ROOT: root,
     },
   });
   const result = parseJsonOutput(stdout);
   assert.equal(result.unicMode, true, 'unicMode must be true');
-  assert.equal(result.source, 'omp-env', "source must be 'omp-env'");
-  assert.ok(result.sources.includes('omp-env'), "sources must include 'omp-env'");
+  assert.equal(result.source, 'env', "source must be 'env'");
+  assert.ok(result.sources.includes('env'), "sources must include 'env'");
   assert.equal(result.visionModel, 'unic-vision');
+
+  // The retired variable must not quietly come back as a second way in.
+  const stdoutRetired = runCli({
+    env: {
+      OMP_BASE_URL: 'https://anthropic.unicjsc.com',
+      UKIT_TEST_HOME: emptyFixtureHome(),
+      UKIT_TEST_ROOT: emptyFixtureRoot(),
+    },
+  });
+  const retired = parseJsonOutput(stdoutRetired);
+  assert.equal(retired.unicMode, false, 'OMP_BASE_URL is not a variable omp reads; it must not flip unicMode');
+  assert.deepEqual(retired.sources, [], 'sources must be empty for the retired variable');
 });
 
 // --- Test 20 (TASK-004 case 7, regression): other tools never flip unicMode ---
@@ -417,6 +437,11 @@ check('unic-gateway mirror parity holds after omp probes are added (TASK-004 cas
 });
 
 // --- Test 22 (TASK-004 case 9, edge): malformed .omp/config.yml never throws --
+// Originally a fail-safe for the `.omp/config.yml` baseUrl probe. That probe is gone too --
+// verified 2026-08-22, omp's settings schema has no baseUrl key at any level and
+// `omp config get baseUrl` answers "Unknown setting" -- so the case now asserts the stronger
+// property that replaced it: an `.omp/config.yml` of any shape, valid or not, is not evidence
+// about this session's endpoint and never flips unicMode.
 check('malformed .omp/config.yml never throws, unicMode stays false (TASK-004 case 9)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
@@ -453,14 +478,22 @@ check('fail-safe direction under ambiguity (a): no omp signal -> unicMode false,
 // TASK-003 writes templates/.omp/config.yml in the SAME wave as this task; this task does not
 // declare a dependency on TASK-003's completion order (plan review Round 2), so skip with a
 // message rather than hard-failing when the file is not there yet -- same shape as TASK-005 case 6.
+//
+// The key spelling was corrected on 2026-08-22. This case was authored against a file that did
+// not exist yet, so it only ever took the skip branch and its regex went unexercised: it looked
+// for a literal `@vision:` key. `@vision` is the AGENT-side reference (the `model:` frontmatter
+// in .omp/agents/*.md); the config side that resolves it spells the key plainly, under
+// `modelRoles`. Once TASK-003's file landed, the case started running and failed on its own
+// typo. The property being checked is unchanged -- whatever @vision resolves through must be the
+// literal unic-vision, never a vendor name.
 {
   const ompConfigPath = path.join(worktreeRoot, 'templates', '.omp', 'config.yml');
   const CASE_13B_NAME = 'fail-safe direction under ambiguity (b): @vision resolves to the literal unic-vision in templates/.omp/config.yml (TASK-004 case 13b)';
   if (fs.existsSync(ompConfigPath)) {
     check(CASE_13B_NAME, () => {
       const raw = fs.readFileSync(ompConfigPath, 'utf8');
-      const match = raw.match(/["']?@vision["']?\s*:\s*["']?([^"'\r\n#]+?)["']?\s*(?:#.*)?$/m);
-      assert.ok(match, '@vision key must exist in templates/.omp/config.yml modelRoles');
+      const match = raw.match(/^\s+["']?@?vision["']?\s*:\s*["']?([^"'\r\n#]+?)["']?\s*(?:#.*)?$/m);
+      assert.ok(match, 'a vision key must exist in templates/.omp/config.yml modelRoles');
       assert.equal(match[1].trim(), 'unic-vision', '@vision must resolve to the literal unic-vision, never a vendor name');
     });
   } else {

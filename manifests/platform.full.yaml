@@ -110,13 +110,21 @@ items:
       - docs-project
       - docs-memory
     mergeStrategy: overwrite_with_backup
+    # Same set as root-claude-md: AGENTS.md is the same body with a different H1 plus one
+    # OpenCode-only section, so it interpolates the same variables. Kept in sync by
+    # tests/consistency/contextDocsParity.test.js.
     variables:
       - project.name
+      - project.root
       - project.stack
       - stack.frontend
       - stack.backendApi
       - stack.postgres
       - runtime.packageManager
+      - runtime.os
+      - runtime.nodeVersion
+      - providers.unic
+      - ukit.version
     enabledByDefault: true
     packs:
       - core

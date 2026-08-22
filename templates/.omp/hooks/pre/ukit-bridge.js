@@ -13,11 +13,14 @@
 //   3. Executes each script via `pi.exec()` (never spawns/copies the script
 //      body) and translates the exit code back into an omp-shaped result.
 //
-// omp's own `pi.exec` / `pi.on` argument shapes are UNVERIFIED (omp is not
-// installed in this environment, no source/schema vendored — PLAN.md D7).
-// The internal contract chosen below (see doc comments on each exported
-// function) is a reasonable, internally consistent design; it is exercised
-// end-to-end against a fake `pi` in tests/hooks/ompHookBridge.test.js.
+// Event NAMES are verified against omp v17.4.2 (2026-08-22): its extension API
+// registers `tool_call`, `tool_result`, `turn_start`, `session_start`,
+// `session.compacting` and `session_compact` exactly as spelled below.
+//
+// `pi.exec`'s argument shape is still unverified — the contract chosen below (see
+// the doc comments on each exported function) is internally consistent and is
+// exercised end-to-end against a fake `pi` in tests/hooks/ompHookBridge.test.js,
+// but nothing here has observed omp actually invoking it.
 
 import path from 'node:path';
 
@@ -307,15 +310,43 @@ export async function runSessionCompacting(pi, event, { projectRoot }) {
   return runScriptChain(pi, HOOK_EVENT_MAP['session.compacting'], payload, { projectRoot });
 }
 
-// Must run on EVERY session start, including a post-compact continuation --
-// no "first start only" guard. handoff-resume.sh is idempotent by design
-// (reads + prints the docs/AI_HANDOFF/RUN.md cursor, never advances state),
-// so re-running it on every start is safe and required for the mid-cycle
-// handoff run to resume correctly after a compaction (PLAN.md D11).
+// Claude Code's `SessionStart` entry in settings.json carries NO matcher, so it
+// fires on every source including `compact`. Reaching that same behaviour on omp
+// takes two events, not one -- see runSessionCompact below.
+//
+// handoff-resume.sh is idempotent by design (reads + prints the
+// docs/AI_HANDOFF/RUN.md cursor, never advances state), so running this chain
+// more than once in a session is safe (PLAN.md D11).
 export async function runSessionStart(pi, event, { projectRoot }) {
   const payload = buildHookPayload('SessionStart', {
     sessionId: event.sessionId,
     cwd: event.cwd,
+  });
+  return runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
+}
+
+// RESOLVED 2026-08-22 against a real omp v17.4.2 install. PLAN.md D11 carried this
+// as a `TODO(verify)`: "does omp emit `session_start` on a post-compact
+// continuation?" It does not -- and it does not need to, because omp exposes a
+// dedicated post-compaction event instead. Its extension API registers
+// `session_before_compact` -> `session.compacting` -> `session_compact`, the last
+// firing after compaction settles and carrying the resulting `compactionEntry`.
+//
+// Without this handler the omp side lost the whole post-compact chain: the run
+// cursor stayed un-surfaced, compact pressure was never reset, and a mid-cycle
+// handoff silently failed to resume after a compaction -- the exact failure the
+// plan named. Mapping `session_compact` onto the SAME script chain restores
+// parity with Claude Code's matcher-less SessionStart.
+//
+// The payload keeps `hook_event_name: 'SessionStart'` deliberately: the scripts
+// are shared with Claude Code and know that name, and Claude Code reaches them by
+// the same event with `source: "compact"`. Inventing an omp-only event name here
+// would mean forking the scripts, which is what this bridge exists to avoid.
+export async function runSessionCompact(pi, event, { projectRoot }) {
+  const payload = buildHookPayload('SessionStart', {
+    sessionId: event.sessionId,
+    cwd: event.cwd,
+    source: 'compact',
   });
   return runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
 }
@@ -333,4 +364,5 @@ export default function hook(pi) {
   pi.on('turn_start', (event) => runTurnStart(pi, event, { projectRoot }));
   pi.on('session.compacting', (event) => runSessionCompacting(pi, event, { projectRoot }));
   pi.on('session_start', (event) => runSessionStart(pi, event, { projectRoot }));
+  pi.on('session_compact', (event) => runSessionCompact(pi, event, { projectRoot }));
 }

@@ -58,7 +58,7 @@ If this file already exists with `Phase:` not `done` when the command starts, th
 ## Step 1 — Setup
 
 Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
-Read `docs/AI_HANDOFF/INDEX.md` → collect `ready` tasks (or specific task from $ARGUMENTS).
+Read `docs/AI_HANDOFF/INDEX.md` → collect `ready` tasks (or the specific task named in the request above).
 If there are no `ready` tasks, check for `changes_requested`/`blocked` ones and run those
 instead. Only if nothing is actionable → report and stop.
 
@@ -163,7 +163,7 @@ disk in the task file, which is where the reviewer reads them from. Pasting them
 second time is what blows up the orchestrator's context window and kills the run mid-wave.
 ```
 
-> Other tools without subagent support: open each task in a separate session with the code model.
+> **For the human operator, on a tool with no agent support (Codex, OpenCode) — not an instruction to the model:** open each task in a separate session with the code model.
 
 ### 3c — Orchestrator: copy changes to main + IMMEDIATELY delete worktree
 

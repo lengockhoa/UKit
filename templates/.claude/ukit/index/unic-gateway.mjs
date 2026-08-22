@@ -13,10 +13,13 @@
  *   1. process.env.ANTHROPIC_BASE_URL                        -> 'env'
  *   2. project .claude/settings.json -> env.ANTHROPIC_BASE_URL -> 'claude-settings'
  *   3. ~/.claude/settings.json -> env.ANTHROPIC_BASE_URL       -> 'claude-settings'
- *   4. process.env.OMP_BASE_URL (TASK-004, name unverified)   -> 'omp-env'
- *   5. project .omp/config.yml -> baseUrl (TASK-004, key unverified) -> 'omp-config'
  *
- * Every probe here (including the two omp probes) is scoped to what changes the CALLING
+ * omp needs no probe of its own: verified against omp v17.4.2, it reads `ANTHROPIC_BASE_URL`
+ * for the anthropic provider, so probe 1 covers an omp session for the same reason it covers a
+ * Claude Code one. See the note above the probe list below for the two guessed omp probes this
+ * replaced, and why they could never have fired.
+ *
+ * Every probe here is scoped to what changes the CALLING
  * runtime's OWN outbound endpoint — same rule that already governs probes 1-3. Cross-tool
  * configs are NOT probed. This module is only ever invoked from Claude Code / omp hooks
  * (vision-router.sh, vision-gate.sh, route-task.mjs, and the omp bridge) to gate what THIS
@@ -51,21 +54,23 @@ import { fileURLToPath } from 'node:url';
 const UNIC_TOKEN = 'unicjsc.com';
 const VISION_MODEL_ALIAS = 'unic-vision';
 
-// TODO(verify): omp's own base-URL env var name is a guess -- omp is not installed on this
-// machine and no source/schema is vendored, so this has never been confirmed against a real
-// omp runtime. Resolve via TASK-008's manual smoke test before treating this as confirmed.
-const OMP_BASE_URL_ENV_VAR = 'OMP_BASE_URL';
-
-// TODO(verify): the `.omp/config.yml` key path (`baseUrl`, top-level) is a guess for the same
-// reason as OMP_BASE_URL_ENV_VAR above. Deliberately matched with a narrow anchored regex
-// instead of importing the `yaml` package at runtime -- this file is installed into end-user
-// projects via `ukit install` and must not risk depending on `yaml` being resolvable from a
-// target project's own node_modules tree for a single-key check. This mirrors the codebase's
-// own established precedent for the analogous Codex `config.toml` probe (see git history:
-// CODEX_BASE_URL_UNIC_RE, pre-TASK-007), which rejected a TOML parser dependency for the same
-// reason and documented the trade-off: a malformed/unexpected file just degrades to no hit,
-// which fails safe rather than throwing.
-const OMP_CONFIG_BASE_URL_UNIC_RE = /^\s*baseUrl\s*:\s*["']?[^"'\r\n#]*unicjsc\.com[^"'\r\n#]*["']?\s*(?:#.*)?$/m;
+// RESOLVED 2026-08-22 against a real omp v17.4.2 install -- both omp-specific probes that
+// shipped in 2.2.1 were guesses, and both were wrong:
+//
+//   * `OMP_BASE_URL` does not exist in omp. Its bundled provider resolver reads
+//     `ANTHROPIC_BASE_URL` for the anthropic provider, falling back to
+//     "https://api.anthropic.com" -- i.e. the exact variable probe 1 already reads.
+//   * `.omp/config.yml` has no `baseUrl` key at any level. `omp config get baseUrl` answers
+//     "Unknown setting", and omp's settings schema declares none.
+//
+// So omp needs no probe of its own: an omp session pointed at the UNIC gateway is detected by
+// probe 1, on the same variable and for the same reason as a Claude Code session. That is what
+// makes the rule stated in CLAUDE.md/AGENTS.md ("routing is decided ONLY by ANTHROPIC_BASE_URL")
+// literally true on omp rather than an approximation of it. Both dead probes are removed rather
+// than left in place returning a permanent false -- a probe that can never fire is worse than no
+// probe, because it reads as coverage. Custom per-model `baseUrl` values do exist in omp, but
+// they live in its models config, not in `.omp/config.yml`; if that ever needs probing it is a
+// new probe against a verified path, not a revival of these.
 
 function safeReadFile(filePath) {
   try {
@@ -115,12 +120,6 @@ function probeClaudeSettings(filePath) {
 
 // Narrow anchored regex probe (no YAML parsing) for the omp config file's `baseUrl` key. A
 // missing file, unreadable path, or malformed YAML all degrade to "no hit" -- never throws.
-function probeOmpConfig(filePath) {
-  const raw = safeReadFile(filePath);
-  if (raw == null) return false;
-  return OMP_CONFIG_BASE_URL_UNIC_RE.test(raw);
-}
-
 /**
  * Checks whether the Codex model catalog exists and, if so, whether it lists `unic-vision`.
  * A missing/unreadable/malformed catalog is never an error — it degrades to "unknown" and the
@@ -163,8 +162,6 @@ export function detectUnicGateway(options = {}) {
     () => recordHit(probeEnvVar('ANTHROPIC_BASE_URL'), 'env'),
     () => recordHit(probeClaudeSettings(path.join(rootDir, '.claude', 'settings.json')), 'claude-settings'),
     () => recordHit(probeClaudeSettings(path.join(homeDir, '.claude', 'settings.json')), 'claude-settings'),
-    () => recordHit(probeEnvVar(OMP_BASE_URL_ENV_VAR), 'omp-env'),
-    () => recordHit(probeOmpConfig(path.join(rootDir, '.omp', 'config.yml')), 'omp-config'),
   ];
   for (const probe of probes) {
     try {

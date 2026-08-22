@@ -22,7 +22,7 @@ Planning is the **only** place in the handoff pipeline where asking the human is
 it is where every ambiguity must be burned off. Whatever is left unresolved here becomes a
 guess during implementation, where nobody is available to correct it.
 
-**Ask once, up front, batched.** Before Step 1, if `$ARGUMENTS` leaves a choice that changes
+**Ask once, up front, batched.** Before Step 1, if the **Problem / feature** section above leaves a choice that changes
 *what gets built* — not how — collect every such question into a **single** `AskUserQuestion`
 call (max 4 questions, each with a `(Recommended)` first option). Then close the window.
 
@@ -49,7 +49,7 @@ After the batched call, run Steps 1–2.5 to completion without further question
 4. Read `docs/AI_HANDOFF/tasks/_TEMPLATE.md` → task file structure
 5. Return a compact summary. Do NOT write anything yet.
 
-> Other tools without subagent support: manually switch to the lite model, run the steps above yourself, keep the summary in context.
+> **For the human operator, on a tool with no agent support (Codex, OpenCode) — not an instruction to the model:** manually switch to the lite model, run the steps above yourself, keep the summary in context.
 
 ---
 
@@ -106,7 +106,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
 
 7. Report: task IDs, dependency graph, any `needs_breakdown` + reason
 
-> Other tools without subagent support: manually switch to the strong model, execute steps 1–7 above yourself.
+> **For the human operator, on a tool with no agent support (Codex, OpenCode) — not an instruction to the model:** manually switch to the strong model, execute steps 1–7 above yourself.
 
 ---
 
@@ -127,7 +127,7 @@ intact. What it no longer does is hand a stalled plan back and wait.
 2. `Issues Found` → route back to Step 2: planner revises `PLAN.md` and the affected `TASK-xxx.md` files to address every finding, then re-submit for another Step 2.5 review (this becomes the next round). Do NOT commit or hand off to executor on `Issues Found`.
 3. `Approved` → append `PLAN_REVIEW: Approved by <reviewer model>` to PLAN.md's `## Planner Report` footer, then proceed.
 
-> Other tools without subagent support: manually switch to the strong model in a **separate** chat/session from Step 2, paste PLAN.md, review using the Spec/Plan Review checklist in `.claude/agents/code-reviewer.md`.
+> **For the human operator, on a tool with no agent support (Codex, OpenCode) — not an instruction to the model:** manually switch to the strong model in a **separate** chat/session from Step 2, paste PLAN.md, review using the Spec/Plan Review checklist in `.claude/agents/code-reviewer.md`.
 
 ---
 

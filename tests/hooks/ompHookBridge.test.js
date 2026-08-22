@@ -326,7 +326,12 @@ describe('classification tables', () => {
 // --- default export wiring ---------------------------------------------------
 
 describe('default export', () => {
-  it('is a function that wires the 5 omp events onto pi.on', () => {
+  // `session_compact` joined the list on 2026-08-22, once omp v17.4.2 could be inspected
+  // directly: its extension registry exposes session_before_compact -> session.compacting ->
+  // session_compact, and only the last of those fires AFTER compaction settles. Claude Code
+  // reaches the same scripts through a matcher-less SessionStart hook (source: "compact"), so
+  // without this sixth registration the omp side silently lost the whole post-compact chain.
+  it('is a function that wires the 6 omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -335,7 +340,14 @@ describe('default export', () => {
     };
     hook(fakePi);
     expect(registered.sort()).toEqual(
-      ['session.compacting', 'session_start', 'tool_call', 'tool_result', 'turn_start'].sort(),
+      [
+        'session.compacting',
+        'session_compact',
+        'session_start',
+        'tool_call',
+        'tool_result',
+        'turn_start',
+      ].sort(),
     );
   });
 });

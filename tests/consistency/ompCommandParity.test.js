@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -28,7 +27,9 @@ const DELEGATION_FILES = [
   'handoff-review.md',
 ];
 
-const UNTOUCHED_FILES = ['handoff-clear.md', 'handoff-status.md'];
+// The two commands that delegate nothing: they mention an agent by name in prose, but carry no
+// `subagent_type:` site, so cases 1-2 must not expect a pairing in them.
+const NON_DELEGATION_FILES = ['handoff-clear.md', 'handoff-status.md'];
 
 const CONTRACT_AGENT_NAMES = new Set(
   fs
@@ -121,43 +122,56 @@ describe('omp command parity — additive delegation sites (TASK-005)', () => {
     }
   });
 
-  it('case 4: handoff-clear.md and handoff-status.md — and their mirrors — are byte-unchanged', () => {
-    for (const file of UNTOUCHED_FILES) {
-      const head = execFileSync('git', ['show', `HEAD:${COMMANDS_DIR}/${file}`], {
-        cwd: root,
-        encoding: 'utf8',
-      });
-      const working = readCommand(file);
-      expect(working, `${file} must not be modified by this task`).toBe(head);
+  // Cases 4 and 5 originally diffed the working tree against `HEAD`. That was a scope guard for
+  // one in-flight cycle ("TASK-005 must not touch these"), and it expires the moment the cycle is
+  // committed: against a committed baseline it passes vacuously, and against a dirty tree it
+  // blocks every later legitimate edit instead. It did exactly that on 2026-08-22, when the two
+  // non-delegation commands gained an omp task-tool note. Both cases are re-expressed below as the
+  // durable properties they were standing in for — no protection is dropped, only re-anchored.
+
+  it('case 4: the two non-delegation commands carry no subagent_type site but still name omp', () => {
+    for (const file of NON_DELEGATION_FILES) {
+      const text = readCommand(file);
+      expect(
+        matchAll(text, SUBAGENT_TYPE_RE),
+        `${file} has no delegation site and must stay out of the pairing checked by cases 1-2`
+      ).toEqual([]);
+      expect(text, `${file} should still tell an omp user which agent to launch`).toMatch(
+        /omp: the `task` tool with `agent: "[^"]+"`/
+      );
     }
   });
 
   it('case 5: the Claude Code path is not weakened by the additive edit', () => {
+    // Pinned literals rather than a HEAD diff: a number someone has to change on purpose. Lower
+    // these only alongside a deliberate decision to soften the corresponding imperative.
+    const EXPECTED = {
+      'handoff-create.md': { doNot: 4, clause: 2 },
+      'handoff-fullstack.md': { doNot: 9, clause: 4 },
+      'handoff-implement.md': { doNot: 2, clause: 1 },
+      'handoff-review.md': { doNot: 1, clause: 1 },
+    };
+
     for (const file of DELEGATION_FILES) {
-      const headText = execFileSync('git', ['show', `HEAD:${COMMANDS_DIR}/${file}`], {
-        cwd: root,
-        encoding: 'utf8',
-      });
       const workingText = readCommand(file);
 
-      // Every paragraph that still carries a delegation site must still carry MANDATORY.
+      // Every paragraph that carries a delegation site must still carry MANDATORY.
+      let delegationParagraphs = 0;
       for (const para of paragraphs(workingText)) {
         if (!SUBAGENT_TYPE_RE.test(para)) continue;
         SUBAGENT_TYPE_RE.lastIndex = 0;
+        delegationParagraphs += 1;
         expect(para.includes('MANDATORY'), `paragraph lost MANDATORY in ${file}:\n${para}`).toBe(true);
       }
+      expect(delegationParagraphs, `${file} should have at least one delegation paragraph`).toBeGreaterThan(0);
 
-      // "Do NOT" is a hard imperative count that additive edits must not touch.
-      const countDoNot = (s) => (s.match(/Do NOT/g) || []).length;
-      expect(countDoNot(workingText), `"Do NOT" count changed in ${file}`).toBe(countDoNot(headText));
-
-      // The tier-justification clause must survive verbatim wherever it existed before.
+      const countOf = (re) => (workingText.match(re) || []).length;
       const CLAUSE = "which only the spawned agent's frontmatter model guarantees";
-      const countClause = (s) => (s.match(new RegExp(CLAUSE, 'g')) || []).length;
-      expect(
-        countClause(workingText),
-        `"${CLAUSE}" occurrence count changed in ${file}`
-      ).toBe(countClause(headText));
+
+      expect(countOf(/Do NOT/g), `"Do NOT" count changed in ${file}`).toBe(EXPECTED[file].doNot);
+      expect(countOf(new RegExp(CLAUSE, 'g')), `"${CLAUSE}" count changed in ${file}`).toBe(
+        EXPECTED[file].clause
+      );
     }
   });
 

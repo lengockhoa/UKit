@@ -12,6 +12,8 @@
 | Planning + Review (reasoning, design, verification) | opus · unic-smart · strongest available |
 
 > Claude Code: spawn `ukit-small-task-maintainer` (haiku) for light steps; spawn `handoff-planner` (opus) for planning; spawn `feature-implementer` (sonnet) agents for implementation; spawn `code-reviewer` (opus) per task for review.
+>
+> omp: same four agents, launched with the `task` tool (`agent: "<name>"`). They live in `.omp/agents/` and bind their tier through `model: "@lite"` / `"@code"` / `"@smart"`, resolved via `modelRoles` in `.omp/config.yml` — you do not pass a model name.
 
 > **omp model tiers:** the tiers above map to `.omp/config.yml`'s `modelRoles`, referenced from agent frontmatter as `@lite` / `@code` / `@smart`.
 
@@ -20,17 +22,17 @@
 ## Problem / feature
 $ARGUMENTS
 
-> **If `$ARGUMENTS` is empty:** Do NOT proceed. Ask the user: "What problem or feature would you like to tackle in this handoff cycle? Please describe it in one or more sentences." Wait for the answer before running any phase.
+> **If the **Problem / feature** section above is empty:** Do NOT proceed. Ask the user: "What problem or feature would you like to tackle in this handoff cycle? Please describe it in one or more sentences." Wait for the answer before running any phase.
 
 ---
 
 ## Autonomy Contract — read before anything else
 
 This command is a **one-shot pipeline**. The human is not watching. Treat every phase below
-as unattended: they may walk away after submitting `$ARGUMENTS` and come back to a finished
+as unattended: they may walk away after submitting the request and come back to a finished
 result.
 
-**The single question window is P0, before any file is written.** If `$ARGUMENTS` leaves a
+**The single question window is P0, before any file is written.** If the **Problem / feature** section above leaves a
 choice that would change what gets built — not how it gets built — batch every such question
 into **one** `AskUserQuestion` call (max 4 questions, each with a `(Recommended)` first
 option) and resolve them all at once. Record the answers in `PLAN.md` §1.
@@ -62,7 +64,7 @@ numbered step completes:
 
 ```
 Command: handoff-fullstack
-Goal: <one sentence from $ARGUMENTS>
+Goal: <one sentence from the **Problem / feature** section above>
 Base: <BASE branch>
 Phase: <P1|P2|P2.5|P3|I1|I2|I3|I4|R1|R2|R3|R4|R5|done>
 Cursor: wave <N> batch <M> — <what just finished>
@@ -80,7 +82,7 @@ continue. Read the cursor, then jump straight to `Next:` and carry on. Tasks alr
 or `pending_review` are skipped; only `ready`, `in_progress`, `changes_requested` and
 `blocked` tasks are picked up.
 
-Only when `RUN.md` is absent or `Phase: done` does `$ARGUMENTS` start a fresh cycle.
+Only when `RUN.md` is absent or `Phase: done` does a new request start a fresh cycle.
 
 ---
 
@@ -97,11 +99,11 @@ Only when `RUN.md` is absent or `Phase: done` does `$ARGUMENTS` start a fresh cy
 
 Return a compact summary. Do NOT write any files yet.
 
-> Other tools without subagent support: manually switch to the lite model and run P1 yourself.
+> **For the human operator, on a tool with no agent support (Codex, OpenCode) — not an instruction to the model:** manually switch to the lite model and run P1 yourself.
 
 ### P2 — Write PLAN.md + task files (strong model)
 
-**Claude Code — MANDATORY, do this before anything else in P2:** call the Agent tool with `subagent_type: "handoff-planner"` (omp: the `task` tool with `agent: "handoff-planner"`), passing it the P1 summary and `$ARGUMENTS`. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees.
+**Claude Code — MANDATORY, do this before anything else in P2:** call the Agent tool with `subagent_type: "handoff-planner"` (omp: the `task` tool with `agent: "handoff-planner"`), passing it the P1 summary and the **Problem / feature** section above. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees.
 
 The planner agent does the following (use P1 summary — do NOT re-read files):
 
@@ -168,7 +170,7 @@ is written. What it no longer does is hand a stalled plan back to a human who is
 2. `Issues Found` → route back to P2: `handoff-planner` revises `PLAN.md` and the affected `TASK-xxx.md` files to address every finding, then re-submit for one more P2.5 review round — subject to the loop cap above.
 3. `Approved` → append `PLAN_REVIEW: Approved by <reviewer model>` to PLAN.md's `## Planner Report` footer, then proceed to P3.
 
-> Other tools without subagent support: manually switch to the strong model in a **separate** chat/session from P2, paste PLAN.md, review using the Spec/Plan Review checklist in `.claude/agents/code-reviewer.md`.
+> **For the human operator, on a tool with no agent support (Codex, OpenCode) — not an instruction to the model:** manually switch to the strong model in a **separate** chat/session from P2, paste PLAN.md, review using the Spec/Plan Review checklist in `.claude/agents/code-reviewer.md`.
 
 ### P3 — Commit the plan (lite model)
 
@@ -179,7 +181,7 @@ git add docs/AI_HANDOFF/ && git commit -m "handoff: plan — <goal>"
 
 Replace `<goal>` with the one-sentence goal from ACTIVE.md. This locks the plan in git before any implementation begins.
 
-> Other tools without subagent support: manually switch to the lite model for P2/P3.
+> **For the human operator, on a tool with no agent support (Codex, OpenCode) — not an instruction to the model:** manually switch to the lite model for P2/P3.
 
 ---
 

@@ -37,20 +37,45 @@ describe('omp docs + package metadata', () => {
     expect(pkg.description).not.toMatch(/antigravity/i);
   });
 
-  // case 3
-  it('CHANGELOG has a new top entry describing both halves', () => {
+  // The omp adapter shipped in 2.2.1, and cases 3 and 6 below were written that day against
+  // "the top CHANGELOG entry" — true then, and false the moment any later version is released.
+  // 2.2.2 displaced it on 2026-08-22 and both cases broke without anything being wrong. They are
+  // re-anchored to the entry that actually made the claims, found by version rather than by
+  // position, so the protection survives every future release instead of expiring at the next one.
+  const OMP_RELEASE = '2.2.1';
+
+  const changelogEntries = () => {
     const changelog = read('CHANGELOG.md');
     const headings = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) - /gm)];
+    return headings.map((h, i) => ({
+      version: h[1],
+      text: changelog.slice(h.index, headings[i + 1]?.index ?? changelog.length),
+    }));
+  };
 
-    expect(headings.length).toBeGreaterThan(1);
+  const ompReleaseEntry = () => {
+    const entries = changelogEntries();
+    const found = entries.find((e) => e.version === OMP_RELEASE);
+    expect(found, `CHANGELOG should still carry the ${OMP_RELEASE} omp-adapter entry`).toBeTruthy();
+    return found.text;
+  };
 
-    const [major, minor, patch] = headings[0][1].split('.').map(Number);
-    // Newer than the 2.1.5 this cycle branched from.
-    expect(major * 10_000 + minor * 100 + patch).toBeGreaterThan(2 * 10_000 + 1 * 100 + 5);
+  // case 3
+  it('the omp release entry describes both halves, and nothing older leads the file', () => {
+    const entries = changelogEntries();
+    expect(entries.length).toBeGreaterThan(1);
 
-    const entry = changelog.slice(headings[0].index, headings[1].index);
+    const rank = (v) => {
+      const [major, minor, patch] = v.split('.').map(Number);
+      return major * 10_000 + minor * 100 + patch;
+    };
+
+    // The file still leads with the newest release, and it is at least the omp one.
+    expect(rank(entries[0].version)).toBeGreaterThanOrEqual(rank(OMP_RELEASE));
+
+    const entry = ompReleaseEntry();
     for (const token of ['omp', 'modelRoles', 'ukit-bridge', 'Antigravity', 'uninstall']) {
-      expect(entry, `top CHANGELOG entry should mention ${token}`).toContain(token);
+      expect(entry, `the ${OMP_RELEASE} CHANGELOG entry should mention ${token}`).toContain(token);
     }
   });
 
@@ -72,12 +97,9 @@ describe('omp docs + package metadata', () => {
       expect(read(doc), `${doc} should not mention Antigravity`).not.toMatch(/antigravity/i);
     }
 
-    // CHANGELOG is different: the new top entry must say Antigravity was removed, and
-    // every entry below it is frozen history that legitimately still names it.
-    const changelog = read('CHANGELOG.md');
-    const secondHeadingIdx = [...changelog.matchAll(/^## \d+\.\d+\.\d+ - /gm)][1].index;
-    const topEntry = changelog.slice(0, secondHeadingIdx);
-    expect(topEntry).toMatch(/antigravity/i);
+    // CHANGELOG is different: the entry for the release that removed Antigravity must say so,
+    // and every entry below it is frozen history that legitimately still names it.
+    expect(ompReleaseEntry()).toMatch(/antigravity/i);
   });
 
   // case 7 — every other adapter row advertises a skills symlink, so writing the omp

@@ -3,15 +3,19 @@
 ## Core Rule
 
 - Human-facing UKit workflow should collapse to one remembered command: `ukit install`.
-- After install, default to natural-language work inside Claude/Codex.
+- After install, default to natural-language work inside **Claude Code / Codex / OpenCode / omp**.
 - **Quality first, then speed, then token discipline.**
 - **Never stop after read-only steps.** For implement/apply/fix requests, continue to actual Edit/Write and verification in the same turn.
 
 ## Fast Classification
 
-- **Trivial**: act directly, no doc reads, no agents.
-- **Simple**: keep scope tight; use the smallest useful context.
-- **Non-trivial / Risky**: read deeper, verify harder, and avoid shortcuts.
+- **Trivial** — typo, label, small rename, spacing, toggle flag, obvious config change.
+  - Act directly. No doc reads. No planning. No index. No agents.
+- **Simple** — 1-2 files, clear scope, existing pattern.
+  - Handle directly. Pull only the smallest useful context via resolver or targeted read.
+- **Non-trivial / Risky** — auth, security, migration, uninstall, shared runtime, race/flaky, data-loss.
+  - Read deeper, verify harder, and avoid shortcuts.
+  - Use index-first loop, then skill activation, then targeted verification.
 
 ## Execution Contract (mandatory)
 
@@ -33,6 +37,7 @@ For any task that needs code context:
 3. For bug signatures:
    - `node .claude/ukit/index/triage.mjs "<error signature>"`
 4. Open only the **top 1-3 suspect files first**, then widen if needed.
+5. For analog/reuse patterns, check if `resolve-context` returns related existing patterns.
 
 For clearly non-code specialist lanes (docs-only, status, task queue), skip the source-code index.
 
@@ -40,8 +45,9 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 
 - End users should not need to know skill names.
 - On every non-trivial task — and again after the first relevant tool calls — inspect installed project-local skills and **auto-activate the matching skill immediately**.
-- Match from prompt signals plus tool/file evidence.
-- Use the smallest useful set.
+- Match from both prompt wording and tool/file evidence.
+- Use the smallest effective set, usually 1-2 skills.
+- If evidence becomes more specific than the original prompt, upgrade the active skill choice immediately.
 - If docs work is detected, read `.claude/skills/docs-quality/SKILL.md` when present.
 - Prefer routed context and routed verification over ad-hoc broad reading.
 - Reuse `.claude/ukit/skill-router-state.json` when it already carries compact route memory.
@@ -49,22 +55,23 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 
 ### Common skill triggers
 
-- review / audit / diff → `.claude/skills/code-review/SKILL.md`
-- bug / error / crash / triage → `.claude/skills/debugging-toolkit/SKILL.md`
-- test / spec / coverage → `.claude/skills/testing-quality/SKILL.md`
+- review / audit / diff / PR feedback → `.claude/skills/code-review/SKILL.md`
+- bug / error / crash / triage / failing path → `.claude/skills/debugging-toolkit/SKILL.md`
+- test / spec / coverage / fixture → `.claude/skills/testing-quality/SKILL.md`
 - docs / README / changelog / handoff / editing `docs/` / cleaning `docs/TASKS.md` → `.claude/skills/docs-quality/SKILL.md`
 - open-ended next step / project status / continue with no concrete target / choose queued task → `.claude/skills/next-step/SKILL.md`
 - explicit handoff / wrap up / update `docs/STATUS.md` → `.claude/skills/update-status/SKILL.md`
-- auth / security / token / permission / validation → `.claude/skills/discover-security/SKILL.md`
-- stale workspace / reinstall / cleanup → `.claude/skills/repo-maintenance/SKILL.md`
+- auth / security / token / permission / validation / risky shell-path-delete-db work → `.claude/skills/discover-security/SKILL.md`
+- stale workspace / reinstall / cleanup / maintenance → `.claude/skills/repo-maintenance/SKILL.md`
 
 ## Internal Helper Policy
 
-- Prefer `node .claude/ukit/index/route-task.mjs ...` when routing is complex.
+- Prefer `node .claude/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>]` when routing is complex or ambiguous.
 - Prefer `node .claude/ukit/index/resolve-context.mjs ...` for indexed related-file context.
 - Prefer `node .claude/ukit/index/verify-context.mjs ...` for concrete verification lanes.
 - **Do not ask normal contributors to run internal helper commands**; run them yourself or tell them to rerun `ukit install`.
 - Do not ask normal contributors to memorize `ukit doctor`, `ukit diff`, `ukit uninstall`, or `ukit index ...` unless they explicitly need maintainer/debug help.
+- If the workspace needs a refresh, prefer telling them to rerun `ukit install`.
 
 ## Skill Quality (maintainer-only)
 
@@ -76,11 +83,11 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 - Treat `.ukit/storage/config.json` as the source of runtime toggles for compact, token pipeline, router, memory, validation, and Safe Patch behavior.
 - Reuse `.ukit/storage/memory/` before asking users to restate decisions.
 - For non-trivial work, prefer `ukit memory recall "<current task>"` before widening doc reads.
-- Reusable cache/compact/output state lives in `.ukit/storage/cache/prompt-cache.json`, `.ukit/storage/cache/compact-history.json`, `.ukit/storage/cache/compact-pressure.json`, and `.ukit/storage/cache/output-history.json`.
+- Reusable cache/compact/output state lives in `.ukit/storage/cache/prompt-cache.json`, `.ukit/storage/cache/compact-history.json`, `.ukit/storage/cache/compact-pressure.json`, `.ukit/storage/cache/output-history.json`, and preserved raw tool outputs under `.ukit/storage/cache/tee/`.
 - Shared route memory lives in `.claude/ukit/skill-router-state.json`.
 - If shared route state already includes compact `previous-context` or `recent-output`, reuse those first.
 - If an older repo still has a visible `ukit/` runtime root, rerun `ukit install`; UKit should migrate the shared runtime into hidden `.ukit/` when safe.
-- Maintainers can inspect runtime state with `ukit status` and `ukit memory export`.
+- Maintainers can inspect runtime state with `ukit status` and `ukit memory export`, but normal teammates should still only need `ukit install`.
 - If runtime files are missing or corrupt, tell maintainers to rerun `ukit install`.
 - Threshold-based compact pressure is internal orchestration; do not expose it to users.
 - For Codex Desktop long sessions, UKit can use soft auto-compact handoffs. Default `compact.codexContext.compactTarget=150` means about 150 compact handoff lines (120-150 preferred, hard max 170), not 150 tokens.
@@ -99,10 +106,9 @@ CHỈ kích hoạt khi task đi qua `docs/AI_HANDOFF/` (user nói "execute task 
 
 Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+Plan → Create Tasks → Implement+Test → Review+Test) + state machine + comment thread + self-report model. Config: `.ukit/storage/config.json` → `handoff.*`.
 
-
 ## Context + Verification Budget
 
-- **Trivial**: no docs.
+- **Trivial**: no docs, and no index query unless the file target is unclear.
 - **Simple**: `docs/MEMORY.md` only, plus resolver-selected files/tests.
 - **Non-trivial**: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`.
 - `docs/STATUS.md`: use for open-ended status/continue prompts or meaningful continuation context; stale status is orientation only.
@@ -132,7 +138,7 @@ Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+P
 
 - If routed state's `routeSummary.line` includes a `review=code-reviewer(diff)` segment, a `local-build` or `shared-edit` task qualifies for a non-blocking second opinion — this exists because the daily-flow executor model can miss edge cases.
 - Only launch it once write evidence AND verification evidence already exist for the task (never before; never as a substitute for either).
-- Launch the `code-reviewer` agent via the Agent tool with `REVIEW_TARGET_TYPE=diff` and `run_in_background: true` (model `unic-smart` per `subagents.diffReviewModel`). Do not wait for it — continue and report the task as done using the normal completion rules.
+- Launch the `code-reviewer` agent (see the harness table under 3-Tier Model Routing) with `REVIEW_TARGET_TYPE=diff`, in the background, on the `smart` tier per `subagents.diffReviewModel`. Do not wait for it — continue and report the task as done using the normal completion rules.
 - Its findings are advisory only: never re-open, block, or delay the already-reported completion on their account. Surface them to the user as a follow-up note if/when they arrive.
 - This is internal orchestration — end users never invoke it directly; `ukit install` plus natural language remains the whole surface. No new commands.
 
@@ -140,8 +146,13 @@ Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+P
 
 - Keep direct execution as the default for trivial/simple work.
 - Delegate only when it meaningfully shrinks context or enables useful parallel progress.
-- Good delegation triggers: noisy research/log lanes, 3+ independent failures, explicit batch execution, or a broad debug/implementation lane with a clean handoff.
+- Good delegation triggers:
+  - noisy side lanes (broad logs/search/test output)
+  - 3+ independent failures/files/checks
+  - explicit batch/plan execution
+  - broad implementation/debug lanes that can return a concise summary
 - If route memory includes `delegate=<lane>`, treat it as an internal hint after any required indexed-context step.
+- Do not ask end users to name agents or remember agent commands.
 
 ## Adaptive Autonomy
 
@@ -168,6 +179,20 @@ UKit routes tasks to one of three model tiers based on task complexity:
 | `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` | code |
 | `review-release` | smart |
 
+### How a tier is actually bound
+
+The main session model never changes mid-turn. A tier only takes effect when work is handed to
+an agent whose own definition binds that model:
+
+| Harness | Agent definitions | How to launch one |
+|---------|-------------------|-------------------|
+| Claude Code | `.claude/agents/*.md` (`model:` frontmatter) | Agent tool, `subagent_type: "<name>"` |
+| omp | `.omp/agents/*.md` (`model: "@lite"` / `"@code"` / `"@smart"` / `"@vision"`, resolved through `modelRoles` in `.omp/config.yml`) | task-agent `<name>` |
+
+When a task's contract maps to a tier other than the current session model, hand it to the
+matching agent instead of doing it inline. Doing everything inline is exactly what makes UKit
+behave as if it only had one model — the tier table above has no effect on its own.
+
 ### Escalation rule
 
 When the same file or symbol fails `debugLoopThreshold` (default: 2) times in one session, UKit routes the next attempt one tier higher (capped at `smart`). Config: `orchestration.escalation` in `.ukit/storage/config.json`.
@@ -179,8 +204,15 @@ This is internal orchestration — end users do not need to know about tiers, th
 `unic-vision` is a **capability lane**, not a fourth cost tier — it is orthogonal to lite/code/smart above and never appears as a row in the tier table. `unic-code` and `unic-smart` cannot read images on the UNIC gateway; they must never guess at image contents.
 
 - **Gateway detection**: UNIC routing for a Claude Code session is decided ONLY by what changes Claude Code's own outbound endpoint — `ANTHROPIC_BASE_URL` (env var, or the `env.ANTHROPIC_BASE_URL` key in project/home `.claude/settings.json`) containing `unicjsc.com`. Other tools' configs — Codex `config.toml`, Kilo `secrets.json`, or an `OPENAI_BASE_URL` env var — describe a different tool's endpoint entirely and never decide this session's routing.
-- **Enforcement**: every image (pasted, local file path, or URL) must be analysed by the `ukit-vision-analyst` agent running on `unic-vision` before any related edit happens. `Edit`/`Write` are **hard-blocked** until an analysis receipt exists for every pending image; `Read`/`Grep`/`Glob`/`Bash` stay unblocked so the analyst itself can see the image and write its receipt.
+- **Enforcement**: every image (pasted, local file path, or URL) must be analysed by the `ukit-vision-analyst` agent running on the vision lane before any related edit happens. `Edit`/`Write` are **hard-blocked** until an analysis receipt exists for every pending image; `Read`/`Grep`/`Glob`/`Bash` stay unblocked so the analyst itself can see the image and write its receipt.
 - This is internal orchestration — end users never invoke a vision command directly; `ukit install` plus natural language remains the whole surface. No new commands.
+
+## Skills
+
+- Canonical skills live in `.claude/skills/`.
+- Adapter mirrors may also exist, for example `.codex/skills/` → `.claude/skills/` (symlink). **omp** has no mirror: it reads `.claude/skills/` directly through its own `claude` discovery provider.
+- **OpenCode**: reads `AGENTS.md` at session start only — it does NOT auto-load `.claude/skills/`. The model must explicitly read the triggered SKILL.md.
+- If `opencode.json` ships `ukit-*` commands, treat them as internal helper entrypoints only and **never ask end users to run them**; humans should still only need `ukit install`.
 
 ## Project Snapshot
 
@@ -190,8 +222,7 @@ This is internal orchestration — end users do not need to know about tiers, th
 
 ## Working Rules
 
-- Keep scope tight.
-- Reuse existing code.
+- Keep scope tight, prefer the smallest correct change set, and reuse existing code.
 - For explicit implement/apply/fix requests, keep working until the actual edit is made or a real blocker is found; do not stop after a read-only inspection step.
 - If routed state still says `pull-indexed-context`, treat it as an internal continuation step, not a stopping point.
 - If routed state shows `continuation required` or a stuck-lane rescue mode, finish the named milestone before widening reads or rephrasing the same partial status.
@@ -211,4 +242,11 @@ DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skil
   - `.claude/skills/duraone/references/sql.md`
   - `.claude/skills/duraone/references/workflow.md`
 - Khi không active: dùng generic coding standards + project-specific patterns từ index.
+
+## Completion Checklist
+
+- Requirements implemented
+- No unrelated changes
+- Verification executed and reported
+- Docs updated when source truth changed
 {{codegraphSection}}

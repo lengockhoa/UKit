@@ -57,7 +57,7 @@ Cleared: X worktrees removed, Y branches deleted, staged changes unstaged.
 Handoff docs reset. Ready for new cycle.
 ```
 
-> Claude Code: spawn `ukit-small-task-maintainer` (haiku).
+> Claude Code: spawn `ukit-small-task-maintainer` (haiku). omp: the `task` tool with `agent: "ukit-small-task-maintainer"`.
 > Other tools: lite model, follow steps 1–5.
 
 **Next:** `/ukit:handoff-create <new problem description>`
