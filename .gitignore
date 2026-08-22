@@ -50,6 +50,7 @@ Thumbs.db
 .antigravity/
 .claude/
 .codex/
+.omp/
 .ukit/
 opencode.json
 AGENTS.md
