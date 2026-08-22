@@ -21,7 +21,7 @@ Plan: `PLAN.md` · Base: `main` · Waves are inferred from each task's `Dependen
 | TASK-006 | Register the omp adapter (CLI + manifest + README) | high | M | done | claude-code | - | tasks/TASK-006.md |
 | TASK-007 | omp lifecycle wiring: gitignore, uninstall, status, TCC, runtime config, routing, compact target | high | M | done | claude-code | - | tasks/TASK-007.md |
 | TASK-008 | End-to-end install/uninstall integration for the omp adapter | high | M | done | claude-code | - | tasks/TASK-008.md |
-| TASK-009 | Documentation + package metadata for omp / Antigravity removal | medium | S | ready | - | - | tasks/TASK-009.md |
+| TASK-009 | Documentation + package metadata for omp / Antigravity removal | medium | S | done | claude-code | - | tasks/TASK-009.md |
 
 Dependency graph:
 

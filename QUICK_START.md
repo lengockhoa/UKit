@@ -13,7 +13,7 @@ That is the highest-priority workflow. After install, people should open their A
 Make sure you have:
 - Node.js 20+
 - Git
-- a supported AI tool (Claude Code, Antigravity, Codex, or OpenCode)
+- a supported AI tool (Claude Code, Codex, OpenCode, or omp)
 
 Quick checks:
 

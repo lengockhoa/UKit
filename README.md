@@ -1,6 +1,6 @@
 # UKit
 
-UKit installs a project-local AI workspace (`.claude/`, adapters, docs, and index helpers) so your team can work with Claude Code, Antigravity, OpenAI Codex, and OpenCode from the same repo setup.
+UKit installs a project-local AI workspace (`.claude/`, adapters, docs, and index helpers) so your team can work with Claude Code, OpenAI Codex, OpenCode, and omp (Oh My Pi) from the same repo setup.
 
 ## Highest-Priority Team Rule
 
@@ -57,10 +57,13 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `AGENTS.md` — shared instructions for AGENTS-compatible tools
 
 **Adapters**
-- `.antigravity/skills/` → symlink to `.claude/skills/`
-- `.antigravity/rules/` — Antigravity rules
 - `.codex/settings.json` + `.codex/settings.local.json` — Codex config
 - `opencode.json` — OpenCode project config with UKit-safe guardrails
+- `.omp/AGENTS.md` — thin `@../AGENTS.md` import so omp reads the shared instructions
+- `.omp/RULES.md` — sticky hard rules for omp sessions
+- `.omp/config.yml` — omp model roles, tool approval, and bash patterns
+- `.omp/agents/` — the six shared agents in omp's task-agent format
+- `.omp/hooks/pre/ukit-bridge.js` — bridges omp events onto the existing `.claude/hooks/*.sh`
 
 **Project support files**
 - `.claude/ukit/.ukit/` — installer manifests, metadata, backups
@@ -192,8 +195,8 @@ For deeper index development, repo-level scripts are available:
 | Tool | Instructions | Skills | Config |
 |------|-------------|--------|--------|
 | Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
-| Antigravity | `AGENTS.md` | `.antigravity/skills/` (symlink) | `.antigravity/rules/`, `.antigravity/README.md` |
 | OpenAI Codex | `AGENTS.md` | `.claude/skills/` (referenced) | `.codex/settings.json`, `.codex/settings.local.json`, `.codex/README.md` |
 | OpenCode | `AGENTS.md` | `.claude/skills/` (native Claude-compatible support) | `opencode.json` |
+| omp (Oh My Pi) | `.omp/AGENTS.md` (imports `AGENTS.md`) | `.claude/skills/` (read via omp's claude provider — no symlink) | `.omp/config.yml`, `.omp/RULES.md`, `.omp/README.md` |
 
 All supported tools share the same SKILL.md ecosystem so the workspace is authored once and reused everywhere.

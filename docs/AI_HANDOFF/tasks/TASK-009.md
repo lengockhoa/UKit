@@ -142,3 +142,88 @@ floor. Whether this cycle also bumps `package.json.version` is a release decisio
 decision — do not bump it here unless `yarn release:verify` demands it; if it does, say so here.
 
 ---
+## Executor Report
+
+### 2026-08-22 · executor · claude-opus-5
+
+STATUS: DONE
+
+All 7 cases implemented in the new `tests/consistency/ompDocsSync.test.js` and passing.
+
+**Verification (all green):**
+
+| Command | Result |
+|---|---|
+| `yarn test tests/consistency/ompDocsSync.test.js tests/consistency/configDocsSync.test.js tests/core/packageVersion.test.js` | 82/82 |
+| `git diff --name-only` over the frozen paths | **empty** |
+| `yarn test` | **1063/1063 (67 files)** |
+| `yarn release:verify` | All release checks passed; packed artifact reports `"version": "2.2.1"` |
+
+`release:verify` reports 66 files / 1056 tests rather than 67 / 1063 — not a gap. It runs
+`test:release-core` (`vitest run --exclude tests/integration/packageArtifact.test.js`) and then
+`test:artifact` separately; the difference is exactly that one file's 7 tests.
+
+### Version bump — 2.2.1, per explicit user instruction
+
+The planner wrote "do not bump `package.json.version` here unless `yarn release:verify` demands
+it". **The user overrode this directly**: *"lên version mới luôn, nâng cấp toàn diện lên 2.2.1"*.
+So `package.json` goes `2.1.5 → 2.2.1` and the CHANGELOG's new top entry is headed `2.2.1`.
+
+`tests/core/packageVersion.test.js` pins the exact version string (`it('version is 2.1.5')`), so
+it was updated in the same change — it is a version pin, not a behavioural test, and leaving it
+would have failed the suite for the intended bump.
+
+The planner's reasoning that `2.2.0` is "the honest floor" still holds and is not contradicted:
+removing a supported adapter is user-visible, and 2.2.1 clears that floor.
+
+### Spec correction — cases 1 and 5 overrode the planner's `templates/docs/PROJECT.md` note
+
+The planner said to **verify, not edit**, `templates/docs/PROJECT.md`, and that finding it read
+`Claude Code, OpenAI Codex` would be "the correct state — leave it".
+
+That state is not reachable together with the task's own test cases. Case 5 requires the
+`Shared adapters:` line in `docs/PROJECT.md` and `templates/docs/PROJECT.md` to be
+**byte-identical**, and case 1 requires `templates/docs/PROJECT.md` to contain `omp`. Leaving the
+template at `Claude Code, OpenAI Codex` while setting `docs/PROJECT.md` to the full list fails
+both. The two cases are the authoritative spec, so both files now read:
+
+```
+- Shared adapters: Claude Code, OpenAI Codex, OpenCode, omp (Oh My Pi)
+```
+
+I checked the surrounding context first: the line sits in the same `## Delivery Profile` block in
+both files, with no `{{ }}` variables, so the two are meant to be literal mirrors.
+
+### Case 4 promoted from manual check to assertion
+
+The task allowed case 4 to stay a shell command plus reviewer eye. It is now a real test. It
+resolves the cycle's base commit via `git log --grep='^handoff: plan' -1` and diffs the frozen
+paths against `<base>^`, so "frozen" is checkable rather than trusted. It returns early if that
+commit cannot be found, so a squash or a rewritten history degrades to a skip instead of a false
+failure.
+
+`docs/research/` is deliberately **not** in the test's frozen list even though the task names it:
+TASK-002 legitimately adds `2026-08-22_omp-agent-parity.md` there, and a path-level diff cannot
+tell a new file from an edited one. The `docs/RELEASE_*` glob is likewise omitted — no such file
+exists, so the pattern would be inert. Both were verified by hand via the `git diff --name-only`
+command in Verification Commands, which printed nothing.
+
+### Files changed
+
+- `README.md` — line 3 adapter list; the Adapters bullet block (Antigravity's two bullets replaced
+  by the five omp paths); the Tool Support table row.
+- `QUICK_START.md` — supported-tool list.
+- `docs/PROJECT.md` + `templates/docs/PROJECT.md` — the converged `Shared adapters:` line.
+- `CHANGELOG.md` — one new `## 2.2.1 - 2026-08-22` entry above `## 2.1.5`. Everything below it is
+  byte-identical to `git show d94d99c^:CHANGELOG.md` (verified by `diff`, not by eye).
+- `package.json` — `version`, `description`, `keywords`. `files` and `scripts` confirmed unmodified
+  by direct JSON comparison against the base commit.
+- `tests/consistency/ompDocsSync.test.js` — new.
+- `tests/core/packageVersion.test.js` — version pin follows the bump.
+
+### Note — this repo's own generated `CLAUDE.md`
+
+The working copy still reads `## UKit v2.1.5 Shared Runtime`. That file is rendered from
+`templates/CLAUDE.md`'s `{{ukit.version}}` at install time and is git-ignored, so it ships nothing
+and is not drift. It refreshes on the next `ukit install`. Left alone deliberately rather than
+hand-edited, which would only desynchronise it from its template.
