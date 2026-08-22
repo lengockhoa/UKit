@@ -96,8 +96,8 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('');
     console.log('Options (install / diff):');
     console.log('  --tools=<list>     Comma-separated adapters to enable (default: all)');
-    console.log('                     Values: claude, codex, opencode');
-    console.log('                     Example: ukit install --tools=claude,codex,opencode');
+    console.log('                     Values: claude, codex, opencode, omp');
+    console.log('                     Example: ukit install --tools=claude,codex,opencode,omp');
     console.log('                     Use --tools=none to disable all optional adapters');
     console.log('  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md');
     console.log('                     Adds routing rules that prefer codegraph_* tools for');

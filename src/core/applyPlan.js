@@ -4,9 +4,10 @@ import { writeFileAtomic, copyFileSafe, createDirectoryLink, removeLinkOnly } fr
 
 // legacy: '.antigravity/' stays TCC-protected — Antigravity adapter removed in v2.2.0, but a
 // stale install may still have the dir and must not lose TCC protection.
-const TCC_PROTECTED_PREFIXES = ['.codex/', '.antigravity/'];
+const TCC_PROTECTED_PREFIXES = ['.codex/', '.antigravity/', '.omp/'];
 
-function isTccProtectedPath(filePath) {
+// Exported for tests: the prefix boundary is security-relevant and worth asserting directly.
+export function isTccProtectedPath(filePath) {
   const normalized = filePath.replace(/\\/g, '/');
   return TCC_PROTECTED_PREFIXES.some((prefix) => {
     const idx = normalized.indexOf(`/${prefix}`);

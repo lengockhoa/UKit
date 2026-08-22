@@ -253,4 +253,25 @@ describe('validateManifest', () => {
       expect(result.valid).toBe(true);
     });
   });
+
+  describe('platform.full.yaml — omp adapter (TASK-006)', () => {
+    it('the 11 omp items are unique, relative and traversal-free, and the manifest still validates', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+      const ompItems = manifest.items.filter((item) => item.id.startsWith('multi-omp-'));
+
+      expect(ompItems).toHaveLength(11);
+      expect(new Set(ompItems.map((item) => item.id)).size).toBe(11);
+
+      for (const item of ompItems) {
+        expect(item.targetPath.startsWith('/')).toBe(false);
+        expect(item.targetPath.split('/')).not.toContain('..');
+        expect(item.sourceTemplate.startsWith('/')).toBe(false);
+        expect(item.sourceTemplate.split('/')).not.toContain('..');
+      }
+
+      const result = validateManifest(manifest);
+      expect(result.errors).toEqual([]);
+      expect(result.valid).toBe(true);
+    });
+  });
 });

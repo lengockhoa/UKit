@@ -14,6 +14,7 @@ function formatPrimaryAgent(agentKey) {
   // legacy: Antigravity adapter removed in this release; existing config.json may still name it
   if (agentKey === 'antigravity') return 'Antigravity';
   if (agentKey === 'opencode') return 'OpenCode';
+  if (agentKey === 'omp') return 'Oh My Pi (omp)';
   return agentKey || 'Unknown';
 }
 
@@ -23,6 +24,7 @@ async function detectAdapterLabels(projectRoot, primaryAgent) {
   const checks = [
     { label: 'OpenAI Codex', path: '.codex/settings.json' },
     { label: 'OpenCode', path: 'opencode.json' },
+    { label: 'Oh My Pi (omp)', path: '.omp/config.yml' },
   ];
 
   for (const check of checks) {

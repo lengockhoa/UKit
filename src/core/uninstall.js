@@ -27,6 +27,7 @@ const ALLOWED_UNINSTALL_PREFIXES = [
   // legacy: Antigravity adapter removed in v2.2.0; still cleaned up on repos that installed it
   '.antigravity/',
   '.codex/',
+  '.omp/',
   '.ukit/',
   'opencode.json',
 ];
@@ -83,6 +84,18 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.antigravity', 'README.md'),
       path.join(projectRoot, '.codex', 'README.md'),
       path.join(projectRoot, 'opencode.json'),
+      // omp adapter — 11 managed files, no symlinks (the adapter creates none)
+      path.join(projectRoot, '.omp', 'AGENTS.md'),
+      path.join(projectRoot, '.omp', 'RULES.md'),
+      path.join(projectRoot, '.omp', 'config.yml'),
+      path.join(projectRoot, '.omp', 'README.md'),
+      path.join(projectRoot, '.omp', 'hooks', 'pre', 'ukit-bridge.js'),
+      path.join(projectRoot, '.omp', 'agents', 'bug-debugger.md'),
+      path.join(projectRoot, '.omp', 'agents', 'code-reviewer.md'),
+      path.join(projectRoot, '.omp', 'agents', 'feature-implementer.md'),
+      path.join(projectRoot, '.omp', 'agents', 'handoff-planner.md'),
+      path.join(projectRoot, '.omp', 'agents', 'ukit-small-task-maintainer.md'),
+      path.join(projectRoot, '.omp', 'agents', 'ukit-vision-analyst.md'),
       path.join(projectRoot, '.ukit'),
       stateDir,
     ],

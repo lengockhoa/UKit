@@ -143,4 +143,31 @@ describe('runStatus', () => {
     expect(combined).toContain('OpenCode');
     expect(combined).not.toContain('Antigravity');
   });
+
+  // case 2 (TASK-007): an installed .omp/ workspace must be reported, and an absent one
+  // must simply not be listed rather than throwing.
+  it('lists Oh My Pi (omp) only when .omp/config.yml is present', async () => {
+    const runAndCapture = async () => {
+      const output = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+        output.push(args.join(' '));
+      });
+      try {
+        await runStatus({ projectRoot: tmpDir });
+      } finally {
+        logSpy.mockRestore();
+      }
+      return output.join('\n');
+    };
+
+    // Absent: no throw, no omp row.
+    expect(await runAndCapture()).not.toContain('Oh My Pi (omp)');
+
+    await fs.mkdir(path.join(tmpDir, '.omp'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.omp', 'config.yml'), 'modelRoles:\n  code: unic-code\n');
+
+    const withOmp = await runAndCapture();
+    expect(withOmp).toContain('Oh My Pi (omp)');
+    expect(withOmp).toContain('Adapters:       Claude Code, OpenAI Codex, OpenCode, Oh My Pi (omp)');
+  });
 });

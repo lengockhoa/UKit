@@ -1,5 +1,28 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve, relative, join } from 'node:path';
 import { selectManifestItems, OPTIONAL_ADAPTER_ITEM_IDS } from '../../src/manifest/selectItems.js';
+import { loadManifest } from '../../src/manifest/loadManifest.js';
+import { toSelectedAdapterItemIds } from '../../src/cli/adapters.js';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const platformManifestPath = resolve(repoRoot, 'manifests/platform.full.yaml');
+const templatesRoot = resolve(repoRoot, 'templates');
+
+async function walk(dir) {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const entryPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await walk(entryPath)));
+    } else if (entry.isFile()) {
+      files.push(entryPath);
+    }
+  }
+  return files;
+}
 
 function makeItem(id, overrides = {}) {
   return {
@@ -194,6 +217,56 @@ describe('selectManifestItems', () => {
         makeItem('c', { requires: ['b'] }),
       ];
       expect(() => selectManifestItems({ items })).toThrow(/cycle/i);
+    });
+  });
+
+  describe('omp adapter — manifest coverage (TASK-006)', () => {
+    // case 5: autoDiscoverTemplates is false, so a template file with no manifest item
+    // is silently never installed. Checked in BOTH directions: a missing item and a
+    // dangling sourceTemplate are equally bad and neither surfaces during a normal install.
+    it('every templates/.omp file has exactly one manifest item, and no item dangles', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+      const ompItems = manifest.items.filter((item) => item.id.startsWith('multi-omp-'));
+
+      const onDisk = (await walk(resolve(templatesRoot, '.omp')))
+        .map((absolute) => relative(templatesRoot, absolute))
+        .sort();
+
+      const covered = ompItems.map((item) => item.sourceTemplate).sort();
+      expect(covered).toEqual(onDisk);
+
+      for (const item of ompItems) {
+        const source = resolve(templatesRoot, item.sourceTemplate);
+        await expect(fs.access(source)).resolves.toBeUndefined();
+      }
+    });
+
+    // case 6: absent by design (PLAN.md §3 D10) — omp's claude provider already reads
+    // .claude/skills and .claude/commands, so a native-priority duplicate buys nothing.
+    it('defines no omp link items and no skills/commands/ukit target', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+      const ompTargets = manifest.items.filter((item) => item.targetPath.startsWith('.omp/'));
+
+      expect(ompTargets.filter((item) => item.type === 'link')).toEqual([]);
+      for (const forbidden of ['.omp/skills', '.omp/commands', '.omp/ukit']) {
+        expect(ompTargets.filter((item) => item.targetPath === forbidden)).toEqual([]);
+      }
+    });
+
+    // case 8: selecting only omp must not drag in another adapter's items.
+    it('selecting only omp yields the 11 omp items and no other adapter items', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+
+      const selected = selectManifestItems({
+        items: manifest.items,
+        detectedPacks: ['core'],
+        selectedAdapterItemIds: toSelectedAdapterItemIds(['omp']),
+      });
+
+      const selectedIds = selected.map((item) => item.id);
+      expect(selectedIds.filter((id) => id.startsWith('multi-codex-'))).toEqual([]);
+      expect(selectedIds.filter((id) => id.startsWith('multi-opencode-'))).toEqual([]);
+      expect(selectedIds.filter((id) => id.startsWith('multi-omp-'))).toHaveLength(11);
     });
   });
 });

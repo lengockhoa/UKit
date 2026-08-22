@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { ensureGitignore, removeGitignoreBlock } from '../../src/core/ensureGitignore.js';
 
 const UKIT_ENTRIES = [
@@ -9,6 +11,7 @@ const UKIT_ENTRIES = [
   '.antigravity/',
   '.claude/',
   '.codex/',
+  '.omp/',
   '.ukit/',
   'opencode.json',
   'AGENTS.md',
@@ -111,7 +114,7 @@ describe('ensureGitignore', () => {
     // Pre-seeded with template gitignore entries (no marker block)
     await fs.writeFile(
       path.join(tmpDir, '.gitignore'),
-      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\n.ukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
+      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\n.omp/\n.ukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
     );
 
     const changed = await ensureGitignore(tmpDir);
@@ -608,5 +611,61 @@ describe('removeGitignoreBlock', () => {
     // Only one block
     const count = (content.match(/# UKit generated/g) ?? []).length;
     expect(count).toBe(1);
+  });
+});
+
+describe('omp adapter — gitignore entries (TASK-007)', () => {
+  // case 1: an installed .omp/ must be ignored the same way .claude/ and .codex/ are.
+  it('adds .omp/ to a fresh .gitignore, in the same position as UKIT_ENTRIES', async () => {
+    const changed = await ensureGitignore(tmpDir);
+    expect(changed).toBe(true);
+
+    const lines = splitLines(await readGitignore());
+    expect(lines).toContain('.omp/');
+    expect(lines.indexOf('.omp/')).toBe(lines.indexOf('.codex/') + 1);
+    expect(lines.indexOf('.omp/')).toBeLessThan(lines.indexOf('.ukit/'));
+  });
+
+  // case 5: repeated installs must not grow the block.
+  it('is idempotent for .omp/ across repeated calls', async () => {
+    await ensureGitignore(tmpDir);
+    await ensureGitignore(tmpDir);
+    const twice = splitLines(await readGitignore()).filter((line) => line === '.omp/');
+    expect(twice).toHaveLength(1);
+  });
+
+  // A hand-added .omp/ outside the managed block DOES end up alongside the block's own
+  // copy. That is pre-existing behavior for every UKIT_ENTRIES entry, not something omp
+  // introduced — a hand-added '.claude/' duplicates identically — and a duplicate
+  // gitignore line is a no-op. What matters is that the managed block stays singular.
+  it('keeps a single managed block when .omp/ was already hand-added', async () => {
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), '.omp/\nnode_modules/\n');
+    await ensureGitignore(tmpDir);
+
+    const content = await readGitignore();
+    expect(markerCounts(content)).toEqual({ start: 1, end: 1 });
+    expect(content).toContain('node_modules/');
+  });
+
+  // The wave-1 trap: templates/.gitignore ships `.omp/`, which would also hide
+  // templates/.omp/** from THIS repo unless those files are already tracked.
+  it('templates/.omp is fully tracked in git despite the shipped .omp/ ignore rule', async () => {
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+    const tracked = execFileSync('git', ['ls-files', 'templates/.omp/'], { cwd: repoRoot, encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean)
+      .sort();
+
+    const onDisk = [];
+    const walk = async (dir) => {
+      for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+        const entryPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) await walk(entryPath);
+        else if (entry.isFile()) onDisk.push(path.relative(repoRoot, entryPath).replace(/\\/g, '/'));
+      }
+    };
+    await walk(path.join(repoRoot, 'templates', '.omp'));
+
+    expect(tracked).toEqual(onDisk.sort());
   });
 });

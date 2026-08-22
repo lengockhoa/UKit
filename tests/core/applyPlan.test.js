@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { applyDiffResults } from '../../src/core/applyPlan.js';
+import { applyDiffResults, isTccProtectedPath } from '../../src/core/applyPlan.js';
 
 let tmpDir;
 
@@ -81,5 +81,31 @@ describe('applyDiffResults — mode handling', () => {
 
     const stat = await fs.stat(filePath);
     expect(stat.mode & 0o777).toBe(0o755);
+  });
+});
+
+// case 6 (TASK-007): TCC_PROTECTED_PREFIXES is matched by string prefix, so the
+// lookalike boundary is worth pinning explicitly.
+describe('omp adapter — TCC protection boundary (TASK-007)', () => {
+  it('protects .omp/ but not a lookalike sibling directory', () => {
+    expect(isTccProtectedPath('.omp/config.yml')).toBe(true);
+    expect(isTccProtectedPath('.omp/agents/code-reviewer.md')).toBe(true);
+
+    // '.omp-backup/' must NOT inherit protection just by sharing a prefix.
+    expect(isTccProtectedPath('.omp-backup/config.yml')).toBe(false);
+    expect(isTccProtectedPath('.ompconfig')).toBe(false);
+  });
+
+  it('matches a nested .omp/ segment exactly as it does for .codex/', () => {
+    // The helper matches '/<prefix>' anywhere so that absolute project paths
+    // (/home/u/proj/.omp/x) are protected. A nested 'src/.omp/x' therefore also
+    // matches -- pre-existing, deliberate, and identical for every prefix.
+    expect(isTccProtectedPath('src/.omp/x')).toBe(isTccProtectedPath('src/.codex/x'));
+    expect(isTccProtectedPath('src/.omp/x')).toBe(true);
+  });
+
+  it('still protects the other two prefixes', () => {
+    expect(isTccProtectedPath('.codex/README.md')).toBe(true);
+    expect(isTccProtectedPath('.antigravity/README.md')).toBe(true);
   });
 });

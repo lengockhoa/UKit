@@ -43,6 +43,11 @@ describe('runtime config', () => {
     expect(config.compact.agentContext.targets.claude.preserveExistingHooks).toBe(true);
     expect(config.compact.agentContext.targets.opencode.preserveExistingCompaction).toBe(true);
     expect(config.compact.agentContext.targets.codex.compactTarget).toBe(150);
+    expect(config.compact.agentContext.targets.omp).toEqual({
+      autoCompact: true,
+      mode: 'precompact-reinject',
+      preserveExistingHooks: true,
+    });
     expect(config.compact.codexContext.autoCompact).toBe(true);
     expect(config.compact.codexContext.budgetTokens).toBe(100000);
     expect(config.compact.codexContext.compactTarget).toBe(150);
@@ -223,5 +228,52 @@ describe('loadRuntimeConfig diagnostics', () => {
 
     expect(config.tokenPipeline.inputCompression).toBe(buildDefaultRuntimeConfig().tokenPipeline.inputCompression);
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid UKit runtime config'));
+  });
+});
+
+describe('omp adapter — runtime config (TASK-007)', () => {
+  // case 7
+  it('accepts agent "omp", still accepts the legacy "antigravity", rejects an unknown agent', () => {
+    const agentErrors = (agent) =>
+      validateRuntimeConfig(buildDefaultRuntimeConfig({ agent })).errors.filter((error) =>
+        error.startsWith('agent must be one of'),
+      );
+
+    expect(agentErrors('omp')).toEqual([]);
+    expect(agentErrors('antigravity')).toEqual([]);
+    expect(agentErrors('claude-code')).toEqual([]);
+    expect(agentErrors('nonesuch')).toHaveLength(1);
+  });
+
+  // case 9
+  it('registers omp as the fourth compact.agentContext target without disturbing the other three', () => {
+    const { targets } = buildDefaultRuntimeConfig().compact.agentContext;
+
+    expect(Object.keys(targets).sort()).toEqual(['claude', 'codex', 'omp', 'opencode']);
+    expect(targets.omp).toEqual({
+      autoCompact: true,
+      mode: 'precompact-reinject',
+      preserveExistingHooks: true,
+    });
+    expect(targets.claude.preserveExistingHooks).toBe(true);
+    expect(targets.opencode.preserveExistingCompaction).toBe(true);
+    expect(targets.codex.compactTarget).toBe(150);
+  });
+
+  // case 10: omp exposes real pre-compaction hook events, so it must NOT be modelled as
+  // codex's soft-handoff workaround -- and must not inherit codex's line-denominated keys.
+  it('does not model omp as a soft handoff and carries no compactTarget* key', () => {
+    const { targets } = buildDefaultRuntimeConfig().compact.agentContext;
+
+    expect(targets.omp.mode).toBe('precompact-reinject');
+    expect(targets.omp.mode).not.toBe('soft-handoff');
+    for (const key of [
+      'compactTarget',
+      'compactTargetUnit',
+      'compactTargetRecommendedRange',
+      'compactTargetMax',
+    ]) {
+      expect(targets.omp).not.toHaveProperty(key);
+    }
   });
 });

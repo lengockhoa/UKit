@@ -8,6 +8,7 @@ const UKIT_ENTRIES = [
   '.antigravity/',
   '.claude/',
   '.codex/',
+  '.omp/',
   '.ukit/',
   'opencode.json',
   'AGENTS.md',

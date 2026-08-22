@@ -154,3 +154,54 @@ a non-UNIC provider must change `modelRoles` — `skip` may be the better strate
 call, and record it here with the reason.
 
 ---
+
+### 2026-08-22 · executor · claude-opus-5 (orchestrator rescue)
+
+**Why the orchestrator executed this task.** The assigned `feature-implementer` (claude-sonnet-5)
+terminated mid-task on an account-level API error ("monthly spend limit"), and the retry for
+TASK-007 died the same way — so this is not a task-specific failure and re-spawning the code tier
+was not an option. The agent's partial work was real and was preserved, not discarded: it had
+written the RED tests for cases 1, 2, 3, 4 and 7 plus the case 5/6/8 fixture scaffolding
+(`walk()`, `loadManifest`, `templatesRoot`) into the three spec files, and those edits were copied
+out of the worktree before it was torn down. Cases 5, 6, 8 and 9 and the whole implementation are
+the orchestrator's work. Both wave-2 worktrees were removed and both `handoff/task-00N` branches
+deleted; the remaining tasks ran directly in the main tree, since with no parallel lane left there
+was nothing for worktree isolation to protect against.
+
+**`mergeStrategy` decision (the planner's open question): `overwrite_with_backup` for all 11.**
+`skip` is right for Codex's `settings.local.json` because that file is a *local override* — the
+adapter ships `settings.json` separately and expects the user to own the `.local` copy. omp's
+`config.yml` has no such split: it is the shipped config, and there is no `.omp/config.local.yml`
+concept in this cycle's scope. Choosing `skip` would mean a user who edited `modelRoles` once never
+receives any later change to `bash.patterns` or the compact window — a silent, permanent freeze on
+the file that carries the dangerous-command denylist. `overwrite_with_backup` keeps upgrades
+flowing and does not lose the edit: it writes a backup, so the user's `modelRoles` values move
+rather than vanish. If a `.local` split is wanted later, that is a follow-up, not a strategy change
+on this item.
+
+**Verification-command defect found (minor, in the task file itself).** The second listed command,
+`node ./bin/ukit install --tools=omp --help`, cannot pass as written: `install` has no `--help`
+option, so `parseToolsArg` throws `Unknown option: --help` — on `main` before this task as well.
+It is not a regression. The check it was reaching for does hold, from two angles: that very error
+message now reads `Supported: --tools=all|none|claude,codex,opencode,omp`, and
+`node ./bin/ukit --help` prints `Values: claude, codex, opencode, omp`. Substituted the latter.
+
+**RED evidence for case 5** (the silent-miss check, the one that matters most here): with
+`templates/.omp/README.md` temporarily moved aside, `selectItems.test.js` went to `1 failed | 21
+passed` on exactly that case; restoring the file returned it to green. So the assertion genuinely
+detects an uncovered template rather than passing vacuously.
+
+## Executor Report
+
+- TASK: TASK-006
+- STATUS: PASS
+- EXECUTOR_MODEL: claude-opus-5 (orchestrator rescue after claude-sonnet-5 hit an account spend limit)
+- FILES: `src/cli/adapters.js`, `src/cli/index.js`, `src/manifest/selectItems.js`,
+  `manifests/platform.full.yaml`, `templates/.omp/README.md` (new), `tests/cli/adapters.test.js`,
+  `tests/manifest/adapterSync.test.js`, `tests/manifest/selectItems.test.js`,
+  `tests/manifest/validateManifest.test.js`
+- RED: confirmed (case 5 probe above; cases 1-4/7-9 were red before the registry + manifest edits)
+- VERIFY: targeted suite 84/84 pass; `yarn test` 1025/1025 pass, 66/66 files
+- `package.json`: unmodified, as the task requires.
+
+---

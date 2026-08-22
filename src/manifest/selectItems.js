@@ -6,6 +6,17 @@ export const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
   'multi-codex-settings-local',
   'multi-codex-agents-link',
   'multi-opencode-config',
+  'multi-omp-agents-md',
+  'multi-omp-rules',
+  'multi-omp-config',
+  'multi-omp-readme',
+  'multi-omp-hook-bridge',
+  'multi-omp-agent-bug-debugger',
+  'multi-omp-agent-code-reviewer',
+  'multi-omp-agent-feature-implementer',
+  'multi-omp-agent-handoff-planner',
+  'multi-omp-agent-ukit-small-task-maintainer',
+  'multi-omp-agent-ukit-vision-analyst',
 ]);
 
 function resolveItemOrder(items) {

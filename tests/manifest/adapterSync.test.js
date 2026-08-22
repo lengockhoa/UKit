@@ -23,4 +23,16 @@ describe('adapter sync', () => {
 
     expect(unknown, `Unknown ids in OPTIONAL_ADAPTER_ITEM_IDS:\n${unknown.join('\n')}`).toEqual([]);
   });
+
+  it('the omp itemIds set equals the set of manifest ids starting with multi-omp-', () => {
+    const ompAdapter = OPTIONAL_ADAPTERS.find((adapter) => adapter.key === 'omp');
+    expect(ompAdapter).toBeTruthy();
+
+    const ompAdapterIds = new Set(ompAdapter.itemIds);
+    const ompManifestIds = new Set(
+      [...OPTIONAL_ADAPTER_ITEM_IDS].filter((id) => id.startsWith('multi-omp-')),
+    );
+
+    expect(ompAdapterIds).toEqual(ompManifestIds);
+  });
 });

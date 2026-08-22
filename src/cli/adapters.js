@@ -29,6 +29,31 @@ export const OPTIONAL_ADAPTERS = [
       'opencode.json',
     ],
   },
+  {
+    key: 'omp',
+    label: 'Oh My Pi (omp)',
+    itemIds: [
+      'multi-omp-agents-md',
+      'multi-omp-rules',
+      'multi-omp-config',
+      'multi-omp-readme',
+      'multi-omp-hook-bridge',
+      'multi-omp-agent-bug-debugger',
+      'multi-omp-agent-code-reviewer',
+      'multi-omp-agent-feature-implementer',
+      'multi-omp-agent-handoff-planner',
+      'multi-omp-agent-ukit-small-task-maintainer',
+      'multi-omp-agent-ukit-vision-analyst',
+    ],
+    managedPaths: [
+      '.omp/AGENTS.md',
+      '.omp/RULES.md',
+      '.omp/config.yml',
+      '.omp/README.md',
+      '.omp/hooks/pre/ukit-bridge.js',
+      '.omp/agents',
+    ],
+  },
 ];
 
 export const ADAPTER_BY_KEY = new Map(OPTIONAL_ADAPTERS.map((adapter) => [adapter.key, adapter]));
@@ -41,9 +66,11 @@ export const TOOL_ALIASES = new Map([
   ['openai-codex', 'codex'],
   ['opencode', 'opencode'],
   ['open-code', 'opencode'],
+  ['omp', 'omp'],
+  ['oh-my-pi', 'omp'],
 ]);
 
-export const TOOLS_FLAG_HELP = 'all|none|claude,codex,opencode';
+export const TOOLS_FLAG_HELP = 'all|none|claude,codex,opencode,omp';
 
 export function parseToolsArg(argv = []) {
   let toolsArg = null;

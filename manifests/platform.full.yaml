@@ -1520,6 +1520,138 @@ items:
   # Config files generated from templates.
   # ═══════════════════════════════════════════════════════════════
 
+  # --- omp (Oh My Pi) ---
+  # No `type: link` items on purpose (PLAN.md §3 D10): omp's `claude` discovery provider
+  # already reads `.claude/skills` and `.claude/commands`, so a native-priority duplicate
+  # under `.omp/` would buy nothing. `.omp/agents/` must be real files because omp skips
+  # `.claude/agents/*.md` outright (TASK_AGENT_CONFIG_SOURCE = ".omp").
+  # `autoDiscoverTemplates: false` means a template file without an item here is silently
+  # never installed — every file under `templates/.omp/` needs exactly one entry below.
+
+  - id: multi-omp-agents-md
+    type: config
+    sourceTemplate: .omp/AGENTS.md
+    targetPath: .omp/AGENTS.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-rules
+    type: config
+    sourceTemplate: .omp/RULES.md
+    targetPath: .omp/RULES.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-config
+    type: config
+    sourceTemplate: .omp/config.yml
+    targetPath: .omp/config.yml
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-readme
+    type: config
+    sourceTemplate: .omp/README.md
+    targetPath: .omp/README.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables:
+      - project.name
+      - project.stack
+      - runtime.packageManager
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-hook-bridge
+    type: config
+    sourceTemplate: .omp/hooks/pre/ukit-bridge.js
+    targetPath: .omp/hooks/pre/ukit-bridge.js
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-agent-bug-debugger
+    type: config
+    sourceTemplate: .omp/agents/bug-debugger.md
+    targetPath: .omp/agents/bug-debugger.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-agent-code-reviewer
+    type: config
+    sourceTemplate: .omp/agents/code-reviewer.md
+    targetPath: .omp/agents/code-reviewer.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-agent-feature-implementer
+    type: config
+    sourceTemplate: .omp/agents/feature-implementer.md
+    targetPath: .omp/agents/feature-implementer.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-agent-handoff-planner
+    type: config
+    sourceTemplate: .omp/agents/handoff-planner.md
+    targetPath: .omp/agents/handoff-planner.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-agent-ukit-small-task-maintainer
+    type: config
+    sourceTemplate: .omp/agents/ukit-small-task-maintainer.md
+    targetPath: .omp/agents/ukit-small-task-maintainer.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: multi-omp-agent-ukit-vision-analyst
+    type: config
+    sourceTemplate: .omp/agents/ukit-vision-analyst.md
+    targetPath: .omp/agents/ukit-vision-analyst.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   # --- OpenAI Codex ---
 
   - id: multi-codex-skills-link

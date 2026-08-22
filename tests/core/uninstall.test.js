@@ -589,3 +589,52 @@ describe('uninstallUkit — .gitignore cleanup', () => {
     await expect(uninstallUkit({ projectRoot: tmpDir })).resolves.not.toThrow();
   });
 });
+
+describe('uninstallUkit — omp adapter (TASK-007)', () => {
+  const OMP_FILES = [
+    '.omp/AGENTS.md',
+    '.omp/RULES.md',
+    '.omp/config.yml',
+    '.omp/README.md',
+    '.omp/hooks/pre/ukit-bridge.js',
+    '.omp/agents/bug-debugger.md',
+    '.omp/agents/code-reviewer.md',
+    '.omp/agents/feature-implementer.md',
+    '.omp/agents/handoff-planner.md',
+    '.omp/agents/ukit-small-task-maintainer.md',
+    '.omp/agents/ukit-vision-analyst.md',
+  ];
+
+  // case 3
+  it('removes every managed omp file', async () => {
+    for (const relPath of OMP_FILES) {
+      await createFile(relPath);
+    }
+    await markAsInstalled(OMP_FILES.map((p) => ({ p, t: 'config' })));
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    for (const relPath of OMP_FILES) {
+      expect(await exists(relPath)).toBe(false);
+    }
+    // Nothing managed is left, so the now-empty tree is cleaned up too.
+    expect(await exists('.omp')).toBe(false);
+  });
+
+  // case 4: the failure mode here destroys user data rather than failing a test.
+  it('never deletes an unmanaged file under .omp/, and keeps .omp/ alive for it', async () => {
+    for (const relPath of OMP_FILES) {
+      await createFile(relPath);
+    }
+    await createFile('.omp/notes.md');
+    await markAsInstalled(OMP_FILES.map((p) => ({ p, t: 'config' })));
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('.omp/notes.md')).toBe(true);
+    expect(await exists('.omp')).toBe(true);
+    for (const relPath of OMP_FILES) {
+      expect(await exists(relPath)).toBe(false);
+    }
+  });
+});

@@ -8,7 +8,7 @@ const { version: PACKAGE_VERSION } = require('../../package.json');
 
 // legacy: 'antigravity' stays valid — Antigravity adapter removed in v2.2.0, but an existing
 // config.json naming it must not become invalid.
-const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'opencode']);
+const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'opencode', 'omp']);
 
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -81,6 +81,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         targets: {
           claude: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true },
           opencode: { autoCompact: true, mode: 'native-auto-prune', preserveExistingCompaction: true },
+          // 'precompact-reinject' like claude, NOT codex's 'soft-handoff': omp exposes real
+          // pre-compaction hook events, so there is nothing to work around with a state file.
+          omp: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true },
           codex: {
             autoCompact: true,
             mode: 'soft-handoff',

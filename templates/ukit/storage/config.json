@@ -53,6 +53,11 @@
           "mode": "native-auto-prune",
           "preserveExistingCompaction": true
         },
+        "omp": {
+          "autoCompact": true,
+          "mode": "precompact-reinject",
+          "preserveExistingHooks": true
+        },
         "codex": {
           "autoCompact": true,
           "mode": "soft-handoff",
@@ -409,6 +414,11 @@
             "autoCompact": "Giữ compact lane của OpenCode bật.",
             "mode": "native-auto-prune nghĩa là OpenCode dùng compaction.auto/prune native.",
             "preserveExistingCompaction": "Nên giữ true để không gỡ compact native của OpenCode."
+          },
+          "omp": {
+            "autoCompact": "Giữ compact lane của omp (Oh My Pi) bật.",
+            "mode": "precompact-reinject nghĩa là UKit dùng hook session.compacting/session_before_compact của omp để bơm lại context quan trọng trước khi compact.",
+            "preserveExistingHooks": "Nên giữ true để không gỡ các module hooks/pre của bạn khi UKit cài bridge."
           },
           "codex": {
             "autoCompact": "Bật policy soft handoff compact cho Codex Desktop.",

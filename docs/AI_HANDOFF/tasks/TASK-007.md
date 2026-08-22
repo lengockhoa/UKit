@@ -263,3 +263,106 @@ Suggested assertion for your test cases, since nothing currently covers this cla
 catches both this failure and any future one, and it is cheap. A manifest item pointing at a file git
 never committed is a silently un-installed file — the same failure mode `autoDiscoverTemplates: false`
 already makes possible, arriving by a different route.
+
+---
+
+## Executor Report
+
+### 2026-08-22 · orchestrator (direct execution) · claude-opus-5
+
+STATUS: DONE. `yarn test` → **1044/1044 passed, 66 files** (was 1025 after TASK-006).
+Both verification command lines pass: 140/140 and 89/89.
+
+Executed directly in the main tree rather than a worktree — both wave-2 `feature-implementer`
+agents terminated on an account-level API spend limit, so no parallel lane was available.
+
+### The gitignore trap fired, exactly as predicted
+
+Adding `.omp/` to `templates/.gitignore` did make the whole `templates/.omp/` tree ignorable in
+this repo. Ten of the eleven files survived because wave 1 had already force-added them and git
+does not re-ignore a tracked file. The eleventh — `templates/.omp/README.md`, which I created in
+TASK-006 and had not yet committed — became invisible the moment the rule landed:
+
+```
+$ git check-ignore -v templates/.omp/README.md
+templates/.gitignore:53:.omp/   templates/.omp/README.md
+```
+
+Force-added it; `git ls-files templates/.omp/` now returns all 11. The suggested assertion from the
+wave-1 note is implemented as a third test in `tests/core/ensureGitignore.test.js` (walks
+`templates/.omp/` on disk and compares to `git ls-files`), and it is what caught this — it failed
+RED on the real bug before I fixed it, not on a synthetic one. It will catch the next one too.
+
+### Two places where the task's stated expectation did not match the code
+
+Both flagged rather than "fixed", because in each case the code is right and the expectation was
+written without running it.
+
+**Case 5's second half.** The spec says a hand-added `.omp/` "adds no duplicate". It does add one —
+and so does a hand-added `.claude/`, verified directly:
+
+```
+.gitignore seeded with '.claude/\nnode_modules/\n' → after ensureGitignore: .claude/ count: 2
+```
+
+`ensureGitignore` appends its complete managed block whenever coverage is partial; it does not
+reach outside the block to dedupe. That is pre-existing behavior for all 13 entries, a duplicate
+gitignore line is a no-op, and changing it would be a behavior change across every entry — well
+outside this task. I asserted what actually matters instead: the managed block stays singular
+(`markerCounts` = 1 start / 1 end) and user content survives. Noted in the test body.
+
+**Case 6's third expectation.** The spec expects `isTccProtectedPath('src/.omp/x') === false`. It is
+`true`. `isTccProtectedPath` matches `'/' + prefix` anywhere in the string, not just at position 0:
+
+```js
+const idx = normalized.indexOf(`/${prefix}`);
+return idx !== -1 || normalized.startsWith(prefix);
+```
+
+That is deliberate — it is how an absolute path (`/home/u/proj/.omp/config.yml`) stays protected —
+and `src/.codex/x` behaves identically. The planner's note said to verify rather than assume here,
+so: the security-relevant half of the case, the lookalike boundary, does hold. `.omp-backup/config.yml`
+is `false` and `.ompconfig` is `false`. I pinned all three, and pinned `src/.omp/x` as *equal to*
+`src/.codex/x` so the test documents the shared rule instead of freezing an omp-specific quirk.
+
+`isTccProtectedPath` was module-private; I exported it so case 6 can assert the boundary directly.
+
+### A second mirror the task file does not list
+
+`src/index/routeCatalog.js` has **two** template mirrors, and `tests/index/routeCatalog.test.js`
+has a drift guard that imports `templates/.claude/ukit/index/route-catalog.mjs` and deep-compares
+it to the source. Editing only the source turned that guard red. Both mirrors now carry the same
+regex:
+
+- `templates/.claude/ukit/index/route-catalog.mjs:259`
+- `.claude/ukit/index/route-catalog.mjs:259` (the active copy — the `templates/.claude` ↔ `.claude`
+  invariant that went red in TASK-005)
+
+Worth adding to the Target Files of any future task that touches `routeCatalog.js`.
+
+### Compact target
+
+`omp: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true }` — verbatim,
+no `compactTarget*` key, in `src/core/runtimeConfig.js` and both `config.json` copies, positioned
+after `opencode` and before `codex`. Case 10 pins the mode against the `soft-handoff` instinct.
+
+The Vietnamese `_help.omp` block is written about omp's own hook events rather than by swapping a
+name into claude's sentence:
+
+> `"mode": "precompact-reinject nghĩa là UKit dùng hook session.compacting/session_before_compact của omp để bơm lại context quan trọng trước khi compact."`
+
+Patching the JSON programmatically round-tripped it through `JSON.stringify` and reflowed three
+unrelated one-liners (`modelTiers.lite/code/smart`, `escalation.tierOrder`) from single-line to
+expanded form. Restored them; `git diff templates/ukit/storage/config.json` is now +10/-0, purely
+additive. Worth knowing before anyone else scripts an edit to these files.
+
+`tests/cli/doctorCommand.test.js:39` needs **no** `omp` addition, as the task suspected — its
+fixture is `targets: { claude: {}, opencode: {}, codex: {} }`, all empty objects. Nothing there
+checks the key set or any target's keys, and the file passes unchanged (6/6).
+
+### Case 11 reads a gitignored file, deliberately
+
+`.ukit/storage/config.json` is untracked. Case 11 reads it anyway, following the precedent already
+set by `tests/consistency/configDocsSync.test.js:44`, which reads the same file unconditionally.
+Making omp's two-copy guard stricter about file presence than the existing sync test would be
+inconsistent for no gain.

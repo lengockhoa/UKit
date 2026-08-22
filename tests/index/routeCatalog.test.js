@@ -81,3 +81,30 @@ describe('route catalog drift guard', () => {
     expect(staleManualEntries).toEqual([]);
   });
 });
+
+// case 8 (TASK-007): an .omp/ file signal must score the repo-maintenance lane the same
+// way the other adapter roots do.
+describe('repo-maintenance file signal — omp (TASK-007)', () => {
+  const fileSignal = () => {
+    const route = ROUTE_CATALOG.find((entry) => entry.id === 'repo-maintenance');
+    return route.signals.find((signal) => signal.type === 'file');
+  };
+
+  it('matches .omp/ paths', () => {
+    const signal = fileSignal();
+    expect(signal.regex.test('.omp/config.yml')).toBe(true);
+    expect(signal.regex.test('.omp/agents/code-reviewer.md')).toBe(true);
+    expect(signal.score).toBe(1);
+  });
+
+  it('still matches the pre-existing adapter roots', () => {
+    const signal = fileSignal();
+    expect(signal.regex.test('.claude/settings.json')).toBe(true);
+    expect(signal.regex.test('.codex/README.md')).toBe(true);
+    expect(signal.regex.test('.antigravity/README.md')).toBe(true);
+  });
+
+  it('does not match an unrelated source path', () => {
+    expect(fileSignal().regex.test('src/core/uninstall.js')).toBe(false);
+  });
+});
