@@ -37,7 +37,7 @@
 ## Delivery Profile
 
 - Primary workflow: natural-language AI tooling installed by UKit
-- Shared adapters: Claude Code, OpenAI Codex, Antigravity
+- Shared adapters: Claude Code, OpenAI Codex
 - Change policy: smallest correct change with clear verification
 
 ## Session Start Routine

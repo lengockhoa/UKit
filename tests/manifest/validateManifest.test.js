@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
 import { validateManifest } from '../../src/manifest/validateManifest.js';
+import { loadManifest } from '../../src/manifest/loadManifest.js';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const platformManifestPath = resolve(repoRoot, 'manifests/platform.full.yaml');
 
 function makeItem(overrides = {}) {
   return {
@@ -230,6 +236,20 @@ describe('validateManifest', () => {
           items: [makeItem({ requires: undefined, variables: undefined, packs: undefined })],
         }),
       );
+      expect(result.valid).toBe(true);
+    });
+  });
+
+  describe('platform.full.yaml — antigravity removal', () => {
+    it('manifest defines no antigravity item and still loads', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+      const items = manifest.items;
+
+      expect(items.filter((item) => item.id.includes('antigravity'))).toEqual([]);
+      expect(items.filter((item) => item.targetPath.startsWith('.antigravity/'))).toEqual([]);
+
+      const result = validateManifest(manifest);
+      expect(result.errors).toEqual([]);
       expect(result.valid).toBe(true);
     });
   });

@@ -1517,65 +1517,8 @@ items:
 
   # ═══════════════════════════════════════════════════════════════
   # Multi-tool Adapters
-  # Symlink .claude/skills/ into Antigravity discovery paths.
   # Config files generated from templates.
   # ═══════════════════════════════════════════════════════════════
-
-  # --- Google Antigravity ---
-
-  - id: multi-antigravity-skills-link
-    type: link
-    sourceTemplate: .claude/skills
-    targetPath: .antigravity/skills
-    requires: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: multi-antigravity-ukit-link
-    type: link
-    sourceTemplate: .claude/ukit
-    targetPath: .antigravity/ukit
-    requires: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: multi-antigravity-agents-link
-    type: link
-    sourceTemplate: .claude/agents
-    targetPath: .antigravity/agents
-    requires: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: multi-antigravity-rules
-    type: config
-    sourceTemplate: adapter-presets/antigravity/rules.md
-    targetPath: .antigravity/rules/rules.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - project.name
-      - runtime.packageManager
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: multi-antigravity-readme
-    type: config
-    sourceTemplate: adapter-presets/antigravity/README.md
-    targetPath: .antigravity/README.md
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - project.name
-      - project.stack
-      - runtime.packageManager
-    enabledByDefault: true
-    packs:
-      - core
 
   # --- OpenAI Codex ---
 

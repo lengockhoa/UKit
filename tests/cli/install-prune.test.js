@@ -61,13 +61,13 @@ describe('pruneDeselectedAdapters — removal safety', () => {
   });
 
   it('removes deselected adapter symlinks and updates metadata', async () => {
-    const target = path.join(tmpDir, '.antigravity', 'skills-target');
-    const linkPath = path.join(tmpDir, '.antigravity', 'skills');
+    const target = path.join(tmpDir, '.codex', 'skills-target');
+    const linkPath = path.join(tmpDir, '.codex', 'skills');
     await fs.mkdir(target, { recursive: true });
     await fs.mkdir(path.dirname(linkPath), { recursive: true });
 
     await fs.symlink(target, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
-    await writeInstallMetadata([{ p: '.antigravity/skills', t: 'link' }]);
+    await writeInstallMetadata([{ p: '.codex/skills', t: 'link' }]);
 
     const line = createLineMock();
 
@@ -83,21 +83,21 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     const metadata = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
     );
-    expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills', t: 'link' });
+    expect(metadata.files).not.toContainEqual({ p: '.codex/skills', t: 'link' });
     expect(result.retainedManagedPaths).toEqual([]);
     expect(line.question).toHaveBeenCalled();
   });
 
   it('removes stale tracked descendants under a deselected adapter link path from metadata too', async () => {
-    const target = path.join(tmpDir, '.antigravity', 'skills-target');
-    const linkPath = path.join(tmpDir, '.antigravity', 'skills');
+    const target = path.join(tmpDir, '.codex', 'skills-target');
+    const linkPath = path.join(tmpDir, '.codex', 'skills');
     await fs.mkdir(target, { recursive: true });
     await fs.mkdir(path.dirname(linkPath), { recursive: true });
 
     await fs.symlink(target, linkPath, process.platform === 'win32' ? 'junction' : 'dir');
     await writeInstallMetadata([
-      { p: ' .antigravity/skills ', t: 'link' },
-      { p: '.antigravity/skills/custom/SKILL.md', t: 'skill' },
+      { p: ' .codex/skills ', t: 'link' },
+      { p: '.codex/skills/custom/SKILL.md', t: 'skill' },
     ]);
 
     const line = createLineMock();
@@ -112,15 +112,15 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     const metadata = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
     );
-    expect(metadata.files).not.toContainEqual({ p: ' .antigravity/skills ', t: 'link' });
-    expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills/custom/SKILL.md', t: 'skill' });
+    expect(metadata.files).not.toContainEqual({ p: ' .codex/skills ', t: 'link' });
+    expect(metadata.files).not.toContainEqual({ p: '.codex/skills/custom/SKILL.md', t: 'skill' });
   });
 
   it('skips removal when the managed path is a real directory', async () => {
-    const realDir = path.join(tmpDir, '.antigravity', 'skills');
+    const realDir = path.join(tmpDir, '.codex', 'skills');
     await fs.mkdir(realDir, { recursive: true });
     await fs.writeFile(path.join(realDir, 'user.md'), 'content');
-    await writeInstallMetadata([{ p: '.antigravity/skills', t: 'link' }]);
+    await writeInstallMetadata([{ p: '.codex/skills', t: 'link' }]);
 
     const line = createLineMock();
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -134,13 +134,13 @@ describe('pruneDeselectedAdapters — removal safety', () => {
 
     expect(await fs.lstat(realDir)).toBeDefined();
     expect(logSpy).toHaveBeenCalledWith(
-      '[UKit] Skipping removal of .antigravity/skills because it is not a symlink. Remove it manually if intended.',
+      '[UKit] Skipping removal of .codex/skills because it is not a symlink. Remove it manually if intended.',
     );
 
     const metadata = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
     );
-    expect(metadata.files).not.toContainEqual({ p: '.antigravity/skills', t: 'link' });
+    expect(metadata.files).not.toContainEqual({ p: '.codex/skills', t: 'link' });
     expect(result.retainedManagedPaths).toEqual([]);
   });
 

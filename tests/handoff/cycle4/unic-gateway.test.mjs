@@ -356,6 +356,118 @@ check('mirror parity: the two copies are byte-identical', () => {
   assert.ok(a.equals(b), 'templates/.claude/ukit/index/unic-gateway.mjs must be byte-identical to .claude/ukit/index/unic-gateway.mjs');
 });
 
+// ============================================================================
+// TASK-004: omp-aware probe cases (cases 6-9, 13 of TASK-004.md's Test Cases table).
+// Every pre-existing case above must keep passing unchanged (regression contract).
+// ============================================================================
+
+let skipCount = 0;
+function skip(name, reason) {
+  skipCount += 1;
+  process.stderr.write(`SKIP: ${name} (${reason})\n`);
+}
+
+// --- Test 19 (TASK-004 case 6, edge): omp base URL on unicjsc flips unicMode --
+check('omp base URL on unicjsc flips unicMode (TASK-004 case 6)', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  const stdout = runCli({
+    env: {
+      OMP_BASE_URL: 'https://anthropic.unicjsc.com',
+      UKIT_TEST_HOME: home,
+      UKIT_TEST_ROOT: root,
+    },
+  });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, true, 'unicMode must be true');
+  assert.equal(result.source, 'omp-env', "source must be 'omp-env'");
+  assert.ok(result.sources.includes('omp-env'), "sources must include 'omp-env'");
+  assert.equal(result.visionModel, 'unic-vision');
+});
+
+// --- Test 20 (TASK-004 case 7, regression): other tools never flip unicMode ---
+check('other tools still never flip unicMode: Codex+Kilo+OPENAI_BASE_URL on unicjsc, no omp/Claude signal (TASK-004 case 7)', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  writeText(
+    path.join(home, '.codex', 'config.toml'),
+    'model = "unic-glm-5.1"\n\n[model_providers.unic]\nbase_url = "https://openai.unicjsc.com/v1"\nname = "unic"\n',
+  );
+  writeJson(path.join(home, '.kilocode', 'secrets.json'), {
+    provider: 'unic',
+    baseUrl: 'https://openai.unicjsc.com/v1',
+  });
+  const stdout = runCli({
+    env: {
+      OPENAI_BASE_URL: 'https://openai.unicjsc.com/v1',
+      UKIT_TEST_HOME: home,
+      UKIT_TEST_ROOT: root,
+    },
+  });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false, 'unicMode must be false: no omp/Claude signal present');
+  assert.deepEqual(result.sources, [], 'sources must be empty');
+});
+
+// --- Test 21 (TASK-004 case 8, happy): mirror parity holds after omp probes ---
+check('unic-gateway mirror parity holds after omp probes are added (TASK-004 case 8)', () => {
+  const a = fs.readFileSync(cliPath);
+  const b = fs.readFileSync(templateCliPath);
+  assert.ok(a.equals(b), 'the two copies must stay byte-identical after the omp-probe edit');
+});
+
+// --- Test 22 (TASK-004 case 9, edge): malformed .omp/config.yml never throws --
+check('malformed .omp/config.yml never throws, unicMode stays false (TASK-004 case 9)', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  writeText(
+    path.join(root, '.omp', 'config.yml'),
+    'baseUrl: [unterminated\n  nested:\n\t- broken tab indent\n:::not yaml at all:::\n',
+  );
+  let exitCode = null;
+  let stdout = '';
+  try {
+    stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
+    exitCode = 0;
+  } catch (err) {
+    exitCode = err.status;
+    stdout = (err.stdout ?? '').toString();
+  }
+  assert.equal(exitCode, 0, `expected exit 0, got ${exitCode}`);
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false, 'malformed .omp/config.yml must not count as a hit');
+});
+
+// --- Test 23 (TASK-004 case 13a, edge): inconclusive omp detection keeps the --
+// --- binary default false (the fail-safe is static config, not this boolean) --
+check('fail-safe direction under ambiguity (a): no omp signal -> unicMode false, sources empty, binary default unchanged (TASK-004 case 13a)', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.unicMode, false, 'the binary default must stay false when no signal is found at all');
+  assert.deepEqual(result.sources, [], 'sources must be empty');
+});
+
+// --- Test 23b (TASK-004 case 13b, edge): static config.yml resolves @vision --
+// TASK-003 writes templates/.omp/config.yml in the SAME wave as this task; this task does not
+// declare a dependency on TASK-003's completion order (plan review Round 2), so skip with a
+// message rather than hard-failing when the file is not there yet -- same shape as TASK-005 case 6.
+{
+  const ompConfigPath = path.join(worktreeRoot, 'templates', '.omp', 'config.yml');
+  const CASE_13B_NAME = 'fail-safe direction under ambiguity (b): @vision resolves to the literal unic-vision in templates/.omp/config.yml (TASK-004 case 13b)';
+  if (fs.existsSync(ompConfigPath)) {
+    check(CASE_13B_NAME, () => {
+      const raw = fs.readFileSync(ompConfigPath, 'utf8');
+      const match = raw.match(/["']?@vision["']?\s*:\s*["']?([^"'\r\n#]+?)["']?\s*(?:#.*)?$/m);
+      assert.ok(match, '@vision key must exist in templates/.omp/config.yml modelRoles');
+      assert.equal(match[1].trim(), 'unic-vision', '@vision must resolve to the literal unic-vision, never a vendor name');
+    });
+  } else {
+    skip(CASE_13B_NAME, 'templates/.omp/config.yml absent -- TASK-003 has not written it in this worktree yet');
+  }
+}
+
 // --- cleanup -------------------------------------------------------------------
 for (const dir of tmpDirs) {
   try {
@@ -365,5 +477,10 @@ for (const dir of tmpDirs) {
   }
 }
 
-assert.equal(passCount, 18, `expected 18 passing checks, got ${passCount}`);
+const TOTAL_DEFINED_CHECKS = 24; // 18 pre-existing + 6 TASK-004 (case 13b may skip)
+assert.equal(
+  passCount + skipCount,
+  TOTAL_DEFINED_CHECKS,
+  `expected ${TOTAL_DEFINED_CHECKS} defined checks (pass+skip), got pass=${passCount} skip=${skipCount}`,
+);
 console.log('unic-gateway OK');

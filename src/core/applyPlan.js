@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { writeFileAtomic, copyFileSafe, createDirectoryLink, removeLinkOnly } from './fileOps.js';
 
+// legacy: '.antigravity/' stays TCC-protected — Antigravity adapter removed in v2.2.0, but a
+// stale install may still have the dir and must not lose TCC protection.
 const TCC_PROTECTED_PREFIXES = ['.codex/', '.antigravity/'];
 
 function isTccProtectedPath(filePath) {

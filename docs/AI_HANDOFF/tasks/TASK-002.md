@@ -185,3 +185,80 @@ Case 9 skips cleanly if `templates/.omp/config.yml` (TASK-003) is not present ye
 TASK-003 to make the resolution assertion easier.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  Initial run of `yarn test tests/consistency/ompAgentParity.test.js` before any implementation:
+
+  Test Files  1 failed (1)
+       Tests  30 failed | 1 skipped (31)
+
+  Representative failures (all 6 agent-file cases failed the same way — file not created yet):
+
+    FAIL  tests/consistency/ompAgentParity.test.js > all six omp agents exist with required frontmatter > templates/.omp/agents/ contains exactly the 6 expected files
+    AssertionError: expected [] to deeply equal [ 'bug-debugger.md', …, 'ukit-vision-analyst.md' ]
+
+    FAIL  tests/consistency/ompAgentParity.test.js > each ported agent parses to frontmatter with a non-empty name and description
+    Error: no frontmatter block found in .../templates/.omp/agents/bug-debugger.md
+    (ENOENT under the hood — readFrontmatter threw because the file did not exist)
+
+    FAIL  tests/consistency/ompAgentParity.test.js > tier mapping matches the Claude Code model > bug-debugger maps to model @code
+    Error: ENOENT: no such file or directory, open '.../templates/.omp/agents/bug-debugger.md'
+
+    FAIL  tests/consistency/ompAgentParity.test.js > differential analysis covers every agent and every axis > the analysis file exists
+    AssertionError: expected false to be true // Object.is equality
+    (docs/research/2026-08-22_omp-agent-parity.md did not exist yet)
+
+    FAIL  tests/consistency/ompAgentParity.test.js > edge: aliasing / omitted-tool — write grants include ast_edit > bug-debugger tools contain both edit and ast_edit
+    Error: ENOENT: no such file or directory, open '.../templates/.omp/agents/bug-debugger.md'
+
+    FAIL  tests/consistency/ompAgentParity.test.js > edge: capability-lane pinning — ukit-vision-analyst is never repointed at a cost tier > frontmatter model is exactly "@vision"
+    Error: ENOENT: no such file or directory, open '.../templates/.omp/agents/ukit-vision-analyst.md'
+
+    FAIL  tests/consistency/ompAgentParity.test.js > edge: sidecar posture — only the small-task maintainer is non-blocking > ukit-small-task-maintainer.md has blocking: false
+    Error: ENOENT: no such file or directory, open '.../templates/.omp/agents/ukit-small-task-maintainer.md'
+
+    FAIL  tests/consistency/ompAgentParity.test.js > edge: body fidelity — dual-mode and verdict contracts survive the port > bug-debugger body contains both "Daily/ad-hoc" and "docs/AI_HANDOFF/"
+    Error: ENOENT: no such file or directory, open '.../templates/.omp/agents/bug-debugger.md'
+
+    FAIL  tests/consistency/ompAgentParity.test.js > edge: vendor-name substitution … > every frontmatter model is a bare @role alias, never a vendor model name
+    Error: ENOENT: no such file or directory, open '.../templates/.omp/agents/bug-debugger.md'
+
+  1 test skipped as designed: "resolving each model through modelRoles … (skipped: templates/.omp/config.yml
+  does not exist yet — TASK-003 not run in this worktree)" — confirms case 9's skip path fires cleanly
+  without any TASK-003 dependency.
+
+  All failures were for the expected reason (target files/dir not yet created); no test was
+  accidentally green before implementation.
+Verification Output: |
+  $ yarn test tests/consistency/ompAgentParity.test.js tests/consistency/configDocsSync.test.js
+
+   RUN  v2.1.9 /Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-002
+
+   ✓ tests/consistency/configDocsSync.test.js (10 tests) 7ms
+   ✓ tests/consistency/ompAgentParity.test.js (31 tests | 1 skipped) 21ms
+
+   Test Files  2 passed (2)
+        Tests  40 passed | 1 skipped (41)
+     Start at  06:59:26
+     Duration  235ms
+
+  Done in 0.65s.
+
+  Note on the 1 skip: it is case 9's `templates/.omp/config.yml` (TASK-003) resolution sub-case,
+  by design (Discussion, "case 9 skips cleanly if templates/.omp/config.yml (TASK-003) is not
+  present yet"). The unconditional half of case 9 (bare `@role` regex + "no vendor name" check)
+  ran and passed for all six files.
+
+  Note on environment: `configDocsSync.test.js` requires `.ukit/storage/config.json`, which is
+  gitignored local runtime state, not a repo source file. It was absent from this worktree
+  (also absent in sibling worktrees task-001/task-004; present in task-003/task-005, apparently
+  from prior local setup). Copied byte-identical from the repo root's `.ukit/storage/config.json`
+  into this worktree's `.ukit/storage/config.json` so the paired verification command could run —
+  this is untracked local runtime state (`.ukit/` is gitignored), not a source-file change, and
+  `git status --porcelain` in this worktree confirms zero tracked-file diffs from this copy.
+Status: PASS
+Note: none

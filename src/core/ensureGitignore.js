@@ -4,6 +4,7 @@ import { writeFileAtomic } from './fileOps.js';
 
 const UKIT_ENTRIES = [
   '.cache/',
+  // legacy: Antigravity adapter removed in v2.2.0; leftovers must stay ignored
   '.antigravity/',
   '.claude/',
   '.codex/',

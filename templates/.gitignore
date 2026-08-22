@@ -46,6 +46,7 @@ Thumbs.db
 .claude/ukit/permission-usage.json
 .claude/ukit/permission-audit.log
 .cache/
+# legacy: Antigravity adapter removed in v2.2.0; leftovers must stay ignored
 .antigravity/
 .claude/
 .codex/

@@ -155,8 +155,16 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   policy paragraphs in RULES.md — each with its templates mirror — took packed to 1,731,274
     //   and unpacked to 5,423,206, 3,206 bytes over the previous unpacked limit. Packed had 8,726
     //   bytes left, which this release's CHANGELOG entry would have eaten, so both are raised.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_760_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_460_000);
+    // + omp (Oh My Pi) adapter wave: the new templates/.omp/ tree — AGENTS.md, RULES.md, config.yml
+    //   and six ported task agents — added ~51,000 bytes unpacked on its own, taking packed to
+    //   1,736,913 and unpacked to 5,482,619, i.e. 22,619 bytes over the previous unpacked limit.
+    //   Packed had 23,087 bytes left, which this cycle's remaining work would have eaten: the hook
+    //   bridge (hooks/pre/ukit-bridge.js) plus its templates mirror, the omp manifest entries, and
+    //   the release's own README/CHANGELOG entries are all still to come. Removing the Antigravity
+    //   adapter gives some of that back (two adapter-preset files), but far less than omp adds.
+    //   Both limits are raised once for the whole cycle, with room for the tasks still outstanding.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_800_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_600_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -249,7 +257,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     await expect(fs.access(path.join(projectDir, 'AGENTS.md'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.codex', 'settings.local.json'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.antigravity', 'README.md'))).rejects.toThrow();
+    await expect(fs.access(path.join(projectDir, 'opencode.json'))).rejects.toThrow();
     await expect(fs.access(path.join(projectDir, '.claude', 'ukit', 'index', 'build-index.mjs'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.ukit', 'storage', 'config.json'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'))).resolves.toBeUndefined();
@@ -273,7 +281,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     expect(stdout).toContain('docker-packaging');
   });
 
-  it('supports the default packed install path with antigravity + codex adapters intact', async () => {
+  it('supports the default packed install path with codex adapter intact', async () => {
     const projectDir = path.join(tmpDir, 'default-install-project');
     await fs.mkdir(path.join(projectDir, 'src', 'lib'), { recursive: true });
     await fs.writeFile(
@@ -293,8 +301,6 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
     await installPackedCli({ projectDir, args: ['install'] });
 
-    await expect(fs.access(path.join(projectDir, '.antigravity', 'README.md'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(projectDir, '.antigravity', 'rules', 'rules.md'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.codex', 'settings.json'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.claude', 'settings.local.json'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'research', 'REFERENCE.md'))).resolves.toBeUndefined();
@@ -302,9 +308,6 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     await expect(fs.access(path.join(projectDir, '.claude', 'skills', '_shared', 'ooxml', 'scripts', 'validate.py'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'pdf', 'scripts', 'fill_fillable_fields.py'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.claude', 'skills', 'canvas-design', 'canvas-fonts', 'Outfit-Regular.ttf'))).resolves.toBeUndefined();
-
-    const antigravitySkillsStat = await fs.lstat(path.join(projectDir, '.antigravity', 'skills'));
-    expect(antigravitySkillsStat.isSymbolicLink()).toBe(true);
 
     const pptxOoxmlStat = await fs.lstat(path.join(projectDir, '.claude', 'skills', 'pptx', 'ooxml'));
     expect(pptxOoxmlStat.isSymbolicLink()).toBe(true);

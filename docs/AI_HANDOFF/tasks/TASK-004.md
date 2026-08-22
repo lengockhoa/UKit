@@ -408,3 +408,167 @@ reasoning (unchanged, and still correct), but implement the fail-safe in config,
 neither can drift.
 
 ---
+
+### 2026-08-22 · executor · claude-sonnet-5
+
+→ @planner / @reviewer: recording a spec-vs-plan discrepancy I resolved during implementation,
+per Handoff mode's ambiguity order (task file → PLAN.md → existing code patterns → best judgement).
+
+PLAN.md's D11 prose says the compaction lane comprises **six** scripts across two events
+(`session.compacting`, `session_start`), but its own table directly under that sentence — and
+this task's own case-12 classification table — both only ever name **four** concrete scripts:
+`reinject-context.sh` (session.compacting), plus `auto-prune-bash.sh`, `reset-compact-pressure.sh`,
+`handoff-resume.sh` (session_start). I cross-checked this against `templates/.claude/settings.json`
+directly: `PreCompact` wires exactly 1 hook, `SessionStart` wires exactly 3 — 4 total, not 6.
+
+I implemented the bridge's `HOOK_EVENT_MAP['session.compacting']` / `['session_start']` and the
+`ADVISORY_SCRIPTS` compaction-lane membership using these 4 real scripts, not 6. Inventing 2
+fictitious scripts to hit a literal count would have violated D1 ("bridge, don't fork" — no script
+may be invented) for no benefit; the 4-script table is doubly attested (PLAN.md's own table +
+TASK-004's own classification table + the live settings.json), so I'm treating "six" as a stale
+count/typo in the prose sentence, not a missing-script gap. `tests/hooks/ompHookBridge.test.js`
+case 12 asserts exactly these 4 scripts are `ADVISORY_SCRIPTS` members and none is fail-closed.
+
+Also noting for the record (not a decision, just residual risk for whoever reviews the worktree
+diff): this worktree's `.claude/` and `.ukit/storage/` trees are entirely gitignored dev mirrors
+that a fresh `git worktree add` does not check out. I copied the missing mirror files
+(`.claude/hooks/*`, `.claude/settings.json`, `.claude/ukit/index/*`, `.ukit/storage/config.json`)
+in from the main tree, verified byte-identical via `diff` before/after, purely so the existing
+regression suites in the Verification Commands list could run at all inside this worktree — this
+is infra, not a TASK-004 code change, and I did not `git add`/commit anything.
+
+---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: -
+
+RED_OUTPUT:
+
+1) `tests/hooks/ompHookBridge.test.js` before `templates/.omp/hooks/pre/ukit-bridge.js` existed
+   (`yarn test tests/hooks/ompHookBridge.test.js`):
+
+```
+ RUN  v2.1.9 /Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-004
+
+ ❯ tests/hooks/ompHookBridge.test.js (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/ompHookBridge.test.js [ tests/hooks/ompHookBridge.test.js ]
+Error: Failed to load url ../../templates/.omp/hooks/pre/ukit-bridge.js (resolved id: ../../templates/.omp/hooks/pre/ukit-bridge.js) in /Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-004/tests/hooks/ompHookBridge.test.js. Does the file exist?
+ ❯ loadAndTransform ../../../../AI%20PROJECT/UKit/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+
+2) `tests/handoff/cycle4/unic-gateway.test.mjs` with the TASK-004 cases (6/7/8/9/13) appended
+   but `unic-gateway.mjs`'s `omp-env`/`omp-config` probes NOT yet added (`node
+   tests/handoff/cycle4/unic-gateway.test.mjs`, re-captured against the exact pre-edit file via
+   `git show HEAD:templates/.claude/ukit/index/unic-gateway.mjs` to reproduce this verbatim after
+   implementation, then the implemented version was restored):
+
+```
+PASS: nothing configured -> clean false, no throw, exit 0, advisory explains
+[... 17 original PASS lines unchanged ...]
+PASS: mirror parity: the two copies are byte-identical
+node:internal/modules/run_main:128
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: unicMode must be true
+
+false !== true
+
+    at file:///Users/lenk/DATA/WORKING/AI%20PROJECT/UKit/.worktrees/task-004/tests/handoff/cycle4/unic-gateway.test.mjs:382:10
+    at check (file:///Users/lenk/DATA/WORKING/AI%20PROJECT/UKit/.worktrees/task-004/tests/handoff/cycle4/unic-gateway.test.mjs:88:3)
+    at file:///Users/lenk/DATA/WORKING/AI%20PROJECT/UKit/.worktrees/task-004/tests/handoff/cycle4/unic-gateway.test.mjs:371:1
+    ...
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual'
+}
+
+Node.js v20.18.1
+```
+(This is the expected RED: case 6 sets `OMP_BASE_URL=https://anthropic.unicjsc.com` and asserts
+`unicMode===true`, which cannot pass until the `omp-env` probe exists.)
+
+GREEN: after implementing `templates/.omp/hooks/pre/ukit-bridge.js` and adding the `omp-env` /
+`omp-config` probes to both `unic-gateway.mjs` mirror copies, both test files above pass in full
+(`tests/hooks/ompHookBridge.test.js`: 17/17; `tests/handoff/cycle4/unic-gateway.test.mjs`: 23
+PASS + 1 SKIP (case 13b, `templates/.omp/config.yml` absent — TASK-003 has not written it into
+this worktree yet), final line `unic-gateway OK`).
+
+Verification Output (all 5 commands, run fresh in this worktree in this turn):
+
+```
+=== yarn test tests/hooks/ompHookBridge.test.js tests/manifest/settingsHookCoverage.test.js tests/consistency/configDocsSync.test.js ===
+ ✓ tests/hooks/ompHookBridge.test.js (17 tests) 5ms
+ ✓ tests/consistency/configDocsSync.test.js (10 tests) 10ms
+ ✓ tests/manifest/settingsHookCoverage.test.js (4 tests) 3ms
+
+ Test Files  3 passed (3)
+      Tests  31 passed (31)
+
+=== yarn test tests/hooks/reinjectContextHook.test.js tests/hooks/compactThresholdHook.test.js tests/hooks/contextHardcapGate.test.js ===
+ ✓ tests/hooks/compactThresholdHook.test.js (2 tests)
+ ✓ tests/hooks/reinjectContextHook.test.js (22 tests)
+ ✓ tests/hooks/contextHardcapGate.test.js (12 tests)
+
+ Test Files  3 passed (3)
+      Tests  36 passed (36)
+
+=== node tests/handoff/cycle4/unic-gateway.test.mjs ===
+[... 23 PASS lines, including the 5 new TASK-004 cases 6/7/8/9/13a ...]
+SKIP: fail-safe direction under ambiguity (b): @vision resolves to the literal unic-vision in templates/.omp/config.yml (TASK-004 case 13b) (templates/.omp/config.yml absent -- TASK-003 has not written it in this worktree yet)
+unic-gateway OK
+
+=== node tests/handoff/cycle4/vision-gate.test.mjs ===
+[... 27 ok lines ...]
+vision-gate OK
+
+=== node tests/handoff/cycle4/vision-hook.test.mjs ===
+[... 24 ok lines ...]
+  FAIL - TASK-008 #1: no gateway -> remedy names fallbackModel
+  ok - TASK-008 #2: gateway active -> remedy names unic-vision
+  FAIL - TASK-008 #3: Codex/Kilo config present, Claude not -> Case-1 remedy
+  ok - TASK-008 #4: gateway module absent -> strict unic-vision remedy
+  FAIL - TASK-008 #5: unicMode false but config unreadable -> strict remedy
+  FAIL - TASK-008 #6: custom fallbackModel is echoed verbatim
+  ok - TASK-008 #8b: broken gateway module -> strict remedy, exit 0
+  FAIL - TASK-008 #9: armed marker still says GATED in the fallback branch
+
+5 test(s) failed.
+```
+
+Status: PASS
+
+Note: The last command (`vision-hook.test.mjs`) has 5 pre-existing `TASK-008` failures
+(all `res.stdout === ''`, i.e. `vision-router.sh` produces no output at all in these 5 cases).
+I confirmed this is NOT caused by anything in this task: I ran the exact same command, unmodified,
+against the main repo tree (no worktree, no TASK-004 changes present at all) and got the identical
+5 failures out of the identical 29 checks, byte-for-byte the same assertion messages. This is a
+pre-existing gap in TASK-008's own `vision-router.sh` tri-state-remedy work (or its test fixtures),
+unrelated to the omp bridge or the `unic-gateway.mjs` probe additions this task shipped — my changes
+introduced zero regressions here (24/24 of the pre-existing-passing checks in that file still pass).
+Flagging for whoever owns TASK-008 rather than fixing it here, since it is out of this task's scope
+(bridge + gateway probes) and touching `vision-router.sh` was not part of the Target Files list.
+
+Also note: this worktree's `.claude/` and `.ukit/storage/` trees are gitignored dev mirrors that a
+fresh `git worktree add` does not check out (same root cause already hit once for
+`.claude/ukit/index/unic-gateway.mjs`). To make the Verification Commands runnable at all inside
+this worktree, I additionally copied in (byte-identical, verified via `diff` against the main tree
+before editing anything) `.claude/settings.json`, `.claude/hooks/*`, `.claude/ukit/index/*` (all
+files except the two I intentionally edited), and `.ukit/storage/config.json`. None of this was
+`git add`ed; it is local worktree state only, mirroring exactly what already exists untracked in
+the main tree.
+
+---

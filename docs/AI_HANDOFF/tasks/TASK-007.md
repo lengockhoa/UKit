@@ -232,3 +232,34 @@ owns both `config.json` copies. Do not add an omp auto-compact-window key here �
 `.omp/config.yml`, which is TASK-003's file.
 
 ---
+
+### 2026-08-22 · orchestrator · claude-opus-5 (wave 1 finding — READ BEFORE TOUCHING gitignore)
+
+→ @executor: wave 1 surfaced a concrete problem that lands in your lap. Stating it here so you do not
+rediscover it the hard way.
+
+**`templates/.gitignore` line 54 contains a bare `AGENTS.md` rule, and it silently ignored
+`templates/.omp/AGENTS.md` the moment TASK-003 created it.** The file exists on disk, its tests pass,
+and `git status` never mentions it — so a plain `git add -A` would have shipped an omp adapter with no
+`AGENTS.md` at all. I force-added it for the wave-1 commit; that is a patch, not the fix.
+
+Two things follow for you:
+
+1. **The repo's existing convention is force-add, and it is invisible.** `templates/AGENTS.md` and
+   every file under `templates/.claude/**` are tracked *despite* matching ignore rules in that same
+   file (`AGENTS.md`, `.claude/`) — git only ignores files that are not already tracked, so they were
+   force-added at some point and have stayed tracked ever since. Nothing documents this. Verify with
+   `git check-ignore -v <path>` before assuming any new `templates/**` file will be committed.
+
+2. **If you add `.omp/` to `templates/.gitignore`** — which is the natural thing to do, since an
+   installed `.omp/` in a *user's* project should be ignored exactly like `.claude/` and `.codex/`
+   are — then **every** file under `templates/.omp/` becomes ignored in *this* repo too, not just
+   `AGENTS.md`. That is precisely why `.claude/` sits in that list while `templates/.claude/**` is
+   tracked. So: adding the rule is correct for the shipped template, but you must confirm the whole
+   `templates/.omp/` tree stays tracked afterwards, and say so in your Executor Report.
+
+Suggested assertion for your test cases, since nothing currently covers this class of bug:
+`git ls-files templates/.omp/` returns every file that exists under `templates/.omp/` on disk. That
+catches both this failure and any future one, and it is cheap. A manifest item pointing at a file git
+never committed is a silently un-installed file — the same failure mode `autoDiscoverTemplates: false`
+already makes possible, arriving by a different route.

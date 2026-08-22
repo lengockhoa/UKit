@@ -184,3 +184,112 @@ in Target Files; the shared route/output guidance test at ~6921 also asserts Ope
 strip the four `.antigravity` assertions and keep the rest of that test alive.
 
 ---
+
+### 2026-08-22 · executor · claude-sonnet-5
+
+Four scope decisions resolved without asking (per Handoff-mode priority order: task file → PLAN.md →
+existing code patterns → best judgment):
+
+1. **`src/core/ensureGitignore.js` + `templates/.gitignore`** — not in the Target Files list, but
+   D5's table and the Acceptance Criteria checklist both require the `.antigravity/` entry in
+   `UKIT_ENTRIES` to stay with a `legacy:` comment (mirrored in `templates/.gitignore`, which is the
+   packaged copy `ensureGitignore` writes from). Added the comment to both; no test asserts the exact
+   comment text, so this is safe. Confirmed the file-set grep in case 7 still expects
+   `templates/.gitignore` in the 8-file allowlist, which corroborates this reading.
+2. **`src/index/routeCatalog.js`** — Target Files and D5 both agree this one is genuinely
+   "no change" (unlike the other six retention sites, it gets no `legacy:` comment). Left the
+   `\.antigravity\/` regex on line 259 untouched.
+3. **`tests/integration/packageArtifact.test.js` ~line 252** — the literal task wording said retarget
+   to `.codex/README.md` under `--tools=none`, but that test's actual invocation uses
+   `--tools=codex`, not `--tools=none`, so a `.codex/README.md` rejection assertion would be false
+   (Codex *is* selected there). Substituted an equivalent-intent assertion (`opencode.json` is
+   absent, since OpenCode isn't selected) that preserves "adapter selection excludes non-selected
+   adapters" without rewriting the test's invocation and risking the other passing assertions in the
+   same test.
+4. **`tests/cli/install-prune.test.js`** — Target Files and PLAN.md's Plan Review Log both claim this
+   file's `.antigravity/skills` fixture is "arbitrary," decoupled from the live prune path, so it
+   needs "no change." That is factually wrong for this specific file: `pruneDeselectedAdapters` in
+   `src/cli/commands/install.js` resolves managed paths directly from `ADAPTER_BY_KEY`
+   (`src/cli/adapters.js`), so once `antigravity` is removed from `OPTIONAL_ADAPTERS`, the
+   `.antigravity/skills` fixture path stops being recognized as anyone's managed path and pruning
+   silently no-ops — confirmed by 3 genuine post-implementation test failures. This is a planning-doc
+   error, not a scope-creep temptation: leaving it broken would violate the task's own Acceptance
+   Criteria ("No regression in the related suite") and its own Verification Commands, which list this
+   file as required to pass. Retargeted the 3 affected fixtures from `.antigravity/skills` →
+   `.codex/skills` (still a real, registered adapter path), mirroring the identical pattern already
+   used in `installPipeline.test.js`'s analogous "preserves real directories at symlink paths" test.
+   `tests/manifest/validateManifest.test.js`'s separate `.antigravity/skills` fixture (line ~105) is
+   genuinely unrelated — it is a raw `targetPath` string the validator checks structurally, with no
+   live registry wiring — so that one was correctly left unchanged per the "no change" instruction.
+
+## Executor Report
+
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+ FAIL  tests/cli/adapters.test.js > optional adapter parsing > TOOLS_FLAG_HELP and default selection drop antigravity
+ FAIL  tests/cli/adapters.test.js > optional adapter parsing > --tools=antigravity throws a removal-specific error
+ FAIL  tests/cli/adapters.test.js > optional adapter parsing > OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* id
+ FAIL  tests/cli/index.test.js > runCli — command routing > help output reinforces the single-command workflow
+ FAIL  tests/cli/statusCommand.test.js > runStatus > status no longer lists Antigravity as an adapter, even with a leftover .antigravity/README.md
+ FAIL  tests/manifest/selectItems.test.js > selectManifestItems > adapter filtering > OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* id
+ FAIL  tests/manifest/validateManifest.test.js > validateManifest > platform.full.yaml — antigravity removal > manifest defines no antigravity item and still loads
+
+ Test Files  5 failed | 8 passed (13)
+      Tests  7 failed | 257 passed (264)
+```
+All 7 failures were for the expected reason: source still contained `antigravity` (adapter still
+registered, help text unchanged, manifest still had `multi-antigravity-*` items, status still listed
+Antigravity, `.antigravity/README.md` fixture still recognized). Confirmed genuine RED — no test was
+green before implementation.
+
+A second regression surfaced only after implementing the source changes (not part of the original RED
+set, since its tests didn't exist yet at RED time): `tests/cli/install-prune.test.js` had 3 failures
+because `pruneDeselectedAdapters` no longer recognized `.antigravity/skills` as any adapter's managed
+path once `antigravity` left the registry (see Discussion entry #4 above). Fixed by retargeting those
+3 fixtures to `.codex/skills`; all 7 tests in that file now pass.
+
+Verification Output:
+```
+$ yarn test tests/cli/adapters.test.js tests/manifest/adapterSync.test.js tests/cli/index.test.js tests/manifest/selectItems.test.js tests/manifest/validateManifest.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/cli/statusCommand.test.js tests/core/applyPlan.test.js tests/core/runtimeConfig.test.js tests/index/routeCatalog.test.js tests/cli/install-prune.test.js tests/integration/installPipeline.test.js
+
+ Test Files  13 passed (13)
+      Tests  264 passed (264)
+   Duration  34.24s
+
+$ grep -rlniI "antigravity" src/ manifests/ templates/
+src/core/ensureGitignore.js
+src/core/status.js
+src/core/applyPlan.js
+src/core/runtimeConfig.js
+src/core/uninstall.js
+src/cli/adapters.js
+src/index/routeCatalog.js
+templates/.gitignore
+```
+Matches the case-7 8-file allowlist exactly (same 8 files, order differs only because `grep -l`
+doesn't sort by default — confirmed with `sort` too).
+
+Additional non-required but relevant check (this file exercises `--tools=codex` selection behavior
+touched by the adapter removal, so it was re-run for safety even though it isn't in the task's
+Verification Commands list):
+```
+$ yarn test tests/integration/packageArtifact.test.js
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+```
+
+Status: PASS
+
+Note: Item 4 in the Discussion above is a genuine planning-doc discrepancy — the Target Files list
+and PLAN.md's Plan Review Log both incorrectly describe `tests/cli/install-prune.test.js`'s
+`.antigravity/skills` fixture as decoupled from the live adapter registry. It is not; removing the
+`antigravity` entry from `OPTIONAL_ADAPTERS` breaks that file's actual prune-path coverage, not just
+its naming. Fixed in this task rather than filed as a follow-up, since the task's own Verification
+Commands list this file as required to pass. Worth a note for whoever finalizes PLAN.md/RULES.md
+guidance on this file in later tasks (e.g. TASK-006/TASK-007, which touch the same adapter registry).
+
+---

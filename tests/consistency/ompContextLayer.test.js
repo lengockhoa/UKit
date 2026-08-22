@@ -1,0 +1,168 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const abs = (p) => path.join(root, p);
+
+const configPath = abs('templates/.omp/config.yml');
+const rulesPath = abs('templates/.omp/RULES.md');
+const agentsPath = abs('templates/.omp/AGENTS.md');
+const rootAgentsPath = abs('templates/AGENTS.md');
+const agentsDir = abs('templates/.omp/agents');
+const activeConfigJsonPath = abs('.ukit/storage/config.json');
+
+function readText(p) {
+  return fs.readFileSync(p, 'utf8');
+}
+
+function hasSharedSubstring(shorter, longer, len) {
+  if (shorter.length < len) return false;
+  for (let i = 0; i + len <= shorter.length; i++) {
+    if (longer.includes(shorter.slice(i, i + len))) return true;
+  }
+  return false;
+}
+
+describe('omp context layer', () => {
+  it('1. config.yml parses and defines all four model roles', () => {
+    const config = YAML.parse(readText(configPath));
+    expect(config.modelRoles).toBeTruthy();
+    expect(Object.keys(config.modelRoles).sort()).toEqual(['code', 'lite', 'smart', 'vision']);
+    expect(config.modelRoles.lite).toBe('unic-lite');
+    expect(config.modelRoles.code).toBe('unic-code');
+    expect(config.modelRoles.smart).toBe('unic-smart');
+    expect(config.modelRoles.vision).toBe('unic-vision');
+  });
+
+  it('2. RULES.md carries the four sticky rules', () => {
+    const text = readText(rulesPath);
+    expect(text).toContain('Execution Contract');
+    expect(text).toMatch(/never say ["']?done["']?[\s\S]{0,200}read-only/i);
+    expect(text).toContain('query-index.mjs');
+    expect(text).toContain('Safe Patch');
+  });
+
+  it('3. .omp/AGENTS.md imports rather than duplicates root AGENTS.md', () => {
+    const text = readText(agentsPath);
+    expect(text).toContain('@../AGENTS.md');
+    const lineCount = text.split('\n').length;
+    expect(lineCount).toBeLessThan(40);
+    const rootText = readText(rootAgentsPath);
+    const shorter = text.length <= rootText.length ? text : rootText;
+    const longer = text.length <= rootText.length ? rootText : text;
+    expect(hasSharedSubstring(shorter, longer, 200)).toBe(false);
+  });
+
+  it('4. eval has an explicit approval entry', () => {
+    const config = YAML.parse(readText(configPath));
+    expect(config.tools?.approval?.eval).toBeTruthy();
+    expect(['prompt', 'deny']).toContain(config.tools.approval.eval);
+  });
+
+  it('5. every deny pattern precedes the catch-all allow', () => {
+    const config = YAML.parse(readText(configPath));
+    const patterns = config.bash.patterns;
+    const catchAllIndex = patterns.findIndex((p) => p.match === '*' && p.approval === 'allow');
+    expect(catchAllIndex).toBeGreaterThan(-1);
+    const denyIndexes = patterns
+      .map((p, i) => ({ i, approval: p.approval }))
+      .filter((p) => p.approval === 'deny' || p.approval === 'prompt')
+      .map((p) => p.i);
+    expect(denyIndexes.length).toBeGreaterThan(0);
+    for (const i of denyIndexes) {
+      expect(i).toBeLessThan(catchAllIndex);
+    }
+  });
+
+  describe('6. cross-file alias contract', () => {
+    if (!fs.existsSync(agentsDir)) {
+      it.skip('templates/.omp/agents/ does not exist yet (TASK-002 not landed) — skipping cross-file alias check', () => {});
+    } else {
+      it('config roles cover every role referenced by the ported agents', () => {
+        const config = YAML.parse(readText(configPath));
+        const roleKeys = Object.keys(config.modelRoles);
+        const files = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'));
+        expect(files.length).toBeGreaterThan(0);
+        const referencedRoles = new Set();
+        for (const file of files) {
+          const text = readText(path.join(agentsDir, file));
+          const matches = text.match(/@(lite|code|smart|vision)/g) || [];
+          for (const m of matches) referencedRoles.add(m.slice(1));
+        }
+        for (const role of referencedRoles) {
+          expect(roleKeys).toContain(role);
+        }
+      });
+    }
+  });
+
+  it('7. vision role is not inserted into the tier order', () => {
+    const config = YAML.parse(readText(configPath));
+    expect(config.modelRoles.vision).toBe('unic-vision');
+    const escalationSequenceRe = /lite\s*(→|->|,)\s*code\s*(→|->|,)\s*smart\s*(→|->|,)\s*vision/i;
+    expect(escalationSequenceRe.test(readText(configPath))).toBe(false);
+    expect(escalationSequenceRe.test(readText(rulesPath))).toBe(false);
+  });
+
+  it('8. omp memory backend is explicitly off', () => {
+    const text = readText(configPath);
+    const config = YAML.parse(text);
+    const v = config.memory?.backend;
+    expect(String(v) === 'off' || v === false).toBe(true);
+    expect(/D12|\.ukit\/storage\/memory/.test(text)).toBe(true);
+  });
+
+  it('9. auto-compact window is strictly below the hard cap', () => {
+    const config = YAML.parse(readText(configPath));
+    const activeConfig = JSON.parse(readText(activeConfigJsonPath));
+    const hardCapTokens = activeConfig.compact.hardCapTokens;
+    const autoCompactWindow = config.compact?.autoCompactWindow;
+    expect(typeof autoCompactWindow).toBe('number');
+    expect(typeof hardCapTokens).toBe('number');
+    expect(autoCompactWindow).toBeLessThan(hardCapTokens);
+  });
+
+  it('10. TODO(verify) marker accompanies the unverified compact key', () => {
+    const text = readText(configPath);
+    const lines = text.split('\n');
+    const keyLineIndex = lines.findIndex((l) => /autoCompactWindow\s*:/.test(l));
+    expect(keyLineIndex).toBeGreaterThan(-1);
+    const windowStart = Math.max(0, keyLineIndex - 6);
+    const windowEnd = Math.min(lines.length, keyLineIndex + 7);
+    const windowText = lines.slice(windowStart, windowEnd).join('\n');
+    expect(windowText).toContain('TODO(verify)');
+    expect(/context-hardcap-gate|hardCapGraceCalls/.test(windowText)).toBe(true);
+  });
+
+  it('11. modelRoles ships UNIC names, never vendor names', () => {
+    const config = YAML.parse(readText(configPath));
+    const values = Object.values(config.modelRoles);
+    for (const v of values) {
+      expect(v).toMatch(/^unic-(lite|code|smart|vision)$/);
+    }
+    const vendorNames = ['sonnet', 'opus', 'haiku', 'claude-sonnet-5', 'claude-opus-5', 'claude-haiku-4-5'];
+    for (const vendor of vendorNames) {
+      expect(values).not.toContain(vendor);
+    }
+    expect(config.modelRoles.vision).toBe('unic-vision');
+  });
+
+  it('12. non-UNIC values match orchestration.modelTiers, not invented ones', () => {
+    const text = readText(configPath);
+    expect(text.includes('{{')).toBe(false);
+    const activeConfig = JSON.parse(readText(activeConfigJsonPath));
+    const tiers = activeConfig.orchestration.modelTiers;
+    const allowed = new Set([
+      ...Object.values(tiers).map((t) => t.claudeModel),
+      tiers.vision.fallbackModel,
+    ]);
+    const matches = (text.match(/claude-[a-z0-9.-]+/gi) || []).map((m) => m.replace(/[.,;:]+$/, ''));
+    expect(matches.length).toBeGreaterThan(0);
+    for (const m of matches) {
+      expect(allowed.has(m)).toBe(true);
+    }
+  });
+});

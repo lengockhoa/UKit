@@ -6,6 +6,8 @@ import { buildRuntimePaths } from './runtimePaths.js';
 const require = createRequire(import.meta.url);
 const { version: PACKAGE_VERSION } = require('../../package.json');
 
+// legacy: 'antigravity' stays valid — Antigravity adapter removed in v2.2.0, but an existing
+// config.json naming it must not become invalid.
 const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'opencode']);
 
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);

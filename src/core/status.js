@@ -11,6 +11,7 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 function formatPrimaryAgent(agentKey) {
   if (agentKey === 'claude-code') return 'Claude Code';
   if (agentKey === 'codex') return 'OpenAI Codex';
+  // legacy: Antigravity adapter removed in this release; existing config.json may still name it
   if (agentKey === 'antigravity') return 'Antigravity';
   if (agentKey === 'opencode') return 'OpenCode';
   return agentKey || 'Unknown';
@@ -20,7 +21,6 @@ async function detectAdapterLabels(projectRoot, primaryAgent) {
   const labels = [formatPrimaryAgent(primaryAgent)];
 
   const checks = [
-    { label: 'Antigravity', path: '.antigravity/README.md' },
     { label: 'OpenAI Codex', path: '.codex/settings.json' },
     { label: 'OpenCode', path: 'opencode.json' },
   ];

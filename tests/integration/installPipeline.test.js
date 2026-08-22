@@ -3138,7 +3138,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(opencodeState.fingerprint).toBe(computeStructuredRouteFingerprint(opencodeState));
   });
 
-  it('runs the installed Antigravity-native route-task helper with native helper lanes', async () => {
+  it('runs the installed Codex-native route-task helper with native helper lanes', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -3162,7 +3162,7 @@ export async function getIndexArtifactGeneratedAt() {
     const { stdout } = await execFileAsync(
       'node',
       [
-        '.antigravity/ukit/index/route-task.mjs',
+        '.codex/ukit/index/route-task.mjs',
         'Fix this writeFileAtomic EACCES bug',
         '--target',
         'src/core/fileOps.js',
@@ -6780,107 +6780,6 @@ export async function getIndexArtifactGeneratedAt() {
     }
   });
 
-  // ── Antigravity adapter tests ──
-
-  it('installs only selected adapter items when adapter selection is provided', async () => {
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-      selectedAdapterItemIds: [
-        'multi-antigravity-skills-link',
-        'multi-antigravity-rules',
-      ],
-    });
-
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(true);
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(true);
-
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(false);
-  });
-
-  it('skips all optional adapter items when adapter selection is empty', async () => {
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-      selectedAdapterItemIds: [],
-    });
-
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'skills'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(false);
-    expect(await fileExists(path.join(tmpDir, 'opencode.json'))).toBe(false);
-  });
-
-  it('creates AGENTS.md for Antigravity', async () => {
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-    });
-
-    const agentsMdExists = await fileExists(path.join(tmpDir, 'AGENTS.md'));
-    expect(agentsMdExists).toBe(true);
-
-    const content = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
-    expect(content).toContain('AGENTS.md');
-    expect(content).toContain('.antigravity/skills/');
-    expect(content).toContain('Claude/Codex/OpenCode');
-    expect(content).toContain('OpenCode');
-    expect(content).not.toContain('Kilo Code');
-  });
-
-  it('creates skills symlink for Antigravity', async () => {
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-    });
-
-    // Check symlinks exist
-    for (const linkPath of ['.antigravity/skills']) {
-      const fullPath = path.join(tmpDir, linkPath);
-      const stat = await fs.lstat(fullPath);
-      expect(stat.isSymbolicLink()).toBe(true);
-
-      // Verify symlink resolves to matching .claude directory
-      const target = await fs.readlink(fullPath);
-      const resolved = path.resolve(path.dirname(fullPath), target);
-      expect(resolved).toBe(path.join(tmpDir, '.claude', 'skills'));
-    }
-  });
-
-  it('creates Antigravity rules and README', async () => {
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-    });
-
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'))).toBe(true);
-    expect(await fileExists(path.join(tmpDir, '.antigravity', 'README.md'))).toBe(true);
-  });
-
-  it('skills symlinks resolve to actual skill files', async () => {
-    await runInstallPipeline({
-      packageVersion: '0.1.0-test',
-      pathConfig: pathConfig(),
-      dryRun: false,
-    });
-
-    // The canonical skill should exist
-    const canonicalSkill = path.join(tmpDir, '.claude', 'skills', 'delivery', 'SKILL.md');
-    expect(await fileExists(canonicalSkill)).toBe(true);
-
-    // Reading through the symlink should yield the same content
-    const viaSkillSymlink = path.join(tmpDir, '.antigravity', 'skills', 'delivery', 'SKILL.md');
-    const canonicalSkillContent = await fs.readFile(canonicalSkill, 'utf8');
-    const skillSymlinkContent = await fs.readFile(viaSkillSymlink, 'utf8');
-    expect(skillSymlinkContent).toBe(canonicalSkillContent);
-
-  });
-
   it('installs production OpenCode project config without duplicating Claude-compatible skill trees', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -6918,7 +6817,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(config.command['ukit-query'].template).toContain('node .claude/ukit/index/query-index.mjs');
   });
 
-  it('installs shared route/output reuse guidance for OpenCode and Antigravity adapters', async () => {
+  it('installs shared route/output reuse guidance for the OpenCode adapter', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -6926,7 +6825,6 @@ export async function getIndexArtifactGeneratedAt() {
     });
 
     const agentsDoc = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
-    const antigravityRules = await fs.readFile(path.join(tmpDir, '.antigravity', 'rules', 'rules.md'), 'utf8');
 
     expect(agentsDoc).toContain('.claude/ukit/skill-router-state.json');
     expect(agentsDoc).toContain('node .claude/ukit/index/route-task.mjs');
@@ -6934,11 +6832,6 @@ export async function getIndexArtifactGeneratedAt() {
     expect(agentsDoc).toContain('recent-output');
     expect(agentsDoc).toContain('opencode.json');
     expect(agentsDoc).toContain('never ask end users to run them');
-    expect(antigravityRules).toContain('.claude/ukit/skill-router-state.json');
-    expect(antigravityRules).toContain('never ask users to run them');
-    expect(antigravityRules).toContain('node .antigravity/ukit/index/route-task.mjs');
-    expect(antigravityRules).toContain('.ukit/storage/cache/output-history.json');
-    expect(antigravityRules).toContain('recent-output');
   });
 
   it('multi-tool adapters are idempotent on second run', async () => {
@@ -7077,8 +6970,8 @@ export async function getIndexArtifactGeneratedAt() {
     const pc = pathConfig();
 
     // Create regular directory where symlink would go — simulates user content
-    await fs.mkdir(path.join(tmpDir, '.antigravity', 'skills'), { recursive: true });
-    await fs.writeFile(path.join(tmpDir, '.antigravity', 'skills', 'user-content.txt'), 'important');
+    await fs.mkdir(path.join(tmpDir, '.codex', 'skills'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.codex', 'skills', 'user-content.txt'), 'important');
 
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
@@ -7087,11 +6980,11 @@ export async function getIndexArtifactGeneratedAt() {
     });
 
     // Real directory must NOT be replaced — user content preserved
-    const stat = await fs.lstat(path.join(tmpDir, '.antigravity', 'skills'));
+    const stat = await fs.lstat(path.join(tmpDir, '.codex', 'skills'));
     expect(stat.isDirectory()).toBe(true);
     expect(stat.isSymbolicLink()).toBe(false);
     const content = await fs.readFile(
-      path.join(tmpDir, '.antigravity', 'skills', 'user-content.txt'),
+      path.join(tmpDir, '.codex', 'skills', 'user-content.txt'),
       'utf8',
     );
     expect(content).toBe('important');

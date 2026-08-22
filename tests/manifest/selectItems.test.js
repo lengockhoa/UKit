@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { selectManifestItems } from '../../src/manifest/selectItems.js';
+import { selectManifestItems, OPTIONAL_ADAPTER_ITEM_IDS } from '../../src/manifest/selectItems.js';
 
 function makeItem(id, overrides = {}) {
   return {
@@ -102,31 +102,31 @@ describe('selectManifestItems', () => {
     it('filters optional adapter items to selected adapter IDs', () => {
       const items = [
         makeItem('core-item'),
-        makeItem('multi-antigravity-skills-link'),
-        makeItem('multi-antigravity-rules', {
-          requires: ['multi-antigravity-skills-link'],
+        makeItem('multi-codex-skills-link'),
+        makeItem('multi-codex-readme', {
+          requires: ['multi-codex-skills-link'],
         }),
       ];
 
       const result = selectManifestItems({
         items,
         selectedAdapterItemIds: [
-          'multi-antigravity-skills-link',
-          'multi-antigravity-rules',
+          'multi-codex-skills-link',
+          'multi-codex-readme',
         ],
       });
 
       expect(result.map((item) => item.id)).toEqual([
         'core-item',
-        'multi-antigravity-skills-link',
-        'multi-antigravity-rules',
+        'multi-codex-skills-link',
+        'multi-codex-readme',
       ]);
     });
 
     it('excludes all optional adapter items when no adapter IDs are selected', () => {
       const items = [
         makeItem('core-item'),
-        makeItem('multi-antigravity-skills-link'),
+        makeItem('multi-codex-skills-link'),
       ];
 
       const result = selectManifestItems({
@@ -135,6 +135,10 @@ describe('selectManifestItems', () => {
       });
 
       expect(result.map((item) => item.id)).toEqual(['core-item']);
+    });
+
+    it('OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* id', () => {
+      expect([...OPTIONAL_ADAPTER_ITEM_IDS].filter((id) => id.includes('antigravity'))).toEqual([]);
     });
   });
 

@@ -112,9 +112,9 @@ describe('runCli — command routing', () => {
   });
 
   it('P2 fix: passes full argv when flag is the first argument', async () => {
-    await runCli({ ...base, argv: ['--tools=antigravity,codex'] });
+    await runCli({ ...base, argv: ['--tools=codex,opencode'] });
     expect(runInstall).toHaveBeenCalledWith(
-      expect.objectContaining({ argv: ['--tools=antigravity,codex'] }),
+      expect.objectContaining({ argv: ['--tools=codex,opencode'] }),
     );
   });
 
@@ -164,7 +164,7 @@ describe('runCli — command routing', () => {
     const combined = output.join('\n');
     expect(combined).toContain('remember only `ukit install`');
     expect(combined).toContain('fill the docs baseline once');
-    expect(combined).toContain('Values: claude, antigravity, codex, opencode');
+    expect(combined).toContain('Values: claude, codex, opencode');
     expect(combined).toContain('Advanced / maintainer commands:');
     expect(combined).toContain('status             Show UKit runtime status');
     expect(combined).toContain('memory             Inspect shared UKit memory');

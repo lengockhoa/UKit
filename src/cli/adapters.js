@@ -1,23 +1,5 @@
 export const OPTIONAL_ADAPTERS = [
   {
-    key: 'antigravity',
-    label: 'Antigravity',
-    itemIds: [
-      'multi-antigravity-skills-link',
-      'multi-antigravity-ukit-link',
-      'multi-antigravity-rules',
-      'multi-antigravity-readme',
-      'multi-antigravity-agents-link',
-    ],
-    managedPaths: [
-      '.antigravity/skills',
-      '.antigravity/ukit',
-      '.antigravity/rules/rules.md',
-      '.antigravity/README.md',
-      '.antigravity/agents',
-    ],
-  },
-  {
     key: 'codex',
     label: 'OpenAI Codex',
     itemIds: [
@@ -55,14 +37,13 @@ export const DEFAULT_OPTIONAL_TOOL_KEYS = OPTIONAL_ADAPTERS.map((adapter) => ada
 export const TOOL_ALIASES = new Map([
   ['claude', 'claude'],
   ['claude-code', 'claude'],
-  ['antigravity', 'antigravity'],
   ['codex', 'codex'],
   ['openai-codex', 'codex'],
   ['opencode', 'opencode'],
   ['open-code', 'opencode'],
 ]);
 
-export const TOOLS_FLAG_HELP = 'all|none|claude,antigravity,codex,opencode';
+export const TOOLS_FLAG_HELP = 'all|none|claude,codex,opencode';
 
 export function parseToolsArg(argv = []) {
   let toolsArg = null;
@@ -111,7 +92,14 @@ export function resolveOptionalToolKeys(toolsArg) {
     const token = rawToken.trim();
     if (!token) continue;
 
-    const normalizedTool = TOOL_ALIASES.get(token.toLowerCase()) ?? null;
+    const normalizedToken = token.toLowerCase();
+    if (normalizedToken === 'antigravity' || normalizedToken === 'google-antigravity') {
+      throw new Error(
+        `Antigravity has been removed as a UKit adapter. Allowed: ${TOOLS_FLAG_HELP}`,
+      );
+    }
+
+    const normalizedTool = TOOL_ALIASES.get(normalizedToken) ?? null;
     if (!normalizedTool) {
       throw new Error(`Unknown tool '${token}'. Allowed: ${TOOLS_FLAG_HELP}`);
     }

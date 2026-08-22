@@ -159,3 +159,100 @@ a follow-up candidate** rather than editing it: an unnecessary edit to a mirrore
 and the byte-unchanged assertion is what makes that risk zero rather than merely small.
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+$ yarn test tests/consistency/ompCommandParity.test.js tests/consistency/configDocsSync.test.js
+
+ ❯ tests/consistency/configDocsSync.test.js (0 test)
+stdout | ... > case 6: no delegation site names an agent that does not exist
+templates/.omp/agents/ absent — skipping omp-side agent name check (TASK-002 not yet applied)
+
+ ❯ tests/consistency/ompCommandParity.test.js (7 tests | 4 failed) 560ms
+   × case 1: exactly 14 subagent_type sites across the 6 templates, each paired with an omp task-tool parenthetical in the same paragraph
+     → expected paragraph with 1 subagent_type site(s) in handoff-create.md to carry the same number
+       of omp task-tool parentheticals: expected +0 to be 1
+   × case 2: paired sites name the same agent, and every named agent is one of the six contract names
+     → paragraph in handoff-create.md is missing an omp agent name paired with "ukit-small-task-maintainer"
+   × case 3: the model-tier contract (modelRoles) is stated in each of the 4 delegation-bearing files
+     → handoff-create.md is missing a modelRoles mention
+   ✓ case 5: the Claude Code path is not weakened by the additive edit
+   × case 7: batch steps stay per-task on both runtimes
+     → paragraph does not name the omp task tool in handoff-fullstack.md (I3 site)
+
+ FAIL  tests/consistency/configDocsSync.test.js [ tests/consistency/configDocsSync.test.js ]
+Error: ENOENT: no such file or directory, open '.../.worktrees/task-005/.ukit/storage/config.json'
+ (worktree gitignore artifact — .ukit/ not carried over to this worktree; resolved before
+ GREEN by restoring the gitignored active config.json/agents/command mirrors from the main
+ tree, all verified byte-identical to their templates before copying — see Note.)
+
+ Test Files  2 failed (2) — Tests  4 failed | 3 passed (7)
+```
+RED confirmed for the 4 test cases that exercise the not-yet-implemented behavior (cases 1, 2, 3,
+7). Cases 4, 5, 6 passed immediately because they assert non-regression / absence conditions that
+are true before any edit — expected, not a test-authoring error (case 5 is a "not weakened" check
+that is vacuously true pre-edit; case 4/6 have nothing yet to violate them).
+
+Verification Output:
+```
+=== CMD1: yarn test tests/consistency/ompCommandParity.test.js tests/consistency/configDocsSync.test.js ===
+ ✓ tests/consistency/configDocsSync.test.js (21 tests) 13ms
+stdout | ... > case 6: no delegation site names an agent that does not exist
+templates/.omp/agents/ absent — skipping omp-side agent name check (TASK-002 not yet applied)
+ ✓ tests/consistency/ompCommandParity.test.js (7 tests) 730ms
+   ✓ case 5: the Claude Code path is not weakened by the additive edit 445ms
+ Test Files  2 passed (2)
+      Tests  28 passed (28)
+
+=== CMD2: node tests/handoff/cycle7/test-selection-policy.test.mjs ===
+ok   - RULES.md documents all three steps in order
+ok   - planner agent references the resolution order
+ok   - reviewer agent scopes re-run to the task's own commands
+ok   - policy text makes the non-empty floor mandatory
+ok   - fallback is specified as last resort, not first choice
+ok   - reviewer independence clauses survive
+ok   - path-convention step names a real existing test dir
+ok   - dev mirrors are byte-identical
+ok   - wave/cycle boundary full-suite regression net is documented in both RULES.md copies
+9/9 passing
+
+=== CMD3: git diff --stat templates/.claude/commands/ukit/ .claude/commands/ukit/ ===
+ .claude/commands/ukit/handoff-fullstack.md           | 20 +++++++++++---------
+ templates/.claude/commands/ukit/handoff-create.md    |  8 +++++---
+ templates/.claude/commands/ukit/handoff-fullstack.md | 20 +++++++++++---------
+ templates/.claude/commands/ukit/handoff-implement.md |  4 +++-
+ templates/.claude/commands/ukit/handoff-review.md    |  4 +++-
+ 5 files changed, 33 insertions(+), 23 deletions(-)
+```
+
+Status: PASS
+
+Note:
+- This worktree is `.claude/` and `.ukit/` gitignored (only `.claude/commands/ukit/handoff-fullstack.md`
+  is force-tracked), so `git worktree add` did not carry over the active mirrors for
+  `handoff-create.md`, `handoff-implement.md`, `handoff-review.md`, `handoff-clear.md`,
+  `handoff-status.md`, the six `.claude/agents/*.md` files, and `.ukit/storage/config.json`. I
+  restored those from the main tree's working directory (not from any git ref) after verifying
+  byte-for-byte that each restored file matched its corresponding tracked template — i.e. no
+  drift was introduced, only a pre-existing environment gap was closed so the task's own tests
+  and the repo's existing consistency/policy tests could run in this worktree at all. None of
+  these restored files are part of this task's diff other than the four delegation-bearing
+  command files and their mirror, which is what `git diff --name-only` shows.
+- `yarn test` (full suite) has 4 pre-existing failures unrelated to this task
+  (`tests/core/autoCompactWindow.test.js`, `tests/hooks/contextHardcapGate.test.js`,
+  `tests/hooks/contextWindowGuard.test.js`, `tests/manifest/settingsHookCoverage.test.js`) — all
+  `ENOENT` on `.claude/settings.json` / `.claude/hooks/*.sh`, the same class of gitignored-mirror
+  gap as above but for files entirely outside this task's Target Files, so I left them alone
+  rather than expand scope.
+- Follow-up candidate (not edited, out of scope per the Discussion thread — left byte-unchanged
+  as required): both `handoff-clear.md` (line 60) and `handoff-status.md` (line 48) carry a
+  single soft-hint line, `> Claude Code: spawn \`ukit-small-task-maintainer\` (haiku)...`, with no
+  omp equivalent. Unlike the 14 in-scope sites these are not `subagent_type:` delegation calls
+  (no MANDATORY imperative, non-binding "may spawn" phrasing), so they were out of this task's
+  scope by definition — reporting per the Discussion thread's instruction rather than editing.

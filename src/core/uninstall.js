@@ -24,6 +24,7 @@ const ALLOWED_UNINSTALL_PREFIXES = [
   'AGENTS.md',
   'docs/',
   '.claude/',
+  // legacy: Antigravity adapter removed in v2.2.0; still cleaned up on repos that installed it
   '.antigravity/',
   '.codex/',
   '.ukit/',
@@ -77,6 +78,7 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.claude', 'ukit', '.env.example'),
       path.join(projectRoot, '.claude', 'ukit', 'permission-usage.json'),
       path.join(projectRoot, '.claude', 'ukit', 'permission-audit.log'),
+      // legacy: Antigravity adapter removed in v2.2.0; still cleaned up on repos that installed it
       path.join(projectRoot, '.antigravity', 'rules', 'rules.md'),
       path.join(projectRoot, '.antigravity', 'README.md'),
       path.join(projectRoot, '.codex', 'README.md'),
@@ -85,6 +87,7 @@ function buildFallbackPaths(projectRoot) {
       stateDir,
     ],
     linkPaths: [
+      // legacy: Antigravity adapter removed in v2.2.0; still cleaned up on repos that installed it
       path.join(projectRoot, '.antigravity', 'skills'),
       path.join(projectRoot, '.antigravity', 'ukit'),
       path.join(projectRoot, '.codex', 'skills'),

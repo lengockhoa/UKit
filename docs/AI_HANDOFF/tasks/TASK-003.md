@@ -303,3 +303,72 @@ machine while *looking* like gateway-aware configuration, which is worse than an
 default. PLAN.md Known gaps records the real fix for a later cycle.
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (first run of `yarn test tests/consistency/ompContextLayer.test.js`, before any
+`templates/.omp/**` files existed):
+```
+ RUN  v2.1.9 /Users/lenk/DATA/WORKING/AI PROJECT/UKit/.worktrees/task-003
+
+ ❯ tests/consistency/ompContextLayer.test.js (12 tests | 11 failed | 1 skipped) 6ms
+   ✓ 1. config.yml parses and defines all four model roles (ENOENT — fails as expected)
+   [... 10 more ENOENT failures for tests 1-5, 7-12, each: "Error: ENOENT: no such file or
+   directory, open '.../templates/.omp/config.yml'" or '.../templates/.omp/RULES.md' or
+   '.../templates/.omp/AGENTS.md' ...]
+   ↓ 6. cross-file alias contract > config roles cover every role referenced by the ported agents
+     [skipped — templates/.omp/agents/ does not exist yet, exactly per spec]
+
+ Test Files  1 failed (1)
+      Tests  11 failed | 1 skipped (12)
+```
+All 11 non-skipped cases failed with `ENOENT` on the not-yet-created `templates/.omp/{config.yml,RULES.md,AGENTS.md}` — the expected RED reason. Test 6 correctly self-skipped (agents dir absent, no TASK-002 coupling).
+
+Note on local test fixture: `.ukit/storage/config.json` is gitignored and was absent in this fresh
+worktree (git worktrees do not carry gitignored files). Test cases 9 and 12 need it read-only. Copied
+it unmodified from the main tree (`/Users/lenk/DATA/WORKING/AI PROJECT/UKit/.ukit/storage/config.json`)
+into this worktree's `.ukit/storage/config.json` — untracked, gitignored, not part of the diff, purely
+local runtime state needed to execute the read-only assertions. `templates/ukit/storage/config.json`
+(the tracked template copy TASK-007 owns) was not touched.
+
+Implementation: after writing `templates/.omp/AGENTS.md`, `templates/.omp/RULES.md`,
+`templates/.omp/config.yml`, one test bug was found and fixed (not the implementation): test 12's
+vendor-name regex `/claude-[a-z0-9.-]+/gi` greedily captured a trailing sentence period
+(`"claude-opus-5."` instead of `"claude-opus-5"`). Fixed by stripping trailing `[.,;:]+` from each
+match before comparing against the allowed set — the config.yml prose was already correct.
+
+Verification Output:
+```
+$ yarn test tests/consistency/ompContextLayer.test.js
+ ✓ tests/consistency/ompContextLayer.test.js (12 tests | 1 skipped) 22ms
+ Test Files  1 passed (1)
+      Tests  11 passed | 1 skipped (12)
+
+$ node -e "import('yaml').then(async ({default:Y})=>{const fs=await import('node:fs');console.log(JSON.stringify(Y.parse(fs.readFileSync('templates/.omp/config.yml','utf8')),null,2))})"
+{
+  "modelRoles": { "lite": "unic-lite", "code": "unic-code", "smart": "unic-smart", "vision": "unic-vision" },
+  "tools": { "approvalMode": "write", "approval": { "bash": "allow", "eval": "prompt" } },
+  "bash": { "patterns": [ 14 deny entries derived from block-dangerous.sh, one blanket "rm -rf *" deny,
+    then { "match": "*", "approval": "allow" } last ] },
+  "memory": { "backend": "off" },
+  "compact": { "autoCompactWindow": 180000 }
+}
+```
+Full parsed JSON matches the schema in the task spec exactly (verified in-session, elided here for length).
+
+Regression check (not in Verification Commands, run as a safety net since a local `.ukit/storage/config.json`
+copy was added): `yarn test tests/consistency/configDocsSync.test.js` → 10 passed, no regression.
+
+Status: PASS
+
+Note: `git status --porcelain` shows only `templates/.omp/` (new) and
+`tests/consistency/ompContextLayer.test.js` (new) as changes — no file outside the task's scope was
+modified, and `.ukit/storage/config.json` / `templates/ukit/storage/config.json` were read-only per
+the Interfaces section. The auto-compact-window key name (`compact.autoCompactWindow`) remains
+literally unverified against a real omp build; the `TODO(verify)` marker and `context-hardcap-gate`
+fallback comment ship exactly as D13 requires. No other issues.
+
+---

@@ -122,4 +122,25 @@ describe('runStatus', () => {
     expect(combined).toContain('Output lanes:   search 1 / 50% avg; paths 1 / 50% avg; git 1 / 40% avg');
     expect(combined).toContain('Model:          claude-sonnet-5 (advisor: on)');
   });
+
+  it('status no longer lists Antigravity as an adapter, even with a leftover .antigravity/README.md', async () => {
+    await fs.mkdir(path.join(tmpDir, '.antigravity'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.antigravity', 'README.md'), '# legacy');
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await runStatus({ projectRoot: tmpDir });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('OpenAI Codex');
+    expect(combined).toContain('OpenCode');
+    expect(combined).not.toContain('Antigravity');
+  });
 });
