@@ -2,5 +2,5 @@ Command: handoff-fullstack
 Goal: Ship a full-parity omp (Oh My Pi) adapter for UKit and remove the Antigravity adapter completely.
 Base: main
 Phase: I3
-Cursor: wave 1 committed (bf9f0cb). Wave 2: both feature-implementer agents died on an account-level API spend limit, so the orchestrator (claude-opus-5) is executing wave 2 directly in the main tree; worktrees torn down, branches deleted. TASK-006 DONE (yarn test 1025/1025). TASK-007 next.
-Next: implement TASK-007 (omp lifecycle wiring: gitignore/uninstall/status/TCC/runtimeConfig/routing) -> wave-2 commit -> TASK-008 -> TASK-009 -> I4 -> Phase 4 review
+Cursor: TASK-008 DONE (11/11 cases). Fixed two real product defects it caught: .claude/agents/code-reviewer.md had no manifest item (never installed, pre-existing) and .antigravity/ was missing from AUTO_PRUNE_OBSOLETE_PREFIXES (stale links dangled forever). yarn test 1056/1056, yarn test:artifact 7/7, yarn release:verify green.
+Next: commit wave 3 -> TASK-009 (docs + package metadata) + version bump to 2.2.1 per user instruction -> I4 -> Phase 4 review

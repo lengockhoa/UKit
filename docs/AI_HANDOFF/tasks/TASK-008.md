@@ -139,3 +139,98 @@ docs and are unverified in this repo, unlike the Claude Code column which is rea
 `settings.json`.
 
 ---
+## Executor Report
+
+### 2026-08-22 · executor · claude-opus-5
+
+STATUS: DONE
+
+All 11 cases implemented and passing. Two of them failed RED first, and both times it was a
+**product** defect, not a test defect — which is what the cases were shaped to catch.
+
+**Verification (all green):**
+
+| Command | Result |
+|---|---|
+| `yarn test tests/integration/installPipeline.test.js` | 129/129 |
+| `yarn test:artifact` | 7/7 |
+| `yarn test` | **1056/1056 (66 files)** |
+| `yarn release:verify` | All release checks passed (426 packed entries) |
+
+### Product defects found and fixed
+
+**1. `.claude/agents/code-reviewer.md` was never installed** (found by case 2).
+
+`templates/.claude/agents/code-reviewer.md` existed as a template with **no manifest item**.
+With `autoDiscoverTemplates: false` that means it was silently never installed — exactly the
+failure class the planner named for `.omp/`, sitting unnoticed in the base `.claude/` install.
+UKit shipped 5 of its 6 Claude agents. `git log -S` confirms this is **pre-existing**, not a
+regression from this cycle: no `agent-code-reviewer` id has ever existed in the manifest.
+
+It matters here because it broke the parity goal in the opposite direction from the one we
+were watching: TASK-006 gave `.omp/` all six agents, so the new adapter would have shipped a
+strictly better agent set than the one it was porting *from*. It also means the handoff Phase 4
+reviewer and the Post-Edit Sidecar Review — both of which `CLAUDE.md` instructs the model to
+spawn — were unavailable in every installed project.
+
+Fix: added the `agent-code-reviewer` manifest item in `manifests/platform.full.yaml`
+(`requires: []`, `variables: []`, `packs: [core]`), mirroring the shape of its five siblings.
+
+**2. Stale `.antigravity/` links were never pruned** (found by case 8).
+
+`AUTO_PRUNE_OBSOLETE_PREFIXES` in `src/core/runInstallPipeline.js` contained only
+`.claude/skills/`. Removing the Antigravity adapter in this cycle therefore stranded every
+pre-2.2.0 install: its `.antigravity/` symlinks would dangle forever, because prune is the only
+pass that ever revisits them. Uninstall does not help — those paths leave the manifest, so
+nothing else reaches them.
+
+Fix: added `.antigravity/` to the prefix list. This is safe by construction — prune only visits
+paths UKit itself recorded in `install.json`, and `removeFileOrLinkOnly` returns `false` for
+real directories, so user-owned content cannot be removed.
+
+I also added the warning case 8 names. It did not exist: the prune loop discarded
+`removeFileOrLinkOnly`'s `false` silently, so a user who had replaced a managed path with a real
+directory got no signal at all. The new warn fires only on the real-directory branch and reuses
+the "possible user content" wording already used for link updates in `applyPlan.js`.
+
+The metadata half of case 8 needed no change — `writeInstallMetadata` filters `retained`
+against the current plan's `managedPathSet`, so an obsolete entry drops out on its own.
+
+### Spec corrections
+
+- The planner wrote that `tests/cli/install-prune.test.js` "already exercises exactly this with
+  `.antigravity/skills`, which is why TASK-001 leaves that file untouched — reuse its setup".
+  That file contains **zero** references to antigravity; there was no fixture to reuse. I wrote
+  case 8 from scratch in `installPipeline.test.js`, which is what the Target Files field says
+  anyway. TASK-001 leaving the file untouched was correct, just not for the stated reason.
+- Case 8 is split into two `it()` blocks (symlink pruned / real directory preserved). The single
+  spec row describes two opposite outcomes from the same seeded state; asserting both in one
+  test would have made a failure ambiguous about which half broke.
+
+### Coverage gap — stated plainly
+
+**omp was never launched.** It is not installed on this machine. Every assertion in this task is
+against the generated `.omp/` tree and the bridge module's shape. Case 6 imports the bridge and
+confirms it exports a callable factory, which is the closest reachable proxy for "omp would load
+this" — it is not the same claim. Case 10 packs a real tarball and installs from it, so
+`templates/.omp/**` is confirmed *published*, not merely tracked. Nothing here observes omp
+behaviour.
+
+### Follow-up: post-cycle manual smoke checklist (carried forward, NOT done)
+
+Unresolved `TODO(verify)` items, in the planner's priority order:
+
+1. **Does omp emit `session_start` on a post-compact continuation?** (PLAN.md §3 D11, TASK-004
+   case 11.) Highest value — D11 calls its silent failure the cycle's "highest-value failure".
+   Drive a real omp session on this repo past the compaction threshold with `RUN.md` present and
+   check whether the cursor line reappears. If it does not, re-hang `handoff-resume.sh` off
+   whichever event does fire (`session_compact` / `auto_compaction_end`) — a one-row change to
+   the bridge's mapping table.
+2. **omp's real base-URL env var / `config.yml` key.** `OMP_BASE_URL` is a guess. Survivable
+   while wrong: `@vision: unic-vision` is static in `config.yml` and does not depend on it.
+3. **omp's real auto-compact-window key**, and whether its value is strictly below
+   `compact.hardCapTokens` (220000). Documented degrade if wrong: "later, harder compact, never
+   no gate".
+
+Also unverified: the left column of PLAN.md §3 D1's event table — the omp event *names* come
+from omp's docs, unlike the Claude Code column which is read from `settings.json`.

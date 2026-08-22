@@ -16,6 +16,10 @@ import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolvePro
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
+  // The Antigravity adapter was removed in v2.2.0. Without this, a pre-2.2.0 install
+  // leaves its .antigravity/ links dangling forever, since nothing else ever revisits
+  // them. Only paths UKit itself recorded in install.json are considered here.
+  '.antigravity/',
 ];
 
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
@@ -219,6 +223,21 @@ async function pruneObsoleteManagedPaths({
     if (removed) {
       removedCount += 1;
       await cleanupEmptyParents(absolutePath, projectRoot);
+      continue;
+    }
+
+    // removeFileOrLinkOnly refuses real directories. A path recorded as managed that is
+    // now a real directory means the user replaced it — say so instead of silently
+    // leaving it behind, matching the link-update warning in applyPlan.js.
+    try {
+      const stat = await fs.lstat(absolutePath);
+      if (stat.isDirectory() && !stat.isSymbolicLink()) {
+        console.warn(
+          `[UKit] Warning: skipping obsolete path ${absolutePath} — exists as a real directory (possible user content). Remove it manually if intended.`,
+        );
+      }
+    } catch {
+      // Already gone — nothing to prune and nothing to warn about.
     }
   }
 

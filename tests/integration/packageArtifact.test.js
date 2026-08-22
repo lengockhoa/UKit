@@ -358,4 +358,31 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
     expect(stdout).toContain('duraone');
   });
+
+  // case 10: templates/.omp/** is force-added into git, so it is easy for it to be
+  // tracked locally yet absent from the tarball. Only a real pack proves it ships.
+  it('installs the omp adapter from the packed artifact', async () => {
+    const projectDir = path.join(tmpDir, 'omp-packed-project');
+    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({
+        name: 'omp-packed-project',
+        packageManager: 'yarn@1.22.22',
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(path.join(projectDir, 'src', 'feature.js'), 'export const x = 1;\n', 'utf8');
+
+    await installPackedCli({ projectDir, args: ['install', '--tools=omp'] });
+
+    await expect(fs.access(path.join(projectDir, '.omp', 'config.yml'))).resolves.toBeUndefined();
+    await expect(
+      fs.access(path.join(projectDir, '.omp', 'agents', 'code-reviewer.md')),
+    ).resolves.toBeUndefined();
+    await expect(
+      fs.access(path.join(projectDir, '.omp', 'hooks', 'pre', 'ukit-bridge.js')),
+    ).resolves.toBeUndefined();
+    await expect(fs.access(path.join(projectDir, '.antigravity'))).rejects.toThrow();
+  });
 });

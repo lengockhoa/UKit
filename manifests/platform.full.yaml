@@ -830,6 +830,20 @@ items:
     packs:
       - core
 
+  # The .omp/ mirror of this agent has always been installed; the .claude/ original was
+  # shipped as a template with no manifest item, so autoDiscoverTemplates:false meant it
+  # was silently never installed. Both handoff Phase 4 and the sidecar diff review need it.
+  - id: agent-code-reviewer
+    type: agent
+    sourceTemplate: .claude/agents/code-reviewer.md
+    targetPath: .claude/agents/code-reviewer.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: agent-ukit-small-task-maintainer
     type: agent
     sourceTemplate: .claude/agents/ukit-small-task-maintainer.md
