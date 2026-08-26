@@ -1037,6 +1037,30 @@ items:
     packs:
       - core
 
+  - id: hook-record-execution
+    type: hook
+    sourceTemplate: .claude/hooks/record-execution.sh
+    targetPath: .claude/hooks/record-execution.sh
+    requires:
+      - ukit-runtime-execution-ledger-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: hook-completion-gate
+    type: hook
+    sourceTemplate: .claude/hooks/completion-gate.sh
+    targetPath: .claude/hooks/completion-gate.sh
+    requires:
+      - ukit-runtime-execution-ledger-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-auto-allow-bash
     type: hook
     sourceTemplate: .claude/hooks/auto-allow-bash.sh
@@ -1216,6 +1240,28 @@ items:
     type: config
     sourceTemplate: .claude/ukit/runtime/text-profile.mjs
     targetPath: .claude/ukit/runtime/text-profile.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-execution-ledger-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/execution-ledger.mjs
+    targetPath: .claude/ukit/runtime/execution-ledger.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-hook-chain-runner-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/hook-chain-runner.mjs
+    targetPath: .claude/ukit/runtime/hook-chain-runner.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

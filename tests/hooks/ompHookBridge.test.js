@@ -10,8 +10,12 @@ import {
   ADVISORY_SCRIPTS,
   runScriptChain,
   runToolCall,
+  runToolResult,
+  runBeforeAgentStart,
   runSessionStart,
   runSessionCompacting,
+  runSessionCompact,
+  runSessionStop,
   default as hook,
 } from '../../templates/.omp/hooks/pre/ukit-bridge.js';
 
@@ -43,27 +47,56 @@ function scriptsForNoMatcher(entries) {
  */
 function makeFakePi(stub = {}, { defaultCode = 0 } = {}) {
   const calls = [];
+  const execCalls = [];
   const warnings = [];
+  const messages = [];
   const pi = {
-    exec: async (scriptPath) => {
-      const name = path.basename(scriptPath);
-      calls.push(name);
-      const entry = stub[name];
-      if (entry && entry.throws) {
-        throw entry.throws;
+    exec: async (command, args, options) => {
+      if (!Array.isArray(args)) {
+        throw new TypeError('pi.exec args must be an array');
+      }
+      execCalls.push({ command, args, options });
+      const scriptPaths = args.slice(2);
+      const results = [];
+      for (const scriptPath of scriptPaths) {
+        const name = path.basename(scriptPath || command);
+        calls.push(name);
+        const entry = stub[name];
+        const code = entry?.code ?? defaultCode;
+        results.push({
+          scriptName: name,
+          code: entry?.throws ? 1 : code,
+          stdout: entry?.stdout ?? '',
+          stderr: entry?.throws ? entry.throws.message : (entry?.stderr ?? ''),
+          killed: entry?.killed ?? false,
+        });
+        if (entry?.throws || entry?.killed || code !== 0) break;
       }
       return {
-        code: entry?.code ?? defaultCode,
-        stdout: entry?.stdout ?? '',
-        stderr: entry?.stderr ?? '',
+        code: 0,
+        stdout: JSON.stringify({ results }),
+        stderr: '',
+        killed: false,
       };
     },
+    sendMessage: (message, options) => messages.push({ message, options }),
     logger: {
       warn: (msg) => warnings.push(msg),
     },
     on: () => {},
   };
-  return { pi, calls, warnings };
+  return { pi, calls, execCalls, warnings, messages };
+}
+
+function makeContext(overrides = {}) {
+  return {
+    cwd: '/proj',
+    sessionManager: {
+      getSessionId: () => 'sess-1',
+      getSessionFile: () => '/proj/.omp/sessions/sess-1.jsonl',
+    },
+    ...overrides,
+  };
 }
 
 function buildEditPayload() {
@@ -89,10 +122,11 @@ describe('case 1: event table matches settings.json exactly', () => {
         Bash: scriptsForMatcher(settings.hooks.PreToolUse, 'Bash'),
       },
       tool_result: {
+        'Read|Grep|Glob': scriptsForMatcher(settings.hooks.PostToolUse, 'Read|Grep|Glob'),
         'Edit|Write': scriptsForMatcher(settings.hooks.PostToolUse, 'Edit|Write'),
         Bash: scriptsForMatcher(settings.hooks.PostToolUse, 'Bash'),
       },
-      turn_start: scriptsForNoMatcher(settings.hooks.UserPromptSubmit),
+      before_agent_start: scriptsForNoMatcher(settings.hooks.UserPromptSubmit),
       'session.compacting': scriptsForNoMatcher(settings.hooks.PreCompact),
       session_start: scriptsForNoMatcher(settings.hooks.SessionStart),
     };
@@ -144,25 +178,47 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     const { pi: piEdit } = makeFakePi(stub);
     const resultEdit = await runToolCall(
       piEdit,
-      { tool: 'edit', input: { file_path: 'a.js' }, sessionId: 's', cwd: '/proj' },
-      { projectRoot: '/proj' },
+      { type: 'tool_call', toolName: 'edit', toolCallId: 'call-edit', input: { file_path: 'a.js' } },
+      { projectRoot: '/proj', context: makeContext() },
     );
 
     const { pi: piAst } = makeFakePi(stub);
     const resultAst = await runToolCall(
       piAst,
-      { tool: 'ast_edit', input: { file_path: 'a.js' }, sessionId: 's', cwd: '/proj' },
-      { projectRoot: '/proj' },
+      { type: 'tool_call', toolName: 'ast_edit', toolCallId: 'call-ast', input: { file_path: 'a.js' } },
+      { projectRoot: '/proj', context: makeContext() },
     );
 
     expect(resultAst.toolName).toBe('Edit');
     expect(resultAst).toEqual(resultEdit);
   });
 
-  it('an unmapped omp tool name runs 0 scripts', async () => {
+  it('an unmapped tool with mutation-shaped input fails visibly instead of bypassing guards', async () => {
     const { pi } = makeFakePi();
-    const result = await runToolCall(pi, { tool: 'nonesuch', input: {}, cwd: '/proj' }, { projectRoot: '/proj' });
+    const result = await runToolCall(
+      pi,
+      {
+        type: 'tool_call',
+        toolName: 'nonesuch',
+        toolCallId: 'call-none',
+        input: { path: 'src/example.js', content: 'changed' },
+      },
+      { projectRoot: '/proj', context: makeContext() },
+    );
     expect(result.toolName).toBe(null);
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('unmapped mutation-capable tool');
+  });
+
+  it('an unmapped read-only-looking tool remains fail-open', async () => {
+    const { pi } = makeFakePi();
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'nonesuch', toolCallId: 'call-none', input: { query: 'needle' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.toolName).toBe(null);
+    expect(result.block).toBe(false);
     expect(result.invoked).toEqual([]);
   });
 });
@@ -194,6 +250,190 @@ describe('case 5: gate class fails closed, advisory class fails open', () => {
     const { pi } = makeFakePi(stub);
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(true);
+  });
+});
+
+// --- Case 6: real omp v17.4.2 event and exec contracts ----------------------
+
+describe('case 6: real omp v17.4.2 event and exec contracts', () => {
+  it('uses event.toolName, invokes a real command + args[] pi.exec shape, and supplies payload through stdin', async () => {
+    const { pi, calls, execCalls } = makeFakePi();
+    const result = await runToolCall(
+      pi,
+      {
+        type: 'tool_call',
+        toolName: 'edit',
+        toolCallId: 'call-1',
+        input: { file_path: 'src/example.js' },
+      },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(result.block).toBe(false);
+    expect(result.toolName).toBe('Edit');
+    expect(calls).toEqual(HOOK_EVENT_MAP.tool_call['Edit|Write']);
+    expect(execCalls).toHaveLength(1);
+    expect(execCalls[0].options).toMatchObject({ cwd: '/proj', timeout: 12000 });
+    expect(execCalls[0].command).toBe(process.execPath);
+    expect(execCalls[0].args[0]).toMatch(/\.claude\/ukit\/runtime\/hook-chain-runner\.mjs$/);
+    expect(JSON.parse(execCalls[0].args[1])).toMatchObject({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Edit',
+    });
+    expect(execCalls[0].args.slice(2).map((scriptPath) => path.basename(scriptPath))).toEqual(
+      HOOK_EVENT_MAP.tool_call['Edit|Write'],
+    );
+    const payload = JSON.parse(execCalls[0].args[1]);
+    expect(payload).toMatchObject({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Edit',
+      tool_input: { file_path: 'src/example.js' },
+      tool_use_id: 'call-1',
+      session_id: 'sess-1',
+      cwd: '/proj',
+      transcript_path: '/proj/.omp/sessions/sess-1.jsonl',
+    });
+  });
+
+  it('normalizes omp path and paths into Claude-compatible file_path without changing the event input', async () => {
+    const input = { path: 'src/example.js', paths: ['src/example.js', 'src/other.js'], content: 'changed' };
+    const { pi, execCalls } = makeFakePi();
+    await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'write', toolCallId: 'call-path', input },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    const payload = JSON.parse(execCalls[0].args[1]);
+    expect(payload.tool_input).toEqual({
+      path: 'src/example.js',
+      paths: ['src/example.js', 'src/other.js'],
+      file_path: 'src/example.js',
+      content: 'changed',
+    });
+    expect(input).toEqual({
+      path: 'src/example.js',
+      paths: ['src/example.js', 'src/other.js'],
+      content: 'changed',
+    });
+  });
+
+  it('uses the first omp paths entry as file_path when a multi-file edit has no singular path', async () => {
+    const { pi, execCalls } = makeFakePi();
+    await runToolCall(
+      pi,
+      {
+        type: 'tool_call',
+        toolName: 'edit',
+        toolCallId: 'call-paths',
+        input: { paths: ['src/a.js', 'src/b.js'], input: '# src/a.js\n# src/b.js' },
+      },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    const payload = JSON.parse(execCalls[0].args[1]);
+    expect(payload.tool_input.file_path).toBe('src/a.js');
+    expect(payload.tool_input.paths).toEqual(['src/a.js', 'src/b.js']);
+  });
+
+  it('treats a killed gate process as fail-closed even when omp reports code 0', async () => {
+    const { pi } = makeFakePi({
+      'protect-files.sh': { code: 0, killed: true },
+    });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'edit', toolCallId: 'call-killed', input: { file_path: 'x.js' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('killed');
+  });
+
+  it('forwards tool_result content, details, error state, and call id into PostToolUse payload', async () => {
+    const stub = { 'compress-output.sh': { stdout: '- Cmd: yarn test (exit 1)\n- FAIL sample' } };
+    const { pi, execCalls } = makeFakePi(stub);
+    const event = {
+      type: 'tool_result',
+      toolName: 'bash',
+      toolCallId: 'call-bash',
+      input: { command: 'yarn test' },
+      content: [{ type: 'text', text: 'FAIL sample\n1 test failed' }],
+      details: { exitCode: 1, wallTimeMs: 42 },
+      isError: true,
+    };
+    const result = await runToolResult(
+      pi,
+      event,
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    const payload = JSON.parse(execCalls[0].args[1]);
+    expect(payload.tool_use_id).toBe('call-bash');
+    expect(payload.tool_output).toMatchObject({
+      stdout: 'FAIL sample\n1 test failed',
+      exitCode: 1,
+      wallTimeMs: 42,
+      isError: true,
+    });
+    expect(result).toEqual({
+      content: [{ type: 'text', text: '- Cmd: yarn test (exit 1)\n- FAIL sample' }],
+      details: event.details,
+      isError: true,
+    });
+  });
+});
+
+// --- Case 7: prompt and context lifecycle contracts -------------------------
+
+describe('case 7: prompt and context lifecycle contracts', () => {
+  it('uses before_agent_start for the user prompt and returns model-visible router context', async () => {
+    const { pi, execCalls } = makeFakePi({
+      'skill-router.sh': { stdout: '[ukit-skill-router]\ncontinue to the requested edit' },
+    });
+    const result = await runBeforeAgentStart(
+      pi,
+      { type: 'before_agent_start', prompt: 'Fix the bridge', images: [] },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    const payload = JSON.parse(execCalls[0].args[1]);
+    expect(payload.prompt).toBe('Fix the bridge');
+    expect(payload.session_id).toBe('sess-1');
+    expect(payload.cwd).toBe('/proj');
+    expect(payload.transcript_path).toBe('/proj/.omp/sessions/sess-1.jsonl');
+    expect(result.message.content).toContain('continue to the requested edit');
+  });
+
+  it('returns session.compacting context as string[]', async () => {
+    const { pi } = makeFakePi({
+      'reinject-context.sh': { stdout: 'line one\nline two\n' },
+    });
+    const result = await runSessionCompacting(
+      pi,
+      { type: 'session.compacting', sessionId: 'sess-1', messages: [] },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result).toEqual({ context: ['line one\nline two'] });
+  });
+
+  it('preserves source=compact and sends post-compact resume output to the next model turn', async () => {
+    const { pi, execCalls, messages } = makeFakePi({
+      'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
+    });
+    const result = await runSessionCompact(
+      pi,
+      { type: 'session_compact', compactionEntry: {}, fromExtension: false },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    const payload = JSON.parse(execCalls.at(-1).args[1]);
+    expect(payload.source).toBe('compact');
+    expect(result).toBeUndefined();
+    expect(messages).toEqual([
+      {
+        message: expect.objectContaining({ content: expect.stringContaining('Resume immediately') }),
+        options: { deliverAs: 'nextTurn' },
+      },
+    ]);
   });
 });
 
@@ -250,11 +490,11 @@ describe('case 11 (bridge-side only, synthetic event): a post-compact session_st
     expect(callsResumed).toEqual(HOOK_EVENT_MAP.session_start);
     expect(callsCold).toContain('handoff-resume.sh');
 
-    expect(coldResult.context).toContain('Cursor: P2');
-    expect(resumedResult.context).toContain('Cursor: P2');
+    expect(coldResult.context.join('\n')).toContain('Cursor: P2');
+    expect(resumedResult.context.join('\n')).toContain('Cursor: P2');
     // idempotent: handoff-resume.sh reads and re-prints, it does not advance state, so a
     // cold start and a post-compact resume produce the SAME cursor line.
-    expect(resumedResult.context).toBe(coldResult.context);
+    expect(resumedResult.context).toEqual(coldResult.context);
   });
 });
 
@@ -273,7 +513,7 @@ describe('case 12: a failing compaction-lane script never blocks the session or 
     const stub = { 'reinject-context.sh': { code: 1 } };
     const { pi } = makeFakePi(stub);
     const result = await runSessionCompacting(pi, { sessionId: 's', cwd: '/proj' }, { projectRoot: '/proj' });
-    expect(result.block).toBe(false);
+    expect(result).toBeUndefined();
   });
 
   it('all compaction-lane scripts are classified advisory and none is fail-closed', () => {
@@ -314,6 +554,7 @@ describe('classification tables', () => {
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
+      'record-execution.sh',
     ];
     expect([...FAIL_CLOSED_SCRIPTS].sort()).toEqual(expectedGate.sort());
     expect([...ADVISORY_SCRIPTS].sort()).toEqual(expectedAdvisory.sort());
@@ -323,15 +564,80 @@ describe('classification tables', () => {
   });
 });
 
+// --- deterministic stop continuation ----------------------------------------
+
+describe('session_stop continuation', () => {
+  it('continues an implement task while write or verification evidence is missing', async () => {
+    const state = {
+      routeSummary: {
+        executionMode: 'shared-edit',
+        completionState: {
+          claimAllowed: false,
+          missingEvidence: ['write-evidence', 'verification-evidence'],
+        },
+      },
+    };
+    const result = await runSessionStop(
+      makeFakePi().pi,
+      { type: 'session_stop', stop_hook_active: false, session_id: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext(), state },
+    );
+    expect(result).toMatchObject({ continue: true });
+    expect(result.additionalContext).toContain('write-evidence');
+    expect(result.additionalContext).toContain('verification-evidence');
+  });
+
+  it('does not continue after the ledger contains successful write and verification receipts', async () => {
+    const result = await runSessionStop(
+      makeFakePi().pi,
+      { type: 'session_stop', stop_hook_active: false, session_id: 'sess-1' },
+      {
+        projectRoot: '/proj',
+        context: makeContext(),
+        state: {
+          routeSummary: {
+            executionMode: 'shared-edit',
+            completionState: {
+              claimAllowed: false,
+              missingEvidence: ['write-evidence', 'verification-evidence'],
+            },
+          },
+        },
+        ledger: {
+          writeSucceeded: true,
+          verificationSucceeded: true,
+        },
+      },
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it('does not loop when a real blocker receipt exists', async () => {
+    const result = await runSessionStop(
+      makeFakePi().pi,
+      { type: 'session_stop', stop_hook_active: true, session_id: 'sess-1' },
+      {
+        projectRoot: '/proj',
+        context: makeContext(),
+        state: {
+          routeSummary: {
+            executionMode: 'shared-edit',
+            completionState: { claimAllowed: false, missingEvidence: ['write-evidence'] },
+          },
+        },
+        ledger: { blocker: { kind: 'permission-denied', detail: 'write denied' } },
+      },
+    );
+    expect(result).toBeUndefined();
+  });
+});
+
 // --- default export wiring ---------------------------------------------------
 
 describe('default export', () => {
-  // `session_compact` joined the list on 2026-08-22, once omp v17.4.2 could be inspected
-  // directly: its extension registry exposes session_before_compact -> session.compacting ->
-  // session_compact, and only the last of those fires AFTER compaction settles. Claude Code
-  // reaches the same scripts through a matcher-less SessionStart hook (source: "compact"), so
-  // without this sixth registration the omp side silently lost the whole post-compact chain.
-  it('is a function that wires the 6 omp events onto pi.on', () => {
+  // omp v17.4.2 provides the prompt on before_agent_start, not turn_start. The
+  // latter only carries turnIndex/timestamp, so it cannot emulate UserPromptSubmit.
+  it('is a function that wires the 7 consumed omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -341,12 +647,13 @@ describe('default export', () => {
     hook(fakePi);
     expect(registered.sort()).toEqual(
       [
+        'before_agent_start',
         'session.compacting',
         'session_compact',
         'session_start',
+        'session_stop',
         'tool_call',
         'tool_result',
-        'turn_start',
       ].sort(),
     );
   });

@@ -36,6 +36,118 @@ Deliberately **not** done, with reasons — do not "fix" these without re-readin
 - `handoff-create`, `handoff-review` — may ask.
 Current files already satisfy all four; no edits were needed.
 
+## Debug thread — omp runtime errors (2026-08-23, read-only diagnosis, no code changes made)
+
+User reported 3 symptoms when running omp with UKit:
+
+1. **`Validation failed for tool "bash"` / `"hub"`, `Received arguments: {}`**, repeated during
+   parallel wave execution (screenshots showed `Wave 3: TASK-005 extension wiring` and interleaved
+   `bash: Sanity check compile` calls between `hub` failures). Diagnosis: NOT a UKit bug —
+   `hub` is omp's own built-in tool, not referenced anywhere in `.omp/` or UKit source
+   ([ukit-bridge.js](.omp/hooks/pre/ukit-bridge.js) only maps `bash`/`eval`/`read`/`grep`/`glob`/`edit`/`write`/`ast_edit`).
+   Schema validation fails before UKit's PreToolUse hook chain would even run. Two unrelated
+   tools failing identically (empty `{}` args) exactly when tool-calls run concurrently points to
+   a race condition in omp's own concurrent tool-call argument handling, or in the UNIC gateway
+   (`modelRoles: unic-lite/unic-code/unic-smart` in [.omp/config.yml](.omp/config.yml)) dropping
+   the `input` payload mid-stream. Not yet root-caused further (would need omp changelog/issue
+   search or a repro with the gateway disabled — offered to user, not yet actioned).
+2. **`omp --yolo` still prompts mid-run.** `omp --help` (v17.4.2) confirms `--yolo` is not a real
+   flag — real flags are `--auto-approve` or `--approval-mode=yolo`. Unrecognized flag likely falls
+   back to `.omp/config.yml`'s `tools.approvalMode: write` default. Separately, `tools.approval.eval:
+   prompt` in that same file is **intentional by design** (comment: `eval` bypasses `bash.patterns`,
+   so it always prompts regardless of mode) — told user this part is not a bug.
+   Recommended fix (not yet applied, just a command change for the user): run
+   `omp --auto-approve` or `omp --approval-mode=yolo` instead of `--yolo`.
+
+**Next (if user wants to continue this thread):** search omp's changelog/known-issues for a
+concurrent-tool-call argument bug in v17.4.2, or ask user to try reproducing with the UNIC gateway
+disabled (direct provider) to isolate omp-core vs. gateway as the source of symptom 1.
+
+**Resolution (2026-08-23, follow-up — user asked to fix):**
+- Symptom 2 (`omp --yolo` prompting): not a code bug, no fix needed in this repo. User told to run
+  `omp --auto-approve` or `omp --approval-mode=yolo` — `--yolo` was never a valid flag in v17.4.2.
+- Symptom 1 (`bash`/`hub` empty-`{}`-args validation failures during parallel waves): **confirmed
+  no fix exists inside this repo.** The failure happens inside omp's own tool-call schema validator,
+  strictly before [ukit-bridge.js](.omp/hooks/pre/ukit-bridge.js)'s `runToolCall` ever fires — UKit
+  hooks never see the malformed call, so there is no hook/config edit in `.omp/` that can intercept
+  or retry it. `hub` itself isn't UKit's tool at all. No concurrency knob for omp's own tool-call
+  dispatch was found in `.omp/config.yml` (only `modelRoles`, `tools.approvalMode`, per-tool
+  `tools.approval`, `bash.patterns`, `memory.backend`, `compaction.thresholdTokens` — none control
+  omp-core parallel tool dispatch). Practical mitigation available to the user today, since the
+  failures correlate with parallel wave execution: avoid/reduce parallel waves when driving handoff
+  phases through omp specifically (e.g. run `handoff-implement`/`handoff-fullstack` phases through
+  Claude Code instead of omp when a wave has >1 task, until upstream omp/UNIC gateway fixes the
+  race), or report the race to the omp maintainers with the two screenshots as repro evidence.
+  This is upstream-only; not tracked as a UKit TODO.
+
+**User decision (2026-08-23):** asked whether to lower `handoff.maxParallelAgents` (12) to reduce
+race-condition frequency on omp — confirmed `.ukit/storage/config.json:197` has no per-harness key,
+so lowering would slow both Claude Code and omp, reversing the earlier deliberate 3→12 speed
+decision (item 1 above). **User chose NOT to change config.** Workaround instead: run multi-task
+waves (`handoff-implement`/`handoff-fullstack`) through Claude Code, not omp, until omp/UNIC gateway
+fixes the underlying race. `maxParallelAgents` stays at 12. No code/config change made.
+
+**New evidence (2026-08-23, from user):** user reports the `bash`/`hub` `{}`-args failures typically
+coincide with hitting a token/quota limit and the UNIC gateway switching provider mid-session.
+Checked `src/core/token/index.js` + `templates/.claude/ukit/runtime/token-utils.mjs` (router flagged
+these on the "token" keyword) — confirmed **no provider-routing/failover logic exists in UKit code**;
+those files are text-compression helpers only. Provider failover is entirely internal to the UNIC
+gateway, outside this repo. Refines the root-cause theory: an in-flight streamed tool-call likely
+gets cut over to a different backend mid-stream during failover, dropping the partially-streamed
+`arguments` buffer and finalizing as `{}` before validation — parallel wave execution is a
+contributing factor (burns quota faster → triggers failover sooner → more exposure), not the root
+cause on its own. Still nothing fixable in this repo; same workaround applies (route multi-task
+waves through Claude Code). Not yet confirmed empirically (would need gateway-side logs UKit has no
+access to) — recorded as the leading hypothesis, not a proven cause.
+
+**Confirmed via `~/.omp/agent/models.yml` + `~/.omp/agent/config.yml` (2026-08-23):** omp only
+declares ONE provider, `unic` (`baseUrl: https://openai.unicjsc.com/v1`, `api: openai-responses`).
+No GLM/DeepSeek entries exist at the omp layer — so a GLM↔DeepSeek switch (user-reported) happens
+entirely *inside* the UNIC gateway's backend, behind the single `openai-responses`-shaped endpoint
+omp talks to. Root cause is narrowed to: UNIC gateway's tool-call format translation layer (native
+GLM/DeepSeek tool-call streaming format → `openai-responses` shape) breaking when it swaps the
+backend model mid-stream, dropping in-flight `arguments`. **Bug report belongs to UNIC gateway
+operators, not omp/oh-my-pi upstream and not this repo.**
+Also resolved from this file: `session.maxTurns: 30` gives a hard per-session cap — confirms the
+earlier "does it loop forever" question: no, bounded by 30 turns at the omp session level.
+Also resolved (FYI only, user said to drop this thread): user's global `~/.omp/agent/config.yml` has
+`tools.approvalMode: yolo`, but precedence is defaults < global < project < runtime — this repo's
+`.omp/config.yml` (`approvalMode: write`) always wins inside this project, which is why yolo never
+took effect here regardless of CLI flag spelling.
+
+## Shipped 2.2.3 (2026-08-26) — silent-stall enforcement
+
+Answers the user's demand that UKit *control* execution rather than trust each hidden backend to
+honour prompt instructions. Stop-after-read-only is now detected mechanically, identically on
+Claude Code and omp, with no branching on provider branding.
+
+- **Execution ledger** (`.ukit/storage/cache/exec-ledger/<session>.json`) records real source /
+  write / verification receipts with exit codes. Session-keyed, atomic tmp+rename writes, so
+  parallel Claude Code + omp sessions cannot clobber each other.
+- **Completion gate** on `Stop` / omp `session_stop` compares receipts against the routed
+  contract's `completionEvidence`, blocks a premature stop with the specific missing evidence and
+  a state-matched recovery instruction. **Hard cap 6 continuations**, then degrades to stderr —
+  the gate can never loop on itself.
+- **Hook chain collapsed to one bounded process** (`hook-chain-runner.mjs`, 4s/script, 10s total,
+  12s outer). Was 7 serial `pi.exec` subprocesses at 8s each vs omp's ~30s handler budget — the
+  actual cause of the visible freezes. Latency now logged per event to
+  `.ukit/storage/cache/hook-latency/<session>.jsonl`.
+- **omp `path`/`paths` → `file_path` normalized at the bridge**; before this, `protect-files.sh`
+  and `stale-spec-guard.sh` saw no target on an omp edit and passed every write through.
+- **Unmapped mutation-capable tools now fail visibly** instead of running an empty guard chain.
+- **Symlinked-root CLI no-op fixed** — the ESM main-guard compared `import.meta.url` against a
+  non-realpath'd `argv[1]`, so under `/tmp` → `/private/tmp` (or any symlinked work dir) the whole
+  feature silently did nothing at exit 0. Whole suite stayed green over it; only a scratch install
+  caught it. Regression-locked in `tests/hooks/executionLedgerCli.test.js` (verified RED).
+
+Verification: `yarn test` 1111/1111 across 69 files. Real install smoke at `/tmp/ukit-smoke-a1` —
+all six gate lifecycle states correct, cap engages at exactly 6, gate latency 46 ms.
+
+**Watch on next real use**: the gate is new and fires at every stop. If it ever blocks a
+legitimately-complete task, the fault is almost certainly the routed contract's
+`completionEvidence`, not the gate — check `routeSummary.executionContract` in
+`.claude/ukit/skill-router-state.json` first.
+
 ## Notes
 - **Persist-before-compact discipline:** whenever a context-cap hook fires mid-task, write remaining/in-flight work into this file's Active work / Next section *before* doing anything else, so `/compact` or a fresh session can resume without re-deriving state. Read this file first at the start of any continuation.
 - User's explicit priority for this whole thread: quality first; speed compensated via parallel agents (`maxParallelAgents=10`, deliberately not 20 — pipeline's own docs warn 20+ risks blowing out the orchestrator's context window), never by cutting quality/testing rigor.

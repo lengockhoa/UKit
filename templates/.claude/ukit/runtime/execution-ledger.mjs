@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LEDGER_VERSION = 1;
+const MAX_RECEIPTS = 24;
+const MAX_CONTINUATIONS = 6;
+const IMPLEMENT_MODES = new Set([
+  'tiny-fix',
+  'local-fix',
+  'local-build',
+  'shared-edit',
+  'find-cause',
+]);
+
+function safeSegment(value) {
+  return String(value || 'default')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 96) || 'default';
+}
+
+function firstDefined(values) {
+  return values.find((value) => value !== undefined && value !== null);
+}
+
+function sessionIdentity(payload = {}) {
+  const sessionId = firstDefined([
+    payload.session_id,
+    payload.sessionId,
+  ]);
+  if (sessionId) return safeSegment(sessionId);
+
+  const transcriptPath = firstDefined([
+    payload.transcript_path,
+    payload.transcriptPath,
+  ]);
+  if (transcriptPath) {
+    return `transcript-${crypto.createHash('sha256').update(String(transcriptPath)).digest('hex').slice(0, 20)}`;
+  }
+  return 'default';
+}
+
+function ledgerPath(projectRoot, payload = {}) {
+  return path.join(
+    projectRoot,
+    '.ukit',
+    'storage',
+    'cache',
+    'exec-ledger',
+    `${sessionIdentity(payload)}.json`,
+  );
+}
+
+async function readJson(filePath, fallback = null) {
+  try {
+    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeJsonAtomic(filePath, value) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.${process.pid}.tmp`;
+  await fs.writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  await fs.rename(tempPath, filePath);
+}
+
+export async function readRouteState(projectRoot) {
+  return readJson(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), null);
+}
+
+export async function readExecutionLedger(projectRoot, payload = {}) {
+  return readJson(ledgerPath(projectRoot, payload), null);
+}
+
+function explicitError(payload = {}) {
+  return [
+    payload.isError,
+    payload.is_error,
+    payload.tool_output?.isError,
+    payload.tool_output?.is_error,
+    payload.tool_result?.isError,
+    payload.tool_result?.is_error,
+    payload.tool_response?.isError,
+    payload.tool_response?.is_error,
+  ].some((value) => value === true);
+}
+
+function extractExitCode(payload = {}) {
+  const candidates = [
+    payload.tool_output?.exitCode,
+    payload.tool_output?.exit_code,
+    payload.tool_result?.details?.exitCode,
+    payload.tool_result?.details?.exit_code,
+    payload.tool_result?.exitCode,
+    payload.tool_result?.exit_code,
+    payload.tool_response?.exitCode,
+    payload.tool_response?.exit_code,
+    payload.exitCode,
+    payload.exit_code,
+  ];
+  for (const value of candidates) {
+    const number = Number(value);
+    if (Number.isFinite(number)) return number;
+  }
+  return null;
+}
+
+function isVerificationCommand(command) {
+  const text = String(command || '').trim();
+  if (!text) return false;
+  return [
+    /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)/i,
+    /(?:^|\s)(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|typecheck|check|build)(?:\s|$)/i,
+    /(?:^|\s)(?:tsc|eslint|biome|ruff|mypy)(?:\s|$)/i,
+    /(?:^|\s)node\s+--check(?:\s|$)/i,
+  ].some((pattern) => pattern.test(text));
+}
+
+function compactReceipt(receipt) {
+  const compact = {
+    ts: receipt.ts,
+    kind: receipt.kind,
+    success: receipt.success,
+  };
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'error']) {
+    if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
+      compact[key] = receipt[key];
+    }
+  }
+  return compact;
+}
+
+function appendReceipt(receipts, receipt) {
+  return [...(receipts || []), compactReceipt(receipt)].slice(-MAX_RECEIPTS);
+}
+
+function freshLedger(payload, routeState, harness) {
+  return {
+    version: LEDGER_VERSION,
+    sessionKey: sessionIdentity(payload),
+    sessionId: payload.session_id || payload.sessionId || null,
+    transcriptPath: payload.transcript_path || payload.transcriptPath || null,
+    harness,
+    requestKey: routeState?.requestKey || null,
+    routeFingerprint: routeState?.fingerprint || null,
+    sourceSucceeded: false,
+    writeAttempted: false,
+    writeSucceeded: false,
+    verificationAttempted: false,
+    verificationSucceeded: false,
+    verificationFailed: false,
+    receipts: [],
+    blocker: null,
+    continuationCount: 0,
+    updatedAt: Date.now(),
+  };
+}
+
+export async function recordExecutionReceipt({
+  projectRoot,
+  payload = {},
+  toolName = payload.tool_name,
+  harness = 'unknown',
+} = {}) {
+  if (!projectRoot || !toolName) return null;
+  const routeState = await readRouteState(projectRoot);
+  const current = await readExecutionLedger(projectRoot, payload);
+  const ledger = !current || current.requestKey !== (routeState?.requestKey || null)
+    ? freshLedger(payload, routeState, harness)
+    : { ...current, harness: current.harness || harness };
+
+  const failed = explicitError(payload);
+  const exitCode = extractExitCode(payload);
+  const success = !failed && (exitCode === null || exitCode === 0);
+  const toolInput = payload.tool_input || {};
+  const receipt = {
+    ts: Date.now(),
+    toolName,
+    toolUseId: payload.tool_use_id || null,
+    success,
+    exitCode,
+  };
+
+  if (toolName === 'Read' || toolName === 'Grep' || toolName === 'Glob') {
+    receipt.kind = 'source';
+    receipt.file = toolInput.file_path || toolInput.path || null;
+    ledger.sourceSucceeded ||= success;
+  } else if (toolName === 'Edit' || toolName === 'Write') {
+    receipt.kind = 'write';
+    receipt.file = toolInput.file_path || toolInput.path || toolInput.paths?.[0] || null;
+    ledger.writeAttempted = true;
+    ledger.writeSucceeded ||= success;
+  } else if (toolName === 'Bash' && isVerificationCommand(toolInput.command)) {
+    receipt.kind = 'verification';
+    receipt.command = String(toolInput.command || '').trim();
+    ledger.verificationAttempted = true;
+    ledger.verificationSucceeded ||= success;
+    ledger.verificationFailed ||= !success;
+  } else {
+    return ledger;
+  }
+
+  ledger.receipts = appendReceipt(ledger.receipts, receipt);
+  ledger.updatedAt = Date.now();
+  await writeJsonAtomic(ledgerPath(projectRoot, payload), ledger);
+  return ledger;
+}
+
+function requiredEvidence(state = {}) {
+  const routeSummary = state?.routeSummary || {};
+  const contractEvidence = routeSummary.executionContract?.completionEvidence;
+  if (Array.isArray(contractEvidence) && contractEvidence.length > 0) {
+    return [...new Set(contractEvidence)];
+  }
+  return [...new Set(routeSummary.completionState?.missingEvidence || [])];
+}
+
+function evidenceSatisfied(evidence, ledger = {}) {
+  if (evidence === 'write-evidence') return ledger.writeSucceeded === true;
+  if (evidence === 'verification-evidence') return ledger.verificationSucceeded === true;
+  if (evidence === 'impact-evidence') return ledger.sourceSucceeded === true;
+  return false;
+}
+
+function recoveryInstruction(missingEvidence, ledger = {}) {
+  if (missingEvidence.includes('write-evidence')) {
+    if (!ledger.sourceSucceeded) {
+      return 'Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation.';
+    }
+    if (ledger.writeAttempted && !ledger.writeSucceeded) {
+      return 'Recover from the failed mutation using the current error, then retry the smallest correct Edit/Write.';
+    }
+    return 'Make the smallest correct Edit/Write now; do not end after more read-only analysis.';
+  }
+  if (missingEvidence.includes('verification-evidence')) {
+    if (ledger.verificationFailed) {
+      return 'Use the latest failed verification output, fix the failure, and rerun targeted verification.';
+    }
+    return 'Run the routed targeted verification now and inspect its result before stopping.';
+  }
+  return 'Complete the current routed milestone before stopping.';
+}
+
+export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
+  const routeSummary = state?.routeSummary || {};
+  const mode = routeSummary.executionMode || routeSummary.approachSelector?.executionMode || null;
+  const evidence = requiredEvidence(state);
+  if (!IMPLEMENT_MODES.has(mode) || evidence.length === 0 || ledger?.blocker) {
+    return { continue: false, missingEvidence: [] };
+  }
+
+  const sameRequest = !ledger?.requestKey || !state?.requestKey || ledger.requestKey === state.requestKey;
+  const effectiveLedger = sameRequest ? ledger : {};
+  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger));
+  if (missingEvidence.length === 0) {
+    return { continue: false, missingEvidence: [] };
+  }
+
+  const continuationCount = Number(effectiveLedger?.continuationCount || 0);
+  if (continuationCount >= MAX_CONTINUATIONS) {
+    return {
+      continue: false,
+      capped: true,
+      missingEvidence,
+      reason: `UKit continuation cap reached with missing evidence: ${missingEvidence.join(', ')}.`,
+    };
+  }
+
+  const finalAttempt = continuationCount === MAX_CONTINUATIONS - 1;
+  const instruction = recoveryInstruction(missingEvidence, effectiveLedger);
+  return {
+    continue: true,
+    missingEvidence,
+    reason: [
+      `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
+      instruction,
+      finalAttempt ? 'Final automatic recovery attempt: finish now or report a concrete blocker with its evidence.' : null,
+    ].filter(Boolean).join(' '),
+  };
+}
+
+export async function incrementContinuation(projectRoot, payload = {}, ledger = null) {
+  const current = ledger || await readExecutionLedger(projectRoot, payload) || freshLedger(payload, null, 'unknown');
+  const next = {
+    ...current,
+    continuationCount: Number(current.continuationCount || 0) + 1,
+    lastContinuationAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  await writeJsonAtomic(ledgerPath(projectRoot, payload), next);
+  return next;
+}
+
+async function readStdin() {
+  if (process.stdin.isTTY) return '';
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(String(chunk));
+  return chunks.join('');
+}
+
+async function main() {
+  const payload = JSON.parse((await readStdin()) || '{}');
+  const projectRoot = process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd();
+  if (process.argv.includes('--record')) {
+    await recordExecutionReceipt({
+      projectRoot,
+      payload,
+      toolName: payload.tool_name,
+      harness: process.env.UKIT_HARNESS || 'claude-code',
+    });
+    return;
+  }
+  if (process.argv.includes('--evaluate-stop')) {
+    const state = await readRouteState(projectRoot);
+    const ledger = await readExecutionLedger(projectRoot, payload) || {};
+    const result = evaluateCompletion({ state, ledger });
+    if (result.continue) {
+      await incrementContinuation(projectRoot, payload, ledger);
+      process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
+    } else if (result.capped) {
+      process.stderr.write(`[ukit-completion] ${result.reason}\n`);
+    }
+  }
+}
+
+// Compare real paths: a project under a symlinked root (macOS /tmp -> /private/tmp, or a
+// symlinked work directory) makes import.meta.url resolve to the real path while argv[1]
+// keeps the symlinked spelling. Without realpath the guard silently never runs the CLI.
+function isDirectRun() {
+  const argvPath = process.argv[1];
+  if (!argvPath) return false;
+  const selfPath = fileURLToPath(import.meta.url);
+  const resolved = path.resolve(argvPath);
+  if (selfPath === resolved) return true;
+  try {
+    return fsSync.realpathSync(selfPath) === fsSync.realpathSync(resolved);
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectRun()) {
+  main().catch((error) => {
+    process.stderr.write(`[ukit-execution-ledger] ${error?.message || error}\n`);
+    process.exitCode = 1;
+  });
+}

@@ -1,5 +1,6 @@
-# UNIC gateway model names are LITERAL model names, not aliases, and they ship as the
-# installed default. Do NOT substitute sonnet/opus/haiku here. See PLAN.md §3 D15.
+# UNIC gateway model names are stable provider-neutral aliases. Their hidden backend
+# models may change during development; orchestration must not branch on vendor names.
+# Do NOT substitute sonnet/opus/haiku here. See PLAN.md §3 D15.
 #
 # Non-UNIC omp provider? A maintainer edits the three cost tiers to the values in
 # orchestration.modelTiers[*].claudeModel (.ukit/storage/config.json) — currently
