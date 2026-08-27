@@ -632,6 +632,108 @@ describe('session_stop continuation', () => {
   });
 });
 
+// --- case 13: outer transport failures never impersonate a specific gate ----
+//
+// Regression coverage for the "invalid hook-chain output" incident: a killed/malformed/empty
+// aggregate runner result must not be relabeled as protect-files.sh (or any other named script)
+// failing, since that script may never have run. Edit|Write stays fail-closed with an honest
+// "runner failed" reason; Bash and Read|Grep|Glob fail open so diagnosis tools are never bricked.
+
+describe('case 13: outer transport failures never impersonate a specific gate', () => {
+  function makeTransportFailingPi(execResult) {
+    const warnings = [];
+    const pi = {
+      exec: async () => execResult,
+      logger: { warn: (msg) => warnings.push(msg) },
+      sendMessage: () => {},
+      on: () => {},
+    };
+    return { pi, warnings };
+  }
+
+  it('a killed outer exec blocks an Edit chain with a runner-failure reason, not a named script', async () => {
+    const { pi } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1', input: { file_path: 'x.js' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('hook runner failed');
+    expect(result.reason).not.toContain('protect-files.sh hook chain');
+  });
+
+  it('malformed (non-JSON) stdout blocks an Edit chain the same way as a kill', async () => {
+    const { pi } = makeTransportFailingPi({ killed: false, code: 0, stdout: 'not json{{', stderr: '' });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'write', toolCallId: 'call-2', input: { file_path: 'x.js' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('hook runner failed');
+  });
+
+  it('the runner exiting non-zero with empty stdout before any script ran blocks an Edit chain', async () => {
+    const { pi } = makeTransportFailingPi({ killed: false, code: 1, stdout: '', stderr: 'spawn ENOENT' });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'edit', toolCallId: 'call-3', input: { file_path: 'x.js' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('hook runner failed');
+  });
+
+  it('the same killed transport failure fails OPEN (with a warning) for a Bash chain', async () => {
+    const { pi, warnings } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'bash', toolCallId: 'call-4', input: { command: 'echo hello' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.block).toBe(false);
+    expect(warnings.length).toBe(1);
+    expect(warnings[0]).toContain('hook runner failed');
+  });
+
+  it('the same killed transport failure fails OPEN for a Read chain', async () => {
+    const { pi } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'read', toolCallId: 'call-5', input: { file_path: 'x.js' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.block).toBe(false);
+  });
+
+  it('respects UKIT_NODE_PATH instead of blindly trusting process.execPath', async () => {
+    const previous = process.env.UKIT_NODE_PATH;
+    process.env.UKIT_NODE_PATH = '/custom/node';
+    try {
+      const execCalls = [];
+      const pi = {
+        exec: async (command, args, options) => {
+          execCalls.push({ command, args, options });
+          return { code: 0, stdout: JSON.stringify({ results: [] }), stderr: '', killed: false };
+        },
+        logger: { warn: () => {} },
+        sendMessage: () => {},
+        on: () => {},
+      };
+      await runToolCall(
+        pi,
+        { type: 'tool_call', toolName: 'read', toolCallId: 'call-6', input: { file_path: 'x.js' } },
+        { projectRoot: '/proj', context: makeContext() },
+      );
+      expect(execCalls[0].command).toBe('/custom/node');
+    } finally {
+      if (previous === undefined) delete process.env.UKIT_NODE_PATH;
+      else process.env.UKIT_NODE_PATH = previous;
+    }
+  });
+});
+
 // --- default export wiring ---------------------------------------------------
 
 describe('default export', () => {

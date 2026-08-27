@@ -148,6 +148,31 @@ legitimately-complete task, the fault is almost certainly the routed contract's
 `completionEvidence`, not the gate — check `routeSummary.executionContract` in
 `.claude/ukit/skill-router-state.json` first.
 
+## Shipped 2.2.4 (2026-08-27) — omp bridge stopped impersonating a safety gate on transport failure
+
+External bug report: omp blocked every tool call — `echo`, `pwd`, `ls`, `Edit` — with
+`invalid hook-chain output`, in one case naming `protect-files.sh hook chain was killed` even
+though `protect-files.sh` passed trivially on its own. Root cause: `ukit-bridge.js`'s
+`runScriptChain` treated any outer transport failure from `hook-chain-runner.mjs` (killed/timed-out
+`pi.exec`, empty stdout, malformed JSON) as if the chain's first fail-closed script had itself
+failed, without verifying that script ever ran.
+
+- `runScriptChain` now separates "runner produced a verifiable per-script result" from "runner
+  failed before producing one." The latter reports the real failure (killed/code/elapsedMs/runtime)
+  instead of a fabricated gate name; diagnostics land in
+  `.ukit/storage/cache/hook-errors/<session>.jsonl`.
+- Matcher-aware fail policy: `Edit|Write` still fails closed on a transport failure (block, honest
+  reason); `Bash` and `Read|Grep|Glob` now fail open with a logged warning, so a runner hiccup can
+  no longer brick command execution or diagnosis tools.
+- `process.execPath` no longer trusted blindly — resolves `UKIT_NODE_PATH` first, so a Bun-hosted
+  omp launching the Node-only runner under the wrong binary is now visible instead of assumed.
+- The report's CloudMounter/FUSE mount read-failure (`errno -35`) is a plausible trigger for a
+  fail-closed script dying mid-chain, but user confirmed that mount is debug-laptop-only, not
+  present on the machine running the code — no filesystem-health probe built; out of scope.
+
+Verification: 6 new regression tests (`tests/hooks/ompHookBridge.test.js` case 13). 35/35 in the
+bridge test file, 293/293 across hooks + integration.
+
 ## Notes
 - **Persist-before-compact discipline:** whenever a context-cap hook fires mid-task, write remaining/in-flight work into this file's Active work / Next section *before* doing anything else, so `/compact` or a fresh session can resume without re-deriving state. Read this file first at the start of any continuation.
 - User's explicit priority for this whole thread: quality first; speed compensated via parallel agents (`maxParallelAgents=10`, deliberately not 20 — pipeline's own docs warn 20+ risks blowing out the orchestrator's context window), never by cutting quality/testing rigor.

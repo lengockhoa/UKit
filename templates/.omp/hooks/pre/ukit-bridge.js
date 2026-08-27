@@ -5,6 +5,7 @@
 // payloads, executes the same ordered script chains, and translates only the
 // result fields that omp consumes.
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -172,7 +173,23 @@ export { translateExecResult };
 
 const HOOK_CHAIN_TIMEOUT_MS = 12000;
 
-export async function runScriptChain(pi, scripts, payload, { projectRoot }) {
+function recordHookErrorDiagnostic(projectRoot, sessionId, diagnostic) {
+  try {
+    const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-errors');
+    fs.mkdirSync(dir, { recursive: true });
+    const safeSession = String(sessionId || 'unknown').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'unknown';
+    fs.appendFileSync(path.join(dir, `${safeSession}.jsonl`), `${JSON.stringify(diagnostic)}\n`, 'utf8');
+  } catch {
+    // Diagnostics are advisory and must never block or throw.
+  }
+}
+
+export async function runScriptChain(
+  pi,
+  scripts,
+  payload,
+  { projectRoot, failClosedOnTransportError = false },
+) {
   const invoked = [];
   const context = [];
   if (scripts.length === 0) {
@@ -181,50 +198,64 @@ export async function runScriptChain(pi, scripts, payload, { projectRoot }) {
 
   const runnerPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
   const scriptPaths = scripts.map((scriptName) => path.join(projectRoot, '.claude', 'hooks', scriptName));
+  // Do not blindly trust process.execPath: under a Bun-hosted omp, it points at bun, not node.
+  const nodeExecutable = process.env.UKIT_NODE_PATH || process.execPath;
+  const startedAt = Date.now();
   let execResult;
   try {
     execResult = await pi.exec(
-      process.execPath,
+      nodeExecutable,
       [runnerPath, JSON.stringify(payload), ...scriptPaths],
       { cwd: projectRoot, timeout: HOOK_CHAIN_TIMEOUT_MS },
     );
   } catch (error) {
     execResult = { code: 1, stdout: '', stderr: error?.message ?? String(error), killed: false };
   }
+  const elapsedMs = Date.now() - startedAt;
 
-  if (execResult?.killed) {
-    const firstGate = scripts.find((scriptName) => FAIL_CLOSED_SCRIPTS.has(scriptName));
-    return firstGate
-      ? {
-          block: true,
-          reason: `${firstGate} hook chain was killed before safety gates completed`,
-          context,
-          invoked,
-        }
-      : { block: false, context, invoked };
-  }
-
-  let chainResult;
-  try {
-    chainResult = JSON.parse(execResult?.stdout || '{}');
-  } catch {
-    chainResult = { results: [], wrapperError: execResult?.stderr || 'invalid hook-chain output' };
-  }
-
-  if (chainResult.wrapperError || execResult?.code) {
-    const firstGate = scripts.find((scriptName) => FAIL_CLOSED_SCRIPTS.has(scriptName));
-    if (firstGate) {
-      return {
-        block: true,
-        reason: chainResult.wrapperError || execResult?.stderr || `${firstGate} hook chain failed`,
-        context,
-        invoked,
-      };
+  let chainResult = null;
+  let parseError = null;
+  if (!execResult?.killed) {
+    try {
+      chainResult = JSON.parse(execResult?.stdout || '{}');
+    } catch (error) {
+      parseError = error;
     }
-    pi.logger?.warn?.(`[UKit] hook chain failed open: ${chainResult.wrapperError || execResult?.stderr || 'unknown error'}`);
   }
 
-  for (const item of chainResult.results ?? []) {
+  const hasUsableResults = Boolean(chainResult) && Array.isArray(chainResult.results) && chainResult.results.length > 0;
+  const transportFailed = Boolean(execResult?.killed) || Boolean(parseError) || Boolean(chainResult?.wrapperError) || !hasUsableResults;
+
+  if (transportFailed) {
+    // The aggregate runner produced no verifiable per-script verdict. Never relabel this as a
+    // specific fail-closed script's decision -- that script may never have run.
+    const diagnostic = {
+      ts: Date.now(),
+      scripts,
+      killed: Boolean(execResult?.killed),
+      code: execResult?.code ?? null,
+      stdoutLength: (execResult?.stdout || '').length,
+      stderr: execResult?.stderr || '',
+      elapsedMs,
+      nodeExecutable,
+      nodeVersion: process.version,
+      runnerPath,
+      parseError: parseError?.message || null,
+      wrapperError: chainResult?.wrapperError || null,
+    };
+    recordHookErrorDiagnostic(projectRoot, payload.session_id, diagnostic);
+    const reason = `UKit OMP hook runner failed before producing a valid result `
+      + `(killed=${diagnostic.killed}, code=${diagnostic.code}, elapsedMs=${diagnostic.elapsedMs}, `
+      + `runtime=${diagnostic.nodeExecutable}). No safety-gate verdict was available for [${scripts.join(', ')}]. `
+      + `See .ukit/storage/cache/hook-errors/.`;
+    if (failClosedOnTransportError) {
+      return { block: true, reason, context, invoked };
+    }
+    pi.logger?.warn?.(`[UKit] ${reason}`);
+    return { block: false, context, invoked };
+  }
+
+  for (const item of chainResult.results) {
     const scriptName = item?.scriptName;
     if (!scriptName || !scripts.includes(scriptName)) continue;
     invoked.push(scriptName);
@@ -314,7 +345,13 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
     toolUseId: event.toolCallId,
     ...metadata,
   });
-  const result = await runScriptChain(pi, scriptsForToolCall(toolName), payload, { projectRoot });
+  // Only Edit|Write stays fail-closed on a bridge/runner transport failure; Bash and
+  // Read|Grep|Glob fail open so diagnosis/recovery tools are never bricked by a runner outage.
+  const failClosedOnTransportError = matcherGroupFor(toolName) === 'Edit|Write';
+  const result = await runScriptChain(pi, scriptsForToolCall(toolName), payload, {
+    projectRoot,
+    failClosedOnTransportError,
+  });
   if (!result.block) sendContext(pi, result.context, 'steer');
   return { ...result, toolName };
 }

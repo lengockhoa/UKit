@@ -2,6 +2,18 @@
 
 Track session-level execution details.
 
+## 2026-08-27 — omp bridge stopped impersonating a safety gate on runner-transport failure
+
+**Trigger**: external bug report — omp blocked every tool call, including `echo hello`/`pwd`/`ls` and `Edit`, with `invalid hook-chain output`, and in one case `protect-files.sh hook chain was killed before safety gates completed`, despite `protect-files.sh` passing trivially on its own.
+
+**Root cause, confirmed against source rather than assumed from the symptom.** `ukit-bridge.js`'s `runScriptChain` treated any outer transport failure from the aggregate `hook-chain-runner.mjs` invocation — a killed/timed-out `pi.exec`, empty stdout, or malformed JSON — as if the *first* fail-closed script in the chain had itself failed, and returned a block naming that script. That attribution was never verified against whether the named script actually ran. The report's environment (a CloudMounter/FUSE-mounted project directory reproducing `errno -35`/"Resource deadlock avoided" on direct file reads) is a plausible trigger for a fail-closed script like `stale-spec-guard.sh` dying mid-chain, but the mislabeling bug fires on *any* transport failure, independent of that specific mount. Confirmed with the user afterward that the FUSE mount is a debug-laptop-only condition, not present on the machine that actually runs the code — so no filesystem-health probe was built for it; out of scope for this fix.
+
+**Fix.** `runScriptChain` now separates "the runner produced a verifiable per-script result" from "the runner failed before producing one." On the latter it builds an honest diagnostic (killed/code/elapsedMs/runtime) instead of a fabricated gate name, and applies a matcher-aware policy: `Edit|Write` chains still fail closed (block, with the real reason), since those guard file mutation; `Bash` and `Read|Grep|Glob` now fail open with a logged warning, so a runner hiccup can no longer brick `echo`, `pwd`, `ls`, or any read/diagnosis path. Diagnostics land in `.ukit/storage/cache/hook-errors/<session>.jsonl`. Also stopped trusting `process.execPath` blindly — resolves `UKIT_NODE_PATH` first, so a Bun-hosted omp no longer silently launches the Node-only runner under the wrong binary without at least recording which runtime actually ran.
+
+**Verification**: 6 new regression tests (`tests/hooks/ompHookBridge.test.js` case 13) cover killed exec, malformed stdout, empty-stdout-before-any-script, fail-open Bash/Read under the same failures, and `UKIT_NODE_PATH` override. Full suite green: 35/35 in the bridge test file, 293/293 across hooks + integration.
+
+**Shipped as 2.2.4.**
+
 ## 2026-08-26 — Stopping the silent stall: enforcement by receipt, not by reminder
 
 **Trigger**: user reported coding had gotten slower and "không chắc tay", worst on OpenAI- and MiniMax-backed aliases and after omp landed. The specific demand was not "add a rule" — it was *"ukit cũng phải phân tích tại sao đang làm mà đứng im không chạy nữa... Phải cố chạy cho xong nhiệm vụ"*. Mid-session they said it again about me: **"cứ dừng hoài."**
