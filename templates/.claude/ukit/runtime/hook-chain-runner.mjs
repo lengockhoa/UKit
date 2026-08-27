@@ -11,7 +11,6 @@ const FAIL_CLOSED_SCRIPTS = new Set([
   'vision-gate.sh',
   'context-hardcap-gate.sh',
   'block-dangerous.sh',
-  'verification-guard.sh',
 ]);
 
 const TOTAL_BUDGET_MS = 10000;

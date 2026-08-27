@@ -540,7 +540,6 @@ describe('classification tables', () => {
       'vision-gate.sh',
       'context-hardcap-gate.sh',
       'block-dangerous.sh',
-      'verification-guard.sh',
     ];
     const expectedAdvisory = [
       'skill-router.sh',
@@ -723,7 +722,7 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
       };
       await runToolCall(
         pi,
-        { type: 'tool_call', toolName: 'read', toolCallId: 'call-6', input: { file_path: 'x.js' } },
+        { type: 'tool_call', toolName: 'edit', toolCallId: 'call-6', input: { file_path: 'x.js' } },
         { projectRoot: '/proj', context: makeContext() },
       );
       expect(execCalls[0].command).toBe('/custom/node');

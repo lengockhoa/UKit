@@ -173,6 +173,37 @@ failed, without verifying that script ever ran.
 Verification: 6 new regression tests (`tests/hooks/ompHookBridge.test.js` case 13). 35/35 in the
 bridge test file, 293/293 across hooks + integration.
 
+## Shipped 2.2.5 (2026-08-27) — hook-chain trimmed, `block-dangerous.sh` false positives fixed
+
+User reported UKit "degrading": too many hook scripts blocking/slowing down normal, mostly-safe
+prompts. Explicit constraint from the user: keep `rm`/destructive-command protection; loosen
+everything else that isn't actually dangerous. User later directed continuous step-by-step
+execution without pausing for confirmation, and to bump the version once finished.
+
+- **`PreToolUse:Bash` chain: 6 scripts → 4.** Removed `verification-guard.sh` (its hard-block path
+  is gated behind `UKIT_VERIFICATION_GUARD_ENFORCE=1`, unset by default, so it was pure per-call
+  overhead) and `skill-router.sh` (kept on `UserPromptSubmit` + `Edit|Write` only, per user's
+  explicit "reduce frequency only" scope choice) from the default wiring in both
+  `.claude/settings.json` copies, the omp bridge (`HOOK_EVENT_MAP`/`FAIL_CLOSED_SCRIPTS`), and
+  `hook-chain-runner.mjs`'s own classification.
+- **`PreToolUse:Read|Grep|Glob` chain: 1 script → 0.** Same `skill-router.sh` removal; skill
+  activation still triggers off the prompt and Edit/Write targets, just not off every read.
+- **`block-dangerous.sh` false positive fixed.** It matched dangerous patterns against the *entire
+  raw command string*, so `grep -rn "rm -rf" .` or `echo "rm -rf /tmp/foo"` — which only mention
+  the text — were blocked as if executed. Now scrubs quoted spans before matching, but only when
+  the invoked program is a pure text tool (`grep|egrep|fgrep|rg|ag|awk|sed|echo|printf|cat`) and it
+  doesn't pipe into a shell/eval sink (`echo "rm -rf /" | bash` still blocks). Every other command
+  shape scans exactly as strictly as before.
+- **Second bug found while testing the first fix**: `rm -rf ./dist` was blocked as an "unsafe
+  target" even though `dist` is in the script's own safe-cleanup allowlist — the unsafe-target
+  check ran before the allowlist check and misfired on the literal `./` prefix. Reordered so the
+  allowlist wins first; `rm -rf ../important` (no allowlist match) still blocks correctly.
+
+Verification: new `tests/hooks/blockDangerous.test.js` (11 cases: false positives now allowed,
+shell-pipe escape hatch still blocked, `./dist` allowlist fixed, all pre-existing destructive
+patterns still blocked). Full suite green: **1128/1128 across 70 files**. `templates/.claude/hooks/block-dangerous.sh`
+synced byte-identical to the root `.claude/hooks/` copy.
+
 ## Notes
 - **Persist-before-compact discipline:** whenever a context-cap hook fires mid-task, write remaining/in-flight work into this file's Active work / Next section *before* doing anything else, so `/compact` or a fresh session can resume without re-deriving state. Read this file first at the start of any continuation.
 - User's explicit priority for this whole thread: quality first; speed compensated via parallel agents (`maxParallelAgents=10`, deliberately not 20 — pipeline's own docs warn 20+ risks blowing out the orchestrator's context window), never by cutting quality/testing rigor.

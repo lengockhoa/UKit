@@ -809,7 +809,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(promptHookCommands.some((command) => command.includes('skill-router.sh'))).toBe(true);
   });
 
-  it('wires Claude read-only tool evidence into the skill-router hook too', async () => {
+  it('does not wire skill-router into the Read|Grep|Glob chain (reduced per-call overhead; UserPromptSubmit + Edit/Write still carry it)', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -827,7 +827,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(readOnlyMatcherEntry).toBeTruthy();
     expect(
       (readOnlyMatcherEntry.hooks || []).some((hook) => String(hook.command || '').includes('skill-router.sh')),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('installs the Claude output compression hook on PostToolUse for Bash commands', async () => {
@@ -852,7 +852,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(postToolHookCommands.some((command) => command.includes('compress-output.sh'))).toBe(true);
   });
 
-  it('installs the Claude verification guard hook before skill-router on Bash commands', async () => {
+  it('ships the verification guard hook file but does not wire verification-guard or skill-router into the default Bash chain', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -872,10 +872,11 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
 
     const guardIndex = bashPreToolHookCommands.findIndex((command) => command.includes('verification-guard.sh'));
     const routerIndex = bashPreToolHookCommands.findIndex((command) => command.includes('skill-router.sh'));
+    const dangerousIndex = bashPreToolHookCommands.findIndex((command) => command.includes('block-dangerous.sh'));
 
-    expect(guardIndex).toBeGreaterThanOrEqual(0);
-    expect(routerIndex).toBeGreaterThanOrEqual(0);
-    expect(guardIndex).toBeLessThan(routerIndex);
+    expect(guardIndex).toBe(-1);
+    expect(routerIndex).toBe(-1);
+    expect(dangerousIndex).toBeGreaterThanOrEqual(0);
   });
 
   it('installs Safe Patch Protocol helpers and wires them before skill-router on Edit/Write', async () => {

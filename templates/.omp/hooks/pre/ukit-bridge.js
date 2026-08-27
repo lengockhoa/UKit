@@ -18,7 +18,7 @@ import {
 
 export const HOOK_EVENT_MAP = {
   tool_call: {
-    'Read|Grep|Glob': ['skill-router.sh'],
+    'Read|Grep|Glob': [],
     'Edit|Write': [
       'protect-files.sh',
       'stale-spec-guard.sh',
@@ -29,9 +29,7 @@ export const HOOK_EVENT_MAP = {
       'context-hardcap-gate.sh',
     ],
     Bash: [
-      'verification-guard.sh',
       'auto-allow-bash.sh',
-      'skill-router.sh',
       'block-dangerous.sh',
       'handoff-model-guard.sh',
       'context-hardcap-gate.sh',
@@ -86,7 +84,6 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'vision-gate.sh',
   'context-hardcap-gate.sh',
   'block-dangerous.sh',
-  'verification-guard.sh',
 ]);
 
 export const ADVISORY_SCRIPTS = new Set([
