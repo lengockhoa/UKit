@@ -662,6 +662,41 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
     expect(result.reason).not.toContain('protect-files.sh hook chain');
   });
 
+  it('a killed outer exec with UKIT_NODE_PATH unset hints at the likely wrong-runtime cause', async () => {
+    const previous = process.env.UKIT_NODE_PATH;
+    delete process.env.UKIT_NODE_PATH;
+    try {
+      const { pi } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+      const result = await runToolCall(
+        pi,
+        { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1b', input: { file_path: 'x.js' } },
+        { projectRoot: '/proj', context: makeContext() },
+      );
+      expect(result.reason).toContain('may not be a real Node.js binary');
+      expect(result.reason).toContain('UKIT_NODE_PATH');
+    } finally {
+      if (previous === undefined) delete process.env.UKIT_NODE_PATH;
+      else process.env.UKIT_NODE_PATH = previous;
+    }
+  });
+
+  it('a killed outer exec with UKIT_NODE_PATH already set omits the wrong-runtime hint', async () => {
+    const previous = process.env.UKIT_NODE_PATH;
+    process.env.UKIT_NODE_PATH = '/custom/node';
+    try {
+      const { pi } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+      const result = await runToolCall(
+        pi,
+        { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1c', input: { file_path: 'x.js' } },
+        { projectRoot: '/proj', context: makeContext() },
+      );
+      expect(result.reason).not.toContain('may not be a real Node.js binary');
+    } finally {
+      if (previous === undefined) delete process.env.UKIT_NODE_PATH;
+      else process.env.UKIT_NODE_PATH = previous;
+    }
+  });
+
   it('malformed (non-JSON) stdout blocks an Edit chain the same way as a kill', async () => {
     const { pi } = makeTransportFailingPi({ killed: false, code: 0, stdout: 'not json{{', stderr: '' });
     const result = await runToolCall(

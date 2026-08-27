@@ -204,6 +204,45 @@ shell-pipe escape hatch still blocked, `./dist` allowlist fixed, all pre-existin
 patterns still blocked). Full suite green: **1128/1128 across 70 files**. `templates/.claude/hooks/block-dangerous.sh`
 synced byte-identical to the root `.claude/hooks/` copy.
 
+## Debug thread — `verification-guard.sh hook chain was killed before safety gates completed` reported after "upgrading" (2026-08-27)
+
+User reported this exact error (screenshot) in a **separate downstream project** (has
+`docs/plans/2026-08-21-vscode-extension-design.md`, not this repo), saying it persisted after
+upgrading. Diagnosis in this repo:
+- This repo's `package.json` and npm registry (`npm view @ngockhoale/ukit version`) both already
+  read **2.2.5**, which per `CHANGELOG.md` genuinely removed `verification-guard.sh` from the
+  default Bash hook chain (`.claude/settings.json`, `ukit-bridge.js` `FAIL_CLOSED_SCRIPTS`,
+  `hook-chain-runner.mjs`) — confirmed by grep, zero references left in either the active or
+  `templates/` copy.
+- Root cause of the drift: the user's **globally installed** `ukit` CLI (`npm ls -g
+  @ngockhoale/ukit`) was still **2.2.3** — three versions behind. Fixed in this session via
+  `npm install -g @ngockhoale/ukit@latest` (verified `ukit --version` → 2.2.5 afterward).
+- Reviewed `ukit update` (`src/core/update.js` + `src/cli/commands/update.js`, 19 existing tests
+  across `tests/core/update.test.js` / `tests/cli/updateCommand.test.js`) end-to-end: it already
+  does exactly "npm install -g latest, then re-run `ukit install` in `cwd` via a **freshly spawned
+  child process** (not the stale in-process code)" — no bug found, no edge case worth changing for
+  this user's npm-based setup.
+- **Open, unresolved**: user says the error is *still* happening while now on "2.2.5" — but that
+  claim has not been confirmed to mean `ukit install`/`ukit update` was actually **re-run inside the
+  affected downstream project**. Bumping the global CLI does not retroactively rewrite an already-
+  installed project's `.claude/settings.json` / `.omp/hooks/pre/ukit-bridge.js` /
+  `.claude/ukit/runtime/hook-chain-runner.mjs` — only running install/update *there* does. Cannot
+  verify directly: that project is outside this repo's filesystem access. Asked the user to run,
+  inside the affected project, `grep -rn "verification-guard" .claude/settings.json
+  .omp/hooks/pre/ukit-bridge.js .claude/ukit/runtime/hook-chain-runner.mjs` and report back whether
+  it's a fresh failure or the same earlier screenshot being re-shown.
+
+**Follow-up (same day):** user ran `ukit update` directly inside the affected project
+(`/Volumes/KHOA_EXTENAL/DOCKER_CREATE/VSDB`, screenshot provided). Output confirms the global CLI
+upgrade ran, then `ukit install` refreshed that project and reported **`Already up to date.
+(unchanged=241, skip=14)`** — i.e. that project's on-disk `.claude/settings.json` etc. already
+matched the fixed 2.2.5 templates before this run, so `verification-guard.sh` is confirmed not
+wired into its Bash chain. Leading hypothesis for why the error screenshot still appeared: hook
+config is read once at session start and is not hot-reloaded mid-session, so a Claude
+Code/VS Code/omp session left open from before the fix landed would keep using the stale in-memory
+hook wiring until restarted. Told user to fully close and reopen the session in that project and
+retry. Awaiting confirmation.
+
 ## Notes
 - **Persist-before-compact discipline:** whenever a context-cap hook fires mid-task, write remaining/in-flight work into this file's Active work / Next section *before* doing anything else, so `/compact` or a fresh session can resume without re-deriving state. Read this file first at the start of any continuation.
 - User's explicit priority for this whole thread: quality first; speed compensated via parallel agents (`maxParallelAgents=10`, deliberately not 20 — pipeline's own docs warn 20+ risks blowing out the orchestrator's context window), never by cutting quality/testing rigor.

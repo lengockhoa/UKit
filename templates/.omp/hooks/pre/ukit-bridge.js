@@ -241,10 +241,15 @@ export async function runScriptChain(
       wrapperError: chainResult?.wrapperError || null,
     };
     recordHookErrorDiagnostic(projectRoot, payload.session_id, diagnostic);
+    const nodePathHint = process.env.UKIT_NODE_PATH
+      ? ''
+      : ` "${diagnostic.nodeExecutable}" may not be a real Node.js binary (e.g. a Bun-hosted or `
+        + `self-compiled omp reports its own path as process.execPath). If so, set UKIT_NODE_PATH `
+        + `to one, e.g.: export UKIT_NODE_PATH="$(command -v node)".`;
     const reason = `UKit OMP hook runner failed before producing a valid result `
       + `(killed=${diagnostic.killed}, code=${diagnostic.code}, elapsedMs=${diagnostic.elapsedMs}, `
       + `runtime=${diagnostic.nodeExecutable}). No safety-gate verdict was available for [${scripts.join(', ')}]. `
-      + `See .ukit/storage/cache/hook-errors/.`;
+      + `See .ukit/storage/cache/hook-errors/.${nodePathHint}`;
     if (failClosedOnTransportError) {
       return { block: true, reason, context, invoked };
     }

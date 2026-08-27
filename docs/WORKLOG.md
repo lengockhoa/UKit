@@ -2,6 +2,18 @@
 
 Track session-level execution details.
 
+## 2026-08-27 — omp transport-failure message now names the `UKIT_NODE_PATH` fix, not just the symptom
+
+**Trigger**: user report (screenshots) of every Edit/Write failing in a real project under omp with `UKit OMP hook runner failed before producing a valid result (killed=true, code=0, elapsedMs=13318, runtime=/Users/lenk/.local/bin/omp)`. First ruled out the earlier `verification-guard.sh`/global-CLI-version theory (their global `ukit` was stuck on 2.2.3 while this repo was already at 2.2.5 — fixed separately by `npm install -g` + confirming `ukit update` reported `Already up to date` for their project). That ruled-out path is documented in `docs/STATUS.md`; this entry covers the actual remaining bug.
+
+**Root cause**: `runtime=/Users/lenk/.local/bin/omp` in the diagnostic is direct proof that inside this user's omp build, `process.execPath` resolves to omp's own binary, not a real Node.js executable — the exact "Bun-hosted/self-compiled omp" case the 2.2.4 fix already anticipated in a code comment ([ukit-bridge.js:198](.omp/hooks/pre/ukit-bridge.js#L198)). So the bridge was spawning `omp hook-chain-runner.mjs <payload> <scripts>`, which omp cannot interpret — it hangs until the outer timeout kills it (~13s), no script ever runs, and Edit/Write fails closed by design (correct, since Edit/Write must fail closed on an unverifiable chain). The real gap: the diagnostic message reported the wrong `runtime` value but never told the user this meant "set `UKIT_NODE_PATH`" — confirmed by reproducing every `PreToolUse:Bash` hook script locally with exit 0, and by reading the existing `UKIT_NODE_PATH || process.execPath` fallback that was already in the code.
+
+**Fix, kept narrow**: when `UKIT_NODE_PATH` is unset, the transport-failure `reason` string now appends a hint naming the likely cause and the exact remedy (`export UKIT_NODE_PATH="$(command -v node)"`). No behavior change when `UKIT_NODE_PATH` is already set. Applied to `.omp/hooks/pre/ukit-bridge.js` and copied byte-identical to `templates/.omp/hooks/pre/ukit-bridge.js`.
+
+**Verification**: 2 new regression tests in `tests/hooks/ompHookBridge.test.js` (case 13) — hint present when unset, absent when set. Full suite green: **1130/1130 across 70 files**. Version bumped 2.2.5 → 2.2.6.
+
+**Separately reported by the same user, not a UKit bug**: a `PreToolUse:Bash hook error` styled panel in Claude Code around an `rg -n "..."` search, showing what looks like the search's own matched output inside an error box. Reproduced the exact command through all 4 `PreToolUse:Bash` hook scripts UKit ships (`auto-allow-bash.sh`, `block-dangerous.sh`, `handoff-model-guard.sh`, `context-hardcap-gate.sh`) — all exit 0, no output. Not reproducible as a UKit hook failure; told the user this looks like a Claude Code (the CLI product) rendering/behavior issue, out of scope for this repo.
+
 ## 2026-08-27 — Bash hook chain trimmed: `verification-guard.sh` unwired from the default chain
 
 **Trigger**: user reported UKit "degrading" — too many blocked/slow tool calls, agent frequently "cornered" by hooks, and asked to research and loosen blocking broadly (explicit exception: keep protecting destructive/`rm`-style delete commands). Separately, the same user reported a live, repeating `PreToolUse:Bash`/`PreToolUse:Read` error — `Hook JSON output validation failed — hookSpecificOutput is missing required field "hookEventName"` — under plain Claude Code (not just omp).
