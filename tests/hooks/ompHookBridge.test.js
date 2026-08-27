@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -672,7 +672,7 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
         { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1b', input: { file_path: 'x.js' } },
         { projectRoot: '/proj', context: makeContext() },
       );
-      expect(result.reason).toContain('may not be a real Node.js binary');
+      expect(result.reason).toContain('neither resolved to a working Node.js binary');
       expect(result.reason).toContain('UKIT_NODE_PATH');
     } finally {
       if (previous === undefined) delete process.env.UKIT_NODE_PATH;
@@ -690,7 +690,7 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
         { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1c', input: { file_path: 'x.js' } },
         { projectRoot: '/proj', context: makeContext() },
       );
-      expect(result.reason).not.toContain('may not be a real Node.js binary');
+      expect(result.reason).not.toContain('neither resolved to a working Node.js binary');
     } finally {
       if (previous === undefined) delete process.env.UKIT_NODE_PATH;
       else process.env.UKIT_NODE_PATH = previous;
@@ -762,6 +762,43 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
       );
       expect(execCalls[0].command).toBe('/custom/node');
     } finally {
+      if (previous === undefined) delete process.env.UKIT_NODE_PATH;
+      else process.env.UKIT_NODE_PATH = previous;
+    }
+  });
+
+  it('falls back to the "node" PATH lookup when process.execPath is not a real Node.js binary, with no UKIT_NODE_PATH needed', async () => {
+    const previous = process.env.UKIT_NODE_PATH;
+    delete process.env.UKIT_NODE_PATH;
+    vi.resetModules();
+    vi.doMock('node:child_process', () => ({
+      spawnSync: (candidate) => (
+        candidate === process.execPath
+          ? { error: new Error('not a real node binary'), stdout: '' }
+          : { stdout: 'v20.0.0\n' }
+      ),
+    }));
+    try {
+      const isolated = await import('../../templates/.omp/hooks/pre/ukit-bridge.js');
+      const execCalls = [];
+      const pi = {
+        exec: async (command, args, options) => {
+          execCalls.push({ command, args, options });
+          return { code: 0, stdout: JSON.stringify({ results: [] }), stderr: '', killed: false };
+        },
+        logger: { warn: () => {} },
+        sendMessage: () => {},
+        on: () => {},
+      };
+      await isolated.runToolCall(
+        pi,
+        { type: 'tool_call', toolName: 'edit', toolCallId: 'call-fallback', input: { file_path: 'x.js' } },
+        { projectRoot: '/proj', context: makeContext() },
+      );
+      expect(execCalls[0].command).toBe('node');
+    } finally {
+      vi.doUnmock('node:child_process');
+      vi.resetModules();
       if (previous === undefined) delete process.env.UKIT_NODE_PATH;
       else process.env.UKIT_NODE_PATH = previous;
     }

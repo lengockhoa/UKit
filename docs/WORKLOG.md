@@ -2,6 +2,18 @@
 
 Track session-level execution details.
 
+## 2026-08-28 — omp bridge auto-detects a working Node.js binary; no more manual `UKIT_NODE_PATH` export
+
+**Trigger**: user pushback on the 2.2.6 fix — "tôi không muốn dùng lệnh này mà muốn ukit phải fix cho tôi" (don't want to type `export UKIT_NODE_PATH=...` by hand, want UKit to fix it), plus a question on whether the fix works cross-platform (they only run macOS; haven't tried Windows/Linux).
+
+**Fix**: [ukit-bridge.js](.omp/hooks/pre/ukit-bridge.js) now resolves the Node.js executable itself instead of only explaining the workaround. `resolveNodeExecutable()`: an explicit `UKIT_NODE_PATH` always wins (unchanged); otherwise it probes `process.execPath` with `spawnSync(candidate, ['--version'])` and checks the output looks like a real Node.js version string. If that probe fails (the Bun-hosted/self-compiled omp case), it falls back to the bare `node` command name with no directory prefix. The probe result is cached at module scope so it only runs once per omp process, not per tool call.
+
+**Cross-platform reasoning**: the fallback deliberately uses a bare `"node"` string, not a `which`/`command -v`/`where` shell-out. Node's own `child_process.spawn`/`spawnSync` resolves bare executable names via the OS `PATH` on all three platforms it targets (macOS, Linux, Windows — Windows resolves `node.exe` via `PATHEXT`/`PATH` the same way `cmd.exe` would). No shell is invoked, so there's no `command -v` (POSIX-only) or `where` (Windows-only) branching needed. This was not testable on this machine (macOS only, no Windows/Linux omp installs available) — the reasoning is analytic, not empirically verified.
+
+**Transport-failure hint updated**: since a real fallback now runs before failing, the hint in the failure message only fires if *both* the `process.execPath` probe and the `node` PATH lookup fail (i.e., no working Node.js binary is reachable at all) — worded accordingly.
+
+**Verification**: 1 new regression test in `tests/hooks/ompHookBridge.test.js` (`vi.doMock('node:child_process', ...)` + fresh dynamic import to avoid polluting the module-level probe cache used by other tests in the file) — confirms the bridge invokes bare `node` when `process.execPath` fails the probe and `UKIT_NODE_PATH` is unset. Full suite green: **1131/1131 across 70 files** (also caught and fixed a stale hardcoded-version assertion in `tests/core/packageVersion.test.js` left over from the 2.2.6 bump). Version bumped 2.2.6 → 2.2.7.
+
 ## 2026-08-27 — omp transport-failure message now names the `UKIT_NODE_PATH` fix, not just the symptom
 
 **Trigger**: user report (screenshots) of every Edit/Write failing in a real project under omp with `UKit OMP hook runner failed before producing a valid result (killed=true, code=0, elapsedMs=13318, runtime=/Users/lenk/.local/bin/omp)`. First ruled out the earlier `verification-guard.sh`/global-CLI-version theory (their global `ukit` was stuck on 2.2.3 while this repo was already at 2.2.5 — fixed separately by `npm install -g` + confirming `ukit update` reported `Already up to date` for their project). That ruled-out path is documented in `docs/STATUS.md`; this entry covers the actual remaining bug.

@@ -2,6 +2,31 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.7 - 2026-08-28
+
+Follow-up to 2.2.6: that release only made the wrong-runtime failure message *explain* the
+`UKIT_NODE_PATH` workaround better, but a user still had to diagnose the error and export the
+variable by hand. This release removes the manual step for the common case.
+
+### Fixed
+
+- **The omp bridge now auto-detects a working Node.js binary instead of requiring
+  `UKIT_NODE_PATH` to be set by hand.** [`ukit-bridge.js`](.omp/hooks/pre/ukit-bridge.js) probes
+  `process.execPath` with `--version` before trusting it; if that fails (e.g. a Bun-hosted or
+  self-compiled omp reporting its own binary as `process.execPath`), it falls back to the bare
+  `node` command name and lets normal OS `PATH` resolution find a real Node.js binary — this
+  works the same way on macOS, Linux, and Windows, since Node's `child_process` spawn does `PATH`
+  lookup for bare executable names on all three. An explicit `UKIT_NODE_PATH` still always wins
+  and skips the probe. The probe result is cached for the life of the omp process, so it only
+  runs once, not on every tool call. The transport-failure message's `UKIT_NODE_PATH` hint now
+  only appears when both the probe and the `node` PATH fallback have failed.
+
+### Added
+
+- **1 regression test** in `tests/hooks/ompHookBridge.test.js` — with `UKIT_NODE_PATH` unset and
+  `process.execPath` mocked to fail the `--version` probe, the bridge falls back to invoking the
+  bare `node` command instead of blocking the tool call.
+
 ## 2.2.6 - 2026-08-27
 
 Follow-up to a real-world report: a user on a Bun-hosted/self-compiled omp build kept getting

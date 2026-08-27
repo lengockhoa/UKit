@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import {
   evaluateCompletion,
   incrementContinuation,
@@ -181,6 +182,30 @@ function recordHookErrorDiagnostic(projectRoot, sessionId, diagnostic) {
   }
 }
 
+// Cached across the omp process lifetime: resolution below spawns a probe process, and every
+// tool call would otherwise pay that cost again.
+let cachedNodeExecutable = null;
+
+function isRealNodeBinary(candidate) {
+  try {
+    const probe = spawnSync(candidate, ['--version'], { timeout: 2000, encoding: 'utf8' });
+    return !probe.error && typeof probe.stdout === 'string' && /^v\d+\.\d+\.\d+/.test(probe.stdout.trim());
+  } catch {
+    return false;
+  }
+}
+
+// Do not blindly trust process.execPath: under a Bun-hosted or self-compiled omp, it can report
+// omp's own binary path instead of a real Node.js one. Probe it first; if it fails, fall back to
+// the bare "node" command name so PATH resolution (cross-platform: macOS/Linux/Windows) finds a
+// real Node.js binary automatically, without requiring a manual UKIT_NODE_PATH export.
+function resolveNodeExecutable() {
+  if (process.env.UKIT_NODE_PATH) return process.env.UKIT_NODE_PATH;
+  if (cachedNodeExecutable) return cachedNodeExecutable;
+  cachedNodeExecutable = isRealNodeBinary(process.execPath) ? process.execPath : 'node';
+  return cachedNodeExecutable;
+}
+
 export async function runScriptChain(
   pi,
   scripts,
@@ -195,8 +220,7 @@ export async function runScriptChain(
 
   const runnerPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
   const scriptPaths = scripts.map((scriptName) => path.join(projectRoot, '.claude', 'hooks', scriptName));
-  // Do not blindly trust process.execPath: under a Bun-hosted omp, it points at bun, not node.
-  const nodeExecutable = process.env.UKIT_NODE_PATH || process.execPath;
+  const nodeExecutable = resolveNodeExecutable();
   const startedAt = Date.now();
   let execResult;
   try {
@@ -243,9 +267,9 @@ export async function runScriptChain(
     recordHookErrorDiagnostic(projectRoot, payload.session_id, diagnostic);
     const nodePathHint = process.env.UKIT_NODE_PATH
       ? ''
-      : ` "${diagnostic.nodeExecutable}" may not be a real Node.js binary (e.g. a Bun-hosted or `
-        + `self-compiled omp reports its own path as process.execPath). If so, set UKIT_NODE_PATH `
-        + `to one, e.g.: export UKIT_NODE_PATH="$(command -v node)".`;
+      : ` UKit already tried process.execPath and a "node" PATH lookup; neither resolved to a `
+        + `working Node.js binary (runtime="${diagnostic.nodeExecutable}"). Set UKIT_NODE_PATH to `
+        + `an explicit Node.js binary path to override, e.g.: export UKIT_NODE_PATH="$(command -v node)".`;
     const reason = `UKit OMP hook runner failed before producing a valid result `
       + `(killed=${diagnostic.killed}, code=${diagnostic.code}, elapsedMs=${diagnostic.elapsedMs}, `
       + `runtime=${diagnostic.nodeExecutable}). No safety-gate verdict was available for [${scripts.join(', ')}]. `
