@@ -7,7 +7,7 @@ import {
 import { resolveContext } from '../../index/resolveContext.js';
 import { deriveVerificationPlan } from '../../index/verificationPlan.js';
 import { deriveTaskRoute } from '../../index/taskRouting.js';
-import { queryCodeIndex } from '../../index/queryIndex.js';
+import { queryCodeIndex, getFileOutline } from '../../index/queryIndex.js';
 import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
 import {
@@ -25,6 +25,8 @@ const CONTEXT_REASON_LIMIT = 2;
 const VERIFY_COMMAND_DISPLAY_LIMIT = 2;
 const VERIFY_REASON_DISPLAY_LIMIT = 2;
 const VERIFY_NOTE_DISPLAY_LIMIT = 1;
+const OUTLINE_TOP_FILES_LIMIT = 3;
+const OUTLINE_SYMBOLS_LIMIT = 12;
 
 export async function runIndexTools({ projectRoot, argv = [] }) {
   const [subcommandRaw, ...rest] = argv;
@@ -68,6 +70,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       return;
     }
 
+    const showOutline = !flags.get('--no-outline');
     console.log(`[UKit] Index query top ${results.length} for: ${query}`);
     for (const [idx, item] of results.entries()) {
       console.log(`${idx + 1}. ${item.filePath} (score=${item.score})`);
@@ -76,6 +79,9 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       }
       if ((item.reasons ?? []).length > 0) {
         console.log(`   reasons: ${item.reasons.join(', ')}`);
+      }
+      if (showOutline && idx < OUTLINE_TOP_FILES_LIMIT) {
+        await printOutlineForFile(projectRoot, item.filePath);
       }
     }
     return;
@@ -118,10 +124,16 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       taskType,
     });
 
+    const showOutline = !flags.get('--no-outline');
     console.log('[UKit] Suggested context:');
     console.log(`taskType: ${result.taskType}`);
     console.log(`budget: ${result.contextBudget.minFiles}-${result.contextBudget.maxFiles} files`);
     printContextGroup('primaryTargets', result.primaryTargets, result.explanations?.primaryTargets);
+    if (showOutline) {
+      for (const filePath of (result.primaryTargets ?? []).slice(0, OUTLINE_TOP_FILES_LIMIT)) {
+        await printOutlineForFile(projectRoot, filePath);
+      }
+    }
     printContextGroup('sharedAbstractions', result.sharedAbstractions, result.explanations?.sharedAbstractions);
     printContextGroup('analogFiles', result.analogFiles, result.explanations?.analogFiles);
     printContextGroup('relatedTests', result.relatedTests, result.explanations?.relatedTests);
@@ -284,6 +296,29 @@ async function refreshIndexIfStale(rootDir) {
   }
 
   return true;
+}
+
+async function printOutlineForFile(rootDir, filePath) {
+  const outline = await getFileOutline({ rootDir, filePath, limit: Infinity });
+  if (outline.length === 0) {
+    return;
+  }
+
+  const shown = outline.slice(0, OUTLINE_SYMBOLS_LIMIT);
+  const remaining = outline.length - shown.length;
+  const labels = shown.map((item) => String(item.line));
+  if (remaining > 0) {
+    labels.push(`+${remaining}`);
+  }
+  const labelWidth = Math.max(...labels.map((label) => label.length)) + 1;
+
+  console.log('   outline:');
+  for (const item of shown) {
+    console.log(`   ${String(item.line).padStart(labelWidth)}: ${item.signature ?? item.name}`);
+  }
+  if (remaining > 0) {
+    console.log(`   ${`+${remaining}`.padStart(labelWidth)} more symbols`);
+  }
 }
 
 function printContextGroup(label, filePaths = [], explanations = []) {

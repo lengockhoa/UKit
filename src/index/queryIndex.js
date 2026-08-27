@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, isLikelyTestFilePath } from './paths.js';
+import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
 import { buildSearchDescriptor } from './languageTools.js';
 
@@ -128,6 +128,62 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
   setBoundedCacheEntry(QUERY_RESULT_CACHE, queryCacheKey, queryPromise);
   return queryPromise;
+}
+
+// The `callable` symbol regex matches any `const x = (`, so it also captures plain
+// parenthesised expressions such as `const rows = (items ?? [])`. Harmless for fuzzy
+// ranking, misleading in an outline that is read as a map of the file's API. Those rows
+// stay in symbols.json and are dropped here instead.
+function isFunctionLikeSignature(signature) {
+  const normalized = String(signature ?? '');
+  // computeSignature only appends `=>` directly after a balanced parameter list, so a
+  // trailing arrow is a reliable marker and body text that merely contains one is not.
+  if (normalized.endsWith('=>')) {
+    return true;
+  }
+  // `function`/`class` must belong to the declaration head, not to body text the bounded
+  // scan happened to include.
+  return /\b(?:function|class)\b/.test(normalized.split('(')[0]);
+}
+
+// Reads symbols.json through the existing readArtifact cache (no new file reads, no new
+// cache). Never throws: an absent file, a missing artifact, or a stale schema all resolve
+// to [] so callers can render an outline block unconditionally.
+export async function getFileOutline({ rootDir = process.cwd(), filePath, limit = 12 } = {}) {
+  if (!filePath) {
+    return Object.freeze([]);
+  }
+
+  const absoluteRoot = path.resolve(rootDir);
+  const symbolsArtifact = await readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols);
+  const safeSymbolsArtifact = ensureArtifact(symbolsArtifact);
+  if (safeSymbolsArtifact.schemaVersion !== INDEX_SCHEMA_VERSION) {
+    return Object.freeze([]);
+  }
+
+  const rows = (safeSymbolsArtifact.items ?? [])
+    .filter((item) => item?.filePath === filePath && item?.line !== null && item?.line !== undefined)
+    .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
+    .sort((a, b) => a.line - b.line);
+
+  const seenNames = new Set();
+  const deduped = [];
+  for (const item of rows) {
+    if (seenNames.has(item.name)) {
+      continue;
+    }
+    seenNames.add(item.name);
+    deduped.push(item);
+  }
+
+  return Object.freeze(
+    deduped.slice(0, limit).map((item) => Object.freeze({
+      line: item.line,
+      name: item.name,
+      type: item.type,
+      signature: item.signature ?? null,
+    })),
+  );
 }
 
 async function readArtifact(rootDir, artifactName) {

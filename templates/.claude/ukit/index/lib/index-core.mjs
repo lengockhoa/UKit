@@ -28,7 +28,7 @@ const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
-const INDEX_SCHEMA_VERSION = 6;
+export const INDEX_SCHEMA_VERSION = 7;
 export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const INDEX_PARSE_BATCH_SIZE = 8;
 const MAX_IMPORTER_HOPS = 2;
@@ -394,6 +394,62 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
 }
 
 // ── Query Index ──
+
+// The `callable` symbol regex matches any `const x = (`, so it also captures plain
+// parenthesised expressions such as `const rows = (items ?? [])`. Harmless for fuzzy
+// ranking, misleading in an outline that is read as a map of the file's API. Those rows
+// stay in symbols.json and are dropped here instead.
+function isFunctionLikeSignature(signature) {
+  const normalized = String(signature ?? '');
+  // computeSignature only appends `=>` directly after a balanced parameter list, so a
+  // trailing arrow is a reliable marker and body text that merely contains one is not.
+  if (normalized.endsWith('=>')) {
+    return true;
+  }
+  // `function`/`class` must belong to the declaration head, not to body text the bounded
+  // scan happened to include.
+  return /\b(?:function|class)\b/.test(normalized.split('(')[0]);
+}
+
+// Reads symbols.json through the existing readArtifact cache (no new file reads, no new
+// cache). Never throws: an absent file, a missing artifact, or a stale schema all resolve
+// to [] so callers can render an outline block unconditionally.
+export async function getFileOutline({ rootDir = process.cwd(), filePath, limit = 12 } = {}) {
+  if (!filePath) {
+    return Object.freeze([]);
+  }
+
+  const absoluteRoot = path.resolve(rootDir);
+  const symbolsArtifact = await readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols);
+  const safeSymbolsArtifact = ensureArtifact(symbolsArtifact);
+  if (safeSymbolsArtifact.schemaVersion !== INDEX_SCHEMA_VERSION) {
+    return Object.freeze([]);
+  }
+
+  const rows = (safeSymbolsArtifact.items ?? [])
+    .filter((item) => item?.filePath === filePath && item?.line !== null && item?.line !== undefined)
+    .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
+    .sort((a, b) => a.line - b.line);
+
+  const seenNames = new Set();
+  const deduped = [];
+  for (const item of rows) {
+    if (seenNames.has(item.name)) {
+      continue;
+    }
+    seenNames.add(item.name);
+    deduped.push(item);
+  }
+
+  return Object.freeze(
+    deduped.slice(0, limit).map((item) => Object.freeze({
+      line: item.line,
+      name: item.name,
+      type: item.type,
+      signature: item.signature ?? null,
+    })),
+  );
+}
 
 export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5 } = {}) {
   if (!query || !query.trim()) return [];
@@ -1588,24 +1644,169 @@ async function collectFiles(scanRoots) {
   return result;
 }
 
-function extractScriptContent(filePath, content) {
-  if (!filePath.endsWith('.vue')) return content;
-  const allMatches = [...content.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
-  if (allMatches.length === 0) return '';
-  return allMatches.map((m) => m[1]).join('\n');
+function findScriptClose(content, startIndex) {
+  const lower = content.toLowerCase();
+  let state = 'normal';
+  let escaped = false;
+  let templateExpressionDepth = 0;
+
+  for (let index = startIndex; index < content.length; index += 1) {
+    const char = content[index];
+    const next = content[index + 1];
+
+    if (state === 'line-comment') {
+      if (char === '\n') state = 'normal';
+      continue;
+    }
+    if (state === 'block-comment') {
+      if (char === '*' && next === '/') {
+        index += 1;
+        state = 'normal';
+      }
+      continue;
+    }
+    if (state === 'single' || state === 'double' || state === 'template') {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (state === 'single' && char === "'") state = 'normal';
+      else if (state === 'double' && char === '"') state = 'normal';
+      else if (state === 'template') {
+        if (char === '`' && templateExpressionDepth === 0) state = 'normal';
+        else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
+        else if (char === '}' && templateExpressionDepth > 0) templateExpressionDepth -= 1;
+      }
+      continue;
+    }
+
+    if (lower.startsWith('</script>', index)) return index;
+    if (char === '/' && next === '/') {
+      state = 'line-comment';
+      index += 1;
+    } else if (char === '/' && next === '*') {
+      state = 'block-comment';
+      index += 1;
+    } else if (char === "'") state = 'single';
+    else if (char === '"') state = 'double';
+    else if (char === '`') state = 'template';
+  }
+
+  return -1;
 }
 
-function extractSymbols(filePath, content) {
+export function extractScriptContent(filePath, content) {
+  if (!filePath.endsWith('.vue')) {
+    return content;
+  }
+
+  // Mask instead of extract: same length as `content`, non-script chars replaced by a
+  // space (newlines kept), so offsets stay 1:1 with the file on disk. See buildIndex.js.
+  const masked = content.replace(/[^\n]/g, ' ').split('');
+  let foundAny = false;
+  const startTagPattern = /<script[^>]*>/gi;
+  for (const match of content.matchAll(startTagPattern)) {
+    const bodyStart = match.index + match[0].length;
+    const bodyEnd = findScriptClose(content, bodyStart);
+    if (bodyEnd !== -1) {
+      foundAny = true;
+      for (let i = bodyStart; i < bodyEnd; i += 1) {
+        masked[i] = content[i];
+      }
+    }
+  }
+  if (!foundAny) return '';
+  return masked.join('');
+}
+
+function computeLineStarts(content) {
+  const starts = [0];
+  for (let index = 0; index < content.length; index += 1) {
+    if (content[index] === '\n') {
+      starts.push(index + 1);
+    }
+  }
+  return starts;
+}
+
+function lineNumberForIndex(lineStarts, index) {
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (lineStarts[mid] <= index) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low + 1;
+}
+
+// Display string only, not a parse: scan forward from the start of the matched line to the
+// `)` that closes the parameter list, or to end-of-line when the line opens no paren. Depth
+// is tracked rather than stopping at the first `)`, otherwise a default-valued parameter
+// truncates mid-expression (`function f({ root = process.cwd() } = {})` would cut at the
+// `)` of `process.cwd()`). The scan is capped at 400 chars so a malformed file cannot walk
+// the whole buffer.
+function computeSignature(content, lineStartIndex) {
+  const boundedEnd = Math.min(content.length, lineStartIndex + 400);
+  let sliceEnd = boundedEnd;
+  let depth = 0;
+  let sawOpenParen = false;
+  for (let index = lineStartIndex; index < boundedEnd; index += 1) {
+    const char = content[index];
+    if (char === '(') {
+      depth += 1;
+      sawOpenParen = true;
+    } else if (char === ')') {
+      depth -= 1;
+      if (sawOpenParen && depth <= 0) {
+        sliceEnd = index + 1;
+        break;
+      }
+    } else if (char === '\n' && !sawOpenParen) {
+      sliceEnd = index;
+      break;
+    }
+  }
+
+  // Keep a trailing `=>` so an arrow function stays distinguishable from an ordinary
+  // parenthesised expression. getFileOutline relies on that to filter outline noise.
+  const arrowMatch = /^\s*=>/.exec(content.slice(sliceEnd, Math.min(content.length, sliceEnd + 8)));
+  if (arrowMatch) {
+    sliceEnd += arrowMatch[0].length;
+  }
+
+  const collapsed = content.slice(lineStartIndex, sliceEnd).replace(/\s+/g, ' ').trim();
+  if (collapsed.length <= 200) {
+    return collapsed;
+  }
+  return `${collapsed.slice(0, 199)}…`;
+}
+
+export function extractSymbols(filePath, content) {
   const out = [];
-  const addSymbol = (name, type) => {
+  const lineStarts = computeLineStarts(content);
+  const addSymbol = (name, type, matchIndex = null) => {
     if (!name) return;
-    out.push({ name, type, filePath });
+    if (matchIndex === null) {
+      out.push({ name, type, filePath, line: null, signature: null });
+      return;
+    }
+    const line = lineNumberForIndex(lineStarts, matchIndex);
+    const signature = computeSignature(content, lineStarts[line - 1]);
+    out.push({ name, type, filePath, line, signature });
   };
   const addMatches = (regex, type, idx = 1) => {
     for (const match of content.matchAll(regex)) {
       const name = match[idx];
       if (!name) continue;
-      addSymbol(name, type);
+      addSymbol(name, type, match.index);
     }
   };
 
@@ -1628,7 +1829,7 @@ function extractSymbols(filePath, content) {
     for (const part of (match[1] ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
       const parsed = part.match(/^([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*))?$/);
       if (!parsed) continue;
-      addSymbol(parsed[2] ?? parsed[1], 'named-export');
+      addSymbol(parsed[2] ?? parsed[1], 'named-export', match.index);
     }
   }
 

@@ -11,14 +11,19 @@ import {
 const {
   queryCodeIndex,
   buildCodeIndex,
+  getFileOutline,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } = indexCore;
+
+const OUTLINE_TOP_FILES_LIMIT = 3;
+const OUTLINE_SYMBOLS_LIMIT = 12;
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const limitArg = readFlagValue(args, '--limit');
 const limit = Number.parseInt(limitArg ?? '5', 10);
+const showOutline = !args.includes('--no-outline');
 const query = collectPositionalArgs(args, ['--root', '--limit']);
 
 if (!query) {
@@ -32,6 +37,7 @@ if (!query) {
     indexGeneratedAtMs,
     query,
     limit: effectiveLimit,
+    showOutline,
   });
   const cached = await readRecentCacheEntry(cachePath, requestKey, {
     maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
@@ -66,7 +72,36 @@ if (!query) {
       if ((item.reasons ?? []).length > 0) {
         console.log(`   reasons: ${item.reasons.join(', ')}`);
       }
+      if (showOutline && idx < OUTLINE_TOP_FILES_LIMIT) {
+        await printOutlineForFile(rootDir, item.filePath);
+      }
     }
+  }
+}
+
+async function printOutlineForFile(root, filePath) {
+  if (typeof getFileOutline !== 'function') {
+    return;
+  }
+  const outline = await getFileOutline({ rootDir: root, filePath, limit: Infinity });
+  if (outline.length === 0) {
+    return;
+  }
+
+  const shown = outline.slice(0, OUTLINE_SYMBOLS_LIMIT);
+  const remaining = outline.length - shown.length;
+  const labels = shown.map((item) => String(item.line));
+  if (remaining > 0) {
+    labels.push(`+${remaining}`);
+  }
+  const labelWidth = Math.max(...labels.map((label) => label.length)) + 1;
+
+  console.log('   outline:');
+  for (const item of shown) {
+    console.log(`   ${String(item.line).padStart(labelWidth)}: ${item.signature ?? item.name}`);
+  }
+  if (remaining > 0) {
+    console.log(`   ${`+${remaining}`.padStart(labelWidth)} more symbols`);
   }
 }
 
@@ -102,11 +137,13 @@ function buildQueryRequestKey({
   indexGeneratedAtMs = null,
   query = '',
   limit = 5,
+  showOutline = true,
 } = {}) {
-  return buildCompactMachineKey('query-v1', {
+  return buildCompactMachineKey('query-v2', {
     indexGeneratedAtMs,
     query: String(query || '').trim(),
     limit: Number(limit),
+    showOutline: Boolean(showOutline),
   });
 }
 

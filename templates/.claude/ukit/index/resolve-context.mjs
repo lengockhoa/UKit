@@ -11,16 +11,20 @@ import {
 const {
   resolveContext,
   buildCodeIndex,
+  getFileOutline,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } = indexCore;
 const CONTEXT_DISPLAY_LIMIT = 2;
 const CONTEXT_REASON_LIMIT = 2;
+const OUTLINE_TOP_FILES_LIMIT = 3;
+const OUTLINE_SYMBOLS_LIMIT = 12;
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const targetFile = readFlagValue(args, '--target');
 const taskType = readFlagValue(args, '--type');
+const showOutline = !args.includes('--no-outline');
 const intent = collectPositionalArgs(args, ['--root', '--target', '--type']);
 const effectiveIntent = deriveHelperIntent({ intent, targetFile });
 
@@ -57,7 +61,7 @@ if (!intent && !targetFile) {
     });
   }
 
-  printContextResult(result);
+  await printContextResult(result, { rootDir, showOutline });
 }
 
 async function ensureFreshIndex({ rootDir, logPrefix }) {
@@ -217,15 +221,46 @@ function unique(values = []) {
   return [...new Set(values.filter(Boolean))];
 }
 
-function printContextResult(result) {
+async function printContextResult(result, { rootDir, showOutline } = {}) {
   console.log('[ukit:context]');
   console.log(`taskType: ${result.taskType}`);
   console.log(`budget: ${result.contextBudget.minFiles}-${result.contextBudget.maxFiles} files`);
   printContextGroup('primaryTargets', result.primaryTargets, result.explanations?.primaryTargets);
+  if (showOutline) {
+    for (const filePath of (result.primaryTargets ?? []).slice(0, OUTLINE_TOP_FILES_LIMIT)) {
+      await printOutlineForFile(rootDir, filePath);
+    }
+  }
   printContextGroup('sharedAbstractions', result.sharedAbstractions, result.explanations?.sharedAbstractions);
   printContextGroup('analogFiles', result.analogFiles, result.explanations?.analogFiles);
   printContextGroup('relatedTests', result.relatedTests, result.explanations?.relatedTests);
   printContextGroup('styleFiles', result.styleFiles, result.explanations?.styleFiles);
+}
+
+async function printOutlineForFile(root, filePath) {
+  if (typeof getFileOutline !== 'function') {
+    return;
+  }
+  const outline = await getFileOutline({ rootDir: root, filePath, limit: Infinity });
+  if (outline.length === 0) {
+    return;
+  }
+
+  const shown = outline.slice(0, OUTLINE_SYMBOLS_LIMIT);
+  const remaining = outline.length - shown.length;
+  const labels = shown.map((item) => String(item.line));
+  if (remaining > 0) {
+    labels.push(`+${remaining}`);
+  }
+  const labelWidth = Math.max(...labels.map((label) => label.length)) + 1;
+
+  console.log('   outline:');
+  for (const item of shown) {
+    console.log(`   ${String(item.line).padStart(labelWidth)}: ${item.signature ?? item.name}`);
+  }
+  if (remaining > 0) {
+    console.log(`   ${`+${remaining}`.padStart(labelWidth)} more symbols`);
+  }
 }
 
 function printContextGroup(label, filePaths = [], explanations = []) {

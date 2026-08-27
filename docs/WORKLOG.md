@@ -2,6 +2,30 @@
 
 Track session-level execution details.
 
+## 2026-08-28 — Signature outline layer: agents jump to a line instead of reading whole files (2.2.8)
+
+**Trigger**: user shared `github.com/TrNgTien/vfs` and asked what was worth learning from it. Its advertised savings do not survive inspection (strawman "read every file" baseline, malformed grep comparison, measures tool output rather than session tokens, n=1 self-benchmark) — so the number was rejected, but the underlying idea was not. Follow-up ask, verbatim: "Không được cắt quality nữa kìa … Chú ý cho tôi chất lượng đầu ra. Và check luôn có thể chạy cả OMP và Claude code nữa." Quality is the hard constraint; token savings are welcome only because they are faster.
+
+**Gap found**: UKit already selects the right files well (query/triage/resolve-context). The step *after* selection — entering the file — was entirely unoptimised: the agent read the whole file to reach one function. Plan: [docs/plans/2026-08-28-signature-outline-layer.md](docs/plans/2026-08-28-signature-outline-layer.md).
+
+**Design constraint that shaped everything**: the outline is a map for *locating* code, additive only. It must never stand in for reading code that is being changed — savings come from narrower reads, not skipped ones. That sentence ships verbatim in `templates/CLAUDE.md` / `templates/AGENTS.md` next to the feature, so the guidance travels with it.
+
+**Implemented**: `line` + `signature` on indexed symbols (`INDEX_SCHEMA_VERSION` 6 → 7, which auto-invalidates `.cache/index/` with no migration code); `getFileOutline()` in the index core; `outline:` rendering in `query-index` and `resolve-context`, default-on, capped at top-3 files × 12 symbols, `--no-outline` to disable.
+
+**Trap caught during planning, before any code**: `extractScriptContent` joined `<script>` blocks with `scripts.join('\n')`, so every `.vue` symbol below the first block would have reported a line number offset by the whole `<template>` above it — silently wrong line numbers, the worst possible failure for a feature whose entire output is line numbers. Replaced with same-length in-place masking so byte offsets stay 1:1 with disk. Regression test fails against the old implementation.
+
+**omp + Claude Code**: no separate code path was needed. omp runs the same `.claude/ukit/index/*.mjs` helpers through `.omp/hooks/pre/ukit-bridge.js` and reads `AGENTS.md`; parity of the two doc files is already enforced by `tests/consistency/contextDocsParity.test.js`.
+
+**Two output-quality defects found by verifying the implementation rather than trusting its report** (implementation was delegated to Sonnet, which then hit a spend limit; both fixes done directly):
+1. First-`)` signature scan truncated `export async function buildCodeIndex({ rootDir = process.cwd()` mid-expression — any default-valued or destructured parameter list was cut. Replaced with a paren-depth scan plus trailing-`=>` capture.
+2. The `callable` regex matches any `const x = (`, so plain expressions (`const rows = (items ?? [])`, `const queryPromise = (async () => {`) appeared as outline rows — one live result had *only* noise rows, actively misleading. Added `isFunctionLikeSignature()` in `getFileOutline` alone: a trailing `=>` (which `computeSignature` appends only after a balanced parameter list) or `function`/`class` in the declaration head *before* the first `(`, so body text swallowed by the bounded scan cannot qualify. `symbols.json` and all ranking behaviour deliberately untouched.
+
+**Mirror drift gap closed**: `templates/.claude/ukit/index/lib/index-core.mjs` (~3,200 lines) duplicates `src/index/*` by hand. It was flagged in `MIRROR_PAIRS` but had **no behavioural parity test** — drift was detectable only by reading both files. `tests/index/indexCoreParity.test.js` now asserts it (12 cases). This gap predates this change.
+
+**Local-cache lesson worth keeping**: `buildIndex` reuses per-file symbols whenever the cached artifact already matches `INDEX_SCHEMA_VERSION`. Because the scanner fix landed *after* the 6 → 7 bump, a local rebuild kept serving stale truncated signatures and briefly looked like mirror drift. Users upgrading from 2.2.7 hold schema 6 and get a full reparse, so this is a dev-iteration artifact only — but verifying live output after a *forced* invalidation is the only way to trust it.
+
+**Verification**: full suite green **1157/1157 across 72 files**; `yarn release:verify` all checks passed. Live output re-checked after forced cache invalidation — every outline row is a real declaration with a complete signature, no truncation, no noise. Measured on this repo: locating the top-3 suspects for a representative query costs **2,082 bytes / 25 lines** vs **131,702 bytes / 4,064 lines** of whole-file reads. That is the locating step only, and is stated as such — quoting an unmeasured percentage is exactly the mistake in the tool that inspired this work. Version bumped 2.2.7 → 2.2.8.
+
 ## 2026-08-28 — omp bridge auto-detects a working Node.js binary; no more manual `UKIT_NODE_PATH` export
 
 **Trigger**: user pushback on the 2.2.6 fix — "tôi không muốn dùng lệnh này mà muốn ukit phải fix cho tôi" (don't want to type `export UKIT_NODE_PATH=...` by hand, want UKit to fix it), plus a question on whether the fix works cross-platform (they only run macOS; haven't tried Windows/Linux).

@@ -37,6 +37,11 @@ For any task that needs code context:
 3. For bug signatures:
    - `node .claude/ukit/index/triage.mjs "<error signature>"`
 4. Open only the **top 1-3 suspect files first**, then widen if needed.
+   `query-index` and `resolve-context` print an `outline:` block (`line: signature`) for the
+   top suspects. Use it to jump straight to the relevant region with
+   `Read(file, offset=<line>)` instead of reading the whole file.
+   The outline locates code; it does not describe behaviour. **Any code you are about to
+   change must still be read.**
 5. For analog/reuse patterns, check if `resolve-context` returns related existing patterns.
 
 For clearly non-code specialist lanes (docs-only, status, task queue), skip the source-code index.

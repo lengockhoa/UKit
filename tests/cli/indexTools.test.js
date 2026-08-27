@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveContext } from '../../src/index/resolveContext.js';
 import { deriveVerificationPlan } from '../../src/index/verificationPlan.js';
+import { queryCodeIndex, getFileOutline } from '../../src/index/queryIndex.js';
 
 vi.mock('../../src/index/buildIndex.js', () => ({
   buildCodeIndex: vi.fn().mockResolvedValue({
@@ -20,6 +21,7 @@ vi.mock('../../src/index/buildIndex.js', () => ({
 
 vi.mock('../../src/index/queryIndex.js', () => ({
   queryCodeIndex: vi.fn().mockResolvedValue([]),
+  getFileOutline: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('../../src/bug/triageBug.js', () => ({
@@ -133,6 +135,56 @@ import { runIndexTools, printIndexHelp } from '../../src/cli/commands/indexTools
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe('runIndexTools query outline', () => {
+  it('prints an outline: block by default for the top query results', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.mocked(queryCodeIndex).mockResolvedValueOnce([
+      { filePath: 'src/index/resolveContext.js', score: 21, tests: [], reasons: ['symbol_exact:resolveContext'] },
+    ]);
+    vi.mocked(getFileOutline).mockResolvedValueOnce([
+      { line: 42, name: 'resolveContext', type: 'function', signature: 'export function resolveContext(intent, options)' },
+      { line: 118, name: 'scoreCandidate', type: 'function', signature: 'function scoreCandidate(entry, descriptor)' },
+    ]);
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['query', 'resolveContext'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('outline:');
+      expect(output).toContain('42: export function resolveContext(intent, options)');
+      expect(output).toContain('118: function scoreCandidate(entry, descriptor)');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('omits the outline: block under --no-outline', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.mocked(queryCodeIndex).mockResolvedValueOnce([
+      { filePath: 'src/index/resolveContext.js', score: 21, tests: [], reasons: ['symbol_exact:resolveContext'] },
+    ]);
+    vi.mocked(getFileOutline).mockResolvedValueOnce([
+      { line: 42, name: 'resolveContext', type: 'function', signature: 'export function resolveContext(intent, options)' },
+    ]);
+
+    try {
+      await runIndexTools({
+        projectRoot: '/proj',
+        argv: ['query', 'resolveContext', '--no-outline'],
+      });
+
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).not.toContain('outline:');
+      expect(getFileOutline).not.toHaveBeenCalled();
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
 });
 
 describe('runIndexTools', () => {

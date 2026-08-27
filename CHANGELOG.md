@@ -2,6 +2,47 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.8 - 2026-08-28
+
+UKit already picked the right files to open, but the step *after* that — actually entering the
+file — was unoptimised: the agent read the whole thing to find the one function it needed. This
+release adds a signature outline so it can jump straight to a line instead.
+
+The outline is a map for **locating** code, not a substitute for reading it. Any code that is
+about to be changed must still be read; the saving comes from narrower reads, not skipped ones.
+That rule is stated in the shipped `CLAUDE.md` / `AGENTS.md` guidance next to the feature itself.
+
+### Added
+
+- **Indexed symbols now carry `line` and `signature`.** `query-index` and `resolve-context` print
+  an `outline:` block (`line: signature`) for the top suspect files, so an agent can go straight
+  to `Read(file, offset=<line>)`. On this repo, locating the top-3 suspects for a representative
+  query costs 2,082 bytes / 25 lines instead of 131,702 bytes / 4,064 lines of whole-file reads.
+  On by default; `--no-outline` turns it off. Capped at the top 3 files and 12 symbols each.
+- **`getFileOutline()`** in the index core, returning line-sorted, name-deduped rows. Missing
+  file, missing artifact, or a stale schema all resolve to `[]`, so callers can render
+  unconditionally.
+- **First behavioural parity test for the hand-maintained index mirror**
+  (`tests/index/indexCoreParity.test.js`). `templates/.claude/ukit/index/lib/index-core.mjs`
+  duplicates `src/index/*` by hand and was flagged in `MIRROR_PAIRS` but never actually compared;
+  drift could only be caught by reading both files. It is now asserted.
+- **Both harnesses covered.** omp runs the same Node helpers and reads `AGENTS.md`, so the
+  guidance ships identically in `templates/CLAUDE.md` and `templates/AGENTS.md` (byte-identical
+  section bodies, enforced by `tests/consistency/contextDocsParity.test.js`). No separate omp
+  code path was needed.
+
+### Fixed
+
+- **`.vue` line numbers would have been silently wrong.** `extractScriptContent` joined the
+  `<script>` blocks together, so a symbol in the second block reported a line number offset by the
+  whole `<template>` above it. Script regions are now masked in place, preserving byte offsets, so
+  reported lines match the file on disk.
+
+### Changed
+
+- `INDEX_SCHEMA_VERSION` 6 → 7. Existing `.cache/index/` artifacts are invalidated and rebuilt
+  automatically on first use; no migration step and no user action.
+
 ## 2.2.7 - 2026-08-28
 
 Follow-up to 2.2.6: that release only made the wrong-runtime failure message *explain* the

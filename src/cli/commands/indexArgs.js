@@ -1,8 +1,12 @@
-const QUERY_FLAG_DEFINITIONS = new Map([['--limit', { requiresValue: true }]]);
+const QUERY_FLAG_DEFINITIONS = new Map([
+  ['--limit', { requiresValue: true }],
+  ['--no-outline', { requiresValue: false }],
+]);
 const TRIAGE_FLAG_DEFINITIONS = new Map();
 const CONTEXT_FLAG_DEFINITIONS = new Map([
   ['--target', { requiresValue: true }],
   ['--type', { requiresValue: true }],
+  ['--no-outline', { requiresValue: false }],
 ]);
 const VERIFY_FLAG_DEFINITIONS = new Map([
   ['--target', { requiresValue: true }],

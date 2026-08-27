@@ -8,6 +8,7 @@ import { queryAnalog, queryCodeIndex } from '../../src/index/queryIndex.js';
 import { resolveContext } from '../../src/index/resolveContext.js';
 import { triageBug } from '../../src/bug/triageBug.js';
 import * as queryIndexModule from '../../src/index/queryIndex.js';
+import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
 
 let tmpDir;
 
@@ -85,7 +86,7 @@ describe('code index pipeline', () => {
       await buildCodeIndex({ rootDir: appDir });
 
       const calls = JSON.parse(await fs.readFile(path.join(appDir, '.cache/index/calls.json'), 'utf8'));
-      expect(calls.schemaVersion).toBe(6);
+      expect(calls.schemaVersion).toBe(INDEX_SCHEMA_VERSION);
       expect(calls.items).toContainEqual(expect.objectContaining({
         filePath: 'src/math.js',
         symbol: 'addOne',

@@ -607,36 +607,117 @@ function findScriptClose(content, startIndex) {
   return -1;
 }
 
-function extractScriptContent(filePath, content) {
+export function extractScriptContent(filePath, content) {
   if (!filePath.endsWith('.vue')) {
     return content;
   }
 
-  const scripts = [];
+  // Mask instead of extract: the returned string is the same length as `content`,
+  // with every character outside a <script> body replaced by a space (newlines kept).
+  // That keeps offsets mapped 1:1 to the original file, so line numbers computed
+  // against this string are correct for the file on disk. Extracting and `join('\n')`ing
+  // the bodies (the old approach) destroys that positional relationship.
+  const masked = content.replace(/[^\n]/g, ' ').split('');
+  let foundAny = false;
   const startTagPattern = /<script[^>]*>/gi;
   for (const match of content.matchAll(startTagPattern)) {
     const bodyStart = match.index + match[0].length;
     const bodyEnd = findScriptClose(content, bodyStart);
     if (bodyEnd !== -1) {
-      scripts.push(content.slice(bodyStart, bodyEnd));
+      foundAny = true;
+      for (let i = bodyStart; i < bodyEnd; i += 1) {
+        masked[i] = content[i];
+      }
     }
   }
-  if (scripts.length === 0) return '';
-  return scripts.join('\n');
+  if (!foundAny) return '';
+  return masked.join('');
 }
 
 
-function extractSymbols(filePath, content) {
+// Precompute the start offset of every line once per file, so `line` for a match
+// can be found with a binary search instead of `content.slice(0, i).split('\n').length`
+// (which is O(n) per symbol, O(n^2) across a large file).
+function computeLineStarts(content) {
+  const starts = [0];
+  for (let index = 0; index < content.length; index += 1) {
+    if (content[index] === '\n') {
+      starts.push(index + 1);
+    }
+  }
+  return starts;
+}
+
+function lineNumberForIndex(lineStarts, index) {
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (lineStarts[mid] <= index) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low + 1;
+}
+
+// Display string only, not a parse: scan forward from the start of the matched line to the
+// `)` that closes the parameter list, or to end-of-line when the line opens no paren. Depth
+// is tracked rather than stopping at the first `)`, otherwise a default-valued parameter
+// truncates mid-expression (`function f({ root = process.cwd() } = {})` would cut at the
+// `)` of `process.cwd()`). The scan is capped at 400 chars so a malformed file cannot walk
+// the whole buffer.
+function computeSignature(content, lineStartIndex) {
+  const boundedEnd = Math.min(content.length, lineStartIndex + 400);
+  let sliceEnd = boundedEnd;
+  let depth = 0;
+  let sawOpenParen = false;
+  for (let index = lineStartIndex; index < boundedEnd; index += 1) {
+    const char = content[index];
+    if (char === '(') {
+      depth += 1;
+      sawOpenParen = true;
+    } else if (char === ')') {
+      depth -= 1;
+      if (sawOpenParen && depth <= 0) {
+        sliceEnd = index + 1;
+        break;
+      }
+    } else if (char === '\n' && !sawOpenParen) {
+      sliceEnd = index;
+      break;
+    }
+  }
+
+  // Keep a trailing `=>` so an arrow function stays distinguishable from an ordinary
+  // parenthesised expression. getFileOutline relies on that to filter outline noise.
+  const arrowMatch = /^\s*=>/.exec(content.slice(sliceEnd, Math.min(content.length, sliceEnd + 8)));
+  if (arrowMatch) {
+    sliceEnd += arrowMatch[0].length;
+  }
+
+  const collapsed = content.slice(lineStartIndex, sliceEnd).replace(/\s+/g, ' ').trim();
+  if (collapsed.length <= 200) {
+    return collapsed;
+  }
+  return `${collapsed.slice(0, 199)}…`;
+}
+
+export function extractSymbols(filePath, content) {
   const symbols = [];
-  const addSymbol = (name, type) => {
+  const lineStarts = computeLineStarts(content);
+  const addSymbol = (name, type, matchIndex = null) => {
     if (!name) {
       return;
     }
-    symbols.push({
-      name,
-      type,
-      filePath,
-    });
+    if (matchIndex === null) {
+      symbols.push({ name, type, filePath, line: null, signature: null });
+      return;
+    }
+    const line = lineNumberForIndex(lineStarts, matchIndex);
+    const signature = computeSignature(content, lineStarts[line - 1]);
+    symbols.push({ name, type, filePath, line, signature });
   };
   const addMatches = (regex, type, groupIndex = 1) => {
     for (const match of content.matchAll(regex)) {
@@ -644,7 +725,7 @@ function extractSymbols(filePath, content) {
       if (!symbolName) {
         continue;
       }
-      addSymbol(symbolName, type);
+      addSymbol(symbolName, type, match.index);
     }
   };
 
@@ -671,7 +752,7 @@ function extractSymbols(filePath, content) {
       if (!aliasMatch) {
         continue;
       }
-      addSymbol(aliasMatch[2] ?? aliasMatch[1], 'named-export');
+      addSymbol(aliasMatch[2] ?? aliasMatch[1], 'named-export', match.index);
     }
   }
 
