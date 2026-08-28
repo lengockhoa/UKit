@@ -137,7 +137,11 @@ describe('omp docs + package metadata', () => {
     // silently disable this net. Acceptable while the check runs locally on a full clone.
     if (!base) return;
 
-    const changed = execFileSync('git', ['diff', '--name-only', `${base}^`, '--', ...frozen], {
+    // --diff-filter=MDR: "untouched" means nothing here was rewritten, deleted or renamed.
+    // Additions are not tampering — docs/plans/ is exactly where later cycles write their own
+    // plan docs, so counting them made this case fail permanently on the first one (2.2.8's
+    // signature-outline plan) rather than catching anything.
+    const changed = execFileSync('git', ['diff', '--name-only', '--diff-filter=MDR', `${base}^`, '--', ...frozen], {
       cwd: root,
       encoding: 'utf8',
     })

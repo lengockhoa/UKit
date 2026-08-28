@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { buildRuntimePaths } from './runtimePaths.js';
+import { loadShippedCompactBudget } from './compact/contextBudget.js';
 
 const require = createRequire(import.meta.url);
 const { version: PACKAGE_VERSION } = require('../../package.json');
@@ -70,7 +71,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     compact: {
       enabled: true,
-      tokenThreshold: 50_000,
+      tokenThreshold: loadShippedCompactBudget().tokenThreshold,
       contextRotDetection: true,
       askBeforeDrop: true,
       agentContext: {

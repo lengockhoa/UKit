@@ -434,7 +434,7 @@ function computeEstimatedTotalTokens({
 }
 
 export function buildCompactThresholds(config = {}) {
-  const softThreshold = Math.max(1, finiteNumber(config?.compact?.tokenThreshold, 50_000));
+  const softThreshold = Math.max(1, finiteNumber(config?.compact?.tokenThreshold, 150_000));
   const hardThreshold = Math.max(softThreshold + 1, Math.round(softThreshold * 1.6));
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
   // Deliberately NOT coupled to hardThreshold: this is an absolute ceiling, so raising
@@ -442,13 +442,15 @@ export function buildCompactThresholds(config = {}) {
   //
   // Must stay BELOW the model's real context window or the cap is unreachable: the API
   // rejects the request with "input exceeds the context window" long before an estimate
-  // climbing toward a higher number ever trips this. 220_000 is sized for a 256k window
-  // and leaves headroom for the response plus the estimator's own undercount. On a 200k
-  // model this default sits ABOVE the window, so the gate can never fire and is dead code
-  // in exactly the situation it exists to prevent — set compact.hardCapTokens to 160_000
-  // or lower for those. Pair it with env.CLAUDE_CODE_AUTO_COMPACT_WINDOW, which must stay
-  // strictly below this cap so the client auto-compacts before the gate blocks tools.
-  const hardCapTokens = Math.max(1, finiteNumber(config?.compact?.hardCapTokens, 220_000));
+  // climbing toward a higher number ever trips this. 500_000 is half of a 1M window, which
+  // leaves ample headroom for the response plus the estimator's own undercount. On any
+  // smaller model this default sits ABOVE the window, so the gate can never fire and is
+  // dead code in exactly the situation it exists to prevent — set compact.hardCapTokens to
+  // 100_000 (200k model) or 128_000 (256k model) for those. Both
+  // env.CLAUDE_CODE_AUTO_COMPACT_WINDOW and omp's compaction.thresholdTokens are rendered
+  // from this number at install time (70% of it), so the client auto-compacts before the
+  // gate blocks tools without anyone hand-syncing a second value.
+  const hardCapTokens = Math.max(1, finiteNumber(config?.compact?.hardCapTokens, 500_000));
 
   return {
     softThreshold,

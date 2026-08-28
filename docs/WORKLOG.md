@@ -2,6 +2,26 @@
 
 Track session-level execution details.
 
+## 2026-08-28 — Context budget collapses to three numbers in one file (2.2.9)
+
+**Trigger**: "tôi muốn nâng số auto compact và khuyến nghị compact thì vào đâu sửa nhỉ" — and the honest answer was five scattered places (two hardcoded literals in `src/`, one in the runtime mirror, plus hand-synced numbers in `.claude/settings.json` and `.omp/config.yml`). Follow-up made the real ask explicit: "sau này thay đổi chỉ cần vào 1 file và thay đổi đúng 3 giá trị thôi", and "có cái nào cho OMP không, tôi muốn omp cũng auto compact vậy đó".
+
+**Values chosen by the user**: context window 1M → `tokenThreshold` 50.000 → **150.000**, `hardCapTokens` **500.000** ("50% là ngưỡng an toàn"), auto-compact at **80%** of the cap → 400.000.
+
+**Single source of truth**: new `src/core/compact/contextBudget.js` reads `compact.tokenThreshold` / `hardCapTokens` / `autoCompactWindowRatio` out of the shipped `templates/ukit/storage/config.json` and derives the window. `runtimeConfig.js` and `compact/threshold.js` now read their defaults from it instead of carrying literals.
+
+**Derivation reaches the two files UKit does not control at runtime**: `.claude/settings.json` is read by Claude Code itself and `.omp/config.yml` by omp, so neither can consult `config.json` live. Both now carry a `{{compact.autoCompactWindow}}` placeholder rendered at install time from the same number — `buildTemplateVariables` supplies it. omp was *already* wired for auto-compact via the verified `compaction.thresholdTokens` key, but its value had silently drifted (still 180000 while Claude Code moved); deriving both removes the drift class entirely, which is why this is a fix and not just a config move.
+
+**YAML placeholder checked, not assumed**: `YAML.parse` on `thresholdTokens: {{...}}` does not throw (it yields a nested map), so the four other tests that parse the raw omp template still pass. Only the two cases that read the *value* were re-anchored to render first. Case 12's blanket `text.includes('{{') === false` guard was scoped to the `modelRoles` block — its purpose was "model names stay literal", and there is now one deliberate placeholder elsewhere in the file.
+
+**Docs**: new README section "Retuning The Context Budget (maintainers)" — the three keys, the derived files that must *not* be hand-edited, and a window→cap sizing table (1M/256k/200k). The 50% default sits above a 200k or 256k window, where the gate could never fire; the table exists so that is a lookup, not a discovery.
+
+**Pre-existing failure found and then fixed on request**: `ompDocsSync > historical records are untouched by this cycle` flagged `docs/plans/2026-08-28-signature-outline-layer.md`, added by the 2.2.8 release commit `54b0f41`. The guard diffed *all* changes under `docs/plans/` and friends against an old cycle's base commit, so the first plan doc written after that cycle tripped it — and every future one would too. Verified with `git diff --name-status` that the sole difference was an **addition** and that no frozen file had ever been modified or deleted, then narrowed the guard to `--diff-filter=MDR`. Rewriting/deleting/renaming a historical record still fails; adding a new plan does not. Initially left alone as out of scope, fixed after the user asked for it explicitly.
+
+**Ratio settled at 0.7** on a follow-up ask (auto-compact → 350.000), which is exactly the edit the new design was built for: one number in `config.json`, `ukit install`, and both `.claude/settings.json` and `.omp/config.yml` moved with it. The test asserting the derivation now reads the ratio out of config too, so it never needs editing again either.
+
+**Verification**: full suite **1159/1159 across 72 files**; `yarn release:verify` all checks passed. Install re-run and derived values confirmed in all three installed artifacts (`350000` in both `.claude/settings.json` and `.omp/config.yml`; `150000`/`500000`/`0.7` in `.ukit/storage/config.json`). Package-size guard raised 5.6M → 5.61M for the new module and README prose. Version bumped 2.2.8 → 2.2.9, released to git and npm.
+
 ## 2026-08-28 — Signature outline layer: agents jump to a line instead of reading whole files (2.2.8)
 
 **Trigger**: user shared `github.com/TrNgTien/vfs` and asked what was worth learning from it. Its advertised savings do not survive inspection (strawman "read every file" baseline, malformed grep comparison, measures tool output rather than session tokens, n=1 self-benchmark) — so the number was rejected, but the underlying idea was not. Follow-up ask, verbatim: "Không được cắt quality nữa kìa … Chú ý cho tôi chất lượng đầu ra. Và check luôn có thể chạy cả OMP và Claude code nữa." Quality is the hard constraint; token savings are welcome only because they are faster.

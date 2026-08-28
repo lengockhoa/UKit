@@ -1,3 +1,5 @@
+import { loadShippedCompactBudget } from '../core/compact/contextBudget.js';
+
 const CODEGRAPH_SECTION = `
 ## CodeGraph Integration (active)
 
@@ -12,7 +14,15 @@ To disable: rerun \`ukit install\` without \`--with-codegraph\`.
 `;
 
 export function buildTemplateVariables({ projectContext, stackContext, packageVersion, providerContext, withCodegraph = false }) {
+  // Derived, never hand-written: .claude/settings.json is read by Claude Code itself and so
+  // cannot consult .ukit/storage/config.json at runtime. Baking the window in here keeps
+  // compact.hardCapTokens the single number that retunes both.
+  const { autoCompactWindow } = loadShippedCompactBudget();
+
   return {
+    compact: {
+      autoCompactWindow: String(autoCompactWindow),
+    },
     project: {
       name: projectContext.project.name,
       root: projectContext.project.root,

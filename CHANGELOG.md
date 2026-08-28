@@ -2,6 +2,40 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.9 - 2026-08-28
+
+Retuning UKit's context budget used to mean editing five scattered places and hand-syncing two
+of them. It is now **three numbers in one file**, and everything else is derived at install time.
+
+The shipped defaults also move up for a 1M context window: compaction is recommended at 150,000
+estimated tokens (was 50,000) and the hard cap sits at 500,000 — half the window (was 220,000).
+
+### Changed
+
+- **`compact.tokenThreshold` / `compact.hardCapTokens` / `compact.autoCompactWindowRatio` in
+  `.ukit/storage/config.json` are now the only knobs.** New `src/core/compact/contextBudget.js`
+  reads them and derives the rest, so the defaults in `runtimeConfig.js` and
+  `compact/threshold.js` no longer carry their own copies of the number. Edit the three values,
+  rerun `ukit install`, and the whole budget follows. Documented in README →
+  *Retuning The Context Budget (maintainers)*, including a window→cap sizing table, because the
+  new 500,000 default sits **above** a 200k or 256k model's window, where the gate could never fire.
+- **New defaults:** `tokenThreshold` 50,000 → **150,000**; `hardCapTokens` 220,000 → **500,000**;
+  auto-compact fires at **70%** of the cap → 350,000.
+
+### Fixed
+
+- **omp auto-compact had silently drifted out of sync.** `.omp/config.yml`'s
+  `compaction.thresholdTokens` was still 180,000 while Claude Code's
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` had moved on — the two were separate hand-maintained numbers
+  with nothing pinning them together. Both are now rendered from the same derived value at
+  install time, so **omp and Claude Code auto-compact at the same point** and cannot drift apart
+  again.
+- **`ompDocsSync > historical records are untouched by this cycle` failed on every new plan doc.**
+  The guard compared *all* changes under `docs/plans/` and friends against an old cycle's base
+  commit, so the first plan added afterwards (2.2.8's) tripped it permanently. Narrowed to
+  `--diff-filter=MDR`: rewriting, deleting or renaming a historical record still fails; adding a
+  new plan does not.
+
 ## 2.2.8 - 2026-08-28
 
 UKit already picked the right files to open, but the step *after* that — actually entering the

@@ -78,8 +78,11 @@ memory:
   backend: off
 
 # Auto-compact must trigger BEFORE context-hardcap-gate.sh starts blocking tool
-# calls (compact.hardCapTokens, default 220000). Mirrors the Claude Code value
-# env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = 180000 in templates/.claude/settings.json.
+# calls (compact.hardCapTokens, default 500000). Rendered at install time from the
+# same derived number as env.CLAUDE_CODE_AUTO_COMPACT_WINDOW in
+# templates/.claude/settings.json (70% of hardCapTokens), so omp and Claude Code
+# cannot drift apart and retuning both is a single edit to
+# templates/ukit/storage/config.json.
 #
 # Key VERIFIED against omp v17.4.2 (2026-08-22): `compaction.thresholdTokens` is a
 # fixed token limit for context maintenance and overrides the percentage threshold
@@ -88,4 +91,4 @@ memory:
 # omp rejects it outright (`omp config get compact.autoCompactWindow` → "Unknown
 # setting"), so auto-compact never moved off omp's default. See PLAN.md §3 D13.
 compaction:
-  thresholdTokens: 180000
+  thresholdTokens: {{compact.autoCompactWindow}}

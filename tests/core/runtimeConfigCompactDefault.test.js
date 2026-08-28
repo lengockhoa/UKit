@@ -9,12 +9,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_PATH = path.resolve(__dirname, '../../templates/ukit/storage/config.json');
 const ACTIVE_PATH = path.resolve(__dirname, '../../.ukit/storage/config.json');
 
-describe('compact.tokenThreshold default tightened to 50,000', () => {
-  it('runtimeConfig default compact.tokenThreshold is tightened', () => {
+describe('compact.tokenThreshold default is 150,000', () => {
+  it('runtimeConfig default compact.tokenThreshold matches the shipped template', () => {
     const config = buildDefaultRuntimeConfig();
 
-    expect(config.compact.tokenThreshold).toBeLessThan(100_000);
-    expect(config.compact.tokenThreshold).toBe(50_000);
+    expect(config.compact.tokenThreshold).toBe(150_000);
   });
 
   it('user-provided compact.tokenThreshold overrides default', () => {
@@ -24,11 +23,21 @@ describe('compact.tokenThreshold default tightened to 50,000', () => {
     expect(config.compact.tokenThreshold).toBe(userValue);
   });
 
-  it('template config json parses and carries new threshold', () => {
+  it('template config json parses and carries the same threshold', () => {
     const raw = readFileSync(TEMPLATE_PATH, 'utf8');
     const templateConfig = JSON.parse(raw);
 
-    expect(templateConfig.compact.tokenThreshold).toBe(50_000);
+    expect(templateConfig.compact.tokenThreshold).toBe(150_000);
+  });
+
+  // The advisory soft threshold and the absolute cap are deliberately decoupled
+  // (buildCompactThresholds never derives one from the other), so a raise to either must
+  // still leave the cap strictly above the derived hard phase.
+  it('the derived hard phase stays below the absolute cap', () => {
+    const template = JSON.parse(readFileSync(TEMPLATE_PATH, 'utf8'));
+    const derivedHardPhase = Math.round(template.compact.tokenThreshold * 1.6);
+
+    expect(derivedHardPhase).toBeLessThan(template.compact.hardCapTokens);
   });
 });
 

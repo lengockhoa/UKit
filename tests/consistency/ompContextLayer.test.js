@@ -4,6 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 
+import { renderTemplateString } from '../../src/render/renderTemplate.js';
+import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(root, p);
 
@@ -124,8 +127,15 @@ describe('omp context layer', () => {
   // inert, so auto-compact never moved off omp's own default. Both cases are re-anchored to the
   // verified key; case 10 keeps its shape but now asserts the resolution instead of the marker,
   // so a silent regression back to an unrecognised key still fails here.
+  // The value is a {{compact.autoCompactWindow}} placeholder in the template — omp and Claude
+  // Code both render it from compact.hardCapTokens — so this has to assert on the rendered
+  // config, the way an installed project sees it.
   it('9. auto-compact window is strictly below the hard cap', () => {
-    const config = YAML.parse(readText(configPath));
+    const budget = loadShippedCompactBudget();
+    const rendered = renderTemplateString(readText(configPath), {
+      compact: { autoCompactWindow: String(budget.autoCompactWindow) },
+    });
+    const config = YAML.parse(rendered);
     const activeConfig = JSON.parse(readText(activeConfigJsonPath));
     const hardCapTokens = activeConfig.compact.hardCapTokens;
     const autoCompactWindow = config.compaction?.thresholdTokens;
@@ -168,7 +178,10 @@ describe('omp context layer', () => {
 
   it('12. non-UNIC values match orchestration.modelTiers, not invented ones', () => {
     const text = readText(configPath);
-    expect(text.includes('{{')).toBe(false);
+    // Model names must stay literal. compaction.thresholdTokens is the one deliberate
+    // placeholder (case 9), so the guard is scoped to the modelRoles block instead of the
+    // whole file.
+    expect(text.slice(text.indexOf('modelRoles:')).split('\n\n')[0]).not.toContain('{{');
     const activeConfig = JSON.parse(readText(activeConfigJsonPath));
     const tiers = activeConfig.orchestration.modelTiers;
     const allowed = new Set([

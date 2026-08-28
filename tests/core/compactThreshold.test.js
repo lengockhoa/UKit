@@ -308,10 +308,10 @@ describe('compact threshold planning', () => {
     expect(hardBudget.maxLines).toBeLessThan(softBudget.maxLines);
   });
 
-  it('buildCompactThresholds uses new lower default soft threshold', () => {
+  it('buildCompactThresholds falls back to the shipped soft threshold', () => {
     const thresholds = buildCompactThresholds({});
-    expect(thresholds.softThreshold).toBe(50_000);
-    expect(thresholds.hardThreshold).toBe(80_000);
+    expect(thresholds.softThreshold).toBe(150_000);
+    expect(thresholds.hardThreshold).toBe(240_000);
   });
 
   it('cumulative pressure escalates monitor to soft over many small prompts', () => {

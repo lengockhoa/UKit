@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { renderTemplateString } from '../../src/render/renderTemplate.js';
+import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
+
 const PROJECT_ROOT = path.resolve(process.cwd());
 const SETTINGS = path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json');
 const MIRROR = path.join(PROJECT_ROOT, '.claude', 'settings.json');
@@ -9,34 +12,48 @@ const CONFIG = path.join(PROJECT_ROOT, 'templates', 'ukit', 'storage', 'config.j
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
+// The template carries a {{compact.autoCompactWindow}} placeholder, not a literal, so every
+// assertion below has to look at what install actually writes.
+const budget = loadShippedCompactBudget();
+const renderSettings = () =>
+  renderTemplateString(fs.readFileSync(SETTINGS, 'utf8'), {
+    compact: { autoCompactWindow: String(budget.autoCompactWindow) },
+  });
+const renderedWindow = () => Number(JSON.parse(renderSettings()).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
+
 describe('auto-compact window vs hard cap', () => {
   it('ships auto-compact enabled', () => {
     expect(readJson(SETTINGS).autoCompactEnabled).toBe(true);
   });
 
   it('sets CLAUDE_CODE_AUTO_COMPACT_WINDOW as a numeric string', () => {
-    const raw = readJson(SETTINGS).env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
+    const raw = JSON.parse(renderSettings()).env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     expect(typeof raw).toBe('string');
     expect(raw).toMatch(/^\d+$/);
+  });
+
+  // The whole point of the placeholder: compact.hardCapTokens in config.json is the only
+  // number a maintainer edits, and the window follows it without a second hand-edit.
+  it('derives the window from compact.hardCapTokens rather than hardcoding it', () => {
+    const { hardCapTokens, autoCompactWindowRatio } = readJson(CONFIG).compact;
+    expect(fs.readFileSync(SETTINGS, 'utf8')).toContain('{{compact.autoCompactWindow}}');
+    expect(renderedWindow()).toBe(Math.round(hardCapTokens * autoCompactWindowRatio));
   });
 
   // The deadlock this pins: context-hardcap-gate.sh refuses Edit/Write/Bash at
   // hardCapTokens, which stops the transcript from growing, so a higher auto-compact
   // threshold can never be reached and the only exit is a manual /compact.
   it('fires auto-compact strictly BEFORE the hard-cap gate blocks tools', () => {
-    const autoCompactWindow = Number(readJson(SETTINGS).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
-    const hardCapTokens = readJson(CONFIG).compact.hardCapTokens;
-    expect(autoCompactWindow).toBeLessThan(hardCapTokens);
+    expect(renderedWindow()).toBeLessThan(readJson(CONFIG).compact.hardCapTokens);
   });
 
   it('keeps the window inside the range Claude Code accepts', () => {
-    const autoCompactWindow = Number(readJson(SETTINGS).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
-    expect(autoCompactWindow).toBeGreaterThanOrEqual(100000);
-    expect(autoCompactWindow).toBeLessThanOrEqual(1000000);
+    expect(renderedWindow()).toBeGreaterThanOrEqual(100000);
+    expect(renderedWindow()).toBeLessThanOrEqual(1000000);
   });
 
-  it('template and installed mirror stay byte-identical', () => {
-    expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(SETTINGS, 'utf8'));
+  it('installed mirror matches what the template renders to', () => {
+    expect(fs.readFileSync(MIRROR, 'utf8')).toBe(renderSettings());
   });
 
   it('reinstalls the settings file so existing installs pick the fix up', () => {

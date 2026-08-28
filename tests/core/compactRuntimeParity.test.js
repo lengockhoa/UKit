@@ -21,9 +21,11 @@ describe('compact runtime parity', () => {
     expect(runtimeResult.hardThreshold).toBe(srcResult.hardThreshold);
     expect(runtimeResult.baselineTokens).toBe(srcResult.baselineTokens);
 
-    // Verify the actual expected values
-    expect(runtimeResult.softThreshold).toBe(50_000);
-    expect(runtimeResult.hardThreshold).toBe(80_000);
+    // Verify the actual expected values. The mirror hardcodes its fallback (it runs standalone
+    // inside an installed project); source reads the same number out of the shipped config, so
+    // this pins the two together.
+    expect(runtimeResult.softThreshold).toBe(150_000);
+    expect(runtimeResult.hardThreshold).toBe(240_000);
   });
 
   it('runtime mirror accumulates session pressure like source', () => {

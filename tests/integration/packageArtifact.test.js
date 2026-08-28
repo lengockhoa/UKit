@@ -163,8 +163,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   the release's own README/CHANGELOG entries are all still to come. Removing the Antigravity
     //   adapter gives some of that back (two adapter-preset files), but far less than omp adds.
     //   Both limits are raised once for the whole cycle, with room for the tasks still outstanding.
+    // + Context-budget single-source wave: src/core/compact/contextBudget.js plus the README
+    //   section and config _help prose describing the three knobs took unpacked to 5,600,792 —
+    //   792 bytes over. Unpacked is raised for this and the release's CHANGELOG entry; packed
+    //   still had headroom and is left alone.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_800_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_600_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_610_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
