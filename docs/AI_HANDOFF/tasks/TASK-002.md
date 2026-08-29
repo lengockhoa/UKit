@@ -130,3 +130,113 @@ a detection heuristic. There is no reliable signal in the omp event payload for 
 running", and inventing one would be guesswork with no test that could falsify it.
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+TEST REWRITE NOTE: per §Test Files, the existing case `preserves source=compact and sends
+post-compact resume output to the next model turn` (which asserted `messages` as a one-element
+array) was rewritten, not deleted, into cases 1-3 of §Test Cases (`post-compact resume reaches the
+running turn`, `the compact payload still carries source=compact`, `steer precedes nextTurn`).
+Cases 4-6 (`an empty resume produces no messages`, `a failing resume script never blocks the
+compaction`, `cold session_start delivery is unchanged`) are new, added in the same
+`describe('case 7: prompt and context lifecycle contracts', ...)` block, reusing the existing
+`makeFakePi` helper (no second fake added).
+
+RED_OUTPUT (yarn test tests/hooks/ompHookBridge.test.js, before the source change):
+
+```
+ ❯ tests/hooks/ompHookBridge.test.js (43 tests | 2 failed) 121ms
+   × case 7: prompt and context lifecycle contracts > case 1: post-compact resume reaches the running turn 26ms
+     → expected [ { message: { …(3) }, …(1) } ] to have a length of 2 but got 1
+   × case 7: prompt and context lifecycle contracts > case 3: steer precedes nextTurn 1ms
+     → expected [ 'nextTurn' ] to deeply equal [ 'steer', 'nextTurn' ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/ompHookBridge.test.js > case 7: prompt and context lifecycle contracts > case 1: post-compact resume reaches the running turn
+AssertionError: expected [ { message: { …(3) }, …(1) } ] to have a length of 2 but got 1
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/hooks/ompHookBridge.test.js:433:22
+    431|     );
+    432|
+    433|     expect(messages).toHaveLength(2);
+    ...
+
+ FAIL  tests/hooks/ompHookBridge.test.js > case 7: prompt and context lifecycle contracts > case 3: steer precedes nextTurn
+AssertionError: expected [ 'nextTurn' ] to deeply equal [ 'steer', 'nextTurn' ]
+
+- Expected
++ Received
+
+  Array [
+-   "steer",
+    "nextTurn",
+  ]
+
+ ❯ tests/hooks/ompHookBridge.test.js:465:54
+    463|     );
+    464|
+    465|     expect(messages.map((m) => m.options.deliverAs)).toEqual(['steer',…
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 41 passed (43)
+```
+
+Cases 2, 4, 5, 6 were GREEN immediately even before the source change — this is expected, not a
+red flag: those cases assert invariants that this task does not touch (payload shape, empty-input
+no-op, fail-open behavior, and `runSessionStart`'s unchanged single-message delivery). Only cases
+1 and 3 exercise the new `steer`-then-`nextTurn` duplicate delivery, and both failed for the
+expected reason pre-fix.
+
+Verification Output:
+
+`yarn test tests/hooks/ompHookBridge.test.js` (after the source change):
+
+```
+ ✓ tests/hooks/ompHookBridge.test.js (43 tests) 40ms
+
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Start at  17:37:05
+   Duration  313ms (transform 63ms, setup 0ms, collect 70ms, tests 40ms, environment 0ms, prepare 37ms)
+```
+
+`yarn test:release-core`:
+
+```
+ Test Files  7 failed | 64 passed (71)
+      Tests  8 failed | 1076 passed (1084)
+   Start at  17:38:28
+   Duration  131.96s (transform 1.65s, setup 0ms, collect 4.06s, tests 545.53s, environment 7ms, prepare 3.60s)
+```
+
+All 8 failures are `ENOENT` on untracked/gitignored "installed runtime" mirror files that this
+git worktree never received — `.ukit/storage/config.json`, `.claude/settings.json`,
+`.claude/hooks/context-hardcap-gate.sh`, `.claude/hooks/context-window-guard.sh` (confirmed via
+`git check-ignore -v`: all three paths are matched by `.gitignore` lines 51/54, so `git worktree`
+never copies them — only a prior `ukit install` in the main checkout populates them). These are
+pre-existing and independent of this diff: `git stash` (reverting both changed files) on this
+same worktree reproduces the identical missing-file state, confirming this task's 2-file, 3-line
+change is not the cause. No test failure in this run references `ukit-bridge.js`,
+`runSessionCompact`, `sendContext`, or `ompHookBridge.test.js`.
+
+Status: PASS
+
+Note: The 8 `yarn test:release-core` failures are a worktree-environment gap unrelated to this
+diff (see Verification Output above) — flagging per Handoff mode's "report, don't fix" rule for
+issues outside this task's scope. `.ukit/storage/config.json` and `.claude/settings.json` would
+need to exist in this worktree (e.g. via `ukit install` or copying the main checkout's untracked
+runtime files) for `test:release-core` to be fully green here; this is orthogonal to TASK-002 and
+not part of its Target Files.
+
+---

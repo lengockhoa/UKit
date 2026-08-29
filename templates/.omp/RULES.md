@@ -57,6 +57,12 @@ Prefer unique current-file anchors over line numbers or stale pasted blocks. Nev
 stale spec — re-read current source and confirm before applying. Preserve existing BOM and line
 endings.
 
+## 8. Never end a turn silently
+
+Ending a turn with no output is a defect, not a pause. If you stop before the work is finished, the
+last thing you emit is one short line naming what is unfinished and what you need. Silence is never
+a status — the user cannot distinguish it from a crash.
+
 > Maintainer note, not a per-turn rule: `modelRoles` in `.omp/config.yml` ships UNIC gateway names.
 > On a non-UNIC provider, edit only the three cost tiers — `lite`, `code`, `smart` — never `vision`,
 > which stays `unic-vision` because it is a capability lane, not a cost tier.

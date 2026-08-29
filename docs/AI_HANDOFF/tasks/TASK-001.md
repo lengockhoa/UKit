@@ -216,3 +216,88 @@ impossible to reintroduce quietly — if a future executor "helpfully" calls bot
 → @reviewer: cases 4 and 9 are not duplicates. Reject any consolidation of the two.
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT: (from `yarn test tests/hooks/executionLedgerCli.test.js` against the pre-change
+source, after the new test cases were added but before `execution-ledger.mjs` was edited)
+
+```
+ ❯ tests/hooks/executionLedgerCli.test.js (13 tests | 6 failed) 642ms
+   ✓ execution-ledger CLI runs under a symlinked project root > stops re-blocking once the continuation cap is reached 329ms
+   × execution-ledger CLI runs under a symlinked project root > --evaluate-stop blocks on a map-impact route state 45ms
+     → Unexpected end of JSON input
+   × execution-ledger CLI runs under a symlinked project root > --evaluate-stop persists notified, so the notice does not refire 43ms
+     → Unexpected end of JSON input
+   × evaluateCompletion > map-impact with no receipts asks for a continuation 2ms
+     → expected false to be true // Object.is equality
+   × evaluateCompletion > continuationCount exactly at MAX_CONTINUATIONS emits one final notice 1ms
+     → expected false to be true // Object.is equality
+   × evaluateCompletion > the final notice fires exactly once 1ms
+     → expected undefined to be true // Object.is equality
+   × evaluateCompletion > review-release is never force-continued but is no longer silent 1ms
+     → expected undefined to be true // Object.is equality
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 7 passed (13)
+```
+
+RED confirmed for case 1 (`map-impact with no receipts asks for a continuation`), case 7
+(`--evaluate-stop blocks on a map-impact route state`, failed with "Unexpected end of JSON
+input" because `map-impact` wasn't gated so the CLI printed nothing to stdout), and case 9
+(`--evaluate-stop persists notified, so the notice does not refire`, same empty-stdout failure
+because `finalNotice`/`markNotified` did not exist yet). Cases 3, 4, 5 (final-notice/notify
+plumbing) were also red as an expected side effect of the same missing feature. Cases 2, 6, 8
+were green immediately — they exercise paths (`evaluateCompletion` happy-path satisfied
+evidence, stale-request cap reset, and existing `local-fix` continuation) whose behaviour this
+task does not change, so their being green from the start is expected, not a red flag.
+
+Verification Output:
+
+`yarn test tests/hooks/executionLedgerCli.test.js` (post-implementation):
+
+```
+ ✓ tests/hooks/executionLedgerCli.test.js (13 tests) 10418ms
+   ✓ execution-ledger CLI runs under a symlinked project root > writes a receipt when invoked through a symlinked path 799ms
+   ✓ execution-ledger CLI runs under a symlinked project root > blocks a premature stop when invoked through a symlinked path 796ms
+   ✓ execution-ledger CLI runs under a symlinked project root > allows the stop once write and verification receipts both succeed 2198ms
+   ✓ execution-ledger CLI runs under a symlinked project root > stops re-blocking once the continuation cap is reached 4791ms
+   ✓ execution-ledger CLI runs under a symlinked project root > --evaluate-stop blocks on a map-impact route state 545ms
+   ✓ execution-ledger CLI runs under a symlinked project root > --evaluate-stop persists notified, so the notice does not refire 1273ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+```
+
+`yarn test:release-core`:
+
+```
+ Test Files  71 passed (71)
+      Tests  1098 passed (1098)
+   Duration  49.10s
+```
+
+Note on `test:release-core`: this worktree is a fresh `git worktree` checkout, so several
+gitignored, locally-generated "installed runtime" artifacts that the main repo's working tree
+already has from `ukit install` (`.ukit/storage/config.json`, `.claude/settings.json`,
+`.claude/hooks/*.sh`) were absent here. That produced 8 unrelated `ENOENT` failures in
+consistency/manifest tests on first run — none of them touch `execution-ledger.mjs` or the
+executor's diff. I copied those gitignored files from the main repo's working tree into the
+worktree (confirmed `git status` unaffected, since they're gitignored) and reran; the suite
+then passed 71/71 files, 1098/1098 tests, with no new failures.
+
+The one existing (pre-task) test that needed updating was
+`execution-ledger CLI runs under a symlinked project root > stops re-blocking once the
+continuation cap is reached`, in the same file. It previously asserted "6 blocks, then silence"
+for the raw cap-reached loop. That is exactly the old, unwanted behavior this task replaces
+with "6 recovery attempts + 1 final notice, then silence" (7 blocks). I updated its expected
+count from 6 to 7 accordingly; the fixture, symlink setup, and all other existing tests in that
+`describe` block are untouched.
+
+Status: PASS
+
+Note: none.

@@ -48,6 +48,31 @@ describe('omp context layer', () => {
     expect(text).toContain('Safe Patch');
   });
 
+  it('RULES.md carries the no-silent-stop rule', () => {
+    const text = readText(rulesPath);
+    expect(text).toMatch(/never end a turn silently/i);
+    expect(text).toContain('unfinished');
+  });
+
+  it('RULES.md stays inside its per-turn budget', () => {
+    const text = readText(rulesPath);
+    expect(text.split('\n').length).toBeLessThan(80);
+  });
+
+  it('RULES.md headings stay uniquely and sequentially numbered', () => {
+    const text = readText(rulesPath);
+    const numbers = [...text.matchAll(/^## (\d+)\./gm)].map((m) => Number(m[1]));
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('the maintainer note stays last', () => {
+    const text = readText(rulesPath);
+    const newRuleIndex = text.indexOf('## 8.');
+    const maintainerNoteIndex = text.indexOf('Maintainer note, not a per-turn rule');
+    expect(newRuleIndex).toBeGreaterThan(-1);
+    expect(maintainerNoteIndex).toBeGreaterThan(newRuleIndex);
+  });
+
   it('3. .omp/AGENTS.md imports rather than duplicates root AGENTS.md', () => {
     const text = readText(agentsPath);
     expect(text).toContain('@../AGENTS.md');

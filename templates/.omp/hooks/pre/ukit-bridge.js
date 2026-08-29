@@ -469,6 +469,9 @@ export async function runSessionCompact(pi, event, { projectRoot, context: exten
   const metadata = runtimeMetadata(event, extensionContext);
   const payload = buildHookPayload('SessionStart', { ...metadata, source: 'compact' });
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
+  // TODO(verify) PLAN.md §3 D3: whether omp still accepts a 'steer' message after a compaction
+  // is unverified. If it drops steer, the 'nextTurn' copy below preserves prior behavior.
+  sendContext(pi, result.context, 'steer');
   sendContext(pi, result.context, 'nextTurn');
   return undefined;
 }

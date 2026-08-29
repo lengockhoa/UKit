@@ -415,8 +415,13 @@ describe('case 7: prompt and context lifecycle contracts', () => {
     expect(result).toEqual({ context: ['line one\nline two'] });
   });
 
-  it('preserves source=compact and sends post-compact resume output to the next model turn', async () => {
-    const { pi, execCalls, messages } = makeFakePi({
+  // TASK-002: rewritten from the former single-case test
+  // "preserves source=compact and sends post-compact resume output to the next model turn"
+  // (which asserted `messages` as a one-element array) into cases 1-3 below, now that
+  // runSessionCompact delivers via both 'steer' and 'nextTurn'. Cases 4-6 are new.
+
+  it('case 1: post-compact resume reaches the running turn', async () => {
+    const { pi, messages } = makeFakePi({
       'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
     });
     const result = await runSessionCompact(
@@ -425,15 +430,85 @@ describe('case 7: prompt and context lifecycle contracts', () => {
       { projectRoot: '/proj', context: makeContext() },
     );
 
+    expect(messages).toHaveLength(2);
+    for (const entry of messages) {
+      expect(entry.message.content).toContain('Resume immediately from cursor P2');
+    }
+    expect(result).toBeUndefined();
+  });
+
+  it('case 2: the compact payload still carries source=compact', async () => {
+    const { pi, execCalls } = makeFakePi({
+      'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
+    });
+    await runSessionCompact(
+      pi,
+      { type: 'session_compact', compactionEntry: {}, fromExtension: false },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
     const payload = JSON.parse(execCalls.at(-1).args[1]);
     expect(payload.source).toBe('compact');
+    expect(payload.hook_event_name).toBe('SessionStart');
+  });
+
+  it('case 3: steer precedes nextTurn', async () => {
+    const { pi, messages } = makeFakePi({
+      'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
+    });
+    await runSessionCompact(
+      pi,
+      { type: 'session_compact', compactionEntry: {}, fromExtension: false },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(messages.map((m) => m.options.deliverAs)).toEqual(['steer', 'nextTurn']);
+  });
+
+  it('case 4: an empty resume produces no messages', async () => {
+    const { pi, messages } = makeFakePi({
+      'auto-prune-bash.sh': { stdout: '' },
+      'reset-compact-pressure.sh': { stdout: '' },
+      'handoff-resume.sh': { stdout: '' },
+    });
+    const result = await runSessionCompact(
+      pi,
+      { type: 'session_compact', compactionEntry: {}, fromExtension: false },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(messages).toEqual([]);
     expect(result).toBeUndefined();
-    expect(messages).toEqual([
-      {
-        message: expect.objectContaining({ content: expect.stringContaining('Resume immediately') }),
-        options: { deliverAs: 'nextTurn' },
-      },
-    ]);
+  });
+
+  it('case 5: a failing resume script never blocks the compaction', async () => {
+    const { pi, messages, warnings } = makeFakePi({
+      'handoff-resume.sh': { code: 1, stderr: 'boom' },
+    });
+    const result = await runSessionCompact(
+      pi,
+      { type: 'session_compact', compactionEntry: {}, fromExtension: false },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(result).toBeUndefined();
+    expect(result?.block).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+    expect(messages).toEqual([]);
+  });
+
+  it('case 6: cold session_start delivery is unchanged', async () => {
+    const { pi, messages } = makeFakePi({
+      'handoff-resume.sh': { stdout: 'Cursor: P2' },
+    });
+    await runSessionStart(
+      pi,
+      { type: 'session_start', sessionId: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].options.deliverAs).toBe('nextTurn');
   });
 });
 

@@ -15,6 +15,7 @@ const IMPLEMENT_MODES = new Set([
   'local-build',
   'shared-edit',
   'find-cause',
+  'map-impact',
 ]);
 
 function safeSegment(value) {
@@ -159,6 +160,7 @@ function freshLedger(payload, routeState, harness) {
     receipts: [],
     blocker: null,
     continuationCount: 0,
+    notified: false,
     updatedAt: Date.now(),
   };
 }
@@ -252,24 +254,48 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
   const routeSummary = state?.routeSummary || {};
   const mode = routeSummary.executionMode || routeSummary.approachSelector?.executionMode || null;
   const evidence = requiredEvidence(state);
-  if (!IMPLEMENT_MODES.has(mode) || evidence.length === 0 || ledger?.blocker) {
-    return { continue: false, missingEvidence: [] };
+  if (ledger?.blocker) {
+    return { continue: false, notify: false, missingEvidence: [] };
+  }
+  if (evidence.length === 0) {
+    return { continue: false, notify: false, missingEvidence: [] };
   }
 
   const sameRequest = !ledger?.requestKey || !state?.requestKey || ledger.requestKey === state.requestKey;
   const effectiveLedger = sameRequest ? ledger : {};
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger));
   if (missingEvidence.length === 0) {
-    return { continue: false, missingEvidence: [] };
+    return { continue: false, notify: false, missingEvidence: [] };
+  }
+
+  const gated = IMPLEMENT_MODES.has(mode);
+  if (!gated) {
+    return {
+      continue: false,
+      notify: true,
+      missingEvidence,
+      reason: `UKit completion gate: missing ${missingEvidence.join(', ')}. This mode does not auto-continue; tell the user what is unfinished.`,
+    };
   }
 
   const continuationCount = Number(effectiveLedger?.continuationCount || 0);
   if (continuationCount >= MAX_CONTINUATIONS) {
+    if (effectiveLedger?.notified === true) {
+      return {
+        continue: false,
+        capped: true,
+        notify: true,
+        missingEvidence,
+        reason: `UKit continuation cap reached with missing evidence: ${missingEvidence.join(', ')}.`,
+      };
+    }
     return {
-      continue: false,
+      continue: true,
+      finalNotice: true,
+      notify: true,
       capped: true,
       missingEvidence,
-      reason: `UKit continuation cap reached with missing evidence: ${missingEvidence.join(', ')}.`,
+      reason: `UKit stopping with unfinished work: ${missingEvidence.join(', ')}. Tell the user what is unfinished and stop; do not continue further.`,
     };
   }
 
@@ -298,6 +324,13 @@ export async function incrementContinuation(projectRoot, payload = {}, ledger = 
   return next;
 }
 
+export async function markNotified(projectRoot, payload = {}, ledger = null) {
+  const current = ledger || await readExecutionLedger(projectRoot, payload) || freshLedger(payload, null, 'unknown');
+  const next = { ...current, notified: true, updatedAt: Date.now() };
+  await writeJsonAtomic(ledgerPath(projectRoot, payload), next);
+  return next;
+}
+
 async function readStdin() {
   if (process.stdin.isTTY) return '';
   const chunks = [];
@@ -322,7 +355,8 @@ async function main() {
     const ledger = await readExecutionLedger(projectRoot, payload) || {};
     const result = evaluateCompletion({ state, ledger });
     if (result.continue) {
-      await incrementContinuation(projectRoot, payload, ledger);
+      if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
+      else await incrementContinuation(projectRoot, payload, ledger);
       process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
     } else if (result.capped) {
       process.stderr.write(`[ukit-completion] ${result.reason}\n`);

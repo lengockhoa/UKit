@@ -110,3 +110,82 @@ there widens the diff for no behavioural gain and would put this task into a fil
 own.
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+ FAIL  tests/consistency/ompContextLayer.test.js > omp context layer > RULES.md carries the no-silent-stop rule
+AssertionError: expected '# .omp/RULES.md — sticky always…' to match /never end a turn silently/i
+ ❯ tests/consistency/ompContextLayer.test.js:53:18
+     51|   it('RULES.md carries the no-silent-stop rule', () => {
+     52|     const text = readText(rulesPath);
+     53|     expect(text).toMatch(/never end a turn silently/i);
+       |                  ^
+     54|     expect(text).toContain('unfinished');
+     55|   });
+
+ FAIL  tests/consistency/ompContextLayer.test.js > omp context layer > RULES.md headings stay uniquely and sequentially numbered
+AssertionError: expected [ 1, 2, 3, 4, 5, 6, 7 ] to deeply equal [ 1, 2, 3, 4, 5, 6, 7, 8 ]
+ ❯ tests/consistency/ompContextLayer.test.js:65:21
+     63|     const text = readText(rulesPath);
+     64|     const numbers = [...text.matchAll(/^## (\d+)\./gm)].map((m) => Num…
+     65|     expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+       |                     ^
+     66|   });
+
+ FAIL  tests/consistency/ompContextLayer.test.js > omp context layer > the maintainer note stays last
+AssertionError: expected -1 to be greater than -1
+ ❯ tests/consistency/ompContextLayer.test.js:72:26
+     70|     const newRuleIndex = text.indexOf('## 8.');
+     71|     const maintainerNoteIndex = text.indexOf('Maintainer note, not a p…
+     72|     expect(newRuleIndex).toBeGreaterThan(-1);
+       |                          ^
+     73|     expect(maintainerNoteIndex).toBeGreaterThan(newRuleIndex);
+       |                                 ^
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 11 passed (16)
+```
+Note: `RULES.md stays inside its per-turn budget` (case 2) was already GREEN before the source
+change — the file was 62 lines and 62 < 80 holds regardless of the new rule, so this boundary test
+asserts an invariant of the finished state rather than a state that must flip red-to-green. It is
+still a real guard: it would have failed had the new rule pushed the file over 80 lines. Flagging
+per the RED-confirmation instruction rather than silently proceeding.
+
+Verification Output:
+
+`yarn test tests/consistency/ompContextLayer.test.js` (after implementation):
+```
+ ✓ tests/consistency/ompContextLayer.test.js (16 tests) 26ms
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+```
+
+`yarn test:release-core`:
+```
+ Test Files  71 passed (71)
+      Tests  1093 passed (1093)
+   Duration  68.05s (transform 979ms, setup 0ms, collect 3.41s, tests 252.20s, environment 7ms, prepare 2.84s)
+```
+
+Note on running the suite in this worktree: it is a fresh `git worktree` checkout, so gitignored
+local dev/runtime state (`node_modules/`, `.ukit/`, `.claude/settings.json`, `.claude/hooks/*`) that
+exists in the main worktree was absent here and caused unrelated ENOENT failures on first run. These
+were bridged with symlinks back to the main worktree's copies purely to execute the test suite, then
+removed before finishing — `git status --porcelain` at report time shows only the two intended files
+changed (`templates/.omp/RULES.md`, `tests/consistency/ompContextLayer.test.js`).
+
+Status: PASS
+
+Note: `git diff templates/.omp/RULES.md` is a single contiguous insertion (new `## 8.` block) between
+existing `## 7. Safe Patch` and the maintainer note blockquote; rules 1-7 and the maintainer note are
+byte-identical to before. The new rule block is 6 lines including its heading and the trailing blank
+line (within the 8-line cap). All 5 §Test Cases pass; the pre-existing case-4/case-2 four-sticky-rules
+test was left unmodified and still passes.
+
+---
