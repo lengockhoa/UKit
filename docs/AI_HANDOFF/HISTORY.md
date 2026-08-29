@@ -7,4 +7,5 @@
 | 005 | 2026-08-02 | Core install/uninstall pipeline correctness audit (6 tasks, all done) |
 | 006 | 2026-08-08 | Vision gate false-positive deadlock fix — unicMode scoped to Claude Code's own endpoint (2 tasks, all done) |
 | 004 | 2026-08-05 | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks, all done) — archive pruned 2026-08-18, recoverable from git history |
+| 008 | 2026-08-22 | omp (Oh My Pi) full-parity adapter + Antigravity removal (9 tasks, all done, shipped as v2.2.1) — see archive/cycle-8/ |
 | 007 | 2026-08-18 | Handoff wall-clock: worktree hook early-exit, worktree provisioner, test-selection policy (3 of 5 done + reviewed; TASK-004 blocked on box load, TASK-005 never run — see archive/cycle-7/SUMMARY.md) |

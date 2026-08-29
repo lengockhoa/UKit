@@ -1,145 +1,150 @@
-# TASK-001 — Remove the Antigravity adapter (keep legacy cleanup)
+# TASK-001 — Completion gate: cover `map-impact`, and never cap out silently
 
 - Status: `ready`
 - Owner: `-`
 - Reviewer: `-`
-- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 (Component B), §3 D5
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1 RC1/RC2, §3 D1/D2
+
+> Inherits `PLAN.md` §7 Global Constraints. Not repeated here.
 
 ## Goal
 
-Remove Antigravity as a supported UKit adapter — registration, manifest items, templates, help text,
-status check and every test assertion that depends on them — while **retaining** the removal-only
-legacy path so repos that already installed Antigravity are still cleaned rather than orphaned.
+Make `evaluateCompletion()` gate the mode that wide implementation work actually routes to
+(`map-impact`), report real `missingEvidence` on every non-continue path, and spend exactly one
+final continuation announcing a capped stop instead of ending the turn with nothing said.
 
 ## Target Files
 
-- `src/cli/adapters.js` — delete the `antigravity` entry from `OPTIONAL_ADAPTERS`; delete the
-  `'antigravity'` alias from `TOOL_ALIASES`; change `TOOLS_FLAG_HELP` to
-  `'all|none|claude,codex,opencode'`; in `resolveOptionalToolKeys`, special-case the token
-  `antigravity`/`google-antigravity` to throw a dedicated message naming the removal instead of the
-  generic `Unknown tool` error.
-- `src/cli/index.js` — line ~99: drop `antigravity` from the `Values: ...` help line.
-- `src/manifest/selectItems.js` — delete the 5 `multi-antigravity-*` ids from
-  `OPTIONAL_ADAPTER_ITEM_IDS`.
-- `manifests/platform.full.yaml` — delete lines ~1524–1578 (the `# --- Google Antigravity ---`
-  comment and the 5 items `multi-antigravity-skills-link`, `multi-antigravity-ukit-link`,
-  `multi-antigravity-agents-link`, `multi-antigravity-rules`, `multi-antigravity-readme`); update the
-  section banner at ~1518–1522 so it no longer says "Antigravity discovery paths".
-- `src/core/status.js` — delete `{ label: 'Antigravity', path: '.antigravity/README.md' }` from the
-  `checks` array (~line 23). **KEEP** the `agentKey === 'antigravity'` label mapping at ~line 14 and
-  comment it `// legacy: Antigravity adapter removed in this release; existing config.json may still name it`.
-- `src/core/uninstall.js` — **no deletions**. Add a `// legacy` comment above the `.antigravity/`
-  managed-root entry (~line 27) and above the `.antigravity/` entries in `filePaths` (~80–81) and
-  `linkPaths` (~88–89).
-- `src/core/applyPlan.js` — **no deletion**. Comment `TCC_PROTECTED_PREFIXES` (line 5) to record that
-  `.antigravity/` is retained for stale installs.
-- `src/core/runtimeConfig.js` — **no deletion**. Comment `VALID_AGENTS` (line 9) to record that
-  `'antigravity'` is retained for backwards compatibility.
-- `src/index/routeCatalog.js` — **no change** (line 259's `\.antigravity\/` is a stale-workspace
-  signal and stays). Listed so the executor does not "helpfully" clean it.
-- `templates/adapter-presets/antigravity/README.md` — **delete file**.
-- `templates/adapter-presets/antigravity/rules.md` — **delete file** (then the empty dir).
-- `templates/.antigravity/` — **delete dir, recursively.** It is *not* flat: it contains an empty
-  `rules/` subdirectory (`templates/.antigravity/rules`), so a plain `rmdir` fails. Verified on the
-  current tree (plan review Round 2, minor finding).
-- `templates/docs/PROJECT.md` — **line 40**, change
-  `- Shared adapters: Claude Code, OpenAI Codex, Antigravity` to
-  `- Shared adapters: Claude Code, OpenAI Codex`.
-  **This one line is the difference between test case 7 passing and failing** (plan review Round 2,
-  blocking finding): it is the ninth file the grep returns, and without it the 8-file allowlist is
-  red the moment it is written. TASK-009 owns the *other* Antigravity doc mentions (`README.md`,
-  `QUICK_START.md`, `CHANGELOG.md`, `docs/PROJECT.md`, `package.json`) in wave 4 — this task takes
-  only line 40 of this one file. That split is safe because no consistency test mirrors
-  `templates/docs/` against `docs/`, so the two copies may legitimately diverge for three waves.
-  TASK-009 must not treat the divergence as a defect to "resync".
-- `tests/cli/index.test.js` — lines ~115/117: change the `--tools=antigravity,codex` fixture to
-  `--tools=codex,opencode`; line ~167: update the expected help string to
-  `'Values: claude, codex, opencode'`.
-- `tests/manifest/selectItems.test.js` — lines ~105–129: replace the `multi-antigravity-*` fixture
-  ids with real remaining ids (`multi-codex-skills-link`, `multi-codex-readme`), preserving the
-  `requires` relationship the test exercises.
-- `tests/integration/installPipeline.test.js` — line ~3141/3165: retarget the native route-task
-  helper test from `.antigravity/ukit/index/route-task.mjs` to `.codex/ukit/index/route-task.mjs`;
-  delete the `// ── Antigravity adapter tests ──` block (~6783–6941, including the
-  `.antigravity` assertions inside the shared route/output guidance test at ~6921–6941, keeping the
-  OpenCode half of that test); delete the `.antigravity` user-content-preservation case at
-  ~7080–7094 or retarget it to `.codex/skills`.
-- `tests/integration/packageArtifact.test.js` — line ~252: keep the "not installed" assertion but
-  retarget to a path that is still meaningful (`.codex/README.md` under `--tools=none`); lines
-  ~276–307: rename the test to drop `antigravity` and delete the three `.antigravity` assertions.
-- `tests/cli/install-prune.test.js` — **no change.** It uses `.antigravity/skills` purely as an
-  arbitrary managed-path fixture, and the legacy prune path must keep working. Listed to prevent
-  unnecessary churn.
-- `tests/core/uninstall.test.js` — **no change**, same reason (legacy cleanup is retained and these
-  tests are its coverage). Listed to prevent unnecessary churn.
-- `tests/core/ensureGitignore.test.js` — **no change** (`.antigravity/` stays in `UKIT_ENTRIES`).
-- `tests/manifest/validateManifest.test.js` — **no change** (line 105 `.antigravity/skills` is an
-  arbitrary `targetPath` fixture).
+- `templates/.claude/ukit/runtime/execution-ledger.mjs` — add `'map-impact'` to `IMPLEMENT_MODES`;
+  populate `missingEvidence` on the early-out branches; add the one-shot `finalNotice` outcome and
+  a `notified` ledger flag with a `markNotified()` writer; surface `notify` from the
+  `--evaluate-stop` CLI path.
+
+## Context — what is wrong today
+
+`templates/.claude/ukit/runtime/execution-ledger.mjs:12`:
+
+```js
+const IMPLEMENT_MODES = new Set(['tiny-fix','local-fix','local-build','shared-edit','find-cause']);
+```
+
+`map-impact` is missing. `src/index/taskRouting.js:414` routes wide, shared-risk work to
+`map-impact`, and `src/index/taskRouting.js:610` gives it
+`completionEvidence: ['impact-evidence','write-evidence','verification-evidence']`. So the longest
+tasks declare the strictest evidence and get no gate at all — `evaluateCompletion` returns
+`{ continue: false, missingEvidence: [] }` at line 255 before comparing anything.
+
+Second defect, line 267-274: at `continuationCount >= MAX_CONTINUATIONS` (6) the gate returns
+`capped: true` and the caller's only reaction is a log line. Nothing reaches the user.
+
+## Required behaviour
+
+`evaluateCompletion({ state, ledger })` returns:
+
+| situation | return |
+|---|---|
+| gated mode, evidence missing, under cap | `{ continue: true, missingEvidence, reason }` (unchanged) |
+| gated mode, evidence satisfied | `{ continue: false, missingEvidence: [], notify: false }` |
+| cap reached, `ledger.notified` falsy | `{ continue: true, finalNotice: true, notify: true, capped: true, missingEvidence, reason }` |
+| cap reached, `ledger.notified === true` | `{ continue: false, capped: true, notify: true, missingEvidence, reason }` |
+| ungated mode (`review-release`, or no contract), evidence missing | `{ continue: false, notify: true, missingEvidence, reason }` — never `continue: true` |
+| `ledger.blocker` present | `{ continue: false, notify: false, missingEvidence }` (unchanged intent — the model already reported the blocker) |
+
+The `finalNotice` `reason` must instruct the model to **state what is unfinished and stop**, not to
+resume work. Exact wording is the executor's; these substrings are asserted:
+`UKit stopping with unfinished work`, `Tell the user`, plus the joined `missingEvidence`.
+
+`markNotified(projectRoot, payload, ledger)` persists `notified: true` using the existing
+`writeJsonAtomic` + `ledgerPath` helpers, so the notice can fire at most once per `requestKey`.
+Its merge semantics mirror `incrementContinuation` (`execution-ledger.mjs:289-299`) exactly:
+
+```js
+const next = { ...current, notified: true, updatedAt: Date.now() };
+```
+
+where `current` is `ledger || await readExecutionLedger(...) || freshLedger(...)`. It must **not**
+write a bare `{ notified: true }` — dropping `requestKey`, `continuationCount`, `writeSucceeded` and
+the rest would reset the whole gate. `freshLedger()` gains `notified: false`. **`markNotified` must
+be a named `export`** — TASK-004 imports it across the module boundary, so a module-private helper
+would break that task.
+
+In `main()`'s `--evaluate-stop` branch, a `finalNotice` result must still print
+`{"decision":"block","reason":…}` (it is a continuation) **and** persist the flag before printing,
+so a crash between the two cannot produce a second notice. The two writers are **mutually
+exclusive** — exactly one runs, never both:
+
+```js
+if (result.continue) {
+  if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
+  else await incrementContinuation(projectRoot, payload, ledger);
+  process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
+} else if (result.capped) { /* unchanged */ }
+```
+
+**Why exclusivity is load-bearing.** Both writers spread the same `current` object they were handed.
+`main()` reads `ledger` once at the top of the branch and would pass that same stale snapshot to
+both, so whichever writes second overwrites the first: `incrementContinuation` running after
+`markNotified` writes `{...current(notified unset), continuationCount: 7}` and wipes `notified`, and
+the notice then re-fires on every subsequent stop — the round-1 omp loop, reproduced on Claude Code's
+CLI path. Do not "be safe" by calling both.
+
+**This branch is only half the obligation.** `evaluateCompletion` has a second, independent caller:
+`runSessionStop` in `templates/.omp/hooks/pre/ukit-bridge.js`, which calls `incrementContinuation` —
+a function that does **not** write `notified`. TASK-004 owns making that caller persist the flag
+too. Do not assume the flag is written just because this task writes it; do not "helpfully" write it
+from inside `evaluateCompletion` either, which is a pure function today and must stay one so it
+remains testable without a filesystem. See `PLAN.md` §3 D2.
 
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
 |---|------|----------|----------|---------------------|
-| 1 | unit (happy) | `TOOLS_FLAG_HELP and default selection drop antigravity` | `TOOLS_FLAG_HELP === 'all\|none\|claude,codex,opencode'`; `resolveOptionalToolKeys(null)` deep-equals `['codex','opencode']`; `resolveOptionalToolKeys('all')` deep-equals `['codex','opencode']` | none |
-| 2 | unit (happy) | `formatSelectedTools no longer offers Antigravity` | `formatSelectedTools(['codex','opencode']) === 'Claude Code, OpenAI Codex, OpenCode'` | none |
-| 3 | edge — **rejected input** | `--tools=antigravity throws a removal-specific error` | `resolveOptionalToolKeys('antigravity')` throws an `Error` whose `message` contains both `Antigravity` and `removed`, and does NOT contain the generic `Unknown tool 'antigravity'` text | none |
-| 4 | edge — **registry sync** | `OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* id` | `[...OPTIONAL_ADAPTER_ITEM_IDS].filter(id => id.includes('antigravity'))` deep-equals `[]`; `tests/manifest/adapterSync.test.js` still passes both directions | none |
-| 5 | edge — **manifest integrity** | `manifest defines no antigravity item and still loads` | `loadManifest()` resolves; `items.filter(i => i.id.includes('antigravity'))` deep-equals `[]`; `items.filter(i => i.targetPath.startsWith('.antigravity/'))` deep-equals `[]`; `validateManifest` returns zero errors | `manifests/platform.full.yaml` |
-| 6 | edge — **legacy migration** | `uninstall still cleans a legacy .antigravity install` | after `uninstall` on a fixture containing `.antigravity/README.md`, `.antigravity/rules/rules.md` and a `.antigravity/skills` symlink, all three are gone, while a user file under a **non-symlink** `.antigravity/skills/` directory survives and the skip warning is printed | temp dir + install metadata listing those paths |
-| 7 | regression | `no adapter-surface antigravity references remain, and every legacy-retention site survives` | **File-set assertion, never an occurrence count** (plan review Round 1). Run the command **verbatim**, flags included — `grep -rlniI "antigravity" src/ manifests/ templates/` — because `-i` and `-I` each change the result set. It returns *exactly* this 8-file allowlist — no more, no fewer: `src/cli/adapters.js` (**the `--tools=antigravity` rejection message this task adds** — easy to forget, and omitting it makes the assertion unsatisfiable), `src/core/uninstall.js`, `src/core/applyPlan.js`, `src/core/runtimeConfig.js`, `src/core/status.js` (label map only), `src/core/ensureGitignore.js`, `src/index/routeCatalog.js`, `templates/.gitignore`. Each of the seven retention sites carries a `legacy` comment. Absence is asserted positively and separately: **zero** matches in `manifests/platform.full.yaml`, `src/cli/index.js`, `src/manifest/selectItems.js`, and `templates/adapter-presets/antigravity/` + `templates/.antigravity/` do not exist. The allowlist was re-derived by actually running this grep on the current tree (plan review Round 2), so it should match exactly; if it does not, the discrepancy is a real finding — report it, and **never delete a D5 retention site to go green.** Adding a file to the allowlist is only correct when that file is one this task deliberately leaves referencing Antigravity; a file another task owns must be fixed there, not allowlisted here. | full repo |
-| 8 | regression | `status no longer lists Antigravity as an adapter` | `ukit status` output contains `OpenAI Codex` and `OpenCode` but not the string `Antigravity` | temp installed fixture |
+| 1 | regression (RED today) | `map-impact with no receipts asks for a continuation` | `result.continue === true`; `result.reason` contains all of `impact-evidence`, `write-evidence`, `verification-evidence` | `state = { requestKey:'r1', routeSummary: { executionMode:'map-impact', executionContract:{ completionEvidence:['impact-evidence','write-evidence','verification-evidence'] } } }`, `ledger = {}` |
+| 2 | unit (happy) | `map-impact with all three receipts stops cleanly` | `result.continue === false`; `result.missingEvidence` deep-equals `[]`; `result.finalNotice` falsy | same state; `ledger = { requestKey:'r1', sourceSucceeded:true, writeSucceeded:true, verificationSucceeded:true }` |
+| 3 | edge — boundary | `continuationCount exactly at MAX_CONTINUATIONS emits one final notice` | `result.continue === true`; `result.finalNotice === true`; `result.notify === true`; `result.reason` contains `write-evidence` and `Tell the user` | `executionMode:'local-fix'`, evidence `['write-evidence']`, `ledger = { requestKey:'r1', continuationCount: 6 }` (`notified` unset) |
+| 4 | edge — duplicate / idempotence | `the final notice fires exactly once` | `result.continue === false`; `result.capped === true`; `result.notify === true`; `result.missingEvidence` deep-equals `['write-evidence']`; `result.finalNotice` falsy | identical to case 3 plus `notified: true`. **Covers the pure function's read of the flag only** — it injects the ledger and so proves nothing about anyone persisting it. Case 9 is what proves the CLI writes it |
+| 5 | edge — mode exclusion | `review-release is never force-continued but is no longer silent` | `result.continue === false`; `result.finalNotice` falsy; `result.notify === true`; `result.missingEvidence` deep-equals `['verification-evidence']` | `executionMode:'review-release'`, evidence `['verification-evidence']`, `ledger = {}` |
+| 6 | edge — stale request | `a ledger from a different request does not carry its cap over` | `result.continue === true`; `result.finalNotice` falsy | `state.requestKey === 'r2'`, `ledger = { requestKey:'r1', continuationCount: 6, notified: true }` |
+| 7 | regression — CLI (RED today) | `--evaluate-stop blocks on a map-impact route state` | stdout parses to `{ decision: 'block' }` with a non-empty `reason`; the written ledger file has `continuationCount === 1` | temp project root as in the existing `beforeEach`, with `ROUTE_STATE.routeSummary.executionMode` set to `'map-impact'` and `completionEvidence` the three-item list |
+| 8 | regression | `existing local-fix continuation behaviour is unchanged` | `result.continue === true`; `result.reason` contains `write-evidence` | the file's existing `ROUTE_STATE` shape, `ledger = {}` |
+| 9 | edge — duplicate, CLI path (RED today) | `--evaluate-stop persists notified, so the notice does not refire` | **first** run: `JSON.parse(stdout)` matches `{ decision:'block' }` and its `reason` contains `Tell the user`; the on-disk ledger then has `notified === true` **and** `continuationCount === 6` (unchanged — `markNotified` ran *instead of* `incrementContinuation`, and `requestKey === 'req-1'` survives the merge). **second** run against that same ledger: `stdout.trim() === ''` (no second notice) and `notified` still `true` | real temp root via the existing `runLedger(linkedRoot, '--evaluate-stop', { hook_event_name:'Stop', session_id:'sess-9' })`, with `.ukit/storage/cache/exec-ledger/sess-9.json` pre-seeded to `{ requestKey:'req-1', continuationCount: 6, writeSucceeded: false }` in the test body. No injected ledger — the CLI must read and write the file itself |
 
 ## Test Files
 
-- `tests/cli/adapters.test.js` — cases 1, 2, 3, 4 (extend the existing `optional adapter parsing`
-  describe block; keep its two existing OpenCode cases).
-- `tests/manifest/selectItems.test.js` — case 4 (id set assertion) + the fixture-id retarget.
-- `tests/manifest/validateManifest.test.js` — case 5.
-- `tests/core/uninstall.test.js` — case 6 (the existing
-  `removes adapter config files (antigravity, codex)` and
-  `ignores managed-root directory entries` cases already cover this; assert they still pass
-  unchanged rather than rewriting them).
-- `tests/cli/statusCommand.test.js` — case 8.
-- `tests/integration/installPipeline.test.js` — case 7's install-side half plus the block deletions
-  listed in Target Files.
-- `tests/cli/index.test.js` — help-text assertion.
+- `tests/hooks/executionLedgerCli.test.js` — cases 1-9. Cases 1-6 are a new `describe` block that
+  imports `evaluateCompletion` directly from `templates/.claude/ukit/runtime/execution-ledger.mjs`
+  (the file currently only drives the CLI via `execFileSync`; a direct import matches the style
+  already used in `tests/hooks/ompHookBridge.test.js`). Cases 7-9 extend the existing temp-root CLI
+  `describe` and must keep its `beforeEach`/`afterEach` symlink fixture intact. Case 9 reuses the
+  file's existing `runLedger()` and `ledgerFiles()` helpers and reads the ledger back with
+  `JSON.parse(fs.readFileSync(path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-9.json'), 'utf8'))`
+  — asserting on the file, not on a return value, is the whole point of the case.
 
 ## Verification Commands
 
 ```bash
-yarn test tests/cli/adapters.test.js tests/manifest/adapterSync.test.js tests/cli/index.test.js tests/manifest/selectItems.test.js tests/manifest/validateManifest.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/cli/statusCommand.test.js tests/core/applyPlan.test.js tests/core/runtimeConfig.test.js tests/index/routeCatalog.test.js tests/cli/install-prune.test.js tests/integration/installPipeline.test.js
-grep -rlniI "antigravity" src/ manifests/ templates/   # must equal the 8-file allowlist in case 7
+yarn test tests/hooks/executionLedgerCli.test.js
+yarn test:release-core
 ```
 
-The `grep` is a **file-set** check, not a count. Compare its output against case 7's allowlist
-literally: any extra file means removal is incomplete; any missing file means a D5 legacy-retention
-site was deleted, which is the failure mode this test exists to catch.
-
-Test selection resolves via `.cache/index/tests-map.json` (step 1) for every `src/` target:
-`src/cli/adapters.js` → `tests/cli/adapters.test.js`, `tests/manifest/adapterSync.test.js`;
-`src/cli/index.js` → the `tests/cli/*` set; `src/manifest/selectItems.js` →
-`tests/manifest/selectItems.test.js`; `src/core/uninstall.js` → `tests/cli/uninstall.test.js`,
-`tests/core/uninstall.test.js`; `src/core/status.js` → `tests/cli/statusCommand.test.js`;
-`src/core/applyPlan.js` → `tests/core/applyPlan.test.js`; `src/core/runtimeConfig.js` →
-`tests/core/runtimeConfig.test.js`; `src/index/routeCatalog.js` → `tests/index/routeCatalog.test.js`.
-`manifests/platform.full.yaml` resolves by path convention to `tests/manifest/`.
+No lint or typecheck script exists in this project — see `PLAN.md` §5 for the full `scripts`
+inventory that establishes this.
 
 ## Acceptance Criteria
 
-- [ ] All 8 test cases above PASS.
-- [ ] `grep -rlniI "antigravity" src/ manifests/ templates/` returns exactly the 8-file allowlist in
-      case 7 — seven commented legacy-retention sites **plus `src/cli/adapters.js`**, which is not a
-      legacy site but the new `--tools=antigravity` rejection message. Zero matches under
-      `manifests/`, `templates/adapter-presets/`, and in `templates/docs/PROJECT.md`.
-- [ ] `templates/docs/PROJECT.md` line 40 no longer lists Antigravity as a shared adapter.
-- [ ] `templates/adapter-presets/antigravity/` and `templates/.antigravity/` no longer exist.
-- [ ] `src/core/uninstall.js`, `src/core/applyPlan.js`, `src/core/runtimeConfig.js`,
-      `src/core/ensureGitignore.js`, `src/index/routeCatalog.js` retain their `.antigravity/`
-      entries, each with a `legacy` comment.
-- [ ] `tests/cli/install-prune.test.js`, `tests/core/ensureGitignore.test.js`,
-      `tests/manifest/validateManifest.test.js` (line 105 fixture) and `tests/core/uninstall.test.js`
-      are unchanged except where a case above explicitly requires it.
-- [ ] No regression in the related suite.
+- [ ] All 9 cases in §Test Cases PASS.
+- [ ] Cases 1, 7 and 9 are demonstrated RED against the pre-change file (state the observed failure
+      in the executor's report).
+- [ ] `markNotified` is exported by name and `evaluateCompletion` performs no filesystem access.
+- [ ] In `main()`'s `--evaluate-stop` branch, `markNotified` and `incrementContinuation` are mutually
+      exclusive — exactly one runs per invocation, proven by case 9's `continuationCount === 6`
+      assertion after the notice fires.
+- [ ] `markNotified` spreads the current ledger (`{...current, notified: true, updatedAt}`); case 9's
+      `requestKey === 'req-1'` assertion proves no field is dropped.
+- [ ] `MAX_CONTINUATIONS` is still `6` — the cap is not raised.
+- [ ] `review-release` still cannot be force-continued.
+- [ ] `yarn test:release-core` green with no new failures.
+- [ ] `templates/.claude/ukit/runtime/execution-ledger.mjs` is the only source file changed.
 - [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
 
 ## Dependencies
@@ -149,170 +154,65 @@ Test selection resolves via `.cache/index/tests-map.json` (step 1) for every `sr
 ## Interfaces
 
 - Consumes: (none)
-- Produces:
-  - `OPTIONAL_ADAPTERS` in `src/cli/adapters.js` with entries `codex`, `opencode` only — TASK-006
-    appends the `omp` entry to this array.
-  - `TOOL_ALIASES: Map<string,string>` without `antigravity` — TASK-006 adds `['omp','omp']` and
-    `['oh-my-pi','omp']`.
-  - `TOOLS_FLAG_HELP === 'all|none|claude,codex,opencode'` — TASK-006 extends it to
-    `'all|none|claude,codex,opencode,omp'`.
-  - `OPTIONAL_ADAPTER_ITEM_IDS: Set<string>` in `src/manifest/selectItems.js` with 7 ids
-    (`multi-codex-*` ×6, `multi-opencode-config`) — TASK-006 adds the `multi-omp-*` ids.
-  - `manifests/platform.full.yaml` with the `# --- Google Antigravity ---` block removed; TASK-006
-    inserts a `# --- omp (Oh My Pi) ---` block in its place.
-  - `src/core/uninstall.js` `filePaths`/`linkPaths`/managed-roots arrays with `.antigravity/`
-    retained — TASK-007 appends `.omp/` entries to the same arrays.
+- Produces — the shape TASK-004 reads inside `runSessionStop`:
+  ```js
+  evaluateCompletion({ state, ledger }) -> {
+    continue: boolean,
+    finalNotice?: true,      // one-shot; caller returns { continue: true } as usual
+    notify?: boolean,        // caller must surface `reason` to the user
+    capped?: true,
+    missingEvidence: string[],   // ALWAYS the real list; never [] when evidence is missing
+    reason?: string,
+  }
+  markNotified(projectRoot, payload, ledger) -> Promise<ledger>
+  // writes { ...current, notified: true, updatedAt } — same merge shape as incrementContinuation
+  ```
+  `markNotified` is a **named export**, consumed by TASK-004's `runSessionStop`. `evaluateCompletion`
+  stays pure (no filesystem access) — persistence is always the caller's job, and each caller picks
+  exactly one of `markNotified` / `incrementContinuation` per invocation.
+  Existing exports `readRouteState`, `readExecutionLedger`, `recordExecutionReceipt`,
+  `incrementContinuation` keep their current signatures — `ukit-bridge.js:12-18` imports all of
+  them and must not need editing for this task.
 
 ---
 
 ## Discussion
 
-### 2026-08-21 · planner · claude-opus-5
+### 2026-08-29 · planner · claude-opus-5
 
-Deliberate non-deletions (§3 D5). Removing `.antigravity/` from `uninstall.js`, `applyPlan.js`,
-`ensureGitignore.js`, `runtimeConfig.js` and `routeCatalog.js` would orphan every repo that already
-installed the adapter: `ukit install` would stop pruning the stale dir, `ukit uninstall` would leave
-it behind, and an existing `config.json` naming `agent: "antigravity"` would become invalid. The
-adapter is removed; the janitor stays. → @executor: do not "finish the job" on those five files.
+Two things a reviewer should push back on if they are missing.
 
-`resolveOptionalToolKeys` currently throws `Unknown tool 'antigravity'. Allowed: ...`. That is
-technically clean but tells a user nothing. Case 3 requires a message that names the removal — the
-exact wording is yours, it only has to contain `Antigravity` and `removed`.
+First, case 4 exists because `finalNotice` is the one piece of this design that can loop. If
+`notified` is not persisted before the notice is returned, a model that stops again immediately gets
+a second notice, then a third. The ordering requirement in §Required behaviour (`markNotified`
+before printing) is load-bearing, not stylistic.
 
-→ @executor: `tests/integration/installPipeline.test.js` is ~7000 lines. Delete only the blocks named
-in Target Files; the shared route/output guidance test at ~6921 also asserts OpenCode behaviour, so
-strip the four `.antigravity` assertions and keep the rest of that test alive.
+Second, `map-impact` requires `impact-evidence`, which `evidenceSatisfied()` maps to
+`ledger.sourceSucceeded` — set by any successful `Read`/`Grep`/`Glob`. That is a low bar and it is
+meant to be: the point of gating `map-impact` is `write-evidence` and `verification-evidence`, which
+were being skipped entirely. Do not "strengthen" `impact-evidence` in this task; that is a separate
+argument with its own blast radius.
 
----
+→ @executor: if adding `map-impact` makes some other existing test fail, that is information worth
+reporting rather than routing around — it would mean something else depends on the gate being
+absent.
 
-### 2026-08-22 · executor · claude-sonnet-5
+### 2026-08-29 · planner · claude-opus-5 (plan review round 2)
 
-Four scope decisions resolved without asking (per Handoff-mode priority order: task file → PLAN.md →
-existing code patterns → best judgment):
+Round 1 caught the missing `markNotified` on the omp caller and it was fixed in TASK-004. Round 2
+caught that the *same* hole was still open here, one level down: case 4 injects its ledger, so it
+only ever proved that `evaluateCompletion` **reads** `notified` — nothing in this task proved
+`main()` **writes** it. Case 9 exists solely to close that, and it asserts on the file on disk
+because that is the only thing an injected-ledger case cannot fake.
 
-1. **`src/core/ensureGitignore.js` + `templates/.gitignore`** — not in the Target Files list, but
-   D5's table and the Acceptance Criteria checklist both require the `.antigravity/` entry in
-   `UKIT_ENTRIES` to stay with a `legacy:` comment (mirrored in `templates/.gitignore`, which is the
-   packaged copy `ensureGitignore` writes from). Added the comment to both; no test asserts the exact
-   comment text, so this is safe. Confirmed the file-set grep in case 7 still expects
-   `templates/.gitignore` in the 8-file allowlist, which corroborates this reading.
-2. **`src/index/routeCatalog.js`** — Target Files and D5 both agree this one is genuinely
-   "no change" (unlike the other six retention sites, it gets no `legacy:` comment). Left the
-   `\.antigravity\/` regex on line 259 untouched.
-3. **`tests/integration/packageArtifact.test.js` ~line 252** — the literal task wording said retarget
-   to `.codex/README.md` under `--tools=none`, but that test's actual invocation uses
-   `--tools=codex`, not `--tools=none`, so a `.codex/README.md` rejection assertion would be false
-   (Codex *is* selected there). Substituted an equivalent-intent assertion (`opencode.json` is
-   absent, since OpenCode isn't selected) that preserves "adapter selection excludes non-selected
-   adapters" without rewriting the test's invocation and risking the other passing assertions in the
-   same test.
-4. **`tests/cli/install-prune.test.js`** — Target Files and PLAN.md's Plan Review Log both claim this
-   file's `.antigravity/skills` fixture is "arbitrary," decoupled from the live prune path, so it
-   needs "no change." That is factually wrong for this specific file: `pruneDeselectedAdapters` in
-   `src/cli/commands/install.js` resolves managed paths directly from `ADAPTER_BY_KEY`
-   (`src/cli/adapters.js`), so once `antigravity` is removed from `OPTIONAL_ADAPTERS`, the
-   `.antigravity/skills` fixture path stops being recognized as anyone's managed path and pruning
-   silently no-ops — confirmed by 3 genuine post-implementation test failures. This is a planning-doc
-   error, not a scope-creep temptation: leaving it broken would violate the task's own Acceptance
-   Criteria ("No regression in the related suite") and its own Verification Commands, which list this
-   file as required to pass. Retargeted the 3 affected fixtures from `.antigravity/skills` →
-   `.codex/skills` (still a real, registered adapter path), mirroring the identical pattern already
-   used in `installPipeline.test.js`'s analogous "preserves real directories at symlink paths" test.
-   `tests/manifest/validateManifest.test.js`'s separate `.antigravity/skills` fixture (line ~105) is
-   genuinely unrelated — it is a raw `targetPath` string the validator checks structurally, with no
-   live registry wiring — so that one was correctly left unchanged per the "no change" instruction.
+The mutual-exclusivity requirement came out of the same review. It is not defensive style: `main()`
+reads `ledger` once and passes that one snapshot to whichever writer runs, and both writers spread
+it, so calling both means the second silently reverts the first. `incrementContinuation` after
+`markNotified` writes back `notified`-unset with `continuationCount: 7`, and the notice re-fires on
+every stop from then on. Case 9's `continuationCount === 6` assertion is what makes that regression
+impossible to reintroduce quietly — if a future executor "helpfully" calls both, that number becomes
+7 and the case goes red.
 
-## Executor Report
-
-EXECUTOR_TOOL: Claude Code
-EXECUTOR_MODEL: claude-sonnet-5
-EXECUTOR_SUBAGENT: feature-implementer
-
-RED_OUTPUT:
-```
- FAIL  tests/cli/adapters.test.js > optional adapter parsing > TOOLS_FLAG_HELP and default selection drop antigravity
- FAIL  tests/cli/adapters.test.js > optional adapter parsing > --tools=antigravity throws a removal-specific error
- FAIL  tests/cli/adapters.test.js > optional adapter parsing > OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* id
- FAIL  tests/cli/index.test.js > runCli — command routing > help output reinforces the single-command workflow
- FAIL  tests/cli/statusCommand.test.js > runStatus > status no longer lists Antigravity as an adapter, even with a leftover .antigravity/README.md
- FAIL  tests/manifest/selectItems.test.js > selectManifestItems > adapter filtering > OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* id
- FAIL  tests/manifest/validateManifest.test.js > validateManifest > platform.full.yaml — antigravity removal > manifest defines no antigravity item and still loads
-
- Test Files  5 failed | 8 passed (13)
-      Tests  7 failed | 257 passed (264)
-```
-All 7 failures were for the expected reason: source still contained `antigravity` (adapter still
-registered, help text unchanged, manifest still had `multi-antigravity-*` items, status still listed
-Antigravity, `.antigravity/README.md` fixture still recognized). Confirmed genuine RED — no test was
-green before implementation.
-
-A second regression surfaced only after implementing the source changes (not part of the original RED
-set, since its tests didn't exist yet at RED time): `tests/cli/install-prune.test.js` had 3 failures
-because `pruneDeselectedAdapters` no longer recognized `.antigravity/skills` as any adapter's managed
-path once `antigravity` left the registry (see Discussion entry #4 above). Fixed by retargeting those
-3 fixtures to `.codex/skills`; all 7 tests in that file now pass.
-
-Verification Output:
-```
-$ yarn test tests/cli/adapters.test.js tests/manifest/adapterSync.test.js tests/cli/index.test.js tests/manifest/selectItems.test.js tests/manifest/validateManifest.test.js tests/core/uninstall.test.js tests/cli/uninstall.test.js tests/cli/statusCommand.test.js tests/core/applyPlan.test.js tests/core/runtimeConfig.test.js tests/index/routeCatalog.test.js tests/cli/install-prune.test.js tests/integration/installPipeline.test.js
-
- Test Files  13 passed (13)
-      Tests  264 passed (264)
-   Duration  34.24s
-
-$ grep -rlniI "antigravity" src/ manifests/ templates/
-src/core/ensureGitignore.js
-src/core/status.js
-src/core/applyPlan.js
-src/core/runtimeConfig.js
-src/core/uninstall.js
-src/cli/adapters.js
-src/index/routeCatalog.js
-templates/.gitignore
-```
-Matches the case-7 8-file allowlist exactly (same 8 files, order differs only because `grep -l`
-doesn't sort by default — confirmed with `sort` too).
-
-Additional non-required but relevant check (this file exercises `--tools=codex` selection behavior
-touched by the adapter removal, so it was re-run for safety even though it isn't in the task's
-Verification Commands list):
-```
-$ yarn test tests/integration/packageArtifact.test.js
- Test Files  1 passed (1)
-      Tests  6 passed (6)
-```
-
-Status: PASS
-
-Note: Item 4 in the Discussion above is a genuine planning-doc discrepancy — the Target Files list
-and PLAN.md's Plan Review Log both incorrectly describe `tests/cli/install-prune.test.js`'s
-`.antigravity/skills` fixture as decoupled from the live adapter registry. It is not; removing the
-`antigravity` entry from `OPTIONAL_ADAPTERS` breaks that file's actual prune-path coverage, not just
-its naming. Fixed in this task rather than filed as a follow-up, since the task's own Verification
-Commands list this file as required to pass. Worth a note for whoever finalizes PLAN.md/RULES.md
-guidance on this file in later tasks (e.g. TASK-006/TASK-007, which touch the same adapter registry).
+→ @reviewer: cases 4 and 9 are not duplicates. Reject any consolidation of the two.
 
 ---
-
-## Phase 4 Review — fixes applied (2026-08-22)
-
-**PLAN.md §4/§6 allowlist amended, 8 files → 11.** Running the acceptance criterion revealed the
-plan's allowlist was derived from a `grep` that silently skips dot-directories (a ripgrep-backed
-shell function), so `templates/.claude/` and `templates/.codex/` were never scanned when the plan
-was written. A real recursive walk finds six more files:
-
-- **Three joined the allowlist as genuine retention** — `src/core/runInstallPipeline.js`
-  (`AUTO_PRUNE_OBSOLETE_PREFIXES`, added by TASK-008), `templates/.claude/ukit/index/route-catalog.mjs`
-  (byte-identical mirror of `src/index/routeCatalog.js`, so it cannot diverge) and
-  `templates/.claude/ukit/index/route-task.mjs` (`--adapter antigravity` stays accepted).
-- **Three were stale user-facing copy and were rewritten** — `templates/.claude/commands/ukit/handoff-{create,implement,review}.md`
-  advertised "Claude Code / Codex / **Antigravity** / Kilo / OpenCode"; `templates/.codex/README.md`
-  and `templates/AGENTS.md` said "(and Antigravity when installed)"; `templates/AGENTS.md` also gave
-  `.antigravity/skills/` as a live adapter-mirror example. All now name omp. `handoff-fullstack.md`
-  was updated in the same pass for consistency (it listed neither Antigravity nor omp), and the four
-  `.claude/` mirrors were re-synced — `tests/consistency/configDocsSync.test.js` enforces that.
-
-Per PLAN.md's own instruction, the allowlist was updated and the discrepancy reported rather than a
-retention site deleted to go green. The test in `tests/consistency/ompDocsSync.test.js` walks the
-tree itself instead of shelling out to `grep`, so no developer's shell configuration can hide a file
-from it again — that is the root cause of the original miss, not the count.
