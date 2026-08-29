@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import {
   evaluateCompletion,
   incrementContinuation,
+  markNotified,
   readExecutionLedger,
   readRouteState,
   recordExecutionReceipt,
@@ -337,18 +338,18 @@ function textFromContent(content) {
     .join('\n');
 }
 
-function hookContextMessage(content) {
+function hookContextMessage(content, { display = false } = {}) {
   return {
     customType: 'ukit-hook-context',
     content,
-    display: false,
+    display,
   };
 }
 
-function sendContext(pi, context, deliverAs) {
+function sendContext(pi, context, deliverAs, { display = false } = {}) {
   const content = context.filter(Boolean).join('\n').trim();
   if (!content || typeof pi.sendMessage !== 'function') return;
-  pi.sendMessage(hookContextMessage(content), { deliverAs });
+  pi.sendMessage(hookContextMessage(content, { display }), { deliverAs });
 }
 
 export async function runToolCall(pi, event, { projectRoot, context: extensionContext = {} }) {
@@ -493,12 +494,23 @@ export async function runSessionStop(
   const evaluation = evaluateCompletion({ state, ledger });
   if (!evaluation.continue) {
     if (evaluation.capped) pi.logger?.warn?.(`[UKit] ${evaluation.reason}`);
+    if (Array.isArray(evaluation.missingEvidence) && evaluation.missingEvidence.length > 0) {
+      const notice = [
+        `[UKit] Stopping with unfinished work: ${evaluation.missingEvidence.join(', ')}.`,
+        evaluation.reason,
+      ].filter(Boolean).join(' ');
+      // TODO(verify) PLAN.md §3 D4: whether omp honours display:true on a sendMessage payload
+      // is unverified (omp is not installed). If display is ignored, the finalNotice
+      // continuation below (the model's own message) is the channel guaranteed to render.
+      sendContext(pi, [notice], 'nextTurn', { display: true });
+    }
     return undefined;
   }
 
   if (suppliedLedger === undefined) {
     try {
-      await incrementContinuation(projectRoot, payload, ledger);
+      if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger);
+      else await incrementContinuation(projectRoot, payload, ledger);
     } catch (error) {
       pi.logger?.warn?.(`[UKit] continuation bookkeeping failed open: ${error?.message || error}`);
     }

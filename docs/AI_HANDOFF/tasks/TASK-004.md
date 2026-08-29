@@ -233,3 +233,102 @@ other branch is not coverage.
 (most likely an injected `state`/`ledger` sneaking back in), not the code.
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+### Decision recorded (per §Required behaviour, "the executor's call")
+
+Chose **not** to double-count: `runSessionStop`'s bookkeeping branch is `if (evaluation.finalNotice)
+await markNotified(...); else await incrementContinuation(...);` — an `if`/`else`, matching the
+reference snippet given in the task text verbatim. `continuationCount` is left unchanged on the
+final-notice turn; only `notified` flips to `true`. This is what case 8 asserts
+(`continuationCount` stays `6`, not `7`, after the first call).
+
+### RED_OUTPUT (before implementation — `yarn test tests/hooks/ompHookBridge.test.js`)
+
+```
+ ✓ tests/hooks/ompHookBridge.test.js (52 tests | 3 failed) 49ms
+   × TASK-004 case 1: a capped stop emits one visible notice > sends exactly one display:true nextTurn message naming the missing evidence, warns once, and returns undefined 5ms
+     → expected [] to have a length of 1 but got +0
+   × TASK-004 case 3: an ungated mode with missing evidence is now signalled > sends a visible notice for review-release even though it never auto-continues 0ms
+     → expected [] to have a length of 1 but got +0
+   × TASK-004 cases 8-9: real temp-root end-to-end runSessionStop > case 8: runSessionStop persists notified so the final notice cannot refire 4ms
+     → expected undefined to be true // Object.is equality
+        (ledgerAfterFirst.notified was undefined, expected true)
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 49 passed (52)
+```
+
+Cases 2, 4, 5, 6, 9 were already green pre-implementation because they assert pre-existing
+quiet-path behaviour (no message on a clean finish / finalNotice continuation / blocker; fail-open
+on the try/catch already present). That is expected, not a red flag — only the three assertions
+that depend on the new `display:true` notice and on `markNotified` actually persisting were RED,
+exactly the sub-slice the task's Discussion said would catch a missing fix.
+
+### Implementation
+
+- `templates/.omp/hooks/pre/ukit-bridge.js`:
+  - Added `markNotified` to the existing `execution-ledger.mjs` import block.
+  - `hookContextMessage(content, { display = false } = {})` and
+    `sendContext(pi, context, deliverAs, { display = false } = {})` — both parameterised, both
+    default to `display: false`, so every pre-existing call site (`runToolCall`'s `steer`,
+    `runSessionStart`'s `nextTurn`, `runSessionCompact`'s `steer`+`nextTurn`,
+    `runBeforeAgentStart`'s inline `hookContextMessage(content)`) is unchanged.
+  - `runSessionStop`: on `!evaluation.continue`, kept the existing `pi.logger?.warn?.()` when
+    `evaluation.capped`, and added: if `evaluation.missingEvidence` is non-empty, send exactly one
+    `[UKit] Stopping with unfinished work: <list>. <reason>` message via
+    `sendContext(pi, [notice], 'nextTurn', { display: true })`, with a `TODO(verify)` comment at
+    that call site naming `PLAN.md §3 D4`. If `missingEvidence` is empty, nothing is sent (clean
+    finish stays quiet — matches case 6's blocker path, whose `evaluateCompletion` short-circuit
+    returns `missingEvidence: []`).
+  - On the `evaluation.continue === true` branch, added the `finalNotice` ? `markNotified` :
+    `incrementContinuation` split under the existing `suppliedLedger === undefined` guard, so the
+    write only fires on the real (non-test-injected) ledger path — matches Interfaces §Consumes.
+
+### Verification Output
+
+`yarn test tests/hooks/ompHookBridge.test.js`
+```
+ ✓ tests/hooks/ompHookBridge.test.js (52 tests) 42ms
+
+ Test Files  1 passed (1)
+      Tests  52 passed (52)
+```
+
+`yarn test tests/hooks/executionLedgerCli.test.js`
+```
+ ✓ tests/hooks/executionLedgerCli.test.js (13 tests) 602ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+```
+
+`yarn test:release-core`
+```
+ Test Files  7 failed | 64 passed (71)
+      Tests  8 failed | 1098 passed (1106)
+```
+All 8 failures are `ENOENT` on gitignored, `ukit install`-generated dev mirrors that do not exist
+in this worktree at all (`.ukit/storage/config.json`, `.claude/settings.json`,
+`.claude/hooks/context-hardcap-gate.sh`, `.claude/hooks/context-window-guard.sh`) —
+`tests/consistency/configDocsSync.test.js`, `tests/consistency/ompContextLayer.test.js` (2 cases),
+`tests/core/autoCompactWindow.test.js`, `tests/core/runtimeConfigCompactDefault.test.js` (2 cases),
+`tests/hooks/contextHardcapGate.test.js`, `tests/hooks/contextWindowGuard.test.js`,
+`tests/manifest/settingsHookCoverage.test.js`. None reference `ukit-bridge.js`,
+`execution-ledger.mjs`, or `ompHookBridge.test.js`. Confirmed pre-existing by `git stash`-ing this
+task's diff and re-running the same 3 affected suites — identical `ENOENT` failures reproduce on
+the unmodified base commit. This worktree was checked out fresh from git and never had
+`ukit install` run inside it, so the gitignored installed mirrors were never materialized; that is
+an environment-setup gap, not a regression introduced by this task. No new failures.
+
+Status: PASS
+
+Note: `node_modules` did not exist in this worktree (fresh `git worktree add`, dependencies not
+reinstalled); symlinked `node_modules` from the main checkout (`package.json`/`yarn.lock` verified
+byte-identical) to run the test suites — no source or dependency files were modified by that step.
+Otherwise none.

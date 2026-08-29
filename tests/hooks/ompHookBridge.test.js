@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -703,6 +704,213 @@ describe('session_stop continuation', () => {
       },
     );
     expect(result).toBeUndefined();
+  });
+});
+
+// --- TASK-004: visible stop notice on any unfinished stop -------------------
+
+describe('TASK-004 case 1: a capped stop emits one visible notice', () => {
+  it('sends exactly one display:true nextTurn message naming the missing evidence, warns once, and returns undefined', async () => {
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence'] },
+      },
+    };
+    const ledger = { requestKey: 'r1', continuationCount: 6, notified: true };
+    const { pi, messages, warnings } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext(), state, ledger },
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.display).toBe(true);
+    expect(messages[0].message.content).toContain('write-evidence');
+    expect(messages[0].options.deliverAs).toBe('nextTurn');
+    expect(warnings).toHaveLength(1);
+    expect(result).toBeUndefined();
+  });
+});
+
+describe('TASK-004 case 2: a clean finish emits no stop notice', () => {
+  it('sends no messages, warns nothing, and returns undefined', async () => {
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence'] },
+      },
+    };
+    const ledger = { requestKey: 'r1', writeSucceeded: true, verificationSucceeded: true };
+    const { pi, messages, warnings } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext(), state, ledger },
+    );
+    expect(messages).toEqual([]);
+    expect(warnings).toHaveLength(0);
+    expect(result).toBeUndefined();
+  });
+});
+
+describe('TASK-004 case 3: an ungated mode with missing evidence is now signalled', () => {
+  it('sends a visible notice for review-release even though it never auto-continues', async () => {
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'review-release',
+        executionContract: { completionEvidence: ['verification-evidence'] },
+      },
+    };
+    const { pi, messages } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext(), state, ledger: {} },
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.display).toBe(true);
+    expect(messages[0].message.content).toContain('verification-evidence');
+    expect(result).toBeUndefined();
+  });
+});
+
+describe('TASK-004 case 4: a finalNotice continuation sends no visible message', () => {
+  it('returns continue:true with additionalContext and stays quiet on the visible channel', async () => {
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence'] },
+      },
+    };
+    const ledger = { requestKey: 'r1', continuationCount: 6 };
+    const { pi, messages } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext(), state, ledger },
+    );
+    expect(result).toMatchObject({ continue: true });
+    expect(result.additionalContext).toContain('write-evidence');
+    expect(messages).toEqual([]);
+  });
+});
+
+describe('TASK-004 case 5: context injection is still invisible', () => {
+  it('the message sent by runToolCall has display === false', async () => {
+    const { pi, messages } = makeFakePi({ 'skill-router.sh': { stdout: 'route: local-fix' } });
+    await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1', input: { file_path: 'a.js' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.display).toBe(false);
+  });
+
+  it('the message sent by runSessionStart has display === false', async () => {
+    const { pi, messages } = makeFakePi({ 'handoff-resume.sh': { stdout: 'Cursor: P2' } });
+    await runSessionStart(
+      pi,
+      { type: 'session_start', sessionId: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.display).toBe(false);
+  });
+});
+
+describe('TASK-004 case 6: a real blocker receipt does not produce a notice', () => {
+  it('sends no messages and returns undefined', async () => {
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence'] },
+      },
+    };
+    const ledger = { requestKey: 'r1', blocker: { kind: 'permission-denied', detail: 'write denied' } };
+    const { pi, messages } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext(), state, ledger },
+    );
+    expect(messages).toEqual([]);
+    expect(result).toBeUndefined();
+  });
+});
+
+describe('TASK-004 cases 8-9: real temp-root end-to-end runSessionStop', () => {
+  let tempRoot;
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-stop-'));
+    fs.mkdirSync(path.join(tempRoot, '.claude', 'ukit'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'r1',
+        routeSummary: {
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+    fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', 'sess-1.json'),
+      JSON.stringify({ requestKey: 'r1', continuationCount: 6 }),
+    );
+  });
+
+  afterEach(() => {
+    fs.chmodSync(path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger'), 0o700);
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('case 8: runSessionStop persists notified so the final notice cannot refire', async () => {
+    const ledgerFile = path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', 'sess-1.json');
+
+    const { pi: pi1 } = makeFakePi();
+    const first = await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    expect(first).toMatchObject({ continue: true });
+
+    const ledgerAfterFirst = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    expect(ledgerAfterFirst.notified).toBe(true);
+    expect(ledgerAfterFirst.continuationCount).toBe(6);
+
+    const { pi: pi2, messages: messages2 } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    expect(second).toBeUndefined();
+    expect(messages2).toHaveLength(1);
+    expect(messages2[0].message.display).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')('case 9: a failed notified write never breaks the stop', async () => {
+    const ledgerDir = path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger');
+    fs.chmodSync(ledgerDir, 0o500);
+
+    const { pi, warnings } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-1' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    expect(result).toMatchObject({ continue: true });
+    expect(warnings).toHaveLength(1);
   });
 });
 
