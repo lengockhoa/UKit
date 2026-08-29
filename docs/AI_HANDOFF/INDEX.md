@@ -14,11 +14,11 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Completion gate: cover `map-impact`, and never cap out silently | high | M | ready | - | - | tasks/TASK-001.md |
-| TASK-002 | Post-compact resume must reach the running turn, not only the next user turn | high | S | ready | - | - | tasks/TASK-002.md |
-| TASK-003 | Sticky rule: ending a turn with no output is a defect | medium | S | ready | - | - | tasks/TASK-003.md |
-| TASK-004 | Give the omp bridge a visible channel, and use it on every unfinished stop | high | M | ready | - | - | tasks/TASK-004.md |
-| TASK-005 | Release record: changelog, worklog, status, version bump | medium | S | ready | - | - | tasks/TASK-005.md |
+| TASK-001 | Completion gate: cover `map-impact`, and never cap out silently | high | M | done | claude-code | claude-opus-5 | tasks/TASK-001.md |
+| TASK-002 | Post-compact resume must reach the running turn, not only the next user turn | high | S | done | claude-code | claude-opus-5 | tasks/TASK-002.md |
+| TASK-003 | Sticky rule: ending a turn with no output is a defect | medium | S | done | claude-code | claude-opus-5 | tasks/TASK-003.md |
+| TASK-004 | Give the omp bridge a visible channel, and use it on every unfinished stop | high | M | done | claude-code | claude-opus-5 | tasks/TASK-004.md |
+| TASK-005 | Release record: changelog, worklog, status, version bump | medium | S | done | claude-code | claude-opus-5 | tasks/TASK-005.md |
 
 Dependency graph:
 

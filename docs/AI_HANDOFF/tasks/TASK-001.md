@@ -301,3 +301,20 @@ count from 6 to 7 accordingly; the fixture, symlink setup, and all other existin
 Status: PASS
 
 Note: none.
+
+---
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: `templates/.claude/ukit/runtime/execution-ledger.mjs:264-265` + `:315-325` — pre-existing, NOT introduced here: when `state.requestKey` changes mid-session, `effectiveLedger` resets to `{}` but `incrementContinuation` persists `{...current}` with the OLD `requestKey` (and a stale `notified: true`). `sameRequest` therefore stays false on every subsequent stop, so `continuationCount` never re-engages the cap for the new request until `recordExecutionReceipt` (`:177-179`) rewrites a fresh ledger. In practice a blocked stop almost always produces a tool receipt, so the loop self-heals; flagged as a latent unbounded-continuation path for a future cycle, not a blocker for this one.
+  minor: the gitignored installed mirror `.claude/ukit/runtime/execution-ledger.mjs` still carries the pre-fix gate (verified: `diff` against the template differs). Harmless for the release artifact (tests and the omp bridge both import the `templates/` copy), but this repo's own local runtime keeps the old behaviour until `ukit install` is rerun.
+NEXT_STATUS_FOR_INDEX: approved_minor
+
+Reviewer notes: mutual exclusivity verified by reading both callers. CLI `main()` `:357-359` and `runSessionStop` (`templates/.omp/hooks/pre/ukit-bridge.js:512-515`) each use one `if (finalNotice) markNotified else incrementContinuation` branch — no path calls both for a single `evaluateCompletion` result. `markNotified`'s `{...current, notified: true, updatedAt}` merge drops nothing, and `finalNotice` is only reachable when `sameRequest` is true, so `current === effectiveLedger` there and the spread cannot resurrect a foreign ledger. Persistence proven on disk by case 9 (`continuationCount` stays 6, `requestKey` stays `req-1`).
+Re-ran: `yarn test tests/hooks/executionLedgerCli.test.js ...` 90/90 pass; `yarn test:release-core` 71 files / 1179 tests pass.

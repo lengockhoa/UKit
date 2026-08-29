@@ -332,3 +332,19 @@ Note: `node_modules` did not exist in this worktree (fresh `git worktree add`, d
 reinstalled); symlinked `node_modules` from the main checkout (`package.json`/`yarn.lock` verified
 byte-identical) to run the test suites — no source or dependency files were modified by that step.
 Otherwise none.
+
+---
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: `templates/.omp/hooks/pre/ukit-bridge.js:496-507` — the ungated-mode notice has no one-shot guard. The gated path is bounded by the `notified` flag (one final notice per request), but for an ungated mode (`review-release`, or a route state with no `executionMode` and a non-empty `completionEvidence`) `evaluateCompletion` returns `notify: true` with populated `missingEvidence` on *every* stop, so a long unfinished review session emits the same `display: true` line once per turn. That is the intended "never silent" trade-off and is strictly better than the previous total silence, but a `notified`-style guard on the ungated branch would keep it from becoming per-turn noise. Worth a follow-up, not a blocker.
+NEXT_STATUS_FOR_INDEX: approved_minor
+
+Reviewer notes: the finalNotice/markNotified split at `:512-515` is a true `if/else` — `incrementContinuation` and `markNotified` can never both fire for one `evaluateCompletion` result, and `continuationCount` correctly stays at 6 on the notice turn (case 8 proves it on a real temp root, not an injected ledger). The `suppliedLedger === undefined` guard keeps test-injected ledgers out of the write path, and the surrounding `try/catch` still fails open. Clean-finish and blocker paths stay quiet because both short-circuits return `missingEvidence: []` (cases 2 and 6). The `TODO(verify)` for PLAN.md §3 D4 correctly names the independent channel that survives if `display` is ignored.
+Re-ran: `yarn test tests/hooks/ompHookBridge.test.js tests/hooks/executionLedgerCli.test.js ...` 90/90 pass; `yarn test:release-core` 71 files / 1179 tests pass.

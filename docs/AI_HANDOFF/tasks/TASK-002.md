@@ -240,3 +240,19 @@ runtime files) for `test:release-core` to be fully green here; this is orthogona
 not part of its Target Files.
 
 ---
+
+---
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+
+Reviewer notes: `sendContext`/`hookContextMessage` gained an options bag that defaults to `display: false`, so all four pre-existing call sites are byte-equivalent in behaviour — confirmed by reading each one, and by case 6 (`cold session_start delivery is unchanged`) still asserting a single `nextTurn` message. The duplicate `steer` + `nextTurn` delivery in `runSessionCompact` (`templates/.omp/hooks/pre/ukit-bridge.js:473-476`) is additive and correctly guarded by `sendContext`'s empty-content early return, so an empty resume still emits zero messages (case 4). The `TODO(verify)` naming PLAN.md §3 D3 is the right disposition for an unverifiable premise — it states the fallback rather than asserting the fix works.
+Re-ran: `yarn test tests/hooks/ompHookBridge.test.js ...` 90/90 pass; `yarn test:release-core` 71 files / 1179 tests pass.

@@ -189,3 +189,19 @@ line (within the 8-line cap). All 5 §Test Cases pass; the pre-existing case-4/c
 test was left unmodified and still passes.
 
 ---
+
+---
+
+## Reviewer Verdict
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-sonnet-5
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+
+Reviewer notes: `templates/.omp/RULES.md:60-65` is a single contiguous insertion between rule 7 and the maintainer-note blockquote; rules 1-7 are untouched, numbering stays sequential, and the maintainer note stays last. The new guards in `tests/consistency/ompContextLayer.test.js` assert real content (`/never end a turn silently/i`, `'unfinished'`), sequential heading numbers, and note ordering — not a tautology. The executor's disclosure that the line-budget case was green pre-change is accurate and correctly reasoned (it is a ceiling guard, not a red-to-green case).
+Re-ran: `yarn test tests/consistency/ompContextLayer.test.js ...` 90/90 pass; `yarn test:release-core` 71 files / 1179 tests pass.
