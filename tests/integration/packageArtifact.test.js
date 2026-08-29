@@ -170,8 +170,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + Cycle 9 silent-stall wave (TASK-005): the 2.2.10 CHANGELOG entry documenting the three
     //   omp silent-stall root causes took unpacked to 5,610,753 — 753 bytes over. Raised once here
     //   with modest headroom; packed still had headroom and is left alone.
+    // + 2.2.11 same-day follow-up: the two source-verified TODO(verify) comments in
+    //   templates/.omp/hooks/pre/ukit-bridge.js plus the 2.2.11 CHANGELOG entry took unpacked to
+    //   5,612,846 — 846 bytes over. Raised once here with modest headroom; packed still had
+    //   headroom and is left alone.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_800_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_612_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_614_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

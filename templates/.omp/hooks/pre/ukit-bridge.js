@@ -470,8 +470,12 @@ export async function runSessionCompact(pi, event, { projectRoot, context: exten
   const metadata = runtimeMetadata(event, extensionContext);
   const payload = buildHookPayload('SessionStart', { ...metadata, source: 'compact' });
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
-  // TODO(verify) PLAN.md §3 D3: whether omp still accepts a 'steer' message after a compaction
-  // is unverified. If it drops steer, the 'nextTurn' copy below preserves prior behavior.
+  // VERIFIED (2026-08-29, source read of omp v18.0.10 pi-coding-agent/src) PLAN.md §3 D3:
+  // session_compact fires only after agent.replaceMessages()/rebaseAfterCompaction() already
+  // ran (session-maintenance.ts), i.e. the session is idle here, and agent-session.ts's
+  // sendCustomMessage() non-streaming branch appends the message to the live context
+  // regardless of deliverAs — so 'steer' is accepted right after a compaction. Not a live
+  // repro, so the 'nextTurn' copy below stays as defense in depth.
   sendContext(pi, result.context, 'steer');
   sendContext(pi, result.context, 'nextTurn');
   return undefined;
@@ -499,9 +503,12 @@ export async function runSessionStop(
         `[UKit] Stopping with unfinished work: ${evaluation.missingEvidence.join(', ')}.`,
         evaluation.reason,
       ].filter(Boolean).join(' ');
-      // TODO(verify) PLAN.md §3 D4: whether omp honours display:true on a sendMessage payload
-      // is unverified (omp is not installed). If display is ignored, the finalNotice
-      // continuation below (the model's own message) is the channel guaranteed to render.
+      // VERIFIED (2026-08-29, source read of omp v18.0.10 pi-coding-agent/src) PLAN.md §3 D4:
+      // display:true on a non-streaming sendMessage payload triggers
+      // extension-ui-controller.ts's applyCustomMessageDisplay() -> rebuildChatFromMessages(),
+      // a real immediate TUI re-render (the streaming case renders via the message_end event
+      // instead). Not a live repro, so the finalNotice continuation below (the model's own
+      // message) stays as a second guaranteed channel.
       sendContext(pi, [notice], 'nextTurn', { display: true });
     }
     return undefined;

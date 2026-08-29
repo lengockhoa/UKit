@@ -115,6 +115,12 @@ directly (stale copy backed up to `/tmp/ukit-bridge.js.stale-backup`). Nothing t
 `.omp/` isn't tracked — but it means any omp session run in this repo before this fix would not have
 had the Cycle 9 fix active despite v2.2.10 already being published.
 
+**Shipped as 2.2.11 (2026-08-29, same day):** per user instruction, the finding above stopped being
+a documentation-only note. Both `TODO(verify)` comments in `templates/.omp/hooks/pre/ukit-bridge.js`
+now state the source-verified findings directly (with the "not a live repro" caveat kept), the local
+`.omp/` copy was resynced again from the updated template, and the version was bumped. See
+`CHANGELOG.md` 2.2.11.
+
 **Evidence that would settle RC2 (the continuation-cap path) directly, if the user can supply it**:
 a `.ukit/storage/cache/exec-ledger/*.json` from the stalling project showing
 `continuationCount: 6`. No such ledger exists on this machine — the six ledgers present here are
