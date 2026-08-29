@@ -59,9 +59,42 @@ User reported 3 symptoms when running omp with UKit:
    Recommended fix (not yet applied, just a command change for the user): run
    `omp --auto-approve` or `omp --approval-mode=yolo` instead of `--yolo`.
 
-**Next (if user wants to continue this thread):** search omp's changelog/known-issues for a
-concurrent-tool-call argument bug in v17.4.2, or ask user to try reproducing with the UNIC gateway
-disabled (direct provider) to isolate omp-core vs. gateway as the source of symptom 1.
+**Outcome (2026-08-29, Cycle 9 — separate report, same "omp runtime errors" family):** a later user
+report — long omp sessions going idle roughly 15 minutes into a task with no output/error/
+notification (the user's observation, not a measurement) — turned out to have three real,
+readable-from-source root causes, none of them the symptom-1 race documented above:
+
+1. **`map-impact` was absent from `IMPLEMENT_MODES`**, so the completion gate never ran for wide
+   implementation work (`execution-ledger.mjs:12` vs `taskRouting.js:414/610`). Fixed: `map-impact`
+   now gated.
+2. **Reaching `MAX_CONTINUATIONS` (6) stopped the omp loop with a `pi.logger.warn` and nothing
+   else** — a log sink, not the transcript; a new user prompt reset the per-request cap, which is
+   why typing `continue` appeared to fix it. Fixed: one final `finalNotice` continuation tells the
+   model to state what's unfinished and stop, persisted once per request so it cannot refire.
+3. **The post-compact resume was delivered only to `nextTurn`**, and every UKit→omp message was
+   `display: false`. Fixed: resume now also sends via `steer`, and stop notices with missing
+   evidence now send one `display: true` message.
+
+Full detail: `CHANGELOG.md` 2.2.10, `docs/AI_HANDOFF/PLAN.md` (Cycle 9).
+
+**Two premises behind fix 3 remain unverified — omp is not installed in this environment**:
+whether omp still accepts a `steer` message after a compaction, and whether omp honours
+`display: true` on a bridge message. Neither was reproduced or measured here. Both changes are
+additive: if either premise is false, the `nextTurn` fallback and the model's own `finalNotice`
+message (fix 2) still reach the user, so the worst case is unchanged from today's behaviour — never
+worse. This is the same open premise flagged in cycle 8
+(`docs/AI_HANDOFF/archive/cycle-8/TASK-004.md:70-77`) and still not resolved by a live omp harness.
+
+**Evidence that would settle RC2 (the continuation-cap path) directly, if the user can supply it**:
+a `.ukit/storage/cache/exec-ledger/*.json` from the stalling project showing
+`continuationCount: 6`. No such ledger exists on this machine — the six ledgers present here are
+all `harness=claude-code`, all `continuationCount: 0` — so RC2 is proven by reading the code, not
+by a captured incident.
+
+**Next (if user wants to continue the *original* symptom-1 thread above):** search omp's
+changelog/known-issues for a concurrent-tool-call argument bug in v17.4.2, or ask user to try
+reproducing with the UNIC gateway disabled (direct provider) to isolate omp-core vs. gateway as the
+source of symptom 1. Unrelated to the Cycle 9 outcome above.
 
 **Resolution (2026-08-23, follow-up — user asked to fix):**
 - Symptom 2 (`omp --yolo` prompting): not a code bug, no fix needed in this repo. User told to run

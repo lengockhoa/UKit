@@ -128,3 +128,140 @@ have to raise the ceiling, raise it by the measured amount with the number writt
 Trimming real content to stay under an arbitrary constant is the wrong direction.
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+### RED_OUTPUT (case 1, before `package.json` was bumped)
+
+`yarn test tests/core/packageVersion.test.js`, after the test literal was edited to assert
+`'2.2.10'` but before `package.json`'s `version` field was touched:
+
+```
+ ❯ tests/core/packageVersion.test.js (2 tests | 1 failed) 4ms
+   × package.json version > version is 2.2.10 3ms
+     → expected '2.2.9' to be '2.2.10' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/core/packageVersion.test.js > package.json version > version is 2.2.10
+AssertionError: expected '2.2.9' to be '2.2.10' // Object.is equality
+
+Expected: "2.2.10"
+Received: "2.2.9"
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+```
+
+RED confirmed for the correct reason — the semver-shape assertion (case 5) passed immediately
+(expected: it does not depend on the literal value and this task does not change it). Case 3
+(package-size boundary, `tests/integration/packageArtifact.test.js`) was run baseline-green before
+any packaged-file edits, then went RED for the expected reason (`expected 5610753 to be less than
+5610000`) once the CHANGELOG entry alone pushed `unpackedSize` past the ceiling — exactly the
+"headroom is genuinely tight" warning in this task's Discussion. Cases 2 and 4
+(`tests/consistency/ompDocsSync.test.js`) were run baseline-green before any doc edits and stayed
+green throughout, since this task's changes are additive (new top CHANGELOG entry, new WORKLOG
+entry, STATUS.md prose replacement) and touch none of the frozen paths those cases guard
+(`docs/AI_HANDOFF/archive/`, `docs/plans/`, `docs/_baseline/`, `docs/UKIT_CODEV_PRINCIPLES.md`).
+
+### Implementation
+
+- `package.json` — `version` `2.2.9` → `2.2.10`.
+- `tests/core/packageVersion.test.js` — case-1 literal updated to `2.2.10`.
+- `CHANGELOG.md` — new `2.2.10` top entry naming all three root causes with file references
+  (`execution-ledger.mjs:12` vs `taskRouting.js:414/610`; `MAX_CONTINUATIONS`/`pi.logger.warn`;
+  `nextTurn`-only + `display:false`), stating the two omp premises (`steer` post-compaction,
+  `display:true`) as unverified/additive/worst-case-unchanged, and attributing "15 minutes" to the
+  user's observation, not a measurement.
+- `docs/WORKLOG.md` — new top entry summarizing the cycle (RC1/RC2/RC3, the honesty requirement,
+  the package-size guard bump); then an **archive pass**, since the file was already over its own
+  Budget Rules (55 entries / 1061 lines vs. the template's max 30 entries / ~600 lines) even before
+  this task's new entry pushed it further over. Archived the 25 oldest entries (everything from
+  "2026-07-26 — Surface context-pressure warning…" back to "2026-05-06 — Safe Patch Protocol
+  research captured") into a newly created `docs/WORKLOG_ARCHIVE.md`, leaving `docs/WORKLOG.md` at
+  30 entries / 587 lines, with a fresh compaction marker as the last line. Note:
+  `docs/WORKLOG_ARCHIVE.md` is itself listed in `.gitignore` (`.gitignore:63`), so it will not show
+  up in `git status`/`git diff` — this matches the file's existing template contract
+  (`templates/docs/WORKLOG.md`'s own Budget Rules say to archive there) and is not an omission.
+  Also found and removed one pre-existing stale artifact while archiving: the file's *old* trailing
+  marker line claimed "Entries before 2026-05-05 archived to docs/WORKLOG_ARCHIVE.md", but that
+  archive file never actually existed in this repo (confirmed via `find`/`git log`) — dropped that
+  dangling line rather than propagate a false claim into the new archive.
+- `docs/STATUS.md` — replaced the stale "Debug thread — omp runtime errors (2026-08-23)" section's
+  `**Next**` paragraph (which was about the unrelated `hub`/gateway-race symptom-1 investigation)
+  with this cycle's outcome: the three root causes and fixes, the two unverified premises stated
+  explicitly (not reproduced/measured), and the `continuationCount: 6` ledger evidence that would
+  settle RC2 if the user can supply it. The original symptom-1 "Next" ask was preserved verbatim
+  underneath, relabeled to make clear it belongs to the older, unrelated thread. No historical
+  diagnosis text (`hub`, `--yolo`) was deleted or altered.
+- `tests/integration/packageArtifact.test.js` — case 3's `unpackedSize` ceiling raised
+  `5,610,000` → `5,612,000` (measured `5,610,753` after the CHANGELOG entry landed, 753 bytes over
+  the old ceiling; raised with a small margin, not trimmed to duck it), with the measured byte count
+  recorded in the adjacent comment per this task's own Discussion instruction.
+
+### Verification Output
+
+`yarn test tests/core/packageVersion.test.js`:
+```
+ ✓ tests/core/packageVersion.test.js (2 tests) 1ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+```
+
+`yarn test tests/consistency/ompDocsSync.test.js`:
+```
+ ✓ tests/consistency/ompDocsSync.test.js (9 tests) 253ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+```
+
+`yarn test:artifact` (after raising the ceiling):
+```
+ ✓ tests/integration/packageArtifact.test.js (7 tests) 8263ms
+   ✓ release artifact smoke > keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane 756ms
+   ✓ release artifact smoke > includes every file from package.json publish directories in npm pack output 779ms
+   ✓ release artifact smoke > ships readable regular files and executable entrypoints in the packed artifact metadata 755ms
+   ✓ release artifact smoke > can install a project from the packed artifact and run the shipped index/router helpers 1679ms
+   ✓ release artifact smoke > supports the default packed install path with codex adapter intact 1319ms
+   ✓ release artifact smoke > installs and routes the hidden DuraOne lane from the packed artifact on nested monorepo layouts 1671ms
+   ✓ release artifact smoke > installs the omp adapter from the packed artifact 1303ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+```
+
+`yarn test:release-core`:
+```
+ Test Files  71 passed (71)
+      Tests  1116 passed (1116)
+   Duration  48.82s
+```
+
+`yarn release:verify`:
+```
+[release:verify] Artifact smoke  → Test Files 1 passed (1), Tests 7 passed (7)
+[release:verify] Core test suite → Test Files 71 passed (71), Tests 1116 passed (1116)
+[release:verify] Local package dry-run → npm pack --dry-run --json succeeded
+[release:verify] All release checks passed.
+```
+
+Status: PASS
+
+Note: This is a fresh `git worktree` checkout, so gitignored "installed runtime" mirrors that a
+prior `ukit install` populates in the main checkout (`.ukit/storage/config.json`,
+`.claude/settings.json`, `.claude/hooks/context-hardcap-gate.sh`,
+`.claude/hooks/context-window-guard.sh`) were absent, and `node_modules` did not exist either
+(dependencies not reinstalled in the worktree) — the same environment gap TASK-002 and TASK-004's
+executor reports already documented. Copied the four gitignored config/hook files from the main
+checkout (confirmed `git status` unaffected, since they're gitignored) and symlinked
+`node_modules` from the main checkout (`package.json`/`yarn.lock` verified present, no source or
+dependency files modified by either step) before running `yarn test:release-core` /
+`yarn release:verify`; both then ran clean with 0 unrelated failures. No other issues.
+
+---

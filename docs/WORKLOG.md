@@ -2,6 +2,56 @@
 
 Track session-level execution details.
 
+## 2026-08-29 — omp silent-stall cycle: three root causes fixed, two premises stay unverified (2.2.10)
+
+**Trigger**: user report — long omp sessions go idle roughly 15 minutes into a task (the user's
+observation, not a measurement), no output/error/notification, indistinguishable from a hang;
+typing `continue` resumes and finishes correctly. Plan: `docs/AI_HANDOFF/PLAN.md` (Cycle 9), through
+2 rounds of independent plan review plus a direct round-3 fix.
+
+**RC1 (TASK-001)**: `execution-ledger.mjs:12`'s `IMPLEMENT_MODES` omitted `map-impact`, the mode
+`taskRouting.js:414` routes wide implementation work to — so the biggest tasks, whose contract at
+`taskRouting.js:610` declares the strictest evidence, got no completion gate at all. Added
+`map-impact` to the set; `evaluateCompletion` now also populates real `missingEvidence` on every
+non-continue path (was `[]` even when evidence was missing) and spends one final `finalNotice`
+continuation instructing the model to state what's unfinished and stop, once per `requestKey` via a
+new `notified` ledger flag (`markNotified`, named export). Both `evaluateCompletion` callers
+(Claude Code's `--evaluate-stop` CLI branch, omp's `runSessionStop`) persist that flag through
+mutually-exclusive writers — calling both would silently revert the flag and re-loop the notice,
+confirmed by a case that pins `continuationCount` at 6 (not 7) after the notice fires.
+
+**RC2 (also TASK-001)**: reaching `MAX_CONTINUATIONS` (6, unchanged) only reached `pi.logger.warn` —
+a log sink, not the transcript — which is also the exact mechanism behind "typing `continue` fixes
+it": a new prompt writes a fresh `requestKey`, resetting the per-request continuation count to zero.
+Closed by the same `finalNotice` continuation above.
+
+**RC3 (TASK-002 + TASK-004)**: post-compact resume was delivered only via `deliverAs: 'nextTurn'`,
+parking it for the human if compaction ended the agent loop; separately, every UKit→omp message
+hardcoded `display: false`, so UKit had no visible channel in omp at all. `runSessionCompact` now
+sends the resume `steer` (running turn) then `nextTurn` (unchanged fallback); `hookContextMessage`/
+`sendContext` gained an optional `{ display }` param, defaulting to `false` everywhere except one
+new `runSessionStop` call site that fires `display: true` whenever a stop leaves evidence missing
+(covers the previously-silent `review-release` / ungated-mode case too).
+
+**Honesty requirement, why TASK-005 is its own task**: whether omp still accepts `steer` after a
+compaction, and whether omp honours `display: true`, are **unverified** — omp is not installed in
+this environment, and this is the same open premise from cycle 8
+(`archive/cycle-8/TASK-004.md:70-77`). Both RC3 changes are additive with a `TODO(verify)` at each
+call site; if either premise is false, the `nextTurn` fallback and the model's own `finalNotice`
+message still reach the user, so the worst case is no worse than today. CHANGELOG and
+`docs/STATUS.md` both say this explicitly rather than imply the stall was reproduced or measured.
+
+**TASK-003**: `templates/.omp/RULES.md` gained one sticky rule — ending a turn with no output is a
+defect, not a pause — inside its existing per-turn line budget.
+
+**Package-size guard**: the 2.2.10 CHANGELOG entry pushed `unpackedSize` to 5,610,753, 753 bytes
+over the prior 5,610,000 ceiling; raised to 5,612,000 per `tests/integration/packageArtifact.test.js`,
+not trimmed to duck it.
+
+**Verification**: `yarn test tests/core/packageVersion.test.js`, `tests/consistency/ompDocsSync.test.js`
+green; `yarn test:artifact` 7/7; `yarn test:release-core` and `yarn release:verify` run fresh this
+cycle (see TASK-005 executor report for exact counts). Version bumped 2.2.9 → 2.2.10.
+
 ## 2026-08-28 — Context budget collapses to three numbers in one file (2.2.9)
 
 **Trigger**: "tôi muốn nâng số auto compact và khuyến nghị compact thì vào đâu sửa nhỉ" — and the honest answer was five scattered places (two hardcoded literals in `src/`, one in the runtime mirror, plus hand-synced numbers in `.claude/settings.json` and `.omp/config.yml`). Follow-up made the real ask explicit: "sau này thay đổi chỉ cần vào 1 file và thay đổi đúng 3 giá trị thôi", and "có cái nào cho OMP không, tôi muốn omp cũng auto compact vậy đó".
@@ -533,479 +583,5 @@ All 26 self-hosted skills (list confirmed via `ls .claude/skills/`) were mirrore
 
 ---
 
-## 2026-07-26 — Surface context-pressure warning to the model when auto-compact phase reaches soft/hard
 
-**Action**: `compact-threshold.mjs` (`.claude/ukit/runtime/` + `templates/` mirror) mode `prompt` now returns the updated pressure state and, when `phase` is `soft` or `hard`, prints `[ukit-skill-router] Context pressure: <phase> (est X / soft Y / hard Z). Suggest running /compact soon, or I will self-summarize before continuing.` to stdout. `skill-router.sh` (`.claude/hooks/` + `templates/` mirror) previously redirected this script's stdout to `/dev/null` — changed to only suppress stderr, so the warning line now reaches the model via the `UserPromptSubmit` hook's additionalContext channel.
-
-**Why**: User reported auto-compact "never really works" and they always have to compact manually. Root cause: `buildThresholdCompactPlan`/`writeThresholdCompactPlan` (the functions that build the human-readable compact plan) are only wired into `reinject-context.mjs`, which runs on the `PreCompact` hook — i.e. only *after* the host (Claude Code) has already started compacting. The `UserPromptSubmit` hook silently tracked token pressure into `.ukit/storage/cache/compact-pressure.json` every turn but never surfaced the soft/hard phase anywhere, so nothing ever prompted the model to suggest/self-compact proactively. User chose the lightweight fix (token-pressure warning only, no task-completion counter) over a bigger change that would also count completed tasks toward the phase.
-
-**Files changed**: `.claude/ukit/runtime/compact-threshold.mjs`, `templates/.claude/ukit/runtime/compact-threshold.mjs`, `.claude/hooks/skill-router.sh`, `templates/.claude/hooks/skill-router.sh`, `tests/hooks/compactThresholdHook.test.js` (new).
-
-**Verification**: New TDD test (`compactThresholdHook.test.js`) — RED before the fix (empty stdout), GREEN after. Full suite: 728/728 tests pass (`yarn test`).
-
----
-
-## 2026-07-26 — Downgraded find-cause/map-impact orchestration contracts from smart to code tier
-
-**Action**: `orchestration.contracts['find-cause'].modelTier` and `['map-impact'].modelTier` changed from `smart` to `code` in both `route-task.mjs` copies and `.ukit/storage/config.json`. `review-release` stays `smart`. Updated the `CLAUDE.md` "3-Tier Model Routing" table (both copies) to move `find-cause`/`map-impact` into the `code` row and reworded the tier-description row accordingly.
-
-**Why**: User reported the system defaulted to opus/unic-smart on routine debug (`find-cause`) and shared-impact (`map-impact`) work, which was slower than needed. Decision: smart tier should be reserved for release review/audit (where a stronger independent model catches issues before ship) and for the existing escalation path (`debugLoopThreshold`=2 repeated-failure rule), not as the first-attempt default for everyday debugging/impact analysis. Sonnet/unic-code remains default for all edit/execute/implement work.
-
-**Files changed**: `.ukit/storage/config.json`, `.claude/ukit/index/route-task.mjs`, `templates/.claude/ukit/index/route-task.mjs`, `CLAUDE.md`, `templates/CLAUDE.md`, `tests/handoff/cycle3/config-tiers.test.mjs`, `tests/handoff/cycle3/route-tier.test.mjs`.
-
-**Verification**: 726/726 tests pass (`yarn test`), including the 3 handoff cycle3 tier tests run directly.
-
----
-
-## 2026-06-06 — handoff-clear is sole commit+push gate for v1.5.16
-
-**Action**: Enforced the rule that only `handoff-clear` commits and pushes to main. `handoff-review` now stops at "run /ukit:handoff-clear" with no merge instructions. `handoff-clear` Step 2 added: stage docs/AI_HANDOFF/, commit, merge handoff/integration → $BASE, push, delete integration branch.
-
-**Files changed**: `templates/.claude/commands/ukit/handoff-clear.md`, `templates/.claude/commands/ukit/handoff-review.md`, `package.json`, `docs/MEMORY.md`, `CHANGELOG.md`.
-
----
-
-## 2026-06-06 — Block auto-merge to main in handoff-review for v1.5.15
-
-**Action**: Updated `handoff-review.md` Step 3 — removed automatic `git merge handoff/integration → $BASE`. Now reviewer stops and instructs human to do the final merge manually (or explicitly prompt AI).
-
-**Why**: End user must be the one who commits to main. AI should not autonomously push code to the base branch.
-
-**Files changed**: `templates/.claude/commands/ukit/handoff-review.md`, `package.json`, `docs/MEMORY.md`, `CHANGELOG.md`.
-
-**Verification**: 712 tests pass. Logic change only (no code paths affected by tests).
-
----
-
-## 2026-06-05 — Added handoff workflows to OpenCode template for v1.5.14
-
-**Action**: Added 6 handoff slash commands (`ukit-handoff-status`, `ukit-handoff-create`, `ukit-handoff-implement`, `ukit-handoff-review`, `ukit-handoff-clear`, `ukit-handoff-abort`) to `templates/adapter-presets/opencode/opencode.template.json`.
-
-**Why**: Kilo Code and OpenCode read custom slash commands from `opencode.json` `command` section. The handoff commands existed as `.claude/commands/ukit/*.md` but were not wired into the opencode template, so they were invisible in Kilo Code Workflows tab and OpenCode slash command picker.
-
-**Files changed**: `templates/adapter-presets/opencode/opencode.template.json`, `package.json`, `docs/MEMORY.md`, `manifests/platform.full.yaml`, `templates/ukit/storage/config.json` (version template fix from v1.5.13).
-
-**Verification**: 712 tests pass. Template JSON valid (12 commands).
-
----
-
-## 2026-05-28 — Restructured AI_HANDOFF to folder + token budget + bugfix for v1.5.3
-
-**Action**: Restructured single-file handoff into folder-based architecture with per-task isolation and auto-compact guard.
-
-**Why this mattered**:
-- Single `docs/AI_HANDOFF.md` was growing to 1400+ lines, wasting tokens on every AI read.
-- No isolation between tasks — AI had to read entire backlog to implement one task.
-- No code-level guard against handoff bloat; relied on behavioral rules only.
-- `$(pwd)` literal was creating spurious directory when shell expansion failed.
-
-**Changes applied**:
-- Restructured `docs/AI_HANDOFF.md` → `docs/AI_HANDOFF/` folder: ACTIVE.md, RULES.md, PLAN.md, INDEX.md, HISTORY.md, tasks/, archive/.
-- Each task is an isolated file in `tasks/TASK-xxx.md` — AI reads only the task it implements.
-- Added `checkHandoffBudget()` in `taskRouting.js` — auto-warns when handoff exceeds 200 lines total or 80 lines per file.
-- Added token budget rules in RULES.md: read order, file limits, auto-compact trigger.
-- Updated manifest `platform.full.yaml` to install folder instead of single file.
-- Updated `install.js`, `doctor.js`, `uninstall.js`, `taskRouting.js` for new path.
-- Updated Safe Patch `post-edit-verify.mjs` to match `docs/AI_HANDOFF/` prefix (both template + local mirror).
-- Fixed `$(pwd)` → `$PWD` in `skill-router.sh` and `verification-guard.sh` (template + local + installed).
-- Deleted spurious `$(pwd)/` directory.
-- Updated all test references (43 test files, 707 tests).
-
-**Verification**:
-- `yarn test` — 707/707 pass, 43 test files.
-- `yarn release:verify` — all release checks passed.
-
-## 2026-05-28 — Implemented handoff standardization for UKit v1.5.2
-
-**Action**: Designed and implemented the first-class handoff workflow plus Safe Patch unblock for handoff authoring.
-
-**Why this mattered**:
-- Human brainstorming / idea dumps should auto-capture into a structured handoff that fast/less-smart AI can execute safely.
-- Safe Patch was blocking normal `docs/AI_HANDOFF.md` authoring because large multi-hunk handoff edits exceeded delta budget.
-- `ukit:handoff` prompts needed their own routing intent so they don't fall into generic `update-status` / `next-step`.
-
-**Changes applied**:
-- Added `intentMode: handoff` and `handoffFile` field to source route summary in `src/index/taskRouting.js`.
-- Added `hasHandoffSignal()` matcher for English + Vietnamese handoff prompt detection.
-- Synced handoff routing to template/local mirror route-task helpers.
-- Made Safe Patch advisory for large `docs/AI_HANDOFF.md` authoring deltas in `post-edit-verify.mjs`.
-- Added failing routing tests for explicit handoff/brainstorm-to-task prompts.
-- Updated installed `next-step` skill to read `docs/AI_HANDOFF.md` first for handoff prompts.
-- Made `templates/docs/AI_HANDOFF.md` a concise generic lifecycle template.
-- Added changelog entry for 1.5.2.
-
-**Verification**:
-- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 12 tests.
-- `yarn test tests/index/taskRouting.test.js -t "explicit handoff"` — passed.
-- `yarn test tests/index/taskRouting.test.js` — passed: 48 tests.
-- `node .claude/ukit/index/route-task.mjs "ukit:handoff" --adapter codex` — returned valid handoff route.
-- `git diff --check` — passed.
-
-**Outcome**:
-- Patch `1.5.2` handoff cycle is implementable: `ukit:handoff` routes correctly, handoff authoring no longer blocked, template is generic, route mirrors and skills synced.
-- Remaining: bump version surfaces, `yarn release:verify`, then tag/push/publish.
-
----
-## 2026-05-11 — Bumped verified local patch candidate to 1.4.4
-
-**Action**: Promoted the fresh-install git-noise fix into the next local patch candidate so the repo is ready for maintainer review/release work.
-
-**Changes applied**:
-- removed source-repo-only `.gitignore` negations from the shipped install template so fresh installs stop surfacing `.claude/` / `.codex/` changes
-- added an install-pipeline regression test that initializes git and checks fresh-repo status output after `runInstallPipeline`
-- bumped package/runtime/template version surfaces from `1.4.3` to `1.4.4`
-
-**Verification**:
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 697 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.4`
-- package dry-run metadata: size **1,606,534 bytes**, unpacked size **5,060,885 bytes**, file count **363**
-- `git diff --check` — passed
-
-**Outcome**:
-- the repo now carries a verified local `1.4.4` patch candidate for the fresh-install git-noise fix
-
-## 2026-05-11 — Published UKit v1.4.4 and passed registry smoke
-
-**Action**: Published the fresh-install git-noise patch as `@ngockhoale/ukit@1.4.4` after local release verification, then validated the package from the public registry in a fresh temp project.
-
-**Changes applied**:
-- published `@ngockhoale/ukit@1.4.4` to npm
-- verified the npm dist-tag moved `latest` to `1.4.4`
-- ran fresh registry smoke in `/private/tmp/ukit-registry-smoke-144` using the published package, installed Codex tooling, and exercised the installed route helper on the git-noise fix prompt
-
-**Verification**:
-- `npm publish` — passed: `@ngockhoale/ukit@1.4.4`
-- `npm view @ngockhoale/ukit@1.4.4 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.4`, `latest` = `1.4.4`
-- `npm install @ngockhoale/ukit@1.4.4` in `/private/tmp/ukit-registry-smoke-144` — passed
-- `./node_modules/.bin/ukit install --tools=codex` — passed
-- `node .codex/ukit/index/route-task.mjs "fix fresh install git status noise after ukit install" --adapter codex` — passed
-
-**Outcome**:
-- `1.4.4` is now published and smoke-validated from the registry; only repository push/tag finalization remains
-
-## 2026-05-10 — Bumped verified local patch candidate to 1.4.3
-
-**Action**: Promoted the newly verified orchestration fixes from a working patch into a clean local patch-version bump so the repo is ready for the next maintainer release lane.
-
-**Changes applied**:
-- bumped package/runtime/template version surfaces from `1.4.2` to `1.4.3`
-- refreshed package-artifact smoke budgets to fit the intentional route-audit / execute-first guidance growth without weakening the install-size guardrail
-- re-ran artifact smoke, full suite, and release verification after the bump
-
-**Verification**:
-- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests
-- `yarn test` — passed: 43 files / 700 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 694 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.3`
-- `git diff --check` — passed
-
-**Outcome**:
-- the repo now carries a verified local `1.4.3` patch candidate, while the published npm release remains `1.4.2` until maintainer publish/tag work is executed
-
-## 2026-05-10 — Published UKit v1.4.3 and passed registry smoke
-
-**Action**: Completed the publish lane for `1.4.3` after the execute-first routing and route-audit patch was fully verified locally.
-
-**Changes applied**:
-- published `@ngockhoale/ukit@1.4.3` to npm
-- verified the npm dist-tag moved `latest` to `1.4.3`
-- ran fresh registry smoke in `/private/tmp/ukit-registry-smoke-143` using the published package, installed Codex tooling, and exercised the installed route helper
-
-**Verification**:
-- `npm publish` — passed: `@ngockhoale/ukit@1.4.3`
-- `npm view @ngockhoale/ukit@1.4.3 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.3`, `latest` = `1.4.3`
-- `npm install @ngockhoale/ukit@1.4.3` in `/private/tmp/ukit-registry-smoke-143` — passed
-- `../node_modules/.bin/ukit install --tools=codex` — passed
-- `node .codex/ukit/index/route-task.mjs "fix route-task stopping too early after read-only step" --adapter codex` — passed
-
-**Outcome**:
-- `1.4.3` is now published and smoke-validated from the registry; only repository commit/tag/push finalization remains
-
-## 2026-05-10 — Finalized GitHub release state for v1.4.3
-
-**Action**: Matched the published npm patch with repository release history by committing the verified release content and pushing both `main` and tag `v1.4.3`.
-
-**Verification**:
-- `git push origin main` — passed
-- `git push origin v1.4.3` — passed
-
-**Outcome**:
-- GitHub and npm now both reflect the same shipped `1.4.3` patch
-
-## 2026-05-10 — Added execute-first orchestration guardrails and compact route audit coverage
-
-**Action**: Continued the orchestration hardening pass so UKit now favors execute-first behavior when one safe path is clear, asks only when a real user decision is needed, and records compact route-audit evidence for routing/rescue decisions.
-
-**Changes applied**:
-- added golden execution-ladder coverage for the new rung-selection contract, including an execute-first imperative case and safer adjacent-rung bias expectations
-- fixed routing edge cases that previously misread `login` as a debug signal, treated review prose containing “change” like an implementation command, or overcommitted targetless direct-edit prompts to `tiny-fix`
-- added compact hook + installed route-task audit assertions so `.ukit/storage/cache/route-audit.json` captures execution mode / rescue state without storing raw prompt text
-- strengthened reinjected guidance with execute-first wording and an explicit “ask only for real choices or risk confirmation” rule
-
-**Verification**:
-- `yarn test tests/index/taskRouting.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 221 tests
-
-**Outcome**:
-- UKit now has both routing-side and reinjected-guidance-side protection against the “explain first, stop early, ask again” failure mode, while still preserving user confirmation when there are multiple real options or genuine risk decisions to make.
-
-## 2026-05-10 — Finished v1.4.2 stuck-lane rescue hardening
-
-**Action**: Continued the anti-micro-step patch and finished the “same unfinished task comes back again” rescue lane so UKit escalates repeated partial routes instead of stalling in tiny increments.
-
-**Changes applied**:
-- added structured continuation rescue fields (`repeatCount`, `stuckRisk`, `rescueMode`) to source routing, installed `route-task`, Claude hook state, and reinject continuity output
-- surfaced rescue guidance in reinjected context so repeated unfinished milestones explicitly push the model to finish the current bounded milestone before widening analysis
-- fixed the installed `templates/.claude/ukit/index/route-task.mjs` handoff bug where `previous` was referenced instead of `previousState`
-- updated package-artifact smoke thresholds narrowly to reflect the intentional orchestration/runtime growth introduced by the new rescue contract
-
-**Verification**:
-- `yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/hooks/reinjectContextHook.test.js tests/integration/installPipeline.test.js` — passed: 4 files / 217 tests
-- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests
-- `git diff --check` — passed
-- `yarn test` — passed: 43 files / 696 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 690 tests, local `npm pack --dry-run --json` passed for `@ngockhoale/ukit@1.4.2`
-- package dry-run metadata: size **1,600,218 bytes**, unpacked size **5,032,944 bytes**, file count **363**
-
-**Outcome**:
-- the current v1.4.2 patch no longer just remembers “continuation required”; it now detects repeated unfinished returns and escalates into an explicit rescue mode aimed at getting the model to actually finish the active milestone
-- local release verification is green again after the rescue patch, so this lane is ready for maintainer publish/tag work if desired
-
-## 2026-05-10 — Published UKit v1.4.2 and passed registry smoke
-
-**Action**: Completed the maintainer release lane for v1.4.2 by tagging, pushing, publishing to npm, and validating the shipped package from the registry in a fresh temp project.
-
-**Changes applied**:
-- added a durable architecture-memory note for the execution-contract ladder decision before publish
-- amended the local release commit, moved tag `v1.4.2` onto commit `866c1f7`, then pushed `main` and the tag to GitHub
-- published `@ngockhoale/ukit@1.4.2` to npm
-- performed a fresh registry smoke install in `/private/tmp/ukit-registry-smoke`, ran `ukit install --tools=codex`, and exercised the installed route helper
-
-**Verification**:
-- `git push origin main && git push origin v1.4.2` — passed
-- `npm publish` — passed: `@ngockhoale/ukit@1.4.2`
-- `npm view @ngockhoale/ukit@1.4.2 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.2`, `latest` = `1.4.2`
-- `npm install @ngockhoale/ukit@1.4.2` in `/private/tmp/ukit-registry-smoke` — passed
-- `./node_modules/.bin/ukit install --tools=codex` — passed
-- `node .codex/ukit/index/route-task.mjs "fix route-task stopping too early after read-only step" --adapter codex` — passed
-
-**Outcome**:
-- v1.4.2 is no longer just locally verified; it is now pushed, tagged, published, and smoke-validated from the public registry
-
-## 2026-05-10 — Implemented UKit v1.4.2 micro-step UX fix
-
-**Action**: Patched the routed agent flow so a tiny implementation request no longer gets nudged into “read a little, stop, wait for another prompt” behavior.
-
-**Changes applied**:
-- removed user/model-facing leakage of context-only helper prose (`pull-indexed-context`, `resolve-context`, `mode=LITE/FULL`) while preserving structured internal route state
-- fixed implementation-vs-review routing so `Review*` path tokens do not hijack implementation prompts into `code-review`
-- added explicit installed Claude/Codex execution-contract rules forbidding “done/applied/fixed” claims after read-only inspection alone
-- bumped package/runtime/template surfaces to `1.4.2`
-- adjusted packed-artifact unpacked-size threshold to fit the small instruction growth without cutting quality guidance
-
-**Verification**:
-- `yarn test tests/core/runtimeConfig.test.js tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 5 files / 202 tests
-- `git diff --check` — passed
-- `yarn test` — passed: 43 files / 685 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 679 tests, local npm pack dry-run passed for `@ngockhoale/ukit@1.4.2`
-- package dry-run metadata: size **1,590,844 bytes**, unpacked size **4,971,605 bytes**, file count **363**
-
-**Outcome**:
-- v1.4.2 is locally release-ready and directly targets the user pain where a trivial change could require 4 prompts instead of one uninterrupted implementation pass.
-
-## 2026-05-09 — Completed TASKS.md Batch 6 P2 performance and resource cleanup
-
-**Action**: Finished the Batch 6 P2 performance/resource/correctness edge tasks from `docs/TASKS.md`.
-
-**Changes applied**:
-- bounded forced-anchor output/compact lines with hard-cap truncation
-- made raw output recovery filenames collision-resistant while preserving readable slugs
-- verified recovery hints survive tight summaries after multiple line removals
-- normalized metadata removal targets once and trimmed tracked paths before matching
-- resolved package-style `tsconfig.json` extends from `node_modules` for alias indexing
-- deduped impact callers by file/symbol and removed changed-file self-caller noise
-- added bounded cache insertion for query, related-test, and alias-context caches
-
-**Verification**:
-- `yarn test tests/core/outputCompression.test.js tests/core/compactThreshold.test.js` — passed: 22 tests
-- `yarn test tests/cli/install-prune.test.js tests/integration/installPipeline.test.js` — passed: 128 tests
-- `yarn test tests/index/indexing.test.js` — passed: 66 tests
-- `yarn test tests/index/impactContext.test.js tests/index/impactCatalog.test.js` — passed: 9 tests
-- `yarn test tests/index/indexing.test.js tests/index/verificationPlan.test.js tests/cli/indexTools.test.js` — passed: 91 tests
-
-**Outcome**:
-- Batch 6 is complete and verified; Batch 7 cleanup/DRY remains next in `docs/TASKS.md`.
-
----
-
-## 2026-05-09 — Completed TASKS.md Batch 5 P2 data-safety cleanup
-
-**Action**: Finished the Batch 5 P2 error-handling and data-safety fixes from `docs/TASKS.md`.
-
-**Changes applied**:
-- made `readJsonIfExists()` only swallow missing files and adjusted invalid JSON callers/tests
-- surfaced invalid runtime config diagnostics while falling back safely
-- fixed exact `.gitignore` entry detection and memory hygiene config normalization
-- hardened uninstall invalid metadata handling plus safe deepest-first parent cleanup
-- repaired git hook partial managed blocks without breaking reinstall idempotency
-- added degraded route handling for unreadable index artifacts without crashing task classification
-
-**Verification**:
-- `yarn test tests/core/runtimeConfig.test.js tests/core/memoryRetrieval.test.js tests/integration/installPipeline.test.js` — passed: 142 tests
-- `yarn test tests/core/runtimeConfig.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js` — passed: 11 tests
-- `yarn test tests/core/ensureGitignore.test.js` — passed: 16 tests
-- `yarn test tests/core/uninstall.test.js tests/cli/uninstall.test.js` — passed: 40 tests
-- `yarn test tests/index/gitHooks.test.js` — passed: 5 tests
-- `yarn test tests/index/taskRouting.test.js` — passed: 34 tests
-
-**Outcome**:
-- Batch 5 is complete and verified; Batch 6 remains next in `docs/TASKS.md`.
-
-## 2026-05-09 — Implemented UKit v1.4.0 Adaptive Autonomy
-
-**Action**: Promoted the autonomy-rule synthesis into a full UKit v1.4.0 local release while keeping `ukit install` as the human-facing workflow.
-
-**Changes applied**:
-- added runtime `autonomy.level` config with `conservative`, `balanced`, and `free-run` levels plus verification/delegation toggles
-- added LITE/FULL route metadata mapped from existing task complexity without replacing the task type system
-- made verification and delegation policy autonomy-aware while preserving destructive/release/security/business-logic safety rails
-- synced source routing/verification behavior into installed helper templates and Claude hook policy
-- bumped package/runtime/template/test surfaces to `1.4.0`
-- updated changelog, CLAUDE/Codex/runtime docs, package artifact budget, and targeted tests
-
-**Verification**:
-- `yarn test tests/core/runtimeConfig.test.js tests/index/verificationPlan.test.js tests/index/taskRouting.test.js` — passed: targeted Adaptive Autonomy tests, 53 tests
-- `yarn test tests/cli/index.test.js tests/cli/installCommand.test.js tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/integration/installPipeline.test.js tests/index/indexing.test.js` — passed: CLI/install/index regression coverage, 221 tests
-- `git diff --check` — passed
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 647 tests, local npm pack dry-run passed for `@ngockhoale/ukit@1.4.0`
-- package dry-run metadata: size **1,588,035 bytes**, unpacked size **4,958,155 bytes**, file count **362**
-
-**Outcome**:
-- v1.4.0 Adaptive Autonomy was committed as `af19aa0`, pushed to `origin/main`, published to npm as `@ngockhoale/ukit@1.4.0`, and verified from the registry.
-- `npm view @ngockhoale/ukit@1.4.0 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.4.0`, latest `1.4.0`
-- registry smoke installed `@ngockhoale/ukit@1.4.0` into a temp global prefix, ran `ukit install --tools=codex` in a temp project, and confirmed `ukit --version` returned `ukit 1.4.0`.
-
-## 2026-05-06 — Fixed global install .gitignore artifact resilience
-
-**Action**: Investigated a reported `ukit install` failure after `npm install -g @ngockhoale/ukit@1.3.0` where the global package lacked `templates/.gitignore` and install crashed with `ENOENT`.
-
-**Changes applied**:
-- added a narrow built-in `.gitignore` fallback for the optional `gitignore-root` manifest item when its packaged source is missing
-- kept all other missing manifest template sources as hard failures
-- added an install-pipeline regression test that deletes `templates/.gitignore` from a copied template root and verifies install still completes
-- bumped package/runtime/template/test surfaces to `1.3.1`
-
-**Verification**:
-- `yarn test tests/integration/installPipeline.test.js -t "optional packaged .gitignore"` — passed: 1 regression test
-- `yarn test tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js tests/core/ensureGitignore.test.js tests/manifest/validateManifest.test.js tests/cli/statusCommand.test.js tests/cli/installCommand.test.js tests/cli/index.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js` — passed: 9 files / 205 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 636 tests, local npm pack dry-run passed for `@ngockhoale/ukit@1.3.1`
-- package dry-run metadata: size **1,585,527 bytes**, unpacked size **4,949,968 bytes**, file count **362**
-- `npm view @ngockhoale/ukit@1.3.1 version && npm view @ngockhoale/ukit dist-tags --json` — passed: version `1.3.1`, latest `1.3.1`
-- registry smoke installed `@ngockhoale/ukit@1.3.1` into a temp global prefix and ran `ukit install --tools=codex` in a temp project — passed; artifact still exposes the template as `templates/.npmignore`, and fallback wrote the target `.gitignore`
-
-**Outcome**:
-- v1.3.1 was committed, tagged, pushed, published to npm, and verified from the registry.
-
-## 2026-05-06 — Added Safe Patch backup retention and bounded diff fallback
-
-**Action**: Addressed release-review notes around backup growth, post-edit diff scalability, and intentional strict template handling.
-
-**Changes applied**:
-- added `safePatch.backupRetentionDays` default/validation/config help with a 30-day default
-- pruned only dated `.ukit/storage/backups/YYYY-MM-DD` folders older than retention during risky pre-edit backup
-- added `safePatch.deltaMaxDiffCells` default/validation/config help with a bounded fallback when LCS diff would allocate too much memory
-- documented that `templates/**` strict shared-risk handling is intentional because templates become installed runtime behavior
-- added tests for runtime config validation, backup pruning, and bounded diff fallback
-
-**Verification**:
-- `yarn test tests/core/runtimeConfig.test.js tests/hooks/safePatchProtocol.test.js` — passed: 2 files / 12 tests
-- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed
-- `git diff --check` — passed
-- `yarn test tests/core/runtimeConfig.test.js tests/hooks/safePatchProtocol.test.js tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 5 files / 165 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 635 tests, local npm pack dry-run passed
-- package dry-run metadata: size **1,585,161 bytes**, unpacked size **4,948,807 bytes**, file count **362**
-
-**Outcome**:
-- v1.3.0 remains release-ready with safer backup storage hygiene and bounded post-edit diff memory behavior
-
-
-## 2026-05-06 — Hardened Safe Patch verifier test invocation
-
-**Action**: Removed the remaining test fragility around post-edit verifier execution by ensuring tests exercise the real shell hook path and never coerce non-numeric process errors into `NaN`.
-
-**Changes applied**:
-- normalized caught process exit status in Safe Patch test helpers so `EACCES`-style errors report status `1`, not `NaN`
-- copied `post-edit-verify.sh` into the temp test runtime when Safe Patch helpers are installed
-- added coverage that executes `post-edit-verify.sh`, proving the runtime path invokes the `.mjs` verifier through `node`
-
-**Verification**:
-- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 7 tests
-- `git diff --check` — passed
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 633 tests, local npm pack dry-run passed
-
-**Outcome**:
-- v1.3.0 remains release-ready, with stronger test coverage for the post-edit hook execution path
-
-
-## 2026-05-06 — Continued UKit v1.3.0 Safe Patch Protocol post-edit delta hardening
-
-**Action**: Added post-edit delta verification after the initial v1.3.0 release-ready commit so backed-up shared-risk edits now record after hashes and flag broad rewrites.
-
-**Changes applied**:
-- added `templates/.claude/ukit/index/post-edit-verify.mjs`
-- added `templates/.claude/hooks/post-edit-verify.sh`
-- wired Claude `PostToolUse` for `Edit|Write` to run the post-edit verifier
-- registered the new hook/helper in `manifests/platform.full.yaml`
-- expanded Safe Patch tests for one-hunk delta recording and broad-rewrite blocking
-- updated install wiring coverage for the new PostToolUse hook
-
-**Verification**:
-- `yarn test tests/hooks/safePatchProtocol.test.js tests/integration/installPipeline.test.js -t "Safe Patch Protocol|post-edit verifier"` — passed: 3 focused tests
-- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 6 tests
-- `yarn test tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 3 files / 153 tests
-- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed
-- `git diff --check` — passed
-- `yarn test tests/hooks/safePatchProtocol.test.js tests/manifest/validateManifest.test.js tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js` — passed: 4 files / 159 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 632 tests, local npm pack dry-run passed
-- package dry-run metadata: size **1,583,917 bytes**, unpacked size **4,945,885 bytes**, file count **362**
-
-**Outcome**:
-- post-edit Safe Patch hardening is implemented and targeted/integration/package checks are green
-- `yarn release:verify` passed after this continuation; remaining work is tag/push/publish
-
-
-
-## 2026-05-06 — Implemented UKit v1.3.0 Safe Patch Protocol
-
-**Action**: Promoted the Update Helper safe patch ideas into a UKit-native v1.3.0 Safe Patch Protocol implementation while keeping the end-user workflow centered on `ukit install`.
-
-**Changes applied**:
-- added text-profile, safe-patch-core, anchor-search, safe-patch, stale-spec-check, and pre-edit-backup installed helpers
-- wired Claude `Edit|Write` hooks with stale-spec guard and pre-edit risky rollback bytes before skill-router
-- added `safePatch` runtime config defaults and Vietnamese help
-- extended shared-risk classification to installed runtime paths and added `editGuard=anchor-required` route summary hints
-- updated README/Codex/Claude/AGENTS/CODE_MAP/CHANGELOG/test/package surfaces for v1.3.0
-
-**Verification**:
-- `yarn test tests/hooks/safePatchProtocol.test.js` — passed: 4 tests
-- `bash -n templates/.claude/hooks/*.sh && bash -n .claude/hooks/*.sh` — passed
-- targeted affected suite — passed: 12 files / 219 tests
-- `yarn test tests/integration/packageArtifact.test.js` — passed: 6 tests
-- `yarn release:verify` — passed: artifact smoke 6 tests, core suite 42 files / 630 tests, local npm pack dry-run passed
-- package dry-run metadata: size **1,581,173 bytes**, unpacked size **4,937,810 bytes**, file count **360**
-
-**Outcome**:
-- v1.3.0 Safe Patch Protocol is release-ready locally; tag/push/publish remain as maintainer release actions
-
-## 2026-05-06 — Safe Patch Protocol research captured
-
-**Action**: Imported the user-provided Update Helper safe patch research into the real UKit source repo as a v1.3.0 planning note.
-
-**Changes applied**:
-- added `docs/research/2026-05-06_update-helper-safe-patch-ideas.md`
-- added a `docs/TASKS.md` Ready for AI item for the v1.3.0 Safe Patch Protocol
-- updated `docs/STATUS.md` to note the docs-only research/task update while preserving v1.3.0 release state
-
-**Verification**:
-- source spot-check only: confirmed `package.json` version is `1.3.0` and `.claude/settings.json` `Edit|Write` hooks currently route through `protect-files.sh` + `skill-router.sh`
-- no tests run because no source behavior changed
-
-<!-- Entries before 2026-05-05 archived to docs/WORKLOG_ARCHIVE.md. Keep this file < 600 lines. -->
-
+<!-- Entries before 2026-07-26 archived to docs/WORKLOG_ARCHIVE.md. Keep this file < 600 lines. -->

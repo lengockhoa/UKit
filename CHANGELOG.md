@@ -2,6 +2,51 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.10 - 2026-08-29
+
+User report: long omp (Oh My Pi) sessions go idle roughly 15 minutes into a task — no output, no
+error, no notification, indistinguishable from a hang. Typing `continue` makes the session resume
+and finish correctly (the user's observation, not a measurement — no field reproduction of the
+stall exists on this machine to time it). Three real root causes were found by reading the source,
+not guessed:
+
+### Fixed
+
+- **`map-impact` — the mode wide implementation work actually routes to — was never gated by the
+  completion loop.** `templates/.claude/ukit/runtime/execution-ledger.mjs:12`'s `IMPLEMENT_MODES`
+  set omitted it, while `src/index/taskRouting.js:414` routes exactly this kind of task to
+  `map-impact` and `src/index/taskRouting.js:610` gives it the strictest contract
+  (`impact-evidence`, `write-evidence`, `verification-evidence`). So the longest tasks declared the
+  most evidence and got no gate at all — the session could stop with nothing written and nothing
+  verified, silently. `map-impact` is now in `IMPLEMENT_MODES`.
+- **Reaching the continuation cap ended the session with a log line, not a message.** At
+  `MAX_CONTINUATIONS` (6, unchanged), `evaluateCompletion` returned `{ capped: true }` and the only
+  reaction was `pi.logger.warn` — a log sink, not the transcript. This is also the mechanical reason
+  a new prompt (`continue`) appeared to "fix" the stall: a new prompt writes a fresh `requestKey`,
+  which resets the per-request continuation count back to zero. The gate now spends exactly one
+  final continuation (`finalNotice`) instructing the model to state what is unfinished and stop, and
+  persists a one-shot `notified` flag on the ledger so the notice cannot refire.
+- **The post-compact resume was delivered only to the next user turn, and every UKit→omp message was
+  `display: false`.** After an omp auto-compaction, the `docs/AI_HANDOFF/RUN.md` resume cursor was
+  sent with `deliverAs: 'nextTurn'` only — if compaction ended the agent loop, the cursor waited for
+  a human to type something. Separately, every message the bridge built hardcoded `display: false`,
+  so UKit had no user-visible channel in omp at all, for context or for stop notices.
+  `runSessionCompact` now sends the resume as `steer` (reaches a still-running turn) *and*
+  `nextTurn` (unchanged fallback), and `runSessionStop` now sends one `display: true` notice
+  whenever it stops with evidence still missing — including the previously-silent
+  `review-release` / ungated-mode case.
+
+**Two premises behind the third fix are unverified — omp is not installed in this development
+environment.** Whether omp still accepts a `steer` message after a compaction, and whether omp
+honours `display: true` on a bridge message, were not and could not be reproduced or measured here.
+Both changes are additive: if either premise is false, the `nextTurn` delivery and the model's own
+`finalNotice` message (from the second fix) still reach the user, so the worst case is unchanged
+from today's behaviour, never worse. See `docs/STATUS.md` for the open thread and the evidence that
+would confirm the continuation-cap path directly.
+
+- **`templates/.omp/RULES.md` gains one sticky rule**: ending a turn with no output is a defect, not
+  a pause — a model-side backstop for whatever a code gate cannot reach.
+
 ## 2.2.9 - 2026-08-28
 
 Retuning UKit's context budget used to mean editing five scattered places and hand-syncing two
