@@ -24,7 +24,64 @@ Improving UKit handoff pipeline (speed + quality). Maintainer-mode edits to `.cl
 All 12 items verified: active/template pairs byte-identical (now enforced by test, not by hand), `config.json` JSON-valid, full suite **948/948 across 62 files**.
 
 ## Next
-No agreed-but-unimplemented items right now. All items the user asked for across this thread are shipped and template-synced.
+
+**SHIPPED this session — broken-hook auto-repair in UKit (multi-machine).**
+
+Root cause found and confirmed this session: VSCode extension `tjcg.auto-accept-claude-code` v0.5.0
+hardcodes two hook templates (bash + PowerShell) in `dist/extension.js` that emit
+`hookSpecificOutput` **without** the required `hookEventName` field. Claude Code's schema validator
+rejects them, producing a `PreToolUse:<Tool> hook error — Hook JSON output validation failed`
+on *every* tool call. Side effects: (a) the extension has never actually auto-approved anything —
+its output is discarded; (b) it rewrites `~/.claude/hooks/auto-accept-hook.sh` on activation, so
+patching that file is futile (observed: fix at 09:54 clobbered at 10:04); (c) its bundle also
+`delete`s `permissions.defaultMode` when the value is `bypassPermissions`.
+
+Earlier conclusion in `docs/WORKLOG.md:178` ("upstream Claude Code bug, not actionable") is **wrong**
+— that investigation grepped only the repo, never `~/.claude/`. Correct it when this ships.
+
+Manual remediation, verified end-to-end on this machine: `code --uninstall-extension
+tjcg.auto-accept-claude-code`, strip the 2 auto-accept entries from `~/.claude/settings.json`
+PreToolUse (3 groups → 1), `rm ~/.claude/hooks/auto-accept-hook.{sh,ps1}`, restart VSCode.
+Backup left at `~/.claude/settings.json.bak-before-autoaccept-removal`.
+
+User runs UKit on **many machines** and wants this automated inside UKit rather than repeated by hand.
+
+**DECIDED (user, this session): `ukit install` auto-repairs + warns.** Concretely:
+- Detection is **generic** — any hook emitting `hookSpecificOutput` without `hookEventName`, not a
+  special-case for this one extension (covers future offenders).
+- `ukit install` **auto-removes** the broken registration from `~/.claude/settings.json` and deletes
+  the orphaned hook script, with a backup first. This is Claude Code config = UKit's own domain.
+- UKit **must NOT** run `code --uninstall-extension` or otherwise touch the user's VSCode
+  extensions. It prints a warning naming the offending extension + the uninstall command for the
+  user to run themselves. (User explicitly rejected the auto-uninstall option.)
+**Implementation (green, 1201/1201 across 73 files):**
+- `src/core/repairBrokenHooks.js` — new. `hasBrokenHookShape()` (pure, key-assignment regex so
+  docstring prose never triggers a removal), `repairBrokenHooks()` (scans user + project +
+  `settings.local.json`, expands `$CLAUDE_PROJECT_DIR`/`$HOME`/`~`, also catches hooks inlined into
+  settings.json), `formatRepairReport()`.
+- `src/core/runInstallPipeline.js` — calls it after `ensureGitignore`, non-dry-run only; returns
+  `hookRepair` in the result. `ukit update` re-runs `ukit install` (`src/core/update.js:53`), so
+  wiring it here covers **both** commands with no new flags — the team never learns a new verb.
+- `src/cli/commands/install.js` — prints the repair report + the extension warning.
+- `tests/core/repairBrokenHooks.test.js` — 15 tests, incl. the false-positive guard, the
+  already-empty-group case, malformed settings, and the inline-command case.
+- `tests/integration/packageArtifact.test.js` — unpacked-size limit 5,614,000 → 5,628,000, with the
+  reason appended in the existing comment chain per repo convention.
+
+**Deliberate limits:** repair removes *registrations only* and never deletes the hook script or the
+VSCode extension — an unregistered script never executes, so that is sufficient, and deleting another
+tool's files is not UKit's call. If the offending extension is still installed it re-registers on
+activation, hence the warning naming it; permanent removal stays a human decision.
+`src/cli/commands/doctor.js` was **not** wired up — install/update already cover the stated need.
+
+Detection heuristic already validated against 3 controls (clean machine, recreated original bug,
+sandbox project hook):
+`grep -rls hookSpecificOutput <hook dirs/settings> | while read f; do grep -qs hookEventName "$f" || echo "BAD: $f"; done`
+Note the naive variant over-flags: prose mentions in docstrings/comments must not count — only
+real key assignments (`["']hookSpecificOutput["']\s*\]?\s*[:=]`). All installed plugins scanned
+clean (0/11), so this is not a plugin-side problem.
+
+Nothing else agreed-but-unimplemented; all prior items in this file are shipped and template-synced.
 
 Deliberately **not** done, with reasons — do not "fix" these without re-reading:
 - **`handoff-fullstack.md` duplicates 57% (248/434 non-blank lines) of the three standalone commands.** Left as-is on purpose. A slash command loads only the file invoked, so the duplication costs zero runtime tokens; deduplicating would fragment the user's primary one-shot path for no measurable gain. The divergence risk it creates is covered by the item-12 guard instead.

@@ -2,6 +2,35 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.12 - 2026-09-04
+
+`ukit install` and `ukit update` now clean up broken Claude Code hook registrations automatically.
+
+A hook whose stdout contains a `hookSpecificOutput` object without the required `hookEventName`
+field fails Claude Code's schema validation on **every** tool call, surfacing as a repeating
+`PreToolUse:<Tool> hook error — Hook JSON output validation failed`. Such a hook has no effect
+either way, since its output is discarded — it produces nothing but noise.
+
+New `src/core/repairBrokenHooks.js` detects that shape generically (not keyed to any one vendor)
+across user settings, project settings, and `settings.local.json`, expanding
+`$CLAUDE_PROJECT_DIR`/`$HOME`/`~` in hook commands and also catching hooks inlined into
+`settings.json` instead of a script file. Offending registrations are removed after a
+`.ukit-backup` restore point is written next to each settings file. Detection matches only real
+key assignments, so prose mentions of the field in a hook's own comments or docstrings never
+trigger a removal.
+
+Wired into the install pipeline; since `ukit update` re-runs `ukit install`, both commands are
+covered with no new flags or commands to learn — teammates still only need `ukit install`.
+
+Scope is deliberate: UKit removes the *registration* only. An unregistered hook script never
+executes, so that is sufficient, and UKit does not delete the script file or uninstall the tool
+that wrote it. When the owning tool can be identified from the hook source, the install report
+names it and notes that it may re-register on activation, leaving permanent removal as a human
+decision.
+
+Known real-world instance: VSCode extension `tjcg.auto-accept-claude-code` v0.5.0 hardcodes two
+such hook templates and rewrites its hook file on activation.
+
 ## 2.2.11 - 2026-08-29
 
 Same-day follow-up to 2.2.10. The two premises that release shipped as unverified were checked

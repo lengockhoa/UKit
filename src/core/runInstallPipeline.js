@@ -12,6 +12,7 @@ import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
+import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
@@ -316,6 +317,13 @@ export async function runInstallPipeline({
     }
 
     await ensureGitignore(pathConfig.projectRoot);
+
+    // A hook that emits hookSpecificOutput without hookEventName fails Claude Code's
+    // schema check on every tool call, so it only ever produces noise. Teammates are
+    // not expected to know that - `ukit install` (and `ukit update`, which re-runs
+    // install) clears it for them. Backups are written next to each settings file.
+    const hookRepair = await repairBrokenHooks({ projectRoot: pathConfig.projectRoot });
+
     await pruneObsoleteManagedPaths({
       installMetaData,
       projectRoot: pathConfig.projectRoot,
@@ -350,6 +358,7 @@ export async function runInstallPipeline({
       summary,
       rows: toDiffRows(diffResults),
       writes,
+      hookRepair,
     };
   }
 
@@ -361,5 +370,6 @@ export async function runInstallPipeline({
     summary: plannedSummary,
     rows: toDiffRows(diffResults),
     writes: [],
+    hookRepair: { removals: [], files: [] },
   };
 }

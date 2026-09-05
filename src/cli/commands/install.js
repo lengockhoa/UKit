@@ -1,5 +1,6 @@
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
+import { formatRepairReport } from '../../core/repairBrokenHooks.js';
 import { buildCodeIndex } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
@@ -237,6 +238,10 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     .map((name) => `${name}=${result.providerContext.providers[name]?.supported ?? 'unknown'}`)
     .join(', ');
   console.log(`[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`);
+
+  for (const line of formatRepairReport(result.hookRepair ?? { removals: [], files: [] })) {
+    console.log(`[UKit] ${line}`);
+  }
 
   const docsLabels = [
     'docs/PROJECT.md',
