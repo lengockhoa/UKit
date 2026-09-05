@@ -38,11 +38,28 @@ function writeConfig(compact = {}) {
 }
 
 /** Park the tracked estimate at `tokens` so the gate sees an over/under-cap session. */
-function setPressure(tokens) {
+function setPressure(tokens, extra = {}) {
   fs.writeFileSync(
     path.join(sandbox, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
-    JSON.stringify({ estimatedTotalTokens: tokens }),
+    JSON.stringify({ estimatedTotalTokens: tokens, ...extra }),
   );
+}
+
+function readPressure() {
+  return JSON.parse(
+    fs.readFileSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'compact-pressure.json'), 'utf8'),
+  );
+}
+
+/** Minimal session transcript whose newest entry is a real compaction boundary. */
+function writeTranscript({ boundaryAt = Date.now() - 30_000 } = {}) {
+  const transcriptPath = path.join(sandbox, 'transcript.jsonl');
+  fs.writeFileSync(transcriptPath, [
+    JSON.stringify({ type: 'user', message: { content: 'hello' } }),
+    JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: new Date(boundaryAt).toISOString() }),
+    JSON.stringify({ type: 'assistant', message: { content: 'ok' } }),
+  ].join('\n') + '\n', 'utf8');
+  return { transcriptPath, boundaryAt };
 }
 
 function writeRun({ phase = 'I2', cursor = 'wave 2 batch 1 — TASK-003 done' } = {}) {
@@ -158,6 +175,44 @@ describe('context-hardcap-gate.sh', () => {
     writeConfig({ hardCapBlock: false });
     setPressure(500_000);
     expect(runHook().status).toBe(0);
+  });
+
+  it('unblocks and resets when the transcript proves a compaction the PreCompact hook missed', () => {
+    // Regression for 2.2.14: SDK/VSCode auto-compact rewrote the live context without the
+    // PreCompact hook firing, so the counter kept counting compacted-away history and the
+    // gate bricked a healthy session at a phantom 528k tokens.
+    writeConfig();
+    setPressure(168_695);
+    const { transcriptPath, boundaryAt } = writeTranscript();
+
+    const res = runHook({ tool_name: 'Edit', tool_input: { file_path: 'a.js' }, transcript_path: transcriptPath });
+
+    expect(res.status).toBe(0);
+    const healed = readPressure();
+    expect(healed.lastCompactBoundaryAt).toBe(boundaryAt);
+    expect(healed.sessionTokens).toBeLessThan(1_000);
+    expect(healed.estimatedTotalTokens).toBeLessThan(160_000);
+  });
+
+  it('re-arms after the healed boundary — the same boundary never resets the counter twice', () => {
+    writeConfig();
+    const { transcriptPath, boundaryAt } = writeTranscript();
+    setPressure(168_695, { lastCompactBoundaryAt: boundaryAt });
+
+    const res = runHook({ tool_name: 'Edit', tool_input: { file_path: 'a.js' }, transcript_path: transcriptPath });
+
+    expect(res.status).toBe(2);
+    expect(readPressure().estimatedTotalTokens).toBe(168_695);
+  });
+
+  it('block message orders the model to tell the user to run /compact immediately', () => {
+    writeConfig();
+    setPressure(168_695);
+
+    const res = runHook();
+
+    expect(res.stderr).toMatch(/FIRST ACTION IN YOUR REPLY/);
+    expect(res.stderr).toMatch(/gõ \/compact ngay/);
   });
 
   it('leaves non-gated tools alone', () => {

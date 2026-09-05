@@ -16,8 +16,11 @@ const COMPACT_THRESHOLD_SCRIPT = path.join(
 
 let tmpDir;
 
-function runPromptMode(cwd, { promptText = 'test prompt', tokenThreshold } = {}) {
-  const payload = JSON.stringify({ prompt: promptText });
+function runPromptMode(cwd, { promptText = 'test prompt', transcriptPath } = {}) {
+  const payload = JSON.stringify({
+    prompt: promptText,
+    ...(transcriptPath ? { transcript_path: transcriptPath } : {}),
+  });
   return execFileSync('node', [COMPACT_THRESHOLD_SCRIPT, 'prompt'], {
     cwd,
     input: payload,
@@ -55,5 +58,76 @@ describe('compact-threshold hook prompt mode', () => {
     const output = runPromptMode(tmpDir, { promptText: 'push the session over threshold' });
     expect(output).toMatch(/\[ukit-skill-router\] Context pressure: (soft|hard)/);
     expect(output).toContain('/compact');
+  });
+
+  it('orders the model to tell the user to run /compact first when the phase is hard', async () => {
+    await seedConfig(tmpDir, { compact: { tokenThreshold: 10 } });
+    const output = runPromptMode(tmpDir, { promptText: 'push the session over threshold' });
+    expect(output).toMatch(/\[ukit-skill-router\] Context pressure: hard/);
+    expect(output).toContain('FIRST THING IN YOUR REPLY');
+    expect(output).toContain('gõ /compact');
+  });
+
+  it('heals a stale hard-cap counter from a transcript compact boundary before warning', async () => {
+    // Regression for 2.2.14: auto-compact paths that skip the PreCompact hook left
+    // sessionTokens counting compacted-away history, producing a phantom total (528k)
+    // that hard-cap blocked a healthy session.
+    await seedConfig(tmpDir, { compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 } });
+    const pressurePath = path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json');
+    await fs.mkdir(path.dirname(pressurePath), { recursive: true });
+    const boundaryAt = Date.now() - 60_000;
+    await fs.writeFile(pressurePath, JSON.stringify({
+      sessionTokens: 500_000,
+      estimatedTotalTokens: 518_000,
+      phase: 'hard',
+    }), 'utf8');
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    await fs.writeFile(transcriptPath, [
+      JSON.stringify({ type: 'user', message: { content: 'hello' } }),
+      JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: new Date(boundaryAt).toISOString() }),
+      JSON.stringify({ type: 'assistant', message: { content: 'ok' } }),
+    ].join('\n') + '\n', 'utf8');
+
+    const output = runPromptMode(tmpDir, { promptText: 'continue the task', transcriptPath });
+
+    expect(output).not.toContain('Context pressure');
+    const healed = JSON.parse(await fs.readFile(pressurePath, 'utf8'));
+    expect(healed.lastCompactBoundaryAt).toBe(boundaryAt);
+    expect(healed.sessionTokens).toBeLessThan(1_000);
+    expect(healed.estimatedTotalTokens).toBeLessThan(150_000);
+  });
+
+  it('detects the newest parsable compact boundary in a transcript', async () => {
+    // Run through plain node: vite's transform pipeline cannot load a file URL that has
+    // encoded spaces, but the hook itself always executes via plain node.
+    const transcriptPath = path.join(tmpDir, 'transcript.jsonl');
+    await fs.writeFile(transcriptPath, [
+      JSON.stringify({ type: 'user', message: { content: 'hi' } }),
+      '{broken json',
+      JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: '2026-09-05T08:00:00.000Z' }),
+      JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: '2026-09-05T09:00:00.000Z' }),
+      JSON.stringify({ type: 'system', subtype: 'compact_boundary' }),
+      JSON.stringify({ type: 'assistant', message: { content: 'done' } }),
+    ].join('\n') + '\n', 'utf8');
+
+    const missingPath = path.join(tmpDir, 'missing.jsonl');
+    const probePath = path.join(tmpDir, 'boundary-probe.mjs');
+    await fs.writeFile(probePath, [
+      'const mod = await import(process.argv[2]);',
+      'const out = {',
+      '  newest: await mod.detectLatestCompactBoundaryAt(process.argv[3]),',
+      '  missing: await mod.detectLatestCompactBoundaryAt(process.argv[4]),',
+      '  empty: await mod.detectLatestCompactBoundaryAt(""),',
+      '};',
+      'console.log(JSON.stringify(out));',
+    ].join('\n'), 'utf8');
+
+    const out = JSON.parse(execFileSync('node', [probePath, COMPACT_THRESHOLD_SCRIPT, transcriptPath, missingPath], {
+      cwd: tmpDir,
+      encoding: 'utf8',
+    }));
+    expect(out.newest).toBe(Date.parse('2026-09-05T09:00:00.000Z'));
+    expect(out.missing).toBe(0);
+    expect(out.empty).toBe(0);
   });
 });

@@ -100,7 +100,21 @@ function readRunCursor() {
   const mod = await import(pathToFileURL(thresholdModulePath).href);
   const pressurePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'compact-pressure.json');
   const rawState = readJsonSafe(pressurePath, null);
-  const state = mod.buildCompactPressureState(rawState, config);
+
+  // A compaction the PreCompact hook missed (SDK/VSCode auto-compact) leaves the tracked
+  // counter counting history that was already summarised away — the exact failure that
+  // bricks a healthy session at this cap. The transcript's own compact_boundary entries
+  // are the reliable record of real compactions, so sync before deciding, and persist the
+  // reset so it re-arms exactly once per boundary instead of disabling the gate.
+  let state = mod.buildCompactPressureState(rawState, config);
+  try {
+    const synced = await mod.syncCompactPressureStateWithTranscript(rawState, config, payload.transcript_path);
+    if (synced.reset) {
+      state = await mod.writeCompactPressureState(projectRoot, synced.state, config);
+    }
+  } catch {
+    state = mod.buildCompactPressureState(rawState, config);
+  }
   const thresholds = mod.buildCompactThresholds(config);
 
   const gracePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hardcap-grace.json');
@@ -140,6 +154,7 @@ function readRunCursor() {
           `An unfinished run is in flight (Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}), so this call is allowed instead of stranding it mid-edit.`,
           'Spend the remaining grace on LANDING, not on new work: finish the current edit, commit, update docs/AI_HANDOFF/RUN.md, push.',
           'Do NOT start a new task, open new files, or spawn agents. When grace runs out the gate blocks hard.',
+          'Tell the user in your reply that context is over the cap and they should run /compact as soon as this run lands.',
           'After the user runs /compact, the SessionStart resume hook replays the cursor and the run continues automatically.',
         ].join('\n') + '\n',
       );
@@ -150,12 +165,13 @@ function readRunCursor() {
 
   const lines = [
     `BLOCKED (context hard cap): estimated context ~${state.estimatedTotalTokens} tokens >= hard cap ${thresholds.hardCapTokens}.`,
+    'FIRST ACTION IN YOUR REPLY — tell the user plainly, do not just stop silently: "Context đã đầy — hãy gõ /compact ngay (run /compact now)".',
+    'Typing "continue" alone will hit this same block; only /compact (or a new session) resets the counter. After compacting, resume the interrupted task.',
     'This is an absolute ceiling (compact.hardCapTokens), separate from the soft/hard advisory phases — those were apparently not followed.',
     `Edit/Write/Bash refused (tool_name=${toolName}) until real compaction happens.`,
     run
       ? 'The unfinished-run grace window (compact.hardCapGraceCalls) is already exhausted — progress should be committed and the cursor written by now.'
       : 'No unfinished run in docs/AI_HANDOFF/RUN.md, so there is no grace window to spend.',
-    'Remedy (any one): run /compact, or start a new session (SessionStart resets the counter), or delete .ukit/storage/cache/compact-pressure.json.',
     'Do not work around this by summarizing inline and continuing, and do not reach for a non-gated write tool.',
   ];
   process.stderr.write(`${lines.join('\n')}\n`);

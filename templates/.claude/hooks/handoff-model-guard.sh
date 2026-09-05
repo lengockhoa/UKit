@@ -60,6 +60,20 @@ function extractField(text, name) {
   return matches[matches.length - 1][1].trim();
 }
 
+// Phase-section detection and model extraction must run on visible content only:
+// task/plan templates carry `## Executor Report` / `## Reviewer Verdict` inside HTML
+// comments, and matching those made plain task creation fail with reviewer/executor
+// model errors (the Phase 2 misfire).
+function stripHtmlComments(text) {
+  return String(text || '').replace(/<!--[\s\S]*?-->/g, '');
+}
+
+function isPlaceholderValue(value) {
+  const raw = String(value || '').trim();
+  if (!raw || /^[<(]/.test(raw)) return true;
+  return ['-','--','tbd','todo','n/a','na','none','unknown','pending'].includes(raw.toLowerCase());
+}
+
 if (toolName === 'Write' || toolName === 'Edit') {
   const filePath = String(input.file_path || '');
   if (!filePath) process.exit(0);
@@ -84,9 +98,11 @@ if (toolName === 'Write' || toolName === 'Edit') {
       : currentContent.replace(oldStr, newStr);
   }
   const newContent = resultingContent();
+  const newVisible = stripHtmlComments(newContent);
+  const currentVisible = stripHtmlComments(currentContent);
 
-  if (isPlan && /## Planner Report/.test(newContent)) {
-    const plannerModel = extractField(newContent, 'PLANNER_MODEL');
+  if (isPlan && /## Planner Report/.test(newVisible)) {
+    const plannerModel = extractField(newVisible, 'PLANNER_MODEL');
     if (!plannerModel || /^unknown$/i.test(plannerModel)) {
       block('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
     }
@@ -102,42 +118,96 @@ if (toolName === 'Write' || toolName === 'Edit') {
     const taskId = taskMatch[1];
     const planPath = path.join(projectRoot, 'docs/AI_HANDOFF/PLAN.md');
 
-    const isFreshTaskFile = !fileExists && !/## Executor Report|## Reviewer Verdict/.test(newContent);
+    const hasExecutorReport = /## Executor Report/.test(newVisible);
+    const hasReviewerVerdict = /## Reviewer Verdict/.test(newVisible);
+    const isFreshTaskFile = !fileExists;
     if (isFreshTaskFile) {
       const planContent = fs.existsSync(planPath) ? fs.readFileSync(planPath, 'utf8') : '';
-      const plannerModel = extractField(planContent, 'PLANNER_MODEL');
+      const plannerModel = extractField(stripHtmlComments(planContent), 'PLANNER_MODEL');
       if (!plannerModel || tierOf(plannerModel) !== 'smart') {
         block(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
       }
     }
 
-    if (/## Executor Report/.test(newContent) && !/## Executor Report/.test(currentContent)) {
-      const executorModel = extractField(newContent, 'EXECUTOR_MODEL');
-      if (!executorModel || /^unknown$/i.test(executorModel)) {
-        block(`${taskId}: EXECUTOR_MODEL missing/unknown. Implementation must run via Agent tool subagent_type: "feature-implementer" (sonnet/unic-code) and self-report its model.`);
+    // A section already on disk only counts as validated when its model is real —
+    // otherwise a placeholder skeleton created at Phase 2 could be silently promoted
+    // to a "real" report without ever passing tier validation.
+    const currentExecutorReal = /## Executor Report/.test(currentVisible)
+      && !isPlaceholderValue(extractField(currentVisible, 'EXECUTOR_MODEL'));
+    if (hasExecutorReport && !currentExecutorReal) {
+      const executorModel = extractField(newVisible, 'EXECUTOR_MODEL');
+      if (isPlaceholderValue(executorModel) || /^unknown$/i.test(executorModel)) {
+        if (!isFreshTaskFile) {
+          block(`${taskId}: EXECUTOR_MODEL missing/placeholder. Implementation must run via Agent tool subagent_type: "feature-implementer" (sonnet/unic-code) and self-report its model.`);
+        }
+        // Else: skeleton sections copied from a task template at creation time — the
+        // real Executor Report is appended in Phase 3 and validated there.
+      } else {
+        if (tierOf(executorModel) === 'vision') {
+          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
+        }
+        if (tierOf(executorModel) === 'lite') {
+          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
+        }
       }
-      if (tierOf(executorModel) === 'vision') {
-        block(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
-      }
-      if (tierOf(executorModel) === 'lite') {
-        block(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
+    } else if (hasExecutorReport && currentExecutorReal) {
+      // An in-place rewrite of an already-real model line must not silently demote the
+      // tier or collide with the reviewer; the push-time check would catch it, but the
+      // violating report should never be accepted onto disk in the first place.
+      const previousExecutorModel = extractField(currentVisible, 'EXECUTOR_MODEL');
+      const executorModel = extractField(newVisible, 'EXECUTOR_MODEL');
+      if (executorModel && previousExecutorModel && executorModel !== previousExecutorModel) {
+        if (tierOf(executorModel) === 'vision') {
+          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" ${VISION_LANE_MESSAGE}`);
+        }
+        if (tierOf(executorModel) === 'lite') {
+          block(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier. Implementation must run on at least sonnet/unic-code, never haiku/unic-lite.`);
+        }
+        const verdictModel = extractField(newVisible, 'REVIEWER_MODEL');
+        if (!isPlaceholderValue(verdictModel) && verdictModel.toLowerCase() === executorModel.toLowerCase()) {
+          block(`${taskId}: EXECUTOR_MODEL ("${executorModel}") matches REVIEWER_MODEL ("${verdictModel}") — reviewer must differ from executor.`);
+        }
       }
     }
 
-    if (/## Reviewer Verdict/.test(newContent) && !/## Reviewer Verdict/.test(currentContent)) {
-      const executorModel = extractField(currentContent, 'EXECUTOR_MODEL') || extractField(newContent, 'EXECUTOR_MODEL');
-      const reviewerModel = extractField(newContent, 'REVIEWER_MODEL');
-      if (!reviewerModel || /^unknown$/i.test(reviewerModel)) {
-        block(`${taskId}: REVIEWER_MODEL missing/unknown. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
+    const currentReviewerReal = /## Reviewer Verdict/.test(currentVisible)
+      && !isPlaceholderValue(extractField(currentVisible, 'REVIEWER_MODEL'));
+    if (hasReviewerVerdict && !currentReviewerReal) {
+      const executorModel = extractField(currentVisible, 'EXECUTOR_MODEL') || extractField(newVisible, 'EXECUTOR_MODEL');
+      const reviewerModel = extractField(newVisible, 'REVIEWER_MODEL');
+      if (isPlaceholderValue(reviewerModel) || /^unknown$/i.test(reviewerModel)) {
+        if (!isFreshTaskFile) {
+          block(`${taskId}: REVIEWER_MODEL missing/placeholder. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
+        }
+        // Else: skeleton Reviewer Verdict on a freshly created task file — Phase 4
+        // appends the real verdict and it is validated there.
+      } else {
+        if (tierOf(reviewerModel) === 'vision') {
+          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
+        }
+        if (tierOf(reviewerModel) !== 'smart') {
+          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
+        }
+        if (executorModel && reviewerModel && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {
+          block(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
+        }
       }
-      if (tierOf(reviewerModel) === 'vision') {
-        block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
-      }
-      if (tierOf(reviewerModel) !== 'smart') {
-        block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
-      }
-      if (executorModel && reviewerModel && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {
-        block(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
+    } else if (hasReviewerVerdict && currentReviewerReal) {
+      // Mirror of the executor in-place rule: a real reviewer verdict must not be
+      // rewritten onto a weaker tier or onto the executor's own model.
+      const previousReviewerModel = extractField(currentVisible, 'REVIEWER_MODEL');
+      const reviewerModel = extractField(newVisible, 'REVIEWER_MODEL');
+      if (reviewerModel && previousReviewerModel && reviewerModel !== previousReviewerModel) {
+        if (tierOf(reviewerModel) === 'vision') {
+          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
+        }
+        if (tierOf(reviewerModel) !== 'smart') {
+          block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not strong/opus tier. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart).`);
+        }
+        const executorModel = extractField(newVisible, 'EXECUTOR_MODEL');
+        if (!isPlaceholderValue(executorModel) && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {
+          block(`${taskId}: REVIEWER_MODEL ("${reviewerModel}") matches EXECUTOR_MODEL — reviewer must differ from executor. Re-run review through a different subagent/model.`);
+        }
       }
     }
   }
@@ -160,7 +230,7 @@ if (toolName === 'Bash') {
   for (const taskId of taskIds) {
     const taskPath = path.join(projectRoot, `docs/AI_HANDOFF/tasks/${taskId}.md`);
     if (!fs.existsSync(taskPath)) continue;
-    const text = fs.readFileSync(taskPath, 'utf8');
+    const text = stripHtmlComments(fs.readFileSync(taskPath, 'utf8'));
     if (!text.includes('## Reviewer Verdict')) continue; // not yet reviewed, not this push's concern
 
     // A documented, human-approved exception (e.g. an opus-tier executor escalation left no
@@ -172,10 +242,10 @@ if (toolName === 'Bash') {
     const executorModel = extractField(text, 'EXECUTOR_MODEL');
     const reviewerModel = extractField(text, 'REVIEWER_MODEL');
 
-    if (!executorModel || /^unknown$/i.test(executorModel)) problems.push(`${taskId}: EXECUTOR_MODEL missing/unknown`);
+    if (isPlaceholderValue(executorModel) || /^unknown$/i.test(executorModel)) problems.push(`${taskId}: EXECUTOR_MODEL missing/placeholder`);
     else if (tierOf(executorModel) === 'lite') problems.push(`${taskId}: EXECUTOR_MODEL "${executorModel}" is lite tier`);
 
-    if (!reviewerModel || /^unknown$/i.test(reviewerModel)) problems.push(`${taskId}: REVIEWER_MODEL missing/unknown`);
+    if (isPlaceholderValue(reviewerModel) || /^unknown$/i.test(reviewerModel)) problems.push(`${taskId}: REVIEWER_MODEL missing/placeholder`);
     else if (tierOf(reviewerModel) !== 'smart') problems.push(`${taskId}: REVIEWER_MODEL "${reviewerModel}" is not opus/unic-smart tier`);
 
     if (executorModel && reviewerModel && executorModel.toLowerCase() === reviewerModel.toLowerCase()) {

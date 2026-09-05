@@ -331,7 +331,7 @@ const { pathToFileURL } = require('url');
   function hasOpenEndedStatusSignal(lower, raw) {
     return /\b(what next|what is next|what's next|next step|next steps|project status|current status|where are we|continue|continue from last session|roadmap|status\.md|task queue|tasks\.md|next queued task|pick next task|work from tasks)\b/.test(lower)
       || /\b(lam gi tiep|buoc tiep theo|tiep theo lam gi|lam tiep|dang o dau|trang thai project|tinh trang project|task tiep theo|viec tiep theo trong tasks)\b/.test(lower)
-      || /\b(làm gì tiếp|bước tiếp theo|tiếp theo làm gì|làm tiếp|đang ở đâu|trạng thái project|tình trạng project|task tiếp theo|việc tiếp theo trong tasks)\b/.test(raw);
+      || /(?<![A-Za-z0-9_])(làm gì tiếp|bước tiếp theo|tiếp theo làm gì|làm tiếp|đang ở đâu|trạng thái project|tình trạng project|task tiếp theo|việc tiếp theo trong tasks)(?![A-Za-z0-9_])/.test(raw);
   }
 
   function hasTaskQueueNextSignal(lower, raw) {
@@ -345,7 +345,7 @@ const { pathToFileURL } = require('url');
     }
 
     return /\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply|review|audit|diff|pr feedback|code review|auth|login|api|endpoint|test|spec)\b/.test(lower)
-      || /\b(sửa|fix|lỗi|bug|debug|implement|cài|thêm|review|kiểm tra|soát|đăng nhập)\b/.test(raw);
+      || /(?<![A-Za-z0-9_])(sửa|fix|lỗi|bug|debug|implement|cài|thêm|review|kiểm tra|soát|đăng nhập)(?![A-Za-z0-9_])/.test(raw);
   }
 
   function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
@@ -368,11 +368,11 @@ const { pathToFileURL } = require('url');
 
       return mentionsTargetDoc(lower, targetName)
         || /\b(edit|write|improve|document|docs?|readme|changelog|worklog|memory|code map|template|wording|copy|grammar|format|structure|heading|section|handoff notes?)\b/.test(lower)
-        || /\b(câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu|ghi chú bàn giao)\b/.test(raw);
+        || /(?<![A-Za-z0-9_])(câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu|ghi chú bàn giao)(?![A-Za-z0-9_])/.test(raw);
     }
 
     return /\b(template|wording|edit|copy|grammar|format|structure|heading|section|docs?)\b/.test(lower)
-      || /\b(mẫu|câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu)\b/.test(raw);
+      || /(?<![A-Za-z0-9_])(mẫu|câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu)(?![A-Za-z0-9_])/.test(raw);
   }
 
   function hasExplicitStatusUpdateSignal(lower, raw) {
@@ -1473,6 +1473,48 @@ const { pathToFileURL } = require('url');
     };
   }
 
+  function isInformationalPrompt({
+    promptText = '',
+    commandText = '',
+    scores = null,
+  } = {}) {
+    if (String(commandText || '').trim()) return false;
+    const raw = String(promptText || '').toLowerCase().trim();
+    if (!raw) return false;
+    const questionSignal = raw.includes('?')
+      || /\b(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
+      || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|ở đâu|nghĩa là|được không|không\b)/.test(raw);
+    // '?' or a leading/Vietnamese interrogative — required to overrule error wording.
+    const strongQuestion = raw.includes('?')
+      || /^(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
+      || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|ở đâu)/.test(raw);
+    if (scores) {
+      if (
+        scores.implementSignal
+        || scores.reviewSignal
+        || scores.debugSignal
+        || scores.impactSignal
+        || scores.smallFixSignal
+        || scores.directTransformSignal
+      ) {
+        return false;
+      }
+      if (scores.failureSignal && !strongQuestion) {
+        return false;
+      }
+    }
+    const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|build|chạy|cài)(?![A-Za-z0-9_])/.test(raw);
+    if (implementWords) return false;
+    const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
+    if (investigationWords) return false;
+    // \b never matches around 'lỗi' (diacritics are not \w), so test it as a plain
+    // substring: an error report is informational only when phrased as a question.
+    if (raw.includes('lỗi') && !strongQuestion) return false;
+    const reviewWords = /\b(review|audit|verify)\b/.test(raw);
+    if (reviewWords) return false;
+    return questionSignal;
+  }
+
   function deriveExecutionMode({
     promptText = '',
     commandText = '',
@@ -1494,6 +1536,10 @@ const { pathToFileURL } = require('url');
     const strongImpactLead = scores.sharedRisk
       && (scores.impactSignal || /\b(check all affected|map all affected|across all affected)\b/.test(raw));
     const boundedLocalBuildCandidate = scores.buildSignal && scores.boundedEditSignal && scores.explicitTarget && !scores.sharedRisk;
+
+    if (isInformationalPrompt({ promptText, commandText, scores })) {
+      return 'informational';
+    }
 
     if ((intentMode === 'review-specific' || explicitReviewLead) && !scores.implementSignal) {
       return 'review-release';
@@ -1778,7 +1824,7 @@ const { pathToFileURL } = require('url');
   }
 
   function buildCompletionState({ executionMode = null, verificationRecommendation = null } = {}) {
-    if (!executionMode) {
+    if (!executionMode || executionMode === 'informational') {
       return null;
     }
 
@@ -2331,8 +2377,9 @@ const { pathToFileURL } = require('url');
   const now = Date.now();
   const debounceMs = 10 * 60 * 1000;
   const previousTs = Number(previous?.ts || 0);
+  const informationalNoTargetPrompt = isInformationalPrompt({ promptText, commandText }) && !filePath;
 
-  if (active.length === 0) {
+  if (active.length === 0 || informationalNoTargetPrompt) {
     const lastExplicitUserPromptText = promptText.trim()
       || previous?.routingContext?.lastExplicitUserPromptText
       || '';
@@ -2343,6 +2390,7 @@ const { pathToFileURL } = require('url');
       targetFile: filePath,
       contextIntent: '',
       taskType: '',
+      ...(informationalNoTargetPrompt ? { executionMode: 'informational' } : {}),
     };
     const previousContext = buildPreviousContextSnapshot({
       projectRoot,

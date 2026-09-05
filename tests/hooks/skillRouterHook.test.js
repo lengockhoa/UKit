@@ -238,6 +238,27 @@ describe('skill-router hook', () => {
     expect(output).toContain('.claude/skills/discover-security/SKILL.md');
   });
 
+  it('routes a Vietnamese concrete bug prompt to the debug lane in shared route state', async () => {
+    // Regression for 2.2.14: ASCII-only \b made `\b(lỗi|sửa|đăng nhập)\b` unmatchable, so
+    // the hook never classified concrete Vietnamese bug reports as a debug lane.
+    await createSkill('debugging-toolkit');
+
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'app bị lỗi khi đăng nhập, sửa giúp tôi',
+      },
+    });
+
+    expect(output).toContain('.claude/skills/debugging-toolkit/SKILL.md');
+
+    const routeState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(routeState.routingContext?.executionMode).toBe('find-cause');
+    expect(routeState.routingContext?.intentMode).toBe('debug-specific');
+  });
+
   it('routes tool signals from triage commands to debugging-toolkit', async () => {
     await createSkill('debugging-toolkit');
 

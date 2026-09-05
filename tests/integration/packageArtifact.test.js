@@ -174,8 +174,19 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   templates/.omp/hooks/pre/ukit-bridge.js plus the 2.2.11 CHANGELOG entry took unpacked to
     //   5,612,846 — 846 bytes over. Raised once here with modest headroom; packed still had
     //   headroom and is left alone.
+    // + Broken-hook auto-repair wave: src/core/repairBrokenHooks.js (generic detection +
+    //   removal of hook registrations that emit hookSpecificOutput without hookEventName,
+    //   run from the install pipeline so `ukit install`/`ukit update` clear it for teams who
+    //   do not configure Claude Code themselves) took unpacked to 5,621,131 — 7,131 bytes
+    //   over. Raised once here with modest headroom for this release's CHANGELOG entry;
+    //   packed still had headroom and is left alone.
+    // + Q&A informational-lane wave: isInformationalPrompt refinement (là-gì question
+    //   pattern, strong-question bypass) in skill-router.sh + route-task.mjs, SQL symbol
+    //   extraction in index-core.mjs + src/index, and handoff-model-guard in-place
+    //   model-revalidation took unpacked to 5,634,228 — 6,228 bytes over. Raised once here
+    //   with modest headroom; packed still had headroom and is left alone.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_800_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_614_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_650_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

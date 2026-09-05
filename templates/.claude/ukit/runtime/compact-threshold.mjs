@@ -481,7 +481,78 @@ export function resetCompactPressureState(rawState = {}, config = {}) {
     recentOutputs: [],
     cooldownUntil: 0,
     latestPlan: null,
+    // Stamp the moment a compaction was accounted for, so the transcript sync (which may
+    // run slightly later than the boundary was written) does not double-fire.
+    lastCompactBoundaryAt: Date.now(),
   }, config);
+}
+
+const BOUNDARY_TAIL_BYTES = 4 * 1024 * 1024;
+
+// Find the newest compaction recorded in the session transcript, as epoch ms (0 if none).
+// Every real compaction — manual /compact AND harness auto-compact — appends a
+// `compact_boundary` entry to the transcript, while PreCompact hooks do not fire on every
+// compaction path (SDK/VSCode auto-compact being the known gap). That makes the transcript
+// the one record that cannot miss a compaction. Only the tail is read: boundaries are
+// appended chronologically and only the newest matters.
+export async function detectLatestCompactBoundaryAt(transcriptPath, { tailBytes = BOUNDARY_TAIL_BYTES } = {}) {
+  if (typeof transcriptPath !== 'string' || !transcriptPath.trim()) {
+    return 0;
+  }
+  try {
+    const stat = await fs.stat(transcriptPath);
+    if (!stat.isFile() || stat.size === 0) {
+      return 0;
+    }
+    const start = Math.max(0, stat.size - tailBytes);
+    const length = stat.size - start;
+    const buffer = Buffer.allocUnsafe(length);
+    const handle = await fs.open(transcriptPath, 'r');
+    let text;
+    try {
+      const { bytesRead } = await handle.read(buffer, 0, length, start);
+      text = buffer.toString('utf8', 0, bytesRead);
+    } finally {
+      await handle.close();
+    }
+    const lines = text.split('\n');
+    if (start > 0) lines.shift(); // a tail read can split the first line
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      const line = lines[i];
+      if (!line.includes('compact_boundary')) continue;
+      try {
+        const entry = JSON.parse(line);
+        if (entry?.type === 'system' && entry?.subtype === 'compact_boundary') {
+          const at = Date.parse(entry.timestamp ?? '');
+          if (Number.isFinite(at)) return at;
+        }
+      } catch { /* not a usable boundary line */ }
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Rebase the tracked counter whenever the transcript proves a compaction this state has
+// not accounted for yet (lastCompactBoundaryAt stamps what has been seen, so each
+// boundary fires the reset exactly once). Without this, sessionTokens keeps counting
+// history that was already summarised away and the hard-cap gate bricks a healthy
+// session. Callers must persist when reset=true, or the reset would re-fire (and
+// zero the counter) on every call.
+export async function syncCompactPressureStateWithTranscript(rawState = null, config = {}, transcriptPath = '') {
+  const boundaryAt = await detectLatestCompactBoundaryAt(transcriptPath);
+  const accounted = finiteNumber(rawState?.lastCompactBoundaryAt, 0);
+  if (!boundaryAt || boundaryAt <= accounted) {
+    return { state: rawState, reset: false };
+  }
+  return {
+    state: {
+      ...resetCompactPressureState(rawState ?? {}, config),
+      lastCompactBoundaryAt: boundaryAt,
+    },
+    reset: true,
+  };
 }
 
 function buildReleaseThresholds(thresholds = buildCompactThresholds()) {
@@ -648,6 +719,7 @@ export function buildCompactPressureState(rawState = null, config = {}) {
     phase: resolveCompactPhase(estimatedTotalTokens, thresholds, rawState),
     taskMode,
     cooldownUntil: finiteNumber(rawState?.cooldownUntil, 0),
+    lastCompactBoundaryAt: finiteNumber(rawState?.lastCompactBoundaryAt, 0),
     routingContext: rawState?.routingContext && typeof rawState.routingContext === 'object'
       ? rawState.routingContext
       : {},
@@ -1058,6 +1130,22 @@ async function runCli() {
       return;
     }
 
+    // Heal a stale counter BEFORE the phase is computed. Auto-compact paths that never
+    // fire the PreCompact hook leave sessionTokens counting history that was already
+    // summarised away — that phantom total is how a healthy session got hard-cap blocked.
+    // The transcript's compact_boundary entries record every real compaction, manual or
+    // automatic, so they are the correction signal here.
+    try {
+      const synced = await syncCompactPressureStateWithTranscript(
+        await readCompactPressureState(projectRoot, config),
+        config,
+        payload.transcript_path,
+      );
+      if (synced.reset) {
+        await writeCompactPressureState(projectRoot, synced.state, config);
+      }
+    } catch { /* advisory healing only — never block the prompt over it */ }
+
     const nextState = await updateCompactPressureFromPrompt(projectRoot, {
       promptText,
       routingContext: routeState?.routingContext ?? {},
@@ -1065,9 +1153,16 @@ async function runCli() {
       routeSummary: routeState?.routeSummary ?? null,
     }, config);
 
-    if (nextState.phase === 'soft' || nextState.phase === 'hard') {
+    if (nextState.phase === 'hard') {
       process.stdout.write(
-        `[ukit-skill-router] Context pressure: ${nextState.phase} (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). Suggest running /compact soon, or I will self-summarize before continuing.\n`,
+        `[ukit-skill-router] Context pressure: hard (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). `
+          + 'FIRST THING IN YOUR REPLY, tell the user plainly — do not stay silent: "Context sắp đầy — hãy gõ /compact ngay bây giờ (run /compact now)". '
+          + 'Then hold heavy work: no new investigations, subagents, or large edits until the user has compacted.\n',
+      );
+    } else if (nextState.phase === 'soft') {
+      process.stdout.write(
+        `[ukit-skill-router] Context pressure: soft (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). `
+          + 'Finish the current step, then tell the user to run /compact at the next natural pause instead of continuing indefinitely.\n',
       );
     }
   }

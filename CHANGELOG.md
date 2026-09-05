@@ -2,6 +2,64 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.14 - 2026-09-05
+
+The context hard-cap gate no longer bricks healthy sessions with a phantom token count. The
+tracker behind `compact.hardCapTokens` accumulates every prompt and tool output across a
+session, and it only reset on the PreCompact hook — which fires for a manual `/compact` but not
+for every harness auto-compact path (SDK/VSCode being the known gap). A session whose live
+context had been compacted down to almost nothing could therefore reach a tracked 528k against
+the 500k cap: Read/Grep stayed open but every Edit/Write/Bash was refused, and the user saw the
+assistant freeze with no error. Every real compaction — manual or automatic — now also leaves a
+`compact_boundary` entry in the session transcript, so `compact-threshold.mjs` rebase the
+counter from that record (`syncCompactPressureStateWithTranscript`, stamped
+`lastCompactBoundaryAt` so each boundary resets exactly once). Both the prompt-time hook and
+`context-hardcap-gate.sh` sync before acting, and the reset is persisted so the gate re-arms
+instead of disabling itself.
+
+When the cap is genuinely reached, the model is now ordered to tell the user instead of going
+quiet. The hard-phase prompt warning and the gate's block message both lead with an explicit
+directive — tell the user "gõ /compact ngay" as the first sentence of the reply, since typing
+"continue" alone hits the same block — and the advisory soft phase tells the model to surface
+`/compact` at the next natural pause. `context-window-guard.sh`'s overflow directive likewise
+demands the compact instruction as the first sentence rather than a buried suggestion.
+
+Vietnamese concrete bug reports route to the debug lane again. Signals such as `lỗi`, `sửa`,
+`đăng nhập`, `đang ở đâu` were written inside `\b(...)\b`, but JavaScript `\b` is ASCII-only and
+those words have diacritic edges, so the patterns could never match — "app bị lỗi khi đăng nhập,
+sửa giúp tôi" fell through to informational lanes while the identical English prompt routed
+correctly. All Vietnamese intent patterns in the router and catalog now use explicit
+`(?<![A-Za-z0-9_])` / `(?![A-Za-z0-9_])` edges; regression tests cover the debug-lane prompt,
+the open-ended status question, and hook-level state.
+
+## 2.2.13 - 2026-09-05
+
+Question-shaped prompts no longer get blocked by the completion gate. "Đây là lỗi gì?",
+"model bạn đang dùng là model gì", or "what is this error?" route to the informational lane and
+answer freely; only prompts that actually ask for a change (fix/sửa/build/…) still owe write and
+verification evidence before claiming done. Two layered causes: the Vietnamese question pattern
+only matched adjacent `là gì` (missing "là model gì" / "là lỗi gì"), and the `\blỗi` veto never
+fired at all — JavaScript `\b` word boundaries don't exist around diacritic characters. A
+`strongQuestion` signal (an explicit `?`, a leading interrogative, or the Vietnamese pattern) now
+overrides error-wording vetoes, while "error when I run tests" and "why is build failing?" still
+route to investigation.
+
+The source-code index understands SQL from the canonical source, not just the installed mirror.
+`CREATE TABLE/VIEW/FUNCTION/PROCEDURE/INDEX/TYPE` and `ALTER TABLE` statements are extracted as
+symbols with schema-qualified names captured by their bare object name (`qas.fn_rpt_billing` →
+`fn_rpt_billing`), and `.sql` files are tracked and code-indexed. The schema bump had previously
+landed only in the runtime mirror; `src/index/` now carries the same v8 schema so the mirror-parity
+test holds and the `scripts/index` lane benefits too.
+
+The handoff model-tier guard closes an under-block found while scenario-testing it. Once a real
+`EXECUTOR_MODEL` or `REVIEWER_MODEL` was on disk, an in-place rewrite could silently demote the
+executor to a lite tier or set executor == reviewer; validation now also fires when an
+already-real model line changes value (same-model rewrites and upward escalation stay free). The
+push-time backstop was unaffected — this moves the rejection to write time, where it belongs.
+
+`handoff.maxParallelAgents` template default is now 2, matching the operator setting; the config
+help prose no longer claims a default of 12 one line above a configured 2.
+
 ## 2.2.12 - 2026-09-04
 
 `ukit install` and `ukit update` now clean up broken Claude Code hook registrations automatically.

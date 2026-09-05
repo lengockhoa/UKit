@@ -2,6 +2,133 @@
 
 Track session-level execution details.
 
+## 2026-09-05 — 2.2.14: hard-cap phantom counter fixed at the transcript boundary; compact warnings now reach the user; Vietnamese intent edges
+
+**Root cause of today's repeated freezes found and fixed.** `compact-pressure.json` accumulates
+`sessionTokens` across the whole session and only reset via the PreCompact hook — which fires for
+manual `/compact` but not for every harness auto-compact path (SDK/VSCode). After an auto-compact
+the live context was near-empty while the tracker read 528k ≥ `hardCapTokens` 500k, so
+`context-hardcap-gate.sh` refused every Edit/Write/Bash (Read/Grep stayed open) and
+completion-gate then blocked stopping without write evidence — the user saw a silent freeze, and
+typing "continue" re-froze within a turn. Fix: every real compaction, manual or auto, appends a
+`compact_boundary` entry to the session transcript; new `syncCompactPressureStateWithTranscript`
+(compact-threshold.mjs) rebases the counter from the newest boundary, stamped
+`lastCompactBoundaryAt` so each boundary resets exactly once; wired into prompt-mode (the
+skill-router path) and into the gate before its block decision, persisted so the gate re-arms
+instead of self-disabling.
+
+**Compact warnings now address the user, not just the model.** The hard-phase prompt warning and
+the gate's block message lead with an explicit directive — tell the user "gõ /compact ngay" as
+the first sentence of the reply — the soft phase says surface `/compact` at the next natural
+pause, and `context-window-guard.sh`'s overflow directive demands first-sentence placement.
+Rationale: advisories addressed only to the model were silently dropped, so the user kept typing
+"continue" into a wedged session with no explanation.
+
+**Vietnamese intent regexes** (`lỗi`, `sửa`, `đăng nhập`, `đang ở đâu`, …) switched from dead
+ASCII-only `\b(...)\b` to explicit `(?<![A-Za-z0-9_])`/`(?![A-Za-z0-9_])` edges across
+skill-router.sh, route-task.mjs, route-catalog.mjs (template+installed), taskRouting.js,
+routeCatalog.js. "app bị lỗi khi đăng nhập, sửa giúp tôi" now lands find-cause/debug-specific;
+"tôi đang ở đâu … nên làm gì tiếp theo?" stays open-ended-status/next-step.
+
+Files: compact-threshold.mjs, context-hardcap-gate.sh, context-window-guard.sh (+installed
+mirrors), the 7-file Vietnamese patch, tests (+3 hardcap-gate, +3 compact-threshold hook, +2
+taskRouting, +1 skillRouterHook), CHANGELOG, package.json → 2.2.14. Targeted suites green
+(120/120 across 5 files); full `yarn test` + `release:verify` run at release time.
+
+## 2026-09-05 — Completion-gate stops blocking Q&A turns; SQL index reaches src; guard hole closed; max agents 2
+
+Four maintainer-reported fixes landed and verified (1201/1201 tests, 73 files).
+
+**Informational lane actually works now.** The Q&A misfire had two stacked causes in
+`isInformationalPrompt` (skill-router.sh + route-task.mjs, template + installed). The Vietnamese
+question pattern only matched adjacent `là gì`, so "là model gì" / "Đây là lỗi gì" never registered
+as questions — the prompt fell through mode scoring to the `local-build` fallback, whose contract
+demands write-evidence, and the Stop gate blocked a pure answer. Meanwhile `\blỗi\b` in
+`investigationWords` was **dead regex**: JS `\b` is defined over `[A-Za-z0-9_]`, Vietnamese
+diacritics are not `\w`, so the boundary after `lỗi` never matched and the veto never fired. Fix:
+questionSignal now accepts `là\s+(?:[^\s]+\s+){0,2}gì` (up to two words between), and a
+`strongQuestion` signal (`?`, leading English interrogative, or the Vietnamese pattern) may bypass
+the `failureSignal` veto and the now-functional plain-substring `lỗi` check — so "what is this
+error" routes informational while "error when I run tests", "why is build failing?", and "fix lỗi
+này" still route investigation/implement. Verified end-to-end: hook → state `executionMode:
+"informational"`, no routeSummary contract → `--evaluate-stop` exits 0; a real crash-fix prompt
+still yields find-cause with `["write-evidence","verification-evidence"]` and a block decision.
+
+**SQL support is now in the canonical source, not just mirrors.** The pre-compaction bump edited
+only the index-core mirrors (v8 + CREATE TABLE/VIEW/FUNCTION/PROCEDURE/INDEX/TYPE/ALTER with
+schema-qualifier capture), leaving `src/index/paths.js` at v7 — `indexCoreParity` caught it. Ported
+the identical SQL branch and `.sql` in CODE/TRACKED extensions into `src/index/buildIndex.js`
+(early-return with the same `dedupeBy` key as the shared tail), bumped `INDEX_SCHEMA_VERSION` to 8.
+Queries hit: `fn_rpt_billing` → symbol_exact on the SQL file with a line-numbered outline.
+
+**Guard hole closed (found by scenario-testing the fix).** The 10-scenario harness initially
+"failed" 5 cases — my first harness never wrote files to disk, so every Edit was treated as a fresh
+task file. With real disk state, 9/10 passed and exposed a genuine under-block: once a real
+EXECUTOR_MODEL/REVIEWER_MODEL sat on disk, the `currentExecutorReal`/`currentReviewerReal` skip let
+an in-place rewrite demote code→lite or set executor == reviewer. The push-time backstop still
+caught both, but the violating report should never reach disk. Added an else-branch revalidation
+that fires only when an already-real model line changes value (same-tier rewrites and fix-round
+escalation upward stay free); 12/12 scenarios green.
+
+**maxParallelAgents template default now matches the operator decision (2).** `configDocsSync`
+compares active vs template `handoff` — active had 2, template shipped 12. Template set to 2, and
+both configs' `_help` prose rewritten to describe 2 as the default (old text claimed 12 was chosen
+from the ~10-15 safety band, which contradicted the operator setting sitting one line above it).
+
+**Budget**: the added hook/router/index code pushed npm-pack unpackedSize 6,228 bytes over the
+5,628,000 ceiling; raised to 5,650,000 per the test file's documenting-bullet convention.
+
+Not done here, deliberate: CHANGELOG still shows released 2.2.12 — release decision resolved later
+the same day: these four fixes ship as 2.2.14 (see the 2.2.14 entry above). The VSCode
+`content_block_delta without a current message` error from this session is Claude Code
+extension/gateway transport, not UKit code — no repo change.
+
+## 2026-09-04 — Broken-hook auto-repair in `ukit install`/`ukit update`; corrects the 2026-08-27 entry
+
+**Correction first.** The 2026-08-27 entry below concluded the repeating
+`Hook JSON output validation failed — hookSpecificOutput is missing required field "hookEventName"`
+error was "an upstream Claude Code CLI issue… not fixable from this repo directly." **That was
+wrong**, and the reason it was wrong is instructive: that investigation grepped only this repo and
+never looked at `~/.claude/`. The actual source was the VSCode extension
+`tjcg.auto-accept-claude-code` v0.5.0, which hardcodes two hook templates (bash + PowerShell) in
+`dist/extension.js` that emit `hookSpecificOutput` without `hookEventName`. It registers them in
+`~/.claude/settings.json` with an empty matcher, so every Bash/Read/Grep/Glob call failed validation.
+Confirmed by reading the extension bundle directly. Leaving the old entry in place as the historical
+record; this entry supersedes its conclusion.
+
+Three consequences worth recording: the extension has **never** auto-approved anything (its output is
+discarded by the validator, so the feature users installed it for was inert); it **rewrites the hook
+file on activation**, so patching the file is futile — a fix applied at 09:54 was clobbered at 10:04;
+and its bundle also `delete`s `permissions.defaultMode` when the value is `bypassPermissions`.
+
+Two earlier hypotheses were checked and disproved before landing on the real cause: UKit's own hooks
+(all 9 `PreToolUse` scripts produce no stdout) and installed plugins (0 of 11 files that use
+`hookSpecificOutput` as a real key are malformed). An initial plugin scan reported 10 violations —
+that was a false positive from a naive 400-char window matching prose in docstrings; tightening the
+match to real key assignments (`["']hookSpecificOutput["']\s*\]?\s*[:=]`) cleared all 10.
+
+**Shipped**, per the user's constraint that UKit serves a team that does not configure Claude Code —
+"chốt `ukit install` và `ukit update` nó sẽ làm hết": new `src/core/repairBrokenHooks.js` detects the
+broken shape **generically** (not keyed to this one extension) across user + project +
+`settings.local.json`, expanding `$CLAUDE_PROJECT_DIR`/`$HOME`/`~` and also catching hooks inlined
+into `settings.json`; it strips the offending registrations after writing a `.ukit-backup` restore
+point. Wired into `runInstallPipeline` after `ensureGitignore` (non-dry-run only) — since
+`ukit update` re-runs `ukit install` (`src/core/update.js:53`), both commands are covered with no new
+flags or verbs. `install.js` prints the report plus a warning naming the owning extension.
+
+**Deliberately bounded**: repair removes registrations only. It does not delete the hook script (an
+unregistered script never executes, so removal is unnecessary) and does not touch the VSCode
+extension — the user explicitly rejected auto-uninstall, and deleting another tool's software is not
+UKit's call. If the extension stays installed it will re-register on activation; the printed warning
+names it and gives the uninstall command as a human decision.
+
+**Verification**: 15 new tests in `tests/core/repairBrokenHooks.test.js`, including the
+docstring-false-positive guard (the exact bug found mid-session), the already-empty-group case,
+malformed settings, and the inline-command case. Plus an end-to-end run against the real-world shape
+(two duplicate registrations, as observed on the reporting machine). `packageArtifact.test.js`
+unpacked-size limit raised 5,614,000 → 5,628,000 with the reason appended per the existing comment
+convention. Full suite green: **1201/1201 across 73 files**.
+
 ## 2026-08-29 — Shipped the source-verified findings as code; released 2.2.11
 
 **Action**: User instruction — "fix everything, then bump the version" — turning the prior

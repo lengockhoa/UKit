@@ -1076,6 +1076,42 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.intentMode).toBe('scoped-advice');
   });
 
+  it('routes a Vietnamese concrete bug prompt into the debug lane instead of losing it to dead word boundaries', async () => {
+    // Regression for 2.2.14: `\b(lỗi|sửa|đăng nhập)\b` never matched because JS \b is
+    // ASCII-only and those words have diacritic edges, so concrete Vietnamese debug
+    // requests fell through to informational lanes.
+    await createSkill('debugging-toolkit');
+    await createSkill('next-step');
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'app bị lỗi khi đăng nhập, sửa giúp tôi',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.routingContext.intentMode).toBe('debug-specific');
+    expect(route.routingContext.executionMode).toBe('find-cause');
+    expect(route.routingContext.taskType).toBe('non-trivial');
+    expect(route.activeSkills.map((item) => item.id)).toContain('debugging-toolkit');
+  });
+
+  it('routes a Vietnamese open-ended status question to next-step instead of a debug lane', async () => {
+    await createSkill('next-step');
+    await createSkill('debugging-toolkit');
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'tôi đang ở đâu trong project này, nên làm gì tiếp theo?',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.routingContext.intentMode).toBe('open-ended-status');
+    expect(route.routingContext.executionMode).not.toBe('find-cause');
+    expect(route.activeSkills.map((item) => item.id)).toContain('next-step');
+  });
+
   it('skips skill file existence checks entirely when no routing signals match', async () => {
     await createSkill('debugging-toolkit');
     await createSkill('testing-quality');
