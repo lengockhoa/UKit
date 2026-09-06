@@ -7,7 +7,7 @@
  *   - .claude/      -> REAL COPY preserving file modes (never a symlink: a worktree
  *                      edit must not write through into the live main-tree mirror).
  *                      Mode preservation matters: every .claude/hooks/*.sh is 755 and
- *                      tests/handoff/cycle4/vision-gate.test.mjs asserts the exec bit.
+ *                      tests/handoff/cycle7/provision-worktree.test.mjs asserts the exec bit.
  *   - .ukit/storage/config.json -> copy
  *   - .cache/index/             -> copy
  *

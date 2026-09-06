@@ -358,7 +358,7 @@ check('16 (CRITICAL): existing local image path → pending marker armed', () =>
   const marker = readMarker(cwd, 's-path', markers[0]);
   assert.equal(marker.source, 'path');
   assert.equal(marker.ref, imgPath);
-  assert.match(res.stdout, /GATED/, 'an armed marker means the hint must say GATED');
+  assert.match(res.stdout, /never guess at/, 'the hint must demand real analysis, not guessing');
 });
 
 check('17 (CRITICAL): image URL → pending marker armed', () => {
@@ -371,10 +371,10 @@ check('17 (CRITICAL): image URL → pending marker armed', () => {
   const marker = readMarker(cwd, 's-url', markers[0]);
   assert.equal(marker.source, 'url');
   assert.equal(marker.ref, 'https://example.com/a.jpg');
-  assert.match(res.stdout, /GATED/);
+  assert.match(res.stdout, /never guess at/);
 });
 
-check('18: unresolvable local path → hint, but no marker and no false GATED claim', () => {
+check('18: unresolvable local path → hint, but no marker and no false claim', () => {
   const cwd = makeProjectRoot();
   const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/nope.png', session_id: 's-ghost' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
@@ -421,8 +421,10 @@ check('21: non-image reference (.pdf/.txt) arms nothing and stays silent', () =>
 });
 
 // ---------------------------------------------------------------------------
-// TASK-008: tri-state remedy message — branch on unicMode instead of always
-// naming `unic-vision`, which is not invokable when there is no UNIC gateway.
+// TASK-008: gateway tri-state routing. Off the UNIC gateway the hook stays
+// silent (Claude reads images natively, nothing to route); on/unknown it emits
+// the strict advisory remedy naming `unic-vision`. No fallback-model branch
+// exists and none may ever be added (see vision-router.sh).
 // ---------------------------------------------------------------------------
 
 const FALLBACK_MODEL = 'claude-sonnet-5';
@@ -430,13 +432,11 @@ const visionConfig = (fallbackModel = FALLBACK_MODEL) => ({
   orchestration: { modelTiers: { vision: { fallbackModel } } },
 });
 
-check('TASK-008 #1: no gateway -> remedy names fallbackModel', () => {
+check('TASK-008 #1: no gateway -> silent (Claude reads images natively)', () => {
   const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
   const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  assert.match(res.stdout, new RegExp(`model: "${FALLBACK_MODEL}"`));
-  assert.match(res.stdout, /self-report/i);
-  assert.doesNotMatch(res.stdout, /\[model: unic-vision\]/);
+  assert.equal(res.stdout, '');
 });
 
 check('TASK-008 #2: gateway active -> remedy names unic-vision', () => {
@@ -453,7 +453,7 @@ check('TASK-008 #2: gateway active -> remedy names unic-vision', () => {
   assert.doesNotMatch(res.stdout, new RegExp(FALLBACK_MODEL));
 });
 
-check('TASK-008 #3: Codex/Kilo config present, Claude not -> Case-1 remedy', () => {
+check('TASK-008 #3: Codex/Kilo config present, Claude not -> silent (Claude-only decision)', () => {
   const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
   const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-vision-hook-codexhome-'));
   fs.mkdirSync(path.join(codexHome, '.codex'), { recursive: true });
@@ -468,8 +468,7 @@ check('TASK-008 #3: Codex/Kilo config present, Claude not -> Case-1 remedy', () 
     { UKIT_TEST_HOME: codexHome },
   );
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  assert.match(res.stdout, new RegExp(`model: "${FALLBACK_MODEL}"`));
-  assert.doesNotMatch(res.stdout, /unic-vision/);
+  assert.equal(res.stdout, '');
 });
 
 check('TASK-008 #4: gateway module absent -> strict unic-vision remedy', () => {
@@ -480,19 +479,18 @@ check('TASK-008 #4: gateway module absent -> strict unic-vision remedy', () => {
   assert.doesNotMatch(res.stdout, new RegExp(FALLBACK_MODEL));
 });
 
-check('TASK-008 #5: unicMode false but config unreadable -> strict remedy', () => {
+check('TASK-008 #5: config unreadable and no UNIC env -> silent, no crash', () => {
   const cwd = makeProjectRoot({ withGateway: true, config: '{ not json' });
   const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  assert.match(res.stdout, /\[model: unic-vision\]/);
-  assert.doesNotMatch(res.stdout, /model: ""|model: undefined|model: null/);
+  assert.equal(res.stdout, '');
 });
 
-check('TASK-008 #6: custom fallbackModel is echoed verbatim', () => {
+check('TASK-008 #6: custom fallbackModel is never echoed (design removed)', () => {
   const cwd = makeProjectRoot({ withGateway: true, config: visionConfig('custom-vision-model') });
   const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  assert.match(res.stdout, /custom-vision-model/);
+  assert.doesNotMatch(res.stdout, /custom-vision-model/);
 });
 
 check('TASK-008 #8b: broken gateway module -> strict remedy, exit 0', () => {
@@ -502,14 +500,19 @@ check('TASK-008 #8b: broken gateway module -> strict remedy, exit 0', () => {
   assert.match(res.stdout, /\[model: unic-vision\]/);
 });
 
-check('TASK-008 #9: armed marker still says GATED in the fallback branch', () => {
+check('TASK-008 #9: gateway active + armed marker -> strict advisory remedy', () => {
   const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
   const imgPath = path.join(cwd, 'shot.png');
   fs.writeFileSync(imgPath, PNG_BYTES);
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}`, session_id: 's-fallback-gated' }, cwd);
+  const res = runHookJson(
+    TEMPLATE_HOOK,
+    { prompt: `xem giúp ${imgPath}`, session_id: 's-fallback-gated' },
+    cwd,
+    { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
+  );
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  assert.match(res.stdout, /GATED/);
-  assert.match(res.stdout, new RegExp(`model: "${FALLBACK_MODEL}"`));
+  assert.match(res.stdout, /never guess at/);
+  assert.match(res.stdout, /\[model: unic-vision\]/);
 });
 
 // ---------------------------------------------------------------------------

@@ -22,7 +22,7 @@
  * Every probe here is scoped to what changes the CALLING
  * runtime's OWN outbound endpoint — same rule that already governs probes 1-3. Cross-tool
  * configs are NOT probed. This module is only ever invoked from Claude Code / omp hooks
- * (vision-router.sh, vision-gate.sh, route-task.mjs, and the omp bridge) to gate what THIS
+ * (vision-router.sh, route-task.mjs, and the omp bridge) to gate what THIS
  * session does — a Codex `config.toml` `base_url`, a Kilo `secrets.json` endpoint, or an
  * `OPENAI_BASE_URL` env var describe a completely different tool's outbound endpoint and say
  * nothing about where Claude Code or omp itself is sending requests. Treating them as evidence

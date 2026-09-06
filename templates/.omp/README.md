@@ -62,14 +62,14 @@ One source of truth, two runtimes — fix a hook once and both runtimes get the 
 Two things worth knowing:
 
 **Tool names are mapped explicitly, never guessed.** omp's write surface is `edit`, `write` *and*
-`ast_edit`; all three map to the `Edit` group, or `ast_edit` would slip past `protect-files.sh` and
-`vision-gate.sh`. `eval` maps to `Bash` so it still hits `block-dangerous.sh`. Anything not in the
+`ast_edit`; all three map to the `Edit` group, or `ast_edit` would slip past `protect-files.sh`.
+`eval` maps to `Bash` so it still hits `block-dangerous.sh`. Anything not in the
 table maps to nothing and runs zero scripts — it never falls back to `Bash` or `Edit`.
 
 **Failure direction is per-script, transcribed from each script's own header — not a blanket rule.**
 
 - *Fail closed* (a crash or non-zero exit blocks the action): `protect-files.sh`,
-  `stale-spec-guard.sh`, `handoff-model-guard.sh`, `vision-gate.sh`, `context-hardcap-gate.sh`,
+  `stale-spec-guard.sh`, `handoff-model-guard.sh`, `context-hardcap-gate.sh`,
   `block-dangerous.sh`, `verification-guard.sh`. These are gates; a broken gate must not open.
 - *Fail open* (a crash logs a warning and the action proceeds): the advisory scripts —
   routing, backups, output compression, context reinjection, pressure reset, handoff resume.

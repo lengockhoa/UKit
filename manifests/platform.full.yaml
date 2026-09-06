@@ -1131,19 +1131,6 @@ items:
     packs:
       - core
 
-  - id: hook-vision-gate
-    type: hook
-    sourceTemplate: .claude/hooks/vision-gate.sh
-    targetPath: .claude/hooks/vision-gate.sh
-    requires:
-      - ukit-index-extract-image-script
-      - ukit-index-unic-gateway-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: hook-context-hardcap-gate
     type: hook
     sourceTemplate: .claude/hooks/context-hardcap-gate.sh

@@ -2,6 +2,74 @@
 
 Track session-level execution details.
 
+## 2026-09-06 — Vision gate retired (maintainer decision): image work advisory-only, Edit/Write never blocked
+
+Maintainer pasted a screenshot of yet another image-session gone sideways — a wall of
+`PreToolUse:* hook error` / "Hook JSON output validation failed" pairs plus one red
+`BLOCKED (vision gate)` on `Write(docs/AI_HANDOFF/RUN.md)` — and asked for the best
+experience, authorising removal if the gate was the culprit. Diagnosis (via
+`ukit-vision-analyst` + running each hook directly): the per-tool-call JSON-validation spam
+came from the GLOBAL `matcher: "*"` Orca hook in `~/.claude/settings.json` — the old
+`~/.orca/agent-hooks/claude-hook.sh` emitted `hookSpecificOutput` without `hookEventName`;
+Orca's 2026-09-05 16:33 update already prints clean `{}` (verified by executing it; this
+session shows no such errors). UKit's own `repairBrokenHooks.js` also strips that broken
+shape on install. The red BLOCK was the vision gate: in that session the analyst ran 34s but
+receipts for shas `3bd8b012…`/`5c2cf362…` never landed, so every write stayed refused.
+This resolves the 2026-09-05 open decision: instead of escape hatches, the hard block is
+gone entirely.
+
+Changes (live tree + templates kept in lockstep, both gitignored/untracked respectively):
+removed `vision-gate.sh` + the `hook-vision-gate` manifest entry; dropped it from the omp
+bridge chains/classification and `hook-chain-runner.mjs`'s FAIL_CLOSED set; reworded
+`vision-router.sh` output ("never guess at image contents", no GATED claim) and de-gated its
+headers/comments; CLAUDE.md Vision-lane section now documents advisory routing with no hard
+block. `--mark-pending` stays — the analyst agent reads pending markers to know what to
+analyse. Tests: vision-hook TASK-008 #1/#3/#5/#6 rewritten (fallback-model echo design was
+long gone; off-gateway is silent — these were failing before this change too) and
+#9/#16/#17 moved to the advisory text; install-wiring now asserts the gate is ABSENT
+everywhere and its manifest count re-baselined (124+3 formula was stale, captured 144);
+ompHookBridge fail-closed short-circuit re-stubbed onto `handoff-model-guard.sh` (6
+Edit|Write scripts now); provision-worktree fixture renamed and its spawn of the deleted
+vision-gate.test.mjs removed. All green: vision-hook, route-vision, vision-agent,
+install-wiring, provision-worktree, ompHookBridge 52/52. Existing projects pick this up by
+rerunning `ukit install` (settings.json syncs via overwrite_with_backup; any orphaned gate
+script left in old projects is inert).
+
+## 2026-09-05 — Vision-gate "BLOCKED" recurrence diagnosed (other machine): model there skipped the analyst step — gate correct; block message now carries an end-user escape hatch
+
+Maintainer asked why `BLOCKED (vision gate): image(s) pending analysis — Edit/Write refused`
+(sha `6a9b1368…`, "no analysis receipt found") keeps firing on a **different machine**. The
+pasted screenshot was analysed on this machine via `ukit-vision-analyst` (receipt
+`analyzed-fec3ae88….json`, session `ce6d2d11`), which confirmed: that session went
+"Tìm thấy root cause! Bắt đầu fix:" straight into `Update(.claude-plugin/plugin.json)` then
+`Write(hooks/hooks.json)` with **no `ukit-vision-analyst` delegation before it** — both blocked
+on the same sha. It was apparently trying to fix the vision gate itself and was caught by the
+fail-closed posture, per design (TASK-008: on the UNIC gateway a code-tier model is blind to
+images, so unanalysed-image edits must not pass; markers expire after 24h; `findReceipt` already
+searches sibling session dirs). Not a gate bug — no template change made.
+
+Escape hatch for that machine (relayed to user): follow the remedy line in the block message
+(delegate `ukit-vision-analyst` for the pending sha, then retry), rerun `ukit install` if the
+analyst agent/`unic-vision` model is missing there, or manually delete the stale
+`pending-<sha>.json` as last resort. User reports that machine's analysis seemed slow and "the
+image never came back" — consistent with the analyst being launched but not awaited (receipt
+never written), or a gateway-side vision failure; confirm by checking whether
+`analyzed-6a9b1368….json` exists in that machine's `.ukit/storage/cache/vision/<sessionId>/`. **Open maintainer decision, not yet chosen:** (a) leave
+as-is, (b) add an end-user escape hint to the block message (e.g. "rerun `ukit install` if the
+analyst cannot run"), (c) earlier marker-clear when no analyst is available. This session's own
+gate is clear (receipt written + verified).
+
+**User chose (b) — shipped same session.** `vision-gate.sh` block message (+2 lines, active +
+`templates/` copy kept byte-identical) now ends with: "If the analyst cannot run or never
+returns: rerun `ukit install`, or delete the stale pending-<sha>.json under
+`.ukit/storage/cache/vision/<sessionId>/` (auto-expires after 24h)." Fail-closed posture
+unchanged — text-only change, zero added runtime cost (rendered only when blocking). Verified:
+`diff` parity, live hook run with a synthetic `pending-deadbeef.json` renders the new lines and
+exits 2, `Read` still passes (exit 0), no test asserts the old message text. Released as **2.2.15**:
+package.json, version guard test (`tests/core/packageVersion.test.js`), CLAUDE.md runtime
+heading, CHANGELOG entry; `yarn release:verify` green (artifact smoke + core suite + npm pack
+dry-run, 67.8s). npm publish left for the maintainer.
+
 ## 2026-09-05 — 2.2.14: hard-cap phantom counter fixed at the transcript boundary; compact warnings now reach the user; Vietnamese intent edges
 
 **Root cause of today's repeated freezes found and fixed.** `compact-pressure.json` accumulates

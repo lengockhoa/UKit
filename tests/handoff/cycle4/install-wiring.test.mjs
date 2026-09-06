@@ -8,10 +8,8 @@
  *   3  every sourceTemplate resolves under templates/
  *   4  both vision hooks declare requires on the extractor + gateway scripts
  *   5  vision-router wired to UserPromptSubmit, both settings copies
- *   6  vision-gate wired to PreToolUse Edit|Write, both settings copies
- *   7  vision-gate NOT wired to Read|Grep|Glob (CRITICAL)
- *   8  vision-gate NOT wired to Bash (CRITICAL)
- *   9  vision-gate is the LAST hook in Edit|Write (after handoff-model-guard.sh)
+ *   6  vision-gate REMOVED (gate retired): no matcher group in either settings copy wires it
+ *   7  vision-gate absent from the manifest and the template tree
  *   10 every pre-existing hook command is still present
  *   11 no manifest id collisions
  *   12 settings.json copies agree on the hooks subtree
@@ -59,12 +57,13 @@ try {
 }
 assert.ok(Array.isArray(manifest?.items), 'manifest.items must be an array');
 
-const BASELINE_ITEM_COUNT = 124; // captured from HEAD before this task touched the manifest
-const NEW_IDS_ADDED_THIS_TASK = 3; // agent-ukit-vision-analyst, hook-vision-router, hook-vision-gate
+// Captured 2026-09-06 after retiring the vision-gate hard block (hook-vision-gate removed).
+// Update this number when the manifest deliberately grows or shrinks.
+const EXPECTED_ITEM_COUNT = 144;
 assert.equal(
   manifest.items.length,
-  BASELINE_ITEM_COUNT + NEW_IDS_ADDED_THIS_TASK,
-  `manifest.items.length must be baseline(${BASELINE_ITEM_COUNT}) + ${NEW_IDS_ADDED_THIS_TASK}, got ${manifest.items.length}`
+  EXPECTED_ITEM_COUNT,
+  `manifest.items.length must be ${EXPECTED_ITEM_COUNT}, got ${manifest.items.length}`
 );
 
 const byId = new Map(manifest.items.map((item) => [item.id, item]));
@@ -75,7 +74,6 @@ const EXPECTED = [
   { id: 'ukit-index-unic-gateway-script', type: 'config', path: '.claude/ukit/index/unic-gateway.mjs' },
   { id: 'agent-ukit-vision-analyst', type: 'agent', path: '.claude/agents/ukit-vision-analyst.md' },
   { id: 'hook-vision-router', type: 'hook', path: '.claude/hooks/vision-router.sh' },
-  { id: 'hook-vision-gate', type: 'hook', path: '.claude/hooks/vision-gate.sh' },
 ];
 
 for (const expected of EXPECTED) {
@@ -95,8 +93,8 @@ for (const expected of EXPECTED) {
   assert.ok(existsSync(resolved), `sourceTemplate for "${expected.id}" must exist on disk: ${resolved}`);
 }
 
-// --- Test 4: both vision hooks declare requires on extractor + gateway scripts -------------
-for (const hookId of ['hook-vision-router', 'hook-vision-gate']) {
+// --- Test 4: the vision router declares requires on extractor + gateway scripts -------------
+for (const hookId of ['hook-vision-router']) {
   const item = byId.get(hookId);
   assert.ok(Array.isArray(item.requires), `${hookId}.requires must be an array`);
   assert.ok(
@@ -157,37 +155,19 @@ for (const [label, settings] of [['live', liveSettings], ['template', templateSe
     `${label}: hooks.UserPromptSubmit must include vision-router.sh`
   );
 
-  // --- Test 6: vision-gate wired to PreToolUse Edit|Write -------------------------------------
+  // --- Test 6 (retired gate): vision-gate must NOT be wired anywhere ---------------------------
   const editWriteGroup = findGroup(settings.hooks.PreToolUse, 'Edit|Write');
   assert.ok(editWriteGroup, `${label}: PreToolUse must have an "Edit|Write" matcher group`);
   const editWriteCommands = hookCommands(editWriteGroup);
+  const allPreCommands = (settings.hooks.PreToolUse || []).flatMap((group) => hookCommands(group));
   assert.ok(
-    editWriteCommands.includes(GATE_CMD),
-    `${label}: Edit|Write group must include vision-gate.sh`
+    !allPreCommands.includes(GATE_CMD),
+    `${label}: vision-gate.sh must NOT be wired anywhere (gate retired; advisory routing only)`
   );
-
-  // --- Test 7 (CRITICAL): vision-gate NOT wired to Read|Grep|Glob -----------------------------
-  const readGroup = findGroup(settings.hooks.PreToolUse, 'Read|Grep|Glob');
-  assert.ok(readGroup, `${label}: PreToolUse must have a "Read|Grep|Glob" matcher group`);
   assert.ok(
-    !hookCommands(readGroup).includes(GATE_CMD),
-    `${label}: vision-gate.sh must NOT be wired to Read|Grep|Glob (deadlocks the analyst lane)`
+    editWriteCommands.includes(MODEL_GUARD_CMD),
+    `${label}: handoff-model-guard.sh must still be present in Edit|Write`
   );
-
-  // --- Test 8 (CRITICAL): vision-gate NOT wired to Bash ----------------------------------------
-  const bashGroup = findGroup(settings.hooks.PreToolUse, 'Bash');
-  assert.ok(bashGroup, `${label}: PreToolUse must have a "Bash" matcher group`);
-  assert.ok(
-    !hookCommands(bashGroup).includes(GATE_CMD),
-    `${label}: vision-gate.sh must NOT be wired to Bash (deadlocks the analyst lane)`
-  );
-
-  // --- Test 9: vision-gate is the LAST hook in Edit|Write, after handoff-model-guard.sh -------
-  const gateIndex = editWriteCommands.indexOf(GATE_CMD);
-  const modelGuardIndex = editWriteCommands.indexOf(MODEL_GUARD_CMD);
-  assert.equal(gateIndex, editWriteCommands.length - 1, `${label}: vision-gate.sh must be the last hook in Edit|Write`);
-  assert.ok(modelGuardIndex >= 0, `${label}: handoff-model-guard.sh must still be present in Edit|Write`);
-  assert.ok(gateIndex > modelGuardIndex, `${label}: vision-gate.sh index must be after handoff-model-guard.sh`);
 
   // --- Test 10: every pre-existing hook command is still present ------------------------------
   for (const cmd of PRE_EXISTING_EDIT_WRITE_HOOKS) {
@@ -197,6 +177,13 @@ for (const [label, settings] of [['live', liveSettings], ['template', templateSe
     assert.ok(upsCommands.includes(cmd), `${label}: UserPromptSubmit must still include ${cmd}`);
   }
 }
+
+// --- Test 7 (retired gate): manifest and template tree no longer ship the gate ----------------
+assert.ok(!byId.has('hook-vision-gate'), 'manifest must not contain hook-vision-gate (gate retired)');
+assert.ok(
+  !existsSync(resolve(templatesRoot, '.claude/hooks/vision-gate.sh')),
+  'templates/.claude/hooks/vision-gate.sh must not exist (gate retired)'
+);
 
 // --- Test 12: settings.json copies agree on the hooks subtree ------------------------------
 assert.deepStrictEqual(

@@ -1,11 +1,10 @@
 #!/bin/bash
-# UserPromptSubmit hook: detect image input (pasted / local path / URL) and arm the
-# TASK-008 write gate by writing pending-<sha>.json markers via extract-image.mjs.
+# UserPromptSubmit hook: detect image input (pasted / local path / URL) and mark it for
+# the vision analyst by writing pending-<sha>.json markers via extract-image.mjs.
 #
 # FAILS OPEN, unconditionally: this hook must never block the user's prompt. Any
 # failure (malformed stdin, missing extractor, node crash) degrades to "no hint,
-# no markers" and exit 0. This is the deliberate opposite of the TASK-008 gate,
-# which fails closed on Edit/Write.
+# no markers" and exit 0. Advisory only — nothing is ever blocked.
 #
 # Detection only — never decodes an image, never writes an image file. Marker
 # writing is delegated entirely to `extract-image.mjs --mark-pending`; this hook
@@ -44,7 +43,7 @@ const { pathToFileURL } = require('url');
 
   const promptText = extractPromptText(payload);
 
-  // Tri-state, same contract as vision-gate.sh: true | false | null(unknown).
+  // Tri-state: true | false | null(unknown). Only a positive false short-circuits.
   async function detectUnicModeSafe() {
     try {
       const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
@@ -118,14 +117,12 @@ const { pathToFileURL } = require('url');
     }
   }
 
-  // `cases` reflects what the PROMPT mentioned; `armed` reflects what actually got a
-  // pending marker. They differ when a named path does not resolve from the project root
-  // — still worth a hint, but the gate is not armed and must not be claimed to be.
+  // `cases` reflects what the PROMPT mentioned. Named paths that do not resolve from
+  // the project root still get the unresolved-path note below.
   const cases = [];
   if (markedPasted > 0) cases.push('pasted image');
   if (localMatches.length > 0) cases.push('local file path');
   if (urlMatches.length > 0) cases.push('image URL');
-  const armed = markedPasted + markedPath + markedUrl;
 
   if (cases.length === 0) {
     process.exit(0);
@@ -135,8 +132,7 @@ const { pathToFileURL } = require('url');
   // Only unicMode true or null reach here; off-gateway already exited. Both remaining
   // cases get the same strict `unic-vision` remedy, so there is no fallback-model branch
   // to advertise. There must never be one: the analyst self-reports the model it really
-  // ran on, so telling it to claim some other ID is asking it to falsify the receipt —
-  // which the gate is entitled to reject, and which defeats the point of having a gate.
+  // ran on, so telling it to claim some other ID is asking it to falsify the receipt.
   let unicNote = '';
   if (unicMode === true) {
     try {
@@ -151,9 +147,7 @@ const { pathToFileURL } = require('url');
     }
   }
 
-  const reasonLine = armed > 0
-    ? 'unic-code / unic-smart cannot read images on this gateway, and Edit/Write is now GATED\nuntil a vision analysis exists. Do this before anything else:'
-    : 'unic-code / unic-smart cannot read images on this gateway. Do this before anything else:';
+  const reasonLine = 'unic-code / unic-smart cannot read images on this gateway — never guess at\nimage contents. Do this before relying on them:';
   const agentLine = '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]';
 
   const lines = [

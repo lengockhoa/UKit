@@ -27,7 +27,6 @@ export const HOOK_EVENT_MAP = {
       'pre-edit-backup.sh',
       'skill-router.sh',
       'handoff-model-guard.sh',
-      'vision-gate.sh',
       'context-hardcap-gate.sh',
     ],
     Bash: [
@@ -83,7 +82,6 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'protect-files.sh',
   'stale-spec-guard.sh',
   'handoff-model-guard.sh',
-  'vision-gate.sh',
   'context-hardcap-gate.sh',
   'block-dangerous.sh',
 ]);

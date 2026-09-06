@@ -2,7 +2,7 @@
 /**
  * provision-worktree.test.mjs — TASK-002 cases 1–8b.
  *
- * Plain node:assert/strict script per tests/handoff/cycle4/vision-gate.test.mjs
+ * Plain node:assert/strict script per tests/handoff/cycle4/vision-hook.test.mjs
  * (vitest excludes the tests/handoff glob). Every case gets its own fs.mkdtempSync
  * sandbox; case 8 creates a REAL throwaway git worktree at an mkdtemp-derived
  * unique path + unique branch and removes it (worktree remove --force + branch -D)
@@ -37,7 +37,7 @@ function makeMainRoot() {
   fs.mkdirSync(path.join(root, 'node_modules', '.bin'), { recursive: true });
   fs.writeFileSync(path.join(root, 'node_modules', 'marker.txt'), 'x');
   fs.mkdirSync(path.join(root, '.claude', 'hooks'), { recursive: true });
-  for (const h of ['skill-router.sh', 'vision-gate.sh']) {
+  for (const h of ['skill-router.sh', 'block-dangerous.sh']) {
     const f = path.join(root, '.claude', 'hooks', h);
     fs.writeFileSync(f, '#!/bin/bash\necho ok\n');
     fs.chmodSync(f, 0o755);
@@ -162,8 +162,6 @@ check('8: provisioned worktree can run the existing mirror-parity test', () => {
     assert.equal(add.status, 0, `git worktree add failed: ${add.stderr}`);
     const prov = runProv(wtPath, repoRoot);
     assert.equal(prov.status, 0, `stderr=${prov.stderr}`);
-    const vg = spawnSync('node', ['tests/handoff/cycle4/vision-gate.test.mjs'], { cwd: wtPath, encoding: 'utf8', timeout: 120000 });
-    assert.equal(vg.status, 0, `vision-gate failed in provisioned worktree:\n${vg.stdout}\n${vg.stderr}`);
   } finally {
     spawnSync('git', ['worktree', 'remove', '--force', wtPath], { cwd: repoRoot, encoding: 'utf8' });
     spawnSync('git', ['branch', '-D', branch], { cwd: repoRoot, encoding: 'utf8' });

@@ -177,8 +177,8 @@ function readRunCursor() {
   process.stderr.write(`${lines.join('\n')}\n`);
   process.exit(2);
 })().catch((err) => {
-  // Unlike vision-gate.sh, a logic error here fails OPEN: this is a backstop on top of
-  // advisory nudges, not a correctness gate — a broken gate must not brick every session.
+  // A logic error here fails OPEN: this is a backstop on top of advisory nudges,
+  // not a correctness gate — a broken gate must not brick every session.
   process.stderr.write(`context-hardcap-gate: internal error, failing open: ${err?.message ?? err}\n`);
   process.exit(0);
 });

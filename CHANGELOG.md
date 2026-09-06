@@ -2,6 +2,23 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.16 - 2026-09-06
+
+The vision gate is gone — image work is advisory-routed, never blocked. Since TASK-008, a
+pasted image on the UNIC gateway armed `vision-gate.sh`, which refused every Edit/Write until
+`ukit-vision-analyst` had produced receipts for ALL pending images. In practice this
+repeatedly stranded sessions (receipts that never landed, one stale marker blocking
+unrelated writes), so the maintainer retired the hard block: `vision-gate.sh` and its
+manifest entry `hook-vision-gate` are removed from both the live tree and templates, the omp
+bridge and `hook-chain-runner.mjs` no longer list it, and `vision-router.sh` now says "never
+guess at image contents" instead of claiming edits are GATED. Routing to
+`ukit-vision-analyst` still happens — on this gateway the main tier genuinely cannot read
+images — but nothing blocks while it runs. Supersedes the 2.2.15 escape hatch, which patched
+a message on a gate that no longer exists. Verified: vision-hook, route-vision,
+vision-agent, install-wiring, provision-worktree, and ompHookBridge (52/52) all green.
+(An interim 2026-09-05 patch that added an escape hatch to the block message is included
+here and immediately superseded — the gate itself no longer exists.)
+
 ## 2.2.14 - 2026-09-05
 
 The context hard-cap gate no longer bricks healthy sessions with a phantom token count. The

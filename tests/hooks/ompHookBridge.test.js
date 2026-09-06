@@ -138,9 +138,9 @@ describe('case 1: event table matches settings.json exactly', () => {
 // --- Case 2: a passing Edit gate chain allows the tool -----------------------
 
 describe('case 2: a passing Edit gate chain allows the tool', () => {
-  it('resolves to a non-blocking result and invokes all 7 Edit|Write scripts in declared order', async () => {
+  it('resolves to a non-blocking result and invokes all 6 Edit|Write scripts in declared order', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    expect(scripts.length).toBe(7);
+    expect(scripts.length).toBe(6);
     const { pi, calls } = makeFakePi();
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(false);
@@ -151,16 +151,17 @@ describe('case 2: a passing Edit gate chain allows the tool', () => {
 // --- Case 3: exit 2 blocks and surfaces stderr as reason ---------------------
 
 describe('case 3: exit 2 blocks and surfaces stderr as reason', () => {
-  it('short-circuits at vision-gate.sh and never invokes the two scripts after it', async () => {
+  it('short-circuits at a fail-closed script and never invokes the script after it', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    const visionGateIndex = scripts.indexOf('vision-gate.sh');
-    expect(visionGateIndex).toBeGreaterThan(-1);
-    const stub = { 'vision-gate.sh': { code: 2, stderr: 'PENDING IMAGE: no analysis receipt' } };
+    const guardIndex = scripts.indexOf('handoff-model-guard.sh');
+    expect(guardIndex).toBeGreaterThan(-1);
+    expect(guardIndex).toBeLessThan(scripts.length - 1);
+    const stub = { 'handoff-model-guard.sh': { code: 2, stderr: 'BLOCKED: wrong model tier' } };
     const { pi, calls } = makeFakePi(stub);
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(true);
-    expect(result.reason).toContain('PENDING IMAGE');
-    expect(calls).toEqual(scripts.slice(0, visionGateIndex + 1));
+    expect(result.reason).toContain('BLOCKED: wrong model tier');
+    expect(calls).toEqual(scripts.slice(0, guardIndex + 1));
   });
 });
 
@@ -174,7 +175,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
   });
 
   it('running the ast_edit chain with the same stub set as case 3 is byte-identical to the edit chain', async () => {
-    const stub = { 'vision-gate.sh': { code: 2, stderr: 'PENDING IMAGE' } };
+    const stub = { 'handoff-model-guard.sh': { code: 2, stderr: 'BLOCKED: wrong model tier' } };
 
     const { pi: piEdit } = makeFakePi(stub);
     const resultEdit = await runToolCall(
@@ -613,7 +614,6 @@ describe('classification tables', () => {
       'protect-files.sh',
       'stale-spec-guard.sh',
       'handoff-model-guard.sh',
-      'vision-gate.sh',
       'context-hardcap-gate.sh',
       'block-dangerous.sh',
     ];
