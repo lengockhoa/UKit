@@ -25,6 +25,7 @@ PROTECTED_PATTERNS=(
   ".git/"
   "node_modules/"
   ".claude/settings.local.json"
+  ".ukit/storage/security/"
 )
 
 for pattern in "${PROTECTED_PATTERNS[@]}"; do

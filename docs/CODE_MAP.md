@@ -38,6 +38,7 @@
 - `src/index/languageTools.js`     — shared Unicode-aware normalization + Vietnamese alias expansion for query/routing
 - `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
 - `src/index/taskRouting.js`       — derives active skill, intent mode, indexed context, verification, and next action from prompts/tool evidence
+- `src/core/executionContracts.js` — single source for execution-contract tables (modes, contracts, model tiers, risk profiles) consumed by taskRouting + runtimeConfig; `route-task.mjs` keeps a literal copy locked by `tests/consistency/executionContractSync.test.js`
 - `src/index/routeCatalog.js`      — source route catalog for auto-activated skills such as debug/docs/status/implementation lanes
 - `src/index/verificationPlan.js`  — derives scoped verification plans + execution policy from indexed context
 - `src/index/impactCatalog.js`      — classifies shared/runtime/template impact risk and source↔installed mirror counterparts
@@ -49,8 +50,6 @@
 - `src/core/memory/retrieval.js`   — `search`/`getContextInjection` for recall
 - `manifests/platform.full.yaml`   — manifest: every installable item defined here
 - `bin/ukit`                       — CLI entry point
-
-**Legacy (v1.1.0, unwired):** `src/core/router/{router,advisor}.js`, `src/core/validation/{validator,confidence}.js` implement 3-Tier Model Routing / output validation but are only imported by their own dedicated tests — no CLI command calls them. Not deleted (reads as scaffolded-but-unwired documented behavior, not accidental cruft); see `docs/MEMORY.md` Architecture Decisions [2026-08-10].
 
 ## Data Flow
 

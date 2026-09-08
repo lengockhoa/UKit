@@ -579,6 +579,9 @@ function printRouteState(state) {
   if (state.routeSummary?.executionContract?.modelTier) {
     console.log(`modelTier: ${state.routeSummary.executionContract.modelTier}`);
   }
+  if (state.routeSummary?.tierLane?.instruction) {
+    console.log(`tierLane: ${state.routeSummary.tierLane.instruction}`);
+  }
   if (state.routeSummary?.escalatedTier) {
     console.log(`escalatedTier: ${state.routeSummary.escalatedTier}`);
     if (state.routeSummary.escalationReason) {
@@ -1475,6 +1478,15 @@ function buildRouteSummary({
   const primaryTargets = summarizeCompactList(preview.primaryTargets ?? [], 2);
   const relatedTests = summarizeCompactList(preview.relatedTests ?? [], 2);
   const styleFiles = summarizeCompactList(preview.styleFiles ?? [], 1);
+  // WS-C target-aware evidence: the completion ledger checks impact-evidence against these
+  // files, so carry the full resolver list (target + primaryTargets + relatedTests), bounded
+  // for compact route state. Absent when the route has no indexed context — the ledger then
+  // falls back to its legacy any-read behaviour.
+  const expectedSourceFiles = unique([
+    ...(routingContext.targetFile ? [routingContext.targetFile] : []),
+    ...(preview.primaryTargets ?? []),
+    ...(preview.relatedTests ?? []),
+  ].filter((filePath) => typeof filePath === 'string' && filePath.trim())).slice(0, 8);
   const primaryCommands = unique(verificationRecommendation?.commands ?? []);
   const fallbackCommands = unique(verificationRecommendation?.fallbackCommands ?? []);
   const preferredOrder = unique(
@@ -1497,6 +1509,7 @@ function buildRouteSummary({
     executionCandidates,
   });
   const executionContract = buildExecutionContract(executionMode);
+  const tierLane = buildTierLane({ modelTier: executionContract?.modelTier ?? null });
   const completionState = buildCompletionState({
     executionMode,
     verificationRecommendation,
@@ -1539,8 +1552,10 @@ function buildRouteSummary({
     executionCandidates,
     approachSelector,
     executionContract,
+    tierLane,
     completionState,
     continuationState,
+    ...(expectedSourceFiles.length > 0 ? { expectedSourceFiles } : {}),
     intentMode: routingContext.intentMode ?? null,
     handoffFile,
     delegateHint: delegationRecommendation?.hint ?? null,
@@ -1894,9 +1909,10 @@ function buildExecutionContract(executionMode = null) {
       maxReadPasses: 2,
       maxContextPulls: 1,
       verificationPolicy: 'targeted-if-covered',
-      completionRule: 'require-write',
+      completionRule: 'require-write-and-verification',
       delegationPolicy: 'disallow-by-default',
-      completionEvidence: ['write-evidence'],
+      completionEvidence: ['write-evidence', 'verification-evidence'],
+      postEditReviewPolicy: 'sidecar-non-blocking',
     },
     'find-cause': {
       modelTier: 'code',
@@ -1915,6 +1931,7 @@ function buildExecutionContract(executionMode = null) {
       delegationPolicy: 'allow-qualified-sidecar',
       completionEvidence: ['write-evidence', 'verification-evidence'],
       mirrorConsistencyRequired: true,
+      postEditReviewPolicy: 'sidecar-non-blocking',
     },
     'map-impact': {
       modelTier: 'code',
@@ -2182,8 +2199,34 @@ function applyEscalationToRouteSummary(routeSummary = null, { config = null, tar
     delete routeSummary.escalatedTier;
     delete routeSummary.escalationReason;
   }
+  // Recomputed here (not only in buildRouteSummary) so the lane always reflects the final
+  // tier after escalation, on every path that emits a route summary.
+  routeSummary.tierLane = buildTierLane({
+    modelTier: routeSummary.executionContract?.modelTier ?? null,
+    escalatedTier: escalation?.escalatedTier ?? null,
+  });
 
   return routeSummary;
+}
+
+// WS-E tier-role wiring: a contract tier only takes effect when the executing session hands
+// the work to an agent whose definition binds that tier — otherwise every session behaves as
+// if it only had one model. `code` is the DEFAULT implementation lane, so a code-tier contract
+// produces no instruction (inline execution on a code session is already correct, and silence
+// keeps the hook flow smooth). Labels are stable tier roles (lite/code/smart), never provider
+// or model identity. Vision never appears here — it is a capability lane, not a cost tier.
+function buildTierLane({ modelTier = null, escalatedTier = null } = {}) {
+  const tier = escalatedTier ?? modelTier;
+  if (!tier || tier === 'vision') {
+    return null;
+  }
+  return {
+    tier,
+    defaultLane: tier === 'code',
+    instruction: tier === 'code'
+      ? null
+      : `Hand this task to an agent bound to the ${tier} tier instead of doing it inline, unless this session already runs on the ${tier} tier.`,
+  };
 }
 
 function advanceContinuationState(continuationState = null, previousContinuationState = null, thresholds = null) {
@@ -2875,6 +2918,14 @@ function compactRouteSummary(routeSummary = null) {
     completionState: routeSummary.completionState ?? null,
     continuationState: routeSummary.continuationState ?? null,
     delegateHint: routeSummary.delegateHint ?? null,
+    // WS-E tier-role binding: consumers need the hand-off instruction, not just the raw tier.
+    ...(routeSummary.tierLane ? { tierLane: routeSummary.tierLane } : {}),
+    // WS-C target-aware evidence: the completion ledger reads these from the PERSISTED route
+    // state — without this spread the CLI path never delivers them and the gate falls back
+    // to legacy any-read behaviour.
+    ...(Array.isArray(routeSummary.expectedSourceFiles) && routeSummary.expectedSourceFiles.length > 0 ? {
+      expectedSourceFiles: routeSummary.expectedSourceFiles,
+    } : {}),
     nextActionType: routeSummary.nextActionType ?? null,
     nextActionCommand: routeSummary.nextActionCommand ?? null,
     helperHint: routeSummary.helperHint ?? null,

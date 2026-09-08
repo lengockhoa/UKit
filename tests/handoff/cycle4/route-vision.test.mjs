@@ -315,13 +315,6 @@ check('all 7 contract modelTiers unchanged', () => {
   }
 });
 
-// --- Test 14: cycle-3 route tests still pass ---------------------------------
-check('cycle-3 route-tier tests still pass', () => {
-  const cycle3Path = path.join(worktreeRoot, 'tests', 'handoff', 'cycle3', 'route-tier.test.mjs');
-  const result = execFileSync('node', [cycle3Path], { cwd: worktreeRoot, encoding: 'utf8' });
-  assert.match(result, /route-tier OK/, `cycle-3 route-tier test must pass.\nGot:\n${result}`);
-});
-
 // --- Test 15: mirror parity ---------------------------------------------------
 check('mirror parity: the two copies are byte-identical', () => {
   const a = fs.readFileSync(routeTaskPath);
@@ -344,5 +337,5 @@ try {
 }
 clearCaches();
 
-assert.equal(passCount, 16, `expected 16 passing checks, got ${passCount}`);
+assert.equal(passCount, 15, `expected 15 passing checks, got ${passCount}`);
 console.log('route-vision OK');

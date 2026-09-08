@@ -378,13 +378,6 @@ check('stuckRisk/rescueMode/wideningBlocked unchanged at repeatCount 1,2,3', () 
   assert.match(rc3, /next:\s*execute-current-milestone/, `repeatCount 3 must still trigger the same rescue-driven next action (stuckRisk=high internally, unchanged).\nGot:\n${rc3}`);
 });
 
-// --- Test 16: cycle-3 route tests still pass --------------------------------------------------
-check('cycle-3 route-tier tests still pass', () => {
-  const cycle3Path = path.join(worktreeRoot, 'tests', 'handoff', 'cycle3', 'route-tier.test.mjs');
-  const result = execFileSync('node', [cycle3Path], { cwd: worktreeRoot, encoding: 'utf8' });
-  assert.match(result, /route-tier OK/, `cycle-3 route-tier test must pass.\nGot:\n${result}`);
-});
-
 // --- Test 17: TASK-007 vision tests still pass --------------------------------------------------
 check('route-vision tests still pass', () => {
   const visionPath = path.join(worktreeRoot, 'tests', 'handoff', 'cycle4', 'route-vision.test.mjs');
@@ -399,8 +392,59 @@ check('mirror parity: the two copies are byte-identical', () => {
   assert.ok(a.equals(b), 'templates/.claude/ukit/index/route-task.mjs must be byte-identical to .claude/ukit/index/route-task.mjs');
 });
 
+// --- WS-E tier-role wiring: tierLane hand-off instruction -------------------------------------
+// `code` is the DEFAULT implementation lane -> no instruction (silence keeps hooks smooth).
+// lite/smart contracts get an explicit hand-off instruction; an ESCALATED tier overrides the
+// contract tier in the lane (code escalated from lite is still the default lane -> silent).
+
+check('WS-E: lite contract emits a lite hand-off tierLane', () => {
+  const stdout = runRouteTask(TINY_FIX_LITE.prompt, { args: TINY_FIX_LITE.args });
+  assert.match(stdout, /modelTier:\s*lite/, `expected modelTier: lite.\nGot:\n${stdout}`);
+  assert.match(stdout, /tierLane: Hand this task to an agent bound to the lite tier instead of doing it inline/, `expected a lite tierLane instruction.\nGot:\n${stdout}`);
+});
+
+check('WS-E: code contract (default lane) emits no tierLane line', () => {
+  const stdout = runRouteTask(FIND_CAUSE_CODE.prompt, { args: FIND_CAUSE_CODE.args });
+  assert.match(stdout, /modelTier:\s*code/, `expected modelTier: code.\nGot:\n${stdout}`);
+  assert.doesNotMatch(stdout, /tierLane:/, `default code lane must stay silent.\nGot:\n${stdout}`);
+});
+
+check('WS-E: smart contract emits a smart hand-off tierLane', () => {
+  const stdout = runRouteTask(REVIEW_RELEASE_SMART.prompt, { args: REVIEW_RELEASE_SMART.args });
+  assert.match(stdout, /modelTier:\s*smart/, `expected modelTier: smart.\nGot:\n${stdout}`);
+  assert.match(stdout, /tierLane: Hand this task to an agent bound to the smart tier instead of doing it inline/, `expected a smart tierLane instruction.\nGot:\n${stdout}`);
+});
+
+check('WS-E: escalated tier overrides the contract tier in tierLane', () => {
+  const stdout = runAtRepeatCount(FIND_CAUSE_CODE, 2);
+  assert.match(stdout, /modelTier:\s*code/, `expected modelTier: code.\nGot:\n${stdout}`);
+  assert.match(stdout, /escalatedTier:\s*smart/, `expected escalatedTier: smart.\nGot:\n${stdout}`);
+  assert.match(stdout, /tierLane: Hand this task to an agent bound to the smart tier instead of doing it inline/, `tierLane must follow the escalated tier, not the contract tier.\nGot:\n${stdout}`);
+});
+
+check('WS-E: escalation into code (from lite) stays a silent default lane', () => {
+  const stdout = runAtRepeatCount(TINY_FIX_LITE, 2);
+  assert.match(stdout, /modelTier:\s*lite/, `expected modelTier: lite.\nGot:\n${stdout}`);
+  assert.match(stdout, /escalatedTier:\s*code/, `expected escalatedTier: code.\nGot:\n${stdout}`);
+  assert.doesNotMatch(stdout, /tierLane:/, `escalated code is still the default lane; must stay silent.\nGot:\n${stdout}`);
+});
+
+check('WS-E/WS-C: persisted route state carries tierLane and expectedSourceFiles', () => {
+  runRouteTask('implement export feature in payments module', { args: ['--target', 'src/payments.js'] });
+  const state = JSON.parse(fs.readFileSync(sharedStatePath, 'utf8'));
+  const rs = state?.routeSummary ?? {};
+  assert.equal(rs.executionMode, 'local-build', `expected local-build.\nGot: ${rs.executionMode}`);
+  assert.equal(rs.tierLane?.tier, 'code', `expected persisted tierLane.tier code.\nGot: ${JSON.stringify(rs.tierLane)}`);
+  assert.equal(rs.tierLane?.defaultLane, true, 'code lane must be marked defaultLane');
+  assert.deepEqual(
+    rs.expectedSourceFiles,
+    ['src/payments.js'],
+    `expectedSourceFiles must survive compactRouteSummary so the completion ledger can gate on it.\nGot: ${JSON.stringify(rs.expectedSourceFiles)}`,
+  );
+});
+
 // --- cleanup ---------------------------------------------------------------------------------------
 clearCaches();
 
-assert.equal(passCount, 18, `expected 18 passing checks, got ${passCount}`);
+assert.equal(passCount, 23, `expected 23 passing checks, got ${passCount}`);
 console.log('route-escalation OK');

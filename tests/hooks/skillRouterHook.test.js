@@ -737,7 +737,7 @@ describe('skill-router hook', () => {
     expect(second.trim()).toBe('');
   });
 
-  it('clears stale routed state when a later prompt does not match any installed skill', async () => {
+  it('refreshes routing context on a no-skill prompt while preserving the routed completion context', async () => {
     await createSkill('debugging-toolkit');
 
     runHookSync({
@@ -749,6 +749,10 @@ describe('skill-router hook', () => {
         },
       },
     });
+
+    const routedState = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
 
     const second = runHookSync({
       cwd: tmpDir,
@@ -763,8 +767,11 @@ describe('skill-router hook', () => {
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
     expect(state.activeSkills).toEqual([]);
-    expect(state).not.toHaveProperty('routeSummary');
     expect(state.routingContext.lastExplicitUserPromptText).toBe('Coordinate hiring budget with finance leadership');
+    // A no-route prompt must not disarm the Stop completion gate: the last full route and
+    // its request key stay in shared state until a real route replaces them.
+    expect(state.routeSummary).toEqual(routedState.routeSummary);
+    expect(state.requestKey).toBe(routedState.requestKey);
   });
 
   it('reuses the recent same-input route snapshot without recomputing indexed context', async () => {

@@ -86,6 +86,9 @@ const tierOf = extractTierOf(hookSource);
 // --- Test 4: integration (happy) — valid code EXECUTOR_MODEL still allowed ---
 {
   const cwd = makeTmpRoot();
+  // TASK creation requires a completed plan first: PLAN.md with a valid smart-tier PLANNER_MODEL.
+  fs.mkdirSync(path.join(cwd, 'docs/AI_HANDOFF'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'docs/AI_HANDOFF/PLAN.md'), '## Planner Report\nPLANNER_MODEL: claude-opus-5\n');
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-901.md');
   const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: claude-sonnet-5\n');
   const result = runHook(TEMPLATE_HOOK, payload, cwd);

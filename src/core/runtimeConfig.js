@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { buildRuntimePaths } from './runtimePaths.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
+import { buildConfigContracts } from './executionContracts.js';
 
 const require = createRequire(import.meta.url);
 const { version: PACKAGE_VERSION } = require('../../package.json');
@@ -69,6 +70,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       affectVerification: true,
       affectDelegation: true,
     },
+    security: {
+      sensitiveDataGate: true,
+      allowlistPath: '.ukit/storage/security/allowlist.json',
+    },
     compact: {
       enabled: true,
       tokenThreshold: loadShippedCompactBudget().tokenThreshold,
@@ -132,56 +137,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       enabled: true,
       orchestratorModel: 'claude-sonnet-5',
       advisorEnabled: true,
-      contracts: {
-        'tiny-fix': {
-          maxReadPasses: 0,
-          maxContextPulls: 0,
-          verificationPolicy: 'minimal-or-targeted',
-          completionRule: 'never-claim-done-without-write',
-          delegationPolicy: 'disallow',
-        },
-        'local-fix': {
-          maxReadPasses: 1,
-          maxContextPulls: 1,
-          verificationPolicy: 'targeted-if-covered',
-          completionRule: 'require-write',
-          delegationPolicy: 'disallow',
-        },
-        'local-build': {
-          maxReadPasses: 2,
-          maxContextPulls: 1,
-          verificationPolicy: 'targeted-if-covered',
-          completionRule: 'require-write-and-verification',
-          delegationPolicy: 'disallow-by-default',
-          postEditReviewPolicy: 'sidecar-non-blocking',
-        },
-        'find-cause': {
-          maxReadPassesBeforeReassess: 3,
-          verificationPolicy: 'root-cause-then-targeted',
-          completionRule: 'never-claim-fixed-without-write-and-verification',
-          delegationPolicy: 'allow-specialized-debug-lane',
-        },
-        'shared-edit': {
-          maxReadPasses: 2,
-          maxContextPulls: 2,
-          verificationPolicy: 'targeted-then-widen-on-risk',
-          completionRule: 'require-write-and-verification',
-          delegationPolicy: 'allow-qualified-sidecar',
-          postEditReviewPolicy: 'sidecar-non-blocking',
-        },
-        'map-impact': {
-          maxReadPasses: 3,
-          maxContextPulls: 3,
-          verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
-          completionRule: 'require-impact-evidence-before-edit-claim',
-          delegationPolicy: 'allow-impact-sidecar',
-        },
-        'review-release': {
-          verificationPolicy: 'evidence-first',
-          completionRule: 'report-findings-not-implementation',
-          delegationPolicy: 'allow-review-sidecar',
-        },
-      },
+      contracts: buildConfigContracts(),
       modelTiers: {
         lite: { claudeModel: 'claude-haiku-4-5', genericModel: 'unic-lite' },
         code: { claudeModel: 'claude-sonnet-5', genericModel: 'unic-code' },
@@ -310,6 +266,13 @@ export function validateRuntimeConfig(config) {
     }
     pushBooleanError(errors, config.autonomy.affectVerification, 'autonomy.affectVerification');
     pushBooleanError(errors, config.autonomy.affectDelegation, 'autonomy.affectDelegation');
+  }
+
+  if (!isPlainObject(config.security)) {
+    errors.push('security must be an object.');
+  } else {
+    pushBooleanError(errors, config.security.sensitiveDataGate, 'security.sensitiveDataGate');
+    pushNonEmptyStringError(errors, config.security.allowlistPath, 'security.allowlistPath');
   }
 
   if (!VALID_AGENTS.has(config.agent)) {

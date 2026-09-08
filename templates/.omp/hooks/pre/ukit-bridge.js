@@ -20,7 +20,7 @@ import {
 
 export const HOOK_EVENT_MAP = {
   tool_call: {
-    'Read|Grep|Glob': [],
+    'Read|Grep|Glob': ['sensitive-data-guard.sh'],
     'Edit|Write': [
       'protect-files.sh',
       'stale-spec-guard.sh',
@@ -32,6 +32,7 @@ export const HOOK_EVENT_MAP = {
     Bash: [
       'auto-allow-bash.sh',
       'block-dangerous.sh',
+      'sensitive-data-guard.sh',
       'handoff-model-guard.sh',
       'context-hardcap-gate.sh',
     ],
@@ -41,7 +42,7 @@ export const HOOK_EVENT_MAP = {
     'Edit|Write': ['post-edit-verify.sh', 'record-execution.sh'],
     Bash: ['compress-output.sh', 'record-execution.sh'],
   },
-  before_agent_start: ['skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
+  before_agent_start: ['sensitive-data-guard.sh', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
   'session.compacting': ['reinject-context.sh'],
   session_start: ['auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh'],
 };
@@ -84,6 +85,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'handoff-model-guard.sh',
   'context-hardcap-gate.sh',
   'block-dangerous.sh',
+  'sensitive-data-guard.sh',
 ]);
 
 export const ADVISORY_SCRIPTS = new Set([
@@ -168,7 +170,15 @@ function translateExecResult(scriptName, execResult) {
 
 export { translateExecResult };
 
-const HOOK_CHAIN_TIMEOUT_MS = 12000;
+// Mirrors hook-chain-runner.mjs's TOTAL/CHILD budget constants: the exec timeout must
+// exceed the runner's own chain budget (max(10s, scripts×4s)) plus parse margin, or the
+// bridge orphans the runner mid-chain once a chain grows past 2 scripts.
+const HOOK_CHAIN_BASE_BUDGET_MS = 10000;
+const HOOK_CHAIN_CHILD_BUDGET_MS = 4000;
+function chainExecTimeoutMs(scriptCount) {
+  const budget = Math.max(HOOK_CHAIN_BASE_BUDGET_MS, scriptCount * HOOK_CHAIN_CHILD_BUDGET_MS);
+  return Math.min(30000, budget + 2000);
+}
 
 function recordHookErrorDiagnostic(projectRoot, sessionId, diagnostic) {
   try {
@@ -226,7 +236,7 @@ export async function runScriptChain(
     execResult = await pi.exec(
       nodeExecutable,
       [runnerPath, JSON.stringify(payload), ...scriptPaths],
-      { cwd: projectRoot, timeout: HOOK_CHAIN_TIMEOUT_MS },
+      { cwd: projectRoot, timeout: chainExecTimeoutMs(scripts.length) },
     );
   } catch (error) {
     execResult = { code: 1, stdout: '', stderr: error?.message ?? String(error), killed: false };
@@ -515,7 +525,7 @@ export async function runSessionStop(
   if (suppliedLedger === undefined) {
     try {
       if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger);
-      else await incrementContinuation(projectRoot, payload, ledger);
+      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null);
     } catch (error) {
       pi.logger?.warn?.(`[UKit] continuation bookkeeping failed open: ${error?.message || error}`);
     }

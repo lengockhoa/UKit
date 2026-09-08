@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluateCompletion } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { evaluateCompletion, recordExecutionReceipt } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
 
 // Regression guard for a silent no-op that survived the whole unit suite: the CLI main-guard
 // compared fileURLToPath(import.meta.url) against path.resolve(process.argv[1]). When the
@@ -192,6 +192,62 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     const secondLedger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
     expect(secondLedger.notified).toBe(true);
   });
+
+  it('warns on stderr without blocking when a non-implement mode lacks evidence', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        ...ROUTE_STATE,
+        routeSummary: {
+          ...ROUTE_STATE.routeSummary,
+          executionMode: 'review-release',
+          executionContract: { completionEvidence: ['verification-evidence'] },
+        },
+      }),
+    );
+
+    const result = spawnSync(process.execPath, [path.join(linkedRoot, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
+      input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-notify' }),
+      cwd: linkedRoot,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: linkedRoot, UKIT_HARNESS: 'claude-code' },
+      encoding: 'utf8',
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('');
+    expect(result.stderr).toContain('[ukit-completion]');
+  });
+
+  it('starts a fresh continuation budget when the ledger belongs to an earlier request', () => {
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-stale.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    // requestKey is null because receipts were recorded while shared state had been wiped
+    // of its route; only continuationRequestKey remembers which request minted the budget.
+    fs.writeFileSync(
+      ledgerFile,
+      JSON.stringify({
+        requestKey: null,
+        continuationRequestKey: 'req-0',
+        continuationCount: 6,
+        notified: false,
+        writeSucceeded: false,
+      }),
+    );
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-stale',
+    });
+
+    const parsed = JSON.parse(stdout);
+    expect(parsed.decision).toBe('block');
+    expect(parsed.reason).toContain('completion gate');
+    expect(parsed.reason).not.toContain('Tell the user');
+
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    expect(ledger.continuationCount).toBe(1);
+    expect(ledger.continuationRequestKey).toBe('req-1');
+  });
 });
 
 describe('evaluateCompletion', () => {
@@ -314,5 +370,171 @@ describe('evaluateCompletion', () => {
 
     expect(result.continue).toBe(true);
     expect(result.reason).toContain('write-evidence');
+  });
+});
+
+// --- WS-C: target-aware impact evidence + routed verification receipts ----------------------
+
+describe('WS-C target-aware evidence', () => {
+  const TARGET_STATE = {
+    requestKey: 'req-wsc',
+    source: 'skill-router',
+    routeSummary: {
+      line: 'task=map-impact',
+      executionMode: 'map-impact',
+      executionContract: {
+        completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
+      },
+      expectedSourceFiles: ['src/index/taskRouting.js', 'tests/core/diffPlan.test.js'],
+    },
+  };
+  const ROUTED_VERIFY_STATE = {
+    requestKey: 'req-wsc-verify',
+    source: 'skill-router',
+    routeSummary: {
+      line: 'task=local-fix',
+      executionMode: 'local-fix',
+      executionContract: { completionEvidence: ['verification-evidence'] },
+      preferredOrder: ['yarn vitest run tests/core/diffPlan.test.js'],
+    },
+  };
+
+  it('a read of an unrelated file does NOT satisfy impact-evidence when the route names targets', () => {
+    const ledger = {
+      requestKey: 'req-wsc',
+      sourceSucceeded: true,
+      sourceFiles: ['docs/MEMORY.md'],
+    };
+
+    const result = evaluateCompletion({ state: TARGET_STATE, ledger });
+
+    expect(result.continue).toBe(true);
+    expect(result.missingEvidence).toContain('impact-evidence');
+    expect(result.reason).toContain('routed target files');
+    expect(result.reason).toContain('src/index/taskRouting.js');
+  });
+
+  it('a read that covers an expected file (relative or absolute) satisfies impact-evidence', () => {
+    for (const readFile of ['src/index/taskRouting.js', '/abs/root/src/index/taskRouting.js']) {
+      const ledger = {
+        requestKey: 'req-wsc',
+        sourceSucceeded: true,
+        sourceFiles: [readFile],
+      };
+
+      const result = evaluateCompletion({ state: TARGET_STATE, ledger });
+
+      expect(result.missingEvidence).not.toContain('impact-evidence');
+    }
+  });
+
+  it('without expectedSourceFiles the route keeps the legacy any-read behaviour', () => {
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'map-impact',
+        executionContract: {
+          completionEvidence: ['impact-evidence'],
+        },
+      },
+    };
+    const ledger = { requestKey: 'r1', sourceSucceeded: true, sourceFiles: ['docs/anything.md'] };
+
+    const result = evaluateCompletion({ state, ledger });
+
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('off-plan verification records as broad and does not satisfy verification-evidence', () => {
+    const ledger = {
+      requestKey: 'req-wsc-verify',
+      verificationAttempted: true,
+      verificationSucceeded: true,
+      targetedVerificationSucceeded: false,
+      receipts: [
+        { ts: 1, kind: 'verification', success: true, command: 'yarn test', scope: 'broad' },
+      ],
+    };
+
+    const result = evaluateCompletion({ state: ROUTED_VERIFY_STATE, ledger });
+
+    expect(result.continue).toBe(true);
+    expect(result.missingEvidence).toContain('verification-evidence');
+    expect(result.reason).toContain('did not match the routed plan');
+  });
+
+  it('on-plan verification satisfies verification-evidence', () => {
+    const ledger = {
+      requestKey: 'req-wsc-verify',
+      verificationAttempted: true,
+      verificationSucceeded: true,
+      targetedVerificationSucceeded: true,
+      receipts: [
+        {
+          ts: 1,
+          kind: 'verification',
+          success: true,
+          command: 'yarn vitest run tests/core/diffPlan.test.js',
+          scope: 'targeted',
+        },
+      ],
+    };
+
+    const result = evaluateCompletion({ state: ROUTED_VERIFY_STATE, ledger });
+
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('a route without verification commands keeps the legacy any-verification behaviour', () => {
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['verification-evidence'] },
+      },
+    };
+    const ledger = { requestKey: 'r1', verificationSucceeded: true };
+
+    const result = evaluateCompletion({ state, ledger });
+
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('--record stores sourceFiles and marks an off-plan verification broad', async () => {
+    const projectRoot = realRoot;
+    fs.writeFileSync(
+      path.join(projectRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify(ROUTED_VERIFY_STATE),
+    );
+
+    await recordExecutionReceipt({
+      projectRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Read',
+        session_id: 'sess-wsc',
+        tool_input: { file_path: `${projectRoot}/src/index/taskRouting.js` },
+        tool_output: { output: 'ok' },
+      },
+      harness: 'claude-code',
+    });
+    await recordExecutionReceipt({
+      projectRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: 'sess-wsc',
+        tool_input: { command: 'yarn test' },
+        tool_output: { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    });
+
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(projectRoot, '.ukit/storage/cache/exec-ledger/sess-wsc.json'), 'utf8'),
+    );
+    expect(ledger.sourceFiles).toEqual([`${projectRoot}/src/index/taskRouting.js`]);
+    expect(ledger.receipts.find((r) => r.kind === 'verification').scope).toBe('broad');
+    expect(ledger.targetedVerificationSucceeded).toBeUndefined();
   });
 });

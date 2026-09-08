@@ -6,9 +6,10 @@
  * blocks, so pasted images are invisible unless this script first decodes them
  * to disk. This is the single home of the sha256 key: `pending-<sha>` markers
  * (written by --mark-pending) and `<sha>.<ext>` image files (written by a normal
- * extract) MUST agree exactly, or the TASK-008 gate deadlocks forever. Both
- * paths call the same hashPayload() function on the exact base64 string as it
- * appears in the transcript — no trimming, no normalising, no decoding first.
+ * extract) MUST agree exactly, or analysis receipts can never be matched back to
+ * their markers. Both paths call the same hashPayload() function on the exact
+ * base64 string as it appears in the transcript — no trimming, no normalising,
+ * no decoding first.
  *
  * Usage:
  *   node extract-image.mjs [options]
@@ -323,14 +324,23 @@ function main() {
   // A sha with an existing analyzed-<sha>.json receipt is a closed, content-addressed case:
   // identical bytes already produced that analysis, so skipping it loses no information.
   const isAlreadyAnalyzed = (sha) => fs.existsSync(path.join(markerDir, `analyzed-${sha}.json`));
-  const selected = selectImages(blocks, opts.limit).filter((img) => !isAlreadyAnalyzed(img.sha));
-  const refs = resolveRefs(opts.refs).filter((ref) => !isAlreadyAnalyzed(ref.sha));
+  const allSelected = selectImages(blocks, opts.limit);
+  const allRefs = resolveRefs(opts.refs);
+  const selected = allSelected.filter((img) => !isAlreadyAnalyzed(img.sha));
+  const refs = allRefs.filter((ref) => !isAlreadyAnalyzed(ref.sha));
+  // Closed cases reported back so callers (vision-router.sh) can stay silent on them:
+  // a sha with an analyzed-<sha>.json receipt needs no new dispatch, and without this
+  // list the caller cannot tell "already analyzed" from "never resolved".
+  const alreadyAnalyzed = [
+    ...allSelected.filter((img) => isAlreadyAnalyzed(img.sha)).map((img) => ({ sha: img.sha, source: 'pasted' })),
+    ...allRefs.filter((ref) => isAlreadyAnalyzed(ref.sha)).map((ref) => ({ sha: ref.sha, source: ref.source, ref: ref.value })),
+  ];
 
   // --detect is report-only, so it must not short-circuit --mark-pending when both are
   // passed together. vision-router.sh combines them; short-circuiting here would arm
-  // nothing and leave the TASK-008 write gate permanently open.
+  // nothing and leave every image unmarked.
   if (opts.detect && !opts.markPending) {
-    printResult(opts, { imageCount: selected.length + refs.length, sessionId, images: [] });
+    printResult(opts, { imageCount: selected.length + refs.length, sessionId, images: [], alreadyAnalyzed });
     return;
   }
 
@@ -374,7 +384,7 @@ function main() {
       }
     }
     pruneMarkerDirs(outDir);
-    printResult(opts, { imageCount: written.length, sessionId, images: written });
+    printResult(opts, { imageCount: written.length, sessionId, images: written, alreadyAnalyzed });
     return;
   }
 

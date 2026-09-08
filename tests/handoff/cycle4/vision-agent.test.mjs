@@ -77,20 +77,24 @@ console.log('vision-agent test 4: body encodes the extract-then-Read protocol - 
 assert.ok(body.includes('analyzed-'), 'body must mention analyzed-');
 assert.ok(body.includes('sha'), 'body must mention sha field');
 assert.ok(body.includes('model'), 'body must mention model field');
-assert.ok(body.includes('description'), 'body must mention description field');
+assert.ok(body.includes('observations'), 'body must mention observations field');
+assert.ok(body.includes('textContent'), 'body must mention textContent field');
 console.log('vision-agent test 5: body specifies the analyzed receipt contract - PASS');
 
-// --- Test 6: body defines the STATUS block ---
+// --- Test 6: body defines the fact/inference-separated STATUS block ---
 assert.ok(body.includes('STATUS:'), 'body must contain STATUS:');
 assert.ok(body.includes('NO_IMAGE'), 'body must contain NO_IMAGE');
 assert.ok(body.includes('WRONG_MODEL'), 'body must contain WRONG_MODEL');
-assert.ok(body.includes('DESCRIPTION:'), 'body must contain DESCRIPTION:');
+for (const field of ['OBSERVATIONS:', 'TEXT_CONTENT:', 'INFERENCES:', 'RELEVANT_TO_TASK:', 'UNCERTAIN:']) {
+  assert.ok(body.includes(field), `body must contain ${field}`);
+}
+assert.ok(!body.includes('DESCRIPTION:'), 'legacy DESCRIPTION field must not collapse facts and inference together');
 console.log('vision-agent test 6: body defines the STATUS block - PASS');
 
 // --- Test 7: refusal branch documented ---
 assert.ok(
-  /vision-capable/i.test(body) && /WRONG_MODEL/.test(body) && /refuse/i.test(body),
-  'body must instruct refusing with WRONG_MODEL when not on a vision-capable model'
+  /vision-capable/i.test(body) && /WRONG_MODEL/.test(body) && /(?:refus\w*|stop immediately)/i.test(body),
+  'body must instruct refusing/stopping with WRONG_MODEL when not on a vision-capable model'
 );
 assert.ok(/never guess/i.test(body) || /rather than guess/i.test(body), 'body must forbid guessing at image contents');
 console.log('vision-agent test 7: refusal branch documented - PASS');

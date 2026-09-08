@@ -12,6 +12,12 @@
 #
 # Runs on EVERY prompt, 8s budget: one shell-out to extract-image.mjs
 # --detect --mark-pending --json, no decoding.
+#
+# Hint policy (dedup): the full dispatch hint fires ONLY when the extractor armed
+# NEW pending markers this prompt. Mentions whose markers already carry
+# analyzed-<sha>.json receipts are silent — re-hinting a closed, analyzed image on
+# every unrelated prompt is the false-positive loop this version exists to kill.
+# A named path that does not resolve from the project root gets a short note only.
 
 INPUT=$(cat)
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
@@ -81,12 +87,9 @@ const { pathToFileURL } = require('url');
 
   // Shell out to the single owner of image detection + marker writing. Runs on every
   // prompt (cheap: --detect --mark-pending, never decodes). All three input forms are
-  // armed here, not just pasted images: a path or URL that only produced hint text would
-  // leave Edit/Write ungated, which is exactly the "analyse blind" case this cycle exists
-  // to prevent. --ref hashes a local file's bytes / a URL string inside the extractor.
-  let markedPasted = 0;
-  let markedPath = 0;
-  let markedUrl = 0;
+  // armed here, not just pasted images. --ref hashes a local file's bytes / a URL
+  // string inside the extractor.
+  let extractorJson = null;
   const extractorPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'extract-image.mjs');
   if (fs.existsSync(extractorPath)) {
     const args = [extractorPath, '--detect', '--mark-pending', '--json'];
@@ -105,34 +108,50 @@ const { pathToFileURL } = require('url');
         encoding: 'utf8',
         timeout: 6000,
       });
-      const parsed = JSON.parse(out);
-      const images = Array.isArray(parsed?.images) ? parsed.images : [];
-      // Ref markers carry a `source`; pasted ones do not. Counting this way stays correct
-      // when a named path does not exist on disk and the extractor drops it.
-      markedPasted = images.filter((img) => !img?.source).length;
-      markedPath = images.filter((img) => img?.source === 'path').length;
-      markedUrl = images.filter((img) => img?.source === 'url').length;
+      extractorJson = JSON.parse(out);
     } catch (err) {
       process.stderr.write(`vision-router: extractor call skipped (${err?.message ?? err})\n`);
     }
   }
 
-  // `cases` reflects what the PROMPT mentioned. Named paths that do not resolve from
-  // the project root still get the unresolved-path note below.
+  // Decide from what the EXTRACTOR did, not from prompt-text regex hits: `written`
+  // markers are genuinely new work; `alreadyAnalyzed` entries are closed cases that
+  // must stay silent. Regex mentions alone no longer trigger the full hint.
+  const images = Array.isArray(extractorJson?.images) ? extractorJson.images : [];
+  const analyzed = Array.isArray(extractorJson?.alreadyAnalyzed) ? extractorJson.alreadyAnalyzed : [];
+  const sessionId = typeof extractorJson?.sessionId === 'string' && extractorJson.sessionId
+    ? extractorJson.sessionId
+    : '';
+  const armedCount = images.length;
+  const armedRefs = new Set(images.filter((img) => typeof img?.ref === 'string').map((img) => img.ref));
+  const analyzedRefs = new Set(analyzed.filter((a) => typeof a?.ref === 'string').map((a) => a.ref));
+  const unresolvedLocal = localMatches.filter(
+    (m) => !armedRefs.has(m.trim()) && !analyzedRefs.has(m.trim())
+  );
   const cases = [];
-  if (markedPasted > 0) cases.push('pasted image');
-  if (localMatches.length > 0) cases.push('local file path');
-  if (urlMatches.length > 0) cases.push('image URL');
+  if (images.some((img) => !img?.source)) cases.push('pasted image');
+  if (images.some((img) => img?.source === 'path')) cases.push('local file path');
+  if (images.some((img) => img?.source === 'url')) cases.push('image URL');
 
-  if (cases.length === 0) {
+  if (armedCount === 0) {
+    // No NEW markers. Only speak up when a named path never resolved at all —
+    // an already-analyzed mention is a closed case and stays silent.
+    if (unresolvedLocal.length > 0) {
+      const lines = [
+        `UKIT VISION ROUTE — named image path did not resolve from the project root (${unresolvedLocal[0]}).`,
+        'Nothing was armed for analysis. Resolve the real path or drop the reference;',
+        'never guess at the contents of an image you cannot read.',
+      ];
+      process.stdout.write(`${lines.join('\n')}\n`);
+    }
     process.exit(0);
     return;
   }
 
-  // Only unicMode true or null reach here; off-gateway already exited. Both remaining
-  // cases get the same strict `unic-vision` remedy, so there is no fallback-model branch
-  // to advertise. There must never be one: the analyst self-reports the model it really
-  // ran on, so telling it to claim some other ID is asking it to falsify the receipt.
+  // Only unicMode true or null reach here; off-gateway already exited. There is no
+  // fallback-model branch to advertise. There must never be one: the analyst
+  // self-reports the model it really ran on, so telling it to claim some other ID is
+  // asking it to falsify the receipt.
   let unicNote = '';
   if (unicMode === true) {
     try {
@@ -147,25 +166,32 @@ const { pathToFileURL } = require('url');
     }
   }
 
-  const reasonLine = 'unic-code / unic-smart cannot read images on this gateway — never guess at\nimage contents. Do this before relying on them:';
-  const agentLine = '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]';
+  // Capability-framed, never provider identity: the remedy is "don't guess — use a
+  // verified reader", which holds whether the active model reads images natively or
+  // must hand off to the specialist.
+  const reasonLines = [
+    'Advisory: never guess at image contents. If the active model has VERIFIED native',
+    'vision for these images it may read them directly; otherwise dispatch the specialist',
+    'before relying on them:',
+  ];
 
   const lines = [
-    `UKIT VISION ROUTE — image input detected (${cases.join(', ')}).`,
-    reasonLine,
+    `UKIT VISION ROUTE — new image input detected (${cases.join(', ')}).`,
+    ...reasonLines,
     '  1. node .claude/ukit/index/extract-image.mjs --json',
-    agentLine,
-    '     Pass the ABSOLUTE paths from images[].path as text — a subagent does NOT',
-    '     inherit image blocks; it can only Read files.',
+    '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]',
+    '     Send the ABSOLUTE paths from images[].path as TEXT (subagents do NOT inherit',
+    '     image blocks; they can only Read files). Include the task envelope: the ORIGINAL',
+    '     user prompt verbatim, the visual question, and the task goal — the analyst must',
+    '     know what the images are FOR.',
+    '  3. Continue the real task using the analyst\'s OBSERVATIONS + INFERENCES.',
   ];
-  lines.push('  3. Continue the real task using the returned description.');
-  if (markedUrl > 0) {
+  if (sessionId) {
+    lines.push(`  Markers armed under sessionId: ${sessionId} (receipts: analyzed-<sha>.json).`);
+  }
+  if (images.some((img) => img?.source === 'url')) {
     lines.push('  Image URL detected: ukit-vision-analyst downloads it with Bash into');
     lines.push('  .ukit/storage/cache/vision/, then Reads the downloaded file.');
-  }
-  if (localMatches.length > markedPath) {
-    lines.push('  A named image path did not resolve from the project root — resolve it before');
-    lines.push('  analysing, and do not guess at its contents.');
   }
   if (unicNote) lines.push(unicNote);
 

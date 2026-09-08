@@ -185,8 +185,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   extraction in index-core.mjs + src/index, and handoff-model-guard in-place
     //   model-revalidation took unpacked to 5,634,228 — 6,228 bytes over. Raised once here
     //   with modest headroom; packed still had headroom and is left alone.
+    // + Sensitive-data gate wave: templates/.claude/hooks/sensitive-data-guard.sh (~8 KB,
+    //   blocks secrets/keys/private files from reaching the AI on Read/Grep/Bash/prompt
+    //   lanes) took unpacked to 5,650,108 — 108 bytes over. Raised once here with modest
+    //   headroom; packed still had headroom and is left alone.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_800_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_650_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_660_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

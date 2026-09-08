@@ -2415,6 +2415,10 @@ const { pathToFileURL } = require('url');
     }
 
     ensureDir(statePath);
+    // A no-route prompt (short nudge, informational question) must not wipe the last full
+    // route: completion-gate.sh reads routeSummary/requestKey from this state to decide
+    // whether a Stop is premature. Downgrading to a route-less state here silently disarms
+    // the gate mid-task, so carry the previous route forward until a real route replaces it.
     fs.writeFileSync(statePath, JSON.stringify({
       fingerprint,
       ts: now,
@@ -2422,6 +2426,8 @@ const { pathToFileURL } = require('url');
       activeSkills: [],
       routingContext: compactRoutingContext(routingContext),
       ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
+      ...(previous?.routeSummary ? { routeSummary: previous.routeSummary } : {}),
+      ...(previous?.requestKey ? { requestKey: previous.requestKey } : {}),
     }));
     process.exit(0);
   }

@@ -1,0 +1,297 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+
+const HOOK = path.join(process.cwd(), 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh');
+
+let tempRoot;
+
+function makeProjectRoot({ config, allowlist } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-secgate-'));
+  if (config !== undefined) {
+    fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), JSON.stringify(config));
+  }
+  if (allowlist !== undefined) {
+    fs.mkdirSync(path.join(root, '.ukit', 'storage', 'security'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.ukit', 'storage', 'security', 'allowlist.json'),
+      JSON.stringify(allowlist),
+    );
+  }
+  return root;
+}
+
+function runHook(payload, { projectRoot } = {}) {
+  const input = JSON.stringify(payload);
+  const env = { ...process.env };
+  if (projectRoot) env.CLAUDE_PROJECT_DIR = projectRoot;
+  try {
+    const stdout = execFileSync(HOOK, [], {
+      input,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env,
+    });
+    return { status: 0, stdout, stderr: '' };
+  } catch (error) {
+    return {
+      status: Number(error.status ?? error.code ?? 1),
+      stdout: error.stdout?.toString?.() ?? '',
+      stderr: error.stderr?.toString?.() ?? '',
+    };
+  }
+}
+
+const promptPayload = (prompt) => ({ hook_event_name: 'UserPromptSubmit', prompt });
+const readPayload = (file_path) => ({
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Read',
+  tool_input: { file_path },
+});
+const grepPayload = (pathValue, pattern) => ({
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Grep',
+  tool_input: { path: pathValue, pattern },
+});
+const bashPayload = (command) => ({
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Bash',
+  tool_input: { command },
+});
+
+const FAKE_OPENAI_KEY = 'sk-proj-abcdefghijklmnopqrstuvwx';
+const FAKE_AWS_KEY = 'AKIAIOSFODNN7EXAMPLE';
+const FAKE_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N65M';
+
+beforeEach(() => {
+  tempRoot = makeProjectRoot({ config: {} });
+});
+
+afterEach(() => {
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
+describe('sensitive-data-guard.sh — prompt scanning (UserPromptSubmit)', () => {
+  it('blocks a prompt containing an OpenAI-style API key', () => {
+    const result = runHook(promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/BLOCKED/i);
+  });
+
+  it('never echoes the detected secret value back', () => {
+    const result = runHook(promptPayload(`my key is ${FAKE_OPENAI_KEY} please debug`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).not.toContain(FAKE_OPENAI_KEY);
+    expect(result.stderr).not.toContain(FAKE_OPENAI_KEY.slice(4));
+  });
+
+  it('blocks a prompt containing an AWS access key id', () => {
+    const result = runHook(promptPayload(`configure aws with ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).not.toContain(FAKE_AWS_KEY);
+  });
+
+  it('blocks a prompt containing a JWT', () => {
+    const result = runHook(promptPayload(`decode this token ${FAKE_JWT}`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).not.toContain(FAKE_JWT);
+  });
+
+  it('blocks a prompt containing a private key block', () => {
+    const result = runHook(
+      promptPayload('why does this fail:\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----'),
+      { projectRoot: tempRoot },
+    );
+    expect(result.status).toBe(2);
+  });
+
+  it('blocks a password assignment with a long value', () => {
+    const result = runHook(promptPayload('db config: password = "Sup3rS3cretLongPassw0rd!"'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).not.toContain('Sup3rS3cretLongPassw0rd!');
+  });
+
+  it('allows a normal prompt without secrets', () => {
+    const result = runHook(promptPayload('fix the login bug in src/auth/login.py and run tests'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('allows short fake placeholder tokens below the length threshold', () => {
+    const result = runHook(promptPayload('the test fixture uses token sk-test-123'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('allows an allowlisted exact value (explicit user approval)', () => {
+    const root = makeProjectRoot({
+      config: {},
+      allowlist: { values: [createHash('sha256').update(FAKE_OPENAI_KEY).digest('hex')] },
+    });
+    const result = runHook(promptPayload(`use key ${FAKE_OPENAI_KEY} for the migration`), { projectRoot: root });
+    fs.rmSync(root, { recursive: true, force: true });
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('sensitive-data-guard.sh — secret file reads (PreToolUse Read/Grep)', () => {
+  it('blocks reading .env', () => {
+    const result = runHook(readPayload('/project/.env'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/BLOCKED/i);
+  });
+
+  it('blocks reading .env.production.local', () => {
+    const result = runHook(readPayload('/project/config/.env.production.local'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+  });
+
+  it('blocks reading an SSH private key', () => {
+    const result = runHook(readPayload('/Users/dev/.ssh/id_rsa'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+  });
+
+  it('blocks reading pem / credentials / service account files', () => {
+    for (const file of ['/p/server.pem', '/p/credentials.json', '/p/serviceAccount-fb.json', '/p/.npmrc']) {
+      const result = runHook(readPayload(file), { projectRoot: tempRoot });
+      expect(result.status, `expected block for ${file}`).toBe(2);
+    }
+  });
+
+  it('allows reading .env.example', () => {
+    const result = runHook(readPayload('/project/.env.example'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('allows reading a public SSH key', () => {
+    const result = runHook(readPayload('/Users/dev/.ssh/id_rsa.pub'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('allows reading normal source files', () => {
+    const result = runHook(readPayload('/project/src/auth/login.ts'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('blocks Grep whose path targets a secret file', () => {
+    const result = runHook(grepPayload('/project/.env', 'DATABASE'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+  });
+
+  it('blocks Grep whose pattern embeds a secret literal', () => {
+    const result = runHook(grepPayload('/project/src', FAKE_OPENAI_KEY), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).not.toContain(FAKE_OPENAI_KEY);
+  });
+
+  it('allows Grep for the word password in source (keyword mention, no secret value)', () => {
+    const result = runHook(grepPayload('/project/src', 'password'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('allows an allowlisted secret file path', () => {
+    const root = makeProjectRoot({
+      config: {},
+      allowlist: { paths: ['/project/.env'] },
+    });
+    const result = runHook(readPayload('/project/.env'), { projectRoot: root });
+    fs.rmSync(root, { recursive: true, force: true });
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', () => {
+  it('blocks cat .env', () => {
+    const result = runHook(bashPayload('cat .env'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+  });
+
+  it('blocks head/tail/less on a secret file', () => {
+    for (const command of ['head -5 .env', 'tail -n 3 /project/.env.local', 'less ~/.ssh/id_rsa']) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('blocks a bare env / printenv dump', () => {
+    for (const command of ['env', 'printenv', 'env | grep -i anthropic']) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('blocks curl with an embedded bearer token', () => {
+    const result = runHook(bashPayload(`curl -H "Authorization: Bearer ${FAKE_JWT}" https://api.example.com/v1/me`), {
+      projectRoot: tempRoot,
+    });
+    expect(result.status).toBe(2);
+    expect(result.stderr).not.toContain(FAKE_JWT);
+  });
+
+  it('blocks curl with -u user:password', () => {
+    const result = runHook(bashPayload('curl -u admin:Hunter2SecretPass! https://api.example.com'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+  });
+
+  it('blocks a command exporting a real-looking API key', () => {
+    const result = runHook(bashPayload(`OPENAI_API_KEY=${FAKE_OPENAI_KEY} node scripts/check.js`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).not.toContain(FAKE_OPENAI_KEY);
+  });
+
+  it('blocks a git remote URL with embedded credentials', () => {
+    const result = runHook(bashPayload('git clone https://dev:ghp_1234567890abcdefghijklmnopqrstuv@github.com/org/repo.git'), {
+      projectRoot: tempRoot,
+    });
+    expect(result.status).toBe(2);
+  });
+
+  it('allows normal commands', () => {
+    for (const command of [
+      'yarn test',
+      'cat src/index.js',
+      'git status',
+      'grep -rn "password" src/',
+      'curl https://api.example.com/health',
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected allow for: ${command}`).toBe(0);
+    }
+  });
+
+  it('allows printenv with an explicit benign variable', () => {
+    const result = runHook(bashPayload('printenv PATH'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+});
+
+describe('sensitive-data-guard.sh — config and failure modes', () => {
+  it('is fully disabled when security.sensitiveDataGate is false', () => {
+    const root = makeProjectRoot({ config: { security: { sensitiveDataGate: false } } });
+    const result = runHook(promptPayload(`key=${FAKE_OPENAI_KEY}`), { projectRoot: root });
+    fs.rmSync(root, { recursive: true, force: true });
+    expect(result.status).toBe(0);
+  });
+
+  it('defaults to enabled when no config file exists', () => {
+    const root = makeProjectRoot({});
+    fs.rmSync(path.join(root, '.ukit', 'storage', 'config.json'), { force: true });
+    const result = runHook(promptPayload(`key=${FAKE_OPENAI_KEY}`), { projectRoot: root });
+    expect(result.status).toBe(2);
+  });
+
+  it('fails open on malformed stdin (nothing to scan)', () => {
+    const result = runHook('not-json', { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('ignores events with no relevant channel', () => {
+    const result = runHook(
+      { hook_event_name: 'PreToolUse', tool_name: 'TodoWrite', tool_input: { todos: [] } },
+      { projectRoot: tempRoot },
+    );
+    expect(result.status).toBe(0);
+  });
+});

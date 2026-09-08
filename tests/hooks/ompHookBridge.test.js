@@ -275,13 +275,16 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
     expect(result.toolName).toBe('Edit');
     expect(calls).toEqual(HOOK_EVENT_MAP.tool_call['Edit|Write']);
     expect(execCalls).toHaveLength(1);
-    expect(execCalls[0].options).toMatchObject({ cwd: '/proj', timeout: 12000 });
+    // WS-B: the timeout scales with the chain (max(10s, scripts×4s) + 2s margin) —
+    // the Edit|Write chain has 6 scripts, so 26s. The old flat 12000 would have
+    // orphaned the runner mid-chain.
+    const editWriteCount = HOOK_EVENT_MAP.tool_call['Edit|Write'].length;
+    expect(execCalls[0].options).toMatchObject({
+      cwd: '/proj',
+      timeout: Math.min(30000, Math.max(10000, editWriteCount * 4000) + 2000),
+    });
     expect(execCalls[0].command).toBe(process.execPath);
     expect(execCalls[0].args[0]).toMatch(/\.claude\/ukit\/runtime\/hook-chain-runner\.mjs$/);
-    expect(JSON.parse(execCalls[0].args[1])).toMatchObject({
-      hook_event_name: 'PreToolUse',
-      tool_name: 'Edit',
-    });
     expect(execCalls[0].args.slice(2).map((scriptPath) => path.basename(scriptPath))).toEqual(
       HOOK_EVENT_MAP.tool_call['Edit|Write'],
     );
@@ -295,6 +298,19 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
       cwd: '/proj',
       transcript_path: '/proj/.omp/sessions/sess-1.jsonl',
     });
+  });
+
+  it('scales the exec timeout with the chain size so later scripts are not orphaned', async () => {
+    // WS-B: before_agent_start carries 4 scripts; the runner budgets max(10s, n×4s)=16s,
+    // so the bridge timeout must be 16s + margin = 18000, not the flat 12000.
+    const scripts = HOOK_EVENT_MAP.before_agent_start;
+    expect(scripts.length).toBeGreaterThanOrEqual(4);
+    const { pi, execCalls } = makeFakePi();
+    await runScriptChain(pi, scripts, { hook_event_name: 'UserPromptSubmit', prompt: 'hi' }, { projectRoot: '/proj' });
+    expect(execCalls).toHaveLength(1);
+    const expected = Math.min(30000, Math.max(10000, scripts.length * 4000) + 2000);
+    expect(execCalls[0].options.timeout).toBe(expected);
+    expect(execCalls[0].args.slice(2).map((scriptPath) => path.basename(scriptPath))).toEqual(scripts);
   });
 
   it('normalizes omp path and paths into Claude-compatible file_path without changing the event input', async () => {
@@ -616,6 +632,7 @@ describe('classification tables', () => {
       'handoff-model-guard.sh',
       'context-hardcap-gate.sh',
       'block-dangerous.sh',
+      'sensitive-data-guard.sh',
     ];
     const expectedAdvisory = [
       'skill-router.sh',

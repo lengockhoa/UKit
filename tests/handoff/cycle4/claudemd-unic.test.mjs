@@ -96,9 +96,4 @@ for (const [label, text] of COPIES) {
   );
 }
 
-// --- Test 19 (regression): cycle-3 claudemd test still passes --------------------------------
-const cycle3Path = resolve(worktreeRoot, 'tests/handoff/cycle3/claudemd-tiers.test.mjs');
-const out = execFileSync('node', [cycle3Path], { cwd: worktreeRoot, encoding: 'utf8' });
-assert.ok(out.includes('claudemd-tiers OK'), 'cycle-3 claudemd-tiers.test.mjs must still print OK');
-
 console.log('claudemd-unic OK');

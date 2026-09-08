@@ -180,13 +180,20 @@ check('visionModel is unic-vision when unicMode', () => {
   assert.equal(result.visionModel, 'unic-vision');
 });
 
-// --- Test 7 (case 5, regression): real machine state -------------------------
-check('real machine: Codex+Kilo on unicjsc, Claude not -> false (rewrite of former test 9)', () => {
-  // No overrides at all: real ~/.claude/settings.json (no ANTHROPIC_BASE_URL), real
-  // ~/.codex/config.toml (HAS base_url unicjsc.com), real ~/.kilocode/secrets.json (HAS substring),
-  // env unset. Codex/Kilo config describes THEIR OWN tool's endpoint, not Claude Code's, so it must
-  // never flip this session's unicMode.
-  const stdout = runCli({ env: {}, stripDefaultEnv: true });
+// --- Test 7 (case 5, regression): Codex/Kilo config must not count -----------
+check('codex/kilo endpoints do not flip Claude Code unicMode (hermetic rewrite of former real-machine test)', () => {
+  // The original "real machine state" version of this test hardcoded an assumption about the
+  // developer's own box (Claude not routed through UNIC) — it broke the moment the dev machine
+  // legitimately started routing through unicjsc.com. Hermetic rewrite: empty home + project
+  // root, but seed Codex config.toml and Kilo secrets.json with UNIC endpoints. Those describe
+  // OTHER tools' endpoints, not Claude Code's, so unicMode must stay false.
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.codex', 'config.toml'), 'base_url = "https://api.unicjsc.com/v1"\n');
+  fs.mkdirSync(path.join(home, '.kilocode'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.kilocode', 'secrets.json'), JSON.stringify({ openai: 'https://unicjsc.com/x' }));
+  const stdout = runCli({ env: { UKIT_TEST_HOME: home, UKIT_TEST_ROOT: root } });
   const result = parseJsonOutput(stdout);
   assert.equal(result.unicMode, false, 'unicMode must be false: Codex/Kilo config must not count');
   assert.deepEqual(result.sources, [], 'sources must be empty (codex/kilo are no longer probes)');

@@ -1094,6 +1094,17 @@ items:
     packs:
       - core
 
+  - id: hook-sensitive-data-guard
+    type: hook
+    sourceTemplate: .claude/hooks/sensitive-data-guard.sh
+    targetPath: .claude/hooks/sensitive-data-guard.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-handoff-model-guard
     type: hook
     sourceTemplate: .claude/hooks/handoff-model-guard.sh

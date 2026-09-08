@@ -421,6 +421,51 @@ check('21: non-image reference (.pdf/.txt) arms nothing and stays silent', () =>
 });
 
 // ---------------------------------------------------------------------------
+// WS-B hint dedup (D3/D4): once a sha carries an analyzed-<sha>.json receipt, the
+// hook must stay SILENT on later prompts mentioning it. Re-hinting a closed case on
+// every unrelated prompt was the live false-positive loop this change exists to kill.
+// ---------------------------------------------------------------------------
+
+function closeOutMarker(cwd, sessionId) {
+  const markerDir = path.join(cacheVisionDir(cwd), sessionId);
+  const pending = fs.readdirSync(markerDir).filter((n) => n.startsWith('pending-'));
+  assert.equal(pending.length, 1, `expected one pending marker, got ${pending.join(',')}`);
+  const sha = pending[0].replace(/^pending-/, '').replace(/\.json$/, '');
+  fs.writeFileSync(
+    path.join(markerDir, `analyzed-${sha}.json`),
+    JSON.stringify({ sha, model: 'test-vision', ts: Date.now() })
+  );
+  fs.unlinkSync(path.join(markerDir, pending[0]));
+}
+
+check('22: already-analyzed URL mention -> silent, no re-hint (D3/D4)', () => {
+  const cwd = makeProjectRoot();
+  const payload = { prompt: 'check https://example.com/done.jpg', session_id: 's-closed-url' };
+  const first = runHookJson(TEMPLATE_HOOK, payload, cwd);
+  assert.match(first.stdout, /UKIT VISION ROUTE/, 'first mention must hint');
+  closeOutMarker(cwd, 's-closed-url');
+  const second = runHookJson(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(second.status, 0, `stderr=${second.stderr}`);
+  assert.equal(second.stdout.trim(), '', 'an already-analyzed mention must not re-hint (D3/D4)');
+  assert.equal(
+    fs.readdirSync(path.join(cacheVisionDir(cwd), 's-closed-url')).filter((n) => n.startsWith('pending-')).length,
+    0,
+    'no pending marker may be re-armed for a closed case'
+  );
+});
+
+check('23: already-analyzed pasted image -> silent, no re-hint (D3/D4)', () => {
+  const cwd = makeProjectRoot();
+  const payload = { prompt: 'cái này bị gì', transcript_path: fixtureBasic, session_id: 's-closed-pasted' };
+  const first = runHookJson(TEMPLATE_HOOK, payload, cwd);
+  assert.match(first.stdout, /UKIT VISION ROUTE/, 'first mention must hint');
+  closeOutMarker(cwd, 's-closed-pasted');
+  const second = runHookJson(TEMPLATE_HOOK, payload, cwd);
+  assert.equal(second.status, 0, `stderr=${second.stderr}`);
+  assert.equal(second.stdout.trim(), '', 'an already-analyzed pasted image must not re-hint (D3/D4)');
+});
+
+// ---------------------------------------------------------------------------
 // TASK-008: gateway tri-state routing. Off the UNIC gateway the hook stays
 // silent (Claude reads images natively, nothing to route); on/unknown it emits
 // the strict advisory remedy naming `unic-vision`. No fallback-model branch
@@ -441,9 +486,13 @@ check('TASK-008 #1: no gateway -> silent (Claude reads images natively)', () => 
 
 check('TASK-008 #2: gateway active -> remedy names unic-vision', () => {
   const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
+  // WS-B: the full remedy fires only for a path that RESOLVES (armed marker). An
+  // unresolvable mention gets the short note now, so seed a real image file.
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
   const res = runHookJson(
     TEMPLATE_HOOK,
-    { prompt: 'xem giúp ./docs/shot.png' },
+    { prompt: `xem giúp ${imgPath}` },
     cwd,
     { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
   );
@@ -473,7 +522,10 @@ check('TASK-008 #3: Codex/Kilo config present, Claude not -> silent (Claude-only
 
 check('TASK-008 #4: gateway module absent -> strict unic-vision remedy', () => {
   const cwd = makeProjectRoot({ withGateway: false, config: visionConfig() });
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
+  // WS-B: seed a resolvable image so the full remedy (not the short note) fires.
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}` }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
   assert.match(res.stdout, /\[model: unic-vision\]/);
   assert.doesNotMatch(res.stdout, new RegExp(FALLBACK_MODEL));
@@ -495,7 +547,10 @@ check('TASK-008 #6: custom fallbackModel is never echoed (design removed)', () =
 
 check('TASK-008 #8b: broken gateway module -> strict remedy, exit 0', () => {
   const cwd = makeProjectRoot({ gatewayBody: 'not valid js (((', config: visionConfig() });
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'xem giúp ./docs/shot.png' }, cwd);
+  // WS-B: seed a resolvable image so the full remedy (not the short note) fires.
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}` }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
   assert.match(res.stdout, /\[model: unic-vision\]/);
 });

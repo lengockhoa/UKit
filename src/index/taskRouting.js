@@ -6,6 +6,11 @@ import { buildRouteSignalText } from './languageTools.js';
 import { resolveContext } from './resolveContext.js';
 import { deriveVerificationPlan } from './verificationPlan.js';
 import { isSharedImpactFile } from './impactCatalog.js';
+import {
+  CONTRACT_RISK_PROFILES,
+  EXECUTION_CONTRACTS,
+  EXECUTION_MODE_ORDER,
+} from '../core/executionContracts.js';
 
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
 
@@ -545,18 +550,8 @@ function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
 }
 
 function executionModeRank(mode = '') {
-  const orderedModes = [
-    'tiny-fix',
-    'local-fix',
-    'local-build',
-    'find-cause',
-    'shared-edit',
-    'map-impact',
-    'review-release',
-  ];
-
-  const index = orderedModes.indexOf(mode);
-  return index >= 0 ? index : orderedModes.length;
+  const index = EXECUTION_MODE_ORDER.indexOf(mode);
+  return index >= 0 ? index : EXECUTION_MODE_ORDER.length;
 }
 
 function buildExecutionContract(executionMode = null) {
@@ -564,67 +559,8 @@ function buildExecutionContract(executionMode = null) {
     return null;
   }
 
-  const contracts = {
-    'tiny-fix': {
-      maxReadPasses: 0,
-      maxContextPulls: 0,
-      verificationPolicy: 'minimal-or-targeted',
-      completionRule: 'never-claim-done-without-write',
-      delegationPolicy: 'disallow',
-      completionEvidence: ['write-evidence'],
-    },
-    'local-fix': {
-      maxReadPasses: 1,
-      maxContextPulls: 1,
-      verificationPolicy: 'targeted-if-covered',
-      completionRule: 'require-write',
-      delegationPolicy: 'disallow',
-      completionEvidence: ['write-evidence'],
-    },
-    'local-build': {
-      maxReadPasses: 2,
-      maxContextPulls: 1,
-      verificationPolicy: 'targeted-if-covered',
-      completionRule: 'require-write-and-verification',
-      delegationPolicy: 'disallow-by-default',
-      completionEvidence: ['write-evidence', 'verification-evidence'],
-      postEditReviewPolicy: 'sidecar-non-blocking',
-    },
-    'find-cause': {
-      maxReadPassesBeforeReassess: 3,
-      verificationPolicy: 'root-cause-then-targeted',
-      completionRule: 'never-claim-fixed-without-write-and-verification',
-      delegationPolicy: 'allow-specialized-debug-lane',
-      completionEvidence: ['write-evidence', 'verification-evidence'],
-    },
-    'shared-edit': {
-      maxReadPasses: 2,
-      maxContextPulls: 2,
-      verificationPolicy: 'targeted-then-widen-on-risk',
-      completionRule: 'require-write-and-verification',
-      delegationPolicy: 'allow-qualified-sidecar',
-      completionEvidence: ['write-evidence', 'verification-evidence'],
-      mirrorConsistencyRequired: true,
-      postEditReviewPolicy: 'sidecar-non-blocking',
-    },
-    'map-impact': {
-      maxReadPasses: 3,
-      maxContextPulls: 3,
-      verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
-      completionRule: 'require-impact-evidence-before-edit-claim',
-      delegationPolicy: 'allow-impact-sidecar',
-      completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
-      mirrorConsistencyRequired: true,
-    },
-    'review-release': {
-      verificationPolicy: 'evidence-first',
-      completionRule: 'report-findings-not-implementation',
-      delegationPolicy: 'allow-review-sidecar',
-      completionEvidence: ['verification-evidence'],
-    },
-  };
-
-  return contracts[executionMode] ? { ...contracts[executionMode] } : null;
+  const contract = EXECUTION_CONTRACTS[executionMode];
+  return contract ? { ...contract } : null;
 }
 
 function buildApproachSelectorResult({
@@ -637,36 +573,7 @@ function buildApproachSelectorResult({
   }
 
   const executionContract = buildExecutionContract(executionMode);
-  const policyByMode = {
-    'tiny-fix': {
-      riskLevel: 'minimal',
-      contextPolicy: 'confirm-target-only',
-    },
-    'local-fix': {
-      riskLevel: 'local',
-      contextPolicy: 'bounded-local',
-    },
-    'local-build': {
-      riskLevel: 'local',
-      contextPolicy: 'bounded-with-related-files',
-    },
-    'find-cause': {
-      riskLevel: 'investigation',
-      contextPolicy: 'trace-then-bounded-context',
-    },
-    'shared-edit': {
-      riskLevel: 'shared',
-      contextPolicy: 'bounded-with-related-tests',
-    },
-    'map-impact': {
-      riskLevel: 'wide',
-      contextPolicy: 'impact-map-first',
-    },
-    'review-release': {
-      riskLevel: 'release',
-      contextPolicy: 'evidence-review-only',
-    },
-  };
+  const policyByMode = CONTRACT_RISK_PROFILES;
   const selectedPolicy = policyByMode[executionMode] ?? {
     riskLevel: 'local',
     contextPolicy: 'bounded-local',

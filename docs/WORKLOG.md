@@ -2,6 +2,26 @@
 
 Track session-level execution details.
 
+## 2026-09-08 — Major hardening release: sensitive-data gate + model-agnostic contract unification (WS-A…WS-F)
+
+Maintainer directive: hooks must block sensitive data "cực gắt" (mere suspicion → ask the user); make this release a careful major improvement given every model name is a replaceable gateway mapping. Plan: `.claude/plans/calm-waddling-avalanche.md` (WS-A security → WS-B vision friction → WS-C evidence → WS-D contract unification → WS-E tier wiring → WS-F fixtures).
+
+**WS-A — Sensitive-data gate.** NEW `templates/.claude/hooks/sensitive-data-guard.sh` (+ live mirror): scans PreToolUse Read/Grep paths, Bash commands (dump shapes, inline credentials, high-confidence token patterns), and UserPromptSubmit text; exit 2 with redacted previews only (3-char prefix + length + sha256 prefix); allowlist escape hatch is user-edited `.ukit/storage/security/allowlist.json` (protected from AI edits); config default `security.sensitiveDataGate: true` (template + runtimeConfig + live config synced, incl. `_help`). Wired into settings.json hook chains + omp bridge + manifest. Live-fire verified: secret in Bash command, `.env.production` read, prompt token, and `cat .env | grep key` all exit 2; clean read exits 0 (script requires `hook_event_name` — harness always sends it).
+
+**WS-B — Vision friction.** Extractor-driven hint policy in `vision-router.sh`: full hint only when NEW pending markers armed; already-analyzed refs (`alreadyAnalyzed[]` new additive field in `extract-image.mjs --json`) stay silent — kills the D3/D4 re-hint loop; unresolvable named paths get a short note instead of a wrong remedy. `ukit-vision-analyst.md` rewritten: capability self-check (first image Read is the probe), task envelope (ORIGINAL prompt verbatim + visual question + goal), receipt = provenance (no gate-unlock claim), OBSERVATIONS/TEXT_CONTENT/INFERENCES/RELEVANT_TO_TASK/UNCERTAIN output. Stale "cannot read images" claims removed from CLAUDE.md/AGENTS.md (root + templates). omp chain budget scales with chain size (`max(10s, n×4s)`), bridge exec timeout `min(30s, budget+2s)` — 6-script Edit|Write chains no longer orphan the runner.
+
+**WS-C — Evidence tightening.** `execution-ledger.mjs`: `sourceFiles` tracking; `impact-evidence` requires reading one of routed `expectedSourceFiles` (exact/suffix/basename match); verification receipts carry `scope: targeted|broad` against routed `preferredOrder`/`primaryCommands`; `targetedVerificationSucceeded` gates verification-evidence; recovery instructions name the missing target files. Legacy any-read/any-verify preserved when route carries no lists. NOTE: mid-cycle found `compactRouteSummary` (route-task.mjs whitelist) dropping `expectedSourceFiles` — WS-C evidence was inert on the real CLI path until fixed (see WS-E).
+
+**WS-D — Contract table unification.** NEW `src/core/executionContracts.js` = single source (EXECUTION_MODE_ORDER, EXECUTION_CONTRACTS, MODEL_TIER_BY_CONTRACT, CONTRACT_RISK_PROFILES, stripContractForConfig/buildExecutionContract/buildConfigContracts). taskRouting.js imports it; runtimeConfig derives `orchestration.contracts` from it; config.json `modelTier` duplication removed (template + live); route-task.mjs literal copy fixed for real drift (local-build was `require-write` + write-only evidence + no postEditReviewPolicy) and locked by NEW `tests/consistency/executionContractSync.test.js` (19 tests).
+
+**WS-E — Tier-role wiring.** route-task.mjs emits `tierLane` ({tier, defaultLane, instruction}) in routeSummary + `tierLane:` stdout line: silent for `code` (default implementation lane), hand-off instruction for lite/smart, follows `escalatedTier`. The wiring exposed the `compactRouteSummary` whitelist drop — it now carries `tierLane` + `expectedSourceFiles`. 6 new checks in `route-escalation.test.mjs` (23 total).
+
+**WS-F — Mapping fingerprint.** NEW `tests/fixtures/mappingFingerprint.js` + `tests/consistency/mappingFingerprint.test.js` (19 tests): lock agent↔tier bindings (6 agents × .claude + .omp), omp modelRoles → unic-* labels, config modelTiers structure (vision = capabilityTier, outside escalation ladder); provider identities deliberately unpinned.
+
+**Test upkeep.** Updated 2 outdated handoff tests to current contracts: `config-orchestration.test.mjs` (contracts now assert the canonical config projection — no per-contract modelTier; tier coverage via MODEL_TIER_BY_CONTRACT), `vision-agent.test.mjs` (receipt fields observations/textContent; output block OBSERVATIONS…/UNCERTAIN, legacy DESCRIPTION forbidden; refusal regex accepts "stop immediately").
+
+**Verification (all green):** `yarn test` 1277/1277 (74 files); `test:release-core` 1270; `test:artifact` 7; `release:verify` all checks passed; 13/13 handoff node suites (incl. route-escalation 23, vision-hook, extract-image 25, unic-gateway, ompHookBridge via vitest); sensitive-data-guard live-fire 5/5 as designed. Docs: MEMORY.md ×3 decisions, CODE_MAP.md executionContracts entry, this entry. Pre-existing uncommitted working-tree changes preserved throughout.
+
 ## 2026-09-06 — Vision gate retired (maintainer decision): image work advisory-only, Edit/Write never blocked
 
 Maintainer pasted a screenshot of yet another image-session gone sideways — a wall of

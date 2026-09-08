@@ -2,6 +2,58 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.0 - 2026-09-08
+
+Model-agnostic hardening release. Every configured model name is treated as a gateway
+mapping whose backend can change at any time, so correctness now comes from stable role
+contracts, explicit evidence, and regression fixtures — never provider identity.
+
+**Sensitive-data gate (fail-closed, default ON).** NEW `sensitive-data-guard.sh` scans
+PreToolUse Read/Grep paths, Bash commands (secret-dump shapes, inline credentials,
+high-confidence token patterns like `sk-…`), and UserPromptSubmit text; on suspicion it
+blocks with exit 2 and shows only redacted previews (3-char prefix + length + sha256
+prefix) — never the value. The only approval path is the USER editing the protected
+allowlist `.ukit/storage/security/allowlist.json` (sha256 of the value, or an allowed file
+path); `security.sensitiveDataGate: true` ships as the default and the gate can be disabled
+in `.ukit/storage/config.json` for debugging. Wired into Claude settings hook chains, the
+omp bridge, and the install manifest. Live-fire verified across all four channels.
+
+**Contract tables unified to one source.** NEW `src/core/executionContracts.js` is the
+canonical table set (execution modes, contracts, contract→tier mapping, risk profiles).
+`taskRouting.js` imports it, runtime config defaults derive from it, and the shipped
+`route-task.mjs` keeps a literal copy locked by a new sync test — fixing a real drift where
+route-task's `local-build` contract was missing verification evidence and the post-edit
+review policy. `config.json` no longer duplicates `modelTier` per contract.
+
+**Tier-role wiring.** Route state now carries a `tierLane` hand-off: silent when the
+contract tier is `code` (the default implementation lane), an explicit "hand this to an
+agent bound to the lite/smart tier" instruction otherwise, and it follows `escalatedTier`
+on repeat failures. This surfaced and fixed a real gap: `compactRouteSummary` is a
+whitelist and was silently dropping `expectedSourceFiles`, which made target-aware
+completion evidence inert on the real CLI path.
+
+**Evidence tightening.** Completion-gate `impact-evidence` now requires reading one of the
+routed target files (any random read no longer counts), and verification receipts record
+`targeted` vs `broad` scope against the routed verification plan; recovery instructions
+name the exact files expected.
+
+**Vision flow smoothing.** Already-analysed images no longer re-trigger route hints
+(`alreadyAnalyzed[]` from `extract-image.mjs --json`); unresolvable image paths get a short
+note instead of a wrong remedy; the vision analyst gets a capability self-check (first
+image Read is the probe), a task envelope carrying the ORIGINAL user prompt verbatim, and
+an observations-vs-inference output block; hook-chain budgets now scale with chain size so
+growing Edit/Write chains never orphan the runner.
+
+**Mapping fingerprint fixtures.** New consistency tests lock agent↔tier bindings across
+Claude Code and omp, the omp modelRoles → `unic-*` labels, and the tier structure
+(vision stays a capability tier outside the escalation ladder) — provider identities are
+deliberately left unpinned so gateway mappings can change freely without breaking
+behavior contracts.
+
+Verified: `yarn test` 1277/1277 (74 files), `test:release-core` 1270, `test:artifact` 7,
+`release:verify` all checks passed, 13/13 handoff node suites, sensitive-data-guard
+live-fire 5/5 as designed.
+
 ## 2.2.16 - 2026-09-06
 
 The vision gate is gone — image work is advisory-routed, never blocked. Since TASK-008, a

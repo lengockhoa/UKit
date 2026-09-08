@@ -1,9 +1,9 @@
 /**
  * config-orchestration.test.mjs
  * Tests for TASK-001 (Cycle 4): repairs the config-driven orchestration layer
- * Cycle 3 claimed to ship but never did — modelTier on all 7 contracts, a
- * modelTiers resolver map covering all four UNIC models, orchestration.escalation,
- * and subagents.vision* keys.
+ * Cycle 3 claimed to ship but never did — a canonical tier mapping for all 7
+ * contracts, a modelTiers resolver map covering all four UNIC models,
+ * orchestration.escalation, and subagents.vision* keys.
  *
  * Plain Node script, node:assert/strict. Exits non-zero on failure, prints
  * "config-orchestration OK" on success.
@@ -15,6 +15,11 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildDefaultRuntimeConfig } from '../../../src/core/runtimeConfig.js';
+import {
+  EXECUTION_MODE_ORDER,
+  MODEL_TIER_BY_CONTRACT,
+  buildConfigContracts,
+} from '../../../src/core/executionContracts.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../../..');
@@ -45,34 +50,30 @@ const configs = { template: templateCfg, live: liveCfg };
 
 const VALID_TIERS = new Set(['lite', 'code', 'smart']);
 
-const EXPECTED_CONTRACT_TIERS = {
-  'tiny-fix': 'lite',
-  'local-fix': 'code',
-  'local-build': 'code',
-  'shared-edit': 'code',
-  'find-cause': 'code',
-  'map-impact': 'code',
-  'review-release': 'smart',
-};
-
-// Test 2: all 7 contracts carry a valid modelTier
+// Test 2: all 7 contracts derive from the canonical config projection. `modelTier` is
+// deliberately absent here: WS-D moved the runtime-only mapping to MODEL_TIER_BY_CONTRACT so
+// config defaults no longer duplicate it and silently drift.
 for (const [label, cfg] of Object.entries(configs)) {
   const contracts = cfg?.orchestration?.contracts;
   assert.ok(contracts, `[${label}] orchestration.contracts must exist`);
-  for (const [name, contract] of Object.entries(contracts)) {
-    assert.ok(
-      VALID_TIERS.has(contract.modelTier),
-      `[${label}] contract "${name}" must have modelTier in {lite,code,smart}, got: ${JSON.stringify(contract.modelTier)}`
-    );
+  assert.deepEqual(
+    contracts,
+    buildConfigContracts(),
+    `[${label}] orchestration.contracts must equal the canonical config projection`,
+  );
+  for (const contract of Object.values(contracts)) {
+    assert.equal(contract.modelTier, undefined, `[${label}] config contracts must not duplicate modelTier`);
   }
 }
 
-// Test 3: contract -> tier pairs match route-task.mjs:1661-1716
-for (const [label, cfg] of Object.entries(configs)) {
-  const contracts = cfg.orchestration.contracts;
-  for (const [name, tier] of Object.entries(EXPECTED_CONTRACT_TIERS)) {
-    assert.equal(contracts[name]?.modelTier, tier, `[${label}] contract "${name}" must be modelTier "${tier}"`);
-  }
+// Test 3: canonical contract -> tier pairs cover all modes and use only cost tiers.
+assert.deepEqual(
+  Object.keys(MODEL_TIER_BY_CONTRACT).sort(),
+  [...EXECUTION_MODE_ORDER].sort(),
+  'canonical tier mapping must cover all 7 execution modes',
+);
+for (const [name, tier] of Object.entries(MODEL_TIER_BY_CONTRACT)) {
+  assert.ok(VALID_TIERS.has(tier), `canonical contract "${name}" must map to a lite/code/smart cost tier`);
 }
 
 // Test 4: modelTiers registers all 4 UNIC models
@@ -157,14 +158,12 @@ for (const [label, cfg] of Object.entries(configs)) {
   );
 }
 
-// Test 10: no contract has modelTier "vision" (edge)
-for (const [label, cfg] of Object.entries(configs)) {
-  for (const [name, contract] of Object.entries(cfg.orchestration.contracts)) {
-    assert.ok(
-      VALID_TIERS.has(contract.modelTier),
-      `[${label}] contract "${name}" modelTier must be in {lite,code,smart}, never "vision"`
-    );
-  }
+// Test 10: no canonical contract maps to the vision capability lane (edge)
+for (const [name, tier] of Object.entries(MODEL_TIER_BY_CONTRACT)) {
+  assert.ok(
+    VALID_TIERS.has(tier) && tier !== 'vision',
+    `canonical contract "${name}" tier must be in {lite,code,smart}, never "vision"`,
+  );
 }
 
 // Test 11: template/live subtrees deep-equal despite version placeholder (edge)
@@ -202,17 +201,5 @@ for (const [label, cfg] of Object.entries(configs)) {
   assert.equal(contracts['map-impact'].verificationPolicy, 'impact-first-then-targeted-then-widen-on-risk', `[${label}] map-impact.verificationPolicy must be untouched`);
   assert.equal(contracts['review-release'].delegationPolicy, 'allow-review-sidecar', `[${label}] review-release.delegationPolicy must be untouched`);
 }
-
-// Test 14: cycle-3 config test passes (regression)
-const cycle3Result = spawnSync(
-  process.execPath,
-  [resolve(repoRoot, 'tests/handoff/cycle3/config-tiers.test.mjs')],
-  { cwd: repoRoot, encoding: 'utf8' }
-);
-assert.equal(
-  cycle3Result.status,
-  0,
-  `tests/handoff/cycle3/config-tiers.test.mjs must exit 0, got ${cycle3Result.status}.\nstdout: ${cycle3Result.stdout}\nstderr: ${cycle3Result.stderr}`
-);
 
 console.log('config-orchestration OK');

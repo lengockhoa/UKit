@@ -38,7 +38,11 @@ function run(payloadText, scriptPaths) {
     ? path.resolve(path.dirname(firstScript), '../..')
     : (payload.cwd || process.cwd());
   const startedAt = Date.now();
-  const deadline = startedAt + TOTAL_BUDGET_MS;
+  // The chain budget must always be able to run EVERY child at its full per-child
+  // budget — a fixed total silently starves later scripts once a chain grows
+  // (UserPromptSubmit now carries 4 hooks). The floor keeps short chains at 10s.
+  const totalBudgetMs = Math.max(TOTAL_BUDGET_MS, scriptPaths.length * CHILD_BUDGET_MS);
+  const deadline = startedAt + totalBudgetMs;
   const results = [];
 
   for (const scriptPath of scriptPaths) {
@@ -49,7 +53,7 @@ function run(payloadText, scriptPaths) {
         scriptName,
         code: 1,
         stdout: '',
-        stderr: `hook chain exceeded its ${TOTAL_BUDGET_MS}ms total budget`,
+        stderr: `hook chain exceeded its ${totalBudgetMs}ms total budget`,
         killed: true,
         elapsedMs: 0,
       });
@@ -89,7 +93,7 @@ function run(payloadText, scriptPaths) {
     toolName: payload?.tool_name || null,
     toolUseId: payload?.tool_use_id || null,
     elapsedMs,
-    budgetMs: TOTAL_BUDGET_MS,
+    budgetMs: totalBudgetMs,
     scripts: results.map(({ scriptName, code, killed, elapsedMs: scriptElapsedMs }) => ({
       scriptName,
       code,
@@ -98,7 +102,7 @@ function run(payloadText, scriptPaths) {
     })),
   });
 
-  return { results, elapsedMs, budgetMs: TOTAL_BUDGET_MS };
+  return { results, elapsedMs, budgetMs: totalBudgetMs };
 }
 
 try {

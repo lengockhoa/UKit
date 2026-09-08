@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const LEDGER_VERSION = 1;
 const MAX_RECEIPTS = 24;
+const MAX_SOURCE_FILES = 16;
 const MAX_CONTINUATIONS = 6;
 const IMPLEMENT_MODES = new Set([
   'tiny-fix',
@@ -130,12 +131,44 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'error']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = receipt[key];
     }
   }
   return compact;
+}
+
+/**
+ * Target-aware matching between a receipt's file and a routed expected file. Both sides
+ * may disagree about absolute vs relative spelling (hook payloads carry absolute paths,
+ * the router carries repo-relative ones), so exact equality, path-suffix, and bare-name
+ * matches all count.
+ */
+function fileMatchesExpected(receiptFile, expectedFile) {
+  if (!receiptFile || !expectedFile) return false;
+  const receipt = String(receiptFile).replace(/\\/g, '/').replace(/^\.\//, '');
+  const expected = String(expectedFile).replace(/\\/g, '/').replace(/^\.\//, '');
+  if (receipt === expected) return true;
+  if (receipt.endsWith(`/${expected}`) || expected.endsWith(`/${receipt}`)) return true;
+  if (!expected.includes('/')) {
+    const base = receipt.split('/').pop();
+    return base === expected;
+  }
+  return false;
+}
+
+function matchesRoutedCommand(command, routedCommand) {
+  const receipt = String(command || '').trim();
+  const routed = String(routedCommand || '').trim();
+  if (!receipt || !routed) return false;
+  return receipt === routed || receipt.startsWith(routed) || routed.startsWith(receipt);
+}
+
+function routedVerificationCommands(routeSummary = {}) {
+  const preferred = Array.isArray(routeSummary?.preferredOrder) ? routeSummary.preferredOrder : [];
+  const primary = Array.isArray(routeSummary?.primaryCommands) ? routeSummary.primaryCommands : [];
+  return preferred.length > 0 ? preferred : primary;
 }
 
 function appendReceipt(receipts, receipt) {
@@ -152,6 +185,7 @@ function freshLedger(payload, routeState, harness) {
     requestKey: routeState?.requestKey || null,
     routeFingerprint: routeState?.fingerprint || null,
     sourceSucceeded: false,
+    sourceFiles: [],
     writeAttempted: false,
     writeSucceeded: false,
     verificationAttempted: false,
@@ -194,6 +228,9 @@ export async function recordExecutionReceipt({
     receipt.kind = 'source';
     receipt.file = toolInput.file_path || toolInput.path || null;
     ledger.sourceSucceeded ||= success;
+    if (success && receipt.file) {
+      ledger.sourceFiles = [...new Set([...(ledger.sourceFiles || []), receipt.file])].slice(-MAX_SOURCE_FILES);
+    }
   } else if (toolName === 'Edit' || toolName === 'Write') {
     receipt.kind = 'write';
     receipt.file = toolInput.file_path || toolInput.path || toolInput.paths?.[0] || null;
@@ -202,6 +239,17 @@ export async function recordExecutionReceipt({
   } else if (toolName === 'Bash' && isVerificationCommand(toolInput.command)) {
     receipt.kind = 'verification';
     receipt.command = String(toolInput.command || '').trim();
+    // WS-C routed-verification receipt: a command counts as "targeted" when it matches the
+    // routed plan (preferredOrder / primaryCommands). Off-plan verification still records
+    // as broad — counted only when the route carried no commands at all.
+    const routedCommands = routedVerificationCommands(routeState?.routeSummary);
+    if (routedCommands.length > 0) {
+      const matched = routedCommands.find((cmd) => matchesRoutedCommand(receipt.command, cmd));
+      receipt.scope = matched ? 'targeted' : 'broad';
+      if (receipt.scope === 'targeted') {
+        ledger.targetedVerificationSucceeded ||= success;
+      }
+    }
     ledger.verificationAttempted = true;
     ledger.verificationSucceeded ||= success;
     ledger.verificationFailed ||= !success;
@@ -224,30 +272,66 @@ function requiredEvidence(state = {}) {
   return [...new Set(routeSummary.completionState?.missingEvidence || [])];
 }
 
-function evidenceSatisfied(evidence, ledger = {}) {
+function evidenceSatisfied(evidence, ledger = {}, routeSummary = {}) {
   if (evidence === 'write-evidence') return ledger.writeSucceeded === true;
-  if (evidence === 'verification-evidence') return ledger.verificationSucceeded === true;
-  if (evidence === 'impact-evidence') return ledger.sourceSucceeded === true;
+  if (evidence === 'verification-evidence') {
+    // WS-C: when the route names concrete verification commands, only a receipt that ran
+    // one of them counts — an unrelated `yarn test` no longer satisfies the gate.
+    const routedCommands = routedVerificationCommands(routeSummary);
+    if (routedCommands.length > 0) {
+      return ledger.targetedVerificationSucceeded === true;
+    }
+    return ledger.verificationSucceeded === true;
+  }
+  if (evidence === 'impact-evidence') {
+    // WS-C: when the route names expected source files, a read must cover one of them —
+    // ANY read (e.g. docs) no longer satisfies the impact-evidence gate.
+    const expectedFiles = Array.isArray(routeSummary?.expectedSourceFiles)
+      ? routeSummary.expectedSourceFiles
+      : [];
+    if (expectedFiles.length > 0) {
+      const readFiles = Array.isArray(ledger.sourceFiles) ? ledger.sourceFiles : [];
+      return readFiles.some((file) => expectedFiles.some((expected) => fileMatchesExpected(file, expected)));
+    }
+    return ledger.sourceSucceeded === true;
+  }
   return false;
 }
 
-function recoveryInstruction(missingEvidence, ledger = {}) {
+function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}) {
+  let instruction = null;
   if (missingEvidence.includes('write-evidence')) {
     if (!ledger.sourceSucceeded) {
-      return 'Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation.';
+      instruction = 'Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation.';
+    } else if (ledger.writeAttempted && !ledger.writeSucceeded) {
+      instruction = 'Recover from the failed mutation using the current error, then retry the smallest correct Edit/Write.';
+    } else {
+      instruction = 'Make the smallest correct Edit/Write now; do not end after more read-only analysis.';
     }
-    if (ledger.writeAttempted && !ledger.writeSucceeded) {
-      return 'Recover from the failed mutation using the current error, then retry the smallest correct Edit/Write.';
-    }
-    return 'Make the smallest correct Edit/Write now; do not end after more read-only analysis.';
-  }
-  if (missingEvidence.includes('verification-evidence')) {
+  } else if (missingEvidence.includes('verification-evidence')) {
     if (ledger.verificationFailed) {
-      return 'Use the latest failed verification output, fix the failure, and rerun targeted verification.';
+      instruction = 'Use the latest failed verification output, fix the failure, and rerun targeted verification.';
+    } else {
+      const routedCommands = routedVerificationCommands(routeSummary);
+      if (routedCommands.length > 0 && ledger.verificationSucceeded && !ledger.targetedVerificationSucceeded) {
+        instruction = `Verification ran but did not match the routed plan (${routedCommands.slice(0, 3).join('; ')}). Run one of those and inspect its result before stopping.`;
+      } else {
+        instruction = 'Run the routed targeted verification now and inspect its result before stopping.';
+      }
     }
-    return 'Run the routed targeted verification now and inspect its result before stopping.';
   }
-  return 'Complete the current routed milestone before stopping.';
+  // WS-C: the target hint travels with the reason whenever impact evidence is missing and
+  // the route names expected files — it must survive branch precedence above.
+  if (missingEvidence.includes('impact-evidence')) {
+    const expectedFiles = Array.isArray(routeSummary?.expectedSourceFiles) ? routeSummary.expectedSourceFiles : [];
+    if (expectedFiles.length > 0 && !expectedFiles.some(
+      (expected) => (ledger.sourceFiles || []).some((file) => fileMatchesExpected(file, expected))
+    )) {
+      const hint = `Read the routed target files (${expectedFiles.slice(0, 3).join(', ')}) — reads of unrelated files do not count as impact evidence.`;
+      instruction = instruction ? `${instruction} ${hint}` : hint;
+    }
+  }
+  return instruction ?? 'Complete the current routed milestone before stopping.';
 }
 
 export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
@@ -263,7 +347,7 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
 
   const sameRequest = !ledger?.requestKey || !state?.requestKey || ledger.requestKey === state.requestKey;
   const effectiveLedger = sameRequest ? ledger : {};
-  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger));
+  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, routeSummary));
   if (missingEvidence.length === 0) {
     return { continue: false, notify: false, missingEvidence: [] };
   }
@@ -278,7 +362,15 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
     };
   }
 
-  const continuationCount = Number(effectiveLedger?.continuationCount || 0);
+  // Continuation attempts only make sense within the request that minted them: a new
+  // routed request in the same session must start with a fresh budget, otherwise a cap
+  // exhausted on task A suppresses recovery for task B.
+  const staleContinuations = effectiveLedger?.continuationRequestKey
+    && state?.requestKey
+    && effectiveLedger.continuationRequestKey !== state.requestKey;
+  const continuationCount = staleContinuations
+    ? 0
+    : Number(effectiveLedger?.continuationCount || 0);
   if (continuationCount >= MAX_CONTINUATIONS) {
     if (effectiveLedger?.notified === true) {
       return {
@@ -300,7 +392,7 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
   }
 
   const finalAttempt = continuationCount === MAX_CONTINUATIONS - 1;
-  const instruction = recoveryInstruction(missingEvidence, effectiveLedger);
+  const instruction = recoveryInstruction(missingEvidence, effectiveLedger, routeSummary);
   return {
     continue: true,
     missingEvidence,
@@ -312,11 +404,18 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
   };
 }
 
-export async function incrementContinuation(projectRoot, payload = {}, ledger = null) {
+export async function incrementContinuation(projectRoot, payload = {}, ledger = null, requestKey = null) {
   const current = ledger || await readExecutionLedger(projectRoot, payload) || freshLedger(payload, null, 'unknown');
+  // Mirror evaluateCompletion's staleness rule: a count minted by an earlier request must
+  // not be carried into the new request's budget, or the cap fires early (evaluate says 0,
+  // persist says 7) and the next request inherits a nearly exhausted budget.
+  const stale = requestKey
+    && current?.continuationRequestKey
+    && current.continuationRequestKey !== requestKey;
   const next = {
     ...current,
-    continuationCount: Number(current.continuationCount || 0) + 1,
+    continuationCount: (stale ? 0 : Number(current.continuationCount || 0)) + 1,
+    ...(requestKey ? { continuationRequestKey: requestKey } : {}),
     lastContinuationAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -356,9 +455,9 @@ async function main() {
     const result = evaluateCompletion({ state, ledger });
     if (result.continue) {
       if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
-      else await incrementContinuation(projectRoot, payload, ledger);
+      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null);
       process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
-    } else if (result.capped) {
+    } else if (result.capped || result.notify) {
       process.stderr.write(`[ukit-completion] ${result.reason}\n`);
     }
   }
