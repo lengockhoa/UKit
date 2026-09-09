@@ -21,6 +21,18 @@ function readText(p) {
   return fs.readFileSync(p, 'utf8');
 }
 
+// The template's `{{compact.autoCompactWindow}}` value parses to the YAML lib as a nested flow
+// mapping — the inner map becomes a KEY, and every raw parse emits the process warning
+// "Keys with collection values will be stringified". Rendering first keeps raw parses
+// warning-free; the rendered value itself stays asserted in case 9.
+function parseConfig() {
+  const budget = loadShippedCompactBudget();
+  const rendered = renderTemplateString(readText(configPath), {
+    compact: { autoCompactWindow: String(budget.autoCompactWindow) },
+  });
+  return YAML.parse(rendered);
+}
+
 function hasSharedSubstring(shorter, longer, len) {
   if (shorter.length < len) return false;
   for (let i = 0; i + len <= shorter.length; i++) {
@@ -31,7 +43,7 @@ function hasSharedSubstring(shorter, longer, len) {
 
 describe('omp context layer', () => {
   it('1. config.yml parses and defines all four model roles', () => {
-    const config = YAML.parse(readText(configPath));
+    const config = parseConfig();
     expect(config.modelRoles).toBeTruthy();
     expect(Object.keys(config.modelRoles).sort()).toEqual(['code', 'lite', 'smart', 'vision']);
     expect(config.modelRoles.lite).toBe('unic-lite');
@@ -85,13 +97,13 @@ describe('omp context layer', () => {
   });
 
   it('4. eval has an explicit approval entry', () => {
-    const config = YAML.parse(readText(configPath));
+    const config = parseConfig();
     expect(config.tools?.approval?.eval).toBeTruthy();
     expect(['prompt', 'deny']).toContain(config.tools.approval.eval);
   });
 
   it('5. every deny pattern precedes the catch-all allow', () => {
-    const config = YAML.parse(readText(configPath));
+    const config = parseConfig();
     const patterns = config.bash.patterns;
     const catchAllIndex = patterns.findIndex((p) => p.match === '*' && p.approval === 'allow');
     expect(catchAllIndex).toBeGreaterThan(-1);
@@ -110,7 +122,7 @@ describe('omp context layer', () => {
       it.skip('templates/.omp/agents/ does not exist yet (TASK-002 not landed) — skipping cross-file alias check', () => {});
     } else {
       it('config roles cover every role referenced by the ported agents', () => {
-        const config = YAML.parse(readText(configPath));
+        const config = parseConfig();
         const roleKeys = Object.keys(config.modelRoles);
         const files = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'));
         expect(files.length).toBeGreaterThan(0);
@@ -128,7 +140,7 @@ describe('omp context layer', () => {
   });
 
   it('7. vision role is not inserted into the tier order', () => {
-    const config = YAML.parse(readText(configPath));
+    const config = parseConfig();
     expect(config.modelRoles.vision).toBe('unic-vision');
     const escalationSequenceRe = /lite\s*(→|->|,)\s*code\s*(→|->|,)\s*smart\s*(→|->|,)\s*vision/i;
     expect(escalationSequenceRe.test(readText(configPath))).toBe(false);
@@ -137,7 +149,7 @@ describe('omp context layer', () => {
 
   it('8. omp memory backend is explicitly off', () => {
     const text = readText(configPath);
-    const config = YAML.parse(text);
+    const config = parseConfig();
     const v = config.memory?.backend;
     expect(String(v) === 'off' || v === false).toBe(true);
     expect(/D12|\.ukit\/storage\/memory/.test(text)).toBe(true);
@@ -189,7 +201,7 @@ describe('omp context layer', () => {
   });
 
   it('11. modelRoles ships UNIC names, never vendor names', () => {
-    const config = YAML.parse(readText(configPath));
+    const config = parseConfig();
     const values = Object.values(config.modelRoles);
     for (const v of values) {
       expect(v).toMatch(/^unic-(lite|code|smart|vision)$/);

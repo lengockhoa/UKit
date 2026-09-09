@@ -114,6 +114,31 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     expect(stdout.trim()).toBe('');
   });
 
+  it('does not show an unfinished-work message after recovery produced all evidence', () => {
+    for (const payload of [
+      { tool_name: 'Edit', tool_input: { file_path: 'src/a.js' }, tool_output: { output: 'done' } },
+      {
+        tool_name: 'Bash',
+        tool_input: { command: 'yarn test' },
+        tool_output: { output: 'all pass', exitCode: 0 },
+      },
+    ]) {
+      runLedger(linkedRoot, '--record', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-recovered-stop',
+        ...payload,
+      });
+    }
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-recovered-stop',
+      stop_hook_active: true,
+    });
+
+    expect(stdout.trim()).toBe('');
+  });
+
   it('stops re-blocking once the continuation cap is reached', () => {
     const decisions = [];
     for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -125,9 +150,245 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
       );
     }
 
-    // Six recovery attempts, then one final notice announcing the capped stop, then silence.
+    // Six recovery attempts, then one final notice announcing the capped stop, then a
+    // user-visible message instead of silence — a capped stop must never end silently.
     expect(decisions.filter((line) => line.includes('"decision":"block"')).length).toBe(7);
-    expect(decisions.slice(7).every((line) => line === '')).toBe(true);
+    const cappedOutputs = decisions.slice(7).filter((line) => line !== '');
+    expect(cappedOutputs.length).toBe(decisions.length - 7);
+    for (const line of cappedOutputs) {
+      const parsed = JSON.parse(line);
+      expect(parsed.decision).toBeUndefined();
+      expect(parsed.systemMessage).toBeTruthy();
+    }
+  });
+
+  it('does not re-block a stop that is already continuing from this hook', () => {
+    const first = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-stop-hook-active',
+    });
+    expect(JSON.parse(first)).toMatchObject({ decision: 'block' });
+
+    const second = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-stop-hook-active',
+      stop_hook_active: true,
+    });
+    const parsed = JSON.parse(second);
+
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toContain('stopped automatic recovery');
+  });
+
+  it('keeps completion evidence when the router re-keys the same request mid-turn', () => {
+    // Realistic initial state: the UserPromptSubmit router already recorded the prompt
+    // text (routingContext), the same way skill-router.sh writes it before any tool runs.
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        ...ROUTE_STATE,
+        routingContext: { lastExplicitUserPromptText: 'fix the login bug' },
+      }),
+    );
+
+    runLedger(linkedRoot, '--record', {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Edit',
+      session_id: 'sess-churn',
+      tool_input: { file_path: 'src/a.js' },
+      tool_output: { output: 'done' },
+    });
+
+    // Same user request, but the PreToolUse router re-keyed it because the current
+    // Bash command (verification) became part of requestKey. Evidence must survive.
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-1-verification-command',
+        routingContext: { lastExplicitUserPromptText: 'fix the login bug' },
+        routeSummary: {
+          line: 'task=simple',
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        },
+      }),
+    );
+
+    runLedger(linkedRoot, '--record', {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      session_id: 'sess-churn',
+      tool_input: { command: 'yarn vitest run tests/a.test.js' },
+      tool_output: { output: 'all pass', exitCode: 0 },
+    });
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-churn',
+    });
+    expect(stdout.trim()).toBe('');
+  });
+
+  it('keeps main-request evidence when a subagent edit re-routes to a different execution mode', () => {
+    // Main request routed as shared-edit with the user prompt recorded.
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        ...ROUTE_STATE,
+        routingContext: { lastExplicitUserPromptText: 'fix the login bug', taskType: 'non-trivial' },
+      }),
+    );
+    for (const payload of [
+      { tool_name: 'Edit', tool_input: { file_path: 'src/a.js' }, tool_output: { output: 'done' } },
+      {
+        tool_name: 'Bash',
+        tool_input: { command: 'yarn vitest run tests/a.test.js' },
+        tool_output: { output: 'all pass', exitCode: 0 },
+      },
+    ]) {
+      runLedger(linkedRoot, '--record', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-subagent',
+        ...payload,
+      });
+    }
+
+    // A subagent's Edit fires PreToolUse skill-router, which re-keys the request AND can
+    // re-classify the execution mode (here shared-edit -> tiny-fix) for the same prompt.
+    // The main agent's evidence must survive that re-route.
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-subagent-edit',
+        routingContext: { lastExplicitUserPromptText: 'fix the login bug', taskType: 'non-trivial' },
+        routeSummary: {
+          line: 'task=tiny',
+          executionMode: 'tiny-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+    runLedger(linkedRoot, '--record', {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Read',
+      session_id: 'sess-subagent',
+      tool_input: { file_path: 'src/b.js' },
+      tool_output: { output: 'read' },
+    });
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-subagent',
+    });
+    expect(stdout.trim()).toBe('');
+  });
+
+  it('keeps targeted-verification evidence when the request re-keys mid-prompt', () => {
+    // 2.3.0 tightened verification-evidence: when the route names verification commands,
+    // only an on-plan receipt (targetedVerificationSucceeded) satisfies the gate. That
+    // evidence is minted under one requestKey, and the router re-keys on the next tool
+    // call — so the carry must preserve targetedVerificationSucceeded/sourceFiles too,
+    // or the stricter gate re-blocks mid-request: the stall fixed above, amplified.
+    const routeWithRoutedCommands = (requestKey) => ({
+      requestKey,
+      routingContext: { lastExplicitUserPromptText: 'fix the login bug' },
+      routeSummary: {
+        line: 'task=local-fix',
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        preferredOrder: ['yarn vitest run tests/a.test.js'],
+      },
+    });
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify(routeWithRoutedCommands('req-targeted-1')),
+    );
+    for (const payload of [
+      { tool_name: 'Edit', tool_input: { file_path: 'src/a.js' }, tool_output: { output: 'done' } },
+      {
+        tool_name: 'Bash',
+        tool_input: { command: 'yarn vitest run tests/a.test.js' },
+        tool_output: { output: 'all pass', exitCode: 0 },
+      },
+    ]) {
+      runLedger(linkedRoot, '--record', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-targeted',
+        ...payload,
+      });
+    }
+
+    // Same prompt, new requestKey; recording one more receipt performs the carry.
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify(routeWithRoutedCommands('req-targeted-2')),
+    );
+    runLedger(linkedRoot, '--record', {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Read',
+      session_id: 'sess-targeted',
+      tool_input: { file_path: 'src/b.js' },
+      tool_output: { output: 'read' },
+    });
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-targeted',
+    });
+    expect(stdout.trim()).toBe('');
+  });
+
+  it('requires fresh evidence for a genuinely new user request', () => {
+    runLedger(linkedRoot, '--record', {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Edit',
+      session_id: 'sess-new-request',
+      tool_input: { file_path: 'src/a.js' },
+      tool_output: { output: 'done' },
+    });
+
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-2',
+        routingContext: { lastExplicitUserPromptText: 'now rename the CLI flag' },
+        routeSummary: {
+          line: 'task=simple',
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-new-request',
+    });
+    expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
+  });
+
+  it('shows the user a message when a non-gated mode stops with unfinished evidence', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-review',
+        routeSummary: {
+          executionMode: 'review-release',
+          executionContract: { completionEvidence: ['verification-evidence'] },
+        },
+      }),
+    );
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-review',
+    });
+
+    // review-release never force-continues, but the turn must not end silently:
+    // the user has to see why UKit considers the work unfinished.
+    const parsed = JSON.parse(stdout);
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toContain('verification-evidence');
   });
 
   it('--evaluate-stop blocks on a map-impact route state', () => {
@@ -183,12 +444,25 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     expect(firstLedger.continuationCount).toBe(6);
     expect(firstLedger.requestKey).toBe('req-1');
 
+    const reentrantStdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-9',
+      stop_hook_active: true,
+    });
+
+    const reentrant = JSON.parse(reentrantStdout);
+    expect(reentrant.decision).toBeUndefined();
+    expect(reentrant.systemMessage).toContain('continuation cap reached');
+
     const secondStdout = runLedger(linkedRoot, '--evaluate-stop', {
       hook_event_name: 'Stop',
       session_id: 'sess-9',
     });
 
-    expect(secondStdout.trim()).toBe('');
+    // The capped stop repeats its reason to the user instead of ending silently.
+    const secondParsed = JSON.parse(secondStdout);
+    expect(secondParsed.decision).toBeUndefined();
+    expect(secondParsed.systemMessage).toContain('continuation cap reached');
     const secondLedger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
     expect(secondLedger.notified).toBe(true);
   });
@@ -214,8 +488,11 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     });
 
     expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe('');
+    // stderr alone never reaches the user in some harness surfaces — the notify path
+    // must also emit a user-visible systemMessage (no-silent-stops contract, 2.3.1).
     expect(result.stderr).toContain('[ukit-completion]');
+    expect(JSON.parse(result.stdout).systemMessage).toContain('verification-evidence');
+    expect(JSON.parse(result.stdout).decision).toBeUndefined();
   });
 
   it('starts a fresh continuation budget when the ledger belongs to an earlier request', () => {

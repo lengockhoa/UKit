@@ -2,9 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { runDoctor } from '../../src/cli/commands/doctor.js';
 
-const PACKAGE_ROOT = '/Users/lenk/DATA/WORKING/AI PROJECT/UKit';
+const PACKAGE_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
 
 let tmpDir;
 

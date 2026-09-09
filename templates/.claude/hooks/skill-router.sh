@@ -41,6 +41,33 @@ STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 THRESHOLD_SCRIPT="$HOOK_DIR/../ukit/runtime/compact-threshold.mjs"
 
+# Sidechain early-exit: PreToolUse/PostToolUse payloads carry agent_id/agent_type only
+# when the tool call runs INSIDE a subagent (documented marker). A subagent's Edit/Bash
+# must not re-key or re-classify the MAIN request's route — that churn swapped
+# completionEvidence mid-request and made the main Stop gate demand the wrong evidence.
+# Fails OPEN: any parse problem, missing field, or node error falls through to normal
+# routing. Pure-bash pre-check first: the node guard can only match when the literal
+# "agent_id" key appears, so ordinary calls never pay the node spawn.
+case "$INPUT" in
+  *'"agent_id"'*|*'"agent_type"'*)
+    if printf '%s' "$INPUT" | node -e '
+const chunks = [];
+process.stdin.on("data", (c) => chunks.push(c));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    process.exit(payload && typeof payload === "object"
+      && (payload.agent_id || payload.agent_type) ? 0 : 1);
+  } catch {
+    process.exit(1);
+  }
+});
+' >/dev/null 2>&1; then
+      exit 0
+    fi
+    ;;
+esac
+
 INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" HOOK_DIR="$HOOK_DIR" node <<'NODE'
 const fs = require('fs');
 const path = require('path');

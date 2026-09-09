@@ -175,6 +175,45 @@ function appendReceipt(receipts, receipt) {
   return [...(receipts || []), compactReceipt(receipt)].slice(-MAX_RECEIPTS);
 }
 
+// A re-key within the same logical request must not drop the evidence the request
+// already produced — that turned one finished task into a cap-exhausted forced stop.
+// A genuinely different prompt keeps a clean slate so old work never satisfies a new
+// request's completion gate.
+function carriedEvidenceLedger(fresh, current) {
+  if (!current || !fresh.promptKey || !current.promptKey || current.promptKey !== fresh.promptKey) {
+    return fresh;
+  }
+  return {
+    ...fresh,
+    sourceSucceeded: fresh.sourceSucceeded || current.sourceSucceeded === true,
+    // targeted-verification evidence (2.3.0) must survive the same re-key carry as the
+    // coarse flags, or the stricter gates re-demand evidence mid-request — the exact
+    // stall this carry exists to prevent.
+    targetedVerificationSucceeded: fresh.targetedVerificationSucceeded
+      || current.targetedVerificationSucceeded === true,
+    sourceFiles: [...new Set([...(current.sourceFiles || []), ...(fresh.sourceFiles || [])])]
+      .slice(-MAX_SOURCE_FILES),
+    writeAttempted: fresh.writeAttempted || current.writeAttempted === true,
+    writeSucceeded: fresh.writeSucceeded || current.writeSucceeded === true,
+    verificationAttempted: fresh.verificationAttempted || current.verificationAttempted === true,
+    verificationSucceeded: fresh.verificationSucceeded || current.verificationSucceeded === true,
+    verificationFailed: fresh.verificationFailed || current.verificationFailed === true,
+    receipts: [...(current.receipts || [])].slice(-MAX_RECEIPTS),
+  };
+}
+
+// The router rebuilds requestKey per tool call (commandText/targetFile are part of the
+// key), so requestKey changes mid-request on every verification command — and a subagent's
+// Edit can additionally re-classify executionMode/taskType for the same user prompt. The
+// logical request identity is therefore the prompt text alone: hash it so completion
+// evidence survives any re-key/re-route within one request without leaking across requests.
+// States with no recorded prompt text get no identity and never carry evidence.
+function evidencePromptKey(routeState) {
+  const promptText = String(routeState?.routingContext?.lastExplicitUserPromptText || '').trim();
+  if (!promptText) return null;
+  return `prompt-${crypto.createHash('sha256').update(promptText).digest('hex').slice(0, 20)}`;
+}
+
 function freshLedger(payload, routeState, harness) {
   return {
     version: LEDGER_VERSION,
@@ -183,6 +222,7 @@ function freshLedger(payload, routeState, harness) {
     transcriptPath: payload.transcript_path || payload.transcriptPath || null,
     harness,
     requestKey: routeState?.requestKey || null,
+    promptKey: evidencePromptKey(routeState),
     routeFingerprint: routeState?.fingerprint || null,
     sourceSucceeded: false,
     sourceFiles: [],
@@ -209,7 +249,7 @@ export async function recordExecutionReceipt({
   const routeState = await readRouteState(projectRoot);
   const current = await readExecutionLedger(projectRoot, payload);
   const ledger = !current || current.requestKey !== (routeState?.requestKey || null)
-    ? freshLedger(payload, routeState, harness)
+    ? carriedEvidenceLedger(freshLedger(payload, routeState, harness), current)
     : { ...current, harness: current.harness || harness };
 
   const failed = explicitError(payload);
@@ -453,12 +493,31 @@ async function main() {
     const state = await readRouteState(projectRoot);
     const ledger = await readExecutionLedger(projectRoot, payload) || {};
     const result = evaluateCompletion({ state, ledger });
+
+    // Claude Code invokes Stop again after a Stop hook blocks the first stop. Re-blocking
+    // that recovery turn creates a self-sustaining loop, so let it end normally instead.
+    // If work still lacks evidence, surface the recovery reason to the user rather than
+    // silently ending after the automatic continuation.
+    if (payload.stop_hook_active === true) {
+      if (result.continue || result.capped || result.notify) {
+        const recoveryReason = result.reason
+          || 'UKit completion gate reached its continuation limit; unfinished work was not retried again.';
+        process.stdout.write(`${JSON.stringify({
+          systemMessage: `UKit stopped automatic recovery after one continuation: ${recoveryReason}`,
+        })}\n`);
+      }
+      return;
+    }
+
     if (result.continue) {
       if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
       else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null);
       process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
     } else if (result.capped || result.notify) {
+      // Non-blocking endings (non-gated modes, or cap reached after the final notice) must
+      // still tell the user what is unfinished — a silent end is indistinguishable from a stall.
       process.stderr.write(`[ukit-completion] ${result.reason}\n`);
+      process.stdout.write(`${JSON.stringify({ systemMessage: result.reason })}\n`);
     }
   }
 }

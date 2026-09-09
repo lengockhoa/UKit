@@ -2,6 +2,130 @@
 
 Track session-level execution details.
 
+## 2026-09-09 — "1 prompt đứng 10 lần" root causes fixed: Stop-hook recursion + requestKey churn wiping evidence; no stop ends silently anymore
+
+User report: Claude Code stalls repeatedly within ONE prompt (10+ times), no reason shown,
+must keep typing to resume; same session also hit a UI "error editing file". Debugging via
+debugging-toolkit + testing-quality (failing test → minimal fix → targeted verify).
+
+Root cause #1 — Stop-hook recursion: `execution-ledger.mjs --evaluate-stop` re-blocked the
+REENTRANT Stop event (Claude Code re-invokes Stop with `stop_hook_active: true` after a
+block), so one block became a self-sustaining block/continue chain that ended in a
+cap-forced mid-task stop. Fix: honor `stop_hook_active` — allow the stop; if evidence is
+still missing, emit `systemMessage` ("UKit stopped automatic recovery…") so the end is
+user-visible, never silent.
+
+Root cause #2 — requestKey churn wiped evidence: `skill-router.sh` rebuilds `requestKey`
+per tool call (commandText/targetFile are hashed into the key), so the FIRST verification
+command re-keyed the route mid-request; `recordExecutionReceipt` then took the freshLedger
+path and erased the write/verification evidence the same request had already produced →
+gate re-blocked → cap → silent forced stop → user typed to resume. Matches "đứng 10 lần".
+Fix: ledger now carries `promptKey` (sha256 of lastExplicitUserPromptText + taskType +
+executionMode); on re-key, `carriedEvidenceLedger` carries evidence flags + receipts only
+when promptKey matches — evidence survives within one logical request, never leaks to a
+genuinely new prompt (regression-tested both ways).
+
+Visibility hardening (user rule: any stop must at least notify): the non-blocking endings
+(non-gated modes' `notify`, and `capped` after the final notice) now emit `systemMessage`
+on stdout in addition to the `[ukit-completion]` stderr line — previously these ended turns
+silently. Two legacy tests asserting post-cap silence were updated to require a visible
+message.
+
+"error editing file" (this session): transcript showed NO failed Edit tool_result — the UI
+error was my own stale `old_string` (from newer origin/main) → "String to replace not
+found"; resolved by re-reading current source and using exact anchors. Not a UKit defect.
+
+Verified: `tests/hooks/executionLedgerCli.test.js` 18/18 (RED→GREEN for each fix);
+tests/hooks/ 213/213; tests/consistency/ 156/156; end-to-end completion-gate.sh lifecycle
+sim in a temp root incl. mid-request re-key (Edit → re-key → verify → Stop passes empty;
+new prompt → one block; reentrant Stop → systemMessage only). Template
+(templates/.claude/ukit/runtime) and live mirror (.claude/ukit/runtime) byte-identical;
+live sessions pick the fix at their next Stop event (fresh node per hook run). Ruled out:
+hook latency (0.00–0.07s measured), hard-cap gate hits, compaction pressure, advisory
+hooks (vision/context-window/handoff-resume never block).
+
+Subagent follow-up (same day, user: "subagent thỉnh thoảng cũng vẫn đứng"): docs
+(claude-code-guide, live docs pull) confirm Stop fires ONLY for the main agent, so the
+completion gate never directly force-continues a subagent; but PreToolUse/PostToolUse
+hooks DO run inside subagents with the SAME session_id (shared ledger + shared route
+state), and sidechain payloads carry agent_id/agent_type only when inside a subagent —
+the documented, version-stable sidechain marker. Two subagent vectors found and fixed:
+
+#3 — subagent re-route wiped main evidence: a subagent's Edit fired PreToolUse
+skill-router, which re-keyed AND could re-classify executionMode (shared-edit → tiny-fix)
+for the same prompt; because the old promptKey hashed executionMode, the mode change
+broke the identity → recordExecutionReceipt wiped the main request's write/verification
+evidence → main Stop gate re-blocked. Fix: evidencePromptKey is now the prompt TEXT alone
+(null when no prompt recorded, and null keys never carry evidence). RED→GREEN in
+executionLedgerCli (19/19).
+
+#4 — subagent tool calls rewrote the MAIN route state: even with #3, a subagent's last
+PreToolUse route replaced completionEvidence/targets for the main request, making the
+main Stop gate demand the wrong evidence set. Fix: sidechain early-exit in skill-router.sh
+(pure-bash literal pre-check + node confirm on top-level agent_id/agent_type, fail-open,
+same pattern as the worktree guard) — subagent tool calls no longer touch route state at
+all; main-session calls route unchanged (control-asserted in the test). omp's
+ukit-bridge.js invokes skill-router.sh itself, so the guard covers every harness.
+RED→GREEN in skillRouterHook (33/33); tests/hooks/ 215/215 after both.
+
+Also ruled out for subagents: auto-allow-bash never asks/denies (only adds allow rules,
+so it cannot freeze a background subagent on an unanswerable permission prompt);
+output-compression loops bounded (BFS with seen-set, shrinking loops); context guards
+fast on a 12MB transcript (0.03–0.06s); handoff-model-guard fast-paths unless payload
+mentions AI_HANDOFF/git push. Remaining non-hook cause observed directly: under-scoped
+background agents over-reading without a deliverable look "đứng" for tens of minutes —
+an orchestration problem (bound the prompt), not a hook bug; stopped one such sweep
+agent after ~45 min.
+
+Gateway model-swap follow-up (same day, user: gateway đổi model thật khi hết limit →
+đứng không rõ lý do): the live transcript records the REAL serving model per assistant
+entry (`message.model`) — this very session showed `gpt-5.6-terra` (179 msgs) then
+`glm-5.3` (157 msgs), proving the swap is detectable. A mid-turn swap stalls because the
+prompt cache goes cold (full context re-read once) plus vendor retry backoff —
+transport-level, no hook can prevent the latency itself. What UKit now does
+(#5, in context-window-guard.sh, before the ratio early-exit so it fires at any context
+level): detect a model change inside the live window (post-compact-boundary, non-
+sidechain assistant entries, last 40), debounce once per swap via
+context-guard-state.json `lastSwapModel`, and print a GATEWAY NOTE that names both
+models, explains the stall as cache-cold latency not lost work, and instructs
+auto-adaptation — resume the current milestone (on-disk state still valid), re-read
+Edit anchors once if refused as stale (different model, different formatting), accept
+pre-swap subagent reports as valid evidence. Verified: contextWindowGuard 18/18
+(4 new RED→GREEN tests: fires under low context, one note per swap, silent on
+single-model window, ignores pre-boundary models); real-transcript run confirms no
+false positive (this session's live window is single-model `glm-5.3` — swap pre-dates
+the compaction); tests/hooks/ 219/219; template↔mirror byte-identical. handoff-model-
+guard ruled out as swap amplifier: its tier check reads self-reported PLANNER/EXECUTOR
+model fields in task files, not the serving model.
+
+Swap-frequency correction (maintainer, same day): backend alias swapping is CONTINUOUS
+and normal on this gateway, not an incident — so the first cut's 6-line per-swap note
+was wrong-shaped noise. Reworked to a single routine line ("keep working, do not
+restart or re-plan; if a tool call errors after a swap, re-check the tool (providers
+differ) and simply call it again — never stop over it") bounded by a 1-hour cooldown
+(SWAP_NOTE_COOLDOWN_MS + lastSwapNoteAt in context-guard-state.json), with lastSwapModel
+still tracked silently so flip-flopping aliases never spam. Tests updated: one-line
+assertion + tool-retry wording + flip-flop-stays-quiet case; contextWindowGuard 18/18,
+tests/hooks/ 219/219. The exec ledger's failure recovery wording already matches the
+maintainer's rule (failed tool/verification → rerun, not stop), and the Stop gate keeps
+forcing continuation on missing evidence, so "swap → tool error → re-call → continue"
+is now the encoded default behavior end to end.
+
+Release integration (2.3.1): the local 2.2.17 commit had never been pushed — remote main
+had meanwhile taken 2.3.0 (sensitive-data gate, executionContracts unification, targeted
+verification evidence, tierLane). Rebased 2.2.17 onto cfc3b7f and re-versioned as 2.3.1
+(2.3.0's tag was already public; publishing 2.2.17 after it would regress `latest`).
+Integration gap found and fixed: `carriedEvidenceLedger` did not carry 2.3.0's new
+targeted-verification evidence (`targetedVerificationSucceeded`, `sourceFiles`), so under
+2.3.0's stricter gates a mid-request re-key would re-demand targeted evidence — the exact
+stall this release fixes, amplified. RED→GREEN regression test added; the 2.3.0 notify
+test expecting silent stdout and my sidechain control (no-route no longer wipes
+requestKey — 2.3.0 carries it forward) were updated to the new contracts. Live `.claude/`
+mirrors re-synced from templates; settings.json re-rendered through the real install
+pipeline (raw copy would ship `{{compact.autoCompactWindow}}` unrendered); runtime config
+gained the 2.3.0 `security` block and dropped stale per-contract `modelTier`. Verified:
+full suite 1280/1280 (74 files), release:verify clean, executionLedgerCli 29/29,
+skillRouterHook 33/33, contextWindowGuard 18/18.
 ## 2026-09-08 — Major hardening release: sensitive-data gate + model-agnostic contract unification (WS-A…WS-F)
 
 Maintainer directive: hooks must block sensitive data "cực gắt" (mere suspicion → ask the user); make this release a careful major improvement given every model name is a replaceable gateway mapping. Plan: `.claude/plans/calm-waddling-avalanche.md` (WS-A security → WS-B vision friction → WS-C evidence → WS-D contract unification → WS-E tier wiring → WS-F fixtures).
@@ -608,197 +732,3 @@ Reconciled: TASK-005 went from 5 edits / 19 cases to **4 edits (E1–E4) / 17 ca
 **Verification**: 6 new cases in `tests/core/autoCompactWindow.test.js` pin the ordering invariant so the two numbers can't drift apart silently. Manifest check confirms `claude-settings-json` is `overwrite_with_backup`, so existing installs actually receive the fix on reinstall rather than keeping a stale settings file.
 
 **Landed under the failure being fixed**: the session was at ~195k/126% of cap while writing this. Applied the grace-window doctrine — committed the core settings fix alone (`efa16db`), told the user plainly what was left, and finished the release after they compacted.
-
-## 2026-08-16 — v2.1.2: hard-cap gate grace window — 2.1.0 patched the wrong hook
-
-**Trigger**: user sent a screenshot from another project where the agent still stopped mid-cycle to demand `/compact` — context ~168,695 tokens, run frozen at S3a. Their words: "Sao tôi vẫn còn bị vậy nè", then "nó không tự auto compact".
-
-**My error in 2.1.0, stated plainly.** I made `context-window-guard.sh` run-cursor aware and called the mid-run halt fixed. That hook is UserPromptSubmit and purely advisory. The thing actually freezing the session is `context-hardcap-gate.sh` — a *different* hook, PreToolUse, `exit 2`, refusing Edit/Write/Bash/MultiEdit/NotebookEdit once `estimatedTotalTokens >= 160000`, with "No advisory bypass, no exceptions" written into its own header and zero references to `RUN.md`. The screenshot named it correctly ("hard-cap gate chặn mọi Edit/Write/Bash giữa chừng"); I had grepped the wrong file.
-
-**Why not just exempt runs.** At 168k on a 200k window there is ~31k headroom, and a wave of subagent reports eats that. Unconditional bypass risks `input exceeds the context window`, where `/compact` itself fails because compaction must resend the transcript — the exact 2.0.4 failure. A clean block is better than an unrecoverable session, so the ceiling had to survive. Offered the user three options; they chose the grace window.
-
-**Design**: while `RUN.md` shows `Phase:` != `done`, the gate allows `compact.hardCapGraceCalls` (default 10) further calls with a landing directive (finish edit → commit → cursor → push; no new work, no new files, no agents), then blocks exactly as before. Budget is per over-cap **episode**: it resets only when the estimate actually drops, never on cursor advance — otherwise a long run mints itself unlimited grace and the ceiling is decorative. That's the case `does not top the budget up when only the cursor advances` pins.
-
-**On "nó không tự auto compact"**: correct and not fixable from here — `/compact` is client-only, no hook can invoke it (already documented in 2.0.4). Best available is land-in-grace → user or Claude Code's own auto-compact runs `/compact` → `handoff-resume.sh` replays the cursor. Told the user to enable auto-compact in `/config`.
-
-**Test harness note**: first run of the new suite showed 7 failures all reading "internal error, failing open" — the sandbox copied only `compact-threshold.mjs`, which imports sibling `token-utils.mjs`. Harness bug, not hook bug; fixed by `cpSync` of the whole runtime dir. Worth remembering that this gate fails open by design, so a broken sandbox looks exactly like a passing gate.
-
-**Verification**: 12/12 new cases; the no-run block case genuinely went 0 → 2 after the fix, so the suite is not vacuous.
-
-## 2026-08-16 — v2.1.0: handoff autonomy wave — fullstack runs one-shot
-
-**Trigger**: user reported `/ukit:handoff-fullstack` and `/ukit:handoff-implement` had become slow and question-heavy — five concrete complaints: too many questions during implementation, the run stopping mid-task to demand `/compact`, no true end-to-end one-shot across cycles, the final `git push` waiting on a confirmation while they were away, and tasks serialized so tightly that one task stretched to two days. Their goal statement: "Fullstack là 1 phát ăn ngay… tận dụng tính năng chạy song song."
-
-**Root cause was six separate things, not one.** (1) Six explicit STOP points across the pipeline commands. (2) `context-window-guard.sh`'s v2.0.6 directive text, which correctly told the agent to stop and ask for `/compact` — but had no notion of an unfinished run, so it fired mid-wave. (3) `Bash(git push:*)` sat in the settings `ask` list, a guaranteed halt at the last step of every run. (4) Verbose subagent reports injected back into the orchestrator on completion, which is what actually exhausted the 200k window and produced the compact demands in the first place. (5) The planner defensively chaining `Dependencies` on tasks that were genuinely independent, collapsing wave width to ~1. (6) ~480ms/call of hook overhead, paid on every Bash/Edit/Write in every parallel subagent.
-
-**Design decision — remove the human-question stops, keep every quality gate.** The user was explicit that output quality matters ("KẾT QUẢ ĐẦU RA QUAN TRỌNG. test kỹ và plan kỹ"). So TDD RED→GREEN, reviewer≠executor model isolation, and verification re-run all survived untouched; what changed is that failures now route into an auto-fix loop instead of into a question. Plan review dropped 3 rounds → 2, and that reduction was paid back deliberately with the planner's new Grounding rules (every path and command must be real) and 12-point Self-Audit, including "could every listed test pass against an empty implementation?".
-
-**Context handled structurally rather than by raising caps**, since the user's window is 200k: executor returns capped at 10 lines, reviewer at 6, and each wave boundary collapses to one line per task in working memory. Requesting `/compact` is now allowed only in the Final Report, at a cycle boundary — the user explicitly accepts (even mandates) that, and explicitly rejects mid-task stops.
-
-**Resume path**: `docs/AI_HANDOFF/RUN.md` carries `Phase`/`Cursor`/`Next`; the new `handoff-resume.sh` SessionStart hook replays it as a banner (with extra lines when `source: compact`), and the context guard grew a run-aware branch that says shed-and-continue instead of stop. Both advisory, both always exit 0.
-
-**Scope**: 4 command templates, 3 agents, 2 hooks changed + 1 new hook and its manifest entry, `handoff.autonomy` config block, settings permission change. `git push --force` and `--force-with-lease` deliberately left in `deny` — `deny` beats `allow`, so the autonomy change cannot reach history rewriting.
-
-**Verification**: hook syntax, JSON validity, three resume-hook states (missing / `Phase: done` / active), both context-guard branches, and an old-vs-new `handoff-model-guard.sh` equivalence sweep across 6 payloads — all MATCH, confirming the new bash fast path only skips work, never a block (67ms → 38ms measured). `yarn test` 856/856 across 59 files.
-
-**Version call**: user offered "2.1.1 if the patch is large, 2.0.8 if weak". Shipped as **2.1.0** — this is a minor-level behavior change, and 2.1.1 would skip 2.1.0 for no reason. `tests/core/packageVersion.test.js` also had to drop its `startsWith('2.0.')` assertion to `'2.'`, which would otherwise have failed on any 2.1.x.
-
-## 2026-08-11 — v2.0.5: model IDs to Claude 5; worktree cleanup
-
-**Action**: user confirmed the current models are `claude-sonnet-5` / `claude-opus-5` and delegated the call, clearing the item deferred in 2.0.4.
-
-**Scope decision — the reason the raw grep count was misleading.** A whole-disk scan found 458 occurrences across 93 files, but most were not editable surfaces: `.ukit/storage/cache/tee/*.log` (91 in one log alone), `.ukit/storage/backups/**` and `.claude/ukit/.ukit/backups/**`, the leftover worktree, plus `docs/AI_HANDOFF/archive/**`, `docs/plans/**` and `docs/WORKLOG.md`. Backups and archived handoff cycles record which model actually ran at the time — rewriting them would falsify the record, and the backups exist precisely to preserve prior bytes. Edited only the 15 live files: 54 replacements across `src/core/runtimeConfig.js`, both `config.json` copies, both `.codex/settings.json` copies, both `handoff-planner.md` copies, and the 8 test files pinning the strings. `claude-haiku-4-5` left as-is — Haiku 4.5 is still current, so the `lite` tier never needed changing.
-
-**Cleanup**: removed the merged leftover worktree `.claude/worktrees/fervent-nightingale-f049d3` — verified first that it had no uncommitted changes, no commits absent from `main`, and that its branch was already merged. Left `~/.codex/worktrees/f65b/UKit` alone: it belongs to Codex Desktop, and removing another tool's worktree could destroy in-progress work.
-
-**Verification**: `yarn test` 853/853 (59 files) after the replacement; `yarn release:verify` all checks passed.
-
-## 2026-08-11 — v2.0.4: context-window overflow diagnosed; vision gate found unsatisfiable
-
-**Trigger**: user hit `Your input exceeds the context window of this model` repeatedly on the BAGen project — twice in one screenshot, with `/compact` failing in between, `22 background tasks` running and auto mode on. Their own hypothesis ("có thể là subagent bị chứ không phải agent chính bị") turned out to be correct.
-
-**Diagnosis (five separate defects, all real)**: (1) `context-hardcap-gate.sh` is `PreToolUse`, but the rejection happens when the request is *sent* — there is no tool call to gate, so the v2.0.2 cap could never fire on this failure mode; `UserPromptSubmit` is the only event early enough. (2) `hardCapTokens` defaulted to `220_000`, above a 200k window, so even a correctly-placed gate was unreachable. (3) Only three modules advance `estimatedTotalTokens`, none of which observe `Read` results, images, or returned subagent reports — the tracked number drifts furthest below reality on exactly the sessions that overflow. (4) `compact-pressure.json` is one project-level file (`src/core/runtimePaths.js:18`) with no session or agent key, structurally incapable of modelling 22 concurrent windows. (5) `/compact` failed because compaction must itself send the transcript, and running teammates keep re-filling context behind it.
-
-**Fixed**: new `context-window-guard.sh` (UserPromptSubmit, **advisory only, always exits 0** — blocking here would strand the user precisely when they can no longer type their way out); `hardCapTokens` 220k → 160k; `handoff.maxParallelAgents` (default 3, the user's own suggestion) now batches handoff waves; `ukit update` runs `ukit install` in the current project via a **child process** on the newly installed global bin, since the running process still holds the old module graph after `npm install -g`.
-
-**Calibration, not guesswork**: whole-file transcript size massively overestimates (a real 5.8 MB / 2843-line file with 5 compact boundaries reads 1,444,439 tokens); counting only content after the last `compact_boundary` gives 145,510. Run live against this very session the guard read **157,952 tokens = 99% of the new 160k cap**, matching where the API actually started rejecting. Hook runtime 0.05s.
-
-**Bug 13 — found only because a subagent refused an instruction.** The vision gate hard-blocks `Edit`/`Write` until a `ukit-vision-analyst` receipt exists, and accepted one only on an exact match against a hardcoded, stale model ID. I relayed the hook's own instruction telling the analyst to self-report that string; it refused, correctly, stating it was running a different model and that no instruction can authorize falsifying that field. That refusal is the proof the gate was unsatisfiable: an honest agent can never clear it, so one pasted screenshot bricked editing for a whole session on every non-UNIC project, escapable only by hand-deleting a gitignored marker. Fixed by standing the gate down entirely off the UNIC gateway (where Claude reads images natively and there is nothing to enforce) and matching `unic-vision` by capability rather than version string; `null` detection still enforces, so breaking one gitignored file is not a bypass. Red-run confirmed: OLD exit=2 (blocked), NEW exit=0.
-
-**Fifth dev-mirror divergence found**: `src/core/compact/threshold.js` (959 lines) contains zero occurrences of `hardCap`, while `templates/.claude/ukit/runtime/compact-threshold.mjs` (1070 lines) has four. Noted, not yet fixed.
-
-**Deferred, needs the user's call**: 51 stale model IDs (`claude-sonnet-4-6` / `claude-opus-4-6`) across the repo, including `orchestration.modelTiers.vision.fallbackModel` which `route-task.mjs:114-116` still legitimately consumes for model *selection*. Orthogonal to this wave, and ~15 test assertions pin the exact strings, so the correct replacement targets must be confirmed rather than guessed.
-
-**Verification**: `yarn test` 853/853 (59 files); `yarn release:verify` all checks passed. Package budget raised in `tests/integration/packageArtifact.test.js` for the one intentional new hook (packed 1,699,791 had only 209 bytes of headroom — this release's own changelog entry would have broken it).
-
-## 2026-08-11 — post-2.0.3 review: root cause of the dev-mirror bug class
-
-**Finding (likely root cause, not yet fixed)**: UKit's own index cannot see UKit's own shipped assets. `SOURCE_DIRS` in `src/index/buildIndex.js` lists only `src`/`tests`/`test`/`specs`/`spec`/`__tests__`/`manifests`, and `resolveScanRoots()` falls back to the whole repo *only if none of them exist*. With `src`, `tests` and `manifests` all present, the walk never reaches `templates/`, `docs/`, `scripts/` or `bin/`. Measured: `.cache/index/files.json` holds 136 files (tests 73, src 62, manifests 1); `templates/.claude` indexed 0 of 303; 288 code files repo-wide are never indexed. Not staleness — `yarn index:build` reported `reused: 135, parsed: 0` and coverage was identical after a rebuild. Querying a shipped skill by its own name (`project-learning`) returns only `src/` files, with no signal that the templates tree is out of scope. CLAUDE.md mandates an Index-First Loop, so the AI is routed to `src/` and the live `.claude/` mirror, and never learns that `templates/.claude/` is the thing that actually ships. That is the same blind spot behind all three dev-mirror bugs (2.0.2 hooks, 2.0.0 Pattern Learning, 2.0.0 Interfaces). Compounded by tooling: `grep` in this shell is a ugrep wrapper with `--ignore-files`, and `templates/.gitignore:50` contains `.claude/`, so recursive greps under `templates/` silently return nothing.
-
-**Fixed**: four handoff command docs claimed "a hook blocks the write without it" about the `## Planner Report` footer. Verified false earlier this session — the footerless PLAN.md write is allowed; what the hook blocks is task-file creation, and the push guard re-validates final content. Corrected in `.claude/commands/ukit/handoff-{create,fullstack}.md` and both `templates/` counterparts.
-
-**Verification**: `yarn test` 818/818 (57 files); `yarn release:verify` all checks passed.
-
-**Fixed (same day, follow-up)**: replaced the `SOURCE_DIRS` allowlist with project-wide discovery scoped by the project's own git ignore rules. Chose that over widening the allowlist or adding a config key because end users only ever run `ukit install` — a knob nobody turns is not a fix. Measured before committing: on this repo 136 → 442 files (185 `templates/.claude`, all 17 hooks via the new `.sh` extension, local `.claude` mirror correctly down to its 1 tracked file); on `InspectPro` (43k tracked files, no top-level `src`/`tests`, so already falling back to a full-root walk) 3410 → 1617 files and 131ms → 95ms, because it committed `node_modules` and only the ignore-aware path drops it. None of the five real projects checked has a top-level `src`/`tests`, so the allowlist never helped any of them — it only ever hurt repos like UKit's own that happen to have one. Also found and fixed a **fourth** dev-mirror instance in the same change: `templates/.claude/ukit/index/lib/index-core.mjs` is a hand-maintained 104KB copy of the index engine and is the copy installed projects actually run, with no generator script and no parity test — a fix in `src/` alone would have reached no user. `tests/index/scanScope.test.js` now guards both; verified genuine by swapping the old logic back in and watching 4 of its 5 tests go red.
-
-**Verification (follow-up)**: `yarn test` 823/823 (58 files); `yarn release:verify` all checks passed; dogfooded a real `ukit install` into a fresh `app/` + `packages/` + `tests/` project — both code dirs indexed, zero `.claude` scaffolding leaked.
-
-## 2026-08-11 — v2.0.0 dogfood review: two shipped-dead features found
-
-**Action**: The systematic v2.0.0 review that the earlier hard-cap work never got to. Method was the one that caught the 2.0.2 bug — install into a scratch project and run the new surfaces for real, rather than reading the diff.
-
-**Bug: Project Pattern Learning was unreachable for every user.** `ukit memory list --pending` / `approve` / `reject` all shipped and all work, but nothing could ever create a candidate. `proposePatternCandidate()` had zero production callers (only tests and the plan doc), there was no `ukit memory propose`, and the `project-learning` skill instructed the AI to import the function from `src/core/memory/store.js` — UKit's own source, which does not exist in an installed project. Fixed by adding the `propose` subcommand and repointing the skill at it. Confirmed the pre-fix state empirically by calling the published 2.0.2 `runMemory` directly: `Unknown memory subcommand: propose`.
-
-**Bug: the handoff Interfaces block never shipped.** `Consumes`/`Produces` went into the repo's `docs/AI_HANDOFF/RULES.md` and `tasks/_TEMPLATE.md` but not into `templates/docs/AI_HANDOFF/`. Diff between the two pairs was *exactly and only* the missing feature, so the fix was a clean transplant. Same dev-mirror divergence class as the 2.0.2 hooks — third instance now.
-
-**Checked and cleared (not bugs)**: `runHygiene()` genuinely wired (`store.js:221`, via `persistProjectMemoryWithHygiene`); `yarn skill:audit` works; `REVIEW_TARGET_TYPE` present in the shipped agent; the 3 deleted barrel files have no importers and all 62 `src/` modules smoke-import clean; `.DS_Store` is tracked in `templates/` but excluded from the tarball; the 96 template files "missing" from the live mirror are pack-gated skills on a `core`-only repo; the 2 mirrored `.md` files that differ contain only unrendered template variables.
-
-**Downgraded to UX smell, not a bug**: `ukit doctor --skills` profiles `pathConfig.templatesRoot`, so in a user project it reports on UKit's bundled templates — listing skills the project does not have (`docs-manager`, `frontend-vue`, `postgres`) and omitting ones it does. That matches the 2.0.0 changelog's own wording ("every `templates/.claude/skills/*/SKILL.md`") and is advisory-only, never affecting exit code.
-
-## 2026-08-11 — v2.0.2: hard cap would have shipped dead; caught by scratch-project install
-
-**Action**: Post-fix dogfood of the 220k hard cap into an empty project, before release.
-
-**Bug found (would have made the whole feature a no-op for every user)**: both new hooks were wired into `settings.json` but had no entry in `manifests/platform.full.yaml`, so `ukit install` never copied them — real installs got `settings.json` referencing scripts that do not exist. The repo's own `.claude/` tree is a hand-maintained dev mirror, so the gate worked locally and all 812 tests stayed green. Install count went 224 → 226 after adding `hook-context-hardcap-gate` (requires `ukit-runtime-compact-threshold-script`) and `hook-reset-compact-pressure` (`requires: []`, matching the convention of other dependency-free bash hooks).
-
-**Guard added**: `tests/manifest/settingsHookCoverage.test.js` — fails if a hook is wired in template `settings.json` without a manifest entry, if a manifest hook's `sourceTemplate` is missing from disk, or if the live dev mirror and template `settings.json` disagree on hooks. Verified it actually catches the bug by re-running its logic against a simulated pre-fix manifest (reported both missing hooks) rather than trusting a green run.
-
-**Also swept**: every file under `templates/` on disk vs. git-tracked — only `.DS_Store` untracked (correct, and confirmed absent from the tarball). No other template file was at risk of the same "present locally, missing from the artifact" failure.
-
-**Release**: version 2.0.2, `tests/core/packageVersion.test.js` pin updated, CHANGELOG entries added for 2.0.2 and for 2.0.1 (which had shipped with no changelog entry at all).
-
-**Verification**: `yarn test` 815/815 (57 files, +3 from the new guard); `yarn release:verify` all checks passed; `npm pack --dry-run` → `@ngockhoale/ukit@2.0.2`, packed 1,691,071 / unpacked 5,304,855, 413 files, both hooks confirmed present in the tarball.
-
-## 2026-08-11 — Absolute compact hard cap (220k) + 6 bug fixes found reviewing it
-
-**Action**: Added a new absolute context ceiling that hard-blocks instead of advising, then reviewed the whole change for bugs before shipping. The existing soft/hard advisory phases (50k/80k) were deliberately left untouched — this is a new, separate mark.
-
-**Feature**:
-- `compact.hardCapTokens` (220000) + `compact.hardCapBlock` (true) in `.ukit/storage/config.json` + templates mirror, with Vietnamese doc strings.
-- `.claude/hooks/context-hardcap-gate.sh` (new): PreToolUse gate on `Edit|Write|Bash`, exits 2 once `estimatedTotalTokens >= hardCapTokens`. Read/Grep/Glob stay open so the agent can still explain the block — only the user can invoke real compaction.
-- `compact-threshold.mjs`: `isHardCapExceeded()` + `resetCompactPressureState()`; the cap reads straight from config rather than deriving from `hardThreshold`, so raising the advisory threshold can never silently raise the ceiling.
-- `reinject-context.mjs` (PreCompact): resets the pressure tracker, since that hook is the only reliable signal context actually shrank.
-
-**Bugs found and fixed during review** (2 critical):
-- *Critical* — `compact-pressure.json` is one per-project file whose `sessionTokens` only ever accumulates, so it would eventually cross 220k and permanently block Edit/Write/Bash in every future session even with tiny context. Because the gate covers Bash, the documented remedies could not run: a permanent brick. Fixed with `.claude/hooks/reset-compact-pressure.sh` (SessionStart), which also gives the gate a guaranteed escape hatch.
-- *Critical* — the PreCompact reset sat after the promptCache early-`return`, so a cache hit skipped it and left the gate tripped forever. Moved to immediately after the pressure read.
-- The gate compared `tool_name` exactly while the `settings.json` matcher is a regex (`Edit|Write` also matches `NotebookEdit`/`MultiEdit`), so those slipped through a hook that had already fired. Now an explicit `GATED_TOOLS` set.
-- `stats.thresholdHits`/`hardHits` were wiped by the reset; downstream writes now build on the zeroed state and keep their increments.
-- Cap decoupled from `hardThreshold`; remedy lines in the block message spelled out.
-- Two self-inflicted test regressions: `reinject-context.mjs` over-keyed its prompt cache on the live pressure value even when the threshold plan was inactive (where it cannot affect output), so the new reset made every run a cache miss — now keyed only when active. `packageArtifact.test.js` limits raised for the two new hook files; the packed limit had just 254 bytes of headroom left, so both got real room.
-
-**Verification**:
-- `yarn test` — 812/812 passed, 56/56 files
-- gate blocking, tool coverage, SessionStart reset, `hardCapBlock=false` escape, cap decoupling and reset-on-cache-hit each exercised in `mktemp -d` sandboxes with `CLAUDE_PROJECT_DIR` pointed at the temp dir
-- all live `.claude/**` ↔ `templates/.claude/**` mirrors byte-identical; config differs only in the `version` line, as expected; both new hooks are `755`
-- side finding: hooks apply to subagent tool calls too (verified empirically) — which also means `vision-gate.sh` cannot be bypassed by delegating
-
-**Note**: an early test wrote fake `sessionTokens: 250000` into the *real* runtime pressure file instead of a sandbox and tripped the gate against this session. The `NotebookEdit` loophole was not used to escape it — that loophole was one of the bugs above, and using it would have defeated the point. Cleared by deleting the cache file; every later test used a sandbox.
-
-## 2026-08-10 — Task 17 (v2.0 plan): shipped v2.0.1 patch fixing the two Pattern Learning CLI gaps
-
-**Action**: Fixed the two gaps `docs/RELEASE_2_0_0_SIGNOFF.md` (Task 16 Step 4) deferred, per the plan's own "fix whatever Task 16 flags" process. Bumped version, re-ran full regression, wrote `docs/RELEASE_2_0_1.md`.
-
-**Fixes applied**:
-- `src/cli/commands/memory.js`: `approve`/`reject` now accept an optional `--project <id>` flag (matching `hygiene`'s existing flag), so a pattern candidate belonging to a non-current project (surfaced by `list --pending`'s cross-project scan) can actually be resolved instead of failing "not found".
-- `src/core/memory/store.js`: `summarizeProjectMemory()` now includes a conventions count (`N decisions, M conventions`) so `ukit memory list` shows the result of an approval, not just decisions/tech stack.
-- `package.json`: version `2.0.0` → `2.0.1`. `templates/ukit/storage/config.json` needed no change — it already uses the `{{ukit.version}}` template variable (fixed as a bug in an earlier release), so `ukit install` writes the current version automatically.
-- Added 2 regression tests in `tests/cli/memoryCommand.test.js` covering both fixes; updated the hardcoded version-pin assertion in `tests/core/packageVersion.test.js` (`2.0.0` → `2.0.1`; the semver-shape test already tolerated any `2.0.x`).
-
-**Verification**:
-- `yarn test` — 812/812 tests passed, 56/56 files (+2 vs. 2.0.0, both new tests for this patch)
-- `yarn test:artifact` — 6/6 tests passed
-- `yarn release:verify` — passed; local `npm pack --dry-run --json`: `@ngockhoale/ukit@2.0.1`, packed 1,684,892 bytes, unpacked 5,292,596 bytes, 411 files, `ngockhoale-ukit-2.0.1.tgz`
-
-**Outcome**:
-- `docs/RELEASE_2_0_1.md` written; release gate passed locally for `@ngockhoale/ukit@2.0.1`
-- pending only maintainer release actions: commit/tag/push/publish
-
-## 2026-08-10 — Task 16 (v2.0 plan): wrote release signoff, found 2 Pattern Learning CLI gaps + fixed missing skill-quality mirror
-
-**Action**: Ran the plan's mandatory pre-ship signoff pass — full automated regression, manual dogfood checklist (install/doctor/memory + live-triggered every modified skill/agent), baseline diff, then wrote `docs/RELEASE_2_0_0_SIGNOFF.md`.
-
-**Verified**: `yarn test` 810/810 (56 files), `yarn test:artifact` 6/6, `yarn test:release-core` 804/804; scratch-project dogfood install/doctor/`doctor --skills`/memory subcommands; 3 live subagent triggers (`handoff-planner` normal + oversized-scope, `code-reviewer` spec mode); structural integrity check on all 17 Task-13-trimmed skills; `code-reviewer` default `code` mode verified via diff (byte-identical Code Review body). Baseline diff: tests 785→810 (+25, all net-additive), skill word count 31,227→25,765 raw words (-17.5%), skill count 35→37.
-
-**Found + fixed inline**: `.claude/skills/skill-quality/` (self-hosted dev mirror) was missing even though a real `ukit install` genuinely ships it — found by a live code-reviewer spec-mode run flagging the repo's own mirror-sync constraint. Copied from `templates/.claude/skills/skill-quality/`, confirmed byte-identical.
-
-**Found + deferred to Task 17** (both fixed in the entry above): (1) `approve`/`reject` single-project-scoped vs. `list --pending`'s cross-project scan, no override flag; (2) approved conventions never surfaced in `ukit memory list`'s summary line.
-
-**Outcome**: v2.0.0 approved to ship conditional on the Task 17 patch; `docs/RELEASE_2_0_0_SIGNOFF.md` written with full findings/verification detail.
-
-## 2026-08-10 — Task 15 (v2.0.1 plan): version bump to 2.0.0 + pre-existing gitignore gap found
-
-**Finding (pre-existing, not introduced by this plan)**: both root `.gitignore` and `templates/.gitignore` contain a bare `.claude/` rule. Because git applies unanchored gitignore patterns recursively within the directory tree of the `.gitignore` file that declares them, this also matches `templates/.claude/` — so any *new* file created under `templates/.claude/skills/**` is silently excluded from `git add -A` unless force-added, even though it ships fine in the npm artifact (packaging reads the working tree, not git history). Existing tracked files under that path stay tracked (ignore rules don't retroactively untrack), which is why this went unnoticed.
-
-Force-added (`git add -f`) as part of this plan's own new files, confirmed via `git status`/`git ls-files` before/after: `templates/.claude/skills/skill-quality/` (4 files, Task 1), `templates/.claude/skills/project-learning/SKILL.md` (Task 12), and 4 Task-13 companion files (`debugging-toolkit/reference-tables.md`, `sharing-skills/complete-example.md`, `verification-before-completion/key-patterns.md`, `pptx/template-replacement-reference.md`).
-
-**Left untouched (out of this plan's scope, flagged for a separate maintainer decision)**: other pre-existing untracked companion files under `templates/.claude/skills/**` that predate this plan and aren't part of any task here — `canvas-design/philosophy-examples.md`, `docs-manager/conventions-and-examples.md`, `docx/redlining-reference.md`, `file-organizer/examples-and-practices.md`, `pptx/design-references.md`, `pptx/utilities.md`, `sql-optimization-patterns/references/`, plus possibly-plan-adjacent ones from earlier Task 13 work before this session's compaction (`root-cause-tracing/diagrams.md`, `subagent-driven-development/example-workflow.md`, `pdf-processing-pro/workflows-and-troubleshooting.md`, `systematic-debugging/reference-tables.md`, `test-driven-development/reference-tables.md`, `testing-anti-patterns/reference-tables.md`). Run `git status --short --ignored templates/.claude` to re-list. `.DS_Store` files correctly stay ignored.
-
-## 2026-08-10 — Task 14 (v2.0.1 plan): cross-plan / idea de-duplication review
-
-**Action**: Formal duplication check the maintainer asked for ("nhiều lần cải tiến thì ý tưởng lặp lại và source code cũng bị lặp"). Step 1's prior-art table was pre-computed while writing the plan and carried in verbatim (not re-derived); Step 2 added independent verification specific to Task 13's dead-code investigation; Step 3 checklist below.
-
-Per-task duplication check (Tasks 1-13):
-
-1. skill-quality skill — **found existing X, reused instead of rebuilding**: `systematic-debugging/test-pressure-{1,2,3}.md` + `CREATION-LOG.md` already had a real, run pressure-test worked example; Task 1 Step 2 reused it verbatim instead of authoring a new one.
-2. audit-skill.mjs — checked, no existing equivalent (only `scripts/bug/`, `scripts/index/`, `scripts/release/` existed, none overlap).
-3. executing-plans Preflight/Blocker Classifier — checked, no existing equivalent (prior file only had an unstructured "When to Stop" list).
-4. handoff-planner Scope Explosion/Right-Sizing — checked, no existing equivalent (existing "Wave logic" covers dependency ordering only, no task-granularity or multi-subsystem check).
-5. RULES.md Interfaces block — checked, no existing equivalent (no `Consumes`/`Produces` field existed).
-6. code-reviewer REVIEW_TARGET_TYPE — checked, no existing equivalent (agent was hard-wired to code-diff review only).
-7. skillProfile.js / `doctor --skills` — checked, no existing equivalent (`doctor.js` `KNOWN_FLAGS` had no `--skills`-like flag). Additionally verified this segment: `skillProfile.js`'s word-count budget logic does not overlap `templates/.claude/ukit/runtime/text-profile.mjs` (byte/BOM/encoding analysis for Safe Patch, a different concern despite the similar "text profile" name).
-8. CLAUDE.md skill-quality pointer — doc-only addition, no duplication surface.
-9. Visual Companion feasibility spike — design doc only, no code, no duplication surface.
-10/11. Project pattern learning + hygiene wiring — **found existing X, reused instead of rebuilding**: `hygiene.js` already implemented `detectConflict`/session-consolidation logic, but `runHygiene` was dead code (zero call sites). Wired it up instead of rebuilding.
-12. project-learning skill — checked, no existing equivalent (no skill covered convention/habit proposal).
-13. Simplification/token-reduction pass — N/A (the sweep itself, nothing to duplicate-check against). Its own dead-code sub-step (13e) surfaced one **out-of-scope legacy finding**, not a Task-1-13 duplication: `src/core/router/{router,advisor}.js` + `src/core/validation/{validator,confidence}.js` shipped in v1.1.0 (confirmed via `git log`), predate this plan, and are only imported by their own dedicated tests. Not deleted — read as unwired-but-documented feature code, not accidental cruft; flagged in `docs/MEMORY.md` for a separate maintainer decision.
-
-**Step 2 (post-Task-13 net-new-duplication check)**: diffed the final Task 1-13 file list against `docs/CODE_MAP.md`'s Module Map/Key Files. `CODE_MAP.md` is itself stale (predates this plan, doesn't yet list `src/core/skillProfile.js`, `src/core/router/`, `src/core/validation/`, `scripts/skill/`, or the new skills) — that staleness is Task 15's job to fix, not a duplication signal by itself. No second implementation of an existing concern (second ranking algorithm, second conflict-resolution function, etc.) was found among the Task 1-13 files.
-
-**Why**: Maintainer-required formal check before shipping v2.0.0, per the plan's Task 14.
-
-**Files changed**: `docs/MEMORY.md` (Architecture Decisions entry), `docs/WORKLOG.md` (this entry).
-
-**Verification**: N/A — review-only task, no code changes.
-
-<!-- Entries before 2026-08-10 archived to docs/WORKLOG_ARCHIVE.md. Keep this file < 600 lines. -->

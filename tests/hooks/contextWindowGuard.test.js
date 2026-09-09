@@ -37,6 +37,10 @@ function userEntry(chars, extra = {}) {
   return { type: 'user', message: { role: 'user', content: 'x'.repeat(chars) }, ...extra };
 }
 
+function assistantEntryWithModel(model, extra = {}) {
+  return { type: 'assistant', message: { role: 'assistant', model, content: 'ok' }, ...extra };
+}
+
 function runHook(payload) {
   const result = spawnSync('bash', [HOOK], {
     cwd: sandbox,
@@ -106,6 +110,70 @@ describe('context-window-guard.sh', () => {
     // 800k sidechain chars must NOT be added to the main window estimate.
     const reported = Number(res.stdout.match(/~([\d,]+) tokens/)[1].replace(/,/g, ''));
     expect(reported).toBeLessThan(120_000);
+  });
+
+  it('notes a routine gateway swap in one line, even under low context, with tool-retry guidance', () => {
+    // Assistant entries record the REAL model that served them. A swapping gateway
+    // (limit hit -> different vendor model behind the alias) shows up as two model
+    // names in one live window. Swapping is routine ops, so the note is ONE line that
+    // says keep working and retry errored tool calls — not a multi-line incident block.
+    setCap(160_000);
+    const transcript = writeTranscript([
+      assistantEntryWithModel('gpt-5.6-terra'),
+      userEntry(500),
+      assistantEntryWithModel('gpt-5.6-terra'),
+      userEntry(500),
+      assistantEntryWithModel('glm-5.3'),
+      userEntry(500),
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/GATEWAY/);
+    expect(res.stdout).toMatch(/gpt-5.6-terra/);
+    expect(res.stdout).toMatch(/glm-5.3/);
+    expect(res.stdout).toMatch(/do not restart/i);
+    expect(res.stdout).toMatch(/call it again/i);
+    expect(res.stdout.trim().split('\n')).toHaveLength(1);
+  });
+
+  it('stays quiet while the alias keeps flip-flopping within the cooldown', () => {
+    // A gateway whose backend alias changes continuously must not emit a note per swap.
+    setCap(160_000);
+    const first = writeTranscript([
+      assistantEntryWithModel('model-a'),
+      assistantEntryWithModel('model-b'),
+    ]);
+    expect(runHook({ transcript_path: first }).stdout).toMatch(/GATEWAY/);
+
+    const flip = writeTranscript([
+      assistantEntryWithModel('model-b'),
+      assistantEntryWithModel('model-a'),
+    ]);
+    expect(runHook({ transcript_path: flip }).stdout).not.toMatch(/GATEWAY/);
+  });
+
+  it('stays silent when one model served the whole live window', () => {
+    setCap(160_000);
+    const transcript = writeTranscript([
+      assistantEntryWithModel('glm-5.3'),
+      userEntry(500),
+      assistantEntryWithModel('glm-5.3'),
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('');
+  });
+
+  it('ignores models from before the last compact boundary', () => {
+    setCap(160_000);
+    const transcript = writeTranscript([
+      assistantEntryWithModel('old-model'),
+      { type: 'system', subtype: 'compact_boundary' },
+      assistantEntryWithModel('glm-5.3'),
+      userEntry(500),
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.stdout).toBe('');
   });
 
   it('is advisory only — never blocks the prompt', () => {
