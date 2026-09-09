@@ -2,6 +2,52 @@
 
 All notable changes to UKit are documented here.
 
+## 2.2.17 - 2026-09-09
+
+"1 prompt mà đứng 10 lần" is fixed at the root. Four stall vectors in the completion
+gate and router are gone, no stop is silent anymore, and routine backend model swaps
+are now worked through instead of stalled on. All found by root-cause debugging with a
+failing regression test per fix.
+
+1) Stop-hook recursion: `execution-ledger.mjs --evaluate-stop` re-blocked the reentrant
+Stop event (Claude Code re-invokes Stop with `stop_hook_active: true` after a block), so
+one block became a self-sustaining block/continue chain ending in a cap-forced mid-task
+stop. The gate now honors `stop_hook_active` and, when evidence is still missing, emits
+a user-visible `systemMessage` instead of silently ending.
+
+2) requestKey churn wiped evidence: `skill-router.sh` rebuilds requestKey per tool call
+(commandText/targetFile are hashed in), so the first verification command re-keyed the
+route mid-request and `--record` took the freshLedger path, erasing the write/verification
+evidence the same request had produced — the gate then re-blocked until the cap forced a
+silent stop. The ledger now keys evidence identity by the user prompt text
+(`promptKey`); a re-key within one logical request carries evidence forward, a genuinely
+new prompt starts clean.
+
+3) Subagent stalls: subagent tool calls run the same hooks against the same session
+ledger and route state (docs-confirmed; sidechain payloads carry `agent_id`/
+`agent_type`). A subagent's Edit could re-route the request to a different
+executionMode, which both broke the old promptKey identity (wiping main evidence) and
+replaced the main route's completionEvidence. Fixes: promptKey is the prompt text alone
+(null prompt never carries), and `skill-router.sh` early-exits on sidechain payloads so
+subagent tool calls never touch the main route state. omp's bridge invokes the same
+script, so every harness is covered.
+
+4) No silent endings: the non-gated modes' `notify` and the post-cap `capped` paths now
+emit a `systemMessage` alongside their stderr line — previously these ended turns with
+the user seeing nothing.
+
+Gateway model swaps (limit hit → a different vendor model behind the same alias) are
+detected from the transcript's per-assistant `message.model` and surfaced in
+`context-window-guard.sh` as ONE routine line per hour: keep working, do not restart or
+re-plan; if a tool call errors after a swap, re-check the tool and call it again. The
+swap itself cold-reads the prompt cache once — that latency is transport-level and
+cannot be removed by hooks; everything after it now continues automatically.
+
+Verified: executionLedgerCli 19/19, skillRouterHook 33/33, contextWindowGuard 18/18,
+tests/hooks/ 219/219, full suite 1212/1212, release:verify clean; template↔live mirrors
+byte-identical; end-to-end completion-gate lifecycle simulated in a temp root including
+a mid-request re-key and a subagent re-route.
+
 ## 2.2.16 - 2026-09-06
 
 The vision gate is gone — image work is advisory-routed, never blocked. Since TASK-008, a

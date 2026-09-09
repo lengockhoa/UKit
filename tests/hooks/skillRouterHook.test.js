@@ -1419,4 +1419,51 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(state.routeSummary.primaryCommands).toEqual(['yarn test']);
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint']);
   });
+
+  it('does not rewrite the main route state when the tool call comes from a subagent', async () => {
+    await createSkill('debugging-toolkit');
+    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
+    await fs.mkdir(path.dirname(statePath), { recursive: true });
+    await fs.writeFile(
+      statePath,
+      JSON.stringify({
+        requestKey: 'main-request-key',
+        source: 'skill-router',
+        routingContext: { lastExplicitUserPromptText: 'fix the login bug', taskType: 'non-trivial' },
+        routeSummary: { line: 'task=non-trivial', executionMode: 'shared-edit' },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    const before = await fs.readFile(statePath, 'utf8');
+
+    // Sidechain tool calls carry agent_id/agent_type (documented marker for "inside a
+    // subagent"). A subagent's Edit must not re-key or re-classify the MAIN request's
+    // route: that churn changed completionEvidence mid-request and made the main Stop
+    // gate demand the wrong evidence.
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Edit',
+        tool_input: { file_path: 'src/other/file.js' },
+        agent_id: 'agent-sidechain-1',
+        agent_type: 'bug-debugger',
+      },
+    });
+
+    expect(await fs.readFile(statePath, 'utf8')).toBe(before);
+
+    // Control: the same tool call WITHOUT the sidechain markers still routes normally.
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Edit',
+        tool_input: { file_path: 'src/other/file.js' },
+      },
+    });
+
+    const after = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    expect(after.requestKey).not.toBe('main-request-key');
+  });
 });

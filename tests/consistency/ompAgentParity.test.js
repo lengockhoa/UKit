@@ -200,7 +200,10 @@ describe('edge: vendor-name substitution — no ported agent hardcodes a vendor 
   (configExists ? it : it.skip)(
     'resolving each model through modelRoles in templates/.omp/config.yml yields a unic-* name for all six (skipped: templates/.omp/config.yml does not exist yet — TASK-003 not run in this worktree)',
     () => {
-      const config = YAML.parse(fs.readFileSync(configPath, 'utf8'));
+      // Neutralize the {{compact.autoCompactWindow}} placeholder before parsing: raw, it parses
+      // as a nested flow mapping whose inner map becomes a KEY, and the yaml lib warns
+      // "Keys with collection values will be stringified" on every run. modelRoles is unaffected.
+      const config = YAML.parse(fs.readFileSync(configPath, 'utf8').replace(/\{\{[^}]+\}\}/g, '0'));
       const modelRoles = config.modelRoles || {};
       const aliasKey = { '@lite': 'lite', '@code': 'code', '@smart': 'smart', '@vision': 'vision' };
 

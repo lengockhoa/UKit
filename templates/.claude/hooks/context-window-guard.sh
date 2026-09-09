@@ -131,24 +131,14 @@ const estimatedTokens = Math.round(contentChars / CHARS_PER_TOKEN);
 const hardCap = loadHardCap();
 const ratio = estimatedTokens / hardCap;
 
-if (ratio < 0.8) process.exit(0);
-
-const pct = Math.round(ratio * 100);
-const phase = ratio >= 1 ? 'hard' : 'soft';
-
-// Debounce the directive block so it does not re-print in full every single prompt
-// while the phase is unchanged — that would just be more tokens added to the same
-// oversized context it is warning about. Re-arms on phase change (soft -> hard) or
-// after the cooldown, and resets naturally once a real compaction/new session drops
-// the live transcript back under 0.8, since this whole branch exits early above.
+// Debounce/state file shared by the context warning and the gateway model-swap note.
 const GUARD_STATE_PATH = path.join(projectRoot, '.ukit', 'storage', 'cache', 'context-guard-state.json');
-const COOLDOWN_MS = phase === 'hard' ? 3 * 60 * 1000 : 8 * 60 * 1000;
 
 function readGuardState() {
   try {
     return JSON.parse(fs.readFileSync(GUARD_STATE_PATH, 'utf8'));
   } catch {
-    return { lastPhase: null, lastActionAt: 0 };
+    return { lastPhase: null, lastActionAt: 0, lastSwapModel: null, lastSwapNoteAt: 0 };
   }
 }
 
@@ -160,6 +150,68 @@ function writeGuardState(state) {
 }
 
 const guardState = readGuardState();
+let persistedState = { ...guardState };
+
+// ── Gateway model-swap note ──
+// Assistant entries carry the REAL model that served them, so a swapping gateway
+// (the backend alias resolves to a different vendor model, e.g. on limit) is directly
+// visible here. Swapping is ROUTINE on such gateways, not an incident: a swap can
+// look like a short stall (cold prompt cache re-reads the context once) and providers
+// expose slightly different tools. So this is ONE line, cooldown-bounded — never a
+// per-swap directive block — telling the session the only two things that matter:
+// keep working through swaps, and on a tool error after a swap, re-check the tool and
+// call it again instead of stopping. Runs before the ratio early-exit because a swap
+// can happen at any context level.
+const RECENT_MODEL_WINDOW = 40;
+const SWAP_NOTE_COOLDOWN_MS = 60 * 60 * 1000;
+const modelSequence = [];
+for (let i = start; i < lines.length; i += 1) {
+  let entry;
+  try {
+    entry = JSON.parse(lines[i]);
+  } catch {
+    continue;
+  }
+  if (entry?.isSidechain || entry?.type !== 'assistant') continue;
+  const model = entry?.message?.model;
+  if (typeof model === 'string' && model.trim()) modelSequence.push(model.trim());
+}
+const recentModels = modelSequence.slice(-RECENT_MODEL_WINDOW);
+const currentModel = recentModels[recentModels.length - 1] || null;
+let previousModel = null;
+for (let i = recentModels.length - 2; i >= 0; i -= 1) {
+  if (recentModels[i] !== currentModel) {
+    previousModel = recentModels[i];
+    break;
+  }
+}
+const swapDetected = Boolean(currentModel && previousModel);
+if (swapDetected && persistedState.lastSwapModel !== currentModel) {
+  persistedState.lastSwapModel = currentModel;
+  const withinSwapCooldown = (Date.now() - Number(persistedState.lastSwapNoteAt || 0)) < SWAP_NOTE_COOLDOWN_MS;
+  if (!withinSwapCooldown) {
+    persistedState.lastSwapNoteAt = Date.now();
+    writeGuardState(persistedState);
+    process.stdout.write(
+      `UKIT GATEWAY — routine backend model swap ("${currentModel}" after "${previousModel}"): keep working, do not restart or re-plan; if a tool call errors after a swap, re-check the tool (providers differ) and simply call it again — never stop over it.\n`,
+    );
+  } else {
+    writeGuardState(persistedState);
+  }
+}
+
+if (ratio < 0.8) process.exit(0);
+
+const pct = Math.round(ratio * 100);
+const phase = ratio >= 1 ? 'hard' : 'soft';
+
+// Debounce the directive block so it does not re-print in full every single prompt
+// while the phase is unchanged — that would just be more tokens added to the same
+// oversized context it is warning about. Re-arms on phase change (soft -> hard) or
+// after the cooldown, and resets naturally once a real compaction/new session drops
+// the live transcript back under 0.8, since this whole branch exits early above.
+const COOLDOWN_MS = phase === 'hard' ? 3 * 60 * 1000 : 8 * 60 * 1000;
+
 const now = Date.now();
 const withinCooldown = guardState.lastPhase === phase
   && (now - Number(guardState.lastActionAt || 0)) < COOLDOWN_MS;
@@ -206,7 +258,7 @@ if (withinCooldown) {
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch. Keep concurrency at or below handoff.maxParallelAgents and keep returns short; do not widen the batch while this warning stands.`);
   }
-  writeGuardState({ lastPhase: phase, lastActionAt: now });
+  writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
 } else {
   lines_out.push('ACTION THIS TURN, before starting new investigation/subagents/pipeline phases:');
   lines_out.push('1) Persist current progress now (update docs/STATUS.md, e.g. via the update-status skill) so nothing is lost.');
@@ -215,7 +267,7 @@ if (withinCooldown) {
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);
   }
-  writeGuardState({ lastPhase: phase, lastActionAt: now });
+  writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
 }
 
 process.stdout.write(`${lines_out.join('\n')}\n`);
