@@ -133,9 +133,14 @@ describe('handoff-resume.sh ordinary routed-task recovery', () => {
     fs.writeFileSync(ledgerPath, JSON.stringify(ledger));
     const statePath = path.join(sandbox, '.claude', 'ukit', 'skill-router-state.json');
     const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    // requestKey re-keys on EVERY tool call (the router folds the command/target into it),
+    // so after a real compaction it never matches the intent's key. Requiring equality is
+    // exactly what made post-compact resume a silent no-op (the multi-file stall). A
+    // drifted requestKey alone must still resume — prompt identity is the real guard.
     fs.writeFileSync(statePath, JSON.stringify({ ...state, requestKey: 'request-b' }));
-    expect(runHook({ source: 'compact', session_id: 'session-a' }).stdout).toBe('');
+    expect(runHook({ source: 'compact', session_id: 'session-a' }).stdout).toMatch(/CONTINUATION/);
 
+    writeResumeIntent();
     fs.writeFileSync(statePath, JSON.stringify({
       ...state,
       routingContext: { lastExplicitUserPromptText: 'a different request' },

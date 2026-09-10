@@ -198,8 +198,15 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   the omp bridge ask translation, and the combined 2.3.3 CHANGELOG entry took packed to
     //   1,800,401 (401 over) and unpacked to 5,670,686 (686 over). Raised both once here with
     //   modest headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_802_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_672_000);
+    // + Silent-stall audit + compact-recovery wave (2.3.3 follow-up): per-segment rm
+    //   target analysis + jq fallbacks in block-dangerous.sh/protect-files.sh/
+    //   auto-allow-bash.sh, sentinel-based hard-cap grace slots + structured systemMessages
+    //   in context-hardcap-gate.sh/context-window-guard.sh/handoff-model-guard.sh/
+    //   sensitive-data-guard.sh, post-compact shrink check + land/defer/delegate directives,
+    //   and the omp bridge temp-file payload lane took packed to 1,807,634 (5,634 over)
+    //   and unpacked to 5,690,144 (18,144 over). Raised both once here with modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_812_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_695_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

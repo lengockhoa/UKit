@@ -3,7 +3,22 @@
 # Matched on: Bash
 
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
+# jq is not installed on stock macOS. Keep jq as the low-latency normal path, but use
+# UKit's required Node runtime as a fallback so its absence cannot silently disable the gate.
+if command -v jq >/dev/null 2>&1 && jq --version >/dev/null 2>&1; then
+  COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
+else
+  COMMAND=$(printf '%s' "$INPUT" | node -e '
+const chunks = [];
+process.stdin.on("data", (chunk) => chunks.push(chunk));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    process.stdout.write(typeof payload?.tool_input?.command === "string" ? payload.tool_input.command : "");
+  } catch {}
+});
+' 2>/dev/null)
+fi
 
 if [ -z "$COMMAND" ]; then
   exit 0
@@ -59,22 +74,80 @@ for pattern in "${DANGEROUS_PATTERNS[@]}"; do
   fi
 done
 
-# Handle rm commands: allow safe cleanup targets, block risky recursive force-deletes
-if echo "$SCAN_COMMAND" | grep -qE "(^|[;&|[:space:]])rm([[:space:]]|$)"; then
-  if echo "$SCAN_COMMAND" | grep -qE "rm\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\s+--force|--force\s+--recursive|--recursive\s+-f|-f\s+--recursive)"; then
-    SAFE_DELETE_REGEX='(^|[[:space:]])(\./)?(dist|build|coverage|\.next|\.nuxt|\.turbo|tmp|temp|\.cache|node_modules)(/|[[:space:]]|$)'
-    UNSAFE_TARGET_REGEX='(^|[[:space:]])(/|~|\.\.?($|/)|\.($|/))'
+# Handle rm commands: allow safe cleanup targets only, defer everything else to a human.
+# Direct rm invocations are parsed per shell segment (`;`, `&`, `|` split) with per-target
+# allowlist evaluation: split flags (`rm -r -f`, `rm --force -r`) register, and one
+# allowlisted word can never legitimise a sibling target (`rm -rf dist /`). A whole-command
+# fallback still catches rm inside wrapped/quoted contexts (`bash -c "rm -r -f /x"`) and
+# flags placed after targets (`rm src -rf`), where segment parsing cannot see rm as a head.
+SAFE_DELETE_REGEX='(^|[[:space:]])(\./)?(dist|build|coverage|\.next|\.nuxt|\.turbo|tmp|temp|\.cache|node_modules)(/|[[:space:]]|$)'
+UNSAFE_TARGET_REGEX='(^|[[:space:]])(/|~|\.\.?($|/)|\.($|/))'
+SAFE_ONE_TARGET_REGEX='^(\./)?(dist|build|coverage|\.next|\.nuxt|\.turbo|tmp|temp|\.cache|node_modules)(/.*)?$'
+UNSAFE_ONE_TARGET_REGEX='^(/.*|~|~/.*|\.\.|\.\./.*|\.)$'
+RM_WORD_REGEX=$'(^|[;&|[:space:]"\x27])rm([[:space:]"\x27]|$)'
 
-    # Check the allowlist first: `./dist` legitimately contains a leading "./" that would
-    # otherwise be mistaken for a bare current-directory target by UNSAFE_TARGET_REGEX below.
-    if echo "$SCAN_COMMAND" | grep -qE "$SAFE_DELETE_REGEX"; then
+RM_VERDICT_UNSAFE=0
+RM_VERDICT_GENERIC=0
+RM_DIRECT_SEEN=0
+set -f
+while IFS= read -r segment; do
+  [ -n "$segment" ] || continue
+  seg_head=$(printf '%s' "$segment" | sed -E 's/^[[:space:]]*//' | awk '{print $1}' | xargs -I{} basename {} 2>/dev/null)
+  [ "$seg_head" = "rm" ] || continue
+  seg_flags=$(printf '%s' "$segment" | awk '{for(i=2;i<=NF;i++){if($i=="--")break;if($i ~ /^-/)printf "%s\n",$i;else break}}')
+  seg_has_r=0
+  seg_has_f=0
+  for flag in $seg_flags; do
+    case "$flag" in
+      --recursive) seg_has_r=1 ;;
+      --force) seg_has_f=1 ;;
+      --*) ;;
+      -*) case "$flag" in *[rR]*) seg_has_r=1 ;; esac
+          case "$flag" in *f*) seg_has_f=1 ;; esac ;;
+    esac
+  done
+  [ "$seg_has_r" -eq 1 ] && [ "$seg_has_f" -eq 1 ] || continue
+  RM_DIRECT_SEEN=1
+  seg_targets=$(printf '%s' "$segment" | awk '{saw=0;for(i=2;i<=NF;i++){if(!saw){if($i=="--"){saw=1;continue}if($i ~ /^-/)continue;saw=1;printf "%s\n",$i}else if($i !~ /^-/)printf "%s\n",$i}}')
+  seg_all_safe=1
+  seg_any_unsafe=0
+  for target in $seg_targets; do
+    # Strip ONE trailing slash so `dist/` matches the allowlist — but never shrink a
+    # bare `/` (or `~`) to an empty string, which would silently dodge the unsafe check.
+    if [ "${#target}" -gt 1 ]; then target="${target%/}"; fi
+    if printf '%s' "$target" | grep -qE "$UNSAFE_ONE_TARGET_REGEX"; then
+      seg_any_unsafe=1
+      seg_all_safe=0
+    elif printf '%s' "$target" | grep -qE "$SAFE_ONE_TARGET_REGEX"; then
       :
-    elif echo "$SCAN_COMMAND" | grep -qE "$UNSAFE_TARGET_REGEX"; then
-      emit_dangerous_decision "Unsafe delete target detected; recursive force-delete could cause irreversible damage. UKit defers this to a human decision."
     else
-      emit_dangerous_decision "Recursive force-delete outside safe cleanup targets (dist/build/coverage/.next/.nuxt/.turbo/tmp/.cache/node_modules) is destructive. UKit defers this to a human decision."
+      seg_all_safe=0
     fi
+  done
+  if [ "$seg_any_unsafe" -eq 1 ]; then RM_VERDICT_UNSAFE=1
+  elif [ "$seg_all_safe" -eq 0 ]; then RM_VERDICT_GENERIC=1
   fi
+done <<SEGMENTS
+$(printf '%s' "$SCAN_COMMAND" | tr ';&|' '\n\n\n')
+SEGMENTS
+set +f
+
+if [ "$RM_DIRECT_SEEN" -eq 0 ] && echo "$SCAN_COMMAND" | grep -qE "$RM_WORD_REGEX" \
+  && echo "$SCAN_COMMAND" | grep -qE "(^|[[:space:]])--recursive|(^|[[:space:]])-[a-zA-Z]*[rR]" \
+  && echo "$SCAN_COMMAND" | grep -qE "(^|[[:space:]])--force|(^|[[:space:]])-[a-zA-Z]*f"; then
+  # Unsafe wins over the allowlist here: a safe word elsewhere in the line must never
+  # legitimise an absolute/home/parent target we can also see.
+  if echo "$SCAN_COMMAND" | grep -qE "$UNSAFE_TARGET_REGEX"; then
+    RM_VERDICT_UNSAFE=1
+  elif ! echo "$SCAN_COMMAND" | grep -qE "$SAFE_DELETE_REGEX"; then
+    RM_VERDICT_GENERIC=1
+  fi
+fi
+
+if [ "$RM_VERDICT_UNSAFE" -eq 1 ]; then
+  emit_dangerous_decision "Unsafe delete target detected; recursive force-delete could cause irreversible damage. UKit defers this to a human decision."
+elif [ "$RM_VERDICT_GENERIC" -eq 1 ]; then
+  emit_dangerous_decision "Recursive force-delete outside safe cleanup targets (dist/build/coverage/.next/.nuxt/.turbo/tmp/.cache/node_modules) is destructive. UKit defers this to a human decision."
 fi
 
 exit 0

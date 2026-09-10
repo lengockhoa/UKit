@@ -3,7 +3,22 @@
 # Matched on: Edit|Write
 
 INPUT=$(cat)
-FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
+# jq is absent on stock macOS. Keep jq as the low-latency normal path, but fall back to
+# UKit's required Node runtime so a missing optional binary cannot disable this gate.
+if command -v jq >/dev/null 2>&1 && jq --version >/dev/null 2>&1; then
+  FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')
+else
+  FILE_PATH=$(printf '%s' "$INPUT" | node -e '
+const chunks = [];
+process.stdin.on("data", (chunk) => chunks.push(chunk));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    process.stdout.write(typeof payload?.tool_input?.file_path === "string" ? payload.tool_input.file_path : "");
+  } catch {}
+});
+' 2>/dev/null)
+fi
 
 if [ -z "$FILE_PATH" ]; then
   exit 0
@@ -16,23 +31,32 @@ if [[ "$BASENAME" == ".env.example" ]]; then
   exit 0
 fi
 
-PROTECTED_PATTERNS=(
-  ".env"
-  ".env.local"
-  ".env.production"
-  "package-lock.json"
-  "yarn.lock"
-  ".git/"
-  "node_modules/"
-  ".claude/settings.local.json"
-  ".ukit/storage/security/"
-)
+# Match exact sensitive filenames and directory components, never arbitrary substrings:
+# `.env.d.ts` and `app.envrc` are source files, not secrets. The old `*".env"*`
+# check blocked both, which could appear as a mysterious stopped edit.
+PATH_SLASHED="/${FILE_PATH#/}"
+PROTECTED_MATCH=""
+case "$BASENAME" in
+  .env|.env.local|.env.production|package-lock.json|yarn.lock)
+    PROTECTED_MATCH="$BASENAME"
+    ;;
+esac
+if [ -z "$PROTECTED_MATCH" ]; then
+  case "$PATH_SLASHED" in
+    */.git/*) PROTECTED_MATCH=".git/" ;;
+    */node_modules/*) PROTECTED_MATCH="node_modules/" ;;
+    */.claude/settings.local.json) PROTECTED_MATCH=".claude/settings.local.json" ;;
+    */.ukit/storage/security/*) PROTECTED_MATCH=".ukit/storage/security/" ;;
+  esac
+fi
 
-for pattern in "${PROTECTED_PATTERNS[@]}"; do
-  if [[ "$FILE_PATH" == *"$pattern"* ]]; then
-    echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$pattern'. Ask the user to modify this file manually." >&2
-    exit 2
-  fi
-done
+if [ -n "$PROTECTED_MATCH" ]; then
+  # A stderr-only refusal can look like a silent stall when the host does not render
+  # hook stderr. Do not expose the path/pattern on stdout: the generic explanation is
+  # enough for the user and avoids leaking a potentially sensitive filename.
+  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"UKit protected-file guard blocked this edit. Ask the user to modify the protected file manually."}}'
+  echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$PROTECTED_MATCH'. Ask the user to modify this file manually." >&2
+  exit 2
+fi
 
 exit 0

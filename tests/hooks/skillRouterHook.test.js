@@ -1427,6 +1427,47 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint']);
   });
 
+  // 2026-09-10 stall regression: indexed context runs under the host's short hook timeout.
+  // If it hangs, the router process is killed; its completion contract must already exist
+  // so the Stop gate can continue/report rather than silently releasing the session.
+  it('persists a provisional completion contract before indexed-context resolution can time out', async () => {
+    await createSkill('delivery');
+    await createIndexCoreStub(`
+export function buildRouteSignalText(...values) {
+  return values.map((value) => String(value || '').trim()).filter(Boolean).join('\\n').toLowerCase();
+}
+export async function resolveContext() {
+  await new Promise(() => setInterval(() => {}, 50));
+}
+`);
+
+    const result = spawnSync(SKILL_ROUTER_HOOK, [], {
+      cwd: tmpDir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+      input: JSON.stringify({
+        session_id: 'timeout-route-session',
+        prompt: 'Implement a new billing export feature end to end',
+        tool_input: { file_path: 'src/lib/billingExport.js' },
+      }),
+      encoding: 'utf8',
+      timeout: 500,
+    });
+
+    expect(result.error?.code).toBe('ETIMEDOUT');
+    const state = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(state).toMatchObject({
+      sessionId: 'timeout-route-session',
+      source: 'skill-router-provisional',
+    });
+    expect(state.requestKey).toBeTruthy();
+    // This delivery request classifies as local-build, whose actual contract is write
+    // evidence. The key regression is that a real, non-empty completion contract survived
+    // the timeout — not a specific higher-risk contract.
+    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence']);
+  });
+
   it('reports router failures instead of silently exiting with no diagnostic', async () => {
     await createIndexCoreStub(`
 export function buildRouteSignalText() {

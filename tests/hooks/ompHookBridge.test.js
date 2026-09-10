@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -327,6 +328,64 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
       cwd: '/proj',
       transcript_path: '/proj/.omp/sessions/sess-1.jsonl',
     });
+  });
+
+  it('routes the payload through a temp file when the project root is writable, and cleans it up', async () => {
+    // ARG_MAX (~256KB per argv entry on macOS) breaks chains whose payload embeds a large
+    // Bash tool output: exec fails with E2BIG before any hook runs. Writable roots get the
+    // `@file` form; read-only roots (the /proj fixture above) keep the inline fallback.
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bridge-payload-'));
+    try {
+      const payloadsDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-payloads');
+      fs.mkdirSync(payloadsDir, { recursive: true });
+      const stale = path.join(payloadsDir, 'stale.json');
+      fs.writeFileSync(stale, '{}');
+      const staleTime = new Date(Date.now() - 2 * 60 * 60 * 1000);
+      fs.utimesSync(stale, staleTime, staleTime);
+
+      const { pi, execCalls } = makeFakePi();
+      await runToolCall(
+        pi,
+        { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1', input: { file_path: 'src/a.js' } },
+        { projectRoot, context: makeContext() },
+      );
+      expect(execCalls).toHaveLength(1);
+      const payloadArg = execCalls[0].args[1];
+      expect(payloadArg.startsWith('@')).toBe(true);
+      expect(payloadArg).toContain(path.join('.ukit', 'storage', 'cache', 'hook-payloads'));
+      // The live payload file is removed as soon as the chain returns...
+      expect(fs.existsSync(payloadArg.slice(1))).toBe(false);
+      // ...and the sweep dropped files older than an hour, not the fresh one's siblings.
+      expect(fs.existsSync(stale)).toBe(false);
+      expect(fs.readdirSync(payloadsDir)).toEqual([]);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('hook-chain-runner reads a @path payload file and feeds it to the chain scripts', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-runner-payload-'));
+    try {
+      fs.mkdirSync(path.join(root, '.claude', 'hooks'), { recursive: true });
+      const script = path.join(root, '.claude', 'hooks', 'echo-payload.sh');
+      fs.writeFileSync(script, '#!/bin/bash\nhead -c 400\n', { mode: 0o755 });
+      const payloadFile = path.join(root, 'payload.json');
+      fs.writeFileSync(payloadFile, JSON.stringify({ session_id: 'runner-sess', tool_name: 'Bash' }));
+
+      const runner = path.join(repoRoot, 'templates', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
+      const result = spawnSync(process.execPath, [runner, `@${payloadFile}`, script], {
+        encoding: 'utf8',
+        timeout: 15000,
+      });
+      expect(result.status).toBe(0);
+      const parsed = JSON.parse(result.stdout);
+      expect(parsed.wrapperError).toBeUndefined();
+      expect(parsed.results).toHaveLength(1);
+      expect(parsed.results[0].code).toBe(0);
+      expect(parsed.results[0].stdout).toContain('"session_id":"runner-sess"');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('scales the exec timeout with the chain size so later scripts are not orphaned', async () => {

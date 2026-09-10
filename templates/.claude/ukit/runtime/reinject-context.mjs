@@ -58,6 +58,10 @@ async function main() {
     ...await buildRecentOutputLines(projectRoot, config),
     ...await buildResolverHintLines(projectRoot, state),
     ...await buildDuraOneHintLines(projectRoot),
+    // Post-compact discipline: the host summary keeps whatever it kept — the fastest way to
+    // re-inflate a just-compacted session is re-reading old files/logs to "recover" detail
+    // that is already on disk. Say it once, right where the fresh context starts.
+    '- Post-compact discipline: do NOT re-read old files/logs/tool outputs to rebuild context — durable state is on disk and in this block. Delegate broad reads/searches to subagents (separate windows), keep replies short, and let the main window rebuild headroom before any wide investigation.',
     '- If Claude hooks block broad verification, follow the routed targeted order or ask for explicit full-suite confirmation.',
   ].filter(Boolean);
 

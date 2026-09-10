@@ -163,8 +163,18 @@ function scanBashShapes(command) {
       }
     }
 
-    if (/(^|\s)(-u|--user)\s+["']?[^\s"':]+:[^\s"']+/.test(segment)) {
-      found.push({ label: 'curl/wget inline credentials (-u user:password)', value: segment });
+    // `-u/--user user:pass` is only credentials on tools that authenticate with it.
+    // The same flag shape on docker/runuser/chown (`--user 1000:1000`, a uid:gid pair)
+    // is NOT a secret — matching it anyway false-positives every containerised test run.
+    const headBase = head.replace(/^.*\//, '');
+    const CRED_USER_TOOLS = new Set(['curl', 'wget', 'ftp', 'lftp', 'aria2c', 'http', 'https']);
+    const inlineUser = /(^|\s)(-u|--user)\s+["']?([^\s"':]+):([^\s"']+)/.exec(segment);
+    if (inlineUser && CRED_USER_TOOLS.has(headBase)) {
+      // Even on credential tools, a purely numeric pair is a uid:gid, not a password.
+      const numericIds = /^\d+$/.test(inlineUser[3]) && /^\d+$/.test(inlineUser[4]);
+      if (!numericIds) {
+        found.push({ label: 'curl/wget inline credentials (-u user:password)', value: segment });
+      }
     }
     if (/https?:\/\/[^\s/@'"]+:[^\s/@'"]+@/.test(segment)) {
       found.push({ label: 'URL with embedded credentials (user:pass@host)', value: segment });
@@ -263,6 +273,12 @@ const lines = [
   'Never repeat or guess the detected value in your reply. Ask the user instead.',
 ];
 process.stderr.write(`${lines.join('\n')}\n`);
+// stderr reaches the model; the user needs a stop reason they can actually see. Emit a
+// structured systemMessage (redacted — labels only, never the matched value) so a
+// sensitive-data block never looks like a silent stall in the UI.
+process.stdout.write(`${JSON.stringify({
+  systemMessage: `UKit blocked this call: ${findings.length} potential secret(s) detected (${findings.map((f) => f.label).slice(0, 3).join('; ')}${findings.length > 3 ? '; …' : ''}). Redact the value, allowlist its sha256, or ask the user to decide.`,
+})}\n`);
 process.exit(2);
 NODE
 

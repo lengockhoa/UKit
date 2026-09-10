@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFile } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'context-hardcap-gate.sh');
@@ -151,6 +151,41 @@ describe('context-hardcap-gate.sh', () => {
     expect(res.stderr).toMatch(/no grace window to spend/);
   });
 
+  // 2026-09-10 stall fix: the hard block was stderr-only — if the host swallowed stderr,
+  // the session looked like it stopped silently. A structured systemMessage must ride
+  // along on stdout so the user always sees why the tool call was refused.
+  it('pairs the hard block with a user-visible structured systemMessage', () => {
+    writeConfig();
+    setPressure(168_695);
+    const res = runHook();
+    expect(res.status).toBe(2);
+    const decision = JSON.parse(res.stdout.trim());
+    expect(decision.systemMessage).toMatch(/hard cap/i);
+    expect(decision.systemMessage).toMatch(/\/compact/);
+  });
+
+  it('mirrors the first grace call as a structured systemMessage', () => {
+    writeConfig();
+    setPressure(168_695);
+    writeOrdinaryLedger();
+    const res = runHook({ session_id: 'session-a', tool_name: 'Edit', tool_input: { file_path: 'a.js' } });
+    expect(res.status).toBe(0);
+    const decision = JSON.parse(res.stdout.trim());
+    expect(decision.systemMessage).toMatch(/over the hard cap/i);
+  });
+
+  // `Phase: done — merged` used to read as in-flight forever (^done$ exact match), which
+  // granted grace to finished runs and re-injected resume banners. done + trailing note
+  // must now count as finished.
+  it('treats "done — merged" as a finished run (no grace)', () => {
+    writeConfig();
+    setPressure(168_695);
+    writeRun({ phase: 'done — merged' });
+    const res = runHook();
+    expect(res.status).toBe(2);
+    expect(res.stderr).toMatch(/no grace window to spend/);
+  });
+
   it('grants bounded grace to an unfinished ordinary routed task and persists a redacted resume intent', () => {
     writeConfig();
     setPressure(168_695);
@@ -230,6 +265,59 @@ describe('context-hardcap-gate.sh', () => {
     expect(blocked.status).toBe(2);
     expect(blocked.stderr).toMatch(/grace window .* is already exhausted/);
   });
+
+  // Regression: parallel subagents hitting the cap in the same episode used to race the
+  // single read-modify-write counter (all read used=N, all wrote N+1), multiplying the
+  // budget. Exclusive slot claims must spend exactly hardCapGraceCalls no matter how many
+  // processes ask at once.
+  it('spends exactly the configured budget under parallel subagent races', async () => {
+    writeConfig({ hardCapGraceCalls: 4 });
+    setPressure(168_695);
+    writeRun();
+
+    const payload = JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: 'a.js' } });
+    const runOne = () => new Promise((resolve) => {
+      const child = execFile('bash', [hookPath], {
+        cwd: sandbox,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+        timeout: 20000,
+      }, (error, stdout, stderr) => {
+        resolve({
+          status: error ? (Number.isFinite(error.code) ? error.code : 1) : 0,
+          stdout: stdout ?? '',
+          stderr: stderr ?? '',
+        });
+      });
+      child.stdin.end(payload);
+    });
+
+    const results = await Promise.all(Array.from({ length: 8 }, () => runOne()));
+    const granted = results.filter((r) => r.status === 0);
+    const refused = results.filter((r) => r.status === 2);
+    expect(granted).toHaveLength(4);
+    expect(refused).toHaveLength(4);
+    expect(refused.every((r) => /grace window .* is already exhausted/.test(r.stderr))).toBe(true);
+
+    // The granted calls must be 4 DISTINCT slots — grace 1/4, 2/4, 3/4, 4/4 exactly once.
+    const graceNumbers = granted
+      .map((r) => /grace (\d+)\/4/.exec(r.stderr)?.[1])
+      .filter(Boolean)
+      .sort();
+    expect(graceNumbers).toEqual(['1', '2', '3', '4']);
+
+    const sentinels = fs.readdirSync(path.join(sandbox, '.ukit', 'storage', 'cache'))
+      .filter((name) => /^hardcap-grace\.json\.\d+$/.test(name))
+      .map((name) => Number(name.split('.').pop()))
+      .sort((a, b) => a - b);
+    expect(sentinels).toEqual([1, 2, 3, 4]);
+    // The single-JSON mirror is advisory: under a parallel race any winner may be the last
+    // writer, so its `used` can trail the true slot count. Sentinels above are the truth.
+    expect(readGrace().used).toBeGreaterThanOrEqual(1);
+    expect(readGrace().used).toBeLessThanOrEqual(4);
+
+    // And the next sequential call is hard-blocked — the budget was not inflated.
+    expect(runHook().status).toBe(2);
+  }, 30000);
 
   it('does not top the budget up when only the cursor advances', () => {
     // The whole point of the ceiling: a long run must not mint itself unlimited grace by

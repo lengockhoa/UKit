@@ -94,12 +94,14 @@ if (truncated) lines.shift(); // a tail read almost certainly split the first li
 // Everything before the last compact boundary is already summarised away and is NOT in
 // the live context. Counting it is what makes naive file-size estimates useless.
 let start = 0;
+let boundaryTs = null;
 for (let i = lines.length - 1; i >= 0; i -= 1) {
   if (!lines[i].includes('compact_boundary')) continue;
   try {
     const entry = JSON.parse(lines[i]);
     if (entry?.type === 'system' && entry?.subtype === 'compact_boundary') {
       start = i + 1;
+      boundaryTs = Date.parse(entry.timestamp) || null;
       break;
     }
   } catch { /* not a usable boundary line */ }
@@ -200,6 +202,31 @@ if (swapDetected && persistedState.lastSwapModel !== currentModel) {
   }
 }
 
+// ── Post-compact shrink check ──
+// Compaction only helps if the live context AFTER the boundary is actually small. When the
+// prompts right after a fresh compact already measure >= 60% of the cap, the summary did
+// not shrink the session enough — and re-compacting the same session recovers very little.
+// The honest recovery moves are: stop re-inflating it with rereads, delegate broad work to
+// subagents (separate windows), or finish in a FRESH session (UKit resume state carries
+// the goal across). Fires once per compact boundary.
+const POST_COMPACT_RATIO = 0.6;
+const POST_COMPACT_WINDOW_MS = 10 * 60 * 1000;
+const boundaryAgeMs = boundaryTs !== null ? Date.now() - boundaryTs : null;
+const justCompacted = boundaryAgeMs !== null && boundaryAgeMs >= 0 && boundaryAgeMs < POST_COMPACT_WINDOW_MS;
+if (justCompacted && ratio >= POST_COMPACT_RATIO && persistedState.lastPostCompactBoundary !== String(boundaryTs)) {
+  persistedState.lastPostCompactBoundary = String(boundaryTs);
+  writeGuardState(persistedState);
+  process.stdout.write(
+    [
+      `UKIT POST-COMPACT CHECK — compaction ~${Math.max(1, Math.round(boundaryAgeMs / 60000))} min ago, but live context is still ~${estimatedTokens.toLocaleString()} tokens (${Math.round(ratio * 100)}% of the ${hardCap.toLocaleString()} cap).`,
+      'The compact did not shrink this session enough. Recover context now, in this order:',
+      '1) STOP re-reading old files, logs and tool outputs — durable state is in the PROJECT CONTEXT block or on disk. Rereads are what re-inflate a just-compacted session.',
+      '2) DELEGATE remaining broad work (searches, big reads, multi-file edits) to subagents: their tool output lives in their own windows; keep this context for decisions and short summaries only.',
+      '3) If substantial work still remains: land the current step, persist docs/STATUS.md, then ask the user to start a FRESH session — UKit resume state carries the goal forward with a near-empty window. Another /compact here recovers far less.',
+    ].join('\n') + '\n',
+  );
+}
+
 if (ratio < 0.8) process.exit(0);
 
 const pct = Math.round(ratio * 100);
@@ -226,7 +253,7 @@ function readRunCursor() {
   try {
     const text = fs.readFileSync(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
     const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
-    if (!runPhase || /^done$/i.test(runPhase)) return null;
+    if (!runPhase || /^done\b/i.test(runPhase)) return null;
     return {
       phase: runPhase,
       cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
@@ -261,9 +288,10 @@ if (withinCooldown) {
   writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
 } else {
   lines_out.push('ACTION THIS TURN, before starting new investigation/subagents/pipeline phases:');
-  lines_out.push('1) Persist current progress now (update docs/STATUS.md, e.g. via the update-status skill) so nothing is lost.');
-  lines_out.push('2) If the remaining work still has multiple steps or pipeline phases left, split what remains into bounded docs/AI_HANDOFF tasks instead of continuing in this one thread — smaller phases keep each turn under the cap.');
-  lines_out.push('3) Otherwise, make the user\'s next action the FIRST sentence of your reply so it cannot be missed: "Context sắp đầy — gõ /compact ngay (run /compact now)", or wrap up and start a fresh session — work already committed/persisted to disk is not lost. Do not keep working silently until tools start being refused.');
+  lines_out.push('1) LAND ONE THING: pick the smallest in-flight item you can finish end-to-end in ≤3 tool calls (edit + verify), complete exactly that one, and report it done. Do not open anything new.');
+  lines_out.push('2) DEFER THE REST: write each remaining step as one line into docs/STATUS.md (update-status skill), or split what remains into bounded docs/AI_HANDOFF tasks — a fresh context then continues from disk without re-reading this thread.');
+  lines_out.push('3) DELEGATE anything broad that must still run (searches, big reads, multi-file edits) to subagents instead of doing it inline — their tool output stays in their own windows, not this one.');
+  lines_out.push('4) Then make the user\'s next action the FIRST sentence of your reply: "Context sắp đầy — gõ /compact ngay (run /compact now)". After /compact UKit auto-resumes from disk; if the compacted session is still large, ask for a fresh session instead. Do not keep working silently until tools start being refused.');
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);
   }

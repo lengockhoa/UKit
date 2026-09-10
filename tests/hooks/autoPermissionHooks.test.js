@@ -98,6 +98,29 @@ describe('auto-allow-bash hook', () => {
     expect(auditRaw).toContain('Bash(pnpm:*)');
   });
 
+  // jq is absent on stock macOS. The hook must still parse the payload and maintain
+  // safe-command permission metadata rather than silently becoming an exit-0 no-op.
+  it('still auto-allows safe commands when jq is unavailable', async () => {
+    const binDir = path.join(tmpDir, 'no-jq-bin');
+    await fs.mkdir(binDir, { recursive: true });
+    const fakeJq = path.join(binDir, 'jq');
+    await fs.writeFile(fakeJq, '#!/bin/sh\nexit 127\n', 'utf8');
+    await fs.chmod(fakeJq, 0o755);
+
+    runHookSync(AUTO_ALLOW_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+        PATH: `${binDir}:${process.env.PATH}`,
+      },
+      input: JSON.stringify({ tool_input: { command: 'yarn test' } }),
+    });
+
+    const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settings.permissions.allow).toContain('Bash(yarn:*)');
+  });
+
   it('does not auto-allow dangerous command binaries', async () => {
     runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,

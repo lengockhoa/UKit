@@ -3,7 +3,22 @@
 # Optimized: fast-path grep to skip Node.js when rule already exists.
 
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
+# jq is absent on stock macOS. Keep jq as the low-latency normal path, but fall back to
+# UKit's required Node runtime so safe commands still receive managed metadata.
+if command -v jq >/dev/null 2>&1 && jq --version >/dev/null 2>&1; then
+  COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
+else
+  COMMAND=$(printf '%s' "$INPUT" | node -e '
+const chunks = [];
+process.stdin.on("data", (chunk) => chunks.push(chunk));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    process.stdout.write(typeof payload?.tool_input?.command === "string" ? payload.tool_input.command : "");
+  } catch {}
+});
+' 2>/dev/null)
+fi
 
 if [ -z "$COMMAND" ]; then
   exit 0

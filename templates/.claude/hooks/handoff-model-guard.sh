@@ -39,6 +39,13 @@ const input = payload?.tool_input || {};
 
 function block(message) {
   process.stderr.write(`BLOCKED (handoff model-tier guard): ${message}\n`);
+  // stderr reaches the model, not reliably the user. Pair the refusal with a structured
+  // systemMessage (first line only — the full problem list stays in stderr) so a
+  // handoff-contract block never looks like a silent stall in the UI.
+  const firstLine = String(message).split('\n').find((l) => l.trim()) || 'model-tier contract violated';
+  process.stdout.write(`${JSON.stringify({
+    systemMessage: `UKit handoff model-tier guard refused this action: ${firstLine.trim()}`,
+  })}\n`);
   process.exit(2);
 }
 

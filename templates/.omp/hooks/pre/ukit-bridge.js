@@ -248,6 +248,39 @@ function resolveNodeExecutable() {
   return cachedNodeExecutable;
 }
 
+// argv is bounded: macOS allows ~256KB per argument (E2BIG), and PostToolUse Bash payloads
+// embed the whole tool output — routinely past that limit — so the exec fails before ANY
+// hook runs and the chain verdict is lost. Pass the payload through a temp file instead
+// (runner reads `@path` markers); inline argv stays as the fallback for read-only project
+// roots, and remains unambiguous because raw JSON never starts with '@'.
+function sweepStalePayloadFiles(dir) {
+  try {
+    const cutoff = Date.now() - 60 * 60 * 1000;
+    for (const name of fs.readdirSync(dir)) {
+      const filePath = path.join(dir, name);
+      try {
+        if (fs.statSync(filePath).mtimeMs < cutoff) fs.rmSync(filePath, { force: true });
+      } catch { /* raced away — fine */ }
+    }
+  } catch { /* sweeping is best effort */ }
+}
+
+function writePayloadFile(projectRoot, payload) {
+  try {
+    const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-payloads');
+    fs.mkdirSync(dir, { recursive: true });
+    sweepStalePayloadFiles(dir);
+    const filePath = path.join(
+      dir,
+      `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.json`,
+    );
+    fs.writeFileSync(filePath, JSON.stringify(payload), 'utf8');
+    return filePath;
+  } catch {
+    return null;
+  }
+}
+
 export async function runScriptChain(
   pi,
   scripts,
@@ -264,15 +297,21 @@ export async function runScriptChain(
   const scriptPaths = scripts.map((scriptName) => path.join(projectRoot, '.claude', 'hooks', scriptName));
   const nodeExecutable = resolveNodeExecutable();
   const startedAt = Date.now();
+  const payloadFile = writePayloadFile(projectRoot, payload);
+  const payloadArg = payloadFile ? `@${payloadFile}` : JSON.stringify(payload);
   let execResult;
   try {
     execResult = await pi.exec(
       nodeExecutable,
-      [runnerPath, JSON.stringify(payload), ...scriptPaths],
+      [runnerPath, payloadArg, ...scriptPaths],
       { cwd: projectRoot, timeout: chainExecTimeoutMs(scripts.length) },
     );
   } catch (error) {
     execResult = { code: 1, stdout: '', stderr: error?.message ?? String(error), killed: false };
+  } finally {
+    if (payloadFile) {
+      try { fs.rmSync(payloadFile, { force: true }); } catch { /* best effort cleanup */ }
+    }
   }
   const elapsedMs = Date.now() - startedAt;
 

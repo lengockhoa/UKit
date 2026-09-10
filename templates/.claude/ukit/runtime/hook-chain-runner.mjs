@@ -106,7 +106,18 @@ function run(payloadText, scriptPaths) {
 }
 
 try {
-  const [, , payloadText = '{}', ...scriptPaths] = process.argv;
+  const [, , payloadArg = '{}', ...scriptPaths] = process.argv;
+  // The bridge passes the payload as a temp file (`@path`) when it can: argv is capped
+  // (~256KB per arg on macOS) and PostToolUse Bash payloads embed whole tool outputs.
+  // A leading '@' cannot occur in raw JSON, so the two forms are unambiguous.
+  let payloadText = payloadArg;
+  if (payloadArg.startsWith('@')) {
+    try {
+      payloadText = fs.readFileSync(payloadArg.slice(1), 'utf8');
+    } catch {
+      payloadText = '{}';
+    }
+  }
   process.stdout.write(JSON.stringify(run(payloadText, scriptPaths)));
 } catch (error) {
   process.stdout.write(JSON.stringify({

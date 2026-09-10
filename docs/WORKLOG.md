@@ -2,6 +2,54 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (evening) — Silent-stall audit pass 2: every block now user-visible; grace budget race-proof; compact actually has to shrink; omp payloads off argv
+
+Continuation of the "check và fix bug toàn bộ" audit after context compaction. Full suite
+ended **77 files / 1,344 tests green**; every touched template synced to its live mirror
+(`cmp`-verified).
+
+Stall/visibility fixes (each with regression tests):
+
+- `handoff-model-guard.sh` `block()` now emits a structured `systemMessage` (first line of
+  the reason) next to the stderr block — a handoff-contract refusal can no longer look like
+  a silent stall in the UI.
+- `sensitive-data-guard.sh`: `-u/--user user:pass` detection restricted to credential-tool
+  heads (curl/wget/ftp/lftp/aria2c/http/https) + purely-numeric pairs excluded —
+  `docker run --user 1000:1000` was false-blocked on every containerised run.
+- `context-hardcap-gate.sh` grace budget: read-modify-write of one JSON raced under
+  parallel subagents (N processes all read used=k, all write k+1 → budget ×N). Now each
+  spent call claims an exclusive-create sentinel (`openSync 'wx')`); sentinels present ARE
+  the count. 8-process parallel test: exactly 4/4 grants with distinct grace numbers,
+  5th+ refused, next sequential call hard-blocked. Episode reset (under-cap /
+  estimate-fell) clears mirror + sentinels.
+- omp bridge: payload moved off argv to a temp file (`@path` marker, 1h sweep, inline
+  fallback for read-only roots) — PostToolUse Bash payloads embed whole tool outputs and
+  exceed macOS's ~256KB-per-arg limit (E2BIG) before any hook runs; `hook-chain-runner.mjs`
+  reads the marker, raw-JSON inline stays valid (a leading `@` can't occur in JSON).
+
+Compact-recovery features (user request: gần hết window phải chọn việc land trước rồi
+compact; chia việc cho sub-agent để tiết kiệm window; compact xong context phải giảm thật):
+
+- `context-window-guard.sh` near-cap directive rewritten to LAND-one-thing (smallest
+  finishable item, ≤3 tool calls) → DEFER-rest (one line each to STATUS.md / bounded
+  AI_HANDOFF tasks) → DELEGATE broad work to subagents → ask user for /compact.
+- New POST-COMPACT CHECK: if the first prompts after a fresh compact boundary still measure
+  ≥60% of the cap, emit a "compact did not shrink this session enough" recovery order
+  (stop rereads → delegate → fresh session via resume state). Fires once per boundary.
+- `reinject-context.mjs` PROJECT CONTEXT block now carries a post-compact discipline line
+  (no rereads to rebuild context, delegate broad reads, keep replies short).
+
+Test-side: `handoffResumeHook` "route identity changed" case updated — it asserted the OLD
+requestKey-equality behavior that caused the multi-file post-compact stall; it now locks the
+fixed semantics (drifted requestKey must still resume; a different prompt must not).
+Artifact ceilings raised with rationale: packed 1,807,634 → <1,812,000; unpacked 5,690,144
+→ <5,695,000.
+
+Still open: source-audit agent (atomic index writes / corrupt-JSON resilience / nested
+`tests/` recognition) in flight in an isolated worktree; P3 auto-allow-bash dead branches;
+2.3.4 release awaiting explicit user authorization.
+
+
 ## 2026-09-09 — "1 prompt đứng 10 lần" root causes fixed: Stop-hook recursion + requestKey churn wiping evidence; no stop ends silently anymore
 
 User report: Claude Code stalls repeatedly within ONE prompt (10+ times), no reason shown,

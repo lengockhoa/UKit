@@ -75,7 +75,7 @@ function readRunCursor() {
   try {
     const text = fs.readFileSync(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
     const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
-    if (!runPhase || /^done$/i.test(runPhase)) return null;
+    if (!runPhase || /^done\b/i.test(runPhase)) return null;
     return {
       phase: runPhase,
       cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
@@ -122,11 +122,35 @@ function readRunCursor() {
   }
   const thresholds = mod.buildCompactThresholds(config);
 
+  // The grace budget must survive parallel subagents hitting the cap in the same episode.
+  // A read-modify-write of one JSON file under-counts (two processes both read used=3 and
+  // both write 4, silently multiplying the budget), so each spent call is claimed with an
+  // exclusive-create sentinel file (openSync 'wx'): the sentinels present ARE the number
+  // of grace calls spent, and one claim can never be counted twice.
   const gracePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hardcap-grace.json');
+  const graceDir = path.dirname(gracePath);
+  const slotPath = (n) => path.join(graceDir, `hardcap-grace.json.${n}`);
+  const readSlots = () => {
+    try {
+      return fs.readdirSync(graceDir)
+        .map((name) => /^hardcap-grace\.json\.(\d+)$/.exec(name))
+        .filter(Boolean)
+        .map((m) => Number(m[1]))
+        .sort((a, b) => a - b);
+    } catch {
+      return [];
+    }
+  };
+  const clearGrace = () => {
+    try { fs.rmSync(gracePath, { force: true }); } catch { /* advisory only */ }
+    for (const n of readSlots()) {
+      try { fs.rmSync(slotPath(n), { force: true }); } catch { /* advisory only */ }
+    }
+  };
 
   if (state.estimatedTotalTokens < thresholds.hardCapTokens) {
     // Back under the cap — the episode is over, so the next one starts with a full budget.
-    fs.rmSync(gracePath, { force: true });
+    clearGrace();
     process.exit(0);
     return;
   }
@@ -145,43 +169,87 @@ function readRunCursor() {
     const graceCalls = Number.isFinite(config?.compact?.hardCapGraceCalls)
       ? config.compact.hardCapGraceCalls
       : 10;
-    const prior = readJsonSafe(gracePath, null);
+
+    let slots = readSlots();
+    let startedAtTokens = null;
+    for (const n of slots) {
+      const data = readJsonSafe(slotPath(n), null);
+      if (data && Number.isFinite(data.startedAtTokens)) {
+        startedAtTokens = Math.max(startedAtTokens ?? -Infinity, data.startedAtTokens);
+      }
+    }
     // Reset only when the estimate actually fell since grace started: that is the signal a
     // real compaction/shed happened. Advancing the cursor alone must NOT top the budget up,
     // otherwise a long run gets unlimited grace and the ceiling stops meaning anything.
-    const carried =
-      prior && Number.isFinite(prior.startedAtTokens) && state.estimatedTotalTokens >= prior.startedAtTokens
-        ? prior
-        : { startedAtTokens: state.estimatedTotalTokens, used: 0 };
+    if (startedAtTokens !== null && state.estimatedTotalTokens < startedAtTokens) {
+      clearGrace();
+      slots = [];
+      startedAtTokens = null;
+    }
+    const spent = slots.length > 0 ? slots[slots.length - 1] : 0;
+    if (startedAtTokens === null) startedAtTokens = state.estimatedTotalTokens;
 
-    if (carried.used < graceCalls) {
-      const used = carried.used + 1;
+    if (spent < graceCalls) {
+      // Claim the next slot atomically: EEXIST means a parallel worker already claimed it,
+      // step to the next. A filesystem error keeps the old fail-open behavior — losing the
+      // counter must never block a landing — at the cost of one extra granted call.
+      let used = 0;
+      let counterFailed = false;
       try {
-        fs.mkdirSync(path.dirname(gracePath), { recursive: true });
-        fs.writeFileSync(gracePath, JSON.stringify({ ...carried, used }));
-        if (ordinaryTask && ledgerMod && used === 1) {
-          await ledgerMod.writeResumeIntent(projectRoot, payload);
+        fs.mkdirSync(graceDir, { recursive: true });
+        for (let n = spent + 1; n <= graceCalls; n += 1) {
+          try {
+            const fd = fs.openSync(slotPath(n), 'wx');
+            fs.writeSync(fd, JSON.stringify({ startedAtTokens, used: n, ts: Date.now() }));
+            fs.closeSync(fd);
+            used = n;
+            break;
+          } catch (err) {
+            if (err?.code === 'EEXIST') continue;
+            throw err;
+          }
         }
       } catch {
-        // Losing the counter or advisory resume intent must not block the run.
+        counterFailed = true;
       }
-      const landing = run
-        ? `An unfinished handoff run is in flight (Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}), so this call is allowed instead of stranding it mid-edit.`
-        : 'An unfinished ordinary routed task is in flight, so this call is allowed instead of stranding it before compaction.';
-      process.stderr.write(
-        [
-          `CONTEXT OVER CAP — grace ${used}/${graceCalls} (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}).`,
-          landing,
-          run
-            ? 'Spend the remaining grace on LANDING, not on new work: finish the current edit, commit, update docs/AI_HANDOFF/RUN.md, push.'
-            : 'Spend the remaining grace on LANDING, not on new work: finish the current mutation or verification, then compact as soon as the host allows it.',
-          'Do NOT start a new task, open new files, or spawn agents. When grace runs out the gate blocks hard.',
-          'Tell the user in your reply that context is over the cap and they should run /compact as soon as this landing step is complete.',
-          'After compaction, the SessionStart resume hook replays the safe cursor and the task continues automatically.',
-        ].join('\n') + '\n',
-      );
-      process.exit(0);
-      return;
+      if (used === 0 && counterFailed) used = spent + 1;
+      if (used > 0 && used <= graceCalls) {
+        try {
+          fs.writeFileSync(gracePath, JSON.stringify({ startedAtTokens, used }));
+          if (ordinaryTask && ledgerMod && used === 1) {
+            await ledgerMod.writeResumeIntent(projectRoot, payload);
+          }
+        } catch {
+          // Losing the counter or advisory resume intent must not block the run.
+        }
+        const landing = run
+          ? `An unfinished handoff run is in flight (Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}), so this call is allowed instead of stranding it mid-edit.`
+          : 'An unfinished ordinary routed task is in flight, so this call is allowed instead of stranding it before compaction.';
+        process.stderr.write(
+          [
+            `CONTEXT OVER CAP — grace ${used}/${graceCalls} (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}).`,
+            landing,
+            run
+              ? 'Spend the remaining grace on LANDING, not on new work: finish the current edit, commit, update docs/AI_HANDOFF/RUN.md, push.'
+              : 'Spend the remaining grace on LANDING, not on new work: finish the current mutation or verification, then compact as soon as the host allows it.',
+            'Do NOT start a new task, open new files, or spawn agents. When grace runs out the gate blocks hard.',
+            'Tell the user in your reply that context is over the cap and they should run /compact as soon as this landing step is complete.',
+            'After compaction, the SessionStart resume hook replays the safe cursor and the task continues automatically.',
+          ].join('\n') + '\n',
+        );
+        // The stderr contract above only reaches the model — if the turn dies before the
+        // model relays it, the user sees nothing. Mirror the first grace call as a
+        // structured systemMessage so the /compact advice is user-visible regardless.
+        if (used === 1) {
+          process.stdout.write(`${JSON.stringify({
+            systemMessage: `UKit: context is over the hard cap (~${state.estimatedTotalTokens} tokens). A short landing window (${graceCalls} calls) is active — run /compact when it ends; the task resumes automatically after compaction.`,
+          })}\n`);
+        }
+        process.exit(0);
+        return;
+      }
+      // Every slot was claimed while we raced — the budget is genuinely spent; fall
+      // through to the hard block below.
     }
   }
 
@@ -197,6 +265,11 @@ function readRunCursor() {
     'Do not work around this by summarizing inline and continuing, and do not reach for a non-gated write tool.',
   ];
   process.stderr.write(`${lines.join('\n')}\n`);
+  // stderr reaches the model, not reliably the user. Pair the hard block with a
+  // structured systemMessage so "why did it stop" always has a user-visible answer.
+  process.stdout.write(`${JSON.stringify({
+    systemMessage: `UKit blocked ${toolName}: context is over the hard cap (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}) and the landing window is spent. Run /compact now; after compaction the task continues automatically.`,
+  })}\n`);
   process.exit(2);
 })().catch((err) => {
   // A logic error here fails OPEN: this is a backstop on top of advisory nudges,

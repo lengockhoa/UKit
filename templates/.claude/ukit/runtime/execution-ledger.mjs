@@ -154,10 +154,15 @@ export async function readResumeIntent(projectRoot, payload = {}, { consume = fa
   const state = await readRouteState(projectRoot, payload);
   const ledger = await readExecutionLedger(projectRoot, payload);
   const promptKey = explicitPromptKey(state || {});
+  // Identity is session + promptKey, NOT requestKey. The router re-keys requestKey on
+  // every tool call (commandText/targetFile are part of the key), so requiring requestKey
+  // equality invalidated the intent after the FIRST tool call between the gate block and
+  // the compaction — the post-compact session then had no continuation instruction and
+  // sat idle silently. hasUnfinishedCompletion still re-validates against the CURRENT
+  // ledger evidence, so a request that finished meanwhile consumes nothing and never
+  // resumes; a genuinely different prompt produces a different promptKey and stays dead.
   if (!state || !ledger || ledger.sessionId !== sessionId
     || ledger.sessionKey !== safeSegment(sessionId)
-    || state.requestKey !== intent.requestKey
-    || ledger.requestKey !== intent.requestKey
     || promptKey !== intent.promptKey
     || ledger.promptKey !== intent.promptKey
     || !hasUnfinishedCompletion(state, ledger)) {
@@ -609,6 +614,20 @@ async function main() {
     const state = await readRouteState(projectRoot, payload);
     const ledger = await readExecutionLedger(projectRoot, payload) || {};
     const result = evaluateCompletion({ state, ledger });
+
+    // A session ledger with activity proves this session was routed and accumulating
+    // evidence. If the route state is now missing or unreadable (router crashed/timed out
+    // before persisting it, or the session stamp was lost), the gate cannot evaluate
+    // completion — and ending silently there is indistinguishable from a mid-run stall.
+    // Surface the loss so the user sees WHY the run released. Sessions that were never
+    // routed (no ledger activity at all) stay silent: there is nothing to report.
+    if (!state && (ledger.sourceSucceeded || ledger.writeAttempted
+      || ledger.verificationAttempted || (ledger.receipts || []).length > 0)) {
+      process.stdout.write(`${JSON.stringify({
+        systemMessage: 'UKit completion gate: route state for this session was lost before the stop was evaluated (router did not persist it), so unfinished work could not be verified. Send the task again in a new message to re-route and finish it.',
+      })}\n`);
+      return;
+    }
 
     // Claude Code invokes Stop again after a Stop hook blocks the first stop. Re-blocking
     // that recovery turn creates a self-sustaining loop, so let it end normally instead.

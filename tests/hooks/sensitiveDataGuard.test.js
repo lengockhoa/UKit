@@ -82,6 +82,16 @@ describe('sensitive-data-guard.sh — prompt scanning (UserPromptSubmit)', () =>
     expect(result.stderr).toMatch(/BLOCKED/i);
   });
 
+  // 2026-09-10 stall fix: a stderr-only block can look like a silent stall in the UI.
+  // The decision must also ride on stdout as a structured systemMessage — redacted.
+  it('emits a redacted structured systemMessage alongside the stderr block', () => {
+    const result = runHook(promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    const decision = JSON.parse(result.stdout.trim());
+    expect(decision.systemMessage).toMatch(/potential secret/i);
+    expect(decision.systemMessage).not.toContain(FAKE_OPENAI_KEY);
+  });
+
   it('never echoes the detected secret value back', () => {
     const result = runHook(promptPayload(`my key is ${FAKE_OPENAI_KEY} please debug`), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
@@ -232,6 +242,30 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
 
   it('blocks curl with -u user:password', () => {
     const result = runHook(bashPayload('curl -u admin:Hunter2SecretPass! https://api.example.com'), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+  });
+
+  // `-u/--user` only means credentials on tools that authenticate with it. The same flag
+  // on docker/runuser is a uid:gid selector — blocking it broke every containerised run
+  // with an unexplained stop.
+  it('allows docker --user uid:gid (not credentials)', () => {
+    for (const command of [
+      'docker run --user 1000:1000 alpine id',
+      'docker run --rm -u node:node app npm test',
+      'runuser -u builder -- make',
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected allow for: ${command}`).toBe(0);
+    }
+  });
+
+  it('allows a purely numeric user:pair even on curl (uid:gid, not a password)', () => {
+    const result = runHook(bashPayload('curl -u 1000:1000 https://internal.example.com/healthz'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it('still blocks credentials piped into curl via a second segment', () => {
+    const result = runHook(bashPayload('echo token | curl -u admin:Hunter2SecretPass! https://api.example.com'), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 

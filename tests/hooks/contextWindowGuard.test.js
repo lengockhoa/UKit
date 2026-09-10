@@ -246,6 +246,55 @@ describe('context-window-guard.sh', () => {
     expect(hard.stdout).toMatch(/ACTION THIS TURN/);
   });
 
+  it('flags a fresh compact that did not actually shrink the session (post-compact check)', () => {
+    // /compact just ran (boundary 1 min ago), yet the live window after it is already
+    // ~83% of the cap: the summary kept too much. The guard must say so and give the
+    // recovery order (stop rereads → delegate → fresh session), once per boundary.
+    setCap(120_000);
+    const transcript = writeTranscript([
+      { type: 'system', subtype: 'compact_boundary', timestamp: new Date(Date.now() - 60_000).toISOString() },
+      userEntry(400_000),
+    ]);
+    const first = runHook({ transcript_path: transcript });
+    expect(first.status).toBe(0);
+    expect(first.stdout).toMatch(/POST-COMPACT CHECK/);
+    expect(first.stdout).toMatch(/did not shrink/);
+    expect(first.stdout).toMatch(/DELEGATE/);
+    expect(first.stdout).toMatch(/FRESH session/);
+
+    // Same boundary → not repeated (the directive itself must not re-inflate context).
+    const second = runHook({ transcript_path: transcript });
+    expect(second.stdout).not.toMatch(/POST-COMPACT CHECK/);
+    // ...but a NEW compact boundary re-arms the check.
+    const newer = writeTranscript([
+      { type: 'system', subtype: 'compact_boundary', timestamp: new Date(Date.now() - 30_000).toISOString() },
+      userEntry(400_000),
+    ]);
+    expect(runHook({ transcript_path: newer }).stdout).toMatch(/POST-COMPACT CHECK/);
+  });
+
+  it('stays quiet after a compact that did shrink the session enough', () => {
+    setCap(120_000);
+    const transcript = writeTranscript([
+      { type: 'system', subtype: 'compact_boundary', timestamp: new Date(Date.now() - 60_000).toISOString() },
+      userEntry(40_000), // ~10k tokens ≈ 8% of cap — a healthy post-compact window
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.stdout).toBe('');
+  });
+
+  it('ignores stale compact boundaries older than the check window', () => {
+    setCap(50_000);
+    const transcript = writeTranscript([
+      { type: 'system', subtype: 'compact_boundary', timestamp: new Date(Date.now() - 60 * 60 * 1000).toISOString() },
+      userEntry(400_000),
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.stdout).not.toMatch(/POST-COMPACT CHECK/);
+    // Still over 80% though — the regular ALERT must fire instead.
+    expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
+  });
+
   it('template and installed mirror stay byte-identical', () => {
     expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
   });

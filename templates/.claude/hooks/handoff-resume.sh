@@ -79,7 +79,7 @@ async function emitOrdinaryResume() {
 
   const phase = field('Phase');
   // `done` means the last cycle finished cleanly. Anything else means a step was in flight.
-  if (!phase || /^done$/i.test(phase)) {
+  if (!phase || /^done\b/i.test(phase)) {
     await emitOrdinaryResume();
     process.exit(0);
   }

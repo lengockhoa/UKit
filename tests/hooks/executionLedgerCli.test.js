@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluateCompletion, recordExecutionReceipt } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { evaluateCompletion, recordExecutionReceipt, readResumeIntent, writeResumeIntent } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
 
 // Regression guard for a silent no-op that survived the whole unit suite: the CLI main-guard
 // compared fileURLToPath(import.meta.url) against path.resolve(process.argv[1]). When the
@@ -965,5 +965,124 @@ describe('WS-C target-aware evidence', () => {
     expect(ledger.sourceFiles).toEqual([`${projectRoot}/src/index/taskRouting.js`]);
     expect(ledger.receipts.find((r) => r.kind === 'verification').scope).toBe('broad');
     expect(ledger.targetedVerificationSucceeded).toBeUndefined();
+  });
+});
+
+// 2026-09-10 stall fix: the hard-cap gate writes a resume intent so a post-compact session
+// can replay its continuation instruction. readResumeIntent used to demand requestKey
+// equality on BOTH the route state and the ledger — but the router re-keys requestKey on
+// every tool call, so the first post-block tool call killed the intent and the compacted
+// session idled silently with no continuation instruction.
+describe('resume intent identity', () => {
+  it('survives a mid-request re-key (same prompt) and dies for a different prompt', async () => {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-resume-'));
+    try {
+      const sessionId = 'sess-resume-1';
+      const promptText = 'fix the login bug now';
+      const mkState = (requestKey, text = promptText) => ({
+        sessionId,
+        requestKey,
+        source: 'skill-router',
+        routingContext: { lastExplicitUserPromptText: text },
+        routeSummary: {
+          line: 'task=local-fix',
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        },
+      });
+      const statePath = path.join(root, '.claude/ukit/skill-router-state.json');
+      fs.mkdirSync(path.dirname(statePath), { recursive: true });
+      fs.writeFileSync(statePath, JSON.stringify(mkState('req-1')));
+      const payload = { session_id: sessionId, cwd: root };
+
+      // Seed evidence: a write landed, verification has not → unfinished.
+      await recordExecutionReceipt({
+        projectRoot: root,
+        payload: { ...payload, tool_input: { file_path: `${root}/src/app.js` } },
+        toolName: 'Edit',
+        harness: 'claude-code',
+      });
+
+      const intent = await writeResumeIntent(root, payload);
+      expect(intent).toBeTruthy();
+
+      // Post-compact reality: the next tool call re-keys state AND ledger.
+      fs.writeFileSync(statePath, JSON.stringify(mkState('req-2')));
+      await recordExecutionReceipt({
+        projectRoot: root,
+        payload: { ...payload, tool_input: { file_path: `${root}/docs/STATUS.md` } },
+        toolName: 'Read',
+        harness: 'claude-code',
+      });
+
+      const revived = await readResumeIntent(root, payload, { consume: true });
+      expect(revived).toBeTruthy();
+
+      // Cross-prompt leakage guard: an intent minted for prompt A must not revive once
+      // the session moves to prompt B, even with evidence still unfinished.
+      const intentA2 = await writeResumeIntent(root, payload);
+      expect(intentA2).toBeTruthy();
+      fs.writeFileSync(statePath, JSON.stringify(mkState('req-3', 'a totally different task')));
+      await recordExecutionReceipt({
+        projectRoot: root,
+        payload: { ...payload, tool_input: { file_path: `${root}/README.md` } },
+        toolName: 'Read',
+        harness: 'claude-code',
+      });
+      expect(await readResumeIntent(root, payload)).toBeNull();
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('--evaluate-stop reports lost route state instead of ending silently', () => {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-lostroute-'));
+    try {
+      fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
+      fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      // NO skill-router-state.json at all: the router crashed/timed out before persisting.
+      fs.mkdirSync(path.join(root, '.ukit/storage/cache/exec-ledger'), { recursive: true });
+      fs.writeFileSync(
+        path.join(root, '.ukit/storage/cache/exec-ledger/sess-lost.json'),
+        JSON.stringify({
+          version: 1,
+          sessionKey: 'sess-lost',
+          sessionId: 'sess-lost',
+          requestKey: 'req-9',
+          promptKey: null,
+          sourceSucceeded: true,
+          writeAttempted: true,
+          receipts: [{ ts: Date.now(), toolName: 'Read', kind: 'source', success: true }],
+        }),
+      );
+      const out = execFileSync(process.execPath, [path.join(root, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
+        input: JSON.stringify({ session_id: 'sess-lost' }),
+        cwd: root,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HARNESS: 'claude-code' },
+        encoding: 'utf8',
+      });
+      const decision = JSON.parse(out.trim());
+      expect(decision.systemMessage).toMatch(/route state .* lost/i);
+      expect(decision.decision).toBeUndefined();
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('--evaluate-stop stays silent for a session that was never routed', () => {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-neverrouted-'));
+    try {
+      fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
+      fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      const out = execFileSync(process.execPath, [path.join(root, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
+        input: JSON.stringify({ session_id: 'sess-fresh' }),
+        cwd: root,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HARNESS: 'claude-code' },
+        encoding: 'utf8',
+      });
+      expect(out.trim()).toBe('');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

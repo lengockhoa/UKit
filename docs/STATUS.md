@@ -1,7 +1,7 @@
 # STATUS
 
 ## Active work
-**2026-09-10 bug audit (user: "check và fix bug toàn bộ") — IN PROGRESS, context-capped.**
+**2026-09-10 bug audit (user: "check và fix bug toàn bộ") — second pass COMPLETE (full suite 77 files / 1,344 green); release pending user authorization.**
 
 Verified+fixed this session (committed, suite 76 files / 1,312 green):
 1. **P1** `ukit install|diff --with-codegraph` crashed 100% — `parseToolsArg` ran before the
@@ -13,22 +13,61 @@ Verified+fixed this session (committed, suite 76 files / 1,312 green):
 3. **P2** route-task.mjs `normalizeRelativeFile` returned absolute outside-root targets
    instead of `null` (foreign-file outlines could enter routed context). Mirrored src; locked.
 
-**Remaining audit queue (verified by src-sweep agent, NOT yet fixed — next session picks these up):**
-- **P2** index artifacts written non-atomically (`src/index/buildIndex.js:1198` `writeArtifact`
-  plain writeFile; mirror `templates/.claude/ukit/index/lib/index-core.mjs:2031`) → use
-  tmp+rename like `writeFileAtomic`; concurrent git-hook refresh vs query-index torn reads.
-- **P2** one corrupt `.ukit/storage/cache/*.json` or memory item JSON bricks `ukit status` /
-  `ukit memory` (`src/core/status.js:134-139`, `src/core/memory/store.js:32,94,103,191,207`;
-  `readJsonIfExists` only catches ENOENT) → degrade gracefully + name the corrupt file.
-- **P3** `isLikelyTestFilePath` misses `/tests/` below root (`src/index/paths.js:30-57` +
-  mirror `index-core.mjs:2550`).
-- Hooks-sweep agent findings: may still arrive after this session — fold into this queue.
+**Audit queue status (2026-09-10, second pass — fixed & verified, full suite 77 files / 1,344 green):**
+
+*Fixed this pass (each with regression tests; template↔live mirrors byte-identical):*
+
+- **P2 STALL** multi-file resume intent dead (requestKey re-key killed it after the 2nd file
+  edit) → resume identity is now session+promptKey; `handoffResumeHook` locks the new
+  semantics (drifted requestKey must still resume, prompt change must not).
+- **P1/P1** block-dangerous split-flag (`rm -r -f` with separate options) + multi-target
+  allowlist bypasses → per-segment rm target analysis + whole-command fallback; bare `/`
+  still classified unsafe.
+- **P2** jq-missing fail-open (block-dangerous/protect-files/auto-allow-bash) → jq fast
+  path + Node fallback; stock macOS without jq still gates.
+- **P2** `^done$` brittleness → `^done\b` in handoff-resume / context-hardcap-gate /
+  context-window-guard ("done — merged" now counts as finished).
+- **P3** `.env` substring false positives (`.env.d.ts`, `app.envrc` blocked) → exact
+  basename + directory-component matching in protect-files.sh.
+- **P3** `--user uid:gid` false positive → credential-tool heads + numeric-pair exclusion
+  (docker/runuser no longer blocked; `curl -u user:pass` still is).
+- **P3** hardcap-grace RMW race under parallel subagents → exclusive-create sentinel slots;
+  parallel 8-process test proves exactly 4/4 grants, no double-count, next call blocks.
+- **P3** omp bridge payload via argv (ARG_MAX → E2BIG on large Bash outputs, chain verdict
+  lost) → temp-file `@path` lane with 1h sweep + inline fallback; runner reads the marker.
+- Stop visibility: handoff-model-guard blocks now emit structured systemMessage; lost
+  route-state at Stop reports itself instead of silently releasing; sensitive-data +
+  hardcap blocks carry systemMessages from the first pass.
+
+*User compact-recovery features (same pass, requested 2026-09-10 evening):*
+
+- Near-cap directive is now LAND-one-thing → DEFER-rest → DELEGATE → /compact
+  (context-window-guard.sh) — replaces the old persist/split/compact-only text.
+- POST-COMPACT CHECK: first prompts after a fresh compact still ≥60% of cap → explicit
+  "compact did not shrink enough" recovery order (stop rereads → delegate → fresh session
+  via resume state), once per boundary; the reinjected PROJECT CONTEXT block carries a
+  post-compact discipline line (no rereads, delegate broad work, keep replies short).
+
+*Still open:*
+
+- P2 atomic index artifact writes + P2 corrupt cache/memory JSON resilience + P3 nested
+  `tests/` recognition — source-audit agent in flight (isolated worktree); integrate when
+  it reports.
+- P3 auto-allow-bash dead branches (cosmetic cleanup only).
+- 2.3.4 release (version bump, CHANGELOG, publish/push) NOT authorized yet — awaiting user.
 
 **User stall report (same day):** "đang chạy nửa chừng đứng im, không báo lý do dừng" —
 screenshot could NOT be read (image never reached the vision lane). Most likely cause on an
 affected *other* project: runtime older than 2.3.3 (the silent-ending fixes). Next step: run
 `ukit update` there; if it recurs on 2.3.3, collect `.ukit/storage/cache/exec-ledger/*.json`
 + `.claude/ukit/skill-router-state.json` from that project.
+
+**/debug thread (2026-09-10, evening):** user reports stalls persist for MAIN agent AND
+subagents ("chạy xíu là dừng"). Claude Code debug logging now active at
+`/Users/lenk/.claude/debug/a334ac21-2bfc-4837-85fe-ecf76aa55f3.txt` (asked user to
+reproduce). `bug-debugger` agent briefed to sweep local evidence (hook-latency, hook-errors,
+exec-ledger) + re-audit silent-stop paths in live hooks incl. subagent lanes. Findings land
+next turn — combine with the debug log before concluding.
 
 Previously shipped 2.3.3 — see CHANGELOG 2.3.3 + WORKLOG 2026-09-10 entries.
 

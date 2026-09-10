@@ -2580,6 +2580,34 @@ const { pathToFileURL } = require('url');
     routingContext,
     previousContextFingerprint: previousContext?.fingerprint || null,
   });
+  // Persist the completion contract BEFORE any cache import or indexed-context resolution.
+  // Those later steps can take longer than the host's PreToolUse hook timeout. Previously a
+  // timeout killed this process before its only state write, and completion-gate.sh then had
+  // no route to evaluate — so it released Stop with no message. This provisional state has
+  // the full execution/evidence contract; the final richer state below atomically replaces it.
+  const provisionalRouteSummary = buildRouteSummary({
+    activeSkills: selected,
+    routingContext,
+  });
+  provisionalRouteSummary.continuationState = advanceContinuationState(
+    provisionalRouteSummary.continuationState,
+    previous?.routeSummary?.continuationState || null,
+  );
+  applyRescueBiasToRouteSummary(provisionalRouteSummary);
+  const provisionalState = {
+    ...(sessionId ? { sessionId } : {}),
+    requestKey,
+    ts: now,
+    source: 'skill-router-provisional',
+    activeSkills: compactActiveSkills(selected),
+    routingContext: compactRoutingContext(routingContext),
+    ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
+    routeSummary: compactRouteSummary(provisionalRouteSummary),
+  };
+  provisionalState.fingerprint = buildRouteStateFingerprint(provisionalState);
+  ensureDir(statePath);
+  fs.writeFileSync(statePath, JSON.stringify(provisionalState));
+
   let cacheUtils = null;
   if (fs.existsSync(cacheUtilsPath)) {
     try {
