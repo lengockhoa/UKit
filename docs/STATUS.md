@@ -52,9 +52,12 @@ Verified+fixed this session (committed, suite 76 files / 1,312 green):
 
 - P2 atomic index artifact writes + P2 corrupt cache/memory JSON resilience + P3 nested
   `tests/` recognition — source-audit agent in flight (isolated worktree); integrate when
-  it reports.
+  it reports (ships as a follow-up release, not in 2.3.4).
 - P3 auto-allow-bash dead branches (cosmetic cleanup only).
-- 2.3.4 release (version bump, CHANGELOG, publish/push) NOT authorized yet — awaiting user.
+
+**2.3.4 released 2026-09-10 (user-authorized):** version bump, CHANGELOG entry, full
+release:verify (artifact + core suite + npm pack dry-run), tag `v2.3.4`, npm publish,
+push. See WORKLOG 2026-09-10 (evening) for the fix inventory.
 
 **User stall report (same day):** "đang chạy nửa chừng đứng im, không báo lý do dừng" —
 screenshot could NOT be read (image never reached the vision lane). Most likely cause on an

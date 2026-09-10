@@ -2,6 +2,59 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.4 - 2026-09-10
+
+Silent-stall audit and compact-recovery release. Two themes: every block reports a
+user-visible reason, and compaction must actually buy back context.
+
+Security hooks can no longer be bypassed or silently disabled. `block-dangerous.sh` catches
+split recursive/force flags (`rm -r -f`, `rm --force -r`) and evaluates every delete target
+per shell segment, so one allowlisted word can no longer legitimise a sibling target
+(`rm -rf dist /`); a bare `/` stays classified unsafe, wrapped forms keep the whole-command
+fallback, and detections surface as structured `ask` decisions that never echo the raw
+command. `block-dangerous.sh`, `protect-files.sh`, and `auto-allow-bash.sh` fall back to
+Node when `jq` is absent (stock macOS), so a missing optional binary cannot disable a gate.
+`protect-files.sh` matches exact sensitive basenames and directory components instead of
+substrings — `.env.d.ts` and `app.envrc` are source files, not secrets — and emits a
+structured human-decision response on real blocks. `sensitive-data-guard.sh` only treats
+`-u/--user` as credentials on tools that authenticate with it, so `docker run --user
+1000:1000` no longer false-blocks while `curl -u user:pass` still does.
+
+Stops always carry a reason. `handoff-model-guard.sh` pairs its stderr refusal with a
+structured `systemMessage`; the completion gate reports a lost route state after real
+session activity instead of releasing silently; hard-cap grace and sensitive-data blocks
+already speak `systemMessage` from 2.3.3. `Phase: done …` with trailing status text now
+counts as finished (`^done\b`, not `^done$`) in `handoff-resume.sh`,
+`context-hardcap-gate.sh`, and `context-window-guard.sh`, so annotated done-phases stop
+being resumed forever. Multi-file resume intents survive compaction: identity is session +
+prompt key, because the router re-keys `requestKey` on every tool call and that churn is
+what made post-compact resume a silent no-op.
+
+The hard-cap grace budget is race-proof. Parallel subagents hitting the cap in one episode
+used to race a single read-modify-write counter and multiply the budget; each spent call
+now claims an exclusive-create sentinel file, so the sentinels present are the true count
+and one claim can never be counted twice (verified by an 8-process parallel test: exactly
+the configured grants, the next call blocked).
+
+omp payloads moved off argv. PostToolUse Bash payloads embed whole tool outputs and exceed
+macOS's ~256KB-per-argument limit, failing exec with E2BIG before any hook ran. The bridge
+now writes the payload to a temp file (`@path` marker, hourly sweep, inline fallback for
+read-only roots) and `hook-chain-runner.mjs` reads the marker; raw JSON never starts with
+`@`, so both forms stay unambiguous.
+
+Compact recovery, directed. Near-cap advisories now order the work: land the smallest
+finishable item end-to-end, defer the rest as one-line notes to disk, delegate broad
+reads/searches to subagents, then ask the user to compact. A new post-compact check fires
+once per compact boundary when the live context after the boundary is still ≥60% of the
+cap: stop re-reading old files (the fastest way to re-inflate a just-compacted session),
+delegate, or finish in a fresh session — UKit resume state carries the goal across with a
+near-empty window. The reinjected PROJECT CONTEXT block carries the same discipline.
+
+Also fixed: `ukit install|diff --with-codegraph` crashed before the flag was consumed;
+`route-task.mjs` helper commands use POSIX single-quote escaping instead of `JSON.stringify`
+(printed commands were open to `$(...)`/backtick expansion) and reject absolute outside-root
+targets instead of routing foreign-file context.
+
 ## 2.3.3 - 2026-09-10
 
 False-stop and long-context release. Four fixes that share one theme: UKit must run a prompt
