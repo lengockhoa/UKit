@@ -27,7 +27,12 @@ no unresolved `{{ }}`), syntax gate over all shipped scripts, agent A's remainin
 (compact logic, token, memory, plans, runtimeConfig, fileOps, repair/update/uninstall CLI).
 
 Hooks/runtime `.mjs` sweep (agent B) still in flight — findings will be verified + fixed
-before any release. Release 2.3.7 (yaml + all of the above) awaits user authorization.
+as wave 4 (user pre-authorized: "làm xong là bump luôn").
+
+**2.3.7 released 2026-09-10 (user-authorized "làm xong là bump luôn chớ chờ chi nữa"):**
+wave-3 content — P0 uninstall symlink guard, withFileLock state-file locks (src + mirror,
+interop-tested), flaky indexTools test fix, yaml 2.9.0. release:verify pass, tag `v2.3.7`,
+npm publish, push, self-install. See WORKLOG 2026-09-10 (night, wave 3).
 
 **2026-09-10 bug audit (user: "check và fix bug toàn bộ") — second pass COMPLETE (full suite 77 files / 1,344 green); release pending user authorization.**
 

@@ -2,6 +2,45 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.7 - 2026-09-10
+
+Bug-sweep wave 3: a data-loss escape in uninstall, cross-process races on shared runtime
+state, one flaky test, and one vulnerable runtime dependency — all found by verified
+reproducers and fixed with regression coverage.
+
+**P0 — uninstall could delete files outside the project root.** Tracked-path ownership
+checks were purely lexical: with `.claude` (or any parent directory) symlinked to an
+external location, uninstall's recursive remove resolved through the symlink and deleted
+whatever it pointed at — e.g. a shared dotfiles directory. Uninstall now inspects every
+directory component between the project root and each tracked entry (the entry itself may
+still be a tracked symlink, which is unlinked, never followed); entries with a symlinked
+parent are refused, warned, and reported in a new `skippedSymlinkParents` field in both
+dry-run and real results.
+
+**P1 — concurrent state mutations silently lost updates.** `appendOutputHistory` and the
+compact-pressure writers (prompt, output, plan, and the plain state write) performed
+unsynchronized read-modify-write cycles on files under `.ukit/storage/cache/`. With
+parallel subagents firing hooks in separate processes, 30 concurrent updates left a single
+surviving output-history entry (of a 25 cap) and 17 of 510 accumulated sessionTokens —
+understating context pressure and delaying compaction. All mutations now run under
+`withFileLock`, a directory-lock protocol beside each state file (atomic `mkdir`, stale
+reclaim after 10s, fail-open after 5s so a stuck lock can never freeze a hook). The lock
+ships in both `src/core/fileOps.js` and the runtime mirror `token-utils.mjs` using the
+same `<file>.lock` path, so CLI processes and hook processes serialize against each
+other; mirror state writes also became atomic (tmp + rename). An interop test runs both
+implementations against one project root to keep the protocols locked together.
+
+**Flaky test** — the `--no-outline` index-tools test queued a `getFileOutline` once-mock
+its own flag guaranteed would never be consumed; `vi.clearAllMocks()` drains no once-queues,
+so test order leaked the stale value into the next test (18/30 shuffled solo runs failed).
+The dead queue is gone; the full suite is now 3/3 green under `--sequence.shuffle`.
+
+**Dependency** — runtime dependency `yaml` 2.8.2 → 2.9.0 (GHSA-48c2-rrv3-qjmp, stack
+overflow via deeply nested YAML — UKit parses project-supplied manifests). Production
+dependency audit is now 0 findings.
+
+Full suite: 78 files, 1,359 tests green.
+
 ## 2.3.6 - 2026-09-10
 
 Anti-stall coverage parity release: the compact-recovery and stop-reason directives that
