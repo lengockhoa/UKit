@@ -43,6 +43,30 @@ async function main() {
     ? process.env.CLAUDE_PROJECT_DIR
     : process.cwd();
   const config = await loadRuntimeConfig(projectRoot);
+  // Session-scoped pressure bookkeeping: this PreCompact run must zero ONLY the calling
+  // session's record. Reading stdin here is safe — the harness payload is modest and this
+  // process owns it exclusively.
+  const rawHookInput = await (async () => {
+    if (process.stdin.isTTY) return '';
+    const chunks = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(typeof chunk === 'string' ? chunk : chunk.toString('utf8'));
+    }
+    return chunks.join('');
+  })();
+  const hookPayload = (() => {
+    try {
+      return JSON.parse(rawHookInput || '{}');
+    } catch {
+      return {};
+    }
+  })();
+  const sessionConfig = {
+    ...config,
+    sessionId: typeof hookPayload.session_id === 'string' && hookPayload.session_id.trim()
+      ? hookPayload.session_id.trim()
+      : undefined,
+  };
   const state = await loadFreshRouteState(projectRoot);
   const compressEnabled = shouldCompress(config);
   const header = '=== PROJECT CONTEXT (post-compaction) ===';
@@ -67,15 +91,16 @@ async function main() {
 
   const rawBodyLines = [...rawStaticLines, ...dynamicLines];
   const bodyLines = [...staticLines, ...dynamicLines];
-  const pressureState = await readCompactPressureState(projectRoot, config);
+  const pressureState = await readCompactPressureState(projectRoot, sessionConfig);
 
   // Reset the hard-cap tracker as early as possible: this hook fires on every real
   // compaction, and it is the only signal that context actually shrank. It must happen
   // before the promptCache early-return below, otherwise a cache hit would skip it and
   // leave context-hardcap-gate.sh permanently tripped. Downstream writes
   // (writeThresholdCompactPlan) re-read from disk, so they build on the zeroed state and
-  // keep their own stats increments intact.
-  await writeCompactPressureState(projectRoot, resetCompactPressureState(pressureState, config), config);
+  // keep their own stats increments intact. Session-scoped: sibling sessions keep their
+  // own records.
+  await writeCompactPressureState(projectRoot, resetCompactPressureState(pressureState, sessionConfig), sessionConfig);
   const anchorLines = dynamicLines.filter((line) => (
     line.startsWith('- Recent routed lane:')
     || line.startsWith('- Current approach:')
@@ -153,7 +178,8 @@ async function main() {
       tokensBefore: compactedBody.tokensBefore,
       tokensAfter: compactedBody.tokensAfter,
       savedTokens: compactedBody.savedTokens,
-    }, config);
+      sessionId: sessionConfig.sessionId,
+    }, sessionConfig);
   }
 
   const compactSource = thresholdPlan.active

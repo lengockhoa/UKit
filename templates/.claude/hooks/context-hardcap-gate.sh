@@ -87,6 +87,15 @@ function readRunCursor() {
 
 (async () => {
   const config = readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'config.json'), {}) || {};
+  // Session-scoped pressure bookkeeping: the gate decides for THIS session's record, so a
+  // sibling session starting (SessionStart reset) or compacting never trips or clears
+  // this gate for the wrong session.
+  const sessionConfig = {
+    ...config,
+    sessionId: typeof payload.session_id === 'string' && payload.session_id.trim()
+      ? payload.session_id.trim()
+      : undefined,
+  };
   if (config?.compact?.hardCapBlock === false) {
     process.exit(0);
     return;
@@ -111,14 +120,14 @@ function readRunCursor() {
   // bricks a healthy session at this cap. The transcript's own compact_boundary entries
   // are the reliable record of real compactions, so sync before deciding, and persist the
   // reset so it re-arms exactly once per boundary instead of disabling the gate.
-  let state = mod.buildCompactPressureState(rawState, config);
+  let state = mod.buildCompactPressureState(rawState, sessionConfig);
   try {
-    const synced = await mod.syncCompactPressureStateWithTranscript(rawState, config, payload.transcript_path);
+    const synced = await mod.syncCompactPressureStateWithTranscript(state, sessionConfig, payload.transcript_path);
     if (synced.reset) {
-      state = await mod.writeCompactPressureState(projectRoot, synced.state, config);
+      state = await mod.writeCompactPressureState(projectRoot, synced.state, sessionConfig);
     }
   } catch {
-    state = mod.buildCompactPressureState(rawState, config);
+    state = mod.buildCompactPressureState(rawState, sessionConfig);
   }
   const thresholds = mod.buildCompactThresholds(config);
 

@@ -218,7 +218,7 @@ describe('auto-allow-bash hook', () => {
     expect(auditRaw).toContain('"event":"auto_prune_cap"');
   });
 
-  it('uses the fast path when an existing safe allow rule contains wildcard characters', async () => {
+  it('invokes node exactly once when an existing safe allow rule contains wildcard characters', async () => {
     const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
     const binDir = path.join(tmpDir, 'bin');
     const hookLog = path.join(tmpDir, 'node-hook.log');
@@ -264,7 +264,50 @@ describe('auto-allow-bash hook', () => {
       .split('\n')
       .filter(Boolean);
 
-    expect(invocationSizes).toEqual(['5']);
+    // One locked node invocation (-e script + 6 hook args), never two.
+    expect(invocationSizes).toEqual(['8']);
+
+    const settings = await readJson(settingsPath);
+    expect(settings.permissions.allow).toContain('Bash(yarn:*)');
+  });
+
+  // Regression: concurrent hook invocations used to read stale snapshots and rewrite
+  // the whole file, silently dropping each other's allow rules (verified: 30 kept 26).
+  // A lost rule means the next invocation prompts for permission again — the agent
+  // stalls waiting for a human click.
+  it('keeps every allow rule and usage record under concurrent invocations', async () => {
+    const total = 30;
+    const commands = Array.from({ length: total }, (_, i) => `ukitcmd${i} --arg`);
+
+    await Promise.all(
+      commands.map((command) =>
+        new Promise((resolve, reject) => {
+          const child = execFile(
+            AUTO_ALLOW_HOOK,
+            [],
+            {
+              cwd: tmpDir,
+              env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+            },
+            (error) => (error ? reject(error) : resolve()),
+          );
+          child.stdin?.end(JSON.stringify({ tool_input: { command } }));
+        }),
+      ),
+    );
+
+    const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
+    const usage = await readJson(path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json'));
+
+    for (let i = 0; i < total; i += 1) {
+      expect(settings.permissions.allow).toContain(`Bash(ukitcmd${i}:*)`);
+      expect(usage.managedRules[`Bash(ukitcmd${i}:*)`]).toBeTruthy();
+    }
+
+    // No lock directory leaked after concurrent runs settle.
+    await expect(
+      fs.access(path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json.lock')),
+    ).rejects.toThrow();
   });
 });
 

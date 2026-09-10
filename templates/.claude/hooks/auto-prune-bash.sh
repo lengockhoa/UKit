@@ -15,6 +15,7 @@ NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 node -e '
 const fs = require("fs");
+const path = require("path");
 
 const settingsPath = process.argv[1];
 const usagePath = process.argv[2];
@@ -31,45 +32,102 @@ function readJson(filePath) {
   }
 }
 
+function writeJsonAtomic(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(value, null, 2) + "\n");
+    fs.renameSync(tempPath, filePath);
+  } catch (error) {
+    try {
+      fs.rmSync(tempPath, { force: true });
+    } catch {}
+    throw error;
+  }
+}
+
 function appendAudit(event, payload) {
   fs.appendFileSync(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
 }
 
-const settings = readJson(settingsPath);
-const usage = readJson(usagePath);
-if (!settings || !usage) process.exit(0);
-if (!settings.permissions || typeof settings.permissions !== "object") process.exit(0);
-if (!Array.isArray(settings.permissions.allow)) process.exit(0);
-if (!usage.managedRules || typeof usage.managedRules !== "object") process.exit(0);
-
-const allow = settings.permissions.allow;
-let changedSettings = false;
-let prunedCount = 0;
-
-for (const [rule, meta] of Object.entries(usage.managedRules)) {
-  const lastSeen = Date.parse(meta?.lastSeen || "");
-  if (!Number.isFinite(lastSeen) || lastSeen >= cutoff) continue;
-
-  const idx = allow.indexOf(rule);
-  if (idx !== -1) {
-    allow.splice(idx, 1);
-    changedSettings = true;
+// Same lock point as auto-allow-bash.sh (<usage>.lock): the two hooks serialize their
+// settings/usage rewrites against each other and against parallel invocations. Atomic
+// writes because Claude Code re-reads settings.local.json — a torn write would drop the
+// ENTIRE allow list and every command would prompt again. Fail-open after 5s: a hook
+// must never hang the chain.
+async function withLock(lockPath, fn) {
+  const staleMs = 10000;
+  const maxWaitMs = 5000;
+  const startedAt = Date.now();
+  let held = false;
+  while (!held) {
+    try {
+      fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+      fs.mkdirSync(lockPath);
+      held = true;
+    } catch (error) {
+      if (!error || error.code !== "EEXIST") return fn();
+      try {
+        const stat = fs.statSync(lockPath);
+        if (Date.now() - stat.mtimeMs > staleMs) {
+          try {
+            fs.rmSync(lockPath, { recursive: true, force: true });
+            continue;
+          } catch {}
+        }
+      } catch {}
+      if (Date.now() - startedAt > maxWaitMs) break;
+      await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
+    }
   }
-  delete usage.managedRules[rule];
-  prunedCount += 1;
-  appendAudit("auto_prune_ttl", { rule, ttlDays });
+  try {
+    return await fn();
+  } finally {
+    if (held) {
+      try {
+        fs.rmdirSync(lockPath);
+      } catch {}
+    }
+  }
 }
 
-usage.lastPruneAt = nowUtc;
+withLock(`${usagePath}.lock`, async () => {
+  const settings = readJson(settingsPath);
+  const usage = readJson(usagePath);
+  if (!settings || !usage) return;
+  if (!settings.permissions || typeof settings.permissions !== "object") return;
+  if (!Array.isArray(settings.permissions.allow)) return;
+  if (!usage.managedRules || typeof usage.managedRules !== "object") return;
 
-if (changedSettings) {
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
-}
-fs.writeFileSync(usagePath, JSON.stringify(usage, null, 2) + "\n");
+  const allow = settings.permissions.allow;
+  let changedSettings = false;
+  let prunedCount = 0;
 
-if (prunedCount > 0) {
-  appendAudit("auto_prune_summary", { prunedCount, ttlDays });
-}
+  for (const [rule, meta] of Object.entries(usage.managedRules)) {
+    const lastSeen = Date.parse(meta?.lastSeen || "");
+    if (!Number.isFinite(lastSeen) || lastSeen >= cutoff) continue;
+
+    const idx = allow.indexOf(rule);
+    if (idx !== -1) {
+      allow.splice(idx, 1);
+      changedSettings = true;
+    }
+    delete usage.managedRules[rule];
+    prunedCount += 1;
+    appendAudit("auto_prune_ttl", { rule, ttlDays });
+  }
+
+  usage.lastPruneAt = nowUtc;
+
+  if (changedSettings) {
+    writeJsonAtomic(settingsPath, settings);
+  }
+  writeJsonAtomic(usagePath, usage);
+
+  if (prunedCount > 0) {
+    appendAudit("auto_prune_summary", { prunedCount, ttlDays });
+  }
+}).catch(() => {});
 ' "$SETTINGS_LOCAL" "$USAGE_FILE" "$AUDIT_FILE" "$TTL_DAYS" "$NOW_UTC" >/dev/null 2>&1 || true
 
 exit 0

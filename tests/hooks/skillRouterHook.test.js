@@ -109,6 +109,14 @@ async function createIndexCoreStub(contents) {
   await fs.mkdir(libDir, { recursive: true });
   await fs.writeFile(path.join(libDir, 'index-core.mjs'), contents, 'utf8');
   await fs.copyFile(CACHE_UTILS_TEMPLATE, path.join(indexDir, 'cache-utils.mjs'));
+  // cache-utils imports its locked/atomic writeJson from the runtime sibling — ship the
+  // pair exactly like installs do.
+  const runtimeDir = path.join(tmpDir, '.claude', 'ukit', 'runtime');
+  await fs.mkdir(runtimeDir, { recursive: true });
+  await fs.copyFile(
+    path.join(path.dirname(CACHE_UTILS_TEMPLATE), '..', 'runtime', 'token-utils.mjs'),
+    path.join(runtimeDir, 'token-utils.mjs'),
+  );
 }
 
 async function seedSharedMemory({
@@ -955,7 +963,8 @@ const originalReadFile = fsp.readFile.bind(fsp);
 const originalWriteFile = fsp.writeFile.bind(fsp);
 
 fsp.writeFile = async function patchedWriteFile(filePath, ...args) {
-  if (path.basename(String(filePath ?? '')) === 'route-cache.json') {
+  const base = path.basename(String(filePath ?? ''));
+  if (base === 'route-cache.json' || base.startsWith('route-cache.json.tmp-')) {
     const current = Number.parseInt(await originalReadFile(counterPath, 'utf8'), 10) || 0;
     await originalWriteFile(counterPath, String(current + 1), 'utf8');
   }

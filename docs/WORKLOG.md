@@ -2,6 +2,52 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (wave 4) — Freeze-class sweep: session-scoped compact-pressure + permission-rule loss + remaining state-file races fixed; released 2.3.8
+
+User: "tôi vẫn muốn tiếp tục dò bug nữa. bug tập trung vô bug chuyên gây cho AI đứng im
+không hoạt động được nữa". Swept every path that can stall an agent mid-run. Agent B's three
+hooks/runtime findings verified against source, all fixed, plus three more same-class bugs
+from my own sweep.
+
+- **P1 — new session wiped everyone's compact-pressure** (`templates/.claude/ukit/runtime/
+  compact-threshold.mjs` + `src/core/compact/threshold.js`): SessionStart for session B
+  reset the single shared `compact-pressure.json`, so session A / parallel subagents lost
+  token accounting mid-flight → premature or missing compact gate → frozen lane. Fix:
+  session-keyed document `{"v":2,"sessions":{id:{...}}}`; explicit session id reads its own
+  bucket (absent → fresh, never inherits siblings); no id → newest by `updatedAt`; legacy
+  flat file becomes the `default` bucket and upgrades in place; prune to 8 newest; newest
+  record projected at top level so legacy flat readers keep working. `session_id` threaded
+  from hook stdin payloads through `pressureSessionConfig` into every read/write/update
+  (context-hardcap-gate.sh, output-compression.mjs, reinject-context.mjs,
+  reset-compact-pressure.sh, CLI `prompt` mode, src mirror).
+- **P1 — concurrent auto-allow lost permission rules** (`templates/.claude/hooks/
+  auto-allow-bash.sh`): 30 parallel invocations kept 26/30 rules + 23/30 usage records; a
+  lost rule = next bash command prompts = agent stalls on a human. Fix: fast/slow paths
+  merged into ONE node script doing settings+usage as a single locked RMW under
+  `<usage>.lock` with atomic tmp+rename writes. Lesson that cost one red test run: the lock
+  dir's PARENT must exist BEFORE acquire — mkdir ENOENT ≠ EEXIST → fail-open → still racy.
+  `auto-prune-bash.sh` joins the same lock point; `verification-guard.sh` persistAttempt is
+  locked + atomic too (sync `Atomics.wait` backoff keeps the process.exit flow).
+- **P2 — index cache RMW unlocked** (`cache-utils.mjs`): 20 concurrent writers kept 2
+  entries. Fix: `withFileLock` around touch + write, compact atomic `writeCacheJson`
+  (single-line cache contract preserved — that contract is locked by installPipeline tests).
+- **P2 — execution-ledger counter races** (`execution-ledger.mjs`): parallel Stop hooks
+  could reset each other's continuationCount — the anti-freeze nudge itself froze.
+  `incrementContinuation`/`markNotified` now run under `withFileLock`.
+- Accepted by design: skill-router state writes stay unlocked (latest-wins route memory,
+  one UserPromptSubmit per turn); ledger receipt appends can interleave (liveness-safe via
+  MAX_CONTINUATIONS=6 + finalNotice + stop_hook_active guard).
+- Freeze-pattern sweep came back clean: all setTimeout uses are bounded lock backoffs, no
+  network calls, no unbounded loops, stdin readers isTTY-guarded, omp bridge spawns have
+  timeouts + fail-open transport handling.
+- Test-infra adjustments: standalone-copy tests ship `token-utils.mjs` beside
+  execution-ledger/cache-utils siblings; basename counters match `.tmp-` atomic names;
+  installPipeline preloads updated accordingly. Artifact ceiling raised once: unpacked
+  5,725,000 → 5,745,000 (actual 5,732,428) with dated rationale.
+- Verification: full suite **81 files / 1,373 green** + two shuffled runs; all 10 modified
+  templates synced byte-identical to live `.claude/` (3 remaining diffs are by-design
+  `{{...}}` rendering). Released as **2.3.8** under standing authorization.
+
 ## 2026-09-10 (night, wave 3) — Deep bug sweep: P0 uninstall symlink escape + state-file races fixed; flaky test + yaml advisory closed
 
 User: "vẫn chưa debug hết bug, hãy dò thêm còn phải fix gì thêm nữa". Ran three parallel

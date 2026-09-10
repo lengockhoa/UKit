@@ -1,6 +1,6 @@
 #!/bin/bash
 # PreToolUse hook: auto-add Bash(<binary>:*) allow rules for frequently used commands.
-# Optimized: fast-path grep to skip Node.js when rule already exists.
+# Settings/usage updates run as ONE locked, atomic read-modify-write (see node block).
 
 INPUT=$(cat)
 # jq is absent on stock macOS. Keep jq as the low-latency normal path, but fall back to
@@ -61,30 +61,22 @@ RULE="Bash(${BIN}:*)"
 NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 MAX_RULES="${CLAUDE_AUTO_ALLOW_MAX_RULES:-150}"
 
-# Fast path: if rule already exists in allow list, just update usage and exit
-if [ -f "$SETTINGS_LOCAL" ] && grep -Fq -- "\"$RULE\"" "$SETTINGS_LOCAL" 2>/dev/null; then
-  # Only update usage timestamp (lighter than full Node.js logic)
-  node -e '
-    const fs = require("fs");
-    const usagePath = process.argv[1];
-    const rule = process.argv[2];
-    const nowUtc = process.argv[3];
-    if (!fs.existsSync(usagePath)) {
-      fs.mkdirSync(require("path").dirname(usagePath), { recursive: true });
-      fs.writeFileSync(usagePath, "{}");
-    }
-    try {
-      const usage = JSON.parse(fs.readFileSync(usagePath, "utf8"));
-      if (!usage.managedRules) usage.managedRules = {};
-      const prev = usage.managedRules[rule] || {};
-      usage.managedRules[rule] = { firstSeen: prev.firstSeen || nowUtc, lastSeen: nowUtc };
-      fs.writeFileSync(usagePath, JSON.stringify(usage, null, 2) + "\n");
-    } catch {}
-  ' "$USAGE_FILE" "$RULE" "$NOW_UTC" >/dev/null 2>&1 || true
-  exit 0
-fi
-
-# Slow path: rule is new, need full Node.js processing
+# Single locked read-modify-write for settings.local.json + permission-usage.json.
+#
+# Why the lock: parallel hook invocations (main session + subagents) each used to read a
+# stale snapshot and rewrite the whole file, silently dropping each other's allow rules
+# (verified: 30 concurrent invocations kept 26/30 rules and 23/30 usage records). A lost
+# rule means the NEXT invocation of that command prompts for permission again — the agent
+# stalls waiting for a human click. The lock protocol below is protocol-compatible with
+# runtime token-utils withFileLock / src/core/fileOps.js (mkdir-based `<file>.lock`),
+# with the usage file as the single serialization point for both files this hook writes.
+#
+# Why atomic writes: Claude Code re-reads settings.local.json to decide permissions.
+# A torn/partial write would fail JSON parsing and drop the ENTIRE allow list — every
+# command would prompt. tmp+rename makes readers see old-or-new, never half.
+#
+# Liveness over strictness: if the lock cannot be acquired within maxWaitMs the mutation
+# runs anyway (pre-lock behaviour) — this hook must never hang a PreToolUse chain.
 node -e '
 const fs = require("fs");
 const path = require("path");
@@ -105,66 +97,118 @@ function readJson(filePath, fallback) {
   }
 }
 
+function writeJsonAtomic(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(value, null, 2) + "\n");
+    fs.renameSync(tempPath, filePath);
+  } catch (error) {
+    try {
+      fs.rmSync(tempPath, { force: true });
+    } catch {}
+    throw error;
+  }
+}
+
 function appendAudit(event, payload) {
   fs.appendFileSync(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
 }
 
-const settingsDir = path.dirname(settingsPath);
-const usageDir = path.dirname(usagePath);
-fs.mkdirSync(settingsDir, { recursive: true });
-fs.mkdirSync(usageDir, { recursive: true });
-
-const settings = readJson(settingsPath, {});
-if (!settings.permissions || typeof settings.permissions !== "object") {
-  settings.permissions = {};
-}
-if (!Array.isArray(settings.permissions.allow)) {
-  settings.permissions.allow = [];
-}
-
-const usage = readJson(usagePath, {});
-if (!usage.managedRules || typeof usage.managedRules !== "object") {
-  usage.managedRules = {};
-}
-
-const allow = settings.permissions.allow;
-let changed = false;
-
-if (!allow.includes(rule)) {
-  allow.push(rule);
-  changed = true;
-  appendAudit("auto_add", { rule });
-}
-
-const prevMeta = usage.managedRules[rule] || {};
-usage.managedRules[rule] = {
-  firstSeen: prevMeta.firstSeen || nowUtc,
-  lastSeen: nowUtc,
-};
-
-const managedSorted = Object.entries(usage.managedRules).sort((a, b) => {
-  const ta = Date.parse(a[1]?.lastSeen || "") || 0;
-  const tb = Date.parse(b[1]?.lastSeen || "") || 0;
-  return tb - ta;
-});
-
-if (managedSorted.length > maxRules) {
-  const evict = managedSorted.slice(maxRules);
-  for (const [evictRule] of evict) {
-    delete usage.managedRules[evictRule];
-    const idx = allow.indexOf(evictRule);
-    if (idx !== -1) {
-      allow.splice(idx, 1);
-      changed = true;
+async function withLock(lockPath, fn) {
+  const staleMs = 10000;
+  const maxWaitMs = 5000;
+  const startedAt = Date.now();
+  let held = false;
+  while (!held) {
+    try {
+      fs.mkdirSync(lockPath);
+      held = true;
+    } catch (error) {
+      if (!error || error.code !== "EEXIST") return fn();
+      try {
+        const stat = fs.statSync(lockPath);
+        if (Date.now() - stat.mtimeMs > staleMs) {
+          try {
+            fs.rmSync(lockPath, { recursive: true, force: true });
+            continue;
+          } catch {}
+        }
+      } catch {}
+      if (Date.now() - startedAt > maxWaitMs) break;
+      await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
     }
-    appendAudit("auto_prune_cap", { rule: evictRule, maxRules });
+  }
+  try {
+    return await fn();
+  } finally {
+    if (held) {
+      try {
+        fs.rmdirSync(lockPath);
+      } catch {}
+    }
   }
 }
 
-if (changed) {
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
-}
-fs.writeFileSync(usagePath, JSON.stringify(usage, null, 2) + "\n");
+// The lock directory lives beside the usage file, so its parent must exist BEFORE the
+// lock is taken — a first-ever run in a fresh project would otherwise fail mkdir with
+// ENOENT, fail open, and race.
+fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+fs.mkdirSync(path.dirname(usagePath), { recursive: true });
+
+withLock(`${usagePath}.lock`, () => {
+  const settings = readJson(settingsPath, {});
+  if (!settings.permissions || typeof settings.permissions !== "object") {
+    settings.permissions = {};
+  }
+  if (!Array.isArray(settings.permissions.allow)) {
+    settings.permissions.allow = [];
+  }
+
+  const usage = readJson(usagePath, {});
+  if (!usage.managedRules || typeof usage.managedRules !== "object") {
+    usage.managedRules = {};
+  }
+
+  const allow = settings.permissions.allow;
+  let settingsChanged = false;
+
+  if (!allow.includes(rule)) {
+    allow.push(rule);
+    settingsChanged = true;
+    appendAudit("auto_add", { rule });
+  }
+
+  const prevMeta = usage.managedRules[rule] || {};
+  usage.managedRules[rule] = {
+    firstSeen: prevMeta.firstSeen || nowUtc,
+    lastSeen: nowUtc,
+  };
+
+  const managedSorted = Object.entries(usage.managedRules).sort((a, b) => {
+    const ta = Date.parse(a[1]?.lastSeen || "") || 0;
+    const tb = Date.parse(b[1]?.lastSeen || "") || 0;
+    return tb - ta;
+  });
+
+  if (managedSorted.length > maxRules) {
+    const evict = managedSorted.slice(maxRules);
+    for (const [evictRule] of evict) {
+      delete usage.managedRules[evictRule];
+      const idx = allow.indexOf(evictRule);
+      if (idx !== -1) {
+        allow.splice(idx, 1);
+        settingsChanged = true;
+      }
+      appendAudit("auto_prune_cap", { rule: evictRule, maxRules });
+    }
+  }
+
+  if (settingsChanged) {
+    writeJsonAtomic(settingsPath, settings);
+  }
+  writeJsonAtomic(usagePath, usage);
+}).catch(() => {});
 ' "$SETTINGS_LOCAL" "$USAGE_FILE" "$AUDIT_FILE" "$RULE" "$NOW_UTC" "$MAX_RULES" >/dev/null 2>&1 || true
 
 exit 0

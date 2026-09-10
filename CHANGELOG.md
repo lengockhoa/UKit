@@ -2,6 +2,49 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.8 - 2026-09-10
+
+Freeze-sweep wave 4: every fix in this release targets the "agent silently stops working"
+class — lost permission rules that turn into human-waiting prompts, a session start that
+wipes a sibling session's near-cap warnings, torn state files, and lost concurrency
+bookkeeping. All found by verified reproducers and fixed with regression coverage.
+
+**P1 — SessionStart wiped a sibling session's compact-pressure state.** The SessionStart
+reset hook deleted the whole project-wide `compact-pressure.json`, so starting a second
+session in the same project zeroed the first session's pressure history: its near-cap
+warnings stopped firing, it ran into the real context cap, and it stalled. Pressure state
+is now a session-keyed document (`{"v":2,"sessions":{<session_id>:{…}}}`) with the newest
+record's flat fields still projected at the top level for raw readers. Every writer and
+reader threads the hook payload's `session_id` (compact-threshold CLI, output-compression,
+reinject-context PreCompact, context-hardcap-gate); a brand-new session id starts clean
+and never inherits a sibling's totals; the reset hook removes only the calling session's
+record; sessions are pruned to the 8 most recent; a legacy flat file upgrades in place.
+Ships in both `src/core/compact/threshold.js` and the runtime mirror.
+
+**P1 — concurrent auto-allow invocations lost Bash permission rules.** The hook's
+read-modify-write of `settings.local.json` and `permission-usage.json` was unlocked, and
+30 concurrent invocations kept only 26/30 rules and 23/30 usage records — a lost rule
+means the next run of that command prompts for permission again, i.e. the agent sits
+waiting for a human click. Both files are now written inside one mkdir lock on
+`<permission-usage.json>.lock` (protocol-compatible with `withFileLock`, fail-open ≤5s,
+parent directory created before locking) with atomic tmp+rename writes, so Claude Code
+can never observe a torn settings file either — a torn parse would drop the entire allow
+list and prompt on every command. `auto-prune-bash.sh` now shares the same lock and
+atomic writes.
+
+**P2 — index cache writes lost entries under concurrency.** `cache-utils.mjs`
+read-modify-write cycles were unlocked: 20 concurrent writers kept 2 entries. All cache
+reads-modify-writes (write + touch paths) now run under `withFileLock` with atomic
+compact writes (cache files stay single-line JSON by contract).
+
+**P2 — verification-progress and execution-ledger counters lost concurrent updates.**
+`verification-guard.sh` now records attempts through a locked re-read + merge (sync
+`Atomics.wait` backoff so the hook's `process.exit` flow is untouched) and writes
+atomically; `execution-ledger.mjs`'s continuation/notified counters re-read inside
+`withFileLock` so parallel subagent Stop hooks cannot reset each other's budgets.
+
+Full suite: 81 files, 1,373 tests green, including two shuffled runs.
+
 ## 2.3.7 - 2026-09-10
 
 Bug-sweep wave 3: a data-loss escape in uninstall, cross-process races on shared runtime

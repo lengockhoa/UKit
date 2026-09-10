@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withFileLock } from './token-utils.mjs';
 
 const LEDGER_VERSION = 1;
 const RESUME_INTENT_VERSION = 1;
@@ -566,29 +567,38 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
 }
 
 export async function incrementContinuation(projectRoot, payload = {}, ledger = null, requestKey = null) {
-  const current = ledger || await readExecutionLedger(projectRoot, payload) || freshLedger(payload, null, 'unknown');
-  // Mirror evaluateCompletion's staleness rule: a count minted by an earlier request must
-  // not be carried into the new request's budget, or the cap fires early (evaluate says 0,
-  // persist says 7) and the next request inherits a nearly exhausted budget.
-  const stale = requestKey
-    && current?.continuationRequestKey
-    && current.continuationRequestKey !== requestKey;
-  const next = {
-    ...current,
-    continuationCount: (stale ? 0 : Number(current.continuationCount || 0)) + 1,
-    ...(requestKey ? { continuationRequestKey: requestKey } : {}),
-    lastContinuationAt: Date.now(),
-    updatedAt: Date.now(),
-  };
-  await writeJsonAtomic(ledgerPath(projectRoot, payload), next);
-  return next;
+  const target = ledgerPath(projectRoot, payload);
+  // Locked re-read: parallel subagents firing Stop hooks share one ledger file, and a
+  // stale-snapshot rewrite would reset each other's continuationCount — the budget would
+  // never advance and the gate would keep issuing continuations.
+  return withFileLock(target, async () => {
+    const current = await readExecutionLedger(projectRoot, payload) || ledger || freshLedger(payload, null, 'unknown');
+    // Mirror evaluateCompletion's staleness rule: a count minted by an earlier request must
+    // not be carried into the new request's budget, or the cap fires early (evaluate says 0,
+    // persist says 7) and the next request inherits a nearly exhausted budget.
+    const stale = requestKey
+      && current?.continuationRequestKey
+      && current.continuationRequestKey !== requestKey;
+    const next = {
+      ...current,
+      continuationCount: (stale ? 0 : Number(current.continuationCount || 0)) + 1,
+      ...(requestKey ? { continuationRequestKey: requestKey } : {}),
+      lastContinuationAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    await writeJsonAtomic(target, next);
+    return next;
+  });
 }
 
 export async function markNotified(projectRoot, payload = {}, ledger = null) {
-  const current = ledger || await readExecutionLedger(projectRoot, payload) || freshLedger(payload, null, 'unknown');
-  const next = { ...current, notified: true, updatedAt: Date.now() };
-  await writeJsonAtomic(ledgerPath(projectRoot, payload), next);
-  return next;
+  const target = ledgerPath(projectRoot, payload);
+  return withFileLock(target, async () => {
+    const current = await readExecutionLedger(projectRoot, payload) || ledger || freshLedger(payload, null, 'unknown');
+    const next = { ...current, notified: true, updatedAt: Date.now() };
+    await writeJsonAtomic(target, next);
+    return next;
+  });
 }
 
 async function readStdin() {

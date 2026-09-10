@@ -1189,6 +1189,14 @@ async function main() {
 
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const config = await loadRuntimeConfig(projectRoot);
+  // Session-scoped pressure bookkeeping: output tokens must land in the calling
+  // session's record, never a sibling session's.
+  const sessionConfig = {
+    ...config,
+    sessionId: typeof payload.session_id === 'string' && payload.session_id.trim()
+      ? payload.session_id.trim()
+      : undefined,
+  };
   if (!shouldCompress(config)) {
     process.exit(0);
     return;
@@ -1247,7 +1255,7 @@ async function main() {
         tokensAfter: cached.tokensAfter ?? 0,
         savedTokens: cached.savedTokens ?? 0,
         exitCode,
-      }, config);
+      }, sessionConfig);
       process.stdout.write(String(cached.content));
       return;
     }
@@ -1345,7 +1353,7 @@ async function main() {
     tokensAfter: result.tokensAfter,
     savedTokens: result.savedTokens,
     exitCode,
-  }, config);
+  }, sessionConfig);
 
   if (config?.tokenPipeline?.promptCache) {
     await writePromptCacheEntry(projectRoot, {

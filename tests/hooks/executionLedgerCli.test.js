@@ -65,6 +65,11 @@ beforeEach(() => {
   realRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-ledger-'));
   fs.mkdirSync(path.join(realRoot, 'runtime'), { recursive: true });
   fs.copyFileSync(ledgerScript, path.join(realRoot, 'runtime/execution-ledger.mjs'));
+  // execution-ledger imports withFileLock from its sibling — ship the pair like installs do.
+  fs.copyFileSync(
+    path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
+    path.join(realRoot, 'runtime/token-utils.mjs'),
+  );
   fs.mkdirSync(path.join(realRoot, '.claude/ukit'), { recursive: true });
   fs.writeFileSync(
     path.join(realRoot, '.claude/ukit/skill-router-state.json'),
@@ -1040,6 +1045,10 @@ describe('resume intent identity', () => {
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      fs.copyFileSync(
+        path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
+        path.join(root, 'runtime/token-utils.mjs'),
+      );
       // NO skill-router-state.json at all: the router crashed/timed out before persisting.
       fs.mkdirSync(path.join(root, '.ukit/storage/cache/exec-ledger'), { recursive: true });
       fs.writeFileSync(
@@ -1074,6 +1083,10 @@ describe('resume intent identity', () => {
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      fs.copyFileSync(
+        path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
+        path.join(root, 'runtime/token-utils.mjs'),
+      );
       const out = execFileSync(process.execPath, [path.join(root, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
         input: JSON.stringify({ session_id: 'sess-fresh' }),
         cwd: root,

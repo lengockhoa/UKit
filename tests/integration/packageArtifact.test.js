@@ -217,8 +217,14 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   the unguarded uninstall symlink-parent check, atomic mirror state writes, and their
     //   regression tests took packed to 1,814,163 (2,163 over) and unpacked to 5,709,959.
     //   Raised both once here with modest headroom.
+    // + Freeze-sweep wave (2.3.8): session-scoped compact-pressure document layer in
+    //   compact-threshold.mjs + src twin, locked+atomic permission/usage/cache/progress
+    //   writes (auto-allow-bash.sh, auto-prune-bash.sh, verification-guard.sh,
+    //   cache-utils.mjs, execution-ledger counters), the session-aware reset hook, and
+    //   their regression tests took unpacked to 5,732,428 (7,428 over). Raised once here
+    //   with modest headroom; packed still had headroom and is left alone.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_825_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_725_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_745_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

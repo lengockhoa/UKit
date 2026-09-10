@@ -1,6 +1,41 @@
 # STATUS
 
 ## Active work
+**2026-09-10 bug sweep wave 4 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs FIXED; released as 2.3.8.**
+
+All fixes verified: full suite **81 files / 1,373 tests green**, including two shuffled runs.
+1. **P1 session-wipe compact-pressure** (`compact-threshold.mjs` + `src/core/compact/threshold.js`):
+   a new Claude Code session's SessionStart hook reset `compact-pressure.json` for EVERYONE —
+   parallel subagents / sibling sessions lost their token accounting mid-flight and froze at
+   the wrong gate. State is now a session-keyed document (`v:2`, `sessions` map, ≤8 newest,
+   newest projected at top level for legacy readers); every reader/writer (hooks
+   context-hardcap-gate / output-compression / reinject-context / reset-compact-pressure,
+   src mirror) picks its bucket via hook payload `session_id`. Locked by
+   `tests/hooks/sessionPressureState.test.js` (8 tests incl. concurrent src+mirror).
+2. **P1 auto-allow permission-rule loss** (`auto-allow-bash.sh`): unlocked settings+usage RMW
+   dropped allow rules under concurrency (30 writers kept 26/30) — next bash command prompts
+   and the agent stalls waiting on a human. Now ONE locked atomic RMW (parent dirs created
+   BEFORE lock to avoid mkdir-ENOENT fail-open); `auto-prune-bash.sh` shares the same lock
+   point; `verification-guard.sh` persist is locked+atomic too (Atomics.wait backoff).
+3. **P2 cache-utils lock** (`cache-utils.mjs`): index cache RMW serialized via `withFileLock`
+   + compact atomic `writeCacheJson` (20 concurrent writers kept 2 before; single-line cache
+   contract preserved — installPipeline preloads match `.tmp-` names now).
+4. **P2 execution-ledger counters** (`execution-ledger.mjs`): `incrementContinuation`/
+   `markNotified` wrapped in `withFileLock` — parallel Stop hooks can no longer reset each
+   other's continuationCount (the anti-freeze nudge itself was racy).
+Accepted follow-ups (by design, documented): skill-router state writes stay unlocked
+(latest-wins shared route memory, one UserPromptSubmit per turn); execution-ledger receipt
+appends can interleave (liveness-safe: MAX_CONTINUATIONS=6 + finalNotice + stop_hook_active).
+Test-infra notes: standalone-copy tests must ship `token-utils.mjs` beside runtime .mjs
+siblings (runtime cross-imports are the architecture); `.tmp-` atomic names matched by basname
+counters. Artifact ceiling raised once this wave: unpacked 5,725,000 → 5,745,000 (actual
+5,732,428).
+
+**2.3.8 released 2026-09-10 (standing authorization "làm xong là bump luôn chớ chờ chi nữa"):**
+wave-4 content — session-scoped compact-pressure document, auto-allow/auto-prune/verification-
+guard lock+atomic writes, cache-utils lock, execution-ledger counter locks. release:verify pass,
+tag `v2.3.8`, npm publish, push, self-install. See WORKLOG 2026-09-10 (wave 4).
+
 **2026-09-10 bug sweep wave 3 (user: "vẫn chưa debug hết bug, dò thêm") — src-side findings FIXED; hooks/runtime agent sweep in flight.**
 
 Fixed + verified this wave (local commits, awaiting release):

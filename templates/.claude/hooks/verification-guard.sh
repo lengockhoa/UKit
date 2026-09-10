@@ -20,9 +20,64 @@ function readJson(filePath, fallback = null) {
   }
 }
 
-function writeJson(filePath, value) {
+function writeJsonAtomic(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(value));
+  const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(value, null, 2) + '\n');
+    fs.renameSync(tempPath, filePath);
+  } catch (error) {
+    try {
+      fs.rmSync(tempPath, { force: true });
+    } catch {}
+    throw error;
+  }
+}
+
+// Sync sleep without burning CPU — the hook's flow calls process.exit right after
+// persistAttempt, so the critical section must complete synchronously.
+function sleepSync(ms) {
+  const buffer = new SharedArrayBuffer(4);
+  Atomics.wait(new Int32Array(buffer), 0, 0, ms);
+}
+
+// mkdir-based lock, protocol-compatible with runtime token-utils withFileLock. Sync on
+// purpose (see sleepSync). Fail-open after 5s: this hook must never hang a PreToolUse
+// chain, and a lost progress entry only costs one repeated advisory.
+function withLockSync(lockPath, fn) {
+  const staleMs = 10000;
+  const maxWaitMs = 5000;
+  const startedAt = Date.now();
+  let held = false;
+  while (!held) {
+    try {
+      fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+      fs.mkdirSync(lockPath);
+      held = true;
+    } catch (error) {
+      if (!error || error.code !== 'EEXIST') return fn();
+      try {
+        const stat = fs.statSync(lockPath);
+        if (Date.now() - stat.mtimeMs > staleMs) {
+          try {
+            fs.rmSync(lockPath, { recursive: true, force: true });
+            continue;
+          } catch {}
+        }
+      } catch {}
+      if (Date.now() - startedAt > maxWaitMs) break;
+      sleepSync(3 + Math.floor(Math.random() * 9));
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    if (held) {
+      try {
+        fs.rmdirSync(lockPath);
+      } catch {}
+    }
+  }
 }
 
 function normalizeCommand(value) {
@@ -316,23 +371,36 @@ function persistAttempt(commandText) {
   const normalizedCommandText = normalizeCommand(commandText);
   attemptedCommands.add(normalizedCommandText);
   const now = Date.now();
-  const recentAttempts = [
-    ...(progress?.recentAttempts ?? []),
-    { command: normalizedCommandText, ts: now },
-  ]
-    .map((entry) => ({
-      command: normalizeCommand(entry?.command),
-      ts: Number(entry?.ts ?? now),
-    }))
-    .filter((entry) => entry.command && Number.isFinite(entry.ts) && now - entry.ts <= STATE_FRESH_MS)
-    .filter((entry, index, list) => (
-      list.findLastIndex((candidate) => candidate.command === entry.command) === index
-    ));
-  writeJson(progressPath, {
-    fingerprint: state?.fingerprint || null,
-    updatedAt: now,
-    attemptedCommands: [...attemptedCommands],
-    recentAttempts,
+  // Locked re-read + merge: parallel subagents record attempts concurrently, and a
+  // stale-snapshot rewrite would silently drop their entries — the guard would then keep
+  // advising instead of allowing, re-litigating verification order forever.
+  withLockSync(`${progressPath}.lock`, () => {
+    const current = readJson(progressPath, {});
+    const mergedAttempts = new Set(collectAttemptedCommands(current, {
+      currentFingerprint: state?.fingerprint || null,
+      maxAgeMs: STATE_FRESH_MS,
+    }));
+    for (const command of attemptedCommands) {
+      mergedAttempts.add(command);
+    }
+    const recentAttempts = [
+      ...(current?.recentAttempts ?? []),
+      { command: normalizedCommandText, ts: now },
+    ]
+      .map((entry) => ({
+        command: normalizeCommand(entry?.command),
+        ts: Number(entry?.ts ?? now),
+      }))
+      .filter((entry) => entry.command && Number.isFinite(entry.ts) && now - entry.ts <= STATE_FRESH_MS)
+      .filter((entry, index, list) => (
+        list.findLastIndex((candidate) => candidate.command === entry.command) === index
+      ));
+    writeJsonAtomic(progressPath, {
+      fingerprint: state?.fingerprint || null,
+      updatedAt: now,
+      attemptedCommands: [...mergedAttempts],
+      recentAttempts,
+    });
   });
 }
 

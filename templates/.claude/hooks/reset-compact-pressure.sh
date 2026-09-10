@@ -1,25 +1,129 @@
 #!/bin/bash
-# SessionStart hook: zero the compact pressure tracker at the start of every session.
+# SessionStart hook: clear THIS session's compact pressure record at session start.
 #
-# compact-pressure.json is a single per-project file whose sessionTokens counter only ever
-# accumulates (see registerPromptPressure/registerOutputPressure in compact-threshold.mjs).
-# Without this reset it sums every prompt and every command output across the entire
-# lifetime of the project, so it eventually crosses compact.hardCapTokens and permanently
-# blocks Edit/Write/Bash in every future session -- even when actual context is tiny.
-# That is a deadlock: the gate blocks Bash, so the documented remedies (ukit install,
-# ukit doctor) cannot run, and compaction never fires because real context is small.
+# compact-pressure.json stores one record per session id (see compact-threshold.mjs).
+# sessionTokens accumulates within a record, so a record left over from a previous
+# session would keep counting against this one — eventually crossing
+# compact.hardCapTokens and blocking Edit/Write/Bash even when actual context is tiny.
+# Clearing the calling session's record at start makes the counter measure THIS session,
+# and gives the gate a guaranteed escape hatch: restarting the session always clears a
+# stuck gate, with no manual file surgery.
 #
-# Resetting here makes the counter measure THIS session only, which is what the hard cap
-# is actually trying to approximate. It also gives the gate a guaranteed escape hatch:
-# restarting the session always clears a stuck gate, with no manual file surgery.
+# Session-scoped (P1 fix): an earlier version deleted the whole file, which also erased
+# the pressure history of any OTHER live session in this project — that session silently
+# lost its near-cap warnings and could run into the real context cap. Now only the
+# calling session's record is removed; sibling records and the legacy flat file content
+# are preserved.
 #
 # Always exits 0 -- a failure here must never prevent a session from starting.
 
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 PRESSURE_FILE="$PROJECT_ROOT/.ukit/storage/cache/compact-pressure.json"
 
-if [ -f "$PRESSURE_FILE" ]; then
-  rm -f "$PRESSURE_FILE" 2>/dev/null || true
+if [ ! -f "$PRESSURE_FILE" ]; then
+  exit 0
 fi
+
+# The lock directory lives beside the state file; its parent exists because the file does.
+node -e '
+const fs = require("fs");
+
+async function withLock(lockPath, fn) {
+  const staleMs = 10000;
+  const maxWaitMs = 5000;
+  const startedAt = Date.now();
+  let held = false;
+  while (!held) {
+    try {
+      fs.mkdirSync(lockPath);
+      held = true;
+    } catch (error) {
+      if (!error || error.code !== "EEXIST") return fn();
+      try {
+        const stat = fs.statSync(lockPath);
+        if (Date.now() - stat.mtimeMs > staleMs) {
+          try {
+            fs.rmSync(lockPath, { recursive: true, force: true });
+            continue;
+          } catch {}
+        }
+      } catch {}
+      if (Date.now() - startedAt > maxWaitMs) break;
+      await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    if (held) {
+      try {
+        fs.rmdirSync(lockPath);
+      } catch {}
+    }
+  }
+}
+
+const chunks = [];
+process.stdin.on("data", (chunk) => chunks.push(chunk));
+process.stdin.on("end", () => {
+  const payload = (() => {
+    try {
+      return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    } catch {
+      return {};
+    }
+  })();
+  const sessionId = typeof payload.session_id === "string" ? payload.session_id.trim() : "";
+  const pressurePath = process.argv[1];
+
+  withLock(`${pressurePath}.lock`, () => {
+    const raw = (() => {
+      try {
+        return JSON.parse(fs.readFileSync(pressurePath, "utf8"));
+      } catch {
+        return null;
+      }
+    })();
+    if (!raw || typeof raw !== "object") {
+      try {
+        fs.rmSync(pressurePath, { force: true });
+      } catch {}
+      return;
+    }
+
+    // Without a session id (unknown caller) keep the old whole-file reset: this hook is
+    // the documented escape hatch for a bricked gate, and it must stay one.
+    if (!sessionId || !raw.sessions || typeof raw.sessions !== "object") {
+      try {
+        fs.rmSync(pressurePath, { force: true });
+      } catch {}
+      return;
+    }
+
+    const sessions = { ...raw.sessions };
+    delete sessions[sessionId];
+    const newest = Object.entries(sessions)
+      .sort(([, a], [, b]) => (b?.updatedAt ?? 0) - (a?.updatedAt ?? 0))[0]?.[1] ?? null;
+    const tempPath = `${pressurePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    try {
+      fs.writeFileSync(
+        tempPath,
+        JSON.stringify({
+          ...(newest && typeof newest === "object" ? newest : {}),
+          updatedAt: newest?.updatedAt ?? Date.now(),
+          v: 2,
+          sessions,
+        }, null, 2) + "\n",
+      );
+      fs.renameSync(tempPath, pressurePath);
+    } catch (error) {
+      try {
+        fs.rmSync(tempPath, { force: true });
+      } catch {}
+      throw error;
+    }
+  }).catch(() => {});
+});
+' "$PRESSURE_FILE" >/dev/null 2>&1 || true
 
 exit 0

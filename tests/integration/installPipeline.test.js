@@ -2307,7 +2307,8 @@ const originalReadFile = fsp.readFile.bind(fsp);
 const originalWriteFile = fsp.writeFile.bind(fsp);
 
 fsp.writeFile = async function patchedWriteFile(filePath, ...args) {
-  if (path.basename(String(filePath ?? '')) === 'resolve-context-cache.json') {
+  const base = path.basename(String(filePath ?? ''));
+  if (base === 'resolve-context-cache.json' || base.startsWith('resolve-context-cache.json.tmp-')) {
     const current = Number.parseInt(await originalReadFile(counterPath, 'utf8'), 10) || 0;
     await originalWriteFile(counterPath, String(current + 1), 'utf8');
   }
@@ -5460,7 +5461,8 @@ const originalReadFile = fsp.readFile.bind(fsp);
 const originalWriteFile = fsp.writeFile.bind(fsp);
 
 fsp.writeFile = async function patchedWriteFile(filePath, ...args) {
-  if (path.basename(String(filePath ?? '')) === 'route-cache.json') {
+  const base = path.basename(String(filePath ?? ''));
+  if (base === 'route-cache.json' || base.startsWith('route-cache.json.tmp-')) {
     const current = Number.parseInt(await originalReadFile(counterPath, 'utf8'), 10) || 0;
     await originalWriteFile(counterPath, String(current + 1), 'utf8');
   }

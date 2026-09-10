@@ -1,6 +1,30 @@
 #!/usr/bin/env node
+// Cache read-modify-write cycles run in separate node processes (query/triage/route/
+// resolve-context hooks and CLI calls can fire concurrently). They must serialize on
+// withFileLock — without it, concurrent writers each append against a stale snapshot
+// and silently drop each other's entries (verified: 20 concurrent writers kept 2).
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { readJson, withFileLock } from '../runtime/token-utils.mjs';
+
+// Cache files stay single-line compact JSON (locked by tests): they sit inside .claude/
+// and pretty-printing them would turn every cache touch into a noisy multi-line diff.
+// Atomic like token-utils writeJson (tmp + rename), only compact.
+async function writeCacheJson(cachePath, value) {
+  await fs.mkdir(path.dirname(cachePath), { recursive: true });
+  const tempPath = `${cachePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  try {
+    await fs.writeFile(tempPath, JSON.stringify(value), 'utf8');
+    await fs.rename(tempPath, cachePath);
+  } catch (error) {
+    try {
+      await fs.rm(tempPath, { force: true });
+    } catch {
+      // ignore cleanup errors
+    }
+    throw error;
+  }
+}
 
 export const DEFAULT_RECENT_CACHE_MAX_ENTRIES = 6;
 
@@ -36,14 +60,25 @@ export async function readRecentCacheEntry(
     ...entry,
     updatedAt: Date.now(),
   };
-  const entries = [
-    touchedEntry,
-    ...cache.entries.slice(0, entryIndex),
-    ...cache.entries.slice(entryIndex + 1),
-  ].slice(0, maxEntries);
-  const document = buildCacheDocument(entries, { maxEntries });
-  await writeJson(cachePath, document);
-  return document.entries[0] ?? touchedEntry;
+  return withFileLock(cachePath, async () => {
+    const locked = await readRecentCache(cachePath, { maxEntries });
+    const lockedIndex = locked.entries.findIndex((lockedEntry) => lockedEntry.requestKey === requestKey);
+    if (lockedIndex < 0) {
+      return touchedEntry;
+    }
+    const lockedEntry = {
+      ...locked.entries[lockedIndex],
+      updatedAt: touchedEntry.updatedAt,
+    };
+    const entries = [
+      lockedEntry,
+      ...locked.entries.slice(0, lockedIndex),
+      ...locked.entries.slice(lockedIndex + 1),
+    ].slice(0, maxEntries);
+    const document = buildCacheDocument(entries, { maxEntries });
+    await writeCacheJson(cachePath, document);
+    return document.entries[0] ?? lockedEntry;
+  });
 }
 
 export async function writeRecentCacheEntry(
@@ -56,14 +91,16 @@ export async function writeRecentCacheEntry(
     return readRecentCache(cachePath, { maxEntries });
   }
 
-  const cache = await readRecentCache(cachePath, { maxEntries });
-  const entries = [
-    normalizedEntry,
-    ...cache.entries.filter((existingEntry) => existingEntry.requestKey !== normalizedEntry.requestKey),
-  ].slice(0, maxEntries);
-  const document = buildCacheDocument(entries, { maxEntries });
-  await writeJson(cachePath, document);
-  return document;
+  return withFileLock(cachePath, async () => {
+    const cache = await readRecentCache(cachePath, { maxEntries });
+    const entries = [
+      normalizedEntry,
+      ...cache.entries.filter((existingEntry) => existingEntry.requestKey !== normalizedEntry.requestKey),
+    ].slice(0, maxEntries);
+    const document = buildCacheDocument(entries, { maxEntries });
+    await writeCacheJson(cachePath, document);
+    return document;
+  });
 }
 
 function normalizeCacheDocument(raw, { maxEntries = DEFAULT_RECENT_CACHE_MAX_ENTRIES } = {}) {
@@ -124,17 +161,4 @@ function normalizeCacheEntry(entry) {
   };
   delete normalizedEntry.entries;
   return normalizedEntry;
-}
-
-async function readJson(filePath, fallback = null) {
-  try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
-  } catch {
-    return fallback;
-  }
-}
-
-async function writeJson(filePath, value) {
-  await fs.mkdir(path.dirname(typeof filePath === 'string' && filePath ? filePath : '.'), { recursive: true });
-  await fs.writeFile(filePath, JSON.stringify(value), 'utf8');
 }
