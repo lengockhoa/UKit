@@ -209,8 +209,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   buildIndex.js + index-core.mjs, tolerant status/memory JSON readers, nested /tests/
     //   recognition, and their regression tests took unpacked to 5,695,158 (158 over).
     //   Raised once here with modest headroom; packed still had headroom and is left alone.
+    // + Long-Run Continuity wave (2.3.6): the new anti-stall/compact-recovery section added
+    //   to templates/CLAUDE.md + templates/AGENTS.md took unpacked to 5,700,756 (756 over).
+    //   Raised once here with modest headroom; packed still had headroom and is left alone.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_812_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_700_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_710_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

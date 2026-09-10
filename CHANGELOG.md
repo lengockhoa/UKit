@@ -2,6 +2,29 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.6 - 2026-09-10
+
+Anti-stall coverage parity release: the compact-recovery and stop-reason directives that
+UKit hooks inject at runtime on Claude Code and omp now also reach harnesses that have no
+hook system at all.
+
+A new `## Long-Run Continuity` section ships in both `templates/CLAUDE.md` and
+`templates/AGENTS.md` (byte-identical, enforced by the per-section context-docs parity
+test). Codex and OpenCode load no hooks, so root `AGENTS.md` is their only instruction
+channel — before this release those sessions never saw the near-cap recovery order (LAND
+one thing → DEFER the rest to `docs/STATUS.md` → DELEGATE broad work to subagents → only
+then compact) or the post-compact discipline (no rereads of pre-compact context; if the
+first turn after a compact still sits at ≥60% of the cap, recover by delegating or starting
+fresh from disk state instead of burning the window again).
+
+The same session closed the long-running stall investigation with debug-log evidence: the
+observed "runs a while, then goes silent" behaviour is UNIC-gateway/network streaming
+latency (repeated 30s slow-first-byte, one 300s byte-idle abort), not UKit hooks —
+hook-error cache empty, exec ledgers healthy. When a dead stream ends a turn early, the
+existing ≥2.3.3 Stop-hook completion gate blocks the premature stop, so staying current
+(`ukit update`) plus restarting stale sessions (hook config loads at session start) is the
+full remediation available in-repo; gateway-side idle/failover fixes belong upstream.
+
 ## 2.3.5 - 2026-09-10
 
 Source-audit hardening release: the code index cannot corrupt itself, and a corrupt runtime

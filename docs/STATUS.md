@@ -58,12 +58,16 @@ worktree landed in primary: atomic tmp+rename index artifact writes (`src/index/
 exact corrupt path, default instead of crash), nested `/tests/` recognition (source + both
 mirror predicates), regression tests for all three. Full suite 77 files / 1,348 green.
 
+**2.3.6 released 2026-09-10 (user-authorized "bump lên"):** Long-Run Continuity section —
+version bump, CHANGELOG entry, release:verify, tag `v2.3.6`, npm publish, push,
+self-install. See WORKLOG 2026-09-10 (night).
+
 **2.3.5 released 2026-09-10 (user-authorized "bump lên đi"):** same content as the
 integration block above — version bump, CHANGELOG entry, release:verify, tag `v2.3.5`,
 npm publish, push, self-install. See WORKLOG 2026-09-10 (late).
 
-**Post-2.3.5 anti-stall coverage audit (commit 33b8db0, local only — user goal "agent chạy
-xuyên suốt không dừng" on Claude Code + Codex + omp):** Claude Code and omp both have full
+**Post-2.3.5 anti-stall coverage audit (commit 33b8db0; released as 2.3.6 — user goal
+"agent chạy xuyên suốt không dừng" on Claude Code + Codex + omp):** Claude Code and omp both have full
 mechanical coverage (completion gates, exec ledger, hook-chain runner; context-window-guard
 LAND/DEFER/DELEGATE is wired into Claude Code hooks AND the omp bridge's
 before_agent_start). Codex has NO hook system — its only instruction channel is root
