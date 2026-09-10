@@ -2,6 +2,27 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (night) — Anti-stall coverage audit across Claude Code / Codex / omp; Long-Run Continuity ported to hookless harnesses
+
+User re-asked the standing goal ("agent chạy xuyên suốt không dừng", all three harnesses):
+what tasks remain?
+
+- **/debug thread closed with evidence.** The Claude Code debug log (14.3k lines) shows the
+  real stall: repeated `Slow first byte: no stream chunk 30s` + one byte-watchdog abort at
+  300s idle → partial finalize. Gateway/network level, not UKit — hook-errors cache empty,
+  exec ledgers healthy, continuationCount 0. Claude Code retries absorbed most; a dead
+  stream ends the turn, which the ≥2.3.3 Stop-hook completion gate then blocks.
+- **Coverage matrix:** Claude Code (full: gates, ledger, chain runner) and omp (full:
+  bridge gates + context-window-guard wired into before_agent_start) were already covered.
+  Codex has no hook system at all — root AGENTS.md is its only instruction channel and it
+  lacked the 2.3.4 compact-recovery directives (LAND/DEFER/DELEGATE + post-compact check).
+- **Fix (commit 33b8db0):** new `## Long-Run Continuity` section added byte-identically to
+  templates/CLAUDE.md + templates/AGENTS.md; root copies re-rendered via `ukit install`
+  (both gitignored artifacts). Verified: parity + omp-context + installPipeline 175 tests,
+  full consistency **199/199**.
+- Remaining toward the goal is not code: user-side `ukit update` (≥2.3.5) in affected
+  projects + session restarts; gateway idle/failover fixes are UNIC-operator territory.
+
 ## 2026-09-10 (late) — Source-audit agent integration: atomic index artifacts, corrupt-JSON recovery, nested test lanes
 
 Integrated the isolated source-audit worktree into primary main (post-2.3.4, local commit

@@ -62,6 +62,19 @@ mirror predicates), regression tests for all three. Full suite 77 files / 1,348 
 integration block above — version bump, CHANGELOG entry, release:verify, tag `v2.3.5`,
 npm publish, push, self-install. See WORKLOG 2026-09-10 (late).
 
+**Post-2.3.5 anti-stall coverage audit (commit 33b8db0, local only — user goal "agent chạy
+xuyên suốt không dừng" on Claude Code + Codex + omp):** Claude Code and omp both have full
+mechanical coverage (completion gates, exec ledger, hook-chain runner; context-window-guard
+LAND/DEFER/DELEGATE is wired into Claude Code hooks AND the omp bridge's
+before_agent_start). Codex has NO hook system — its only instruction channel is root
+AGENTS.md, which was missing the compact-recovery directives entirely. Fixed: new
+`## Long-Run Continuity` section in templates/CLAUDE.md + templates/AGENTS.md
+(byte-identical, locked by the per-section parity test); root copies re-rendered via
+`ukit install`. Consistency 199/199 green. Remaining for this goal: (a) user runs
+`ukit update` in affected projects + restarts stale sessions; (b) gateway-side idle/
+failover fixes belong to UNIC operators (omp parallel-wave tool-call drops included —
+workaround stays "route multi-task waves through Claude Code"); (c) P3 cosmetic below.
+
 **2.3.4 released 2026-09-10 (user-authorized):** version bump, CHANGELOG entry, full
 release:verify (artifact + core suite + npm pack dry-run), tag `v2.3.4`, npm publish,
 push. See WORKLOG 2026-09-10 (evening) for the fix inventory.
@@ -72,12 +85,17 @@ affected *other* project: runtime older than 2.3.3 (the silent-ending fixes). Ne
 `ukit update` there; if it recurs on 2.3.3, collect `.ukit/storage/cache/exec-ledger/*.json`
 + `.claude/ukit/skill-router-state.json` from that project.
 
-**/debug thread (2026-09-10, evening):** user reports stalls persist for MAIN agent AND
-subagents ("chạy xíu là dừng"). Claude Code debug logging now active at
-`/Users/lenk/.claude/debug/a334ac21-2bfc-4837-85fe-ecf76aa55f3.txt` (asked user to
-reproduce). `bug-debugger` agent briefed to sweep local evidence (hook-latency, hook-errors,
-exec-ledger) + re-audit silent-stop paths in live hooks incl. subagent lanes. Findings land
-next turn — combine with the debug log before concluding.
+**/debug thread (2026-09-10) — CLOSED, root cause upstream of UKit.** The debug log
+(14.3k lines) captured the repro: repeated `Slow first byte: no stream chunk 30.0s` plus
+one `[byte-watchdog] stream idle 300000ms → aborting stream → finalizing partial response`
+(05:14–06:07). That is UNIC-gateway/network streaming latency, not UKit hooks —
+`.ukit/storage/cache/hook-errors/` empty, exec ledgers healthy, continuationCount 0.
+Claude Code's own retry absorbed most slow starts; when a stream dies mid-turn the turn
+ends and the ≥2.3.3 Stop-hook completion gate blocks the premature stop. Actions: run
+`ukit update` (≥2.3.5) inside affected projects + restart stale sessions (hook config loads
+at session start); the gateway idle/failover behaviour belongs to UNIC operators. Cosmetic
+log leftover: "Skill listing over budget: 42 skills, 20751 chars > 6000" — user-side
+Claude Code setting (`skillListingBudgetFraction`).
 
 Previously shipped 2.3.3 — see CHANGELOG 2.3.3 + WORKLOG 2026-09-10 entries.
 
