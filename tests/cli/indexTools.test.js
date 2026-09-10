@@ -168,9 +168,10 @@ describe('runIndexTools query outline', () => {
     vi.mocked(queryCodeIndex).mockResolvedValueOnce([
       { filePath: 'src/index/resolveContext.js', score: 21, tests: [], reasons: ['symbol_exact:resolveContext'] },
     ]);
-    vi.mocked(getFileOutline).mockResolvedValueOnce([
-      { line: 42, name: 'resolveContext', type: 'function', signature: 'export function resolveContext(intent, options)' },
-    ]);
+    // No getFileOutline once-value is queued on purpose: --no-outline must keep this call
+    // from ever happening, and an unconsumed mockResolvedValueOnce leaks into whatever test
+    // runs next (vi.clearAllMocks does not drain once-queues), poisoning its first call.
+    // The not.toHaveBeenCalled() assertion below is the guard; it needs no queued value.
 
     try {
       await runIndexTools({
