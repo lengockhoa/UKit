@@ -2,6 +2,33 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.5 - 2026-09-10
+
+Source-audit hardening release: the code index cannot corrupt itself, and a corrupt runtime
+cache can no longer take down `ukit status` or `ukit memory`.
+
+Index artifacts (`files`, `symbols`, `imports`, `calls`, `tests-map`, `hotspots`,
+`archetypes`, `relations`, `analogs`, `meta`) are now written through same-directory
+`.tmp-<timestamp>-<random>` files followed by an atomic `rename`, in both the source builder
+(`src/index/buildIndex.js`) and the shipped `templates/.claude/ukit/index/lib/index-core.mjs`
+runtime mirror. A build that crashes mid-write — or two builds racing in one repo — can no
+longer leave a half-written artifact that poisons every subsequent index read; failed writes
+clean their temp file up before rethrowing.
+
+`ukit status` and `ukit memory` now read their cache/memory JSON through tolerant readers:
+a corrupt `compact-history.json`, `compact-pressure.json`, `prompt-cache.json`,
+`output-history.json`, or memory file prints a warning naming the exact file path and falls
+back to defaults instead of crashing the whole command mid-report. `readJsonIfExists` itself
+stays strict everywhere else, so genuinely bad callers still fail loudly.
+
+Nested test layouts (`packages/widget/tests/unit/...`) are now recognized as tests by the
+source path classifier and both runtime-mirror predicates — those files previously slipped
+past test detection, broke archetype classification, and never appeared in the test map.
+
+Each fix ships with regression coverage: a rename-spy test asserting all ten artifacts move
+through temp files, corrupt-fixture tests asserting the warned paths and surviving output,
+and a nested-`tests/` mapping/archetype test. Full suite: 77 files, 1,348 tests green.
+
 ## 2.3.4 - 2026-09-10
 
 Silent-stall audit and compact-recovery release. Two themes: every block reports a

@@ -57,7 +57,10 @@ worktree landed in primary: atomic tmp+rename index artifact writes (`src/index/
 + `index-core.mjs` mirror, live mirror synced), tolerant status/memory JSON readers (warn with
 exact corrupt path, default instead of crash), nested `/tests/` recognition (source + both
 mirror predicates), regression tests for all three. Full suite 77 files / 1,348 green.
-Queued for the next user-authorized release (2.3.5).
+
+**2.3.5 released 2026-09-10 (user-authorized "bump lên đi"):** same content as the
+integration block above — version bump, CHANGELOG entry, release:verify, tag `v2.3.5`,
+npm publish, push, self-install. See WORKLOG 2026-09-10 (late).
 
 **2.3.4 released 2026-09-10 (user-authorized):** version bump, CHANGELOG entry, full
 release:verify (artifact + core suite + npm pack dry-run), tag `v2.3.4`, npm publish,
