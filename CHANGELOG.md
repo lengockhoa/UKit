@@ -2,6 +2,53 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.3 - 2026-09-10
+
+False-stop and long-context release. Four fixes that share one theme: UKit must run a prompt
+to a finished result, and any stop must say why.
+
+Session-bound completion gate. Project-scoped route state could outlive the session-scoped
+execution ledger, so a new session could inherit an older session's completion contract and
+stop with a false `missing write-evidence` message. `skill-router.sh` now binds fresh, cached,
+and route-less state to `sessionId`; `execution-ledger.mjs` accepts route state only when its
+session matches the hook payload and ignores unbound legacy state for session-aware payloads.
+Same-session gating and prompt-scoped evidence carry remain intact. Regression coverage now
+covers mismatched sessions, unbound legacy state, and prior-session route isolation.
+
+Orchestration envelopes no longer corrupt the active route. `<task-notification>`,
+`<tool-result>`, `<system-reminder>`, and `<local-command-caveat>…</local-command-stdout>`
+payloads delivered through the prompt boundary were treated as explicit user prompts,
+rewriting route/cache/audit state mid-run. `skill-router.sh` now ignores complete envelopes
+before routing (fail-open, opening-tag attributes accepted); router exceptions surface on
+stderr instead of disappearing. Related ownership fixes: Stop evaluation loads route state
+with the current session payload, execution-ledger/route-task reject incompatible explicit
+session ownership without inventing identity, subagent tool calls cannot rewrite the main
+route, and cache entries are not touched before ownership is established.
+
+Ordinary long-context tasks preserve and resume. A natural-language routed task with no
+`docs/AI_HANDOFF/RUN.md` previously hit the hard-cap gate with no landing window and no
+resume cursor after compaction. Ordinary ledger state now gets the existing finite
+`hardCapGraceCalls` landing budget (only with explicit session ownership, matching
+session/prompt/request identity, unfinished evidence, and no blocker); the first grace call
+writes a 30-minute hash-only resume intent that `handoff-resume.sh` consumes once and
+emits as a continuation instruction with no raw prompt/command data. The
+`context-window-guard.sh` fallback moved from 220k to the shipped 500k default.
+
+New `vibecode` autonomy level. One typed prompt must run to a finished result: with
+`autonomy.level: vibecode`, the completion gate opts out of the continuation cap entirely and
+keeps blocking (including the reentrant `stop_hook_active` Stop) until completion evidence
+arrives or a genuine blocker is recorded — every block carries its reason. `deriveTaskRoute`
+now propagates `autonomyLevel` and a `continuousExecution` policy
+(`{ enabled, stopOn, maxContinuations }`) into `routeSummary` for every level, and
+`validateRuntimeConfig` accepts the fourth level.
+
+Dangerous commands are a human decision, not a silent block. `block-dangerous.sh` now emits a
+structured `permissionDecision: "ask"` (PreToolUse JSON) with the raw command scrubbed from
+all output — arguments and comments can carry secrets — while exit 2 still refuses the call
+for harnesses that ignore structured output. The omp bridge chain layer translates the same
+structured decision into an `ask` verdict; because omp has no native ask, its host boundary
+surfaces it as a block carrying the decision reason.
+
 ## 2.3.2 - 2026-09-09
 
 Docs-contract release. "Every stop says why — no silent idle" is now a shipping Execution

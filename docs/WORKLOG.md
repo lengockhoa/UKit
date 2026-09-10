@@ -732,3 +732,53 @@ Reconciled: TASK-005 went from 5 edits / 19 cases to **4 edits (E1–E4) / 17 ca
 **Verification**: 6 new cases in `tests/core/autoCompactWindow.test.js` pin the ordering invariant so the two numbers can't drift apart silently. Manifest check confirms `claude-settings-json` is `overwrite_with_backup`, so existing installs actually receive the fix on reinstall rather than keeping a stale settings file.
 
 **Landed under the failure being fixed**: the session was at ~195k/126% of cap while writing this. Applied the grace-window doctrine — committed the core settings fix alone (`efa16db`), told the user plainly what was left, and finished the release after they compacted.
+
+## 2026-09-09 — session-bound route state prevents false missing-write stops
+
+**Trigger**: a new session was blocked by `completion-gate.sh` with `missing write-evidence` because project-level route state from an older session was applied to the current session's session-local execution ledger.
+
+**Root cause**: `.claude/ukit/skill-router-state.json` was shared at project scope but had no session binding, while `.ukit/storage/cache/exec-ledger/<session-id>.json` was session-scoped. A stale completion contract could therefore demand writes and verification from an unrelated new session.
+
+**Fix**: `skill-router.sh` now stamps fresh, cached, and route-less state with `sessionId` and discards prior-session state for session-aware payloads. `execution-ledger.mjs` accepts route state only when its explicit session ID matches the hook payload, while preserving legacy behavior for payloads without a session ID. Same-session gating and prompt-scoped evidence carry remain intact. Added regressions for mismatched sessions, unbound legacy state, and router state isolation.
+
+**Files**: `templates/.claude/hooks/skill-router.sh`, `templates/.claude/ukit/runtime/execution-ledger.mjs`, `tests/hooks/executionLedgerCli.test.js`, `tests/hooks/skillRouterHook.test.js`; live runtime/router mirrors were synchronized and verified byte-identical.
+
+**Verification**: `yarn test` — 74 files / 1,283 tests passed; `yarn release:verify` — all release checks passed; `git diff --check` passed. Version bumped to 2.3.3 in `package.json`, the local runtime config, the version guard, and `CHANGELOG.md`. Commit/tag, npm publish, and git push remain separate operations.
+
+## 2026-09-10 — internal orchestration envelopes no longer corrupt active completion routes
+
+**Trigger**: background task output was delivered through the prompt-routing boundary as a `<task-notification>` payload. `extractPrompt()` treated the non-empty envelope as an explicit user request, replacing `lastExplicitUserPromptText` and rewriting route/cache/audit state. The completion gate then retained the wrong active contract and repeatedly demanded `write-evidence` and `verification-evidence`, presenting as a mid-run stall.
+
+**Fix**: added a fail-open boundary guard at the start of both `templates/.claude/hooks/skill-router.sh` and the live `.claude/hooks/skill-router.sh`. Complete `<task-notification>`, `<tool-result>`, `<system-reminder>`, and `<local-command-caveat>...</local-command-stdout>` envelopes are ignored before routing and compact-pressure bookkeeping; opening-tag attributes are accepted. Router exceptions now remain non-blocking but are emitted to stderr instead of disappearing silently.
+
+**Related ownership fixes**: Stop evaluation now loads route state with the current session payload; execution-ledger and route-task paths reject incompatible explicit session ownership without inventing identity; subagent tool calls cannot rewrite the main route; and cache entries are not touched before ownership is established. These fixes close the separate cross-session and sidechain paths that could also produce false missing-evidence stops.
+
+**Files**: `templates/.claude/hooks/skill-router.sh`, `.claude/hooks/skill-router.sh`, `templates/.claude/ukit/runtime/execution-ledger.mjs`, `templates/.claude/ukit/index/route-task.mjs`, `templates/.omp/hooks/pre/ukit-bridge.js`, `.omp/hooks/pre/ukit-bridge.js`, and their regression suites.
+
+**Verification**: RED reproduced envelope mutation and live/template drift; GREEN `skillRouterHook` 41/41, `executionLedgerCli` 31/31, `ompHookBridge` 55/55, consistency/manifest 198/198, route isolation/escalation/vision checks, `bash -n` for both hooks, byte parity for Claude router, route-task, execution-ledger, and OMP bridge (`cmp_exit=0`), `git diff --check`, and full `yarn test` — 74 files / 1,292 tests passed. Full-suite stderr still contains the expected completion-gate diagnostic cases; the command exits 0. No commit, publish, or push performed.
+
+## 2026-09-10 — ordinary long-context tasks preserve and resume automatically
+
+**Trigger**: an ordinary natural-language routed task had no `docs/AI_HANDOFF/RUN.md`. When the hard-cap gate fired, it blocked Edit/Write/Bash and instructed the user to type `/compact`; after compaction or restart, `handoff-resume.sh` had no cursor to replay. This was the direct cause of the user-visible mid-task stall.
+
+**Root causes**: the gate recognized only handoff runs even though ordinary work already had a session execution ledger; no redacted resume marker was written before the bounded landing window; and `context-window-guard.sh` still fell back to 220k while the shipped budget had moved to 500k. A second safety defect allowed a marker to replay after the ledger safe key or current route request/prompt identity changed.
+
+**Fix**: ordinary ledger state now receives the existing finite `hardCapGraceCalls` landing budget only with explicit session ownership, matching session/prompt/request identity, unfinished completion evidence, and no blocker. The first grace call writes a 30-minute, hash-only resume intent; `handoff-resume.sh` consumes it once on startup/compact and emits a continuation instruction without raw prompt or command data. Resume validation rechecks the ledger safe key and current route identities. The absolute cap remains unchanged. The context-window fallback is aligned to the shipped 500k default, and template/live Claude plus OMP mirrors were synchronized.
+
+**Files**: `templates/.claude/ukit/runtime/execution-ledger.mjs`, `templates/.claude/hooks/context-hardcap-gate.sh`, `templates/.claude/hooks/context-window-guard.sh`, `templates/.claude/hooks/handoff-resume.sh`, `templates/.omp/hooks/pre/ukit-bridge.js`, focused hook/runtime tests, and `docs/WORKLOG.md`.
+
+**Verification**: RED captured the unsafe resume and stale 220k fallback; targeted GREEN passed `contextWindowGuard`, `contextHardcapGate`, `handoffResumeHook`, and `compactRuntimeParity` — 45/45 tests; adapter/runtime widening passed 127/127 tests. The full `yarn test` suite passed 75 files / 1,300 tests, including the packed-artifact suite 7/7 after raising its measured unpacked-size ceiling to 5,670,000. Shell/Node syntax, active mirror parity, and `git diff --check` passed. No commit, publish, push, or tag performed.
+
+## 2026-09-10 — vibecode autonomy + dangerous-command human decisions (session hoàn thiện sau khi session trước cạn context)
+
+**Trigger**: session trước viết xong toàn bộ RED tests cho `vibecode` autonomy level và structured dangerous-command decision rồi cạn context window trước khi implement (10/1,308 tests RED khi resume; WORKLOG chưa kịp ghi mục này). User chốt goal: gõ một prompt xong UKit phải tự chạy tới khi có kết quả; nếu buộc dừng thì phải báo lý do dừng.
+
+**Fix (vibecode)**: `src/core/runtimeConfig.js` chấp nhận level thứ tư `vibecode`; `deriveTaskRoute` (src + mirror `route-task.mjs`) truyền `autonomyLevel` + chính sách `continuousExecution` (`{enabled, stopOn:[completion-evidence, genuine-blocker, dangerous-command-decision], maxContinuations:null}` cho vibecode, `{enabled:false, maxContinuations:6}` cho các level khác) vào `routeSummary`; `execution-ledger.mjs` bỏ qua continuation cap và cả reentrant `stop_hook_active` release khi autonomy là vibecode — gate block liên tục kèm reason cho tới khi đủ evidence hoặc có genuine blocker (blocker vẫn dừng ngay, evidence đủ vẫn dừng sạch).
+
+**Fix (dangerous-command-decision)**: `block-dangerous.sh` xuất JSON `permissionDecision:"ask"` (PreToolUse) thay vì block lặng lẽ, và không bao giờ echo raw command/pattern ra stdout/stderr (arguments/comments có thể mang secrets); exit 2 vẫn giữ cho harness bỏ qua structured output. omp bridge: chain layer dịch structured decision thành verdict `ask`/`deny`; host boundary (omp không có ask native) surface `ask` thành block kèm decision reason — lệnh nguy hiểm không bao giờ chạy lặng lẽ trên harness nào.
+
+**Ghi chú**: live `.claude/ukit/index/route-task.mjs` bị stale (thiếu session-ownership logic của wave trước — WORKLOG trước claimed cmp_exit=0 nhưng thực tế DIFF); resync toàn file từ template. Cả hai config.json (template + live) và 4 file CLAUDE.md/AGENTS.md (root + templates) thêm mô tả vibecode vào `autonomy.level`.
+
+**Files**: `src/core/runtimeConfig.js`, `src/index/taskRouting.js`, `templates/.claude/ukit/index/route-task.mjs` (+ live mirror resync), `templates/.claude/ukit/runtime/execution-ledger.mjs` (+ live), `templates/.claude/hooks/block-dangerous.sh` (+ live), `templates/.omp/hooks/pre/ukit-bridge.js` (+ live), `templates/ukit/storage/config.json` (+ live `.ukit/`), CHANGELOG 2.3.3 (gộp 4 mảng chưa publish), CLAUDE.md/AGENTS.md ×2, `tests/integration/packageArtifact.test.js` (packed 1,800,401/unpacked 5,670,686 — nâng ceiling một lần theo convention).
+
+**Verification**: vibecode targeted GREEN 104/104 (runtimeConfig 13 + taskRouting 56 + executionLedgerCli 35); dangerous-command targeted GREEN 68/68 (blockDangerous 12 + ompHookBridge 56); hand-run `tests/handoff/cycle4/route-session-isolation.test.mjs` OK; full `yarn test` **75 files / 1,308 tests GREEN**; `bash -n`/`node --check` qua hết; template↔live parity cmp OK cho cả 8 cặp file sửa; `git diff --check` sạch.

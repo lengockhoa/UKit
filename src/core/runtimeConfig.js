@@ -257,7 +257,7 @@ export function validateRuntimeConfig(config) {
     errors.push('version must be a non-empty string.');
   }
 
-  const VALID_AUTONOMY_LEVELS = new Set(['conservative', 'balanced', 'free-run']);
+  const VALID_AUTONOMY_LEVELS = new Set(['conservative', 'balanced', 'free-run', 'vibecode']);
   if (!isPlainObject(config.autonomy)) {
     errors.push('autonomy must be an object.');
   } else {

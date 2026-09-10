@@ -138,6 +138,26 @@ function buildHookPayload(hookEventName, fields = {}) {
   return payload;
 }
 
+// A chain script may emit a Claude-Code-shaped structured decision on stdout. `ask` means
+// the human must decide — the chain layer passes it through as a non-block `ask` verdict and
+// the host boundary in hook() converts it to what the host supports. `deny` is a block that
+// carries the structured reason. Anything unparseable falls through to exit-code semantics.
+function parseStructuredDecision(stdout) {
+  if (typeof stdout !== 'string' || !stdout.trim()) return null;
+  try {
+    const decision = JSON.parse(stdout)?.hookSpecificOutput;
+    if (decision?.hookEventName !== 'PreToolUse') return null;
+    const permissionDecision = decision.permissionDecision;
+    if (permissionDecision !== 'ask' && permissionDecision !== 'deny') return null;
+    return {
+      permissionDecision,
+      reason: typeof decision.permissionDecisionReason === 'string' ? decision.permissionDecisionReason : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
 function translateExecResult(scriptName, execResult) {
   const killed = Boolean(execResult?.killed);
   const code = killed ? 1 : (execResult?.code ?? 0);
@@ -150,6 +170,19 @@ function translateExecResult(scriptName, execResult) {
     return { block: false, stdout, stderr };
   }
   if (code === 2) {
+    const structured = parseStructuredDecision(stdout);
+    if (structured?.permissionDecision === 'ask') {
+      return {
+        block: false,
+        ask: true,
+        reason: structured.reason || stderr || `${scriptName} requires a human decision`,
+        stdout,
+        stderr,
+      };
+    }
+    if (structured?.permissionDecision === 'deny') {
+      return { block: true, reason: structured.reason || stderr || `${scriptName} denied the call`, stdout, stderr };
+    }
     return { block: true, reason: stderr || `${scriptName} exited 2 (blocked)`, stdout, stderr };
   }
   if (classifyFailure(scriptName) === 'closed') {
@@ -299,6 +332,9 @@ export async function runScriptChain(
     if (verdict.warning) pi.logger?.warn?.(`[UKit] ${verdict.warning}`);
     if (verdict.block) {
       return { block: true, reason: verdict.reason, context, invoked };
+    }
+    if (verdict.ask) {
+      return { block: false, ask: true, reason: verdict.reason, context, invoked };
     }
   }
 
@@ -501,7 +537,7 @@ export async function runSessionStop(
 ) {
   const metadata = runtimeMetadata(event, extensionContext);
   const payload = buildHookPayload('Stop', metadata);
-  const state = suppliedState ?? await readRouteState(projectRoot);
+  const state = suppliedState ?? await readRouteState(projectRoot, payload);
   const ledger = suppliedLedger ?? await readExecutionLedger(projectRoot, payload) ?? {};
   const evaluation = evaluateCompletion({ state, ledger });
   if (!evaluation.continue) {
@@ -545,9 +581,12 @@ export default function hook(pi) {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || installedProjectRoot();
 
   pi.on('tool_call', (event, context) => {
-    return runToolCall(pi, event, { projectRoot, context }).then((result) => (
-      result.block ? { block: true, reason: result.reason } : undefined
-    ));
+    return runToolCall(pi, event, { projectRoot, context }).then((result) => {
+      // omp's hook surface has no native `ask`; a human-decision verdict is surfaced by
+      // blocking with the decision reason, so a dangerous command never runs silently.
+      if (result.block || result.ask) return { block: true, reason: result.reason };
+      return undefined;
+    });
   });
   pi.on('tool_result', (event, context) => runToolResult(pi, event, { projectRoot, context }));
   pi.on('before_agent_start', (event, context) => runBeforeAgentStart(pi, event, { projectRoot, context }));

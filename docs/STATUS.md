@@ -1,7 +1,15 @@
 # STATUS
 
 ## Active work
-Improving UKit handoff pipeline (speed + quality). Maintainer-mode edits to `.claude/commands/ukit/`, `.claude/agents/`, `docs/AI_HANDOFF/RULES.md`, `.ukit/storage/config.json` — always kept in sync with their `templates/` counterparts.
+Shipped 2.3.3 (false-stop & long-context release) — resumed after the previous session ran out
+of context mid-implementation. Everything in the working tree is implemented, verified
+(75 files / 1,308 tests green), and released. Nothing in flight.
+
+**User's standing goal (2026-09-10, vibecode):** typing one prompt must run to a finished
+result; any forced stop must report its reason. Implemented as the `vibecode` autonomy level
+(completion gate ignores the continuation cap + reentrant Stop release, blocks with reason
+until evidence lands or a genuine blocker appears) plus structured dangerous-command `ask`
+decisions (human decides; raw command/secret never echoed).
 
 ## Done (all verified in-sync + JSON-valid)
 1. `handoff.maxParallelAgents`: 3 → 12 (`.ukit/storage/config.json` + template). Comments updated: risk ceiling ~10-15, avoid 20+ (context-window blowup on report injection back to orchestrator). The number now lives **only** in `config.json` — see item 11.
@@ -25,7 +33,22 @@ All 12 items verified: active/template pairs byte-identical (now enforced by tes
 
 ## Next
 
-**SHIPPED this session — broken-hook auto-repair in UKit (multi-machine).**
+2.3.3 shipped (see CHANGELOG 2.3.3 + WORKLOG 2026-09-10 entries): session-bound route state,
+orchestration-envelope guard, ordinary-task long-context grace + redacted resume, `vibecode`
+autonomy level, structured dangerous-command `ask` decisions.
+
+- **Watch on next real use**: vibecode keeps blocking past the old 6-continuation cap — if it
+  ever blocks a genuinely-finished task, the fault is the routed contract's
+  `completionEvidence`, not the gate; check `routeSummary.executionContract` in
+  `.claude/ukit/skill-router-state.json` first. Same watch applies to the ordinary-task
+  hard-cap grace window + resume intent (new paths in `context-hardcap-gate.sh` /
+  `handoff-resume.sh`).
+- Local `.ukit/storage/config.json` still reports version 2.3.2 until the next
+  `ukit install`/`ukit update` resolves `{{ukit.version}}` — expected, not drift.
+
+(The broken-hook auto-repair note below shipped earlier; kept for context.)
+
+**SHIPPED — broken-hook auto-repair in UKit (multi-machine).**
 
 Root cause found and confirmed this session: VSCode extension `tjcg.auto-accept-claude-code` v0.5.0
 hardcodes two hook templates (bash + PowerShell) in `dist/extension.js` that emit

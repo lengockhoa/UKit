@@ -5,6 +5,34 @@
 INPUT=$(cat)
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
+# Internal orchestration envelopes are not user requests. Ignore them before routing or
+# compact-pressure bookkeeping so task results cannot replace the active completion contract.
+case "$INPUT" in
+  *"<task-notification"*|*"<tool-result"*|*"<system-reminder"*|*"<local-command-caveat"*)
+    INTERNAL_ORCHESTRATION=$(INPUT="$INPUT" node -e '
+try {
+  const payload = JSON.parse(process.env.INPUT || "{}");
+  const candidates = [payload?.prompt, payload?.user_prompt, payload?.text, payload?.message, payload?.input]
+    .filter((value) => typeof value === "string")
+    .map((value) => value.trim());
+  const block = (name) => new RegExp(`^<${name}(?:\\s[^>]*)?>[\\s\\S]*<\\/${name}>$`, "i");
+  const internal = candidates.some((value) => (
+    block("task-notification").test(value)
+    || block("tool-result").test(value)
+    || block("system-reminder").test(value)
+    || /^<local-command-caveat(?:\s[^>]*)?>[\s\S]*<\/local-command-stdout>$/i.test(value)
+  ));
+  process.stdout.write(internal ? "1" : "0");
+} catch {
+  process.stdout.write("0");
+}
+' 2>/dev/null)
+    if [ "$INTERNAL_ORCHESTRATION" = "1" ]; then
+      exit 0
+    fi
+    ;;
+esac
+
 # Worktree early-exit: when the tool call is scoped to a disposable .worktrees/task-*
 # tree, there is nothing to route — exit before spawning the router. Reads
 # tool_input.file_path / tool_input.path / tool_input.command (never tool_input.pattern).
@@ -2367,8 +2395,6 @@ const { pathToFileURL } = require('url');
   const routeCachePath = path.join(projectRoot, '.claude', 'ukit', 'route-cache.json');
   const routeAuditPath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-audit.json');
   const cacheUtilsPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'cache-utils.mjs');
-  const previous = readJson(statePath, {});
-  const runtimeConfig = loadRuntimeConfig(projectRoot);
 
   let payload = {};
   try {
@@ -2376,6 +2402,20 @@ const { pathToFileURL } = require('url');
   } catch {
     payload = {};
   }
+
+  const sessionCandidate = payload.session_id ?? payload.sessionId;
+  const sessionId = sessionCandidate === undefined || sessionCandidate === null
+    ? null
+    : String(sessionCandidate).trim() || null;
+  const storedPrevious = readJson(statePath, {});
+  // Route state is project-local, while hook ledgers are session-local. Do not let a
+  // differently-bound snapshot become the contract for a new session.
+  const previous = sessionId
+    ? (storedPrevious?.sessionId && String(storedPrevious.sessionId).trim() === sessionId
+      ? storedPrevious
+      : {})
+    : storedPrevious;
+  const runtimeConfig = loadRuntimeConfig(projectRoot);
 
   const promptText = extractPrompt(payload);
   const commandText = payload.tool_input?.command || payload.command || '';
@@ -2447,6 +2487,7 @@ const { pathToFileURL } = require('url');
     // whether a Stop is premature. Downgrading to a route-less state here silently disarms
     // the gate mid-task, so carry the previous route forward until a real route replaces it.
     fs.writeFileSync(statePath, JSON.stringify({
+      ...(sessionId ? { sessionId } : {}),
       fingerprint,
       ts: now,
       source: 'skill-router',
@@ -2562,8 +2603,12 @@ const { pathToFileURL } = require('url');
         touch: true,
       })
     : null;
+  const sessionCompatibleCachedRoute = !sessionId
+    || Boolean(cachedRouteState?.sessionId)
+      && String(cachedRouteState.sessionId).trim() === sessionId;
   if (
-    cachedRouteState?.requestKey === requestKey
+    sessionCompatibleCachedRoute
+    && cachedRouteState?.requestKey === requestKey
     && cachedRouteState?.routeSummary
     && Array.isArray(cachedRouteState?.activeSkills)
   ) {
@@ -2581,6 +2626,7 @@ const { pathToFileURL } = require('url');
     }
     const reusedState = {
       ...cachedRouteState,
+      ...(sessionId ? { sessionId } : {}),
       source: 'skill-router',
       ts: now,
       requestKey,
@@ -2671,6 +2717,7 @@ const { pathToFileURL } = require('url');
     routeSummary,
   });
   const sharedState = {
+    ...(sessionId ? { sessionId } : {}),
     requestKey,
     fingerprint,
     ts: now,
@@ -2709,7 +2756,9 @@ const { pathToFileURL } = require('url');
     ) {
       process.stdout.write(`[ukit-skill-router] Helper: ${routeSummary.helperHint}\n`);
     }
-})().catch(() => {
+})().catch((error) => {
+  const detail = error?.message || String(error);
+  process.stderr.write(`[ukit-skill-router] ${detail}\n`);
   process.exit(0);
 });
 NODE

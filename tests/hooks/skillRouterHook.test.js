@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const SKILL_ROUTER_HOOK = path.join(
@@ -1425,6 +1425,149 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(state.routeSummary.nextActionCommand).toBeNull();
     expect(state.routeSummary.primaryCommands).toEqual(['yarn test']);
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint']);
+  });
+
+  it('reports router failures instead of silently exiting with no diagnostic', async () => {
+    await createIndexCoreStub(`
+export function buildRouteSignalText() {
+  throw new Error('router signal failure');
+}
+`);
+
+    const result = spawnSync(SKILL_ROUTER_HOOK, [], {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({ prompt: 'route this prompt' }),
+      encoding: 'utf8',
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('[ukit-skill-router]');
+    expect(result.stderr).toContain('router signal failure');
+  });
+
+  it.each([
+    ['task notifications', [
+      '<task-notification>',
+      '<task-id>background-task-1</task-id>',
+      '<status>completed</status>',
+      '<summary>Background command completed</summary>',
+      '</task-notification>',
+    ].join('\\n')],
+    ['task notifications with attributes', [
+      '<task-notification source="agent">',
+      '<task-id>background-task-1</task-id>',
+      '<status>completed</status>',
+      '<summary>Background command completed</summary>',
+      '</task-notification>',
+    ].join('\\n')],
+    ['tool results with attributes', [
+      '<tool-result tool="Bash">',
+      '<status>completed</status>',
+      '<summary>Background command completed</summary>',
+      '</tool-result>',
+    ].join('\\n')],
+    ['system reminders with attributes', [
+      '<system-reminder source="runtime">',
+      'Internal orchestration result',
+      '</system-reminder>',
+    ].join('\\n')],
+    ['local command caveats with attributes', [
+      '<local-command-caveat source="runtime">',
+      'Internal command output',
+      '</local-command-stdout>',
+    ].join('\\n')],
+  ])('ignores internal %s instead of replacing the active route', async (_label, internalPrompt) => {
+    await createSkill('debugging-toolkit');
+    await createIndexCoreStub(`
+export async function resolveContext({ targetFile, taskType }) {
+  return {
+    taskType: taskType ?? 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: taskType ?? 'simple' },
+    primaryTargets: [targetFile || 'src/core/fileOps.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: ['tests/core/fileOps.test.js'],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: targetFile || 'src/core/fileOps.js', reason: 'explicit target' }],
+      analogFiles: [],
+      sharedAbstractions: [],
+      relatedTests: [{ filePath: 'tests/core/fileOps.test.js', reason: 'test linked' }],
+      styleFiles: [],
+    },
+  };
+}
+`);
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'Fix this writeFileAtomic EACCES bug',
+        tool_input: {
+          file_path: 'src/core/fileOps.js',
+        },
+      },
+    });
+
+    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
+    const routeCachePath = path.join(tmpDir, '.claude', 'ukit', 'route-cache.json');
+    const routeAuditPath = path.join(tmpDir, '.ukit', 'storage', 'cache', 'route-audit.json');
+    const beforeState = await fs.readFile(statePath, 'utf8');
+    const beforeCache = await fs.readFile(routeCachePath, 'utf8');
+    const beforeAudit = await fs.readFile(routeAuditPath, 'utf8');
+
+    const output = runHookSync({
+      cwd: tmpDir,
+      input: { prompt: internalPrompt },
+    });
+
+    expect(output).toBe('');
+    expect(await fs.readFile(statePath, 'utf8')).toBe(beforeState);
+    expect(await fs.readFile(routeCachePath, 'utf8')).toBe(beforeCache);
+    expect(await fs.readFile(routeAuditPath, 'utf8')).toBe(beforeAudit);
+  });
+
+  it('keeps the live and template skill-router hooks byte-identical', async () => {
+    const liveHook = path.join(PROJECT_ROOT, '.claude', 'hooks', 'skill-router.sh');
+    expect(await fs.readFile(liveHook, 'utf8')).toBe(await fs.readFile(SKILL_ROUTER_HOOK, 'utf8'));
+  });
+
+  it('does not carry a prior session route into a new session', async () => {
+    await createSkill('debugging-toolkit');
+    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
+    await fs.mkdir(path.dirname(statePath), { recursive: true });
+    await fs.writeFile(
+      statePath,
+      JSON.stringify({
+        sessionId: 'session-a',
+        requestKey: 'old-request-key',
+        source: 'skill-router',
+        routingContext: { lastExplicitUserPromptText: 'fix the old bug' },
+        routeSummary: {
+          line: 'task=local-fix',
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }, null, 2) + '\\n',
+      'utf8',
+    );
+
+    runHookSync({
+      cwd: tmpDir,
+      input: {
+        prompt: 'hello there',
+        session_id: 'session-b',
+      },
+    });
+
+    const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    expect(state.sessionId).toBe('session-b');
+    expect(state).not.toHaveProperty('routeSummary');
+    expect(state).not.toHaveProperty('requestKey');
   });
 
   it('does not rewrite the main route state when the tool call comes from a subagent', async () => {

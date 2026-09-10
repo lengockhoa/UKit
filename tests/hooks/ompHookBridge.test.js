@@ -163,6 +163,35 @@ describe('case 3: exit 2 blocks and surfaces stderr as reason', () => {
     expect(result.reason).toContain('BLOCKED: wrong model tier');
     expect(calls).toEqual(scripts.slice(0, guardIndex + 1));
   });
+
+  it('translates a structured dangerous-command decision into an omp ask result', async () => {
+    const scripts = HOOK_EVENT_MAP.tool_call.Bash;
+    const reason = 'UKit requires your decision before an irreversible command.';
+    const { pi } = makeFakePi({
+      'block-dangerous.sh': {
+        code: 2,
+        stdout: JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: 'PreToolUse',
+            permissionDecision: 'ask',
+            permissionDecisionReason: reason,
+          },
+        }),
+      },
+    });
+
+    const result = await runScriptChain(pi, scripts, {
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      tool_input: { command: 'git push --force origin main' },
+      session_id: 'sess-dangerous',
+    }, { projectRoot: '/proj' });
+
+    expect(result.block).toBe(false);
+    expect(result.ask).toBe(true);
+    expect(result.reason).toBe(reason);
+    expect(result.reason).not.toContain('git push --force');
+  });
 });
 
 // --- Case 4: ast_edit is gated exactly like edit (aliasing / bypass) --------
@@ -871,6 +900,7 @@ describe('TASK-004 cases 8-9: real temp-root end-to-end runSessionStop', () => {
     fs.writeFileSync(
       path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
       JSON.stringify({
+        sessionId: 'sess-1',
         requestKey: 'r1',
         routeSummary: {
           executionMode: 'local-fix',
@@ -914,6 +944,30 @@ describe('TASK-004 cases 8-9: real temp-root end-to-end runSessionStop', () => {
     expect(second).toBeUndefined();
     expect(messages2).toHaveLength(1);
     expect(messages2[0].message.display).toBe(true);
+  });
+
+  it('ignores a route state owned by another session during an implicit stop evaluation', async () => {
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'session-a',
+        requestKey: 'route-a',
+        routeSummary: {
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+
+    const { pi, messages } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'session-b' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    expect(result).toBeUndefined();
+    expect(messages).toEqual([]);
   });
 
   it.skipIf(process.platform === 'win32')('case 9: a failed notified write never breaks the stop', async () => {
@@ -1102,6 +1156,16 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
       if (previous === undefined) delete process.env.UKIT_NODE_PATH;
       else process.env.UKIT_NODE_PATH = previous;
     }
+  });
+});
+
+// --- live/template bridge parity ---------------------------------------------
+
+describe('live/template bridge parity', () => {
+  it('keeps the ignored live OMP bridge byte-identical to its template', () => {
+    const liveBridge = path.join(repoRoot, '.omp', 'hooks', 'pre', 'ukit-bridge.js');
+    const templateBridge = path.join(repoRoot, 'templates', '.omp', 'hooks', 'pre', 'ukit-bridge.js');
+    expect(fs.readFileSync(liveBridge, 'utf8')).toBe(fs.readFileSync(templateBridge, 'utf8'));
   });
 });
 

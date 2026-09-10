@@ -240,6 +240,7 @@ export function buildRouteSummary({
     executionCandidates,
   });
   const executionContract = buildExecutionContract(executionMode);
+  const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const postEditReview = executionContract?.postEditReviewPolicy
     ? { policy: executionContract.postEditReviewPolicy, agent: 'code-reviewer', reviewTargetType: 'diff' }
     : null;
@@ -290,6 +291,8 @@ export function buildRouteSummary({
     completionState,
     postEditReview,
     continuationState,
+    autonomyLevel,
+    continuousExecution,
     intentMode: routingContext.intentMode ?? null,
     handoffFile,
     handoffBudget,
@@ -301,6 +304,19 @@ export function buildRouteSummary({
     contextMode,
     line: summaryLine || 'task=unknown',
   };
+}
+
+// Execution-ledger.mjs mirrors this policy for its Stop gate; the two must stay aligned.
+// MAX_CONTINUATIONS (6) below is the same constant the ledger enforces for bounded modes.
+function buildContinuousExecutionPolicy(autonomyLevel) {
+  if (autonomyLevel === 'vibecode') {
+    return {
+      enabled: true,
+      stopOn: ['completion-evidence', 'genuine-blocker', 'dangerous-command-decision'],
+      maxContinuations: null,
+    };
+  }
+  return { enabled: false, maxContinuations: 6 };
 }
 
 function deriveContextMode(taskType) {

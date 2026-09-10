@@ -34,7 +34,20 @@ const ROUTE_STATE = {
 let realRoot;
 let linkedRoot;
 
-function runLedger(cwd, flag, payload) {
+function runLedger(cwd, flag, payload, { bindLegacyRouteState = true } = {}) {
+  if (bindLegacyRouteState) {
+    const statePath = path.join(cwd, '.claude/ukit/skill-router-state.json');
+    if (payload.session_id || payload.sessionId) {
+      try {
+        const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+        if (state && !state.sessionId && !state.session_id) {
+          state.sessionId = payload.session_id || payload.sessionId;
+          fs.writeFileSync(statePath, JSON.stringify(state));
+        }
+      } catch {}
+    }
+  }
+
   return execFileSync(process.execPath, [path.join(cwd, 'runtime/execution-ledger.mjs'), flag], {
     input: JSON.stringify(payload),
     cwd,
@@ -178,6 +191,103 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
 
     expect(parsed.decision).toBeUndefined();
     expect(parsed.systemMessage).toContain('stopped automatic recovery');
+  });
+
+  it('explicit vibecode continues beyond the normal continuation cap', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-vibecode-cap',
+        requestKey: 'req-vibecode-cap',
+        routeSummary: {
+          autonomyLevel: 'vibecode',
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+
+    const decisions = [];
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      decisions.push(JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+        hook_event_name: 'Stop',
+        session_id: 'sess-vibecode-cap',
+      })));
+    }
+
+    expect(decisions.every((decision) => decision.decision === 'block')).toBe(true);
+    expect(decisions.every((decision) => decision.systemMessage === undefined)).toBe(true);
+  });
+
+  it('explicit vibecode keeps blocking an active Stop hook while evidence is missing', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-vibecode-reentrant',
+        requestKey: 'req-vibecode-reentrant',
+        routeSummary: {
+          autonomyLevel: 'vibecode',
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+
+    const first = JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-vibecode-reentrant',
+    }));
+    expect(first.decision).toBe('block');
+
+    const reentrant = JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-vibecode-reentrant',
+      stop_hook_active: true,
+    }));
+    expect(reentrant.decision).toBe('block');
+    expect(reentrant.systemMessage).toBeUndefined();
+  });
+
+  it('explicit vibecode stops cleanly after all required evidence arrives', () => {
+    const state = {
+      requestKey: 'req-vibecode-complete',
+      routeSummary: {
+        autonomyLevel: 'vibecode',
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+      },
+    };
+    const result = evaluateCompletion({
+      state,
+      ledger: {
+        requestKey: state.requestKey,
+        writeSucceeded: true,
+        verificationSucceeded: true,
+      },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('explicit vibecode stops immediately on a genuine blocker', () => {
+    const result = evaluateCompletion({
+      state: {
+        requestKey: 'req-vibecode-blocked',
+        routeSummary: {
+          autonomyLevel: 'vibecode',
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      },
+      ledger: {
+        requestKey: 'req-vibecode-blocked',
+        blocker: { kind: 'permission-denied', detail: 'write denied' },
+      },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.notify).toBe(false);
   });
 
   it('keeps completion evidence when the router re-keys the same request mid-turn', () => {
@@ -367,6 +477,42 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
   });
 
+  it('ignores a completion contract from another session but keeps same-session gating', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        ...ROUTE_STATE,
+        sessionId: 'session-a',
+      }),
+    );
+
+    const sameSession = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'session-a',
+    });
+    expect(JSON.parse(sameSession)).toMatchObject({ decision: 'block' });
+
+    const differentSession = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'session-b',
+    });
+    expect(differentSession.trim()).toBe('');
+  });
+
+  it('ignores an unbound legacy route state for a session-aware stop', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify(ROUTE_STATE),
+    );
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'session-without-route',
+    }, { bindLegacyRouteState: false });
+
+    expect(stdout.trim()).toBe('');
+  });
+
   it('shows the user a message when a non-gated mode stops with unfinished evidence', () => {
     fs.writeFileSync(
       path.join(realRoot, '.claude/ukit/skill-router-state.json'),
@@ -479,6 +625,11 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
         },
       }),
     );
+
+    const routeStatePath = path.join(realRoot, '.claude/ukit/skill-router-state.json');
+    const routeState = JSON.parse(fs.readFileSync(routeStatePath, 'utf8'));
+    routeState.sessionId = 'sess-notify';
+    fs.writeFileSync(routeStatePath, JSON.stringify(routeState));
 
     const result = spawnSync(process.execPath, [path.join(linkedRoot, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
       input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-notify' }),
@@ -666,6 +817,7 @@ describe('WS-C target-aware evidence', () => {
     },
   };
   const ROUTED_VERIFY_STATE = {
+    sessionId: 'sess-wsc',
     requestKey: 'req-wsc-verify',
     source: 'skill-router',
     routeSummary: {

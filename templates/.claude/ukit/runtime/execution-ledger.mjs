@@ -7,6 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LEDGER_VERSION = 1;
+const RESUME_INTENT_VERSION = 1;
+const RESUME_INTENT_TTL_MS = 30 * 60 * 1000;
 const MAX_RECEIPTS = 24;
 const MAX_SOURCE_FILES = 16;
 const MAX_CONTINUATIONS = 6;
@@ -30,11 +32,17 @@ function firstDefined(values) {
   return values.find((value) => value !== undefined && value !== null);
 }
 
-function sessionIdentity(payload = {}) {
-  const sessionId = firstDefined([
-    payload.session_id,
-    payload.sessionId,
+function explicitSessionId(value = {}) {
+  const candidate = firstDefined([
+    value.session_id,
+    value.sessionId,
   ]);
+  const normalized = candidate === undefined || candidate === null ? '' : String(candidate).trim();
+  return normalized || null;
+}
+
+function sessionIdentity(payload = {}) {
+  const sessionId = explicitSessionId(payload);
   if (sessionId) return safeSegment(sessionId);
 
   const transcriptPath = firstDefined([
@@ -58,6 +66,17 @@ function ledgerPath(projectRoot, payload = {}) {
   );
 }
 
+function resumeIntentPath(projectRoot, sessionId) {
+  return path.join(
+    projectRoot,
+    '.ukit',
+    'storage',
+    'cache',
+    'resume-intents',
+    `${safeSegment(sessionId)}.json`,
+  );
+}
+
 async function readJson(filePath, fallback = null) {
   try {
     return JSON.parse(await fs.readFile(filePath, 'utf8'));
@@ -73,12 +92,105 @@ async function writeJsonAtomic(filePath, value) {
   await fs.rename(tempPath, filePath);
 }
 
-export async function readRouteState(projectRoot) {
-  return readJson(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), null);
+export async function readRouteState(projectRoot, payload = {}) {
+  const state = await readJson(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), null);
+  const sessionId = explicitSessionId(payload);
+  const stateSessionId = explicitSessionId(state || {});
+  if (!state || !sessionId) return state;
+  if (!stateSessionId) return null;
+  return stateSessionId === sessionId ? state : null;
 }
 
 export async function readExecutionLedger(projectRoot, payload = {}) {
   return readJson(ledgerPath(projectRoot, payload), null);
+}
+
+function promptKeyFromText(promptText) {
+  const normalized = String(promptText || '').trim();
+  if (!normalized) return null;
+  return `prompt-${crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 20)}`;
+}
+
+function explicitPromptKey(routeState = {}) {
+  return promptKeyFromText(routeState?.routingContext?.lastExplicitUserPromptText);
+}
+
+function hasUnfinishedCompletion(state = {}, ledger = {}) {
+  if (ledger?.blocker) return false;
+  const mode = state?.routeSummary?.executionMode || state?.routeSummary?.approachSelector?.executionMode;
+  if (!IMPLEMENT_MODES.has(mode)) return false;
+  const required = requiredEvidence(state);
+  if (required.length === 0) return false;
+  return required.some((item) => !evidenceSatisfied(item, ledger, state?.routeSummary || {}));
+}
+
+function resumeSessionHash(sessionId) {
+  return crypto.createHash('sha256').update(String(sessionId)).digest('hex').slice(0, 32);
+}
+
+export async function readResumableExecution(projectRoot, payload = {}) {
+  const sessionId = explicitSessionId(payload);
+  if (!sessionId) return null;
+  const state = await readRouteState(projectRoot, payload);
+  const ledger = await readExecutionLedger(projectRoot, payload);
+  const promptKey = explicitPromptKey(state || {});
+  if (!state || !ledger || !ledger.sessionId || ledger.sessionId !== sessionId
+    || ledger.sessionKey !== safeSegment(sessionId) || !ledger.requestKey
+    || !ledger.promptKey || !promptKey || ledger.promptKey !== promptKey
+    || !hasUnfinishedCompletion(state, ledger)) {
+    return null;
+  }
+  return { state, ledger, sessionId };
+}
+
+export async function readResumeIntent(projectRoot, payload = {}, { consume = false, now = Date.now() } = {}) {
+  const sessionId = explicitSessionId(payload);
+  if (!sessionId) return null;
+  const intent = await readJson(resumeIntentPath(projectRoot, sessionId), null);
+  if (!intent || intent.version !== RESUME_INTENT_VERSION) return null;
+  if (intent.sessionKey !== safeSegment(sessionId) || intent.sessionHash !== resumeSessionHash(sessionId)) return null;
+  if (!intent.promptKey || !intent.requestKey || !Number.isFinite(intent.expiresAt) || intent.expiresAt <= now) return null;
+
+  const state = await readRouteState(projectRoot, payload);
+  const ledger = await readExecutionLedger(projectRoot, payload);
+  const promptKey = explicitPromptKey(state || {});
+  if (!state || !ledger || ledger.sessionId !== sessionId
+    || ledger.sessionKey !== safeSegment(sessionId)
+    || state.requestKey !== intent.requestKey
+    || ledger.requestKey !== intent.requestKey
+    || promptKey !== intent.promptKey
+    || ledger.promptKey !== intent.promptKey
+    || !hasUnfinishedCompletion(state, ledger)) {
+    return null;
+  }
+  if (consume) {
+    await fs.rm(resumeIntentPath(projectRoot, sessionId), { force: true });
+  }
+  return intent;
+}
+
+export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.now() } = {}) {
+  const sessionId = explicitSessionId(payload);
+  if (!sessionId) return null;
+  const state = await readRouteState(projectRoot, payload);
+  const ledger = await readExecutionLedger(projectRoot, payload);
+  const promptKey = explicitPromptKey(state || {});
+  if (!state || !ledger || ledger.sessionId !== sessionId || !promptKey
+    || ledger.promptKey !== promptKey || !ledger.requestKey || !hasUnfinishedCompletion(state, ledger)) {
+    return null;
+  }
+  const intent = {
+    version: RESUME_INTENT_VERSION,
+    sessionKey: safeSegment(sessionId),
+    sessionHash: resumeSessionHash(sessionId),
+    promptKey,
+    requestKey: ledger.requestKey,
+    routeFingerprint: state.fingerprint || null,
+    createdAt: now,
+    expiresAt: now + RESUME_INTENT_TTL_MS,
+  };
+  await writeJsonAtomic(resumeIntentPath(projectRoot, sessionId), intent);
+  return intent;
 }
 
 function explicitError(payload = {}) {
@@ -246,7 +358,7 @@ export async function recordExecutionReceipt({
   harness = 'unknown',
 } = {}) {
   if (!projectRoot || !toolName) return null;
-  const routeState = await readRouteState(projectRoot);
+  const routeState = await readRouteState(projectRoot, payload);
   const current = await readExecutionLedger(projectRoot, payload);
   const ledger = !current || current.requestKey !== (routeState?.requestKey || null)
     ? carriedEvidenceLedger(freshLedger(payload, routeState, harness), current)
@@ -376,6 +488,9 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}) {
 
 export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
   const routeSummary = state?.routeSummary || {};
+  // Explicit vibecode autonomy: the user asked UKit to run one prompt to a finished result,
+  // so the completion gate keeps pushing instead of releasing at the continuation cap.
+  const vibecode = routeSummary.autonomyLevel === 'vibecode';
   const mode = routeSummary.executionMode || routeSummary.approachSelector?.executionMode || null;
   const evidence = requiredEvidence(state);
   if (ledger?.blocker) {
@@ -411,7 +526,7 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
   const continuationCount = staleContinuations
     ? 0
     : Number(effectiveLedger?.continuationCount || 0);
-  if (continuationCount >= MAX_CONTINUATIONS) {
+  if (!vibecode && continuationCount >= MAX_CONTINUATIONS) {
     if (effectiveLedger?.notified === true) {
       return {
         continue: false,
@@ -431,7 +546,7 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
     };
   }
 
-  const finalAttempt = continuationCount === MAX_CONTINUATIONS - 1;
+  const finalAttempt = !vibecode && continuationCount === MAX_CONTINUATIONS - 1;
   const instruction = recoveryInstruction(missingEvidence, effectiveLedger, routeSummary);
   return {
     continue: true,
@@ -440,6 +555,7 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
       `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
       instruction,
       finalAttempt ? 'Final automatic recovery attempt: finish now or report a concrete blocker with its evidence.' : null,
+      vibecode ? 'Continuous (vibecode) execution is active: keep working until the requested result is complete; UKit stops only on completion evidence, a genuine blocker, or a dangerous-command decision.' : null,
     ].filter(Boolean).join(' '),
   };
 }
@@ -490,7 +606,7 @@ async function main() {
     return;
   }
   if (process.argv.includes('--evaluate-stop')) {
-    const state = await readRouteState(projectRoot);
+    const state = await readRouteState(projectRoot, payload);
     const ledger = await readExecutionLedger(projectRoot, payload) || {};
     const result = evaluateCompletion({ state, ledger });
 
@@ -498,7 +614,10 @@ async function main() {
     // that recovery turn creates a self-sustaining loop, so let it end normally instead.
     // If work still lacks evidence, surface the recovery reason to the user rather than
     // silently ending after the automatic continuation.
-    if (payload.stop_hook_active === true) {
+    // Vibecode autonomy keeps pushing through the reentrant Stop as well: the recovery turn
+    // after a block is another chance to finish the work, not a release valve. Block again
+    // with the reason; the loop still ends the moment evidence lands or a blocker appears.
+    if (payload.stop_hook_active === true && state?.routeSummary?.autonomyLevel !== 'vibecode') {
       if (result.continue || result.capped || result.notify) {
         const recoveryReason = result.reason
           || 'UKit completion gate reached its continuation limit; unfinished work was not retried again.';

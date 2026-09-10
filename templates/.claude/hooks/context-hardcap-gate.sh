@@ -1,9 +1,9 @@
 #!/bin/bash
 # PreToolUse hook: hard-enforce an absolute context token cap (compact.hardCapTokens,
-# default 220000, sized for a 256k window — must stay below the model's real context
-# window, so lower it on a 200k model), separate from the
+# default 500000, sized for a 1M window — must stay below the model's real context
+# window, so lower it on a 200k/256k model), separate from the
 # soft/hard advisory pressure phases in
-# compact-threshold.mjs (default soft=50000/hard=80000, which only print a suggestion).
+# compact-threshold.mjs (default soft=150000/hard=240000, which only print a suggestion).
 #
 # Those advisory phases are just injected text — nothing stops the agent from ignoring
 # them and letting a session run to hundreds of thousands of tokens with no compaction.
@@ -18,12 +18,13 @@
 # real compaction.
 #
 # Grace window (compact.hardCapGraceCalls, default 10): blocking the very first tool call
-# past the cap strands a handoff run mid-edit — files half-written, nothing committed, no
-# cursor — which is strictly worse than letting it land. When docs/AI_HANDOFF/RUN.md shows
-# an unfinished run, the gate therefore allows a BOUNDED number of further calls so the run
-# can commit, write its cursor and push; after that it blocks exactly as before. The budget
-# is per over-cap episode, not per wave: it only resets when the estimate actually drops
-# (i.e. a real compaction happened), so a run cannot mint itself fresh grace forever.
+# past the cap strands a handoff run or ordinary routed task mid-edit — files half-written,
+# no durable completion state — which is strictly worse than letting it land. When RUN.md
+# shows an unfinished handoff run, or the shared ledger proves an unfinished session-bound
+# ordinary task, the gate allows a BOUNDED number of further calls so it can land the current
+# edit/verification and persist resume state; after that it blocks exactly as before. The
+# budget is per over-cap episode, not per wave: it only resets when the estimate actually
+# drops (i.e. a real compaction happened), so a task cannot mint itself fresh grace forever.
 #
 # Config toggle: compact.hardCapBlock (default true). Set to false only to debug this
 # gate itself; it must not become a normal escape hatch.
@@ -98,6 +99,10 @@ function readRunCursor() {
   }
 
   const mod = await import(pathToFileURL(thresholdModulePath).href);
+  const ledgerModulePath = path.join(hookDir, '..', 'ukit', 'runtime', 'execution-ledger.mjs');
+  const ledgerMod = fs.existsSync(ledgerModulePath)
+    ? await import(pathToFileURL(ledgerModulePath).href)
+    : null;
   const pressurePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'compact-pressure.json');
   const rawState = readJsonSafe(pressurePath, null);
 
@@ -127,7 +132,16 @@ function readRunCursor() {
   }
 
   const run = readRunCursor();
-  if (run) {
+  let ordinaryTask = null;
+  if (!run && ledgerMod) {
+    try {
+      ordinaryTask = await ledgerMod.readResumableExecution(projectRoot, payload);
+    } catch {
+      ordinaryTask = null;
+    }
+  }
+  const resumable = run || ordinaryTask;
+  if (resumable) {
     const graceCalls = Number.isFinite(config?.compact?.hardCapGraceCalls)
       ? config.compact.hardCapGraceCalls
       : 10;
@@ -145,17 +159,25 @@ function readRunCursor() {
       try {
         fs.mkdirSync(path.dirname(gracePath), { recursive: true });
         fs.writeFileSync(gracePath, JSON.stringify({ ...carried, used }));
+        if (ordinaryTask && ledgerMod && used === 1) {
+          await ledgerMod.writeResumeIntent(projectRoot, payload);
+        }
       } catch {
-        // Losing the counter must not block the run; worst case grace restarts.
+        // Losing the counter or advisory resume intent must not block the run.
       }
+      const landing = run
+        ? `An unfinished handoff run is in flight (Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}), so this call is allowed instead of stranding it mid-edit.`
+        : 'An unfinished ordinary routed task is in flight, so this call is allowed instead of stranding it before compaction.';
       process.stderr.write(
         [
           `CONTEXT OVER CAP — grace ${used}/${graceCalls} (~${state.estimatedTotalTokens} tokens >= ${thresholds.hardCapTokens}).`,
-          `An unfinished run is in flight (Phase: ${run.phase}${run.cursor ? `, Cursor: ${run.cursor}` : ''}), so this call is allowed instead of stranding it mid-edit.`,
-          'Spend the remaining grace on LANDING, not on new work: finish the current edit, commit, update docs/AI_HANDOFF/RUN.md, push.',
+          landing,
+          run
+            ? 'Spend the remaining grace on LANDING, not on new work: finish the current edit, commit, update docs/AI_HANDOFF/RUN.md, push.'
+            : 'Spend the remaining grace on LANDING, not on new work: finish the current mutation or verification, then compact as soon as the host allows it.',
           'Do NOT start a new task, open new files, or spawn agents. When grace runs out the gate blocks hard.',
-          'Tell the user in your reply that context is over the cap and they should run /compact as soon as this run lands.',
-          'After the user runs /compact, the SessionStart resume hook replays the cursor and the run continues automatically.',
+          'Tell the user in your reply that context is over the cap and they should run /compact as soon as this landing step is complete.',
+          'After compaction, the SessionStart resume hook replays the safe cursor and the task continues automatically.',
         ].join('\n') + '\n',
       );
       process.exit(0);
@@ -169,9 +191,9 @@ function readRunCursor() {
     'Typing "continue" alone will hit this same block; only /compact (or a new session) resets the counter. After compacting, resume the interrupted task.',
     'This is an absolute ceiling (compact.hardCapTokens), separate from the soft/hard advisory phases — those were apparently not followed.',
     `Edit/Write/Bash refused (tool_name=${toolName}) until real compaction happens.`,
-    run
+    resumable
       ? 'The unfinished-run grace window (compact.hardCapGraceCalls) is already exhausted — progress should be committed and the cursor written by now.'
-      : 'No unfinished run in docs/AI_HANDOFF/RUN.md, so there is no grace window to spend.',
+      : 'No resumable unfinished routed task was found, so there is no grace window to spend.',
     'Do not work around this by summarizing inline and continuing, and do not reach for a non-gated write tool.',
   ];
   process.stderr.write(`${lines.join('\n')}\n`);

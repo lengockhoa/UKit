@@ -166,7 +166,11 @@ async function main() {
   const sharedStatePath = path.join(rootDir, '.claude', 'ukit', 'skill-router-state.json');
   const routeCachePath = path.join(rootDir, '.claude', 'ukit', 'route-cache.json');
   const routeAuditPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'route-audit.json');
-  const previousState = await readJson(sharedStatePath, {});
+  const persistedPreviousState = await readJson(sharedStatePath, {});
+  const sessionId = normalizeSessionId(readFlagValue(args, '--session-id'));
+  const previousStateOwnershipBlocked = hasRouteStateOwner(persistedPreviousState)
+    && !isRouteStateCompatible(persistedPreviousState, sessionId);
+  const previousState = previousStateOwnershipBlocked ? {} : persistedPreviousState;
   const escalationConfig = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
   const targetFile = readFlagValue(args, '--target');
   const taskType = readFlagValue(args, '--type');
@@ -185,7 +189,7 @@ async function main() {
     .trim();
 
   if (!promptText && !commandText && !targetFile) {
-    console.error('Usage: node .codex/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--adapter codex|claude|antigravity|opencode]');
+    console.error('Usage: node .codex/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--session-id <id>] [--adapter codex|claude|antigravity|opencode]');
     process.exitCode = 1;
     return;
   }
@@ -245,18 +249,33 @@ async function main() {
     previousState,
     requestKey,
   });
+  const routeCacheEntry = previousStateOwnershipBlocked
+    ? null
+    : await readRecentCacheEntry(routeCachePath, requestKey, {
+        maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+        touch: false,
+      });
+  const cachedRouteState = reuseSharedRouteState({
+    previousState: routeCacheEntry,
+    requestKey,
+  });
+  const cachedRouteStateOwnershipBlocked = hasRouteStateOwner(routeCacheEntry)
+    && !isRouteStateCompatible(routeCacheEntry, sessionId);
+  const canPersistRouteState = !previousStateOwnershipBlocked;
+  const canPersistCachedRouteState = !cachedRouteStateOwnershipBlocked;
+
   if (reusableState) {
     printRouteState(reusableState);
     return;
   }
 
-  const cachedRouteState = reuseSharedRouteState({
-    previousState: await readRecentCacheEntry(routeCachePath, requestKey, {
+  if (cachedRouteState && canPersistCachedRouteState) {
+    await readRecentCacheEntry(routeCachePath, requestKey, {
       maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
       touch: true,
-    }),
-    requestKey,
-  });
+    });
+  }
+
   if (cachedRouteState) {
     const rescuedRouteSummary = cachedRouteState.routeSummary
       ? {
@@ -277,16 +296,19 @@ async function main() {
     }
     const sharedState = {
       ...cachedRouteState,
+      ...(sessionId ? { sessionId } : {}),
       source: 'task-route',
       ts: Date.now(),
       requestKey,
       routeSummary: rescuedRouteSummary,
     };
     sharedState.fingerprint = buildRouteStateFingerprint(sharedState);
-    await writeJson(sharedStatePath, sharedState);
-    await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
-      state: sharedState,
-    }));
+    if (canPersistCachedRouteState) {
+      await writeJson(sharedStatePath, sharedState);
+      await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+        state: sharedState,
+      }));
+    }
     printRouteState(sharedState);
     return;
   }
@@ -324,15 +346,18 @@ async function main() {
     source: 'task-route',
     requestKey,
     indexGeneratedAtMs,
+    sessionId,
   });
-  await writeJson(sharedStatePath, sharedState);
-  await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
-    route,
-    state: sharedState,
-  }));
-  await writeRecentCacheEntry(routeCachePath, compactRouteCacheState(sharedState), {
-    maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
-  });
+  if (canPersistRouteState) {
+    await writeJson(sharedStatePath, sharedState);
+    await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+      route,
+      state: sharedState,
+    }));
+    await writeRecentCacheEntry(routeCachePath, compactRouteCacheState(sharedState), {
+      maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+    });
+  }
 
   printRouteState(sharedState);
 }
@@ -1509,6 +1534,7 @@ function buildRouteSummary({
     executionCandidates,
   });
   const executionContract = buildExecutionContract(executionMode);
+  const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const tierLane = buildTierLane({ modelTier: executionContract?.modelTier ?? null });
   const completionState = buildCompletionState({
     executionMode,
@@ -1555,6 +1581,8 @@ function buildRouteSummary({
     tierLane,
     completionState,
     continuationState,
+    autonomyLevel,
+    continuousExecution,
     ...(expectedSourceFiles.length > 0 ? { expectedSourceFiles } : {}),
     intentMode: routingContext.intentMode ?? null,
     handoffFile,
@@ -1571,6 +1599,19 @@ function buildRouteSummary({
     } : {}),
     line: line || 'task=unknown',
   };
+}
+
+// Execution-ledger.mjs mirrors this policy for its Stop gate; the two must stay aligned.
+// MAX_CONTINUATIONS (6) below is the same constant the ledger enforces for bounded modes.
+function buildContinuousExecutionPolicy(autonomyLevel) {
+  if (autonomyLevel === 'vibecode') {
+    return {
+      enabled: true,
+      stopOn: ['completion-evidence', 'genuine-blocker', 'dangerous-command-decision'],
+      maxContinuations: null,
+    };
+  }
+  return { enabled: false, maxContinuations: 6 };
 }
 
 function deriveContextMode(taskType) {
@@ -2665,11 +2706,25 @@ function readFlagValue(argv, flag) {
   return withEquals ? withEquals.slice(flag.length + 1) : null;
 }
 
+function normalizeSessionId(value) {
+  const normalized = value === undefined || value === null ? '' : String(value).trim();
+  return normalized || null;
+}
+
+function hasRouteStateOwner(state) {
+  return Boolean(normalizeSessionId(state?.sessionId));
+}
+
+function isRouteStateCompatible(state, sessionId) {
+  const owner = normalizeSessionId(state?.sessionId);
+  return Boolean(owner && sessionId && owner === sessionId);
+}
+
 function isFlagOrValue(argv, index) {
   const arg = argv[index];
   if (!arg.startsWith('--')) {
     const prev = argv[index - 1];
-    return Boolean(prev && ['--root', '--target', '--type', '--tool-command', '--last-prompt', '--adapter'].includes(prev));
+    return Boolean(prev && ['--root', '--target', '--type', '--tool-command', '--last-prompt', '--session-id', '--adapter'].includes(prev));
   }
   return true;
 }
@@ -2805,6 +2860,7 @@ function createSharedRouteState({
   route,
   source = 'task-route',
   requestKey = null,
+  sessionId = null,
 }) {
   const helpers = compactHelpers({
     verificationRecommendation: route.verificationRecommendation ?? null,
@@ -2812,6 +2868,7 @@ function createSharedRouteState({
   });
 
   return {
+    ...(sessionId ? { sessionId } : {}),
     requestKey,
     fingerprint: buildRouteStateFingerprint(route),
     ts: Date.now(),

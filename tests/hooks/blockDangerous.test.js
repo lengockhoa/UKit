@@ -36,9 +36,28 @@ describe('block-dangerous.sh', () => {
     expect(result.stderr).toMatch(/BLOCKED/);
   });
 
-  it('still blocks a real rm -rf /', () => {
+  it('returns a structured human-decision result for a real rm -rf / without echoing the command', () => {
     const result = runHook('rm -rf /');
     expect(result.status).toBe(2);
+    const decision = JSON.parse(result.stdout);
+    expect(decision).toMatchObject({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'ask',
+      },
+    });
+    expect(decision.hookSpecificOutput.permissionDecisionReason).toMatch(/dangerous|irreversible|destructive/i);
+    expect(decision.hookSpecificOutput.permissionDecisionReason).not.toContain('rm -rf /');
+    expect(result.stderr).not.toContain('rm -rf /');
+  });
+
+  it('does not echo secret values in a dangerous-command decision', () => {
+    const secret = 'ukit-secret-value-9f3a';
+    const result = runHook(`git push --force origin main # ${secret}`);
+    expect(result.status).toBe(2);
+    const output = `${result.stdout}\n${result.stderr}`;
+    expect(output).not.toContain(secret);
+    expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe('ask');
   });
 
   it('still blocks a real rm -rf ~', () => {

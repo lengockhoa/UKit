@@ -189,8 +189,17 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   blocks secrets/keys/private files from reaching the AI on Read/Grep/Bash/prompt
     //   lanes) took unpacked to 5,650,108 — 108 bytes over. Raised once here with modest
     //   headroom; packed still had headroom and is left alone.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_800_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_660_000);
+    // + Long-context recovery wave: session-bound route isolation, bounded ordinary-task
+    //   hard-cap grace, redacted resume intents, and compact recovery hooks took unpacked to
+    //   5,662,646. Raise the unpacked ceiling once for this wave; packed size remains below
+    //   the existing 1,800,000 limit.
+    // + False-stop/vibecode wave: vibecode continuous-execution policy in route-task.mjs +
+    //   execution-ledger.mjs, structured dangerous-command decisions in block-dangerous.sh +
+    //   the omp bridge ask translation, and the combined 2.3.3 CHANGELOG entry took packed to
+    //   1,800,401 (401 over) and unpacked to 5,670,686 (686 over). Raised both once here with
+    //   modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_802_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_672_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

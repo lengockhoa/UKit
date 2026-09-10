@@ -42,10 +42,20 @@ DANGEROUS_PATTERNS=(
   "dd if=/dev/"
 )
 
+# Dangerous detections surface as a structured `ask` decision (stdout JSON) so a human
+# decides; exit 2 still refuses the call for harnesses that ignore structured output.
+# The raw command and the matched pattern are NEVER echoed — arguments and comments can
+# carry secrets, and the pattern text itself restates the dangerous command.
+emit_dangerous_decision() {
+  REASON="$1"
+  printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"$REASON\"}}"
+  echo "BLOCKED: $REASON" >&2
+  exit 2
+}
+
 for pattern in "${DANGEROUS_PATTERNS[@]}"; do
   if echo "$SCAN_COMMAND" | grep -qE "$pattern"; then
-    echo "BLOCKED: Dangerous command detected matching pattern '$pattern'. This command could cause irreversible damage. Ask the user to run it manually if truly needed." >&2
-    exit 2
+    emit_dangerous_decision "Dangerous command pattern detected; it could cause irreversible damage. UKit defers this to a human decision."
   fi
 done
 
@@ -60,11 +70,9 @@ if echo "$SCAN_COMMAND" | grep -qE "(^|[;&|[:space:]])rm([[:space:]]|$)"; then
     if echo "$SCAN_COMMAND" | grep -qE "$SAFE_DELETE_REGEX"; then
       :
     elif echo "$SCAN_COMMAND" | grep -qE "$UNSAFE_TARGET_REGEX"; then
-      echo "BLOCKED: Unsafe delete target detected. Refusing recursive force-delete." >&2
-      exit 2
+      emit_dangerous_decision "Unsafe delete target detected; recursive force-delete could cause irreversible damage. UKit defers this to a human decision."
     else
-      echo "BLOCKED: 'rm -rf' is only auto-allowed for safe cleanup targets (dist/build/coverage/.next/.nuxt/.turbo/tmp/.cache/node_modules)." >&2
-      exit 2
+      emit_dangerous_decision "Recursive force-delete outside safe cleanup targets (dist/build/coverage/.next/.nuxt/.turbo/tmp/.cache/node_modules) is destructive. UKit defers this to a human decision."
     fi
   fi
 fi

@@ -185,13 +185,13 @@ describe('runtime config', () => {
     const validation = validateRuntimeConfig(config);
 
     expect(validation.valid).toBe(false);
-    expect(validation.errors).toContain('autonomy.level must be one of: conservative, balanced, free-run.');
+    expect(validation.errors).toContain('autonomy.level must be one of: conservative, balanced, free-run, vibecode.');
     expect(validation.errors).toContain('autonomy.affectVerification must be boolean.');
     expect(validation.errors).toContain('autonomy.affectDelegation must be boolean.');
   });
 
   it('accepts all valid autonomy levels', () => {
-    for (const level of ['conservative', 'balanced', 'free-run']) {
+    for (const level of ['conservative', 'balanced', 'free-run', 'vibecode']) {
       const config = buildDefaultRuntimeConfig({ autonomy: { level } });
       expect(validateRuntimeConfig(config).valid).toBe(true);
       expect(config.autonomy.level).toBe(level);

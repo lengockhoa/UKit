@@ -1197,6 +1197,58 @@ describe('deriveTaskRoute', () => {
     });
 
     expect(route.routingContext.autonomyLevel).toBe('conservative');
+    expect(route.routeSummary.autonomyLevel).toBe('conservative');
+  });
+
+  it('propagates explicit vibecode autonomy into the route summary execution policy', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix writeFileAtomic bug until the goal is complete',
+      targetFile: 'src/core/fileOps.js',
+      commandNamespace: '.codex',
+      autonomyLevel: 'vibecode',
+    });
+
+    expect(route.routingContext.autonomyLevel).toBe('vibecode');
+    expect(route.routeSummary.autonomyLevel).toBe('vibecode');
+    expect(route.routeSummary.continuousExecution).toMatchObject({
+      enabled: true,
+      stopOn: ['completion-evidence', 'genuine-blocker', 'dangerous-command-decision'],
+    });
+  });
+
+  it('keeps the normal bounded execution policy for balanced autonomy', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      `export async function writeFileAtomic() { return true; }\n`,
+      'utf8',
+    );
+
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix writeFileAtomic bug',
+      targetFile: 'src/core/fileOps.js',
+      commandNamespace: '.codex',
+      autonomyLevel: 'balanced',
+    });
+
+    expect(route.routeSummary.autonomyLevel).toBe('balanced');
+    expect(route.routeSummary.continuousExecution).toMatchObject({
+      enabled: false,
+      maxContinuations: 6,
+    });
   });
 
   it('keeps contextMode structured-only so LITE/FULL hints do not leak into route summary prose', async () => {

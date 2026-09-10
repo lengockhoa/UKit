@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -71,6 +72,50 @@ function writeRun({ phase = 'I2', cursor = 'wave 2 batch 1 — TASK-003 done' } 
   );
 }
 
+function writeOrdinaryLedger({
+  sessionId = 'session-a',
+  requestKey = 'request-a',
+  promptKey = `prompt-${crypto.createHash('sha256').update('fix the ordinary task').digest('hex').slice(0, 20)}`,
+  routeSummary = {
+    executionMode: 'local-fix',
+    executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+  },
+  ledger = {},
+} = {}) {
+  fs.mkdirSync(path.join(sandbox, '.claude', 'ukit'), { recursive: true });
+  fs.writeFileSync(
+    path.join(sandbox, '.claude', 'ukit', 'skill-router-state.json'),
+    JSON.stringify({
+      sessionId,
+      requestKey,
+      routingContext: { lastExplicitUserPromptText: 'fix the ordinary task' },
+      routeSummary,
+    }),
+  );
+  fs.mkdirSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'exec-ledger'), { recursive: true });
+  fs.writeFileSync(
+    path.join(sandbox, '.ukit', 'storage', 'cache', 'exec-ledger', `${sessionId}.json`),
+    JSON.stringify({
+      version: 1,
+      sessionKey: sessionId,
+      sessionId,
+      requestKey,
+      promptKey,
+      writeSucceeded: false,
+      verificationSucceeded: false,
+      verificationAttempted: false,
+      blocker: null,
+      ...ledger,
+    }),
+  );
+}
+
+function readResumeIntents() {
+  const dir = path.join(sandbox, '.ukit', 'storage', 'cache', 'resume-intents');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+}
+
 function runHook(payload = { tool_name: 'Edit', tool_input: { file_path: 'a.js' } }) {
   const result = spawnSync('bash', [hookPath], {
     cwd: sandbox,
@@ -104,6 +149,54 @@ describe('context-hardcap-gate.sh', () => {
     expect(res.status).toBe(2);
     expect(res.stderr).toMatch(/BLOCKED \(context hard cap\)/);
     expect(res.stderr).toMatch(/no grace window to spend/);
+  });
+
+  it('grants bounded grace to an unfinished ordinary routed task and persists a redacted resume intent', () => {
+    writeConfig();
+    setPressure(168_695);
+    writeOrdinaryLedger({
+      sessionId: 'session-a',
+      requestKey: 'request-a',
+    });
+
+    const res = runHook({
+      session_id: 'session-a',
+      tool_name: 'Edit',
+      tool_input: { file_path: 'src/app.js' },
+    });
+
+    expect(res.status).toBe(0);
+    expect(res.stderr).toMatch(/ordinary routed task|unfinished task/i);
+    expect(readGrace().used).toBe(1);
+    expect(readResumeIntents()).toHaveLength(1);
+    expect(JSON.stringify(readResumeIntents()[0])).not.toContain('fix the ordinary task');
+  });
+
+  it('does not replenish ordinary-task grace when the same session keeps climbing over cap', () => {
+    writeConfig({ hardCapGraceCalls: 2 });
+    setPressure(168_695);
+    writeOrdinaryLedger();
+
+    expect(runHook({ session_id: 'session-a', tool_name: 'Edit', tool_input: { file_path: 'a.js' } }).status).toBe(0);
+    expect(runHook({ session_id: 'session-a', tool_name: 'Edit', tool_input: { file_path: 'b.js' } }).status).toBe(0);
+    const blocked = runHook({ session_id: 'session-a', tool_name: 'Edit', tool_input: { file_path: 'c.js' } });
+
+    expect(blocked.status).toBe(2);
+    expect(blocked.stderr).toMatch(/grace window .* is already exhausted/);
+  });
+
+  it('never grants ordinary-task grace without explicit ownership or with a real blocker', () => {
+    writeConfig();
+    setPressure(168_695);
+    writeOrdinaryLedger({ ledger: { blocker: 'user approval required' } });
+
+    const blocked = runHook({
+      tool_name: 'Edit',
+      tool_input: { file_path: 'src/app.js' },
+    });
+
+    expect(blocked.status).toBe(2);
+    expect(readResumeIntents()).toEqual([]);
   });
 
   it('treats Phase: done as no run in flight', () => {
