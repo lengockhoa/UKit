@@ -191,6 +191,18 @@ describe('context-window-guard.sh', () => {
     expect(res.stdout).toMatch(/500,000 cap/);
   });
 
+  it.each([-1, 0, null, 'not-a-number', 1.5, true, '1'])(
+    'falls back to the shipped cap for malformed hardCapTokens=%j',
+    (hardCapTokens) => {
+      setCap(hardCapTokens);
+      const transcript = writeTranscript([userEntry(1_640_000)]); // ~410k, below safe 500k cap
+      const res = runHook({ transcript_path: transcript });
+      expect(res.status).toBe(0);
+      expect(res.stdout).toMatch(/500,000 cap/);
+      expect(res.stdout).not.toMatch(/1 cap/);
+    },
+  );
+
   it('exits quietly on missing, empty, or unreadable transcript_path', () => {
     setCap(160_000);
     for (const payload of [{}, { transcript_path: '' }, { transcript_path: '/nope/missing.jsonl' }]) {

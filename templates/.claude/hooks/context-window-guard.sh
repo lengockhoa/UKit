@@ -73,7 +73,7 @@ function loadHardCap() {
   try {
     const raw = fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8');
     const value = JSON.parse(raw)?.compact?.hardCapTokens;
-    if (Number.isFinite(value) && value > 0) return value;
+    if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0) return value;
   } catch { /* fall through to the default */ }
   return 500_000;
 }

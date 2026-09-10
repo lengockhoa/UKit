@@ -518,6 +518,86 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     expect(stdout.trim()).toBe('');
   });
 
+  it('allows a clean find-cause audit to end with a visible outcome instead of forcing a dishonest edit', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-clean-audit',
+        routeSummary: {
+          executionMode: 'find-cause',
+          policyMode: 'recommend-only',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        },
+      }),
+    );
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-clean-audit',
+    });
+
+    const parsed = JSON.parse(stdout);
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toContain('investigation ended without a mutation');
+    expect(parsed.systemMessage).toContain('clean audit is valid');
+    expect(fs.existsSync(path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-clean-audit.json'))).toBe(false);
+  });
+
+  it('keeps a find-cause route blocked after it sees a failed verification', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-debug-red-test',
+        routeSummary: {
+          executionMode: 'find-cause',
+          policyMode: 'recommend-only',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        },
+      }),
+    );
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-debug-red-test.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      requestKey: 'req-debug-red-test',
+      verificationAttempted: true,
+      verificationFailed: true,
+    }));
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-debug-red-test',
+    });
+
+    expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
+  });
+
+  it('keeps a find-cause route blocked after it has attempted but not completed a mutation', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-partial-debug-fix',
+        routeSummary: {
+          executionMode: 'find-cause',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        },
+      }),
+    );
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-partial-debug-fix.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      requestKey: 'req-partial-debug-fix',
+      writeAttempted: true,
+      writeSucceeded: false,
+    }));
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-partial-debug-fix',
+    });
+
+    expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
+  });
+
   it('shows the user a message when a non-gated mode stops with unfinished evidence', () => {
     fs.writeFileSync(
       path.join(realRoot, '.claude/ukit/skill-router-state.json'),

@@ -513,6 +513,28 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
     return { continue: false, notify: false, missingEvidence: [] };
   }
 
+  // `find-cause` can validly end clean: an investigation may establish that no actionable
+  // defect exists. Its contract says a FIX cannot be claimed without write + verification;
+  // it does not make a mutation mandatory. Treating missing evidence as an unconditional
+  // command to edit made a clean audit self-block forever (Stop -> "make an Edit" -> no
+  // honest edit exists -> Stop again). Once a mutation was attempted, retain the normal
+  // recovery gate — only a no-mutation, recommend-only investigation that has not already
+  // observed a failed verification gets this release valve. A route that named an actionable
+  // command, or a failing check, has concrete unfinished work and must keep recovering.
+  if (
+    mode === 'find-cause'
+    && routeSummary.policyMode === 'recommend-only'
+    && !effectiveLedger.writeAttempted
+    && !effectiveLedger.verificationFailed
+  ) {
+    return {
+      continue: false,
+      notify: true,
+      missingEvidence,
+      reason: 'UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.',
+    };
+  }
+
   const gated = IMPLEMENT_MODES.has(mode);
   if (!gated) {
     return {

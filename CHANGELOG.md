@@ -2,6 +2,34 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.9 - 2026-09-10
+
+Freeze-sweep wave 5: fixes for completion-gate loops, worker-agent dead ends, and malformed
+context-cap configuration that could otherwise halt all mutation progress.
+
+**P1 — clean `find-cause` audits were forced into a Stop-hook loop.** A recommend-only
+investigation that found no actionable bug still required write and verification evidence, so
+the completion gate blocked the honest outcome and demanded a fabricated edit. The execution
+ledger now permits that narrow clean-audit outcome while retaining normal recovery blocks after
+a failed verification or incomplete mutation.
+
+**P1 — routed workers could wait for a user they cannot contact.** The Claude Code and omp
+`bug-debugger` / `feature-implementer` agents instructed workers to “ask the user” on unclear
+or non-reproducible work. They now perform one bounded next diagnostic step and return a
+structured `STATUS: BLOCKED` report with the exact missing artifact or decision to the parent
+agent, which owns user communication.
+
+**P1 — malformed context-cap configuration could brick mutations.** Invalid
+`compact.hardCapTokens` could collapse the cap to one token, invalid
+`hardCapGraceCalls` could eliminate the landing window, and wrong-shaped present
+`hardCapBlock` values could unexpectedly leave the hard gate enabled. The shared source/runtime
+threshold logic and Claude hook now accept only positive integer budgets, while malformed
+non-boolean `hardCapBlock` values fail open; the documented absent-key default remains enabled.
+The context-window advisory uses the same hard-cap validation. Regression coverage includes
+negative/zero/fraction/string/boolean/null budgets and malformed toggle values.
+
+Full suite: 81 files, 1,396 tests green.
+
 ## 2.3.8 - 2026-09-10
 
 Freeze-sweep wave 4: every fix in this release targets the "agent silently stops working"

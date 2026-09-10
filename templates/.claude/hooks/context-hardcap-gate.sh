@@ -96,7 +96,12 @@ function readRunCursor() {
       ? payload.session_id.trim()
       : undefined,
   };
-  if (config?.compact?.hardCapBlock === false) {
+  // This is a liveness backstop, not a security control. A present value with the wrong
+  // JSON shape must never leave the gate unexpectedly enabled and brick every mutation once
+  // the cap is reached. Only an explicitly configured boolean `true` enables the gate;
+  // missing preserves the documented default-on behavior for existing installations.
+  const rawHardCapBlock = config?.compact?.hardCapBlock;
+  if (rawHardCapBlock === false || (rawHardCapBlock !== undefined && typeof rawHardCapBlock !== 'boolean')) {
     process.exit(0);
     return;
   }
@@ -175,8 +180,15 @@ function readRunCursor() {
   }
   const resumable = run || ordinaryTask;
   if (resumable) {
-    const graceCalls = Number.isFinite(config?.compact?.hardCapGraceCalls)
-      ? config.compact.hardCapGraceCalls
+    // Invalid config must not turn the landing allowance negative/zero (which makes every
+    // unfinished run hard-block immediately). This hook is a liveness backstop, so malformed
+    // values deliberately fall back to the documented default rather than fail closed.
+    const configuredGraceCalls = config?.compact?.hardCapGraceCalls;
+    const graceCalls = typeof configuredGraceCalls === 'number'
+      && Number.isFinite(configuredGraceCalls)
+      && Number.isInteger(configuredGraceCalls)
+      && configuredGraceCalls > 0
+      ? configuredGraceCalls
       : 10;
 
     let slots = readSlots();

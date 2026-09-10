@@ -176,6 +176,18 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(featureImplementerExists).toBe(true);
     expect(bugDebuggerExists).toBe(true);
     expect(smallTaskMaintainerExists).toBe(true);
+
+    // Worker agents are dispatched by the main agent, not exposed to an end user. A direct
+    // "ask user" exit leaves the parent idle with no continuation, so preserve the hand-back
+    // contract in the actual installed copies as well as in the template source.
+    const [installedImplementer, installedDebugger] = await Promise.all([
+      fs.readFile(path.join(tmpDir, '.claude', 'agents', 'feature-implementer.md'), 'utf8'),
+      fs.readFile(path.join(tmpDir, '.claude', 'agents', 'bug-debugger.md'), 'utf8'),
+    ]);
+    expect(installedImplementer).not.toMatch(/^\s*-\s+.*→\s*ask (?:the )?user\b/im);
+    expect(installedImplementer).toContain('parent agent');
+    expect(installedDebugger).not.toMatch(/^\s*-\s+.*→\s*ask (?:the )?user\b/im);
+    expect(installedDebugger).toContain('parent agent');
     expect(docsProjectExists).toBe(true);
     expect(docsAiHandoffExists).toBe(true);
     expect(docsInstallExists).toBe(false);

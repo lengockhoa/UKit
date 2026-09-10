@@ -28,6 +28,14 @@ describe('compact runtime parity', () => {
     expect(runtimeResult.hardThreshold).toBe(240_000);
   });
 
+  it('falls back to a safe hard cap for malformed operator config in both copies', () => {
+    for (const invalidHardCap of [-1, 0, null, 'not-a-number', 12.5, true, '1']) {
+      const config = { compact: { hardCapTokens: invalidHardCap } };
+      expect(runtimeBuildCompactThresholds(config).hardCapTokens).toBe(500_000);
+      expect(srcBuildCompactThresholds(config).hardCapTokens).toBe(500_000);
+    }
+  });
+
   it('runtime mirror accumulates session pressure like source', () => {
     const config = { compact: { tokenThreshold: 600 } };
     const promptText = 'Implement feature in src/core/threshold.js and keep tests green always. '.repeat(6);

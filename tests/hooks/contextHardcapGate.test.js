@@ -207,6 +207,19 @@ describe('context-hardcap-gate.sh', () => {
     expect(JSON.stringify(readResumeIntents()[0])).not.toContain('fix the ordinary task');
   });
 
+  it.each([-1, 0, null, 'not-a-number', 1.5, true, '1'])(
+    'falls back to the safe grace default for malformed hardCapGraceCalls=%j',
+    (hardCapGraceCalls) => {
+      writeConfig({ hardCapGraceCalls });
+      setPressure(168_695);
+      writeRun();
+
+      const res = runHook();
+      expect(res.status).toBe(0);
+      expect(res.stderr).toMatch(/grace 1\/10/);
+    },
+  );
+
   it('does not replenish ordinary-task grace when the same session keeps climbing over cap', () => {
     writeConfig({ hardCapGraceCalls: 2 });
     setPressure(168_695);
@@ -357,6 +370,19 @@ describe('context-hardcap-gate.sh', () => {
     setPressure(500_000);
     expect(runHook().status).toBe(0);
   });
+
+  it.each(['false', null, 0, [], {}])(
+    'fails open when hardCapBlock is malformed (%j) instead of bricking mutations',
+    (hardCapBlock) => {
+      writeConfig({ hardCapBlock });
+      setPressure(500_000);
+
+      const res = runHook({ tool_name: 'Edit', tool_input: { file_path: 'src/app.js' } });
+
+      expect(res.status).toBe(0);
+      expect(res.stderr).toBe('');
+    },
+  );
 
   it('unblocks and resets when the transcript proves a compaction the PreCompact hook missed', () => {
     // Regression for 2.2.14: SDK/VSCode auto-compact rewrote the live context without the

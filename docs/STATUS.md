@@ -1,6 +1,24 @@
 # STATUS
 
 ## Active work
+**2026-09-10 bug sweep wave 5 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs fixed; 2.3.9 release in progress.**
+
+1. **P1 clean-audit Stop loop** (`templates/.claude/ukit/runtime/execution-ledger.mjs`): a
+   `find-cause` + `recommend-only` audit without an actionable bug was blocked indefinitely
+   for missing mutation evidence. A narrow release valve now permits the visible clean-audit
+   outcome, but still blocks after a failed verification or incomplete mutation.
+2. **P1 worker hand-back failure** (`templates/.claude/.omp` `bug-debugger` and
+   `feature-implementer`): routed workers could ask an end user directly, despite lacking that
+   communication channel. They now run one bounded discriminating step and return a machine-
+   readable `STATUS: BLOCKED` report to the parent with the missing artifact/decision.
+3. **P1 malformed context-cap config** (`context-hardcap-gate.sh`, compact thresholds): invalid
+   hard cap/grace values could shrink the cap to one or spend no landing allowance; a present
+   wrong-shaped `hardCapBlock` setting could unexpectedly block Edit/Write/Bash. Strict positive-
+   integer validation and malformed-toggle fail-open handling prevent those stall paths without
+   changing the absent-key default. Runtime/live mirrors are synchronized.
+
+Verification: focused hard-cap test **34/34** and full suite **81 files / 1,396 tests green**.
+
 **2026-09-10 bug sweep wave 4 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs FIXED; released as 2.3.8.**
 
 All fixes verified: full suite **81 files / 1,373 tests green**, including two shuffled runs.

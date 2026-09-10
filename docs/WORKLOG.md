@@ -2,6 +2,32 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (wave 5) — Freeze-class sweep: clean-audit Stop loop, worker hand-back, and malformed hard-cap config fixed; 2.3.9 release in progress
+
+User continued the targeted request to find bugs that make agents stop. Verified four liveness
+failures and fixed them with focused regressions, keeping template/live mirrors synchronized.
+
+- **P1 — clean `find-cause` audit blocked forever** (`execution-ledger.mjs`): a route marked
+  `find-cause` / `recommend-only` required write+verification evidence even if its honest result
+  was “no actionable defect.” The Stop hook then repeatedly demanded an edit that should not
+  exist. A narrow clean-audit release valve ends visibly without a mutation, but does not apply
+  after a failed verification or attempted, incomplete mutation. `executionLedgerCli` now covers
+  all three outcomes.
+- **P1 — worker agents could await an impossible user reply** (`bug-debugger.md` and
+  `feature-implementer.md`, Claude Code + omp): worker prompts said “ask user” when an error,
+  product decision, or reproducible case was missing. Workers now try one bounded next signal and
+  return `STATUS: BLOCKED` plus the smallest missing artifact/decision to their parent; install
+  integration asserts actual installed copies preserve the contract.
+- **P1 — malformed hard-cap values bricked mutation progress**: `hardCapTokens` accepted
+  coercible/invalid values and could become `1`; negative/zero `hardCapGraceCalls` made the
+  landing allowance vanish; malformed present `hardCapBlock` (e.g. `"false"`, `null`, `0`, array,
+  object) unexpectedly kept the pre-tool hard gate enabled. Threshold source/runtime and advisory
+  guard now accept only positive integer caps; the gate defaults bad grace to 10 and fails open
+  for malformed present toggles while preserving missing-key default-on behavior. Reproduced RED
+  then GREEN with real hook fixtures.
+- **Verification:** focused `contextHardcapGate` **34/34**; full `yarn test` **81 files / 1,396
+  tests green**. Expected test warnings are deliberate safety-fixture outputs; no test failure.
+
 ## 2026-09-10 (wave 4) — Freeze-class sweep: session-scoped compact-pressure + permission-rule loss + remaining state-file races fixed; released 2.3.8
 
 User: "tôi vẫn muốn tiếp tục dò bug nữa. bug tập trung vô bug chuyên gây cho AI đứng im
