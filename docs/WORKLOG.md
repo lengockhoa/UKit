@@ -2,7 +2,7 @@
 
 Track session-level execution details.
 
-## 2026-09-10 (wave 5) — Freeze-class sweep: clean-audit Stop loop, worker hand-back, and malformed hard-cap config fixed; 2.3.9 release in progress
+## 2026-09-10 (wave 5) — Freeze-class sweep: clean-audit Stop loop, worker hand-back, and malformed hard-cap config fixed; released 2.3.9
 
 User continued the targeted request to find bugs that make agents stop. Verified four liveness
 failures and fixed them with focused regressions, keeping template/live mirrors synchronized.
@@ -27,6 +27,9 @@ failures and fixed them with focused regressions, keeping template/live mirrors 
   then GREEN with real hook fixtures.
 - **Verification:** focused `contextHardcapGate` **34/34**; full `yarn test` **81 files / 1,396
   tests green**. Expected test warnings are deliberate safety-fixture outputs; no test failure.
+- **Release:** `yarn release:verify` passed (artifact smoke, core suite, npm pack dry-run);
+  commit `886b88d`, tag `v2.3.9`, main and tag pushed, npm published
+  `@ngockhoale/ukit@2.3.9`, then `ukit install` self-refresh completed (23 updates).
 
 ## 2026-09-10 (wave 4) — Freeze-class sweep: session-scoped compact-pressure + permission-rule loss + remaining state-file races fixed; released 2.3.8
 

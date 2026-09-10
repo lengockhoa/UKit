@@ -1,7 +1,7 @@
 # STATUS
 
 ## Active work
-**2026-09-10 bug sweep wave 5 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs fixed; 2.3.9 release in progress.**
+**2026-09-10 bug sweep wave 5 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs fixed and released as 2.3.9.**
 
 1. **P1 clean-audit Stop loop** (`templates/.claude/ukit/runtime/execution-ledger.mjs`): a
    `find-cause` + `recommend-only` audit without an actionable bug was blocked indefinitely
@@ -18,6 +18,7 @@
    changing the absent-key default. Runtime/live mirrors are synchronized.
 
 Verification: focused hard-cap test **34/34** and full suite **81 files / 1,396 tests green**.
+Released: commit `886b88d`, tag `v2.3.9`, npm `@ngockhoale/ukit@2.3.9`, pushed and self-installed.
 
 **2026-09-10 bug sweep wave 4 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs FIXED; released as 2.3.8.**
 
