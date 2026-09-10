@@ -2,6 +2,45 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (night, wave 3) — Deep bug sweep: P0 uninstall symlink escape + state-file races fixed; flaky test + yaml advisory closed
+
+User: "vẫn chưa debug hết bug, hãy dò thêm còn phải fix gì thêm nữa". Ran three parallel
+lanes: bug-debugger agent A over src/core + CLI (returned 3 verified findings, all fixed),
+bug-debugger agent B over hooks/runtime .mjs (in flight), and my own mechanical lanes.
+
+- **P0 — uninstall deleted through symlinked parents** (`src/core/uninstall.js`, found by
+  agent A with an executed repro): prefix allowlists were lexical only, so with `.claude`
+  symlinked to an external dir, `removeLinkOrDir`'s `fs.rm(recursive)` resolved through it
+  and deleted the external file (repro: `externalFileSurvived: false`). Fix: `hasSymlinkedParent`
+  lstats every component between root and entry (entry itself may be a tracked link);
+  unsafe entries are skipped, warned, and reported in `skippedSymlinkParents` (dryRun +
+  real). Post-fix repro: external file survives.
+- **P1 — lost-update races on `.ukit/storage/cache/*`** (agent A repros): 30 concurrent
+  `appendOutputHistory` → 1 surviving entry (cap 25); 30 concurrent pressure updates →
+  17/510 sessionTokens. Both writers shipped twice (src + runtime mirror), and hooks run
+  as separate node processes, so the fix is a cross-process `withFileLock` (mkdir-based
+  `<file>.lock` directory, stale reclaim 10s, fail-open after 5s — advisory caches must
+  never freeze a hook) in `src/core/fileOps.js` + a protocol-compatible export in
+  `token-utils.mjs`; `compact-threshold.mjs` (all 3 mutators + plain write) and
+  `output-compression.mjs` append now run under it; mirror state writes went atomic
+  (tmp+rename) as well. src↔mirror interop locked by a test running both implementations
+  against one project root.
+- **Flaky test found by shuffle-gating** (`tests/cli/indexTools.test.js`): the `--no-outline`
+  test queued a `getFileOutline` once-mock its own flag guaranteed would never be consumed;
+  `vi.clearAllMocks()` drains nothing, so shuffle order leaked the stale value into the
+  next test (18/30 solo-shuffle failures). Removed the dead queue; 0/30 after; full-suite
+  `--sequence.shuffle` 3/3 green.
+- **`yaml` 2.8.2 → 2.9.0** (GHSA-48c2-rrv3-qjmp stack-overflow DoS; UKit parses
+  project-supplied YAML). Production dependency audit: 0 findings.
+- Clean lanes: manifest↔template↔variable↔packaging cross-checks (143 sources, 491
+  directory-item files, zero unresolved `{{ }}` in rendered output), syntax gate over all
+  shipped scripts, agent A's remaining src areas.
+
+**Verification**: repros re-run green post-fix; focused 54/54; full suite **78 files /
+1,359 green**; artifact ceilings raised once with rationale (packed 1,814,163 /
+unpacked 5,709,959). Commits: dd1d8bb, 0914057, c9ef811. Agent B (hooks/runtime sweep)
+still in flight at write time.
+
 ## 2026-09-10 (night) — Anti-stall coverage audit across Claude Code / Codex / omp; Long-Run Continuity ported to hookless harnesses
 
 User re-asked the standing goal ("agent chạy xuyên suốt không dừng", all three harnesses):

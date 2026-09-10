@@ -1,6 +1,34 @@
 # STATUS
 
 ## Active work
+**2026-09-10 bug sweep wave 3 (user: "vẫn chưa debug hết bug, dò thêm") — src-side findings FIXED; hooks/runtime agent sweep in flight.**
+
+Fixed + verified this wave (local commits, awaiting release):
+1. **P0 uninstall symlink-parent escape** (`src/core/uninstall.js`): lexical prefix checks let
+   `fs.rm(recursive)` delete through a symlinked `.claude` into EXTERNAL directories (data
+   loss outside the project). Now every parent component is lstat-checked; entries with a
+   symlinked parent are refused, warned, and reported via `skippedSymlinkParents`.
+2. **P1 lost-update races on shared state files**: `appendOutputHistory` +
+   compact-pressure mutators (prompt/output/plan + plain write) were unsynchronized RMW —
+   30 concurrent hook processes left 1/25 output entries and 17/510 sessionTokens.
+   New `withFileLock` (mkdir directory lock, stale reclaim 10s, fail-open 5s) in
+   `src/core/fileOps.js` + protocol-compatible mirror copy in `token-utils.mjs`
+   (same `<file>.lock` path → CLI and hook processes interlock). Mirror state writes are
+   now atomic (tmp+rename) too. 10 regression tests incl. src↔mirror interop.
+3. **Flaky order-dependent test** (`tests/cli/indexTools.test.js`): leaked
+   `mockResolvedValueOnce` under `--no-outline` poisoned the next test under shuffle
+   (18/30 solo red → 0/30; full suite shuffle 3/3 green).
+4. **Runtime dep security**: `yaml` 2.8.2 → 2.9.0 (GHSA-48c2-rrv3-qjmp, stack overflow DoS).
+   Production audit now 0 findings.
+
+Full suite after wave: **78 files / 1,359 green**. Sweep lanes that came back clean:
+manifest↔template↔variable↔packaging cross-checks (143 sources + 491 dir files all shipped,
+no unresolved `{{ }}`), syntax gate over all shipped scripts, agent A's remaining src areas
+(compact logic, token, memory, plans, runtimeConfig, fileOps, repair/update/uninstall CLI).
+
+Hooks/runtime `.mjs` sweep (agent B) still in flight — findings will be verified + fixed
+before any release. Release 2.3.7 (yaml + all of the above) awaits user authorization.
+
 **2026-09-10 bug audit (user: "check và fix bug toàn bộ") — second pass COMPLETE (full suite 77 files / 1,344 green); release pending user authorization.**
 
 Verified+fixed this session (committed, suite 76 files / 1,312 green):
