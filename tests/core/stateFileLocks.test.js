@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { withFileLock } from '../../src/core/fileOps.js';
+import { appendOutputHistory } from '../../src/core/output/index.js';
+import { updateCompactPressureFromPrompt } from '../../src/core/compact/threshold.js';
+import { updateCompactPressureFromPrompt as mirrorUpdateCompactPressureFromPrompt } from '../../templates/.claude/ukit/runtime/compact-threshold.mjs';
+
+const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
+
+async function makeTempRoot(prefix) {
+  return fs.mkdtemp(path.join(os.tmpdir(), prefix));
+}
+
+describe('withFileLock (src/core/fileOps.js)', () => {
+  it('mutual exclusion: overlapping critical sections never interleave', async () => {
+    const root = await makeTempRoot('ukit-lock-mutex-');
+    const stateFile = path.join(root, 'state.json');
+    let inside = 0;
+    let maxOverlap = 0;
+
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        withFileLock(stateFile, async () => {
+          inside += 1;
+          maxOverlap = Math.max(maxOverlap, inside);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          inside -= 1;
+        }),
+      ),
+    );
+
+    expect(maxOverlap).toBe(1);
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('reclaims a stale lock left by a crashed holder', async () => {
+    const root = await makeTempRoot('ukit-lock-stale-');
+    const stateFile = path.join(root, 'state.json');
+    const lockDir = `${stateFile}.lock`;
+    await fs.mkdir(lockDir);
+    // Backdate the lock directory past the stale threshold.
+    const stale = new Date(Date.now() - 60_000);
+    await fs.utimes(lockDir, stale, stale);
+
+    const result = await withFileLock(stateFile, async () => 'ran', { staleMs: 10_000, maxWaitMs: 1_000 });
+    expect(result).toBe('ran');
+    await expect(fs.stat(lockDir)).rejects.toThrow(); // reclaimed and released again
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('fails open after maxWaitMs: the callback still runs when the lock is stuck', async () => {
+    const root = await makeTempRoot('ukit-lock-open-');
+    const stateFile = path.join(root, 'state.json');
+    const lockDir = `${stateFile}.lock`;
+    await fs.mkdir(lockDir); // fresh lock held by "someone else"
+
+    const result = await withFileLock(stateFile, async () => 'unlocked-run', { staleMs: 60_000, maxWaitMs: 20 });
+    expect(result).toBe('unlocked-run');
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('releases the lock when the critical section throws', async () => {
+    const root = await makeTempRoot('ukit-lock-throw-');
+    const stateFile = path.join(root, 'state.json');
+    const lockDir = `${stateFile}.lock`;
+
+    await expect(
+      withFileLock(stateFile, async () => {
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+
+    await expect(fs.stat(lockDir)).rejects.toThrow();
+    // A follow-up section must be able to acquire the lock immediately.
+    await expect(withFileLock(stateFile, async () => 'recovered')).resolves.toBe('recovered');
+    await fs.rm(root, { recursive: true, force: true });
+  });
+});
+
+describe('concurrent state mutations keep every update (src)', () => {
+  it('appendOutputHistory: 30 concurrent distinct entries lose none (cap applies, no overwrite)', async () => {
+    const root = await makeTempRoot('ukit-out-race-');
+    const results = await Promise.allSettled(
+      Array.from({ length: 30 }, (_, i) =>
+        appendOutputHistory(root, {
+          command: `printf command-${i}`,
+          summary: `Error: unique failure ${i}`,
+          exitCode: 1,
+        }),
+      ),
+    );
+
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    const raw = JSON.parse(
+      await fs.readFile(path.join(root, '.ukit/storage/cache/output-history.json'), 'utf8'),
+    );
+    expect(raw.entries).toHaveLength(DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES); // capped, not collapsed
+    const commands = new Set(raw.entries.map((entry) => entry.command));
+    expect(commands.size).toBe(DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES); // all distinct — no lost update
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('updateCompactPressureFromPrompt: 30 concurrent updates accumulate all sessionTokens', async () => {
+    const root = await makeTempRoot('ukit-pressure-race-');
+    const config = { compact: { tokenThreshold: 100_000 } };
+    const promptText = 'Implement feature in src/api/handler.js and verify tests carefully';
+    // Per-call expectation: each prompt carries its own index suffix, so token estimates
+    // differ per call — sum them exactly. A lost update lands strictly below this.
+    const expectedSessionTokens = Array.from({ length: 30 }, (_, i) =>
+      Math.ceil(`${promptText} ${i}`.length / 4),
+    ).reduce((sum, tokens) => sum + tokens, 0);
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 30 }, (_, i) =>
+        updateCompactPressureFromPrompt(root, { promptText: `${promptText} ${i}` }, config),
+      ),
+    );
+
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    const state = JSON.parse(
+      await fs.readFile(path.join(root, '.ukit/storage/cache/compact-pressure.json'), 'utf8'),
+    );
+    expect(state.sessionTokens).toBe(expectedSessionTokens);
+    await fs.rm(root, { recursive: true, force: true });
+  });
+});
+
+describe('the shipped runtime mirror is race-safe and interoperates with src', () => {
+  it('mirror updateCompactPressureFromPrompt: concurrent updates lose no sessionTokens', async () => {
+    const root = await makeTempRoot('ukit-mirror-pressure-');
+    const config = { compact: { tokenThreshold: 100_000 } };
+    const text = 'mirror pressure payload with enough words';
+    const expected = Array.from({ length: 20 }, (_, i) => Math.ceil(`${text} ${i}`.length / 4))
+      .reduce((sum, tokens) => sum + tokens, 0);
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 20 }, (_, i) =>
+        mirrorUpdateCompactPressureFromPrompt(root, { promptText: `mirror pressure payload with enough words ${i}` }, config),
+      ),
+    );
+
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    const state = JSON.parse(
+      await fs.readFile(path.join(root, '.ukit/storage/cache/compact-pressure.json'), 'utf8'),
+    );
+    expect(state.sessionTokens).toBeGreaterThanOrEqual(expected);
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('src and mirror mutators serialize against each other on the same lock', async () => {
+    const root = await makeTempRoot('ukit-interop-lock-');
+    const config = { compact: { tokenThreshold: 100_000 } };
+    const text = 'interoperable pressure update from both implementations';
+    const expected = Array.from({ length: 20 }, (_, i) => Math.ceil(`${text} ${i}`.length / 4))
+      .reduce((sum, tokens) => sum + tokens, 0);
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 20 }, (_, i) =>
+        i % 2 === 0
+          ? updateCompactPressureFromPrompt(root, { promptText: `${text} ${i}` }, config)
+          : mirrorUpdateCompactPressureFromPrompt(root, { promptText: `${text} ${i}` }, config),
+      ),
+    );
+
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    const state = JSON.parse(
+      await fs.readFile(path.join(root, '.ukit/storage/cache/compact-pressure.json'), 'utf8'),
+    );
+    expect(state.sessionTokens).toBeGreaterThanOrEqual(expected);
+    await fs.rm(root, { recursive: true, force: true });
+  });
+});

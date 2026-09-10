@@ -10,6 +10,8 @@ import {
   readJson,
   readPromptCacheEntry,
   recordCompaction,
+  withFileLock,
+  writeJson,
   writePromptCacheEntry,
 } from './token-utils.mjs';
 import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
@@ -1113,26 +1115,26 @@ function normalizeOutputHistoryDocument(raw) {
   };
 }
 
-async function writeJson(filePath, value) {
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-}
-
 async function appendOutputHistory(projectRoot, entry) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
-  const normalizedEntry = normalizeOutputHistoryEntry(entry);
-  if (!normalizedEntry) return current;
-  const normalizedKey = buildOutputHistoryDedupeKey(normalizedEntry);
-  const dedupedExistingEntries = current.entries.filter((candidate) => !(
-    buildOutputHistoryDedupeKey(candidate) === normalizedKey
-  ));
+  // The read-merge-write cycle runs under the state-file lock: concurrent tool-output
+  // captures (parallel subagents fire hooks in separate processes) otherwise read the
+  // same old history and overwrite each other, leaving only one survivor entry.
+  return withFileLock(runtimePaths.outputHistoryPath, async () => {
+    const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
+    const normalizedEntry = normalizeOutputHistoryEntry(entry);
+    if (!normalizedEntry) return current;
+    const normalizedKey = buildOutputHistoryDedupeKey(normalizedEntry);
+    const dedupedExistingEntries = current.entries.filter((candidate) => !(
+      buildOutputHistoryDedupeKey(candidate) === normalizedKey
+    ));
 
-  const nextDocument = normalizeOutputHistoryDocument({
-    entries: [normalizedEntry, ...dedupedExistingEntries],
+    const nextDocument = normalizeOutputHistoryDocument({
+      entries: [normalizedEntry, ...dedupedExistingEntries],
+    });
+    await writeJson(runtimePaths.outputHistoryPath, nextDocument);
+    return nextDocument;
   });
-  await writeJson(runtimePaths.outputHistoryPath, nextDocument);
-  return nextDocument;
 }
 
 async function findOutputHistoryEntry(projectRoot, command, summary) {

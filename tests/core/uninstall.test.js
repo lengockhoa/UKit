@@ -638,3 +638,62 @@ describe('uninstallUkit — omp adapter (TASK-007)', () => {
     }
   });
 });
+
+describe('symlinked parent directories (P0: delete-through-symlink data loss)', () => {
+  // Regression: uninstall trusted tracked paths after a purely LEXICAL prefix check.
+  // With .claude as a symlink to an external directory, fs.rm(recursive) resolved
+  // through it and deleted files OUTSIDE the project root. Found by the 2026-09-10
+  // bug sweep; the guard now refuses any path with a symlinked parent component.
+  it('refuses to delete through a symlinked .claude and keeps external files alive', async () => {
+    const externalDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-uninstall-external-'));
+    try {
+      // .claude is a symlink pointing OUTSIDE the project root.
+      await fs.symlink(externalDir, path.join(tmpDir, '.claude'));
+      // A file the tracked metadata claims to own — actually living in the external dir.
+      await fs.writeFile(path.join(externalDir, 'user-owned.txt'), 'user data');
+
+      await markAsInstalled([
+        { p: '.claude/user-owned.txt', t: 'config' },
+      ]);
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const dryRun = await uninstallUkit({ projectRoot: tmpDir, dryRun: true });
+        expect(dryRun.skippedSymlinkParents).toContain(path.join(tmpDir, '.claude/user-owned.txt'));
+        expect(dryRun.wouldRemove).not.toContain(path.join(tmpDir, '.claude/user-owned.txt'));
+
+        const result = await uninstallUkit({ projectRoot: tmpDir });
+        expect(result.skippedSymlinkParents.length).toBeGreaterThan(0);
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('symlinks'),
+          expect.arrayContaining([path.join(tmpDir, '.claude/user-owned.txt')]),
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+
+      // The external file must survive the uninstall.
+      await expect(fs.readFile(path.join(externalDir, 'user-owned.txt'), 'utf8')).resolves.toBe('user data');
+    } finally {
+      // Remove the symlink first so recursive cleanup never touches the external dir.
+      await fs.rm(path.join(tmpDir, '.claude'), { force: true });
+      await fs.rm(externalDir, { recursive: true, force: true });
+    }
+  });
+
+  it('still removes tracked symlink entries whose parents are real directories', async () => {
+    // .codex/skills is a tracked link (like real installs create); its parents are real
+    // dirs, so it must still be unlinked normally.
+    await createFile('.claude/ukit/.ukit/dummy.txt');
+    await fs.mkdir(path.join(tmpDir, '.codex'), { recursive: true });
+    await fs.symlink('../.claude/skills', path.join(tmpDir, '.codex/skills'));
+
+    await markAsInstalled([
+      { p: '.codex/skills', t: 'link' },
+    ]);
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('.codex/skills')).toBe(false);
+  });
+});

@@ -8,6 +8,8 @@ import {
   compressLine,
   estimateTokenCount,
   readJson,
+  withFileLock,
+  writeJson,
 } from './token-utils.mjs';
 
 const DEFAULT_MAX_PROMPT_ENTRIES = 12;
@@ -1051,30 +1053,39 @@ export async function readCompactPressureState(projectRoot, config = {}) {
   return buildCompactPressureState(await readJson(runtimePaths.compactPressurePath, null), config);
 }
 
+// All compact-pressure mutations share one lock on the state file: without it,
+// concurrent hook processes (parallel subagents) and same-process flows interleave
+// their read-modify-write cycles and silently drop each other's sessionTokens.
+async function mutateCompactPressureState(projectRoot, mutator, config = {}) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  return withFileLock(runtimePaths.compactPressurePath, async () => {
+    const current = buildCompactPressureState(await readJson(runtimePaths.compactPressurePath, null), config);
+    const next = mutator(current);
+    const normalized = buildCompactPressureState(next, config);
+    await writeJson(runtimePaths.compactPressurePath, normalized);
+    return normalized;
+  });
+}
+
 export async function writeCompactPressureState(projectRoot, state, config = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const normalized = buildCompactPressureState(state, config);
-  await fs.mkdir(path.dirname(runtimePaths.compactPressurePath), { recursive: true });
-  await fs.writeFile(runtimePaths.compactPressurePath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8');
-  return normalized;
+  return withFileLock(runtimePaths.compactPressurePath, async () => {
+    const normalized = buildCompactPressureState(state, config);
+    await writeJson(runtimePaths.compactPressurePath, normalized);
+    return normalized;
+  });
 }
 
 export async function updateCompactPressureFromPrompt(projectRoot, payload, config = {}) {
-  const current = await readCompactPressureState(projectRoot, config);
-  const next = registerPromptPressure(current, payload, config);
-  return writeCompactPressureState(projectRoot, next, config);
+  return mutateCompactPressureState(projectRoot, (current) => registerPromptPressure(current, payload, config), config);
 }
 
 export async function updateCompactPressureFromOutput(projectRoot, payload, config = {}) {
-  const current = await readCompactPressureState(projectRoot, config);
-  const next = registerOutputPressure(current, payload, config);
-  return writeCompactPressureState(projectRoot, next, config);
+  return mutateCompactPressureState(projectRoot, (current) => registerOutputPressure(current, payload, config), config);
 }
 
 export async function writeThresholdCompactPlan(projectRoot, plan, config = {}) {
-  const current = await readCompactPressureState(projectRoot, config);
-  const next = registerThresholdCompactPlan(current, plan, config);
-  return writeCompactPressureState(projectRoot, next, config);
+  return mutateCompactPressureState(projectRoot, (current) => registerThresholdCompactPlan(current, plan, config), config);
 }
 
 async function loadRuntimeConfig(projectRoot) {

@@ -54,9 +54,90 @@ export async function readJson(filePath, fallback = null) {
   }
 }
 
-async function writeJson(filePath, value) {
+export async function writeJson(filePath, value) {
+  // tmp + rename: parallel hook processes must never observe a half-written state file.
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  try {
+    await fs.writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+    await fs.rename(tempPath, filePath);
+  } catch (error) {
+    try {
+      await fs.rm(tempPath, { force: true });
+    } catch {
+      // ignore cleanup errors
+    }
+    throw error;
+  }
+}
+
+const LOCK_STALE_MS = 10_000;
+const LOCK_MAX_WAIT_MS = 5_000;
+
+function lockBackoffDelayMs() {
+  return 3 + Math.floor(Math.random() * 9);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Serialize read-modify-write mutations of a shared state file — across processes
+ * (hook invocations run as separate node processes) and across concurrent async
+ * flows in one process (parallel subagents). The lock is a directory created next
+ * to the target file: `mkdir` is atomic, so exactly one caller can create it.
+ * A crashed holder is reclaimed once the directory's mtime exceeds staleMs.
+ * Liveness wins over strictness: if the lock cannot be acquired within maxWaitMs
+ * the callback runs anyway (the pre-lock behaviour) — these state files are
+ * advisory caches, and losing an update beats freezing a hook mid-flight.
+ * Protocol-compatible with src/core/fileOps.js withFileLock (same `<file>.lock`
+ * path), so CLI processes and hook processes serialize against each other.
+ * @param {string} filePath - state file the mutation targets (lock lives beside it)
+ * @param {() => Promise<*>} fn - critical section; its result is returned
+ * @returns {Promise<*>} whatever fn resolves with
+ */
+export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxWaitMs = LOCK_MAX_WAIT_MS } = {}) {
+  const lockPath = `${filePath}.lock`;
+  const startedAt = Date.now();
+  let locked = false;
+
+  while (!locked) {
+    try {
+      await fs.mkdir(path.dirname(lockPath), { recursive: true });
+      await fs.mkdir(lockPath); // atomic acquire — EEXIST means another holder exists
+      locked = true;
+      break;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+    }
+
+    // Someone holds the lock. Reclaim it when it looks abandoned; otherwise back off.
+    try {
+      const stat = await fs.stat(lockPath);
+      if (Date.now() - stat.mtimeMs > staleMs) {
+        await fs.rm(lockPath, { recursive: true, force: true });
+        continue; // the slot is free now — retry immediately
+      }
+    } catch {
+      continue; // lock vanished between mkdir and stat — retry immediately
+    }
+
+    if (Date.now() - startedAt >= maxWaitMs) break; // fail open — run unlocked
+    await sleep(lockBackoffDelayMs());
+  }
+
+  try {
+    return await fn();
+  } finally {
+    if (locked) {
+      try {
+        await fs.rm(lockPath, { recursive: true, force: true });
+      } catch {
+        // best-effort release; a stale lock is reclaimed by the next waiter
+      }
+    }
+  }
 }
 
 export function buildCompactMachineKey(prefix, payload = {}) {

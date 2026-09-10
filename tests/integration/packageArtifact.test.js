@@ -212,8 +212,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + Long-Run Continuity wave (2.3.6): the new anti-stall/compact-recovery section added
     //   to templates/CLAUDE.md + templates/AGENTS.md took unpacked to 5,700,756 (756 over).
     //   Raised once here with modest headroom; packed still had headroom and is left alone.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_812_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_710_000);
+    // + State-file lock wave (post-2.3.6): withFileLock in src/core/fileOps.js + the
+    //   token-utils.mjs mirror (shared with compact-threshold.mjs / output-compression.mjs),
+    //   the unguarded uninstall symlink-parent check, atomic mirror state writes, and their
+    //   regression tests took packed to 1,814,163 (2,163 over) and unpacked to 5,709,959.
+    //   Raised both once here with modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_825_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_725_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

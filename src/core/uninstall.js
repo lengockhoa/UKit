@@ -64,6 +64,37 @@ function isSameOrDescendantProjectPath(candidatePath, parentPath) {
   return candidatePath === parentPath || candidatePath.startsWith(`${parentPath}/`);
 }
 
+// A tracked path is only safe to delete when every directory between the project root
+// and the entry itself is a real directory. The prefix allowlist above is purely
+// lexical: if `.claude` (or any parent) is a symlink to somewhere outside the project,
+// `fs.rm(recursive)` resolves THROUGH it and would delete whatever it points at —
+// e.g. a shared dotfiles directory linked in as .claude. The entry itself may be a
+// symlink (tracked links are unlinked, never followed); only its parents matter.
+async function hasSymlinkedParent(projectRoot, absolutePath) {
+  const root = path.resolve(projectRoot);
+  const relative = path.relative(root, path.resolve(absolutePath));
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+    // Outside the project root entirely — nothing here is safe to delete.
+    return true;
+  }
+  const segments = relative.split(path.sep);
+  segments.pop(); // the entry itself is allowed to be a symlink (removeLinkOnly unlinks it)
+  let current = root;
+  for (const segment of segments) {
+    current = path.join(current, segment);
+    let stat;
+    try {
+      stat = await fs.lstat(current);
+    } catch {
+      return false; // missing parent — nothing to resolve through
+    }
+    if (stat.isSymbolicLink()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Hardcoded fallback for installs that predate file tracking (no 'files' field
 // in install.json). New installs always have a 'files' list, so this fallback
 // only applies when upgrading from a very old UKit version.
@@ -205,18 +236,36 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     ...linkPaths.map((abs) => ({ abs, useLink: true })),
   ];
 
+  // Never delete through a symlinked parent — see hasSymlinkedParent. Skipped entries
+  // are reported (dryRun and real run alike) so the user sees exactly what was refused.
+  const skippedSymlinkParents = [];
+  const safeEntries = [];
+  for (const entry of allEntries) {
+    if (await hasSymlinkedParent(projectRoot, entry.abs)) {
+      skippedSymlinkParents.push(entry.abs);
+    } else {
+      safeEntries.push(entry);
+    }
+  }
+  if (skippedSymlinkParents.length > 0) {
+    console.warn(
+      '[UKit] Refusing to remove paths whose parent directories are symlinks (deleting them would escape the project root):',
+      skippedSymlinkParents,
+    );
+  }
+
   if (dryRun) {
     // Use lstat (not access) so broken symlinks are included in the report.
     const wouldRemove = [];
-    for (const { abs } of allEntries) {
+    for (const { abs } of safeEntries) {
       if (await pathExistsLstat(abs)) wouldRemove.push(abs);
     }
-    return { removed: 0, attempted: allEntries.length, wasInstalled: true, wouldRemove };
+    return { removed: 0, attempted: allEntries.length, wasInstalled: true, wouldRemove, skippedSymlinkParents };
   }
 
   // Remove all paths in parallel
   const results = await Promise.all(
-    allEntries.map(({ abs, useLink }) => {
+    safeEntries.map(({ abs, useLink }) => {
       const remove = useLink ? removeLinkOnly : removeLinkOrDir;
       return remove(abs).then((didRemove) => ({ abs, didRemove }));
     }),
@@ -240,5 +289,5 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     await cleanupEmptyParents(removedPath, projectRoot);
   }
 
-  return { removed, attempted: allEntries.length, wasInstalled: true };
+  return { removed, attempted: allEntries.length, wasInstalled: true, skippedSymlinkParents };
 }
