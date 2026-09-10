@@ -20,6 +20,8 @@
 Verification: focused hard-cap test **34/34** and full suite **81 files / 1,396 tests green**.
 Released: commit `886b88d`, tag `v2.3.9`, npm `@ngockhoale/ukit@2.3.9`, pushed and self-installed.
 
+**Post-release P1 Stop-gate routing false block fixed (unreleased):** a release verification/report continuation was scored as `map-impact` solely because fallback candidate scoring rewarded an unspecified impact lane. The gate then demanded impact, write, and verification receipts even after a valid no-mutation release report. `src/index/taskRouting.js` and the shipped standalone router now penalize `map-impact` without an actual impact signal, and recognize release-verification continuations as `review-release`; the latter requires verification evidence only and never forces an invented edit. Focused routing, contract-parity, and completion-ledger verification: **117/117 green**; full suite: **81 files / 1,397 tests green**.
+
 **2026-09-10 bug sweep wave 4 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs FIXED; released as 2.3.8.**
 
 All fixes verified: full suite **81 files / 1,373 tests green**, including two shuffled runs.

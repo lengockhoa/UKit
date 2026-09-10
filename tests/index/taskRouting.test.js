@@ -1448,6 +1448,21 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.executionMode).toBe('review-release');
   });
 
+  it('routes release verification continuations to review-release without fabricated mutation debt', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Continue the Wave-5 freeze-class release: handle the pending diff-review result, fix any verified issue with tests if necessary; otherwise commit/tag/publish/push the standing-authorized 2.3.9 release, self-install, verify consistency, update status, and report exact results.',
+      commandNamespace: '.codex',
+    });
+
+    expect(route.routeSummary.executionMode).toBe('review-release');
+    expect(route.routeSummary.executionContract?.completionEvidence).toEqual(['verification-evidence']);
+    expect(route.routeSummary.continuationState.reasons).not.toContain('missing-write-evidence');
+    expect(route.routeSummary.continuationState.reasons).not.toContain('missing-impact-evidence');
+  });
+
   it('biases uncertain direct-edit prompts upward to local-build instead of overcommitting to tiny-fix', async () => {
     await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
     await fs.writeFile(

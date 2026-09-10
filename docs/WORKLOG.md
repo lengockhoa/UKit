@@ -2,6 +2,13 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (post-2.3.9) — Release-report continuation no longer self-blocks on fabricated map-impact debt
+
+- **P1 — route fallback selected `map-impact` without impact evidence** (`src/index/taskRouting.js`, shipped `route-task.mjs`): the exact completed release continuation (pending diff review / verify / publish-or-report) had no shared target and `impactSignal: false`, but candidate scoring still awarded map-impact for generic ambiguity. That selected a gated contract requiring impact + write + verification, so the Stop hook demanded an irrelevant mutation after a truthful release status report.
+- Fix: `map-impact` candidate scoring now requires a real impact signal or shared-risk basis; explicit release-verification continuations route to `review-release` even when they include a conditional “fix if a review finds one.” The standalone router copy was synchronized with source and the active Claude mirror.
+- Regression: the exact prompt asserts `review-release`, verification-only completion evidence, and no impact/write continuation debt. Focused verification: `yarn vitest run tests/index/taskRouting.test.js tests/consistency/executionContractSync.test.js tests/hooks/executionLedgerCli.test.js` — **3 files / 117 tests green**. Full suite: `yarn test` — **81 files / 1,397 tests green**.
+
+
 ## 2026-09-10 (wave 5) — Freeze-class sweep: clean-audit Stop loop, worker hand-back, and malformed hard-cap config fixed; released 2.3.9
 
 User continued the targeted request to find bugs that make agents stop. Verified four liveness
