@@ -15,7 +15,7 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
     return;
   }
 
-  const toolsArg = parseToolsArg(argv);
+  const toolsArg = parseToolsArg(argv.filter((arg) => arg !== '--with-codegraph'));
   const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
   const selectedAdapterItemIds = toSelectedAdapterItemIds(selectedOptionalTools);
   const withCodegraph = argv.includes('--with-codegraph');

@@ -197,7 +197,10 @@ export async function pruneDeselectedAdapters({
 }
 
 export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [] }) {
-  const toolsArg = parseToolsArg(argv);
+  // parseToolsArg owns only --tools and throws on anything else, so hand it the argv with
+  // the flags consumed here (--with-codegraph) already removed — order-dependent parsing
+  // used to make the documented `ukit install --with-codegraph` fail 100% of the time.
+  const toolsArg = parseToolsArg(argv.filter((arg) => arg !== '--with-codegraph'));
   const selectedOptionalTools = resolveOptionalToolKeys(toolsArg);
   const withCodegraph = argv.includes('--with-codegraph');
 

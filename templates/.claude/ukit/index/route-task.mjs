@@ -2455,10 +2455,18 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
   return inferred;
 }
 
+// Must mirror src/index/taskRouting.js: the printed helper command is meant to be pasted
+// into a shell, so arguments need POSIX single-quote escaping — JSON.stringify's double
+// quotes leave $(...), backticks, and $VAR open to shell expansion.
+function shellEscape(str) {
+  if (typeof str !== 'string') return '';
+  return "'" + str.replace(/'/g, "'\\''") + "'";
+}
+
 function buildHelperCommand({ commandNamespace = '.claude', scriptName, intent = '', targetFile = null, taskType = null }) {
   const parts = ['node', `${commandNamespace}/ukit/index/${scriptName}`];
-  if (intent) parts.push(JSON.stringify(intent));
-  if (targetFile) parts.push('--target', JSON.stringify(targetFile));
+  if (intent) parts.push(shellEscape(intent));
+  if (targetFile) parts.push('--target', shellEscape(targetFile));
   if (taskType) parts.push('--type', taskType);
   return parts.join(' ');
 }
@@ -2666,7 +2674,9 @@ function normalizeRelativeFile(rootDir, rawFilePath) {
     if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
       return relative.replaceAll('\\', '/');
     }
-    return trimmed.replaceAll('\\', '/');
+    // Absolute targets outside the project root are not routable repo files (src twin
+    // returns null here) — emitting them pulled outlines of foreign files into context.
+    return null;
   }
 
   return trimmed.replace(/^\.\/+/, '').replaceAll('\\', '/');

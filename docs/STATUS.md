@@ -1,9 +1,36 @@
 # STATUS
 
 ## Active work
-Shipped 2.3.3 (false-stop & long-context release) — resumed after the previous session ran out
-of context mid-implementation. Everything in the working tree is implemented, verified
-(75 files / 1,308 tests green), and released. Nothing in flight.
+**2026-09-10 bug audit (user: "check và fix bug toàn bộ") — IN PROGRESS, context-capped.**
+
+Verified+fixed this session (committed, suite 76 files / 1,312 green):
+1. **P1** `ukit install|diff --with-codegraph` crashed 100% — `parseToolsArg` ran before the
+   flag was consumed. Fixed: both commands filter the flag first; e2e-verified in a temp
+   project; locked by `tests/consistency/cliAndMirrorSafety.test.js`.
+2. **P2** route-task.mjs `buildHelperCommand` used `JSON.stringify` instead of POSIX
+   `shellEscape` (printed helper commands open to `$(...)`/backtick/$VAR expansion). Mirrored
+   src; live mirror resynced; locked by the same test.
+3. **P2** route-task.mjs `normalizeRelativeFile` returned absolute outside-root targets
+   instead of `null` (foreign-file outlines could enter routed context). Mirrored src; locked.
+
+**Remaining audit queue (verified by src-sweep agent, NOT yet fixed — next session picks these up):**
+- **P2** index artifacts written non-atomically (`src/index/buildIndex.js:1198` `writeArtifact`
+  plain writeFile; mirror `templates/.claude/ukit/index/lib/index-core.mjs:2031`) → use
+  tmp+rename like `writeFileAtomic`; concurrent git-hook refresh vs query-index torn reads.
+- **P2** one corrupt `.ukit/storage/cache/*.json` or memory item JSON bricks `ukit status` /
+  `ukit memory` (`src/core/status.js:134-139`, `src/core/memory/store.js:32,94,103,191,207`;
+  `readJsonIfExists` only catches ENOENT) → degrade gracefully + name the corrupt file.
+- **P3** `isLikelyTestFilePath` misses `/tests/` below root (`src/index/paths.js:30-57` +
+  mirror `index-core.mjs:2550`).
+- Hooks-sweep agent findings: may still arrive after this session — fold into this queue.
+
+**User stall report (same day):** "đang chạy nửa chừng đứng im, không báo lý do dừng" —
+screenshot could NOT be read (image never reached the vision lane). Most likely cause on an
+affected *other* project: runtime older than 2.3.3 (the silent-ending fixes). Next step: run
+`ukit update` there; if it recurs on 2.3.3, collect `.ukit/storage/cache/exec-ledger/*.json`
++ `.claude/ukit/skill-router-state.json` from that project.
+
+Previously shipped 2.3.3 — see CHANGELOG 2.3.3 + WORKLOG 2026-09-10 entries.
 
 **User's standing goal (2026-09-10, vibecode):** typing one prompt must run to a finished
 result; any forced stop must report its reason. Implemented as the `vibecode` autonomy level

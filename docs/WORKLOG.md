@@ -782,3 +782,18 @@ Reconciled: TASK-005 went from 5 edits / 19 cases to **4 edits (E1–E4) / 17 ca
 **Files**: `src/core/runtimeConfig.js`, `src/index/taskRouting.js`, `templates/.claude/ukit/index/route-task.mjs` (+ live mirror resync), `templates/.claude/ukit/runtime/execution-ledger.mjs` (+ live), `templates/.claude/hooks/block-dangerous.sh` (+ live), `templates/.omp/hooks/pre/ukit-bridge.js` (+ live), `templates/ukit/storage/config.json` (+ live `.ukit/`), CHANGELOG 2.3.3 (gộp 4 mảng chưa publish), CLAUDE.md/AGENTS.md ×2, `tests/integration/packageArtifact.test.js` (packed 1,800,401/unpacked 5,670,686 — nâng ceiling một lần theo convention).
 
 **Verification**: vibecode targeted GREEN 104/104 (runtimeConfig 13 + taskRouting 56 + executionLedgerCli 35); dangerous-command targeted GREEN 68/68 (blockDangerous 12 + ompHookBridge 56); hand-run `tests/handoff/cycle4/route-session-isolation.test.mjs` OK; full `yarn test` **75 files / 1,308 tests GREEN**; `bash -n`/`node --check` qua hết; template↔live parity cmp OK cho cả 8 cặp file sửa; `git diff --check` sạch.
+
+## 2026-09-10 — toàn-project bug audit (phần 1: 3 fix đã land, queue còn lại trong STATUS)
+
+**Trigger**: user yêu cầu "check và fix bug toàn bộ". Static sweep (bash -n + node --check toàn bộ hooks/JS) sạch; review sâu lane .mjs runtime của 2.3.3 (execution-ledger identity/resume, route-task ownership, RULES doc-sync) không có bug thật; agent sweep src/ trả về 1×P1 + 2×P2 + 3×P3 (đã tự đối chiếu code trước khi nhận).
+
+**Fixed (RED→GREEN, locked bằng `tests/consistency/cliAndMirrorSafety.test.js` 4 test):**
+1. P1 — `ukit install|diff --with-codegraph` crash 100% (`parseToolsArg` chạy trước khi flag được consume). Fix: filter flag trước; e2e verify thật bằng `node bin/ukit diff --with-codegraph` trong temp project — chạy được.
+2. P2 — route-task.mjs `buildHelperCommand` dùng `JSON.stringify` thay `shellEscape` POSIX (helper command in ra có thể bị shell expand `$(...)`/backtick). Mirror lại từ src.
+3. P2 — route-task.mjs `normalizeRelativeFile` trả absolute path ngoài root thay vì `null`. Mirror lại từ src.
+
+**Chưa fix (queue trong docs/STATUS.md cho session kế tiếp)**: atomic write cho index artifacts, robust read khi JSON cache/memory corrupt (ukit status/memory đang bị brick), `/tests/` dưới root trong isLikelyTestFilePath, + findings từ hooks-sweep agent nếu về sau.
+
+**User stall report cùng ngày**: "chạy nửa chừng đứng im, không báo lý do" — ảnh KHÔNG đọc được (không tới được vision lane); nghi vấn chính là project đó đang chạy runtime < 2.3.3 (các fix silent-ending mới ở 2.3.3). Next: `ukit update` ở project đó; nếu tái phát trên 2.3.3 thì thu exec-ledger + skill-router-state.
+
+**Verification**: targeted 79/79; full suite **76 files / 1,312 tests GREEN**; mirror parity OK sau resync.
