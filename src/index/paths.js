@@ -37,6 +37,7 @@ export function isLikelyTestFilePath(filePath) {
     || lower.startsWith('specs/')
     || lower.includes('/__tests__/')
     || lower.includes('/test/')
+    || lower.includes('/tests/')
     || lower.includes('/spec/')
     || lower.includes('/specs/')
     || lower.endsWith('.test.js')

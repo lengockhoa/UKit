@@ -14,6 +14,15 @@ function defaultUserMemory() {
   };
 }
 
+async function readMemoryJson(filePath) {
+  try {
+    return await readJsonIfExists(filePath);
+  } catch (error) {
+    console.warn(`[UKit] Ignoring corrupt memory JSON file ${filePath}: ${error?.message ?? String(error)}`);
+    return null;
+  }
+}
+
 async function readDirectoryJsonItems(dirPath) {
   let entries = [];
   try {
@@ -29,7 +38,7 @@ async function readDirectoryJsonItems(dirPath) {
     }
 
     const fullPath = path.join(dirPath, entry.name);
-    const content = await readJsonIfExists(fullPath);
+    const content = await readMemoryJson(fullPath);
     if (content) {
       items.push({
         fileName: entry.name,
@@ -91,7 +100,7 @@ function createSearchableText(type, content) {
 
 export async function exportMemory(projectRoot) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const user = (await readJsonIfExists(runtimePaths.userMemoryPath)) ?? defaultUserMemory();
+  const user = (await readMemoryJson(runtimePaths.userMemoryPath)) ?? defaultUserMemory();
   const projects = (await readDirectoryJsonItems(runtimePaths.projectsDir)).map((item) => item.content);
   const sessions = (await readDirectoryJsonItems(runtimePaths.sessionsDir)).map((item) => item.content);
 
@@ -100,7 +109,7 @@ export async function exportMemory(projectRoot) {
 
 export async function listMemoryItems(projectRoot) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const userMemory = (await readJsonIfExists(runtimePaths.userMemoryPath)) ?? defaultUserMemory();
+  const userMemory = (await readMemoryJson(runtimePaths.userMemoryPath)) ?? defaultUserMemory();
   const projectMemories = await readDirectoryJsonItems(runtimePaths.projectsDir);
   const sessionMemories = await readDirectoryJsonItems(runtimePaths.sessionsDir);
 
@@ -188,7 +197,7 @@ function projectMemoryPath(runtimePaths, projectId) {
 
 async function readProjectMemoryForId(runtimePaths, projectId) {
   const filePath = projectMemoryPath(runtimePaths, projectId);
-  const existing = await readJsonIfExists(filePath);
+  const existing = await readMemoryJson(filePath);
   const memory = {
     id: projectId,
     conventions: [],
@@ -204,7 +213,7 @@ async function appendSessionArchive(runtimePaths, projectId, archivedSessions) {
   }
 
   const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
-  const existing = (await readJsonIfExists(archivePath)) ?? { sessions: [] };
+  const existing = (await readMemoryJson(archivePath)) ?? { sessions: [] };
   const sessions = Array.isArray(existing.sessions) ? existing.sessions : [];
   await writeJson(archivePath, { sessions: [...sessions, ...archivedSessions] });
 }

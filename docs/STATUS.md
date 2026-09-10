@@ -50,10 +50,14 @@ Verified+fixed this session (committed, suite 76 files / 1,312 green):
 
 *Still open:*
 
-- P2 atomic index artifact writes + P2 corrupt cache/memory JSON resilience + P3 nested
-  `tests/` recognition — source-audit agent in flight (isolated worktree); integrate when
-  it reports (ships as a follow-up release, not in 2.3.4).
 - P3 auto-allow-bash dead branches (cosmetic cleanup only).
+
+*Integrated 2026-09-10 (post-2.3.4, local commits only — NOT yet released):* source-audit
+worktree landed in primary: atomic tmp+rename index artifact writes (`src/index/buildIndex.js`
++ `index-core.mjs` mirror, live mirror synced), tolerant status/memory JSON readers (warn with
+exact corrupt path, default instead of crash), nested `/tests/` recognition (source + both
+mirror predicates), regression tests for all three. Full suite 77 files / 1,348 green.
+Queued for the next user-authorized release (2.3.5).
 
 **2.3.4 released 2026-09-10 (user-authorized):** version bump, CHANGELOG entry, full
 release:verify (artifact + core suite + npm pack dry-run), tag `v2.3.4`, npm publish,

@@ -73,6 +73,34 @@ describe('code index pipeline', () => {
     }
   });
 
+  it('writes each index artifact through a temporary file before renaming it into place', async () => {
+    const renameSpy = vi.spyOn(fs, 'rename');
+
+    try {
+      await buildCodeIndex({ rootDir: tmpDir });
+
+      const artifactRenames = renameSpy.mock.calls
+        .filter(([, destination]) => String(destination).includes(`${path.sep}.cache${path.sep}index${path.sep}`));
+      const renamedArtifacts = new Set(artifactRenames.map(([, destination]) => path.basename(String(destination))));
+
+      expect(renamedArtifacts).toEqual(new Set([
+        'files.json',
+        'symbols.json',
+        'imports.json',
+        'calls.json',
+        'tests-map.json',
+        'hotspots.json',
+        'archetypes.json',
+        'relations.json',
+        'analogs.json',
+        'meta.json',
+      ]));
+      expect(artifactRenames.every(([temporaryPath]) => String(temporaryPath).includes('.tmp-'))).toBe(true);
+    } finally {
+      renameSpy.mockRestore();
+    }
+  });
+
   it('builds function call artifact for exported functions', async () => {
     const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-calls-'));
 
@@ -1330,6 +1358,39 @@ describe('code index pipeline', () => {
     }
   });
 
+  it('recognizes nested tests directories for mapping and archetype classification', async () => {
+    const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-nested-tests-'));
+
+    try {
+      await fs.mkdir(path.join(appDir, 'src/pages'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'packages/widget/tests/unit'), { recursive: true });
+
+      await fs.writeFile(
+        path.join(appDir, 'src/pages/LoginFlow.js'),
+        `export function LoginFlow() { return true; }\n`,
+      );
+      await fs.writeFile(
+        path.join(appDir, 'packages/widget/tests/unit/LoginFlow.js'),
+        `import { LoginFlow } from '../../../../src/pages/LoginFlow.js';\n\ntest('LoginFlow', () => expect(LoginFlow()).toBe(true));\n`,
+      );
+
+      await buildCodeIndex({ rootDir: appDir });
+
+      const testsMap = await readIndexArtifact(appDir, 'tests-map.json');
+      expect(testsMap.items.find((item) => item.sourceFile === 'src/pages/LoginFlow.js')?.tests).toEqual([
+        'packages/widget/tests/unit/LoginFlow.js',
+      ]);
+
+      const archetypes = await readIndexArtifact(appDir, 'archetypes.json');
+      expect(archetypes.items).toContainEqual({
+        filePath: 'packages/widget/tests/unit/LoginFlow.js',
+        archetype: 'test',
+      });
+    } finally {
+      await fs.rm(appDir, { recursive: true, force: true });
+    }
+  });
+
   it('classifies test files before component-like path heuristics', async () => {
     const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-test-arch-'));
 
@@ -2229,9 +2290,11 @@ describe('code index pipeline', () => {
         .map(([filePath]) => String(filePath))
         .filter((filePath) => filePath.includes(`${path.sep}.cache${path.sep}index${path.sep}`))
         .map((filePath) => path.basename(filePath))
+        .filter((fileName) => fileName.startsWith('meta.json'))
         .sort();
 
-      expect(artifactWrites).toEqual(['meta.json']);
+      expect(artifactWrites).toHaveLength(1);
+      expect(artifactWrites[0]).toMatch(/^meta\.json\.tmp-/);
     } finally {
       writeSpy.mockRestore();
     }

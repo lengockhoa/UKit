@@ -1197,7 +1197,20 @@ function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint) {
 
 async function writeArtifact(rootDir, artifactName, payload) {
   const artifactPath = getArtifactPath(rootDir, artifactName);
-  await fs.writeFile(artifactPath, JSON.stringify(payload, null, 2));
+  const temporaryPath = `${artifactPath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+  try {
+    await fs.writeFile(temporaryPath, JSON.stringify(payload, null, 2));
+    await fs.rename(temporaryPath, artifactPath);
+  } catch (error) {
+    try {
+      await fs.rm(temporaryPath, { force: true });
+    } catch {
+      // ignore cleanup errors
+    }
+
+    throw error;
+  }
 }
 
 async function readArtifactIfExists(rootDir, artifactName) {

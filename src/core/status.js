@@ -5,7 +5,7 @@ import { loadRuntimeConfig } from './runtimeConfig.js';
 import { summarizeOutputHistory } from './output/index.js';
 import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
-import { readCompactPressureState } from './compact/threshold.js';
+import { buildCompactPressureState } from './compact/threshold.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 
 function formatPrimaryAgent(agentKey) {
@@ -122,6 +122,15 @@ function formatRecoveryLabel(count) {
   return ` / ${count} recover${count === 1 ? 'y' : 'ies'}`;
 }
 
+async function readStatusJson(filePath) {
+  try {
+    return await readJsonIfExists(filePath);
+  } catch (error) {
+    console.warn(`[UKit] Ignoring corrupt status JSON file ${filePath}: ${error?.message ?? String(error)}`);
+    return null;
+  }
+}
+
 export async function buildStatusReport(projectRoot) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const runtimeExists = await pathExists(runtimePaths.runtimeRoot);
@@ -131,11 +140,14 @@ export async function buildStatusReport(projectRoot) {
 
   const projectContext = await detectProjectContext(projectRoot);
   const config = await loadRuntimeConfig(projectRoot);
-  const compactHistory = normalizeCompactEntries(await readJsonIfExists(runtimePaths.compactHistoryPath));
+  const compactHistory = normalizeCompactEntries(await readStatusJson(runtimePaths.compactHistoryPath));
   const compactSummary = buildCompactSummary(compactHistory);
-  const compactPressure = await readCompactPressureState(projectRoot, config);
-  const promptCacheStats = buildPromptCacheStats(await readJsonIfExists(runtimePaths.promptCachePath));
-  const outputCompressionStats = summarizeOutputHistory(await readJsonIfExists(runtimePaths.outputHistoryPath));
+  const compactPressure = buildCompactPressureState(
+    await readStatusJson(runtimePaths.compactPressurePath),
+    config,
+  );
+  const promptCacheStats = buildPromptCacheStats(await readStatusJson(runtimePaths.promptCachePath));
+  const outputCompressionStats = summarizeOutputHistory(await readStatusJson(runtimePaths.outputHistoryPath));
   const memoryCounts = await countMemoryItems(projectRoot);
   const adapters = await detectAdapterLabels(projectRoot, config.agent);
 

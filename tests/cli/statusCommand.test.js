@@ -123,6 +123,35 @@ describe('runStatus', () => {
     expect(combined).toContain('Model:          claude-sonnet-5 (advisor: on)');
   });
 
+  it('ignores corrupt cache JSON and names each corrupt file in a warning', async () => {
+    const corruptPaths = [
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-history.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'prompt-cache.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'),
+    ];
+    for (const filePath of corruptPaths) {
+      await fs.writeFile(filePath, '{ invalid json');
+    }
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      await expect(runStatus({ projectRoot: tmpDir })).resolves.toBeUndefined();
+      expect(output.join('\n')).toContain('UKit v1.4.0 — Status');
+      for (const filePath of corruptPaths) {
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(filePath));
+      }
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
   it('status no longer lists Antigravity as an adapter, even with a leftover .antigravity/README.md', async () => {
     await fs.mkdir(path.join(tmpDir, '.antigravity'), { recursive: true });
     await fs.writeFile(path.join(tmpDir, '.antigravity', 'README.md'), '# legacy');

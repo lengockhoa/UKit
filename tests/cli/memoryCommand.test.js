@@ -79,6 +79,36 @@ describe('runMemory', () => {
     expect(combined).toContain('session:s1');
   });
 
+  it('skips corrupt memory files and warns with their paths', async () => {
+    const corruptPaths = [
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'broken-project.json'),
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', 'broken-session.json'),
+    ];
+    await fs.writeFile(corruptPaths[0], '{ invalid json');
+    await fs.writeFile(corruptPaths[1], '{ invalid json');
+    await fs.writeFile(corruptPaths[2], '{ invalid json');
+
+    const output = [];
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+
+    try {
+      await expect(runMemory({ projectRoot: tmpDir, argv: ['list'] })).resolves.toBeUndefined();
+      expect(output.join('\n')).toContain('user:user');
+      expect(output.join('\n')).not.toContain('broken-project');
+      expect(output.join('\n')).not.toContain('broken-session');
+      for (const filePath of corruptPaths) {
+        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(filePath));
+      }
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
   it('searches memory by content', async () => {
     const output = [];
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {

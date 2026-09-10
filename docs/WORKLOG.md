@@ -2,6 +2,27 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (late) — Source-audit agent integration: atomic index artifacts, corrupt-JSON recovery, nested test lanes
+
+Integrated the isolated source-audit worktree into primary main (post-2.3.4, local commit
+only — queued for a future user-authorized release):
+
+- Index artifacts now go through same-directory `.tmp-<ts>-<rand>` files + `rename` in both
+  `src/index/buildIndex.js` and the shipped `templates/.claude/ukit/index/lib/index-core.mjs`
+  (live `.claude/` mirror synced, `cmp`-verified) — a crashed/parallel build can no longer
+  leave a half-written artifact that poisons the next read.
+- `ukit status` + `ukit memory` read their cache/memory JSON through tolerant readers that
+  warn with the exact corrupt file path and fall back to defaults instead of crashing the
+  command; `readJsonIfExists` itself stays strict elsewhere.
+- Nested `/tests/` paths (e.g. `packages/widget/tests/unit/…`) are now recognized as tests by
+  both source and both mirror predicates — fixes wrong archetype classification and test-map
+  misses.
+- Regression coverage: atomic-rename spy test (all 10 artifacts renamed through tmp), corrupt
+  status/memory fixtures (warn + skip), nested test mapping/archetype test; an existing
+  incremental-write test updated for the tmp naming.
+- Verified in primary: focused 5 files / 129 tests, then full suite **77 files / 1,348
+  green**; unpacked artifact ceiling raised once (5,695,158 → < 5,700,000) with rationale.
+
 ## 2026-09-10 (evening) — Silent-stall audit pass 2: every block now user-visible; grace budget race-proof; compact actually has to shrink; omp payloads off argv
 
 Continuation of the "check và fix bug toàn bộ" audit after context compaction. Full suite

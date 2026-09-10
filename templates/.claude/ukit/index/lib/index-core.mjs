@@ -2028,7 +2028,21 @@ function areBugIndexSnapshotsEqual(previousSnapshot, nextSnapshot) {
 }
 
 async function writeArtifact(rootDir, artifactName, payload) {
-  await fs.writeFile(getArtifactPath(rootDir, artifactName), JSON.stringify(payload, null, 2));
+  const artifactPath = getArtifactPath(rootDir, artifactName);
+  const temporaryPath = `${artifactPath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+  try {
+    await fs.writeFile(temporaryPath, JSON.stringify(payload, null, 2));
+    await fs.rename(temporaryPath, artifactPath);
+  } catch (error) {
+    try {
+      await fs.rm(temporaryPath, { force: true });
+    } catch {
+      // ignore cleanup errors
+    }
+
+    throw error;
+  }
 }
 
 async function readArtifact(rootDir, artifactName) {
@@ -2557,6 +2571,7 @@ function isLikelyTestFilePath(filePath) {
     || lower.startsWith('specs/')
     || lower.includes('/__tests__/')
     || lower.includes('/test/')
+    || lower.includes('/tests/')
     || lower.includes('/spec/')
     || lower.includes('/specs/')
     || lower.endsWith('.test.js')
@@ -2988,6 +3003,7 @@ function isLikelyTestFile(filePath) {
     || lower.startsWith('specs/')
     || lower.includes('/__tests__/')
     || lower.includes('/test/')
+    || lower.includes('/tests/')
     || lower.includes('/spec/')
     || lower.includes('/specs/')
     || lower.endsWith('.test.js')
