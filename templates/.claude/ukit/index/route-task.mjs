@@ -2789,7 +2789,7 @@ function buildRouteRequestKey({
   previousContextSnapshot = null,
   recentOutputSnapshot = null,
 } = {}) {
-  return buildCompactMachineKey('route-v2', {
+  return buildCompactMachineKey('route-v3', {
     commandNamespace,
     indexGeneratedAtMs,
     projectFingerprint,

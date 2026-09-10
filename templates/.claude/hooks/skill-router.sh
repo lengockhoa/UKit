@@ -544,7 +544,7 @@ const { pathToFileURL } = require('url');
     routingContext = {},
     previousContextFingerprint = null,
   }) {
-    return buildCompactMachineKey('route-v2', {
+    return buildCompactMachineKey('route-v3', {
       commandNamespace,
       indexGeneratedAtMs,
       projectFingerprint,
@@ -1591,12 +1591,17 @@ const { pathToFileURL } = require('url');
     const strongImpactLead = scores.sharedRisk
       && (scores.impactSignal || /\b(check all affected|map all affected|across all affected)\b/.test(raw));
     const boundedLocalBuildCandidate = scores.buildSignal && scores.boundedEditSignal && scores.explicitTarget && !scores.sharedRisk;
+    const releaseVerificationContinuation = /\b(?:pending\s+diff[- ]review|self-install|verify\s+(?:consistency|release)|release\s+(?:verification|readiness))\b/.test(raw)
+      && /\b(?:release|tag|publish|push|report)\b/.test(raw);
 
     if (isInformationalPrompt({ promptText, commandText, scores })) {
       return 'informational';
     }
 
-    if ((intentMode === 'review-specific' || explicitReviewLead) && !scores.implementSignal) {
+    if (
+      releaseVerificationContinuation
+      || ((intentMode === 'review-specific' || explicitReviewLead) && !scores.implementSignal)
+    ) {
       return 'review-release';
     }
 
@@ -1699,7 +1704,7 @@ const { pathToFileURL } = require('url');
       ),
       'map-impact': (
         (scores.sharedRisk ? 7 : 0)
-        + (scores.impactSignal ? 5 : 0)
+        + (scores.impactSignal ? 5 : -5)
         + (scores.ambiguity * 2)
         + scores.investigationNeed
       ),

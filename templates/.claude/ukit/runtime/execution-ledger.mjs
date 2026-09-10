@@ -276,8 +276,57 @@ function fileMatchesExpected(receiptFile, expectedFile) {
   return false;
 }
 
+function terminalShellCommandUnit(command) {
+  const text = String(command || '').trim();
+  if (!text) return null;
+
+  let quote = null;
+  let escaped = false;
+  let segmentStart = 0;
+  let hasAndChain = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (char === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (quote) {
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      continue;
+    }
+
+    // This deliberately recognizes only a simple top-level `&&` chain. Other shell
+    // control/grouping syntax can mask a terminal command's status, so it must remain
+    // broad rather than being trusted as targeted completion evidence.
+    if (char === ';' || char === '|' || char === '`' || char === '(' || char === ')' || char === '\n' || char === '\r') {
+      return null;
+    }
+    if (char === '&') {
+      if (text[index + 1] !== '&') return null;
+      if (!text.slice(segmentStart, index).trim()) return null;
+      hasAndChain = true;
+      segmentStart = index + 2;
+      index += 1;
+    }
+  }
+
+  if (quote || escaped) return null;
+  const terminalUnit = text.slice(segmentStart).trim();
+  if (!terminalUnit) return null;
+  return hasAndChain ? terminalUnit : text;
+}
+
 function matchesRoutedCommand(command, routedCommand) {
-  const receipt = String(command || '').trim();
+  const receipt = terminalShellCommandUnit(command);
   const routed = String(routedCommand || '').trim();
   if (!receipt || !routed) return false;
   return receipt === routed || receipt.startsWith(routed) || routed.startsWith(receipt);

@@ -2,6 +2,39 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (post-2.3.9, wave 6) — Chained-verification false negative + embedded-hook release routing + stale route cache fixed
+
+User: "tiếp tục dò tiếp. tập trung vào bug thôi. bug chuyên gây đứng AI". Two verified liveness
+defects, both TDD-locked (RED observed before each fix).
+
+- **P1 — `&&`-chained targeted verification counted as off-plan** (`templates/.claude/ukit/runtime/execution-ledger.mjs`):
+  a successful `node .claude/ukit/index/route-task.mjs '…' --session-id … && yarn test` receipt was
+  stored whole, and `matchesRoutedCommand()` only compared full-string equality/prefix. The planned
+  `yarn test` after a routing helper never matched → `targetedVerificationSucceeded` false →
+  `UKit completion gate: missing verification-evidence` loop despite a green run. Fix: conservative
+  `terminalShellCommandUnit()` scanner (quote-, escape-aware) that accepts only a simple top-level
+  `&&` chain and compares its terminal unit to the routed command. Everything else (`||`, `;`, `|`,
+  `` ` ``/`$( )`, `(`/`)`, newline, bare `&`, quoted mentions, malformed quotes, dangling escapes)
+  fails closed to broad — targeted evidence stays a narrow guarantee.
+- **P1 — Claude hook still classified release continuations as `map-impact`, and `route-v2` cache keys
+  could restore the stale contract** (`templates/.claude/hooks/skill-router.sh`,
+  `templates/.claude/ukit/index/route-task.mjs`): the hook embeds its own routing copy and had
+  neither the release-verification override nor the no-impact map-impact penalty (fixed earlier in
+  `src/index/taskRouting.js`, commit `d14e4ac`), so the exact Wave-5 release continuation still
+  produced fabricated impact/write/verification debt on Claude Code. Cache request keys were also
+  version-less, so an obsolete `route-v2` `map-impact` entry could be reused as-is. Fix: hook
+  routing aligned with source (release-verification continuation → `review-release`, verification-
+  only evidence; map-impact candidate penalized −5 without impact signal), request-key namespace
+  bumped `route-v2` → `route-v3` in both hook and standalone router (identity payload unchanged —
+  one-time behavior-compatibility boundary, not a cache wipe), live `.claude/hooks/skill-router.sh`
+  resynced byte-identical. Route state/cache files themselves were NOT hand-edited.
+- **Regressions:** `tests/hooks/executionLedgerCli.test.js` (real `recordExecutionReceipt()` path,
+  targeted-chain positive + 5 strict negatives), `tests/hooks/skillRouterHook.test.js` (exact Wave-5
+  prompt → `review-release` with verification-only debt and legacy `route-v2` cache non-reuse).
+- **Verification:** focused hook suite **43/43**; routing+contract+ledger **123/123**; full
+  `yarn test` **81 files / 1,404 tests green**; `bash -n` both hooks, `node --check` router/ledger,
+  live↔template `cmp` clean. Unreleased — no tag/publish/push; next release needs its own decision.
+
 ## 2026-09-10 (post-2.3.9) — Release-report continuation no longer self-blocks on fabricated map-impact debt
 
 - **P1 — route fallback selected `map-impact` without impact evidence** (`src/index/taskRouting.js`, shipped `route-task.mjs`): the exact completed release continuation (pending diff review / verify / publish-or-report) had no shared target and `impactSignal: false`, but candidate scoring still awarded map-impact for generic ambiguity. That selected a gated contract requiring impact + write + verification, so the Stop hook demanded an irrelevant mutation after a truthful release status report.

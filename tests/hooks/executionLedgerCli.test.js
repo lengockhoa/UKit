@@ -1051,6 +1051,104 @@ describe('WS-C target-aware evidence', () => {
     expect(ledger.receipts.find((r) => r.kind === 'verification').scope).toBe('broad');
     expect(ledger.targetedVerificationSucceeded).toBeUndefined();
   });
+
+  it('treats a successful terminal verification command in an && chain as targeted', async () => {
+    const routeState = {
+      ...ROUTED_VERIFY_STATE,
+      sessionId: 'sess-wsc-chain',
+      requestKey: 'req-wsc-chain',
+      routeSummary: {
+        ...ROUTED_VERIFY_STATE.routeSummary,
+        preferredOrder: ['yarn test'],
+      },
+    };
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify(routeState),
+    );
+
+    await recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: 'sess-wsc-chain',
+        tool_input: {
+          command: "node .claude/ukit/index/route-task.mjs 'verify release' --session-id sess-wsc-chain && yarn test",
+        },
+        tool_output: { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    });
+
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-wsc-chain.json'), 'utf8'),
+    );
+    expect(ledger.receipts.find((receipt) => receipt.kind === 'verification')?.scope).toBe('targeted');
+    expect(ledger.targetedVerificationSucceeded).toBe(true);
+    expect(evaluateCompletion({ state: routeState, ledger }).missingEvidence).not.toContain('verification-evidence');
+  });
+
+  it.each([
+    [
+      'a broader test than the narrow routed command',
+      'yarn test',
+      ['yarn vitest run tests/core/diffPlan.test.js'],
+    ],
+    [
+      'a quoted textual mention of a verification command',
+      "printf '&& yarn test' && yarn lint",
+      ['yarn test'],
+    ],
+    [
+      'a fallback chain with ||',
+      'node scripts/setup.mjs || yarn test',
+      ['yarn test'],
+    ],
+    [
+      'a semicolon chain',
+      'node scripts/setup.mjs; yarn test',
+      ['yarn test'],
+    ],
+    [
+      'a piped command',
+      'node scripts/setup.mjs | yarn test',
+      ['yarn test'],
+    ],
+  ])('keeps %s broad', async (_caseName, command, preferredOrder) => {
+    const sessionId = `sess-wsc-negative-${Math.random().toString(16).slice(2)}`;
+    const routeState = {
+      ...ROUTED_VERIFY_STATE,
+      sessionId,
+      requestKey: `req-${sessionId}`,
+      routeSummary: {
+        ...ROUTED_VERIFY_STATE.routeSummary,
+        preferredOrder,
+      },
+    };
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify(routeState),
+    );
+
+    await recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: sessionId,
+        tool_input: { command },
+        tool_output: { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    });
+
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(realRoot, `.ukit/storage/cache/exec-ledger/${sessionId}.json`), 'utf8'),
+    );
+    expect(ledger.receipts.find((receipt) => receipt.kind === 'verification')?.scope).toBe('broad');
+    expect(ledger.targetedVerificationSucceeded).toBeUndefined();
+  });
 });
 
 // 2026-09-10 stall fix: the hard-cap gate writes a resume intent so a post-compact session

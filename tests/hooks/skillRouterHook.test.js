@@ -1436,6 +1436,69 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(state.routeSummary.fallbackCommands).toEqual(['yarn lint']);
   });
 
+  it('routes release verification continuations as review-only and ignores legacy cache contracts', async () => {
+    await createSkill('testing-quality');
+    await createSkill('code-review');
+    await createIndexCoreStub(`
+export async function resolveContext() {
+  return {
+    taskType: 'simple',
+    contextBudget: { minFiles: 2, maxFiles: 5, taskType: 'simple' },
+    primaryTargets: ['src/core/runInstallPipeline.js'],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [{ filePath: 'src/core/runInstallPipeline.js', reason: 'release path' }],
+      analogFiles: [], sharedAbstractions: [], relatedTests: [], styleFiles: [],
+    },
+  };
+}
+`);
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ packageManager: 'yarn@1.22.22', scripts: { test: 'vitest' } }),
+      'utf8',
+    );
+    const prompt = 'Continue the Wave-5 freeze-class release: handle the pending diff-review result, fix any verified issue with tests if necessary; otherwise commit/tag/publish/push the standing-authorized 2.3.9 release, self-install, verify consistency, update status, and report exact results.';
+    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
+    const cachePath = path.join(tmpDir, '.claude', 'ukit', 'route-cache.json');
+
+    runHookSync({ cwd: tmpDir, input: { prompt } });
+    const freshState = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    expect(freshState.routeSummary.executionMode).toBe('review-release');
+    expect(freshState.routeSummary.executionContract.completionEvidence).toEqual(['verification-evidence']);
+    expect(freshState.routeSummary.continuationState.reasons).not.toContain('missing-write-evidence');
+    expect(freshState.routeSummary.continuationState.reasons).not.toContain('missing-impact-evidence');
+    expect(freshState.routeSummary.approachSelector.riskLevel).toBe('release');
+
+    const legacyRequestKey = freshState.requestKey.replace('route-v3:', 'route-v2:');
+    const legacyState = {
+      ...freshState,
+      requestKey: legacyRequestKey,
+      ts: 0,
+      routeSummary: {
+        ...freshState.routeSummary,
+        executionMode: 'map-impact',
+        executionContract: { completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'] },
+        completionState: { missingEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'] },
+        continuationState: { required: true, reasons: ['missing-impact-evidence', 'missing-write-evidence', 'missing-verification-evidence'] },
+      },
+    };
+    await fs.writeFile(statePath, JSON.stringify(legacyState), 'utf8');
+    await fs.writeFile(cachePath, JSON.stringify({
+      requestKey: legacyRequestKey,
+      updatedAt: Date.now(),
+      entries: [legacyState],
+    }), 'utf8');
+
+    runHookSync({ cwd: tmpDir, input: { prompt } });
+    const reroutedState = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    expect(reroutedState.requestKey).toMatch(/^route-v3:/);
+    expect(reroutedState.routeSummary.executionMode).toBe('review-release');
+  });
+
   // 2026-09-10 stall regression: indexed context runs under the host's short hook timeout.
   // If it hangs, the router process is killed; its completion contract must already exist
   // so the Stop gate can continue/report rather than silently releasing the session.

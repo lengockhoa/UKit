@@ -22,6 +22,36 @@ Released: commit `886b88d`, tag `v2.3.9`, npm `@ngockhoale/ukit@2.3.9`, pushed a
 
 **Post-release P1 Stop-gate routing false block fixed (unreleased):** a release verification/report continuation was scored as `map-impact` solely because fallback candidate scoring rewarded an unspecified impact lane. The gate then demanded impact, write, and verification receipts even after a valid no-mutation release report. `src/index/taskRouting.js` and the shipped standalone router now penalize `map-impact` without an actual impact signal, and recognize release-verification continuations as `review-release`; the latter requires verification evidence only and never forces an invented edit. Focused routing, contract-parity, and completion-ledger verification: **117/117 green**; full suite: **81 files / 1,397 tests green**.
 
+**2026-09-10 bug sweep wave 6 (user: "tiếp tục dò tiếp, bug chuyên gây đứng AI") — two more liveness defects FIXED (unreleased):**
+
+1. **P1 chained-verification false negative** (`templates/.claude/ukit/runtime/execution-ledger.mjs`):
+   the completion gate reported `missing verification-evidence. Verification ran but did not match
+   the routed plan (yarn test)` even though the agent ran exactly
+   `node .claude/ukit/index/route-task.mjs '…' --session-id … && yarn test`. `matchesRoutedCommand()`
+   compared the whole Bash string, so a planned command following a setup helper in an `&&` chain
+   never matched and `targetedVerificationSucceeded` stayed false → forced continuation loop.
+   Fix: quote-/escape-aware `terminalShellCommandUnit()` accepts only a simple top-level `&&` chain
+   and matches its **terminal unit** against the routed command. `||`, `;`, `|`, backticks, grouping,
+   newline, background `&`, quoted mentions, and malformed quoting all fail closed (stay broad).
+   Locked by `tests/hooks/executionLedgerCli.test.js` (47 tests incl. the real-path regression and
+   five strict negatives).
+2. **P1 embedded hook still routed release continuations to `map-impact` + stale `route-v2` cache reuse**
+   (`templates/.claude/hooks/skill-router.sh` + `templates/.claude/ukit/index/route-task.mjs`): the
+   Claude hook embeds its own routing copy and had neither the release-verification override nor the
+   no-impact map-impact penalty fixed in `src/index/taskRouting.js` (commit `d14e4ac`), so Claude Code
+   sessions still got the fabricated impact/write debt. Because `route-cache.json` request keys are
+   version-less (`route-v2`), a cached stale `map-impact` contract could also be restored verbatim
+   after the fix. Fix: hook `deriveExecutionMode()` now recognizes release-verification continuations
+   as `review-release`; `map-impact` candidate score penalizes missing impact signal; both state
+   producers bumped the request-key namespace to `route-v3`, making obsolete `route-v2` entries
+   unreachable. Live `.claude/hooks/skill-router.sh` resynced (byte-parity test holds). Locked by
+   `tests/hooks/skillRouterHook.test.js` (43 tests incl. exact Wave-5 prompt → `review-release` +
+   legacy-cache non-reuse).
+
+Verification: focused suites green (`skillRouterHook` 43/43; routing+contract+ledger 123/123); full
+suite **81 files / 1,404 tests green**. No release action taken — next release needs its own
+version/authorization decision.
+
 **2026-09-10 bug sweep wave 4 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs FIXED; released as 2.3.8.**
 
 All fixes verified: full suite **81 files / 1,373 tests green**, including two shuffled runs.
