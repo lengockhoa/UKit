@@ -223,8 +223,14 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   cache-utils.mjs, execution-ledger counters), the session-aware reset hook, and
     //   their regression tests took unpacked to 5,732,428 (7,428 over). Raised once here
     //   with modest headroom; packed still had headroom and is left alone.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_825_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_745_000);
+    // + Mid-run-freeze wave 7: pipe/redirect-aware targeted verification matching,
+    //   delivery-only routing (EN+VI) across all three routing copies, promptKey-keyed
+    //   continuation budgets, the omp reentrant-stop valve + visible verification-loop
+    //   blocker, locked receipt writes with sessionless-wipe protection, and hook-budget-safe
+    //   lock waits in execution-ledger.mjs took packed to 1,830,339 (5,339 over) and
+    //   unpacked to 5,761,875 (16,875 over). Raised both once here with modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_840_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_770_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

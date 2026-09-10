@@ -1463,6 +1463,33 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.continuationState.reasons).not.toContain('missing-impact-evidence');
   });
 
+  it('routes delivery-only requests without mutation debt, in English and Vietnamese', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    for (const promptText of [
+      'push this to git',
+      'đẩy bộ này lên git đi',
+    ]) {
+      const route = await deriveTaskRoute({ rootDir: tmpDir, promptText });
+
+      expect(route.routeSummary.executionMode).toBe('informational');
+      expect(route.routeSummary.executionContract?.completionEvidence ?? []).not.toContain('write-evidence');
+      expect(route.routeSummary.continuationState.reasons).not.toContain('missing-write-evidence');
+      expect(route.routeSummary.continuationState.reasons).not.toContain('missing-verification-evidence');
+    }
+  });
+
+  it('keeps delivery-worded edit requests out of the informational lane', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'push a fix to the login bug in git history view',
+    });
+
+    expect(route.routeSummary.executionMode).not.toBe('informational');
+  });
+
   it('biases uncertain direct-edit prompts upward to local-build instead of overcommitting to tiny-fix', async () => {
     await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
     await fs.writeFile(

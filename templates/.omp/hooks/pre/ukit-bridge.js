@@ -11,8 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
   evaluateCompletion,
+  evidencePromptKey,
   incrementContinuation,
   markNotified,
+  noteStopProgress,
   readExecutionLedger,
   readRouteState,
   recordExecutionReceipt,
@@ -581,9 +583,12 @@ export async function runSessionStop(
   const evaluation = evaluateCompletion({ state, ledger });
   if (!evaluation.continue) {
     if (evaluation.capped) pi.logger?.warn?.(`[UKit] ${evaluation.reason}`);
-    if (Array.isArray(evaluation.missingEvidence) && evaluation.missingEvidence.length > 0) {
+    const missingEvidence = Array.isArray(evaluation.missingEvidence) ? evaluation.missingEvidence : [];
+    // The visible-blocker exit (verification loop) carries no missingEvidence but must still
+    // reach the user — a silent release is indistinguishable from a stall.
+    if (missingEvidence.length > 0 || evaluation.notify) {
       const notice = [
-        `[UKit] Stopping with unfinished work: ${evaluation.missingEvidence.join(', ')}.`,
+        missingEvidence.length > 0 ? `[UKit] Stopping with unfinished work: ${missingEvidence.join(', ')}.` : '[UKit] Stopping automatic recovery.',
         evaluation.reason,
       ].filter(Boolean).join(' ');
       // VERIFIED (2026-08-29, source read of omp v18.0.10 pi-coding-agent/src) PLAN.md §3 D4:
@@ -598,9 +603,26 @@ export async function runSessionStop(
   }
 
   if (suppliedLedger === undefined) {
+    // Claude Code flags reentrant stops with stop_hook_active and the ledger CLI releases on
+    // them; omp's session_stop carries no such field. Detect the equivalent from the ledger:
+    // when the recovery turn produced no new receipts since the stop that blocked it,
+    // blocking again would only burn another turn in a self-sustaining loop — release with a
+    // visible reason instead. Vibecode autonomy keeps pushing (same as the CLI valve).
+    let reentrantStop = false;
+    try {
+      reentrantStop = (await noteStopProgress(projectRoot, payload)).reentrant === true;
+    } catch {
+      reentrantStop = false;
+    }
+    if (reentrantStop && state?.routeSummary?.autonomyLevel !== 'vibecode') {
+      const notice = `UKit stopped automatic recovery after one continuation: ${evaluation.reason}`;
+      pi.logger?.warn?.(`[UKit] ${notice}`);
+      sendContext(pi, [notice], 'nextTurn', { display: true });
+      return undefined;
+    }
     try {
       if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger);
-      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null);
+      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state));
     } catch (error) {
       pi.logger?.warn?.(`[UKit] continuation bookkeeping failed open: ${error?.message || error}`);
     }

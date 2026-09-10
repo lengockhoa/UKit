@@ -1044,6 +1044,160 @@ describe('TASK-004 cases 8-9: real temp-root end-to-end runSessionStop', () => {
   });
 });
 
+// Claude Code flags reentrant stops with stop_hook_active and the ledger CLI releases on
+// them; omp's session_stop event has no such field. Without an equivalent, a recovery turn
+// that stops again without doing anything re-blocks forever — the omp freeze shape.
+describe('reentrant session_stop valve (omp stop_hook_active parity)', () => {
+  let tempRoot;
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-reentrant-'));
+    fs.mkdirSync(path.join(tempRoot, '.claude', 'ukit'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-rv',
+        requestKey: 'r1',
+        routeSummary: {
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+    fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', 'sess-rv.json'),
+      JSON.stringify({
+        requestKey: 'r1',
+        continuationCount: 0,
+        sourceSucceeded: true,
+        receipts: [{ ts: 111, kind: 'source' }],
+      }),
+    );
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('releases with a visible notice when the recovery turn produced no new receipts', async () => {
+    const { pi: pi1 } = makeFakePi();
+    const first = await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    expect(first).toMatchObject({ continue: true });
+
+    // The recovery turn did nothing — no new receipts, ledger unchanged.
+    const { pi: pi2, messages } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    expect(second).toBeUndefined();
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.display).toBe(true);
+    expect(String(messages[0].message.content ?? messages[0].message.text ?? '')).toContain('stopped automatic recovery');
+  });
+
+  it('keeps blocking when the recovery turn produced new receipts', async () => {
+    const { pi: pi1 } = makeFakePi();
+    await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    // The recovery turn recorded fresh evidence (still no write, so the gate continues).
+    const ledgerFile = path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', 'sess-rv.json');
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    ledger.receipts.push({ ts: 222, kind: 'source', file: 'src/other.js' });
+    fs.writeFileSync(ledgerFile, JSON.stringify(ledger));
+
+    const { pi: pi2 } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    expect(second).toMatchObject({ continue: true });
+  });
+
+  it('does not let vibecode autonomy bypass recovery through the valve', async () => {
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-rv',
+        requestKey: 'r1',
+        routeSummary: {
+          executionMode: 'local-fix',
+          autonomyLevel: 'vibecode',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+
+    const { pi: pi1 } = makeFakePi();
+    await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    const { pi: pi2 } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    expect(second).toMatchObject({ continue: true });
+  });
+
+  it('releases vibecode visibly when a verification-loop blocker was recorded', async () => {
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-rv',
+        requestKey: 'r1',
+        routeSummary: {
+          executionMode: 'local-fix',
+          autonomyLevel: 'vibecode',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+    fs.writeFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', 'sess-rv.json'),
+      JSON.stringify({
+        requestKey: 'r1',
+        blocker: {
+          kind: 'verification-loop',
+          visible: true,
+          detail: 'verification "yarn test" failed 2 times in a row with no edit in between — this is a loop, not progress.',
+          command: 'yarn test',
+        },
+      }),
+    );
+
+    const { pi, messages } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    expect(result).toBeUndefined();
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.display).toBe(true);
+    expect(String(messages[0].message.content ?? '')).toContain('this is a loop, not progress');
+  });
+});
+
 // --- case 13: outer transport failures never impersonate a specific gate ----
 //
 // Regression coverage for the "invalid hook-chain output" incident: a killed/malformed/empty

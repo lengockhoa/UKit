@@ -1577,8 +1577,10 @@ const { pathToFileURL } = require('url');
     intentMode = null,
     executionScores = {},
     executionCandidates = null,
+    signalText = '',
   } = {}) {
     const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const signalRaw = `${raw}\n${String(signalText || '').toLowerCase()}`;
     const scores = executionScores;
     const candidates = executionCandidates ?? buildExecutionModeCandidates({
       promptText,
@@ -1593,6 +1595,27 @@ const { pathToFileURL } = require('url');
     const boundedLocalBuildCandidate = scores.buildSignal && scores.boundedEditSignal && scores.explicitTarget && !scores.sharedRisk;
     const releaseVerificationContinuation = /\b(?:pending\s+diff[- ]review|self-install|verify\s+(?:consistency|release)|release\s+(?:verification|readiness))\b/.test(raw)
       && /\b(?:release|tag|publish|push|report)\b/.test(raw);
+    // A bare delivery command ("push this to git", "đẩy bộ này lên git") performs no
+    // repository mutation the ledger could ever receipt. With no edit/review/debug/
+    // build signal present, routing it to an investigation lane fabricates write debt
+    // and the completion gate then demands an edit that cannot exist. Delivery-only
+    // requests carry no completion contract instead.
+    const deliveryWordSignal = /\bgit\s+push\b/.test(signalRaw)
+      || /\bpush\b[^\n]{0,60}\b(?:git|github|gitlab|remote|origin|repo)\b/.test(signalRaw)
+      || /\b(?:git|github|gitlab|remote|origin|repo)\b[^\n]{0,60}\bpush\b/.test(signalRaw)
+      || /\bday\b(?:\s+\S+){0,3}?\s+len\b/.test(signalRaw);
+    const deliveryOnlySignal = deliveryWordSignal
+      && scores.editCertainty === 0
+      && !scores.implementSignal
+      && !scores.reviewSignal
+      && !scores.debugSignal
+      && !scores.failureSignal
+      && !scores.impactSignal
+      && !scores.buildSignal
+      && !scores.directTransformSignal
+      && !scores.smallFixSignal
+      && !scores.sharedRisk
+      && !targetFile;
 
     if (isInformationalPrompt({ promptText, commandText, scores })) {
       return 'informational';
@@ -1603,6 +1626,10 @@ const { pathToFileURL } = require('url');
       || ((intentMode === 'review-specific' || explicitReviewLead) && !scores.implementSignal)
     ) {
       return 'review-release';
+    }
+
+    if (deliveryOnlySignal) {
+      return 'informational';
     }
 
     if (strongImpactLead || (scores.blastRadius >= 3 && (scores.ambiguity >= 2 || scores.investigationNeed >= 2))) {
@@ -2450,6 +2477,39 @@ const { pathToFileURL } = require('url');
   const debounceMs = 10 * 60 * 1000;
   const previousTs = Number(previous?.ts || 0);
   const informationalNoTargetPrompt = isInformationalPrompt({ promptText, commandText }) && !filePath;
+  // A delivery-only prompt ("push this to git", "đẩy bộ này lên git") starts a new,
+  // mutation-free action and typically matches no skill. It must not inherit the
+  // previous request's completion contract — carrying find-cause/map-impact debt
+  // forward here made the Stop gate demand an edit that a push can never produce.
+  const noRouteScores = deriveExecutionScores({
+    promptText,
+    commandText,
+    targetFile: filePath,
+    intentMode,
+    taskType: '',
+  });
+  const noRouteSignalRaw = [
+    routeSignals.promptRawText || '',
+    routeSignals.promptNormalizedText || '',
+    routeSignals.commandRawText || '',
+    routeSignals.commandNormalizedText || '',
+  ].join('\n');
+  const deliveryWordSignal = /\bgit\s+push\b/.test(noRouteSignalRaw)
+    || /\bpush\b[^\n]{0,60}\b(?:git|github|gitlab|remote|origin|repo)\b/.test(noRouteSignalRaw)
+    || /\b(?:git|github|gitlab|remote|origin|repo)\b[^\n]{0,60}\bpush\b/.test(noRouteSignalRaw)
+    || /\bday\b(?:\s+\S+){0,3}?\s+len\b/.test(noRouteSignalRaw);
+  const deliveryOnlyNoRoute = deliveryWordSignal
+    && noRouteScores.editCertainty === 0
+    && !noRouteScores.implementSignal
+    && !noRouteScores.reviewSignal
+    && !noRouteScores.debugSignal
+    && !noRouteScores.failureSignal
+    && !noRouteScores.impactSignal
+    && !noRouteScores.buildSignal
+    && !noRouteScores.directTransformSignal
+    && !noRouteScores.smallFixSignal
+    && !noRouteScores.sharedRisk
+    && !filePath;
 
   if (active.length === 0 || informationalNoTargetPrompt) {
     const lastExplicitUserPromptText = promptText.trim()
@@ -2462,7 +2522,7 @@ const { pathToFileURL } = require('url');
       targetFile: filePath,
       contextIntent: '',
       taskType: '',
-      ...(informationalNoTargetPrompt ? { executionMode: 'informational' } : {}),
+      ...((informationalNoTargetPrompt || deliveryOnlyNoRoute) ? { executionMode: 'informational' } : {}),
     };
     const previousContext = buildPreviousContextSnapshot({
       projectRoot,
@@ -2499,8 +2559,8 @@ const { pathToFileURL } = require('url');
       activeSkills: [],
       routingContext: compactRoutingContext(routingContext),
       ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
-      ...(previous?.routeSummary ? { routeSummary: previous.routeSummary } : {}),
-      ...(previous?.requestKey ? { requestKey: previous.requestKey } : {}),
+      ...(previous?.routeSummary && !deliveryOnlyNoRoute ? { routeSummary: previous.routeSummary } : {}),
+      ...(previous?.requestKey && !deliveryOnlyNoRoute ? { requestKey: previous.requestKey } : {}),
     }));
     process.exit(0);
   }
@@ -2541,6 +2601,7 @@ const { pathToFileURL } = require('url');
     intentMode,
     executionScores,
     executionCandidates,
+    signalText: `${routeSignals.promptNormalizedText || ''}\n${routeSignals.commandNormalizedText || ''}`,
   });
   const lastExplicitUserPromptText = promptText.trim()
     || previous?.routingContext?.lastExplicitUserPromptText

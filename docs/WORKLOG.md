@@ -2,6 +2,46 @@
 
 Track session-level execution details.
 
+## 2026-09-10 (post-2.3.9, wave 7) — Five mid-run-freeze defects fixed: continuation-cap reset, receipt race/wipe, lock-vs-budget kill, vibecode blocker exit, omp reentrant valve
+
+User: "rồi rà soát lại tiếp cho tôi bug bị đứng nữa chừng nữa… cần fix toàn bộ các bug có liên quan
+tới chỗ đó". Cross-confirmed findings from two sweep agents, all TDD-locked (RED observed first).
+Ledger suite 50→65 tests, omp bridge 43→62; full suite 81 files / 1,429 green.
+
+- **P1 — continuation budget keyed on `requestKey` reset on every re-key** (`execution-ledger.mjs`,
+  `ukit-bridge.js`): the router re-keys `requestKey` per tool call (targetFile is in the key), so
+  `carriedEvidenceLedger` kept evidence but reset `continuationCount`/dropped `notified`, and
+  `evaluateCompletion`/`incrementContinuation` treated the re-key as a new request. Cap unreachable →
+  infinite Stop loop on omp (no `stop_hook_active`). Fix: budget identity = `promptKey` everywhere;
+  counts, keys, and `notified` now carry across same-prompt re-keys and reset only on a new prompt.
+  omp also gained `noteStopProgress` reentrancy detection (receipts fingerprint unchanged since the
+  blocking stop → release with a visible notice; vibecode exempt), mirroring the CLI's
+  `stop_hook_active` valve.
+- **P1 — parallel receipts crashed and raced** (`execution-ledger.mjs`): same-process concurrent
+  writers shared one `.<pid>.tmp` atomic-write temp path → ENOENT crash mid-hook (observed RED);
+  unlocked read-modify-write also dropped receipts. Fix: unique temp paths + `withFileLock` around
+  the whole `recordExecutionReceipt`. A missing/foreign route state (single-owner slot re-stamped by
+  a parallel subagent) no longer rebuilds the session ledger from a blank — evidence banked before
+  the state loss survives.
+- **P1 — ledger lock waits (5s) exceeded the hook child budget (4s)** (`execution-ledger.mjs`): a
+  contended lock got the recording hook killed by `hook-chain-runner.mjs`, and omp's fail-closed
+  Edit|Write chain then blocked the edit itself. All ledger locks now wait ≤2.5s and fail open
+  (`HOOK_SAFE_LOCK_WAIT_MS`) — under extreme contention a receipt may be lost, but a hook is never
+  killed by its own chain.
+- **P1 — vibecode had no exit when verification kept failing** (`execution-ledger.mjs`, bridge): two
+  adjacent identical failed verifications (no edit in between; identity via
+  `terminalShellCommandUnit`) mint a visible `verification-loop` blocker; vibecode additionally
+  escapes after the same command fails 4× cumulatively across edits. `evaluateCompletion` surfaces
+  visible blockers (CLI systemMessage / omp display notice); permission blockers stay silent.
+  Streaks/blockers carry across re-keys, reset on a new prompt or that command's success.
+- Also this session (wave 7 earlier): piped/redirected verification (`yarn test 2>&1 | tail -6`)
+  counts as targeted via the pipe-aware scanner; delivery-only requests ("push this to git" /
+  "đẩy bộ này lên git đi") route `informational` with no fabricated mutation debt in all three
+  routing copies, including the hook's no-route branch.
+- Artifact size guard raised once with wave-7 rationale (`packageArtifact.test.js`): packed
+  1,830,339 / unpacked 5,761,875. Live mirrors resynced byte-identical; no release/tag/publish —
+  that needs its own decision.
+
 ## 2026-09-10 (post-2.3.9, wave 6) — Chained-verification false negative + embedded-hook release routing + stale route cache fixed
 
 User: "tiếp tục dò tiếp. tập trung vào bug thôi. bug chuyên gây đứng AI". Two verified liveness
@@ -33,7 +73,8 @@ defects, both TDD-locked (RED observed before each fix).
   prompt → `review-release` with verification-only debt and legacy `route-v2` cache non-reuse).
 - **Verification:** focused hook suite **43/43**; routing+contract+ledger **123/123**; full
   `yarn test` **81 files / 1,404 tests green**; `bash -n` both hooks, `node --check` router/ledger,
-  live↔template `cmp` clean. Unreleased — no tag/publish/push; next release needs its own decision.
+  live↔template `cmp` clean. Committed `0aae507` and pushed to main (`d14e4ac..0aae507`); no
+  tag/publish — next release needs its own decision.
 
 ## 2026-09-10 (post-2.3.9) — Release-report continuation no longer self-blocks on fabricated map-impact debt
 

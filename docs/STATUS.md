@@ -1,6 +1,51 @@
 # STATUS
 
 ## Active work
+**2026-09-10 bug sweep wave 7 (user: "rà soát lại bug bị đứng nữa, fix toàn bộ") — five mid-run-freeze defects FIXED (unreleased):**
+
+1. **P1 continuation-cap reset loop** (`templates/.claude/ukit/runtime/execution-ledger.mjs` + omp bridge):
+   the router re-keys `requestKey` on every Edit/Write (targetFile is part of the key), but the
+   continuation budget was keyed on `requestKey` — so the count reset to 0 on every re-key, the cap
+   (6) was unreachable, and the Stop gate looped forever on omp (no `stop_hook_active` valve). Fix:
+   budget identity is now `promptKey` (logical prompt hash) in all three places — `carriedEvidenceLedger`
+   carries `continuationCount`/`continuationRequestKey`/`notified` across re-keys, `evaluateCompletion`
+   keeps evidence+budget for same-prompt re-keys, `incrementContinuation` (CLI + bridge) takes the
+   promptKey. Additionally omp now has `stop_hook_active` parity via `noteStopProgress`: a reentrant
+   `session_stop` whose recovery turn produced no new receipts releases with a visible notice instead
+   of re-blocking (vibecode exempt). Locked by `executionLedgerCli` + `ompHookBridge` regressions.
+2. **P1 receipt race + sessionless ledger wipe** (same file): (a) concurrent receipts shared one
+   `pid`-suffixed atomic-write temp path — same-process parallel writers crashed with ENOENT mid-hook;
+   temp paths are now unique. (b) the whole `recordExecutionReceipt` read-modify-write runs under
+   `withFileLock`, so parallel subagent receipts no longer drop each other. (c) a missing/foreign route
+   state (single-owner slot re-stamped by a parallel subagent) rebuilt the session ledger from a blank,
+   erasing all banked evidence mid-request; without a live requestKey the recorder now appends to the
+   current ledger instead.
+3. **P1 lock waits exceeded the hook child budget** (same file): `withFileLock` waited up to 5s but
+   `hook-chain-runner.mjs` kills children at 4s — a contended lock got the recording hook killed
+   mid-chain and omp's fail-closed Edit|Write chain then **blocked the edit itself**. All ledger lock
+   waits now cap at 2.5s and fail open (HOOK_SAFE_LOCK_WAIT_MS).
+4. **P1 vibecode had no blocker exit** (same file + bridge): vibecode bypasses the cap and every
+   reentrant valve, so a verification that kept failing identically looped forever. Two adjacent
+   identical failed verifications (no edit in between) now mint a **visible** `verification-loop`
+   blocker; vibecode routes additionally get a cumulative escape after the same command fails 4×
+   across edits. The blocker release surfaces its reason (CLI systemMessage / omp display notice);
+   permission-branch blockers stay silent as before. Blockers and streaks survive re-keys, reset on
+   a genuinely new prompt.
+5. **Wave-7 sweep items already fixed earlier this session:** piped/redirected verification now counts
+   as targeted (`yarn test 2>&1 | tail -6`), and delivery-only requests ("push this to git" /
+   "đẩy bộ này lên git đi") route `informational` with no mutation debt in all three routing copies —
+   the hook's no-route branch also drops any carried contract for them.
+
+Deferred sweep findings (documented, not yet fixed): map-impact clean-analysis valve, omp 4s
+child-budget kill → transport-failure classification, 4MB transcript tail read caching per mutation,
+skill-router double node spawn on PreToolUse, omp unmapped mutation tools, withFileLock stale-reclaim
+ownership token, hardcap grace slot session binding, verification-guard dead code.
+
+Verification: ledger 65/65, omp bridge 62/62, hooks+consistency+routing 26 files/641 tests, full
+suite **81 files / 1,429 tests green**. Packed/unpacked artifact budget raised once with rationale
+(wave-7 entry in `packageArtifact.test.js`). All live mirrors synced (`skill-router.sh`,
+`execution-ledger.mjs`, `ukit-bridge.js`; byte-parity holds). No release action taken.
+
 **2026-09-10 bug sweep wave 5 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs fixed and released as 2.3.9.**
 
 1. **P1 clean-audit Stop loop** (`templates/.claude/ukit/runtime/execution-ledger.mjs`): a
@@ -49,8 +94,8 @@ Released: commit `886b88d`, tag `v2.3.9`, npm `@ngockhoale/ukit@2.3.9`, pushed a
    legacy-cache non-reuse).
 
 Verification: focused suites green (`skillRouterHook` 43/43; routing+contract+ledger 123/123); full
-suite **81 files / 1,404 tests green**. No release action taken — next release needs its own
-version/authorization decision.
+suite **81 files / 1,404 tests green**. Pushed as commit `0aae507` (main, `d14e4ac..0aae507`). No
+release action taken — next release needs its own version/authorization decision.
 
 **2026-09-10 bug sweep wave 4 (user: "dò bug chuyên gây cho AI đứng im") — freeze-class bugs FIXED; released as 2.3.8.**
 

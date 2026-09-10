@@ -1499,6 +1499,54 @@ export async function resolveContext() {
     expect(reroutedState.routeSummary.executionMode).toBe('review-release');
   });
 
+  it('routes Vietnamese delivery-only requests without fabricated mutation debt', async () => {
+    await createSkill('repo-maintenance');
+    await createIndexCoreStub(`
+export async function resolveContext() {
+  return {
+    taskType: 'simple',
+    contextBudget: { minFiles: 1, maxFiles: 3, taskType: 'simple' },
+    primaryTargets: [],
+    analogFiles: [],
+    sharedAbstractions: [],
+    relatedTests: [],
+    styleFiles: [],
+    explanations: {
+      primaryTargets: [], analogFiles: [], sharedAbstractions: [], relatedTests: [], styleFiles: [],
+    },
+  };
+}
+`);
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ packageManager: 'yarn@1.22.22', scripts: { test: 'vitest' } }),
+      'utf8',
+    );
+    const statePath = path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json');
+    // Seed the state an in-flight find-cause contract would leave behind, bound to the
+    // same session, so the delivery prompt must actively drop it rather than inherit it.
+    await fs.writeFile(statePath, JSON.stringify({
+      sessionId: 'sess-delivery',
+      requestKey: 'route-v3:seeded-find-cause',
+      ts: Date.now() - 1000,
+      source: 'skill-router',
+      activeSkills: [{ id: 'debugging-toolkit' }],
+      routingContext: { lastExplicitUserPromptText: 'why does it crash', taskType: 'simple', intentMode: 'debug-specific', executionMode: 'find-cause' },
+      routeSummary: {
+        executionMode: 'find-cause',
+        executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        completionState: { missingEvidence: ['write-evidence', 'verification-evidence'] },
+        continuationState: { required: true, reasons: ['missing-write-evidence', 'missing-verification-evidence'] },
+      },
+    }), 'utf8');
+
+    runHookSync({ cwd: tmpDir, input: { session_id: 'sess-delivery', prompt: 'đẩy bộ này lên git đi' } });
+    const routeState = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    expect(routeState.routingContext.executionMode).toBe('informational');
+    expect(routeState.routeSummary).toBeUndefined();
+    expect(routeState.requestKey).toBeUndefined();
+  });
+
   // 2026-09-10 stall regression: indexed context runs under the host's short hook timeout.
   // If it hangs, the router process is killed; its completion contract must already exist
   // so the Stop gate can continue/report rather than silently releasing the session.

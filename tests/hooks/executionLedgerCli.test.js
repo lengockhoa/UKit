@@ -4,7 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 import { evaluateCompletion, recordExecutionReceipt, readResumeIntent, writeResumeIntent } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+
+// Mirror of the ledger's evidencePromptKey(): the logical request identity is the prompt
+// text hash, not the per-tool-call requestKey.
+function promptKeyOf(text) {
+  return `prompt-${crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 20)}`;
+}
 
 // Regression guard for a silent no-op that survived the whole unit suite: the CLI main-guard
 // compared fileURLToPath(import.meta.url) against path.resolve(process.argv[1]). When the
@@ -886,6 +893,400 @@ describe('evaluateCompletion', () => {
   });
 });
 
+// --- Continuation budget identity: the prompt, not the per-tool-call requestKey --------------
+// The router re-keys requestKey on every Edit/Write (targetFile is part of the key), so a
+// single logical request spans several requestKeys. Budgeting continuations on requestKey
+// reset the count on every re-key: the cap became unreachable and the Stop gate looped
+// forever on harnesses without a stop_hook_active valve (omp).
+
+describe('continuation budget survives intra-request re-keys', () => {
+  const PROMPT = 'fix the verification gate freeze';
+  const LOCAL_FIX_STATE = (requestKey) => ({
+    requestKey,
+    source: 'skill-router',
+    routingContext: { lastExplicitUserPromptText: PROMPT },
+    routeSummary: {
+      line: 'task=local-fix',
+      executionMode: 'local-fix',
+      executionContract: { completionEvidence: ['verification-evidence'] },
+    },
+  });
+
+  it('--evaluate-stop keeps counting toward the cap across a re-key (omp reentrant shape)', () => {
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-rekey.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({ ...LOCAL_FIX_STATE('req-k2'), sessionId: 'sess-rekey' }),
+    );
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      requestKey: 'req-k1',
+      promptKey: promptKeyOf(PROMPT),
+      continuationCount: 3,
+      continuationRequestKey: 'req-k1',
+      notified: false,
+      verificationAttempted: true,
+      verificationSucceeded: false,
+      verificationFailed: true,
+    }));
+
+    // No stop_hook_active: omp's reentrant Stop shape.
+    const parsed = JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-rekey',
+    }));
+
+    expect(parsed.decision).toBe('block');
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    expect(ledger.continuationCount).toBe(4);
+    expect(ledger.continuationRequestKey).toBe('req-k2');
+  });
+
+  it('a receipt recorded after a re-key carries the budget and the notified flag', async () => {
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-carry.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({ ...LOCAL_FIX_STATE('req-k2'), sessionId: 'sess-carry' }),
+    );
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      requestKey: 'req-k1',
+      promptKey: promptKeyOf(PROMPT),
+      continuationCount: 5,
+      continuationRequestKey: 'req-k1',
+      notified: true,
+      writeSucceeded: true,
+    }));
+
+    await recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: 'sess-carry',
+        tool_input: { command: 'yarn test' },
+        tool_output: { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    });
+
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    expect(ledger.requestKey).toBe('req-k2');
+    expect(ledger.promptKey).toBe(promptKeyOf(PROMPT));
+    expect(ledger.continuationCount).toBe(5);
+    expect(ledger.continuationRequestKey).toBe('req-k1');
+    expect(ledger.notified).toBe(true);
+  });
+
+  it('a re-keyed request at the cap still emits the one final notice', () => {
+    const result = evaluateCompletion({
+      state: LOCAL_FIX_STATE('req-k2'),
+      ledger: {
+        requestKey: 'req-k1',
+        promptKey: promptKeyOf(PROMPT),
+        continuationCount: 6,
+        notified: false,
+        verificationFailed: true,
+      },
+    });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBe(true);
+  });
+
+  it('a re-keyed request past the final notice stays released instead of refiring it', () => {
+    const result = evaluateCompletion({
+      state: LOCAL_FIX_STATE('req-k2'),
+      ledger: {
+        requestKey: 'req-k1',
+        promptKey: promptKeyOf(PROMPT),
+        continuationCount: 6,
+        notified: true,
+        verificationFailed: true,
+      },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.capped).toBe(true);
+    expect(result.finalNotice).toBeFalsy();
+  });
+
+  it('a genuinely different prompt still starts from a fresh budget', () => {
+    const result = evaluateCompletion({
+      state: LOCAL_FIX_STATE('req-k2'),
+      ledger: {
+        requestKey: 'req-k1',
+        promptKey: promptKeyOf('an entirely different user prompt'),
+        continuationCount: 6,
+        notified: true,
+        verificationFailed: true,
+      },
+    });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBeFalsy();
+    expect(result.capped).toBeFalsy();
+  });
+});
+
+// --- Receipt recording must never destroy banked evidence ------------------------------------
+// The shared route-state slot is single-owner: a parallel subagent re-stamps it, and the
+// main session's next PostToolUse then reads routeState = null. Rebuilding the ledger from
+// a blank there erased every receipt the request had already produced, so the completion
+// gate re-demanded all evidence mid-run. Parallel receipts also raced each other's
+// read-modify-write, silently dropping receipts.
+
+describe('receipt recording preserves banked evidence under state loss and concurrency', () => {
+  it('does not blank an existing ledger when the route state is missing or foreign-owned', async () => {
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-keep.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    // Route state slot owned by a parallel subagent's session.
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({ sessionId: 'sess-other', requestKey: 'req-other' }),
+    );
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      requestKey: 'req-live',
+      promptKey: promptKeyOf('fix the freeze'),
+      sourceSucceeded: true,
+      writeSucceeded: true,
+      verificationAttempted: true,
+      verificationSucceeded: false,
+      continuationCount: 2,
+      continuationRequestKey: 'req-live',
+      receipts: [{ ts: 1, kind: 'write', success: true }],
+    }));
+
+    await recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: 'sess-keep',
+        tool_input: { command: 'yarn test' },
+        tool_output: { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    });
+
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    expect(ledger.requestKey).toBe('req-live');
+    expect(ledger.writeSucceeded).toBe(true);
+    expect(ledger.continuationCount).toBe(2);
+    expect(ledger.receipts).toHaveLength(2);
+    expect(ledger.verificationSucceeded).toBe(true);
+  });
+
+  it('concurrent receipts do not drop each other', async () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-race',
+        requestKey: 'req-race',
+        routeSummary: {
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+        },
+      }),
+    );
+
+    const records = Array.from({ length: 10 }, (_, index) => recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: index % 2 === 0 ? 'Edit' : 'Bash',
+        session_id: 'sess-race',
+        tool_input: index % 2 === 0
+          ? { file_path: `src/file-${index}.js` }
+          : { command: `yarn test file-${index}` },
+        tool_output: index % 2 === 0
+          ? { output: 'done' }
+          : { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    }));
+    await Promise.all(records);
+
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-race.json'), 'utf8'),
+    );
+    expect(ledger.receipts).toHaveLength(10);
+    expect(ledger.writeSucceeded).toBe(true);
+    expect(ledger.verificationSucceeded).toBe(true);
+  });
+});
+
+// --- Verification-loop blocker: the vibecode exit path ----------------------------------------
+// Vibecode autonomy bypasses the continuation cap and every reentrant valve, so a route
+// whose verification keeps failing identically had NO exit: the Stop gate blocked forever.
+// Two adjacent identical failed verification receipts (no edit attempt between them) are a
+// loop, not progress — record a visible blocker and let the run end with a named reason.
+
+describe('verification-loop blocker', () => {
+  const seedState = (overrides = {}) => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-vl',
+        requestKey: 'req-vl',
+        routingContext: { lastExplicitUserPromptText: 'fix the failing gate end to end' },
+        routeSummary: {
+          executionMode: 'local-fix',
+          autonomyLevel: 'vibecode',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+          preferredOrder: ['yarn test'],
+        },
+        ...overrides,
+      }),
+    );
+  };
+  const recordVerification = async (command, exitCode) => recordExecutionReceipt({
+    projectRoot: realRoot,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      session_id: 'sess-vl',
+      tool_input: { command },
+      tool_output: { output: 'failed', exitCode },
+    },
+    harness: 'claude-code',
+  });
+  const recordEdit = async () => recordExecutionReceipt({
+    projectRoot: realRoot,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Edit',
+      session_id: 'sess-vl',
+      tool_input: { file_path: 'src/a.js' },
+      tool_output: { output: 'done' },
+    },
+    harness: 'claude-code',
+  });
+  const readLedger = () => JSON.parse(
+    fs.readFileSync(path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-vl.json'), 'utf8'),
+  );
+
+  it('records a visible blocker after two adjacent identical failed verifications', async () => {
+    seedState();
+    await recordVerification('yarn test', 1);
+    expect(readLedger().blocker).toBeNull();
+
+    await recordVerification('yarn test', 1);
+    const ledger = readLedger();
+    expect(ledger.blocker?.kind).toBe('verification-loop');
+    expect(ledger.blocker?.visible).toBe(true);
+    expect(ledger.blocker?.detail).toContain('yarn test');
+
+    const evaluation = evaluateCompletion({ state: JSON.parse(fs.readFileSync(path.join(realRoot, '.claude/ukit/skill-router-state.json'), 'utf8')), ledger });
+    expect(evaluation.continue).toBe(false);
+    expect(evaluation.notify).toBe(true);
+    expect(evaluation.reason).toContain('this is a loop, not progress');
+  });
+
+  it('an edit attempt between the failures resets the adjacent streak', async () => {
+    seedState();
+    await recordVerification('yarn test', 1);
+    await recordEdit();
+    await recordVerification('yarn test', 1);
+    expect(readLedger().blocker).toBeNull();
+  });
+
+  it('a successful verification resets the failure tracking for that command', async () => {
+    seedState();
+    await recordVerification('yarn test', 1);
+    await recordVerification('yarn test', 0);
+    await recordVerification('yarn test', 1);
+    expect(readLedger().blocker).toBeNull();
+  });
+
+  it('vibecode records a blocker after the same verification failed repeatedly across edits', async () => {
+    seedState();
+    for (let round = 0; round < 3; round += 1) {
+      await recordEdit();
+      await recordVerification('yarn test', 1);
+      expect(readLedger().blocker).toBeNull();
+    }
+    await recordEdit();
+    await recordVerification('yarn test', 1);
+    expect(readLedger().blocker?.kind).toBe('verification-loop');
+  });
+
+  it('non-vibecode routes only block on the adjacent streak, not the cumulative count', async () => {
+    seedState({ routeSummary: {
+      executionMode: 'local-fix',
+      executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+      preferredOrder: ['yarn test'],
+    } });
+    for (let round = 0; round < 4; round += 1) {
+      await recordEdit();
+      await recordVerification('yarn test', 1);
+    }
+    expect(readLedger().blocker).toBeNull();
+  });
+
+  it('the blocker and its streak survive an intra-request re-key', async () => {
+    seedState();
+    await recordVerification('yarn test', 1);
+    await recordVerification('yarn test', 1);
+    expect(readLedger().blocker?.kind).toBe('verification-loop');
+
+    seedState({ requestKey: 'req-vl-rekeyed' });
+    await recordEdit();
+
+    const ledger = readLedger();
+    expect(ledger.requestKey).toBe('req-vl-rekeyed');
+    expect(ledger.blocker?.kind).toBe('verification-loop');
+  });
+
+  it('a genuinely new prompt starts with no blocker', async () => {
+    seedState();
+    await recordVerification('yarn test', 1);
+    await recordVerification('yarn test', 1);
+    expect(readLedger().blocker?.kind).toBe('verification-loop');
+
+    seedState({
+      requestKey: 'req-new',
+      routingContext: { lastExplicitUserPromptText: 'a completely different task' },
+    });
+    await recordEdit();
+
+    expect(readLedger().blocker).toBeNull();
+  });
+});
+
+// --- Lock waits must fit inside the hook-chain child budget ------------------------------------
+// hook-chain-runner.mjs gives every script a 4s child budget and omp blocks Edit|Write when
+// a chain script is killed. A ledger lock wait longer than that budget got the recording
+// hook killed mid-chain — the receipt lost AND the edit blocked. Under a contended (but
+// fresh, un-reclaimable) lock the ledger must give up quickly and fail open instead.
+
+describe('ledger lock waits stay under the hook child budget', () => {
+  it('recordExecutionReceipt fails open inside 4s when the lock is held', async () => {
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-lock.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    // Simulate a live holder: a fresh lock directory that is far from stale.
+    fs.mkdirSync(`${ledgerFile}.lock`, { recursive: true });
+
+    const startedAt = Date.now();
+    await recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Edit',
+        session_id: 'sess-lock',
+        tool_input: { file_path: 'src/a.js' },
+        tool_output: { output: 'done' },
+      },
+      harness: 'claude-code',
+    });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(elapsedMs).toBeLessThan(4000);
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    expect(ledger.writeSucceeded).toBe(true);
+  });
+});
+
 // --- WS-C: target-aware impact evidence + routed verification receipts ----------------------
 
 describe('WS-C target-aware evidence', () => {
@@ -1089,6 +1490,43 @@ describe('WS-C target-aware evidence', () => {
     expect(evaluateCompletion({ state: routeState, ledger }).missingEvidence).not.toContain('verification-evidence');
   });
 
+  it('treats a successful piped verification command as targeted', async () => {
+    const routeState = {
+      ...ROUTED_VERIFY_STATE,
+      sessionId: 'sess-wsc-pipe',
+      requestKey: 'req-wsc-pipe',
+      routeSummary: {
+        ...ROUTED_VERIFY_STATE.routeSummary,
+        preferredOrder: ['yarn test'],
+      },
+    };
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify(routeState),
+    );
+
+    await recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: 'sess-wsc-pipe',
+        tool_input: {
+          command: "node .claude/ukit/index/route-task.mjs 'verify release' --session-id sess-wsc-pipe && yarn test 2>&1 | tail -6",
+        },
+        tool_output: { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    });
+
+    const ledger = JSON.parse(
+      fs.readFileSync(path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-wsc-pipe.json'), 'utf8'),
+    );
+    expect(ledger.receipts.find((receipt) => receipt.kind === 'verification')?.scope).toBe('targeted');
+    expect(ledger.targetedVerificationSucceeded).toBe(true);
+    expect(evaluateCompletion({ state: routeState, ledger }).missingEvidence).not.toContain('verification-evidence');
+  });
+
   it.each([
     [
       'a broader test than the narrow routed command',
@@ -1113,6 +1551,16 @@ describe('WS-C target-aware evidence', () => {
     [
       'a piped command',
       'node scripts/setup.mjs | yarn test',
+      ['yarn test'],
+    ],
+    [
+      'a pipeline into a shell sink',
+      'yarn test 2>&1 | sh',
+      ['yarn test'],
+    ],
+    [
+      'a verification command only in a later pipe segment',
+      'cat results.txt | yarn test',
       ['yarn test'],
     ],
   ])('keeps %s broad', async (_caseName, command, preferredOrder) => {
