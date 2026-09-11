@@ -246,6 +246,15 @@ export function describeSoft(result, id) {
   ].join(' ');
 }
 
+// Hard-phase advisory for advisory-only contexts (PostToolUse, degraded paths):
+// same split instruction as the split-policy Stop block, but never a decision.
+export function describeHardAdvisory(result, id) {
+  return [
+    `[ukit-watchdog] ${id} has crossed its hard budget (elapsed ${result.elapsedMin.toFixed(1)}min > hardMin ${result.hardMin}min).`,
+    `Checkpoint a milestone via \`## Progress\` and split the remaining Acceptance Criteria into ${id}-b now.`,
+  ].join(' ');
+}
+
 export function describeSplitReason({ id, result, hardBlocks, lastGreen }) {
   const lastGreenLine = lastGreen?.iso
     ? `last-green: ${lastGreen.iso} (${lastGreen.label || 'milestone'})`

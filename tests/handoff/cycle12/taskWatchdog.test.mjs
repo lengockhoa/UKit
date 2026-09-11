@@ -301,6 +301,11 @@ async function main() {
           /checkpoint|split|soft|advisory/i,
           `soft-zone stdout must carry an advisory; got ${result.stdout}`,
         );
+        // Review round 1: describeSoft(result, id) was called with one arg and
+        // rendered "[ukit-watchdog] undefined …" — assert the real task id and
+        // no undefined leak.
+        assert.match(result.stdout, /TASK-901/, `advisory must name the task id; got ${result.stdout}`);
+        assert.doesNotMatch(result.stdout, /undefined/, `advisory must not leak undefined; got ${result.stdout}`);
         const parsed = tryParseStdoutJson(result.stdout);
         assert.equal(parsed?.decision, undefined, 'soft zone must NEVER emit decision');
       });
@@ -482,6 +487,25 @@ async function main() {
           },
         });
         assert.equal(result.status, 0, `expected exit 0, got ${result.status}`);
+        // Review round 1: a hard-phase result must be labelled as a hard
+        // budget crossing (describeHardAdvisory), never mislabelled as the
+        // soft overrun window, and must name the task without undefined leaks.
+        assert.match(
+          result.stdout,
+          /TASK-901/,
+          `hard advisory must name the task id; got ${result.stdout}`,
+        );
+        assert.match(
+          result.stdout,
+          /hard budget/,
+          `hard-phase PostToolUse advisory must say "hard budget"; got ${result.stdout}`,
+        );
+        assert.doesNotMatch(
+          result.stdout,
+          /soft overrun window/,
+          `hard-phase PostToolUse advisory must not say "soft overrun window"; got ${result.stdout}`,
+        );
+        assert.doesNotMatch(result.stdout, /undefined/, `advisory must not leak undefined; got ${result.stdout}`);
         const parsed = tryParseStdoutJson(result.stdout);
         assert.equal(parsed?.decision, undefined, 'PostToolUse must never emit decision');
       });

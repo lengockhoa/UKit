@@ -198,3 +198,21 @@ Note:
 
 ## Progress
 - 2026-09-12T02:38+07:00 · milestone: twin-recovery · last-green: ship test all-pass (4/4) + active twin CLI returns VERDICT on real task files · files: templates/.claude/ukit/index/task-budget-validator.mjs, .claude/ukit/index/task-budget-validator.mjs, .gitignore · drift: original twin was lost to unanchored .gitignore `.claude/` (hid new files under templates/.claude from diff/add/ls-files; worktree removal destroyed it) — .gitignore anchored to /.claude/ /.omp/ /.ukit/ /.worktrees/ and twin recreated from committed src/core/taskBudgetValidator.js; ship test green. Calibration note: validator counts nested bullets + expects exact `## Test Cases` heading, so it flags legacy-format C12 tasks (incl. this one) — follow-up calibration for planner contract, not a port bug
+
+---
+
+## Review Log
+
+### Round 1 — CHANGES-REQUESTED
+REVIEWER_MODEL: bao-opus
+- tests/core/taskBudgetValidator.test.js:83 — FIXTURE_AT_THRESHOLD's closing fence has 4 backticks (every other fence in the file has 3). The unclosed fence makes extractVerificationCommands swallow the 4-tick line as a fake command (+1 flat min), so the estimate is 9 (table) + 1 (junk) = 10.0 and the spec's case-2 boundary "estimate exactly 10.0 → ok" passes only through this parser accident, not through well-formed input summing to 10. Fix: restore the 3-tick closing fence and make the commands genuinely total 10.0 (e.g. 2 × `yarn test:release-core` + 2 × `node scripts/release/verify-release.mjs`), then re-run both suites. Everything else verified clean: twin is a faithful line-by-line port of src (identical criteria/table/estimator/parsers; CLI = VERDICT first line, always exit 0, bad-JSON and unreadable-file fallbacks correct), planner wiring in all 4 copies references the twin with zero restated numbers, active mirrors byte-identical to templates, stale-number guard green (13/13), no unrelated src changes (no barrel file needs registration).
+- tests/core/taskBudgetValidator.test.js:220 (case 4) — non-string input is defended at src/core/taskBudgetValidator.js:166 (typeof check → treated as empty) but no test asserts it; add a one-line `expect(() => validateTaskFile(null)).not.toThrow()` alongside the empty-string case.
+- (minor, no action required) .gitignore + templates/.gitignore anchoring edits sit outside the task's Target Files list, but they are the necessary, well-commented, Progress-disclosed fix for the unanchored-`.claude/` trap that ate the twin — accepted as-is.
+NOTES: main-tree `tests/consistency/configDocsSync.test.js` currently fails on `handoff.milestoneIntervalMin` (template 5, active missing) — introduced by 6b40da8 (TASK-016, wave 1 batch 2), NOT by TASK-014's range; flag to the TASK-016 lane. Executor's RED_OUTPUT and vitest→node ship-test deviation both check out (vitest.config.js excludes tests/handoff/**).
+
+### Round 2 — auto-fix applied (orchestrator, findings 1+2 fixed; config drift fixed in TASK-016 lane)
+FIX_MODEL: bao-opus
+- Finding 1 FIXED — FIXTURE_AT_THRESHOLD closing fence restored to 3 backticks; commands now genuinely total 10.0 (2 × `yarn test:release-core` = 6 + 2 × `node scripts/release/verify-release.mjs` = 4). Boundary case passes through well-formed input, not the parser accident.
+- Finding 2 FIXED — case 4 now also asserts `expect(() => validateTaskFile(null)).not.toThrow()` alongside the empty-string case.
+- TASK-016-lane NOTE resolved — `handoff.milestoneIntervalMin: 5` merged into active `.ukit/storage/config.json` (seed already had it; earlier merge copied only taskBudgets). `tests/consistency/configDocsSync.test.js` 71/71 pass.
+- Re-verification: `yarn vitest run tests/core/taskBudgetValidator.test.js` 14/14; `node tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs` 4/4; configDocsSync 71/71.

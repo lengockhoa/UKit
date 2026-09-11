@@ -185,3 +185,14 @@ one minute past (stale). 'Strictly beyond' the boundary is stale."
 
 ## Discussion (post-executor orchestrator note)
 - Executor verified GREEN in worktree where active copies are absent (test skips "where active exists"); main tree exposed the stale active pair. Orchestrator synced both active agent files from updated templates; contract test now passes in main tree. Reviewer: please confirm byte-identity of both pairs and treat the active-sync as part of this task's done state.
+
+---
+
+## Review Log
+
+### Round 1 — APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model=unic-smart → opus-class; EXECUTOR_MODEL=bao-sonnet ≠ reviewer — isolation OK)
+VERIFICATION_RERUN: PASS — `yarn vitest run tests/core/taskProgressGuard.test.js` 6/6; `node tests/handoff/cycle12/milestoneProtocol.test.mjs` 4/4 (main tree). Red output in Executor Report is genuine failing output, not a bare claim.
+- minor: src/core/taskProgressGuard.js:142-154 — drift rule accepts only `## Target Files` paths, so a correct entry listing test files (owned under `## Test Files`) or a required active mirror (`.claude/commands/ukit/handoff-fullstack.md`; Target Files lists only the templates copy) with `drift: none` reports `undeclared-drift`. Confirmed: running the guard on TASK-015.md itself yields 3 false violations. Spec-faithful to the task's literal rule — planner should resolve before TASK-016's watchdog adopts the convention (also accept `## Test Files` paths, or document that test/mirror files need a drift reason).
+- minor: src/core/taskProgressGuard.js:80-88 — Progress bullets not matching the fixed entry format (prose lines) are silently skipped rather than flagged; only format-shaped lines with unparseable timestamps become `malformed-entry`. Spec-faithful; noting so a future prose-only regression is understood as out of the guard's contract.
+- notes: boundary math verified (age === 2×interval → ok, strictly beyond → stale; tests cover 10/11 min). All 4 template↔active pairs byte-identical via cmp (incl. both agent pairs synced by the orchestrator); claude↔omp agent bodies byte-identical, diff is frontmatter-only (`model: "@code"`, lowercase tools + `ast_edit`); agent diffs additions-only, frontmatter untouched; handoff-fullstack scoped-commit rule landed in both committed copies, absolute ban string gone, "never push" retained; no numeric cadence restated beyond the spec's own "(default 5)" parenthetical; no unrelated changes in this task's file set. Cosmetic: task file now carries two `## Progress` headings (orchestrator post-executor sync appended a second) — guard reads the first only; no action needed this cycle.

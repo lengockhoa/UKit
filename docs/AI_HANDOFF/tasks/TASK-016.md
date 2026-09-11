@@ -176,3 +176,22 @@ Note: tests/handoff/** is excluded from vitest per vitest.config.js, so the test
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+
+## Review Log
+
+### Round 1 — CHANGES-REQUESTED
+REVIEWER_MODEL: bao-opus (handoff.reviewer.model = unic-smart; executor bao-sonnet — isolation OK)
+- IMPORTANT templates/.claude/hooks/task-watchdog.sh:112,114,150 — call sites pass ONE object arg to the two-arg `describeSoft(result, id)`, so every soft-zone advisory (Stop soft path and PostToolUse) renders "[ukit-watchdog] undefined is in its soft overrun window … split the remaining Acceptance Criteria into undefined-b …" — confirmed by direct execution; the task id is lost from both the header and the split target, instructing the executor to create a follow-up literally named "undefined-b". Fix: call `runtime.describeSoft(r, r.id)` at all three sites (or flip the runtime signature to accept the object), and strengthen case 2 in tests/handoff/cycle12/taskWatchdog.test.mjs to assert the task id appears in the systemMessage — the current regex /checkpoint|split|soft|advisory/i passes on the broken output, which is why this slipped through.
+- minor templates/.claude/hooks/task-watchdog.sh:71 — `fs.existsSync(runtimePath)` is a sync stat, contradicting the header's "all I/O async" invariant; on a stalled mount it can block the loop so the 3s unref self-kill timer cannot fire. Bounded by settings timeout:4, but prefer an async `fs.promises.access` inside the IIFE.
+- minor templates/.claude/hooks/task-watchdog.sh:32 — `INPUT="$(cat)"` then env-passthrough: an oversized PostToolUse stdin payload can exceed exec env limits so node never starts (fail-open exit 0 via `|| true`; watchdog silently no-ops that event). Acceptable, worth a one-line comment.
+- minor templates/.claude/hooks/task-watchdog.sh:107-114 — PostToolUse hard-phase-under-cap path reuses describeSoft, labeling a hard-tripped task as "soft overrun window"; fix wording when fixing the arity bug.
+VERIFICATION_RERUN: node tests/handoff/cycle12/taskWatchdog.test.mjs → 16/16 pass (fresh); bash -n + node --check clean; main tree yarn vitest run tests/manifest/settingsHookCoverage.test.js tests/consistency/configDocsSync.test.js → 75/75 pass; mirrors byte-identical, hook chmod +x. Hard-trip split block (state hardBlocks=1, reason carries TASK-901/TASK-901-b/last-green), pause policy, 2-block cap degrade, fail-open, strict-> boundary, settings/manifest/config-seed wiring all verified correct. RUN.md cursor lines in the commit are accurate run-state bookkeeping.
+
+### Round 2 — auto-fix applied (orchestrator; all 4 findings fixed)
+FIX_MODEL: bao-opus
+- IMPORTANT FIXED — both `describeSoft(r, r.id)` call sites corrected (PostToolUse soft + Stop soft); PostToolUse hard-under-cap path now routes to NEW `describeHardAdvisory(result, id)` in the runtime so a hard trip is never mislabelled "soft overrun window".
+- minor FIXED (sync existsSync) — replaced with async `fsp.access` try/catch; dropped the now-unused `fs` require. All-async/3s-self-kill invariant restored.
+- minor FIXED (oversized stdin) — `INPUT="${INPUT:0:65536}"` cap before the env hand-off; truncated payload fails JSON.parse → {} → documented silent-degrade exit 0.
+- minor FIXED (mislabel) — covered by describeHardAdvisory above.
+- Test hardening: case 2 now asserts the real task id (TASK-901), `/undefined/` absence, and advisory presence; case 6 now asserts `/hard budget/`, real id, no "soft overrun window" mislabel, no undefined, still zero decision keys.
+- Re-verification: node tests/handoff/cycle12/taskWatchdog.test.mjs 16/16; bash -n + node --check clean; configDocsSync + settingsHookCoverage 71/71; validator ship 4/4; milestone protocol 4/4; active mirrors re-synced byte-identical.

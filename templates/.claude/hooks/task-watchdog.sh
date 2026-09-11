@@ -30,12 +30,15 @@
 #   anything else → exit 0 silently.
 
 INPUT="$(cat)"
+# Cap the payload before it reaches node's env: oversized stdin would exceed the
+# exec environment limit and node would never start. A truncated payload simply
+# fails JSON.parse inside node → {} → silent degrade exit 0 (documented posture).
+INPUT="${INPUT:0:65536}"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
 'use strict';
 
-const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -68,7 +71,11 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   }
 
   const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'task-watchdog.mjs');
-  if (!fs.existsSync(runtimePath)) {
+  // Async existence check — sync fs here would violate the all-async invariant
+  // (a stalled mount would block the loop and the 3s self-kill could not fire).
+  try {
+    await fsp.access(runtimePath);
+  } catch {
     process.exit(0);
   }
 
@@ -109,9 +116,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
           if (blocks >= (runtime.HARD_BLOCK_CAP || 2)) {
             return runtime.describeDegraded({ id: r.id, hardBlocks: blocks });
           }
-          return runtime.describeSoft({ ...r, id: r.id });
+          return runtime.describeHardAdvisory(r, r.id);
         }
-        return runtime.describeSoft({ ...r, id: r.id });
+        return runtime.describeSoft(r, r.id);
       })
       .filter(Boolean);
 
@@ -147,7 +154,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // double-block for the same reason.
     if (softResults.length > 0) {
       const advisory = softResults
-        .map((r) => runtime.describeSoft({ ...r, id: r.id }))
+        .map((r) => runtime.describeSoft(r, r.id))
         .join('\n');
       try {
         process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);

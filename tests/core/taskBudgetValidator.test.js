@@ -79,8 +79,9 @@ Right at the line.
 \`\`\`bash
 yarn test:release-core
 yarn test:release-core
-yarn test:release-core
-\`\`\`\`
+node scripts/release/verify-release.mjs
+node scripts/release/verify-release.mjs
+\`\`\`
 `;
 
 // Fixture 3 — over threshold. 4 target bullets (1 over) and 9 test-case rows (1 over).
@@ -219,6 +220,7 @@ describe('validateTaskFile', () => {
 
   it('case 4 — empty markdown returns needs_breakdown with missing-field reasons, no throw', () => {
     expect(() => validateTaskFile(FIXTURE_EMPTY)).not.toThrow();
+    expect(() => validateTaskFile(null)).not.toThrow();
     const result = validateTaskFile(FIXTURE_EMPTY);
     expect(result.verdict).toBe('needs_breakdown');
     const missingDetails = result.reasons
