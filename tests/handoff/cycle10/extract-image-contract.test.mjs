@@ -471,6 +471,140 @@ check('11: regression — discovery emits NO_IMAGE (not silent zero) when every 
 });
 
 // ---------------------------------------------------------------------------
+// (D-5) 2026-09-11 — REAL transcript shapes. A fresh-image repro against REAL
+// session transcripts (~/.claude/projects/**) showed imageCount: 0 on files
+// that provably contain images. Claude Code does not store every image in
+// message.content[]: a PASTED image lives in a top-level `attachment`
+// envelope (attachment.prompt[] of content blocks), and a tool-returned
+// screenshot lives NESTED inside a tool_result block's content array. The
+// pre-fix fixtures only modeled the flat message.content[] shape, so the
+// suite stayed green while the field flow extracted nothing — the exact
+// "image reading always errors" field report.
+// ---------------------------------------------------------------------------
+
+/** Real-shape fixture: pasted image in the top-level attachment envelope
+ *  (structure copied verbatim from a real Claude Code transcript, 2026-09-11:
+ *  top-level keys parentUuid/isSidechain/type:'attachment'/... and
+ *  attachment.prompt[] holding the image block). */
+function attachmentPasteTranscript(imageB64, mediaType = 'image/png') {
+  return JSON.stringify({
+    parentUuid: null,
+    isSidechain: false,
+    type: 'attachment',
+    uuid: 'att-1',
+    timestamp: '2026-09-11T12:00:00.000Z',
+    userType: 'external',
+    entrypoint: 'cli',
+    cwd: '/proj',
+    sessionId: 's1',
+    version: '2.0.0',
+    gitBranch: 'main',
+    attachment: {
+      type: 'paste',
+      prompt: [
+        { type: 'image', source: { type: 'base64', media_type: mediaType, data: imageB64 } },
+        { type: 'text', text: 'what is in this image?' },
+      ],
+      source_uuid: 'src-1',
+      commandMode: false,
+      origin: 'paste',
+      timestamp: '2026-09-11T12:00:00.000Z',
+    },
+  });
+}
+
+/** Real-shape fixture: image returned by a tool, nested in tool_result.content
+ *  (structure copied verbatim from a real Claude Code transcript, 2026-09-11:
+ *  message.content[0] = { tool_use_id, type: 'tool_result', content: [image] }). */
+function toolResultImageTranscript(imageB64, mediaType = 'image/jpeg') {
+  return JSON.stringify({
+    parentUuid: 'p1',
+    isSidechain: false,
+    type: 'user',
+    uuid: 'u1',
+    timestamp: '2026-09-11T12:00:01.000Z',
+    sessionId: 's1',
+    message: {
+      role: 'user',
+      content: [
+        {
+          tool_use_id: 'toolu_1',
+          type: 'tool_result',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: mediaType, data: imageB64 } },
+          ],
+        },
+      ],
+    },
+  });
+}
+
+const JPEG_PAYLOAD_B64 = 'dWtpdC10ZXN0LWpwZWctcGF5bG9hZC1C'; // "ukit-test-jpeg-payload-B"
+
+check('12: real paste shape — image in attachment.prompt[] must materialize', () => {
+  const dir = mkTmpDir('ukit-vision-c10-att-');
+  const out = mkTmpDir('ukit-vision-c10-out-');
+  const t = path.join(dir, 'attachment-paste.jsonl');
+  const pngB64 = PNG_BYTES.toString('base64');
+  fs.writeFileSync(t, `${attachmentPasteTranscript(pngB64)}\n`);
+  const res = runCli(['--session', t, '--out', out, '--json']);
+  assert.equal(res.status, 0, `exit must be 0, stderr=${res.stderr}`);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(
+    parsed.imageCount,
+    1,
+    `the real paste envelope must yield exactly 1 image; got ${parsed.imageCount} — stdout=${res.stdout}`,
+  );
+  assert.equal(parsed.images[0].bytes, PNG_BYTES.length, 'materialized bytes must round-trip');
+  const expectedSha = crypto.createHash('sha256').update(pngB64, 'utf8').digest('hex');
+  assert.equal(parsed.images[0].sha, expectedSha);
+  assert.deepEqual(fs.readFileSync(parsed.images[0].path), PNG_BYTES);
+});
+
+check('13: real tool-result shape — image nested in tool_result.content[] must materialize', () => {
+  const dir = mkTmpDir('ukit-vision-c10-tr-');
+  const out = mkTmpDir('ukit-vision-c10-out-');
+  const t = path.join(dir, 'tool-result.jsonl');
+  fs.writeFileSync(t, `${toolResultImageTranscript(JPEG_PAYLOAD_B64)}\n`);
+  const res = runCli(['--session', t, '--out', out, '--json']);
+  assert.equal(res.status, 0, `exit must be 0, stderr=${res.stderr}`);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(
+    parsed.imageCount,
+    1,
+    `a tool_result-nested image must materialize; got ${parsed.imageCount} — stdout=${res.stdout}`,
+  );
+  const expectedSha = crypto.createHash('sha256').update(JPEG_PAYLOAD_B64, 'utf8').digest('hex');
+  assert.equal(parsed.images[0].sha, expectedSha);
+});
+
+check('14: same image in attachment.prompt[] and message.content[] dedupes to one', () => {
+  const dir = mkTmpDir('ukit-vision-c10-dup-');
+  const out = mkTmpDir('ukit-vision-c10-out-');
+  const t = path.join(dir, 'dedupe.jsonl');
+  const pngB64 = PNG_BYTES.toString('base64');
+  const flatLine = JSON.stringify({
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/png', data: pngB64 } },
+        { type: 'text', text: 'what is in this image?' },
+      ],
+    },
+  });
+  fs.writeFileSync(t, `${attachmentPasteTranscript(pngB64)}\n${flatLine}\n`);
+  const res = runCli(['--session', t, '--out', out, '--json']);
+  assert.equal(res.status, 0, `exit must be 0, stderr=${res.stderr}`);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(
+    parsed.imageCount,
+    1,
+    `content-addressed dedupe must collapse the same payload across envelopes; got ${parsed.imageCount} — stdout=${res.stdout}`,
+  );
+});
+
+// ---------------------------------------------------------------------------
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed.`);

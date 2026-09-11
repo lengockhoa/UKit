@@ -382,24 +382,63 @@ function readLines(filePath) {
 }
 
 /**
+ * Deepest content-blocks nesting the collector walks. 1 covers the flat
+ * message.content[] / attachment.prompt[] arrays; 2 covers the real-world
+ * tool_result nesting (message.content[i].content[]); 3 is a cheap safety
+ * bound — deeper structures are not a Claude Code shape and are ignored.
+ */
+const MAX_BLOCK_WALK_DEPTH = 3;
+
+/**
+ * Collects base64 image blocks from one content-blocks array. Real Claude
+ * Code transcripts nest images in more than one place (verified against real
+ * session transcripts 2026-09-11 — the pre-fix parser only saw the flat
+ * shape and extracted NOTHING from real paste/tool-image traffic):
+ *   A. message.content[i] = { type: 'image', source: { type: 'base64', … } }
+ *   C. message.content[i] = { type: 'tool_result', content: [ { type: 'image', … } ] }
+ * Blocks that carry their own `content` array (tool_result etc.) are walked
+ * one level deeper, bounded by MAX_BLOCK_WALK_DEPTH.
+ */
+function collectImageBlocksFromContent(content, lineIndex, blocks, depth) {
+  if (!Array.isArray(content) || depth > MAX_BLOCK_WALK_DEPTH) return;
+  for (const block of content) {
+    if (!block || typeof block !== 'object') continue;
+    if (block.type === 'image') {
+      const source = block.source;
+      if (!source || source.type !== 'base64') continue;
+      const mediaType = source.media_type;
+      const data = source.data;
+      if (typeof mediaType !== 'string' || typeof data !== 'string' || !data) continue;
+      blocks.push({ mediaType, data, lineIndex });
+    } else if (Array.isArray(block.content)) {
+      collectImageBlocksFromContent(block.content, lineIndex, blocks, depth + 1);
+    }
+  }
+}
+
+/**
  * Parses each JSONL line independently. A malformed line is skipped via its
  * own try/catch and never throws out to the caller.
+ *
+ * Envelope shapes collected per line (real-transcript evidence 2026-09-11):
+ *   A/C. the API message envelope — flat image blocks, plus tool_result
+ *        blocks that nest theirs one level down (see the collector above).
+ *   B.   pasted images arrive in a TOP-LEVEL attachment envelope, NOT in
+ *        message.content: attachment.prompt[] is the content-blocks array
+ *        (attachment.content accepted defensively for the same reason).
+ * The same payload appearing in two envelopes (attachment + the later user
+ * message) dedupes by sha in selectImages().
  */
 function extractImageBlocks(lines) {
   const blocks = [];
   for (let i = 0; i < lines.length; i += 1) {
     try {
       const obj = JSON.parse(lines[i]);
-      const content = obj?.message?.content;
-      if (!Array.isArray(content)) continue;
-      for (const block of content) {
-        if (block?.type !== 'image') continue;
-        const source = block.source;
-        if (!source || source.type !== 'base64') continue;
-        const mediaType = source.media_type;
-        const data = source.data;
-        if (typeof mediaType !== 'string' || typeof data !== 'string' || !data) continue;
-        blocks.push({ mediaType, data, lineIndex: i });
+      collectImageBlocksFromContent(obj?.message?.content, i, blocks, 1);
+      const attachment = obj?.attachment;
+      if (attachment && typeof attachment === 'object') {
+        collectImageBlocksFromContent(attachment.prompt, i, blocks, 1);
+        collectImageBlocksFromContent(attachment.content, i, blocks, 1);
       }
     } catch {
       // malformed line: skip and continue

@@ -2,6 +2,37 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.14 - 2026-09-11
+
+Vision-lane root cause, part 3 — the decisive one: the extractor could not see images in REAL
+Claude Code transcripts at all. Found by reproducing the failure against the user's own real
+session transcripts after they insisted the bug lived "right at the image" — grep proved the
+transcripts contained `"type":"image"` while every extraction returned `imageCount: 0`. The
+2.3.12/2.3.13 suites were green because the fixtures modeled an invented transcript shape.
+
+**P1 — real transcript image envelopes were invisible to the extractor.** Verified against
+real transcripts from four projects, Claude Code stores images in THREE shapes:
+
+- flat: `message.content[i] = { type: 'image', source: { type: 'base64', … } }` — the only
+  shape the pre-fix parser handled;
+- pasted: a top-level `attachment` envelope (`type: 'attachment'`,
+  `attachment.prompt[]` = content blocks) — every real pasted image lives here, NOT in
+  `message.content`; the pre-fix parser extracted nothing from any pasted image;
+- tool-returned: `message.content[i] = { type: 'tool_result', content: [ { type: 'image',
+  … } ] }` — screenshots coming back from tools nest one level down; also invisible.
+
+Fix: `extractImageBlocks()` now walks a bounded collector (depth ≤ 3) across
+`message.content[]`, nested `content[]` arrays inside blocks, and the top-level
+`attachment.prompt[]` / `attachment.content` envelopes. Same-base64 payloads across
+envelopes dedupe by sha as before. Real-data validation after the fix: the same four
+transcripts now extract valid images (PNG 2278×2154 from the paste envelope, JPEG 1400×884
+from a tool_result, PNG/JPEG from the flat shape), and a live analyst dispatch read the
+real pasted screenshot.
+
+Tests: `tests/handoff/cycle10/extract-image-contract.test.mjs` gains three cases whose
+fixtures copy the real envelope structures verbatim (RED pre-fix: `imageCount 0`), plus a
+cross-envelope dedupe pin. All cycle10 + cycle4 vision suites green.
+
 ## 2.3.13 - 2026-09-11
 
 Vision-lane root cause, part 2: the Codex model catalog could still deny the vision lane on

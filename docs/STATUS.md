@@ -1,6 +1,23 @@
 # STATUS
 
 ## Active work
+**2026-09-11 vision-lane root cause part 3 (2.3.14) — real transcript shapes invisible to the extractor FIXED; found by reading the user's own pasted screenshots:**
+
+The user insisted the bug lived "right at the image". They were right: running the extractor
+against REAL session transcripts (`~/.claude/projects/**`, four projects) proved transcripts
+that grep-verify contain `"type":"image"` still extracted `imageCount: 0`. Claude Code stores
+images in three shapes — flat `message.content[]` (the only one the old parser handled), a
+top-level `attachment` envelope (`attachment.prompt[]`, where every PASTED image actually
+lives), and tool_result-nested `content[]`. All real pasted-image traffic was invisible →
+NO_IMAGE → "image reading always errors". Fix: bounded collector (depth ≤ 3) across all three
+envelopes; cross-envelope sha dedupe kept. Real-data validation: the same transcripts now
+extract valid PNG 2278×2154 (paste envelope), JPEG 1400×884 (tool_result), PNG/JPEG (flat);
+live analyst dispatch read the real pasted screenshot end-to-end (STATUS: OK). The
+2.3.12/2.3.13 suites stayed green only because fixtures modeled an invented shape — new
+fixtures copy the real structures verbatim (RED pre-fix). Timing ruled out empirically
+(48 MB transcript → 0.2 s « 6 s hook budget). The read screenshots also surfaced the UI bug
+the user was pointing at (see WORKLOG 2.3.14).
+
 **2026-09-11 vision-lane root cause part 2 (2.3.13) — Codex catalog deny FIXED; live dispatch evidence recorded:**
 
 Fresh end-to-end repro (clean-project install → hook fire → live analyst dispatch) exposed the

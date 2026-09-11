@@ -2,6 +2,28 @@
 
 Track session-level execution details.
 
+## 2026-09-11 (2.3.14) — vision-lane root cause part 3: real transcript shapes; user's screenshots read
+
+- **Evidence loop closed on the user's insistence ("lỗi nằm ngay chỗ hình ảnh").** Ran the
+  extractor against the user's REAL transcripts: 9Router (pasted screenshot), Desktop
+  (tool-returned), AI-Gateway + omp (flat). All contained `"type":"image"` per grep, all
+  extracted `imageCount: 0`. Root cause: Claude Code stores pasted images in a top-level
+  `attachment` envelope (`attachment.prompt[]`), not `message.content[]`; tool screenshots
+  nest inside `tool_result.content[]`. The old parser handled only the flat shape.
+- **Fix (TDD).** Bounded collector (depth ≤ 3) across message.content[], nested content
+  arrays, attachment.prompt[]/content[]. New contract cases 12–14 copy the real envelope
+  structures verbatim — RED pre-fix, GREEN post-fix. 48 MB transcript parses in 0.2 s, ruling
+  out hook timeout.
+- **Real-data validation.** Post-fix the same four transcripts extract valid images (PNG
+  2278×2154 paste, JPEG 1400×884 tool_result, flat PNG/JPEG). Live `ukit-vision-analyst`
+  dispatch read the real pasted screenshot end-to-end (STATUS: OK, unic-vision).
+- **What the user's screenshots show.** The 9Router pasted screenshot is an OpenCode
+  workspace Usage History page whose COST column renders a raw i18n placeholder — every cell
+  shows `Go ($0.0195)`-style text — and the SESSION column is empty; no error dialog. The
+  Desktop/AI-Gateway images were read to inventory which one carries the reported UI bug.
+- **Released 2.3.14** (release:verify green, published to npm) — user must run `ukit install`
+  per project after upgrading the global CLI to 2.3.14.
+
 ## 2026-09-11 (2.3.13) — vision-lane root cause part 2: Codex catalog deny fixed; released
 
 Follow-up to the C10 sweep, opened by the user's "vẫn lỗi, tìm hiểu tiếp". Fresh end-to-end
