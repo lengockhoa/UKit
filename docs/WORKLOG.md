@@ -2,6 +2,32 @@
 
 Track session-level execution details.
 
+## 2026-09-11 (2.3.13) — vision-lane root cause part 2: Codex catalog deny fixed; released
+
+Follow-up to the C10 sweep, opened by the user's "vẫn lỗi, tìm hiểu tiếp". Fresh end-to-end
+repro (clean install into /tmp → fire vision-router.sh → live analyst dispatch) + a live
+gateway probe exposed the defect 2.3.12 left behind:
+
+- **Root cause.** `unic-gateway.mjs` derived `aliasAvailable` solely from
+  `~/.codex/model-catalog.json` (a Codex config). This machine's catalog exists but omits
+  `unic-vision` → `aliasAvailable: false` on every image prompt → both consumers
+  force-downgraded the lane ("Vision lane unavailable … do NOT dispatch"). Machines with no
+  Codex catalog at all got the same deny by default. Live probe the same day: the alias
+  dispatches through the real gateway (`STATUS: OK / MODEL: unic-vision`, real pixel data) —
+  the catalog verdict is false, and the hook misfired live inside the working session too.
+- **Fix (TDD).** The catalog may only CONFIRM: new `catalogListed` field; absent / malformed /
+  alias-omitting catalog → `aliasAvailable: true` + informational advisory. Consumer fallback
+  branches (`=== false`) kept as dormant code, still tested. Tests rewritten first (RED run
+  observed `visionModel: claude-sonnet-5` fallback from catalog silence), then GREEN.
+- **Verification.** All 7 vision suites green (unic-gateway, vision-lane-fallback,
+  vision-router-hint, route-vision, vision-hook, extract-image, extract-image-contract);
+  version test 2.3.13 green; fresh-install e2e re-run shows the honored-lane dispatch hint
+  with marker armed; `yarn release:verify` gate + `npm publish` → `+ @ngockhoale/ukit@2.3.13`.
+  This resolves the 2.3.12 residual unknown: a live UNIC round-trip dispatch was performed
+  manually on 2026-09-11 and succeeded.
+- **User action required:** global CLI is still 2.3.11 — `npm i -g @ngockhoale/ukit@latest`
+  then `ukit install` in each project.
+
 ## 2026-09-11 (post-2.3.11) — vision-lane freeze-sweep closed; release record prepared (unreleased, version pin at 2.3.12)
 
 Cycle 10 of the handoff queue closed. The four vision-lane fixes from TASK-006/007/008 landed

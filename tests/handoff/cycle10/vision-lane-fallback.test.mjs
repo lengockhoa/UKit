@@ -1,12 +1,20 @@
 #!/usr/bin/env node
 /**
  * vision-lane-fallback.test.mjs
- * TDD tests for TASK-008: route-task.mjs's `resolveVisionModel` must honor the gateway's
- * `aliasAvailable` advisory. When the gateway reports `aliasAvailable: false`, the vision lane
- * must NOT force-dispatch to `unic-vision`; instead it must fall through to the configured
- * `orchestration.modelTiers.vision.fallbackModel` (or, when no fallback is configured, return
- * `visionModel: null` plus a visionAdvisory that explains the unavailability so callers skip
- * the lane and prefer native read). A missing `aliasAvailable` field keeps today's behavior.
+ * TDD tests for route-task.mjs's `resolveVisionModel` gateway awareness.
+ *
+ * 2026-09-11 CONTRACT FLIP (root cause of the field "vision lane always errors"): the Codex
+ * model catalog is a DIFFERENT tool's config and must never deny the Claude Code vision lane.
+ * The live dispatch probe on 2026-09-11 returned STATUS: OK / MODEL: unic-vision through the
+ * real gateway on a machine whose ~/.codex/model-catalog.json omits the alias — so catalog
+ * silence is ignorance, not unavailability. A catalog that LISTS the alias is positive
+ * confirmation; a catalog that omits it (or is missing entirely) leaves the lane HONORED.
+ * The analyst's own WRONG_MODEL self-check is the in-band safety net for a genuinely dead
+ * alias: it fails loudly and never guesses. `aliasAvailable === false` can now only come from
+ * a future POSITIVE unavailability evidence source — and when it does, resolveVisionModel
+ * must still fall through to orchestration.modelTiers.vision.fallbackModel (or visionModel:
+ * null + advisory) instead of forcing a failing dispatch. A missing `aliasAvailable` field
+ * keeps today's behavior (strict === false).
  *
  * Also covers defect #5: installed `.claude/agents/ukit-vision-analyst.md` must be mode 0644
  * and content-byte-identical to the template (which is git-committed 100644).
@@ -143,60 +151,41 @@ function check(name, fn) {
   process.stderr.write(`PASS: ${name}\n`);
 }
 
-// --- Case 1 (regression D-4): aliasAvailable=false -> fall through -----------
-// RED today: resolveVisionModel returns 'unic-vision' unconditionally when unicMode is true,
-// regardless of aliasAvailable. With this fix, when the gateway says the alias is NOT
-// available, route-task.mjs must NOT force-dispatch to unic-vision; it must fall through to
-// the configured fallback (or return an advisory).
-check('aliasAvailable false -> non-unic-vision lane + advisory (gateway says alias unavailable)', () => {
-  const home = makeTmpDir('vision-fallback-alias-unavailable-');
-  // Empty codex catalog (no unic-vision) -> aliasAvailable: false from unic-gateway.mjs
+// --- Case 1 (2026-09-11 flip): catalog silence must NOT deny the lane --------
+// RED before the flip: a Codex catalog without unic-vision produced aliasAvailable: false,
+// which force-downgraded every gateway machine's vision lane to "read natively / do NOT
+// dispatch" — even though the live dispatch probe proved the alias resolves server-side.
+// The catalog belongs to Codex, a different tool; its silence about THIS session's lane is
+// ignorance, so the lane must stay honored and resolveVisionModel must still name unic-vision.
+check('Codex catalog present but silent about unic-vision -> lane stays honored (cross-tool config cannot deny)', () => {
+  const home = makeTmpDir('vision-fallback-catalog-silent-');
   seedCodexCatalog(home, { models: [{ slug: 'unic-gpt-smart' }, { slug: 'unic-glm-5.1' }] });
-  const fixture = {
-    orchestration: {
-      modelTiers: {
-        vision: {
-          fallbackModel: 'claude-opus-vision-fallback',
-        },
-      },
+  const stdout = runRouteTask('fix the layout in ./docs/shot.png', {
+    env: {
+      ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
+      UKIT_TEST_HOME: home,
     },
-  };
-  withLiveConfig(fixture, () => {
-    const stdout = runRouteTask('fix the layout in ./docs/shot.png', {
-      env: {
-        ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
-        UKIT_TEST_HOME: home,
-      },
-    });
-    assert.match(stdout, /visionLane:\s*true/, `expected visionLane: true.\nGot:\n${stdout}`);
-    assert.doesNotMatch(
-      stdout,
-      /visionModel:\s*unic-vision\b/,
-      `visionModel must NOT be unic-vision when gateway says alias is unavailable.\nGot:\n${stdout}`,
-    );
-    assert.match(
-      stdout,
-      /visionModel:\s*claude-opus-vision-fallback/,
-      `expected visionModel: claude-opus-vision-fallback (config fallback) when alias unavailable.\nGot:\n${stdout}`,
-    );
-    // Routed output must state the vision lane is unavailable so callers know to skip the
-    // lane and prefer native read instead of forcing a failing dispatch.
-    assert.match(
-      stdout,
-      /visionAdvisory:[^\n]*(?:unavailable|alias|fallback)/i,
-      `expected visionAdvisory explaining the vision lane is unavailable.\nGot:\n${stdout}`,
-    );
   });
+  assert.match(stdout, /visionLane:\s*true/, `expected visionLane: true.\nGot:\n${stdout}`);
+  assert.match(
+    stdout,
+    /visionModel:\s*unic-vision\b/,
+    `catalog silence must not deny the lane: expected visionModel: unic-vision.\nGot:\n${stdout}`,
+  );
+  assert.doesNotMatch(
+    stdout,
+    /alias is unavailable/i,
+    `no "alias is unavailable" advisory may fire from catalog silence.\nGot:\n${stdout}`,
+  );
 });
 
-// --- Case 1b: aliasAvailable=false + NO fallback -> visionModel null ---------
-// When neither the alias nor a fallback is available, the lane must NOT force-dispatch a
-// blind model. It must return visionModel: null + a visionAdvisory.
-check('aliasAvailable false + no fallback -> visionModel null + advisory (no blind dispatch)', () => {
-  const home = makeTmpDir('vision-fallback-no-fallback-');
+// --- Case 1b (2026-09-11 flip): catalog silence + no fallback configured -----
+// Even with no orchestration.modelTiers.vision.fallbackModel configured, catalog silence must
+// NOT push resolveVisionModel to visionModel: null — the alias is the resolution and stays named.
+check('catalog silent + no fallback configured -> unic-vision still honored (silence never nulls the lane)', () => {
+  const home = makeTmpDir('vision-fallback-catalog-silent-nofb-');
   seedCodexCatalog(home, { models: [{ slug: 'unic-gpt-smart' }] });
-  // Config explicitly omits orchestration.modelTiers.vision.fallbackModel so the resolution
-  // cannot pick anything to route to.
+  // Config explicitly omits orchestration.modelTiers.vision.fallbackModel.
   const fixture = { orchestration: { modelTiers: { lite: { genericModel: 'unic-lite' } } } };
   withLiveConfig(fixture, () => {
     const stdout = runRouteTask('fix the layout in ./docs/shot.png', {
@@ -206,17 +195,32 @@ check('aliasAvailable false + no fallback -> visionModel null + advisory (no bli
       },
     });
     assert.match(stdout, /visionLane:\s*true/, `expected visionLane: true.\nGot:\n${stdout}`);
-    assert.doesNotMatch(
-      stdout,
-      /visionModel:\s*\S+/,
-      `visionModel must NOT be set when no model can be resolved.\nGot:\n${stdout}`,
-    );
     assert.match(
       stdout,
-      /visionAdvisory:[^\n]+/,
-      `expected visionAdvisory explaining the vision lane cannot be dispatched.\nGot:\n${stdout}`,
+      /visionModel:\s*unic-vision\b/,
+      `expected visionModel: unic-vision with no fallback configured and a silent catalog.\nGot:\n${stdout}`,
     );
   });
+});
+
+// --- Case 1c (2026-09-11 flip): catalog file MISSING entirely -----------------
+// A machine with no ~/.codex/model-catalog.json at all (never used Codex CLI) used to get
+// aliasAvailable: false from the missing-file degrade — the lane was dead by default for
+// every fresh user. Missing catalog = unknown, lane honored.
+check('Codex catalog missing entirely -> lane stays honored (missing evidence is not denial)', () => {
+  const home = makeTmpDir('vision-fallback-catalog-missing-');
+  const stdout = runRouteTask('fix the layout in ./docs/shot.png', {
+    env: {
+      ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
+      UKIT_TEST_HOME: home,
+    },
+  });
+  assert.match(stdout, /visionLane:\s*true/, `expected visionLane: true.\nGot:\n${stdout}`);
+  assert.match(
+    stdout,
+    /visionModel:\s*unic-vision\b/,
+    `expected visionModel: unic-vision when no catalog exists at all.\nGot:\n${stdout}`,
+  );
 });
 
 // --- Case 2 (happy): aliasAvailable=true -> unic-vision honored --------------
@@ -355,5 +359,5 @@ for (const dir of tmpDirs) {
 try { fs.rmSync(fakeHomeDir, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
 clearCaches();
 
-assert.equal(passCount, 9, `expected 9 passing checks, got ${passCount}`);
+assert.equal(passCount, 10, `expected 10 passing checks, got ${passCount}`);
 console.log('vision-lane-fallback OK');

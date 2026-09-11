@@ -319,8 +319,12 @@ check('never exits non-zero, including malformed inputs', () => {
   assert.equal(exitCode, 0, `expected exit 0, got ${exitCode}`);
 });
 
-// --- Test 16: unic-vision absent from Codex catalog (advisory only) --------
-check('unic-vision absent from Codex catalog -> aliasAvailable false + advisory, no throw', () => {
+// --- Test 16 (2026-09-11 contract flip): catalog silence never denies --------
+// The Codex model catalog is a DIFFERENT tool's config. Live evidence 2026-09-11: the alias
+// dispatches and reads images fine through the real gateway on a machine whose catalog omits
+// it (STATUS: OK / MODEL: unic-vision). Listing the alias is positive confirmation; omitting
+// it is silence about ANOTHER tool's lane and must never deny it.
+check('unic-vision absent from Codex catalog -> aliasAvailable stays true + informational advisory, no throw', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
   writeJson(path.join(home, '.codex', 'model-catalog.json'), {
@@ -334,12 +338,34 @@ check('unic-vision absent from Codex catalog -> aliasAvailable false + advisory,
     },
   });
   const result = parseJsonOutput(stdout);
-  assert.equal(result.aliasAvailable, false, 'aliasAvailable must be false');
-  assert.ok(typeof result.advisory === 'string' && result.advisory.length > 0, 'advisory must be present');
+  assert.equal(result.aliasAvailable, true, 'catalog silence is not denial: aliasAvailable must stay true');
+  assert.equal(result.catalogListed, false, 'catalogListed must record that the catalog omitted the alias');
+  assert.ok(typeof result.advisory === 'string' && result.advisory.length > 0, 'informational advisory must be present');
+  assert.match(result.advisory, /unic-vision/, 'advisory must mention the unverified alias');
+});
+
+// --- Test 16b (2026-09-11 contract flip): catalog file missing entirely ------
+// A machine that never used Codex CLI has no ~/.codex/model-catalog.json. The old degrade to
+// aliasAvailable: false made the vision lane dead BY DEFAULT for every fresh user. Missing
+// catalog = unknown = lane honored, with an advisory saying availability is unverified locally.
+check('Codex model catalog missing entirely -> aliasAvailable stays true + unverified advisory, no throw', () => {
+  const home = emptyFixtureHome();
+  const root = emptyFixtureRoot();
+  const stdout = runCli({
+    env: {
+      ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
+      UKIT_TEST_HOME: home,
+      UKIT_TEST_ROOT: root,
+    },
+  });
+  const result = parseJsonOutput(stdout);
+  assert.equal(result.aliasAvailable, true, 'missing catalog must not deny the lane');
+  assert.equal(result.catalogListed, null, 'catalogListed must be null when no catalog exists');
+  assert.ok(typeof result.advisory === 'string' && result.advisory.length > 0, 'unverified-availability advisory must be present');
 });
 
 // --- Test 17 (case 13, edge): aliasAvailable still reported ------------------
-check('unic-vision present in catalog -> aliasAvailable true (advisory role unchanged)', () => {
+check('unic-vision present in catalog -> aliasAvailable true, catalogListed true (positive confirmation)', () => {
   const home = emptyFixtureHome();
   const root = emptyFixtureRoot();
   writeJson(path.join(home, '.codex', 'model-catalog.json'), {
@@ -354,6 +380,8 @@ check('unic-vision present in catalog -> aliasAvailable true (advisory role unch
   });
   const result = parseJsonOutput(stdout);
   assert.equal(result.aliasAvailable, true, 'aliasAvailable must be true');
+  assert.equal(result.catalogListed, true, 'catalogListed must be true when the catalog lists the alias');
+  assert.ok(!result.advisory || !/not listed|not found/i.test(result.advisory), 'no catalog-silence advisory when the alias is listed');
 });
 
 // --- Test 18 (case 12, happy): mirror parity ---------------------------------
@@ -517,7 +545,7 @@ for (const dir of tmpDirs) {
   }
 }
 
-const TOTAL_DEFINED_CHECKS = 24; // 18 pre-existing + 6 TASK-004 (case 13b may skip)
+const TOTAL_DEFINED_CHECKS = 25; // 18 pre-existing (+16b from the 2026-09-11 flip) + 6 TASK-004 (case 13b may skip)
 assert.equal(
   passCount + skipCount,
   TOTAL_DEFINED_CHECKS,

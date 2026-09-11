@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * unic-gateway.mjs (TASK-003, narrowed by TASK-007)
+ * unic-gateway.mjs (TASK-003, narrowed by TASK-007; alias-availability contract flipped 2026-09-11)
  *
  * Detects whether THIS Claude Code session's own outbound endpoint is pointed at the UNIC gateway
- * — i.e. `ANTHROPIC_BASE_URL` contains "unicjsc.com" — so the vision lane can pin `unic-vision`
- * when it is available in the Codex model catalog, and fall back safely when it is not.
+ * — i.e. `ANTHROPIC_BASE_URL` contains "unicjsc.com" — so the vision lane can pin `unic-vision`.
+ * The Codex model catalog can CONFIRM the alias (listing it) but its silence never denies it:
+ * it is another tool's config and says nothing about what the gateway resolves server-side for
+ * this session (live dispatch STATUS: OK on a machine whose catalog omits the alias, 2026-09-11).
  *
  * Self-contained: reads only env vars and local files. Does NOT read `.ukit/storage/config.json`,
  * so it has no dependency on TASK-001 and stays usable in Wave 1.
@@ -121,25 +123,35 @@ function probeClaudeSettings(filePath) {
 // Narrow anchored regex probe (no YAML parsing) for the omp config file's `baseUrl` key. A
 // missing file, unreadable path, or malformed YAML all degrade to "no hit" -- never throws.
 /**
- * Checks whether the Codex model catalog exists and, if so, whether it lists `unic-vision`.
- * A missing/unreadable/malformed catalog is never an error — it degrades to "unknown" and the
- * caller treats that as aliasAvailable: false with an explanatory advisory.
+ * Checks what the Codex model catalog says about `unic-vision`.
+ *
+ * 2026-09-11 CONTRACT FLIP — the catalog may CONFIRM the alias but must never DENY it.
+ * The catalog belongs to Codex, a different tool, and says nothing about what the UNIC
+ * gateway resolves server-side for a Claude Code subagent dispatch. Live evidence from
+ * 2026-09-11: on a machine whose ~/.codex/model-catalog.json omits the alias, dispatching
+ * the alias through the real gateway returned STATUS: OK with real pixel data. The old
+ * behaviour (missing / malformed / alias-absent catalog => aliasAvailable: false) made the
+ * vision lane dead by default on every gateway machine — the exact "image reading always
+ * errors" field report this flip closes. The analyst agent's own WRONG_MODEL self-check is
+ * the in-band safety net: if the alias ever stops resolving, a dispatch fails loudly and
+ * never guesses. `aliasAvailable: false` is therefore reserved for a future source of
+ * POSITIVE unavailability evidence; no such source exists today.
  */
 function checkCodexVisionAlias(catalogPath) {
   const json = safeReadJson(catalogPath);
   if (json == null) {
-    return { checked: false, aliasAvailable: false };
+    return { checked: false, catalogListed: null, aliasAvailable: true };
   }
   const models = Array.isArray(json?.models)
     ? json.models
     : Array.isArray(json)
       ? json
       : [];
-  const aliasAvailable = models.some((entry) => {
+  const catalogListed = models.some((entry) => {
     const slug = entry && typeof entry === 'object' ? entry.slug ?? entry.id ?? entry.name : null;
     return slug === VISION_MODEL_ALIAS;
   });
-  return { checked: true, aliasAvailable };
+  return { checked: true, catalogListed, aliasAvailable: true };
 }
 
 /**
@@ -187,6 +199,7 @@ export function detectUnicGateway(options = {}) {
     sources,
     visionModel: VISION_MODEL_ALIAS,
     aliasAvailable: catalogInfo.aliasAvailable,
+    catalogListed: catalogInfo.catalogListed,
   };
 
   const advisoryParts = [];
@@ -195,8 +208,15 @@ export function detectUnicGateway(options = {}) {
       'No tool on this machine is pointed at the UNIC gateway (unicjsc.com); UNIC routing stays disabled.',
     );
   }
-  if (catalogInfo.checked && !catalogInfo.aliasAvailable) {
-    advisoryParts.push(`${VISION_MODEL_ALIAS} not listed in the Codex model catalog; vision requests may fall back.`);
+  // Informational only — never a lane denial (see checkCodexVisionAlias above).
+  if (!catalogInfo.checked) {
+    advisoryParts.push(
+      `${VISION_MODEL_ALIAS} availability is unverified locally (Codex model catalog not found); the gateway resolves the alias server-side.`,
+    );
+  } else if (!catalogInfo.catalogListed) {
+    advisoryParts.push(
+      `${VISION_MODEL_ALIAS} not listed in the local Codex model catalog; the gateway resolves the alias server-side, so the lane stays available.`,
+    );
   }
   if (advisoryParts.length > 0) {
     result.advisory = advisoryParts.join(' ');
@@ -223,7 +243,9 @@ function safeFallbackResult() {
     source: null,
     sources: [],
     visionModel: VISION_MODEL_ALIAS,
-    aliasAvailable: false,
+    // Silence is never denial (2026-09-11 flip): an unexpected detection failure carries no
+    // positive unavailability evidence, so it must not deny the vision lane either.
+    aliasAvailable: true,
     advisory: 'unic-gateway detection failed unexpectedly; defaulting to unicMode: false.',
   };
 }

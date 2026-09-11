@@ -99,8 +99,11 @@ function detectPastedImageViaExtractor({ rootDir = process.cwd() } = {}) {
  * Policy (mirrors the hook side in TASK-007 / ws-g.sh):
  *   - unicMode true AND aliasAvailable true  -> unic-vision (today's behavior).
  *   - unicMode true AND aliasAvailable false -> fall through to config fallback (do NOT force a
- *     failing dispatch to a model the gateway itself says is unavailable); state the
- *     unavailability in visionAdvisory so callers skip the lane and prefer native read.
+ *     failing dispatch to a model positively reported unavailable); state the unavailability in
+ *     visionAdvisory so callers skip the lane and prefer native read. Since the 2026-09-11
+ *     unic-gateway contract flip, the Codex catalog can no longer produce `false` (its silence
+ *     never denies the lane), so this branch only fires on POSITIVE unavailability evidence
+ *     from a future source.
  *   - unicMode true AND aliasAvailable missing/undefined -> keep today's behavior
  *     (return unic-vision). The strict === false check is what preserves the "missing field
  *     doesn't change today's behavior" contract from the task spec.
@@ -124,15 +127,15 @@ async function resolveVisionModel({ rootDir = process.cwd() } = {}) {
     if (typeof fallbackModel === 'string' && fallbackModel.trim()) {
       return {
         visionModel: fallbackModel.trim(),
-        visionAdvisory: 'vision lane detected but unic-vision alias is unavailable in the gateway '
-          + 'catalog; falling back to orchestration.modelTiers.vision.fallbackModel.',
+        visionAdvisory: 'vision lane detected but the unic-vision alias was positively reported '
+          + 'unavailable; falling back to orchestration.modelTiers.vision.fallbackModel.',
       };
     }
     return {
       visionModel: null,
-      visionAdvisory: 'vision lane detected but unic-vision alias is unavailable in the gateway '
-        + 'catalog and orchestration.modelTiers.vision.fallbackModel is not configured; no model '
-        + 'was named to avoid forcing a failing dispatch — caller should prefer native read.',
+      visionAdvisory: 'vision lane detected but the unic-vision alias was positively reported '
+        + 'unavailable and orchestration.modelTiers.vision.fallbackModel is not configured; no '
+        + 'model was named to avoid forcing a failing dispatch — caller should prefer native read.',
     };
   }
 

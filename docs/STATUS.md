@@ -1,7 +1,22 @@
 # STATUS
 
 ## Active work
-**2026-09-11 vision-lane freeze-sweep (cycle 10 of the handoff queue) — four vision-lane defects FIXED; release record prepared at version pin 2.3.12 (unreleased):**
+**2026-09-11 vision-lane root cause part 2 (2.3.13) — Codex catalog deny FIXED; live dispatch evidence recorded:**
+
+Fresh end-to-end repro (clean-project install → hook fire → live analyst dispatch) exposed the
+defect 2.3.12 left behind: `unic-gateway.mjs` derived `aliasAvailable` solely from
+`~/.codex/model-catalog.json`, so on this machine (catalog exists, omits `unic-vision`) every
+image prompt got "Vision lane unavailable … do NOT dispatch ukit-vision-analyst" — and on any
+machine without a Codex catalog the lane was dead by default. Live gateway probe the same day:
+dispatch of the alias returned `STATUS: OK / MODEL: unic-vision` with real pixel data — the
+catalog verdict was false. Fix: the catalog may only CONFIRM the alias (new `catalogListed`
+field); silence never denies. Consumers unchanged (dormant `=== false` fallback branches kept,
+still tested). TDD: cycle10/cycle4 suites rewritten RED (catalog-silent → `visionModel:
+claude-sonnet-5` fallback observed live in the RED run) then GREEN; all 7 vision suites green;
+e2e re-run shows the honored-lane dispatch hint. This also RESOLVES the 2.3.12 residual unknown
+below: a live UNIC round-trip dispatch was performed manually on 2026-09-11 and succeeded.
+
+**2026-09-11 vision-lane freeze-sweep (cycle 10 of the handoff queue) — four vision-lane defects FIXED; released as 2.3.12:**
 
 The four defects that stranded the vision image lane on nearly every image are fixed, the
 second consumer of the same `aliasAvailable` advisory now honors the fallback, and the

@@ -2,6 +2,35 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.13 - 2026-09-11
+
+Vision-lane root cause, part 2: the Codex model catalog could still deny the vision lane on
+every gateway machine, even after the 2.3.12 plumbing sweep. Found by a fresh end-to-end
+repro (install into a clean project → fire the hook → live dispatch) plus a live gateway
+probe on 2026-09-11 that returned `STATUS: OK / MODEL: unic-vision` on a machine whose
+`~/.codex/model-catalog.json` omits the alias.
+
+**P1 — the Codex model catalog could deny the Claude Code vision lane from another tool's
+config.** `unic-gateway.mjs` derived `aliasAvailable` solely from
+`~/.codex/model-catalog.json`: a catalog that omitted `unic-vision` — or was missing
+entirely, the default on any machine that never used Codex CLI — produced
+`aliasAvailable: false`, and both consumers (the vision router hint and route-task's
+`resolveVisionModel`) then force-downgraded the lane to "read natively / do NOT dispatch"
+or a config fallback. The catalog is a different tool's config and says nothing about what
+the gateway resolves server-side for this session — the same principle TASK-007 already
+established for endpoints. Fix: the catalog may now only CONFIRM the alias (new
+`catalogListed` field); silence (absent, malformed, or alias-omitting catalog) leaves the
+lane honored, with an informational advisory instead of a denial. The analyst agent's own
+`WRONG_MODEL` self-check remains the in-band safety net: a genuinely dead alias fails
+loudly and never guesses. `aliasAvailable: false` is reserved for a future source of
+positive unavailability evidence, so the dormant fallback branches in both consumers are
+unchanged and still covered by tests.
+
+Tests: `tests/handoff/cycle4/unic-gateway.test.mjs` and
+`tests/handoff/cycle10/vision-lane-fallback.test.mjs` rewritten for the flip (catalog
+silent → lane honored; catalog missing → lane honored; listing → positive confirmation),
+with the strict `=== false` fallback contract kept as a source-level case.
+
 ## 2.3.12 - 2026-09-11
 
 Vision-lane freeze-sweep (post-2.3.11): the four defects that stranded the vision image lane on
