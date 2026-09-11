@@ -2,6 +2,31 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.11 - 2026-09-11
+
+Freeze-sweep wave 11 (post-2.3.10): the two deferred liveness candidates fixed via TDD, plus
+a self-refresh downgrade trap repaired during verification. All template/live mirrors are
+byte-synced.
+
+**P1 — SessionStart hook could hang the session forever.** `handoff-resume.sh`'s "advisory,
+always exit 0" rested on `|| true`, which never fires when the embedded node process wedges
+(hung runtime import, unresolved lock wait, stalled file read) — session start stalls mid-run
+with no visible reason. A 3s wall-clock watchdog (`UKIT_HOOK_DEADLINE_MS`, env-tunable) now
+exits 0 unconditionally, and the RUN.md read is async so sync I/O cannot block the timer.
+
+**P1 — router state writes could tear; route-audit merge lost entries.** All five
+`skill-router-state.json` / `route-audit.json` writes were direct `writeFileSync`: a torn or
+empty state parses as `{}` downstream and completion-gate.sh then releases a premature Stop
+with no message. Writes now go through tmp+rename (`writeJsonFileAtomic`), and the audit
+append runs under the standard PID + owner-token lock (5s bounded, fail-open). 16 concurrent
+router runs previously kept only 13/16 audit entries; now 16/16.
+
+**Incident — post-release self-refresh downgraded live hooks.** Running `ukit install` from a
+global CLI older than the published release rewrote six live hook mirrors with pre-release
+content, resurrecting just-fixed lock-theft bugs in the development workspace. Recovered by
+upgrading the global CLI and re-installing; the deferred guard candidate is a stale-CLI
+warning in `ukit install`.
+
 ## 2.3.10 - 2026-09-11
 
 Freeze-sweep waves 7-10 (post-2.3.9): twelve verified mid-run-freeze defects fixed, each locked
