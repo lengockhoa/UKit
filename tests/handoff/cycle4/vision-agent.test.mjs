@@ -139,4 +139,18 @@ console.log('vision-agent test 11: 5 pre-existing agents untouched - PASS');
 assert.equal(templateRaw, liveRaw, 'templates/.claude/agents/ukit-vision-analyst.md and .claude/agents/ukit-vision-analyst.md must be byte-identical');
 console.log('vision-agent test 12: mirror parity - PASS');
 
+// --- Test 13: omp template must decide by probe, never refuse by name ---
+// Field evidence (2026-08/09, AI-Gateway/VSDB sessions): analysts running on
+// glm-5-turbo / lite lanes refused by NAME without ever probing ("Per the
+// vision lane enforcement rules, I must refuse to open, describe…"), leaving
+// images unread even when the backend could have seen them. Both agent
+// templates must therefore bind refusal to the Read probe result only.
+const ompTemplatePath = join(repoRoot, 'templates/.omp/agents/ukit-vision-analyst.md');
+const ompRaw = readFileSync(ompTemplatePath, 'utf8');
+assert.match(ompRaw, /probe/i, 'omp analyst template must frame the first image read as the capability probe');
+assert.match(ompRaw, /never by the lane's name/i, 'omp analyst template must forbid refusing by lane name');
+assert.match(ompRaw, /if you can see it, you are vision-capable right now/i, 'omp analyst template must keep the lane open when the probe shows the image');
+assert.doesNotMatch(ompRaw, /must \*\*refuse\*\*[\s\S]{0,80}Do not open/i, 'omp analyst template must not mandate refuse-before-probing');
+console.log('vision-agent test 13: omp analyst decides by probe, not by name - PASS');
+
 console.log('vision-agent OK');

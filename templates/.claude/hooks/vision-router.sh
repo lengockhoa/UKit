@@ -283,31 +283,34 @@ const { pathToFileURL } = require('url');
   }
 
   // Lane honored (or unverified — missing aliasAvailable defaults to today's
-  // unic-vision dispatch). Capability-framed, never provider identity: the
-  // remedy is "don't guess — use a verified reader", which holds whether the
-  // active model reads images natively or hands off to the specialist.
+  // dispatch). NATIVE-FIRST ordering (2026-09-11): field evidence showed
+  // specialist dispatches landing on gateways/backends that could not return
+  // the image through the Read tool_result (STATUS: WRONG_MODEL, self-reported
+  // unic-lite / glm-5-turbo) while the parent — usually a Claude lane — could
+  // have read the image itself. So the hint verifies the parent's own vision
+  // FIRST by reading the materialized file, dispatches the specialist only as
+  // a fallback, and defines a fallback when the specialist fails anyway —
+  // an image must never end up unread just because one lane failed.
   const unicNote = (unicMode === true && gatewayResult?.visionModel)
     ? `  (UNIC gateway active — ${gatewayResult.visionModel} routes through it.)`
     : '';
 
-  const reasonLines = [
-    'Advisory: never guess at image contents. If the active model has VERIFIED native',
-    'vision for these images it may read them directly; otherwise dispatch the specialist',
-    'before relying on them:',
-  ];
-
   const lines = [
     `UKIT VISION ROUTE — new image input detected (${cases.join(', ')}).`,
-    ...reasonLines,
+    'Advisory: never guess at image contents. Verify a real reader before relying on them:',
     `  1. ${materializeCmd}`,
-    '     Materialize the images to disk. With --session the extractor targets the',
-    '     PARENT transcript explicitly, so a subagent spawn cannot drop the image.',
-    '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]',
-    '     Send the ABSOLUTE paths from images[].path as TEXT (subagents do NOT inherit',
-    '     image blocks; they can only Read files). Include the task envelope: the ORIGINAL',
-    '     user prompt verbatim, the visual question, and the task goal — the analyst must',
-    '     know what the images are FOR.',
-    '  3. Continue the real task using the analyst\'s OBSERVATIONS + INFERENCES.',
+    '     Materialize to disk (--session targets the PARENT transcript, so a subagent',
+    '     spawn cannot drop the image).',
+    '  2. Read each ABSOLUTE path in images[].path YOURSELF, in the main session. If',
+    '     the image actually arrives you have VERIFIED native vision: analyse it and',
+    '     write receipts (analyzed-<sha>.json; sha/sessionId from the extractor output;',
+    '     model = your actual model). No dispatch.',
+    '  3. Only if your own Read shows no image: Agent(subagent_type: "ukit-vision-analyst")',
+    '     [model: unic-vision] — send paths as TEXT (subagents do NOT inherit image',
+    '     blocks) plus the task envelope: original prompt, visual question, goal.',
+    '  4. Specialist answers WRONG_MODEL or NO_IMAGE → do not leave the image unread:',
+    '     re-Read yourself; for a pasted image you can see directly, analyse from your',
+    '     own view. No reader can see it → say so plainly, never fabricate.',
   ];
   if (sessionId) {
     lines.push(`  Markers armed under sessionId: ${sessionId} (receipts: analyzed-<sha>.json).`);

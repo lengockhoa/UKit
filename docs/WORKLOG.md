@@ -2,6 +2,27 @@
 
 Track session-level execution details.
 
+## 2026-09-11 (2.3.15) — vision-lane root cause part 4: native-first order; no more WRONG_MODEL dead-end
+
+- **User's correction reframed the lane.** They do NOT use OpenCode; the failure is "images sent
+  in Claude Code or omp go through the vision gate and the content is not read", with
+  minimax/glm/chatgpt behind the gateway's vision routing.
+- **Evidence from their real sessions.** AI-Gateway subagent (11-08): response model
+  `glm-5-turbo`, analyst self-reported `MODEL: unic-lite`, refused by name → WRONG_MODEL. My
+  successful dispatch in the UKit repo: response model `MiniMax-M3`, image present in the Read
+  tool_result, STATUS OK — the gateway routes the alias to rotating backends; when it lands on
+  one that cannot carry the image, the old contract dead-ended. VSDB main transcript: OK ×14
+  (native Claude lanes read images fine) alongside WRONG_MODEL/UNREADABLE.
+- **Live repro today.** UnicDB session 21:08 — hint fired, old 2.3.9 extractor returned 0 images
+  (attachment shapes, fixed only in 2.3.14), NO_IMAGE; project runtime confirmed 2.3.9
+  (installed 09-08). Projects MUST rerun `ukit install` after CLI upgrade.
+- **Fix (TDD).** vision-router.sh honored-lane hint rewritten native-first (step 2 parent reads +
+  writes receipts; step 3 dispatch only on failed native read; step 4 WRONG_MODEL/NO_IMAGE
+  fallback). Both analyst templates (.claude, .omp) now decide by probe only — omp's
+  refuse-before-probing §2 removed (RED: vision-agent test 13, vision-router-hint tests 13–14;
+  then GREEN). Hint kept ≤20 lines (vision-hook compactness). All vision suites green.
+- **Release:** 2.3.15 — commit + npm publish; user action: `ukit install` in each project.
+
 ## 2026-09-11 (2.3.14) — vision-lane root cause part 3: real transcript shapes; user's screenshots read
 
 - **Evidence loop closed on the user's insistence ("lỗi nằm ngay chỗ hình ảnh").** Ran the

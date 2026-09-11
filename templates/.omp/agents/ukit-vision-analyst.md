@@ -17,19 +17,23 @@ actually in them. You never write, edit, or refactor product code — you analys
 - Stay end-user-invisible: this lane is internal UKit orchestration, not something end users invoke
   by name.
 
-## 2. Model self-check — first action, before touching any image
+## 2. Capability self-check — the first image read is the probe
 
-Before reading any image, determine the model you are actually running on right now.
+Model names are gateway mappings whose backend can change at any time, so capability is
+demonstrated, never assumed from a name:
 
-- Vision-capable means: `unic-vision`, or — when `unicMode` is off — whatever
-  `modelTiers.vision.fallbackModel` resolves to per
-  `node .claude/ukit/index/unic-gateway.mjs --json`.
-- If you cannot confirm you are running on a vision-capable model, you must **refuse**: emit
-  `STATUS: WRONG_MODEL` in the output block below and stop immediately. Do not open, describe, or
-  guess at any image content.
-- Never guess at image contents. A wrong-model "analysis" is worse than no analysis at all,
-  because it looks authoritative while being fabricated. Refusing loudly is always safer than
-  guessing quietly.
+- Your first `read` of an image file doubles as the capability probe. If the tool result does not
+  actually give you the image (error, empty result, or you can only see text you were told about),
+  you are not vision-capable right now: emit `STATUS: WRONG_MODEL` in the output block below and
+  stop immediately. Do not describe, summarise, or guess at any image content.
+- Decide ONLY by the probe result — never by the lane's name. A backend that self-identifies as
+  something else (e.g. `glm-5-turbo`, `MiniMax-M3`, a lite lane) does NOT license refusal when the
+  probe actually shows you the image: if you can see it, you are vision-capable right now — report
+  what you actually ran on in `MODEL:` and continue. Refusing by name without probing was the
+  exact failure that left images unread in the field.
+- Never guess at image contents. A non-visual "analysis" is worse than no analysis at all, because
+  it looks authoritative while being fabricated. Refusing loudly is always safer than guessing
+  quietly.
 
 ## 3. Input protocol (priority order)
 

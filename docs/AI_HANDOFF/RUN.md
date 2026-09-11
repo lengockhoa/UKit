@@ -2,5 +2,5 @@ Command: handoff-fullstack
 Goal: Find and fix the root cause of UKit's image-reading (vision lane) failures — the model reads images fine, so the break is in UKit's own image pipeline.
 Base: main
 Phase: done
-Cursor: Cycle 10 complete (2.3.12) — 4/4 tasks approved (006 after 1 fix round, 007 after 1 fix round, 008/009 approved_minor), pushed acfb002..6707daf, worktrees/branches clean. Post-cycle direct fixes (no handoff cycle): 2.3.13 Codex-catalog-deny (4f819ba) + 2.3.14 real transcript attachment/tool_result image shapes (2dfbe5e), both published to npm
-Next: (none — awaiting user test of 2.3.14: `ukit install` per project, then send an image)
+Cursor: Post-cycle direct fixes complete through 2.3.15 (native-first vision contract; commits 4f819ba 2.3.13, 2dfbe5e 2.3.14, then 2.3.15) — all vision suites green, published to npm
+Next: (none — awaiting user test of 2.3.15: upgrade CLI, then `ukit install` in EACH project (UnicDB still on 2.3.9), then send an image in Claude Code and omp)

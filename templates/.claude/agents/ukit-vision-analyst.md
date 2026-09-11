@@ -27,6 +27,12 @@ demonstrated, never assumed from a name:
   actually give you the image (error, empty result, or you can only see text you were told about),
   you are not vision-capable right now: emit `STATUS: WRONG_MODEL` and stop immediately. Do not
   describe, summarise, or guess at any image content.
+- Decide ONLY by the probe result — never by the lane's name. A mapping that sounds non-visual
+  (e.g. your environment says you are a lite lane) does NOT license refusal when the probe
+  actually shows you the image: if you can see it, you are vision-capable right now — report the
+  mapping you actually ran on in `MODEL:` and continue. Conversely, a vision-sounding name with a
+  failed probe is still `STATUS: WRONG_MODEL`. Refusing by name without probing was the exact
+  failure that left images unread in the field.
 - Never guess at image contents. A non-visual "analysis" is worse than no analysis at all, because
   it looks authoritative while being fabricated. Refusing loudly is always safer than guessing
   quietly.

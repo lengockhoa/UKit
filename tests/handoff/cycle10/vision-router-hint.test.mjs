@@ -383,6 +383,67 @@ check('12 (D-1 pinning): real extensions (foo.png, foo.png,) still arm after fix
 });
 
 // ---------------------------------------------------------------------------
+// Native-first contract (2026-09-11) — honored lane must tell the parent to
+// Read the materialized images ITSELF before dispatching the specialist.
+//
+// Field evidence (UnicDB/BAGuide/AI-Gateway sessions, Aug–Sep 2026): the
+// specialist dispatch lands on whatever backend the gateway routes the
+// unic-vision alias to (MiniMax-M3, glm-5-turbo, …). When it lands on a
+// backend that cannot receive the image through the Read tool_result, the
+// analyst returns STATUS: WRONG_MODEL and — because the old hint had no
+// fallback — the image ended up unread even though the parent (a Claude lane)
+// could have read it natively. Native-first flips the order: verify your own
+// vision by reading the file; dispatch only when your own Read yields no
+// image; and when the specialist fails anyway, fall back instead of
+// dead-ending.
+// ---------------------------------------------------------------------------
+check('13 (native-first): honored-lane hint reads images in the main session BEFORE dispatch', () => {
+  const cwd = makeProjectRoot({ gatewayBody: GATEWAY_ALIAS_AVAILABLE });
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const res = runHookJson(TEMPLATE_HOOK, {
+    prompt: `xem giúp ${imgPath}`,
+    transcript_path: path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl'),
+    session_id: 's-native-first',
+  }, cwd, { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' });
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  // The native-read instruction must come BEFORE the dispatch step in the hint.
+  const nativeIdx = res.stdout.search(/yourself/i);
+  const dispatchIdx = res.stdout.indexOf('ukit-vision-analyst');
+  assert.ok(nativeIdx >= 0, `hint must tell the parent to Read the file itself; got:\n${res.stdout}`);
+  assert.ok(dispatchIdx >= 0, 'hint must still keep the specialist dispatch step');
+  assert.ok(
+    nativeIdx < dispatchIdx,
+    `native-read instruction (idx ${nativeIdx}) must precede the dispatch step (idx ${dispatchIdx}); got:\n${res.stdout}`,
+  );
+  // The native path must close the loop: write the receipts so the router
+  // stays silent about these images on later prompts.
+  assert.match(res.stdout, /analyzed-<sha>\.json/);
+});
+
+check('14 (native-first): hint defines the fallback when the specialist fails', () => {
+  const cwd = makeProjectRoot({ gatewayBody: GATEWAY_ALIAS_AVAILABLE });
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const res = runHookJson(TEMPLATE_HOOK, {
+    prompt: `xem giúp ${imgPath}`,
+    transcript_path: path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl'),
+    session_id: 's-fallback',
+  }, cwd, { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' });
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  // WRONG_MODEL / NO_IMAGE from the specialist must NOT dead-end: the hint
+  // must name both statuses and instruct a native read instead of leaving
+  // the image unread.
+  assert.match(res.stdout, /WRONG_MODEL/);
+  assert.match(res.stdout, /NO_IMAGE/);
+  const fallbackIdx = res.stdout.search(/WRONG_MODEL|NO_IMAGE/);
+  assert.ok(
+    res.stdout.slice(fallbackIdx).match(/read/i),
+    `fallback text after the failure statuses must instruct a (native) read; got:\n${res.stdout}`,
+  );
+});
+
+// ---------------------------------------------------------------------------
 // Template + installed copy parity
 // ---------------------------------------------------------------------------
 check('10 (mirror): template and installed hook are byte-identical', () => {
