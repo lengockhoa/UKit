@@ -2,6 +2,16 @@
 
 Track session-level execution details.
 
+## 2026-09-11 (release 2.3.11) — wave 11 shipped; self-refresh downgrade trap avoided this cycle
+
+User said "bump". Release executed end-to-end: `yarn release:verify` passed (artifact smoke +
+core suite + pack dry-run, version pin updated to 2.3.11); commit `043635a`, tag `v2.3.11`,
+main + tag pushed; `npm publish --access public` → `@ngockhoale/ukit@2.3.11` (first `npm view`
+showed 2.3.10 — propagation lag, confirmed 2.3.11 ~20s later). Global CLI upgraded to 2.3.11
+**before** running `ukit install`, then every `templates/.claude/hooks/*.sh` and
+`templates/.omp/hooks/pre/*.js` mirror was byte-compared clean and the live hooks verified to
+contain the wave-11 content — the wave-11 downgrade incident did not repeat.
+
 ## 2026-09-11 (post-2.3.10, wave 11) — SessionStart hang guarded; router state writes made atomic + audit merge locked
 
 User continued the standing mid-run silent-stop audit. Both deferred wave-10 candidates were fixed

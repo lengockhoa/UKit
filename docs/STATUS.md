@@ -1,6 +1,10 @@
 # STATUS
 
 ## Active work
+**2026-09-11 bug sweep wave 11 — SessionStart hang + router state corruption FIXED; RELEASED as 2.3.11:**
+
+Release 2.3.11 (user-authorized "bump"): `yarn release:verify` passed (artifact smoke + core suite + pack dry-run); commit `043635a`, tag `v2.3.11`, main + tag pushed, npm published `@ngockhoale/ukit@2.3.11` (registry confirmed), global CLI upgraded to 2.3.11 **before** `ukit install` self-refresh, all hook mirrors byte-compared clean (no repeat of the wave-11 downgrade incident). Contains wave-11 content only (2.3.10 already carried waves 7-10).
+
 **2026-09-11 bug sweep wave 11 (continuing mid-run silent-stop audit) — SessionStart hang + router state corruption FIXED (unreleased):**
 
 - **P1 handoff-resume.sh could hang session start forever** (`templates/.claude/hooks/handoff-resume.sh`): "advisory, always exit 0" was enforced only by `|| true`, which never fires when the embedded node process wedges (hung runtime import, unresolved lock wait, stalled fs read) — session start stalls mid-run with no visible reason. Added a 3s wall-clock watchdog (`UKIT_HOOK_DEADLINE_MS`, env-tunable) that exits 0, and converted the RUN.md read to async so the timer can fire during a slow read. Regression: a wedged `readResumeIntent` fixture previously hung until externally killed; now exits cleanly ≤3s (`tests/hooks/handoffResumeHook.test.js` **6/6 green**).
