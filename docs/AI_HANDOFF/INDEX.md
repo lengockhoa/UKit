@@ -21,9 +21,9 @@ selectable). Budgets: S 8/15, M 15/30, L 25/45 min; `milestoneIntervalMin: 5`.
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-014 | Task-budget validator: `needs_breakdown` as data + planner contract wiring | high | M | pending_review | - | bao-opus | tasks/TASK-014.md |
-| TASK-015 | Executor milestone protocol: `## Progress`, worktree milestone commits, drift rule, resume | high | L | pending_review | - | - | tasks/TASK-015.md |
-| TASK-016 | Wall-clock watchdog hook: soft advisory, hard auto-split-and-continue | high | L | pending_review | - | - | tasks/TASK-016.md |
+| TASK-014 | Task-budget validator: `needs_breakdown` as data + planner contract wiring | high | M | done | - | bao-opus | tasks/TASK-014.md |
+| TASK-015 | Executor milestone protocol: `## Progress`, worktree milestone commits, drift rule, resume | high | L | done | - | - | tasks/TASK-015.md |
+| TASK-016 | Wall-clock watchdog hook: soft advisory, hard auto-split-and-continue | high | L | done | - | - | tasks/TASK-016.md |
 
 Dependency graph:
 
