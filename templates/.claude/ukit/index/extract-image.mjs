@@ -266,7 +266,10 @@ const DISCOVERY_SCAN_BOUND = 5;
  * `"type":"image"` JSON property the extractor uses to recognise pasted
  * image blocks. False negatives are tolerated: the caller treats a miss as
  * "not image-bearing" and moves on to the next candidate. False positives
- * are also fine: the worst case is one extra parse that returns zero images.
+ * are NOT tolerated silently: the caller MUST confirm with a full parse
+ * (extractImageBlocks), because a transcript's text or sibling keys can
+ * legitimately contain the literal substring `"type":"image"` without any
+ * real image block — see the fall-through in discoverSessionFile().
  */
 function transcriptHasImageHead(filePath) {
   let fd = null;
@@ -298,9 +301,19 @@ function transcriptHasImageHead(filePath) {
  * Returns `{ path, scanned }` where `scanned` is the ordered list of
  * candidates the bounded walk actually inspected (newest-first, capped at
  * DISCOVERY_SCAN_BOUND). On success `path` is the first candidate whose
- * head looked image-bearing; on failure `path` is `null` and `scanned`
- * still carries the candidates that were checked so the caller can emit an
- * explicit `STATUS: NO_IMAGE` message that names them.
+ * full JSONL parse yielded at least one image block. On failure `path` is
+ * `null` and `scanned` still carries the candidates that were checked so
+ * the caller can emit an explicit `STATUS: NO_IMAGE` message that names
+ * them.
+ *
+ * The head-peek is a cheap prefilter, not a promise. A transcript can pass
+ * the head-peek (its raw bytes contain the literal substring `"type":"image"`)
+ * and still parse to ZERO real image blocks — e.g., a log line that quotes
+ * the JSON shape, or a sibling top-level key/value pair where `"type":"image"`
+ * appears as structural bytes. In that case we fall through to the next
+ * bounded candidate instead of early-stopping. Without this, main() prints
+ * a silent imageCount: 0 and never reaches the explicit NO_IMAGE branch the
+ * vision router relies on to tell "tried, no images" from a real failure.
  *
  * The sessions root honours `CLAUDE_CONFIG_DIR` when set (the standard
  * Claude Code env var) so contributors / tests can redirect the lookup
@@ -339,7 +352,19 @@ function discoverSessionFile(cwd) {
   const scanned = bounded.map((c) => path.basename(c.full));
 
   for (const candidate of bounded) {
-    if (transcriptHasImageHead(candidate.full)) {
+    if (!transcriptHasImageHead(candidate.full)) continue;
+    // The head-peek is a cheap prefilter, not a promise: a transcript can
+    // contain the literal substring `"type":"image"` in prose (e.g., a log
+    // line that quotes the JSON shape, or a sibling top-level key/value pair
+    // where `"type":"image"` appears as structural bytes) yet parse to ZERO
+    // real image blocks. The full JSONL parse is the gate — a zero-block
+    // result must fall through to the next bounded candidate instead of
+    // early-stopping. Otherwise main() prints a silent imageCount: 0 and
+    // never reaches the explicit NO_IMAGE branch the vision router relies
+    // on to tell "tried, no images" from a real failure.
+    const lines = readLines(candidate.full);
+    const blocks = extractImageBlocks(lines);
+    if (blocks.length > 0) {
       return { path: candidate.full, scanned };
     }
   }

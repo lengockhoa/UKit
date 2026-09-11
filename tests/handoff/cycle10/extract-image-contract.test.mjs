@@ -379,6 +379,98 @@ check('9: explicit --session still wins', () => {
 });
 
 // ---------------------------------------------------------------------------
+// (D-3, fix-round-1) discovery must not early-stop when the newest transcript
+// only mentions the literal "type":"image" in prose but parses to zero real
+// image blocks. The head-peek is a cheap prefilter, not a promise; the full
+// parse is the gate, and a zero-block parse must fall through to the next
+// bounded candidate before main() emits a silent imageCount: 0.
+// ---------------------------------------------------------------------------
+
+/**
+ * Build a JSONL transcript whose raw BYTES contain the literal substring
+ * `"type":"image"` (so the head-peek returns true) but whose actual
+ * `extractImageBlocks()` parse yields zero blocks.
+ *
+ * Tricky bit: the substring must appear as LITERAL BYTES in the file, not as
+ * the JSON-escaped form `\"type\":\"image\"` (which has backslashes between the
+ * quotes and would not match). The cleanest way to make a valid JSON line
+ * contain those literal bytes is to place the substring as a structural
+ * key/value pair at the top level — i.e., one of the outer JSON fields is
+ * `"type":"image"`. JSON.parse() happily decodes it; extractImageBlocks()
+ * finds no `message.content[].type === 'image'` blocks (the inner content is
+ * a plain text block) and returns zero.
+ */
+function proseOnlyTranscript(label = 'x') {
+  return [
+    `{"note":"hello ${label}","type":"image","description":"fake-shape","message":{"role":"user","content":[{"type":"text","text":"hi"}]}}`,
+  ].join('\n');
+}
+
+check('10: regression — discovery falls through when newest transcript only mentions image types in prose', () => {
+  // Prose transcript (newest) passes the head-peek (it contains the literal
+  // "type":"image" as prose text) but extractImageBlocks() returns 0 blocks.
+  // Pre-fix this caused silent imageCount: 0 because discoverSessionFile()
+  // early-stops on the head-peek. The fix must fall through to the older
+  // image-bearing parent and report >=1 image, NOT a silent zero.
+  const { configDir, cwd } = makeSessionsRoot('prose-fall-through', [
+    { name: 'image-bearing.jsonl', body: `${fs.readFileSync(fixtureBasic, 'utf8')}\n` }, // i=0, oldest
+    { name: 'prose-only.jsonl', body: proseOnlyTranscript('newest') },                   // i=1, newest
+  ]);
+
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: configDir };
+  const res = spawnSync('node', [scriptPath, '--json'], { encoding: 'utf8', env, cwd });
+  assert.equal(res.status, 0, `exit must be 0, got ${res.status}, stderr=${res.stderr}`);
+  const stdout = res.stdout || '';
+  assert.ok(
+    !/STATUS:\s*NO_IMAGE/.test(stdout),
+    `prose-only newest must NOT yield NO_IMAGE (the older parent has images); got: ${stdout}`,
+  );
+  const parsed = JSON.parse(stdout);
+  assert.ok(
+    parsed.imageCount >= 1,
+    `expected fall-through to image-bearing parent (imageCount >= 1); got imageCount=${parsed.imageCount}, stdout=${stdout}`,
+  );
+  assert.ok(
+    Array.isArray(parsed.images) && parsed.images.length >= 1,
+    `images[] must carry the materialized parent image; got: ${stdout}`,
+  );
+  assert.equal(parsed.images[0].sha, 'b810c6ce425d9023e4bde5e24bfb3f64fd601557245318de5261ec5afa4e9a7d');
+});
+
+check('11: regression — discovery emits NO_IMAGE (not silent zero) when every bounded candidate only mentions image types in prose', () => {
+  // All 3 bounded candidates pass the head-peek (their text mentions
+  // "type":"image" as prose) but every parse yields zero real image blocks.
+  // The fix must walk ALL bounded candidates, fall through each zero-block
+  // parse, and emit the explicit STATUS: NO_IMAGE naming every scanned
+  // transcript — never a silent imageCount: 0.
+  const { configDir, cwd, written } = makeSessionsRoot('all-prose-no-image', [
+    { name: 'a.jsonl', body: proseOnlyTranscript('a') },
+    { name: 'b.jsonl', body: proseOnlyTranscript('b') },
+    { name: 'c.jsonl', body: proseOnlyTranscript('c') },
+  ]);
+
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: configDir };
+  const res = spawnSync('node', [scriptPath, '--json'], { encoding: 'utf8', env, cwd });
+  assert.equal(res.status, 0, `exit must be 0, got ${res.status}, stderr=${res.stderr}`);
+  const stdout = res.stdout || '';
+  assert.ok(
+    /STATUS:\s*NO_IMAGE/.test(stdout),
+    `expected STATUS: NO_IMAGE on stdout (NOT a silent imageCount: 0); got: ${JSON.stringify(stdout)}`,
+  );
+  // Every transcript in the root should be named in the scanned list (3 < bound of 5).
+  for (const w of written) {
+    assert.ok(stdout.includes(w.name), `STATUS: NO_IMAGE must name ${w.name}; got: ${stdout}`);
+  }
+  // JSON contract must still parse cleanly with imageCount === 0.
+  let parsed = null;
+  try { parsed = JSON.parse(stdout); } catch { /* fall through to status check */ }
+  if (parsed) {
+    assert.equal(parsed.imageCount, 0);
+    assert.deepEqual(parsed.images, []);
+  }
+});
+
+// ---------------------------------------------------------------------------
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed.`);

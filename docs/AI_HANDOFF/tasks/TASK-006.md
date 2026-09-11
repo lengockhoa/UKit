@@ -250,3 +250,78 @@ Note:
 - Mirror parity confirmed (md5 791754fc6cabfce5fb126fc422c560e6 on both copies).
 - C4 case 21 was the only assertion that encoded the old marker-inside-`images[]` shape; updated minimally to assert the marker is in `pendingMarkers[]` (and that `images[]` stays empty in mark-pending mode). All other 24 C4 assertions are byte-identical.
 - The `tests/handoff/cycle10/` test file is the only new test file in this cycle; the C4 file is the only existing test file touched (1-line assertion update on case 21).
+
+---
+
+## Reviewer Verdict
+
+**changes_requested** — round 1, R4.5 auto-fix loop
+
+### Critical (must-fix)
+
+- **extract-image.mjs ~lines 271/343/510** — `transcriptHasImageHead()` is treated as a gate inside `discoverSessionFile()`: the bounded scan early-stops on the first candidate whose head bytes contain the literal substring `"type":"image"`. That substring can appear in a transcript whose actual `extractImageBlocks()` parse yields ZERO real image blocks — e.g. a log line that quotes the JSON shape, or a sibling top-level key/value pair where `"type":"image"` shows up as structural bytes. In that case `discoverSessionFile()` returns the prose-only candidate, `main()` parses it, finds 0 blocks, prints silent `imageCount: 0`, and never reaches the explicit `STATUS: NO_IMAGE` branch the vision router relies on to distinguish "tried, no images" from a real failure.
+  - **Expected**: when the selected candidate's full JSONL parse yields zero image blocks, fall through to the next bounded candidate; if none yields blocks, emit the explicit `STATUS: NO_IMAGE` status naming what was scanned. The head-peek is a cheap prefilter, not a promise.
+
+### Minor (left for future cycles)
+
+- `selectImages` filter-on-`alreadyAnalyzed` happens before `--mark-pending` is decided — for the `analyzed` shas the script still mints zero markers but does not surface them as `alreadyAnalyzed` in the `--detect` JSON. Not blocking, but worth a follow-up.
+- `transcriptHasImageHead` uses both `"type":"image"` and `"type": "image"` literals; the second shape is not what Claude Code emits today and adds no coverage. Could be dropped.
+- `discoverSessionFile` resolves `cwd` via `realpathSync` but does not consult `process.env.CLAUDE_PROJECT_DIR` (some Claude Code builds set this). Not blocking; document only.
+
+---
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (tests 10 + 11 against unfixed code):
+```
+  ok - 1..9 (existing cases still green)
+  FAIL - 10: regression — discovery falls through when newest transcript only mentions image types in prose
+AssertionError [ERR_ASSERTION]: expected fall-through to image-bearing parent (imageCount >= 1); got imageCount=0, stdout={"imageCount":0,"sessionId":"prose-only","images":[]}
+    at file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-006/tests/handoff/cycle10/extract-image-contract.test.mjs:429:10
+
+  FAIL - 11: regression — discovery emits NO_IMAGE (not silent zero) when every bounded candidate only mentions image types in prose
+AssertionError [ERR_ASSERTION]: expected STATUS: NO_IMAGE on stdout (NOT a silent imageCount: 0); got: "{\"imageCount\":0,\"sessionId\":\"c\",\"images\":[]}\n"
+    at file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-006/tests/handoff/cycle10/extract-image-contract.test.mjs:456:10
+
+2 test(s) failed.
+```
+
+GREEN_OUTPUT (post-fix, same tests):
+```
+  ok - 1: --detect arms an absolute path outside the project
+  ok - 2: in-project absolute path still arms
+  ok - 3: trailing punctuation / wrapping quotes do not break resolution
+  ok - 4: --mark-pending --json never puts markers in images[]
+  ok - 5: --json materialize returns real images only
+  ok - 6: default discovery ignores the newer empty subagent transcript
+  ok - 7: the discovery scan bound is pinned at 5 newest (STATUS: NO_IMAGE names exactly those)
+  ok - 8: discovery finds no image-bearing transcript → STATUS: NO_IMAGE names the scanned files
+  ok - 9: explicit --session still wins
+  ok - 10: regression — discovery falls through when newest transcript only mentions image types in prose
+  ok - 11: regression — discovery emits NO_IMAGE (not silent zero) when every bounded candidate only mentions image types in prose
+extract-image-contract OK
+```
+
+Verification Output (full):
+- `node tests/handoff/cycle10/extract-image-contract.test.mjs` — exit 0, 11/11 PASS (9 existing + 2 new regression).
+- `node tests/handoff/cycle4/extract-image.test.mjs` — exit 0, 25/25 PASS (unchanged from prior cycle; case 15 mirror parity still green after the fix).
+- `yarn test:release-core` — Test Files 10 failed | 70 passed (80); Tests 11 failed | 1362 passed (1373). The 11 failures are the same pre-existing worktree-state ENOENTs as the prior executor report (`.claude/settings.json`, `.claude/hooks/*.sh`, `.ukit/storage/config.json`, `.omp/hooks/pre/ukit-bridge.js`) — they reproduce without this branch's edits and are unrelated to TASK-006; the worktree ships only `templates/.claude/...` and `.claude/commands/`, not the installed mirrors those tests read.
+
+Mirror parity: MD5 `b3aab26363b9e806cf19a710fcef8f9e` on both `templates/.claude/ukit/index/extract-image.mjs` and `.claude/ukit/index/extract-image.mjs`.
+
+Status: PASS
+
+Note:
+- (D-3 fix-round-1) `discoverSessionFile()` now treats the head-peek as a cheap prefilter, not a gate. For each bounded candidate that passes the head-peek, it now runs `readLines()` + `extractImageBlocks()` and only returns the candidate as `path` when the full parse yields ≥1 image block. A head-peek pass with a zero-block parse falls through to the next bounded candidate. When all bounded candidates either skip the head-peek or fall through, `path` stays `null` and `scanned` still carries every checked name — so main() emits `STATUS: NO_IMAGE scanned=<names>` as before (case 8 path is unchanged; case 11 is the new variant the regression test covers).
+- Bounded scan cap (DISCOVERY_SCAN_BOUND = 5) and `CLAUDE_CONFIG_DIR` honoring are unchanged. `main()` is unchanged. Explicit `--session` still bypasses discovery and the NO_IMAGE branch entirely.
+- (D-3 docs) Docblocks on `transcriptHasImageHead()` and `discoverSessionFile()` now call out that the head-peek is a prefilter, not a promise, and that the full parse is the gate — keeps the next maintainer from re-introducing the early-stop.
+- (D-2) Markers-in-images[] split, `pendingMarkers[]` shape, on-disk `pending-<sha>.json` filename, and the C4 case 21 update are byte-identical to the prior round (no regression).
+- Left the three minor findings alone per the task instruction.
+- Files changed in this fix round:
+  - `templates/.claude/ukit/index/extract-image.mjs` — `discoverSessionFile()` falls through on zero-block parse; docblocks on `transcriptHasImageHead()` + `discoverSessionFile()` updated to call out the prefilter/gate distinction.
+  - `.claude/ukit/index/extract-image.mjs` — byte-identical mirror (MD5 `b3aab26363b9e806cf19a710fcef8f9e`).
+  - `tests/handoff/cycle10/extract-image-contract.test.mjs` — added `proseOnlyTranscript()` helper + cases 10 and 11 covering the fall-through and NO_IMAGE paths for head-peek false positives.

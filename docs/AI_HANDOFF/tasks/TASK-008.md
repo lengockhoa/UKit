@@ -174,3 +174,23 @@ Note: the worktree was created without any installed mirrors (`.claude/ukit/...`
 
 Status: PASS
 Note: case 5's installed-file check is satisfied by the on-disk mode (`chmod 0644` applied in this task; `ukit install` later ran and preserved template mode via copyFileSafe, leaving it `0644`). Template git mode `100644` is intact (`git ls-files -s` confirms). Mirror parity between template and installed route-task.mjs is intact.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS (all four §Verification Commands re-run in the MAIN tree)
+  - node tests/handoff/cycle10/vision-lane-fallback.test.mjs — 9/9 PASS, exit 0
+  - node tests/handoff/cycle4/route-vision.test.mjs — 15/15 PASS, exit 0
+  - node tests/handoff/cycle4/unic-gateway.test.mjs — 24/24 PASS, exit 0
+  - yarn test:release-core — 80 files / 1437 tests PASS, exit 0
+TEST_PLAN_COVERAGE: all-followed — cases 1-6 implemented; case 3 realized as a source-level strict-=== check (see minor 1); case 1b (no fallback) added beyond spec.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/handoff/cycle10/vision-lane-fallback.test.mjs:245 — case 3 asserted via source regex instead of a behavioral missing-field run. Acceptable: unic-gateway.mjs (lines 177-189) always emits `aliasAvailable` as a boolean, so an advisory "without the field" is unreachable through the real CLI; the strict-=== regex pins the fail-safe direction. Documented deviation from the task table's fixture.
+    - templates/.claude/ukit/index/route-task.mjs:123-137 — if a user misconfigures orchestration.modelTiers.vision.fallbackModel to `unic-vision` itself, the alias-unavailable branch would return the unavailable alias. Hypothetical misconfig only (default fallback is the native model); hook side (vision-router.sh:249-276) never names a model in this state. Cosmetic hardening only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Policy parity with the hook side (TASK-007) verified: strict `=== false` on both sides; route-task additionally names the configured native fallback or null+advisory, which the planner's Discussion explicitly permits. Renderer (route-task.mjs:645-654) omits the visionModel line when null and prints visionAdvisory, matching case 1b. Gateway contract untouched (no diff in unic-gateway.mjs since 2f14e2c); mirror parity, installed agent mode 0644 on disk, and template git mode 100644 all verified. RED output is a genuine assertion failure with real routed output. Live shared state (.ukit/storage/config.json, router caches) intact after test runs — suite snapshot/restore works. Per orchestrator instruction (diff-mode run, no other files touched), INDEX.md row for TASK-008 was left for the orchestrator: Status=approved_minor, Reviewer=bao-opus.
