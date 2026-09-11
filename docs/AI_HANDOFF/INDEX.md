@@ -7,6 +7,45 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 12 — long-task decomposition + anti-hang resilience
+
+Plan: `PLAN.md` (planning done, pending plan review) · Proposal: `PROPOSAL-C12-long-task-resilience.md`
+· Base: `main` · Waves are inferred from each task's `Dependencies` field.
+
+A 40-minute executor run holds 40 minutes of unsaved reasoning in one turn; C11 proved a turn can die
+and take it all. C12: the planner gets a quantitative split gate (`needs_breakdown` as validator
+output), executors land timestamped `## Progress` entries + milestone commits on their worktree branch
+(resume from last green), and a wall-clock watchdog hook cuts an over-budget task and keeps the cycle
+running — P0 decision: hard budget = auto-split + continue (`hardPolicy: "split"`, default; `pause`
+selectable). Budgets: S 8/15, M 15/30, L 25/45 min; `milestoneIntervalMin: 5`.
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-014 | Task-budget validator: `needs_breakdown` as data + planner contract wiring | high | M | ready | - | - | tasks/TASK-014.md |
+| TASK-015 | Executor milestone protocol: `## Progress`, worktree milestone commits, drift rule, resume | high | L | ready | - | - | tasks/TASK-015.md |
+| TASK-016 | Wall-clock watchdog hook: soft advisory, hard auto-split-and-continue | high | L | ready | - | - | tasks/TASK-016.md |
+
+Dependency graph:
+
+```
+TASK-014 ─┬─ (independent)
+TASK-015 ─┤
+TASK-016 ─┘
+```
+
+Waves: **1** = TASK-014, TASK-015, TASK-016 — all `Dependencies: none`; file-disjoint (verified in
+PLAN §2), so one wide wave. (`handoff.maxParallelAgents=2` → two run in parallel, the third starts on
+first completion.) TASK-016 consumes TASK-015's Progress/Size format by CONVENTION only — no build
+dependency, both spec the same fixed format in their task files.
+
+File ownership — no two tasks share a file (template↔active mirror pairs = one logical unit):
+
+| task | owns |
+|---|---|
+| TASK-014 | `src/core/taskBudgetValidator.js` (new), `templates/.claude/ukit/index/task-budget-validator.mjs` (new), `templates/.claude/agents/handoff-planner.md`, `templates/.omp/agents/handoff-planner.md`, `tests/core/taskBudgetValidator.test.js` (new), `tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs` (new) |
+| TASK-015 | `templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md`, `docs/AI_HANDOFF/tasks/_TEMPLATE.md`, `templates/.claude/agents/feature-implementer.md`, `templates/.omp/agents/feature-implementer.md`, `templates/.claude/commands/ukit/handoff-fullstack.md`, `src/core/taskProgressGuard.js` (new), `tests/core/taskProgressGuard.test.js` (new), `tests/handoff/cycle12/milestoneProtocol.test.mjs` (new) |
+| TASK-016 | `templates/.claude/hooks/task-watchdog.sh` (new), `templates/.claude/ukit/runtime/task-watchdog.mjs` (new), `templates/.claude/settings.json`, `manifests/platform.full.yaml`, `templates/ukit/storage/config.json`, `tests/hooks/taskWatchdog.test.js` (new) |
+
 ## Cycle 11 — gateway stall: silent 300s stream death + non-Message HTTP-200 retry
 
 Plan: `PLAN.md` (plan review Round 1: Approved — ready for executor)
@@ -101,6 +140,6 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-11 (Cycle 11 planned: 3 tasks, all `ready`, single file-disjoint wave. C10's four
-task files and C9's five task files remain in `tasks/` with executor reports + reviewer verdicts
-and will be cleared at the next `clear handoff`.)
+Updated: 2026-09-12 (Cycle 12 planned: 3 tasks, all `ready`, single file-disjoint wave. C11's three
+task files remain in `tasks/` with executor reports + reviewer verdicts and will be cleared at the
+next `clear handoff`.)
