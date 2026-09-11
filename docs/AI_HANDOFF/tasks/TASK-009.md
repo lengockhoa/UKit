@@ -248,3 +248,19 @@ gate) are docs/tooling verifications run as the §Verification Commands. No `git
 `git commit`, `git push`, `ukit publish`, tag, or release action was performed — the brief
 explicitly forbids those; the version pin is at 2.3.12 and the record is ready for a human
 release decision.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - docs/STATUS.md:53 + docs/WORKLOG.md:22-24 — stale per-script counts in the verification line (says extract-image-contract 9/9, vision-router-hint 9/9, vision-lane-fallback 5/5; actual tree now 11/12/9 after the fix rounds, and even the Executor Report's own run said 9/10/9). The green-or-not claim is correct; only the numbers drifted. Correct to current counts or drop per-script counts in favor of "all 7 scripts green".
+    - .gitignore:55 — `.worktrees/` added in wave-1 commit eda396f but absent from every FILES_CHANGED record in the range. Benign handoff-infra line; documenting for completeness.
+    - tests/hooks/stateConcurrencySweep.test.js:127-129 — suite is not safe to run concurrently with `yarn release:verify` (shared `.ukit/storage/` audit state; observed 1 distinctKeys failure on a parallel run, clean 1437/1437 on sequential rerun). Pre-existing characteristic, not a TASK-009 regression; advisory for CI runners.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Version 2.3.12 consistent everywhere (package.json, version gate, artifact rationale); CHANGELOG's four P1 lead-ins verified against shipped code (stripPathNoise extract-image.mjs:87, pendingMarkers :618-624, DISCOVERY_SCAN_BOUND=5 :260, CLAUDE_CONFIG_DIR :325, strict aliasAvailable===false route-task.mjs:123, --session forwarding vision-router.sh:157-158/227-232, installed agent 0644 confirmed); residual unknown recorded in both CHANGELOG intro and STATUS. No lint/typecheck script exists in the repo (verified scripts block), so release:verify is the static gate. All 9 verification commands green on sequential rerun.

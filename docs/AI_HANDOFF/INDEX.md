@@ -14,10 +14,10 @@ Plan: `PLAN.md` (planning_done — awaiting independent plan review)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-006 | extract-image: absolute paths, marker/image contract, session discovery | high | M | pending_review | - | - | tasks/TASK-006.md |
-| TASK-007 | vision-router: path capture, transcript handoff, hint purity, lane fallback | high | M | pending_review | - | - | tasks/TASK-007.md |
-| TASK-008 | lane fallback in route-task + vision agent file mode hygiene | medium | S | pending_review | - | - | tasks/TASK-008.md |
-| TASK-009 | Release record 2.3.12: changelog, version, worklog, status | medium | S | pending_review | - | - | tasks/TASK-009.md |
+| TASK-006 | extract-image: absolute paths, marker/image contract, session discovery | high | M | done | - | bao-opus | tasks/TASK-006.md |
+| TASK-007 | vision-router: path capture, transcript handoff, hint purity, lane fallback | high | M | done | - | bao-opus | tasks/TASK-007.md |
+| TASK-008 | lane fallback in route-task + vision agent file mode hygiene | medium | S | done | - | bao-opus | tasks/TASK-008.md |
+| TASK-009 | Release record 2.3.12: changelog, version, worklog, status | medium | S | done | - | bao-opus | tasks/TASK-009.md |
 
 Dependency graph:
 

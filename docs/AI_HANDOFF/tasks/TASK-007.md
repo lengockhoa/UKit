@@ -384,3 +384,22 @@ PASS
 - All TASK-006 + TASK-008 sibling suites stayed green with no edits.
 
 
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model=unic-smart not bindable; bao-opus differs from executor — isolation satisfied)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+  - node tests/handoff/cycle10/vision-router-hint.test.mjs → 12/12 ok, exit 0
+  - node tests/handoff/cycle4/vision-hook.test.mjs → 33/33 ok, exit 0
+  - yarn test:release-core → 80 files / 1437 tests passed, exit 0
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/hooks/vision-router.sh:86-87 — the stale sentence ("the [punct] class … still refuses to consume `image.pngbar`") was left in place above the corrective lookahead comment (lines 88-93), so the comment block contradicts itself; the fix-round claim "comment rewritten" is only half-true. Delete/rewrite lines 86-87. Code and behavior are correct — doc-only.
+    - tests/handoff/cycle10/vision-router-hint.test.mjs:320 — cosmetic: cases 11/12 inserted before the mirror-parity case 10, so run order reads 11,12,10; renumber/move for readability.
+    - docs/AI_HANDOFF/tasks/TASK-007.md:352 — fix-round report cites release-core "1383 passed" while the fresh main-tree rerun shows 1437 passed (both exit 0; likely worktree-seed timing at report time). Record only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: The prescribed lookahead is in place and empirically pinned — foo.pngbar / shot.pngX / a.jpeg2 / page.gifY / pic.webpZ (incl. uppercase) rejected, bare / trailing-comma / paren-wrapped / quote-wrapped / `'.` forms still capture with punctuation intact; no drift vs TASK-006's REF_EXT_RE (end-anchored validator, same extension set); installed mirror byte-identical (cmp + test 10); RED for case 11 pasted with real assertion output.
