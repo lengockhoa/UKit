@@ -195,3 +195,6 @@ Note:
 
 ## Progress
 - 2026-09-12T02:32+07:00 · milestone: main-tree-active-sync · last-green: taskBudgetValidator 14/14 vitest + ship 4/4 + active twin CLI returns VERDICT on TASK-016 · files: .claude/agents/handoff-planner.md, .omp/agents/handoff-planner.md, .claude/ukit/index/task-budget-validator.mjs · drift: gitignored active mirrors synced in main tree post-copy-back (worktree cannot carry them)
+
+## Progress
+- 2026-09-12T02:38+07:00 · milestone: twin-recovery · last-green: ship test all-pass (4/4) + active twin CLI returns VERDICT on real task files · files: templates/.claude/ukit/index/task-budget-validator.mjs, .claude/ukit/index/task-budget-validator.mjs, .gitignore · drift: original twin was lost to unanchored .gitignore `.claude/` (hid new files under templates/.claude from diff/add/ls-files; worktree removal destroyed it) — .gitignore anchored to /.claude/ /.omp/ /.ukit/ /.worktrees/ and twin recreated from committed src/core/taskBudgetValidator.js; ship test green. Calibration note: validator counts nested bullets + expects exact `## Test Cases` heading, so it flags legacy-format C12 tasks (incl. this one) — follow-up calibration for planner contract, not a port bug

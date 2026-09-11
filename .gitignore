@@ -45,14 +45,14 @@ Thumbs.db
 *.sqlite
 *.db
 
-# UKit generated (do not edit)
+# UKit generated (do not edit) — anchored so templates/.claude, templates/.omp etc. stay tracked
 .cache/
 .antigravity/
-.claude/
-.codex/
-.omp/
-.ukit/
-.worktrees/
+/.claude/
+/.codex/
+/.omp/
+/.ukit/
+/.worktrees/
 opencode.json
 AGENTS.md
 CLAUDE.md
