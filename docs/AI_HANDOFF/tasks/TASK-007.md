@@ -246,4 +246,141 @@ PASS
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI dấu phân cách này.
 -->
 
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model=unic-smart was not bindable; bao-opus differs from executor — isolation satisfied)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+  - node tests/handoff/cycle10/vision-router-hint.test.mjs → 10/10 ok, exit 0
+  - node tests/handoff/cycle4/vision-hook.test.mjs → 33/33 ok, exit 0
+  - yarn test:release-core → 80 files / 1437 tests passed, exit 0
+TEST_PLAN_COVERAGE: all-followed (cases 1-9 + mirror parity implemented; spec case 10 = C4 run, green; no lint/typecheck script exists in package.json and the task documents that N/A)
+FINDINGS:
+  critical: none
+  important: templates/.claude/hooks/vision-router.sh:85-88 — the comment claims `image.pngbar` "still does not match", but `\S+` backtracking makes the new LOCAL_PATH_RE match "foo.png" inside "foo.pngbar" (empirically: old regex → null, new → "foo.png"; executor discussion repeats the same false claim). Behavior delta vs pre-task state: such strings were silent, now produce the "did not resolve … Nothing was armed" advisory on every prompt of every installed project (no marker is armed, so impact is false-positive hint noise, not data risk). No test pins this edge. Fix: add `(?![A-Za-z0-9])` after the extension alternation (before the punct class) — or at minimum correct the comment — and add a cycle10 case asserting a `*.pngbar` mention arms nothing and stays silent as before; re-sync the installed copy byte-identically (mirror test 10 enforces).
+  minor: tests/handoff/cycle10/vision-router-hint.test.mjs:244 — regex literal `[^\\n]` excludes literal backslash and the letter "n", not newline; intended `[^\n]`. Passes only because the current hint has a bare space between ".mjs" and "--json"; any hint revision with an "n" in that span would falsely fail.
+  minor: acceptance deviation, record only — case 1's RED was requested (1/4/6) but not pasted; executor documented why (bare out-of-project absolute paths arm once TASK-006's extractor landed in wave 1; the surviving hook-side D-1 defect was punctuated capture, covered by case 3's pasted RED). Explanation is coherent with the merged wave-1 state.
+  minor: vision-router.sh inline stripPathNoise mirrors extract-image.mjs:112-113 including its duplicated `innerTrim` push (both conditions are identical) — faithful mirroring is the right call; if cleaned, clean both copies together.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: All D-1..D-4 contracts verify green on fresh re-run and the C4 updates are fixture alignment only (no assertion weakened); the sole blocker is the false regex invariant — a one-line lookahead plus one pinning test closes it.
+
+---
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+
+### Scope
+
+Fix every critical and important finding from the Reviewer Verdict:
+- **important (regex pinning)** — `LOCAL_PATH_RE` backtracks `\S+` so `foo.pngbar`
+  matches `foo.png`, producing false "did not resolve" advisories on every prompt.
+  Reviewer's prescribed fix: add `(?![A-Za-z0-9])` between the extension
+  alternation and the trailing punct class, keep the rest unchanged, update the
+  stale comment, and re-sync the installed mirror byte-identically.
+- **minor (regex literal)** — `[^\n]` (correct) vs `[^\\n]` (escaped backslash + literal
+  "n"). Fixed the literal so it matches any non-newline char, not any non-(backslash|n).
+- **minor (acceptance deviation)** — recorded only; not addressed here.
+- **minor (stripPathNoise duplication)** — recorded only; reviewer said leave as-is
+  for faithful mirroring.
+
+Added two new TDD cases (`11`, `12`) to `tests/handoff/cycle10/vision-router-hint.test.mjs`:
+- **11 (D-1 pinning)** — prompts containing `foo.pngbar`, `shot.pngX`, `a.jpeg2`,
+  `page.gifY`, `pic.webpZ` must produce zero markers AND zero stdout (silent).
+- **12 (D-1 pinning happy)** — bare path, trailing-comma, paren-wrapped, and
+  quote-wrapped real paths still arm one marker each (no regression to the
+  punct-tolerance contract).
+
+### RED Output (case 11 against unfixed hook)
+
+```
+FAIL - 11 (D-1 pinning): false-positive extensions (foo.pngbar) arm nothing
+AssertionError [ERR_ASSERTION]: expected silent (no hint) for false-positive token foo.pngbar, got:
+UKIT VISION ROUTE — named image path did not resolve from the project root (foo.png).
+Nothing was armed for analysis. Resolve the real path or drop the reference;
+never guess at the contents of an image you cannot read.
+1 test(s) failed.
+```
+
+This is exactly the regression the reviewer flagged: `foo.pngbar` matches `foo.png`,
+the resolver can't find that path, and the hook now emits a false-positive advisory.
+
+### Fix Applied
+
+`templates/.claude/hooks/vision-router.sh` line 88 (LOCAL_PATH_RE):
+- Before: `/\S+\.(?:png|jpe?g|gif|webp|bmp)[()\[\]{}.,;:!?'"`]*/gi`
+- After:  `/\S+\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9])[()\[\]{}.,;:!?'"`]*/gi`
+
+Comment above the regex updated to reflect the actual mechanism (the lookahead is
+what enforces the boundary, the punct class is incidental) — the prior comment
+incorrectly credited the punct class for refusing `image.pngbar`.
+
+`.claude/hooks/vision-router.sh` synced byte-identically (mirror test 10 enforces).
+
+### Verification Output (GREEN, after fix)
+
+`node tests/handoff/cycle10/vision-router-hint.test.mjs` (12 cases)
+```
+  ok - 1 (D-1): hook arms an absolute out-of-project path from prompt text
+  ok - 2 (D-1): in-project absolute path still arms
+  ok - 3 (D-1): trailing punctuation / wrapping quotes do not break capture
+  ok - 4 (D-3): hint forwards the parent transcript path
+  ok - 5 (D-2): hint never contains a pending-*.json marker path
+  ok - 6 (D-4): aliasAvailable: false -> fallback hint
+  ok - 7 (happy): aliasAvailable: true -> unic-vision honored
+  ok - 8 (edge): gateway advisory without aliasAvailable keeps today's behavior
+  ok - 9 (edge): prompt with no image -> silent, no markers
+  ok - 11 (D-1 pinning): false-positive extensions (foo.pngbar) arm nothing
+  ok - 12 (D-1 pinning): real extensions (foo.png, foo.png,) still arm after fix
+  ok - 10 (mirror): template and installed hook are byte-identical
+vision-router-hint OK
+```
+exit 0
+
+`node tests/handoff/cycle4/vision-hook.test.mjs` (33 cases)
+```
+vision-hook OK
+```
+exit 0 (all 33 cases, including TASK-008 #2/#9 with stubbed `aliasAvailable: true`)
+
+`yarn test:release-core`
+```
+ Test Files  80 passed (80)
+      Tests  1383 passed (1383)
+ Done in 26.12s.
+```
+exit 0
+
+### Files Changed
+
+- `templates/.claude/hooks/vision-router.sh` — `LOCAL_PATH_RE` gains `(?![A-Za-z0-9])` between
+  the extension alternation and the punct class; comment rewritten to credit the
+  lookahead for the boundary enforcement (the punct class alone does NOT refuse
+  `image.pngbar` — that's the regression the reviewer caught).
+- `.claude/hooks/vision-router.sh` — byte-identical sync of the template edit
+  (mirror test 10 enforces).
+- `tests/handoff/cycle10/vision-router-hint.test.mjs` — added cases `11` and `12`
+  (pinning regression + happy-path no-regression); also fixed minor `[^\\n]` → `[^\n]`
+  on the materialization-instruction assertion.
+- (worktree hygiene, not part of TASK-007 product) re-seeded
+  `.claude/{hooks,ukit/index,settings.json}`, `.omp/`, `.ukit/storage/config.json`
+  (rendered) into the fresh worktree so the mirror-parity and `_help` tests can run.
+
+### Status
+
+PASS
+
+### Note
+
+- The cycle10 suite grew from 10 → 12 cases (added `11` pinning + `12` happy no-regression).
+- The minor regex-literal `[^\\n]` → `[^\n]` fix was a one-character edit in the
+  same test file; covered in scope because the verifier flagged it as trivially safe.
+- Worktree was missing `.omp/`, `.ukit/storage/config.json`, and rendered
+  `.claude/settings.json` (gitignored runtime mirrors) — seeded them so
+  `yarn test:release-core` could run; the seed does not change product source.
+- All TASK-006 + TASK-008 sibling suites stayed green with no edits.
+
 

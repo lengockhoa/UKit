@@ -325,3 +325,18 @@ Note:
   - `templates/.claude/ukit/index/extract-image.mjs` — `discoverSessionFile()` falls through on zero-block parse; docblocks on `transcriptHasImageHead()` + `discoverSessionFile()` updated to call out the prefilter/gate distinction.
   - `.claude/ukit/index/extract-image.mjs` — byte-identical mirror (MD5 `b3aab26363b9e806cf19a710fcef8f9e`).
   - `tests/handoff/cycle10/extract-image-contract.test.mjs` — added `proseOnlyTranscript()` helper + cases 10 and 11 covering the fall-through and NO_IMAGE paths for head-peek false positives.
+
+---
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS (re-run on main @74f2e13 — cycle10 11/11, cycle4 25/25, yarn test:release-core 80 files / 1437 tests, all exit 0; none of the 11 worktree ENOENTs appear on main; mirror md5 b3aab26363b9e806cf19a710fcef8f9e verified on both copies)
+FINDINGS:
+  critical: none
+  important: none
+  minor: tests/handoff/cycle10/extract-image-contract.test.mjs — prose-only-in-MIDDLE-position is not pinned by a dedicated case (case 10 = prose-only newest, case 11 = all prose-only); the fall-through loop at templates/.claude/ukit/index/extract-image.mjs:354-370 is position-independent (same continue/fall-through branch for every non-matching candidate), so the branch is already covered — optional to add, not blocking.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Round-1 critical finding is fixed exactly as prescribed: head-peek is now a prefilter, full parse is the gate, zero-block parse falls through, exhaustion emits explicit STATUS: NO_IMAGE (extract-image.mjs:354-371, emitNoImage :502-513); DISCOVERY_SCAN_BOUND=5, main(), and the --session bypass are untouched. INDEX.md row deliberately not touched by this re-review per the "no other files" constraint — set Status=approved, Reviewer=bao-opus when updating.

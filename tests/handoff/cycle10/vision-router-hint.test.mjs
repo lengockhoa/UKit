@@ -241,7 +241,7 @@ check('5 (D-2): hint never contains a pending-*.json marker path', () => {
     `hint must never contain a marker receipt path; got:\n${res.stdout}`,
   );
   // Hint must instruct materialization via the extractor's --json flag.
-  assert.match(res.stdout, /extract-image\.mjs[^\\n]*--json/);
+  assert.match(res.stdout, /extract-image\.mjs[^\n]*--json/);
 });
 
 // ---------------------------------------------------------------------------
@@ -314,6 +314,71 @@ check('9 (edge): prompt with no image -> silent, no markers', () => {
       const sub = fs.readdirSync(path.join(cacheVisionDir(cwd), entry.name));
       assert.equal(sub.length, 0, `unexpected marker churn under ${entry.name}`);
     }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// D-1 — regex pinning: false-positive image extensions must NOT arm
+// ---------------------------------------------------------------------------
+// Reviewer verdict (R4.5): the prior comment claimed `foo.pngbar` "still does
+// not match", but `\S+` backtracking made the new LOCAL_PATH_RE match
+// `foo.png` inside `foo.pngbar` — turning previously-silent prompts into
+// false "did not resolve" advisories on every installed project. The fix
+// adds `(?![A-Za-z0-9])` after the extension alternation so the extension
+// must terminate at a non-alphanumeric boundary. These tests pin the
+// invariant: tokens whose extension is followed by a letter/digit must NOT
+// match (and therefore must NOT trigger the unresolved-path advisory).
+check('11 (D-1 pinning): false-positive extensions (foo.pngbar) arm nothing', () => {
+  const cwd = makeProjectRoot();
+  // No real image exists; if the regex regresses to matching `foo.png` from
+  // `foo.pngbar` it will try to resolve and arm, and the test will see a
+  // marker or hint text. Both must be absent for a clean no-op.
+  const sessionPath = path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl');
+  const falsePositives = ['foo.pngbar', 'shot.pngX', 'a.jpeg2', 'page.gifY', 'pic.webpZ'];
+  for (const token of falsePositives) {
+    const sessionId = `s-pin-${Math.random().toString(36).slice(2, 8)}`;
+    const res = runHookJson(TEMPLATE_HOOK, {
+      prompt: `xem giúp ${token} cho tôi`,
+      transcript_path: sessionPath,
+      session_id: sessionId,
+    }, cwd);
+    assert.equal(res.status, 0, `stderr=${res.stderr} for ${token}`);
+    assert.equal(
+      res.stdout.trim(), '',
+      `expected silent (no hint) for false-positive token ${token}, got:\n${res.stdout}`,
+    );
+    assert.equal(
+      markersIn(cwd, sessionId).length, 0,
+      `expected zero markers for false-positive token ${token}, got ${markersIn(cwd, sessionId).join(',')}`,
+    );
+  }
+});
+
+check('12 (D-1 pinning): real extensions (foo.png, foo.png,) still arm after fix', () => {
+  const cwd = makeProjectRoot();
+  const imgPath = path.join(cwd, 'foo.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const sessionPath = path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl');
+  // Wrapped/followed-by-punctuation forms must still arm — only the
+  // alphanumeric-suffix case is pinned false-positive.
+  const realForms = [
+    { prompt: `xem ${imgPath}`, label: 'bare' },
+    { prompt: `xem ${imgPath},`, label: 'trailing-comma' },
+    { prompt: `xem (${imgPath}).`, label: 'paren-wrapped' },
+    { prompt: `xem "${imgPath}"`, label: 'quote-wrapped' },
+  ];
+  for (const { prompt, label } of realForms) {
+    const sessionId = `s-real-${label}-${Math.random().toString(36).slice(2, 8)}`;
+    const res = runHookJson(TEMPLATE_HOOK, {
+      prompt,
+      transcript_path: sessionPath,
+      session_id: sessionId,
+    }, cwd);
+    assert.equal(res.status, 0, `stderr=${res.stderr} for ${label}`);
+    assert.equal(
+      markersIn(cwd, sessionId).length, 1,
+      `expected one marker for ${label} form, got ${markersIn(cwd, sessionId).join(',')}`,
+    );
   }
 });
 

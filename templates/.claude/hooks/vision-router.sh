@@ -85,7 +85,14 @@ const { pathToFileURL } = require('url');
   // leading quote for stripPathNoise to fail on. The char class [PUNCT] is
   // hand-picked: it never matches a word char, so it still refuses to consume
   // `image.pngbar` (false image) — the class doesn't include letters/digits.
-  const LOCAL_PATH_RE = /\S+\.(?:png|jpe?g|gif|webp|bmp)[()\[\]{}.,;:!?'"`]*/gi;
+  // The negative lookahead `(?![A-Za-z0-9])` between the extension and the
+  // punct class is what actually enforces "extension terminates at a
+  // non-alphanumeric boundary": without it, `\S+` would backtrack past
+  // `image.png` inside `image.pngbar` and emit a false positive match (which
+  // then trips the unresolved-path advisory on every prompt of every
+  // installed project). The lookahead keeps the trailing-punctuation
+  // tolerance unchanged for real paths.
+  const LOCAL_PATH_RE = /\S+\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9])[()\[\]{}.,;:!?'"`]*/gi;
 
   // Mirror of extract-image.mjs's stripPathNoise() — the regex above greedily
   // captures trailing punctuation/quotes an LLM sometimes leaves on a named
