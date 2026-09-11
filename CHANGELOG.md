@@ -2,6 +2,50 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.16 - 2026-09-11
+
+Gateway-stall root cause, part 5 — the operator's gateway stayed invisible in the repo. Wave 1
+(TASK-011 + TASK-012) shipped the two client-side fixes that defend Claude Code against the
+stall and the malformed-body incident; this release closes the loop with a written contract
+the operator (UNIC or any other proxy in front of `ANTHROPIC_BASE_URL`) can be handed. The
+two client-side fixes are also safe no-ops on the official Anthropic endpoint — they only
+fire when a gateway is in the path, so uninstall does not need to clean them up.
+
+- **Managed gateway resilience env defaults.** When `ANTHROPIC_BASE_URL` is non-empty (env,
+  project `.claude/settings.json`, or home `~/.claude/settings.json`), `ukit install` now
+  writes `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='1'` and
+  `CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'` into the project `.claude/settings.json` `env`
+  block via a new `merge_env_overwrite_with_backup` strategy. Never clobbers a user-set
+  value (a non-default value moves into the report's `skipped` list); re-running `ukit
+  install` is a no-op (`unchanged`); corrupt settings JSON fails safe without overwriting
+  the file. New module `src/core/gatewayResilienceEnv.js` + wiring in
+  `src/core/runInstallPipeline.js` and `src/cli/commands/install.js`. TDD: 12/12 unit
+  cases + 5/5 installCommand wiring cases green.
+- **`ukit doctor --gateway` live probe.** New opt-in flag on `ukit doctor` posts one tiny
+  streaming and one tiny non-streaming probe to `/v1/messages` and prints a `✓`/`✗` per
+  requirement. Streaming is flagged as `buffered` when the first body read alone already
+  carries ≥2 SSE events (the exact stall signature). Non-streaming fails when the body is
+  HTTP 200 but not an Anthropic Message **or** the `request-id` header is missing — the
+  exact check whose absence let the 888-byte gateway error envelope slip through and kill
+  the user's turn. New module `src/core/gatewayProbe.js` (`fetchImpl` injectable, fully
+  hermetic test surface); wiring in `src/cli/commands/doctor.js` (`--gateway` added to
+  `KNOWN_FLAGS` + help; verdict is advisory and MUST NOT set `process.exitCode` so
+  scripted `ukit doctor` runs stay hermetic). TDD: 6/6 unit cases + 8/8 doctorCommand
+  wiring cases green.
+- **Gateway operator requirements doc.** New `docs/GATEWAY.md` states the three
+  requirements the operator must satisfy — (1) SSE/bytes relayed incrementally (no
+  full-response buffering), (2) idle streams kept alive ≥600 s under the watchdog, (3)
+  non-streaming route returns a real Anthropic Message with a `request-id` header — plus a
+  client-side knob table (`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK`,
+  `CLAUDE_STREAM_IDLE_TIMEOUT_MS`, `ukit doctor --gateway`) and the explicit safe-no-op
+  guarantee on the official Anthropic endpoint. Probe hint lines from TASK-012's
+  `gatewayProbe.js` point at this doc.
+
+Residual unknown: `gatewayProbe.js` is exercised end-to-end against the real gateway only
+through a hermetic `fetchImpl` (every test path uses an injected `ReadableStream`). A live
+`ukit doctor --gateway` round-trip against the real gateway was NOT run in CI; it is a
+manual post-release step on a gateway-connected machine. Recorded in `docs/STATUS.md`.
+
 ## 2.3.15 - 2026-09-11
 
 Vision-lane root cause, part 4 — the analyst never looked at the image. Found by mining the

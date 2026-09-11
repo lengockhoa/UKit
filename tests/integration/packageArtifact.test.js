@@ -242,8 +242,15 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   contract, session discovery + handoff, lane fallback at both consumers) plus the
     //   agent-file mode hygiene note took packed to 1,842,856 (2,856 over) and unpacked to
     //   5,808,797 (8,797 over). Raise both once here with modest headroom.
+    // + Gateway-stall root cause part 5 (post-2.3.15, handoff cycle 11): wave 1 landed
+    //   src/core/gatewayResilienceEnv.js + src/core/gatewayProbe.js + their unit suites +
+    //   diffPlan.js merge_env_overwrite_with_backup + doctor.js / install.js /
+    //   runInstallPipeline.js wiring, and the 2.3.16 CHANGELOG entry documenting both fixes
+    //   plus docs/GATEWAY.md took unpacked to 5,854,016 (34,016 over). Raise only the
+    //   unpacked ceiling once with modest headroom (docs/GATEWAY.md is repo-only and not in
+    //   the publish files allowlist; packed stays under 1,860,000).
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_860_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_820_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_880_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

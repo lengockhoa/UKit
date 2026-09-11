@@ -1,6 +1,48 @@
 # STATUS
 
 ## Active work
+**2026-09-11 gateway-stall root cause part 5 (2.3.16) — operator-facing contract doc + release record:**
+
+Wave 1 (TASK-011 + TASK-012) closed the **client-side defenses** — `applyGatewayResilienceEnv`
+writes the two managed env defaults (`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='1'` +
+`CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'`) idempotently into the project's `.claude/settings.json`
+env block via a new `merge_env_overwrite_with_backup` strategy (never clobbers user-set
+values, fails safe on corrupt JSON, re-runs are no-ops), and `ukit doctor --gateway` does a
+live probe of the configured gateway for streaming-buffer detection + non-streaming HTTP-200
+shape + `request-id` presence. What wave 1 could not do: hand the gateway **operator** a
+written contract so the next "this kind of failure" comes with a checklist instead of a
+re-discovery. That gap is what 2.3.16 closes.
+
+- **`docs/GATEWAY.md` (new)** — operator-facing contract, three requirements + client-knob
+  table. (1) SSE/bytes relayed incrementally, no full-response buffering (the exact 300 s
+  stall signature). (2) Idle streams kept alive ≥600 s under the watchdog
+  `CLAUDE_STREAM_IDLE_TIMEOUT_MS` raises. (3) Non-streaming route returns a real Anthropic
+  Message with a `request-id` header (the missing check whose absence let the 888-byte
+  JSON-but-not-a-Message envelope slip through). Client-side knob table names both managed
+  env keys + `ukit doctor --gateway`. Probe hint lines from `src/core/gatewayProbe.js`
+  point at this doc.
+- **Round-1 plan-review finding incorporated.** The doc explicitly states the two managed
+  keys are **safe no-ops on the official Anthropic endpoint** — they only fire when a
+  gateway is in the path. `ukit uninstall` therefore deliberately leaves them in place;
+  restoring a non-gateway project does not need to clean them up.
+- **Release record.** `package.json` 2.3.15 → 2.3.16; `tests/core/packageVersion.test.js`
+  assertion moved to `2.3.16`; `CHANGELOG.md` new `## 2.3.16 - 2026-09-11` section
+  (prose lead paragraph + bold per-fix bullets, all four substrings present on the section
+  span: `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK`, `CLAUDE_STREAM_IDLE_TIMEOUT_MS`,
+  `doctor --gateway`, `GATEWAY.md`); `docs/WORKLOG.md` cycle entry (this release).
+
+**Residual unknown — recorded honestly, same posture as 2.3.12.** `gatewayProbe.js` is
+exercised end-to-end against the real gateway only through a hermetic `fetchImpl` (every
+test path uses an injected `ReadableStream`). A live `ukit doctor --gateway` round-trip
+against the real gateway was NOT run in CI and is a **manual post-release step** on a
+gateway-connected machine — `ukit install` once after the release is live, run
+`ukit doctor --gateway`, confirm three ✓ lines, record result. No code change implied; the
+suite already proves the plumbing.
+
+Verification: `yarn vitest run tests/core/packageVersion.test.js` 2/2 green at 2.3.16;
+`grep` finds `## 2.3.16` and all three required substrings in `docs/GATEWAY.md`;
+`yarn release:verify` exit 0. No commit/push (orchestrator P3).
+
 **2026-09-11 vision-lane root cause part 4 (2.3.15) — the analyst never looked at the image; probe decides, never lane name:**
 
 User's final symptom: images sent in Claude Code **or omp** go "through the vision gate" and the
