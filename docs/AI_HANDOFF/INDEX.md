@@ -7,9 +7,47 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 11 — gateway stall: silent 300s stream death + non-Message HTTP-200 retry
+
+Plan: `PLAN.md` (plan review Round 1: Approved — ready for executor)
+· Base: `main` · Waves are inferred from each task's `Dependencies` field.
+
+Incident: on a UNIC-gateway session, a streaming request stalled (no bytes/SSE pings for ~300s →
+`StreamIdleTimeoutError`) and the single non-streaming retry returned HTTP 200 with an 888-byte
+gateway error envelope (JSON, not an Anthropic Message, no `request-id`) → "API returned an empty
+or malformed response", turn dead, no further retry. UKit owns the client side: managed resilience
+env keys, a doctor probe that would have caught the broken route, and a written gateway contract.
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-011 | Gateway resilience env defaults: detect custom gateway, merge managed keys, never clobber | high | M | ready | - | - | tasks/TASK-011.md |
+| TASK-012 | `ukit doctor --gateway`: live probe for stream buffering + non-Message HTTP-200 | high | M | ready | - | - | tasks/TASK-012.md |
+| TASK-013 | Gateway requirements doc (GATEWAY.md) + release record 2.3.16 | medium | S | ready | - | - | tasks/TASK-013.md |
+
+Dependency graph:
+
+```
+TASK-011 ─┬─ (independent)
+TASK-012 ─┤
+TASK-013 ─┘
+```
+
+Waves: **1** = TASK-011, TASK-012, TASK-013 — all `Dependencies: none`; file-disjoint, so one wide
+wave. (`handoff.maxParallelAgents=2` → two run in parallel, the third starts on first completion.)
+Deliberate design: TASK-012 duplicates TASK-011's 3-probe gateway detection (~25 pure lines) to
+avoid a shared-module dependency chain — see PLAN §3 trade-off.
+
+File ownership — no two tasks share a file:
+
+| task | owns |
+|---|---|
+| TASK-011 | `src/core/gatewayResilienceEnv.js` (new), `src/core/runInstallPipeline.js`, `src/cli/commands/install.js`, `tests/core/gatewayResilienceEnv.test.js` (new) |
+| TASK-012 | `src/core/gatewayProbe.js` (new), `src/cli/commands/doctor.js`, `tests/core/gatewayProbe.test.js` (new), `tests/cli/doctorCommand.test.js` |
+| TASK-013 | `docs/GATEWAY.md` (new), `CHANGELOG.md`, `package.json`, `tests/core/packageVersion.test.js`, `docs/WORKLOG.md`, `docs/STATUS.md` |
+
 ## Cycle 10 — vision image lane fails on nearly every image
 
-Plan: `PLAN.md` (planning_done — awaiting independent plan review)
+Plan: `PLAN.md` (plan review Round 1: Approved — ready for executor)
 · Base: `main` · Waves are inferred from each task's `Dependencies` field.
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
@@ -63,6 +101,6 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-11 (Cycle 10 planned: 4 tasks, all `ready`, waves 2/1/1. C9's five task files
-remain in `tasks/` with executor reports + reviewer verdicts and will be cleared at the next
-`clear handoff`.)
+Updated: 2026-09-11 (Cycle 11 planned: 3 tasks, all `ready`, single file-disjoint wave. C10's four
+task files and C9's five task files remain in `tasks/` with executor reports + reviewer verdicts
+and will be cleared at the next `clear handoff`.)
