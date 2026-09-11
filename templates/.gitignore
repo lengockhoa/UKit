@@ -48,10 +48,11 @@ Thumbs.db
 .cache/
 # legacy: Antigravity adapter removed in v2.2.0; leftovers must stay ignored
 .antigravity/
-.claude/
-.codex/
-.omp/
-.ukit/
+# NOTE (C12): runtime dirs (.claude/ .codex/ .omp/ .ukit/) are deliberately NOT
+# ignored here. This file is a per-directory .gitignore for templates/, so an
+# unanchored `.claude/` silently hid NEW template files (it swallowed
+# templates/.claude/ukit/index/task-budget-validator.mjs). The root .gitignore
+# already carries the anchored /.claude/ /.codex/ /.omp/ /.ukit/ exclusions.
 opencode.json
 AGENTS.md
 CLAUDE.md
