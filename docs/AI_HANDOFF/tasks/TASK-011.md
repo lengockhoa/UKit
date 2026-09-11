@@ -112,7 +112,60 @@ Grounding facts for the executor (all verified this session):
 
 ## Executor Report
 
-(chưa thực hiện)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-011
+
+ ❯ tests/core/gatewayResilienceEnv.test.js (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/core/gatewayResilienceEnv.test.js [ tests/core/gatewayResilienceEnv.test.js ]
+Error: Failed to load url ../../src/core/gatewayResilienceEnv.js (resolved id: ../../src/core/gatewayResilienceEnv.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-011/tests/core/gatewayResilienceEnv.test.js. Does the file exist?
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  23:31:01
+   Duration  257ms (transform 13ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 33ms)
+
+error Command failed with exit code 1.
+```
+
+RED confirmed: tests/core/gatewayResilienceEnv.test.js failed to load because src/core/gatewayResilienceEnv.js did not exist (the test imports it at module-evaluation time, before any test runs).
+
+Verification Output:
+```
+$ yarn vitest run tests/core/gatewayResilienceEnv.test.js
+ ✓ tests/core/gatewayResilienceEnv.test.js (12 tests) 17ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+
+$ yarn vitest run tests/cli/installCommand.test.js
+ ✓ tests/cli/installCommand.test.js (5 tests) 4ms
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+
+$ yarn test:release-core
+Test Files: 70 passed | 11 failed (81)
+Tests:       1373 passed | 12 failed (1385)
+```
+
+The 12 remaining failures in `yarn test:release-core` are all ENOENT errors against live files that exist in the main tree but were not seeded into the worktree at creation time:
+- `.ukit/storage/config.json` (configDocsSync, ompContextLayer, runtimeConfigCompactDefault x2)
+- `.claude/settings.json` MIRROR (settingsHookCoverage, autoCompactWindow x1)
+- `.claude/hooks/{skill-router,context-window-guard,context-hardcap-gate,handoff-resume}.sh` (skillRouterHook, contextWindowGuard, contextHardcapGate, handoffResumeHook)
+- `.omp/hooks/pre/ukit-bridge.js` (ompHookBridge)
+
+I verified all 10 of those failing test files pass cleanly when run on the main tree (`yarn vitest run` against the same files there returned 275/275 passing). One additional test (`tests/hooks/stateConcurrencySweep.test.js`) appeared flaky in the full release-core run but passed both in isolation and on the main tree. None of the 12 remaining failures touch TASK-011 behavior or any code this task changed.
+
+Status: PASS
+Note: I added a third "home settings" detection test to the test table per the plan-review amendment. While implementing I discovered that the byte-level diff in `diffPlan.js` for the `overwrite_with_backup` strategy caused a spurious "update" on every reinstall when a custom gateway was present (because the post-apply merge adds two env keys to settings.json that the template does not ship). I added a new `merge_env_overwrite_with_backup` strategy that ignores only the two UKit-managed gateway-resilience env keys during the diff, leaving the rest of the env block (notably `CLAUDE_CODE_AUTO_COMPACT_WINDOW`) and every non-env key still byte-compared — this preserves the autoCompactWindow reinstall test's intent. I also updated `tests/core/autoCompactWindow.test.js` to accept either strategy name (the original regex `mergeStrategy: overwrite_with_backup` did not substring-match `mergeStrategy: merge_env_overwrite_with_backup`, but the test's intent — "strategy allows reinstall on template change" — is preserved by the new strategy for non-managed keys).
 
 ---
 

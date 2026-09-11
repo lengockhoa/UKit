@@ -130,7 +130,66 @@ Grounding facts for the executor:
 
 ## Executor Report
 
-(chưa thực hiện)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+ ❯ tests/core/gatewayProbe.test.js (0 test)
+ ❯ tests/cli/doctorCommand.test.js (8 tests | 2 failed) 119ms
+   × runDoctor > rejects unknown flags including near-misses of --skills 5ms
+     → expected [Function] to throw error including 'Unknown option: --skill. Supported: -…' but got 'Unknown option: --skill. Supported: -…'
+   × runDoctor > --gateway with unreachable localhost URL prints ✗ and leaves process.exitCode unchanged 5ms
+     → Unknown option: --gateway. Supported: --help, -h, --skills
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/core/gatewayProbe.test.js [ tests/core/gatewayProbe.test.js ]
+Error: Failed to load url ../../src/core/gatewayProbe.js (resolved id: ../../src/core/gatewayProbe.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-012/tests/core/gatewayProbe.test.js. Does the file exist?
+
+ FAIL  tests/cli/doctorCommand.test.js > runDoctor > rejects unknown flags including near-misses of --skills
+AssertionError: expected [Function] to throw error including 'Unknown option: --skill. Supported: -…' but got 'Unknown option: --skill. Supported: -…'
+
+Expected: "Unknown option: --skill. Supported: --help, -h, --skills, --gateway"
+Received: "Unknown option: --skill. Supported: --help, -h, --skills"
+
+ FAIL  tests/cli/doctorCommand.test.js > runDoctor > --gateway with unreachable localhost URL prints ✗ and leaves process.exitCode unchanged
+Error: Unknown option: --gateway. Supported: --help, -h, --skills
+ ❯ Module.runDoctor src/cli/commands/doctor.js:28:11
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 6 passed (8)
+```
+
+Verification Output:
+
+### 1) `yarn vitest run tests/core/gatewayProbe.test.js` — TARGETED (cases 1-6)
+```
+ ✓ tests/core/gatewayProbe.test.js (6 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+```
+
+### 2) `yarn vitest run tests/cli/doctorCommand.test.js` — TARGETED (wiring cases 7-8 + existing 5)
+```
+ ✓ tests/cli/doctorCommand.test.js (8 tests) 303ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+```
+
+### 3) `yarn test:release-core` — SHARED (full core suite)
+```
+ Test Files  10 failed | 71 passed (81)
+      Tests  11 failed | 1370 passed (1381)
+   Duration  27.75s
+```
+
+**Pre-existing environmental failures in this worktree — unrelated to TASK-012.** All 11 failures are ENOENT reads of the worktree's missing live mirror (`.claude/settings.json`, `.ukit/storage/config.json`, `.claude/hooks/*.sh`, `.omp/hooks/pre/ukit-bridge.js`). The worktree never had `ukit install` run on it, so these parity tests find no live mirror. None of the failing tests touch `src/core/gatewayProbe.js` or `src/cli/commands/doctor.js`. Verified independently: the same `yarn test:release-core` run in the main tree (which has the live mirror) reports `Tests 1437 passed (1437)`.
+
+Status: PASS
+Note: TASK-012 implementation complete and verified on the targeted suites; `yarn test:release-core` reports pre-existing parity failures caused by the worktree missing its live `.claude/` / `.ukit/` / `.omp/` mirrors (no `ukit install` was run in the worktree). My changes did not introduce these failures — verified by running the same command in the main tree which passes cleanly. Implementation honors the Round-1 reviewer finding: the streaming `buffered` criterion is concretely defined as "the FIRST body read alone yields >=2 SSE events" and is asserted exactly that way in cases 1 and 2 (multi-chunk healthy stream = NOT buffered; single-chunk dump = buffered FAIL with `CLAUDE_STREAM_IDLE_TIMEOUT_MS` + `docs/GATEWAY.md` hint).
 
 ---
 

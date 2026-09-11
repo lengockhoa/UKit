@@ -8,9 +8,14 @@ import { loadManifest } from '../../manifest/loadManifest.js';
 import { detectStack } from '../../stack/detectStack.js';
 import { detectProviders } from '../../context/detectProviders.js';
 import { profileSkills } from '../../core/skillProfile.js';
+import {
+  resolveGatewayBaseUrl,
+  probeGateway,
+} from '../../core/gatewayProbe.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
-const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills']);
+const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway']);
+const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway';
 
 export function printDoctorHelp() {
   console.log('Usage: ukit doctor [options]');
@@ -20,12 +25,13 @@ export function printDoctorHelp() {
   console.log('Options:');
   console.log('  --help, -h      Show this help message');
   console.log('  --skills        Also print a skill word-count/budget report');
+  console.log('  --gateway       Live gateway probe (streaming + non-streaming); advisory only');
 }
 
 export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   const unknownFlags = argv.filter((flag) => !KNOWN_FLAGS.has(flag));
   if (unknownFlags.length > 0) {
-    throw new Error(`Unknown option: ${unknownFlags[0]}. Supported: --help, -h, --skills`);
+    throw new Error(`Unknown option: ${unknownFlags[0]}. Supported: ${SUPPORTED_FLAGS_LIST}`);
   }
 
   if (argv.some((flag) => DOCTOR_HELP_FLAGS.has(flag))) {
@@ -147,6 +153,47 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
         ? `[UKit]   ${overBudgetCount} skill(s) over budget — consider moving detail to a companion reference file.`
         : '[UKit]   All skills within budget.',
     );
+  }
+
+  if (argv.includes('--gateway')) {
+    console.log('');
+    console.log('[UKit] Gateway probe (advisory — does not affect exit code):');
+    let resolved;
+    try {
+      resolved = await resolveGatewayBaseUrl({ projectRoot });
+    } catch {
+      resolved = { baseUrl: null, source: null };
+    }
+    if (!resolved.baseUrl) {
+      console.log('[UKit]   -  Gateway probe skipped — no custom gateway configured (ANTHROPIC_BASE_URL not set in env, project .claude/settings.json, or ~/.claude/settings.json).');
+    } else {
+      console.log(`[UKit]   baseUrl: ${resolved.baseUrl} (source: ${resolved.source})`);
+      let result;
+      try {
+        result = await probeGateway({ baseUrl: resolved.baseUrl });
+      } catch (error) {
+        result = null;
+        console.log(`[UKit]   ✗  Gateway probe threw: ${error?.message ?? String(error)}`);
+      }
+      if (result) {
+        const s = result.streaming;
+        const n = result.nonStreaming;
+        const streamingLabel = s.ok
+          ? `streaming OK (events=${s.eventsReceived}, chunks=${s.chunks})`
+          : `streaming FAIL (events=${s.eventsReceived}, chunks=${s.chunks}, buffered=${s.buffered}${s.error ? `, error=${s.error}` : ''})`;
+        const nonStreamingLabel = n.ok
+          ? `non-streaming OK (http=${n.httpOk}, isAnthropicMessage=${n.isAnthropicMessage}, request-id=${n.requestIdPresent}, bytes=${n.bodyBytes ?? 0})`
+          : `non-streaming FAIL (http=${n.httpOk}, isAnthropicMessage=${n.isAnthropicMessage}, request-id=${n.requestIdPresent}${n.error ? `, error=${n.error}` : ''})`;
+        console.log(`[UKit]   ${ok(s.ok)}  ${streamingLabel}`);
+        console.log(`[UKit]   ${ok(n.ok)}  ${nonStreamingLabel}`);
+        console.log(
+          `[UKit]   ${ok(result.verdict === 'pass')}  verdict: ${result.verdict}`,
+        );
+        for (const hint of result.hints) {
+          console.log(`[UKit]      hint: ${hint}`);
+        }
+      }
+    }
   }
 
   const allPassed = Object.values(checks).every(Boolean);

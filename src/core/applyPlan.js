@@ -69,7 +69,7 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
     // Back up the existing file before overwriting
     if (
       entry.action === 'update' &&
-      entry.mergeStrategy === 'overwrite_with_backup' &&
+      (entry.mergeStrategy === 'overwrite_with_backup' || entry.mergeStrategy === 'merge_env_overwrite_with_backup') &&
       backupRoot &&
       projectRoot
     ) {

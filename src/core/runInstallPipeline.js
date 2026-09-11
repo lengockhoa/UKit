@@ -13,6 +13,7 @@ import { writeInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
+import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
@@ -324,6 +325,14 @@ export async function runInstallPipeline({
     // install) clears it for them. Backups are written next to each settings file.
     const hookRepair = await repairBrokenHooks({ projectRoot: pathConfig.projectRoot });
 
+    // If the project is pointed at any custom gateway (env, project settings, or home
+    // settings), write two managed env defaults that keep Claude Code from stalling on
+    // non-streaming fallback and idle timeouts. Re-running install is a no-op once the
+    // keys are in place.
+    const gatewayResilience = await applyGatewayResilienceEnv({
+      projectRoot: pathConfig.projectRoot,
+    });
+
     await pruneObsoleteManagedPaths({
       installMetaData,
       projectRoot: pathConfig.projectRoot,
@@ -359,6 +368,7 @@ export async function runInstallPipeline({
       rows: toDiffRows(diffResults),
       writes,
       hookRepair,
+      gatewayResilience,
     };
   }
 
@@ -371,5 +381,6 @@ export async function runInstallPipeline({
     rows: toDiffRows(diffResults),
     writes: [],
     hookRepair: { removals: [], files: [] },
+    gatewayResilience: { customGateway: false, reason: 'dry-run' },
   };
 }

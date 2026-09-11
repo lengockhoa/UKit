@@ -1,5 +1,8 @@
 import fs from 'node:fs/promises';
 import { isSymlinkTo } from './fileOps.js';
+import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
+
+const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS));
 
 async function readFileOrNull(filePath, encoding = 'utf8') {
   try {
@@ -24,6 +27,59 @@ async function checkLinkStatus(targetPath, linkTarget) {
   }
 }
 
+// Settings.json uses a strategy where only the gateway-resilience env keys (managed by
+// applyGatewayResilienceEnv post-apply) are ignored during the diff. Every other top-level
+// key — including the rest of the env block — is still compared byte-for-byte against the
+// template, so a template-side change to e.g. CLAUDE_CODE_AUTO_COMPACT_WINDOW still triggers
+// a real reinstall. Without this carve-out, the managed gateway keys written by the post-apply
+// step would cause a spurious "update" on every subsequent install.
+function settingsJsonIgnoresGatewayEnvDiff(existingContent, renderedContent) {
+  if (typeof existingContent !== 'string' || typeof renderedContent !== 'string') {
+    return false;
+  }
+  let parsedExisting;
+  let parsedRendered;
+  try {
+    parsedExisting = JSON.parse(existingContent);
+    parsedRendered = JSON.parse(renderedContent);
+  } catch {
+    return false;
+  }
+  if (!parsedExisting || typeof parsedExisting !== 'object' || Array.isArray(parsedExisting)) {
+    return false;
+  }
+  if (!parsedRendered || typeof parsedRendered !== 'object' || Array.isArray(parsedRendered)) {
+    return false;
+  }
+
+  for (const key of Object.keys(parsedRendered)) {
+    if (key === 'env') continue;
+    if (!(key in parsedExisting)) return false;
+    if (JSON.stringify(parsedExisting[key]) !== JSON.stringify(parsedRendered[key])) {
+      return false;
+    }
+  }
+
+  const templateEnv = parsedRendered.env && typeof parsedRendered.env === 'object' && !Array.isArray(parsedRendered.env)
+    ? parsedRendered.env
+    : {};
+  const fileEnv = parsedExisting.env && typeof parsedExisting.env === 'object' && !Array.isArray(parsedExisting.env)
+    ? parsedExisting.env
+    : {};
+
+  // Only enforce template env keys that are NOT UKit-managed. UKit-managed keys
+  // (CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK, CLAUDE_STREAM_IDLE_TIMEOUT_MS) are owned by
+  // applyGatewayResilienceEnv — it adds them post-apply and preserves user overrides.
+  for (const key of Object.keys(templateEnv)) {
+    if (GATEWAY_RESILIENCE_KEYS.has(key)) continue;
+    if (JSON.stringify(fileEnv[key]) !== JSON.stringify(templateEnv[key])) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function resolveFileAction(entry, existingContent) {
   const exists = existingContent !== null;
   const binaryEntry = Buffer.isBuffer(entry.renderedContent);
@@ -41,6 +97,11 @@ function resolveFileAction(entry, existingContent) {
       : entry.mergeStrategy === 'skip'
         ? 'skip'
         : 'update';
+  } else if (entry.mergeStrategy === 'merge_env_overwrite_with_backup' && typeof existingContent === 'string') {
+    // Settings.json: ignore UKit-managed gateway resilience env keys (post-apply written
+    // and may carry user overrides). All other top-level keys — and the rest of the env
+    // block — must still match the template, so genuine template updates still reinstall.
+    action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent) ? 'unchanged' : 'update';
   } else if (existingContent === entry.renderedContent) {
     action = 'unchanged';
   } else if (entry.mergeStrategy === 'skip') {

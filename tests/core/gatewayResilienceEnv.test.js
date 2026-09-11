@@ -1,0 +1,268 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+
+import {
+  GATEWAY_RESILIENCE_ENV_DEFAULTS,
+  detectCustomGateway,
+  applyGatewayResilienceEnv,
+  formatGatewayResilienceReport,
+} from '../../src/core/gatewayResilienceEnv.js';
+
+let tmpDir;
+let projectRoot;
+let homeDir;
+
+async function writeJson(filePath, value) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, JSON.stringify(value, null, 2), 'utf8');
+}
+
+async function readJson(filePath) {
+  return JSON.parse(await fs.readFile(filePath, 'utf8'));
+}
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-gateway-resilience-'));
+  projectRoot = path.join(tmpDir, 'project');
+  homeDir = path.join(tmpDir, 'home');
+  await fs.mkdir(projectRoot, { recursive: true });
+  await fs.mkdir(path.join(projectRoot, '.claude'), { recursive: true });
+  await fs.mkdir(path.join(homeDir, '.claude'), { recursive: true });
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('GATEWAY_RESILIENCE_ENV_DEFAULTS', () => {
+  it('exposes both managed env keys as JSON strings', () => {
+    expect(GATEWAY_RESILIENCE_ENV_DEFAULTS).toEqual({
+      CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
+      CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600000',
+    });
+  });
+});
+
+describe('detectCustomGateway', () => {
+  it('returns customGateway=true with source=env when ANTHROPIC_BASE_URL is set in env', () => {
+    const result = detectCustomGateway({
+      rootDir: projectRoot,
+      homeDir,
+      env: { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
+    });
+    expect(result.customGateway).toBe(true);
+    expect(result.source).toBe('env');
+    expect(result.baseUrl).toBe('https://anthropic.unicjsc.com');
+  });
+
+  it('returns customGateway=false when no base URL is present anywhere', () => {
+    const result = detectCustomGateway({ rootDir: projectRoot, homeDir, env: {} });
+    expect(result.customGateway).toBe(false);
+    expect(result.source).toBe(null);
+    expect(result.baseUrl).toBe(null);
+  });
+});
+
+describe('applyGatewayResilienceEnv', () => {
+  it('happy path — applies both keys when gateway is via env, preserves unrelated keys', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+    });
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
+    });
+
+    expect(result.customGateway).toBe(true);
+    expect(result.source).toBe('env');
+    expect(result.applied).toEqual(
+      expect.arrayContaining([
+        'CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK',
+        'CLAUDE_STREAM_IDLE_TIMEOUT_MS',
+      ]),
+    );
+    expect(result.applied).toHaveLength(2);
+    expect(result.changed).toBe(true);
+
+    const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
+    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('1');
+    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('600000');
+    expect(after.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('60');
+  });
+
+  it('happy path — applies both keys when gateway is only in project settings', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://example.com' },
+    });
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+
+    expect(result.customGateway).toBe(true);
+    expect(result.source).toBe('claude-settings');
+    expect(result.applied).toHaveLength(2);
+    expect(result.changed).toBe(true);
+  });
+
+  it('happy path — applies both keys when gateway is only in home settings (3rd detection source)', async () => {
+    await writeJson(path.join(homeDir, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://example.com' },
+    });
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+
+    expect(result.customGateway).toBe(true);
+    expect(result.source).toBe('claude-settings');
+    expect(result.applied).toEqual(
+      expect.arrayContaining([
+        'CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK',
+        'CLAUDE_STREAM_IDLE_TIMEOUT_MS',
+      ]),
+    );
+    expect(result.changed).toBe(true);
+
+    const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
+    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('1');
+    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('600000');
+  });
+
+  it('edge — never clobbers a user-set value (ownership conflict)', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: {
+        ANTHROPIC_BASE_URL: 'https://example.com',
+        CLAUDE_STREAM_IDLE_TIMEOUT_MS: '900000',
+      },
+    });
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+
+    expect(result.skipped).toContain('CLAUDE_STREAM_IDLE_TIMEOUT_MS');
+    expect(result.applied).toContain('CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK');
+
+    const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
+    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('900000');
+    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('1');
+  });
+
+  it('edge — second run is a no-op (idempotent, byte-identical file)', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://example.com' },
+    });
+
+    const first = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+    expect(first.changed).toBe(true);
+
+    const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
+    const raw1 = await fs.readFile(settingsPath, 'utf8');
+
+    const second = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+    expect(second.changed).toBe(false);
+    expect(second.unchanged).toEqual(
+      expect.arrayContaining([
+        'CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK',
+        'CLAUDE_STREAM_IDLE_TIMEOUT_MS',
+      ]),
+    );
+    expect(second.applied).toEqual([]);
+
+    const raw2 = await fs.readFile(settingsPath, 'utf8');
+    expect(raw2).toBe(raw1);
+  });
+
+  it('edge — writes nothing when no gateway is present anywhere', async () => {
+    const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
+    await writeJson(settingsPath, { env: { OTHER_KEY: 'value' } });
+    const before = await fs.readFile(settingsPath, 'utf8');
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+
+    expect(result.customGateway).toBe(false);
+    expect(result.source).toBe(null);
+    expect(result.changed).toBe(false);
+
+    const after = await fs.readFile(settingsPath, 'utf8');
+    expect(after).toBe(before);
+  });
+
+  it('edge — fails safe on malformed settings JSON (no throw, no write)', async () => {
+    const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
+    await fs.writeFile(settingsPath, '{ not json', 'utf8');
+    const before = await fs.readFile(settingsPath, 'utf8');
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: { ANTHROPIC_BASE_URL: 'https://example.com' },
+    });
+
+    expect(result.changed).toBe(false);
+    expect(result.reason).toBeDefined();
+    expect(String(result.reason)).toMatch(/parse|json|malformed/i);
+    const after = await fs.readFile(settingsPath, 'utf8');
+    expect(after).toBe(before);
+  });
+});
+
+describe('formatGatewayResilienceReport', () => {
+  it('returns nothing meaningful when there was no gateway and nothing changed', () => {
+    const lines = formatGatewayResilienceReport({
+      customGateway: false,
+      source: null,
+      baseUrl: null,
+      applied: [],
+      unchanged: [],
+      skipped: [],
+      changed: false,
+    });
+    expect(Array.isArray(lines)).toBe(true);
+    const joined = lines.join('\n');
+    expect(joined.toLowerCase()).toMatch(/no\s+custom\s+gateway/);
+  });
+
+  it('lists applied keys with their values when keys were written', () => {
+    const lines = formatGatewayResilienceReport({
+      customGateway: true,
+      source: 'env',
+      baseUrl: 'https://anthropic.unicjsc.com',
+      applied: [
+        'CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK',
+        'CLAUDE_STREAM_IDLE_TIMEOUT_MS',
+      ],
+      unchanged: [],
+      skipped: [],
+      changed: true,
+    });
+    const joined = lines.join('\n');
+    expect(joined).toContain('CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK');
+    expect(joined).toContain('CLAUDE_STREAM_IDLE_TIMEOUT_MS');
+    expect(joined).toContain('1');
+    expect(joined).toContain('600000');
+  });
+});

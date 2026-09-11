@@ -973,7 +973,10 @@ items:
       - hook-block-dangerous
       - hook-handoff-model-guard
       - hook-auto-prune-bash
-    mergeStrategy: overwrite_with_backup
+    # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
+    # gateway-resilience defaults without clobbering user values, so the diff ignores
+    # the env block — byte-equality on the rest of the file is enough to flag an update.
+    mergeStrategy: merge_env_overwrite_with_backup
     variables: []
     enabledByDefault: true
     packs:

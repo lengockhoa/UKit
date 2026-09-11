@@ -1,6 +1,7 @@
 import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { formatRepairReport } from '../../core/repairBrokenHooks.js';
+import { formatGatewayResilienceReport } from '../../core/gatewayResilienceEnv.js';
 import { buildCodeIndex } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
@@ -243,6 +244,10 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   console.log(`[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`);
 
   for (const line of formatRepairReport(result.hookRepair ?? { removals: [], files: [] })) {
+    console.log(`[UKit] ${line}`);
+  }
+
+  for (const line of formatGatewayResilienceReport(result.gatewayResilience ?? { customGateway: false })) {
     console.log(`[UKit] ${line}`);
   }
 

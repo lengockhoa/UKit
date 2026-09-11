@@ -150,7 +150,39 @@ describe('runDoctor', () => {
 
     await expect(
       runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--skill'] }),
-    ).rejects.toThrow('Unknown option: --skill. Supported: --help, -h, --skills');
+    ).rejects.toThrow('Unknown option: --skill. Supported: --help, -h, --skills, --gateway');
+  });
+
+  it('rejects unknown flag --gatway (input validation, near-miss of --gateway)', async () => {
+    await seedRuntime();
+
+    await expect(
+      runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--gatway'] }),
+    ).rejects.toThrow('Unknown option: --gatway');
+  });
+
+  it('--gateway with unreachable localhost URL prints ✗ and leaves process.exitCode unchanged', async () => {
+    await seedRuntime();
+    // Seed project .claude/settings.json with a known-unreachable URL.
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'settings.json'),
+      JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' } }),
+    );
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--gateway'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const combined = output.join('\n');
+    expect(combined).toContain('Gateway probe');
+    expect(combined).toMatch(/✗/);
+    // Advisory: probe must NOT flip exitCode — `ukit doctor` stays hermetic-friendly.
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('fails when WORKLOG exceeds line budget', async () => {

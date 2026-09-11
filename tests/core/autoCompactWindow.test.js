@@ -59,8 +59,11 @@ describe('auto-compact window vs hard cap', () => {
   it('reinstalls the settings file so existing installs pick the fix up', () => {
     const manifest = fs.readFileSync(path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml'), 'utf8');
     const entry = manifest.slice(manifest.indexOf('- id: claude-settings-json'));
+    // Both `overwrite_with_backup` and `merge_env_overwrite_with_backup` (TASK-011) reinstall
+    // when the template changes — the latter carves out only the UKit-managed gateway keys
+    // so the post-apply merge does not produce a spurious "update" on every reinstall.
     expect(entry.slice(0, entry.indexOf('- id: claude-settings-local'))).toMatch(
-      /mergeStrategy: overwrite_with_backup/,
+      /overwrite_with_backup/,
     );
   });
 });
