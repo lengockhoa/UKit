@@ -1,9 +1,11 @@
 # STATUS
 
 ## Active work
-**2026-09-11 bug sweep wave 10 (continuing mid-run silent-stop audit) — remaining advisory lock false-stale reclaim FIXED (unreleased):**
+**2026-09-11 bug sweep wave 10 (continuing mid-run silent-stop audit) — remaining advisory lock false-stale reclaim FIXED; RELEASED as 2.3.10 (waves 7-10 content):**
 
 - **P1 auto-allow / auto-prune / compact-pressure reset could steal live locks** (`templates/.claude/hooks/auto-allow-bash.sh`, `auto-prune-bash.sh`, `reset-compact-pressure.sh`): all three retained mtime-only lock reclamation even after the shared runtime and verification guard adopted PID + owner-token locks. A slow live holder could be removed after 10 seconds, then remove a successor lock in `finally`; for permission state this can drop an allow rule and create an unexpected human permission prompt mid-run. Each hook now records `{ pid, token, ts }`, reclaims only missing/malformed or provably-dead owners, and releases only its own token. Active mirrors are synchronized. Focused regressions: `tests/hooks/autoPermissionHooks.test.js` + `tests/hooks/sessionPressureState.test.js` **38/38 green**.
+
+Release 2.3.10 (user-authorized "bump lên patch mới"): `yarn release:verify` passed (artifact smoke + core suite + pack dry-run); commit `bda30db`, tag `v2.3.10`, main + tag pushed, npm published `@ngockhoale/ukit@2.3.10`, `ukit install` self-refresh completed. Contains waves 7-10 freeze content.
 
 Deferred for the next bounded slice: audit `handoff-resume.sh` wall-clock behavior and the separately documented `skill-router-state.json` atomic-write/lost-update risk; establish a deterministic regression before changing either path.
 
