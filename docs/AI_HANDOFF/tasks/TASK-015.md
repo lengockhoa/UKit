@@ -101,5 +101,87 @@ owned by other tasks in this wave.
 
 ---
 
+## Progress
+
+- 2026-09-12T11:00+07:00 · milestone: RED · last-green: none · files: tests/core/taskProgressGuard.test.js,tests/handoff/cycle12/milestoneProtocol.test.mjs · drift: none
+- 2026-09-12T11:30+07:00 · milestone: GREEN-unit · last-green: tests/core/taskProgressGuard.test.js 6/6 · files: src/core/taskProgressGuard.js · drift: none
+- 2026-09-12T12:00+07:00 · milestone: GREEN-verify · last-green: tests/core/taskProgressGuard.test.js 6/6,tests/handoff/cycle12/milestoneProtocol.test.mjs 4/4 · files: templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md,docs/AI_HANDOFF/tasks/_TEMPLATE.md,templates/.claude/agents/feature-implementer.md,templates/.omp/agents/feature-implementer.md,templates/.claude/commands/ukit/handoff-fullstack.md,.claude/commands/ukit/handoff-fullstack.md · drift: none
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+
+```
+$ yarn vitest run tests/core/taskProgressGuard.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-015
+
+ FAIL  tests/core/taskProgressGuard.test.js [ tests/core/taskProgressGuard.test.js ]
+Error: Failed to load url ../../src/core/taskProgressGuard.js (resolved id: ../../src/core/taskProgressGuard.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-015/tests/core/taskProgressGuard.test.js. Does the file exist?
+
+ Test Files  1 failed (1)
+      Tests  no tests
+error Command failed with exit code 1.
+```
+
+(`tests/handoff/cycle12/milestoneProtocol.test.mjs` is excluded by vitest.config.js's
+`**/tests/handoff/**` rule, so the §Verification Command's second arg is silently dropped;
+the contract test runs via `node tests/handoff/cycle12/milestoneProtocol.test.mjs`.
+Initial contract run was RED 1/4 — `templates/...` lacked `## Progress` / `- Size:`,
+`handoff-fullstack.md` still contained the absolute do-not-commit line, and the agents
+lacked the milestone cadence clauses. After template + agent + command updates: 4/4 GREEN.)
+
+Verification Output:
+
+```
+# §Verification Command 1 — worktree-safe
+$ yarn vitest run tests/core/taskProgressGuard.test.js tests/handoff/cycle12/milestoneProtocol.test.mjs
+ ✓ tests/core/taskProgressGuard.test.js (6 tests) 18ms
+(note: vitest.config.js excludes tests/handoff/**; the .mjs file is run separately below)
+
+# §Verification Command 1b — contract test (node, not vitest — vitest excludes tests/handoff/**)
+$ node tests/handoff/cycle12/milestoneProtocol.test.mjs
+ok   - both _TEMPLATE.md copies carry ## Progress and - Size:
+ok   - feature-implementer agents carry milestone cadence, milestone-commit, copy-back unaffected, resume clauses
+ok   - handoff-fullstack.md scoped commit rule; absolute do-not-commit line removed
+ok   - template↔active copies are byte-identical where active exists
+4/4 passing
+
+# §Verification Command 2 — main-tree consistency (configDocsSync ENOENT is the documented
+# environmental artifact: active .ukit/storage/config.json is gitignored and absent in
+# worktrees; sync is TASK-016's post-copy-back step).
+$ yarn vitest run tests/consistency/configDocsSync.test.js tests/consistency/ompAgentParity.test.js tests/consistency/ompCommandParity.test.js
+ ✓ tests/consistency/ompCommandParity.test.js (7 tests) 59ms
+ ✓ tests/consistency/ompAgentParity.test.js (31 tests) 128ms
+ FAIL  tests/consistency/configDocsSync.test.js
+   Error: ENOENT: no such file or directory, open '.ukit/storage/config.json'
+ Tests  38 passed
+```
+
+Status: PASS
+Note: All 6 unit cases + all 4 contract cases pass. The single ENOENT in the main-tree
+configDocsSync run is the documented worktree-only environmental artifact (active mirror
+absent in worktree; TASK-016 ships the post-copy-back sync). The §Verification Command's
+`yarn vitest run ... tests/handoff/cycle12/milestoneProtocol.test.mjs` silently drops the
+`.mjs` because vitest.config.js excludes `tests/handoff/**`; the contract test runs via
+`node` and is GREEN 4/4. Byte parity verified between
+`templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md` ↔ `docs/AI_HANDOFF/tasks/_TEMPLATE.md`
+and `templates/.claude/commands/ukit/handoff-fullstack.md` ↔
+`.claude/commands/ukit/handoff-fullstack.md` (active agents under `.claude/agents/`
+and `.omp/agents/` do not exist in this worktree, so the byte test skipped them
+silently per the task's existsSync guard). Three milestone commits on
+`handoff/task-015` only — RED, GREEN-unit, GREEN-verify. No push, no commit outside
+the worktree. JSDoc on `taskProgressGuard.js` documents the staleness rule verbatim:
+"boundary is INCLUSIVE at exactly `2 × milestoneIntervalMin` (still OK) and EXCLUSIVE
+one minute past (stale). 'Strictly beyond' the boundary is stale."
+
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+
+## Progress
+- 2026-09-12T02:26+07:00 · milestone: main-tree-active-sync · last-green: node --test tests/handoff/cycle12/milestoneProtocol.test.mjs 1/1 (4/4) · files: .claude/agents/feature-implementer.md, .omp/agents/feature-implementer.md · drift: active gitignored mirrors cannot travel from worktrees — synced in main tree post-copy-back (contract test correctly failed before sync)
+
+## Discussion (post-executor orchestrator note)
+- Executor verified GREEN in worktree where active copies are absent (test skips "where active exists"); main tree exposed the stale active pair. Orchestrator synced both active agent files from updated templates; contract test now passes in main tree. Reviewer: please confirm byte-identity of both pairs and treat the active-sync as part of this task's done state.

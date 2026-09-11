@@ -110,3 +110,88 @@ allows a one-line dismissal in Discussion. Do not add NLP cleverness.
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+
+## Progress
+
+- 2026-09-12T02:14:00-07:00 · milestone: tests-written-RED · last-green: n/a · files: tests/core/taskBudgetValidator.test.js, tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs · drift: none
+- 2026-09-12T02:20:30-07:00 · milestone: implementation-GREEN · last-green: 14/14 core + 4/4 ship · files: src/core/taskBudgetValidator.js, templates/.claude/ukit/index/task-budget-validator.mjs, templates/.claude/agents/handoff-planner.md, templates/.omp/agents/handoff-planner.md · drift: none
+- 2026-09-12T02:30:30-07:00 · milestone: verification-done · last-green: yarn vitest run + node ship + twin CLI dry-run · files: src/core/taskBudgetValidator.js, templates/.claude/ukit/index/task-budget-validator.mjs, templates/.claude/agents/handoff-planner.md, templates/.omp/agents/handoff-planner.md, tests/core/taskBudgetValidator.test.js, tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs · drift: none
+
+---
+
+<!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
+<!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+$ yarn vitest run tests/core/taskBudgetValidator.test.js
+ RUN  v2.1.9
+ ❯ tests/core/taskBudgetValidator.test.js (0 test)
+
+ FAIL  tests/core/taskBudgetValidator.test.js
+Error: Failed to load url ../../src/core/taskBudgetValidator.js (resolved id: ../../src/core/taskBudgetValidator.js) in tests/core/taskBudgetValidator.test.js. Does the file exist?
+
+ Test Files  1 failed (1)
+      Tests  no tests
+
+$ node tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs
+FAIL - case 7a — template twin exists and embeds DEFAULT_CRITERIA thresholds
+  ENOENT: .../templates/.claude/ukit/index/task-budget-validator.mjs
+FAIL - case 7b — planner templates reference validator twin without restating numbers
+  The input did not match the regular expression /task-budget-validator\.mjs/.
+FAIL - case 7c — twin on small fixture prints VERDICT: ok and exits 0
+  spawn ENOENT (template twin missing)
+FAIL - case 7d — twin on over-threshold fixture prints VERDICT: needs_breakdown and exits 0
+  spawn ENOENT (template twin missing)
+4 check(s) failed
+```
+All RED for the expected reasons: src module absent (core test fails to load), template twin absent + planners didn't reference it yet (ship test 4/4 fail).
+
+Verification Output:
+```
+$ yarn vitest run tests/core/taskBudgetValidator.test.js
+ ✓ tests/core/taskBudgetValidator.test.js (14 tests) 18ms
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Duration  856ms
+
+$ node tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs
+ok - case 7a — template twin exists and embeds DEFAULT_CRITERIA thresholds
+ok - case 7b — planner templates reference validator twin without restating numbers
+ok - case 7c — twin on small fixture prints VERDICT: ok and exits 0
+ok - case 7d — twin on over-threshold fixture prints VERDICT: needs_breakdown and exits 0
+all checks passed
+
+$ node templates/.claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-014.md
+VERDICT: needs_breakdown
+REASON: missing-field: required section `## Test Cases` is missing or empty
+REASON: target-file-count: 12 target files exceeds maxTargetFiles=3
+REASON: investigate-first: Goal contains both "investigate" and "first" — split the task into a spike + a build step
+
+$ yarn vitest run tests/consistency/configDocsSync.test.js tests/consistency/ompAgentParity.test.js
+ ✓ tests/consistency/ompAgentParity.test.js (31 tests) 295ms
+ Test Files  1 failed | 1 passed (2)
+      Tests  31 passed (31)
+  FAIL: tests/consistency/configDocsSync.test.js — ENOENT .ukit/storage/config.json (environmental, main-tree-only)
+
+$ yarn test:release-core
+ Test Files  10 failed | 73 passed (83)
+      Tests  11 failed | 1412 passed (1423)
+All 10 file failures are ENOENT against gitignored live mirrors (.claude/hooks/*.sh, .claude/settings.json, .omp/hooks/pre/ukit-bridge.js, .ukit/storage/config.json) — matches the ~12 ENOENT environmental set called out in TASK-014 §Verification Commands. Not introduced by this change.
+```
+
+Status: PASS
+Note:
+- Worktree-only constraint respected: did NOT touch main-tree active mirrors `.claude/ukit/index/task-budget-validator.mjs`, `.claude/agents/handoff-planner.md`, `.omp/agents/handoff-planner.md`. Copy-back is a separate main-tree lane.
+- Task file §Verification Commands listed `yarn vitest run ... taskBudgetValidatorShip.test.mjs` but vitest.config.js excludes `tests/handoff/**`; ran the ship test via `node tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs` (matches cycle10 pattern — node:assert/strict script). All 4 ship checks pass.
+- Self-running the twin against TASK-014.md correctly returns `VERDICT: needs_breakdown` for meta-spec violations (12 target files / no Test Cases section / Goal "investigate ... first") — proves the parser works on real cycle markdown, not just fixtures.
+- EXECUTOR_MODEL field is mandatory per Handoff Quality Gate; reviewer must use a different model.
+
+## Progress
+- 2026-09-12T02:32+07:00 · milestone: main-tree-active-sync · last-green: taskBudgetValidator 14/14 vitest + ship 4/4 + active twin CLI returns VERDICT on TASK-016 · files: .claude/agents/handoff-planner.md, .omp/agents/handoff-planner.md, .claude/ukit/index/task-budget-validator.mjs · drift: gitignored active mirrors synced in main tree post-copy-back (worktree cannot carry them)

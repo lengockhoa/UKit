@@ -7,6 +7,7 @@ Mọi AI (planner / executor / reviewer) đọc và ghi vào file NÀY. Không t
 -->
 
 - Status: `ready`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done -->
+- Size: `M`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
 - Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §<section>
@@ -18,6 +19,22 @@ Mọi AI (planner / executor / reviewer) đọc và ghi vào file NÀY. Không t
 ## Target Files
 
 - `<path/to/source.js>` — <what changes>
+
+## Progress
+
+<!--
+Milestone landing (mandatory): append a Progress entry every `handoff.milestoneIntervalMin`
+(default 5) wall-clock minutes AND at each RED → GREEN → verify milestone. Format is fixed so
+`src/core/taskProgressGuard.js` can audit it:
+
+  - <ISO-8601 local timestamp, e.g. 2026-09-12T10:30+07:00> · milestone: <name> · last-green: <what passed, e.g. tests/core/x.test.js 6/6> · files: <comma-separated paths> · drift: none|<one line why>
+
+Each entry must re-state the files changed since the last entry. If a file appears that is NOT
+under `## Target Files`, the `drift:` field MUST carry a one-line reason — otherwise the guard
+reports `undeclared-drift`. The newest entry (max parsed timestamp) must be within
+`2 × handoff.milestoneIntervalMin` of `now`; one minute beyond → `stale-milestone`.
+A respawned executor reads this section and resumes from the last green milestone.
+-->
 
 ## Test Cases (REQUIRED — TDD)
 

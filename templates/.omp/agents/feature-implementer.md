@@ -116,6 +116,36 @@ what lets the cycle reach the end.
   - The next AI session (any tool, model from `handoff.reviewer.model`, MUST differ from executor) will pick `pending_review` task and run review.
   - Do NOT dispatch reviewer in-process unless your host explicitly supports it AND can guarantee a different model — file-based handoff is the default.
 
+## Milestone landing (mandatory — Handoff mode)
+
+Long runs must land work to disk continuously, so a killed turn loses at most one milestone
+and a respawn picks up exactly where the previous executor stopped. This applies in Handoff
+mode only; daily flow does not get a Progress section.
+
+- **Cadence.** Every `handoff.milestoneIntervalMin` (default 5) wall-clock minutes OR at
+  every RED → GREEN → verify milestone (whichever comes first), append a Progress entry to
+  the task file and make a milestone commit on YOUR worktree branch.
+- **Entry format (fixed — `src/core/taskProgressGuard.js` parses it).**
+
+  `- <ISO-8601 local timestamp> · milestone: <name> · last-green: <what passed> · files: <comma-separated paths> · drift: none|<one line why>`
+
+  Re-state every file changed since the previous entry. If a file is not under
+  `## Target Files`, the `drift:` field MUST carry a one-line reason; otherwise the guard
+  reports `undeclared-drift`.
+- **Milestone commit.** The commit lives on your worktree branch only (e.g.
+  `handoff/task-xxx`). Use a `-m "milestone: <name>"` message. Never commit outside your
+  worktree, never push. The orchestrator's copy-back step (`git diff --name-only` against
+  base) diffs the working tree, so intermediate commits on the worktree branch are free —
+  **copy-back is unaffected** by milestone commits.
+- **Resume.** When a previous run aborted, you will be respawned. Read `## Progress`,
+  jump straight to the last entry whose `last-green:` is not `none`, and continue from
+  there. Do NOT re-plan, do NOT restart from RED, do NOT re-write tests that already
+  passed. The progress section is the resume contract.
+- **Staleness.** If your newest entry is older than `2 × handoff.milestoneIntervalMin`,
+  the guard reports `stale-milestone`; the boundary is inclusive at exactly `2 ×` and
+  exclusive one minute beyond. Keep entries fresh — the cadence rule above is what
+  guarantees that.
+
 ## Rules
 
 - **Iron law (Handoff mode):** no `DONE` without fresh PASS output in the current turn.

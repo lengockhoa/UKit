@@ -262,7 +262,10 @@ TDD — mandatory:
      cd .worktrees/task-xxx && <each verification command>
      Paste full output.
 
-DO NOT run: git add, git commit, git push — leave files as-is in worktree.
+Milestone commits INSIDE your own worktree (e.g. `handoff/task-xxx`) are REQUIRED by the
+milestone protocol — see `## Milestone landing (mandatory)` in the feature-implementer
+contract. Never commit outside your worktree, never push. Use `-m "milestone: <name>"`.
+Copy-back diffs the working tree against base, so milestone commits do not affect it.
 
 Executor Report (append to task file — do NOT touch INDEX.md):
   ## Executor Report

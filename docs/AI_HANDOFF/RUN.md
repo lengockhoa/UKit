@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: Ship C12 — long-task decomposition + anti-hang resilience per docs/AI_HANDOFF/PROPOSAL-C12-long-task-resilience.md: task-budget validator (needs_breakdown as data), executor milestone protocol (## Progress + worktree milestone commits + scope-drift rule), wall-clock watchdog hook with hardPolicy=split per user decision.
+Goal: Ship C12 — long-task decomposition + anti-hang resilience: task-budget validator (TASK-014), executor milestone protocol (TASK-015), wall-clock watchdog hook hardPolicy=split (TASK-016).
 Base: main
-Phase: P2
-Cursor: P1 done — C11 closed 3/3, next task number TASK-014, no open cycles. P0 verbatim: (1) "Chạy luôn (Recommended)" run C12 now; (2) hard budget = "Tự cắt + chạy tiếp" auto-split+continue (config handoff.taskBudgets.hardPolicy default "split", "pause" selectable; overrides proposal §5 rejection line). Budget defaults approved as-is: S(8/15) M(15/30) L(25/45), milestoneIntervalMin=5. Milestone-in-worktree contract change approved
-Next: handoff-planner writes PLAN.md + TASK-014/015/016 → P2.5 plan review → P3 commit
+Phase: I3
+Cursor: plan committed 4191495 (P2.5 Approved round 1, 3 minors); wave 1 batch 1 (TASK-014, TASK-015) running in .worktrees/task-014 + task-015; batch 2 (TASK-016) queued
+Next: on both reports → copy-back + delete worktrees → wave commit → batch 2 (TASK-016) → I4 → R phases

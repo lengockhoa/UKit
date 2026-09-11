@@ -1,0 +1,157 @@
+// Pure checker for the executor milestone protocol.
+//
+// A TASK-xxx.md that carries an `## Executor Report` must also carry a `## Progress` section.
+// Each `## Progress` entry uses a fixed format:
+//
+//   - <ISO-8601 timestamp> · milestone: <name> · last-green: <what passed> · files: <paths> · drift: none|<reason>
+//
+// Rules implemented here (canonical wording for the planner/executor contract):
+//
+//   1. A task carrying an Executor Report must have ≥1 `## Progress` entry.
+//      Violation type: 'no-progress'.
+//
+//   2. The newest entry (max parsed timestamp, not last line) must be within
+//      `2 × milestoneIntervalMin` of `now`. The boundary is INCLUSIVE at exactly
+//      `2 × milestoneIntervalMin` old (still OK) and EXCLUSIVE one minute past
+//      (stale). "Strictly beyond" the boundary is stale.
+//      Violation type: 'stale-milestone'.
+//
+//   3. Every `files:` path in an entry must appear under `## Target Files`
+//      unless that entry's `drift:` field carries a non-`none` reason.
+//      Violation type: 'undeclared-drift'.
+//
+//   4. Entries with unparseable timestamps are reported as 'malformed-entry'
+//      and never throw.
+//
+// The module is intentionally tiny and pure: no fs, no Date.now() side effects.
+// `now` defaults to Date.now() so call sites that want determinism (tests,
+// future watchdog integration) can inject a fixed timestamp.
+
+const PROGRESS_HEADING = /^##\s+Progress\s*$/m;
+const REPORT_HEADING = /^##\s+Executor Report\s*$/m;
+const TARGET_HEADING = /^##\s+Target Files\s*$/m;
+const ENTRY_RE = /^-\s+(\S+)\s+·\s+milestone:\s*([^·]*)·\s+last-green:\s*([^·]*)·\s+files:\s*([^·]*)·\s+drift:\s*(.*)$/;
+
+function parseEntry(line) {
+  const m = ENTRY_RE.exec(line);
+  if (!m) return null;
+  const [, ts, milestone, lastGreen, filesField, drift] = m;
+  const files = filesField
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const tsNum = Date.parse(ts);
+  if (Number.isNaN(tsNum)) {
+    return { ok: false, raw: line };
+  }
+  return {
+    ok: true,
+    timestamp: tsNum,
+    milestone: milestone.trim(),
+    lastGreen: lastGreen.trim(),
+    files,
+    drift: drift.trim(),
+  };
+}
+
+function sliceSection(markdown, headingRe) {
+  const match = headingRe.exec(markdown);
+  if (!match) return null;
+  const start = match.index + match[0].length;
+  const rest = markdown.slice(start);
+  // Section ends at the next `## ` heading or EOF.
+  const nextHeading = /\n##\s+/.exec(rest);
+  const end = nextHeading ? start + nextHeading.index : markdown.length;
+  return markdown.slice(start, end);
+}
+
+function collectTargetFiles(markdown) {
+  const section = sliceSection(markdown, TARGET_HEADING);
+  if (!section) return new Set();
+  const files = new Set();
+  for (const line of section.split('\n')) {
+    // Lines look like "- `path/to/file.js` — what changes"
+    const m = /^\s*-\s+`?([^`\s]+(?:\.[^`\s]+)?)`?/.exec(line);
+    if (m) files.add(m[1]);
+  }
+  return files;
+}
+
+function collectProgressEntries(progressSection) {
+  const entries = [];
+  for (const line of progressSection.split('\n')) {
+    if (!line.trim().startsWith('- ')) continue;
+    const parsed = parseEntry(line.trim());
+    if (parsed) entries.push(parsed);
+  }
+  return entries;
+}
+
+export function checkMilestoneProgress({
+  markdown,
+  now = Date.now(),
+  milestoneIntervalMin = 5,
+} = {}) {
+  const violations = [];
+
+  if (typeof markdown !== 'string' || markdown.length === 0) {
+    return { ok: false, violations: [{ type: 'no-progress', detail: 'markdown is empty' }] };
+  }
+
+  if (!REPORT_HEADING.test(markdown)) {
+    // No Executor Report — nothing to check.
+    return { ok: true, violations: [] };
+  }
+
+  if (!PROGRESS_HEADING.test(markdown)) {
+    return {
+      ok: false,
+      violations: [{ type: 'no-progress', detail: '## Progress section missing' }],
+    };
+  }
+
+  const progressSection = sliceSection(markdown, PROGRESS_HEADING);
+  const entries = collectProgressEntries(progressSection || '');
+
+  if (entries.length === 0) {
+    violations.push({ type: 'no-progress', detail: '## Progress section has no entries' });
+    return { ok: false, violations };
+  }
+
+  let newestTs = -Infinity;
+  for (const entry of entries) {
+    if (!entry.ok) {
+      violations.push({ type: 'malformed-entry', detail: `unparseable timestamp: ${entry.raw}` });
+      continue;
+    }
+    if (entry.timestamp > newestTs) newestTs = entry.timestamp;
+  }
+
+  if (Number.isFinite(newestTs)) {
+    const limitMs = 2 * milestoneIntervalMin * 60 * 1000;
+    const ageMs = now - newestTs;
+    // Boundary: ageMs === limitMs is still OK; ageMs > limitMs is stale.
+    if (ageMs > limitMs) {
+      violations.push({
+        type: 'stale-milestone',
+        detail: `newest entry is ${Math.round(ageMs / 60000)} min old; threshold is ${2 * milestoneIntervalMin} min`,
+      });
+    }
+  }
+
+  const targetFiles = collectTargetFiles(markdown);
+  for (const entry of entries) {
+    if (!entry.ok) continue;
+    const driftReason = entry.drift && entry.drift !== 'none' ? entry.drift : null;
+    for (const file of entry.files) {
+      if (!targetFiles.has(file) && !driftReason) {
+        violations.push({
+          type: 'undeclared-drift',
+          detail: `file '${file}' not in ## Target Files and entry has no drift reason`,
+        });
+      }
+    }
+  }
+
+  return { ok: violations.length === 0, violations };
+}
