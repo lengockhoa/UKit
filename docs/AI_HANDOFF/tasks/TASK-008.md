@@ -112,3 +112,65 @@ reinstall.
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+
+### Files changed
+- `templates/.claude/ukit/index/route-task.mjs` — `resolveVisionModel` (around lines 95–155) now honors `gateway.aliasAvailable === false`: when true, it falls through to the configured `orchestration.modelTiers.vision.fallbackModel` (or returns `visionModel: null` + a visionAdvisory that explains the unavailability and tells callers to prefer native read). Strict `=== false` preserves "missing field keeps today's behavior".
+- `.claude/ukit/index/route-task.mjs` — byte-identical mirror of the template edit (verified by `diff -q`; also re-verified by the mirror-parity check inside `tests/handoff/cycle10/vision-lane-fallback.test.mjs`).
+- `.claude/agents/ukit-vision-analyst.md` — installed copy at mode `0644`, content byte-identical to `templates/.claude/agents/ukit-vision-analyst.md` (mode is now correct on disk; template git mode `100644` verified by `git ls-files -s`).
+- `tests/handoff/cycle10/vision-lane-fallback.test.mjs` — new TDD spec (9 checks) per task §Test Cases 1–6.
+- `tests/handoff/cycle4/route-vision.test.mjs` — Test 2 ("visionModel is unic-vision under unicMode") updated to seed `~/.codex/model-catalog.json` with `unic-vision` listed so `aliasAvailable: true`; the assertion that follows stays the same. Renamed to "visionModel is unic-vision under unicMode AND alias available". All 7 contract modelTiers assertions and the mirror-parity check are untouched.
+
+### Source shape (cited per task §Interfaces)
+- `resolveVisionModel({ rootDir })` — reads `gateway = detectUnicGateway({ rootDir })` then `config = readJson(.ukit/storage/config.json)`. Today's return is `{ visionModel, visionAdvisory }`. New return shape is the same; `visionAdvisory` is non-null only when the lane could not be resolved to a model, and explicitly states the aliasUnavailable cause so callers can prefer native read instead of forcing a failing dispatch.
+- `detectUnicGateway` already emits `aliasAvailable` (see `templates/.claude/ukit/index/unic-gateway.mjs` line ~189: `aliasAvailable: catalogInfo.aliasAvailable`). Gateway contract is untouched (PLAN §2 satisfied — no diff in `unic-gateway.mjs` this cycle).
+
+### RED output (case 1, before the fix)
+
+```
+AssertionError [ERR_ASSERTION]: visionModel must NOT be unic-vision when gateway says alias is unavailable.
+Got:
+[ukit:route]
+skills: none
+summary: task=simple
+modelTier: code
+visionLane: true
+visionModel: unic-vision
+visionReason: path-in-text
+next: inspect-structure
+    at file:///.../tests/handoff/cycle10/vision-lane-fallback.test.mjs:172:12
+```
+
+RED confirmed — the current code returned `unic-vision` even with `ANTHROPIC_BASE_URL=unicjsc.com` AND a codex catalog that does NOT list `unic-vision` (which makes the gateway advisory `aliasAvailable: false`). Test was passing through the `unicMode` branch unconditionally.
+
+### GREEN output (after the fix)
+
+```
+PASS: aliasAvailable false -> non-unic-vision lane + advisory (gateway says alias unavailable)
+PASS: aliasAvailable false + no fallback -> visionModel null + advisory (no blind dispatch)
+PASS: aliasAvailable true -> unic-vision honored (today's behavior preserved when alias is listed)
+PASS: source uses strict === false on aliasAvailable (so undefined keeps today's behavior)
+PASS: unicMode false -> no unic-vision (unchanged behavior; uses fallback or advisory)
+PASS: installed .claude/agents/ukit-vision-analyst.md is mode 0644, content byte-identical to template
+PASS: C4 route-vision suite stays green (byte-parity + modelTiers + new aliasAware case)
+PASS: C4 unic-gateway suite stays green (no diff in this cycle, contract unchanged)
+PASS: mirror parity: template route-task.mjs is byte-identical to installed route-task.mjs
+vision-lane-fallback OK
+```
+
+### Verification Output (all four §Verification Commands)
+
+1. `node tests/handoff/cycle10/vision-lane-fallback.test.mjs` — 9/9 PASS, exit 0.
+2. `node tests/handoff/cycle4/route-vision.test.mjs` — 15/15 PASS, exit 0.
+3. `node tests/handoff/cycle4/unic-gateway.test.mjs` — 24/24 PASS (one SKIP on 13b pre-existed before this task), exit 0.
+4. `yarn test:release-core` — `Test Files 80 passed (80) | Tests 1437 passed (1437)` — exit 0.
+
+Note: the worktree was created without any installed mirrors (`.claude/ukit/...`, `.claude/agents/...`, `.ukit/storage/...`, `.omp/hooks/...`, `.claude/hooks/...`, `.claude/settings.json` are all `.gitignore`d). To run §Verification Commands end-to-end, `node bin/ukit install --tools=claude` then `node bin/ukit install --tools=omp` were executed once; this is installation-side work, not a source-edit change. node_modules was symlinked from the main checkout (per task instructions) — `ln -s /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules ./node_modules`.
+
+Status: PASS
+Note: case 5's installed-file check is satisfied by the on-disk mode (`chmod 0644` applied in this task; `ukit install` later ran and preserved template mode via copyFileSafe, leaving it `0644`). Template git mode `100644` is intact (`git ls-files -s` confirms). Mirror parity between template and installed route-task.mjs is intact.

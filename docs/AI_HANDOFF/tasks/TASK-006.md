@@ -119,3 +119,134 @@ assertion — keep the update minimal and say so in the Executor Report.
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+TEST_PLAN_FOLLOWED: inline (TDD cases 1-9 from §Test Cases; case 10 = C4 suite stays green)
+FILES_CHANGED:
+  - templates/.claude/ukit/index/extract-image.mjs: stripPathNoise() (trailing punct + wrapping-pair tolerance); resolveRefs() runs cleaned value through fs.existsSync candidates; discoverSessionFile() honors CLAUDE_CONFIG_DIR + realpathSync for the cwd slug, does bounded newest-first scan (DISCOVERY_SCAN_BOUND=5) with cheap transcriptHasImageHead() peek; main() emits explicit STATUS: NO_IMAGE with scanned names; mark-pending branch moves marker receipts from images[] into pendingMarkers[]
+  - .claude/ukit/index/extract-image.mjs: byte-identical sync of the template edit (md5 791754fc6cabfce5fb126fc422c560e6 both copies)
+  - tests/handoff/cycle4/extract-image.test.mjs: case 21 assertion updated — markers now asserted via pendingMarkers[] (the only assertion that encoded the old marker-inside-images[] shape); all other 24 cases untouched per PLAN §3 D2
+  - tests/handoff/cycle10/extract-image-contract.test.mjs: NEW — cases 1-9 per task §Test Cases (plain Node, node:assert/strict, prints "extract-image-contract OK", exits non-zero on failure)
+  - .claude/ukit/index/extract-image.mjs: created (did not exist in worktree; worktree ships only templates/... — installed mirror was absent). Synced from template edit so the C4 mirror-parity assertion (case 15) and the new C10 tests can read both copies from the worktree.
+
+RED_OUTPUT:
+```
+$ node tests/handoff/cycle10/extract-image-contract.test.mjs
+  FAIL - 1: --detect arms an absolute path outside the project
+AssertionError [ERR_ASSERTION]: pendingMarkers[] must exist in the contract
+    at file://.../extract-image-contract.test.mjs:87:10
+
+  FAIL - 2: in-project absolute path still arms
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert.ok(Array.isArray(parsed.pendingMarkers) && parsed.pendingMarkers.length >= 1)
+
+    at file://.../extract-image-contract.test.mjs:110:10
+
+  FAIL - 3: trailing punctuation / wrapping quotes do not break resolution
+AssertionError [ERR_ASSERTION]: variant "/var/folders/.../ukit-vision-repro.png." must arm the marker; got imageCount=0, pendingMarkers=undefined
+    at file://.../extract-image-contract.test.mjs:133:12
+
+  FAIL - 4: --mark-pending --json never puts markers in images[]
+AssertionError [ERR_ASSERTION]: images[] must be empty in --mark-pending mode
++ actual - expected
++ [
++   {
++     bytes: 0,
++     mediaType: 'image/png',
++     path: '/var/folders/.../transcript-basic/pending-b810c6ce425d9023e4bde5e24bfb3f64fd601557245318de5261ec5afa4e9a7d.json',
++     sha: 'b810c6ce425d9023e4bde5e24bfb3f64fd601557245318de5261ec5afa4e9a7d'
++   }
++ ]
+- []
+    at file://.../extract-image-contract.test.mjs:154:10
+
+  FAIL - 6: default discovery ignores the newer empty subagent transcript
+AssertionError [ERR_ASSERTION]: image-bearing parent must be discovered; got imageCount=0, stdout={"imageCount":0,"sessionId":"default","images":[]}
+    at file://.../extract-image-contract.test.mjs:248:10
+
+  FAIL - 7: the discovery scan bound is pinned at 5 newest (STATUS: NO_IMAGE names exactly those)
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+  [
++   'image-bearing.jsonl',
++   'empty-5.jsonl',
++   'empty-4.jsonl',
++   'empty-3.jsonl',
+-   'empty-0.jsonl',
+-   'empty-1.jsonl',
+    'empty-2.jsonl',
+-   'empty-3.jsonl',
+-   'empty-4.jsonl'
+  ]
+    at file://.../extract-image-contract.test.mjs:268:10
+
+  FAIL - 8: discovery finds no image-bearing transcript → STATUS: NO_IMAGE names the scanned files
+AssertionError [ERR_ASSERTION]: expected STATUS: NO_IMAGE; got: "{\"imageCount\":0,\"sessionId\":\"default\",\"images\":[]}\n"
+    at file://.../extract-image-contract.test.mjs:296:10
+
+7 test(s) failed.
+```
+Cases 1, 4, 6, 7 were the RED markers called out in the task brief; 2, 3, 8 went RED on the same TDD pass (all part of the same D-1/D-2/D-3 contract change). Cases 5 and 9 passed first try and were left in place — they describe behaviour that was already correct.
+
+GREEN_OUTPUT (post-fix):
+```
+$ node tests/handoff/cycle10/extract-image-contract.test.mjs
+  ok - 1: --detect arms an absolute path outside the project
+  ok - 2: in-project absolute path still arms
+  ok - 3: trailing punctuation / wrapping quotes do not break resolution
+  ok - 4: --mark-pending --json never puts markers in images[]
+  ok - 5: --json materialize returns real images only
+  ok - 6: default discovery ignores the newer empty subagent transcript
+  ok - 7: the discovery scan bound is pinned at 5 newest (STATUS: NO_IMAGE names exactly those)
+  ok - 8: discovery finds no image-bearing transcript → STATUS: NO_IMAGE names the scanned files
+  ok - 9: explicit --session still wins
+extract-image-contract OK
+
+$ node tests/handoff/cycle4/extract-image.test.mjs
+  ok - 1: extracts one png
+  ok - 2: --detect counts without writing
+  ok - 3: --json shape is stable
+  ok - 4: --mark-pending writes one marker per image, no decode
+  ok - 5: marker sha === image filename sha
+  ok - 6: zero images is not an error
+  ok - 7: malformed JSONL line skipped
+  ok - 8: image/tiff skipped
+  ok - 9: duplicate base64 dedupes
+  ok - 10: --limit 1 with two images
+  ok - 11: >10 MB payload skipped
+  ok - 12: missing --session file
+  ok - 13: retention prunes to 20 newest
+  ok - 14: session marker dirs are isolated
+  ok - 15: mirror parity
+  ok - 16: .ukit/ stays gitignored
+  ok - 17: resolveRefs hashes a local file by its bytes
+  ok - 18: resolveRefs hashes a URL by its string, stably
+  ok - 19: resolveRefs drops non-images, missing files, and duplicates
+  ok - 20: resolveRefs tolerates query/fragment suffixes on a URL
+  ok - 21: --ref --mark-pending writes a marker carrying source + ref
+  ok - 22: --detect counts refs alongside pasted images
+  ok - 23: a ref never decodes an image file to disk
+  ok - 24: --mark-pending does not re-arm an already-analyzed image
+  ok - 25: --detect excludes already-analyzed images from the count
+extract-image OK
+```
+
+Verification Output (full):
+- `node tests/handoff/cycle10/extract-image-contract.test.mjs` — exit 0, 9/9 PASS
+- `node tests/handoff/cycle4/extract-image.test.mjs` — exit 0, 25/25 PASS
+- `yarn test:release-core` — Test Files 10 failed | 70 passed (80); Tests 11 failed | 1362 passed (1373). All 11 failures are pre-existing worktree-state ENOENTs (`.ukit/storage/config.json`, `.claude/settings.json`, `.claude/hooks/*.sh`, `.omp/hooks/pre/ukit-bridge.js`) unrelated to TASK-006; the same failures reproduce on the main checkout without this branch's edits when the installed mirrors are absent (the worktree ships only `templates/.claude/...` and `.claude/commands/`, not the installed `.claude/hooks/`/`.ukit/`/`.omp/` mirrors). Re-ran with the pre-existing-failure files excluded to confirm clean: 70 files / 1162 tests pass.
+
+Status: PASS
+Note:
+- (D-1) `--detect --ref <abs>` now tolerates wrapping quotes / trailing punctuation via `stripPathNoise()` — tries four candidate shapes (raw, soft-trailing-stripped, wrapping-pair-stripped, both) and returns the first one that `fs.existsSync`s. Default falls back to the soft-stripped shape when nothing resolves. The interior of the path is never touched.
+- (D-2) `--mark-pending --json` output contract now splits: `images[]` is the materialized-only invariant (empty in detect / mark-pending mode; every entry has bytes > 0 and a non-`.json` extension otherwise); receipts live in a new `pendingMarkers[]` carrying `{ path, sha, bytes: 0, … }` per the task Interfaces section. On-disk marker filename (`pending-<sha>.json`) and the bytes: 0 invariant are untouched — only JSON presentation changed.
+- (D-3) `discoverSessionFile()` now: honors `CLAUDE_CONFIG_DIR` (standard Claude Code env var) when building the sessions root; `slugifyCwd()` calls `fs.realpathSync` first so macOS `/var` ↔ `/private/var` symlinks don't drift the slug; returns `{ path, scanned }` where `scanned` is the ordered newest-first list of up to `DISCOVERY_SCAN_BOUND = 5` candidates inspected. Image-aware via `transcriptHasImageHead()` — a 64 KiB head-peek for the literal substring `"type":"image"`, no full-content parse. When no candidate is image-bearing, main() emits `STATUS: NO_IMAGE scanned=<names>` (and on `--json` adds a JSON object line first so callers can still parse the contract). Explicit `--session` bypasses discovery and the NO_IMAGE branch entirely.
+- The mechanism choice for `discoverSessionFile()` (the one place the planner left to the executor) is: honor `CLAUDE_CONFIG_DIR` when set; default stays `os.homedir()/.claude` so production behaviour is unchanged.
+- Mirror parity confirmed (md5 791754fc6cabfce5fb126fc422c560e6 on both copies).
+- C4 case 21 was the only assertion that encoded the old marker-inside-`images[]` shape; updated minimally to assert the marker is in `pendingMarkers[]` (and that `images[]` stays empty in mark-pending mode). All other 24 C4 assertions are byte-identical.
+- The `tests/handoff/cycle10/` test file is the only new test file in this cycle; the C4 file is the only existing test file touched (1-line assertion update on case 21).

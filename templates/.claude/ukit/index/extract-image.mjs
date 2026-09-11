@@ -68,6 +68,76 @@ const EXT_MEDIA = {
 };
 
 /**
+ * Strips wrapping quotes / matching parens / trailing punctuation that an LLM
+ * sometimes leaves on a path named in a prompt (e.g. `/tmp/x.png'.`,
+ * `(/tmp/x.png).`, `"/tmp/x.png"`). The interior of the path is left alone.
+ *
+ * Strategy: try the original and several cleaned shapes; return the first one
+ * that `fs.existsSync`s. Order is chosen to cover the common artefacts
+ * without consuming a wrapping pair's close-bracket as "trailing punctuation":
+ *   1. the raw value (a clean absolute path needs no stripping)
+ *   2. strip a single trailing run of `.` `,` `;` `:` (cheap; covers `path.`)
+ *   3. strip a matching wrapping pair (covers `"path"` and `'path'`)
+ *   4. strip the wrapping pair AND any leftover trailing punct
+ *      (covers `"/tmp/x.png".` and `'/tmp/x.png',`)
+ *   5. strip a single trailing `)` `]` `}` (the open was a wrap; the close
+ *      got left over after a stray final char) then strip the matching pair
+ *      (covers `(/tmp/x.png).` where the `.` already ate the `)`)
+ */
+function stripPathNoise(raw) {
+  const value = String(raw ?? '').trim();
+  if (!value) return value;
+  const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+  const trailingSoftPunctRe = /[.,;:]+$/; // won't eat a wrapping pair's close
+  const trailingAnyPunctRe = /[.,;:)\]}"']+$/;
+  const candidates = [];
+
+  candidates.push(value);
+  // (2) drop a soft trailing punct run only — won't consume a wrap-close.
+  const noSoft = value.replace(trailingSoftPunctRe, '');
+  if (noSoft !== value) candidates.push(noSoft);
+  // (3) drop a matching wrapping pair if both ends match.
+  if (value.length >= 2) {
+    const o = value[0];
+    const c = value[value.length - 1];
+    if (pairs[o] === c) candidates.push(value.slice(1, -1));
+  }
+  // (4) drop a wrapping pair, THEN any leftover trailing punct.
+  if (value.length >= 2) {
+    const o = value[0];
+    const c = value[value.length - 1];
+    if (pairs[o] === c) {
+      const inner = value.slice(1, -1);
+      const innerTrim = inner.replace(trailingAnyPunctRe, '');
+      if (innerTrim !== inner) candidates.push(innerTrim);
+      if (innerTrim !== value.slice(1, -1)) candidates.push(innerTrim);
+    }
+  }
+  // (5) drop a soft trailing punct, THEN a matching wrapping pair (covers
+  // `(/tmp/x.png).` — soft strip eats `.` then pair strip takes `()`).
+  if (noSoft.length >= 2) {
+    const o = noSoft[0];
+    const c = noSoft[noSoft.length - 1];
+    if (pairs[o] === c) candidates.push(noSoft.slice(1, -1));
+  }
+
+  const seen = new Set();
+  for (const c of candidates) {
+    if (!c || seen.has(c)) continue;
+    seen.add(c);
+    try {
+      if (fs.existsSync(path.resolve(c))) return c;
+    } catch {
+      // ignore
+    }
+  }
+  // No candidate resolved to a real file. Return the soft-stripped shape so
+  // the caller at least gets a deterministic string and the existing "file
+  // not found" branch reports the failure on the cleaned shape.
+  return noSoft !== value ? noSoft : value;
+}
+
+/**
  * Turns --ref values (local paths and URLs named in the prompt) into markers.
  *
  * Pasted images hash their base64 payload; these have no payload to hash, so a local
@@ -76,24 +146,30 @@ const EXT_MEDIA = {
  * analyzed-<sha> by filename and never recomputes it. Still routed through
  * crypto.createHash here so this file remains the single owner of the hash.
  *
+ * Tolerates absolute paths OUTSIDE the project root (a vision repro sometimes
+ * points at a file outside `process.cwd()`), and strips wrapping quotes / trailing
+ * punctuation that an LLM may leave on a path named in a prompt — see
+ * stripPathNoise() above.
+ *
  * Silently drops anything that is not an image ref or cannot be read: this feeds a
  * hook that must never wedge a prompt.
  */
 export function resolveRefs(values) {
   const out = [];
   const seen = new Set();
-  for (const value of values ?? []) {
-    const match = REF_EXT_RE.exec(value);
+  for (const raw of values ?? []) {
+    const cleaned = stripPathNoise(raw);
+    const match = REF_EXT_RE.exec(cleaned);
     if (!match) continue;
     const mediaType = EXT_MEDIA[match[1].toLowerCase()] ?? 'application/octet-stream';
-    const isUrl = /^https?:\/\//i.test(value);
+    const isUrl = /^https?:\/\//i.test(cleaned);
     let sha;
     if (isUrl) {
-      sha = crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+      sha = crypto.createHash('sha256').update(cleaned, 'utf8').digest('hex');
     } else {
       let bytes;
       try {
-        bytes = fs.readFileSync(path.resolve(value));
+        bytes = fs.readFileSync(path.resolve(cleaned));
       } catch {
         continue; // path named in the prompt but not present on disk: nothing to analyse
       }
@@ -102,7 +178,7 @@ export function resolveRefs(values) {
     }
     if (seen.has(sha)) continue;
     seen.add(sha);
-    out.push({ sha, mediaType, source: isUrl ? 'url' : 'path', value });
+    out.push({ sha, mediaType, source: isUrl ? 'url' : 'path', value: cleaned });
   }
   return out;
 }
@@ -149,21 +225,103 @@ function parseArgs(argv) {
 }
 
 function slugifyCwd(cwd) {
-  return cwd.replace(/[^a-zA-Z0-9]/g, '-');
+  // realpathSync collapses `/var` ↔ `/private/var` symlinks (and any other
+  // platform-specific canonicalisation) so the slug we compute here is the
+  // same string the Claude Code daemon uses to name the same sessions dir.
+  // Without this, on macOS process.cwd() can be `/private/var/folders/...`
+  // while the on-disk dir the daemon queries is `/var/folders/...`, and the
+  // slugs drift apart — silent miss.
+  let canonical = cwd;
+  try {
+    canonical = fs.realpathSync(cwd);
+  } catch {
+    // cwd may not exist (rare, e.g. a deleted-then-recreated cwd); fall back
+    // to the raw path so the script still produces a deterministic slug.
+  }
+  return canonical.replace(/[^a-zA-Z0-9]/g, '-');
 }
 
+/**
+ * How many newest candidates to scan before giving up on default discovery.
+ *
+ * The vision failure we're fixing here had the parent Claude Code spawning a
+ * subagent whose own transcript is the newest file in the sessions dir — but
+ * the subagent's transcript has zero images, while the parent's (older) one
+ * has the pasted image. Picking the *very* newest mtime alone returns the
+ * subagent's empty transcript and silently drops the image.
+ *
+ * The fix is a bounded newest-first walk: scan at most the N newest .jsonl
+ * candidates and pick the first one that actually contains an image block. N
+ * is kept small on purpose: this hook fires on every UserPromptSubmit, so we
+ * refuse to do an unbounded directory walk or a full-content parse of every
+ * candidate. Pinned via DISCOVERY_SCAN_BOUND so the test suite can verify
+ * the bound is enforced (TASK-006 case 7).
+ */
+const DISCOVERY_SCAN_BOUND = 5;
+
+/** Cheap "does this transcript look like it has any image blocks?" check.
+ *
+ * Reads at most 64 KiB from the head of the file (peeks via fs.read with a
+ * bounded length — no full-content parse, no JSON.parse) and looks for the
+ * `"type":"image"` JSON property the extractor uses to recognise pasted
+ * image blocks. False negatives are tolerated: the caller treats a miss as
+ * "not image-bearing" and moves on to the next candidate. False positives
+ * are also fine: the worst case is one extra parse that returns zero images.
+ */
+function transcriptHasImageHead(filePath) {
+  let fd = null;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const stats = fs.fstatSync(fd);
+    const bytesToRead = Math.min(stats.size, 64 * 1024);
+    if (bytesToRead <= 0) return false;
+    const buf = Buffer.alloc(bytesToRead);
+    fs.readSync(fd, buf, 0, bytesToRead, 0);
+    // The extractor emits JSONL with each line as one JSON object; the
+    // pasted-image property is `"type":"image"` (no spaces — same shape
+    // Claude Code writes today). Match both `"type":"image"` and the
+    // canonical-with-spaces shape for resilience.
+    return buf.includes(Buffer.from('"type":"image"'))
+      || buf.includes(Buffer.from('"type": "image"'));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== null) {
+      try { fs.closeSync(fd); } catch { /* ignore */ }
+    }
+  }
+}
+
+/**
+ * Pick a transcript .jsonl to scan for images.
+ *
+ * Returns `{ path, scanned }` where `scanned` is the ordered list of
+ * candidates the bounded walk actually inspected (newest-first, capped at
+ * DISCOVERY_SCAN_BOUND). On success `path` is the first candidate whose
+ * head looked image-bearing; on failure `path` is `null` and `scanned`
+ * still carries the candidates that were checked so the caller can emit an
+ * explicit `STATUS: NO_IMAGE` message that names them.
+ *
+ * The sessions root honours `CLAUDE_CONFIG_DIR` when set (the standard
+ * Claude Code env var) so contributors / tests can redirect the lookup
+ * without touching `~/.claude`. Default stays `os.homedir()/.claude` so
+ * production behaviour is unchanged.
+ */
 function discoverSessionFile(cwd) {
   const slug = slugifyCwd(cwd);
-  const dir = path.join(os.homedir(), '.claude', 'projects', slug);
+  const configRoot = process.env.CLAUDE_CONFIG_DIR
+    ? path.resolve(process.env.CLAUDE_CONFIG_DIR)
+    : path.join(os.homedir(), '.claude');
+  const dir = path.join(configRoot, 'projects', slug);
+
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
-    return null;
+    return { path: null, scanned: [] };
   }
 
-  let newestPath = null;
-  let newestMtimeMs = -Infinity;
+  const candidates = [];
   for (const entry of entries) {
     if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue;
     const full = path.join(dir, entry.name);
@@ -173,12 +331,19 @@ function discoverSessionFile(cwd) {
     } catch {
       continue;
     }
-    if (stat.mtimeMs > newestMtimeMs) {
-      newestMtimeMs = stat.mtimeMs;
-      newestPath = full;
+    candidates.push({ full, mtimeMs: stat.mtimeMs });
+  }
+  // Newest first, bounded.
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const bounded = candidates.slice(0, DISCOVERY_SCAN_BOUND);
+  const scanned = bounded.map((c) => path.basename(c.full));
+
+  for (const candidate of bounded) {
+    if (transcriptHasImageHead(candidate.full)) {
+      return { path: candidate.full, scanned };
     }
   }
-  return newestPath;
+  return { path: null, scanned };
 }
 
 function readLines(filePath) {
@@ -302,11 +467,35 @@ function printResult(opts, result) {
   }
 }
 
+/**
+ * Surface a non-silent refusal when default discovery couldn't find an
+ * image-bearing transcript. The caller (vision-router.sh) relies on this to
+ * distinguish "nothing to analyse" from a real failure, so we always print
+ * the message — both in `--json` (via a STATUS: NO_IMAGE marker line that
+ * the contract layer can read) and in human-readable mode.
+ */
+function emitNoImage(scanned, sessionId, opts) {
+  const names = scanned.length > 0 ? scanned.join(', ') : '(empty)';
+  if (opts.json) {
+    // Two-line shape: the first is machine-parseable (imageCount: 0, images: []),
+    // the second is the explicit refusal marker so callers/tests can assert on it
+    // without parsing the array contents.
+    console.log(JSON.stringify({ imageCount: 0, sessionId, images: [] }));
+    console.log(`STATUS: NO_IMAGE scanned=${names}`);
+    return;
+  }
+  console.log(`STATUS: NO_IMAGE scanned=${names}`);
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const cwd = process.cwd();
 
-  const sessionPath = opts.session ? path.resolve(opts.session) : discoverSessionFile(cwd);
+  const discovery = opts.session
+    ? { path: path.resolve(opts.session), scanned: [] }
+    : discoverSessionFile(cwd);
+  const sessionPath = discovery.path;
+  const scannedNames = discovery.scanned;
   const outDir = opts.out
     ? path.resolve(opts.out)
     : path.join(cwd, '.ukit', 'storage', 'cache', 'vision');
@@ -314,7 +503,23 @@ function main() {
   const sessionId = opts.sessionId
     || (sessionPath ? path.basename(sessionPath, path.extname(sessionPath)) : 'default');
 
-  const lines = sessionPath ? readLines(sessionPath) : [];
+  // Default discovery could not find an image-bearing transcript within the
+  // bounded scan — surface an explicit refusal instead of a silent zero so
+  // the caller can tell "tried, no images" from a real failure. Explicit
+  // --session still bypasses this: the caller knows what they asked for.
+  if (!sessionPath) {
+    if (scannedNames.length > 0) {
+      emitNoImage(scannedNames, sessionId, opts);
+    } else {
+      // No candidates at all (sessions dir missing or empty). Preserve the
+      // original zero-output behaviour so existing callers don't see a new
+      // refusal shape for a pre-existing "no home / no projects" case.
+      printResult(opts, { imageCount: 0, sessionId, images: [] });
+    }
+    return;
+  }
+
+  const lines = readLines(sessionPath);
   const blocks = extractImageBlocks(lines);
   const markerDir = path.join(outDir, sessionId);
   // selectImages() picks the most recent N images from the WHOLE transcript, so a resolved
@@ -384,7 +589,16 @@ function main() {
       }
     }
     pruneMarkerDirs(outDir);
-    printResult(opts, { imageCount: written.length, sessionId, images: written, alreadyAnalyzed });
+    // images[] invariant: marker receipts (bytes: 0, .json path) NEVER belong
+    // here — they live in pendingMarkers[]. images[] is the materialized-only
+    // shape; detect/mark-pending mode keeps it empty by definition.
+    printResult(opts, {
+      imageCount: written.length,
+      sessionId,
+      images: [],
+      pendingMarkers: written,
+      alreadyAnalyzed,
+    });
     return;
   }
 
@@ -425,6 +639,8 @@ function main() {
     images.push({ sha: img.sha, path: filePath, mediaType: img.mediaType, bytes: decoded.length });
   }
   pruneImageFiles(outDir);
+  // images[] invariant: every entry has bytes > 0 and a non-.json extension —
+  // materialized image files only, never markers.
   printResult(opts, { imageCount: images.length, sessionId, images });
 }
 

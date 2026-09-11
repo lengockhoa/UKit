@@ -93,10 +93,21 @@ function detectPastedImageViaExtractor({ rootDir = process.cwd() } = {}) {
 }
 
 /**
- * Gateway-aware model pick (TASK-003 aware). Calls detectUnicGateway() directly (not the CLI) to
- * avoid a spawn on the hot path. unicMode true -> unic-vision. unicMode false -> read
- * orchestration.modelTiers.vision.fallbackModel from config (TASK-001). Neither available -> omit
- * visionModel and return an advisory; a blind model is never silently named.
+ * Gateway-aware model pick (TASK-003 aware; TASK-008 lane-fallback). Calls detectUnicGateway()
+ * directly (not the CLI) to avoid a spawn on the hot path.
+ *
+ * Policy (mirrors the hook side in TASK-007 / ws-g.sh):
+ *   - unicMode true AND aliasAvailable true  -> unic-vision (today's behavior).
+ *   - unicMode true AND aliasAvailable false -> fall through to config fallback (do NOT force a
+ *     failing dispatch to a model the gateway itself says is unavailable); state the
+ *     unavailability in visionAdvisory so callers skip the lane and prefer native read.
+ *   - unicMode true AND aliasAvailable missing/undefined -> keep today's behavior
+ *     (return unic-vision). The strict === false check is what preserves the "missing field
+ *     doesn't change today's behavior" contract from the task spec.
+ *   - unicMode false -> read orchestration.modelTiers.vision.fallbackModel from config
+ *     (TASK-001).
+ *   - Neither available -> omit visionModel and return an advisory; a blind model is never
+ *     silently named.
  */
 async function resolveVisionModel({ rootDir = process.cwd() } = {}) {
   let gateway = null;
@@ -106,12 +117,29 @@ async function resolveVisionModel({ rootDir = process.cwd() } = {}) {
     gateway = null;
   }
 
+  const config = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
+  const fallbackModel = config?.orchestration?.modelTiers?.vision?.fallbackModel;
+
+  if (gateway?.unicMode && gateway.aliasAvailable === false) {
+    if (typeof fallbackModel === 'string' && fallbackModel.trim()) {
+      return {
+        visionModel: fallbackModel.trim(),
+        visionAdvisory: 'vision lane detected but unic-vision alias is unavailable in the gateway '
+          + 'catalog; falling back to orchestration.modelTiers.vision.fallbackModel.',
+      };
+    }
+    return {
+      visionModel: null,
+      visionAdvisory: 'vision lane detected but unic-vision alias is unavailable in the gateway '
+        + 'catalog and orchestration.modelTiers.vision.fallbackModel is not configured; no model '
+        + 'was named to avoid forcing a failing dispatch — caller should prefer native read.',
+    };
+  }
+
   if (gateway?.unicMode) {
     return { visionModel: gateway.visionModel || 'unic-vision', visionAdvisory: null };
   }
 
-  const config = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
-  const fallbackModel = config?.orchestration?.modelTiers?.vision?.fallbackModel;
   if (typeof fallbackModel === 'string' && fallbackModel.trim()) {
     return { visionModel: fallbackModel.trim(), visionAdvisory: null };
   }

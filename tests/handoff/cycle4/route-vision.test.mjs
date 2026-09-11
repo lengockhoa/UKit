@@ -140,10 +140,24 @@ check('image path in task -> visionLane true', () => {
   assert.match(stdout, /visionLane:\s*true/, `expected visionLane: true.\nGot:\n${stdout}`);
 });
 
-// --- Test 2: visionModel is unic-vision under unicMode ----------------------
-check('visionModel is unic-vision under unicMode', () => {
+// --- Test 2: visionModel is unic-vision under unicMode (and alias available) ----
+// TASK-008: this case encodes the OLD "always unic-vision under unicMode" behavior. After
+// TASK-008 the lane falls back when the gateway says aliasAvailable: false, so we must also
+// seed a codex catalog that lists `unic-vision` so the gateway returns aliasAvailable: true;
+// the assertion that follows must continue to pass for that real-positive case.
+check('visionModel is unic-vision under unicMode AND alias available', () => {
+  const aliasHome = makeTmpDir('route-vision-alias-available-');
+  // unic-gateway.mjs probes ~/.codex/model-catalog.json -- list unic-vision there so
+  // aliasAvailable is true. Without this, the lane falls back per TASK-008 and the
+  // assertion below would no longer be the "happy" path.
+  writeJson(path.join(aliasHome, '.codex', 'model-catalog.json'), {
+    models: [{ slug: 'unic-vision' }, { slug: 'unic-gpt-smart' }],
+  });
   const stdout = runRouteTask('fix the layout in ./docs/shot.png', {
-    env: { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
+    env: {
+      ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com',
+      UKIT_TEST_HOME: aliasHome,
+    },
   });
   assert.match(stdout, /visionModel:\s*unic-vision/, `expected visionModel: unic-vision.\nGot:\n${stdout}`);
 });

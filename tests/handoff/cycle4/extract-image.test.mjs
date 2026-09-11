@@ -374,9 +374,13 @@ check('21: --ref --mark-pending writes a marker carrying source + ref', () => {
   const res = runCli(['--session', fixtureEmpty, '--out', out, '--mark-pending', '--json', '--ref', file]);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
   const parsed = JSON.parse(res.stdout);
-  assert.equal(parsed.images.length, 1);
-  assert.equal(parsed.images[0].source, 'path');
-  assert.equal(parsed.images[0].ref, file);
+  // TASK-006 / PLAN §3 D2: marker receipts belong in pendingMarkers[], not in
+  // images[]; images[] is the materialized-only shape and stays empty in
+  // mark-pending mode.
+  assert.deepEqual(parsed.images, [], 'images[] must stay empty in --mark-pending mode');
+  assert.equal(parsed.pendingMarkers.length, 1);
+  assert.equal(parsed.pendingMarkers[0].source, 'path');
+  assert.equal(parsed.pendingMarkers[0].ref, file);
 
   const markerDir = path.join(out, parsed.sessionId);
   const markers = fs.readdirSync(markerDir).filter((n) => n.startsWith('pending-'));
