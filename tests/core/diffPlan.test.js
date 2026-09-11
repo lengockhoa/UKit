@@ -159,4 +159,151 @@ describe('diffInstallPlan', () => {
     expect(results[0].action).toBe('create');
     expect(results[1].action).toBe('create');
   });
+
+  describe('merge_env_overwrite_with_backup strategy', () => {
+    function settingsEntry(overrides = {}) {
+      return entry({
+        id: 'claude-settings-json',
+        targetPath: path.join(tmpDir, '.claude', 'settings.json'),
+        mergeStrategy: 'merge_env_overwrite_with_backup',
+        ...overrides,
+      });
+    }
+
+    async function writeSettings(value) {
+      const targetPath = path.join(tmpDir, '.claude', 'settings.json');
+      await fs.mkdir(path.dirname(targetPath), { recursive: true });
+      await fs.writeFile(targetPath, JSON.stringify(value, null, 2), 'utf8');
+      return targetPath;
+    }
+
+    it('marks create when the file does not exist', async () => {
+      const plan = { entries: [settingsEntry()] };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('create');
+    });
+
+    it('marks unchanged when only UKit-managed gateway env keys differ between file and template', async () => {
+      // Existing file was post-apply merged — it carries the two managed gateway env keys
+      // that the template intentionally does NOT ship. The carve-out must treat this as
+      // byte-equivalent for idempotency purposes.
+      const template = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        hooks: { PreToolUse: [] },
+      };
+      const existing = {
+        env: {
+          CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60',
+          CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
+          CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600000',
+        },
+        hooks: { PreToolUse: [] },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('unchanged');
+    });
+
+    it('marks update when a non-managed template env key value drifts (regression: managed carve-out must not over-reach)', async () => {
+      const template = {
+        env: {
+          CLAUDE_CODE_AUTO_COMPACT_WINDOW: '120',
+          CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
+          CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600000',
+        },
+      };
+      const existing = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+    });
+
+    it('marks update when a top-level key is removed from the template (regression: REMOVAL-drop bug)', async () => {
+      // Template used to ship a `permissions` top-level key; the new template dropped it.
+      // The diff MUST surface this as drift so the install reinstalls the new shape.
+      const template = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        hooks: { PreToolUse: [] },
+      };
+      const existing = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        hooks: { PreToolUse: [] },
+        permissions: { allow: ['Edit'] },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+    });
+
+    it('marks update when an existing env key is not present in the template (template REMOVAL of env key)', async () => {
+      // The template dropped an env key it used to ship (e.g. CLAUDE_CODE_AUTO_COMPACT_WINDOW).
+      // The file still has it. That drift must trigger reinstall, not be silently ignored.
+      const template = {
+        env: {},
+      };
+      const existing = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+    });
+
+    it('marks update when an existing top-level key is not present in the template', async () => {
+      // A user-side custom top-level key (e.g. `theme`) is added by the user but not in
+      // the template. The byte-level diff is what governs reinstall for non-managed keys.
+      const template = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+      };
+      const existing = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        theme: 'dark',
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+    });
+  });
 });

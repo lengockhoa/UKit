@@ -60,6 +60,16 @@ function settingsJsonIgnoresGatewayEnvDiff(existingContent, renderedContent) {
     }
   }
 
+  // Reverse direction: an existing top-level key that the template does NOT ship is also
+  // drift. Catches template key REMOVAL (e.g. a previous template shipped `permissions`
+  // and the new one dropped it) and user-side additions. The `merge_env_overwrite_with_backup`
+  // strategy is a narrowed overwrite — the only carve-out is the UKit-managed gateway env
+  // keys below — so every other byte mismatch must reinstall, in either direction.
+  for (const key of Object.keys(parsedExisting)) {
+    if (key === 'env') continue;
+    if (!(key in parsedRendered)) return false;
+  }
+
   const templateEnv = parsedRendered.env && typeof parsedRendered.env === 'object' && !Array.isArray(parsedRendered.env)
     ? parsedRendered.env
     : {};
@@ -75,6 +85,15 @@ function settingsJsonIgnoresGatewayEnvDiff(existingContent, renderedContent) {
     if (JSON.stringify(fileEnv[key]) !== JSON.stringify(templateEnv[key])) {
       return false;
     }
+  }
+
+  // Reverse direction for env: an env key in the file that the template does NOT ship
+  // (and that is not UKit-managed) is also drift — a removed template env key, or a
+  // user-added env key, must reinstall. UKit-managed gateway keys remain carved out
+  // because applyGatewayResilienceEnv owns them post-apply.
+  for (const key of Object.keys(fileEnv)) {
+    if (GATEWAY_RESILIENCE_KEYS.has(key)) continue;
+    if (!(key in templateEnv)) return false;
   }
 
   return true;

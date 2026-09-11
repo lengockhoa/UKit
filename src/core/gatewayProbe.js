@@ -98,7 +98,16 @@ export async function resolveGatewayBaseUrl({
 
 function pickApiKey(envLike) {
   if (!envLike || typeof envLike !== 'object') return null;
-  return pickString(envLike.ANTHROPIC_API_KEY, envLike.ANTHROPIC_AUTH_TOKEN);
+  // Source matters: ANTHROPIC_API_KEY is sent by Claude Code as `x-api-key`, while
+  // ANTHROPIC_AUTH_TOKEN is sent by Claude Code as `Authorization: Bearer`. Sending
+  // the wrong header causes token-auth gateways to 401 the probe.
+  if (typeof envLike.ANTHROPIC_API_KEY === 'string' && envLike.ANTHROPIC_API_KEY.length > 0) {
+    return { value: envLike.ANTHROPIC_API_KEY, source: 'api-key' };
+  }
+  if (typeof envLike.ANTHROPIC_AUTH_TOKEN === 'string' && envLike.ANTHROPIC_AUTH_TOKEN.length > 0) {
+    return { value: envLike.ANTHROPIC_AUTH_TOKEN, source: 'auth-token' };
+  }
+  return null;
 }
 
 function pickModel(envLike) {
@@ -106,8 +115,32 @@ function pickModel(envLike) {
   return pickString(envLike.ANTHROPIC_MODEL);
 }
 
-function buildRequestBody(stream) {
-  return JSON.stringify({ stream, max_tokens: 16 });
+// Minimal VALID Anthropic Messages API body. The probe only measures transport shape
+// (SSE framing, Message envelope, request-id header) — not model capability — so the
+// prompt is intentionally tiny ("ping", 1 token of headroom). `max_tokens: 16` keeps
+// the call essentially free on a billed gateway.
+function buildRequestBody({ stream, model }) {
+  return JSON.stringify({
+    model,
+    max_tokens: 16,
+    stream,
+    messages: [{ role: 'user', content: 'ping' }],
+  });
+}
+
+// Auth headers must mirror how Claude Code itself forwards each env var:
+//   * ANTHROPIC_API_KEY     -> x-api-key (Anthropic-native)
+//   * ANTHROPIC_AUTH_TOKEN  -> Authorization: Bearer (OpenAI-style / proxy gateways)
+// Without this split, token-auth gateways 401 the probe even when transport shape is
+// valid (Reviewer Round-1 important finding #3).
+function buildAuthHeaders(keyValue, keySource) {
+  if (!keyValue) return {};
+  if (keySource === 'auth-token') {
+    return { Authorization: `Bearer ${keyValue}` };
+  }
+  // Default to the Anthropic-native scheme — covers explicit apiKey arg and
+  // ANTHROPIC_API_KEY env (the dominant case).
+  return { 'x-api-key': keyValue, 'anthropic-version': '2023-06-01' };
 }
 
 function getRequestId(headers) {
@@ -138,7 +171,7 @@ function parseSseEvents(text) {
  * @returns {Promise<{ ok: boolean, eventsReceived: number, firstEventMs: number|null,
  *                    chunks: number, buffered: boolean, error?: string }>}
  */
-async function runStreamingProbe({ url, headers, fetchImpl, timeoutMs }) {
+async function runStreamingProbe({ url, headers, body: requestBody, fetchImpl, timeoutMs }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const startedAt = Date.now();
@@ -146,7 +179,7 @@ async function runStreamingProbe({ url, headers, fetchImpl, timeoutMs }) {
     const response = await fetchImpl(url, {
       method: 'POST',
       headers,
-      body: buildRequestBody(true),
+      body: requestBody,
       signal: controller.signal,
     });
     if (!response?.ok) {
@@ -247,14 +280,14 @@ async function runStreamingProbe({ url, headers, fetchImpl, timeoutMs }) {
  * @returns {Promise<{ ok: boolean, httpOk: boolean, isAnthropicMessage: boolean,
  *                    requestIdPresent: boolean, bodyBytes: number|null, error?: string }>}
  */
-async function runNonStreamingProbe({ url, headers, fetchImpl, timeoutMs }) {
+async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl, timeoutMs }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(url, {
       method: 'POST',
       headers,
-      body: buildRequestBody(false),
+      body: requestBody,
       signal: controller.signal,
     });
     const httpOk = Boolean(response?.ok);
@@ -340,22 +373,33 @@ async function runNonStreamingProbe({ url, headers, fetchImpl, timeoutMs }) {
 export async function probeGateway({
   baseUrl,
   apiKey = null,
+  apiKeySource = null,
   model = null,
   env = process.env,
   fetchImpl = globalThis.fetch,
   timeoutMs = 30000,
 }) {
-  const effectiveKey = pickString(apiKey, pickApiKey(env)) ?? null;
+  // Resolve effective api key + its source. Order of precedence matches Claude Code
+  // itself: explicit apiKey arg wins; otherwise we read from env, preserving which env
+  // var produced it so we can pick the matching header scheme.
+  const envKey = pickApiKey(env);
+  const resolvedValue = pickString(apiKey, envKey?.value) ?? null;
+  const resolvedSource = apiKey
+    ? (apiKeySource ?? 'api-key')
+    : (envKey?.source ?? null);
   const effectiveModel = pickString(model, pickModel(env)) ?? 'claude-sonnet-4-5';
   const url = `${baseUrl.replace(/\/+$/, '')}/v1/messages`;
   const headers = {
     'content-type': 'application/json',
-    ...(effectiveKey ? { 'x-api-key': effectiveKey, 'anthropic-version': '2023-06-01' } : {}),
+    ...buildAuthHeaders(resolvedValue, resolvedSource),
   };
 
+  const streamBody = buildRequestBody({ stream: true, model: effectiveModel });
+  const nonStreamBody = buildRequestBody({ stream: false, model: effectiveModel });
+
   const [streaming, nonStreaming] = await Promise.all([
-    runStreamingProbe({ url, headers, fetchImpl, timeoutMs }),
-    runNonStreamingProbe({ url, headers, fetchImpl, timeoutMs }),
+    runStreamingProbe({ url, headers, body: streamBody, fetchImpl, timeoutMs }),
+    runNonStreamingProbe({ url, headers, body: nonStreamBody, fetchImpl, timeoutMs }),
   ]);
 
   const hints = [];

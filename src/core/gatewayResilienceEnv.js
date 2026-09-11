@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -38,10 +39,15 @@ function readBaseUrlFromEnvBlock(envBlock) {
   return readBaseUrlFromEnvValue(envBlock[BASE_URL_ENV_VAR]);
 }
 
-async function readBaseUrlFromSettingsFile(settingsPath) {
+// Sync probe over a settings file. The probe is bounded to two small files at install
+// time (project + home), so a synchronous fs read keeps the detector's call signature
+// simple and matches the task interface contract (`detectCustomGateway` is sync). Errors
+// (ENOENT, EACCES, malformed JSON) are swallowed and treated as "no base URL found here"
+// so a corrupt user file can never crash the detector.
+function readBaseUrlFromSettingsFileSync(settingsPath) {
   let raw;
   try {
-    raw = await fs.readFile(settingsPath, 'utf8');
+    raw = fsSync.readFileSync(settingsPath, 'utf8');
   } catch {
     return null;
   }
@@ -56,7 +62,13 @@ async function readBaseUrlFromSettingsFile(settingsPath) {
 
 /**
  * Detect whether ANY non-empty ANTHROPIC_BASE_URL is in scope, mirroring the probe order of
- * `templates/.claude/ukit/index/unic-gateway.mjs` but generalized. First hit wins.
+ * `templates/.claude/ukit/index/unic-gateway.mjs` but generalized. Probe order is strictly
+ * env → project `.claude/settings.json` → home `~/.claude/settings.json`; first non-empty
+ * hit wins, and the returned `source` tells the caller which one matched.
+ *
+ * Synchronous by contract — the probe reads at most two small settings files via
+ * `fs.readFileSync` (cheap on install; never touches the network). Errors reading or
+ * parsing any file are swallowed so a corrupt settings file cannot crash the detector.
  *
  * @param {{ rootDir: string, homeDir: string, env?: object }} options
  * @returns {{ customGateway: boolean, baseUrl: string|null, source: 'env'|'claude-settings'|null }}
@@ -67,38 +79,32 @@ export function detectCustomGateway({ rootDir, homeDir, env } = {}) {
     return { customGateway: true, baseUrl: envValue, source: 'env' };
   }
 
-  // Synchronous read of settings files is unsafe under test (async I/O) — but here we are
-  // doing a probe, not the merge; an async detector would change the call sites
-  // (`runInstallPipeline.js` only runs apply when needed, see wiring). Probe order is
-  // still strictly env → project → home, matching the documented contract.
+  if (rootDir) {
+    const projectSettingsPath = path.join(rootDir, SETTINGS_RELATIVE_PATH);
+    const projectValue = readBaseUrlFromSettingsFileSync(projectSettingsPath);
+    if (projectValue) {
+      return { customGateway: true, baseUrl: projectValue, source: 'claude-settings' };
+    }
+  }
+
+  if (homeDir) {
+    const homeSettingsPath = path.join(homeDir, SETTINGS_RELATIVE_PATH);
+    const homeValue = readBaseUrlFromSettingsFileSync(homeSettingsPath);
+    if (homeValue) {
+      return { customGateway: true, baseUrl: homeValue, source: 'claude-settings' };
+    }
+  }
+
   return { customGateway: false, baseUrl: null, source: null };
 }
 
 /**
  * Async variant used by `applyGatewayResilienceEnv` so the settings-file probes can run
- * without blocking the event loop. Kept separate from the sync `detectCustomGateway`
- * because the runtime template needs a sync detector and the install path needs the async
- * version.
+ * without blocking the event loop. Mirrors `detectCustomGateway` exactly; the only
+ * difference is the Promise wrapper for callers that already sit in an async pipeline.
  */
-export async function detectCustomGatewayAsync({ rootDir, homeDir, env } = {}) {
-  const envValue = env ? readBaseUrlFromEnvValue(env[BASE_URL_ENV_VAR]) : null;
-  if (envValue) {
-    return { customGateway: true, baseUrl: envValue, source: 'env' };
-  }
-
-  const projectSettingsPath = path.join(rootDir, SETTINGS_RELATIVE_PATH);
-  const projectValue = await readBaseUrlFromSettingsFile(projectSettingsPath);
-  if (projectValue) {
-    return { customGateway: true, baseUrl: projectValue, source: 'claude-settings' };
-  }
-
-  const homeSettingsPath = path.join(homeDir, SETTINGS_RELATIVE_PATH);
-  const homeValue = await readBaseUrlFromSettingsFile(homeSettingsPath);
-  if (homeValue) {
-    return { customGateway: true, baseUrl: homeValue, source: 'claude-settings' };
-  }
-
-  return { customGateway: false, baseUrl: null, source: null };
+export function detectCustomGatewayAsync({ rootDir, homeDir, env } = {}) {
+  return Promise.resolve(detectCustomGateway({ rootDir, homeDir, env }));
 }
 
 function backupPathFor(settingsPath) {
@@ -127,7 +133,7 @@ export async function applyGatewayResilienceEnv({
   homeDir = os.homedir(),
   env = process.env,
 } = {}) {
-  const detection = await detectCustomGatewayAsync({ rootDir: projectRoot, homeDir, env });
+  const detection = detectCustomGateway({ rootDir: projectRoot, homeDir, env });
 
   if (!detection.customGateway) {
     return {

@@ -162,6 +162,9 @@ describe('runDoctor', () => {
   });
 
   it('--gateway with unreachable localhost URL prints ✗ and leaves process.exitCode unchanged', async () => {
+    // Hermetic: stub process env so resolution falls through to the seeded project
+    // settings, not the live process gateway (Reviewer Round-1 important finding #2).
+    vi.stubEnv('ANTHROPIC_BASE_URL', '');
     await seedRuntime();
     // Seed project .claude/settings.json with a known-unreachable URL.
     await fs.writeFile(
@@ -176,12 +179,79 @@ describe('runDoctor', () => {
       await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--gateway'] });
     } finally {
       logSpy.mockRestore();
+      vi.unstubAllEnvs();
     }
 
     const combined = output.join('\n');
     expect(combined).toContain('Gateway probe');
     expect(combined).toMatch(/✗/);
     // Advisory: probe must NOT flip exitCode — `ukit doctor` stays hermetic-friendly.
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  // Regression pin for Reviewer Round-1 important finding #2: with env stubbed to a
+  // different URL than project settings, the doctor MUST resolve env-first (correct
+  // feature precedence) and MUST NOT escape to any other origin (real process gateway,
+  // tmp dir, etc). Every probe call must land on a SEEDED origin — env URL or project URL.
+  it('--gateway never escapes to a non-seeded origin (env-leak regression)', async () => {
+    // Pre-set env to a DIFFERENT unreachable URL — captures env-wins precedence.
+    const ENV_URL = 'http://127.0.0.1:8';
+    const PROJECT_URL = 'http://127.0.0.1:9';
+    vi.stubEnv('ANTHROPIC_BASE_URL', ENV_URL);
+    await seedRuntime();
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'settings.json'),
+      JSON.stringify({ env: { ANTHROPIC_BASE_URL: PROJECT_URL } }),
+    );
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+    // Spy on global fetch — doctor uses globalThis.fetch by default.
+    const fetchCalls = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+      const urlString = typeof url === 'string' ? url : url?.toString?.() ?? String(url);
+      fetchCalls.push(urlString);
+      // Return a valid Anthropic-Messages response so the probe runs to completion.
+      const isStream = options?.body && /"stream"\s*:\s*true/.test(String(options.body));
+      const encoder = new TextEncoder();
+      const chunks = isStream
+        ? ['event: message_start\ndata: {"type":"message_start"}\n\n', 'event: message_stop\ndata: {"type":"message_stop"}\n\n']
+        : [JSON.stringify({ type: 'message', id: 'msg_seed', content: [{ type: 'text', text: 'ok' }] })];
+      const stream = new ReadableStream({
+        start(controller) {
+          for (const c of chunks) controller.enqueue(encoder.encode(c));
+          controller.close();
+        },
+      });
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'content-type': isStream ? 'text/event-stream' : 'application/json',
+          'request-id': 'req_hermetic_001',
+        }),
+        body: stream,
+      };
+    });
+
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--gateway'] });
+    } finally {
+      fetchSpy.mockRestore();
+      logSpy.mockRestore();
+      vi.unstubAllEnvs();
+    }
+
+    // Every fetch URL must originate from one of the SEEDED URLs (env or project).
+    // Critically: NO fetch may hit a non-seeded origin (the live process gateway,
+    // a tmp dir, etc).
+    expect(fetchCalls.length).toBeGreaterThan(0);
+    const seededOrigins = new Set([ENV_URL, PROJECT_URL]);
+    for (const call of fetchCalls) {
+      const callOrigin = new URL(call).origin;
+      expect(seededOrigins.has(callOrigin)).toBe(true);
+    }
     expect(process.exitCode).toBeUndefined();
   });
 

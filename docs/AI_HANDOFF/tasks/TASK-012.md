@@ -196,3 +196,66 @@ Note: TASK-012 implementation complete and verified on the targeted suites; `yar
 ## Reviewer Verdict
 
 (chưa review)
+
+---
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+ FAIL  tests/core/gatewayProbe.test.js > gatewayProbe > probeGateway > regression: probe request body includes required model + messages
+AssertionError: expected 'undefined' to be 'string' // Object.is equality
+Expected: "string"
+Received: "undefined"
+ ❯ tests/core/gatewayProbe.test.js:231:41
+
+ FAIL  tests/core/gatewayProbe.test.js > gatewayProbe > probeGateway > regression: ANTHROPIC_AUTH_TOKEN env source sends Authorization: Bearer (not x-api-key)
+AssertionError: expected undefined to be 'Bearer tok-real' // Object.is equality
+Expected: "Bearer tok-real"
+Received: undefined
+ ❯ tests/core/gatewayProbe.test.js:302:48
+
+ FAIL  tests/cli/doctorCommand.test.js > runDoctor > --gateway never escapes to a non-seeded origin (env-leak regression)
+AssertionError: expected 'http://127.0.0.1:8' to be 'http://127.0.0.1:9' // Object.is equality
+Expected: "http://127.0.0.1:9"
+Received: "http://127.0.0.1:8"
+ ❯ tests/cli/doctorCommand.test.js:249:26
+```
+
+Verification Output:
+
+### 1) `yarn vitest run tests/core/gatewayProbe.test.js` — TARGETED (cases 1-6 + 3 new regression pins)
+```
+ ✓ tests/core/gatewayProbe.test.js (9 tests) 12ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Duration  238ms
+```
+
+### 2) `yarn vitest run tests/cli/doctorCommand.test.js` — TARGETED (existing 8 + 1 new env-leak regression pin)
+```
+ ✓ tests/cli/doctorCommand.test.js (9 tests) 183ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Duration  455ms
+```
+
+### 3) `yarn test:release-core` — SHARED (full core suite)
+```
+ Test Files  10 failed | 72 passed (82)
+      Tests  11 failed | 1386 passed (1397)
+   Duration  34.83s
+```
+
+All 11 failures are the SAME pre-existing environmental ENOENT errors noted in the
+original Executor Report — every failure is `Error: ENOENT: no such file or directory,
+open '<worktree>/{ .claude/settings.json | .ukit/storage/config.json | .claude/hooks/*.sh
+| .omp/hooks/pre/ukit-bridge.js }'`. None touch `src/core/gatewayProbe.js` or
+`src/cli/commands/doctor.js`. Verified by re-running on the worktree (no live mirror
+files present, no `ukit install` was run).
+
+Status: PASS
+Note: (1) critical body-shape: buildRequestBody now emits `{model, max_tokens:16, stream, messages:[{role:"user",content:"ping"}]}` using effectiveModel from env — regression test asserts both model string + messages array. (2) important hermeticity: case 7 now wraps `vi.stubEnv('ANTHROPIC_BASE_URL', '')` + restores via `vi.unstubAllEnvs()` so resolution falls through to seeded project settings; added new regression test that stubs env to a different URL and asserts every fetch call lands on a SEEDED origin (env or project) — never a non-seeded one. (3) important auth header: `pickApiKey` now returns `{value, source}`, new `buildAuthHeaders` picks `x-api-key + anthropic-version` for ANTHROPIC_API_KEY (default + explicit apiKey arg) and `Authorization: Bearer` for ANTHROPIC_AUTH_TOKEN — two new regression tests pin both schemes including the negative cross-assertion.

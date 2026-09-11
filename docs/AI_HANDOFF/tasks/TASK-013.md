@@ -207,4 +207,21 @@ machine. No commit/push (orchestrator P3).
 
 ## Reviewer Verdict
 
-(chưa review)
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model = unic-smart / claude-opus tier)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/packageVersion.test.js && grep -n "## 2.3.16" CHANGELOG.md && grep -n "request-id\|CLAUDE_STREAM_IDLE_TIMEOUT_MS\|CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK" docs/GATEWAY.md && yarn release:verify
+  result: PASS — 2/2 version tests; `## 2.3.16 - 2026-09-11` at CHANGELOG.md:5 with all four substrings on the section span; GATEWAY.md substrings present; release:verify exit 0 (artifact 7/7, core 82 files 1457/1457 = baseline, npm pack unpackedSize 5,854,016 under the new 5,880,000 ceiling)
+TEST_PLAN_COVERAGE: all-followed — case 1 green at 2.3.16 (RED waived as disclosed n/a-version-bump), case 2/3 content checks reproduced, case 4 gate exit 0; docs claims cross-checked against wave-1 code (env keys/values at gatewayResilienceEnv.js:23-24, merge_env_overwrite_with_backup at diffPlan.js:100 + applyPlan.js:72, buffered >=2-SSE-first-read at gatewayProbe.js:198-200, non-Message/missing-request-id fail, hints naming env keys + GATEWAY_DOC, doctor advisory never sets exitCode via gateway path at doctor.js:158-197, 30s default timeout at gatewayProbe.js:346).
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - docs/AI_HANDOFF/tasks/TASK-013.md:114-132 — RED_OUTPUT has no failing run (disclosed "n/a-version-bump"). Acceptable for a one-literal bump, but the convention is not written in PLAN.md/RULES.md; add one line if it will recur.
+    - docs/GATEWAY.md:23 — operator doc cites internal symbol `probeGateway` "(see §4)"; probe verification actually lives in §5 — drop the symbol name or fix the pointer.
+    - docs/GATEWAY.md:101 — missing trailing newline at EOF.
+    - docs/GATEWAY.md §2 — may note the client-side CLAUDE_STREAM_IDLE_TIMEOUT_MS floor (300000); omission only, nothing inaccurate. Doc correctly never claims the probe fixes the gateway (detection/advisory only) and states both managed keys are safe no-ops on the official endpoint (Round-1 finding present in intro + both knob rows). No internal-orchestration leakage: CHANGELOG TASK-ID/wave mentions follow prior-release precedent.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Gate is clean and reproducible; every CHANGELOG/GATEWAY.md behavioral claim matched the committed wave-1 code. Handoff allowed; minors are doc-polish only.
+

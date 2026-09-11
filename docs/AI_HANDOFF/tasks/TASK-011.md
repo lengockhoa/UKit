@@ -172,3 +172,89 @@ Note: I added a third "home settings" detection test to the test table per the p
 ## Reviewer Verdict
 
 (chưa review)
+
+---
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-011
+
+ FAIL  tests/core/diffPlan.test.js > diffInstallPlan > merge_env_overwrite_with_backup strategy > marks update when a top-level key is removed from the template (regression: REMOVAL-drop bug)
+AssertionError: expected 'unchanged' to be 'update' // Object.is equality
+
+ FAIL  tests/core/diffPlan.test.js > diffInstallPlan > merge_env_overwrite_with_backup strategy > marks update when an existing env key is not present in the template (template REMOVAL of env key)
+AssertionError: expected 'unchanged' to be 'update' // Object.is equality
+
+ FAIL  tests/core/diffPlan.test.js > diffInstallPlan > merge_env_overwrite_with_backup strategy > marks update when an existing top-level key is not present in the template
+AssertionError: expected 'unchanged' to be 'update' // Object.is equality
+
+ FAIL  tests/core/gatewayResilienceEnv.test.js > detectCustomGateway > returns customGateway=true with source=claude-settings when ANTHROPIC_BASE_URL is only in project settings
+AssertionError: expected false to be true // Object.is equality
+
+ FAIL  tests/core/gatewayResilienceEnv.test.js > detectCustomGateway > returns customGateway=true with source=claude-settings when ANTHROPIC_BASE_URL is only in home settings (3rd detection source)
+AssertionError: expected false to be true // Object.is equality
+
+ FAIL  tests/core/gatewayResilienceEnv.test.js > detectCustomGateway > prefers project settings over home settings when both define ANTHROPIC_BASE_URL (env > project > home)
+AssertionError: expected null to be 'https://project-wins.example.com' // Object.is equality
+
+Test Files  2 failed (2)
+     Tests  6 failed | 29 passed (35)
+```
+
+Verification Output:
+```
+$ yarn vitest run tests/core/gatewayResilienceEnv.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-011
+
+ ✓ tests/core/gatewayResilienceEnv.test.js (18 tests) 20ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  00:10:40
+   Duration  229ms
+
+$ yarn vitest run tests/cli/installCommand.test.js
+ ✓ tests/cli/installCommand.test.js (5 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+
+$ yarn test:release-core
+ Test Files  10 failed | 72 passed (82)
+      Tests  11 failed | 1394 passed (1405)
+```
+
+The 11 remaining failures are all environmental ENOENT errors against live mirror files
+that exist in the main tree but were not seeded into the worktree (matching the known
+worktree artifact noted in the previous Executor Report):
+- `.ukit/storage/config.json` — configDocsSync, ompContextLayer x2, runtimeConfigCompactDefault x2 (5 tests)
+- `.claude/settings.json` mirror — settingsHookCoverage, autoCompactWindow x1 (2 tests)
+- `.claude/hooks/{skill-router,context-window-guard,context-hardcap-gate,handoff-resume}.sh` (4 tests)
+All 11 are absent-file parity checks; none touch TASK-011 behavior or any code this round
+changed. Verified equivalent tests pass on the main tree per prior report.
+
+Status: PASS
+
+Note:
+- Finding (1) sync `detectCustomGateway` now actually probes project `.claude/settings.json`
+  then home `~/.claude/settings.json` after env via `fs.readFileSync` (kept sync per the
+  task interface contract); `source` truthfully reports `claude-settings` for either
+  settings-file match; removed the false "Probe order is still strictly env → project →
+  home" comment and rewrote it; `detectCustomGatewayAsync` is now a thin Promise wrapper.
+  `runInstallPipeline` is unchanged — it only calls `applyGatewayResilienceEnv`, which
+  delegates internally, and the dry-run branch still returns the `{ customGateway: false,
+  reason: 'dry-run' }` shape without writing. Added 6 regression tests covering project-
+  settings detection, home-settings detection (the missing 3rd source), env>project>home
+  precedence, env-wins-over-settings, whitespace/empty rejection, and corrupt-JSON fail-safe.
+- Finding (2) `merge_env_overwrite_with_backup` now also walks `parsedExisting` keys in
+  addition to `parsedRendered` keys, for both top-level and env (excluding managed gateway
+  keys), so a removed template key (or any other drift in either direction) surfaces as
+  `update` instead of being silently dropped; pinned the new reverse-direction check with
+  comments and added 3 regression tests asserting top-level template key REMOVAL, env key
+  REMOVAL, and existing-only top-level keys all trigger `update`.

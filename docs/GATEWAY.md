@@ -24,7 +24,7 @@ the request long before a buffered gateway finishes assembling the response.
 Concrete test: a `stream: true` request to `/v1/messages` must produce **more than one
 readable chunk** on the client side, with each chunk carrying one or two SSE `data:` frames.
 A single chunk that already contains every event the upstream will send is the buffering
-signature. UKit's `probeGateway` (see §4) flags this as `streaming.buffered: true` and prints
+signature. UKit's `probeGateway` (see §5) flags this as `streaming.buffered: true` and prints
 a ✗ line naming `CLAUDE_STREAM_IDLE_TIMEOUT_MS` as the client-side fallback.
 
 This applies to all relays — including any "transparent" caching layer, request

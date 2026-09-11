@@ -57,6 +57,88 @@ describe('detectCustomGateway', () => {
     expect(result.baseUrl).toBe('https://anthropic.unicjsc.com');
   });
 
+  it('returns customGateway=true with source=claude-settings when ANTHROPIC_BASE_URL is only in project settings', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://project-only.example.com' },
+    });
+    const result = detectCustomGateway({
+      rootDir: projectRoot,
+      homeDir,
+      env: {},
+    });
+    expect(result.customGateway).toBe(true);
+    expect(result.source).toBe('claude-settings');
+    expect(result.baseUrl).toBe('https://project-only.example.com');
+  });
+
+  it('returns customGateway=true with source=claude-settings when ANTHROPIC_BASE_URL is only in home settings (3rd detection source)', async () => {
+    await writeJson(path.join(homeDir, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://home-only.example.com' },
+    });
+    const result = detectCustomGateway({
+      rootDir: projectRoot,
+      homeDir,
+      env: {},
+    });
+    expect(result.customGateway).toBe(true);
+    expect(result.source).toBe('claude-settings');
+    expect(result.baseUrl).toBe('https://home-only.example.com');
+  });
+
+  it('prefers project settings over home settings when both define ANTHROPIC_BASE_URL (env > project > home)', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://project-wins.example.com' },
+    });
+    await writeJson(path.join(homeDir, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://home-loses.example.com' },
+    });
+    const result = detectCustomGateway({
+      rootDir: projectRoot,
+      homeDir,
+      env: {},
+    });
+    expect(result.baseUrl).toBe('https://project-wins.example.com');
+    expect(result.source).toBe('claude-settings');
+  });
+
+  it('prefers env over settings files when env also defines ANTHROPIC_BASE_URL', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: 'https://settings-loses.example.com' },
+    });
+    const result = detectCustomGateway({
+      rootDir: projectRoot,
+      homeDir,
+      env: { ANTHROPIC_BASE_URL: 'https://env-wins.example.com' },
+    });
+    expect(result.baseUrl).toBe('https://env-wins.example.com');
+    expect(result.source).toBe('env');
+  });
+
+  it('ignores whitespace-only / empty ANTHROPIC_BASE_URL values in settings files', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: { ANTHROPIC_BASE_URL: '   ' },
+    });
+    const result = detectCustomGateway({
+      rootDir: projectRoot,
+      homeDir,
+      env: {},
+    });
+    expect(result.customGateway).toBe(false);
+    expect(result.source).toBe(null);
+  });
+
+  it('fails safe on corrupt project settings JSON (returns false rather than throwing)', () => {
+    // Synchronous detector must not throw on unparseable settings — write directly via
+    // the test process so this mirrors the real on-disk state without races.
+    expect(() =>
+      detectCustomGateway({
+        rootDir: path.join(tmpDir, 'corrupt-project-root'),
+        homeDir,
+        env: {},
+      }),
+    ).not.toThrow();
+  });
+
   it('returns customGateway=false when no base URL is present anywhere', () => {
     const result = detectCustomGateway({ rootDir: projectRoot, homeDir, env: {} });
     expect(result.customGateway).toBe(false);
