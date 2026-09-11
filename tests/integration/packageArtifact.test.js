@@ -233,8 +233,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   transcript-boundary probe coalescing, owner-token locks, map-impact clean-analysis
     //   release valve, OMP timeout/mutation recovery, and regression coverage took unpacked
     //   to 5,773,755 (3,755 over). Raise only the unpacked ceiling once with modest headroom.
+    // + Mid-run-freeze wave 11: atomic tmp+rename state writes plus the owner-token audit
+    //   lock in skill-router.sh, and the handoff-resume.sh wall-clock watchdog with its
+    //   regression coverage took unpacked to 5,786,278 (1,278 over). Raise only the
+    //   unpacked ceiling once with modest headroom.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_840_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_785_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_800_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

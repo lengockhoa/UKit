@@ -121,6 +121,23 @@ const { pathToFileURL } = require('url');
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
   }
 
+  function writeJsonFileAtomic(filePath, text) {
+    // tmp+rename: readers see old-or-new, never a torn/half file. A truncated
+    // skill-router-state.json parses as `{}` downstream and completion-gate.sh then
+    // releases a premature Stop with no message — the mid-run silent-stop class.
+    ensureDir(filePath);
+    const tempPath = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+    try {
+      fs.writeFileSync(tempPath, text);
+      fs.renameSync(tempPath, filePath);
+    } catch (error) {
+      try {
+        fs.rmSync(tempPath, { force: true });
+      } catch {}
+      throw error;
+    }
+  }
+
   function defaultRuntimeConfig() {
     return {
       memory: {
@@ -2286,45 +2303,124 @@ const { pathToFileURL } = require('url');
     };
   }
 
-  function appendRouteAuditEntry(filePath, entry) {
+  // Owner-token lock protocol, protocol-compatible with runtime token-utils withFileLock
+  // and the advisory permission hooks (mkdir-based `<file>.lock` + owner liveness).
+  // route-audit.json is a read-modify-write merge: without the lock, 16 concurrent
+  // router invocations were verified to keep only 13/16 entries (lost updates).
+  function isPidAlive(pid) {
+    if (!Number.isInteger(pid) || pid <= 0) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return error?.code === 'EPERM';
+    }
+  }
+
+  function readLockOwner(lockPath) {
+    const owner = readJson(path.join(lockPath, 'owner'), null);
+    return owner && Number.isInteger(owner.pid) && typeof owner.token === 'string'
+      ? owner
+      : null;
+  }
+
+  async function withStateLock(lockPath, fn) {
+    // Advisory bookkeeping: liveness over strictness — if the lock cannot be acquired
+    // within maxWaitMs the merge runs unlocked (pre-lock behaviour) rather than hanging
+    // or dropping the entry.
+    const staleMs = 10000;
+    const maxWaitMs = 5000;
+    const startedAt = Date.now();
+    const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
+    let held = false;
+    while (!held) {
+      try {
+        fs.mkdirSync(lockPath);
+        try {
+          fs.writeFileSync(path.join(lockPath, 'owner'), JSON.stringify({
+            pid: process.pid,
+            token: ownerToken,
+            ts: Date.now(),
+          }));
+        } catch (error) {
+          try {
+            fs.rmSync(lockPath, { recursive: true, force: true });
+          } catch {}
+          throw error;
+        }
+        held = true;
+      } catch (error) {
+        if (!error || error.code !== 'EEXIST') return fn();
+        try {
+          const stat = fs.statSync(lockPath);
+          if (Date.now() - stat.mtimeMs > staleMs) {
+            const owner = readLockOwner(lockPath);
+            if (!owner || !isPidAlive(owner.pid)) {
+              try {
+                fs.rmSync(lockPath, { recursive: true, force: true });
+                continue;
+              } catch {}
+            }
+          }
+        } catch {}
+        if (Date.now() - startedAt > maxWaitMs) break;
+        await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
+      }
+    }
+    try {
+      return await fn();
+    } finally {
+      if (held) {
+        const owner = readLockOwner(lockPath);
+        if (owner?.token === ownerToken) {
+          try {
+            fs.rmSync(lockPath, { recursive: true, force: true });
+          } catch {}
+        }
+      }
+    }
+  }
+
+  async function appendRouteAuditEntry(filePath, entry) {
     if (!entry || typeof entry !== 'object') {
       return;
     }
 
-    let parsed = { entries: [] };
-    if (fs.existsSync(filePath)) {
-      try {
-        parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      } catch {
-        parsed = { entries: [] };
+    await withStateLock(`${filePath}.lock`, () => {
+      let parsed = { entries: [] };
+      if (fs.existsSync(filePath)) {
+        try {
+          parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        } catch {
+          parsed = { entries: [] };
+        }
       }
-    }
 
-    const entries = Array.isArray(parsed?.entries) ? parsed.entries : [];
-    const dedupeKey = stableMachineDigest({
-      requestKey: entry.requestKey,
-      executionMode: entry.executionMode,
-      nextActionType: entry.nextActionType,
-      nextMilestone: entry.nextMilestone,
-      repeatCount: entry.repeatCount,
-      rescueMode: entry.rescueMode,
-    });
-    const filtered = entries.filter((item) => {
-      const itemKey = stableMachineDigest({
-        requestKey: item?.requestKey || null,
-        executionMode: item?.executionMode || null,
-        nextActionType: item?.nextActionType || null,
-        nextMilestone: item?.nextMilestone || null,
-        repeatCount: item?.repeatCount || null,
-        rescueMode: item?.rescueMode || null,
+      const entries = Array.isArray(parsed?.entries) ? parsed.entries : [];
+      const dedupeKey = stableMachineDigest({
+        requestKey: entry.requestKey,
+        executionMode: entry.executionMode,
+        nextActionType: entry.nextActionType,
+        nextMilestone: entry.nextMilestone,
+        repeatCount: entry.repeatCount,
+        rescueMode: entry.rescueMode,
       });
-      return itemKey !== dedupeKey;
-    });
+      const filtered = entries.filter((item) => {
+        const itemKey = stableMachineDigest({
+          requestKey: item?.requestKey || null,
+          executionMode: item?.executionMode || null,
+          nextActionType: item?.nextActionType || null,
+          nextMilestone: item?.nextMilestone || null,
+          repeatCount: item?.repeatCount || null,
+          rescueMode: item?.rescueMode || null,
+        });
+        return itemKey !== dedupeKey;
+      });
 
-    ensureDir(filePath);
-    fs.writeFileSync(filePath, JSON.stringify({
-      entries: [entry, ...filtered].slice(0, 40),
-    }));
+      writeJsonFileAtomic(filePath, JSON.stringify({
+        entries: [entry, ...filtered].slice(0, 40),
+      }));
+    });
   }
 
   function shouldIncludePreviousContext({ routingContext = {}, useIndexedContext = true } = {}) {
@@ -2551,7 +2647,7 @@ const { pathToFileURL } = require('url');
     // route: completion-gate.sh reads routeSummary/requestKey from this state to decide
     // whether a Stop is premature. Downgrading to a route-less state here silently disarms
     // the gate mid-task, so carry the previous route forward until a real route replaces it.
-    fs.writeFileSync(statePath, JSON.stringify({
+    writeJsonFileAtomic(statePath, JSON.stringify({
       ...(sessionId ? { sessionId } : {}),
       fingerprint,
       ts: now,
@@ -2672,7 +2768,7 @@ const { pathToFileURL } = require('url');
   };
   provisionalState.fingerprint = buildRouteStateFingerprint(provisionalState);
   ensureDir(statePath);
-  fs.writeFileSync(statePath, JSON.stringify(provisionalState));
+  writeJsonFileAtomic(statePath, JSON.stringify(provisionalState));
 
   let cacheUtils = null;
   if (fs.existsSync(cacheUtilsPath)) {
@@ -2733,8 +2829,8 @@ const { pathToFileURL } = require('url');
     }
 
     ensureDir(statePath);
-    fs.writeFileSync(statePath, JSON.stringify(reusedState));
-    appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+    writeJsonFileAtomic(statePath, JSON.stringify(reusedState));
+    await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
       state: reusedState,
     }));
 
@@ -2822,8 +2918,8 @@ const { pathToFileURL } = require('url');
     ...(helpers ? { helpers } : {}),
     routeSummary: compactRouteSummary(routeSummary),
   };
-  fs.writeFileSync(statePath, JSON.stringify(sharedState));
-  appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+  writeJsonFileAtomic(statePath, JSON.stringify(sharedState));
+  await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
     routingContext,
     routeSummary,
     state: sharedState,

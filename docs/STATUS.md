@@ -1,13 +1,21 @@
 # STATUS
 
 ## Active work
+**2026-09-11 bug sweep wave 11 (continuing mid-run silent-stop audit) — SessionStart hang + router state corruption FIXED (unreleased):**
+
+- **P1 handoff-resume.sh could hang session start forever** (`templates/.claude/hooks/handoff-resume.sh`): "advisory, always exit 0" was enforced only by `|| true`, which never fires when the embedded node process wedges (hung runtime import, unresolved lock wait, stalled fs read) — session start stalls mid-run with no visible reason. Added a 3s wall-clock watchdog (`UKIT_HOOK_DEADLINE_MS`, env-tunable) that exits 0, and converted the RUN.md read to async so the timer can fire during a slow read. Regression: a wedged `readResumeIntent` fixture previously hung until externally killed; now exits cleanly ≤3s (`tests/hooks/handoffResumeHook.test.js` **6/6 green**).
+- **P1 skill-router state writes could tear; audit merge lost updates** (`templates/.claude/hooks/skill-router.sh`): all five `skill-router-state.json`/`route-audit.json` writes were direct `writeFileSync` (torn/empty state → downstream read falls back to `{}` → completion gate releases a premature Stop with no message), and the audit append was an unlocked read-modify-write. All writes now use tmp+rename (`writeJsonFileAtomic`); the audit merge runs under the standard PID+owner-token lock (fail-open after 5s, self-contained copy per hook convention). Regression: 16 concurrent router runs previously kept only **13/16** audit entries; now **16/16**, state always parses, no tmp/lock residue (`tests/hooks/stateConcurrencySweep.test.js`).
+- **P1 incident: post-release self-refresh downgraded live hooks.** The still-installed 2.3.9 global CLI ran `ukit install` after the 2.3.10 publish and rewrote six live mirrors with pre-release content — resurrecting the just-fixed lock-theft bugs in this workspace. Fixed by upgrading the global CLI to 2.3.10 (`npm i -g @ngockhoale/ukit@latest`), re-running `ukit install`, and byte-comparing every `templates/.claude/hooks/*.sh` + `templates/.omp/hooks/pre/*.js` mirror. Deferred candidate guard: `ukit install` should warn when the workspace's ukit version is newer than the running CLI.
+
+Verification: full suite **81 files / 1,444 tests green**. Artifact unpacked ceiling raised once to 5,800,000 after observed 5,786,278. No release action taken.
+
+Deferred for the next bounded slice: `ukit install` stale-CLI downgrade warning (deterministic regression first).
+
 **2026-09-11 bug sweep wave 10 (continuing mid-run silent-stop audit) — remaining advisory lock false-stale reclaim FIXED; RELEASED as 2.3.10 (waves 7-10 content):**
 
 - **P1 auto-allow / auto-prune / compact-pressure reset could steal live locks** (`templates/.claude/hooks/auto-allow-bash.sh`, `auto-prune-bash.sh`, `reset-compact-pressure.sh`): all three retained mtime-only lock reclamation even after the shared runtime and verification guard adopted PID + owner-token locks. A slow live holder could be removed after 10 seconds, then remove a successor lock in `finally`; for permission state this can drop an allow rule and create an unexpected human permission prompt mid-run. Each hook now records `{ pid, token, ts }`, reclaims only missing/malformed or provably-dead owners, and releases only its own token. Active mirrors are synchronized. Focused regressions: `tests/hooks/autoPermissionHooks.test.js` + `tests/hooks/sessionPressureState.test.js` **38/38 green**.
 
 Release 2.3.10 (user-authorized "bump lên patch mới"): `yarn release:verify` passed (artifact smoke + core suite + pack dry-run); commit `bda30db`, tag `v2.3.10`, main + tag pushed, npm published `@ngockhoale/ukit@2.3.10`, `ukit install` self-refresh completed. Contains waves 7-10 freeze content.
-
-Deferred for the next bounded slice: audit `handoff-resume.sh` wall-clock behavior and the separately documented `skill-router-state.json` atomic-write/lost-update risk; establish a deterministic regression before changing either path.
 
 **2026-09-11 bug sweep wave 9 (continuing mid-run silent-stop audit) — verification-progress lock false-stale reclaim FIXED (unreleased):**
 

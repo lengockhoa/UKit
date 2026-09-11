@@ -2,6 +2,17 @@
 
 Track session-level execution details.
 
+## 2026-09-11 (post-2.3.10, wave 11) — SessionStart hang guarded; router state writes made atomic + audit merge locked
+
+User continued the standing mid-run silent-stop audit. Both deferred wave-10 candidates were fixed
+via the TDD loop, and a real downgrade incident surfaced during verification.
+
+- **P1 handoff-resume.sh had no wall-clock guard** (`templates/.claude/hooks/handoff-resume.sh`): its "always exit 0" promise rested on `|| true`, which cannot fire if the embedded node process hangs on `await runtime.readResumeIntent(...)` or a stalled file read. RED: a `readResumeIntent` fixture returning a never-settling promise (plus a live interval handle) made the hook hang until the test harness killed it (status 1 at 9s). Fix: 3s `setTimeout(() => process.exit(0)).unref()` watchdog (`UKIT_HOOK_DEADLINE_MS` env-tunable) plus converting the RUN.md read to `fs.promises.readFile` so sync I/O can't block the timer. GREEN: exits cleanly at ~3.0s, suite **6/6**.
+- **P1 skill-router.sh state writes were non-atomic; audit append was an unlocked read-modify-write** (`templates/.claude/hooks/skill-router.sh`): torn state parses as `{}` downstream, which is exactly the completion-gate "released Stop with no message" class. RED: 16 concurrent router invocations kept only **13/16** `route-audit.json` entries. Fix: new `writeJsonFileAtomic` (tmp+rename, same-dir, residue cleaned on error) used for all five state/audit writes; new self-contained `withStateLock` (PID + random owner token, liveness-checked reclaim, 5s fail-open) wrapping the audit merge; both audit call sites awaited. GREEN: **16/16** entries, state parses, no `.tmp-*`/`.lock` residue.
+- **Incident — self-refresh downgraded six live hooks:** the global CLI was still 2.3.9 when the post-publish `ukit install` ran, so it rewrote live `auto-allow-bash.sh`, `auto-prune-bash.sh`, `reset-compact-pressure.sh`, `verification-guard.sh`, `context-hardcap-gate.sh`, and `.omp/hooks/pre/ukit-bridge.js` with pre-release content, resurrecting the fixed lock-theft bugs (caught by the mirror-identity and bridge-parity tests, plus a manual byte-compare sweep). Fixed by `npm i -g @ngockhoale/ukit@latest` (→ 2.3.10) + `ukit install` + re-syncing the two wave-11 files over the fresh mirrors. Deferred: stale-CLI downgrade warning in `ukit install`.
+- **Artifact ceiling:** wave-11 code took unpacked to 5,786,278 (1,278 over); raised only the unpacked ceiling to 5,800,000 with a wave-11 ledger note, per the test's documented policy.
+- **Verification:** full suite **81 files / 1,444 tests green**. Template/live mirrors byte-compared clean after the incident repair. No release, tag, publish, or push of new versions was performed.
+
 ## 2026-09-11 (post-2.3.9, wave 10) — Three remaining advisory hooks no longer steal live locks
 
 User continued the request to locate and fix mid-run silent stops. The next bounded lock audit found

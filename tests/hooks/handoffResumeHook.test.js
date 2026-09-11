@@ -84,13 +84,13 @@ function writeResumeIntent({ sessionId = 'session-a', prompt = 'fix the ordinary
   );
 }
 
-function runHook(payload) {
+function runHook(payload, { timeoutMs = 20_000 } = {}) {
   const result = spawnSync('bash', [hookPath], {
     cwd: sandbox,
     env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
     input: JSON.stringify(payload),
     encoding: 'utf8',
-    timeout: 20_000,
+    timeout: timeoutMs,
   });
   return {
     status: Number.isFinite(result.status) ? result.status : 1,
@@ -172,6 +172,33 @@ describe('handoff-resume.sh ordinary routed-task recovery', () => {
 
     fs.writeFileSync(intentPath, '{not-json');
     expect(runHook({ source: 'compact', session_id: 'session-a' }).stdout).toBe('');
+  });
+
+  it('exits cleanly within a bounded wall clock when the runtime hangs', () => {
+    writeOrdinaryState();
+    writeResumeIntent();
+    // Simulate a wedged runtime whose readResumeIntent never settles (stalled mount,
+    // lock wait that never resolves). The live interval handle is what a real hang looks
+    // like to the event loop — a bare pending promise would just let node exit. The hook
+    // is advisory, so it must still end in exit 0 on its own instead of stalling the
+    // session start mid-run with no visible reason.
+    fs.writeFileSync(
+      path.join(sandbox, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'),
+      [
+        'export async function readResumeIntent() {',
+        '  setInterval(() => {}, 1000); // live handle — the shape of a real hang',
+        '  return new Promise(() => {}); // never settles',
+        '}',
+        '',
+      ].join('\n'),
+    );
+
+    const startedAt = Date.now();
+    const result = runHook({ source: 'compact', session_id: 'session-a' }, { timeoutMs: 9_000 });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(result.status).toBe(0);
+    expect(elapsedMs).toBeLessThan(8_000);
   });
 
   it('keeps the template and installed hook mirrors identical', () => {

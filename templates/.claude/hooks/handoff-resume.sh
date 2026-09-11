@@ -27,6 +27,14 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
+// Wall-clock watchdog. This hook is ADVISORY ONLY, so any hang — a wedged runtime
+// import, a lock wait that never resolves, a stalled filesystem read — must end in a
+// clean exit 0 instead of stalling session start mid-run with no visible reason.
+// Every read below is async on purpose: sync I/O would block the loop and this timer
+// could never fire. Keep it that way.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+
 const payload = (() => {
   try {
     const parsed = JSON.parse(process.env.INPUT || '');
@@ -68,7 +76,8 @@ async function emitOrdinaryResume() {
 (async () => {
   let text;
   try {
-    text = fs.readFileSync(runPath, 'utf8');
+    // Async on purpose — a sync read on a stalled mount would block the watchdog timer.
+    text = await fs.promises.readFile(runPath, 'utf8');
   } catch {
     // No handoff cursor: an ordinary routed-task intent may still be resumable.
     await emitOrdinaryResume();
