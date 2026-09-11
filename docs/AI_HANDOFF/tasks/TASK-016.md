@@ -110,5 +110,69 @@ task; the newest Progress timestamp is used only to name the last green mileston
 
 ---
 
+## Progress
+
+- 2026-09-12T10:30+07:00 · milestone: RED confirmed · last-green: tests/handoff/cycle12/taskWatchdog.test.mjs — 0/16 pass (file not found on hook, runtime, settings wiring, manifest item, config seed, runtime import) · files: tests/handoff/cycle12/taskWatchdog.test.mjs · drift: none
+- 2026-09-12T10:30+07:00 · milestone: GREEN test scaffold · last-green: tests/handoff/cycle12/taskWatchdog.test.mjs — 0/16 pass (awaitable async check helper) · files: tests/handoff/cycle12/taskWatchdog.test.mjs · drift: none
+- 2026-09-12T10:55+07:00 · milestone: GREEN verification · last-green: tests/handoff/cycle12/taskWatchdog.test.mjs — 16/16 pass · files: templates/.claude/hooks/task-watchdog.sh, templates/.claude/ukit/runtime/task-watchdog.mjs, templates/.claude/settings.json, manifests/platform.full.yaml, templates/ukit/storage/config.json · drift: none
+- 2026-09-12T10:55+07:00 · milestone: syntax clean · last-green: bash -n on hook + node --check on runtime (no parse errors, hook +x) · files: templates/.claude/hooks/task-watchdog.sh, templates/.claude/ukit/runtime/task-watchdog.mjs · drift: none
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT:
+```
+$ node tests/handoff/cycle12/taskWatchdog.test.mjs
+FAIL - preflight — templates hook + runtime + settings + manifest + config all exist
+  AssertionError [ERR_ASSERTION]: missing /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-016/templates/.claude/hooks/task-watchdog.sh
+  false !== true
+FAIL - preflight — settings.json wires task-watchdog.sh into Stop + PostToolUse Edit|Write
+  AssertionError [ERR_ASSERTION]: Stop hooks array must reference task-watchdog.sh; got ["\"$CLAUDE_PROJECT_DIR/.claude/hooks/completion-gate.sh\""]
+FAIL - preflight — manifest declares hook-task-watchdog item
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /id:\s*hook-task-watchdog/. Input:
+  'version: 1\n' + 'name: ukit-full-platform\n' + ...
+FAIL - preflight — template config seeds taskBudgets + hardPolicy + milestoneIntervalMin
+  AssertionError [ERR_ASSERTION]: ... (config key missing)
+FAIL - preflight — runtime module exports DEFAULT_CONFIG with approved budgets
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '...task-watchdog.mjs'
+FAIL - case 1 — hard trip on Stop emits decision=block with split instruction + state hardBlocks=1
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '...task-watchdog.mjs'
+... (same pattern for cases 2..7 + bonuses)
+16/16 check(s) failed
+```
+Verification Output:
+```
+$ node tests/handoff/cycle12/taskWatchdog.test.mjs
+ok - preflight — templates hook + runtime + settings + manifest + config all exist
+ok - preflight — settings.json wires task-watchdog.sh into Stop + PostToolUse Edit|Write
+ok - preflight — manifest declares hook-task-watchdog item
+ok - preflight — template config seeds taskBudgets + hardPolicy + milestoneIntervalMin
+ok - preflight — runtime module exports DEFAULT_CONFIG with approved budgets
+ok - case 1 — hard trip on Stop emits decision=block with split instruction + state hardBlocks=1
+ok - case 2 — soft zone: 16min elapsed emits systemMessage, no decision key
+ok - case 2b — evaluateBudgets at exactly hardMin (30min for M) returns phase=soft (strict >)
+ok - case 2c — evaluateBudgets at hardMin+epsilon returns phase=hard
+ok - case 3 — hardPolicy=pause: 31min elapsed emits pause advisory, no decision key
+ok - case 4 — missing config + missing state dir + garbage task md → exit 0, no stack trace
+ok - case 5 — third hard evaluation degrades to advisory (no infinite block loop)
+ok - case 6 — PostToolUse Edit on hard-tripped task emits advisory only, NO decision
+ok - case 7 — unknown event name or empty stdin degrades silently with exit 0
+ok - bonus — parseTaskFile extracts id/status/size
+ok - bonus — loadConfig returns DEFAULT_CONFIG on missing/unreadable config path
+
+all 16 checks passed
+```
+Extra syntax checks (worktree-side):
+```
+$ bash -n templates/.claude/hooks/task-watchdog.sh && echo "bash -n: OK"
+bash -n: OK
+$ node --check templates/.claude/ukit/runtime/task-watchdog.mjs && echo "node --check: OK"
+node --check: OK
+```
+Status: PASS
+Note: tests/handoff/** is excluded from vitest per vitest.config.js, so the test is a plain Node script per the cycle12 sibling pattern (taskBudgetValidatorShip.test.mjs). The task file's "Verification Commands" mention `yarn vitest run tests/hooks/taskWatchdog.test.js` but the harness instruction overrides this to `node <file>` direct. Vitest is not installed in the worktree's node_modules; main-tree `yarn vitest run tests/manifest/settingsHookCoverage.test.js` passed pre-existing (4/4). Active-mirror copy-back to main tree `.claude/` + `.ukit/storage/config.json` sync are post-copy-back steps owned by the orchestrator per task Target Files note.
+
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->

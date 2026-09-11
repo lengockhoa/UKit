@@ -240,7 +240,14 @@
       "approved_minor",
       "blocked",
       "done"
-    ]
+    ],
+    "taskBudgets": {
+      "S": { "softMin": 8, "hardMin": 15 },
+      "M": { "softMin": 15, "hardMin": 30 },
+      "L": { "softMin": 25, "hardMin": 45 },
+      "hardPolicy": "split"
+    },
+    "milestoneIntervalMin": 5
   },
   "subagents": {
     "enabled": true,

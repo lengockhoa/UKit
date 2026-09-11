@@ -1,0 +1,214 @@
+#!/bin/bash
+# task-watchdog.sh — wall-clock watchdog for handoff tasks.
+#
+# Why this exists:
+#   The Quality Gate lets handoff runs go on for a while, but a wedged task
+#   that never reports a blocker still burns the rest of the pipeline. This
+#   hook measures wall-clock per in_progress task against approved budgets
+#   (S 8/15, M 15/30, L 25/45 minutes by default) and either:
+#     - soft overrun: emits a VISIBLE "checkpoint milestone now + split remainder"
+#                     advisory on Stop (systemMessage), never blocks.
+#     - hard overrun (split policy, default): emits Stop decision=block with a
+#                     visible split instruction naming the follow-up
+#                     TASK-<id>-b; keeps the cycle running instead of letting
+#                     the agent stop silently mid-budget.
+#     - hard overrun (pause policy, selectable in config): emits a pause
+#                     advisory on Stop, never blocks.
+#
+#   PostToolUse NEVER emits decision — that would block the in-flight Edit.
+#   Stop is the only path that can hard-trip; PostToolUse stays advisory only.
+#
+#   Everything fails open and stays inside the 4s hook-chain budget:
+#     - HOOK_DEADLINE_MS=3000 self-kill via setTimeout(...).unref()
+#     - all I/O is async (sync reads on a stalled mount would block the timer)
+#     - process.exit(0) on every path; never throws.
+#
+# Dispatch on hook_event_name:
+#   Stop         → evaluate and may emit decision=block; never emits decision
+#                  unless the trip crosses hardMin AND hardPolicy='split'.
+#   PostToolUse  → advisory only (systemMessage); NEVER emits decision.
+#   anything else → exit 0 silently.
+
+INPUT="$(cat)"
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
+
+INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
+'use strict';
+
+const fs = require('fs');
+const fsp = require('fs/promises');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+// Wall-clock watchdog. Anything that stalls here must end in clean exit 0 —
+// a stuck hook is indistinguishable from a wedged pipeline to the orchestrator.
+// Every read below is async on purpose: a sync read on a stalled mount would
+// block the loop and the timer below would never fire.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+
+(async () => {
+  const payload = (() => {
+    try {
+      const parsed = JSON.parse(process.env.INPUT || '');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  })();
+
+  const hookEvent = typeof payload.hook_event_name === 'string' ? payload.hook_event_name : '';
+  const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
+  const projectRoot = process.env.PROJECT_ROOT || process.cwd();
+
+  // Silent degrade for non-relevant events — same posture as every other
+  // UKit advisory hook: only do work when the event type is ours.
+  if (hookEvent !== 'Stop' && hookEvent !== 'PostToolUse') {
+    process.exit(0);
+  }
+
+  const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'task-watchdog.mjs');
+  if (!fs.existsSync(runtimePath)) {
+    process.exit(0);
+  }
+
+  let runtime;
+  try {
+    runtime = await import(pathToFileURL(runtimePath).href);
+  } catch {
+    process.exit(0);
+  }
+
+  const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
+  const config = await runtime.loadConfig(configPath);
+
+  const stateDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'task-watchdog');
+  const statePath = path.join(stateDir, 'state.json');
+  const state = await runtime.readState(statePath);
+
+  let tasks = [];
+  try {
+    tasks = await runtime.listInProgressTasks(projectRoot);
+  } catch {
+    process.exit(0);
+  }
+
+  // PostToolUse: advisory only. NEVER emit decision — that would block the
+  // in-flight Edit and stall the run. We still re-evaluate so the runtime
+  // state stays warm and the next Stop sees an up-to-date view.
+  if (hookEvent === 'PostToolUse') {
+    const now = Date.now();
+    const evals = runtime.evaluateBudgets({ tasks, state, now, config });
+    const advisories = evals
+      .filter((r) => r.phase !== 'ok')
+      .map((r) => {
+        const task = tasks.find((t) => t.id === r.id);
+        if (!task) return null;
+        if (r.phase === 'hard') {
+          const blocks = Number(state.hardBlocks[r.id] || 0);
+          if (blocks >= (runtime.HARD_BLOCK_CAP || 2)) {
+            return runtime.describeDegraded({ id: r.id, hardBlocks: blocks });
+          }
+          return runtime.describeSoft({ ...r, id: r.id });
+        }
+        return runtime.describeSoft({ ...r, id: r.id });
+      })
+      .filter(Boolean);
+
+    if (advisories.length > 0) {
+      const message = advisories.join('\n');
+      try {
+        process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
+      } catch {}
+    }
+    process.exit(0);
+  }
+
+  // Stop: full evaluation, may emit decision=block under split policy.
+  const now = Date.now();
+  for (const task of tasks) {
+    try {
+      await runtime.ensureFirstSeen(state, task.id, now);
+    } catch {}
+  }
+
+  const evals = runtime.evaluateBudgets({ tasks, state, now, config });
+
+  // First save firstSeen updates so the next Stop sees the same anchored clock.
+  await runtime.writeState(statePath, state);
+
+  const hardResults = evals.filter((r) => r.phase === 'hard');
+  const softResults = evals.filter((r) => r.phase === 'soft');
+
+  if (hardResults.length === 0) {
+    // No hard trips. Emit a soft advisory if anything is in the soft zone,
+    // then exit 0 cleanly. We deliberately do not emit decision here — the
+    // completion gate owns Stop's continuation logic and we never want to
+    // double-block for the same reason.
+    if (softResults.length > 0) {
+      const advisory = softResults
+        .map((r) => runtime.describeSoft({ ...r, id: r.id }))
+        .join('\n');
+      try {
+        process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);
+      } catch {}
+    }
+    process.exit(0);
+  }
+
+  // At least one hard-trip. Apply policy.
+  const hardPolicy = String(config.taskBudgets?.hardPolicy || 'split');
+  const firstHard = hardResults[0];
+  const blocks = Number(state.hardBlocks[firstHard.id] || 0);
+
+  if (hardPolicy !== 'split') {
+    // pause (or anything non-split) → advisory only, never block.
+    const advisory = hardResults
+      .map((r) => runtime.describePause({ id: r.id, result: r }))
+      .join('\n');
+    try {
+      process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);
+    } catch {}
+    process.exit(0);
+  }
+
+  // split policy + hard-trip — but the per-task block cap has already been
+  // hit. Degrade to advisory so the orchestrator can hand back to the user.
+  if (blocks >= (runtime.HARD_BLOCK_CAP || 2)) {
+    await runtime.bumpHardBlocks(state, firstHard.id);
+    await runtime.writeState(statePath, state);
+    const advisory = runtime.describeDegraded({ id: firstHard.id, hardBlocks: blocks + 1 });
+    try {
+      process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);
+    } catch {}
+    process.exit(0);
+  }
+
+  // Hard trip + split policy + under the cap → emit Stop decision=block
+  // with the visible split instruction. This is the "auto-split and continue"
+  // path: blocking the stop IS the continue mechanism — the executor / orchestrator
+  // performs the actual TASK-<id>-b cut on the next turn following the reason.
+  const newBlocks = await runtime.bumpHardBlocks(state, firstHard.id);
+  await runtime.writeState(statePath, state);
+
+  const task = tasks.find((t) => t.id === firstHard.id) || { id: firstHard.id };
+  const lastGreen = runtime.pickLastGreen(task);
+  const reason = runtime.describeSplitReason({
+    id: firstHard.id,
+    result: firstHard,
+    hardBlocks: newBlocks,
+    lastGreen,
+  });
+  try {
+    process.stdout.write(`${JSON.stringify({ decision: 'block', reason })}\n`);
+  } catch {}
+  process.exit(0);
+})().catch(() => {
+  // Fail-open: never let an exception kill the hook.
+  try {
+    process.exit(0);
+  } catch {}
+});
+NODE
+
+exit 0

@@ -1179,6 +1179,28 @@ items:
     packs:
       - core
 
+  - id: hook-task-watchdog
+    type: hook
+    sourceTemplate: .claude/hooks/task-watchdog.sh
+    targetPath: .claude/hooks/task-watchdog.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-runtime-task-watchdog-script
+    type: config
+    sourceTemplate: .claude/ukit/runtime/task-watchdog.mjs
+    targetPath: .claude/ukit/runtime/task-watchdog.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-reset-compact-pressure
     type: hook
     sourceTemplate: .claude/hooks/reset-compact-pressure.sh
