@@ -4,26 +4,29 @@ All notable changes to UKit are documented here.
 
 ## 2.3.15 - 2026-09-11
 
-Vision-lane root cause, part 4 — native-first dispatch order. Found by mining the user's own
-failing sessions across four real projects (UnicDB, VSDB, BAGuide, AI-Gateway): the API `model`
-field in the transcripts proved failed specialist dispatches landed on `glm-5-turbo` / lite lanes
-(self-reported `MODEL: unic-lite`, `STATUS: WRONG_MODEL`) while the same sessions' main Claude
-lanes read images fine (`STATUS: OK` ×14 in one transcript). Two stacked defects:
+Vision-lane root cause, part 4 — the analyst never looked at the image. Found by mining the
+user's own failing sessions across four real projects (UnicDB, VSDB, BAGuide, AI-Gateway). The
+decisive record: a failed analyst subagent transcript is THREE lines with ZERO Read calls — the
+analyst refused by name ("I am running on unic-lite, which is not a vision-capable model … I
+must refuse to open, describe, or guess") without ever probing. The user confirmed the gateway's
+vision routing is stable by design: unic-vision (backed by minimax/glm/chatgpt in their setup)
+always reads images; nothing falls back to a non-visual lane. The failure was entirely
+UKit-side, two stacked defects:
 
-- **No fallback when the specialist fails.** The honored-lane hint ordered the parent to dispatch
-  `ukit-vision-analyst` and simply continue; when the gateway routed the alias to a backend that
-  cannot receive the image through the Read tool_result, the analyst returned `WRONG_MODEL` and
-  the image ended up unread even though the parent could have read it natively. The hint now
-  verifies the parent's own vision FIRST (step 2: Read the materialized files yourself, write the
-  receipts, do NOT dispatch), dispatches the specialist only when the parent's own Read yields no
-  image (step 3), and defines the fallback: on `WRONG_MODEL`/`NO_IMAGE` re-read natively, analyse
-  from your own view for pasted images, and never fabricate when no reader can see it (step 4).
 - **Refusal by name instead of by probe.** The omp analyst template mandated refusing *before
-  touching any image* when the runtime model could not be confirmed vision-capable — field
-  transcripts show exactly this refusal (`I must refuse to open, describe, or guess`). Both agent
-  templates now decide ONLY by the first image Read (the probe): a backend that self-identifies as
-  `glm-5-turbo`/`MiniMax-M3`/a lite lane does not license refusal when the probe actually shows
-  the image; a vision-sounding name with a failed probe is still `WRONG_MODEL`.
+  touching any image* when the runtime model could not be confirmed vision-capable — and any
+  backend self-identification (`glm-5-turbo`, `MiniMax-M3`) or lite-lane label counted as "not
+  confirmed". Both agent templates now decide ONLY by the first image Read (the probe): if the
+  probe shows the image the lane reads it and reports the mapping it actually ran on in
+  `MODEL:`; a probe that fails to deliver the image is still `STATUS: WRONG_MODEL`.
+- **No fallback after a refusal.** The honored-lane hint ordered the parent to dispatch the
+  specialist and simply continue, so a name-refusal left the image unread even though the parent
+  could read it natively (`STATUS: OK` ×14 from main Claude lanes in one VSDB transcript). The
+  hint now verifies the parent's own vision FIRST (step 2: Read the materialized files yourself,
+  write the receipts, do NOT dispatch), dispatches the specialist only when the parent's own
+  Read yields no image (step 3), and defines the fallback: on `WRONG_MODEL`/`NO_IMAGE` re-read
+  natively, analyse from your own view for pasted images, and never fabricate when no reader can
+  see it (step 4).
 
 Unchanged doctrine: never guess at image contents — the fix removes the two paths that turned
 "don't guess" into "don't read". omp mirrors synced. TDD: `vision-router-hint` tests 13-14 and

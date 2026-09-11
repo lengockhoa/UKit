@@ -1,25 +1,29 @@
 # STATUS
 
 ## Active work
-**2026-09-11 vision-lane root cause part 4 (2.3.15) — native-first dispatch order; specialist failure no longer dead-ends an image:**
+**2026-09-11 vision-lane root cause part 4 (2.3.15) — the analyst never looked at the image; probe decides, never lane name:**
 
 User's final symptom: images sent in Claude Code **or omp** go "through the vision gate" and the
-content is never read. Mined the user's own failing sessions (UnicDB, VSDB, BAGuide, AI-Gateway):
-the JSONL API `model` field proved failed analyst dispatches landed on `glm-5-turbo` / lite lanes
-(self-reported `MODEL: unic-lite`, `STATUS: WRONG_MODEL`) while the SAME sessions' main Claude
-lanes read images fine (VSDB: `STATUS: OK` ×14). Two stacked defects: (1) the honored-lane hint
-had dispatch-first ordering and NO fallback when the specialist returned WRONG_MODEL/NO_IMAGE —
-image left unread; (2) the omp analyst template mandated refusing by NAME *before probing* ("must
-refuse to open, describe, or guess") — the exact refusal preserved verbatim in the field
-transcripts. Also confirmed live: UnicDB still runs runtime **2.3.9** (installed 09-08), so
-2.3.12–2.3.14 fixes never reached it — projects must rerun `ukit install`. Fix (TDD, RED→GREEN):
-hint now orders native-read-first (parent Reads materialized files, writes receipts, no dispatch),
-dispatches the specialist only when the parent's own Read shows no image, and defines the
-WRONG_MODEL/NO_IMAGE fallback (re-read natively; pasted image visible in context → analyse from
-own view; never fabricate). Both agent templates (.claude + .omp) now decide ONLY by the first
-image Read probe, never by lane name. Suites: vision-hook, vision-router-hint (13 new tests
-13–14), vision-lane-fallback, extract-image-contract, vision-agent (new test 13), claudemd-unic,
-config-orchestration — all green; packageVersion 2.3.15.
+content is never read. Decisive field record: a failed analyst subagent transcript is THREE lines
+with ZERO Read calls — it refused by name ("I am running on unic-lite, which is not a
+vision-capable model … I must refuse to open, describe, or guess") without ever probing. The user
+corrected the interpretation authoritatively: their gateway's vision routing is stable by design
+— unic-vision (backed by minimax/glm/chatgpt in their setup) always reads images, 100%, never
+falls back to a non-visual lane. The failure was entirely UKit-side: (1) the omp analyst template
+MANDATED refusing by name before probing, and any backend self-ID (`glm-5-turbo`,
+`MiniMax-M3`) or lite-lane label counted as "not confirmed"; (2) the honored-lane hint had no
+fallback after a refusal, so the image stayed unread even though main Claude lanes read fine
+(VSDB `STATUS: OK` ×14). Also confirmed live: UnicDB still ran runtime **2.3.9** (installed
+09-08), so 2.3.12–2.3.14 fixes never reached it — installed into UnicDB + BAGuide at 2.3.15.
+Fix (TDD, RED→GREEN): hint now orders native-read-first (parent Reads materialized files, writes
+receipts, no dispatch), dispatches the specialist only when the parent's own Read shows no
+image, and defines the WRONG_MODEL/NO_IMAGE fallback (re-read natively; pasted image visible in
+context → analyse from own view; never fabricate). Both agent templates (.claude + .omp) decide
+ONLY by the first image Read probe, never by lane name. Post-fix validation: live analyst
+dispatch on the unic gateway → `STATUS: OK / MODEL: unic-vision`, real pixels described, no
+refusal. Suites: vision-hook, vision-router-hint (tests 13–14), vision-lane-fallback,
+extract-image-contract, vision-agent (test 13), claudemd-unic, config-orchestration — all
+green; packageVersion 2.3.15.
 
 **2026-09-11 vision-lane root cause part 3 (2.3.14) — real transcript shapes invisible to the extractor FIXED; found by reading the user's own pasted screenshots:**
 

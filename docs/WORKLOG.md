@@ -7,12 +7,14 @@ Track session-level execution details.
 - **User's correction reframed the lane.** They do NOT use OpenCode; the failure is "images sent
   in Claude Code or omp go through the vision gate and the content is not read", with
   minimax/glm/chatgpt behind the gateway's vision routing.
-- **Evidence from their real sessions.** AI-Gateway subagent (11-08): response model
-  `glm-5-turbo`, analyst self-reported `MODEL: unic-lite`, refused by name → WRONG_MODEL. My
-  successful dispatch in the UKit repo: response model `MiniMax-M3`, image present in the Read
-  tool_result, STATUS OK — the gateway routes the alias to rotating backends; when it lands on
-  one that cannot carry the image, the old contract dead-ended. VSDB main transcript: OK ×14
-  (native Claude lanes read images fine) alongside WRONG_MODEL/UNREADABLE.
+- **Evidence from their real sessions + user's authoritative correction.** The failed AI-Gateway
+  analyst subagent transcript is 3 lines with ZERO Read calls: it refused by name (`MODEL:
+  unic-lite` … "must refuse to open, describe, or guess") without probing. The user confirmed the
+  gateway's vision routing is stable by design — unic-vision (minimax/glm/chatgpt backends)
+  always reads images, never falls back to a non-visual lane; the response `model` field showing
+  `glm-5-turbo`/`MiniMax-M3` is just the backend identity, not a downgrade. Failure was entirely
+  UKit-side: name-refusal template + no fallback after refusal. VSDB main transcript: OK ×14
+  (main Claude lanes read images fine) alongside the refusals.
 - **Live repro today.** UnicDB session 21:08 — hint fired, old 2.3.9 extractor returned 0 images
   (attachment shapes, fixed only in 2.3.14), NO_IMAGE; project runtime confirmed 2.3.9
   (installed 09-08). Projects MUST rerun `ukit install` after CLI upgrade.
