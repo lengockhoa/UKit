@@ -258,3 +258,27 @@ Note:
   `update` instead of being silently dropped; pinned the new reverse-direction check with
   comments and added 3 regression tests asserting top-level template key REMOVAL, env key
   REMOVAL, and existing-only top-level keys all trigger `update`.
+
+---
+
+## Reviewer Verdict (re-review round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model=unic-smart → smart tier)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+  - tests/core/gatewayResilienceEnv.test.js: 18/18 pass
+  - tests/cli/installCommand.test.js: 5/5 pass
+  - yarn test:release-core: run 1 = 1472/1473 (known flake tests/hooks/stateConcurrencySweep.test.js:128, unrelated to task files); runs 2-3 = 1473/1473 green
+TEST_PLAN_COVERAGE: all-followed (cases 1-6 + dry-run wiring intact; 18 detection/apply tests incl. both settings-file sources)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/core/gatewayResilienceEnv.test.js:130-140 — the "fails safe on corrupt project settings JSON" detector test points rootDir at `corrupt-project-root`, which is never created, so it only exercises the ENOENT path, not the JSON.parse-catch path (gatewayResilienceEnv.js:54-59); the comment claims the file is written but nothing is. Fix: write `'{ not json'` into `<corrupt-project-root>/.claude/settings.json` before the call. Behavior is correct by inspection and apply-level corrupt-JSON case 6 is covered (line 296).
+    - tests/hooks/stateConcurrencySweep.test.js:128 — pre-existing flaky concurrency assertion (1 failure across 3 full release-core runs, passes on rerun); not introduced or touched by this task. Candidate for a separate stabilization task.
+FINDING RESOLUTION CHECK:
+  - (1) detectCustomGateway now genuinely probes project then home `.claude/settings.json` via fsSync.readFileSync (gatewayResilienceEnv.js:82-96) after env (:77-80), reports truthful `source`, errors swallowed; happy-path tests added for project-only (:60), home-only (:74), project>home (:88), env>settings (:104); dry-run branch (runInstallPipeline.js:384) still returns the static shape without calling apply. RESOLVED, not papered over — RED_OUTPUT shows 3 real assertion failures pre-fix.
+  - (2) Chose "surface drift as update": reverse-direction walks added for top-level keys (diffPlan.js:68-71) and env keys excluding the managed carve-out (diffPlan.js:94-97), semantics pinned in comments; 3 regression tests assert `update` for template top-level removal, template env removal, and existing-only top-level key, while the managed-keys idempotency test stays green. RESOLVED — RED_OUTPUT shows all 3 failing pre-fix ('expected unchanged to be update').
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Round-1 verdict text itself was not persisted in the task file (placeholder "(chưa review)") — fix round was driven by the orchestrator's 2 blocking findings, both of which match and are now verified resolved. Model isolation OK: executor bao-sonnet ≠ reviewer bao-opus.

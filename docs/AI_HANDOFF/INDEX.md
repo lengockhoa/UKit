@@ -20,8 +20,8 @@ env keys, a doctor probe that would have caught the broken route, and a written 
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-011 | Gateway resilience env defaults: detect custom gateway, merge managed keys, never clobber | high | M | changes_requested | - | bao-opus | tasks/TASK-011.md |
-| TASK-012 | `ukit doctor --gateway`: live probe for stream buffering + non-Message HTTP-200 | high | M | critical_block | - | bao-opus | tasks/TASK-012.md |
+| TASK-011 | Gateway resilience env defaults: detect custom gateway, merge managed keys, never clobber | high | M | approved_minor | bao-sonnet | bao-opus | tasks/TASK-011.md |
+| TASK-012 | `ukit doctor --gateway`: live probe for stream buffering + non-Message HTTP-200 | high | M | approved_minor | - | bao-opus | tasks/TASK-012.md |
 | TASK-013 | Gateway requirements doc (GATEWAY.md) + release record 2.3.16 | medium | S | approved_minor | - | bao-opus | tasks/TASK-013.md |
 
 Dependency graph:

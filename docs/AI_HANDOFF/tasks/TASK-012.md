@@ -259,3 +259,46 @@ files present, no `ukit install` was run).
 
 Status: PASS
 Note: (1) critical body-shape: buildRequestBody now emits `{model, max_tokens:16, stream, messages:[{role:"user",content:"ping"}]}` using effectiveModel from env — regression test asserts both model string + messages array. (2) important hermeticity: case 7 now wraps `vi.stubEnv('ANTHROPIC_BASE_URL', '')` + restores via `vi.unstubAllEnvs()` so resolution falls through to seeded project settings; added new regression test that stubs env to a different URL and asserts every fetch call lands on a SEEDED origin (env or project) — never a non-seeded one. (3) important auth header: `pickApiKey` now returns `{value, source}`, new `buildAuthHeaders` picks `x-api-key + anthropic-version` for ANTHROPIC_API_KEY (default + explicit apiKey arg) and `Authorization: Bearer` for ANTHROPIC_AUTH_TOKEN — two new regression tests pin both schemes including the negative cross-assertion.
+
+---
+
+## Reviewer Verdict (re-review round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+  - yarn vitest run tests/core/gatewayProbe.test.js — 9 pass / 0 fail (fresh, MAIN tree HEAD=5189c58)
+  - yarn vitest run tests/cli/doctorCommand.test.js — 9 pass / 0 fail (fresh)
+  - yarn test:release-core — 1473/1473 pass, exact baseline
+FINDINGS:
+  critical: none — all 3 round-1 findings verified fixed, not papered over:
+    (1) body is now a valid minimal Messages request {model, max_tokens, stream, messages:[user "ping"]}
+        (gatewayProbe.js:122-129); pinned by gatewayProbe.test.js:205; LIVE-corroborated: real gateway
+        returned HTTP 200 + body type "message" with this exact shape.
+    (2) hermetic: both `--gateway` doctor cases stub ANTHROPIC_BASE_URL (case 7 to '' → falls through to
+        seeded project settings); new fetch-spy regression doctorCommand.test.js:196 asserts every call
+        origin is seeded; no other case passes --gateway.
+    (3) auth source-aware: pickApiKey returns {value,source} (gatewayProbe.js:99-111); buildAuthHeaders
+        maps ANTHROPIC_API_KEY→x-api-key+anthropic-version, ANTHROPIC_AUTH_TOKEN→Bearer; both schemes
+        pinned with negative cross-assertions (gatewayProbe.test.js:243,276). Live env here exercises the
+        Bearer path.
+  important: src/core/gatewayProbe.js:390 — effectiveModel ignores ANTHROPIC_DEFAULT_SONNET_MODEL; on
+    relays that only carry pinned model ids (this env: default 'claude-sonnet-4-5' → HTTP 404, pinned id
+    → 200) the advisory probe false-FAILs a healthy gateway. Pre-existing + planner YAGNI'd (Discussion
+    bullet 3), unchanged by this diff — follow-up task, non-blocking for this round.
+  minor:
+    - src/core/gatewayProbe.js:185-193,295-303 — non-OK responses discard the body; error is bare
+      "HTTP 404", hiding error.type=not_found_error vs wrong-path; include a short body snippet in error.
+    - tests/cli/doctorCommand.test.js:249-254 — env-leak test asserts set-membership over BOTH seeded
+      origins, so it pins hermeticity but not the env-first precedence its comment claims; tighten with
+      expect(fetchCalls[0].startsWith(ENV_URL)).
+    - src/core/gatewayProbe.js:376 — new public param apiKeySource not reflected in the task Interfaces
+      block (doc drift only).
+    - process: on-disk "## Reviewer Verdict" section above is still the round-1 placeholder — the round-1
+      verdict was never persisted to this file (findings were relayed; noted for the human reviewer).
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Live bonus run on this env's real gateway (unicjsc.com relay): 404s traced purely to the default
+model id, not to body or auth — with a carried model id the fixed shape returns 200 + Message. Probe
+correctly chose Authorization: Bearer for this env's ANTHROPIC_AUTH_TOKEN. Relay sets no request-id
+header, so nonStreaming FAIL here is by design (case 6 pins request-id as required).
