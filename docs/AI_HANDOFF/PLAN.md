@@ -1,6 +1,6 @@
-# PLAN — Cycle 9: omp sessions stop silently mid-task
+# PLAN — Cycle 10: vision image lane fails on nearly every image
 
-Cycle: `C9` · Date: 2026-08-29 · Base: `main` · Version at plan time: 2.2.9
+Cycle: `C10` · Date: 2026-09-11 · Base: `main` · Version at plan time: 2.3.11
 
 ---
 
@@ -8,318 +8,285 @@ Cycle: `C9` · Date: 2026-08-29 · Base: `main` · Version at plan time: 2.2.9
 
 ### The report
 
-Long omp (Oh My Pi) sessions go idle roughly 15 minutes into a task. No output, no error, no
-notification of any kind — indistinguishable from a hang. Typing `continue` / `làm tiếp` makes the
-session resume and finish correctly, so no task state was lost. The user's requirement, verbatim in
-effect: **stop only when the work is finished, or when there is a notification. Never stall
-silently.**
+UKit's image reader errors very frequently — nearly always. The model itself is fine and reads
+images natively. The failure is always at UKit's image-reading step. Check every detail, find the
+root cause, and fix it.
 
-### What the investigation found
+### What the live investigation established
 
-Three defects were found, all real and all readable in the current source. They are ordered by
-confidence.
+Root-cause work was done this session by actually running the pipeline; the facts below are
+evidence-captured, not inferred from reading alone.
 
-**RC1 — the completion gate does not cover the mode that wide implementation work routes to.
-(Proven, harness-neutral, primary cause.)**
+**The chain (A).** Image-bearing prompt → `UserPromptSubmit` hook
+`.claude/hooks/vision-router.sh` (byte-identical to `templates/.claude/hooks/vision-router.sh`) →
+`.claude/ukit/index/extract-image.mjs --detect --mark-pending --json` arms marker receipts
+(`pending-<sha>.json`, bytes:0) and emits a dispatch hint
+`Agent(subagent_type:"ukit-vision-analyst") [model: unic-vision]` → the parent is expected to run
+`extract-image.mjs --json` to materialize images → dispatch the analyst.
 
-`templates/.claude/ukit/runtime/execution-ledger.mjs:12` gates every continuation decision behind:
+**The lane itself works (B).** A live dispatch test launched `ukit-vision-analyst`; its
+frontmatter model `unic-vision` resolved through the UNIC gateway and it read a 1×1 PNG correctly.
+"Alias unresolvable" is REFUTED as the always-fails cause. The failures are in the plumbing:
 
-```js
-const IMPLEMENT_MODES = new Set(['tiny-fix','local-fix','local-build','shared-edit','find-cause']);
-```
-
-`map-impact` is not in that set. But `map-impact` is exactly the mode
-`src/index/taskRouting.js:414` assigns to wide, shared-risk work (`strongImpactLead ||
-(blastRadius >= 3 && …)`), and its own contract at `src/index/taskRouting.js:610` declares:
-
-```js
-completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence']
-```
-
-So for the biggest, longest tasks — the 15-minute ones — the contract demands write and
-verification evidence and `evaluateCompletion()` refuses to act on it, returning
-`{ continue: false, missingEvidence: [] }` at line 255 before it ever compares evidence. The turn
-ends. Nothing is said.
-
-RC1 is proven from source alone — `execution-ledger.mjs:12` against `taskRouting.js:414` and
-`taskRouting.js:610`. A `.claude/ukit/skill-router-state.json` snapshot taken while planning showed
-`executionMode: "map-impact"` with all three evidence items outstanding, which is how the defect was
-first noticed; that file is per-turn state and has since rolled over to `local-fix`, so it is a
-lead, **not** reproducible evidence. Do not cite it as proof.
-
-`review-release` is also excluded, correctly — it is a report-findings mode and must never be
-force-continued. But it is excluded *silently*, which RC2 covers.
-
-**RC2 — when the gate does fire and hits its cap, UKit stops on purpose and tells nobody.
-(Proven by reading, omp-specific severity.)**
-
-`execution-ledger.mjs:11` caps continuations at `MAX_CONTINUATIONS = 6`. On the cap,
-`evaluateCompletion` returns `{ continue: false, capped: true, reason }`, and
-`templates/.omp/hooks/pre/ukit-bridge.js:492` handles it as:
-
-```js
-if (evaluation.capped) pi.logger?.warn?.(evaluation.reason);
-return undefined;
-```
-
-`pi.logger.warn` is a log sink, not the transcript. Under Claude Code the same path at least
-reaches `process.stderr` (`execution-ledger.mjs:328`). Under omp the user sees nothing at all.
-
-This also explains the "type `continue` and it works again" detail exactly, with no hand-waving:
-a new user prompt runs `before_agent_start` → `skill-router.sh` writes a fresh `requestKey` →
-`evaluateCompletion`'s `sameRequest` check (line 259) goes false → `effectiveLedger = {}` →
-`continuationCount` reads 0 → the loop is allowed again. The cap is per-request, and a new request
-resets it.
-
-**RC3 — post-compact resume is parked until the human speaks, and nothing UKit sends to omp is ever
-displayed. (Partly proven, partly resting on an omp premise C8 itself flagged as unverified.)**
-
-`.omp/config.yml` sets `compaction.thresholdTokens: 350000`; a heavy session reaches that in
-roughly the reported timeframe. On compaction the bridge's `runSessionCompact` (line 468) runs the
-`session_start` chain — including `handoff-resume.sh`, which prints the `docs/AI_HANDOFF/RUN.md`
-cursor — and then delivers it with `sendContext(pi, result.context, 'nextTurn')`. `nextTurn` means
-the next turn; if omp's compaction ends the agent loop, that content waits for the human. And every
-message the bridge builds goes through `hookContextMessage()` (line 340), which hardcodes
-`display: false` — so **UKit has no user-visible output channel in omp at all**, for context,
-blocks, or stop notices.
-
-`docs/AI_HANDOFF/archive/cycle-8/TASK-004.md:70-77` already carries a `TODO(verify)` saying that whether omp
-emits a post-compact continuation event is UNPROVEN and that the fix, if the premise is false, is a
-delivery-target change. That TODO was never resolved: TASK-004 deferred it to TASK-008's manual
-smoke test, and TASK-008 shipped without recording an outcome.
-
-### Ruled out, with evidence
-
-- **Hook-chain hang.** `runScriptChain` passes `{ timeout: HOOK_CHAIN_TIMEOUT_MS }` (12s) to
-  `pi.exec`, and `docs/WORKLOG.md:65` documents a real field incident where that timeout fired
-  (`killed=true, elapsedMs=13318`). The timeout works. An unbounded hook hang is not the cause.
-- **`hub` tool errors / `--yolo` prompting.** Already diagnosed as non-UKit in
-  `docs/STATUS.md:39-70`.
-- **Blocked tool calls.** `runToolCall` returns `{ block: true, reason }`, which omp surfaces as a
-  tool error the model can see and speak about. Blocking is loud, not silent.
+- **D-1 — path resolution (the primary always-fails cause).** Observed live twice: a real,
+  existing absolute image path OUTSIDE the project (`/tmp/ukit-vision-repro.png`, verified
+  existing) present in prompt context → the hook answered "named image path did not resolve from
+  the project root … Nothing was armed". Out-of-project images never arm, so any dispatch targets
+  a missing file — the recurring error. The path-capture regex and existence check live in the
+  vision-router node block (~lines 25/95/179-198) and in `extract-image.mjs --detect`; absolute
+  paths are being joined under the project root instead of resolving as absolute, and trailing
+  punctuation/quotes are not tolerated.
+- **D-2 — marker vs image.** `--mark-pending --json` returns marker `.json` paths with bytes:0
+  under `images[]`. Any flow forwarding `images[].path` from that call makes the analyst Read a
+  JSON receipt, not an image.
+- **D-3 — session handoff for pasted images.** `discoverSessionFile()` (~lines 155-181) picks the
+  newest `*.jsonl` under `~/.claude/projects/<slug>/` — after the analyst subagent spawns, that is
+  the subagent's own empty transcript → `imageCount:0` → `STATUS: NO_IMAGE`. The UserPromptSubmit
+  payload carries `transcript_path`; the hint should carry it so the parent forwards
+  `--session <parentTranscriptPath>` (the `--session` flag already exists — verified).
+- **D-4 — no lane fallback.** vision-router.sh ~lines 75-77 short-circuits only when
+  `unicMode === false`; the gateway's `aliasAvailable: false` advisory (unic-gateway.mjs ~line
+  198) is ignored and the hint always says `[model: unic-vision]`. Same gap in
+  `resolveVisionModel` (route-task.mjs ~lines 101-125). When the lane cannot be honored, the
+  flow must say so and prefer the native-read path instead of forcing a dispatch that fails.
+- **D-5 — cosmetic.** Installed `.claude/agents/ukit-vision-analyst.md` is mode 755 vs template
+  644 (content identical). Lowest priority; folded into TASK-008.
 
 ### Success
 
-RC1 and RC2 are closed outright, and they are harness-neutral: wherever the completion gate is
-reached with evidence missing, the session either continues or announces why it is stopping. That
-removes the two stall paths this cycle can prove.
-
-RC3 is closed **on UKit's side** — the bridge stops parking the post-compact resume for the human
-and stops swallowing its own stop notices. Whether that is sufficient depends on omp behaviour this
-environment cannot verify (see Known gaps): if omp neither accepts a `steer` message after a
-compaction nor emits `session_stop`, a post-compaction stall can survive this cycle. Both RC3
-changes are additive, so that case is no worse than today, and TASK-005 must say so rather than
-claim the stall is eliminated.
+1. An image path inside OR outside the project arms correctly; trailing punctuation and quotes
+   do not break resolution (D-1).
+2. The analyst is only ever handed materialized image files: `images[].path` contains only real
+   image files (bytes > 0, non-`.json`), marker receipts live in their own field, and no dispatch
+   hint ever contains a `pending-*.json` path (D-2).
+3. Pasted-image flows survive the subagent-spawn race: the hint forwards the parent transcript
+   path for `--session`, and default discovery never silently picks an empty transcript (D-3).
+4. When the vision lane is unavailable (`aliasAvailable: false`), both the hook hint and
+   `resolveVisionModel` say so and prefer native read; no forced failing dispatch (D-4).
+5. The regression net holds: the four C4 vision test scripts stay green, and a new `cycle10`
+   suite locks the fixes in.
 
 ---
 
 ## §2 Scope
 
+Scope complexity: LOW — one subsystem (the vision lane plumbing). No module decomposition.
+
 ### In scope
 
-- `templates/.claude/ukit/runtime/execution-ledger.mjs` — gate `map-impact`; populate
-  `missingEvidence` on every non-continue path; spend one final continuation announcing a capped
-  stop instead of stopping silently.
-- `templates/.omp/hooks/pre/ukit-bridge.js` — deliver the post-compact resume to a running turn as
-  well as the next one; give UKit a user-visible message channel and use it whenever a stop leaves
-  evidence missing.
-- `templates/.omp/RULES.md` — one sticky rule: ending a turn with no output is a defect.
-- `CHANGELOG.md`, `docs/WORKLOG.md`, `docs/STATUS.md`, `package.json` — release record, including
-  the omp premises that remain unverified.
+All target paths verified to exist on disk at plan time. Template + installed copies are edited
+in the SAME task and kept byte-identical (the C4 `route-vision` mirror-parity check enforces this
+for route-task; the same discipline applies to every pair).
+
+- `templates/.claude/ukit/index/extract-image.mjs` + `.claude/ukit/index/extract-image.mjs` —
+  D-1 detect resolution, D-2 JSON contract, D-3 `discoverSessionFile()` (TASK-006).
+- `templates/.claude/hooks/vision-router.sh` + `.claude/hooks/vision-router.sh` — D-1 path
+  capture, D-2 hint purity, D-3 `transcript_path` forwarding, D-4 lane fallback (TASK-007).
+- `templates/.claude/ukit/index/route-task.mjs` + `.claude/ukit/index/route-task.mjs` — D-4
+  `resolveVisionModel`; `.claude/agents/ukit-vision-analyst.md` chmod 644 (TASK-008).
+- `CHANGELOG.md`, `package.json`, `tests/core/packageVersion.test.js`, `docs/WORKLOG.md`,
+  `docs/STATUS.md` — release record 2.3.12 (TASK-009).
+- New tests: `tests/handoff/cycle10/*.test.mjs` (one per implementation task); targeted updates
+  to `tests/handoff/cycle4/{extract-image,vision-hook,route-vision}.test.mjs` where they encode
+  the deliberately changed contract.
 
 ### Out of scope (deliberate)
 
-- **Changing `MAX_CONTINUATIONS` (6).** The cap is a loop guard and is not the bug; the bug is that
-  reaching it is silent. Raising it would trade one failure mode for a costlier one.
-- **Making the completion gate continue `review-release`.** A read-only review that is force-
-  continued loops. It gains a notification, not a continuation.
-- **Cancelling compaction via `session_before_compact`.** omp-only capability, out of parity scope,
-  same call C8 made.
-- **Installing omp to empirically confirm RC3.** Not available in this environment. RC3's fixes are
-  designed to be strictly no-worse than today's behaviour if the premise is false (see §3 D3).
-- **`.omp/**` and `.claude/**` at repo root.** Both are gitignored install artifacts
-  (`.gitignore:52-57`). `templates/**` is the tracked source of truth; the root copies are
-  regenerated by `ukit install`. Mirroring the edit into the root copies is optional local
-  convenience, never the deliverable.
+- **`unic-gateway.mjs`.** The advisory is already emitted (~line 198); the consumers ignored it.
+  No gateway edit.
+- **The marker receipt on-disk format** (`pending-<sha>.json`, bytes:0). It exists for
+  dedupe/state tracking (C4 tests #24-25 depend on it). Only its *presentation* in the JSON
+  output changes.
+- **Rewriting the bash hook in Node**, changing the analyst agent definition, or changing the
+  gateway protocol.
+- **omp/codex vision surfaces.** This cycle's evidence chain is Claude Code; the existing parity
+  suites keep other harnesses honest. A cross-harness vision audit is a future cycle if needed.
+- **Installer changes for D-5.** `copyFileSafe` (`src/core/fileOps.js:126`) uses `fs.copyFile`,
+  which preserves the template's mode, and the template's git mode is `100644` — so a fresh
+  install already yields 644. The 755 installed artifact is stale from an earlier install. Fix =
+  chmod the local artifact + a hygiene guard test; no product code change.
 
 ### Same-file constraint
 
-`templates/.omp/hooks/pre/ukit-bridge.js` is edited by TASK-002 and TASK-004, and
-`tests/hooks/ompHookBridge.test.js` by both. They are in **different waves** (TASK-004 depends on
-TASK-002), so no wave contains two tasks touching one file.
+No wave contains two tasks touching one file:
+
+| wave | task | owns exclusively |
+|---|---|---|
+| 1 | TASK-006 | `templates/.claude/ukit/index/extract-image.mjs`, `.claude/ukit/index/extract-image.mjs`, `tests/handoff/cycle10/extract-image-contract.test.mjs`, `tests/handoff/cycle4/extract-image.test.mjs` |
+| 1 | TASK-008 | `templates/.claude/ukit/index/route-task.mjs`, `.claude/ukit/index/route-task.mjs`, `tests/handoff/cycle10/vision-lane-fallback.test.mjs`, `tests/handoff/cycle4/route-vision.test.mjs`, `.claude/agents/ukit-vision-analyst.md` (chmod) |
+| 2 | TASK-007 | `templates/.claude/hooks/vision-router.sh`, `.claude/hooks/vision-router.sh`, `tests/handoff/cycle10/vision-router-hint.test.mjs`, `tests/handoff/cycle4/vision-hook.test.mjs` |
+| 3 | TASK-009 | `CHANGELOG.md`, `package.json`, `tests/core/packageVersion.test.js`, `docs/WORKLOG.md`, `docs/STATUS.md` |
 
 ---
 
 ## §3 Approach
 
-### D1 — Fix the gate's coverage rather than special-casing omp
+### D1 — resolve paths at both layers, absolute stays absolute
 
-RC1 is not an omp bug; omp only made it visible because omp has no fallback signal. Adding
-`'map-impact'` to `IMPLEMENT_MODES` makes the gate cover every mode whose contract declares
-evidence the ledger can actually satisfy (`impact-evidence` ← `sourceSucceeded`, `write-evidence` ←
-`writeSucceeded`, `verification-evidence` ← `verificationSucceeded`). `review-release` stays out
-with a one-line comment explaining why, so the omission reads as a decision rather than an
-oversight.
+Both the hook's capture/existence check and `extract-image.mjs --detect` must: (a) treat an
+absolute path as absolute — never join it under the project root; (b) strip trailing punctuation
+and quotes (`'…'.`, `(see …).`, `"…"`) before resolution; (c) check existence on the *resolved*
+path; (d) leave relative-path handling exactly as today (project-root join is correct there).
+Fixing only the hook regex is not enough: the extractor is also invoked with paths by other
+callers, and the two layers must agree or the hint and the arm state diverge again.
 
-*Alternative rejected:* deriving eligibility from `executionContract.completionEvidence` alone and
-dropping the allowlist. That would silently pull `review-release` in and start looping read-only
-reviews. An explicit list that a reader can audit is worth more than one less constant.
+### D2 — `images[]` means materialized images, full stop
 
-### D2 — Spend one continuation on the notice instead of inventing a notification channel
+End-state contract in `extract-image.mjs` JSON output:
 
-The cap path must produce something the human sees. The only output channel guaranteed to render in
-every harness is the model's own message. So on the cap, `evaluateCompletion` returns
-`{ continue: true, finalNotice: true, notify: true }` exactly once, with a `reason` that instructs
-the model to state what is unfinished and then stop — not to resume work. A `notified` flag is
-persisted on the ledger so the notice fires at most once per `requestKey`.
+- `images[]` — only materialized image files: existing on disk, bytes > 0, not `.json`.
+  In `--detect --mark-pending` mode this is `[]`.
+- `pendingMarkers[]` (new) — the receipts: `{ path, sha, bytes: 0 }` entries.
+- `imageCount` — the detected count; the hook keys its hint off this, never off `images[].path`.
 
-**The flag only bounds the loop if every caller writes it.** `evaluateCompletion` has two
-independent callers: the `--evaluate-stop` CLI branch in `execution-ledger.mjs`'s `main()` (Claude
-Code's `completion-gate.sh` path) and `runSessionStop` in `templates/.omp/hooks/pre/ukit-bridge.js`
-(the omp path). `runSessionStop` today calls only `incrementContinuation`, which does **not** write
-`notified` (`execution-ledger.mjs:289-299`). If only the CLI branch persists the flag, then in omp
-the cap is hit → `finalNotice` returns `continue: true` → the count reaches 7 → `notified` is still
-unset → the next stop re-fires `finalNotice`, unbounded — in precisely the harness this cycle
-exists to fix. So `markNotified` is a **contract obligation on both callers**: TASK-001 §Required
-behaviour for the CLI branch, TASK-004 §Required behaviour item 3 for `runSessionStop`. Neither is
-optional, and each carries its own test that exercises **its own** caller end-to-end against a real
-ledger file — an injected-ledger test proves only that `evaluateCompletion` reads the flag, never
-that anyone wrote it.
+The hook side (TASK-007) additionally filters defensively: any path that is bytes:0, ends in
+`.json`, or carries `pending: true` must never reach a hint, so a future contract drift cannot
+resurrect the bug. *Alternative rejected:* keeping markers inside `images[]` with a `pending`
+flag — the flag-free contract is the point; "check the flag" is exactly the mistake any future
+consumer will make again.
 
-At each caller the two writers are **mutually exclusive**: `if (finalNotice) markNotified(...) else
-incrementContinuation(...)`. Both spread the same `current` ledger object they were handed
-(`execution-ledger.mjs:289-299`), and each caller reads that object once, so running both means the
-second write reverts the first — `incrementContinuation` after `markNotified` produces
-`{...notified-unset, continuationCount: 7}` and the notice re-fires forever. Calling both is the
-same loop as calling neither.
+### D3 — the parent transcript travels with the request
 
-`runSessionStop` must apply the same `suppliedLedger === undefined` guard it already uses for
-continuation bookkeeping, so tests that inject a ledger directly do not write to disk — which also
-means a test asserting the write must exercise the *un-injected* path.
+The hint gains an explicit `--session <transcript_path>` forwarding instruction using the
+`transcript_path` field the UserPromptSubmit payload already provides. In the extractor: an
+explicit `--session` always wins (existing, verified); default `discoverSessionFile()` stops
+preferring "newest" blindly — it ranks candidates newest-first and image-scans **at most the
+newest 5 transcripts** (a bounded constant at the scan site). The bound is load-bearing:
+discovery runs on the UserPromptSubmit hot path, so it must never walk the whole sessions
+directory or scan unbounded file contents. The first scanned candidate that actually contains
+images wins, and when none of the scanned candidates is image-bearing the extractor exits with
+an explicit `STATUS: NO_IMAGE` message naming the transcripts it scanned, instead of a silent
+zero.
+Tests must be able to inject a sessions root: use the existing mechanism if the source has one;
+otherwise honor `CLAUDE_CONFIG_DIR` (standard Claude Code env, ~2-line change) — the executor
+reads `discoverSessionFile()` first and picks the smallest real mechanism, recording the choice
+in the task's Discussion.
 
-*Alternative rejected:* only emitting a harness-side visible message. That works if and only if
-omp honours `display: true`, which is unverified. The final-notice continuation works regardless,
-and the harness-side message (D4) is then a second, independent belt rather than the only one.
+### D4 — an unavailable lane is stated, never forced
 
-*Cost accepted:* one extra model turn in the rare capped case. Cheap next to a silent stall.
+When the gateway advisory says `aliasAvailable: false`, both consumers degrade explicitly:
 
-### D3 — Post-compact resume: add a `steer` delivery, keep `nextTurn` as the durable fallback
+- vision-router hint: omits `[model: unic-vision]`, contains `vision lane unavailable` and a
+  native-read instruction (the main model with verified native vision reads the image directly).
+- `resolveVisionModel`: returns a non-`unic-vision` (native/main-model) lane and states the
+  unavailability in its routed output.
 
-The bridge already uses `deliverAs: 'steer'` in `runToolCall` to inject context into the *running*
-turn. `runSessionCompact` will send the resume content twice: once as `steer` (reaches the turn if
-it is still alive) and once as `nextTurn` (today's behaviour, preserved verbatim, so nothing is
-lost if the turn already ended).
+A missing `aliasAvailable` field (older gateway) keeps today's behavior — the C4 suite already
+locks "fail-safe direction under ambiguity" for this file, and this change follows the same
+direction: ambiguity degrades to the current default, never to a new failure mode.
 
-This is deliberately additive because the underlying omp semantics are unverified (TASK-004's open
-`TODO(verify)`). If `steer` is dropped after a compaction, behaviour is identical to today. If it
-lands, the stall disappears. The cost is that when both land the model sees the resume cursor
-twice — harmless, because `handoff-resume.sh` is idempotent by design (it reads and prints the
-`RUN.md` cursor; it does not advance state — stated in
-`docs/AI_HANDOFF/archive/cycle-8/TASK-004.md:66-69`).
+### D5 — mode hygiene folded in
 
-*Alternative rejected:* replacing `nextTurn` with `steer`. If omp drops steer post-compaction, that
-turns a recoverable stall into a lost cursor. Never trade a durable path for an unproven one.
+`chmod 644 .claude/agents/ukit-vision-analyst.md` + a guard test asserting the template is
+committed non-exec (`100644`) and the installed copy matches the template's content and mode.
+No installer edit (see §2).
 
-### D4 — Give UKit one visible channel in omp, and use it only for stops
+### D6 — decisions taken without asking (unattended run)
 
-`hookContextMessage(content, { display = false })` becomes parameterised. Every existing caller
-keeps `display: false` — context injection must not spam the transcript. The single new
-`display: true` caller is `runSessionStop`, when it returns without continuing while
-`missingEvidence` is non-empty. That covers both the capped case and the newly-visible
-`review-release` / unsupported-mode case.
-
-### D5 — A sticky model-side rule as the last line
-
-Code gates can only catch stops that reach the gate. `templates/.omp/RULES.md` gains rule 8:
-ending a turn with no output is a defect, not a pause. It is one short rule in a file whose own
-header says every line is a per-turn tax, and the task carries a line-count ceiling so the file
-cannot bloat by accretion.
-
-### D6 — Ambiguity resolved without asking
-
-The report does not say whether the stall follows a compaction or a continuation cap. Both are real
-defects in the code as written, both produce exactly the reported symptom, and both are cheap to
-fix. The cycle fixes all three root causes rather than betting on one. Where a fix depends on an
-omp behaviour that cannot be verified here (D3), it is built so that being wrong costs nothing.
+1. **Strict `images[]` invariant now, no feature flag.** The flag-free contract is the fix;
+   a flag would ship the bug behind a default.
+2. **TASK-007 depends on TASK-006.** The hook's marker-purity fix is only fully verifiable
+   against the new extractor contract (the C4 harness spawns the REAL extractor). This costs
+   wave width (2/1/1 instead of 3-in-wave-1) but the dependency is real, not an ordering
+   preference.
+3. **Plain Node scripts for `cycle10` tests, not vitest.** `vitest.config.js:12` excludes
+   `**/tests/handoff/**`; the C4 vision tests are `node:assert/strict` scripts run directly.
+   Same pattern, so the new suite is runnable by the same commands as its regression net.
 
 ---
 
 ## §4 Test Plan
 
+All rows are exercised in `tests/handoff/cycle10/*.test.mjs` unless marked C4. "RED today" =
+fails against current source, verified by the captured live evidence; the executor still runs
+them before fixing (TDD RED) and pastes the output.
+
 | Type | Test Name | Expected |
 |---|---|---|
-| happy | `map-impact with no receipts asks for a continuation` | `evaluateCompletion({state: map-impact contract, ledger: {}})` → `continue === true`, `reason` contains all of `impact-evidence`, `write-evidence`, `verification-evidence`. **RED today** (returns `{continue:false, missingEvidence:[]}`) |
-| happy | `map-impact with all three receipts stops cleanly` | `continue === false`, `missingEvidence` `[]`, `finalNotice` falsy, no notice emitted |
-| happy | `post-compact resume reaches the running turn` | `runSessionCompact` sends 2 messages, `deliverAs` in order `['steer','nextTurn']`, both containing the stub cursor line |
-| happy | `RULES.md carries the no-silent-stop rule` | `templates/.omp/RULES.md` matches `/never end a turn silently/i` and contains `unfinished` |
-| edge — boundary | `continuationCount at exactly MAX_CONTINUATIONS emits one final notice` | at `continuationCount: 6`, `notified` unset → `{continue: true, finalNotice: true, notify: true}`; `reason` contains `write-evidence` and instructs the model to state the stop rather than resume |
-| edge — duplicate / idempotence | `the final notice fires exactly once` | same input with `notified: true` → `continue === false`, `capped === true`, `notify === true`, `missingEvidence` `['write-evidence']` — no second notice, no loop |
-| edge — duplicate, CLI path | `--evaluate-stop persists notified, so the notice does not refire` | first `--evaluate-stop` on a capped ledger prints `{decision:'block'}` and leaves the on-disk ledger at `notified: true`, `continuationCount: 6` (proving `markNotified` ran *instead of* `incrementContinuation`) with `requestKey` intact; a second run prints nothing. Real temp root, no injected ledger |
-| edge — duplicate, omp path | `runSessionStop persists notified, so the notice does not refire` | first `runSessionStop` on a capped ledger returns `{continue: true}` and writes `notified: true` to the on-disk ledger; a **second** `runSessionStop` against that same ledger returns `undefined` with `continue` absent. Both calls go through the real ledger file (no injected `ledger`), because the injected path deliberately skips the write |
-| edge — mode exclusion | `review-release is never force-continued but is no longer silent` | `continue === false`, `finalNotice` falsy, `missingEvidence` `['verification-evidence']` (populated, so the harness can notify) |
-| edge — empty | `an empty resume produces no messages` | `handoff-resume.sh` prints nothing → `messages` is `[]` (no empty steer/nextTurn pair) |
-| edge — fail-open | `a failing resume script never blocks the compaction` | `handoff-resume.sh` exits 1 → handler resolves `undefined`, no `block`, exactly one `pi.logger.warn` |
-| edge — ordering | `steer precedes nextTurn` | `messages.map(m => m.options.deliverAs)` deep-equals `['steer','nextTurn']` |
-| edge — no-op | `a clean finish emits no stop notice` | `runSessionStop` with write+verification satisfied → `messages` `[]`, `pi.logger.warn` not called |
-| edge — boundary | `RULES.md stays inside its per-turn budget` | `templates/.omp/RULES.md` line count `< 80` (62 today) |
-| edge — malformed | `RULES.md headings stay uniquely and sequentially numbered` | `## ` headings parse to `[1,2,3,4,5,6,7,8]` — an inserted rule reusing a number FAILS |
-| regression | `cold session_start delivery is unchanged` | `runSessionStart` still sends exactly one message, `deliverAs: 'nextTurn'` |
-| regression | `context injection is still invisible` | `runToolCall`'s advisory message has `display === false` |
-| regression | `the four original sticky rules survive` | `ompContextLayer` case 2 assertions (`Execution Contract`, done/read-only regex, `query-index.mjs`, `Safe Patch`) still pass |
-| regression | `--evaluate-stop blocks on a map-impact route state` | CLI writes `{"decision":"block", …}` to stdout and the ledger's `continuationCount` becomes `1`. RED today (CLI prints nothing) |
-| regression | `package version assertion tracks the bump` | `tests/core/packageVersion.test.js` asserts `2.2.10` |
+| regression (D-1, TASK-006) | `--detect` arms an existing absolute path outside the project | detect on `<tmp>/ukit-vision-repro.png` reports it detected/armed, exit 0. **RED today** ("did not resolve from the project root") |
+| regression (D-1, TASK-007) | hook arms an absolute out-of-project path from prompt text | marker receipt written + dispatch hint emitted for `/tmp/…png`. **RED today** |
+| happy (TASK-006/007) | in-project image path still arms | unchanged behavior at both layers: marker armed, hint emitted |
+| edge — malformed (TASK-006/007) | trailing punctuation/quotes on the path | `'/tmp/x.png'.` and `(see /tmp/x.png).` resolve to the real file and arm |
+| regression (D-2, TASK-006) | `--mark-pending --json` never puts markers in `images[]` | `images[]` is `[]`; `pendingMarkers[]` carries `{path, sha, bytes: 0}`; `imageCount` is present and still equals the detected count — it is what the hook keys its hint on. **RED today** (`images[].path` = `pending-*.json`) |
+| happy (TASK-006) | `--json` materialize returns real images only | every `images[].path` exists, bytes > 0, non-`.json`; content decodes to the fixture payload |
+| edge — contract (TASK-007) | the dispatch hint never contains a marker path | zero matches of `/pending-[0-9a-f]{8,}\.json/` in hint text; hint instructs the `--json` materialize step |
+| regression (D-3, TASK-006) | default discovery ignores the newer empty subagent transcript | sessions root with an older larger parent transcript (has image) + newest empty subagent transcript → `imageCount ≥ 1`. **RED today** (newest wins → 0) |
+| edge — boundary (TASK-006) | the discovery scan bound is pinned, not just stated | sessions root with 6 empty newer transcripts + an image-bearing older one beyond the bound → explicit `STATUS: NO_IMAGE` whose named-scanned list contains exactly the 5 newest (≤5 per the §3 D3 bound) and never names the image-bearing file. **RED today** (no scanned-files list is emitted) |
+| edge — ambiguous (TASK-006) | discovery finds no image-bearing transcript | explicit `STATUS: NO_IMAGE` message naming the transcripts searched; non-silent exit — not a fake success |
+| happy (TASK-006) | explicit `--session` still wins | images materialize from exactly the named transcript (C4 behavior preserved) |
+| regression (D-3, TASK-007) | dispatch hint forwards the parent transcript path | hint text contains `--session` followed by the payload's `transcript_path` value, so materialization targets the parent transcript, not the subagent's. **RED today** (hint has no `--session`) |
+| regression (D-4, TASK-007) | `aliasAvailable: false` → fallback hint | hint omits `[model: unic-vision]`, contains `vision lane unavailable` + a native-read instruction. **RED today** |
+| regression (D-4, TASK-008) | `resolveVisionModel` with `aliasAvailable: false` | does not return `unic-vision` as the available lane; routes the native/main-model lane and states unavailability. **RED today** |
+| edge — missing field (TASK-007/008) | gateway advisory lacks `aliasAvailable` | both consumers behave exactly as today (no crash, current default lane) — fail-safe direction |
+| happy (TASK-007/008) | lane available → `unic-vision` honored | hint keeps `[model: unic-vision]`; `resolveVisionModel` returns the vision lane |
+| edge — empty (TASK-007) | prompt with no image | no hint, no marker churn, exit 0 |
+| edge — hygiene (TASK-008) | vision agent file mode parity | template git mode `100644`; installed `.claude/agents/ukit-vision-analyst.md` mode 0644 and content byte-identical to template |
+| regression (C4, all) | the C4 vision suite stays green | `node tests/handoff/cycle4/{extract-image,vision-hook,route-vision,unic-gateway}.test.mjs` all exit 0 (baseline: verified passing on main at plan time); route-vision's byte-parity check stays green |
+| regression (TASK-009) | version gate | `tests/core/packageVersion.test.js` asserts `2.3.12`; **RED before bump** |
+| edge — content (TASK-009) | changelog documents all four fixes | `CHANGELOG.md` has a `## 2.3.12` section mentioning path resolution, marker contract, session discovery, lane fallback |
+| happy (TASK-009) | release gate | `yarn release:verify` exits 0 |
 
 ---
 
 ## §5 Verification
 
 ```bash
-yarn test tests/hooks/executionLedgerCli.test.js
-yarn test tests/hooks/ompHookBridge.test.js
-yarn test tests/consistency/ompContextLayer.test.js
-yarn test tests/core/packageVersion.test.js
+# cycle10 (new, plain Node scripts — NOT vitest, see §3 D6.3)
+node tests/handoff/cycle10/extract-image-contract.test.mjs
+node tests/handoff/cycle10/vision-router-hint.test.mjs
+node tests/handoff/cycle10/vision-lane-fallback.test.mjs
+# C4 regression net for this lane
+node tests/handoff/cycle4/extract-image.test.mjs
+node tests/handoff/cycle4/vision-hook.test.mjs
+node tests/handoff/cycle4/route-vision.test.mjs
+node tests/handoff/cycle4/unic-gateway.test.mjs
+# vitest gates
 yarn test:release-core
+yarn test tests/core/packageVersion.test.js   # TASK-009
 yarn release:verify
 ```
 
 **This project ships no lint or typecheck script.** `package.json` `scripts` defines exactly:
 `start`, `doctor`, `diff`, `index:build`, `index:refresh`, `index:query`, `bug:triage`,
-`skill:audit`, `test:artifact`, `test:release-core`, `release:verify`, `test`, `test:watch`. There
-is no `lint`, no `typecheck`, no `tsc`, and no ESLint/Biome config in the repo. `yarn release:verify`
-(`scripts/release/verify-release.mjs`) is the closest equivalent static gate and is included above.
-Stating this explicitly so the omission is a finding, not an oversight.
+`skill:audit`, `test:artifact`, `test:release-core`, `release:verify`, `test`, `test:watch`.
+There is no `lint`, no `typecheck`, no `tsc`, no ESLint/Biome config. `yarn release:verify` is
+the closest static gate and is included above. Stated explicitly so the omission is a finding,
+not an oversight.
 
-`yarn test <path>` resolves to `vitest run <path>` and was confirmed working against
-`tests/hooks/ompHookBridge.test.js` (38/38 passing) at plan time.
+Note: `vitest.config.js` excludes `**/tests/handoff/**`, so the vision suites never run under
+`yarn test` — the seven `node …` commands above are mandatory, and `yarn test:release-core` at
+each wave boundary is the regression net for everything else. Baseline at plan time: all four
+C4 vision scripts exit 0 on `main`.
 
 ---
 
 ## §6 Acceptance
 
-- [ ] `evaluateCompletion` continues a `map-impact` task with missing write/verification evidence
-      (TASK-001).
-- [ ] Every non-continue return from `evaluateCompletion` carries the real `missingEvidence`, never
-      an empty array when evidence is in fact missing (TASK-001).
-- [ ] Reaching `MAX_CONTINUATIONS` produces exactly one `finalNotice` continuation, never zero and
-      never two (TASK-001).
-- [ ] **Both** callers of `evaluateCompletion` persist `notified` when `finalNotice` fires — the
-      `--evaluate-stop` CLI branch (TASK-001) and `runSessionStop` (TASK-004) — each proven by a
-      test that drives its own caller against a real on-disk ledger, not an injected one
-      (TASK-001 case 9, TASK-004 case 8).
-- [ ] At both callers `markNotified` and `incrementContinuation` are mutually exclusive, proven by
-      `continuationCount` staying at `6` after the notice fires (TASK-001 case 9, TASK-004 case 8).
-- [ ] `runSessionCompact` delivers the resume to both `steer` and `nextTurn`, in that order, and
-      sends nothing when the resume is empty (TASK-002).
-- [ ] `templates/.omp/RULES.md` states that ending a turn with no output is a defect, stays under
-      80 lines, and keeps its heading numbering sequential (TASK-003).
-- [ ] `runSessionStop` emits exactly one `display: true` message whenever it stops with
-      `missingEvidence` non-empty, and none when evidence is satisfied (TASK-004).
-- [ ] Context-injection messages still carry `display: false` (TASK-004).
-- [ ] `yarn test:release-core` and `yarn release:verify` are green; version bumped to 2.2.10 and
-      `tests/core/packageVersion.test.js` updated (TASK-005).
-- [ ] `docs/STATUS.md` records the two omp premises that remain unverified (post-compact event
-      emission; whether omp honours `display: true`) rather than presenting them as fixed
-      (TASK-005).
+- [ ] An existing absolute image path outside the project arms at both layers — extractor
+      `--detect` and hook capture — with trailing punctuation/quotes tolerated (TASK-006, TASK-007).
+- [ ] `--mark-pending --json` output has `images[] = []` and carries receipts only in
+      `pendingMarkers[]`; `imageCount` still reports the detected count (TASK-006).
+- [ ] `--json` materialize output contains only real image files under `images[]` (TASK-006).
+- [ ] Default session discovery never returns a newer-but-empty transcript when an image-bearing
+      parent transcript exists (bounded newest-first scan, ≤5 candidates — no unbounded walk on
+      the UserPromptSubmit hot path), and reports an explicit `STATUS: NO_IMAGE` with the scanned
+      files when nothing image-bearing is found; explicit `--session` still wins (TASK-006).
+- [ ] The dispatch hint forwards the payload's `transcript_path` as `--session`, contains no
+      `pending-*.json` path, and defensively skips any bytes:0/`.json` entry (TASK-007).
+- [ ] `aliasAvailable: false` produces a fallback hint (no `[model: unic-vision]`,
+      `vision lane unavailable`, native-read instruction) and a non-`unic-vision`
+      `resolveVisionModel` result; a missing advisory field keeps today's behavior
+      (TASK-007, TASK-008).
+- [ ] `unicMode === false` short-circuit and lane-available behavior are unchanged (TASK-007,
+      TASK-008; C4 suite green).
+- [ ] Installed `.claude/agents/ukit-vision-analyst.md` is 0644 and content-identical to the
+      template; template committed as `100644` (TASK-008).
+- [ ] All seven vision scripts (cycle10 ×3, cycle4 ×4) exit 0; `yarn test:release-core` and
+      `yarn release:verify` green (all tasks; TASK-009 runs the full set as the cycle net).
+- [ ] Version 2.3.12 with a CHANGELOG section naming all four fixes; `docs/STATUS.md` records
+      what is fixed and what remains unverified (no live end-to-end dispatch under a real
+      gateway in CI — the unit-level scripts prove the plumbing, not a real UNIC round-trip)
+      (TASK-009).
 
 ---
 
@@ -327,281 +294,109 @@ Stating this explicitly so the omission is a finding, not an oversight.
 
 Every `TASK-xxx.md` in this cycle inherits this section by reference. It is not repeated per task.
 
-- **Tracked source of truth is `templates/**`.** `.omp/**` and `.claude/**` at the repo root are
-  gitignored install artifacts. Edit the template; the root copy is regenerated by `ukit install`.
-  Mirroring by hand is optional local convenience and is never the deliverable.
+- **Tracked source of truth is `templates/**`.** Fix the template first, then sync the installed
+  copy under `.claude/**` **byte-identically in the same task**. `route-vision`'s mirror-parity
+  check and the C4 extract-image mirror assertions must stay green.
+- **On-disk marker format is frozen**: `pending-<sha>.json`, bytes:0. Only JSON *output*
+  presentation changes.
+- **Advisory stays advisory.** No hook in this lane may block a prompt or exit non-zero on
+  missing images; fallback means "say so and prefer native read", never "hard fail".
 - **Node `>=20`, ESM only** (`package.json` `type: "module"`, `engines.node: ">=20"`).
 - **Package manager is `yarn`.** Never `npm run` or `pnpm` in a verification command.
-- **No new runtime dependencies.** The only production dependency is `yaml`; keep it that way.
-- **Advisory scripts stay advisory.** Nothing in the compaction or session lane may gain the power
-  to block a session start or cancel a compaction (`ADVISORY_SCRIPTS`, `ukit-bridge.js:90-103`).
-- **`display: true` is for stop/blocked notices only.** Context injection stays invisible; a chatty
-  hook is a regression.
-- **Any behaviour that depends on unverified omp semantics must be additive** — the failure mode of
-  being wrong is "same as today", never "worse than today" — and must carry a `TODO(verify)` comment
-  at the site naming this plan section, matching the C8 discipline in
-  `docs/AI_HANDOFF/archive/cycle-8/TASK-004.md:70-77`.
+- **No new runtime dependencies** (production deps stay: `yaml` only).
+- **cycle10 tests are plain Node scripts** (`node:assert/strict`, spawn the real scripts,
+  temp dirs via `fs.mkdtempSync`, print `<name> OK`, exit non-zero on failure) — matching the
+  C4 pattern; they are excluded from vitest by config and MUST be run with `node` directly.
+- **Test selection per RULES**: targets are `templates/.claude/**` / `.claude/**` → path
+  convention (hooks → `tests/hooks/` + `tests/handoff/cycle*/`; runtime `.mjs` mirrors →
+  `tests/core/*Parity*` + `tests/index/`); here the convention resolves to the cycle4/cycle10
+  vision scripts listed in §5. Selection is never empty; `yarn test:release-core` is the floor
+  and the wave-boundary net.
 - **Preserve existing file encoding and line endings** (Safe Patch protocol, `CLAUDE.md`).
-- **Surgical diffs.** No drive-by refactors, no reformatting, no added type annotations in files
-  that carry none.
+- **Surgical diffs.** No drive-by refactors, no reformatting, no added type annotations in
+  files that carry none.
 
 ---
 
 ## Planner Report
 
-PLANNER_MODEL: claude-opus-5
+PLANNER_MODEL: bao-opus
+PLAN_REVIEW: Approved by bao-opus
 
 ## Planner Self-Audit
 
 Checklist: 12/12 pass
 
 Fixed during audit:
-- Test case "map-impact asks for a continuation" originally had a vague `Expected` ("gate fires").
-  Rewritten to name the exact return field and the three evidence strings, and marked RED-today so
-  it is a real regression test rather than a description.
-- Two "edge" cases in the first draft were both null/empty-shaped. Replaced one with a boundary case
-  (`continuationCount` exactly at `MAX_CONTINUATIONS`) and one with a duplicate/idempotence case
-  (`notified: true` must not fire a second notice), so the edge kinds are genuinely different.
-- §5 originally listed `yarn test`. Replaced with `yarn test:release-core` per the repo's own test
-  selection policy, plus the four targeted files. Added the explicit "no lint/typecheck exists"
-  statement after reading `package.json` `scripts` rather than assuming.
-- TASK-004's dependency on TASK-002 was initially written as `none` on the theory that they touch
-  different functions. They touch the same *file*, so a same-wave pairing would have collided.
-  Corrected to a real dependency and moved to wave 2.
-- Verified `yarn test tests/hooks/ompHookBridge.test.js` actually runs (38/38) instead of assuming
-  the `_TEMPLATE.md` command form works.
+- First draft had TASK-006 and TASK-007 both independent in wave 1. Walking checklist item 8
+  exposed the real coupling: the C4 hook harness spawns the REAL extractor, so TASK-007's
+  marker-purity test is only meaningful against TASK-006's new contract, and TASK-006's strict
+  `images[]` flip changes the behavior TASK-007's hook consumes. Converted to a genuine
+  dependency (waves 2/1/1) instead of pretending width 3.
+- Defect D-5 was initially a standalone micro-task; merged into TASK-008 per the "small and
+  shippable" constraint, with the installer root cause actually checked first (`copyFileSafe`
+  preserves template mode; git mode `100644`) so no installer change is smuggled in.
+- The edge cases in the first TASK-006 draft had two near-identical "empty" cases; replaced one
+  with the ambiguous-discovery refusal (different kind: error-reporting contract) and kept
+  malformed-punctuation as a second kind.
+- §4's "RED today" rows are backed by captured live evidence from this session's run, and the
+  plan states the executor still runs RED before fixing — expectation values are concrete
+  (empty array, `bytes: 0`, zero regex matches, `imageCount ≥ 1`), not "works correctly".
+- Verified `yarn test`/`test:release-core` are real scripts and that `tests/handoff/**` is
+  excluded from vitest (`vitest.config.js:12`) — hence the explicit `node` commands rather than
+  a silent assumption that `yarn test` covers the new suite.
 
 Known gaps:
-- **RC3 cannot be empirically verified here.** omp is not installed in this environment, and C8's
-  own `TODO(verify)` on post-compact event emission
-  (`docs/AI_HANDOFF/archive/cycle-8/TASK-004.md:70-77`) is still open. Both
-  RC3 fixes are additive and no-worse-than-today if the premise is false, but neither can be proven
-  correct by this cycle's tests — they prove the *bridge* behaves correctly given a synthetic event,
-  not that omp emits one. TASK-005 must record this rather than let the changelog imply it is fixed.
-- **Whether omp honours `display: true` is unverified** for the same reason. This is why D2's
-  final-notice continuation exists as an independent path — if `display` is ignored, the model's own
-  message still reaches the user.
-- **No field reproduction.** No omp execution ledger exists on this machine
-  (`.ukit/storage/cache/exec-ledger/` holds six ledgers, all `harness=claude-code`, all
-  `continuationCount: 0`), so the cap-hit path is proven by reading the code, not by a captured
-  incident. If the user can share a `.ukit/storage/cache/exec-ledger/*.json` from the stalling
-  project, a `continuationCount: 6` there would confirm RC2 directly.
-- **The 15-minute figure is not measured.** It is consistent with reaching
-  `compaction.thresholdTokens: 350000` or with six continuation turns, and both fixes ship
-  regardless, so no measurement was made a prerequisite.
+- **No live end-to-end dispatch under a real gateway in the test suite.** The cycle10 scripts
+  prove the plumbing (resolution, contract, forwarding, fallback) with the real scripts and
+  stubbed gateway states, exactly as the C4 suite does; a real UNIC round-trip is not
+  reproducible in CI. TASK-009's STATUS note must say this rather than claim the analyst
+  dispatch itself is covered.
+- **The exact sessions-root injection mechanism for the D-3 test is left to the executor**
+  (existing override if present, else `CLAUDE_CONFIG_DIR` honor) because the planner was scoped
+  away from reading the source; the task bounds the choice and requires recording it in
+  Discussion. This is the one place an executor may discover the mechanism already exists in a
+  different form.
+- **Hook-side lane-fallback wording is behavior-tested, not byte-tested** (`vision lane
+  unavailable` substring + absence of `[model: unic-vision]`), so TASK-007 and TASK-008 may
+  phrase the surrounding text differently. The policy, not the prose, is the contract.
 
 ---
 
 ## Plan Review Log
 
-### Round 1 — 2026-08-29 · claude-opus-5 (`unic-smart`, per `handoff.reviewer.model`)
+### Round 1 — 2026-09-11 · bao-opus
 Status: Issues Found
+REVIEWER_MODEL: bao-opus
+Findings:
+- important: docs/AI_HANDOFF/PLAN.md §4 — no test row covers D-3's TASK-007 half: nothing asserts the dispatch hint carries the `--session <transcript_path>` forwarding instruction (it is stated only in §1 Success 3 and §6 acceptance bullet 5). TASK-007's test list is derived from §4, so the forwarding fix can land unverified. Add a RED-today row: hint embeds `--session` plus the payload's transcript path.
+- minor: docs/AI_HANDOFF/PLAN.md §4 row 5 — the `--mark-pending --json` contract test asserts `images[] = []` and `pendingMarkers[]` but never asserts `imageCount`, which §3 D2 and §6 bullet 2 make load-bearing (the hook keys its hint off it). Add the assertion to that row.
+- minor: docs/AI_HANDOFF/PLAN.md §3 D3 — "prefers the transcript that actually contains images" sets no scan bound for `discoverSessionFile()`; transcripts can be tens of MB and discovery runs in the UserPromptSubmit hook path. State a candidate bound (e.g., newest N transcripts) so the executor cannot implement an unbounded scan.
+COMPLETENESS: finding 1 + finding 2; otherwise every defect has approach/tests/acceptance, and the no-lint/no-typecheck omission is explicitly justified in §5 rather than overlooked.
+CONSISTENCY: none — waves 2/1/1 match the same-file table and D6.2; the seven node scripts in §5 match §4 row 17 and §6; missing-`aliasAvailable` semantics are identical across §3 D4, §4 row 13, and §6.
+CLARITY: finding 3; otherwise expectations are concrete (empty arrays, bytes: 0, zero regex matches, imageCount ≥ 1), not "works correctly".
+SCOPE: none — single subsystem; every out-of-scope item carries a checked root cause (gateway advisory already emitted; `copyFileSafe` preserves template mode so no installer edit is needed).
+YAGNI: none — `pendingMarkers[]`, the defensive hook-side filter, and the mode guard test each prevent a named failure; the rejected `pending`-flag alternative is documented.
+NOTES: Execution-ready after a one-row §4 amendment; the important finding protects D-3, the confirmed pasted-image defect.
 
-COMPLETENESS:
-  - **§3 D2 / TASK-001 §Required behaviour — the `notified` write is specified for only one of the
-    two callers, so the notice loops in omp.** D2 (line 163) claims the flag "can never loop", but
-    `markNotified` is required only in `main()`'s `--evaluate-stop` branch (TASK-001.md:61-63).
-    `runSessionStop` (`templates/.omp/hooks/pre/ukit-bridge.js:489-506`) is the second, independent
-    caller of `evaluateCompletion` and calls only `incrementContinuation`, which does **not** write
-    `notified` (`execution-ledger.mjs:288-298`). So in omp: cap hit → `finalNotice`, `continue:true`
-    → count becomes 7, `notified` still unset → next stop re-fires `finalNotice` → unbounded
-    continuation loop, in the exact harness this cycle exists to fix. TASK-004 §Required behaviour
-    item 3 (TASK-004.md:68-71) is silent on `markNotified`, and its case 4 injects `ledger`
-    explicitly (so `suppliedLedger !== undefined` and nothing persists), meaning no test in §4 can
-    catch this. Fix: TASK-004 must call `markNotified(projectRoot, payload, ledger)` when
-    `evaluation.finalNotice === true`, before returning `{ continue: true }`, under the same
-    `suppliedLedger === undefined` guard the continuation bookkeeping already uses; add a case
-    asserting the ledger write, and a §6 acceptance bullet for it.
-  - Minor: §1 line 42-44 cites `.claude/ukit/skill-router-state.json` as live proof of RC1. It now
-    reads `executionMode: "local-fix"`, `missingEvidence: ["write-evidence"]` — the file is
-    per-turn state and is not reproducible evidence. RC1 is independently proven from source
-    (`execution-ledger.mjs:12` + `taskRouting.js:414,610`, both re-verified); mark the citation as a
-    snapshot or drop it.
+### Round 2 — 2026-09-11 · bao-opus
+Status: Approved
+REVIEWER_MODEL: bao-opus
+Findings:
+- minor: docs/AI_HANDOFF/PLAN.md §4 — the "at most the newest 5 transcripts" bound (§3 D3, §6) is stated but no test row pins it: both D-3 rows use ≤2 transcripts, so an executor implementing an unbounded scan still passes every §4 row. Add a row: ≥6 empty newer transcripts plus an image-bearing older one beyond the bound → explicit `STATUS: NO_IMAGE` whose named-scanned list contains ≤5 entries and never names the image-bearing file (the injectable sessions root from §3 D3 makes this directly testable).
+Round-1 resolution: resolved — all three. (1) §4 line 216 adds the RED-today D-3/TASK-007 row asserting the hint embeds `--session` plus the payload's `transcript_path`; (2) §4 line 210 now asserts `imageCount` is present and equals the detected count; (3) §3 D3 (lines 154-156) and §6 (lines 270-272) bound discovery to a newest-5 scan with the hot-path rationale, consistently stated in both.
+NOTES: The three Round-1 amendments are verifiably in the text and internally consistent across §3/§4/§6; the one new minor is a test-pinning suggestion and does not block planning.
 
-CONSISTENCY:
-  - **Stale cross-references to the C8 `TODO(verify)`.** §1 (line 82-85), §3 D3 (line 181), §7
-    (line 297) and Known gaps (line 330) all cite `docs/AI_HANDOFF/tasks/TASK-004.md:66-77`. That
-    path is now *this* cycle's TASK-004; the C8 text lives at
-    `docs/AI_HANDOFF/archive/cycle-8/TASK-004.md:66-77` (verified), which is what TASK-002.md:52,58
-    correctly cites. An executor following PLAN's ref reads the wrong document. Repoint all four.
-  - Minor: §1 "Success" (line 99-100) states "Zero-output stalls stop happening" unconditionally,
-    while Known gaps concedes the RC3 path is unproven — if omp drops `steer` post-compaction and
-    emits no `session_stop`, that stall survives this cycle. Qualify §1 to match §6's STATUS bullet.
+### Round 2 — findings applied without re-review — 2026-09-11 · planner · bao-opus
 
-CLARITY:
-  - none. RC1/RC2/RC3 were each re-verified against source and are load-bearing, not decorative:
-    `map-impact` really is absent from `IMPLEMENT_MODES` while its contract declares three evidence
-    items; the cap really does dead-end at `pi.logger?.warn` (ukit-bridge.js:492); and
-    `hookContextMessage` really does hardcode `display: false` (ukit-bridge.js:340-346), so omp has
-    no visible channel. Every fix in §3 maps onto one of those three lines.
-
-SCOPE:
-  - Clean. Task graph verified: TASK-004 depends on TASK-001 + TASK-002 and sits alone in wave 2, so
-    `ukit-bridge.js` / `ompHookBridge.test.js` (TASK-002, wave 1) are never co-edited in one wave.
-    No same-wave file collision exists in INDEX.md's ownership table.
-
-YAGNI:
-  - Clean. Three root causes → five tasks with no speculative surface; §2's out-of-scope list
-    explicitly declines the tempting over-reaches (raising `MAX_CONTINUATIONS`, force-continuing
-    `review-release`, cancelling compaction). D5/TASK-003 is the only marginal item (one RULES.md
-    rule plus two guard tests) and earns its place as the non-code fallback with a line ceiling.
-
-NOTES: The residual "omp not installed" risk is acceptable as framed — D3 keeps `nextTurn` verbatim
-and D2's final-notice rides the model's own message, so a false omp premise degrades to today's
-behaviour, not worse. The one blocking item is the `markNotified` gap above: it converts D2's
-"can never loop" guarantee into a loop on the omp path, and no test in §4 would detect it.
-
-### Round 1 revision — 2026-08-29 · planner · claude-opus-5
-
-BLOCKING — `markNotified` on the `runSessionStop` path. Accepted in full; the finding is correct and
-the defect was mine. D2 (§3) is rewritten: persisting `notified` is now a contract obligation on
-**both** callers of `evaluateCompletion`, not a CLI detail. `TASK-004` §Required behaviour item 3 now
-carries the literal branch —
-
-```js
-if (suppliedLedger === undefined) {
-  try {
-    if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger);
-    else await incrementContinuation(projectRoot, payload, ledger);
-  } catch (error) { pi.logger?.warn?.(`[UKit] continuation bookkeeping failed open: ${error?.message || error}`); }
-}
-```
-
-— plus a "Why this is not optional" note stating the loop. Two test cases were added rather than one,
-because the reviewer's second observation (case 4 injects `ledger`, so `suppliedLedger !== undefined`
-and nothing is written) means an injected-ledger test can never prove persistence: **case 8** drives
-two real `runSessionStop` calls against a temp project root and asserts the ledger file gains
-`notified: true` and that the second call returns `undefined`; **case 9** covers fail-open on an
-unwritable ledger directory (skipped on win32). Case 4 is annotated in place as *not* proving
-persistence so a future reader does not mistake it for coverage. §4 gained a matching row and §6 a
-matching acceptance bullet. TASK-001 took the two permitted contract corrections: `markNotified` is
-declared a **named export**, and `evaluateCompletion` is declared to stay pure — persistence is
-always the caller's job, which is what makes the two-caller obligation stateable at all.
-
-MINOR — all three applied. (a) The four `docs/AI_HANDOFF/tasks/TASK-004.md:66-77` citations in §1,
-§3 D3, §7 and Known gaps now point at `docs/AI_HANDOFF/archive/cycle-8/TASK-004.md`, matching
-TASK-002's already-correct form. (b) §1's `skill-router-state.json` citation is demoted to a dated,
-explicitly non-reproducible snapshot that was the original *lead*; RC1 is re-grounded on
-`execution-ledger.mjs:12` + `taskRouting.js:414,610` alone, so nothing load-bearing rests on a
-per-turn file. (c) §1 "Success" is split: RC1 and RC2 are claimed closed outright, RC3 is claimed
-closed on UKit's side and explicitly conditional on the unverified omp premises, which is what Known
-gaps already conceded.
-
-TASK-002, TASK-003 and TASK-005 were not touched. No source file changed — this remains planning
-only. Wave plan is unchanged: wave 1 = TASK-001/002/003, wave 2 = TASK-004, wave 3 = TASK-005.
-
-### Round 3 — findings applied without re-review — 2026-08-29 · planner · claude-opus-5
-
-Round 2 returned Issues Found and confirmed the round-1 blocker closed on the omp/`runSessionStop`
-side. Its remaining finding was that the identical hole was still open one level down, on the CLI
-`--evaluate-stop` caller in `main()` — TASK-001's territory. Per the loop cap (2 review rounds), the
-finding is applied directly here with no third review dispatch. Changed, exactly:
-
-1. **`docs/AI_HANDOFF/tasks/TASK-001.md` §Required behaviour** — `main()`'s `--evaluate-stop` branch
-   now carries the literal mutually-exclusive block, same shape as TASK-004's `runSessionStop`:
-   `if (result.finalNotice) await markNotified(...) else await incrementContinuation(...)`, followed
-   by the unchanged `process.stdout.write` of `{"decision":"block",…}`. A "Why exclusivity is
-   load-bearing" paragraph states the failure: `main()` reads `ledger` once and both writers spread
-   that one snapshot, so `incrementContinuation` running after `markNotified` writes back
-   `{...notified-unset, continuationCount: 7}` and the notice re-fires on every stop — round 1's omp
-   loop, reproduced on Claude Code's CLI path.
-2. **TASK-001 case 9 added** (`--evaluate-stop persists notified, so the notice does not refire`) —
-   a real temp-root CLI case, not an injected-ledger one. It pre-seeds
-   `.ukit/storage/cache/exec-ledger/sess-9.json` to `{requestKey:'req-1', continuationCount: 6}`,
-   runs `--evaluate-stop` twice through the existing `runLedger()` helper, and asserts: first run
-   prints `{decision:'block'}` with `Tell the user` in the reason and leaves the file at
-   `notified: true`, `continuationCount: 6`, `requestKey: 'req-1'`; second run prints nothing. The
-   `continuationCount === 6` assertion is the exclusivity guard — a future "safe" call to both
-   writers makes it 7 and turns the case red. The `requestKey` assertion is the merge-semantics
-   guard. Case 9 is listed RED-today alongside cases 1 and 7; case count 8 → 9 throughout
-   (§Test Files, §Acceptance).
-3. **§6 bullet 4 repointed** from TASK-001 case 4 to TASK-001 case 9, and reworded to require that
-   each caller's proof "drives its own caller against a real on-disk ledger, not an injected one".
-   Case 4 is annotated in TASK-001 as covering only the pure function's *read* of the flag, with a
-   `@reviewer` note rejecting any consolidation of cases 4 and 9. A second §6 bullet was added for
-   the mutual-exclusivity guarantee at both callers.
-4. **`markNotified` merge semantics made explicit** — `{ ...current, notified: true, updatedAt }`,
-   mirroring `incrementContinuation` (`execution-ledger.mjs:289-299`), with an explicit prohibition
-   on writing a bare `{ notified: true }` that would drop `requestKey` / `continuationCount` /
-   `writeSucceeded` and reset the gate. Recorded in TASK-001 §Required behaviour and §Interfaces.
-5. **`PLAN.md` §3 D2** gained the mutual-exclusivity rule as a design decision rather than a
-   per-task detail, since it binds both callers; §4 gained the CLI-path duplicate row; TASK-004
-   case 8 gained the matching `continuationCount === 6` assertion so the same guard exists on the
-   omp side.
-
-TASK-002, TASK-003 and TASK-005 untouched. No source file changed. Wave plan unchanged. Plan is
-final and ready for P3.
-
-### Round 2 — 2026-08-29 · claude-opus-5 (`unic-smart`, per `handoff.reviewer.model`)
-Status: Issues Found
-
-COMPLETENESS:
-  - **Round 1's blocking finding is genuinely closed on the omp side.** Verified against source, not
-    the summary: TASK-004 §Required behaviour item 3 now carries the literal
-    `if (evaluation.finalNotice) markNotified else incrementContinuation` branch inside the existing
-    `suppliedLedger === undefined` guard (`ukit-bridge.js:496-502`), and case 8's fixture is
-    genuinely un-injected — event `{ session_id:'sess-1' }` flows `runtimeMetadata` →
-    `buildHookPayload` → `sessionIdentity` → `ledgerPath` = `.ukit/storage/cache/exec-ledger/sess-1.json`,
-    and `readRouteState` really reads `.claude/ukit/skill-router-state.json`, both matching the
-    fixture exactly. Second call → `continuationCount 6 >= MAX_CONTINUATIONS`, `notified: true` →
-    `continue: false` → `undefined`. The case is RED without `markNotified` and bounds the loop.
-  - **The same hole is still open on the *other* caller — the `--evaluate-stop` CLI branch — and §6
-    now claims a test covers it when none does.** §6 bullet 4 cites "TASK-001 case 4" as the test
-    that proves the CLI caller persists `notified`. TASK-001 case 4 is a *pure* `evaluateCompletion`
-    unit test with an injected `ledger` (`TASK-001.md:80`, `Test Files` line 88 confirms cases 1-6
-    import the function directly) — it never enters `main()`, never writes a file, and cannot observe
-    `markNotified`. This is structurally the identical mistake Round 1 flagged for TASK-004 case 4,
-    and the revision reintroduced it as an acceptance claim.
-    Compounding it, `TASK-001.md:62-64` specifies only that `markNotified` is called "before
-    printing" — it does not make `markNotified` and `incrementContinuation` mutually exclusive or
-    order them. `incrementContinuation` spreads the *stale in-memory* `ledger`
-    (`execution-ledger.mjs:290-297`), so the natural edit of inserting `markNotified` at the top of
-    the existing `if (result.continue) {` block yields: markNotified writes `notified: true`, then
-    incrementContinuation overwrites the file with `{...stale, continuationCount: 7}` and **no
-    `notified`** → next stop re-fires `finalNotice`, unbounded — the Round 1 defect, relocated to
-    Claude Code. Fix (two edits, both in TASK-001):
-    (a) §Required behaviour: state the branch explicitly, mirroring TASK-004 —
-    `if (result.finalNotice) await markNotified(...); else await incrementContinuation(...);` — and
-    say that `markNotified` must be the last write in the branch;
-    (b) add a CLI test case to the existing temp-root `describe` (alongside case 7): seed the ledger
-    at `continuationCount: 6`, run `--evaluate-stop`, assert stdout is `{"decision":"block"}` **and**
-    the on-disk ledger has `notified === true`; run it a second time and assert stdout is empty.
-    Then repoint §6 bullet 4 at that case instead of case 4.
-  - Minor: `markNotified`'s merge semantics are unspecified (`TASK-001.md:57-58` says only "persists
-    `notified: true`"). Writing `{ notified: true }` alone would drop `requestKey`/`continuationCount`
-    and silently reset the cap. TASK-004 case 8 would catch it, but stating `{...current, notified: true }`
-    (the `incrementContinuation` shape) removes the guessing.
-
-CONSISTENCY:
-  - Minor fixes (a) and (b) verified applied and *correct*, not just present: all four citations now
-    read `docs/AI_HANDOFF/archive/cycle-8/TASK-004.md` (§1 line 86, §3 D3 line 209, §7 line 330,
-    Known gaps line 364), and the archived file's lines 66-69 / 70-77 do carry the idempotence
-    statement and the `TODO(verify)` respectively. No `docs/AI_HANDOFF/tasks/TASK-004.md:66-77`
-    reference survives outside the Round 1 log itself. Fix (c) applied: §1 "Success" (lines 101-112)
-    now splits RC1/RC2 (closed outright) from RC3 (closed on UKit's side, explicitly conditional),
-    matching Known gaps and §6's STATUS bullet. The `skill-router-state.json` citation is demoted to
-    a non-reproducible lead with "Do not cite it as proof" — RC1 now rests only on
-    `execution-ledger.mjs:12` + `taskRouting.js:414,610`, both re-verified this round.
-  - No PLAN/task drift introduced: §4's new row matches TASK-004 case 8 field-for-field, §6's
-    TASK-004 half is accurate, INDEX.md's wave/ownership table is unchanged and still collision-free.
-
-CLARITY:
-  - none. TASK-004's "Why this is not optional" note and the case-4-proves-nothing annotation are the
-    right shape — they state the failure mode rather than the rule, so an executor cannot satisfy the
-    letter and miss the point.
-
-SCOPE:
-  - Clean. The revision added exactly two test cases and one branch; no new target file, no new
-    dependency edge, no wave change. Case 9 (fail-open on an unwritable ledger dir) is proportionate,
-    not creep. Note it is a no-op under root as well as on win32 — only win32 is currently skipped.
-
-YAGNI:
-  - Clean. TASK-001's `evaluateCompletion`-stays-pure constraint does **not** conflict with anything
-    TASK-004 needs: TASK-004 consumes the returned `finalNotice` flag and does its own persistence
-    via the named `markNotified` export, so purity is what makes the two-caller obligation stateable
-    rather than an obstacle to it.
-
-NOTES: The omp half of Round 1's finding is properly closed and case 8 is real coverage. The residual
-issue is its mirror image: the Claude Code CLI caller still has no test proving it persists `notified`,
-and no stated ordering against `incrementContinuation`'s stale-ledger overwrite — two small TASK-001
-edits close it. Apply directly; no third review round is needed to confirm.
+Round 2 returned Approved (loop cap reached); its one minor is applied directly here, no
+re-review. Added the §4 edge — boundary row that pins the §3 D3 scan bound instead of only
+stating it: fixture = 6 empty newer transcripts + an image-bearing older one beyond the bound →
+explicit `STATUS: NO_IMAGE` whose named-scanned list contains exactly the 5 newest (≤5 per the
+bound) and never names the image-bearing file. "Exactly the 5 newest" is deliberately stronger
+than the reviewer's "≤5 entries": against today's code (newest-only, no scanned-files list) the
+row is RED, and an unbounded implementation scanning past the bound finds the image-bearing
+transcript and stops emitting `NO_IMAGE` at all — either way the row fails. TASK-006's Test
+Cases gained the matching case (new case 7, downstream cases renumbered, its Test Files /
+Acceptance references updated). Footer gained `PLAN_REVIEW: Approved by bao-opus`, copied from
+this log's Round 2 `REVIEWER_MODEL`. No source files changed — planning only.

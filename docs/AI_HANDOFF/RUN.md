@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: Stop omp sessions from going idle mid-task with no output — run to completion, or say what is unfinished before stopping.
+Goal: Find and fix the root cause of UKit's image-reading (vision lane) failures — the model reads images fine, so the break is in UKit's own image pipeline.
 Base: main
-Phase: done
-Cursor: Cycle 9 complete (2.2.10). Same-day follow-up (2.2.11): source-confirmed both D3/D4 premises against omp v18.0.10 source, updated the two TODO(verify) comments in templates/.omp/hooks/pre/ukit-bridge.js, resynced local .omp/ copy, bumped version, released.
-Next: (none — cycle closed)
+Phase: P3
+Cursor: Plan review closed — Round 2 Approved by bao-opus, Round-2 minor applied directly (stronger exactly-5 fixture in TASK-006); committing the plan now
+Next: I1 — setup + verify clean tree (lite agent), then I2 wave inference

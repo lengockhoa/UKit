@@ -7,10 +7,43 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 10 — vision image lane fails on nearly every image
+
+Plan: `PLAN.md` (planning_done — awaiting independent plan review)
+· Base: `main` · Waves are inferred from each task's `Dependencies` field.
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-006 | extract-image: absolute paths, marker/image contract, session discovery | high | M | ready | - | - | tasks/TASK-006.md |
+| TASK-007 | vision-router: path capture, transcript handoff, hint purity, lane fallback | high | M | ready | - | - | tasks/TASK-007.md |
+| TASK-008 | lane fallback in route-task + vision agent file mode hygiene | medium | S | ready | - | - | tasks/TASK-008.md |
+| TASK-009 | Release record 2.3.12: changelog, version, worklog, status | medium | S | ready | - | - | tasks/TASK-009.md |
+
+Dependency graph:
+
+```
+TASK-006 ─► TASK-007 ─┬─► TASK-009
+TASK-008 ─────────────┘
+```
+
+Waves: **1** = TASK-006, TASK-008 (2 parallel) · **2** = TASK-007 · **3** = TASK-009.
+(`handoff.maxParallelAgents=2`; TASK-007 depends on TASK-006 for the real extractor-contract
+reason given in PLAN §3 D6.2.)
+
+File ownership per wave — no wave contains two tasks touching one file:
+
+| wave | task | owns |
+|---|---|---|
+| 1 | TASK-006 | `templates/.claude/ukit/index/extract-image.mjs`, `.claude/ukit/index/extract-image.mjs`, `tests/handoff/cycle10/extract-image-contract.test.mjs`, `tests/handoff/cycle4/extract-image.test.mjs` |
+| 1 | TASK-008 | `templates/.claude/ukit/index/route-task.mjs`, `.claude/ukit/index/route-task.mjs`, `tests/handoff/cycle10/vision-lane-fallback.test.mjs`, `tests/handoff/cycle4/route-vision.test.mjs`, `.claude/agents/ukit-vision-analyst.md` (chmod 644) |
+| 2 | TASK-007 | `templates/.claude/hooks/vision-router.sh`, `.claude/hooks/vision-router.sh`, `tests/handoff/cycle10/vision-router-hint.test.mjs`, `tests/handoff/cycle4/vision-hook.test.mjs` |
+| 3 | TASK-009 | `CHANGELOG.md`, `package.json`, `tests/core/packageVersion.test.js`, `docs/WORKLOG.md`, `docs/STATUS.md` |
+
 ## Cycle 9 — omp sessions stop silently mid-task
 
 Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findings applied directly)
-· Base: `main` · Waves are inferred from each task's `Dependencies` field.
+· Base: `main` · All tasks done; plan superseded by Cycle 10's (C9 content in git history +
+`archive/` when cleared).
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
@@ -19,26 +52,6 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-003 | Sticky rule: ending a turn with no output is a defect | medium | S | done | claude-code | claude-opus-5 | tasks/TASK-003.md |
 | TASK-004 | Give the omp bridge a visible channel, and use it on every unfinished stop | high | M | done | claude-code | claude-opus-5 | tasks/TASK-004.md |
 | TASK-005 | Release record: changelog, worklog, status, version bump | medium | S | done | claude-code | claude-opus-5 | tasks/TASK-005.md |
-
-Dependency graph:
-
-```
-TASK-001 ─┬─► TASK-004 ─► TASK-005
-TASK-002 ─┘
-TASK-003 (independent)
-```
-
-Waves: **1** = TASK-001, 002, 003 (3 parallel) · **2** = TASK-004 · **3** = TASK-005.
-
-File ownership per wave — no wave contains two tasks touching one file:
-
-| wave | task | owns |
-|---|---|---|
-| 1 | TASK-001 | `templates/.claude/ukit/runtime/execution-ledger.mjs`, `tests/hooks/executionLedgerCli.test.js` |
-| 1 | TASK-002 | `templates/.omp/hooks/pre/ukit-bridge.js`, `tests/hooks/ompHookBridge.test.js` |
-| 1 | TASK-003 | `templates/.omp/RULES.md`, `tests/consistency/ompContextLayer.test.js` |
-| 2 | TASK-004 | `templates/.omp/hooks/pre/ukit-bridge.js`, `tests/hooks/ompHookBridge.test.js` (handed over from TASK-002) |
-| 3 | TASK-005 | `package.json`, `CHANGELOG.md`, `docs/WORKLOG.md`, `docs/STATUS.md`, `tests/core/packageVersion.test.js`, `tests/integration/packageArtifact.test.js` |
 
 ## Previous cycles
 
@@ -50,12 +63,6 @@ File ownership per wave — no wave contains two tasks touching one file:
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-08-29 (Cycle 9 planned; plan final after 2 review rounds. TASK-001 now carries 9 test
-cases and TASK-004 nine as well — both gained a real-temp-root case proving their own caller
-persists the `notified` flag, which is the one defect the review loop found and the one an
-injected-ledger test could never catch. Cycle 8's `PLAN.md` and nine task files archived to
-`archive/cycle-8/`. `archive/` is now at 4 cycles, one over the 3-cycle budget in RULES.md §182:
-pruning `cycle-5` was attempted and reverted because deleting under `docs/AI_HANDOFF/archive/`
-trips `tests/consistency/ompDocsSync.test.js`'s frozen-history guard, which only tolerates
-additions. The budget rule and that guard are in direct conflict; leaving the extra cycle in place
-is the harmless side of it. Worth resolving in a later cycle, not this one.)
+Updated: 2026-09-11 (Cycle 10 planned: 4 tasks, all `ready`, waves 2/1/1. C9's five task files
+remain in `tasks/` with executor reports + reviewer verdicts and will be cleared at the next
+`clear handoff`.)
