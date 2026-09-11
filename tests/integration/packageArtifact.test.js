@@ -237,8 +237,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   lock in skill-router.sh, and the handoff-resume.sh wall-clock watchdog with its
     //   regression coverage took unpacked to 5,786,278 (1,278 over). Raise only the
     //   unpacked ceiling once with modest headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_840_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_800_000);
+    // + Vision-lane freeze-sweep (post-2.3.11, handoff cycle 10): the 2.3.12 CHANGELOG entry
+    //   documenting the four vision-lane fixes (absolute-path resolution, marker/image
+    //   contract, session discovery + handoff, lane fallback at both consumers) plus the
+    //   agent-file mode hygiene note took packed to 1,842,856 (2,856 over) and unpacked to
+    //   5,808,797 (8,797 over). Raise both once here with modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_860_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_820_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

@@ -2,6 +2,35 @@
 
 Track session-level execution details.
 
+## 2026-09-11 (post-2.3.11) — vision-lane freeze-sweep closed; release record prepared (unreleased, version pin at 2.3.12)
+
+Cycle 10 of the handoff queue closed. The four vision-lane fixes from TASK-006/007/008 landed
+(wave 1: TASK-006 extractor contract + TASK-008 router fallback; wave 2: TASK-007 hook fixes),
+the cycle10 + cycle4 scripts now pass, and this session records the release without publishing.
+
+- **Record, do not ship.** `package.json` version pin 2.3.11 → 2.3.12 (TDD: test asserted
+  2.3.12 RED, paste in TASK-009 Executor Report; bump GREEN, `yarn test
+  tests/core/packageVersion.test.js` 2/2 green). CHANGELOG gets a new `## 2.3.12 - 2026-09-11`
+  section with four bold lead-ins matching the 2.3.11 voice (path resolution → marker contract →
+  session discovery → lane fallback) plus the agent-file mode hygiene note. No
+  `git add`/`commit`/`push`, no `ukit publish` — release decision is a human one.
+- **Coverage scope carried forward in `docs/STATUS.md`.** The cycle10 + cycle4 scripts prove
+  the plumbing (path resolution, contract shape, session discovery, hint construction, lane
+  fallback, agent-file mode). A real UNIC round-trip dispatch is still **not** covered by the
+  test suite — recorded as the residual unknown in STATUS rather than implied by green tests.
+- **Verification:** `yarn test tests/core/packageVersion.test.js` 2/2 green;
+  `node tests/handoff/cycle10/extract-image-contract.test.mjs` 9/9 green;
+  `node tests/handoff/cycle10/vision-router-hint.test.mjs` 9/9 green;
+  `node tests/handoff/cycle10/vision-lane-fallback.test.mjs` 5/5 green;
+  `node tests/handoff/cycle4/extract-image.test.mjs` 25/25 green;
+  `node tests/handoff/cycle4/vision-hook.test.mjs` green;
+  `node tests/handoff/cycle4/route-vision.test.mjs` green;
+  `node tests/handoff/cycle4/unic-gateway.test.mjs` green;
+  `yarn test:release-core` green (existing pre-release worktree-state ENOENTs in the absent
+  mirror dirs are unchanged from before this task; they are not regressions of TASK-009);
+  `yarn release:verify` exit 0. Full vision net (7 scripts) + version gate + release-verify
+  + test:release-core all pass.
+
 ## 2026-09-11 (release 2.3.11) — wave 11 shipped; self-refresh downgrade trap avoided this cycle
 
 User said "bump". Release executed end-to-end: `yarn release:verify` passed (artifact smoke +

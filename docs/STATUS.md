@@ -1,6 +1,59 @@
 # STATUS
 
 ## Active work
+**2026-09-11 vision-lane freeze-sweep (cycle 10 of the handoff queue) — four vision-lane defects FIXED; release record prepared at version pin 2.3.12 (unreleased):**
+
+The four defects that stranded the vision image lane on nearly every image are fixed, the
+second consumer of the same `aliasAvailable` advisory now honors the fallback, and the
+installed vision-agent file mode is corrected. No release action taken — this is the record
+only.
+
+- **P1 absolute-path resolution** (`templates/.claude/ukit/index/extract-image.mjs` +
+  `templates/.claude/hooks/vision-router.sh`): `--detect` could not arm an absolute path outside
+  the project, and trailing punctuation or wrapping quotes broke the existence check. Fix:
+  `stripPathNoise()` tries raw / soft-trailing-stripped / wrapping-pair-stripped / both shapes
+  against `fs.existsSync`; hook-side regex uses the same tolerance. Relative handling unchanged.
+- **P1 marker/image contract** (`extract-image.mjs`): `--mark-pending --json` returned each
+  marker receipt (`{ path: 'pending-<sha>.json', bytes: 0 }`) inside the same `images[]` array
+  that was supposed to carry materialized images — the dispatch hint could carry a
+  `pending-*.json` path. Fix: `images[]` is now the materialized-only invariant (empty in
+  `--detect` / `--mark-pending`; every entry has bytes > 0 and a non-`.json` extension
+  otherwise); receipts live in a new `pendingMarkers[]`. On-disk marker format untouched —
+  only JSON presentation changed.
+- **P1 session discovery + handoff** (`extract-image.mjs` + `vision-router.sh`): default
+  discovery could return a newer-but-empty subagent transcript over the parent's image-bearing
+  one; the hook never forwarded `--session`. Fix: `discoverSessionFile()` honors
+  `CLAUDE_CONFIG_DIR`, realpaths the cwd slug, and runs a bounded newest-first scan
+  (`DISCOVERY_SCAN_BOUND = 5`) with a cheap 64 KiB `transcriptHasImageHead()` peek — never an
+  unbounded walk or full-content parse. On no match: `STATUS: NO_IMAGE scanned=<names>`. Hook
+  hint always carries `--session <payload.transcript_path>` when the payload provides one;
+  explicit `--session` still bypasses discovery and the NO_IMAGE branch.
+- **P1 lane fallback at both consumers** (`vision-router.sh` + `templates/.claude/ukit/index/route-task.mjs`):
+  `unic-gateway.mjs`'s `aliasAvailable: false` advisory was ignored by both consumers, so a
+  gateway without vision routed the analyst with `[model: unic-vision]` and the agent model
+  had to read the image, only to fail mid-dispatch. Fix: both consumers now honor
+  `aliasAvailable === false` — `resolveVisionModel` returns a non-`unic-vision` (native/main-
+  model) lane and states the unavailability; the hook hint omits `[model: unic-vision]`, says
+  `vision lane unavailable`, and instructs a native read. Missing-field and
+  `unicMode === false` behavior unchanged.
+- **Agent-file mode hygiene** (`.claude/agents/ukit-vision-analyst.md`): installed copy was
+  mode 755 from a stale local artifact; `chmod 644` to match the template's git `100644`.
+  `copyFileSafe` preserves template mode so the 755 never gets rewritten by `ukit install`.
+- **Residual unknown — real UNIC round-trip dispatch is NOT covered by the test suite.** The
+  cycle10 + cycle4 scripts prove the plumbing (path resolution, contract shape, session
+  discovery, hint construction, lane fallback, agent-file mode) end-to-end against the real
+  extractor and hook. A live UNIC gateway with `aliasAvailable: false` actually returning a
+  different backend model has no automated coverage. Recorded here so the release record does
+  not imply full end-to-end proof.
+- **Record, not shipped:** `package.json` 2.3.11 → 2.3.12 (TDD: 2.3.12 asserted RED, bump
+  GREEN, 2/2 green); CHANGELOG gets `## 2.3.12` with four bold lead-ins matching the 2.3.11
+  voice + agent-file mode note. No `git add`/`commit`/`push`, no `ukit publish` — release
+  decision is a human one.
+- **Verification:** `yarn test tests/core/packageVersion.test.js` 2/2 green; full vision net
+  (cycle10: extract-image-contract 9/9, vision-router-hint 9/9, vision-lane-fallback 5/5;
+  cycle4: extract-image 25/25, vision-hook green, route-vision green, unic-gateway green) +
+  `yarn test:release-core` green + `yarn release:verify` exit 0.
+
 **2026-09-11 bug sweep wave 11 — SessionStart hang + router state corruption FIXED; RELEASED as 2.3.11:**
 
 Release 2.3.11 (user-authorized "bump"): `yarn release:verify` passed (artifact smoke + core suite + pack dry-run); commit `043635a`, tag `v2.3.11`, main + tag pushed, npm published `@ngockhoale/ukit@2.3.11` (registry confirmed), global CLI upgraded to 2.3.11 **before** `ukit install` self-refresh, all hook mirrors byte-compared clean (no repeat of the wave-11 downgrade incident). Contains wave-11 content only (2.3.10 already carried waves 7-10).
