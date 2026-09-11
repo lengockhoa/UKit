@@ -175,7 +175,10 @@ check('3: local image path in prompt → hint', () => {
 // ---------------------------------------------------------------------------
 check('4: image URL → fetch-then-save hint', () => {
   const cwd = makeProjectRoot();
-  const payload = { prompt: 'check https://example.com/a.jpg' };
+  // TASK-007: the hook forwards payload.transcript_path to the extractor as
+  // --session. Without it, the extractor (TASK-006 contract) cannot arm a
+  // ref-only call. Provide the same fixture the C4 image cases use.
+  const payload = { prompt: 'check https://example.com/a.jpg', transcript_path: fixtureEmpty, session_id: 's-url-hint' };
   const res = runHookJson(TEMPLATE_HOOK, payload, cwd);
   assert.equal(res.status, 0);
   assert.match(res.stdout, /\.ukit\/storage\/cache\/vision/);
@@ -350,7 +353,10 @@ check('16 (CRITICAL): existing local image path → pending marker armed', () =>
   const cwd = makeProjectRoot();
   const imgPath = path.join(cwd, 'shot.png');
   fs.writeFileSync(imgPath, PNG_BYTES);
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}`, session_id: 's-path' }, cwd);
+  // TASK-007: hook forwards payload.transcript_path as --session to the
+  // extractor; without it the TASK-006 extractor cannot arm a ref-only call
+  // (it returns early when no session is found and no candidates are scanned).
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}`, transcript_path: fixtureEmpty, session_id: 's-path' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
 
   const markers = markersIn(cwd, 's-path');
@@ -363,7 +369,7 @@ check('16 (CRITICAL): existing local image path → pending marker armed', () =>
 
 check('17 (CRITICAL): image URL → pending marker armed', () => {
   const cwd = makeProjectRoot();
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'check https://example.com/a.jpg', session_id: 's-url' }, cwd);
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'check https://example.com/a.jpg', transcript_path: fixtureEmpty, session_id: 's-url' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
 
   const markers = markersIn(cwd, 's-url');
@@ -405,7 +411,9 @@ check('19: pasted + path + url in one prompt → one marker each, all distinct',
 
 check('20: URL is not re-matched as a local path (no duplicate marker)', () => {
   const cwd = makeProjectRoot();
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'https://example.com/x/y.png thôi', session_id: 's-nodup' }, cwd);
+  // TASK-007: hook forwards transcript_path → extractor; needed for ref-only
+  // arms under the TASK-006 contract.
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: 'https://example.com/x/y.png thôi', transcript_path: fixtureEmpty, session_id: 's-nodup' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
   const markers = markersIn(cwd, 's-nodup');
   assert.equal(markers.length, 1, `expected exactly one marker, got ${markers.join(',')}`);
@@ -440,7 +448,9 @@ function closeOutMarker(cwd, sessionId) {
 
 check('22: already-analyzed URL mention -> silent, no re-hint (D3/D4)', () => {
   const cwd = makeProjectRoot();
-  const payload = { prompt: 'check https://example.com/done.jpg', session_id: 's-closed-url' };
+  // TASK-007: hook forwards transcript_path → extractor; needed for ref-only
+  // arms under the TASK-006 contract.
+  const payload = { prompt: 'check https://example.com/done.jpg', transcript_path: fixtureEmpty, session_id: 's-closed-url' };
   const first = runHookJson(TEMPLATE_HOOK, payload, cwd);
   assert.match(first.stdout, /UKIT VISION ROUTE/, 'first mention must hint');
   closeOutMarker(cwd, 's-closed-url');
@@ -484,15 +494,34 @@ check('TASK-008 #1: no gateway -> silent (Claude reads images natively)', () => 
   assert.equal(res.stdout, '');
 });
 
-check('TASK-008 #2: gateway active -> remedy names unic-vision', () => {
-  const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
+check('TASK-008 #2: gateway active + aliasAvailable -> remedy names unic-vision', () => {
+  // TASK-007 D-4: the hook now keys its unic-vision dispatch off the gateway
+  // advisory's `aliasAvailable` field. A real-gateway copy reports
+  // `aliasAvailable: false` in a sandbox without a Codex model catalog, which
+  // correctly takes the fallback hint (case 6 below) rather than the strict
+  // unic-vision dispatch. Stub a gateway that explicitly says the alias IS
+  // available so the strict-dispatch path is exercised here.
+  const gatewayBody = `
+export function detectUnicGateway() {
+  return {
+    unicMode: true,
+    source: 'env',
+    sources: ['env'],
+    visionModel: 'unic-vision',
+    aliasAvailable: true,
+  };
+}
+`;
+  const cwd = makeProjectRoot({ gatewayBody, config: visionConfig() });
   // WS-B: the full remedy fires only for a path that RESOLVES (armed marker). An
   // unresolvable mention gets the short note now, so seed a real image file.
   const imgPath = path.join(cwd, 'shot.png');
   fs.writeFileSync(imgPath, PNG_BYTES);
+  // TASK-007: hook forwards transcript_path → extractor; needed for ref-only
+  // arms under the TASK-006 contract.
   const res = runHookJson(
     TEMPLATE_HOOK,
-    { prompt: `xem giúp ${imgPath}` },
+    { prompt: `xem giúp ${imgPath}`, transcript_path: fixtureEmpty, session_id: 's-t8-2' },
     cwd,
     { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
   );
@@ -525,7 +554,9 @@ check('TASK-008 #4: gateway module absent -> strict unic-vision remedy', () => {
   // WS-B: seed a resolvable image so the full remedy (not the short note) fires.
   const imgPath = path.join(cwd, 'shot.png');
   fs.writeFileSync(imgPath, PNG_BYTES);
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}` }, cwd);
+  // TASK-007: hook forwards transcript_path → extractor; needed for ref-only
+  // arms under the TASK-006 contract.
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}`, transcript_path: fixtureEmpty, session_id: 's-t8-4' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
   assert.match(res.stdout, /\[model: unic-vision\]/);
   assert.doesNotMatch(res.stdout, new RegExp(FALLBACK_MODEL));
@@ -550,18 +581,35 @@ check('TASK-008 #8b: broken gateway module -> strict remedy, exit 0', () => {
   // WS-B: seed a resolvable image so the full remedy (not the short note) fires.
   const imgPath = path.join(cwd, 'shot.png');
   fs.writeFileSync(imgPath, PNG_BYTES);
-  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}` }, cwd);
+  // TASK-007: hook forwards transcript_path → extractor; needed for ref-only
+  // arms under the TASK-006 contract.
+  const res = runHookJson(TEMPLATE_HOOK, { prompt: `xem giúp ${imgPath}`, transcript_path: fixtureEmpty, session_id: 's-t8-8b' }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
   assert.match(res.stdout, /\[model: unic-vision\]/);
 });
 
-check('TASK-008 #9: gateway active + armed marker -> strict advisory remedy', () => {
-  const cwd = makeProjectRoot({ withGateway: true, config: visionConfig() });
+check('TASK-008 #9: gateway active + aliasAvailable + armed marker -> strict advisory remedy', () => {
+  // TASK-007 D-4: same stub rationale as #2 above — strict unic-vision
+  // dispatch requires the gateway to say the alias is available.
+  const gatewayBody = `
+export function detectUnicGateway() {
+  return {
+    unicMode: true,
+    source: 'env',
+    sources: ['env'],
+    visionModel: 'unic-vision',
+    aliasAvailable: true,
+  };
+}
+`;
+  const cwd = makeProjectRoot({ gatewayBody, config: visionConfig() });
   const imgPath = path.join(cwd, 'shot.png');
   fs.writeFileSync(imgPath, PNG_BYTES);
+  // TASK-007: hook forwards transcript_path → extractor; needed for ref-only
+  // arms under the TASK-006 contract.
   const res = runHookJson(
     TEMPLATE_HOOK,
-    { prompt: `xem giúp ${imgPath}`, session_id: 's-fallback-gated' },
+    { prompt: `xem giúp ${imgPath}`, transcript_path: fixtureEmpty, session_id: 's-fallback-gated' },
     cwd,
     { ANTHROPIC_BASE_URL: 'https://anthropic.unicjsc.com' },
   );

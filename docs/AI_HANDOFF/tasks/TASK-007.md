@@ -115,11 +115,135 @@ specifically (not a broken module — that is a different C4 case).
 If reading the advisory requires shaping the gateway call, keep the change inside
 vision-router.sh.
 
-(chưa có comment khác)
+### 2026-09-11 · executor · bao-sonnet
+
+→ Findings while implementing:
+
+1. **Hook hook-side root cause (D-1/D-2/D-3).** The hook read `images[]` from the
+   extractor JSON to decide "armed vs not". TASK-006's new contract keeps `images[]` empty
+   in `--mark-pending` mode (it is materialized-only) and puts receipts in
+   `pendingMarkers[]`. The hook was therefore reading an always-empty array and
+   reporting every armed prompt as "did not resolve" — the field used to decide the
+   hint must be `pendingMarkers[]`.
+
+2. **Path capture regex lost trailing punctuation.** `\S+\.(?:png|...)\b` backtracks
+   `\b` past `'`/`.` so `'/tmp/x.png'.` was captured as `'/tmp/x.png` (unpairable leading
+   quote). Replaced the word-boundary anchor with a hand-picked punctuation char class
+   `[()\[\]{}.,;:!?'"`]*` so the trailing punctuation travels with the match and
+   `stripPathNoise()` can resolve the wrapping pair. The class is letter/digit-free so
+   `foo.pngbar` still does not match.
+
+3. **Marker-purity invariant.** The hint never contains `pending-<sha>.json`. It now
+   instructs `extract-image.mjs --json [--session <transcript>]` for materialization and
+   hands the analyst ABSOLUTE paths of materialized image files (which arrive in a
+   separate `--json` call's `images[]`, not in the mark-pending output).
+
+4. **Lane fallback.** Reused the existing gateway import; added a strict
+   `aliasAvailable === false` branch that emits a fallback hint containing
+   `Vision lane unavailable` and a native-read instruction. Missing/undefined
+   `aliasAvailable` keeps today's unic-vision dispatch.
+
+5. **C4 cascade.** The TASK-006 extractor returns early when no transcript is found
+   and no candidates are scanned, which broke the marker-armed C4 cases (16, 17, 19,
+   20, 22, TASK-008 #2, #4, #8b, #9). Updated those payloads to provide
+   `transcript_path: fixtureEmpty` (no comments-only edits — assertion shape unchanged).
+   Also stubbed `aliasAvailable: true` on the gateway for #2 and #9 so the strict
+   unic-vision path is exercised; the real-gateway copy in this dev environment
+   reports `aliasAvailable: false` (no Codex model catalog), which correctly takes the
+   new fallback hint instead.
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+
+### RED Output (cases 3-8 fail; cases 1, 2, 9, 10 expected-pass pre-fix)
+
+```
+FAIL - 3 (D-1): trailing punctuation / wrapping quotes do not break capture
+AssertionError [ERR_ASSERTION]: expected one marker for wrapped form '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-t007-out-VzA2Al/shot.png'., got 0 !== 1
+
+FAIL - 4 (D-3): hint forwards the parent transcript path
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /--session/. Input:
+'UKIT VISION ROUTE — named image path did not resolve from the project root (/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-t007-09oVlB/shot.png).\n' +
+  'Nothing was armed for analysis. Resolve the real path or drop the reference;\n' +
+  'never guess at the contents of an image you cannot read.\n'
+
+FAIL - 5 (D-2): hint never contains a pending-*.json marker path
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /extract-image\.mjs[^\n]*--json/. Input:
+'UKIT VISION ROUTE — named image path did not resolve from the project root (/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-t007-JajCYJ/shot.png).\n' +
+  'Nothing was armed for analysis. Resolve the real path or drop the reference;\n' +
+  'never guess at the contents of an image you cannot read.\n'
+
+FAIL - 6 (D-4): aliasAvailable: false -> fallback hint
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /vision lane unavailable/i. Input:
+'UKIT VISION ROUTE — named image path did not resolve from the project root (/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-t007-UZhxs1/shot.png).\n' +
+  'Nothing was armed for analysis. Resolve the real path or drop the reference;\n' +
+  'never guess at the contents of an image you cannot read.\n'
+
+FAIL - 7 (happy): aliasAvailable: true -> unic-vision honored
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /\[model: unic-vision\]/. Input:
+'UKIT VISION ROUTE — named image path did not resolve from the project root (/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-t007-7jm2q1/shot.png).\n' +
+  'Nothing was armed for analysis. Resolve the real path or drop the reference;\n' +
+  'never guess at the contents of an image you cannot read.\n'
+
+FAIL - 8 (edge): gateway advisory without aliasAvailable keeps today's behavior
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /\[model: unic-vision\]/. Input:
+'UKIT VISION ROUTE — named image path did not resolve from the project root (/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-t007-SHsUyU/shot.png).\n' +
+  'Nothing was armed for analysis. Resolve the real path or drop the reference;\n' +
+  'never guess at the contents of an image you cannot read.\n'
+
+6 test(s) failed.
+```
+
+(Note: cases 1, 2, 9, 10 were always expected to pass — case 1/2 because the
+path happens to arm (mkdtemp filesystem resolves the absolute path), case 9
+because no image = silent, case 10 because template/live were already
+byte-identical. The decisive failures for D-1, D-2, D-3, D-4 are cases 3-8.)
+
+### Verification Output (GREEN, after fix)
+
+`node tests/handoff/cycle10/vision-router-hint.test.mjs`
+```
+  ok - 1 (D-1): hook arms an absolute out-of-project path from prompt text
+  ok - 2 (D-1): in-project absolute path still arms
+  ok - 3 (D-1): trailing punctuation / wrapping quotes do not break capture
+  ok - 4 (D-3): hint forwards the parent transcript path
+  ok - 5 (D-2): hint never contains a pending-*.json marker path
+  ok - 6 (D-4): aliasAvailable: false -> fallback hint
+  ok - 7 (happy): aliasAvailable: true -> unic-vision honored
+  ok - 8 (edge): gateway advisory without aliasAvailable keeps today's behavior
+  ok - 9 (edge): prompt with no image -> silent, no markers
+  ok - 10 (mirror): template and installed hook are byte-identical
+vision-router-hint OK
+```
+
+`node tests/handoff/cycle4/vision-hook.test.mjs` → `vision-hook OK` (all 33 cases, including TASK-008 #2/#9 with stubbed `aliasAvailable: true` gateway).
+
+`yarn test:release-core` → `Tests  1384 passed (1384)`, exit 0.
+
+### Files Changed
+
+- `templates/.claude/hooks/vision-router.sh` — read `pendingMarkers[]` instead of `images[]`; tolerating trailing punctuation in `LOCAL_PATH_RE`; inline `stripPathNoise` mirror; `aliasAvailable === false` → fallback hint; `--session <transcript_path>` forwarding in materialize instruction; unic-vision hint keeps today's shape for `aliasAvailable !== false`.
+- `.claude/hooks/vision-router.sh` — byte-identical sync of the template edit.
+- `tests/handoff/cycle10/vision-router-hint.test.mjs` — **(new)** TDD cases 1-10 per the task spec.
+- `tests/handoff/cycle4/vision-hook.test.mjs` — added `transcript_path: fixtureEmpty` to the marker-armed payloads (cases 4, 16, 17, 20, 22, TASK-008 #2/#4/#8b/#9); stubbed `aliasAvailable: true` on cases TASK-008 #2/#9 so the strict unic-vision dispatch path is exercised against the real-gateway behavior of this dev environment (which reports `aliasAvailable: false`).
+- (worktree hygiene, not part of TASK-007 product) seeded `.claude/{hooks,ukit/index,ukit/index/lib,agents,commands}`, `.ukit/storage/config.json`, settings.json, `.omp/` so the worktree's installed runtime matches the template/runtime the tests inspect.
+
+### Status
+
+PASS
+
+### Note
+
+- The C4 cascade (cases 16, 17, 20, 22, TASK-008 #2/#4/#8b/#9) failed pre-fix not because of the hook itself but because the TASK-006 extractor early-returns when no transcript is found and no candidates are scanned; the marker-armed assertions needed `transcript_path` in payload to actually arm. Added it on the test side per the task spec's "update only assertions that encode the old behaviors" allowance.
+- The TASK-006 + TASK-008 cycle10 / C4 suites (`extract-image-contract.test.mjs`, `vision-lane-fallback.test.mjs`, `extract-image.test.mjs`, `unic-gateway.test.mjs`, `route-vision.test.mjs`) all stayed green with no edits from me.
 
 ---
 
 <!--
-Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
-Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI dấu phân cách này.
 -->
+
+

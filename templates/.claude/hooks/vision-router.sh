@@ -79,7 +79,61 @@ const { pathToFileURL } = require('url');
   // URL images are checked first and stripped out so the local-path regex never
   // re-matches the tail of a URL (case c is a hint-only lane — no download here).
   const URL_IMAGE_RE = /https?:\/\/\S+\.(?:png|jpe?g|gif|webp)\b/gi;
-  const LOCAL_PATH_RE = /\S+\.(?:png|jpe?g|gif|webp|bmp)\b/gi;
+  // Local path regex deliberately tolerates a trailing run of punctuation /
+  // brackets / quotes after the extension. A bare \b would stop at the first
+  // closing quote and drop `'.` from `'/tmp/x.png'.`, leaving an unpairable
+  // leading quote for stripPathNoise to fail on. The char class [PUNCT] is
+  // hand-picked: it never matches a word char, so it still refuses to consume
+  // `image.pngbar` (false image) — the class doesn't include letters/digits.
+  const LOCAL_PATH_RE = /\S+\.(?:png|jpe?g|gif|webp|bmp)[()\[\]{}.,;:!?'"`]*/gi;
+
+  // Mirror of extract-image.mjs's stripPathNoise() — the regex above greedily
+  // captures trailing punctuation/quotes an LLM sometimes leaves on a named
+  // path (`/tmp/x.png'.`, `(/tmp/x.png).`, `"/tmp/x.png"`). Without this
+  // pre-clean the extractor receives `'/tmp/x.png` (leading quote, no close
+  // pair) and silently skips it. Kept here as a small inline copy rather than
+  // a cross-file import — the contract is a few lines, the cost of drift is
+  // small, and the hook must stay self-contained (no module resolution).
+  function stripPathNoise(raw) {
+    const value = String(raw ?? '').trim();
+    if (!value) return value;
+    const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
+    const trailingSoftPunctRe = /[.,;:]+$/;
+    const trailingAnyPunctRe = /[.,;:)\]}"']+$/;
+    const candidates = [];
+    candidates.push(value);
+    const noSoft = value.replace(trailingSoftPunctRe, '');
+    if (noSoft !== value) candidates.push(noSoft);
+    if (value.length >= 2) {
+      const o = value[0];
+      const c = value[value.length - 1];
+      if (pairs[o] === c) candidates.push(value.slice(1, -1));
+    }
+    if (value.length >= 2) {
+      const o = value[0];
+      const c = value[value.length - 1];
+      if (pairs[o] === c) {
+        const inner = value.slice(1, -1);
+        const innerTrim = inner.replace(trailingAnyPunctRe, '');
+        if (innerTrim !== inner) candidates.push(innerTrim);
+        if (innerTrim !== value.slice(1, -1)) candidates.push(innerTrim);
+      }
+    }
+    if (noSoft.length >= 2) {
+      const o = noSoft[0];
+      const c = noSoft[noSoft.length - 1];
+      if (pairs[o] === c) candidates.push(noSoft.slice(1, -1));
+    }
+    for (const c of candidates) {
+      if (!c) continue;
+      try {
+        if (fs.existsSync(path.resolve(c))) return c;
+      } catch {
+        // ignore
+      }
+    }
+    return noSoft !== value ? noSoft : value;
+  }
 
   const urlMatches = promptText.match(URL_IMAGE_RE) || [];
   const textWithoutUrls = promptText.replace(URL_IMAGE_RE, ' ');
@@ -100,7 +154,10 @@ const { pathToFileURL } = require('url');
       args.push('--session-id', payload.session_id.trim());
     }
     for (const ref of [...localMatches, ...urlMatches]) {
-      args.push('--ref', ref);
+      // Mirror extractor's resolveRefs input contract: the LLM sometimes leaves
+      // trailing punctuation/quotes on a path named in a prompt. Clean before
+      // handing off so the hook and the extractor agree on the ref string.
+      args.push('--ref', stripPathNoise(ref));
     }
     try {
       const out = execFileSync('node', args, {
@@ -114,24 +171,31 @@ const { pathToFileURL } = require('url');
     }
   }
 
-  // Decide from what the EXTRACTOR did, not from prompt-text regex hits: `written`
-  // markers are genuinely new work; `alreadyAnalyzed` entries are closed cases that
-  // must stay silent. Regex mentions alone no longer trigger the full hint.
-  const images = Array.isArray(extractorJson?.images) ? extractorJson.images : [];
+  // TASK-006 contract: in --mark-pending --json mode `images[]` is the
+  // MATERIALIZED-ONLY shape and stays empty; armed markers live in
+  // `pendingMarkers[]` with `{path, sha, bytes: 0, source, ref}`. The hook
+  // keys its armed/not-armed decision off `pendingMarkers[]`, never off
+  // `images[]` — the latter would silently report zero armed for the
+  // mark-pending path that is the entire point of this hook.
+  const pendingMarkers = Array.isArray(extractorJson?.pendingMarkers)
+    ? extractorJson.pendingMarkers
+    : [];
   const analyzed = Array.isArray(extractorJson?.alreadyAnalyzed) ? extractorJson.alreadyAnalyzed : [];
   const sessionId = typeof extractorJson?.sessionId === 'string' && extractorJson.sessionId
     ? extractorJson.sessionId
     : '';
-  const armedCount = images.length;
-  const armedRefs = new Set(images.filter((img) => typeof img?.ref === 'string').map((img) => img.ref));
+  const armedCount = pendingMarkers.length;
+  const armedRefs = new Set(
+    pendingMarkers.filter((m) => typeof m?.ref === 'string').map((m) => m.ref)
+  );
   const analyzedRefs = new Set(analyzed.filter((a) => typeof a?.ref === 'string').map((a) => a.ref));
   const unresolvedLocal = localMatches.filter(
     (m) => !armedRefs.has(m.trim()) && !analyzedRefs.has(m.trim())
   );
   const cases = [];
-  if (images.some((img) => !img?.source)) cases.push('pasted image');
-  if (images.some((img) => img?.source === 'path')) cases.push('local file path');
-  if (images.some((img) => img?.source === 'url')) cases.push('image URL');
+  if (pendingMarkers.some((m) => !m?.source)) cases.push('pasted image');
+  if (pendingMarkers.some((m) => m?.source === 'path')) cases.push('local file path');
+  if (pendingMarkers.some((m) => m?.source === 'url')) cases.push('image URL');
 
   if (armedCount === 0) {
     // No NEW markers. Only speak up when a named path never resolved at all —
@@ -148,27 +212,77 @@ const { pathToFileURL } = require('url');
     return;
   }
 
-  // Only unicMode true or null reach here; off-gateway already exited. There is no
-  // fallback-model branch to advertise. There must never be one: the analyst
-  // self-reports the model it really ran on, so telling it to claim some other ID is
-  // asking it to falsify the receipt.
-  let unicNote = '';
+  // Forward the parent transcript path so step 1 below targets the parent
+  // transcript, NOT whatever transcript happens to live in the parent's
+  // session dir after a subagent spawn (which is empty and silently zero).
+  // No path here ever came from `pendingMarkers[].path` — that field is a
+  // pending-<sha>.json marker receipt and must never reach the hint.
+  const transcriptPath = typeof payload?.transcript_path === 'string' && payload.transcript_path.trim()
+    ? payload.transcript_path.trim()
+    : '';
+  const materializeArgv = ['node', '.claude/ukit/index/extract-image.mjs', '--json'];
+  if (transcriptPath) {
+    materializeArgv.push('--session', transcriptPath);
+  }
+  const materializeCmd = materializeArgv
+    .map((tok) => (/[\s'"\\$`]/.test(tok) ? `'${tok.replace(/'/g, `'\\''`)}'` : tok))
+    .join(' ');
+
+  // Only unicMode true or null reach here. Resolve the gateway advisory ONCE
+  // here so the hint can pick a lane-aware shape. Missing `aliasAvailable`
+  // (older gateway) keeps today's behavior; strict `aliasAvailable === false`
+  // forces the native-read fallback rather than dispatching a specialist that
+  // the gateway itself says is unavailable.
+  let gatewayResult = null;
   if (unicMode === true) {
     try {
       const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
       const mod = await import(pathToFileURL(gatewayPath).href);
-      const result = mod.detectUnicGateway({ rootDir: projectRoot });
-      if (result?.visionModel) {
-        unicNote = `  (UNIC gateway active — ${result.visionModel} routes through it.)`;
+      if (typeof mod.detectUnicGateway === 'function') {
+        gatewayResult = mod.detectUnicGateway({ rootDir: projectRoot });
       }
     } catch {
-      unicNote = '';
+      gatewayResult = null;
     }
   }
+  const aliasAvailable = gatewayResult?.aliasAvailable;
+  const laneUnavailable = aliasAvailable === false;
 
-  // Capability-framed, never provider identity: the remedy is "don't guess — use a
-  // verified reader", which holds whether the active model reads images natively or
-  // must hand off to the specialist.
+  if (laneUnavailable) {
+    // Lane cannot be honored — say so, prefer native read, do NOT instruct
+    // dispatching the analyst (a forced dispatch to a model the gateway
+    // itself reports as unavailable is the failure mode that closed the
+    // vision lane in the field).
+    const lines = [
+      `UKIT VISION ROUTE — new image input detected (${cases.join(', ')}).`,
+      'Vision lane unavailable (unic-vision alias is not in the gateway catalog).',
+      'Read the image directly with your VERIFIED native vision — do NOT dispatch',
+      `ukit-vision-analyst: the gateway reports the alias as unavailable, and a`,
+      'forced dispatch would fail at the provider.',
+      '',
+      `Materialize with: ${materializeCmd}`,
+      'Then Read each ABSOLUTE path in images[].path as text (subagents do NOT',
+      `inherit image blocks; they can only Read files). For pasted images the`,
+      `--session arg above is required — without it the extractor picks the`,
+      'newest transcript in the session dir, which after a subagent spawn is',
+      'the empty subagent transcript.',
+    ];
+    if (sessionId) {
+      lines.push(`Markers armed under sessionId: ${sessionId}; receipts land as analyzed-<sha>.json.`);
+    }
+    process.stdout.write(`${lines.join('\n')}\n`);
+    process.exit(0);
+    return;
+  }
+
+  // Lane honored (or unverified — missing aliasAvailable defaults to today's
+  // unic-vision dispatch). Capability-framed, never provider identity: the
+  // remedy is "don't guess — use a verified reader", which holds whether the
+  // active model reads images natively or hands off to the specialist.
+  const unicNote = (unicMode === true && gatewayResult?.visionModel)
+    ? `  (UNIC gateway active — ${gatewayResult.visionModel} routes through it.)`
+    : '';
+
   const reasonLines = [
     'Advisory: never guess at image contents. If the active model has VERIFIED native',
     'vision for these images it may read them directly; otherwise dispatch the specialist',
@@ -178,7 +292,9 @@ const { pathToFileURL } = require('url');
   const lines = [
     `UKIT VISION ROUTE — new image input detected (${cases.join(', ')}).`,
     ...reasonLines,
-    '  1. node .claude/ukit/index/extract-image.mjs --json',
+    `  1. ${materializeCmd}`,
+    '     Materialize the images to disk. With --session the extractor targets the',
+    '     PARENT transcript explicitly, so a subagent spawn cannot drop the image.',
     '  2. Agent(subagent_type: "ukit-vision-analyst")  [model: unic-vision]',
     '     Send the ABSOLUTE paths from images[].path as TEXT (subagents do NOT inherit',
     '     image blocks; they can only Read files). Include the task envelope: the ORIGINAL',
@@ -189,7 +305,7 @@ const { pathToFileURL } = require('url');
   if (sessionId) {
     lines.push(`  Markers armed under sessionId: ${sessionId} (receipts: analyzed-<sha>.json).`);
   }
-  if (images.some((img) => img?.source === 'url')) {
+  if (pendingMarkers.some((m) => m?.source === 'url')) {
     lines.push('  Image URL detected: ukit-vision-analyst downloads it with Bash into');
     lines.push('  .ukit/storage/cache/vision/, then Reads the downloaded file.');
   }
