@@ -229,8 +229,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   blocker, locked receipt writes with sessionless-wipe protection, and hook-budget-safe
     //   lock waits in execution-ledger.mjs took packed to 1,830,339 (5,339 over) and
     //   unpacked to 5,761,875 (16,875 over). Raised both once here with modest headroom.
+    // + Mid-run-freeze sweep wave 8: session-owned hard-cap grace slots, persisted
+    //   transcript-boundary probe coalescing, owner-token locks, map-impact clean-analysis
+    //   release valve, OMP timeout/mutation recovery, and regression coverage took unpacked
+    //   to 5,773,755 (3,755 over). Raise only the unpacked ceiling once with modest headroom.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_840_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_770_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_785_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

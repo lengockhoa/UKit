@@ -6,6 +6,7 @@ import { withFileLock } from '../../src/core/fileOps.js';
 import { appendOutputHistory } from '../../src/core/output/index.js';
 import { updateCompactPressureFromPrompt } from '../../src/core/compact/threshold.js';
 import { updateCompactPressureFromPrompt as mirrorUpdateCompactPressureFromPrompt } from '../../templates/.claude/ukit/runtime/compact-threshold.mjs';
+import { withFileLock as mirrorWithFileLock } from '../../templates/.claude/ukit/runtime/token-utils.mjs';
 
 const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
 
@@ -47,6 +48,85 @@ describe('withFileLock (src/core/fileOps.js)', () => {
     const result = await withFileLock(stateFile, async () => 'ran', { staleMs: 10_000, maxWaitMs: 1_000 });
     expect(result).toBe('ran');
     await expect(fs.stat(lockDir)).rejects.toThrow(); // reclaimed and released again
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('does not reclaim a stale-looking lock while its same-process holder is still active', async () => {
+    const root = await makeTempRoot('ukit-lock-live-owner-');
+    const stateFile = path.join(root, 'state.json');
+    const lockDir = `${stateFile}.lock`;
+    let releaseFirst;
+    const first = withFileLock(stateFile, async () => new Promise((resolve) => {
+      releaseFirst = resolve;
+    }), { staleMs: 5, maxWaitMs: 100 });
+
+    // Wait until the first call has acquired and stamped its owner file.
+    for (let i = 0; i < 50 && !releaseFirst; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    expect(releaseFirst).toBeTypeOf('function');
+    const before = JSON.parse(await fs.readFile(path.join(lockDir, 'owner'), 'utf8'));
+    await new Promise((resolve) => setTimeout(resolve, 12)); // past staleMs
+
+    let secondRan = false;
+    await withFileLock(stateFile, async () => { secondRan = true; }, { staleMs: 5, maxWaitMs: 15 });
+    // It may fail open after its bounded wait, but it must not steal the active lock.
+    expect(secondRan).toBe(true);
+    const after = JSON.parse(await fs.readFile(path.join(lockDir, 'owner'), 'utf8'));
+    expect(after.token).toBe(before.token);
+
+    releaseFirst('released');
+    await first;
+    await expect(fs.stat(lockDir)).rejects.toThrow();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('never lets a stale owner delete a successor lock on release', async () => {
+    const root = await makeTempRoot('ukit-lock-successor-');
+    const stateFile = path.join(root, 'state.json');
+    const lockDir = `${stateFile}.lock`;
+    let releaseFirst;
+    const first = withFileLock(stateFile, async () => new Promise((resolve) => {
+      releaseFirst = resolve;
+    }));
+
+    for (let i = 0; i < 50 && !releaseFirst; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    expect(releaseFirst).toBeTypeOf('function');
+    // Simulate a crashed-holder reclaim and immediate successor acquisition while the
+    // original async holder is paused. Its finally must preserve the successor's lock.
+    await fs.rm(lockDir, { recursive: true, force: true });
+    await fs.mkdir(lockDir);
+    const successor = { pid: process.pid, token: 'successor-token', ts: Date.now() };
+    await fs.writeFile(path.join(lockDir, 'owner'), `${JSON.stringify(successor)}\n`);
+
+    releaseFirst('released');
+    await first;
+    expect(JSON.parse(await fs.readFile(path.join(lockDir, 'owner'), 'utf8'))).toEqual(successor);
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  it('keeps the runtime mirror owner-token protocol compatible with src', async () => {
+    const root = await makeTempRoot('ukit-lock-mirror-owner-');
+    const stateFile = path.join(root, 'state.json');
+    const lockDir = `${stateFile}.lock`;
+    let releaseMirror;
+    const mirrorHolder = mirrorWithFileLock(stateFile, async () => new Promise((resolve) => {
+      releaseMirror = resolve;
+    }));
+
+    for (let i = 0; i < 50 && !releaseMirror; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    expect(releaseMirror).toBeTypeOf('function');
+    const owner = JSON.parse(await fs.readFile(path.join(lockDir, 'owner'), 'utf8'));
+    expect(owner.pid).toBe(process.pid);
+    expect(owner.token).toMatch(/^\d+-[a-f0-9]{16}$/);
+
+    releaseMirror('released');
+    await mirrorHolder;
+    await expect(fs.stat(lockDir)).rejects.toThrow();
     await fs.rm(root, { recursive: true, force: true });
   });
 

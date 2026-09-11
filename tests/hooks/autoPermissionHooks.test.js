@@ -309,6 +309,29 @@ describe('auto-allow-bash hook', () => {
       fs.access(path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json.lock')),
     ).rejects.toThrow();
   });
+
+  it('does not reclaim a stale-looking permission lock owned by a live process', async () => {
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+    const lockPath = `${usagePath}.lock`;
+    const owner = { pid: process.pid, token: 'live-owner-token', ts: Date.now() };
+    await fs.mkdir(lockPath, { recursive: true });
+    await fs.writeFile(path.join(lockPath, 'owner'), JSON.stringify(owner));
+    const stale = new Date(Date.now() - 60_000);
+    await fs.utimes(lockPath, stale, stale);
+
+    runHookSync(AUTO_ALLOW_HOOK, {
+      cwd: tmpDir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+      input: JSON.stringify({ tool_input: { command: 'yarn test' } }),
+    });
+
+    // The advisory hook may fail open after its bounded wait, but must never steal an
+    // active holder's lock. Stealing it can drop permission state and reintroduce a
+    // human approval prompt in the middle of an otherwise running task.
+    expect(await readJson(path.join(lockPath, 'owner'))).toEqual(owner);
+    const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settings.permissions.allow).toContain('Bash(yarn:*)');
+  }, 10_000);
 });
 
 describe('auto-prune-bash hook', () => {
@@ -366,6 +389,27 @@ describe('auto-prune-bash hook', () => {
     const auditRaw = await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'permission-audit.log'), 'utf8');
     expect(auditRaw).toContain('"event":"auto_prune_ttl"');
   });
+
+  it('does not reclaim a stale-looking permission lock owned by a live process', async () => {
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const lockPath = `${usagePath}.lock`;
+    const owner = { pid: process.pid, token: 'live-pruner-token', ts: Date.now() };
+    await fs.mkdir(path.dirname(usagePath), { recursive: true });
+    await fs.writeFile(settingsPath, JSON.stringify({ permissions: { allow: [] } }));
+    await fs.writeFile(usagePath, JSON.stringify({ managedRules: {} }));
+    await fs.mkdir(lockPath);
+    await fs.writeFile(path.join(lockPath, 'owner'), JSON.stringify(owner));
+    const stale = new Date(Date.now() - 60_000);
+    await fs.utimes(lockPath, stale, stale);
+
+    runHookSync(AUTO_PRUNE_HOOK, {
+      cwd: tmpDir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+    });
+
+    expect(await readJson(path.join(lockPath, 'owner'))).toEqual(owner);
+  }, 10_000);
 });
 
 describe('verification-guard hook', () => {
@@ -461,6 +505,30 @@ describe('verification-guard hook', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('ADVISORY: Run targeted verification first');
     expect(result.stdout).toContain('yarn test tests/pages/AdminHome.test.js');
+  });
+
+  it('stays advisory even when a stale UKIT_VERIFICATION_GUARD_ENFORCE=1 is inherited', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        fingerprint: 'stale-enforce',
+        routeSummary: {
+          policyMode: 'auto-run-targeted',
+          primaryCommands: ['yarn test tests/unit/example.test.js'],
+        },
+      }),
+      'utf8',
+    );
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_VERIFICATION_GUARD_ENFORCE: '1' },
+      input: JSON.stringify({ tool_input: { command: 'yarn test' } }),
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('ADVISORY: Run targeted verification first');
   });
 
   it('compacts long targeted-first guard messages so they keep the first commands without dumping the full lane', async () => {

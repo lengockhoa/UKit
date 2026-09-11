@@ -131,8 +131,12 @@ function runHook(payload = { tool_name: 'Edit', tool_input: { file_path: 'a.js' 
   };
 }
 
-function readGrace() {
-  return JSON.parse(fs.readFileSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'hardcap-grace.json'), 'utf8'));
+function gracePath(sessionId = 'default') {
+  return path.join(sandbox, '.ukit', 'storage', 'cache', `hardcap-grace.${sessionId}.json`);
+}
+
+function readGrace(sessionId = 'default') {
+  return JSON.parse(fs.readFileSync(gracePath(sessionId), 'utf8'));
 }
 
 describe('context-hardcap-gate.sh', () => {
@@ -202,7 +206,7 @@ describe('context-hardcap-gate.sh', () => {
 
     expect(res.status).toBe(0);
     expect(res.stderr).toMatch(/ordinary routed task|unfinished task/i);
-    expect(readGrace().used).toBe(1);
+    expect(readGrace('session-a').used).toBe(1);
     expect(readResumeIntents()).toHaveLength(1);
     expect(JSON.stringify(readResumeIntents()[0])).not.toContain('fix the ordinary task');
   });
@@ -279,6 +283,37 @@ describe('context-hardcap-gate.sh', () => {
     expect(blocked.stderr).toMatch(/grace window .* is already exhausted/);
   });
 
+  it('keeps concurrent sessions landing independently instead of spending each other’s grace', () => {
+    writeConfig({ hardCapGraceCalls: 2 });
+    // compact-pressure itself is session-scoped: both live sessions must have their
+    // own actual over-cap estimate, rather than letting session B inherit A's flat
+    // legacy record in this fixture.
+    setPressure(168_695, {
+      sessions: {
+        'session-a': { estimatedTotalTokens: 168_695, updatedAt: Date.now() },
+        'session-b': { estimatedTotalTokens: 168_695, updatedAt: Date.now() },
+      },
+    });
+    writeRun();
+    const call = (sessionId) => runHook({
+      session_id: sessionId,
+      tool_name: 'Edit',
+      tool_input: { file_path: `${sessionId}.js` },
+    });
+
+    // Session A exhausts its own two landing calls.
+    expect(call('session-a').status).toBe(0);
+    expect(call('session-a').status).toBe(0);
+    expect(call('session-a').status).toBe(2);
+
+    // Session B must still receive its full independent landing allowance.
+    expect(call('session-b').status).toBe(0);
+    expect(call('session-b').status).toBe(0);
+    expect(call('session-b').status).toBe(2);
+    expect(readGrace('session-a').used).toBe(2);
+    expect(readGrace('session-b').used).toBe(2);
+  });
+
   // Regression: parallel subagents hitting the cap in the same episode used to race the
   // single read-modify-write counter (all read used=N, all wrote N+1), multiplying the
   // budget. Exclusive slot claims must spend exactly hardCapGraceCalls no matter how many
@@ -319,7 +354,7 @@ describe('context-hardcap-gate.sh', () => {
     expect(graceNumbers).toEqual(['1', '2', '3', '4']);
 
     const sentinels = fs.readdirSync(path.join(sandbox, '.ukit', 'storage', 'cache'))
-      .filter((name) => /^hardcap-grace\.json\.\d+$/.test(name))
+      .filter((name) => /^hardcap-grace\.default\.json\.\d+$/.test(name))
       .map((name) => Number(name.split('.').pop()))
       .sort((a, b) => a - b);
     expect(sentinels).toEqual([1, 2, 3, 4]);
@@ -357,7 +392,7 @@ describe('context-hardcap-gate.sh', () => {
     // /compact happened, counter reset below the cap, then the session grew past it again.
     setPressure(120_000);
     expect(runHook().status).toBe(0);
-    expect(fs.existsSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'hardcap-grace.json'))).toBe(false);
+    expect(fs.existsSync(gracePath())).toBe(false);
 
     setPressure(165_000);
     const res = runHook();
@@ -399,6 +434,29 @@ describe('context-hardcap-gate.sh', () => {
     expect(healed.lastCompactBoundaryAt).toBe(boundaryAt);
     expect(healed.sessionTokens).toBeLessThan(1_000);
     expect(healed.estimatedTotalTokens).toBeLessThan(160_000);
+  });
+
+  it('coalesces transcript-tail scans during a mutation burst, then refreshes after its short TTL', () => {
+    writeConfig();
+    const { transcriptPath } = writeTranscript();
+    setPressure(168_695, {
+      transcriptBoundaryProbe: { path: transcriptPath, checkedAt: Date.now(), boundaryAt: 0 },
+    });
+
+    // The fresh cached negative probe deliberately avoids reopening/parsing the transcript.
+    // PreCompact still handles normal compactions immediately; this only coalesces the
+    // auto-compact fallback path.
+    const cached = runHook({ tool_name: 'Edit', tool_input: { file_path: 'a.js' }, transcript_path: transcriptPath });
+    expect(cached.status).toBe(2);
+    expect(readPressure().estimatedTotalTokens).toBe(168_695);
+
+    // Expire that probe and the next mutation must scan, detect the boundary, and heal.
+    const pressure = readPressure();
+    pressure.transcriptBoundaryProbe.checkedAt = Date.now() - 3_000;
+    fs.writeFileSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'compact-pressure.json'), JSON.stringify(pressure));
+    const refreshed = runHook({ tool_name: 'Edit', tool_input: { file_path: 'a.js' }, transcript_path: transcriptPath });
+    expect(refreshed.status).toBe(0);
+    expect(readPressure().estimatedTotalTokens).toBeLessThan(160_000);
   });
 
   it('re-arms after the healed boundary — the same boundary never resets the counter twice', () => {

@@ -499,6 +499,21 @@ export function resetCompactPressureState(rawState = {}, config = {}) {
 }
 
 const BOUNDARY_TAIL_BYTES = 4 * 1024 * 1024;
+// Hook processes are short-lived, so an in-memory cache would not stop every Edit/Write
+// from reopening and parsing a 4MB transcript tail. Persist a very short probe window in
+// the session pressure record instead: a burst of mutations incurs one scan, not one per
+// call. PreCompact is still immediate; this is only the fallback for host auto-compactions
+// that skip PreCompact, where a two-second detection delay is preferable to killing the
+// 4s hook budget on a slow volume.
+const TRANSCRIPT_BOUNDARY_PROBE_TTL_MS = 2_000;
+
+function normalizeTranscriptProbe(value) {
+  if (!value || typeof value !== 'object' || typeof value.path !== 'string' || !value.path) return null;
+  const checkedAt = finiteNumber(value.checkedAt, 0);
+  return checkedAt > 0
+    ? { path: value.path, checkedAt, boundaryAt: finiteNumber(value.boundaryAt, 0) }
+    : null;
+}
 
 // Find the newest compaction recorded in the session transcript, as epoch ms (0 if none).
 // Every real compaction — manual /compact AND harness auto-compact — appends a
@@ -551,18 +566,46 @@ export async function detectLatestCompactBoundaryAt(transcriptPath, { tailBytes 
 // history that was already summarised away and the hard-cap gate bricks a healthy
 // session. Callers must persist when reset=true, or the reset would re-fire (and
 // zero the counter) on every call.
-export async function syncCompactPressureStateWithTranscript(rawState = null, config = {}, transcriptPath = '') {
-  const boundaryAt = await detectLatestCompactBoundaryAt(transcriptPath);
+export async function syncCompactPressureStateWithTranscript(
+  rawState = null,
+  config = {},
+  transcriptPath = '',
+  { now = Date.now(), probeTtlMs = TRANSCRIPT_BOUNDARY_PROBE_TTL_MS } = {},
+) {
+  const normalizedPath = typeof transcriptPath === 'string' ? transcriptPath.trim() : '';
+  const previousProbe = normalizeTranscriptProbe(rawState?.transcriptBoundaryProbe);
+  // A process-persistent, session-scoped cache avoids rereading/parsing up to 4MB for every
+  // mutation during a tool burst. It keys on the path (not just time) so a resumed/new
+  // transcript always scans immediately. The short TTL is deliberately only a performance
+  // coalescing window; PreCompact remains the immediate source of truth.
+  const probeFresh = previousProbe
+    && previousProbe.path === normalizedPath
+    && now - previousProbe.checkedAt >= 0
+    && now - previousProbe.checkedAt < probeTtlMs;
+  const boundaryAt = probeFresh
+    ? previousProbe.boundaryAt
+    : await detectLatestCompactBoundaryAt(normalizedPath);
+  const probe = probeFresh
+    ? previousProbe
+    : { path: normalizedPath, checkedAt: now, boundaryAt };
   const accounted = finiteNumber(rawState?.lastCompactBoundaryAt, 0);
   if (!boundaryAt || boundaryAt <= accounted) {
-    return { state: rawState, reset: false };
+    return {
+      state: rawState && typeof rawState === 'object'
+        ? { ...rawState, transcriptBoundaryProbe: probe }
+        : rawState,
+      reset: false,
+      probed: !probeFresh,
+    };
   }
   return {
     state: {
       ...resetCompactPressureState(rawState ?? {}, config),
       lastCompactBoundaryAt: boundaryAt,
+      transcriptBoundaryProbe: probe,
     },
     reset: true,
+    probed: !probeFresh,
   };
 }
 
@@ -795,6 +838,7 @@ export function buildCompactPressureState(rawState = null, config = {}) {
     taskMode,
     cooldownUntil: finiteNumber(rawState?.cooldownUntil, 0),
     lastCompactBoundaryAt: finiteNumber(rawState?.lastCompactBoundaryAt, 0),
+    transcriptBoundaryProbe: normalizeTranscriptProbe(rawState?.transcriptBoundaryProbe),
     routingContext: rawState?.routingContext && typeof rawState.routingContext === 'object'
       ? rawState.routingContext
       : {},
@@ -1260,7 +1304,9 @@ async function runCli() {
         sessionConfig,
         payload.transcript_path,
       );
-      if (synced.reset) {
+      if (synced.reset || synced.probed) {
+        // Persist a clean probe too: this CLI runs in a fresh process on each hook,
+        // so retaining only resets would make every prompt rescan the same tail.
         await writeCompactPressureState(projectRoot, synced.state, sessionConfig);
       }
     } catch { /* advisory healing only — never block the prompt over it */ }

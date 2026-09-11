@@ -201,4 +201,22 @@ describe('session-scoped compact-pressure (P1: SessionStart must not wipe siblin
 
     await expect(fs.access(`${await pressurePath()}.lock`)).rejects.toThrow();
   });
+
+  it('does not reclaim a stale-looking compact-pressure lock owned by a live process', async () => {
+    await writeRawPressure({
+      v: 2,
+      updatedAt: Date.now(),
+      sessions: { 'session-a': { updatedAt: Date.now(), sessionTokens: 1 } },
+    });
+    const lockPath = `${await pressurePath()}.lock`;
+    const owner = { pid: process.pid, token: 'live-pressure-token', ts: Date.now() };
+    await fs.mkdir(lockPath);
+    await fs.writeFile(path.join(lockPath, 'owner'), JSON.stringify(owner));
+    const stale = new Date(Date.now() - 60_000);
+    await fs.utimes(lockPath, stale, stale);
+
+    runResetHook(JSON.stringify({ session_id: 'session-a' }));
+
+    expect(JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'))).toEqual(owner);
+  }, 10_000);
 });

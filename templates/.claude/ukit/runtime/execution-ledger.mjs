@@ -767,6 +767,28 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
     };
   }
 
+  // Same reasoning as find-cause, for the analysis-shaped end of map-impact: an impact map
+  // whose honest outcome is "analysis complete, no change warranted" must be able to end
+  // visibly. The contract's completionRule only demands impact evidence BEFORE an edit claim
+  // — it does not make a mutation mandatory — but the gate treated missing write evidence as
+  // an order to edit, and an analysis-only request looped Stop → "make an Edit" → Stop
+  // forever. The valve opens only when the analysis half actually finished (impact evidence
+  // satisfied), no mutation was attempted, and no verification failed; anything less has
+  // concrete unfinished work and keeps recovering.
+  if (
+    mode === 'map-impact'
+    && !missingEvidence.includes('impact-evidence')
+    && effectiveLedger.writeAttempted !== true
+    && effectiveLedger.verificationFailed !== true
+  ) {
+    return {
+      continue: false,
+      notify: true,
+      missingEvidence,
+      reason: 'UKit impact analysis ended without a mutation. A completed impact map with no warranted change is valid; report the findings and whether a follow-up edit is needed. Do not claim any fix without write and verification evidence.',
+    };
+  }
+
   const gated = IMPLEMENT_MODES.has(mode);
   if (!gated) {
     return {

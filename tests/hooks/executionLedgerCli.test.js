@@ -605,6 +605,88 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
   });
 
+  it('allows a completed map-impact analysis to end visibly without inventing an edit', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-impact-clean',
+        routeSummary: {
+          executionMode: 'map-impact',
+          executionContract: {
+            completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
+          },
+        },
+      }),
+    );
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-impact-clean.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      requestKey: 'req-impact-clean',
+      sourceSucceeded: true,
+    }));
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-impact-clean',
+    });
+
+    const parsed = JSON.parse(stdout);
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toContain('impact analysis ended without a mutation');
+  });
+
+  it('keeps a map-impact route blocked while its analysis evidence is still missing', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-impact-pending',
+        routeSummary: {
+          executionMode: 'map-impact',
+          executionContract: {
+            completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
+          },
+        },
+      }),
+    );
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-impact-pending',
+    });
+
+    expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
+  });
+
+  it('keeps a map-impact route gated once it has attempted a mutation', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-impact-edited',
+        routeSummary: {
+          executionMode: 'map-impact',
+          executionContract: {
+            completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
+          },
+        },
+      }),
+    );
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-impact-edited.json');
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      requestKey: 'req-impact-edited',
+      sourceSucceeded: true,
+      writeAttempted: true,
+      writeSucceeded: false,
+    }));
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-impact-edited',
+    });
+
+    expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
+  });
+
   it('shows the user a message when a non-gated mode stops with unfinished evidence', () => {
     fs.writeFileSync(
       path.join(realRoot, '.claude/ukit/skill-router-state.json'),

@@ -2,6 +2,68 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.10 - 2026-09-11
+
+Freeze-sweep waves 7-10 (post-2.3.9): twelve verified mid-run-freeze defects fixed, each locked
+by a regression reproducing the failure first. All affected template/live mirrors are byte-synced.
+
+**P1 — continuation budget reset on every route re-key.** The router re-keys `requestKey` per
+tool call (the target file is part of the key), but the Stop-gate continuation budget was keyed
+on `requestKey` — the count reset to 0 on every re-key, the cap was unreachable, and omp looped
+forever (no `stop_hook_active` valve). Budget identity is now the logical prompt hash
+(`promptKey`) everywhere, and omp gained `stop_hook_active` parity via `noteStopProgress`.
+
+**P1 — parallel execution receipts crashed and raced.** Same-process concurrent receipt writers
+shared one temp path and crashed with ENOENT mid-hook; unlocked read-modify-write also dropped
+receipts, and a missing/foreign route state could rebuild a session ledger from blank, erasing
+banked evidence. Temp paths are unique, the whole receipt write runs under `withFileLock`, and
+a missing route no longer blanks the ledger.
+
+**P1 — ledger lock waits exceeded the hook child budget.** `withFileLock` waited up to 5s but
+the hook chain kills children at 4s, so a contended lock got the recording hook killed and omp's
+fail-closed Edit|Write chain then blocked the edit. Ledger lock waits now cap at 2.5s and fail
+open — a lost receipt beats a killed hook.
+
+**P1 — vibecode had no exit when verification kept failing identically.** Two adjacent identical
+failed verifications (no edit between) now mint a visible `verification-loop` blocker; vibecode
+additionally escapes after the same command fails 4× across edits.
+
+**P1 — clean map-impact Stop loop.** A completed analysis-only `map-impact` route still demanded
+write + verification evidence. A narrow visible release valve permits a completed impact read
+with no mutation attempt and no failed verification; incomplete analysis and partial edits stay
+gated.
+
+**P1 — omp hook child timeouts falsely blocked edits.** A 4s-killed `protect-files` gate was
+treated as its fail-closed verdict, freezing all edits on a slow machine. Timeouts now fail open
+as infrastructure failures with a visible warning; `block-dangerous.sh` stays fail-closed. An
+unknown mutation-shaped omp tool now normalizes to `Edit` and runs the normal safety chain
+instead of emitting an impossible "add host mapping" block.
+
+**P1 — hard-cap grace slots crossed session boundaries.** Global grace slots let one session
+spend or reset another session's landing allowance, stranding it mid-edit. Slots and advisory
+state are now session-keyed.
+
+**P2 — transcript fallback rescanned up to 4MB per mutation.** A persisted, session-bound
+2-second boundary-probe cache coalesces mutation bursts to one scan; `skill-router.sh` also
+skips its redundant prompt-only Node spawn on tool payloads.
+
+**P1 — lock stale-reclaim could steal a live owner.** The shared runtime lock used mtime-only
+reclaim: a slow-but-alive holder was deleted after 10s, then deleted its successor's lock in
+`finally` — lost receipts re-triggered completion debt. All lock implementations (runtime
+mirror, verification guard, auto-allow, auto-prune, compact-pressure reset) now stamp
+PID + random owner tokens, reclaim only provably-dead owners, and release only their own token.
+
+**P3 — stale verification-guard enforcement env var froze runs.** An inherited
+`UKIT_VERIFICATION_GUARD_ENFORCE=1` turned an advisory test-order recommendation into an
+exit-2 block. The guard is now exclusively advisory; real safety gates keep enforcement.
+
+Also in wave 7: piped/redirected verification (`yarn test 2>&1 | tail -6`) counts as targeted,
+and delivery-only requests ("push this to git") route `informational` with no fabricated
+mutation debt in all three routing copies.
+
+Full suite: 81 files, 1,439 tests green (plus wave 9-10 focused regressions). No npm tag
+policy change; artifact unpacked ceiling raised once to 5,785,000 with dated rationale.
+
 ## 2.3.9 - 2026-09-10
 
 Freeze-sweep wave 5: fixes for completion-gate loops, worker-agent dead ends, and malformed

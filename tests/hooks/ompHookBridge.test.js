@@ -225,7 +225,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     expect(resultAst).toEqual(resultEdit);
   });
 
-  it('an unmapped tool with mutation-shaped input fails visibly instead of bypassing guards', async () => {
+  it('an unmapped tool with mutation-shaped input runs the Edit guard chain instead of freezing the run', async () => {
     const { pi } = makeFakePi();
     const result = await runToolCall(
       pi,
@@ -237,9 +237,11 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
       },
       { projectRoot: '/proj', context: makeContext() },
     );
-    expect(result.toolName).toBe(null);
-    expect(result.block).toBe(true);
-    expect(result.reason).toContain('unmapped mutation-capable tool');
+    expect(result.toolName).toBe('Edit');
+    expect(result.block).toBe(false);
+    expect(result.context.join('\n')).toContain('unmapped mutation-capable tool "nonesuch" was normalized to Edit');
+    // The guard chain must actually run for the normalized mutation.
+    expect(result.invoked).toContain('protect-files.sh');
   });
 
   it('an unmapped read-only-looking tool remains fail-open', async () => {
@@ -441,8 +443,8 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
     expect(payload.tool_input.paths).toEqual(['src/a.js', 'src/b.js']);
   });
 
-  it('treats a killed gate process as fail-closed even when omp reports code 0', async () => {
-    const { pi } = makeFakePi({
+  it('treats a killed gate process as a timeout (fail-open with warning), not a verdict', async () => {
+    const { pi, warnings } = makeFakePi({
       'protect-files.sh': { code: 0, killed: true },
     });
     const result = await runToolCall(
@@ -450,8 +452,23 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
       { type: 'tool_call', toolName: 'edit', toolCallId: 'call-killed', input: { file_path: 'x.js' } },
       { projectRoot: '/proj', context: makeContext() },
     );
+    // A budget kill is an infrastructure event; blocking the edit froze runs while the
+    // machine was slow. protect-files is not block-dangerous, so it fails open with a warning.
+    expect(result.block).toBe(false);
+    expect(warnings.join('\n')).toContain('protect-files.sh exceeded its hook budget');
+  });
+
+  it('keeps a killed block-dangerous.sh verdict closed — destructive-command protection never fails open', async () => {
+    const { pi } = makeFakePi({
+      'block-dangerous.sh': { code: 0, killed: true },
+    });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'bash', toolCallId: 'call-bd-killed', input: { command: 'echo hi' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
     expect(result.block).toBe(true);
-    expect(result.reason).toContain('killed');
+    expect(result.reason).toContain('could not verify the command is safe');
   });
 
   it('forwards tool_result content, details, error state, and call id into PostToolUse payload', async () => {

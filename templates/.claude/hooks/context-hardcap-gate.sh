@@ -128,7 +128,9 @@ function readRunCursor() {
   let state = mod.buildCompactPressureState(rawState, sessionConfig);
   try {
     const synced = await mod.syncCompactPressureStateWithTranscript(state, sessionConfig, payload.transcript_path);
-    if (synced.reset) {
+    if (synced.reset || synced.probed) {
+      // Persist a clean probe too: hook processes are ephemeral, so otherwise every
+      // mutation would reopen and parse the same 4MB transcript tail.
       state = await mod.writeCompactPressureState(projectRoot, synced.state, sessionConfig);
     }
   } catch {
@@ -141,13 +143,24 @@ function readRunCursor() {
   // both write 4, silently multiplying the budget), so each spent call is claimed with an
   // exclusive-create sentinel file (openSync 'wx'): the sentinels present ARE the number
   // of grace calls spent, and one claim can never be counted twice.
-  const gracePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hardcap-grace.json');
-  const graceDir = path.dirname(gracePath);
-  const slotPath = (n) => path.join(graceDir, `hardcap-grace.json.${n}`);
+  // Grace is a landing allowance for THIS session's over-cap episode. The old global
+  // `hardcap-grace.json.N` slot pool let session A consume session B's allowance (and A
+  // clearing it refilled B's spent pool), so parallel sessions could be hard-blocked mid-
+  // landing for no reason. Keep the fallback `default` for hosts that omit session_id: in
+  // that legacy shape sibling workers still deliberately share one bounded allowance.
+  const rawGraceSessionId = typeof payload.session_id === 'string' && payload.session_id.trim()
+    ? payload.session_id.trim()
+    : 'default';
+  const graceSessionKey = rawGraceSessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+  const graceDir = path.join(projectRoot, '.ukit', 'storage', 'cache');
+  const graceBaseName = `hardcap-grace.${graceSessionKey}.json`;
+  const gracePath = path.join(graceDir, graceBaseName);
+  const slotPath = (n) => path.join(graceDir, `${graceBaseName}.${n}`);
+  const slotPattern = new RegExp(`^${graceBaseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(\\d+)$`);
   const readSlots = () => {
     try {
       return fs.readdirSync(graceDir)
-        .map((name) => /^hardcap-grace\.json\.(\d+)$/.exec(name))
+        .map((name) => slotPattern.exec(name))
         .filter(Boolean)
         .map((m) => Number(m[1]))
         .sort((a, b) => a - b);

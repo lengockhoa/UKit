@@ -2858,7 +2858,14 @@ const { pathToFileURL } = require('url');
 NODE
 
 if [ -f "$THRESHOLD_SCRIPT" ]; then
-  printf '%s' "$INPUT" | CLAUDE_PROJECT_DIR="$PROJECT_ROOT" node "$THRESHOLD_SCRIPT" prompt 2>/dev/null || true
+  # The 'prompt' phase only bookkeeps prompt-bearing events — a tool payload has no
+  # prompt text and that phase exits before doing anything. Every PreToolUse/
+  # PostToolUse call used to pay a second full node spawn for that no-op, doubling the
+  # per-mutation hook latency. Tool payloads always carry tool_name; skip them.
+  case "$INPUT" in
+    *'"tool_name"'*) ;;
+    *) printf '%s' "$INPUT" | CLAUDE_PROJECT_DIR="$PROJECT_ROOT" node "$THRESHOLD_SCRIPT" prompt 2>/dev/null || true ;;
+  esac
 fi
 
 exit 0

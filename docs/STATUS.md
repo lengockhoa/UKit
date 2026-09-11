@@ -1,6 +1,31 @@
 # STATUS
 
 ## Active work
+**2026-09-11 bug sweep wave 10 (continuing mid-run silent-stop audit) — remaining advisory lock false-stale reclaim FIXED (unreleased):**
+
+- **P1 auto-allow / auto-prune / compact-pressure reset could steal live locks** (`templates/.claude/hooks/auto-allow-bash.sh`, `auto-prune-bash.sh`, `reset-compact-pressure.sh`): all three retained mtime-only lock reclamation even after the shared runtime and verification guard adopted PID + owner-token locks. A slow live holder could be removed after 10 seconds, then remove a successor lock in `finally`; for permission state this can drop an allow rule and create an unexpected human permission prompt mid-run. Each hook now records `{ pid, token, ts }`, reclaims only missing/malformed or provably-dead owners, and releases only its own token. Active mirrors are synchronized. Focused regressions: `tests/hooks/autoPermissionHooks.test.js` + `tests/hooks/sessionPressureState.test.js` **38/38 green**.
+
+Deferred for the next bounded slice: audit `handoff-resume.sh` wall-clock behavior and the separately documented `skill-router-state.json` atomic-write/lost-update risk; establish a deterministic regression before changing either path.
+
+**2026-09-11 bug sweep wave 9 (continuing mid-run silent-stop audit) — verification-progress lock false-stale reclaim FIXED (unreleased):**
+
+- **P1 verification guard could steal a live lock, then wait past the hook budget** (`templates/.claude/hooks/verification-guard.sh`): its independent mtime-only lock implementation could delete a slow live writer after 10s, while the displaced writer could remove a successor lock in `finally`. Under parallel verification this could lose progress and make the pre-tool hook appear stalled. It now uses the same PID + random owner-token protocol as the runtime lock: reclaim only an owner proven dead, and release only the matching owner token. The live mirror is synchronized. Focused verification: `tests/hooks/autoPermissionHooks.test.js` **27/27 green**.
+
+Deferred for the next compact/fresh context: continue a bounded audit of remaining hook-chain child timeouts, lock waits, unreported early exits, and session-state persistence paths; each suspected path needs a reproduction/regression before a change.
+
+**2026-09-11 bug sweep wave 8 (user: "rà soát lại tiếp bug bị đứng nữa chừng, fix toàn bộ liên quan") — eight remaining freeze/liveness defects FIXED (unreleased):**
+
+1. **P1 clean map-impact Stop loop** (`templates/.claude/ukit/runtime/execution-ledger.mjs`): a completed analysis-only map-impact route still demanded `write-evidence` + `verification-evidence`, causing an endless Stop → invented Edit demand loop. A narrow visible release valve now permits only a completed impact read with no mutation attempt and no failed verification; incomplete analysis and partial/failed edits remain gated.
+2. **P1 omp hook child timeout falsely blocked edits** (`templates/.omp/hooks/pre/ukit-bridge.js`): a 4s-killed `protect-files`/other gate script was treated as its fail-closed verdict, freezing all Edit/Write calls on a slow machine. Timeouts now fail open as infrastructure failures with a visible warning; `block-dangerous.sh` remains deliberately fail-closed, preserving destructive-command protection.
+3. **P1 unmapped omp mutation tool hard-blocked forever** (same bridge): a renamed/new omp mutation tool got a permanent “add host adapter mapping” block, which a running agent cannot resolve. Mutation-shaped calls now normalize to `Edit`, run the full safety chain, and steer a visible mapping-warning context.
+4. **P1 hard-cap grace pool crossed session boundaries** (`context-hardcap-gate.sh`): global `hardcap-grace.json.N` slots let one session spend or reset another session’s landing allowance, stranding the second session mid-edit. Slots and advisory JSON are now session-keyed; legacy no-session calls retain one bounded `default` pool.
+5. **P2 transcript fallback repeatedly consumed hook budget** (`compact-threshold.mjs` + hard-cap gate): every mutation reopened/parses up to 4MB of transcript tail to detect auto-compaction. A persisted, session-bound two-second boundary-probe coalesces mutation bursts to one scan while PreCompact stays immediate and a changed transcript path scans immediately.
+6. **P2 skill-router wasted a second Node process per tool event** (`skill-router.sh`): its prompt-only compact-threshold CLI was spawned after every Pre/PostToolUse even though tool payloads have no prompt and exit immediately. Tool payloads now skip that no-op spawn.
+7. **P2 stale lock reclaim could steal a live owner** (`src/core/fileOps.js`, `token-utils.mjs`): mtime-only reclaim could delete a slow-but-live holder, then the stale owner’s `finally` could delete a successor lock — lost receipts could re-trigger completion debt. Both interop copies now stamp PID+random owner tokens, prove owner liveness before reclaiming, and release only their own token.
+8. **P3 opt-in verification guard could still hard-freeze runs** (`verification-guard.sh`): inherited `UKIT_VERIFICATION_GUARD_ENFORCE=1` converted an advisory test-order recommendation into exit-2. The guard is now exclusively advisory; actual safety gates retain enforcement.
+
+Verification: focused freeze regressions **255/255**; full suite **81 files / 1,439 tests green**. All affected active/template mirrors synced byte-identical. Artifact unpacked ceiling raised once to 5,785,000 after observed 5,773,755. No release action taken.
+
 **2026-09-10 bug sweep wave 7 (user: "rà soát lại bug bị đứng nữa, fix toàn bộ") — five mid-run-freeze defects FIXED (unreleased):**
 
 1. **P1 continuation-cap reset loop** (`templates/.claude/ukit/runtime/execution-ledger.mjs` + omp bridge):

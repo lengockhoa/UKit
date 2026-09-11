@@ -2,6 +2,51 @@
 
 Track session-level execution details.
 
+## 2026-09-11 (post-2.3.9, wave 10) — Three remaining advisory hooks no longer steal live locks
+
+User continued the request to locate and fix mid-run silent stops. The next bounded lock audit found
+that three hook-local locks still used the superseded mtime-only reclaim pattern despite the shared
+runtime and verification guard already using PID + random owner-token ownership.
+
+- **P1 — live lock theft can reintroduce an unexpected permission prompt** (`templates/.claude/hooks/auto-allow-bash.sh`, `auto-prune-bash.sh`, `reset-compact-pressure.sh`): a slow but healthy holder older than 10 seconds could be forcibly removed; its unconditional `finally` then could delete a successor lock. For permission state, this can silently lose a new allow rule, so the next harmless Bash command waits for a human approval and looks like an unexplained stop. All three hooks now write `{ pid, token, ts }`, reclaim only a missing/malformed or proven-dead owner, and remove a lock only when its token still matches. They retain the existing bounded 5-second fail-open behavior, so advisory bookkeeping cannot itself stall a hook chain.
+- **Regression coverage:** added live-owner stale-lock cases to `autoPermissionHooks.test.js` for
+auto-allow and auto-prune and to `sessionPressureState.test.js` for the SessionStart reset path.
+- **Verification:** `yarn vitest run tests/hooks/autoPermissionHooks.test.js tests/hooks/sessionPressureState.test.js` — **2 files / 38 tests green**. Template/live Claude hook mirrors were copied and byte-compared.
+
+Deferred only after this proven fix: deterministic tests before changing `handoff-resume.sh` wall-clock
+handling and the separately identified `skill-router-state.json` atomic-write/lost-update path. No
+release, tag, publish, commit, or push was performed.
+
+## 2026-09-11 (post-2.3.9, wave 8) — Remaining liveness sweep: eight freeze paths fixed
+
+User continued the requirement to remove every UKit-related mid-run freeze. Repo telemetry had no
+hook errors/blockers, so the sweep traced every deferred liveness finding from wave 7 and
+TDD-locked all confirmed defects. All affected live mirrors were resynced.
+
+- **Clean map-impact loop:** `execution-ledger.mjs` now visibly releases a completed analysis-only
+  `map-impact` route when impact evidence exists but there was no mutation attempt/failed
+  verification. Incomplete analysis and any partial edit keep the normal gate; 3 ledger regressions.
+- **OMP progress recovery:** a killed child is now an infrastructure timeout, not a fail-closed
+  verdict for `protect-files` et al.; it warns and fails open. `block-dangerous.sh` stays closed.
+  Unknown mutation-shaped omp tools normalize to `Edit` and run the existing guard chain, instead
+  of emitting an impossible “add mapping” blocker; bridge suite 63/63.
+- **Session isolation + latency:** hard-cap grace sentinels are session-keyed (legacy no-session
+  calls use a `default` bucket); two live sessions cannot consume each other’s landing calls.
+  Transcript auto-compact fallback probes are persisted per session for 2 seconds, coalescing a
+  mutation burst from repeated 4MB tail scans to one scan. `skill-router.sh` skips its prompt-only
+  threshold subprocess for tool payloads, removing its second no-op Node spawn per mutation.
+- **Safe shared locks:** src and shipped `withFileLock` copies now stamp PID+random owner metadata,
+  reclaim only proven-dead holders, and delete only a matching owner token on release. This prevents
+  a stale holder from unlocking its successor; lock suite 11/11 including mirror protocol.
+- **Dead enforcement removed:** `verification-guard.sh` is always advisory; an inherited
+  `UKIT_VERIFICATION_GUARD_ENFORCE=1` can no longer turn test-order advice into an exit-2 freeze.
+  Guard/concurrency suite 28/28.
+- **Artifact guard:** package unpacked size observed 5,773,755, 3,755 over the preceding limit.
+  Ceiling raised once to 5,785,000 with rationale in `packageArtifact.test.js`; packed ceiling unchanged.
+
+Verification: focused suites **255/255**; complete `yarn test` **81 files / 1,439 tests green**.
+No tag, publish, or push was performed.
+
 ## 2026-09-10 (post-2.3.9, wave 7) — Five mid-run-freeze defects fixed: continuation-cap reset, receipt race/wipe, lock-vs-budget kill, vibecode blocker exit, omp reentrant valve
 
 User: "rồi rà soát lại tiếp cho tôi bug bị đứng nữa chừng nữa… cần fix toàn bộ các bug có liên quan
