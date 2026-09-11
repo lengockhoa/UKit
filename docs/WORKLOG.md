@@ -2,6 +2,32 @@
 
 Track session-level execution details.
 
+## 2026-09-12 (C12, post-2.3.16) — long-task decomposition + anti-hang resilience
+
+- **Cycle C12 shipped** (handoff-fullstack, plan 4191495 → push aed1842): TASK-014 task-budget
+  validator (`needs_breakdown` as data: target-files ≤3, test-cases ≤8, verification-minutes ≤10,
+  CLI twin for user installs + planner wiring), TASK-015 executor milestone protocol (`## Progress`
+  entries, `- Size: S|M|L`, staleness boundary 2×milestoneIntervalMin, byte-identical
+  claude/omp template+agent pairs), TASK-016 wall-clock watchdog hook (budgets S 8/15, M 15/30,
+  L 25/45, `handoff.taskBudgets.hardPolicy: "split"` auto-splits + continues on hard overrun;
+  3s self-kill, fail-open exit 0; Stop may block once per split, PostToolUse advisory-only).
+- **Second gitignore trap found and fixed at the root.** The unanchored `.claude/` in
+  `templates/.gitignore` (a per-directory ignore for the templates/ subtree) silently hid NEW
+  files under `templates/.claude/**` — it ate the TASK-014 CLI twin, which `git worktree remove
+  --force` then destroyed. Root `.gitignore` was anchored in 7b1a854; `templates/.gitignore`
+  runtime-dir lines removed with an explanatory NOTE in 0fc8169 and the twin recreated from the
+  committed src. No `git add -f` needed anymore for new template files.
+- **Review rounds.** TASK-015 approved-with-minor (2 spec-faithful calibration notes). TASK-014
+  and TASK-016 changes-requested, both auto-fixed in one round (9cf86b7): fixture boundary now
+  genuinely totals 10.0 minutes + `validateTaskFile(null)` guard; `describeSoft(r, r.id)` call
+  sites fixed (was rendering "undefined"), new `describeHardAdvisory` for PostToolUse hard-phase,
+  async `fsp.access` replaces sync `existsSync`, 64KB stdin cap. Verification: watchdog 16/16,
+  validator 14/14 + ship 4/4, milestone 4/4, configDocsSync+settingsHookCoverage 71/71; all
+  active mirrors byte-identical; `.ukit/storage/config.json` gained `handoff.taskBudgets` +
+  `handoff.milestoneIntervalMin` by merge (live toggles preserved).
+- **Not yet released**: C12 rides unreleased on main above 2.3.16 — version bump + CHANGELOG
+  entry land with the next release task. `npm publish` remains a user action.
+
 ## 2026-09-11 (2.3.16) — gateway-stall root cause part 5: operator-facing doc + release record
 
 - **User's standing complaint reframed as a contract gap.** Wave 1 (TASK-011 + TASK-012) closed
