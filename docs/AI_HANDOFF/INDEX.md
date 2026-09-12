@@ -20,10 +20,10 @@ wrappers, omp reentrant valve — and ships 2.3.20. Real `npm publish` = orchest
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-022 | execution-ledger: never release a routed stop silently (block bounded, then loud release; crash counter) | high | M | ready | - | - | tasks/TASK-022.md |
-| TASK-023 | Fail-loud completion-gate + record-execution wrappers (Claude Code) | high | S | ready | - | - | tasks/TASK-023.md |
-| TASK-024 | omp bridge: reentrant stop blocks, bounded by cap, cap releases loud | high | M | ready | - | - | tasks/TASK-024.md |
-| TASK-025 | Release record 2.3.20 (version, CHANGELOG, WORKLOG, STATUS, publish dry-run, `--post-publish` parity step) | medium | S | ready | - | - | tasks/TASK-025.md |
+| TASK-022 | execution-ledger: never release a routed stop silently (block bounded, then loud release; crash counter) | high | M | pending_review | - | - | tasks/TASK-022.md |
+| TASK-023 | Fail-loud completion-gate + record-execution wrappers (Claude Code) | high | S | pending_review | - | - | tasks/TASK-023.md |
+| TASK-024 | omp bridge: reentrant stop blocks, bounded by cap, cap releases loud | high | M | pending_review | - | - | tasks/TASK-024.md |
+| TASK-025 | Release record 2.3.20 (version, CHANGELOG, WORKLOG, STATUS, publish dry-run, `--post-publish` parity step) | medium | S | pending_review | - | - | tasks/TASK-025.md |
 
 Dependency graph:
 
