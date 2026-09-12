@@ -139,3 +139,13 @@ RECORD TWIN OK
 ```
 Status: PASS
 Note: Live twins were created inside the worktree at `.claude/hooks/` (gitignored, per TASK-020 C14 precedent) so both `diff` commands are clean; they are not committed. Full `tests/hooks/` run shows 5 pre-existing ENOENT failures on other gitignored live mirrors absent from this fresh worktree (`.omp/hooks/pre/ukit-bridge.js`, `.claude/hooks/{context-window-guard,context-hardcap-gate,handoff-resume,skill-router}.sh`), none touching the changed files; 395/400 pass. Failure branches keep `exit 0` (loud-then-allow); timeout/blocking behavior unchanged.
+
+---
+
+## Reviewer Verdict
+
+REVIEWER_MODEL: bao-opus
+VERDICT: APPROVED
+ISOLATION: executor bao-sonnet vs reviewer bao-opus — ok
+VERIFY: 3 commands, all pass — `yarn vitest run tests/hooks/completionGateWrapper.test.js` → `Tests 4 passed (4)` fresh; `diff templates/.claude/hooks/completion-gate.sh .claude/hooks/completion-gate.sh` → empty; `diff templates/.claude/hooks/record-execution.sh .claude/hooks/record-execution.sh` → empty. Regression net: full `tests/hooks/` 17 files / 410 tests pass (executor's 5 ENOENT failures were fresh-worktree artifacts).
+FINDINGS: none

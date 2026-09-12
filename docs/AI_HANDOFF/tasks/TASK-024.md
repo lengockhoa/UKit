@@ -156,3 +156,13 @@ AssertionError: expected [ { continue: true, …(1) } ] to have a length of 7 bu
 
 ---
 
+
+## Reviewer Verdict
+
+REVIEWER_MODEL: bao-opus
+VERDICT: APPROVED
+ISOLATION: executor bao-sonnet vs reviewer bao-opus — ok
+VERIFY: 2 commands, all pass (`yarn vitest run tests/hooks/ompHookBridge.test.js` → 67 pass / 0 fail; `diff templates/.omp/hooks/pre/ukit-bridge.js .omp/hooks/pre/ukit-bridge.js` → exit 0, byte-identical)
+FINDINGS:
+  - none blocking. Checked the same bug class elsewhere: `runSessionStop` has exactly one release exit (templates/.omp/hooks/pre/ukit-bridge.js:632), guarded by the missingEvidence/notify `display:true` notice (:619-631) plus the capped `logger.warn` (:615); the only silent release is a clean completion (continue:false, no missing evidence, no notify) which is the by-design three-outcome CLI contract. `noteStopProgress` import fully removed, no stale refs; test's local `MAX_CONTINUATIONS = 6` mirrors execution-ledger.mjs:15 (deliberately non-exported) and drift would self-detect (loop end without release fails the `releaseMessages` assertion).
+  - RED_OUTPUT genuine: real assertion failures ("expected undefined to match object { continue: true }" at :1279, "expected length 7 but got 1" at :1304) exactly matching old-valve behavior; ~8-line offset from current file is explained by the case-6/legacy-valve edits landing in the same commit after RED was captured.

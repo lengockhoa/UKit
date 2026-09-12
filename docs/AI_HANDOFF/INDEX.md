@@ -20,10 +20,10 @@ wrappers, omp reentrant valve — and ships 2.3.20. Real `npm publish` = orchest
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-022 | execution-ledger: never release a routed stop silently (block bounded, then loud release; crash counter) | high | M | pending_review | - | - | tasks/TASK-022.md |
-| TASK-023 | Fail-loud completion-gate + record-execution wrappers (Claude Code) | high | S | pending_review | - | - | tasks/TASK-023.md |
-| TASK-024 | omp bridge: reentrant stop blocks, bounded by cap, cap releases loud | high | M | pending_review | - | - | tasks/TASK-024.md |
-| TASK-025 | Release record 2.3.20 (version, CHANGELOG, WORKLOG, STATUS, publish dry-run, `--post-publish` parity step) | medium | S | pending_review | - | - | tasks/TASK-025.md |
+| TASK-022 | execution-ledger: never release a routed stop silently (block bounded, then loud release; crash counter) | high | M | done | bao-sonnet | bao-opus | tasks/TASK-022.md |
+| TASK-023 | Fail-loud completion-gate + record-execution wrappers (Claude Code) | high | S | done | bao-sonnet | bao-opus | tasks/TASK-023.md |
+| TASK-024 | omp bridge: reentrant stop blocks, bounded by cap, cap releases loud | high | M | done | bao-sonnet | bao-opus | tasks/TASK-024.md |
+| TASK-025 | Release record 2.3.20 (version, CHANGELOG, WORKLOG, STATUS, publish dry-run, `--post-publish` parity step) | medium | S | done | bao-sonnet | bao-opus | tasks/TASK-025.md |
 
 Dependency graph:
 
@@ -233,8 +233,8 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-13 (Cycle 15 planned: 022-024 wave 1 ready, 025 wave 2 ready — awaiting plan
-review. Cycle 14 done: TASK-020 + TASK-021 approved, shipped in-repo as 2.3.19 but never
-published to npm. Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1.
+Updated: 2026-09-13 (Cycle 15 done: 022 approved_minor, 023 + 024 + 025 approved — shipped as 2.3.20,
+published to npm 2026-09-13. Cycle 14 done: TASK-020 + TASK-021 approved, shipped in-repo as 2.3.19,
+published to npm 2026-09-13. Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1.
 C11-C14 task files remain in `tasks/` with executor reports + reviewer verdicts and will be
 cleared at the next `clear handoff`.)
