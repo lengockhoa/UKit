@@ -30,6 +30,7 @@ Milestone landing (mandatory): append a Progress entry every `handoff.milestoneI
 
   - <ISO-8601 local timestamp> · milestone: <name> · last-green: <what passed> · files: <comma-separated paths> · drift: none|<one line why>
 -->
+- 2026-09-12T09:13:10+07:00 · milestone: green · last-green: taskProgressGuard test file passes 10/10 · files: src/core/taskProgressGuard.js, tests/core/taskProgressGuard.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -105,3 +106,81 @@ this fix the two parsers agree; do not touch the watchdog.
 Phase 3 executor append the report section BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append the verdict section BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: 
+```text
+yarn run v1.22.22
+$ /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-018/node_modules/.bin/vitest run tests/core/taskProgressGuard.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-018
+
+ ❯ tests/core/taskProgressGuard.test.js (10 tests | 2 failed) 7ms
+   × checkMilestoneProgress > uses the maximum timestamp across all Progress sections 3ms
+     → expected false to be true // Object.is equality
+   × checkMilestoneProgress > reports malformed timestamps in a later Progress section 0ms
+     → expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/core/taskProgressGuard.test.js > checkMilestoneProgress > uses the maximum timestamp across all Progress sections
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/core/taskProgressGuard.test.js:75:75
+     73| 
+     74|     expect(checkMilestoneProgress({ markdown: freshFirst, now: NOW }).ok).toBe(true);
+     75|     expect(checkMilestoneProgress({ markdown: staleFirst, now: NOW }).ok).toBe(true);
+     |                                                                           ^
+
+ FAIL  tests/core/taskProgressGuard.test.js > reports malformed timestamps in a later Progress section
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/core/taskProgressGuard.test.js:84:23
+     82|     ]);
+     83|     const result = checkMilestoneProgress({ markdown: md, now: NOW });
+     84|     expect(result.ok).toBe(false);
+     |                       ^
+
+ Test Files 1 failed (1 total)
+ Tests 8 passed | 2 failed
+```
+Verification Output: 
+```text
+yarn run v1.22.22
+$ /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-018/node_modules/.bin/vitest run tests/core/taskProgressGuard.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-018
+
+ ✓ tests/core/taskProgressGuard.test.js (10 tests) 4ms
+
+ Test Files 1 passed (1)
+ Tests 10 passed (10)
+ Start at 09:13:36
+ Duration 255ms (transform 15ms, setup 0ms, collect 14ms, tests 4ms, environment 0ms, prepare 30ms)
+
+Done in 0.68s
+```
+Status: PASS
+Note: none
+Any issues: none
+Files changed: src/core/taskProgressGuard.js, tests/core/taskProgressGuard.test.js
+Next: ready for review
+
+## Discussion
+### 2026-09-12 · executor · claude-code/bao-sonnet
+Collected entries from every `## Progress` section with a separate global heading scan; retained the existing first-section target-file behavior and violation shapes.

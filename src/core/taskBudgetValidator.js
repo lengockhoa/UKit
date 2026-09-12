@@ -88,17 +88,23 @@ function splitSections(markdown) {
 }
 
 function getSectionBody(sections, name) {
-  if (!sections.has(name)) return null;
-  return sections.get(name).join('\n');
+  if (sections.has(name)) return sections.get(name).join('\n');
+  const normalizedName = name.replace(/\s*\([^)]*\)\s*$/, '');
+  for (const [heading, body] of sections) {
+    if (heading.replace(/\s*\([^)]*\)\s*$/, '') === normalizedName) {
+      return body.join('\n');
+    }
+  }
+  return null;
 }
 
-// Count bullets under `## Target Files` — lines whose first non-whitespace char is `- `
+// Count bullets under `## Target Files` — only column-0 bullet lines.
 function countTargetFiles(body) {
   if (body == null) return 0;
   const lines = body.split('\n');
   let count = 0;
   for (const line of lines) {
-    if (/^\s*-\s+\S/.test(line)) count += 1;
+    if (/^-\s+\S/.test(line)) count += 1;
   }
   return count;
 }

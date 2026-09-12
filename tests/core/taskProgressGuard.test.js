@@ -17,6 +17,14 @@ function mkTask(progressLines) {
   ].join('\n');
 }
 
+function mkMultiSectionTask(sections) {
+  return [
+    '# TASK-X',
+    TARGET_FILES,
+    ...sections.flatMap((section) => ['## Progress', ...section, '## Executor Report', 'Status: PASS']),
+  ].join('\n');
+}
+
 describe('checkMilestoneProgress', () => {
   it('well-formed Progress history passes', () => {
     const md = mkTask([
@@ -34,6 +42,62 @@ describe('checkMilestoneProgress', () => {
     expect(result.ok).toBe(false);
     expect(result.violations).toContainEqual(
       expect.objectContaining({ type: 'no-progress' }),
+    );
+  });
+
+  it('checks a fresh entry in an appended later Progress section', () => {
+    const md = [
+      '# TASK-014-style',
+      TARGET_FILES,
+      '## Progress',
+      '- 2026-09-12T01:00+07:00 · milestone: old · last-green: none · files: src/a.js · drift: none',
+      '## Executor Report',
+      'Status: PASS',
+      '',
+      '## Progress',
+      '- 2026-09-12T10:25+07:00 · milestone: fresh · last-green: test 1/1 · files: src/a.js · drift: none',
+    ].join('\n');
+    const result = checkMilestoneProgress({ markdown: md, now: NOW });
+    expect(result).toEqual({ ok: true, violations: [] });
+  });
+
+  it('uses the maximum timestamp across all Progress sections', () => {
+    const freshFirst = mkMultiSectionTask([
+      ['- 2026-09-12T10:29+07:00 · milestone: fresh · last-green: test 1/1 · files: src/a.js · drift: none'],
+      ['- 2026-09-12T10:00+07:00 · milestone: stale · last-green: none · files: src/a.js · drift: none'],
+    ]);
+    const staleFirst = mkMultiSectionTask([
+      ['- 2026-09-12T10:00+07:00 · milestone: stale · last-green: none · files: src/a.js · drift: none'],
+      ['- 2026-09-12T10:29+07:00 · milestone: fresh · last-green: test 1/1 · files: src/a.js · drift: none'],
+    ]);
+
+    expect(checkMilestoneProgress({ markdown: freshFirst, now: NOW }).ok).toBe(true);
+    expect(checkMilestoneProgress({ markdown: staleFirst, now: NOW }).ok).toBe(true);
+  });
+
+  it('reports malformed timestamps in a later Progress section', () => {
+    const md = mkMultiSectionTask([
+      ['- 2026-09-12T10:29+07:00 · milestone: fresh · last-green: test 1/1 · files: src/a.js · drift: none'],
+      ['- not-a-date · milestone: broken · last-green: none · files: src/a.js · drift: none'],
+    ]);
+    const result = checkMilestoneProgress({ markdown: md, now: NOW });
+    expect(result.ok).toBe(false);
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({
+        type: 'malformed-entry',
+        detail: expect.stringContaining('not-a-date'),
+      }),
+    );
+  });
+
+  it('reports drift from a later Progress section', () => {
+    const md = mkMultiSectionTask([
+      ['- 2026-09-12T10:29+07:00 · milestone: fresh · last-green: test 1/1 · files: src/c.js · drift: none'],
+    ]);
+    const result = checkMilestoneProgress({ markdown: md, now: NOW });
+    expect(result.ok).toBe(false);
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({ type: 'undeclared-drift' }),
     );
   });
 

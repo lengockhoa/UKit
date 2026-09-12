@@ -28,6 +28,7 @@
 // future watchdog integration) can inject a fixed timestamp.
 
 const PROGRESS_HEADING = /^##\s+Progress\s*$/m;
+const PROGRESS_HEADING_GLOBAL = /^##\s+Progress\s*$/gm;
 const REPORT_HEADING = /^##\s+Executor Report\s*$/m;
 const TARGET_HEADING = /^##\s+Target Files\s*$/m;
 const ENTRY_RE = /^-\s+(\S+)\s+·\s+milestone:\s*([^·]*)·\s+last-green:\s*([^·]*)·\s+files:\s*([^·]*)·\s+drift:\s*(.*)$/;
@@ -87,6 +88,16 @@ function collectProgressEntries(progressSection) {
   return entries;
 }
 
+function collectAllProgressEntries(markdown) {
+  const headings = [...markdown.matchAll(PROGRESS_HEADING_GLOBAL)];
+  return headings.flatMap((heading, index) => {
+    const start = heading.index + heading[0].length;
+    const nextHeading = /\n##\s+/.exec(markdown.slice(start));
+    const end = nextHeading ? start + nextHeading.index : markdown.length;
+    return collectProgressEntries(markdown.slice(start, end));
+  });
+}
+
 export function checkMilestoneProgress({
   markdown,
   now = Date.now(),
@@ -110,8 +121,7 @@ export function checkMilestoneProgress({
     };
   }
 
-  const progressSection = sliceSection(markdown, PROGRESS_HEADING);
-  const entries = collectProgressEntries(progressSection || '');
+  const entries = collectAllProgressEntries(markdown);
 
   if (entries.length === 0) {
     violations.push({ type: 'no-progress', detail: '## Progress section has no entries' });

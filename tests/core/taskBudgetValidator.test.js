@@ -6,6 +6,7 @@ import {
   estimateVerificationMinutes,
   validateTaskFile,
 } from '../../src/core/taskBudgetValidator.js';
+import { validateTaskFile as validateTaskFileTwin } from '../../templates/.claude/ukit/index/task-budget-validator.mjs';
 
 // Fixture 1 — small, well-formed task. 1 target bullet, 4 test-case rows, single trivial
 // vitest run, Goal does not start with investigate.
@@ -157,6 +158,55 @@ yarn vitest run tests/core/probe.test.js
 \`\`\`
 `;
 
+const REAL_TEMPLATE_HEADING = '## Test Cases (REQUIRED — TDD)';
+
+function withRealTemplateHeading(fixture) {
+  return fixture.replace('## Test Cases', REAL_TEMPLATE_HEADING);
+}
+
+const FIXTURE_REAL_TEMPLATE_SMALL = withRealTemplateHeading(FIXTURE_OK_SMALL);
+const FIXTURE_REAL_TEMPLATE_OVER = withRealTemplateHeading(FIXTURE_OVER);
+
+const FIXTURE_NESTED_TARGETS = `## Goal
+
+Keep nested bullets out of the target-file count.
+
+## Target Files
+
+- \`src/one.js\`
+- \`src/two.js\`
+  - \`src/nested-one.js\`
+  - \`src/nested-two.js\`
+    - \`src/nested-three.js\`
+  - \`src/nested-four.js\`
+
+## Test Cases
+
+| # | Loại | Tên test | Expected |
+|---|------|----------|----------|
+| 1 | unit | one | pass |
+
+## Verification Commands
+
+\`\`\`bash
+yarn vitest run tests/x.test.js
+\`\`\`
+`;
+
+const FIXTURE_WRONG_HEADING = FIXTURE_OK_SMALL.replace('## Test Cases', '## Testing');
+
+const FIXTURE_FOUR_TARGETS = FIXTURE_OK_SMALL.replace(
+  '- \`src/foo.js\` (new)',
+  '- \`src/a.js\` (new)\n- \`src/b.js\` (new)\n- \`src/c.js\` (new)\n- \`src/d.js\` (new)',
+);
+
+const FIXTURE_NINE_REAL_TEMPLATE_CASES = withRealTemplateHeading(FIXTURE_OVER);
+
+function expectParity(fixture) {
+  expect(validateTaskFileTwin(fixture)).toEqual(validateTaskFile(fixture));
+}
+
+
 describe('DEFAULT_CRITERIA', () => {
   it('exposes the documented thresholds', () => {
     expect(DEFAULT_CRITERIA).toEqual({
@@ -244,6 +294,41 @@ describe('validateTaskFile', () => {
     expect(result.verdict).toBe('needs_breakdown');
     const investigate = result.reasons.find((r) => r.criterion === 'investigate-first');
     expect(investigate).toBeTruthy();
+  });
+
+  it('case 1 regression — real template Test Cases heading validates ok', () => {
+    expect(validateTaskFile(FIXTURE_REAL_TEMPLATE_SMALL)).toEqual({ verdict: 'ok', reasons: [] });
+  });
+
+  it('case 2 — test-case-count reaches nine rows under the real template heading', () => {
+    const result = validateTaskFile(FIXTURE_NINE_REAL_TEMPLATE_CASES);
+    expect(result.verdict).toBe('needs_breakdown');
+    const reason = result.reasons.find((r) => r.criterion === 'test-case-count');
+    expect(reason).toBeTruthy();
+    expect(reason.detail).toContain('9');
+  });
+
+  it('case 3 — indented target sub-bullets are not counted', () => {
+    const result = validateTaskFile(FIXTURE_NESTED_TARGETS);
+    expect(result).toEqual({ verdict: 'ok', reasons: [] });
+  });
+
+  it('case 4 — target-file threshold remains three top-level bullets', () => {
+    expect(validateTaskFile(FIXTURE_AT_THRESHOLD)).toEqual({ verdict: 'ok', reasons: [] });
+    const result = validateTaskFile(FIXTURE_FOUR_TARGETS);
+    const reason = result.reasons.find((r) => r.criterion === 'target-file-count');
+    expect(reason).toBeTruthy();
+    expect(reason.detail).toContain('4');
+  });
+
+  it('case 5 — genuinely wrong Test Cases heading remains missing', () => {
+    const result = validateTaskFile(FIXTURE_WRONG_HEADING);
+    expect(result.reasons.find((r) => r.criterion === 'missing-field')).toBeTruthy();
+  });
+
+  it('case 6 — parity with the shipped twin holds for real template fixtures', () => {
+    expectParity(FIXTURE_REAL_TEMPLATE_SMALL);
+    expectParity(FIXTURE_NINE_REAL_TEMPLATE_CASES);
   });
 
   it('custom criteria override works', () => {
