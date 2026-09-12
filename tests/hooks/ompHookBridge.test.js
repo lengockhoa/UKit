@@ -746,6 +746,7 @@ describe('classification tables', () => {
       'vision-router.sh',
       'context-window-guard.sh',
       'post-edit-verify.sh',
+      'task-watchdog.sh',
       'compress-output.sh',
       'reinject-context.sh',
       'auto-prune-bash.sh',

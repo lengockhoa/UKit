@@ -25,8 +25,16 @@ Track session-level execution details.
   validator 14/14 + ship 4/4, milestone 4/4, configDocsSync+settingsHookCoverage 71/71; all
   active mirrors byte-identical; `.ukit/storage/config.json` gained `handoff.taskBudgets` +
   `handoff.milestoneIntervalMin` by merge (live toggles preserved).
-- **Not yet released**: C12 rides unreleased on main above 2.3.16 — version bump + CHANGELOG
-  entry land with the next release task. `npm publish` remains a user action.
+- **Release record (2.3.17, same day).** User said "lên release hết cho tôi" — released
+  immediately after the cycle: `package.json` 2.3.16 → 2.3.17; `packageVersion.test.js` moved
+  to 2.3.17; CHANGELOG `## 2.3.17 - 2026-09-12` section; STATUS active-work block. Two
+  release-gate fixes along the way: the omp bridge `HOOK_EVENT_MAP`/`ADVISORY_SCRIPTS` +
+  TASK-004 classification table gained `task-watchdog.sh` (case-1 parity with the new
+  settings.json wiring), and the blind `cp` that synced `.claude/settings.json` had to be
+  redone as a proper **render** (`{{compact.autoCompactWindow}}` → 350000 via
+  `renderTemplateString` + `loadShippedCompactBudget` — the mirror contract test caught it);
+  packed/unpacked ceilings raised to 1,890,000/5,940,000 per the file's own raise-once
+  convention. `yarn release:verify` exit 0.
 
 ## 2026-09-11 (2.3.16) — gateway-stall root cause part 5: operator-facing doc + release record
 

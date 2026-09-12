@@ -41,7 +41,7 @@ export const HOOK_EVENT_MAP = {
   },
   tool_result: {
     'Read|Grep|Glob': ['record-execution.sh'],
-    'Edit|Write': ['post-edit-verify.sh', 'record-execution.sh'],
+    'Edit|Write': ['post-edit-verify.sh', 'record-execution.sh', 'task-watchdog.sh'],
     Bash: ['compress-output.sh', 'record-execution.sh'],
   },
   before_agent_start: ['sensitive-data-guard.sh', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
@@ -98,6 +98,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'vision-router.sh',
   'context-window-guard.sh',
   'post-edit-verify.sh',
+  'task-watchdog.sh',
   'compress-output.sh',
   'reinject-context.sh',
   'auto-prune-bash.sh',

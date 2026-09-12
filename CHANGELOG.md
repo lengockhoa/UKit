@@ -2,6 +2,62 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.17 - 2026-09-12
+
+Long-task resilience — a handoff run is now measured before planning, checkpointed during
+execution, and auto-split on wall-clock overrun instead of silently wedging. Cycle C12 turns
+three questions into enforced machinery: "is this task too big to hand to an executor?"
+(answered with data before a task is ever marked `ready`), "did the executor actually record
+where it last stood green?" (answered by a machine-checkable milestone protocol), and "what
+happens when a task blows its time budget?" (answered by a watchdog that cuts the task in
+half and keeps the pipeline moving). Also fixes a repo-level gitignore trap that could
+silently swallow new template files.
+
+- **Task-budget validator — `needs_breakdown` as data, not prose.** New
+  `src/core/taskBudgetValidator.js` plus a behavior-identical shipped CLI twin at
+  `templates/.claude/ukit/index/task-budget-validator.mjs` (self-contained, no `src/`
+  dependency, so user installs get the same gate). Thresholds: `maxTargetFiles: 3`,
+  `maxTestCases: 8`, `maxVerificationMinutes: 10`, with a table-driven verification-minutes
+  estimator (`yarn test:release-core` = 3 min, `node scripts/release/verify-release.mjs` =
+  2 min, `yarn vitest run` = 0.5 min per file argument, unknown commands flat 1 min) and an
+  `investigate`+`first` prose rule for spike-vs-build splits. The `handoff-planner` agents
+  (Claude Code + omp) run the twin on every candidate task and must mark over-budget
+  `needs_breakdown` instead of shipping it as `ready`. Missing required sections emit
+  `missing-field` reasons; the validator never throws and the CLI always exits 0 (advisory
+  gate). TDD: 14/14 vitest cases + 4/4 ship-contract checks.
+- **Executor milestone protocol.** Task executors now append `## Progress` entries in a
+  fixed, parseable shape — `- <ISO-8601> · milestone: <name> · last-green: <what passed> ·
+  files: <paths> · drift: none|<why>` — and both task templates gain a `- Size: S|M|L`
+  line. New `src/core/taskProgressGuard.js` makes the entries machine-checkable, with the
+  staleness boundary at exactly 2 × `milestoneIntervalMin` (inclusive = ok, beyond = stale).
+  The feature-implementer agents (Claude Code + omp) and the `handoff-fullstack` command
+  carry matching protocol text as byte-identical pairs. TDD: 6/6 unit cases + 4/4 protocol
+  contract checks.
+- **Wall-clock watchdog hook, `hardPolicy: "split"`.** New
+  `templates/.claude/hooks/task-watchdog.sh` + `templates/.claude/ukit/runtime/
+  task-watchdog.mjs`, wired through `.claude/settings.json` (Stop + PostToolUse Edit/Write,
+  timeout 4) and `manifests/platform.full.yaml` (`hook-task-watchdog`). Budgets come from
+  `handoff.taskBudgets`: S 8/15, M 15/30, L 25/45 soft/hard minutes, `milestoneIntervalMin:
+  5` default, `hardPolicy` `"split"` (default) or `"pause"`. Soft overrun emits a visible
+  "checkpoint a milestone now" advisory; hard overrun under split policy emits a Stop
+  `decision=block` naming the follow-up `TASK-<id>-b` — blocking the stop IS the
+  auto-split-and-continue mechanism — capped at 2 blocks per task before degrading to an
+  advisory that hands back to the user. The hook can never hang a session: 3 s self-kill
+  (`HOOK_DEADLINE_MS`), all-async I/O, 64 KB stdin cap, fail-open `exit 0` on every path;
+  PostToolUse is advisory-only and never emits a decision. State lives at
+  `.ukit/storage/cache/task-watchdog/state.json`; config load is fail-open to
+  `DEFAULT_CONFIG`. TDD: 16 sandbox checks (hard-trip block, pause, cap, fail-open,
+  wiring, no-undefined advisories) + config-docs sync coverage.
+- **Gitignore trap fixed at both layers.** An unanchored `.claude/` pattern treats every
+  directory named `.claude` at any depth as ignored, and `templates/.gitignore` is a
+  per-directory ignore for the `templates/` subtree — so it silently hid NEW files under
+  `templates/.claude/**` from `git status`/`diff`/`add` (already-tracked files were
+  unaffected, which is why the trap stayed invisible). It ate the TASK-014 CLI twin, which
+  a `git worktree remove --force` then destroyed. Root `.gitignore` runtime dirs are now
+  anchored (`/.claude/`, `/.codex/`, `/.omp/`, `/.ukit/`, `/.worktrees/`) and the
+  `templates/.gitignore` runtime-dir lines are removed with an explanatory NOTE; new
+  template files no longer need `git add -f`.
+
 ## 2.3.16 - 2026-09-11
 
 Gateway-stall root cause, part 5 — the operator's gateway stayed invisible in the repo. Wave 1

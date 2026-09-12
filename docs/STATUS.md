@@ -1,6 +1,38 @@
 # STATUS
 
 ## Active work
+**2026-09-12 cycle C12 (2.3.17) — long-task decomposition + anti-hang resilience:**
+
+Handoff cycle C12 shipped all 3 tasks (plan 4191495 → release 2.3.17) and closed the
+"task chạy dài thì sao?" class: tasks are **measured** before planning (TASK-014 validator),
+**checkpointed** during execution (TASK-015 milestone protocol), and **auto-split** on
+wall-clock overrun (TASK-016 watchdog, `hardPolicy: "split"` per user decision — "Tự cắt +
+chạy tiếp").
+
+- **TASK-014 task-budget validator** — `src/core/taskBudgetValidator.js` + shipped CLI twin
+  `templates/.claude/ukit/index/task-budget-validator.mjs`; thresholds 3 files / 8 test
+  cases / 10 verify-minutes (table-driven estimator); planner agents run it before any task
+  is `ready`. 14/14 + ship 4/4.
+- **TASK-015 milestone protocol** — `## Progress` entries in fixed shape, `- Size: S|M|L`
+  in both templates, `src/core/taskProgressGuard.js` staleness boundary at exactly
+  2×`milestoneIntervalMin`; claude/omp agent+command pairs byte-identical. 6/6 + 4/4.
+- **TASK-016 watchdog hook** — budgets S 8/15, M 15/30, L 25/45; soft → advisory, hard +
+  split → Stop block naming `TASK-<id>-b` (cap 2, then degrade to advisory), `pause`
+  selectable; 3s self-kill, all-async, 64KB stdin cap, fail-open exit 0; PostToolUse
+  advisory-only. 16 sandbox checks.
+- **Reviews.** 015 approved-with-minor; 014 + 016 changes-requested, both auto-fixed in one
+  round (9cf86b7: fixture boundary + `validateTaskFile(null)`; `describeSoft(r, r.id)`
+  call sites + new `describeHardAdvisory`, async `fsp.access`, stdin cap). Consistency
+  71/71; all active mirrors byte-identical.
+- **Gitignore trap (root cause, both layers).** Unanchored `.claude/` in
+  `templates/.gitignore` (per-directory ignore for templates/) hid NEW files under
+  `templates/.claude/**` and ate the TASK-014 twin; root anchored in 7b1a854, templates
+  lines removed with NOTE in 0fc8169. `git add -f` no longer needed for template files.
+- **Release record.** `package.json` 2.3.16 → 2.3.17; `tests/core/packageVersion.test.js`
+  assertion moved to `2.3.17`; `CHANGELOG.md` new `## 2.3.17 - 2026-09-12` section;
+  `docs/WORKLOG.md` C12 entry. Verification: `yarn release:verify` exit 0; publish per
+  user instruction.
+
 **2026-09-11 gateway-stall root cause part 5 (2.3.16) — operator-facing contract doc + release record:**
 
 Wave 1 (TASK-011 + TASK-012) closed the **client-side defenses** — `applyGatewayResilienceEnv`

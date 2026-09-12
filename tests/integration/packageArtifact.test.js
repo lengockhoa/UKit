@@ -249,8 +249,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   plus docs/GATEWAY.md took unpacked to 5,854,016 (34,016 over). Raise only the
     //   unpacked ceiling once with modest headroom (docs/GATEWAY.md is repo-only and not in
     //   the publish files allowlist; packed stays under 1,860,000).
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_860_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_880_000);
+    // + Long-task resilience (post-2.3.16, handoff cycle 12): task-watchdog.sh +
+    //   task-watchdog.mjs runtime + their 16-check suite, the recreated task-budget-validator.mjs
+    //   CLI twin, the updated handoff-planner/feature-implementer/bridge templates, and the
+    //   2.3.17 CHANGELOG entry took packed to 1,874,889 (14,889 over) and unpacked to
+    //   5,913,705 (33,705 over). Raise both ceilings once with modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_890_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_940_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
