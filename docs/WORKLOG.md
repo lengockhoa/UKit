@@ -2,6 +2,14 @@
 
 Track session-level execution details.
 
+## 2026-09-12 (C13, 2.3.18) — validator + progress-guard bug sweep release record
+
+- **C13 wave 1 shipped as 2.3.18.** This release records the two already-landed correctness fixes:
+  TASK-017 makes `taskBudgetValidator` recognize the template's `## Test Cases (REQUIRED — TDD)` heading and count only top-level Target Files bullets; TASK-018 makes `taskProgressGuard` scan milestone entries across every `## Progress` section.
+- **Release metadata.** `package.json` moved 2.3.17 → 2.3.18 and `tests/core/packageVersion.test.js` now pins 2.3.18. CHANGELOG entry added above 2.3.17 with file references and bug-focused bullets.
+- **Verification.** Version pin and the two wave-1 targeted suites are green; `yarn release:verify` is the closing gate for this metadata-only release record. Artifact ceilings remain unchanged.
+- **Status.** C13 debug threads are cleared. Next candidates are new bounded bug investigations; no enhancement work is introduced by this release record.
+
 ## 2026-09-12 (C12, post-2.3.16) — long-task decomposition + anti-hang resilience
 
 - **Cycle C12 shipped** (handoff-fullstack, plan 4191495 → push aed1842): TASK-014 task-budget

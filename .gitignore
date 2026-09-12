@@ -62,3 +62,19 @@ CLAUDE.md
 .codex/settings.local.json
 # /UKit
 docs/WORKLOG_ARCHIVE.md
+
+# UKit generated (do not edit)
+.cache/
+.antigravity/
+.claude/
+.codex/
+.omp/
+.ukit/
+opencode.json
+AGENTS.md
+CLAUDE.md
+.claude/ukit/.ukit/
+.claude/ukit/permission-usage.json
+.claude/ukit/permission-audit.log
+.codex/settings.local.json
+# /UKit

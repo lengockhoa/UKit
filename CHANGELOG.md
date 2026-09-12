@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.18 - 2026-09-12
+
+C13 bug-sweep release record — two wave-1 correctness fixes are shipped; this release adds no new features.
+
+- **Task-budget validator heading and target-count fix.** `src/core/taskBudgetValidator.js` and the shipped twin `templates/.claude/ukit/index/task-budget-validator.mjs` now accept the template's `## Test Cases (REQUIRED — TDD)` heading without a false `missing-field` verdict and count only top-level `## Target Files` bullets, avoiding indented sub-bullet miscounts.
+- **Task-progress guard multi-section fix.** `src/core/taskProgressGuard.js` now evaluates milestone entries across every `## Progress` section, so a fresh appended entry is not masked by an older first-section entry while malformed and drift checks remain active.
+
+Verification: version pin and targeted regression suites pass; `yarn release:verify` is the closing release gate.
+
 ## 2.3.17 - 2026-09-12
 
 Long-task resilience — a handoff run is now measured before planning, checkpointed during
