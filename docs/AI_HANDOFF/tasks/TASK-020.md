@@ -48,6 +48,9 @@ Milestone landing (mandatory): append a Progress entry every `handoff.milestoneI
   - <ISO-8601 local timestamp> · milestone: <name> · last-green: <what passed> · files: <comma-separated paths> · drift: none|<one line why>
 -->
 
+- 2026-09-12T13:28:31+07:00 · milestone: RED · last-green: none · files: tests/hooks/executionLedgerCli.test.js · drift: none
+- 2026-09-12T13:30:32+07:00 · milestone: GREEN + twin + verify · last-green: 69/69 tests pass, TWIN OK · files: templates/.claude/ukit/runtime/execution-ledger.mjs, tests/hooks/executionLedgerCli.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -133,3 +136,40 @@ and re-read §3 of PLAN.md.
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+ FAIL  tests/hooks/executionLedgerCli.test.js > execution-ledger CLI runs under a symlinked project root > keeps blocking the recovery stop while evidence is missing
+AssertionError: expected undefined to be 'block' // Object.is equality
+
+- Expected:
+"block"
+
++ Received:
+undefined
+
+ ❯ tests/hooks/executionLedgerCli.test.js:204:29
+ FAIL  tests/hooks/executionLedgerCli.test.js > execution-ledger CLI runs under a symlinked project root > bounds the reentrant recovery loop: blocks through the cap, then releases with a visible cap reason
+AssertionError: expected false to be true // Object.is equality
+ ❯ tests/hooks/executionLedgerCli.test.js:219:86
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 67 passed (69)
+```
+Verification Output:
+```
+$ yarn vitest run tests/hooks/executionLedgerCli.test.js
+ ✓ tests/hooks/executionLedgerCli.test.js (69 tests) 4855ms
+ Test Files  1 passed (1)
+      Tests  69 passed (69)
+
+$ diff templates/.claude/ukit/runtime/execution-ledger.mjs .claude/ukit/runtime/execution-ledger.mjs && echo "TWIN OK"
+TWIN OK
+```
+Status: PASS
+Note: The shared path in `docs/AI_HANDOFF/ACTIVE.md`/`RUN.md` is empty; I opted to change direct files. `--evaluate-stop` now gates a reentrant Stop identically to a normal one. Full-suite regression net (`yarn test`) shows 11 pre-existing environmental failures, all ENOENT on gitignored live-install mirrors absent from this fresh worktree (`.claude/settings.json`, `.claude/hooks/*.sh`, `.omp/hooks/pre/ukit-bridge.js`, `.ukit/storage/config.json`); none touch the two changed files. The omp bridge valve (`templates/.omp/hooks/pre/ukit-bridge.js` ~636-653) is a separate harness and remains out of scope per the task Discussion.

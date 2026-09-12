@@ -938,23 +938,12 @@ async function main() {
       return;
     }
 
-    // Claude Code invokes Stop again after a Stop hook blocks the first stop. Re-blocking
-    // that recovery turn creates a self-sustaining loop, so let it end normally instead.
-    // If work still lacks evidence, surface the recovery reason to the user rather than
-    // silently ending after the automatic continuation.
-    // Vibecode autonomy keeps pushing through the reentrant Stop as well: the recovery turn
-    // after a block is another chance to finish the work, not a release valve. Block again
-    // with the reason; the loop still ends the moment evidence lands or a blocker appears.
-    if (payload.stop_hook_active === true && state?.routeSummary?.autonomyLevel !== 'vibecode') {
-      if (result.continue || result.capped || result.notify) {
-        const recoveryReason = result.reason
-          || 'UKit completion gate reached its continuation limit; unfinished work was not retried again.';
-        process.stdout.write(`${JSON.stringify({
-          systemMessage: `UKit stopped automatic recovery after one continuation: ${recoveryReason}`,
-        })}\n`);
-      }
-      return;
-    }
+    // A reentrant Stop (Claude Code re-fires Stop after this hook already blocked once) is
+    // gated exactly like any other Stop: while evidence is still missing it blocks again
+    // with the actionable reason instead of silently releasing the recovery turn. Loop
+    // termination is guaranteed elsewhere — non-vibecode routes end at the continuation cap
+    // (final-notice block -> capped visible release), and vibecode ends on the visible
+    // verification-loop blocker.
 
     if (result.continue) {
       if (result.finalNotice) await markNotified(projectRoot, payload, ledger);

@@ -187,7 +187,7 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     }
   });
 
-  it('does not re-block a stop that is already continuing from this hook', () => {
+  it('keeps blocking the recovery stop while evidence is missing', () => {
     const first = runLedger(linkedRoot, '--evaluate-stop', {
       hook_event_name: 'Stop',
       session_id: 'sess-stop-hook-active',
@@ -201,8 +201,26 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     });
     const parsed = JSON.parse(second);
 
-    expect(parsed.decision).toBeUndefined();
-    expect(parsed.systemMessage).toContain('stopped automatic recovery');
+    expect(parsed.decision).toBe('block');
+    expect(parsed.reason).toContain('write-evidence');
+    expect(parsed.systemMessage).toBeUndefined();
+  });
+
+  it('bounds the reentrant recovery loop: blocks through the cap, then releases with a visible cap reason', () => {
+    const decisions = [];
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      decisions.push(JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+        hook_event_name: 'Stop',
+        session_id: 'sess-reentrant-cap',
+        stop_hook_active: true,
+      })));
+    }
+
+    expect(decisions.slice(0, 7).every((decision) => decision.decision === 'block')).toBe(true);
+    for (const decision of decisions.slice(7)) {
+      expect(decision.decision).toBeUndefined();
+      expect(decision.systemMessage).toContain('continuation cap reached');
+    }
   });
 
   it('explicit vibecode continues beyond the normal continuation cap', () => {

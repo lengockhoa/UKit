@@ -1,6 +1,6 @@
 Command: handoff-fullstack
 Goal: C14 — fix the EXACT silent-stop defect: execution-ledger.mjs stop_hook_active valve releases a reentrant stop with no decision/reason while completion evidence is missing (session idles until user types "tiep"). Fix-only; no drive-by changes.
 Base: main
-Phase: P2.5
-Cursor: P2 done — TASK-020 (delete valve, reentrant block + cap 7 visible message) + TASK-021 (release 2.3.19); wave 1 = 020, wave 2 = 021; validator ok 2/2
-Next: P2.5 independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan)
+Phase: I3
+Cursor: plan committed ba22e41 (P2.5 Approved round 1) — wave 1 batch 1 running: TASK-020 executor in .worktrees/task-020
+Next: on TASK-020 report → 3c copy-back, wave commit, then wave 2 = TASK-021
