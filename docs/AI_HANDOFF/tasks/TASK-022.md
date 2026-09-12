@@ -112,3 +112,68 @@ tolerates a contended lock by failing safe.
 ---
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. Phase 4 reviewer append `## Reviewer Verdict` bên dưới. -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: Claude:handoff-executor
+
+SUMMARY: Closed every silent-release path in the execution-ledger `--evaluate-stop` CLI: invisible-blocker and empty-evidence returns now go loud (`notify:true`), the all-evidence-satisfied return is marked `complete:true` and recognized before a loud final `else` that catches every remaining shape, and malformed stdin is dispatched before parse, crash-bounded by `MAX_GATE_CRASHES = 3` with a loud release at/after the threshold and a reset on a successful evaluate. Live twin copied byte-identical.
+
+TEST_PLAN_FOLLOWED: task §Test Cases (all 7; TDD RED captured before the fix).
+
+FILES_CHANGED:
+- `templates/.claude/ukit/runtime/execution-ledger.mjs`: added `MAX_GATE_CRASHES=3` const; `crashCounterPath()`; invisible-blocker return `notify:true`; `!state`/no-routeSummary silent-success guard; empty-evidence return loud with resume hint; all-evidence-satisfied return gains `complete:true`; new `handleEvaluateCrash`/`resetGateCrashCounter`/`runEvaluateStop`; `main()` dispatches `--evaluate-stop` before stdin parse; final loud `else` fallback.
+- `tests/hooks/executionLedgerCli.test.js`: new `C15 never-silent evaluated stop` describe (cases 1-5 + session_id-mismatch case 7); updated the pre-existing vibecode-invisible-blocker unit expectation at the old line 320 from `notify:false` to `notify:true` per this task's contract.
+- `.claude/ukit/runtime/execution-ledger.mjs` (gitignored live twin): byte-identical copy of the template.
+
+TESTS_ADDED:
+- `tests/hooks/executionLedgerCli.test.js`:
+  - `--evaluate-stop with an invisible blocker emits a loud release instead of silence`
+  - `--evaluate-stop with no completionEvidence on the route ends loud instead of silent`
+  - `malformed stdin blocks with the crash reason instead of exiting silently`
+  - `crash counter bounds the crash blocks, then releases loud; a clean evaluate resets it`
+  - `a clean stop with all evidence stays silent`
+  - `session_id mismatch releases loud, not silent`
+  - (case 6, lost route state, is the pre-existing `--evaluate-stop reports lost route state instead of ending silently`, kept green)
+
+VERIFICATION:
+  commands:
+    - `yarn vitest run tests/hooks/executionLedgerCli.test.js` — the worktree has no `node_modules`, so `yarn vitest` resolves nothing; ran the main tree's binary as `/Volumes/.../UKit/node_modules/.bin/vitest run tests/hooks/executionLedgerCli.test.js` with cwd = the worktree (same vitest 2.1.9 + same config).
+    - `diff templates/.claude/ukit/runtime/execution-ledger.mjs .claude/ukit/runtime/execution-ledger.mjs`
+    - `node --check` on template + twin
+  result: 75 pass / 0 fail, exit 0; diff empty; syntax OK.
+
+RED_OUTPUT (before the fix, worktree vitest, cases 1-4):
+```
+ × C15 never-silent evaluated stop > --evaluate-stop with an invisible blocker emits a loud release instead of silence 40ms
+   → Unexpected end of JSON input
+ × C15 never-silent evaluated stop > --evaluate-stop with no completionEvidence on the route ends loud instead of silent 32ms
+   → Unexpected end of JSON input
+ × C15 never-silent evaluated stop > malformed stdin blocks with the crash reason instead of exiting silently 31ms
+   → expected 1 to be +0 // Object.is equality
+ × C15 never-silent evaluated stop > crash counter bounds the crash blocks, then releases loud; a clean evaluate resets it 30ms
+   → expected 1 to be +0 // Object.is equality
+ Tests  4 failed | 71 passed (75)
+```
+(Failures 1-2: stdout empty, same as the plan's "RED today: stdout empty". Failures 3-4: `spawnSync` exit 1, no stdout — the `.catch` crash path.)
+
+GREEN (after the fix):
+```
+ ✓ tests/hooks/executionLedgerCli.test.js (75 tests) 5327ms
+ Test Files  1 passed (1)
+      Tests  75 passed (75)
+```
+`diff` output: empty (`DIFF_EMPTY_OK`). `node --check` both files: `SYNTAX_OK` / `TWIN_SYNTAX_OK`.
+
+ISSUES:
+- Cross-task interaction (expected, wave-level): changing the invisible-blocker return to `notify:true` also changes the omp bridge's shared `:615-634` branch, so `tests/hooks/ompHookBridge.test.js` `TASK-004 case 6: a real blocker receipt does not produce a notice` now fails (it pins the OLD silent behavior). That test file is TASK-024's ownership (wave-1 exclusivity forbids editing it here); TASK-024 must update that expectation to the new never-silent contract when it lands. No other ledger consumer regressed.
+- Pre-existing, unrelated (verified failing on base with my changes stashed, so not introduced here): `tests/hooks/handoffResumeHook.test.js` mirror-identity case and 4 `tests/integration/packageArtifact.test.js` cases fail in the worktree — those compare against gitignored live twins/packed artifacts that the worktree does not contain.
+- Worktree has no `node_modules`; per-task verification ran via the main tree's vitest binary from the worktree cwd.
+
+HANDOFF_TO_REVIEWER: yes — task §Acceptance Criteria requires a reviewer verdict; config `handoff.reviewer.enabled` governs.
+
+NEXT: ready for review. Reviewer should confirm the `notify:true` contract change is the intended TASK-024 trigger and verify the crash-counter fail-safe path.
+

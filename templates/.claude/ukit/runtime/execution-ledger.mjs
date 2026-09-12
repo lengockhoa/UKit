@@ -13,6 +13,12 @@ const RESUME_INTENT_TTL_MS = 30 * 60 * 1000;
 const MAX_RECEIPTS = 24;
 const MAX_SOURCE_FILES = 16;
 const MAX_CONTINUATIONS = 6;
+// A malformed stdin payload crashes `--evaluate-stop` before a route/session can be read, so
+// the only identity available is the project root. Count consecutive crashes there and, once
+// this bounded budget is exhausted, release LOUD (naming the crash + `ukit install`) instead of
+// blocking forever on a corrupt hook input. A successful evaluate resets the count. Mirrors
+// MAX_CONTINUATIONS style — a hard-coded module const, deliberately not a config knob.
+const MAX_GATE_CRASHES = 3;
 // Two adjacent identical failed verifications (no edit attempt between them) are a loop;
 // vibecode routes — which bypass the cap and every reentrant valve — additionally get a
 // cumulative escape after the same verification failed this many times across edits.
@@ -79,6 +85,17 @@ function ledgerPath(projectRoot, payload = {}) {
     'cache',
     'exec-ledger',
     `${sessionIdentity(payload)}.json`,
+  );
+}
+
+function crashCounterPath(projectRoot) {
+  return path.join(
+    projectRoot,
+    '.ukit',
+    'storage',
+    'cache',
+    'exec-ledger',
+    'gate-crash-counter.json',
   );
 }
 
@@ -727,10 +744,32 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
         reason: `UKit stopped automatic recovery: ${ledger.blocker.detail || 'a recorded blocker ended this run.'}`,
       };
     }
+    // An invisible blocker (e.g. a permission decision the model already named in its own
+    // reply) must not loop — but it must not end silent either. Release loud so the user can
+    // tell a deliberate stop from a stall.
+    return {
+      continue: false,
+      notify: true,
+      missingEvidence: [],
+      reason: `UKit stopped automatic recovery: ${ledger.blocker.detail || 'a recorded blocker ended this run.'}`,
+    };
+  }
+  if (!state || !state.routeSummary) {
+    // No routable state at all: a never-routed session (or a foreign-owned one) is silent
+    // success — there is nothing to report. The CLI's lost-route path handles the case where
+    // THIS session has ledger activity but the state vanished; callers that pass no state
+    // (e.g. the omp bridge for a session it does not own) must not be force-notified.
     return { continue: false, notify: false, missingEvidence: [] };
   }
   if (evidence.length === 0) {
-    return { continue: false, notify: false, missingEvidence: [] };
+    // A route with no completion evidence has no actionable block reason — blocking would
+    // loop unboundedly. Release loud instead of ending indistinguishable from a stall.
+    return {
+      continue: false,
+      notify: true,
+      missingEvidence: [],
+      reason: 'UKit completion gate: this route carries no completion evidence to verify, so the stop released without checking unfinished work. Send the task again in a new message to re-route it with a completion contract.',
+    };
   }
 
   // Request identity is the prompt (see evidencePromptKey): the router re-keys requestKey on
@@ -742,7 +781,10 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
   const effectiveLedger = sameRequest ? ledger : {};
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, routeSummary));
   if (missingEvidence.length === 0) {
-    return { continue: false, notify: false, missingEvidence: [] };
+    // Silent success: the route is present and every required evidence is satisfied. Marked
+    // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
+    // bare loud else would turn a clean stop into user-visible noise.
+    return { continue: false, notify: false, complete: true, missingEvidence: [] };
   }
 
   // `find-cause` can validly end clean: an investigation may establish that no actionable
@@ -907,7 +949,121 @@ async function readStdin() {
   return chunks.join('');
 }
 
+// Malformed hook input crashes the evaluate BEFORE any route/session can be read, so the only
+// stable identity is the project root. Count consecutive crashes there; past MAX_GATE_CRASHES,
+// release LOUD naming the crash and the remedy instead of blocking a corrupt hook forever. Any
+// counter I/O failure fails SAFE to block (still loud, never silent). A successful evaluate
+// resets the count.
+async function handleEvaluateCrash(projectRoot, error) {
+  const detail = `malformed hook input crashed the completion gate (${error?.message || error})`;
+  const blockReason = () => `${detail}. This is the UKit completion gate, not the task — re-send the task in a new message so the hook payload is regenerated.`;
+  let count = 0;
+  try {
+    const current = await readJson(crashCounterPath(projectRoot), null);
+    count = Number(current?.count) || 0;
+  } catch {
+    count = 0;
+  }
+  const next = count + 1;
+  try {
+    await writeJsonAtomic(crashCounterPath(projectRoot), { count: next, updatedAt: Date.now() });
+  } catch {
+    // Counter unwritable: we cannot bound the crash loop, but silence is never an option.
+    process.stdout.write(`${JSON.stringify({ decision: 'block', reason: blockReason() })}\n`);
+    return;
+  }
+  if (next >= MAX_GATE_CRASHES) {
+    const message = `UKit completion gate: ${detail}. This recurred ${next} times and cannot be bounded, so the stop is releasing loudly instead of blocking again. The hook payload is corrupt — run: ukit install to refresh the runtime, then re-send the task in a new message.`;
+    process.stderr.write(`[ukit-completion] ${message}\n`);
+    process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
+    return;
+  }
+  process.stdout.write(`${JSON.stringify({ decision: 'block', reason: blockReason() })}\n`);
+}
+
+async function resetGateCrashCounter(projectRoot) {
+  // Only touch disk when a crash was actually counted — a clean stop on a healthy project
+  // must not create/rewrite a crash-counter file.
+  try {
+    await fs.access(crashCounterPath(projectRoot));
+  } catch {
+    return;
+  }
+  try {
+    await writeJsonAtomic(crashCounterPath(projectRoot), { count: 0, updatedAt: Date.now() });
+  } catch {
+    // Best-effort: an unwritable counter only means the next crash blocks again, which is safe.
+  }
+}
+
+async function runEvaluateStop() {
+  const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  let payload;
+  try {
+    payload = JSON.parse((await readStdin()) || '{}');
+  } catch (error) {
+    await handleEvaluateCrash(projectRoot, error);
+    return;
+  }
+  // A parse that reached here is a functioning evaluate — reset the crash budget so the next
+  // malformed payload starts blocking again.
+  await resetGateCrashCounter(projectRoot);
+
+  const state = await readRouteState(projectRoot, payload);
+  const ledger = await readExecutionLedger(projectRoot, payload) || {};
+
+  // A session ledger with activity proves this session was routed and accumulating evidence.
+  // If the route state is now missing or unreadable (router crashed/timed out before
+  // persisting it, or the session stamp was lost), the gate cannot evaluate completion — and
+  // ending silently there is indistinguishable from a mid-run stall. Surface the loss so the
+  // user sees WHY the run released. Sessions that were never routed (no ledger activity at
+  // all) stay silent: there is nothing to report (silent-success carve-out).
+  if (!state) {
+    const hasActivity = ledger.sourceSucceeded || ledger.writeAttempted
+      || ledger.verificationAttempted || (ledger.receipts || []).length > 0;
+    if (!hasActivity) return;
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: 'UKit completion gate: route state for this session was lost before the stop was evaluated (router did not persist it), so unfinished work could not be verified. Send the task again in a new message to re-route and finish it.',
+    })}\n`);
+    return;
+  }
+
+  const result = evaluateCompletion({ state, ledger });
+
+  // A reentrant Stop (Claude Code re-fires Stop after this hook already blocked once) is
+  // gated exactly like any other Stop: while evidence is still missing it blocks again with
+  // the actionable reason instead of silently releasing the recovery turn. Loop termination
+  // is guaranteed elsewhere — non-vibecode routes end at the continuation cap (final-notice
+  // block -> capped visible release), and vibecode ends on the visible verification-loop
+  // blocker.
+  if (result.continue) {
+    if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
+    else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state));
+    process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
+    return;
+  }
+  if (result.capped || result.notify) {
+    // Non-blocking endings (non-gated modes, an invisible blocker, an evidence-less route, or
+    // cap reached after the final notice) must still tell the user what is unfinished — a
+    // silent end is indistinguishable from a stall.
+    process.stderr.write(`[ukit-completion] ${result.reason}\n`);
+    process.stdout.write(`${JSON.stringify({ systemMessage: result.reason })}\n`);
+    return;
+  }
+  if (result.complete) return; // silent success: route present, all evidence satisfied
+  // Defensive final else: no evaluation result may ever end a routed stop silently.
+  const fallback = `UKit completion gate: the stop was evaluated without a decision (missing evidence: ${(result.missingEvidence || []).join(', ') || 'none'}). If work is unfinished, re-send the task in a new message.`;
+  process.stderr.write(`[ukit-completion] ${fallback}\n`);
+  process.stdout.write(`${JSON.stringify({ systemMessage: fallback })}\n`);
+}
+
 async function main() {
+  // Dispatch the stop flag BEFORE parsing stdin: a malformed payload used to throw out of
+  // main(), hit the .catch (stderr + exit 1) with no decision, and release the stop silently.
+  if (process.argv.includes('--evaluate-stop')) {
+    await runEvaluateStop();
+    return;
+  }
   const payload = JSON.parse((await readStdin()) || '{}');
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd();
   if (process.argv.includes('--record')) {
@@ -917,44 +1073,6 @@ async function main() {
       toolName: payload.tool_name,
       harness: process.env.UKIT_HARNESS || 'claude-code',
     });
-    return;
-  }
-  if (process.argv.includes('--evaluate-stop')) {
-    const state = await readRouteState(projectRoot, payload);
-    const ledger = await readExecutionLedger(projectRoot, payload) || {};
-    const result = evaluateCompletion({ state, ledger });
-
-    // A session ledger with activity proves this session was routed and accumulating
-    // evidence. If the route state is now missing or unreadable (router crashed/timed out
-    // before persisting it, or the session stamp was lost), the gate cannot evaluate
-    // completion — and ending silently there is indistinguishable from a mid-run stall.
-    // Surface the loss so the user sees WHY the run released. Sessions that were never
-    // routed (no ledger activity at all) stay silent: there is nothing to report.
-    if (!state && (ledger.sourceSucceeded || ledger.writeAttempted
-      || ledger.verificationAttempted || (ledger.receipts || []).length > 0)) {
-      process.stdout.write(`${JSON.stringify({
-        systemMessage: 'UKit completion gate: route state for this session was lost before the stop was evaluated (router did not persist it), so unfinished work could not be verified. Send the task again in a new message to re-route and finish it.',
-      })}\n`);
-      return;
-    }
-
-    // A reentrant Stop (Claude Code re-fires Stop after this hook already blocked once) is
-    // gated exactly like any other Stop: while evidence is still missing it blocks again
-    // with the actionable reason instead of silently releasing the recovery turn. Loop
-    // termination is guaranteed elsewhere — non-vibecode routes end at the continuation cap
-    // (final-notice block -> capped visible release), and vibecode ends on the visible
-    // verification-loop blocker.
-
-    if (result.continue) {
-      if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
-      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state));
-      process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
-    } else if (result.capped || result.notify) {
-      // Non-blocking endings (non-gated modes, or cap reached after the final notice) must
-      // still tell the user what is unfinished — a silent end is indistinguishable from a stall.
-      process.stderr.write(`[ukit-completion] ${result.reason}\n`);
-      process.stdout.write(`${JSON.stringify({ systemMessage: result.reason })}\n`);
-    }
   }
 }
 

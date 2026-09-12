@@ -316,8 +316,10 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
       },
     });
 
+    // C15: an invisible blocker must not loop (no continue) but must not be silent either —
+    // notify routes it through the CLI's loud systemMessage release.
     expect(result.continue).toBe(false);
-    expect(result.notify).toBe(false);
+    expect(result.notify).toBe(true);
   });
 
   it('keeps completion evidence when the router re-keys the same request mid-turn', () => {
@@ -1823,5 +1825,161 @@ describe('resume intent identity', () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+// --- C15 (TASK-022): close the silent-stop class ----------------------------------------------
+// Every `--evaluate-stop` of a routed session must end in exactly one of: block-with-reason
+// (bounded), a loud systemMessage release, or silent success (all completion evidence
+// satisfied — or a never-routed session, which has nothing to report). The four silent paths
+// this pins: the no-else dispatch default, the invisible-blocker return, the empty-evidence
+// return, and the malformed-stdin crash. A clean stop must stay silent (no over-blocking).
+
+describe('C15 never-silent evaluated stop', () => {
+  const seedLedger = (sessionId, value) => {
+    const file = path.join(realRoot, `.ukit/storage/cache/exec-ledger/${sessionId}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(value));
+  };
+  const seedRoute = (value) => fs.writeFileSync(
+    path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+    JSON.stringify(value),
+  );
+  const crashOnce = () => spawnSync(
+    process.execPath,
+    [path.join(linkedRoot, 'runtime/execution-ledger.mjs'), '--evaluate-stop'],
+    {
+      input: 'not-json{',
+      cwd: linkedRoot,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: linkedRoot, UKIT_HARNESS: 'claude-code' },
+      encoding: 'utf8',
+    },
+  );
+
+  it('--evaluate-stop with an invisible blocker emits a loud release instead of silence', () => {
+    seedRoute({
+      sessionId: 'sess-invisible-blocker',
+      requestKey: 'req-ib',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence'] },
+      },
+    });
+    seedLedger('sess-invisible-blocker', {
+      requestKey: 'req-ib',
+      blocker: { kind: 'permission-denied', detail: 'write denied' },
+    });
+
+    const parsed = JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-invisible-blocker',
+    }));
+
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toContain('write denied');
+  });
+
+  it('--evaluate-stop with no completionEvidence on the route ends loud instead of silent', () => {
+    seedRoute({
+      sessionId: 'sess-no-evidence',
+      requestKey: 'req-ne',
+      routeSummary: { executionMode: 'local-fix', executionContract: {} },
+    });
+
+    const parsed = JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-no-evidence',
+    }));
+
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toContain('no completion evidence');
+    expect(parsed.systemMessage).toMatch(/new message/);
+  });
+
+  it('malformed stdin blocks with the crash reason instead of exiting silently', () => {
+    const result = crashOnce();
+
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.decision).toBe('block');
+    expect(parsed.reason).toMatch(/Unexpected token|not valid JSON/);
+  });
+
+  it('crash counter bounds the crash blocks, then releases loud; a clean evaluate resets it', () => {
+    const blocks = [];
+    let release = null;
+    // Derive the threshold from behavior (crash-loop until the message changes) rather than
+    // importing the internal const, so the test cannot silently agree with a wrong value.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const result = crashOnce();
+      expect(result.status).toBe(0);
+      const parsed = JSON.parse(result.stdout);
+      if (parsed.decision === 'block') {
+        blocks.push(parsed);
+        continue;
+      }
+      release = parsed;
+      break;
+    }
+
+    expect(blocks.length).toBeGreaterThan(0);
+    expect(release).not.toBeNull();
+    expect(release.decision).toBeUndefined();
+    expect(release.systemMessage).toMatch(/Unexpected token|not valid JSON/);
+    expect(release.systemMessage).toContain('ukit install');
+
+    // A valid evaluate-stop run resets the counter...
+    runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-crash-reset',
+    });
+
+    // ...so the next crash blocks again instead of releasing immediately.
+    const afterReset = JSON.parse(crashOnce().stdout);
+    expect(afterReset.decision).toBe('block');
+  });
+
+  it('a clean stop with all evidence stays silent', () => {
+    for (const payload of [
+      { tool_name: 'Edit', tool_input: { file_path: 'src/a.js' }, tool_output: { output: 'done' } },
+      { tool_name: 'Bash', tool_input: { command: 'yarn test' }, tool_output: { output: 'pass', exitCode: 0 } },
+    ]) {
+      runLedger(linkedRoot, '--record', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-clean-c15',
+        ...payload,
+      });
+    }
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-clean-c15',
+    });
+
+    expect(stdout.trim()).toBe('');
+  });
+
+  it('session_id mismatch releases loud, not silent', () => {
+    seedRoute({
+      sessionId: 'other-session',
+      requestKey: 'req-other',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence'] },
+      },
+    });
+    seedLedger('mine', {
+      requestKey: 'req-mine',
+      writeSucceeded: true,
+      receipts: [{ ts: 1, kind: 'write', success: true }],
+    });
+
+    const parsed = JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'mine',
+    }));
+
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toMatch(/route state .* lost/i);
   });
 });

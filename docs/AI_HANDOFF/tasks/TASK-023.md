@@ -97,3 +97,45 @@ runtime-missing message must name `ukit install` (the only remedy a user needs, 
 ---
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. Phase 4 reviewer append `## Reviewer Verdict` bên dưới. -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT:
+```
+$ yarn vitest run tests/hooks/completionGateWrapper.test.js
+ FAIL  tests/hooks/completionGateWrapper.test.js > completion-gate.sh / record-execution.sh fail-loud wrappers > completion-gate.sh is loud when the runtime script is missing
+SyntaxError: Unexpected end of JSON input
+ ❯ tests/hooks/completionGateWrapper.test.js:69:25
+ FAIL  tests/hooks/completionGateWrapper.test.js > record-execution.sh is loud when the runtime script is missing
+SyntaxError: Unexpected end of JSON input
+ ❯ tests/hooks/completionGateWrapper.test.js:78:25
+ FAIL  tests/hooks/completionGateWrapper.test.js > wrapper is loud when the runtime script fails
+AssertionError: expected 1 to be +0 // Object.is equality
+- Expected
++ Received
+- 0
++ 1
+ ❯ tests/hooks/completionGateWrapper.test.js:88:27
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+```
+(Case 1 happy pass-through already GREEN; cases 2-4 RED against the silent-exit wrappers.)
+Verification Output:
+```
+$ yarn vitest run tests/hooks/completionGateWrapper.test.js
+ ✓ tests/hooks/completionGateWrapper.test.js (4 tests) 82ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+
+$ diff templates/.claude/hooks/completion-gate.sh .claude/hooks/completion-gate.sh && echo "GATE TWIN OK"
+GATE TWIN OK
+
+$ diff templates/.claude/hooks/record-execution.sh .claude/hooks/record-execution.sh && echo "RECORD TWIN OK"
+RECORD TWIN OK
+```
+Status: PASS
+Note: Live twins were created inside the worktree at `.claude/hooks/` (gitignored, per TASK-020 C14 precedent) so both `diff` commands are clean; they are not committed. Full `tests/hooks/` run shows 5 pre-existing ENOENT failures on other gitignored live mirrors absent from this fresh worktree (`.omp/hooks/pre/ukit-bridge.js`, `.claude/hooks/{context-window-guard,context-hardcap-gate,handoff-resume,skill-router}.sh`), none touching the changed files; 395/400 pass. Failure branches keep `exit 0` (loud-then-allow); timeout/blocking behavior unchanged.
