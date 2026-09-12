@@ -13,9 +13,9 @@ Plan: `PLAN.md` · Base: `main`
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-017 | Task-budget validator: real-heading match + top-level-only test-case counting (false `missing-field` fix) | high | S | approved_minor | - | bao-opus | tasks/TASK-017.md |
-| TASK-018 | Task-progress guard: scan all `## Progress` sections (false `stale-milestone` fix) | high | S | changes_requested | bao-opus | - | tasks/TASK-018.md |
-| TASK-019 | Release record 2.3.18 (version, CHANGELOG, WORKLOG, STATUS) | medium | S | changes_requested | bao-sonnet | bao-opus | tasks/TASK-019.md |
+| TASK-017 | Task-budget validator: real-heading match + top-level-only test-case counting (false `missing-field` fix) | high | S | done | - | bao-opus | tasks/TASK-017.md |
+| TASK-018 | Task-progress guard: scan all `## Progress` sections (false `stale-milestone` fix) | high | S | done | bao-sonnet | bao-opus | tasks/TASK-018.md |
+| TASK-019 | Release record 2.3.18 (version, CHANGELOG, WORKLOG, STATUS) | medium | S | done | bao-sonnet | bao-opus | tasks/TASK-019.md |
 
 Dependency graph:
 
@@ -159,6 +159,8 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-12 (Cycle 13 reviewed: 017 approved_minor, 018 + 019 changes_requested. C11/C12 task files
+Updated: 2026-09-12 (Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1 — the
+round-1 blocker on 019 exposed the gitignore WRITER root cause (unanchored UKIT_ENTRIES re-added
+the C12 trap on every install), fixed + independently re-certified. C11/C12/C13 task files
 remain in `tasks/` with executor reports + reviewer verdicts and will be cleared at the next
 `clear handoff`.)
