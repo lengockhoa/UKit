@@ -14,7 +14,6 @@ import {
   evidencePromptKey,
   incrementContinuation,
   markNotified,
-  noteStopProgress,
   readExecutionLedger,
   readRouteState,
   recordExecutionReceipt,
@@ -634,23 +633,6 @@ export async function runSessionStop(
   }
 
   if (suppliedLedger === undefined) {
-    // Claude Code flags reentrant stops with stop_hook_active and the ledger CLI releases on
-    // them; omp's session_stop carries no such field. Detect the equivalent from the ledger:
-    // when the recovery turn produced no new receipts since the stop that blocked it,
-    // blocking again would only burn another turn in a self-sustaining loop — release with a
-    // visible reason instead. Vibecode autonomy keeps pushing (same as the CLI valve).
-    let reentrantStop = false;
-    try {
-      reentrantStop = (await noteStopProgress(projectRoot, payload)).reentrant === true;
-    } catch {
-      reentrantStop = false;
-    }
-    if (reentrantStop && state?.routeSummary?.autonomyLevel !== 'vibecode') {
-      const notice = `UKit stopped automatic recovery after one continuation: ${evaluation.reason}`;
-      pi.logger?.warn?.(`[UKit] ${notice}`);
-      sendContext(pi, [notice], 'nextTurn', { display: true });
-      return undefined;
-    }
     try {
       if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger);
       else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state));

@@ -104,4 +104,55 @@ now release at the same cap with the same message family.
 
 ---
 
-<!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. Phase 4 reviewer append `## Reviewer Verdict` bên dưới. -->
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: Claude:executor
+SUMMARY: Removed the omp bridge's early non-blocking reentrant-stop release; reentrant stops now fall through to the normal continuation bookkeeping (bounded by the ledger's MAX_CONTINUATIONS cap) and release loud only via the existing :615-634 capped/visible-blocker/clean-audit path. Updated the omp twin expectation for TASK-022's notify:true invisible-blocker contract.
+TEST_PLAN_FOLLOWED: task §4 (4 cases appended as a new describe; plus TASK-004 case 6 expectation updated per the locked plan)
+FILES_CHANGED:
+  - templates/.omp/hooks/pre/ukit-bridge.js: deleted :642-653 early reentrant release block and the now-unused noteStopProgress import
+  - tests/hooks/ompHookBridge.test.js: new TASK-024 describe (cases 1-4), updated TASK-004 case 6 and the legacy reentrant-valve test to the new contract
+  - .omp/hooks/pre/ukit-bridge.js: gitignored live twin in the worktree, byte-identical copy (not tracked)
+TESTS_ADDED:
+  - tests/hooks/ompHookBridge.test.js: TASK-024: omp reentrant stop blocks bounded, cap releases loud > case 1 (regression), case 2 (edge-boundary), case 3 (edge-state), case 4 (happy)
+VERIFICATION:
+  command: /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/.bin/vitest run tests/hooks/ompHookBridge.test.js
+  result: 67 pass / 0 fail (yarn vitest is unavailable in the worktree — no node_modules; used the main-tree binary per task note 5)
+  output_excerpt: |
+    ✓ tests/hooks/ompHookBridge.test.js (67 tests) 208ms
+    Test Files  1 passed (1)
+    Tests  67 passed (67)
+  command: diff templates/.omp/hooks/pre/ukit-bridge.js .omp/hooks/pre/ukit-bridge.js
+  result: exit 0, empty output (byte-identical)
+ISSUES: none. Cross-check: tests/consistency/ompDocsSync.test.js + tests/hooks/executionLedgerCli.test.js also pass (84/84) against the modified bridge.
+HANDOFF_TO_REVIEWER: yes — Handoff mode, reviewer gate enabled
+NEXT: ready for review
+```
+
+### RED_OUTPUT (pasted before the fix — TASK-024 cases only)
+
+```
+ ❯ tests/hooks/ompHookBridge.test.js (67 tests | 2 failed | 63 skipped) 29ms
+   × TASK-024: omp reentrant stop blocks bounded, cap releases loud > case 1 (regression): omp reentrant stop blocks instead of releasing 16ms
+     → expected undefined to match object { continue: true }
+   × TASK-024: omp reentrant stop blocks bounded, cap releases loud > case 2 (edge-boundary): omp reentrant loop is bounded: blocks through the cap, then releases loud 6ms
+     → expected [ { continue: true, …(1) } ] to have a length of 7 but got 1
+
+AssertionError: expected undefined to match object { continue: true }
+- Expected: Object { "continue": true }
++ Received: undefined
+ ❯ tests/hooks/ompHookBridge.test.js:1279:20
+
+AssertionError: expected [ { continue: true, …(1) } ] to have a length of 7 but got 1
+ ❯ tests/hooks/ompHookBridge.test.js:1304:20
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed | 63 skipped (67)
+```
+
+---
+

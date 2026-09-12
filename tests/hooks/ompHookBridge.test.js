@@ -947,8 +947,11 @@ describe('TASK-004 case 5: context injection is still invisible', () => {
   });
 });
 
-describe('TASK-004 case 6: a real blocker receipt does not produce a notice', () => {
-  it('sends no messages and returns undefined', async () => {
+describe('TASK-004 case 6: an invisible blocker releases loud instead of silent', () => {
+  // TASK-022's ledger contract made the invisible-blocker path emit notify:true so a
+  // permission-denied release is no longer indistinguishable from a stall. The omp twin
+  // must surface that notice too.
+  it('sends one display:true notice and returns undefined', async () => {
     const state = {
       requestKey: 'r1',
       routeSummary: {
@@ -963,7 +966,9 @@ describe('TASK-004 case 6: a real blocker receipt does not produce a notice', ()
       { type: 'session_stop', session_id: 'sess-1' },
       { projectRoot: '/proj', context: makeContext(), state, ledger },
     );
-    expect(messages).toEqual([]);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.display).toBe(true);
+    expect(String(messages[0].message.content)).toContain('write denied');
     expect(result).toBeUndefined();
   });
 });
@@ -1098,7 +1103,10 @@ describe('reentrant session_stop valve (omp stop_hook_active parity)', () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it('releases with a visible notice when the recovery turn produced no new receipts', async () => {
+  // TASK-024: the early non-blocking release valve is gone. A reentrant stop now blocks
+  // through the normal continuation bookkeeping (bounded by the ledger cap) exactly like a
+  // non-reentrant one — the loud release happens only at the cap, via the :615-634 path.
+  it('blocks instead of releasing when the recovery turn produced no new receipts', async () => {
     const { pi: pi1 } = makeFakePi();
     const first = await runSessionStop(
       pi1,
@@ -1115,10 +1123,9 @@ describe('reentrant session_stop valve (omp stop_hook_active parity)', () => {
       { projectRoot: tempRoot, context: makeContext() },
     );
 
-    expect(second).toBeUndefined();
-    expect(messages).toHaveLength(1);
-    expect(messages[0].message.display).toBe(true);
-    expect(String(messages[0].message.content ?? messages[0].message.text ?? '')).toContain('stopped automatic recovery');
+    expect(second).toMatchObject({ continue: true });
+    expect(second.additionalContext).toContain('write-evidence');
+    expect(messages).toEqual([]);
   });
 
   it('keeps blocking when the recovery turn produced new receipts', async () => {
@@ -1213,6 +1220,148 @@ describe('reentrant session_stop valve (omp stop_hook_active parity)', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0].message.display).toBe(true);
     expect(String(messages[0].message.content ?? '')).toContain('this is a loop, not progress');
+  });
+});
+
+// --- TASK-024: omp reentrant stop parity ------------------------------------
+//
+// The reentrant valve that released a second, evidence-less stop non-blockingly is gone.
+// Same three-outcome contract as the CLI: a routed reentrant stop blocks with the
+// missing-evidence reason (bounded by the ledger's MAX_CONTINUATIONS cap), the cap releases
+// loud via sendContext display:true, and only a clean stop with completion evidence stays
+// silent. No new config knob; termination is inherited from the ledger cap.
+
+describe('TASK-024: omp reentrant stop blocks bounded, cap releases loud', () => {
+  // Mirrors execution-ledger.mjs's module const (deliberately not exported/configurable).
+  const MAX_CONTINUATIONS = 6;
+  let tempRoot;
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-reentrant-'));
+    fs.mkdirSync(path.join(tempRoot, '.claude', 'ukit'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-rv',
+        requestKey: 'r1',
+        routeSummary: {
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+    fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', 'sess-rv.json'),
+      JSON.stringify({
+        requestKey: 'r1',
+        continuationCount: 0,
+        sourceSucceeded: true,
+        receipts: [{ ts: 111, kind: 'source' }],
+      }),
+    );
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('case 1 (regression): omp reentrant stop blocks instead of releasing', async () => {
+    const { pi: pi1 } = makeFakePi();
+    const first = await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    expect(first).toMatchObject({ continue: true });
+
+    // The recovery turn did nothing — no new receipts, ledger unchanged. The old valve
+    // released here (undefined + notice); the fix blocks with the missing evidence.
+    const { pi: pi2, messages: messages2 } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    expect(second).toMatchObject({ continue: true });
+    expect(second.additionalContext).toContain('write-evidence');
+    expect(messages2).toEqual([]);
+  });
+
+  it('case 2 (edge-boundary): omp reentrant loop is bounded: blocks through the cap, then releases loud', async () => {
+    const outcomes = [];
+    let releaseMessages = null;
+    for (let attempt = 0; attempt < MAX_CONTINUATIONS + 2; attempt += 1) {
+      const { pi, messages } = makeFakePi();
+      const result = await runSessionStop(
+        pi,
+        { type: 'session_stop', session_id: 'sess-rv' },
+        { projectRoot: tempRoot, context: makeContext() },
+      );
+      outcomes.push(result);
+      if (result === undefined) {
+        releaseMessages = messages;
+        break;
+      }
+    }
+
+    // MAX_CONTINUATIONS ordinary blocks, then the final-notice block = MAX+1 blocks total,
+    // and only the next (capped) stop releases.
+    const blocks = outcomes.filter((result) => result !== undefined);
+    expect(blocks).toHaveLength(MAX_CONTINUATIONS + 1);
+    for (const block of blocks) {
+      expect(block.continue).toBe(true);
+      expect(block.additionalContext).toContain('write-evidence');
+    }
+    expect(releaseMessages).toHaveLength(1);
+    expect(releaseMessages[0].message.display).toBe(true);
+    expect(releaseMessages[0].options.deliverAs).toBe('nextTurn');
+    expect(String(releaseMessages[0].message.content)).toContain('cap reached');
+  });
+
+  it('case 3 (edge-state): omp vibecode reentrant keeps pushing instead of releasing', async () => {
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-rv',
+        requestKey: 'r1',
+        routeSummary: {
+          executionMode: 'local-fix',
+          autonomyLevel: 'vibecode',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+
+    const { pi: pi1, messages: messages1 } = makeFakePi();
+    const first = await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    const { pi: pi2, messages: messages2 } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+
+    expect(first).toMatchObject({ continue: true });
+    expect(second).toMatchObject({ continue: true });
+    expect(messages1).toEqual([]);
+    expect(messages2).toEqual([]);
+  });
+
+  it('case 4 (happy): non-reentrant first stop is unchanged', async () => {
+    const { pi, messages } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-rv' },
+      { projectRoot: tempRoot, context: makeContext() },
+    );
+    expect(result).toMatchObject({ continue: true });
+    expect(result.additionalContext).toContain('write-evidence');
+    expect(messages).toEqual([]);
   });
 });
 
