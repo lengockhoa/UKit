@@ -7,6 +7,46 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 15 — close the silent-stop class + publish 2.3.20 (completes the class on top of published 2.3.19)
+
+Plan: `PLAN.md` · Base: `main` (release 2.3.19 — published to npm 2026-09-13, registry verified;
+npm latest = 2.3.19)
+
+User report: sessions still "đứng im" mid-task (VSCode + Claude Code extension, EPortal project
+on another Mac on a stale UKit 2.3.0 install). C14 removed one valve; C15 closes the whole silent-release
+class — no-else default, invisible blocker, empty evidence, malformed-stdin crash, fail-open
+wrappers, omp reentrant valve — and ships 2.3.20. Real `npm publish` = orchestrator R5 only
+(Release Policy: same-cycle publish, never ask; repo-only policy, templates stay clean).
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-022 | execution-ledger: never release a routed stop silently (block bounded, then loud release; crash counter) | high | M | ready | - | - | tasks/TASK-022.md |
+| TASK-023 | Fail-loud completion-gate + record-execution wrappers (Claude Code) | high | S | ready | - | - | tasks/TASK-023.md |
+| TASK-024 | omp bridge: reentrant stop blocks, bounded by cap, cap releases loud | high | M | ready | - | - | tasks/TASK-024.md |
+| TASK-025 | Release record 2.3.20 (version, CHANGELOG, WORKLOG, STATUS, publish dry-run, `--post-publish` parity step) | medium | S | ready | - | - | tasks/TASK-025.md |
+
+Dependency graph:
+
+```
+TASK-022 ─┬─► TASK-025
+TASK-023 ─┤
+TASK-024 ─┘
+```
+
+Waves: **1** = TASK-022 + TASK-023 + TASK-024 (all `Dependencies: none`, file-disjoint;
+`handoff.maxParallelAgents=2` → two parallel, third starts on first completion), **2** = TASK-025
+(release record, depends on all three — version must not bump before the fixes land).
+
+File ownership — no two same-wave tasks share a file (template↔gitignored live twin = one
+logical unit):
+
+| task | owns |
+|---|---|
+| TASK-022 | `templates/.claude/ukit/runtime/execution-ledger.mjs` (+ twin), `tests/hooks/executionLedgerCli.test.js` |
+| TASK-023 | `templates/.claude/hooks/completion-gate.sh` (+ twin), `templates/.claude/hooks/record-execution.sh` (+ twin), `tests/hooks/completionGateWrapper.test.js` (new) |
+| TASK-024 | `templates/.omp/hooks/pre/ukit-bridge.js` (+ twin), `tests/hooks/ompHookBridge.test.js` |
+| TASK-025 | `package.json`, `tests/core/packageVersion.test.js`, `.ukit/storage/config.json` (untracked), `CHANGELOG.md`, `docs/WORKLOG.md`, `docs/STATUS.md`, `scripts/release/verify-release.mjs` (`--post-publish`) |
+
 ## Cycle 14 — completion gate releases unfinished recovery stops silently (Claude Code)
 
 Plan: `PLAN.md` · Base: `main` (release 2.3.18)
@@ -193,9 +233,8 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-12 (Cycle 14: TASK-020 + TASK-021 implemented by bao-sonnet, pending review.
-Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1 — the
-round-1 blocker on 019 exposed the gitignore WRITER root cause (unanchored UKIT_ENTRIES re-added
-the C12 trap on every install), fixed + independently re-certified. C11/C12/C13 task files
-remain in `tasks/` with executor reports + reviewer verdicts and will be cleared at the next
-`clear handoff`.)
+Updated: 2026-09-13 (Cycle 15 planned: 022-024 wave 1 ready, 025 wave 2 ready — awaiting plan
+review. Cycle 14 done: TASK-020 + TASK-021 approved, shipped in-repo as 2.3.19 but never
+published to npm. Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1.
+C11-C14 task files remain in `tasks/` with executor reports + reviewer verdicts and will be
+cleared at the next `clear handoff`.)

@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: C14 — fix the EXACT silent-stop defect: execution-ledger.mjs stop_hook_active valve releases a reentrant stop with no decision/reason while completion evidence is missing (session idles until user types "tiep"). Fix-only; no drive-by changes.
+Goal: C15 — silent-stop: close remaining silent-release paths (ledger + wrappers + omp bridge) + release & npm-publish 2.3.20
 Base: main
-Phase: done
-Cursor: all 2 tasks approved round 1 (executor bao-sonnet, reviewer bao-opus; 0 fix rounds) — release 2.3.19; release:verify exit 0 in main tree; pushed
-Next: cycle complete — nothing pending
+Phase: P3
+Cursor: plan LOCKED (Round 2 findings applied without re-review: three-outcome contract + silent-success carve-out in §3/§6/TASK-022) — committing plan to git
+Next: I1 setup+verify (lite) → I2 wave grouping → I3 wave 1 batch 1 (TASK-022+023 worktrees, parallel)

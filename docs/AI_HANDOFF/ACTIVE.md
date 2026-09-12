@@ -1,17 +1,21 @@
 # ACTIVE
 
-Cycle: C14   Date: 2026-09-12   Base: main
-Goal: Fix the exact silent-stop defect in the Claude Code completion gate — the `stop_hook_active` valve (`execution-ledger.mjs:948-957`) releases an unfinished recovery stop with no `decision` so the session idles until the user types "tiếp"; the gate must block again with the reason (bounded by the continuation cap and the verification-loop blocker) and record release 2.3.19.
-Tasks: 2 total
-Status: done — C14 shipped (2/2 tasks approved round 1, 0 fix rounds; release 2.3.19)
+Cycle: C15   Date: 2026-09-13   Base: main
+Goal: Close the whole silent-stop class ("vẫn còn bị lỗi đứng im") — every routed stop ends in block-with-reason (bounded by the continuation cap / visible blocker), a loud release, or silent success (evidence satisfied), across the Claude Code ledger CLI, the bash wrappers, and the omp bridge — and cut release 2.3.20, completing the silent-stop release class on top of the already-published 2.3.19 (npm latest = 2.3.19, published 2026-09-13).
+Tasks: 4 total
+Status: planning_done — ready for executor
 
-Origin: user bug report (EPortal/BE_EPORTAL Claude Code session, unic-sonnet) — "Hook mà stop thì
-phải lên hỏi hoặc báo user là vấn đề gì đó, nếu hook thiếu evidence thì phải nhờ AI làm evidence
-luôn và chạy tiếp mới đúng. Không được đứng im kiểu này." + "phải tìm cho ra bug. CHÍNH XÁC bug,
-chứ không phải là đoán bậy bạ và đề xuất chỉnh lung tung." Defect proof + refuted candidates in
-PLAN §2/§3; permission-prompt screenshots explicitly OUT of scope.
+Origin: user report — sessions still idle mid-task whenever used (VSCode + Claude Code
+extension; EPortal project lives on a DIFFERENT Mac on a stale UKit 2.3.0 install, which
+predates the completion-gate line entirely). 2.3.19 reached npm today (2026-09-13) with the C14
+valve removal; C15 closes the remaining class. P0
+decisions (binding): real `npm publish` = orchestrator R5 only, after review approval (Release
+Policy: same-cycle publish, never ask — repo-only policy, templates deliberately clean; npm and
+git must always hold the same latest version); implementers run `npm publish --dry-run` only;
+never touch EPortal or anything outside this repo — user runs `ukit update` on the other Mac
+after publish.
 
-Waves (inferred from Dependencies): 1 = TASK-020 (`none`) · 2 = TASK-021 (release record 2.3.19,
-depends on TASK-020).
+Waves (inferred from Dependencies): 1 = TASK-022 + TASK-023 + TASK-024 (all `none`,
+file-disjoint; maxParallelAgents=2) · 2 = TASK-025 (release record, depends on all three).
 
 <!-- Snapshot only. Rules in RULES.md. Tasks in tasks/. Plan in PLAN.md. Wave structure is inferred from each task's Dependencies field, not stored here. -->

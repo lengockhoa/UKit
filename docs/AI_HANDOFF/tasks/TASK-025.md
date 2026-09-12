@@ -1,0 +1,139 @@
+# TASK-025 — Release record 2.3.20 (version, CHANGELOG, WORKLOG, STATUS, publish dry-run, registry-parity step)
+
+- Status: `ready`
+- Size: `S`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 (release), §6 (acceptance), §5 (commands)
+
+## Goal
+
+Cut the 2.3.20 release record: sync every version pin, write the CHANGELOG entry framed as
+completing the silent-stop release class **on top of the already-published 2.3.19** (published
+to npm 2026-09-13, carrying the C14 valve removal; 2.3.20 adds the C15 class-wide fixes),
+refresh WORKLOG + STATUS, add the Release Policy's registry-parity check to
+`verify-release.mjs` behind an opt-in `--post-publish` flag, and prove the artifact ships with
+`npm publish --dry-run` + `yarn release:verify`. Real publish is executed by the orchestrator at
+R5 AFTER review approval — mandated by the repo-only Release Policy (never ask) but never run by
+this task (implementers work in pre-approval worktrees).
+
+## Target Files
+
+- `package.json` — `version` 2.3.19 → 2.3.20.
+- `tests/core/packageVersion.test.js` — pin `2.3.20` (existing test) + new consistency case
+  asserting `.ukit/storage/config.json` `version === pkg.version` (skip with an explicit log if
+  the file is absent in a pristine checkout — never a silent pass).
+- `.ukit/storage/config.json` — sync stale `"version": "2.3.18"` → `"2.3.20"` (untracked local
+  runtime state; `templates/ukit/storage/config.json` uses the `{{ukit.version}}` placeholder —
+  do NOT edit it).
+- `CHANGELOG.md` — 2.3.20 entry at top, dated 2026-09-13: (a) closes the silent-stop class —
+  no-else default path, invisible blocker, empty evidence, malformed-stdin crash, fail-open
+  wrappers, omp reentrant valve (PLAN §1 paths); (b) distribution note: **completes the
+  silent-stop release class on top of the already-published 2.3.19** (published to npm
+  2026-09-13, registry verified, carrying the C14 valve removal) — npm is the
+  distribution channel, `ukit update` pulls from npm. Do NOT describe the Release Policy as
+  user-facing (it is repo/maintainer workflow, REPO-ONLY by design).
+- `docs/WORKLOG.md` — C15 entry (follow the file's Budget Rules).
+- `docs/STATUS.md` — current state: C15 fixes in-repo at 2.3.20, awaiting R5 publish (mandatory,
+  Release Policy) + user `ukit update` on the other Mac; clear stale wording.
+- `scripts/release/verify-release.mjs` — add an opt-in `--post-publish` mode: existing local
+  steps stay the default untouched; with the flag, assert
+  `npm view @ngockhoale/ukit version` === `package.json` version (exit 1 on mismatch, printing
+  both). This encodes the Release Policy invariant "npm and git always hold the same latest
+  version"; only the orchestrator can run it meaningfully (pre-publish the registry is behind).
+
+No other file may change. Explicitly out of scope (orchestrator-owned, already persisted):
+root `CLAUDE.md`, root `AGENTS.md`, `docs/PROJECT.md`, `templates/CLAUDE.md`,
+`templates/AGENTS.md`.
+
+## Progress
+
+<!--
+Append: <ISO-8601 local> · milestone: <name> · last-green: <suite N/N> · files: <paths> · drift: none|<reason>
+-->
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | `version is 2.3.20` | `pkg.version === '2.3.20'` (existing test updated) | package.json after bump |
+| 2 | edge-consistency | `runtime config version tracks the package version` | `.ukit/storage/config.json` parsed `version` equals `pkg.version`; file absent → `ctx.skip()` with a logged reason, not a silent pass | repo's own `.ukit/storage/config.json` at 2.3.20 |
+| 3 | edge-shape | `version is valid semver and starts with 2.` | regex `/^\d+\.\d+\.\d+$/` + startsWith('2.') (existing test stays green) | same |
+
+The `--post-publish` flag itself is not unit-testable offline (live registry); its acceptance is
+the R5 orchestrator run recorded in PLAN §6 (stated in Discussion, not faked by a test).
+
+## Test Files
+
+- `tests/core/packageVersion.test.js` — all three cases.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/core/packageVersion.test.js
+npm publish --dry-run
+yarn release:verify
+```
+
+`release:verify` (scripts/release/verify-release.mjs) is fully local in its default mode:
+artifact smoke, `test:release-core`, `npm pack --dry-run` — the closing release gate, all
+pre-publish safe. It is also this task's non-empty test-selection floor (RULES step 3: the
+new `scripts/` target has no `tests-map.json` entry), satisfied inherently because
+`release:verify` runs `test:release-core`. No lint/typecheck script exists in this repo (checked
+package.json `scripts`) — N/A.
+**Forbidden here:** real `npm publish`. Orchestrator-only at R5:
+`npm publish && node scripts/release/verify-release.mjs --post-publish` (expect exit 0, i.e.
+`npm view @ngockhoale/ukit version` === `2.3.20`).
+
+## Acceptance Criteria
+
+- [ ] `package.json` = `2.3.20`; `tests/core/packageVersion.test.js` green including the new consistency case (RED first: it fails against 2.3.18 config / 2.3.19 package before the bump).
+- [ ] `.ukit/storage/config.json` version = `2.3.20`; template config untouched (placeholder intact).
+- [ ] CHANGELOG 2.3.20 entry present (silent-stop class completed on top of published 2.3.19; policy not described as user-facing); WORKLOG + STATUS updated.
+- [ ] `npm publish --dry-run` exits 0; `yarn release:verify` prints "All release checks passed."; default (flagless) verify-release behavior unchanged.
+- [ ] `--post-publish` mode exists in `verify-release.mjs` and exits 1 with both versions printed on mismatch (logic inspectable; live check runs at R5).
+- [ ] Diff contains no code changes outside `verify-release.mjs` (release record + its parity check only).
+- [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-022 (the gate fix being released must land first)
+- TASK-023 (wrapper fix being released must land first)
+- TASK-024 (omp fix being released must land first)
+
+## Interfaces
+
+- Consumes: TASK-022 + TASK-023 + TASK-024 landed behavior (for accurate CHANGELOG wording): CLI
+  `--evaluate-stop` never-silent contract; wrapper `systemMessage` on missing/failing runtime;
+  omp reentrant stop bounded by the ledger cap.
+- Produces: `pkg.version === '2.3.20'` — the version the orchestrator publishes at R5 and that
+  `node scripts/release/verify-release.mjs --post-publish` must certify
+  (`npm view @ngockhoale/ukit version` === `package.json` — PLAN §6 last item). The
+  `--post-publish` mode of `verify-release.mjs` is a new opt-in CLI surface; default mode and
+  exit codes unchanged.
+
+---
+
+## Discussion
+
+### 2026-09-13 · planner · bao-opus
+Task-budget validator: `VERDICT: needs_breakdown` — `target-file-count: 7 target files exceeds
+maxTargetFiles=3`. **Dismissal (documented per validator's advisory contract):** a release
+record IS a multi-small-file deliverable — version pin, config sync, three doc files, and the
+parity check are one atomic unit, and splitting them across tasks would risk version drift
+between pieces (package.json bumped in one task, CHANGELOG reviewed in another). Precedent: C13
+TASK-019 and C14 TASK-021 ran the same 5-file shape through the full implement→review cycle and
+were approved. Kept as one S task; the reviewer should verify the pieces are consistent with
+each other (same version everywhere, CHANGELOG matches landed behavior).
+
+Wave 2 by design: bumping the version before the fixes land would pin a release that does not
+contain them. `docs/STATUS.md` wording should make the R5 boundary explicit so the next session
+does not re-publish or assume the fix is live on user machines before the orchestrator's
+publish. CHANGELOG/STATUS must NOT present the Release Policy as user-facing — it is repo-only
+maintainer workflow (templates deliberately clean).
+
+(chưa có comment khác)
+
+---
+
+<!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. Phase 4 reviewer append `## Reviewer Verdict` bên dưới. -->
