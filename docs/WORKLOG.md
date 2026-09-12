@@ -2,6 +2,32 @@
 
 Track session-level execution details.
 
+## 2026-09-13 (C15, 2.3.20) — silent-stop class closed, release record
+
+- **C15 wave 1 shipped as 2.3.20, on top of the already-published 2.3.19.** TASK-022 gave
+  `templates/.claude/ukit/runtime/execution-ledger.mjs` (`--evaluate-stop`) a never-silent
+  contract: the previously missing final `else` now emits a loud `systemMessage` for the
+  invisible-blocker and empty-evidence paths, malformed stdin is crash-bounded-blocked then
+  loudly released, and the C14 lost-route-state release shape is pinned. TASK-023 made
+  `completion-gate.sh` / `record-execution.sh` fail loud when the runtime is missing or failing.
+  TASK-024 gave `templates/.omp/hooks/pre/ukit-bridge.js` the same reentrant-stop treatment,
+  bounded by the ledger cap. Together these close the whole silent-release class (PLAN §1).
+- **Release metadata.** `package.json` moved 2.3.19 → 2.3.20 and `tests/core/packageVersion.test.js`
+  now pins 2.3.20 (RED against the 2.3.19/2.3.18 pair, GREEN after the bump) plus a new
+  edge-consistency case asserting `.ukit/storage/config.json` `version === pkg.version` (skips with
+  a logged reason on a pristine checkout, never a silent pass). CHANGELOG entry added above 2.3.19,
+  framed as completing the silent-stop class on top of published 2.3.19; the repo-only Release
+  Policy is deliberately not described as user-facing (templates stay clean).
+- **Registry-parity step.** `scripts/release/verify-release.mjs` gained an opt-in `--post-publish`
+  mode that asserts `npm view @ngockhoale/ukit version` equals `package.json` (exit 1 printing both
+  on mismatch). Default flagless mode and its exit codes are untouched. Only the orchestrator can
+  run it meaningfully — pre-publish the registry is behind (observed: 2.3.19 vs 2.3.20, exit 1).
+- **Verification.** `yarn vitest run tests/core/packageVersion.test.js` 3/3 green; `npm publish
+  --dry-run` exit 0 (`@ngockhoale/ukit@2.3.20`, 433 files); `yarn release:verify` exit 0 ("All
+  release checks passed."), default mode unchanged. Real `npm publish` is orchestrator R5 only.
+- **Status.** C15 debug thread resolved in-repo at 2.3.20; awaiting R5 publish (Release Policy) and
+  a user `ukit update` on the other Mac (EPortal, stale at 2.3.0).
+
 ## 2026-09-12 (C14, 2.3.19) — completion-gate reentrant-stop release record
 
 - **C14 wave 1 shipped as 2.3.19.** TASK-020 removed the `stop_hook_active` valve in

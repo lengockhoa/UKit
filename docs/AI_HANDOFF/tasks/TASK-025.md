@@ -137,3 +137,49 @@ maintainer workflow (templates deliberately clean).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. Phase 4 reviewer append `## Reviewer Verdict` bên dưới. -->
+
+## Executor Report
+
+STATUS: PASS
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+SUMMARY: Cut the 2.3.20 release record — package.json + runtime config bumped to 2.3.20, packageVersion test now pins 2.3.20 and asserts runtime-config parity, CHANGELOG/WORKLOG/STATUS updated, and `verify-release.mjs` gained an opt-in `--post-publish` registry-parity check (default mode unchanged). `npm publish --dry-run` and `yarn release:verify` both exit 0; no real publish run.
+TEST_PLAN_FOLLOWED: task §4 Test Cases + §Verification Commands
+FILES_CHANGED:
+  - package.json: version 2.3.19 → 2.3.20
+  - tests/core/packageVersion.test.js: pin 2.3.20; new edge-consistency case (`runtime config version tracks the package version`; skips with a logged reason if the config is absent)
+  - .ukit/storage/config.json: version 2.3.18 → 2.3.20 (untracked/gitignored runtime state; template placeholder untouched)
+  - CHANGELOG.md: new `## 2.3.20 - 2026-09-13` entry (silent-stop class completed on top of published 2.3.19; policy not described as user-facing)
+  - docs/WORKLOG.md: C15/2.3.20 entry at top
+  - docs/STATUS.md: Active work now C15/2.3.20 with explicit R5 boundary; stale 2.3.2 config note cleared
+  - scripts/release/verify-release.mjs: opt-in `--post-publish` registry-parity mode; default flagless steps/exit codes untouched
+TESTS_ADDED:
+  - tests/core/packageVersion.test.js: `runtime config version tracks the package version` (edge-consistency; ctx.skip with logged reason when config absent)
+VERIFICATION:
+  command: `yarn vitest run tests/core/packageVersion.test.js`
+  result: 3 pass / 0 fail (exit 0)
+  output_excerpt: |
+    Test Files  1 passed (1)
+         Tests  3 passed (3)
+  command: `npm publish --dry-run`
+  result: exit 0 — `+ @ngockhoale/ukit@2.3.20` (433 files, 1.9 MB packed)
+  output_excerpt: |
+    npm notice Publishing to https://registry.npmjs.org/ with tag latest and public access (dry-run)
+    + @ngockhoale/ukit@2.3.20
+  command: `yarn release:verify`
+  result: exit 0 — artifact smoke + core suite (85 files / 1475 tests) + npm pack dry-run all pass
+  output_excerpt: |
+    [release:verify] All release checks passed.
+    Done in 33.62s.
+RED_OUTPUT: |
+  Ran before the bump (main-tree vitest binary, worktree cwd) — `yarn vitest run tests/core/packageVersion.test.js`:
+     FAIL  tests/core/packageVersion.test.js > package.json version > version is 2.3.20
+     AssertionError: expected '2.3.19' to be '2.3.20'
+     FAIL  tests/core/packageVersion.test.js > package.json version > runtime config version tracks the package version
+     AssertionError: expected '2.3.18' to be '2.3.19'
+     Tests  2 failed | 1 passed (3)
+  (RED confirmed: package pin 2.3.19 and stale runtime config 2.3.18 both fail; GREEN after the bump.)
+ISSUES: A fresh worktree lacks the gitignored live dev mirrors (`.claude/`, `.omp/`, `settings.json`) and its own `node_modules`; the byte-parity tests ENOENT until those are present, and the artifact smoke needs a resolvable `yaml`. I copied the main-tree live mirrors into the worktree and pointed `node_modules` at the main tree (both gitignored — no diff impact) so `release:verify` could run; the tracked diff stays exactly the 7 declared files. `--post-publish` pre-publish correctly exits 1 (registry 2.3.19 vs package 2.3.20), printing both versions — its live pass is deferred to R5.
+HANDOFF_TO_REVIEWER: yes — release record ready for the Phase 4 reviewer; the R5 orchestrator publish remains gated on review approval.
+NEXT: Reviewer re-runs the three §Verification Commands fresh; after approval the orchestrator runs R5 `npm publish && node scripts/release/verify-release.mjs --post-publish` (expect exit 0), then the user runs `ukit update` on the EPortal Mac.

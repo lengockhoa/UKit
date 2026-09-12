@@ -1,6 +1,38 @@
 # STATUS
 
 ## Active work
+**2026-09-13 cycle C15 (2.3.20) — silent-stop class fixed in-repo, awaiting R5 publish:**
+
+C15 wave 1 closes the whole silent-release class on top of the already-published 2.3.19 (published
+to npm 2026-09-13; npm is the distribution channel, `ukit update` pulls from npm). The release
+record is metadata-only plus the `--post-publish` parity step — no new feature or artifact-ceiling
+change.
+
+- **TASK-022 execution ledger** — `templates/.claude/ukit/runtime/execution-ledger.mjs`
+  (`--evaluate-stop`) is never silent: the missing final `else` now emits a loud `systemMessage`
+  for the invisible-blocker and empty-evidence paths, malformed stdin is crash-bounded-blocked
+  and then loudly released, and the C14 lost-route-state release shape is pinned.
+- **TASK-023 fail-loud wrappers** — `templates/.claude/hooks/completion-gate.sh` and
+  `record-execution.sh` emit a `systemMessage` naming the missing/failing runtime and the
+  `ukit install` remedy instead of exiting 0 silently.
+- **TASK-024 omp bridge** — `templates/.omp/hooks/pre/ukit-bridge.js` blocks a reentrant stop with
+  the actionable reason like the CLI, bounded by the ledger cap.
+- **Release record.** `package.json` is 2.3.20; `tests/core/packageVersion.test.js` pins `2.3.20`
+  and asserts `.ukit/storage/config.json` `version === pkg.version`; CHANGELOG has
+  `## 2.3.20 - 2026-09-13` above 2.3.19; `scripts/release/verify-release.mjs` gained an opt-in
+  `--post-publish` registry-parity check (`npm view @ngockhoale/ukit version` === `package.json`,
+  exit 1 printing both on mismatch; flagless mode unchanged). The Release Policy is repo-only
+  maintainer workflow and is deliberately not described as user-facing.
+- **Verification.** Version pin 3/3 green; `npm publish --dry-run` exit 0 (`@ngockhoale/ukit@2.3.20`,
+  433 files); `yarn release:verify` exit 0. A `--post-publish` run pre-publish correctly exits 1
+  (registry 2.3.19 vs package 2.3.20).
+- **R5 boundary (explicit).** The orchestrator runs real `npm publish` at R5 after review approval
+  (Release Policy: same-cycle publish, mandatory, never ask); until then the fix is **in-repo only
+  and not live on any user machine**. After R5, the user runs `ukit update` on the other Mac
+  (EPortal, stale at 2.3.0) — no task in this repo touches that machine.
+- **Debug threads.** C15 silent-stop thread is resolved in-repo; the R5 publish + user update are
+  the remaining steps. Next candidates: new bounded bug investigations.
+
 **2026-09-12 cycle C14 (2.3.19) — completion-gate reentrant-stop fix shipped:**
 
 C14 wave 1 records the C14 correctness fix already landed in TASK-020. The release is
@@ -531,8 +563,10 @@ autonomy level, structured dangerous-command `ask` decisions.
   `.claude/ukit/skill-router-state.json` first. Same watch applies to the ordinary-task
   hard-cap grace window + resume intent (new paths in `context-hardcap-gate.sh` /
   `handoff-resume.sh`).
-- Local `.ukit/storage/config.json` still reports version 2.3.2 until the next
-  `ukit install`/`ukit update` resolves `{{ukit.version}}` — expected, not drift.
+- Local `.ukit/storage/config.json` is kept in sync with `package.json` by hand on each release
+  record (now 2.3.20); the shipped `templates/ukit/storage/config.json` keeps its
+  `{{ukit.version}}` placeholder, so an installed project only sees the resolved value after
+  `ukit install`/`ukit update` — expected, not drift.
 
 (The broken-hook auto-repair note below shipped earlier; kept for context.)
 

@@ -2,6 +2,30 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.20 - 2026-09-13
+
+C15 bug-fix release record — this release completes the silent-stop class on top of the
+already-published 2.3.19 (published to npm 2026-09-13, registry verified, carrying the C14
+valve removal); it adds no new features. npm is the distribution channel and `ukit update`
+pulls from npm, so an install on 2.3.19 (or older) needs an update to receive these fixes.
+
+- **`--evaluate-stop` never releases a routed stop silently.**
+  `templates/.claude/ukit/runtime/execution-ledger.mjs` had a final dispatch with no `else`, so any
+  evaluation result of `{continue:false, notify:false}` that was not `capped` wrote nothing at all
+  — the Stop was allowed and the session idled with no visible reason. That default path is now a
+  loud release: an invisible blocker and a route with empty/short completion evidence both emit a
+  `systemMessage` naming the cause and how to resume, instead of silence. Malformed stdin no longer
+  crashes the hook into a silent stderr exit — it blocks with the crash detail, bounded by a crash
+  counter that loudly releases after the threshold and resets on a clean evaluate.
+- **Fail-loud completion-gate wrappers.**
+  `templates/.claude/hooks/completion-gate.sh` and `templates/.claude/hooks/record-execution.sh`
+  exited 0 silently when the runtime script was missing or failed; both now emit a
+  `systemMessage` naming the missing/failing runtime and the `ukit install` remedy.
+- **omp reentrant stop gets the same never-silent contract as the CLI.**
+  `templates/.omp/hooks/pre/ukit-bridge.js` released a reentrant stop with a non-blocking notice
+  and no continuation; it now blocks with the actionable reason like any other stop, stays bounded
+  by the ledger's continuation cap, and releases loudly at the cap.
+
 ## 2.3.19 - 2026-09-12
 
 C14 bug-fix release record — one correctness fix is shipped; this release adds no new features.
