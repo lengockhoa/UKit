@@ -1,252 +1,254 @@
-# PLAN — Cycle C12: long-task decomposition + anti-hang resilience
+# PLAN — Cycle C13: bug sweep on C12 code (task-budget validator + milestone guard)
 
-Date: 2026-09-12 · Base: `main` · Origin: `docs/AI_HANDOFF/PROPOSAL-C12-long-task-resilience.md` (approved)
-Feeds: TASK-014, TASK-015, TASK-016 (next free numbers; TASK-010 is a permanent numbering gap)
+Date: 2026-09-12 · Base: `main` (HEAD dfc8fef, release 2.3.17, tree clean) · Origin: user directive
+"tiếp tục debug và fix bug — CHỈ fix bug rõ ràng, nghiêm trọng (crash, hang, data-loss, sai kết quả).
+Không sáng tạo, không thay đổi hay nâng cấp gì khác."
+Feeds: TASK-017, TASK-018, TASK-019 (next free numbers after TASK-016)
 
 ## §1 Intent
 
-A single handoff task can run 30-40+ minutes while holding ALL of its work in one agent turn.
-C11 proved the failure mode: one streaming stall (`StreamIdleTimeoutError` after ~300s) killed the
-turn and everything not yet written to disk was lost. Network-layer fixes shipped in 2.3.16; they do
-not help when the task itself is simply too big. C12 makes long tasks land work to disk continuously,
-gives the planner a quantitative gate for oversized tasks, and gives the runtime a wall-clock watchdog
-that cuts a task and keeps the cycle running instead of hanging.
+C12 shipped today (2.3.17) introduced the task-budget validator, the milestone-progress guard, and
+the wall-clock watchdog. This cycle audits that least-soaked code and fixes ONLY clear, serious
+bugs — crash, hang, data-loss, or wrong results. No enhancements, no refactors, no threshold changes.
 
 Success looks like:
-1. Every task the planner marks `ready` has been measured against explicit size criteria —
-   `needs_breakdown` becomes data (validator output), not prose judgment.
-2. Executors append timestamped `## Progress` entries and make milestone commits on their worktree
-   branch, so a killed turn loses at most one milestone; a respawn resumes from the last green one.
-3. A watchdog hook measures wall-clock per in-flight task: soft budget → visible checkpoint/split
-   advisory; hard budget → auto-split instruction and the cycle continues (P0 decision), with
-   `pause` still selectable via config.
-
-**P0 decisions (user answers, verbatim):**
-- Q: "Chạy handoff cycle C12 để implement 3 task trong proposal ngay bây giờ?" →
-  A: "Chạy luôn (Recommended)".
-- Q: "Khi task vượt hard budget (ví dụ 30 phút), watchdog nên làm gì?" → A: "Tự cắt + chạy tiếp".
-
-**Binding consequences of the P0 answers** (override the proposal where they conflict):
-- Proposal §5 "Rejected for C12: auto-split-and-continue" is OVERRIDDEN. The watchdog hard-budget
-  policy IS auto-split: cut the remainder into a new `TASK-0xx-b` (carrying unresolved Acceptance
-  Criteria + a reference to the last green milestone), mark the split in the original task's
-  Discussion/Progress, emit a VISIBLE message, and continue the cycle. Config gains
-  `handoff.taskBudgets.hardPolicy: "split" | "pause"` with default `"split"`.
-- Budget defaults approved as-is: S soft 8 / hard 15, M 15 / 30, L 25 / 45 minutes;
-  `handoff.milestoneIntervalMin: 5`.
-- Milestone commits inside worktrees (slight executor TDD contract change) are approved.
+1. The shipped task-budget validator returns a correct verdict for a task file written exactly per
+   `docs/AI_HANDOFF/tasks/_TEMPLATE.md` — today it false-fires `missing-field` on 100% of
+   template-conformant files and silently never enforces `test-case-count` on them.
+2. The milestone guard finds the newest `## Progress` entry no matter which (possibly appended,
+   duplicated) `## Progress` section carries it — today it evaluates only the first section and
+   false-fires `stale-milestone` on real task files (TASK-014 pattern).
+3. Both fixes land with failing-first regression tests, src and shipped twin stay behavior-identical,
+   and the cycle is recorded as release 2.3.18.
 
 ## §2 Scope
 
-**In-scope:**
-- TASK-014 — task-budget validator: new `src/core/taskBudgetValidator.js` + shipped CLI twin
-  `task-budget-validator.mjs` in `.claude/ukit/index/` + planner agent contract runs it before
-  marking any task `ready`.
-- TASK-015 — executor milestone protocol: `## Progress` section in the task template, milestone
-  commits allowed inside worktrees, scope-drift restatement rule, resume-from-last-green contract
-  in the feature-implementer agent + handoff-fullstack command doc, plus a small pure guard module
-  (`src/core/taskProgressGuard.js`) that turns Progress hygiene into checkable data.
-- TASK-016 — wall-clock watchdog hook: `task-watchdog.sh` + `task-watchdog.mjs` runtime module,
-  settings wiring + manifest entry, `handoff.taskBudgets` / `milestoneIntervalMin` / `hardPolicy`
-  config seed.
+**In-scope (audit verdict: 2 serious bugs, both wrong-results on real files; everything else
+observed is advisory-grade and explicitly NOT fixed — see §3 "observed, not fixed"):**
 
-**Out-of-scope for this cycle (recorded, not forgotten):**
-- Task-level resume carried by `handoff-resume.sh` itself — rides along via the template `## Progress`
-  contract only; no resume-hook code change (proposal direction D, minimal form).
-- Rewriting completion-gate valves or the omp bridge (proposal F: already solved at turn level).
-- CHANGELOG/version/release record — C12 has no release task by spec; record at the next release
-  cycle (reviewers: the template's "Docs/CHANGELOG" checkbox is explicitly N/A this cycle).
-- Rewriting `src/core/runtimeConfig.js` — grounded correction, see §3 decision 1.
+- TASK-017 — task-budget validator mis-parses real task files:
+  (a) section lookup requires the exact heading `## Test Cases`, but the template heading is
+  `## Test Cases (REQUIRED — TDD)` → false `missing-field` on every conformant file AND
+  `test-case-count` never runs on real files (verified: shipped CLI on TASK-016.md returns
+  `VERDICT: needs_breakdown / REASON: missing-field: required section '## Test Cases'...`);
+  (b) `countTargetFiles` counts indented sub-bullets as target files (TASK-016.md counted 12 vs
+  6 real paths) → false `target-file-count` on files that annotate entries with nested bullets.
+  Fix lands in src + shipped CLI twin + tests (incl. a src↔twin parity test) + main-tree mirror
+  refresh step.
+- TASK-018 — milestone guard reads only the FIRST `## Progress` section: appended-later sections
+  (the real TASK-014/015 append pattern; TASK-014 has three `## Progress` headings) are ignored →
+  false `stale-milestone` even when the newest entry is seconds old (reproduced by probe: guard
+  reported "540 min old" for a 5-minute-old entry living in the last section). Fix: collect entries
+  across all `## Progress` sections; matches the watchdog runtime twin, which already scans the
+  whole markdown.
+- TASK-019 — release record 2.3.18 (version bump, CHANGELOG, WORKLOG, STATUS + `yarn release:verify`).
+  Repo Docs-Sync convention, dependent on both fix tasks.
 
-**Same-wave file-disjointness (verified — 3 tasks, all `Dependencies: none`, zero shared files):**
+**Out of scope for this cycle (observed during the audit, judged NOT clear-and-serious — recorded so
+nobody "fixes" them casually later):**
+- Watchdog `parseTaskFile` picks "newest" Progress timestamp by lexicographic string compare —
+  wrong across mixed UTC-offset spellings; display-only (labels the last-green milestone; the
+  enforcement clock is `firstSeen`-based and never reads this field).
+- `estimateVerificationMinutes` counts non-flag tokens like `-t <name>` as file arguments (0.5 min
+  each) — advisory estimate skew only.
+- `extractVerificationCommands` only recognizes a bare ` ```bash ` fence opener — no real task file
+  uses fence attributes.
+- Watchdog `evaluateBudgets` treats an explicit `softMin: 0` config as "always soft" (`Number(0)||0`)
+  — config-error scenario, advisory output only.
+- TASK-016 legitimately has 6 target files (>3) → `target-file-count` correctly fired; the
+  split-or-dismissal contract covers it. No code change.
 
-| task | owns (committed truth) | active mirrors (same wave, byte-identical pairs) | tests |
-|---|---|---|---|
-| TASK-014 | `src/core/taskBudgetValidator.js` (new), `templates/.claude/ukit/index/task-budget-validator.mjs` (new), `templates/.claude/agents/handoff-planner.md`, `templates/.omp/agents/handoff-planner.md` | `.claude/ukit/index/task-budget-validator.mjs`, `.claude/agents/handoff-planner.md`, `.omp/agents/handoff-planner.md` | `tests/core/taskBudgetValidator.test.js` (new), `tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs` (new) |
-| TASK-015 | `templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md`, `docs/AI_HANDOFF/tasks/_TEMPLATE.md`, `templates/.claude/agents/feature-implementer.md`, `templates/.omp/agents/feature-implementer.md`, `templates/.claude/commands/ukit/handoff-fullstack.md`, `src/core/taskProgressGuard.js` (new) | `.claude/agents/feature-implementer.md`, `.omp/agents/feature-implementer.md`, `.claude/commands/ukit/handoff-fullstack.md` | `tests/core/taskProgressGuard.test.js` (new), `tests/handoff/cycle12/milestoneProtocol.test.mjs` (new) |
-| TASK-016 | `templates/.claude/hooks/task-watchdog.sh` (new), `templates/.claude/ukit/runtime/task-watchdog.mjs` (new), `templates/.claude/settings.json`, `manifests/platform.full.yaml`, `templates/ukit/storage/config.json` | `.claude/hooks/task-watchdog.sh`, `.claude/ukit/runtime/task-watchdog.mjs`, `.claude/settings.json`, `.ukit/storage/config.json` (main tree only — untracked) | `tests/hooks/taskWatchdog.test.js` (new) |
+**Same-wave file-disjointness (verified):**
 
-Note on counting: template + active mirror pairs are ONE logical file unit (edit together,
-byte-identical). TASK-014/015 list many paths but only 4 / 6 logical units — planner validators
-should learn to count units, not raw paths (TASK-014 Discussion carries this note).
+| wave | task | owns |
+|---|---|---|
+| 1 | TASK-017 | `src/core/taskBudgetValidator.js`, `templates/.claude/ukit/index/task-budget-validator.mjs` (+ gitignored active mirror `.claude/ukit/index/task-budget-validator.mjs`, refreshed main-tree post-copy-back — one logical unit), `tests/core/taskBudgetValidator.test.js` |
+| 1 | TASK-018 | `src/core/taskProgressGuard.js`, `tests/core/taskProgressGuard.test.js` |
+| 2 | TASK-019 | `package.json` + `tests/core/packageVersion.test.js` (one version-bump unit), `CHANGELOG.md`, `docs/STATUS.md` + `docs/WORKLOG.md` (docs-record unit) |
+
+No file is shared by two tasks in the same wave. Wave 1 width 2 = `handoff.maxParallelAgents` 2.
 
 ## §3 Approach
 
-**Split-gate (TASK-014).** Pure module parses a TASK-xxx.md and returns
-`{ verdict: 'ok' | 'needs_breakdown', reasons: [{ criterion, detail }] }`. Criteria (proposal §5.1):
-target files > 3, test-case rows > 8, estimated verification minutes > 10, "investigate/first"
-phrasing in Goal, missing required gate sections. The verification-minutes estimator stays dumb and
-table-driven: known command prefixes → fixed minutes (`yarn test:release-core` → 3; `yarn vitest run`
-→ 0.5 per file argument; `node scripts/release/verify-release.mjs` → 2; unknown → 1 flat), sum and
-compare. CLI surface: a shipped self-contained twin at `.claude/ukit/index/task-budget-validator.mjs`
-(`node .claude/ukit/index/task-budget-validator.mjs <TASK-file>`, prints `VERDICT:` first line, always
-exit 0 — advisory). Why a twin: user installs have no `src/`, and this matches the existing
-`.claude/ukit/index/` twin pattern (route-task.mjs, extract-image.mjs); twin constants are locked to
-the src module by a source-grep test (same pattern as `tests/consistency/executionContractSync.test.js`).
-Planner agent contract gains: run the validator before marking `ready`; `needs_breakdown` verdict
-requires either a split or a one-line dismissal in the task Discussion. Rejected: a flag on an
-existing `ukit` CLI command — the planner (an agent, not the CLI) is the consumer, and index-dir
-helpers are exactly where planner-facing scripts already live.
+**TASK-017 (validator).** Two minimal changes, both in `src/core/taskBudgetValidator.js` and ported
+byte-for-byte into the shipped twin `templates/.claude/ukit/index/task-budget-validator.mjs`:
+1. Section resolution gains a normalized fallback: a heading key with a trailing parenthetical
+   (`Test Cases (REQUIRED — TDD)`) resolves to the canonical name (`Test Cases`). Exact-match lookup
+   is tried first, so behavior for existing exact headings is unchanged; only the parenthetical
+   suffix is stripped (`heading.replace(/\s*\([^)]*\)\s*$/, '')`), and the `missing-field` message
+   keeps quoting the canonical name.
+2. `countTargetFiles` counts only column-0 bullets (`/^-\s+\S/`). The template's Target Files
+   entries are top-level bullets; indented bullets are annotations (TASK-016 used them for export
+   lists) and are not files. Undercounting risk is benign — the gate is advisory and only
+   undercounts when a planner indents genuine targets, which no template or real file does.
+Rejected: renaming the template heading to bare `## Test Cases` — the heading is the published
+contract (template, agent docs, ship tests, every historical task file); validators adapt to the
+contract, not the reverse. Rejected: changing thresholds or the estimator — no bug evidence.
+The active CLI mirror `.claude/ukit/index/task-budget-validator.mjs` (gitignored, main-tree-only,
+the path the planner protocol actually invokes) is refreshed with an exact `cp` as a post-copy-back
+step. A parity test imports the templates twin's `validateTaskFile` directly (ESM, `import.meta.url`
+main-guard makes importing side-effect-free) and asserts identical verdict+reasons with src on the
+new fixtures — pinning both copies, since no existing test compares behavior.
 
-**Milestone protocol (TASK-015).** Template gains `- Size: S|M|L` header field (runtime budgets key
-off it; default M when missing) and a `## Progress` section with a fixed entry format:
-`- <ISO-8601 timestamp> · milestone: <name> · last-green: <what passed> · files: <paths> · drift: none|<one-line why>`.
-feature-implementer contract gains: every `handoff.milestoneIntervalMin` (default 5) of wall-clock OR
-at each RED→GREEN→verify milestone, append a Progress entry AND make a milestone commit on the
-worktree branch; a respawned executor reads `## Progress` and continues from the last green milestone;
-copy-back is untouched because it diffs `git diff --name-only` against base, so intermediate commits
-are free (this statement goes INTO the agent doc so no executor fears committing).
-`handoff-fullstack.md` 3b's absolute "DO NOT run: git add, git commit, git push" line is scoped down
-to "no commits outside your worktree, never push" — otherwise the spawn prompt and the agent contract
-would contradict each other. Coupling decision per the C12 brief: the Progress-hygiene checker is a
-SEPARATE tiny module (`src/core/taskProgressGuard.js`), not an extension of TASK-014's validator —
-keeps same-wave files disjoint; the watchdog does not import it either (shipped runtime twins cannot
-import `src/`), it keeps its own minimal parser instead (documented twin, like route-task.mjs).
+**TASK-018 (guard).** `checkMilestoneProgress` currently slices the first `## Progress` match. Fix:
+find every `## Progress` heading (global regex), slice each section, and concatenate the parsed
+entries before the existing max-timestamp / drift / malformed logic. `sliceSection` stays for
+`## Target Files` (never duplicated in practice). This matches the shipped watchdog runtime, whose
+`PROGRESS_ENTRY_REGEX` + `matchAll` already scans whole-markdown and is the authoritative consumer
+of the same format. No API change: same signature, same violation types, same boundary rule
+(`ageMs > 2 × interval` is stale).
 
-**Watchdog (TASK-016).** Sibling runtime module `.claude/ukit/runtime/task-watchdog.mjs` + hook
-`task-watchdog.sh` wired on **Stop** and **PostToolUse(Edit|Write)** (4s timeouts). State:
-`.ukit/storage/cache/task-watchdog/state.json` records per-task `firstSeen` on the first sighting of
-`Status: in_progress` — total elapsed is `now − firstSeen` (progress appends do NOT reset the clock,
-or a task could run forever by trickling entries; the newest Progress timestamp is used only to point
-the resume message at the last green milestone). Soft overrun → visible advisory (`systemMessage`,
-exit 0, context-window-guard style). Hard overrun → `hardPolicy: split` (default): on Stop emit
-`{ decision: "block", reason: <VISIBLE split instruction naming TASK-0xx-b, unresolved ACs, last
-green milestone> }` — blocking the stop IS the "continue the cycle" half; capped at 2 blocks per task
-then degrades to advisory (MAX_CONTINUATIONS pattern, fail-open). `hardPolicy: pause` → advisory with
-pause instruction, never blocks. On PostToolUse the hook NEVER emits `decision` (that would block the
-edit itself), only advisories. Self-deadline 3s, async I/O, fail-open everywhere (handoff-resume.sh
-pattern). Config seeded in `templates/ukit/storage/config.json`.
+**TASK-019 (release record).** Established Docs-Sync convention, not an enhancement: package.json
+2.3.17→2.3.18 + matching `tests/core/packageVersion.test.js` expectation, `## 2.3.18 - 2026-09-12`
+CHANGELOG entry above 2.3.17 naming both fixes, WORKLOG cycle record, STATUS active block refresh.
+`yarn release:verify` as the closing gate. Artifact ceilings stay untouched (fixes add ~20 lines;
+headroom is 15,111 packed / 26,295 unpacked bytes).
 
-**Grounded corrections to the C12 brief (verified against source, kept as decisions):**
-1. "handoff.* defaults generated via `src/core/runtimeConfig.js`" — not how this repo works:
-   `buildDefaultRuntimeConfig()` (runtimeConfig.js:62-247) has NO `handoff` key; the handoff section
-   is seeded by `templates/ukit/storage/config.json` and merged through `mergeObjects`. The live
-   `.ukit/storage/config.json` is gitignored. So TASK-016 seeds defaults in the template config +
-   hardcodes identical fail-open defaults in the watchdog module; `src/core/runtimeConfig.js` stays
-   untouched (also keeps `tests/consistency/executionContractSync.test.js` blast radius at zero).
-2. Per-task `started_at` — the execution ledger is session-keyed turn evidence
-   (`exec-ledger/<sessionId>.json`); task budgets are task-keyed wall-clock. Wrong shape to extend;
-   the watchdog keeps its own state file and never touches `execution-ledger.mjs` (0 shared lines
-   with the completion gate → no regression surface in the 963-line stop gate).
-3. Hook tests that must run in worktrees read the `templates/` copy and spawn in a temp sandbox
-   (exact pattern of `tests/hooks/handoffResumeHook.test.js`); tests reading gitignored active
-   mirrors (`tests/consistency/configDocsSync.test.js`, `tests/manifest/settingsHookCoverage.test.js`
-   live-settings block) are main-tree-only and listed as environmentally failing inside worktrees
-   (C11 learning: ~11-12 ENOENT failures, main-tree baseline 1473/1473).
+**Audit evidence (commands actually run during planning):**
+- `node templates/.claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-016.md` →
+  `VERDICT: needs_breakdown` + false `missing-field` (`## Test Cases`) + `target-file-count: 12`
+  (6 real paths). Installed mirror is byte-identical to the templates twin (`diff` empty).
+- `checkMilestoneProgress` probe with two `## Progress` sections (newest in the last, 5 min old,
+  now = 10:00Z) → `{ok:false, violations:[stale-milestone "540 min old"]}`.
+- omp bridge wiring re-checked (C12 diff on `templates/.omp/hooks/pre/ukit-bridge.js`):
+  `task-watchdog.sh` added to `tool_result['Edit|Write']` chain + `ADVISORY_SCRIPTS`; bridge builds
+  `PostToolUse` payloads (`buildHookPayload('PostToolUse', …)`) which the watchdog dispatch accepts
+  as advisory-only — correct, no task.
+- Watchdog settings/manifest/config wiring re-checked (`settings.json` Stop+PostToolUse entries,
+  `platform.full.yaml` items, `templates/ukit/storage/config.json` taskBudgets seed) — consistent.
 
 ## §4 Test Plan
 
-Combined plan; per-task TDD tables live in the task files. No regression type — this cycle adds
-behavior, it does not fix a bug (the C11 stall is already mitigated; C12 bounds the blast radius).
+Combined plan; per-task TDD tables live in the task files. Both fix tasks are bugfixes → each
+carries a regression case that FAILS against today's code (RED) and passes after the fix (GREEN).
 
 | Type | Test Name | Expected |
 |---|---|---|
-| happy | validator: well-formed small task → ok | 1 target file, 4 test rows, ≤10 est. min, clean Goal → `{verdict:'ok', reasons:[]}` |
-| edge boundary | validator: exactly at thresholds → ok | exactly 3 files, 8 rows, 10.0 min → `ok` (violation requires strictly greater) |
-| edge threshold | validator: 9 test rows / 4 files → needs_breakdown | verdict `needs_breakdown`, reasons name `test-case-count` and `target-file-count` |
-| edge malformed | validator: empty/section-less markdown | no crash; `needs_breakdown` with `missing-field` reasons for Goal/Test Cases/Verification |
-| edge phrasing | validator: "Investigate the flaky index first" Goal | `needs_breakdown` with `investigate-first` reason |
-| unit | estimator is table-driven | `yarn test:release-core` → 3; `node scripts/release/verify-release.mjs` → 2; unknown → 1; per-file `vitest` args each +0.5 |
-| ship contract | twin + agent wiring (cycle12) | template twin exists and contains the src criteria constants; CLI first line `VERDICT:`; planner agent md (claude + omp templates) references the command |
-| happy | progress guard: 2 well-formed entries → ok | ascending ISO timestamps, files ⊆ Target Files, recent → `{ok:true, violations:[]}` |
-| edge structural | Executor Report with no `## Progress` | violation `no-progress` |
-| edge boundary | last entry exactly 2× milestoneIntervalMin old | `ok`; one minute more → `stale-milestone` |
-| edge drift | entry lists file outside Target Files with `drift: none` | `undeclared-drift`; same entry with a drift reason line → `ok` |
-| edge malformed | Progress entry with unparseable timestamp | `malformed-entry`, no exception |
-| edge ordering | entries written out of chronological order | latest = max timestamp (not last line); no crash |
-| ship contract | milestone protocol text (cycle12) | both `_TEMPLATE.md` copies contain `## Progress` + `- Size:`; feature-implementer (claude + omp templates) contain milestone-commit + copy-back-unaffected + resume clauses; `handoff-fullstack.md` no longer contains the absolute do-not-commit line |
-| happy | watchdog: 31-min M task, split policy, Stop event | exit 0; JSON `decision:"block"`, reason names the task, `TASK-xxx-b`, and last-green milestone |
-| edge boundary | 16-min M task (soft zone) | `systemMessage` advisory only, NO `decision` field; pure boundary: elapsed == hardMin trips nothing |
-| edge policy | hard trip with `hardPolicy:"pause"` | visible pause message, never `decision:"block"` |
-| edge fail-open | missing config.json, garbage state, malformed task md | exit 0, no crash, no opinion emitted |
-| edge loop-cap | task already hard-blocked twice | degrades to advisory `systemMessage` (no infinite block loop) |
-| contract | PostToolUse event on hard-tripped task | output MUST NOT contain `decision` (never block an edit mid-run) |
+| regression (bugfix) | validator: task file with the real `## Test Cases (REQUIRED — TDD)` heading | RED today (`missing-field` false positive) → GREEN: `verdict:'ok', reasons:[]` for a minimal conformant fixture |
+| happy | validator: `test-case-count` reaches real files | 9 table rows under the real heading → `needs_breakdown` with `test-case-count` detail containing `9` |
+| edge structural | validator: indented sub-bullets are not target files | 2 top-level bullets + 5 indented sub-bullets → no `target-file-count` |
+| edge boundary | validator: target-file threshold unchanged | exactly 3 top-level bullets → `ok`; 4 → `target-file-count` |
+| edge negative | validator: genuinely wrong heading still flagged | `## Testing` instead of `## Test Cases` → `missing-field` still fires (no over-normalization) |
+| edge malformed | validator: empty / null / random prose | `needs_breakdown` with `missing-field`, never throws |
+| parity | src ↔ templates twin identical on the new fixtures | twin `validateTaskFile` returns same verdict AND same reasons array as src |
+| regression (bugfix) | guard: newest entry in an appended later `## Progress` section | RED today (false `stale-milestone`, probe showed "540 min old") → GREEN: `ok:true, violations:[]` |
+| happy | guard: newest = max timestamp across ALL sections | fresh entry in last section + stale entries in first → `ok`; no false stale |
+| edge staleness | guard: ALL sections stale | `stale-milestone` with age computed from the newest timestamp across all sections |
+| edge malformed | guard: unparseable timestamp in a later section | `malformed-entry` violation, no exception |
+| edge drift | guard: undeclared file in a later section, `drift: none` | `undeclared-drift` still fires (target-file collection untouched) |
+| release | packageVersion + CHANGELOG for 2.3.18 | version test green at `2.3.18`; `## 2.3.18 - 2026-09-12` sits above the 2.3.17 entry naming both fixes |
+| gate | `yarn release:verify` | exit 0 with the 2.3.18 bump |
 
 ## §5 Verification
 
-All per-task commands are runnable in the MAIN tree and inside worktrees except where noted.
 **This project has NO lint and NO typecheck script** — verified against `package.json` `scripts`
 (start, doctor, diff, index:*, bug:triage, skill:audit, test, test:watch, test:artifact,
-test:release-core, release:verify). Nothing to add; not silently omitted.
+test:release-core, release:verify). Not silently omitted; `node --check` is used as the syntax gate
+for the shipped `.mjs` twin, which is the closest available equivalent.
 
 ```bash
-# TASK-014 (worktree-safe)
-yarn vitest run tests/core/taskBudgetValidator.test.js tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs
-# TASK-015 (worktree-safe)
-yarn vitest run tests/core/taskProgressGuard.test.js tests/handoff/cycle12/milestoneProtocol.test.mjs
-# TASK-016 (worktree-safe)
-yarn vitest run tests/hooks/taskWatchdog.test.js
-# Main tree only (read gitignored active mirrors; worktree runs fail ENOENT — environmental, C11 learning)
-yarn vitest run tests/consistency/configDocsSync.test.js tests/consistency/ompAgentParity.test.js tests/consistency/ompCommandParity.test.js tests/manifest/settingsHookCoverage.test.js
-# Full-suite gate, main tree, after copy-back (baseline 1473/1473)
+# TASK-017 (worktree-safe)
+yarn vitest run tests/core/taskBudgetValidator.test.js
+node --check templates/.claude/ukit/index/task-budget-validator.mjs
+# TASK-018 (worktree-safe)
+yarn vitest run tests/core/taskProgressGuard.test.js
+# TASK-019
+yarn vitest run tests/core/packageVersion.test.js
+yarn release:verify
+# Main tree, after copy-back (TASK-017 mirror refresh; gitignored path never travels from worktrees)
+cp templates/.claude/ukit/index/task-budget-validator.mjs .claude/ukit/index/task-budget-validator.mjs
+# Full-suite gate, main tree, after copy-back
 yarn test:release-core
 ```
 
-Test-selection resolution used (per RULES): new `src/core/*` files have no `.cache/index/tests-map.json`
-entry → path convention `tests/core/`; hook target → `tests/hooks/`; agent/template/command contract
-→ `tests/handoff/cycle12/`; settings/manifest → existing `tests/manifest/settingsHookCoverage.test.js`.
+Test-selection resolution used (per RULES): `src/core/*` targets → path convention
+`tests/core/` (matches the `.cache/index/tests-map.json` entries for both src files); release-record
+task → version-pin test + `yarn release:verify`. Both fix tasks resolve to exactly their one test
+file; the release task additionally runs the release gate — full-suite fallback
+(`yarn test:release-core`) is the orchestrator's post-copy-back step, not a per-task default.
 
 ## §6 Acceptance
 
-- [ ] Planner gate is data: `src/core/taskBudgetValidator.js` + shipped twin exist; planner agent
-  contract (claude + omp + templates) mandates running it before `ready`. — TASK-014
-- [ ] Executor protocol is on disk: `## Progress` + `- Size:` in both `_TEMPLATE.md` copies;
-  milestone-commit + drift + resume clauses in feature-implementer (claude + omp, templates +
-  actives); `handoff-fullstack.md` scoped commit rule; guard module + tests. — TASK-015
-- [ ] Watchdog is wired: hook + runtime module in templates + actives, Stop/PostToolUse entries in
-  both settings copies, `manifests/platform.full.yaml` item, config seed carries
-  `handoff.taskBudgets` (S 8/15, M 15/30, L 25/45), `milestoneIntervalMin: 5`, `hardPolicy: "split"`;
-  main-tree `.ukit/storage/config.json` synced post-copy-back. — TASK-016
-- [ ] Per-task vitest commands from §5 all pass in each executor's worktree.
-- [ ] Main tree after copy-back: consistency + manifest suites green; `yarn test:release-core`
-  ≥ 1473 passing, 0 failures beyond the documented environmental ENOENT set (worktree-only).
+- [ ] The shipped validator returns `ok` for a minimal task file written exactly per
+  `_TEMPLATE.md` (real `## Test Cases (REQUIRED — TDD)` heading) — TASK-017.
+- [ ] `test-case-count` fires on a 9-row table under the real heading; a genuinely wrong heading
+  (`## Testing`) still yields `missing-field`; empty/null input never throws — TASK-017.
+- [ ] Indented Target Files sub-bullets no longer inflate `target-file-count`; the 3-bullet
+  threshold itself is unchanged — TASK-017.
+- [ ] src and templates twin return identical verdict+reasons on all new fixtures (parity test);
+  main-tree active mirror refreshed post-copy-back — TASK-017.
+- [ ] The guard returns `ok` when the newest Progress entry lives in an appended later
+  `## Progress` section; still reports `stale-milestone` when everything is stale,
+  `malformed-entry` on bad timestamps, `undeclared-drift` on undeclared files — TASK-018.
+- [ ] Release 2.3.18 recorded: version bump + pin test, CHANGELOG entry above 2.3.17 naming both
+  fixes, WORKLOG + STATUS updated, `yarn release:verify` exit 0 — TASK-019.
 - [ ] Every task file carries EXECUTOR_MODEL + a Reviewer Verdict from a model different from the
-  executor.
+  executor (cycle-close criterion, orchestrator-enforced).
 
 ## §7 Global Constraints
 
-- Yarn only; Node ≥ 22; `src/` modules are ESM (`import`), shipped runtime/index helpers are
-  self-contained `.mjs` twins that never import `src/`.
-- No lint/typecheck script exists in this repo — do not invent one in verification commands.
-- Never restate numeric handoff config values in docs/agent/command markdown
-  (`tests/consistency/configDocsSync.test.js` fails on stale `key ... default N` text) — reference
-  the config key instead.
-- Mirror discipline: every `templates/` edit is applied byte-identically to its active twin in the
-  same task (configDocsSync byte test); omp agent twins keep their own frontmatter
-  (handoff-planner `@smart`, feature-implementer `@code`; ompAgentParity pins these) and get the
-  ported body only.
-- New hooks MUST get a `manifests/platform.full.yaml` item (type: hook, core pack) —
-  `tests/manifest/settingsHookCoverage.test.js` fails otherwise.
-- Hooks: advisory, fail-open, exit 0, self-deadline ≤ 3s, async I/O only (4s hook-chain budget);
-  PostToolUse output must never carry `decision`.
-- `.ukit/storage/config.json` is untracked: never edited from a worktree; main-tree sync is a
-  post-copy-back step with an exact command in TASK-016.
-- Reviewer model MUST differ from executor; executors self-report EXECUTOR_MODEL.
-- Statuses follow `handoff.statusFlow`; no task leaves this cycle without `ready` + all gate fields.
+- Fix-only cycle: no enhancements, no refactors, no threshold/`DEFAULT_CRITERIA` changes, no
+  template-heading changes — validators adapt to the published template contract, not the reverse.
+- `src/core/*.js` modules are ESM; shipped `templates/.claude/ukit/index/*.mjs` twins are
+  self-contained, never import `src/`, and must stay behavior-identical to their src module
+  (parity test pins the validator twin).
+- Validator CLI contract unchanged: first stdout line `VERDICT: …`, one `REASON:` line per reason,
+  always exit 0 (advisory gate).
+- Guard API unchanged: `checkMilestoneProgress({ markdown, now, milestoneIntervalMin })` signature,
+  violation type names, and the `ageMs > 2 × interval` staleness boundary stay as-is.
+- Yarn only; Node ≥ 20 (`engines`); no new dependencies.
+- No lint/typecheck script exists — do not invent one; `node --check` is the twin syntax gate.
+- Gitignored active mirrors (`.claude/ukit/index/task-budget-validator.mjs`) are main-tree-only;
+  worktree ENOENT there is environmental (C11/C12 learning); refresh is a post-copy-back `cp`.
+- Do not restate numeric handoff config values in docs/agent markdown
+  (`tests/consistency/configDocsSync.test.js` fails on stale `key ... default N` text).
+- Reviewer model MUST differ from executor; executors self-report EXECUTOR_MODEL; statuses follow
+  `handoff.statusFlow`.
+- `handoff.maxParallelAgents` = 2 (confirmed in `.ukit/storage/config.json`) — wave 1 runs exactly
+  2 tasks in parallel; wave 2 is the release record.
 
 ## Planner Report
 PLANNER_MODEL: bao-opus
 
 ## Planner Self-Audit
 Checklist: 12/12 pass
-Fixed during audit: TASK-016 fixture ids were the real `TASK-014` (could be misread as a cross-task
-dependency) → changed to neutral `TASK-901`/`TASK-901-b`; PLAN §2 ownership table now states the
-template↔active mirror-pair counting rule explicitly so the >3-files criterion is not self-tripped.
-Known gaps: (1) the watchdog only samples on Stop + PostToolUse(Edit|Write) — between samples a
-subagent's silent stall is invisible until the next event; full mid-turn stall detection needs a
-different mechanism and was deliberately deferred (proposal F). (2) `needs_breakdown` enforcement
-remains advisory — the validator emits data, the planner contract requires split-or-dismissal, but
-nothing hard-blocks a `ready` stamp (hard enforcement would need a planner-side gate hook; deferred).
-(3) CHANGELOG/version record deferred to the next release cycle (no release task in C12 spec).
+Coverage: §6 items 1-4 → TASK-017 (tests 1-7); item 5 → TASK-018 (tests 1-5); item 6 → TASK-019
+(tests 1-4); item 7 → cycle-close convention enforced by the orchestrator, not a task. Both fix
+tasks carry failing-first regression cases (TASK-017 test 1 asserted against the live CLI false
+positive; TASK-018 test 1 asserted against the recorded stale-milestone probe). No new files —
+all Target Files verified to exist; the gitignored active mirror is marked main-tree-only.
+Fixed during audit: TASK-018's fixture prose contained the literal `## Executor Report` in visible
+content, which the handoff-model-guard's phase detector misread as an appended Executor Report
+(EXECUTOR_MODEL block) — reworded to "executor-report block/section (real heading per
+_TEMPLATE.md)"; budget-validator gate on all three task files returns the single known Bug-A false
+`missing-field` (the files use the real template heading) — documented one-line dismissal in each
+task's Discussion per the split-or-dismissal contract; nothing else fired (targets ≤3 units,
+tests ≤8 rows, minutes ≤10).
+Known gaps: (1) until TASK-017 merges, the shipped validator keeps false-firing `missing-field` on
+any newly created task file using the real heading — planners in this window need the same
+one-line dismissal; (2) the advisory-grade observations in PLAN §2 (watchdog ISO string-compare
+label, estimator non-flag tokens, fence attributes, softMin:0) are deliberately NOT fixed per the
+fix-only directive — revisit only with concrete incident evidence; (3) the active CLI mirror
+(`.claude/ukit/index/task-budget-validator.mjs`) picks up the fix only after the orchestrator runs
+the post-copy-back `cp` in the main tree — until then the planner-facing CLI path still carries
+the bug.
+
+PLAN_REVIEW: Approved by bao-opus (Round 1, 2026-09-12)
 
 ## Plan Review Log
 
-### Round 1
-REVIEWER_MODEL: bao-opus
-VERDICT: Approved
-FINDINGS:
-  1. (minor, YAGNI) `src/core/taskProgressGuard.js` has no named production consumer this cycle — the watchdog keeps its own parser (§3, cannot import `src/`) and the validator is TASK-014's module; name its intended consumer in the plan (canonical logic for the deferred planner-side enforcement hook per Self-Audit gap 2) so it is not read as dead code.
-  2. (minor, clarity) §3 prose omits the guard's staleness rule that §4 pins (stale-milestone at >2x `milestoneIntervalMin`); add one clause so the executor does not guess the factor.
-  3. (minor) §2 counting-note typo "TASK-014" → TASK-014; and the loop-cap block counter's persistence home (implied `state.json`) is never stated — one line in §3 closes it.
-NOTES: Non-blocking. Spot-verified: no lint/typecheck scripts in package.json; `buildDefaultRuntimeConfig` has no `handoff` key; twin-pattern files and cited tests exist. P0 answers verbatim, auto-split reflected consistently across §1/§2/§3/§4/§6/§7, execution-ledger non-duplication explicit, silent-block guarded (visible reason + 2-block cap + pause never blocks + PostToolUse never carries `decision`).
-PLAN_REVIEW: Approved by bao-opus (Round 1, 3 non-blocking findings)
+### Round 1 — 2026-09-12 · bao-opus
+Status: Approved
+
+COMPLETENESS:
+  - none — §1-§7 all present plus Planner Report/Self-Audit footer; no placeholders; §5's "no lint/typecheck script" claim verified true against package.json scripts (start/doctor/diff/index:*/bug:triage/skill:audit/test*/test:release-core/release:verify); `node --check` for the shipped .mjs twin is a reasonable closest-equivalent syntax gate
+CONSISTENCY:
+  - none — Target Files in TASK-017/018/019 match the §2 disjointness table exactly (cross-checked all three task files); wave 1 shares no files between TASK-017/018, TASK-019 correctly wave-2 dependent on both; package.json version is 2.3.17 today, matching the stated base and the 2.3.18 bump; self-audit test counts (7/5/4) reconcile with the per-task tables — the combined §4 table legitimately condenses TASK-019 rows 1-3 into its single "release" row
+CLARITY:
+  - minor: Planner Self-Audit cites "the single known Bug-A false missing-field" — "Bug-A" is not defined in this document; name it "TASK-017(a)" in a future pass (the parenthetical in the same sentence already disambiguates, so cosmetic)
+SCOPE:
+  - none — both fixes are wrong-results bugs (sai kết quả) with recorded repro evidence (live CLI output, stale-milestone probe); each fix stays inside its named defect: exact-match-first heading fallback pinned by a no-over-normalization negative test, column-0 bullet counting pinned by an unchanged-threshold boundary test, multi-section Progress collection with signature/violation types/staleness boundary explicitly unchanged; the src↔twin parity test is not creep — it is the mechanism keeping the shipped twin behavior-identical while both copies receive the same fix; TASK-019 is the established Docs-Sync release convention, metadata-only; the NOT-fixed advisory list is in-scope honesty per the fix-only directive
+YAGNI:
+  - none — no new dependencies (§7 pinned), threshold/estimator changes explicitly rejected, the post-copy-back `cp` is operational necessity for a gitignored main-tree-only path, parity test justified (no existing test compares the two copies)
+
+NOTES: Approved. All permitted cross-checks pass: planned target files exist, disjointness holds, version chain 2.3.17→2.3.18 is coherent, and the lint/typecheck-absence justification is accurate. The only note (Bug-A label) is cosmetic.
