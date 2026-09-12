@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { renderTemplateString } from '../../src/render/renderTemplate.js';
 import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
+import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from '../../src/core/gatewayResilienceEnv.js';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const SETTINGS = path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json');
@@ -52,8 +53,27 @@ describe('auto-compact window vs hard cap', () => {
     expect(renderedWindow()).toBeLessThanOrEqual(1000000);
   });
 
-  it('installed mirror matches what the template renders to', () => {
-    expect(fs.readFileSync(MIRROR, 'utf8')).toBe(renderSettings());
+  it('installed mirror matches what the template renders to (plus only the managed gateway env keys)', () => {
+    // merge_env_overwrite_with_backup (TASK-011) legitimately adds the UKit-managed
+    // gateway env defaults (GATEWAY_RESILIENCE_ENV_DEFAULTS) to the installed mirror on
+    // gateway-configured machines, so raw-text equality with the bare render is wrong.
+    // Everything outside `env` must match exactly; inside `env`, the rendered keys must
+    // match and every EXTRA key must be a UKit-managed default with its managed value.
+    const rendered = JSON.parse(renderSettings());
+    const installed = readJson(MIRROR);
+
+    const { env: renderedEnv = {}, ...restRendered } = rendered;
+    const { env: installedEnv = {}, ...restInstalled } = installed;
+    expect(restInstalled).toEqual(restRendered);
+    for (const [key, value] of Object.entries(renderedEnv)) {
+      expect(installedEnv[key]).toBe(value);
+    }
+    const managed = GATEWAY_RESILIENCE_ENV_DEFAULTS;
+    const extraEntries = Object.entries(installedEnv).filter(([key]) => !(key in renderedEnv));
+    for (const [key, value] of extraEntries) {
+      expect(managed[key]).toBeDefined();
+      expect(value).toBe(managed[key]);
+    }
   });
 
   it('reinstalls the settings file so existing installs pick the fix up', () => {

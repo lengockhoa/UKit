@@ -125,3 +125,20 @@ RED_OUTPUT: yarn vitest run tests/core/taskBudgetValidator.test.js failed with 3
 Verification Output: yarn vitest run tests/core/taskBudgetValidator.test.js passed: 1 test file, 20 tests; node --check templates/.claude/ukit/index/task-budget-validator.mjs passed with exit code 0.
 Status: PASS
 Note: none
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/taskBudgetValidator.test.js && node --check templates/.claude/ukit/index/task-budget-validator.mjs
+  result: 20 pass / 0 fail; syntax check exit 0
+TEST_PLAN_COVERAGE: all-followed — §4 cases 1-5 and 7 implemented as new tests; case 6 (malformed empty/null/prose never throw) covered by pre-existing case 4/4b in the same suite, exactly as the plan stated. RED_OUTPUT in the executor report names the 3 concrete pre-fix failures — real evidence.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/core/taskBudgetValidator.test.js:203 — FIXTURE_NINE_REAL_TEMPLATE_CASES duplicates FIXTURE_REAL_TEMPLATE_OVER (line 168; identical value). Alias one to the other.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Acceptance criteria re-verified on the shipped twin: conformant real-heading fixture → `VERDICT: ok` exit 0; TASK-016.md false `missing-field` gone and target count now 7 = exact column-0 bullet lines (the Goal's "real paths 6" was a stale planner estimate, not a code defect). Active gitignored mirror `.claude/ukit/index/task-budget-validator.mjs` byte-identical to the twin. Scope discipline held: DEFAULT_CRITERIA, minute estimator, fence parser, and CLI contract untouched. Regression net beyond the targeted suite also green: ship-contract tests/handoff/cycle12/taskBudgetValidatorShip.test.mjs 4/4 (plain-node), tests/integration/packageArtifact.test.js 7/7, tests/handoff/cycle12/taskWatchdog.test.mjs exit 0.

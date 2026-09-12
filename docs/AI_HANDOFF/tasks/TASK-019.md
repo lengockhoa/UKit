@@ -2707,3 +2707,12 @@ Done in 33.98s.
 ```
 Status: PASS
 Note: The first two release-gate attempts exposed missing ignored mirrors and then a gateway-env merge mismatch; after installing mirrors and running with ANTHROPIC_BASE_URL= (which avoids external gateway state), the required gate passed. No artifact ceiling was raised.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code (orchestrator inline after 2 agent API-timeouts)
+EXECUTOR_MODEL: bao-opus
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: install convergence RED — with the fixer's file-only deletion, `node ../../bin/ukit install` (main-tree CLI, old writer) re-appended the unanchored block (probes: `templates/.claude/...` probe ignored via `.gitignore:69:.claude/`); new ensureGitignore contract tests RED before writer fix (2 failed | 40 passed), GREEN after (42/42).
+Verification Output: root cause = `src/core/ensureGitignore.js` UKIT_ENTRIES written UNANCHORED; writer fix anchors all root entries (/.cache/ /.claude/ /.omp/ ... /AGENTS.md /CLAUDE.md). Worktree end-state: install idempotent (byte-identical .gitignore on 2nd run), probes pass (templates/.claude + templates/.omp trackable, root .claude + root AGENTS.md/CLAUDE.md/opencode.json ignored, nested docs/AGENTS.md trackable). Second defect: tests/core/autoCompactWindow.test.js mirror-equality test predated the 2.3.16 managed gateway env keys — restructured to structured compare importing GATEWAY_RESILIENCE_ENV_DEFAULTS (49/49 across both files). `ANTHROPIC_BASE_URL= yarn release:verify`: All release checks passed.
+Status: PASS
+Note: real root cause of finding 1 was the WRITER, not the file — file deletion alone provably reverts on next install. templates/.gitignore file-entry lines (opencode.json/AGENTS.md/CLAUDE.md) recorded as inert advisory (targets tracked or absent) in Discussion.

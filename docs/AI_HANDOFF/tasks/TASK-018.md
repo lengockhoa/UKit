@@ -184,3 +184,50 @@ Next: ready for review
 ## Discussion
 ### 2026-09-12 · executor · claude-code/bao-sonnet
 Collected entries from every `## Progress` section with a separate global heading scan; retained the existing first-section target-file behavior and violation shapes.
+
+## Progress
+- 2026-09-12T10:06:20+07:00 · milestone: fix-review-findings · last-green: new all-stale multi-section fixture discriminates against first-section-only parsing; verification test passes 11/11 · files: src/core/taskProgressGuard.js, tests/core/taskProgressGuard.test.js · drift: none
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: Actual pre-fix run with `collectAllProgressEntries` temporarily restored to first-section-only parsing:
+```text
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-018
+
+ ❯ tests/core/taskProgressGuard.test.js (11 tests | 4 failed)
+   × checkMilestoneProgress > checks a fresh entry in an appended later Progress section
+     → expected { ok: false, violations: [ { …(2) } ] } to deeply equal { ok: true, violations: [] }
+   × checkMilestoneProgress > uses the maximum timestamp across all Progress sections
+     → expected false to be true // Object.is equality
+   × checkMilestoneProgress > reports malformed timestamps in a later Progress section
+     → expected true to be false // Object.is equality
+   × checkMilestoneProgress > uses the newest timestamp across all sections when every entry is stale
+     → expected [ { type: 'stale-milestone', …(1) } ] to deep equally contain { type: 'stale-milestone', …(1) }
+
+ FAIL  tests/core/taskProgressGuard.test.js > checkMilestoneProgress > uses the newest timestamp across all sections when every entry is stale
+AssertionError: expected [ { type: 'stale-milestone', …(1) } ] to deep equally contain { type: 'stale-milestone', …(1) }
+- Expected: "newest entry is 25 min old; threshold is 10 min"
++ Received: "newest entry is 90 min old; threshold is 10 min"
+
+ Test Files 1 failed (1)
+ Tests 7 passed | 4 failed
+```
+Verification Output: Full fresh verification command output:
+```text
+$ yarn vitest run tests/core/taskProgressGuard.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-018
+
+ ✓ tests/core/taskProgressGuard.test.js (11 tests) 3ms
+
+ Test Files 1 passed (1)
+ Tests 11 passed (11)
+ Start at 10:06:01
+ Duration 170ms (transform 13ms, setup 12ms, collect 3ms, tests 3ms, environment 0ms, prepare 27ms)
+
+Done in 0.68s
+```
+Status: PASS
+Note: none

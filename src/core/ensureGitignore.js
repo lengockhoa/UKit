@@ -2,17 +2,22 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { writeFileAtomic } from './fileOps.js';
 
+// Root-anchored (leading `/`) so the block only ignores project-root entries.
+// Unanchored dir entries (`.claude/`) match same-named dirs at ANY depth and
+// hid templates/.claude from git — the C12 trap `ukit install` kept re-adding.
+// Entries with an inner slash (`.claude/ukit/...`) are already root-anchored
+// by gitignore semantics.
 const UKIT_ENTRIES = [
-  '.cache/',
+  '/.cache/',
   // legacy: Antigravity adapter removed in v2.2.0; leftovers must stay ignored
-  '.antigravity/',
-  '.claude/',
-  '.codex/',
-  '.omp/',
-  '.ukit/',
-  'opencode.json',
-  'AGENTS.md',
-  'CLAUDE.md',
+  '/.antigravity/',
+  '/.claude/',
+  '/.codex/',
+  '/.omp/',
+  '/.ukit/',
+  '/opencode.json',
+  '/AGENTS.md',
+  '/CLAUDE.md',
   '.claude/ukit/.ukit/',
   '.claude/ukit/permission-usage.json',
   '.claude/ukit/permission-audit.log',

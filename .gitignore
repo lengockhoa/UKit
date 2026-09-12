@@ -46,16 +46,19 @@ Thumbs.db
 *.db
 
 # UKit generated (do not edit) — anchored so templates/.claude, templates/.omp etc. stay tracked
-.cache/
-.antigravity/
+# (entries mirror src/core/ensureGitignore.js UKIT_ENTRIES, root-anchored since the
+#  C13 writer fix — unanchored entries hid same-named dirs at ANY depth, re-adding
+#  the C12 trap on every `ukit install`)
+/.cache/
+/.antigravity/
 /.claude/
 /.codex/
 /.omp/
 /.ukit/
 /.worktrees/
-opencode.json
-AGENTS.md
-CLAUDE.md
+/opencode.json
+/AGENTS.md
+/CLAUDE.md
 .claude/ukit/.ukit/
 .claude/ukit/permission-usage.json
 .claude/ukit/permission-audit.log
@@ -63,18 +66,3 @@ CLAUDE.md
 # /UKit
 docs/WORKLOG_ARCHIVE.md
 
-# UKit generated (do not edit)
-.cache/
-.antigravity/
-.claude/
-.codex/
-.omp/
-.ukit/
-opencode.json
-AGENTS.md
-CLAUDE.md
-.claude/ukit/.ukit/
-.claude/ukit/permission-usage.json
-.claude/ukit/permission-audit.log
-.codex/settings.local.json
-# /UKit

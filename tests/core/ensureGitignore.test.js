@@ -7,15 +7,15 @@ import { fileURLToPath } from 'node:url';
 import { ensureGitignore, removeGitignoreBlock } from '../../src/core/ensureGitignore.js';
 
 const UKIT_ENTRIES = [
-  '.cache/',
-  '.antigravity/',
-  '.claude/',
-  '.codex/',
-  '.omp/',
-  '.ukit/',
-  'opencode.json',
-  'AGENTS.md',
-  'CLAUDE.md',
+  '/.cache/',
+  '/.antigravity/',
+  '/.claude/',
+  '/.codex/',
+  '/.omp/',
+  '/.ukit/',
+  '/opencode.json',
+  '/AGENTS.md',
+  '/CLAUDE.md',
   '.claude/ukit/.ukit/',
   '.claude/ukit/permission-usage.json',
   '.claude/ukit/permission-audit.log',
@@ -51,6 +51,78 @@ async function readGitignore() {
 }
 
 describe('ensureGitignore', () => {
+  // Regression (C13): the block's dir entries used to be written UNANCHORED
+  // (`.claude/`), which also ignores SAME-NAMED dirs at ANY depth — hiding
+  // templates/.claude and templates/.omp from git (the C12 trap, re-proven
+  // live when `ukit install` re-added the unanchored block after the manual
+  // C12 anchoring). The writer must emit root-anchored forms.
+  const UNANCHORED_DIR_ENTRIES = [
+    '.cache/',
+    '.antigravity/',
+    '.claude/',
+    '.codex/',
+    '.omp/',
+    '.ukit/',
+    'opencode.json',
+    'AGENTS.md',
+    'CLAUDE.md',
+  ];
+
+  function hasUnanchoredDirEntry(content) {
+    return splitLines(content).some((line) => UNANCHORED_DIR_ENTRIES.includes(line));
+  }
+
+  it('writes root-anchored entries so subdirectory dirs (templates/.claude) stay trackable', async () => {
+    const changed = await ensureGitignore(tmpDir);
+    expect(changed).toBe(true);
+
+    const content = await readGitignore();
+    expect(content).toContain('/.cache/');
+    expect(content).toContain('/.antigravity/');
+    expect(content).toContain('/.claude/');
+    expect(content).toContain('/.codex/');
+    expect(content).toContain('/.omp/');
+    expect(content).toContain('/.ukit/');
+    expect(content).toContain('/opencode.json');
+    expect(content).toContain('/AGENTS.md');
+    expect(content).toContain('/CLAUDE.md');
+    expect(hasUnanchoredDirEntry(content)).toBe(false);
+  });
+
+  it('upgrades a legacy unanchored UKit block in place (converges, no duplicate append)', async () => {
+    const legacy = [
+      'node_modules/',
+      '# UKit generated (do not edit)',
+      '.cache/',
+      '.antigravity/',
+      '.claude/',
+      '.codex/',
+      '.omp/',
+      '.ukit/',
+      'opencode.json',
+      'AGENTS.md',
+      'CLAUDE.md',
+      '.claude/ukit/.ukit/',
+      '.claude/ukit/permission-usage.json',
+      '.claude/ukit/permission-audit.log',
+      '.codex/settings.local.json',
+      '# /UKit',
+      '',
+    ].join('\n');
+    await fs.writeFile(path.join(tmpDir, '.gitignore'), legacy);
+
+    await ensureGitignore(tmpDir);
+    const content = await readGitignore();
+
+    expect(hasUnanchoredDirEntry(content)).toBe(false);
+    expect(content).toContain('/.claude/');
+    // Convergence: a second run must be a no-op (markerCounts stays 1/1).
+    const secondChanged = await ensureGitignore(tmpDir);
+    expect(secondChanged).toBe(false);
+    const counts = markerCounts(await readGitignore());
+    expect(counts).toEqual({ start: 1, end: 1 });
+  });
+
   it('creates .gitignore with UKit block when none exists', async () => {
     const changed = await ensureGitignore(tmpDir);
     expect(changed).toBe(true);
@@ -111,10 +183,11 @@ describe('ensureGitignore', () => {
   });
 
   it('returns false when .gitignore already contains the UKit entries inline (no marker)', async () => {
-    // Pre-seeded with template gitignore entries (no marker block)
+    // Pre-seeded with template gitignore entries (no marker block) — anchored
+    // forms, matching the writer contract since the C13 root-anchor fix.
     await fs.writeFile(
       path.join(tmpDir, '.gitignore'),
-      '# UKit entries\n.cache/\n.antigravity/\n.claude/\n.codex/\n.omp/\n.ukit/\nopencode.json\nAGENTS.md\nCLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
+      '# UKit entries\n/.cache/\n/.antigravity/\n/.claude/\n/.codex/\n/.omp/\n/.ukit/\n/opencode.json\n/AGENTS.md\n/CLAUDE.md\n.claude/ukit/.ukit/\n.claude/ukit/permission-usage.json\n.claude/ukit/permission-audit.log\n.codex/settings.local.json\n',
     );
 
     const changed = await ensureGitignore(tmpDir);
@@ -408,7 +481,7 @@ describe('ensureGitignore — damaged block repair', () => {
 
       expect(await ensureGitignore(tmpDir)).toBe(true);
       const installed = await readGitignore();
-      expect(splitLines(installed)).toContain('.ukit/');
+      expect(splitLines(installed)).toContain('/.ukit/');
       // Single consistent line ending across the whole rewritten file.
       expect(installed).not.toMatch(/[^\r]\n/);
 
@@ -416,7 +489,7 @@ describe('ensureGitignore — damaged block repair', () => {
       const removed = await readGitignore();
       expect(removed).not.toContain('# UKit generated');
       expect(removed).not.toContain('# /UKit');
-      expect(splitLines(removed)).not.toContain('.ukit/');
+      expect(splitLines(removed)).not.toContain('/.ukit/');
       expect(splitLines(removed)).toContain('node_modules/');
     });
 
@@ -479,7 +552,7 @@ describe('ensureGitignore — damaged block repair', () => {
       const lines = splitLines(afterFirst);
       expect(lines).toContain('a/');
       expect(lines).toContain('b/');
-      expect(lines).toContain('.ukit/');
+      expect(lines).toContain('/.ukit/');
       // The pre-existing orphan sits before the block and is not adopted.
       expect(lines.indexOf('# /UKit')).toBeLessThan(
         lines.indexOf('# UKit generated (do not edit)'),
@@ -495,7 +568,7 @@ describe('ensureGitignore — damaged block repair', () => {
       expect(await readGitignore()).toBe(afterFirst);
 
       expect(markerCounts(afterFirst)).toEqual({ start: 1, end: 1 });
-      expect(splitLines(afterFirst)).toContain('.ukit/');
+      expect(splitLines(afterFirst)).toContain('/.ukit/');
     });
 
     it('two consecutive duplicate start markers: only the first is managed, user lines survive', async () => {
@@ -511,7 +584,7 @@ describe('ensureGitignore — damaged block repair', () => {
 
       const lines = splitLines(afterFirst);
       expect(lines).toContain('keep-me/');
-      expect(lines).toContain('.ukit/');
+      expect(lines).toContain('/.ukit/');
       // One managed block; the duplicate start marker is treated as user content.
       expect(markerCounts(afterFirst)).toEqual({ start: 2, end: 1 });
     });
@@ -621,16 +694,16 @@ describe('omp adapter — gitignore entries (TASK-007)', () => {
     expect(changed).toBe(true);
 
     const lines = splitLines(await readGitignore());
-    expect(lines).toContain('.omp/');
-    expect(lines.indexOf('.omp/')).toBe(lines.indexOf('.codex/') + 1);
-    expect(lines.indexOf('.omp/')).toBeLessThan(lines.indexOf('.ukit/'));
+    expect(lines).toContain('/.omp/');
+    expect(lines.indexOf('/.omp/')).toBe(lines.indexOf('/.codex/') + 1);
+    expect(lines.indexOf('/.omp/')).toBeLessThan(lines.indexOf('/.ukit/'));
   });
 
   // case 5: repeated installs must not grow the block.
   it('is idempotent for .omp/ across repeated calls', async () => {
     await ensureGitignore(tmpDir);
     await ensureGitignore(tmpDir);
-    const twice = splitLines(await readGitignore()).filter((line) => line === '.omp/');
+    const twice = splitLines(await readGitignore()).filter((line) => line === '/.omp/');
     expect(twice).toHaveLength(1);
   });
 

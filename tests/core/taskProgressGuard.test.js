@@ -90,6 +90,20 @@ describe('checkMilestoneProgress', () => {
     );
   });
 
+  it('uses the newest timestamp across all sections when every entry is stale', () => {
+    const md = mkMultiSectionTask([
+      ['- 2026-09-12T09:00+07:00 · milestone: old · last-green: none · files: src/a.js · drift: none'],
+      ['- 2026-09-12T10:05+07:00 · milestone: newest-stale · last-green: none · files: src/b.js · drift: none'],
+    ]);
+    const result = checkMilestoneProgress({ markdown: md, now: NOW });
+
+    expect(result.ok).toBe(false);
+    expect(result.violations).toContainEqual({
+      type: 'stale-milestone',
+      detail: 'newest entry is 25 min old; threshold is 10 min',
+    });
+  });
+
   it('reports drift from a later Progress section', () => {
     const md = mkMultiSectionTask([
       ['- 2026-09-12T10:29+07:00 · milestone: fresh · last-green: test 1/1 · files: src/c.js · drift: none'],

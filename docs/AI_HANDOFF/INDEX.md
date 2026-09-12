@@ -7,27 +7,15 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
-## Cycle 13 — bug sweep on C12 code: task-budget validator + milestone guard
+## Cycle 13 — C13 bug sweep (wrong-results fixes)
 
-Plan: `PLAN.md` (planning done, pending plan review) · Base: `main` (dfc8fef, 2.3.17) · Waves are
-inferred from each task's `Dependencies` field.
-
-Fix-only cycle per user directive ("CHỈ fix bug rõ ràng, nghiêm trọng — không sáng tạo"). Audit of
-the least-soaked C12 code found 2 serious wrong-result bugs: (1) the shipped task-budget validator
-false-fires `missing-field` on EVERY template-conformant task file (real heading is
-`## Test Cases (REQUIRED — TDD)`, validator matches only exact `## Test Cases`) and silently never
-enforces `test-case-count` on real files, plus `target-file-count` counts indented sub-bullets
-(TASK-016: counted 12, real 6); (2) the milestone guard reads only the FIRST `## Progress` section
-and false-fires `stale-milestone` when the newest entry lives in an appended later section (real
-TASK-014/015 append pattern; probe: "540 min old" for a 5-minute-old entry). Everything else
-observed (watchdog ISO string-compare display label, estimator non-flag tokens, fence attributes)
-is advisory-grade and explicitly out of scope — see PLAN §2/§3.
+Plan: `PLAN.md` · Base: `main`
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-017 | Fix validator false `missing-field` + target-file miscount on real task files (src + twin + parity test) | high | M | ready | - | - | tasks/TASK-017.md |
-| TASK-018 | Fix milestone guard: evaluate Progress entries across ALL `## Progress` sections | high | S | ready | - | - | tasks/TASK-018.md |
-| TASK-019 | Release record 2.3.18: version bump, CHANGELOG, WORKLOG, STATUS | medium | S | ready | - | - | tasks/TASK-019.md |
+| TASK-017 | Task-budget validator: real-heading match + top-level-only test-case counting (false `missing-field` fix) | high | S | approved_minor | - | bao-opus | tasks/TASK-017.md |
+| TASK-018 | Task-progress guard: scan all `## Progress` sections (false `stale-milestone` fix) | high | S | changes_requested | bao-opus | - | tasks/TASK-018.md |
+| TASK-019 | Release record 2.3.18 (version, CHANGELOG, WORKLOG, STATUS) | medium | S | changes_requested | bao-sonnet | bao-opus | tasks/TASK-019.md |
 
 Dependency graph:
 
@@ -36,17 +24,7 @@ TASK-017 ─┬─► TASK-019
 TASK-018 ─┘
 ```
 
-Waves: **1** = TASK-017, TASK-018 (both `Dependencies: none`, file-disjoint — PLAN §2 table;
-`handoff.maxParallelAgents=2` → exact width) · **2** = TASK-019 (release record, depends on both
-fixes).
-
-File ownership — no two same-wave tasks share a file:
-
-| wave | task | owns |
-|---|---|---|
-| 1 | TASK-017 | `src/core/taskBudgetValidator.js`, `templates/.claude/ukit/index/task-budget-validator.mjs` (+ gitignored active mirror `.claude/ukit/index/task-budget-validator.mjs`, main-tree refresh step), `tests/core/taskBudgetValidator.test.js` |
-| 1 | TASK-018 | `src/core/taskProgressGuard.js`, `tests/core/taskProgressGuard.test.js` |
-| 2 | TASK-019 | `package.json` + `tests/core/packageVersion.test.js` (one version unit), `CHANGELOG.md`, `docs/STATUS.md` + `docs/WORKLOG.md` (docs-record unit) |
+Waves: **1** = TASK-017 + TASK-018 (`Dependencies: none`, file-disjoint), **2** = TASK-019 (depends on both).
 
 ## Cycle 12 — long-task decomposition + anti-hang resilience
 
@@ -181,6 +159,6 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-12 (Cycle 13 planned: 3 tasks, all `ready`, waves 1×2 + 1. C11/C12 task files
+Updated: 2026-09-12 (Cycle 13 reviewed: 017 approved_minor, 018 + 019 changes_requested. C11/C12 task files
 remain in `tasks/` with executor reports + reviewer verdicts and will be cleared at the next
 `clear handoff`.)
