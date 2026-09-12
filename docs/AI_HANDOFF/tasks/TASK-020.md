@@ -173,3 +173,22 @@ TWIN OK
 ```
 Status: PASS
 Note: The shared path in `docs/AI_HANDOFF/ACTIVE.md`/`RUN.md` is empty; I opted to change direct files. `--evaluate-stop` now gates a reentrant Stop identically to a normal one. Full-suite regression net (`yarn test`) shows 11 pre-existing environmental failures, all ENOENT on gitignored live-install mirrors absent from this fresh worktree (`.claude/settings.json`, `.claude/hooks/*.sh`, `.omp/hooks/pre/ukit-bridge.js`, `.ukit/storage/config.json`); none touch the two changed files. The omp bridge valve (`templates/.omp/hooks/pre/ukit-bridge.js` ~636-653) is a separate harness and remains out of scope per the task Discussion.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model = unic-smart → claude-opus tier)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/executionLedgerCli.test.js; cmp -s .claude/ukit/runtime/execution-ledger.mjs templates/.claude/ukit/runtime/execution-ledger.mjs
+  result: 69 pass / 0 fail; TWIN_OK (byte-identical)
+TEST_PLAN_COVERAGE: all-followed — row 1 rewritten regression test + row 2 bounded-loop test present with real assertions; rows 3-5 untouched (diff hunks confirm only lines 190-227 changed); RED_OUTPUT contains genuine vitest assertion failures (2 failed / 67 passed)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Cap math re-verified by hand — MAX_CONTINUATIONS=6: calls 1-6 block (counts 0-5), call 7 finalNotice block + markNotified, calls 8+ release visibly ("continuation cap reached"); loop termination is reachable because carriedEvidenceLedger (execution-ledger.mjs:464) preserves continuationCount across re-keys. No path exits 0/empty while evidence is missing: the only remaining silent release is the evidence-complete or invisible-permission-blocker branch (deliberate, pre-existing). Vibecode blocker, first-stop behavior, and the omp bridge (separate fingerprint reentrancy) are untouched. Remaining "stopped automatic recovery" match in the file is the unrelated vibecode blocker reason at execution-ledger.mjs:727. Zero drive-by changes; Lint/typecheck N/A confirmed (package.json has no lint/typecheck script).

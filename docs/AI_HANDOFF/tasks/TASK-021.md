@@ -157,3 +157,22 @@ only the main tree has them); ran the same test through the main tree's vitest b
 tests, none of which touch the release-record files; artifact smoke and pack dry-run pass and the
 version-pin test is green. No artifact-ceiling/other changes. The task expects release:verify exit 0
 in the MAIN tree after copy-back, where the live mirrors exist — not reproducible here.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: bao-opus (bound to handoff.reviewer.model = unic-smart / opus tier)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/packageVersion.test.js && yarn release:verify
+  result: pin test 2 pass / 0 fail; release gate "All release checks passed", exit 0 (main tree, HEAD=39836d6 — live mirrors present, the worktree ENOENT limitation the executor documented does not apply here)
+TEST_PLAN_COVERAGE: all-followed — (1) pin test at 2.3.19 green; (2) semver-shape test untouched and green; (3) CHANGELOG `## 2.3.19 - 2026-09-12` at line 5 directly above 2.3.18 at line 11; (4) full `yarn release:verify` exit 0 re-run by reviewer. RED_OUTPUT contains a real AssertionError (expected '2.3.18' to be '2.3.19').
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - docs/AI_HANDOFF/tasks/TASK-021.md:65-76 — acceptance-criteria checkboxes left `- [ ]` unchecked although the Executor Report shows evidence for every one; cosmetic only.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: CHANGELOG/WORKLOG/STATUS prose fact-checks against the TASK-020 diff (ba22e41..02cd1a5): the removed `stop_hook_active` valve did emit only a `systemMessage` with no `decision`, and the replacement comments cite the continuation cap and verification-loop blocker as bounds — the release record is accurate. Diff is exact-fix-only: 5 files, no artifact ceilings, no thresholds, no templates.

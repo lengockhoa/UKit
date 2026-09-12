@@ -3,7 +3,7 @@
 Cycle: C14   Date: 2026-09-12   Base: main
 Goal: Fix the exact silent-stop defect in the Claude Code completion gate — the `stop_hook_active` valve (`execution-ledger.mjs:948-957`) releases an unfinished recovery stop with no `decision` so the session idles until the user types "tiếp"; the gate must block again with the reason (bounded by the continuation cap and the verification-loop blocker) and record release 2.3.19.
 Tasks: 2 total
-Status: planning_done — ready for executor
+Status: done — C14 shipped (2/2 tasks approved round 1, 0 fix rounds; release 2.3.19)
 
 Origin: user bug report (EPortal/BE_EPORTAL Claude Code session, unic-sonnet) — "Hook mà stop thì
 phải lên hỏi hoặc báo user là vấn đề gì đó, nếu hook thiếu evidence thì phải nhờ AI làm evidence

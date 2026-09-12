@@ -21,8 +21,8 @@ the continuation cap and the visible verification-loop blocker).
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-020 | Completion gate: block the recovery stop with the reason instead of releasing it silently | high | M | ready | - | - | tasks/TASK-020.md |
-| TASK-021 | Release record 2.3.19 (version, CHANGELOG, WORKLOG, STATUS) | medium | S | ready | - | - | tasks/TASK-021.md |
+| TASK-020 | Completion gate: block the recovery stop with the reason instead of releasing it silently | high | M | done | bao-sonnet | bao-opus | tasks/TASK-020.md |
+| TASK-021 | Release record 2.3.19 (version, CHANGELOG, WORKLOG, STATUS) | medium | S | done | bao-sonnet | bao-opus | tasks/TASK-021.md |
 
 Dependency graph:
 
@@ -193,7 +193,8 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-12 (Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1 — the
+Updated: 2026-09-12 (Cycle 14: TASK-020 + TASK-021 implemented by bao-sonnet, pending review.
+Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1 — the
 round-1 blocker on 019 exposed the gitignore WRITER root cause (unanchored UKIT_ENTRIES re-added
 the C12 trap on every install), fixed + independently re-certified. C11/C12/C13 task files
 remain in `tasks/` with executor reports + reviewer verdicts and will be cleared at the next
