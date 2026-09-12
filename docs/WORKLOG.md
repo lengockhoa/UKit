@@ -2,6 +2,22 @@
 
 Track session-level execution details.
 
+## 2026-09-12 (C14, 2.3.19) — completion-gate reentrant-stop release record
+
+- **C14 wave 1 shipped as 2.3.19.** TASK-020 removed the `stop_hook_active` valve in
+  `templates/.claude/ukit/runtime/execution-ledger.mjs` (`--evaluate-stop`): a reentrant Stop
+  after the gate already blocked once emitted only a `systemMessage` with no `decision` while
+  evidence was missing, so the turn ended and the session idled until the user typed "tiếp".
+  A reentrant stop is now gated like any other stop — block again with the missing-evidence
+  reason — bounded by the existing visible continuation cap and verification-loop blocker.
+- **Release metadata.** `package.json` moved 2.3.18 → 2.3.19 and `tests/core/packageVersion.test.js`
+  now pins 2.3.19 (RED against 2.3.18, GREEN after the bump). CHANGELOG entry added above 2.3.18,
+  bug-focused with the file reference.
+- **Verification.** Version pin green; wave-1 ledger suite (TASK-020) 69/69; `yarn release:verify`
+  is the closing gate for this metadata-only release record. Artifact ceilings unchanged — the fix
+  deletes more lines than it adds.
+- **Status.** C14 debug thread cleared. No enhancement work is introduced by this release record.
+
 ## 2026-09-12 (C13, 2.3.18) — validator + progress-guard bug sweep release record
 
 - **C13 wave 1 shipped as 2.3.18.** This release records the two already-landed correctness fixes:

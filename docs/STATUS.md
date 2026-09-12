@@ -1,6 +1,24 @@
 # STATUS
 
 ## Active work
+**2026-09-12 cycle C14 (2.3.19) — completion-gate reentrant-stop fix shipped:**
+
+C14 wave 1 records the C14 correctness fix already landed in TASK-020. The release is
+metadata-only: no new feature, threshold, template, or artifact-ceiling change.
+
+- **TASK-020 completion gate** — `templates/.claude/ukit/runtime/execution-ledger.mjs`
+  (`--evaluate-stop`) no longer silently releases a reentrant stop. The `stop_hook_active` valve
+  emitted only a `systemMessage` with no `decision` while completion evidence was still missing,
+  so the session idled until the user typed "tiếp"; a reentrant stop is now gated like any other
+  stop (block again with the actionable missing-evidence reason), bounded by the visible
+  continuation cap and the verification-loop blocker.
+- **Release record.** `package.json` is 2.3.19; `tests/core/packageVersion.test.js` pins
+  `2.3.19`; CHANGELOG has `## 2.3.19 - 2026-09-12` above 2.3.18 naming the fix and its file.
+  Version pin and the TASK-020 ledger suite (69/69) are green; `yarn release:verify` is the
+  closing gate. Artifact ceilings unchanged (the fix deletes more lines than it adds).
+- **Debug threads.** C14 reentrant-stop silent-release thread is cleared. Next candidates: new
+  bounded bug investigations.
+
 **2026-09-12 cycle C13 (2.3.18) — validator + progress-guard bug sweep shipped:**
 
 C13 wave 1 records two correctness fixes already landed in TASK-017 and TASK-018. The

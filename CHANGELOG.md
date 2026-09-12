@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.19 - 2026-09-12
+
+C14 bug-fix release record — one correctness fix is shipped; this release adds no new features.
+
+- **Completion gate no longer silently releases a reentrant stop.** `templates/.claude/ukit/runtime/execution-ledger.mjs` (`--evaluate-stop`) had a `stop_hook_active` valve: when Claude Code re-fired `Stop` after the gate had already blocked once, the valve emitted only a `systemMessage` with no `decision` while completion evidence was still missing, so the turn ended and the session idled until the human typed "tiếp". The valve is removed — a reentrant stop is now evaluated like any other stop, blocking again with the actionable missing-evidence reason (produce the evidence or report a blocker), and the loop stays bounded by the existing visible continuation cap and the verification-loop blocker, so a finished task is never trapped.
+
 ## 2.3.18 - 2026-09-12
 
 C13 bug-sweep release record — two wave-1 correctness fixes are shipped; this release adds no new features.
