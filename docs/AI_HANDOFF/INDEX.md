@@ -7,6 +7,40 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 14 — completion gate releases unfinished recovery stops silently (Claude Code)
+
+Plan: `PLAN.md` · Base: `main` (release 2.3.18)
+
+User-reported from a UKit-managed Claude Code session in another project: mid-task the session
+"đứng im" and only typing "tiếp" resumed it. Exact defect: the gate's `stop_hook_active` valve
+(`execution-ledger.mjs:948-957`) releases the recovery stop — the stop following the gate's own
+block — with a user-side `systemMessage` only, no `decision`, while evidence is still missing;
+the model never learns why. The shipped test (`executionLedgerCli.test.js:190-206`) codifies the
+defect. Fix: reentrant stops are gated like any other stop (block with the reason; bounded by
+the continuation cap and the visible verification-loop blocker).
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-020 | Completion gate: block the recovery stop with the reason instead of releasing it silently | high | M | ready | - | - | tasks/TASK-020.md |
+| TASK-021 | Release record 2.3.19 (version, CHANGELOG, WORKLOG, STATUS) | medium | S | ready | - | - | tasks/TASK-021.md |
+
+Dependency graph:
+
+```
+TASK-020 ──► TASK-021
+```
+
+Waves: **1** = TASK-020 (`Dependencies: none`), **2** = TASK-021 (release record, depends on
+TASK-020). Deliberate 2-task chain — the release record must not bump the version before the fix
+lands; width ≤ `handoff.maxParallelAgents` throughout.
+
+File ownership — no two tasks share a file (template↔installed twin = one logical unit):
+
+| task | owns |
+|---|---|
+| TASK-020 | `templates/.claude/ukit/runtime/execution-ledger.mjs`, `.claude/ukit/runtime/execution-ledger.mjs` (gitignored live twin, byte-identical), `tests/hooks/executionLedgerCli.test.js` |
+| TASK-021 | `package.json`, `tests/core/packageVersion.test.js`, `CHANGELOG.md`, `docs/WORKLOG.md`, `docs/STATUS.md` |
+
 ## Cycle 13 — C13 bug sweep (wrong-results fixes)
 
 Plan: `PLAN.md` · Base: `main`

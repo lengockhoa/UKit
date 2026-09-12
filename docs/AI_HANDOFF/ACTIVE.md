@@ -1,17 +1,17 @@
 # ACTIVE
 
-Cycle: C13   Date: 2026-09-12   Base: main (dfc8fef, release 2.3.17)
-Goal: Fix-only bug sweep on the least-soaked C12 code — two serious wrong-result bugs: the shipped task-budget validator false-fires `missing-field` on every template-conformant task file (real heading `## Test Cases (REQUIRED — TDD)` vs exact-match lookup) and miscounts indented Target Files bullets; the milestone guard reads only the first `## Progress` section and false-fires `stale-milestone` on the real append pattern. No enhancements.
-Tasks: 3 total
-Status: done — C13 shipped (3/3 tasks; 017 approved_minor, 018 + 019 approved; 1 fix round — which
-root-caused the gitignore writer re-adding the C12 trap, fixed + re-certified; release 2.3.18)
+Cycle: C14   Date: 2026-09-12   Base: main
+Goal: Fix the exact silent-stop defect in the Claude Code completion gate — the `stop_hook_active` valve (`execution-ledger.mjs:948-957`) releases an unfinished recovery stop with no `decision` so the session idles until the user types "tiếp"; the gate must block again with the reason (bounded by the continuation cap and the verification-loop blocker) and record release 2.3.19.
+Tasks: 2 total
+Status: planning_done — ready for executor
 
-Origin: user directive (verbatim): "tiếp tục debug và fix bug — CHỈ fix bug rõ ràng, nghiêm trọng
-(crash, hang, data-loss, sai kết quả). Không sáng tạo, không thay đổi hay nâng cấp gì khác."
-Audit evidence in PLAN §3; observed-but-NOT-fixed advisory-grade items in PLAN §2/§3.
+Origin: user bug report (EPortal/BE_EPORTAL Claude Code session, unic-sonnet) — "Hook mà stop thì
+phải lên hỏi hoặc báo user là vấn đề gì đó, nếu hook thiếu evidence thì phải nhờ AI làm evidence
+luôn và chạy tiếp mới đúng. Không được đứng im kiểu này." + "phải tìm cho ra bug. CHÍNH XÁC bug,
+chứ không phải là đoán bậy bạ và đề xuất chỉnh lung tung." Defect proof + refuted candidates in
+PLAN §2/§3; permission-prompt screenshots explicitly OUT of scope.
 
-Waves (inferred from Dependencies): 1 = TASK-017 + TASK-018 (both `none`; file-disjoint — ownership
-table in INDEX.md Cycle 13; `handoff.maxParallelAgents=2` → exact width) · 2 = TASK-019 (release
-record 2.3.18, depends on both fixes).
+Waves (inferred from Dependencies): 1 = TASK-020 (`none`) · 2 = TASK-021 (release record 2.3.19,
+depends on TASK-020).
 
 <!-- Snapshot only. Rules in RULES.md. Tasks in tasks/. Plan in PLAN.md. Wave structure is inferred from each task's Dependencies field, not stored here. -->

@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: Find and fix ONLY clear serious bugs (crash, hang, data-loss, wrong results) — no enhancements, no refactors, no upgrades.
+Goal: C14 — fix the EXACT silent-stop defect: execution-ledger.mjs stop_hook_active valve releases a reentrant stop with no decision/reason while completion evidence is missing (session idles until user types "tiep"). Fix-only; no drive-by changes.
 Base: main
-Phase: done
-Cursor: all 3 tasks approved — 017 approved_minor; 018 approved (fix r1: missing fixture); 019 approved (fix r1 root-caused gitignore writer re-adding the C12 trap + managed-env mirror test; r2 independent bao-sonnet re-certification); release 2.3.18; main-tree release:verify PASS; pushed dfc8fef..abb1bc3
-Next: cycle complete — nothing pending
+Phase: P2.5
+Cursor: P2 done — TASK-020 (delete valve, reentrant block + cap 7 visible message) + TASK-021 (release 2.3.19); wave 1 = 020, wave 2 = 021; validator ok 2/2
+Next: P2.5 independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan)
