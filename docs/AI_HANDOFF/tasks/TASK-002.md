@@ -223,3 +223,19 @@ Note: |
   pass, exit 0. Reviewer Verdict source: the verdict section lives in the main
   tree copy of TASK-002.md (the worktree base predates it); findings were read from
   there and are quoted above.
+
+---
+
+## Reviewer Verdict (round 1 re-review)
+
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/benchmarks/solution-discipline/protocol.mjs:354 — unusable-reason detail is detected by string-matching the reason copy (/not a finite number/); if the message wording ever changes, the note suffix silently degrades (complete:false itself is independent and stays correct). Cosmetic robustness only.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Fix independently verified — pre-fix module (19ac6fe) reproduced the silent-zero hole (buckets with uncachedInput:0 and aggregate complete:true on {input_tokens:"100"}), proving the 6 new tests are real pinning tests; fresh rerun 16/16 PASS plus full benchmark suite 39/39 over consumers TASK-006/007/008. Both prior minor findings fixed (dead else collapsed; consumer contract documented). Absent-field-defaults-to-0 and explicit-undefined-as-absent semantics are documented in pickNumber and legitimate.
