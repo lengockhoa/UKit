@@ -93,6 +93,88 @@ describe('solution-discipline protocol', () => {
     expect(agg.notes.join(' ')).toMatch(/incomplete|missing/i);
   });
 
+  // Case 2b — present-but-non-numeric usage is unusable, never a silent zero.
+  it('reports present-but-non-numeric usage fields as unavailable, never as zeros', () => {
+    const malformed = normalizeUsage({ input_tokens: '100', output_tokens: 20 });
+    expect(malformed.unavailable).toBe(true);
+    expect(typeof malformed.reason).toBe('string');
+    expect(malformed.reason).toMatch(/input_tokens/);
+    expect(malformed.buckets).toBeUndefined();
+  });
+
+  it('treats every unusable numeric-field value as unavailable, not zero', () => {
+    for (const bad of [NaN, Infinity, -Infinity, '40', {}, true]) {
+      const usage = normalizeUsage({ input_tokens: 100, output_tokens: bad });
+      expect(usage.unavailable, `expected ${String(bad)} to be unusable`).toBe(true);
+    }
+  });
+
+  it('rejects malformed nested OpenAI usage details instead of zeroing them', () => {
+    const badCached = normalizeUsage({
+      prompt_tokens: 100,
+      prompt_tokens_details: { cached_tokens: '40' },
+      completion_tokens: 20,
+    });
+    expect(badCached.unavailable).toBe(true);
+    expect(badCached.reason).toMatch(/cached_tokens/);
+  });
+
+  it('rejects non-numeric fields in an already-normalized usage payload', () => {
+    const usage = normalizeUsage({
+      buckets: { uncachedInput: '10', output: 5 },
+      provenance: 'normalized',
+    });
+    expect(usage.unavailable).toBe(true);
+    expect(usage.buckets).toBeUndefined();
+  });
+
+  it('never aggregates malformed usage as complete:true zeros', () => {
+    const malformedRun = {
+      id: 'run-bad-usage',
+      taskId: 'F02',
+      arm: 'A',
+      outcome: 'success',
+      attempt: 0,
+      exitCode: 0,
+      checksFailed: 0,
+      usage: { input_tokens: '100', output_tokens: '20' },
+    };
+    const agg = aggregateRecords([malformedRun]);
+    expect(agg.complete).toBe(false);
+    expect(agg.usage.unavailable).toBe(true);
+    expect(agg.usage.total).not.toBe(0);
+    expect(agg.notes.join(' ')).toMatch(/unavailable|incomplete|not a finite number/i);
+  });
+
+  it('keeps valid totals but stays incomplete when a sibling run has malformed usage', () => {
+    const good = {
+      id: 'run-good',
+      runId: 'run-good',
+      taskId: 'F02',
+      arm: 'A',
+      outcome: 'success',
+      attempt: 0,
+      exitCode: 0,
+      checksFailed: 0,
+      usage: { input_tokens: 100, output_tokens: 20 },
+    };
+    const bad = {
+      id: 'run-bad',
+      runId: 'run-bad',
+      taskId: 'F02',
+      arm: 'A',
+      outcome: 'success',
+      attempt: 0,
+      exitCode: 0,
+      checksFailed: 0,
+      usage: { input_tokens: '100', output_tokens: 20 },
+    };
+    const agg = aggregateRecords([good, bad]);
+    expect(agg.usage.total).toBe(120); // valid run still counted
+    expect(agg.complete).toBe(false); // malformed run not silently zeroed
+    expect(agg.notes.join(' ')).toMatch(/incomplete|unavailable/i);
+  });
+
   // Case 3 — malformed / wrong-shape / lying records never pass.
   it('rejects malformed JSON and wrong-shape records', () => {
     const malformed = validateRecord('{"id": broken');

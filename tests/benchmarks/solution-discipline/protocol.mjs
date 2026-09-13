@@ -31,8 +31,33 @@ function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function toNumber(value) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+/**
+ * Read a recognized numeric usage field.
+ *
+ * Absent fields are a legitimate 0 (e.g. Anthropic omits cache buckets when
+ * unused). A field that is PRESENT but not a finite number is unusable data —
+ * it must never be silently coerced to 0, so it is reported via `ok:false`.
+ */
+function pickNumber(source, names) {
+  for (const name of names) {
+    if (!Object.prototype.hasOwnProperty.call(source, name)) continue;
+    const value = source[name];
+    if (value === undefined) continue; // explicitly undefined counts as absent
+    if (typeof value === 'number' && Number.isFinite(value)) return { ok: true, value };
+    return { ok: false, name };
+  }
+  return { ok: true, value: 0 };
+}
+
+function pickNestedNumber(source, containerName, fieldName) {
+  const container = source[containerName];
+  if (container === undefined || container === null) return { ok: true, value: 0 };
+  if (!isPlainObject(container)) return { ok: false, name: containerName };
+  return pickNumber(container, [fieldName]);
+}
+
+function unusable(name) {
+  return { unavailable: true, reason: `usage field ${name} is not a finite number` };
 }
 
 function emptyBuckets() {
@@ -99,7 +124,11 @@ export function normalizeUsage(usage) {
   if (schema === 'normalized') {
     const b = emptyBuckets();
     const src = usage.buckets;
-    for (const key of Object.keys(b)) b[key] = toNumber(src[key]);
+    for (const key of Object.keys(b)) {
+      const picked = pickNumber(src, [key]);
+      if (!picked.ok) return unusable(picked.name);
+      b[key] = picked.value;
+    }
     return { buckets: finalizeBuckets(b), provenance: String(usage.provenance || 'normalized') };
   }
   if (schema === null) {
@@ -110,11 +139,18 @@ export function normalizeUsage(usage) {
 
   if (schema === 'anthropic') {
     // Anthropic reports cache-read / cache-write as separate additive buckets.
-    b.uncachedInput = toNumber(usage.input_tokens);
-    b.cacheRead = toNumber(usage.cache_read_input_tokens);
-    b.cacheWrite = toNumber(usage.cache_creation_input_tokens);
-    b.output = toNumber(usage.output_tokens);
-    b.reasoning = toNumber(usage.reasoning_tokens ?? usage.reasoning_output_tokens);
+    const fields = [
+      ['uncachedInput', 'input_tokens'],
+      ['cacheRead', 'cache_read_input_tokens'],
+      ['cacheWrite', 'cache_creation_input_tokens'],
+      ['output', 'output_tokens'],
+      ['reasoning', ['reasoning_tokens', 'reasoning_output_tokens']],
+    ];
+    for (const [bucket, names] of fields) {
+      const picked = pickNumber(usage, Array.isArray(names) ? names : [names]);
+      if (!picked.ok) return unusable(picked.name);
+      b[bucket] = picked.value;
+    }
     return {
       buckets: finalizeBuckets(b),
       provenance: 'anthropic:separate-cache-buckets',
@@ -123,17 +159,20 @@ export function normalizeUsage(usage) {
 
   // OpenAI: prompt_tokens is inclusive of cached_tokens (subset), and
   // completion_tokens is inclusive of reasoning_tokens (subset).
-  const prompt = toNumber(usage.prompt_tokens);
-  const cached = toNumber(
-    usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens,
-  );
-  b.uncachedInput = Math.max(0, prompt - cached);
-  b.cacheRead = cached;
+  const prompt = pickNumber(usage, ['prompt_tokens']);
+  if (!prompt.ok) return unusable(prompt.name);
+  const cached = pickNestedNumber(usage, 'prompt_tokens_details', 'cached_tokens');
+  if (!cached.ok) return unusable(cached.name);
+  const output = pickNumber(usage, ['completion_tokens']);
+  if (!output.ok) return unusable(output.name);
+  const reasoning = pickNestedNumber(usage, 'completion_tokens_details', 'reasoning_tokens');
+  if (!reasoning.ok) return unusable(reasoning.name);
+
+  b.uncachedInput = Math.max(0, prompt.value - cached.value);
+  b.cacheRead = cached.value;
   b.cacheWrite = 0;
-  b.output = toNumber(usage.completion_tokens);
-  b.reasoning = toNumber(
-    usage.completion_tokens_details && usage.completion_tokens_details.reasoning_tokens,
-  );
+  b.output = output.value;
+  b.reasoning = reasoning.value;
   return {
     buckets: finalizeBuckets(b),
     provenance: 'openai:cached-subset-of-prompt',
@@ -229,11 +268,8 @@ export function validateRecord(raw) {
   if (input.usageKind === undefined) delete record.usageKind;
   if (derived.length > 0) record.derived = derived;
 
-  if (input.usage !== undefined) {
-    record.usage = normalizeUsage(input.usage);
-  } else {
-    record.usage = normalizeUsage(undefined);
-  }
+  // normalizeUsage(undefined) already maps a missing usage field to unavailable.
+  record.usage = normalizeUsage(input.usage);
 
   return { ok: true, record };
 }
@@ -257,8 +293,13 @@ function usageKey(record) {
  * - `accepted` counts unique runs whose terminal outcome is `success`.
  * - Per-run per-turn deltas and a final cumulative summary are counted once:
  *   cumulative wins when present, otherwise deltas are summed.
- * - Missing usage anywhere makes the aggregate `complete: false`; no run's
- *   missing usage is ever estimated as 0.
+ *
+ *   CONSUMER CONTRACT: a final cumulative summary MUST be tagged
+ *   `usageKind: 'cumulative'`. An untagged final summary is treated as a
+ *   per-turn delta and summed alongside the deltas, which re-introduces
+ *   double-counting. The TASK-008 driver is responsible for that tagging.
+ * - Missing or unusable usage anywhere makes the aggregate `complete: false`;
+ *   no run's missing usage is ever estimated as 0.
  *
  * @param {Array<unknown>} records
  * @returns {{ denominator: number, accepted: number, byOutcome: object, usage: object, complete: boolean, notes: string[] }}
@@ -276,11 +317,13 @@ export function aggregateRecords(records) {
     }
     const record = result.record;
     const key = usageKey(record);
-    if (!runs.has(key)) runs.set(key, { record, usages: [] });
+    if (!runs.has(key)) runs.set(key, { record, usages: [], unavailableReasons: [] });
     const run = runs.get(key);
     run.record = record; // last record wins for terminal identity
     if (record.usage && record.usage.buckets) {
       run.usages.push({ kind: record.usageKind, buckets: record.usage.buckets, provenance: record.usage.provenance });
+    } else if (record.usage && record.usage.unavailable) {
+      run.unavailableReasons.push(record.usage.reason);
     }
   }
 
@@ -288,6 +331,7 @@ export function aggregateRecords(records) {
   const byOutcome = {};
   const aggregate = emptyBuckets();
   const provenances = [];
+  const unavailableReasons = new Set();
   let accepted = 0;
   let runsWithUsage = 0;
 
@@ -295,6 +339,7 @@ export function aggregateRecords(records) {
     const outcome = run.record.outcome;
     byOutcome[outcome] = (byOutcome[outcome] || 0) + 1;
     if (outcome === 'success') accepted += 1;
+    for (const reason of run.unavailableReasons) unavailableReasons.add(reason);
 
     const runUsage = resolveRunUsage(run.usages);
     if (runUsage) {
@@ -306,6 +351,8 @@ export function aggregateRecords(records) {
     }
   }
 
+  const unusableReasons = [...unavailableReasons].filter((r) => /not a finite number/.test(r));
+
   let usage;
   let complete = true;
   if (denominator === 0) {
@@ -313,9 +360,13 @@ export function aggregateRecords(records) {
     complete = false;
     notes.push('no records: usage incomplete');
   } else if (runsWithUsage === 0) {
-    usage = { unavailable: true, reason: 'usage missing for all runs; totals incomplete' };
+    const detail = [...unavailableReasons].join('; ');
+    usage = {
+      unavailable: true,
+      reason: detail || 'usage missing for all runs; totals incomplete',
+    };
     complete = false;
-    notes.push('usage missing for all runs; totals incomplete');
+    notes.push(`usage unavailable: ${detail || 'missing for all runs'}; totals incomplete`);
   } else {
     usage = {
       ...finalizeBuckets(aggregate),
@@ -323,8 +374,9 @@ export function aggregateRecords(records) {
     };
     if (runsWithUsage < denominator) {
       complete = false;
+      const detail = unusableReasons.length > 0 ? ` (unusable usage: ${unusableReasons.join('; ')})` : '';
       notes.push(
-        `usage incomplete: ${denominator - runsWithUsage} of ${denominator} runs missing usage`,
+        `usage incomplete: ${denominator - runsWithUsage} of ${denominator} runs missing usage${detail}`,
       );
     }
   }

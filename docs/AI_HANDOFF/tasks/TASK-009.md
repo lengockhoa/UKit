@@ -119,3 +119,22 @@ Verification Output: |
     templates/.claude/skills/delivery/SKILL.md present; templates/.claude/agents/feature-implementer.md present)
 Status: PASS
 Note: Real publish NOT run (dry-run only) per orchestrator R5 boundary and repo Release Policy. Fixture-collection defect and artifact-ceiling raise are documented in the Discussion thread above. INDEX.md intentionally untouched.
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+
+Notes (2026-09-14 · bao-opus):
+- All 4 Verification Commands re-run fresh: truthfulness suite 3/3, test:artifact 7/7, release:verify exit 0 (core 1631 passed), npm publish --dry-run 434 files, no tests/, no .ukit/, templates present. Dry-run only — real publish left to orchestrator R5.
+- Model isolation OK: reviewer bao-opus (config handoff.reviewer.model = unic-smart, same smart tier) != executor bao-sonnet.
+- Executor touched 3 files beyond Target Files, all justified and verified: (1) tests/core/packageVersion.test.js version pin follows repo convention; (2) vitest.config.js exclusion is a real pre-existing wave-2 defect — the four acceptance suites are node:test files requiring SOLUTION_ROOT spawned via spawnSync by scorer tests, and without the exclusion yarn release:verify fails at import; exclusion glob is tightly scoped; (3) packageArtifact unpacked ceiling 5,960,000→5,975,000 follows the file's documented once-per-wave raise convention with rationale comment; packed remains under 1,900,000 (test-asserted).
+- Truthfulness independently re-checked: 2.4.0 CHANGELOG section contains the required "Savings are unverified…" sentence and zero /%-?(token|LOC|cost)/ claims; no other package.json field changed; CHANGELOG format matches prior entries; PROPOSAL-C18 exists and is referenced.
+- RED_OUTPUT in Executor Report is real failing output (3 assertion failures, exit 1) — genuine TDD evidence.

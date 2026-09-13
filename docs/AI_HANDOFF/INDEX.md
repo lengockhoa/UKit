@@ -11,14 +11,14 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 
 | Task | Name | Status | Dependencies | Reviewer |
 |------|------|--------|--------------|----------|
-| TASK-001 | Ponytail preflight evidence record (PT-00) | ready | none | - |
-| TASK-002 | Offline metric protocol: schema, usage, scorer contract (PT-01) | ready | none | - |
-| TASK-003 | Delivery skill: ladder + index-first scan fix (PT-03a) | ready | none | - |
-| TASK-004 | Feature-implementer ladder, 3 mirror copies (PT-03b) | ready | none | - |
-| TASK-005 | Code-reviewer solution-discipline rubric (PT-04) | ready | none | - |
-| TASK-006 | Fixtures F01+F09 with good/bad selftests (PT-02a) | ready | TASK-002 | - |
-| TASK-007 | Fixtures F06+F11 with good/bad selftests (PT-02b) | ready | TASK-002 | - |
-| TASK-008 | Host driver core + fake-host failure tests (PT-05) | ready | TASK-002 | - |
-| TASK-009 | Release 2.4.0: version, truthful CHANGELOG, dry-run (PT-10) | ready | TASK-003, TASK-004 | - |
+| TASK-001 | Ponytail preflight evidence record (PT-00) | approved_minor | none | bao-opus |
+| TASK-002 | Offline metric protocol: schema, usage, scorer contract (PT-01) | changes_requested | none | bao-opus |
+| TASK-003 | Delivery skill: ladder + index-first scan fix (PT-03a) | approved_minor | none | bao-opus |
+| TASK-004 | Feature-implementer ladder, 3 mirror copies (PT-03b) | approved | none | bao-opus |
+| TASK-005 | Code-reviewer solution-discipline rubric (PT-04) | approved | none | - |
+| TASK-006 | Fixtures F01+F09 with good/bad selftests (PT-02a) | approved_minor | TASK-002 | bao-opus |
+| TASK-007 | Fixtures F06+F11 with good/bad selftests (PT-02b) | approved_minor | TASK-002 | bao-opus |
+| TASK-008 | Host driver core + fake-host failure tests (PT-05) | approved_minor | TASK-002 | bao-opus |
+| TASK-009 | Release 2.4.0: version, truthful CHANGELOG, dry-run (PT-10) | approved | TASK-003, TASK-004 | bao-opus |
 
 Deferred to pilot cycle (needs approved spending cap): PT-06, PT-09 + remaining fixtures — see `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md`. PT-07/PT-08 (runtime lifecycle) deferred unless drift evidence appears.

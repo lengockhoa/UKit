@@ -94,3 +94,21 @@ Verification Output: |
         Tests  18 passed (18)
 Status: PASS
 Note: 7 failure modes covered; argv safety rejects shell strings synchronously before spawn. Adapters carry realCliVerified:false and argvForRun() throws — real flags deferred to the pilot, none invented. Malformed stream maps to out-of-enum outcome so validateRecord returns ok:false (never a silent pass). No protocol/fixture files modified; no network/model calls. Real-host CLI probing is a pilot-cycle blocker, not an offline one.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus (bound to handoff.reviewer.model = unic-smart, the smart/opus tier alias)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+  command: yarn vitest run tests/benchmarks/solutionDisciplineDrivers.test.js tests/benchmarks/solutionDisciplineProtocol.test.js
+  result: 18 pass / 0 fail (plus 2 repeat runs of the drivers suite, 8/8 each — timing/reap assertions stable)
+TEST_PLAN_COVERAGE: all-followed — §4 cases 1–7 all present with real expect() assertions + extra adapter-honesty test; RED_OUTPUT contains genuine failing output (8 failed, exit 1); ≥2 edge kinds satisfied (6 edge cases)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/benchmarks/solution-discipline/drivers.mjs:243-248 — `chunk.toString()` on Buffer chunks can split a multi-byte UTF-8 char across the 64KB chunk boundary, corrupting forensic stdout and potentially misflagging a well-formed stream as malformed-output. One-line fix (`child.stdout.setEncoding('utf8')`); unreachable with the shipped ASCII fake hosts, but worth fixing when the pilot wires real hosts.
+    - tests/benchmarks/solution-discipline/drivers.mjs:68-77 — `emptyBuckets()`/`finalize()` duplicate protocol.mjs's internal (unexported) `emptyBuckets`/`finalizeBuckets` with the same semantics (total excludes reasoning). Reuse would require writing TASK-002's file, which wave ownership forbids, so the local accumulator is acceptable; note it for a future shared export.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Outcome-priority ordering (timeout > malformed > nonzero-exit > incomplete > claimed terminal) correctly keeps fail.mjs's claimed success from masking its exit 3, and cumulative-wins keeps double-usage at 21 not 42. Adapters honestly carry realCliVerified:false with throwing argvForRun per the offline-only contract.

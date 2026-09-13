@@ -127,3 +127,99 @@ Note: |
   are normalized to `correctness-fail` with exitCode preserved. Verified command:
   `yarn vitest run tests/benchmarks/solutionDisciplineProtocol.test.js` — 10/10 pass,
   exit 0. No lint/typecheck script exists (N/A per PLAN §5). No version bump / publish.
+
+---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/benchmarks/solutionDisciplineProtocol.test.js
+  result: 10 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — §4 cases 1-7 all implemented with real assertions (10 tests); RED_OUTPUT contains genuine import-failure output (exit 1).
+FINDINGS:
+  critical:
+    - none
+  important:
+    - tests/benchmarks/solution-discipline/protocol.mjs:34-36 (used at 102, 113-117, 126-136) — toNumber() silently coerces a present-but-non-numeric recognized usage field (e.g. usage:{input_tokens:"100"} or NaN) to 0; normalizeUsage then returns buckets with no unavailable flag and aggregateRecords counts the run as having usage (complete:true, total 0). Silent-zero door contradicting the module invariant "missing usage is NEVER zero" and PLAN §1 "survive malformed inputs". Expected: recognized field present but not a finite number → {unavailable:true, reason:"usage field <name> is not a finite number"} (or complete:false + note), plus a test pinning that malformed usage values never produce complete:true zeros.
+  minor:
+    - tests/benchmarks/solution-discipline/protocol.mjs:232-236 — dead else branch; record.usage = normalizeUsage(input.usage) alone already maps undefined → unavailable.
+    - tests/benchmarks/solution-discipline/protocol.mjs:256-259 — docstring should state the consumer contract explicitly: final summaries MUST carry usageKind:'cumulative', otherwise they are summed as deltas and double-counting returns (matters for the TASK-008 driver).
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: All 4 named acceptance semantics hold for the specified inputs and verification passes fresh in the main tree; the change request is the one non-numeric-usage hole that lets bad data report as complete zeros — small fix plus one test, then re-submit.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+ADDRESSED_FINDINGS:
+  - important (protocol.mjs:34-36, toNumber silent-zero coercion): FIXED.
+    `toNumber` removed; replaced by `pickNumber`/`pickNestedNumber`, which return
+    `{ok:false, name}` when a PRESENT recognized field is not a finite number.
+    Absent/undefined fields still default to 0 (legitimate, e.g. Anthropic omits
+    unused cache buckets). Applies to the normalized, anthropic, and openai shapes.
+    normalizeUsage now returns `{unavailable:true, reason:"usage field <name> is
+    not a finite number"}` instead of silent-zero buckets. aggregateRecords marks
+    `complete:false`, keeps an `unavailable`/reason message, and preserves valid
+    sibling totals (never coerced).
+  - minor (protocol.mjs:232-236 dead else): FIXED. Single
+    `record.usage = normalizeUsage(input.usage)` call; undefined already maps to
+    unavailable.
+  - minor (protocol.mjs:256-259 docstring): FIXED. Docstring now states the
+    consumer contract that a final summary MUST carry `usageKind:'cumulative'`,
+    else it is summed as a delta and double-counting returns (TASK-008 driver).
+RED_OUTPUT: |
+  yarn vitest run tests/benchmarks/solutionDisciplineProtocol.test.js (regression
+  tests added FIRST, module fix stashed → old coercion behaviour)
+  EXIT=1
+
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯⎯
+
+   FAIL  ... > reports present-but-non-numeric usage fields as unavailable, never as zeros
+  AssertionError: expected undefined to be true // Object.is equality
+   FAIL  ... > treats every unusable numeric-field value as unavailable, not zero
+  AssertionError: expected NaN to be unusable: expected undefined to be true
+   FAIL  ... > rejects malformed nested OpenAI usage details instead of zeroing them
+  AssertionError: expected undefined to be true // Object.is equality
+   FAIL  ... > rejects non-numeric fields in an already-normalized usage payload
+  AssertionError: expected undefined to be true // Object.is equality
+   FAIL  ... > never aggregates malformed usage as complete:true zeros
+  AssertionError: expected true to be false // Object.is equality
+   FAIL  ... > keeps valid totals but stays incomplete when a sibling run has malformed usage
+  AssertionError: expected 140 to be 120 // Object.is equality
+
+   Test Files  1 failed (1)
+        Tests  6 failed | 10 passed (16)
+     Duration  178ms
+  error Command failed with exit code 1.
+  (6 new pinning tests fail on the OLD coercion path: present-but-non-numeric
+  fields were silently coerced to 0 and aggregated as complete:true.)
+Verification Output: |
+  $ yarn vitest run tests/benchmarks/solutionDisciplineProtocol.test.js
+   RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-002-fix
+   ✓ tests/benchmarks/solutionDisciplineProtocol.test.js (16 tests) 4ms
+   Test Files  1 passed (1)
+        Tests  16 passed (16)
+     Duration  195ms
+  Done in 0.50s.  EXIT=0
+
+  Full benchmark suite (all protocol consumers, regression check):
+  $ yarn vitest run tests/benchmarks/
+   ✓ solutionDisciplineProtocol.test.js (16 tests) 5ms
+   ✓ solutionDisciplineScorersReuse.test.js (8 tests) 254ms
+   ✓ solutionDisciplineDrivers.test.js (8 tests) 412ms
+   ✓ solutionDisciplineScorersSafety.test.js (7 tests) 688ms
+   Test Files  4 passed (4)
+        Tests  39 passed (39)  EXIT=0
+Status: PASS
+Note: |
+  Core contract restored: a present-but-unusable recognized usage field is now
+  reported as `{unavailable:true, reason}` (or aggregate `complete:false` + note),
+  never silently as a 0 with `complete:true`. Missing fields stay legitimate zero.
+  No network/model calls; no new dependency; pure Node stdlib only; deterministic
+  output unchanged. Task §Verification command re-run fresh in the worktree: 16/16
+  pass, exit 0. Reviewer Verdict source: the verdict section lives in the main
+  tree copy of TASK-002.md (the worktree base predates it); findings were read from
+  there and are quoted above.

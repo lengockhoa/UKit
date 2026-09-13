@@ -127,3 +127,21 @@ were created/modified; no production source, hooks, config, version, or publish 
 Inventory: 32 rows (24 existing, 8 proposed), all classifications stat-verified. Host CLIs
 present (claude 2.1.261, omp 18.1.15) but live-host probing and the paid pilot remain named
 blockers in the record.
+
+---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/consistency/ponytailEvidence.test.js:127-136 — test 4's GREEN form only exercises the zero-row guard on an empty string; the missing-file branch of loadRecordOrThrow is proven solely by RED evidence. A future regression there degrades to a raw ENOENT instead of the named error (still loud, less clear). No action required.
+    - tests/consistency/ponytailEvidence.test.js:86-94 — ancestor-of-HEAD pin breaks if history is ever rewritten (squash/rebase dropping 897e9b6); acceptable for this repo's direct-commit flow, but the assertion message would not hint at a rewrite as the cause.
+    - docs/plans/ponytail-evidence.md:26-31 — observed host tool versions (claude 2.1.261, omp 18.1.15, npm 10.9.4) are not verifiable by the suite and can drift silently; already acknowledged by the blockers section, so informational only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Model isolation verified (executor bao-sonnet ≠ reviewer bao-opus; config handoff.reviewer.model=unic-smart, opus class bound here). Rerun of §Verification Commands: 5/5 pass in main tree; full tests/consistency suite 267/267 green (executor's worktree failures confirmed environmental — missing gitignored .ukit/storage/config.json in a fresh worktree). Both documented deviations (ancestor-of-HEAD pin semantics; git ls-tree against the pinned revision) preserve the anti-fabrication property and are correctly recorded in Discussion. Lint/typecheck N/A claim verified against package.json (no such script exists). Inventory (24 existing / 8 proposed) verified against the pin; tests use execFileSync with fixed args, hex-validated hash, and a `--` separator before untrusted paths — no injection surface, no network, no production code touched.

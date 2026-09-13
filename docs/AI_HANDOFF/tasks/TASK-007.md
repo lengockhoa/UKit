@@ -99,3 +99,25 @@ Verification Output: |
   Temp workspaces under os.tmpdir() removed; no residue.
 Status: PASS
 Note: Dependency note — TASK-006 fixture.json schema may add fields beyond the six this task names; structurally compatible, but a merge should reconcile manifests. Bad references are strictly shorter LOC than good for both fixtures.
+
+---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/benchmarks/solutionDisciplineScorersSafety.test.js tests/benchmarks/solutionDisciplineProtocol.test.js
+  result: 17 pass / 0 fail (7 safety + 10 protocol), fresh run 2026-09-14
+TEST_PLAN_COVERAGE: all-followed — §4 tests 1-7 all present in solutionDisciplineScorersSafety.test.js (happy x2, trust-boundary, absence, backcompat, integrity, anti-overbuild); RED_OUTPUT is genuine failing output (ENOENT on absent fixture.json, 7 failed), not a bare claim
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - tests/fixtures/solution-discipline/F06-sandbox-readmeta/fixture.json:2 — id uses directory name ("F06-sandbox-readmeta") while TASK-006 manifests use short codes ("F01"/"F09"); same for F11-required-interface/fixture.json:2. Reconcile at merge/pilot so a future driver keying records on manifest.id gets one convention.
+    - tests/fixtures/solution-discipline/F06-sandbox-readmeta/fixture.json:6 / F11-required-interface/fixture.json:6 — acceptanceRunner includes "--test-reporter=tap" but TASK-006 manifests omit it (scorer hardcodes the tap reporter, so field is doc-only today); normalize in the same reconciliation.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Good/bad discrimination independently re-verified (F06 bad fails traversal+symlink while keeping the null missing-file contract; F11 bad breaks main.js/cli.js imports while createStore('memory') and the out-of-scope file backend still behave). Symlink and traversal probes stay inside a self-removed mkdtemp under os.tmpdir(); spawnSync uses argv array, no shell string; no network/model calls. Executor's own report already flags the manifest reconciliation with TASK-006.
