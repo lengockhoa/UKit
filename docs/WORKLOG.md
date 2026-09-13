@@ -2,6 +2,38 @@
 
 Track session-level execution details.
 
+## 2026-09-14 (2.4.0) — Ponytail roadmap adopted offline-max (handoff cycle C17)
+
+**Trigger**: user ran `/ukit:handoff-fullstack` over `docs/plans/PONYTAIL-UKIT-ROADMAP-2026-09-13.md`
+("hoàn thành hết các nhiệm vụ"), goal being the best core: focused, token-efficient, highest output
+effectiveness. Scope locked to **offline-max** — every roadmap item that needs no paid API call.
+
+**Pipeline**: 9 tasks planned → implemented in waves → Phase 4 review → 1 fix round → R5 release.
+All 9 `done`: preflight evidence (PT-00); offline metric protocol (PT-01); delivery-skill ladder +
+index-first scan fix (PT-03a); feature-implementer ladder ×3 mirror copies (PT-03b); code-reviewer
+solution-fit rubric (PT-04); fixtures F01/F09 (PT-02a) and F06/F11 (PT-02b); host driver core +
+fake-host matrix (PT-05); release record 2.4.0 (PT-10 reframed).
+
+**Fixed in the one fix round (TASK-002)**: the metric protocol's `toNumber` coercion silently turned
+a *present-but-non-numeric* usage field (e.g. `input_tokens:"100"`) into `0` with `complete:true` —
+a false "complete, zero usage" readout. `toNumber` removed; `pickNumber`/`pickNestedNumber` now
+return `{ok:false,name}` for a present non-finite field, absent fields still default to 0, and
+`normalizeUsage` returns `{unavailable:true, reason}` instead of a fabricated zero. 6 pinning tests;
+re-reviewed `approved`. Both minor items (dead `else`; `cumulative` docstring) fixed in the same round.
+
+**Verification**: `yarn vitest run tests/benchmarks` → 4 files / 39 tests green (protocol 16,
+scorers 15, drivers 8). `yarn release:verify` exit 0. Full-suite + `release:verify` were run during
+the cycle; release parity confirmed `npm view @ngockhoale/ukit@2.4.0 version` = 2.4.0 and
+`dist-tags.latest` = 2.4.0.
+
+**Shipped 2.4.0**: commits `19ac6fe`(wave3) `c316bca`(fix) `a767da2`(all reviewed) `6f90c2a`(RUN) `fc016fa`(close)
+pushed to `origin/main`; `npm publish` → `+ @ngockhoale/ukit@2.4.0`. Additive release: instruction
+text + offline `tests/` instruments only; no runtime/config/route/hook/gateway change.
+
+**Not claimed**: any token/LOC/cost saving — unverified until a funded pilot. Deferred by design:
+PT-06/PT-09 (paid API, no budget approved) and PT-07/PT-08 (runtime lifecycle, no drift evidence) —
+queued in `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md`.
+
 ## 2026-09-13 — Ponytail research and UKit integration roadmap (plan only)
 
 Created `docs/plans/PONYTAIL-UKIT-ROADMAP-2026-09-13.md`: sourced upstream benchmark caveats, UKit source comparison, instruction-first design, PT-00 through PT-11, quality-preserving test/benchmark gates, Claude Code/omp isolation and copyable agent prompts. No source/runtime/config/version changes or release performed. Checked document section/task completeness and source references; no live benchmark or executable tests run. Shell/cloud mount returned `Resource deadlock avoided`; independent agent review was unavailable due worktree/gateway errors. Implementation starts at PT-00 with fresh index/git/host verification; the document explicitly does not claim independent signoff or measured UKit savings.

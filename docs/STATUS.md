@@ -1,6 +1,40 @@
 # STATUS
 
+## Freshness
+- Last meaningful update: 2026-09-14 02:27
+- Updated by: Claude
+- Status confidence: high
+- Stale after: 72h
+
 ## Active work
+
+**2026-09-14 release 2.4.0 — Ponytail roadmap adopted offline-max (handoff cycle C17, 9/9 tasks done):**
+
+Shipped `@ngockhoale/ukit@2.4.0` (npm `latest` = 2.4.0, pushed `origin/main`). This release is
+**additive**: it rewrites instruction text already loaded in daily sessions and adds offline test
+instruments under `tests/`; no runtime, config, route, hook, or gateway behaviour changed, and no
+existing behaviour removed. Source of truth: `docs/AI_HANDOFF/{PLAN,HISTORY,PROPOSAL-C18}.md`,
+`CHANGELOG.md`.
+
+- **Instruction layer (loaded every session):** solution-selection ladder ("smallest solution that
+  fully meets requirements — reuse an equivalent helper, then stdlib/native/installed dep, custom
+  code as last resort; never drop validation/security/tests to shrink a diff") added to the delivery
+  skill + feature-implementer (Claude Code + omp copies, byte-twin verified); a 5-question
+  solution-fit rubric + "never grade brevity" rule in the code-reviewer copies. Also fixed the
+  delivery skill's observed instruction conflict (unconditional Glob/Grep → index-first with
+  fallback), per roadmap PT-03.
+- **Offline instruments (not in the tarball):** metric protocol (`tests/benchmarks/solution-discipline/protocol.mjs`),
+  4 acceptance fixtures (F01/F06/F09/F11) with good/bad discrimination, and a host driver core with a
+  6-case fake-host failure matrix.
+- **Review:** 8 tasks `approved`/`approved_minor`; TASK-002 got `changes_requested` — a `toNumber`
+  coercion silently turned a present-but-non-numeric usage field (`input_tokens:"100"`) into `0` with
+  `complete:true`; fixed in one round (absent fields still default 0, present non-numeric → `unavailable`)
+  with 6 pinning tests, re-reviewed `approved`. 1 fix round used of a max-2 budget.
+- **Deferred by locked decision (no paid API):** PT-06 (pilot) / PT-09 (confirmatory benchmark) —
+  instruments built, no model called, no spending cap approved. PT-07/PT-08 (runtime lifecycle)
+  deferred until drift evidence appears. Queue: `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md`.
+- **Not claimed:** any token/LOC/cost saving. Savings stay **unverified** until a funded pilot runs —
+  the CHANGELOG says so explicitly, per the roadmap's quality-before-token rule.
 
 **2026-09-13 release 2.3.24 — post-2.3.23 audit: src routing divergence + self-install false-positive fixed; Release Policy mirror restored:**
 
@@ -657,6 +691,22 @@ decisions (human decides; raw command/secret never echoed).
 All 12 items verified: active/template pairs byte-identical (now enforced by test, not by hand), `config.json` JSON-valid, full suite **948/948 across 62 files**.
 
 ## Next
+
+**Current (2026-09-14, after C17/2.4.0):** no open source/runtime work. The two Ponytail follow-on
+queues are **gated by design** and must not be opened without their trigger:
+
+1. **Pilot benchmark (PT-06/PT-09 + remaining fixtures F02–F05/F07/F08/F10/F12)** — blocked on a
+   user-approved spending cap; no billable model call may run until then. Queue + priority order in
+   `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md`. *Trigger: user approves a budget.*
+2. **Runtime lifecycle (PT-07/PT-08: shared renderer/config, route/lifecycle/omp integration)** —
+   deferred unless the pilot returns GO-LIFECYCLE-EXPERIMENT or real drift evidence appears.
+   *Trigger: measured waste from real sessions, or a host extension point exposing the UNIC boundary.*
+3. **Context-runtime layer (C17 queue)** — `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md`;
+   revisit only when UNIC publishes a cache/usage/billing contract. *No action until then.*
+
+Historic orientation below was written at 2.3.3 and is kept only for the watch-items it names.
+
+---
 
 2.3.3 shipped (see CHANGELOG 2.3.3 + WORKLOG 2026-09-10 entries): session-bound route state,
 orchestration-envelope guard, ordinary-task long-context grace + redacted resume, `vibecode`
