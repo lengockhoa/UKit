@@ -20,6 +20,8 @@ Build the benchmark run driver: spawns a host adapter's command as argv (never a
 
 <!-- Append milestone entries per the fixed format; see template comment. -->
 
+- 2026-09-14T01:01:08+0700 · milestone: drivers-core+fake-hosts GREEN · last-green: `yarn vitest run tests/benchmarks/solutionDisciplineDrivers.test.js tests/benchmarks/solutionDisciplineProtocol.test.js` = 18/18 pass · files: tests/benchmarks/solution-discipline/drivers.mjs, tests/benchmarks/solutionDisciplineDrivers.test.js, tests/benchmarks/solution-discipline/fake-hosts/good.mjs, tests/benchmarks/solution-discipline/fake-hosts/fail.mjs, tests/benchmarks/solution-discipline/fake-hosts/hang.mjs, tests/benchmarks/solution-discipline/fake-hosts/garbage.mjs, tests/benchmarks/solution-discipline/fake-hosts/double-usage.mjs, tests/benchmarks/solution-discipline/fake-hosts/no-final.mjs · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -68,3 +70,27 @@ No lint/typecheck script exists in this repo (see PLAN §5) — N/A.
 
 ### 2026-09-13 · planner · bao-opus
 Roadmap PT-05's real-host work (CLI flag verification, contamination sentinel in a fake global config, per-arm isolation) needs live CLIs and is deferred with the pilot; what survives offline is exactly the failure-mode matrix above, which is where past benchmark harnesses actually break (roadmap §2.2 contamination + usage accounting lessons). Contamination sentinel detection is noted in the PROPOSAL for the pilot cycle, not built blind here.
+
+---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  FAIL tests/benchmarks/solutionDisciplineDrivers.test.js > ... > maps a missing terminal event to incomplete
+  Error: drivers.mjs not implemented
+   ❯ Module.runArm tests/benchmarks/solution-discipline/drivers.mjs:3:9
+  Test Files  1 failed (1)
+       Tests  8 failed (8)
+  Duration  241ms
+  error Command failed with exit code 1.
+Verification Output: |
+  $ yarn vitest run tests/benchmarks/solutionDisciplineDrivers.test.js tests/benchmarks/solutionDisciplineProtocol.test.js
+   ✓ tests/benchmarks/solutionDisciplineProtocol.test.js (10 tests) 3ms
+   ✓ tests/benchmarks/solutionDisciplineDrivers.test.js (8 tests) 457ms
+   Test Files  2 passed (2)
+        Tests  18 passed (18)
+Status: PASS
+Note: 7 failure modes covered; argv safety rejects shell strings synchronously before spawn. Adapters carry realCliVerified:false and argvForRun() throws — real flags deferred to the pilot, none invented. Malformed stream maps to out-of-enum outcome so validateRecord returns ok:false (never a silent pass). No protocol/fixture files modified; no network/model calls. Real-host CLI probing is a pilot-cycle blocker, not an offline one.
