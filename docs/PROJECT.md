@@ -51,6 +51,11 @@
 - Shared adapters: Claude Code, OpenAI Codex, OpenCode, omp (Oh My Pi)
 - Change policy: smallest correct change with clear verification
 
+## Repo AI Notes
+
+- Prompt-caching ruleset (CTX-01..10 + never-do list + tool-call policy): `docs/PROMPT_CACHING.md`; shipped to installed projects as `templates/docs/PROMPT_CACHING.md`. The same pointer lines live in the gitignored repo `CLAUDE.md`/`AGENTS.md` mirrors — re-add them there if regeneration drops them.
+- Keep UKit-owned prompt content deterministic and stable — consult `docs/PROMPT_CACHING.md` before changing anything that renders instructions.
+
 ## Session Start Routine
 
 1. Read `docs/MEMORY.md` — architecture decisions, active constraints, known bugs

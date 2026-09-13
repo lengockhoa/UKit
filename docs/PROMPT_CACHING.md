@@ -31,7 +31,7 @@ request reproduces that prefix byte-for-byte. Consequences that shape this whole
   (reuses input computation), **local tool-result cache** (host reuses a still-valid tool result),
   and **response cache** (application replays a stored answer — explicitly out of scope, roadmap
   §1.2/§2).
-- Three distinct counts must never be conflated: **logical model turn**, **client HTTP attempt**,
+- Four distinct counts must never be conflated: **logical model turn**, **client HTTP attempt**,
   **tool execution**, **internal UNIC attempt** (the last is `unknown` from outside).
 
 Because UNIC is the sole transport and its contract is `unknown`, the ruleset below is written so

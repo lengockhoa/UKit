@@ -228,3 +228,17 @@ from templates so mirror parity is verifiable. One out-of-scope duplicate volati
 remains in `runtime/reinject-context.mjs` (TASK-019) — recorded above, not edited.
 
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/hooks/skill-router.sh:1046 — the persisted route-memory `fingerprint` still folds raw `getMemoryTimestamp(item)` values into its sha256 payload, so machine route keys/state fingerprints churn when memory timestamps change even though the injected `line` no longer does. Never model-visible (CTX-01/CTX-04 scope is model-visible bytes) and no user-facing effect; consistency follow-up only, fine to defer.
+    - tests/hooks/promptAssemblyDeterminism.test.js:78, tests/hooks/skillRouterHook.test.js:1804 — plan Test Case #2 fixture asked for "≥3 out-of-order + 2 equal-timestamp entries"; shipped fixtures use 3 distinct shuffled timestamps only. No real coverage loss: with the fix the tie-break is timestamp-independent, and under the pre-fix code equal timestamps fell through to the already-deterministic file-name-stable order (:867), so an equal-timestamp pair had no discriminating power anyway.
+NEXT_STATUS_FOR_INDEX: done

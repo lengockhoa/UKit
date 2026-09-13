@@ -206,3 +206,16 @@ Note: |
   - No hooks/runtime behavior changed; tool-call policy ships as guidance only.
 
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: docs/AI_HANDOFF/tasks/TASK-028.md:199 — executor note says "IDENTICAL 3-line pointer" but the applied repo pointer is 2 lines (CLAUDE.md:142-143, AGENTS.md:142-143); within the task's 2-3-line spec, report wording only
+  minor: docs/AI_HANDOFF/tasks/TASK-028.md:170 — Verification Output reports CMD2 "Tests 48 passed (48)" while reviewer re-run of the same command yields 102 passed (102); both green, but the pasted count does not match the current tree
+NEXT_STATUS_FOR_INDEX: done
+NOTES: All §Verification Commands re-run fresh in the main tree: manifest suites 51/51, parity+configDocsSync 102/102, item at manifests/platform.full.yaml:224, 1 section per template file (byte-identical bodies, cmp-verified), 10 distinct CTX IDs, 0 leakage hits, policy + proposal present. Shipped doc matches canonical docs/PROMPT_CACHING.md on all CTX-01..10 semantics, all 7 never-do items, and the 9-step policy; vendor sheet is undated with official-docs links + verify-note. Manifest item follows the dominant overwrite_with_backup pattern (131 items); docs/PROJECT.md untouched; repo CLAUDE.md/AGENTS.md pointers identical, gitignored, and no C16 commit touched them (last: b0e65ed).

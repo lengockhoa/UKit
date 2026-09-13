@@ -25,10 +25,10 @@ only (Release Policy: same-cycle publish, never ask; repo-only policy).
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-026 | Canonical rules doc `docs/PROMPT_CACHING.md`: distill UNIC-CACHING-ROADMAP + web-verify 5 vendors (evidence-labeled) + CTX-01..10 + adopt/adapt/reject matrix | high | L | ready | - | - | tasks/TASK-026.md |
-| TASK-027 | Audit + fix UKit prompt-assembly surfaces (hooks, skill-router ordering) against CTX-01..10; determinism tests; history untouched | high | M | ready | - | - | tasks/TASK-027.md |
-| TASK-028 | Ship the ruleset: `templates/docs/PROMPT_CACHING.md` (CTX + never-do + short tool policy) + manifest item + CLAUDE/AGENTS pointers + PROPOSAL-C17 queue | medium | S | ready | - | - | tasks/TASK-028.md |
-| TASK-029 | Release record 2.3.21 (version ×3 pins, CHANGELOG, WORKLOG/STATUS, dry-run verify; publish = orchestrator post-R5) | medium | S | ready | - | - | tasks/TASK-029.md |
+| TASK-026 | Canonical rules doc `docs/PROMPT_CACHING.md`: distill UNIC-CACHING-ROADMAP + web-verify 5 vendors (evidence-labeled) + CTX-01..10 + adopt/adapt/reject matrix | high | L | approved_minor | bao-opus | 2026-09-13 | tasks/TASK-026.md |
+| TASK-027 | Audit + fix UKit prompt-assembly surfaces (hooks, skill-router ordering) against CTX-01..10; determinism tests; history untouched | high | M | approved_minor | - | bao-opus | tasks/TASK-027.md |
+| TASK-028 | Ship the ruleset: `templates/docs/PROMPT_CACHING.md` (CTX + never-do + short tool policy) + manifest item + CLAUDE/AGENTS pointers + PROPOSAL-C17 queue | medium | S | approved_minor | - | bao-opus | tasks/TASK-028.md |
+| TASK-029 | Release record 2.3.21 (version ×3 pins, CHANGELOG, WORKLOG/STATUS, dry-run verify; publish = orchestrator post-R5) | medium | S | approved_minor | - | bao-opus | tasks/TASK-029.md |
 
 Dependency graph:
 
@@ -278,10 +278,11 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-13 (Cycle 16 planned: TASK-026..029 all `ready`, wave plan 1/2/1 — research →
-parallel hooks-fix + shipped-guidance → release 2.3.21. Cycle 15 done: 022 approved_minor,
-023 + 024 + 025 approved — shipped as 2.3.20, published to npm 2026-09-13, archived to
-`archive/cycle-15/`. Cycle 14 done: TASK-020 + TASK-021 approved, shipped in-repo as 2.3.19,
+Updated: 2026-09-13 (Cycle 16 done: 026 + 027 + 028 approved_minor, 029 approved_minor —
+shipped as 2.3.21, published to npm 2026-09-13, registry verified = package.json. Cycle 15
+done: 022 approved_minor, 023 + 024 + 025 approved — shipped as 2.3.20, published to npm
+2026-09-13, archived to `archive/cycle-15/`. Cycle 14 done: TASK-020 + TASK-021 approved,
+shipped in-repo as 2.3.19,
 published to npm 2026-09-13. Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix
 round 1. C11-C14 task files remain in `tasks/` with executor reports + reviewer verdicts and
 will be cleared at the next `clear handoff`.)

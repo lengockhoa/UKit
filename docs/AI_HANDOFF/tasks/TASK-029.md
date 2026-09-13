@@ -195,3 +195,13 @@ Note: release:verify's core-suite step and the full `yarn test` are red solely o
 fresh-worktree provisioning failures, reproduced identically on base 846d330; no new failure and no
 code/doc failure. Real publish deliberately not attempted (orchestrator R5).
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: CLAUDE.md:142 / AGENTS.md:142 — the repo-local "Prompt-caching ruleset" pointer exists only in the gitignored generated mirrors; durable home docs/PROJECT.md has no such line, so a future `ukit install`/`ukit update` mirror regeneration silently drops it. Fix out-of-band: add the same one-line pointer to the top section of docs/PROJECT.md (durable home, mergeStrategy: skip). Not in this task's diff; non-blocking.
+NEXT_STATUS_FOR_INDEX: done

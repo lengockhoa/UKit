@@ -205,3 +205,16 @@ recorded residues (`unknown`) where docs were silent (GLM/cache min-size+TTL, De
 TTL, MiniMax passive TTL). Every UNIC-behavior statement labeled `unknown`/`inferred`; zero
 UNIC-guarantee phrasing. Deferred/rejected Track B/C rows point to
 docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md. Repo-local only — no templates/docs/ created.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model = unic-smart / claude-opus tier)
+EXECUTOR_MODEL: bao-sonnet (unic-code / claude-sonnet tier) — differs from reviewer ✓
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: docs/PROMPT_CACHING.md:34 — "Three distinct counts must never be conflated:" then lists FOUR items (logical model turn, client HTTP attempt, tool execution, internal UNIC attempt). Count-word mismatch; the shipped TASK-028 file lists exactly three. Fix wording to "Four (three observable + internal UNIC attempt, unknown from outside)" or split the sentence. Non-blocking for this cycle; cosmetic cleanup next time the file is touched.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: All 7 Verification Commands re-run fresh in the main tree — PASS (11 sections ≥9; 10 distinct CTX IDs; exactly 10 `https://docs.` lines ≥10; 12 dated hits; 62 label hits; zero undated as-of/currently). CTX-01..10 meanings match roadmap §6.1 verbatim; adoption matrix matches PLAN §2 row-for-row including the PROPOSAL-C17 DEFER queue (file exists); shipped templates/docs/PROMPT_CACHING.md (TASK-028) is consistent with this canonical doc. Spot-checked stable provider facts against my own knowledge (Anthropic 4-breakpoint limit, 1.25×/2×/0.1× multipliers, tools→system→messages order, usage field names, 1024/2048 min-token tiers; OpenAI implicit caching + 1024-token floor + prompt_cache_key; DeepSeek hit/miss usage fields + best-effort + reasoning_content-with-tools 400; MiniMax 512-token floor + 5-min explicit TTL + 4 breakpoints + 20-block lookahead) — all consistent. Post-cutoff 2026 specifics (new model names, GPT-5.6 explicit mode, 0.1× OpenAI reads) carry documented labels + same-day URLs and cannot be independently re-fetched from here; the two genuine conflicts (OpenAI usage-field path, GLM 50% vs rate card) are correctly recorded `conflicting`, not silently resolved. RED_OUTPUT is a genuine failing run (exit 2, file absent). No lint/typecheck script in package.json → lint gate N/A is legitimate for this docs-only research task.
