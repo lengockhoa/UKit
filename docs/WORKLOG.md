@@ -2,6 +2,10 @@
 
 Track session-level execution details.
 
+## 2026-09-13 — Ponytail research and UKit integration roadmap (plan only)
+
+Created `docs/plans/PONYTAIL-UKIT-ROADMAP-2026-09-13.md`: sourced upstream benchmark caveats, UKit source comparison, instruction-first design, PT-00 through PT-11, quality-preserving test/benchmark gates, Claude Code/omp isolation and copyable agent prompts. No source/runtime/config/version changes or release performed. Checked document section/task completeness and source references; no live benchmark or executable tests run. Shell/cloud mount returned `Resource deadlock avoided`; independent agent review was unavailable due worktree/gateway errors. Implementation starts at PT-00 with fresh index/git/host verification; the document explicitly does not claim independent signoff or measured UKit savings.
+
 ## 2026-09-13 (2.3.24) — post-2.3.23 audit: src routing/copy divergence + self-install false-positive fixed; Release Policy mirror restored
 
 **Trigger**: user asked "kiểm tra xem tiếp cho tôi. Còn bug nào không" after the 2.3.23 release.
