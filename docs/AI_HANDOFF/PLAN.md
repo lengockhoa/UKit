@@ -1,376 +1,274 @@
-# PLAN — Cycle C15: close the silent-stop class + publish 2.3.20
+# PLAN — Cycle C16: prompt-caching research + unified prompt-assembly rules, applied to UKit
 
 ## §1 Intent
 
-User report (Vietnamese): "Vẫn còn bị lỗi đứng im" — AI sessions still silently idle mid-task
-whenever used: the model ends its turn prematurely right after tool results, the Stop hook
-(completion gate) fires, hits a silent-release path, emits **no block decision**, and the session
-idles until the user types a nudge ("tiếp").
+User request (translated from Vietnamese): research prompt-caching techniques across LLM
+providers and UNIFY the rules for how UKit assembles/sends prompt content upstream, so caching
+is optimal. Rationale: prompt structure/ordering determines cache-hit quality; cache reads cost
+far less than uncached input; cached processing is faster; and a well-structured prompt reduces
+tool-call count (fewer round trips = less spend).
 
-Root cause, verified in-repo (2026-09-13):
+User research roadmap persisted verbatim at `docs/UNIC-CACHING-ROADMAP.md` (810 lines, 25
+sections, v1.0 dated 2026-09-13). User steering, recorded verbatim: **"the roadmap is PROPOSAL
+ONLY and may not fit UKit's current state — the orchestrator decides what to adopt/reject/defer;
+UKit already has foundations (hooks, skill-router, compact plumbing, templates pipeline, release
+flow), so be selective and push back where unfitting."** This plan encodes the orchestrator's
+adopt/reject/defer decisions (§2) and pushes back where the roadmap proposes runtime the HOST
+harness owns.
 
-1. `templates/.claude/ukit/runtime/execution-ledger.mjs` still has silent-release paths after C14
-   removed only the `stop_hook_active` valve:
-   - `:948-957` — main `--evaluate-stop` dispatch has **no final `else`**: any evaluation result
-     with `{continue:false, notify:false}` (and not `capped`) writes nothing at all → Stop allowed,
-     fully silent. **The core defect.**
-   - `:730` — invisible blocker (`ledger.blocker.visible !== true`) returns
-     `{continue:false, notify:false}` → silent via the no-else path.
-   - `:732-734` — `evidence.length === 0` (route missing/short `completionEvidence`) returns
-     `{continue:false, notify:false}` → silent via the no-else path.
-   - `:911` — `JSON.parse(await readStdin())` throws on malformed stdin → `.catch` at `:978-981`
-     writes stderr + exit 1, **no decision** → Stop allowed; stderr from a Stop hook is not a
-     reliable user surface.
-   - `:933-939` / `:116-123` — lost route state (`!state` with ledger activity, including
-     session_id mismatch → `readRouteState` null) ends the turn with a `systemMessage` only. This
-     is already the C14-approved loud-release shape (message names the loss + how to resume) and
-     stays, but it must be pinned by the contract tests below.
-2. Fail-open wrappers: `templates/.claude/hooks/completion-gate.sh:8-10` and
-   `record-execution.sh:8-10` `exit 0` **silently** when the runtime script is missing.
-3. omp equivalent: `templates/.omp/hooks/pre/ukit-bridge.js:648-653` releases a reentrant stop
-   with a non-blocking `sendContext` notice + `return undefined` (C14 did not touch it). omp's
-   block shape is `{continue:true, additionalContext}` (`:661-664`); its bounded loud release
-   already exists at `:615-634` (capped / visible blocker).
-4. Distribution: npm latest = **2.3.19** — published to npm today, 2026-09-13, mid-cycle
-   (registry verified); it carries the C14 valve removal but none of the C15 paths above. The
-   user's EPortal project runs on a **different Mac** (`/Users/lenk/DATA/...` does not exist on
-   this machine) on a long-stale install — screenshot-verified **UKit 2.3.0** — so it predates
-   the completion-gate line entirely and exhibits every defect class above. The user's frozen
-   session is **VSCode + Claude Code extension** (user-confirmed).
-   This repo's own `.ukit/storage/config.json` still records `"version": "2.3.18"` (stale vs
-   package.json 2.3.19); CHANGELOG.md documents 2.3.19.
+Hard constraints (roadmap + user, binding for all C16 work):
 
-Success = (a) in `templates/.claude/**` + `templates/.omp/**`, every stop evaluation (routed or
-not) ends in exactly one of **three** outcomes — **block with an actionable reason** (bounded
-by the existing `MAX_CONTINUATIONS` cap / visible verification-loop blocker — no new config
-knobs), **loud release** (user-visible `systemMessage` naming why the session stopped early and
-how to resume), or **silent success** (all completion evidence satisfied, or the session was
-never routed — emitting nothing is then correct, not a defect, and §4 pins it) — and wrapper
-scripts never exit silently when the runtime is missing; (b) 2.3.20 is prepared and
-dry-run-verified so the orchestrator can publish it, **completing the silent-stop release class
-on top of the already-published 2.3.19** (which carried the C14 valve removal); `ukit update`
-then delivers the whole class to stale installs such as the EPortal Mac at 2.3.0.
+1. UKit sessions call **UNIC exclusively** (gateway unicjsc.com; aliases `unic-lite` /
+   `unic-code` / `unic-smart`). NO vendor whitelist, NO direct-vendor adapters, NO new router.
+2. Upstream vendor docs (roadmap §2) are **hypothesis/reference sources only** — never UNIC
+   guarantees. No UNIC contract URL/schema exists; passthrough of cache params, pricing
+   pass-through, route affinity are all UNKNOWN.
+3. Every claim in the research doc carries an evidence label per roadmap §2.6 —
+   `documented | measured | inferred | unknown | conflicting` — plus a checked date;
+   `documented ≠ integration_verified`; unknown stays unknown (never filled with guesses).
+4. Research provider list REPLACED by roadmap §2 (supersedes the earlier P0 "big3 + Gemini/Kimi"
+   decision): **Anthropic, OpenAI, DeepSeek, GLM, MiniMax**. Gemini is dropped as a separate
+   research item (mentioned only as a non-item note, roadmap intro); Moonshot Kimi likewise
+   leaves the list.
 
-User decisions from P0 (binding, recorded verbatim per RULES): publish 2.3.20 to npm **after**
-review approval — the orchestrator runs real `npm publish` at R5; the release TASK itself runs
-only `npm publish --dry-run` (implementers work in pre-approval worktrees). **Release Policy
-(user-mandated, permanent, REPO-ONLY — persisted by the orchestrator at the top of root
-CLAUDE.md + AGENTS.md and in docs/PROJECT.md; templates/CLAUDE.md + templates/AGENTS.md are
-deliberately clean so the policy never ships to installed projects):** latest code must always
-be on npm; every version bump ships `npm publish` in
-the same cycle; npm and git always hold the same latest version (`npm view @ngockhoale/ukit
-version` == `package.json` after publish); never ask the user for publish permission — approval
-permanently granted; git is tracking only, npm is the distribution channel; users pull via
-`ukit update`. Do NOT touch
-EPortal or any project outside this repo; after publish the user runs `ukit update` on the other
-Mac. C15 scope is this repo only.
+Success = (a) `docs/PROMPT_CACHING.md` exists as the UKit-canonical rules doc — DISTILLED from
+the roadmap (not written from scratch), with web-verified evidence-labeled specs for the 5
+reference vendors and an explicit "roadmap → UKit adopt/adapt/reject" matrix; (b) UKit's own
+context-injecting surfaces are audited against the adopted CTX-01..10 ruleset and every violation
+is fixed (deterministic, stable-ordered output; no volatile data injected mid-prefix), mirrored
+`templates/.claude/` ↔ `.claude/` byte-identical; (c) the distilled ruleset — including the short
+§10.1 tool-call policy and §6.3 never-do list — ships with UKit installs; (d) release 2.3.21 is
+prepared, dry-run-verified, and published by the orchestrator post-R5 (Release Policy: same-cycle
+publish, repo-only rule — never ask).
+
+Context grounding verified in-repo 2026-09-13: hook event wiring in `.claude/settings.json` —
+`SessionStart` (context-window-guard, handoff-resume, reset-compact-pressure, auto-prune-bash,
+session-start.md) injects EARLY (must be maximally stable); `UserPromptSubmit`
+(skill-router.sh, sensitive-data-guard.sh, vision-router.sh) appends AFTER the user prompt
+(dynamic-last position — naturally cache-friendly, but its content must still be deterministic
+within a cache-TTL window); `PostToolUse` (record-execution.sh, post-edit-verify.sh,
+compress-output.sh) and `PreCompact` (reinject-context.sh) inject mid-conversation. Known
+volatility suspects: `templates/.claude/hooks/skill-router.sh` memory-recall block orders entries
+by `updatedAt`/timestamps (`:910-1039` region) — a cache-buster when injected mid-context; any
+hook emitting `$(date)`, counters, or unsorted glob results. This is exactly roadmap P2 /
+hypothesis H01 ("static rules mutated by metadata each turn") — the roadmap's own
+high-controllability, do-it-even-without-UNIC-telemetry bucket (§4.1: H01–H06).
 
 ## §2 Scope
 
-**In-scope**
-- `templates/.claude/ukit/runtime/execution-ledger.mjs` (+ gitignored live twin
-  `.claude/ukit/runtime/execution-ledger.mjs`, byte-identical — C14 precedent: template↔twin is
-  one logical unit) — never-silent stop contract, crash-bounded evaluate.
-- `templates/.claude/hooks/completion-gate.sh`, `templates/.claude/hooks/record-execution.sh`
-  (+ live twins) — fail-loud wrappers.
-- `templates/.omp/hooks/pre/ukit-bridge.js` (+ live twin) — reentrant stop gets the same
-  never-silent treatment as the ledger CLI.
-- Tests: extend `tests/hooks/executionLedgerCli.test.js`; extend `tests/hooks/ompHookBridge.test.js`;
-  new `tests/hooks/completionGateWrapper.test.js`; extend `tests/core/packageVersion.test.js`.
-- Release record 2.3.20: `package.json`, `tests/core/packageVersion.test.js` pin,
-  `.ukit/storage/config.json` (untracked local runtime state — sync 2.3.18 → 2.3.20;
-  `templates/ukit/storage/config.json` uses the `{{ukit.version}}` placeholder and needs no edit),
-  `CHANGELOG.md`, `docs/WORKLOG.md`, `docs/STATUS.md`,
-  `scripts/release/verify-release.mjs` (new opt-in `--post-publish` registry-parity step:
-  `npm view @ngockhoale/ukit version` must equal `package.json` — local steps unchanged without
-  the flag).
+ADOPT / ADAPT / REJECT-DEFER decisions (orchestrator, binding for C16):
 
-**Out-of-scope**
-- EPortal / any machine outside this repo (user decision; remediation there = `ukit update`
-  after 2.3.20 is published).
-- Release Policy text persistence — ALREADY DONE by the orchestrator, REPO-ONLY placement:
-  top of root `CLAUDE.md` + root `AGENTS.md` ("applies to THIS UKit repo only") and top of
-  `docs/PROJECT.md` (mergeStrategy: skip). `templates/CLAUDE.md` + `templates/AGENTS.md` are
-  deliberately CLEAN — the policy must not distribute to installed projects. No C15 task may
-  re-edit those five files or duplicate the section, and TASK-025's CHANGELOG/STATUS must not
-  describe the policy as user-facing (maintainer/repo workflow only).
-- `token-utils.mjs` withFileLock fail-open (`:182`) — cited by the investigation but a separate
-  concern; the C15 contract does not depend on it (crash counter tolerates a failed lock by
-  failing safe, see §3). Queued, not planned this cycle.
-- The gateway/transport-level stalls (C11 territory); the VSCode client itself.
-- Real `npm publish` (orchestrator R5 — Release Policy makes it mandatory, never ask) and the
-  post-approval `npm view` parity check (§6, TASK-025's `--post-publish` step).
+| Roadmap item | Decision | C16 vehicle |
+|---|---|---|
+| §6 CTX-01..10 MUST rules (+§6.2 SHOULD, §6.3 never-do) | **ADOPT** as the ruleset core (canonical IDs verbatim) | TASK-026 (canonical doc), TASK-027 (audit criteria), TASK-028 (shipped) |
+| §2 vendor evidence + §2.6 evidence labels | **ADAPT** — distill + web-verify 5 vendors; label every claim; upstream ≠ UNIC guarantee | TASK-026 |
+| §3 Track A/B/C | **ADOPT** verdict: Track A/B — UKit owns skill/markdown/hooks/templates, NOT the transport/runtime; no new runtime modules | This plan; TASK-027 scope boundary |
+| P2 / H01 stable-context fixes (deterministic render, no clock/random IDs, stable ordering) | **ADOPT** | TASK-027 |
+| §10.1 short tool-call prompt policy + §6.3 never-do list in guidance | **ADOPT** (short form only; §10.1 itself says A/B before defaults — shipped as guidance, not behavior change) | TASK-028 |
+| §6.4 role/chronology boundary (never reorder history) + §6.5 correctness > prefix | **ADOPT** as audit constraints | TASK-027 |
+| §20 DoD (research part) | **ADAPT** into TASK-026 acceptance | TASK-026 |
+| Roadmap §17.1 new CLI commands (`ukit context audit` etc.) | **REJECT** — UKit policy: no new commands | §2 out-of-scope |
+| Usage normalizer/UsageRecord, cost engine, transport observer, capability registry, UNIC adapter (§5, §7, §8, §11) | **DEFER** — Track B/C runtime the HOST harness owns; "không tạo module giả" (roadmap §14) | out-of-scope, queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
+| Benchmark runner/suites (§12), compaction threshold retuning (§9.4) | **DEFER** — UKit already has compact plumbing; roadmap itself forbids retuning without measured data | same PROPOSAL file |
 
-**CONSTRAINT — same-wave file exclusivity:** the three wave-1 tasks own disjoint file sets —
-TASK-022: `execution-ledger.mjs` + its twin + `executionLedgerCli.test.js`; TASK-023: both `.sh`
-wrappers + their twins + `completionGateWrapper.test.js`; TASK-024: `ukit-bridge.js` + its twin
-+ `ompHookBridge.test.js`. No overlap. TASK-025 (wave 2) owns the release files, disjoint from
-all three. The validator (`maxTargetFiles=3`) forced the original TASK-023 to split along the
-only real seam — the two harnesses share no code and no test file (task-budget validator,
-2026-09-13).
+In-scope:
+
+- `docs/PROMPT_CACHING.md` (new, repo-local evidence + rules doc): distilled from the roadmap,
+  web-verified specs for Anthropic, OpenAI, DeepSeek, GLM, MiniMax (evidence-labeled, dated),
+  CTX-01..10 + SHOULD + never-do as the canonical ruleset, and the adopt/adapt/reject matrix.
+- Audit + fix of UKit prompt-assembly surfaces: `templates/.claude/hooks/*.sh` (+ gitignored
+  live twins under `.claude/hooks/`, same ownership unit); hook-output ordering fixes locked by
+  tests in `tests/hooks/`.
+- Shipped guidance: `templates/docs/PROMPT_CACHING.md` (new, distilled CTX ruleset + never-do
+  list + short tool-call policy + per-vendor cheat sheet with links), registered in
+  `manifests/platform.full.yaml` with `mergeStrategy: overwrite_with_backup` (so `ukit update`
+  refreshes it — NOT in `docs/PROJECT.md`, which is `mergeStrategy: skip`); short pointer
+  section added to the parity-enforced pair `templates/CLAUDE.md` + `templates/AGENTS.md`;
+  2-3-line pointer in repo-local `CLAUDE.md` + `AGENTS.md` (kept minimal; repo CLAUDE.md content
+  is NEVER copied into templates/).
+- Release record 2.3.21: `package.json` bump + the two '2.3.20' literals in
+  `tests/core/packageVersion.test.js` + `.ukit/storage/config.json` `version` (all three carry
+  2.3.20 today, verified), CHANGELOG.md entry, `yarn test`, `npm publish --dry-run`;
+  real publish = orchestrator post-R5.
+- `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` (new, 1 paragraph): the deferred/rejected
+  Track B/C queue, so the next cycle can pick it up without re-litigating.
+
+Out-of-scope (queued, NOT tasks this cycle): usage normalizer/UsageRecord; cost engine;
+transport observer; capability registry; UNIC adapter; benchmark runner/suites; new CLI commands
+(§17.1 — rejected outright, UKit policy: no new commands); compaction threshold retuning. Also
+out: response caches (roadmap §1.2 excludes from MVP), model routing (roadmap §8.5/ADR-10 — UNIC
+owns routing), omp bridge prompt surfaces (`templates/.omp/**` — same ruleset, follow-up cycle).
+Full rationale: `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md`.
+
+CONSTRAINT — file ownership (no two same-wave tasks share a file):
+TASK-026 owns `docs/PROMPT_CACHING.md`; TASK-027 owns `templates/.claude/hooks/**`, `.claude/hooks/**`
+(live twins), `.claude/settings.json` + `templates/.claude/settings.json`, `tests/hooks/**`;
+TASK-028 owns `templates/docs/PROMPT_CACHING.md`, `manifests/platform.full.yaml`,
+`templates/CLAUDE.md`, `templates/AGENTS.md`, `CLAUDE.md`, `AGENTS.md`; TASK-029 owns
+`package.json`, `tests/core/packageVersion.test.js`, `.ukit/storage/config.json`, `CHANGELOG.md`,
+`docs/WORKLOG.md`, `docs/STATUS.md`. Zero overlap inside every wave.
 
 ## §3 Approach
 
-**Contract (TASK-022):** `--evaluate-stop` must end every stop evaluation in exactly one of the
-three outcomes of §1(a): (a) `{"decision":"block","reason":…}` — bounded by the existing
-`MAX_CONTINUATIONS = 6` cap (`:15`) with its final-notice → capped visible release, or the
-visible verification-loop blocker; (b) a loud release: `{"systemMessage":…}` that says the
-session stopped early, names why, and tells the user how to resume; or (c) **silent success** —
-stdout stays empty — when the route is present and ALL completion evidence is satisfied (§4
-happy-boundary pin: "stdout empty (unchanged)"). Silence is a defect ONLY outside (c).
-Mapping per defect path:
-- No-else default (`:948-957`): the dispatch must recognize outcome (c) BEFORE the final `else`
-  — the all-evidence-satisfied result (the `missingEvidence.length === 0` return, today shaped
-  `{continue:false, notify:false, missingEvidence:[]}` at `:744-745`) must be marked (e.g. a
-  `complete: true` flag) and emit nothing; the final `else` is loud only for results that are
-  neither block, nor capped/notify, nor complete. Today's clean-stop silence flows through
-  exactly that swallowed shape, so (c) must be detected explicitly — a bare loud final `else`
-  would catch it and fail the §4 happy-boundary pin.
-- Invisible blocker (`:730`): return `notify:true` instead of `notify:false` → falls into the
-  existing `:952-956` loud branch (stderr + systemMessage naming the blocker). Deliberately
-  **not** a block: a permission-decision stop must not loop; it must merely not be silent.
-- Empty evidence (`:732-734`): return `notify:true` → same loud branch, message names that the
-  route carries no completion evidence and how to resume. Not a block: with no evidence list
-  there is no actionable block reason, so blocking would loop unboundedly.
-- Lost route state (`:933-939`, incl. session_id mismatch via `:116-123`): behavior kept (already
-  a loud release with resume instruction) and pinned by regression tests so it can never rot
-  back to silence.
-- Crash path (`:911` → `:978-981`): dispatch the `--evaluate-stop` flag before parsing stdin, and
-  wrap parse+evaluate in a bounded crash handler: persist a crash counter under the existing
-  `.ukit/storage/cache/exec-ledger/` directory (per project root; session id is unavailable when
-  stdin is malformed) — crash → `{"decision":"block", reason: …crash detail…}`; after a
-  hard-coded threshold (const, `MAX_CONTINUATIONS` style — **no new config knobs**) → loud
-  systemMessage release naming the crash and `ukit install` as the remedy; a successful evaluate
-  resets the counter. If the counter file itself cannot be written, fail **safe** (block) —
-  still loud, never silent. `--record` keeps today's stderr+exit-1 fail-open (a lost receipt is
-  re-minted by the next tool call; the gate remains the last line of defense).
+1. **Distill, don't rewrite (TASK-026)**: the roadmap already contains the ruleset (§6), the
+   vendor evidence map (§2), and the evidence discipline (§2.6). TASK-026 converts it into the
+   UKit-canonical doc: web-verify the current spec areas §2.1-§2.5 flag for each of the 5
+   reference vendors (Anthropic cache_control/TTL/min-tokens/pricing mechanics; OpenAI
+   per-generation cache behavior + `prompt_cache_key` semantics; DeepSeek best-effort hit/miss
+   usage fields; GLM implicit-cache usage + per-model cached pricing; MiniMax passive vs
+   explicit modes) — every claim labeled `documented/measured/inferred/unknown/conflicting` +
+   checked date, upstream framed as hypothesis about UNIC behavior, never as UNIC guarantees.
+   Include the "roadmap → UKit adopt/adapt/reject" matrix (mirrors §2 of this plan, with
+   one-line rationale each). Gemini + Kimi covered only by a non-item note.
+2. **Ruleset = CTX-01..10 (adopted verbatim)**: CTX-01 determinism (same logical input+config →
+   same segment bytes); CTX-02 role/chronology preserved; CTX-03 native continuation state
+   intact; CTX-04 no clock/random IDs in static instructions; CTX-05 compaction → new context
+   epoch; CTX-06 never change content to fit cache; CTX-07 don't send unverified optional
+   fields; CTX-08 tool-result reuse needs valid freshness; CTX-09 missing usage ≠ zero;
+   CTX-10 never bypass instructions/permissions to cut calls. Plus §6.3 never-do (never sort
+   history/reasoning alphabetically, never trim whitespace-meaningful content, never move user
+   asks into system, never add timestamps just for logs, ...) and §6.2 SHOULD items where they
+   map to UKit-owned surfaces. The earlier draft R1..R12 is superseded; downstream tasks consume
+   CTX IDs.
+3. **Audit-then-fix hooks (TASK-027)**: classify each injection hook by event position (§1),
+   check CTX-01/CTX-04 (determinism, no volatile metadata in UKit-owned static blocks) and the
+   §6.3 never-do list, fix by sorting/ordering output deterministically and moving volatile
+   values to the tail of the injected block (or dropping them). Boundary (roadmap §6.4): the
+   audit touches ONLY blocks UKit owns — it never reorders conversation history, never edits
+   code/whitespace-meaningful content (CTX-06). Every edit lands in BOTH
+   `templates/.claude/hooks/<file>` and the gitignored live twin `.claude/hooks/<file>`
+   (byte-identical per the configDocsSync invariant; preserve `{{variables}}` placeholders).
+   `templates/.claude/settings.json` hook registration order is in scope only if reordering is
+   needed for stability. Fixes locked by tests in `tests/hooks/` (determinism: same stdin+state →
+   byte-identical output; ordering: memory entries with shuffled `updatedAt` still yield stable
+   order; missing/corrupt state → deterministic empty-safe output).
+4. **Ship guidance + manifest (TASK-028)**: `templates/docs/PROMPT_CACHING.md` = distilled
+   CTX-01..10 + §6.3 never-do list + short §10.1 tool-call policy (9 steps, guidance-only — the
+   roadmap itself requires A/B before any default behavior change, so this ships as reference,
+   not as a hooks/runtime change) + per-vendor cheat sheet linking official docs; manifest item
+   `docs-prompt-caching` (`overwrite_with_backup`); pointer section `## Prompt Caching` added
+   byte-identically to BOTH `templates/CLAUDE.md` and `templates/AGENTS.md` (heading-name parity
+   enforced by `tests/consistency/contextDocsParity.test.js`); minimal mirror pointer in repo
+   `CLAUDE.md` + `AGENTS.md`. Keep the pointer short — it loads into every installed session's
+   system prompt, and token discipline is the point of the cycle.
+5. **Release (TASK-029)**: bump 2.3.20 → 2.3.21 in `package.json`, both literals in
+   `tests/core/packageVersion.test.js`, and `.ukit/storage/config.json` (runtimeConfig derives
+   from package.json — `src/core/runtimeConfig.js:9,66` — no source edit needed); CHANGELOG
+   section in the existing `## X.Y.Z - date` + bold-bullet format; `yarn test` full suite;
+   `yarn release:verify` (npm pack --dry-run inside); `npm publish --dry-run`; real publish =
+   orchestrator post-R5, then `yarn release:verify --post-publish` (flag verified in
+   `scripts/release/verify-release.mjs:12`).
+6. **Push-back record**: the deferred Track B/C runtime (normalizer, cost engine, observer,
+   registry, adapter, benchmarks) is queued — not silently dropped — in
+   `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md`, with the roadmap §14 rule ("Track A →
+   chuyển ticket runtime không khả thi thành host integration requirements, không tạo module
+   giả") as the reason. Revisit when UNIC publishes a contract or the host exposes new
+   extension points.
 
-**Wrappers (TASK-023):** when `$SCRIPT` is missing, the `.sh` wrappers print
-`{"systemMessage":"UKit … runtime missing … run: ukit install"}` and exit 0; a non-zero node exit
-gets the same loud treatment (pass-through of node stdout stays untouched in the happy path).
-
-**omp bridge (TASK-024):** delete the early reentrant release at `ukit-bridge.js:648-653`: a
-reentrant stop falls through to the normal continuation bookkeeping (`:654-660`) and returns
-`{continue:true, additionalContext}` (omp's block), bounded by the same `MAX_CONTINUATIONS` cap;
-cap exhaustion releases through the existing `:615-634` loud path (`sendContext` display:true +
-`logger.warn`). Vibecode keeps pushing (parity with the CLI). This mirrors C14's CLI fix one
-harness over.
-
-**Release (TASK-025):** version 2.3.20 in `package.json` + `packageVersion.test.js` pin + a new
-cross-file consistency assertion (config.json version === package.json version), CHANGELOG entry
-framed as closing the whole silent-stop release class **on top of the already-published 2.3.19**
-(published 2026-09-13, carrying the C14 valve removal), WORKLOG + STATUS refresh,
-`npm publish --dry-run` + `yarn release:verify`
-(all local steps: artifact smoke, core suite, `npm pack --dry-run`), plus a new opt-in
-`--post-publish` step in `scripts/release/verify-release.mjs` asserting
-`npm view @ngockhoale/ukit version` === `package.json` (the Release Policy invariant, runnable
-only after the orchestrator's R5 publish — local default mode untouched). Real publish =
-orchestrator R5 (mandatory per Release Policy, never ask), never the task.
-
-**Alternatives rejected:** (1) make invisible blockers block — rejected: permission stops would
-self-sustain a block loop; loud release preserves the C9-C14 design that the model's own reply
-names the permission. (2) block on empty evidence — rejected: no actionable reason exists; would
-hang clean `review-release`-style routes. (3) force-block lost-route-state — rejected by C14
-review; nothing actionable to say beyond the resume instruction that is already emitted.
-(4) new config knob for the crash threshold — rejected by P0: reuse existing const style.
-
-## §4 Test Plan (TDD)
-
-Regression = RED against current code for every silent path; happy paths pin the loud-but-clean
-releases so the fix does not over-block.
+## §4 Test Plan
 
 | Type | Test Name | Expected |
 |------|-----------|----------|
-| regression (T22) | `--evaluate-stop` with an invisible blocker emits a loud release, not silence | stdout parses to JSON with `decision` undefined and `systemMessage` containing the blocker detail (RED today: stdout empty) |
-| regression (T22) | `--evaluate-stop` with a route that has no completionEvidence emits a loud release | stdout JSON `systemMessage` contains "no completion evidence" + resume hint (RED today: stdout empty) |
-| regression (T22) | lost route state + ledger activity still ends loud (pin C14 behavior) | stdout JSON `systemMessage` matches /route state .* lost/i (existing test kept green) |
-| regression (T22) | malformed stdin blocks instead of exiting silently | stdout JSON `decision:"block"`, reason contains crash detail; exit 0 (RED today: no stdout, exit 1) |
-| edge-boundary (T22) | crash counter: bounded blocks then loud release | crashes 1..(threshold−1) → block; crash ≥ threshold → `decision` undefined, `systemMessage` contains crash + "ukit install"; a clean evaluate resets the counter to blocks again |
-| happy-boundary (T22) | clean stop stays silent (no over-blocking) | route with all evidence satisfied → stdout empty (unchanged) |
-| regression (T23) | completion-gate.sh with runtime missing is loud | stdout JSON `systemMessage` contains "ukit install"; exit 0 (RED today: silent exit 0) |
-| regression (T23) | record-execution.sh with runtime missing is loud | same as above (RED today) |
-| edge-failure (T23) | wrapper with a failing runtime script is loud | stubbed script exits 1 → stdout JSON `systemMessage`, exit 0; happy path pass-through unaffected |
-| regression (T24) | omp reentrant stop blocks instead of releasing | `runSessionStop` with a reentrant fingerprint returns `{continue:true}` with `additionalContext` (RED today: `undefined`) |
-| edge-boundary (T24) | omp reentrant loop is bounded by the cap, then releases loud | driven to cap → `undefined` return + `sendContext` message containing the cap reason |
-| edge-state (T24) | omp vibecode reentrant keeps blocking | `{continue:true}` with no early release |
-| happy (T25) | version pin updated | `tests/core/packageVersion.test.js` expects `2.3.20`, semver-shape test green |
-| edge-consistency (T25) | runtime config version matches package version | `.ukit/storage/config.json` `version === pkg.version` (new assertion) |
-| verification (T25) | publish dry-run + release gate | `npm publish --dry-run` exit 0; `yarn release:verify` all steps pass |
-| verification (T25) | registry parity after R5 (orchestrator) | `node scripts/release/verify-release.mjs --post-publish` exits 0: `npm view @ngockhoale/ukit version` === `2.3.20` |
+| happy | TASK-026 vendor coverage | `docs/PROMPT_CACHING.md` has `##` sections for all 5 reference vendors (Anthropic, OpenAI, DeepSeek, GLM, MiniMax) + `## Unified ruleset` + adoption matrix + non-item note (Gemini/Kimi) — grep-count and section-name check |
+| happy | TASK-026 ruleset present | `## Unified ruleset` lists CTX-01..CTX-10 with the §6.2 SHOULD set and §6.3 never-do list; each entry keeps its roadmap ID and a UKit-specific application note — grep finds all 10 CTX IDs |
+| happy | TASK-026 adoption matrix | matrix section maps every major roadmap block (§2, §5-§12, §17.1, §9.4) to adopt/adapt/reject/defer + one-line reason; REJECT/DEFER rows match §2 of this plan |
+| edge (provenance) | TASK-026 evidence labels | every vendor claim carries an evidence label (`documented/measured/inferred/unknown/conflicting`) + checked date 2026-09-13; each vendor section has ≥2 official-docs `https://` citations; statements about UNIC behavior are labeled unknown/inferred (zero UNIC-guarantee phrasing) |
+| edge (staleness) | TASK-026 no undated claims | no "as of"/"currently" claim without an explicit date on the same line; header carries `Retrieved: 2026-09-13`; zero undated hits |
+| edge (fidelity) | TASK-026 unknown stays unknown | no pricing/token number appears that is absent from BOTH the roadmap and a cited fetched doc; gaps recorded as `unknown`, not estimated (spot-check against roadmap §2) |
+| happy | TASK-027 hook determinism | for each fixed hook, a test in `tests/hooks/` asserting two runs with identical stdin+state produce byte-identical stdout |
+| edge (ordering variance) | TASK-027 memory-order stability | memory/state entries with deliberately shuffled `updatedAt` values still produce the SAME output ordering across two runs (fails against current time-ordered code) |
+| edge (missing input) | TASK-027 empty/corrupt state | missing or corrupt state file → hook exits 0 with deterministic (possibly empty) output, no crash, no timestamp fallback injected |
+| regression | TASK-027 volatility lock | the new ordering test fails when run against the pre-fix hook code (verified by the executor before fixing) |
+| boundary (CTX-02/06) | TASK-027 history untouched | diff of hook changes shows no message/history reordering and no content-semantic edits — only UKit-owned injected blocks changed |
+| happy | TASK-028 install wiring | `manifests/platform.full.yaml` contains `docs-prompt-caching`; `yarn vitest run tests/manifest/validateManifest.test.js tests/manifest/selectItems.test.js` pass |
+| edge (parity drift) | TASK-028 CLAUDE/AGENTS parity | new `## Prompt Caching` section body is byte-identical in `templates/CLAUDE.md` and `templates/AGENTS.md`; `yarn vitest run tests/consistency/contextDocsParity.test.js` passes |
+| edge (content invariant) | TASK-028 no repo leakage / guidance complete | shipped doc has zero repo-absolute paths, handoff config values, or dated pricing claims; contains the CTX-01..10 set, the §6.3 never-do list, and the short §10.1 tool-call policy — grep checks |
+| happy | TASK-029 release gate | `yarn test` green with `packageVersion.test.js` asserting 2.3.21; CHANGELOG has `## 2.3.21 - 2026-09-13`; `yarn release:verify` reports pack dry-run OK |
+| edge (version parity) | TASK-029 runtime version parity | `.ukit/storage/config.json` `version` equals `package.json` `version` (packageVersion.test.js third test) |
+| edge (registry) | TASK-029 post-publish parity | after orchestrator publish: `yarn release:verify --post-publish` exits 0 (registry version == package.json) |
 
-## §5 Verification Commands
+## §5 Verification
 
-Project scripts (package.json): `test` (vitest run), `test:release-core`, `test:artifact`,
-`release:verify`. **No lint or typecheck script exists in this repo — N/A, stated explicitly;**
-the closest gate is the vitest suite itself.
+No `lint` or `typecheck` script exists in `package.json` (verified 2026-09-13 — scripts: start,
+doctor, diff, index:*, bug:triage, skill:audit, test:artifact, test:release-core, release:verify,
+test, test:watch); the project has no standalone lint/typecheck gate, so tasks rely on the vitest
+suites below. Per task (all commands verified to exist):
 
-Per-task narrowed commands live in each TASK file (Test selection per RULES: targets under
-`templates/.claude/**`/`templates/.omp/**` resolve by path convention to `tests/hooks/*`;
-TASK-025's `scripts/` target has no `tests-map.json` entry, so its floor is
-`yarn test:release-core`, satisfied inherently because its `yarn release:verify` gate runs
-exactly that suite). Wave/cycle boundary regression net: full `yarn test` at each wave boundary
-and at cycle end (run by implement/review commands, not per-task).
-
-```bash
-# TASK-022
-yarn vitest run tests/hooks/executionLedgerCli.test.js
-diff templates/.claude/ukit/runtime/execution-ledger.mjs .claude/ukit/runtime/execution-ledger.mjs
-# TASK-023
-yarn vitest run tests/hooks/completionGateWrapper.test.js
-diff templates/.claude/hooks/completion-gate.sh .claude/hooks/completion-gate.sh
-diff templates/.claude/hooks/record-execution.sh .claude/hooks/record-execution.sh
-# TASK-024
-yarn vitest run tests/hooks/ompHookBridge.test.js
-diff templates/.omp/hooks/pre/ukit-bridge.js .omp/hooks/pre/ukit-bridge.js
-# TASK-025
-yarn vitest run tests/core/packageVersion.test.js
-npm publish --dry-run
-yarn release:verify   # closing release gate (artifact smoke + core suite + npm pack --dry-run)
-# orchestrator-only, after R5 publish (Release Policy invariant):
-node scripts/release/verify-release.mjs --post-publish
-```
+- TASK-026: grep-based doc structure checks (commands in the task file), e.g.
+  `grep -c '^## ' docs/PROMPT_CACHING.md` ≥ 9 (5 vendors + ruleset + matrix + overview + non-items).
+- TASK-027: `yarn vitest run tests/hooks/promptAssemblyDeterminism.test.js tests/hooks/skillRouterHook.test.js tests/hooks/contextWindowGuard.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/outputCompressionHook.test.js tests/hooks/sessionPressureState.test.js` (+ `tests/manifest/settingsHookCoverage.test.js` if settings.json changed); full `tests/hooks/` if other hooks change.
+- TASK-028: `yarn vitest run tests/manifest/validateManifest.test.js tests/manifest/selectItems.test.js tests/consistency/contextDocsParity.test.js tests/consistency/configDocsSync.test.js` + doc grep checks.
+- TASK-029: `yarn test` (full suite incl. packageArtifact), `yarn release:verify`, `npm publish --dry-run`; post-publish `yarn release:verify --post-publish` (orchestrator).
 
 ## §6 Acceptance
 
-- [ ] Every routed-session stop **with unmet completion evidence** in `execution-ledger.mjs --evaluate-stop` ends in block-with-reason or loud systemMessage — TASK-022 tests prove it; silence outside the §1(a) silent-success outcome is asserted against.
-- [ ] Malformed-stdin crash is bounded-blocked, then loudly released after the threshold — TASK-022.
-- [ ] `completion-gate.sh` / `record-execution.sh` never exit silently on missing/failing runtime — TASK-023.
-- [ ] omp reentrant stop blocks like the CLI and releases loud only at the cap — TASK-024.
-- [ ] Clean stops (all evidence satisfied; never-routed sessions) stay silent (free of noise) — existing tests stay green.
-- [ ] `package.json` = 2.3.20 everywhere pinned (incl. `.ukit/storage/config.json`), CHANGELOG/WORKLOG/STATUS updated, `npm publish --dry-run` + `yarn release:verify` pass — TASK-025.
-- [ ] Post-approval, orchestrator-only (R5, mandated by Release Policy — never ask): real `npm publish`, then `node scripts/release/verify-release.mjs --post-publish` (i.e. `npm view @ngockhoale/ukit version` → `2.3.20`); then user runs `ukit update` on the EPortal Mac.
+- [ ] `docs/PROMPT_CACHING.md` distills the roadmap: 5 evidence-labeled vendor sections, CTX-01..10 + SHOULD + never-do, adoption matrix, non-item note (TASK-026)
+- [ ] Every context-injecting hook audited against CTX rules; findings recorded in TASK-027 Discussion; violations fixed with template↔twin byte-identical edits; history untouched (TASK-027)
+- [ ] Determinism/ordering tests exist and pass in `tests/hooks/`; regression demonstrated against pre-fix code (TASK-027)
+- [ ] `templates/docs/PROMPT_CACHING.md` ships via a valid manifest item with `overwrite_with_backup`, carrying CTX rules + never-do list + short tool-call policy (TASK-028)
+- [ ] `templates/CLAUDE.md` + `templates/AGENTS.md` carry the identical `## Prompt Caching` section; parity test green (TASK-028)
+- [ ] `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` records the deferred/rejected Track B/C queue (TASK-028 deliverable, planning-adjacent)
+- [ ] 2.3.21 bumped in package.json + packageVersion.test.js + `.ukit/storage/config.json`; CHANGELOG updated; `yarn test` + `yarn release:verify` green; publish dry-run clean (TASK-029)
+- [ ] Real `npm publish` executed by orchestrator post-R5; `npm view @ngockhoale/ukit version` == package.json (orchestrator)
+- [ ] C15 rotated: `archive/cycle-15/` populated, HISTORY.md row added (planner, done at planning time)
 
 ## §7 Global Constraints
 
-- Version: release is exactly `2.3.20`; `templates/ukit/storage/config.json` keeps its `{{ukit.version}}` placeholder (do not hardcode).
-- Dependencies: no new npm dependencies, no new config knobs — reuse `MAX_CONTINUATIONS`-style hard-coded consts.
-- Naming/copy: user-facing gate messages name the cause and the remedy (`ukit install` / "send the task again"); English, matching existing gate copy.
-- Byte hygiene: preserve UTF-8 no-BOM + LF; live twins under `.claude/` and `.omp/` (gitignored) must stay byte-identical to their templates after each task — enforced by the per-task `diff` commands in §5 / each wave-1 TASK file's Verification Commands (review-time check; twins are gitignored so no test can cover them).
-- Platform: bash wrappers must keep `#!/bin/bash` + POSIX-safe syntax; node runtime files stay ESM `.mjs`/`.js` consistent with their module.
-- Scope: no file outside the §2 ownership table; no real `npm publish` from any task (worktrees are pre-approval).
+- UNIC exclusivity: UKit sessions call UNIC only (unicjsc.com; unic-lite/code/smart). No vendor whitelist, no direct-vendor adapters, no router. Upstream vendor docs = hypothesis/reference, never UNIC guarantees; claims evidence-labeled + dated; `documented ≠ integration_verified`.
+- Release Policy (repo CLAUDE.md, mandatory): version bump + npm publish in the SAME cycle; real publish = orchestrator post-R5 only; implementers run `npm publish --dry-run` only; npm and git must hold the same latest version.
+- Templates hygiene: repo `CLAUDE.md`/`AGENTS.md` content NEVER copied into `templates/`; `docs/PROJECT.md` stays `mergeStrategy: skip` (no mandatory-refresh content there).
+- Mirror invariant: edits to shipped runtime files land byte-identical in `templates/.claude/**` and the gitignored live twin `.claude/**`; preserve `{{variables}}` render placeholders.
+- CTX boundaries: never reorder history/messages, never trim whitespace-meaningful content, never edit content to fit cache (roadmap §6.3/§6.4/CTX-02/CTX-06) — optimization touches only UKit-owned injected blocks.
+- Provider specs MUST come from current official docs (web-fetched during the cycle) or the roadmap, never from memory; unknown stays unknown.
+- No new runtime dependencies, no new CLI commands, no behavior/threshold changes — ordering/stability and docs/guidance only (tool-call policy ships as guidance, not enforcement).
+- Node ≥20, yarn as package manager, vitest as the only test runner.
+
+## Planner Self-Audit
+
+Checklist: 12/12 pass (re-audited after scope delta)
+
+- Coverage: §6 criteria → TASK-026 (distilled research+ruleset+matrix), TASK-027 (audit+fix+tests),
+  TASK-028 (ship guidance incl. never-do + tool policy + PROPOSAL-C17 file), TASK-029 (release);
+  every task traces to §1 success (a)-(d); unhappy paths planned (corrupt/missing hook state
+  027, unverifiable vendor docs → label unknown/blocked-not-guessed 026, version-parity mismatch
+  029, pack completeness 029).
+- Correctness: all Target Files verified on disk 2026-09-13 (hooks dir listing, manifest `:174`
+  docs-bugfix pattern, packageVersion.test.js `:14-15` pins, verify-release `--post-publish`
+  flag, settings.json hook wiring, `docs/UNIC-CACHING-ROADMAP.md` present at 810 lines); new
+  files marked `(new)`; zero same-wave file overlap (wave 2 = 027 hooks+tests vs 028
+  docs+manifest+CLAUDE/AGENTS); no task consumes a symbol no earlier wave creates (CTX-01..10
+  born in wave-1 TASK-026; the IDs themselves already exist in the roadmap, so the interface is
+  anchored twice).
+- Test quality: every task ≥1 happy + ≥2 edge cases of different kinds (provenance/staleness/
+  fidelity; ordering-variance/missing-input/position-stability/history-boundary;
+  parity-drift/leakage+completeness; version-parity/artifact-completeness); 027 carries the
+  RED-before-fix volatility lock; none of the happy-path checks pass against an empty
+  implementation (grep-counted sections, manifest item presence, version-pin sweep).
+
+Fixed during audit (revision round): replaced drafted R1..R12 with roadmap-adopted CTX-01..10
+across PLAN + TASK-026/027/028 interfaces; TASK-026 changed from write-from-scratch to
+distill+verify (executor = general-purpose agent WITH web tools, arranged by orchestrator at I3);
+provider list updated (5 vendors; Gemini/Kimi non-item note); TASK-028 scope widened with §6.3
+never-do + short §10.1 tool-call policy (guidance-only); DEFER/REJECT queue documented in
+PROPOSAL-C17 file instead of silent drop; INDEX.md/ACTIVE.md provider lists surgically corrected.
+
+Known gaps: omp bridge prompt surfaces (`templates/.omp/**`) NOT audited this cycle (follow-up);
+Track B/C runtime deferred, not designed — PROPOSAL-C17 is a queue, not a plan; TASK-027's fix
+surface unknown until the audit runs (expected 1-4 hooks) — determinism tests mandatory
+regardless; UNIC contract remains unknown end-to-end, so all caching benefit claims in shipped
+docs are framed as hypothesis, never guarantees.
 
 ## Planner Report
 PLANNER_MODEL: bao-opus
-
-## Planner Self-Audit
-Checklist: 12/12 pass
-Fixed during audit: (1) task-budget validator returned `needs_breakdown` (`maxTargetFiles=3`) on
-the combined wrappers+omp task → split into TASK-023 (Claude wrappers) and TASK-024 (omp bridge)
-along the only real seam — different harnesses, disjoint files and tests; release renumbered
-TASK-025 (wave 2, deps 022+023+024); (2) TASK-025 still exceeds `maxTargetFiles` (7 entries) —
-documented dismissal in its Discussion: a release record IS a multi-small-file deliverable
-(C13 TASK-019 / C14 TASK-021 precedent ran the same shape through full review); splitting it
-would risk version drift between pieces; (3) folded Release Policy additions (coordinator,
-binding): policy files are already persisted by the orchestrator and are out of every task's
-scope; `--post-publish` registry-parity step added to `verify-release.mjs` under TASK-025 with
-orchestrator-only execution; (4) tightened TASK-022 crash-counter spec to fail-safe (block) on
-counter-write failure; (5) `.ukit/storage/config.json` sync marked untracked local state;
-`templates/ukit/storage/config.json` needs no edit (placeholder); (6) added the clean-stop
-stays-silent pin to §4 so the fix cannot over-block.
-Known gaps: the C15 in-repo fixes guarantee the gate never releases silently in UKit-installed
-projects, but they cannot reach the user's other Mac until the orchestrator's R5 publish + the
-user's `ukit update`; `token-utils.mjs` lock fail-open is deliberately deferred (§2). Sessions
-frozen *before* the update stay frozen — no retroactive repair is possible from this repo.
-The `--post-publish` registry check is not unit-testable offline (hits the live registry); it is
-verified by the orchestrator at R5, stated in TASK-025.
+PLAN_REVIEW: Approved by bao-opus
 
 ## Plan Review Log
-<!-- Reviewer appends rounds here. Planner leaves this section empty. -->
 
-
-### Round 1 — 2026-09-13 · bao-opus (handoff.reviewer.model: unic-smart / smart tier)
-Status: Issues Found
-Revisions applied 2026-09-13 (planner): all 5 findings fixed — npm narrative reframed (2.3.19
-published today; 2.3.20 completes the class), EPortal corrected to 2.3.0, third outcome
-(silent success) added to §1(a), clean-stop row relabeled happy-boundary, twin-parity `diff`
-commands added to §5 + TASK-022/023/024 with §7 enforcement note.
-
-COMPLETENESS:
-  - PLAN.md:231 vs §5 — §7 mandates template↔live-twin byte-identity "after each task", but no
-    §5 verification command checks it (cmp/diff against the gitignored twins). Add a twin-parity
-    check to each wave-1 task's verification commands, or name the existing mechanism that
-    enforces it; otherwise the constraint is unenforceable at review time.
-CONSISTENCY:
-  - PLAN.md:34-39, 45-47, 148-150 — STALE vs verified registry state: plan claims "npm latest =
-    2.3.17 … 2.3.18 and 2.3.19 were never published (E404)", but 2.3.19 WAS published mid-cycle
-    today (npm latest is now 2.3.19). Downstream damage: TASK-025's mandated CHANGELOG framing
-    "the first-actually-published note (2.3.18/2.3.19 never reached npm)" and §1 success (b)
-    "the first fix that ever reaches a user machine via npm" would ship a factually false,
-    user-facing changelog. Fix: restate §1.4 and reframe 2.3.20 as completing the silent-stop
-    class on top of an already-published 2.3.19 (which carried the C14 valve removal); drop the
-    "first ever published" claim everywhere it appears.
-  - PLAN.md:37 — "i.e. it runs 2.3.17" for the user's other Mac contradicts the verified fact
-    that it runs UKit 2.3.0 (installed long ago, never updated). Motivation text only — the
-    remediation (user runs `ukit update` after 2.3.20 publishes) is unaffected — but correct it
-    so the plan's "verified in-repo" section stays trustworthy.
-  - PLAN.md:41-47 vs 176, 222 — §1 success (a) says every routed-session stop ends in "exactly
-    one of two outcomes" (block or loud release), while §4's clean-stop pin and §6 bullet 5
-    require fully-satisfied stops to emit nothing. State the third outcome (silent success when
-    all completion evidence is satisfied) in §1 so a literal implementer does not add noise to
-    clean stops to satisfy the two-outcome wording.
-CLARITY:
-  - PLAN.md:176 — table row type "edge-malformed-input" mislabels the clean-stops-stay-silent
-    test; it is an edge/happy boundary case, not malformed input. Relabel to avoid skewing the
-    minTestsEdgeCase category count (must be 2 distinct kinds).
-SCOPE:
-  - none
-YAGNI:
-  - none
-
-NOTES: The engineering core is sound and correctly targets every verified silent path (no-else
-default :948-957, invisible blocker :730, empty evidence :732-734, parse crash :911, omp
-reentrant :648-653) with bounded fail-safe design, no new config knobs, and an explicit
-lint/typecheck N/A statement per gate rules. The single must-fix before task execution is the
-stale npm-release narrative feeding TASK-025's changelog framing; the rest are one-line plan
-edits. Planner Report footer left untouched per protocol (PLAN_REVIEW only on Approved).
-
-### Round 2 — 2026-09-13 · bao-opus (handoff.reviewer.model: unic-smart)
-Status: Issues Found
-
-COMPLETENESS:
-  - none
-CONSISTENCY:
-  - PLAN.md:114-122, 228 — the Round-1 three-outcome fix was applied to §1 (43-48) only; the
-    two-outcome "silence is a defect" contract survives in two load-bearing places and
-    contradicts §1(a), §4 row 6 (clean stop → "stdout empty (unchanged)") and §6 bullet 5:
-    (1) §3 contract still reads "for every routed-session stop … exactly one outcome … (a) or
-    (b) … Silence is a defect" — a routed session with ALL evidence satisfied IS a
-    routed-session stop whose correct outcome is silence; (2) §6 bullet 1 still reads "Every
-    routed-session stop path … ends in block-with-reason or loud systemMessage … silence is
-    asserted against" — unsatisfiable together with bullet 5, and a standing invitation for a
-    literal implementer to add noise to clean stops. Also correct §3's justification that the
-    new final `else` is "unreachable once the two producers below are fixed": per §1's own root
-    cause (:948-957 swallows "any evaluation result with {continue:false, notify:false}"), the
-    clean-stop result has exactly that shape (that is where today's clean-stop silence comes
-    from), so a loud final else would catch it and fail the §4 happy-boundary pin. Required
-    fix: restate §3's contract as the same three outcomes as §1(a) (silence is a defect EXCEPT
-    the silent-success outcome); specify how silent success survives at the dispatch —
-    recognize the all-evidence-satisfied result before the final else (final else loud only
-    for results that are neither block, nor notify, nor complete); reword §6 bullet 1 to
-    "every routed-session stop with unmet completion evidence ends in block-with-reason or
-    loud systemMessage".
-CLARITY:
-  - PLAN.md:43-47 — "every stop evaluation of a routed session" whose third outcome includes
-    "the session was never routed" is self-contradictory phrasing; reword to "every stop
-    evaluation (routed or not)" so the never-routed silent case sits inside the contract.
-  - PLAN.md:232 — "stay silent-free of noise" is garbled; should read "stay silent (free of
-    noise)".
-SCOPE:
-  - none
-YAGNI:
-  - none
-
-NOTES: Round-1 items otherwise fully applied and verified: npm narrative reframed everywhere
-(§1.4, §1 success-b, §3 TASK-025 — no residual "first ever published" claim), EPortal 2.3.0
-consistent across §1/§3/§6, happy-boundary relabel in §4 (edge kinds still ≥2 distinct),
-twin-parity diff commands in §5 for all three wave-1 tasks, referenced by §7, and explicit
-lint/typecheck N/A in §5. The one must-fix is the residual two-outcome contract in §3/§6
-bullet 1 feeding TASK-022; the rest is wording. Planner Report footer left untouched per
-protocol (PLAN_REVIEW only on Approved).
-
-findings applied without re-review (loop cap) — §3 contract restated as the three §1(a) outcomes
-with the explicit silent-success carve-out (complete-marker recognized before the final else;
-"unreachable" claim removed), §6 bullet 1 limited to stops with unmet completion evidence,
-§1(a) reworded "every stop evaluation (routed or not)", §6 "stay silent (free of noise)";
-TASK-022's Produces line and dispatch acceptance criterion aligned to the same three-outcome
-contract.
+### Round 1 — 2026-09-13
+STATUS: Approved
+REVIEWER_MODEL: bao-opus (smart-tier binding per .ukit/storage/config.json handoff.reviewer.model=unic-smart)
+FINDINGS:
+  1. PLAN.md §1 "Context grounding verified in-repo 2026-09-13" (lines ~44-55): the hook-event map is stale. Actual .claude/settings.json: SessionStart = auto-prune-bash.sh, reset-compact-pressure.sh, handoff-resume.sh only; context-window-guard.sh fires on UserPromptSubmit (not SessionStart); session-start.md is present in .claude/hooks/ but referenced by no hook registration. Risk: TASK-027\x27s required per-hook event-position classification, if seeded from this list, misclassifies context-window-guard.sh\x27s injection position (early-stable vs dynamic-last). Fix: correct the §1 sentence or state that classification MUST come from the live settings.json (fixes themselves are position-independent determinism fixes, so scope/tests/acceptance are unaffected).
+  2. PLAN.md §2 CONSTRAINT file-ownership block (lines 103-109): omits docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md from TASK-028\x27s list, while §6 acceptance assigns it to TASK-028 and INDEX.md (line 52) + TASK-028.md both list it correctly. Cosmetic internal inconsistency; no overlap risk since no other task claims the file.
+  3. PLAN.md §5 (line 195): "(all commands verified to exist)" is inaccurate for TASK-027\x27s tests/hooks/promptAssemblyDeterminism.test.js — the file does not exist yet; it is the task\x27s new deliverable (INDEX marks it "(new)"), so its command failing-then-passing is the intended TDD shape. Wording nit only.
+NOTES: All spot-checked repo claims verified true (810-line roadmap dated 2026-09-13; no lint/typecheck script; three 2.3.20 pins; runtimeConfig reads package.json version; verify-release --post-publish flag; parity/manifest/hooks test files; skill-router updatedAt ordering ~:910; manifest docs-bugfix pattern; INDEX waves 1/2/3 and dependency graph; TASK-028 deliverables incl. PROPOSAL-C17). 6/6 required sections + Planner Report footer present. Planner self-reports bao-opus — same model as this reviewer, but a separate fresh-context agent per the orchestrator (plan review has no executor-report isolation gate; flagging for human awareness). Findings are non-blocking doc-accuracy items; user steering, ADOPT/ADAPT/REJECT/DEFER table, provider list (5 vendors, Gemini/Kimi non-items), UNIC-exclusive constraint, and Track B/C deferral are all coherent and YAGNI-clean.

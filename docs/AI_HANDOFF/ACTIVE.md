@@ -1,21 +1,28 @@
 # ACTIVE
 
-Cycle: C15   Date: 2026-09-13   Base: main
-Goal: Close the whole silent-stop class ("vẫn còn bị lỗi đứng im") — every routed stop ends in block-with-reason (bounded by the continuation cap / visible blocker), a loud release, or silent success (evidence satisfied), across the Claude Code ledger CLI, the bash wrappers, and the omp bridge — and cut release 2.3.20, completing the silent-stop release class on top of the already-published 2.3.19 (npm latest = 2.3.19, published 2026-09-13).
+Cycle: C16   Date: 2026-09-13   Base: main
+Goal: Adopt the user's UNIC-caching roadmap (PROPOSAL ONLY — orchestrator adopt/reject/defer) as UKit-canonical rules CTX-01..10, distill it into `docs/PROMPT_CACHING.md` with evidence-labeled specs for 5 reference vendors (Anthropic/OpenAI/DeepSeek/GLM/MiniMax — hypothesis sources only; UKit calls UNIC exclusively), apply the rules to UKit's own context-injecting surfaces (hooks, skill-router, templates), ship the distilled guidance, queue the deferred Track B/C runtime in PROPOSAL-C17, and cut release 2.3.21 (publish = orchestrator post-R5).
 Tasks: 4 total
 Status: planning_done — ready for executor
 
-Origin: user report — sessions still idle mid-task whenever used (VSCode + Claude Code
-extension; EPortal project lives on a DIFFERENT Mac on a stale UKit 2.3.0 install, which
-predates the completion-gate line entirely). 2.3.19 reached npm today (2026-09-13) with the C14
-valve removal; C15 closes the remaining class. P0
-decisions (binding): real `npm publish` = orchestrator R5 only, after review approval (Release
-Policy: same-cycle publish, never ask — repo-only policy, templates deliberately clean; npm and
-git must always hold the same latest version); implementers run `npm publish --dry-run` only;
-never touch EPortal or anything outside this repo — user runs `ukit update` on the other Mac
-after publish.
+Origin: user request (translated from Vietnamese) — prompt structure/ordering determines
+cache-hit quality; cache reads are much cheaper than uncached input, cached processing is
+faster, and a well-structured prompt reduces tool-call count. User steering (verbatim): the
+roadmap is PROPOSAL ONLY and may not fit UKit's current state — the orchestrator decides what
+to adopt/reject/defer; UKit already has foundations (hooks, skill-router, compact plumbing,
+templates pipeline, release flow), so be selective and push back where unfitting. Binding:
+UKit calls UNIC exclusively (no vendor whitelist/adapters); upstream vendor docs are
+hypothesis/reference only, claims evidence-labeled + dated (roadmap §2.6), never UNIC
+guarantees; provider list per roadmap §2 (supersedes the earlier P0 big3+Gemini/Kimi list);
+specs MUST come from fetched official docs or the roadmap, never memory. Release Policy: real
+`npm publish` = orchestrator R5 only, never ask, same cycle; implementers run
+`npm publish --dry-run` only.
 
-Waves (inferred from Dependencies): 1 = TASK-022 + TASK-023 + TASK-024 (all `none`,
-file-disjoint; maxParallelAgents=2) · 2 = TASK-025 (release record, depends on all three).
+Waves (inferred from Dependencies): 1 = TASK-026 (canonical doc, ruleset CTX-01..10) ·
+2 = TASK-027 (hooks audit+fix, determinism tests) + TASK-028 (shipped guidance + manifest +
+CLAUDE/AGENTS pointers) — parallel, file-disjoint · 3 = TASK-029 (release record 2.3.21).
+
+C15 rotated at planning time: PLAN.md + TASK-022..025 → `archive/cycle-15/`, HISTORY.md row
+added; C15 task files left untouched in `tasks/` (executor reports + verdicts intact).
 
 <!-- Snapshot only. Rules in RULES.md. Tasks in tasks/. Plan in PLAN.md. Wave structure is inferred from each task's Dependencies field, not stored here. -->

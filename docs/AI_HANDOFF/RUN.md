@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: C15 — silent-stop: close remaining silent-release paths (ledger + wrappers + omp bridge) + release & npm-publish 2.3.20
+Goal: Distill user's UNIC caching/context/tool-calling roadmap into UKit-canonical rules + apply stable-context fixes to UKit-owned prompt assembly (hooks/templates) + ship guidance + release 2.3.21
 Base: main
-Phase: done
-Cursor: COMPLETE — 4/4 tasks done (022 approved_minor, 023/024/025 approved), waves b7e714f+1f4d08f+2a7be90; 2.3.20 published to npm (registry verified == package.json), release:verify --post-publish green, pushed to origin/main
-Next: none — cycle closed. Follow-up (non-blocking, from TASK-022 review): fail-safe-to-block try/catch around ledger persist-throw path (~:1040).
+Phase: P2.5
+Cursor: P2 revision done — TASK-026 rewritten (distill roadmap + web-verify 5 vendors + adoption matrix), 027/028 adapted to CTX rules, PROPOSAL-C17 deferred items recorded; independent plan review in flight
+Next: P3 — commit the plan (lite) once review approves

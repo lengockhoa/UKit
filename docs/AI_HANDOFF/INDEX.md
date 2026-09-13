@@ -7,6 +7,51 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
+## Cycle 16 — prompt-caching research + unified prompt-assembly rules, applied to UKit (+ 2.3.21)
+
+Plan: `PLAN.md` · Base: `main` (release 2.3.20 — published to npm 2026-09-13, registry verified;
+npm latest = 2.3.20)
+
+User request (translated): research prompt-caching across LLM providers and UNIFY the rules for
+how UKit assembles/sends prompt content upstream so caching is optimal — cache reads are far
+cheaper, cached processing is faster, and a well-structured prompt cuts tool-call count. User
+submitted a full research roadmap (`docs/UNIC-CACHING-ROADMAP.md`, PROPOSAL ONLY — orchestrator
+decides adopt/reject/defer; be selective, UKit already has hooks/skill-router/compact/templates
+foundations). P0 decisions (binding): NOT docs-only — apply the adopted CTX-01..10 ruleset to
+UKit's own prompt-assembly surfaces (hooks, skill-router, templates); vendor list per roadmap §2
+= Anthropic, OpenAI, DeepSeek, GLM, MiniMax (Gemini/Kimi non-items) as hypothesis sources only —
+UKit calls UNIC exclusively, no vendor whitelist/adapters. Real `npm publish` = orchestrator R5
+only (Release Policy: same-cycle publish, never ask; repo-only policy).
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-026 | Canonical rules doc `docs/PROMPT_CACHING.md`: distill UNIC-CACHING-ROADMAP + web-verify 5 vendors (evidence-labeled) + CTX-01..10 + adopt/adapt/reject matrix | high | L | ready | - | - | tasks/TASK-026.md |
+| TASK-027 | Audit + fix UKit prompt-assembly surfaces (hooks, skill-router ordering) against CTX-01..10; determinism tests; history untouched | high | M | ready | - | - | tasks/TASK-027.md |
+| TASK-028 | Ship the ruleset: `templates/docs/PROMPT_CACHING.md` (CTX + never-do + short tool policy) + manifest item + CLAUDE/AGENTS pointers + PROPOSAL-C17 queue | medium | S | ready | - | - | tasks/TASK-028.md |
+| TASK-029 | Release record 2.3.21 (version ×3 pins, CHANGELOG, WORKLOG/STATUS, dry-run verify; publish = orchestrator post-R5) | medium | S | ready | - | - | tasks/TASK-029.md |
+
+Dependency graph:
+
+```
+TASK-026 ─┬─► TASK-027 ─┐
+          └─► TASK-028 ─┴─► TASK-029
+```
+
+Waves: **1** = TASK-026 (research — audit criteria and shipped rules both derive from it),
+**2** = TASK-027 + TASK-028 (both depend only on TASK-026; file-disjoint → parallel),
+**3** = TASK-029 (release record, depends on both fixes). Width bounded by the real data
+dependency on the research doc; wave 2 is the wide one.
+
+File ownership — no two same-wave tasks share a file (template↔gitignored live twin = one
+logical unit):
+
+| task | owns |
+|---|---|
+| TASK-026 | `docs/PROMPT_CACHING.md` (new, repo-local) |
+| TASK-027 | `templates/.claude/hooks/*` + `.claude/hooks/*` twins (13 audit surfaces, edit = violating subset), `templates/.claude/settings.json` (only if reordering needed), `tests/hooks/promptAssemblyDeterminism.test.js` (new), `tests/hooks/skillRouterHook.test.js` |
+| TASK-028 | `templates/docs/PROMPT_CACHING.md` (new), `manifests/platform.full.yaml`, `templates/CLAUDE.md` + `templates/AGENTS.md` (parity pair), `CLAUDE.md` + `AGENTS.md` (repo-local pointers), `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` (new) |
+| TASK-029 | `package.json`, `tests/core/packageVersion.test.js`, `.ukit/storage/config.json` (untracked), `CHANGELOG.md`, `docs/WORKLOG.md`, `docs/STATUS.md` |
+
 ## Cycle 15 — close the silent-stop class + publish 2.3.20 (completes the class on top of published 2.3.19)
 
 Plan: `PLAN.md` · Base: `main` (release 2.3.19 — published to npm 2026-09-13, registry verified;
@@ -233,8 +278,10 @@ Plan: `PLAN.md` (**final** — 2 review rounds, loop cap reached, round 2 findin
 | TASK-001..006 (C5) | core install/uninstall pipeline correctness audit | high/medium/low | S/M | done | - | claude-opus-5 / claude-sonnet-5 | archive/cycle-5/ |
 | TASK-001..010 (C4) | `unic-vision` enforced image lane + UNIC 4-model orchestration (10 tasks) | high | — | done | claude-code | claude-opus-5 | pruned — see HISTORY.md |
 
-Updated: 2026-09-13 (Cycle 15 done: 022 approved_minor, 023 + 024 + 025 approved — shipped as 2.3.20,
-published to npm 2026-09-13. Cycle 14 done: TASK-020 + TASK-021 approved, shipped in-repo as 2.3.19,
-published to npm 2026-09-13. Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix round 1.
-C11-C14 task files remain in `tasks/` with executor reports + reviewer verdicts and will be
-cleared at the next `clear handoff`.)
+Updated: 2026-09-13 (Cycle 16 planned: TASK-026..029 all `ready`, wave plan 1/2/1 — research →
+parallel hooks-fix + shipped-guidance → release 2.3.21. Cycle 15 done: 022 approved_minor,
+023 + 024 + 025 approved — shipped as 2.3.20, published to npm 2026-09-13, archived to
+`archive/cycle-15/`. Cycle 14 done: TASK-020 + TASK-021 approved, shipped in-repo as 2.3.19,
+published to npm 2026-09-13. Cycle 13 done: 017 approved_minor, 018 + 019 approved after fix
+round 1. C11-C14 task files remain in `tasks/` with executor reports + reviewer verdicts and
+will be cleared at the next `clear handoff`.)
