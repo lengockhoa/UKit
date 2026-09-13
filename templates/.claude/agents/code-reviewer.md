@@ -35,6 +35,13 @@ If any input is missing, return `CHANGES-REQUESTED` with reason "incomplete hand
 4. **Safety / security / data loss** — Destructive actions, auth/permission, path handling, unsafe shell/DB/file ops.
 5. **Performance / scale** — Accidental N+1, repeated I/O, large scans inside hot paths.
 6. **Maintainability** — Duplicated logic, dead branches, misleading naming, drift between docs/tests/source.
+7. **Solution fit** — For each added block, ask with evidence and cite the construct + why (never the prose length):
+   - Does new code duplicate an existing helper with the same semantics? A same-semantics duplicate is `CHANGES-REQUESTED` — reuse the existing helper.
+   - Would the standard library or a native platform API satisfy every stated requirement? If yes, the custom implementation is avoidable.
+   - Does the simplification drop validation, security, accessibility, error handling, compatibility, or a required test? If yes it is a regression, not a simplification.
+   - Does a short diff fix the true shared root cause, or only one symptom or caller? Fix the root cause and its affected callers.
+   - Is there an abstraction serving only a hypothetical, speculative need? Remove it unless a stated requirement needs it.
+   **Never grade brevity or line count as a quality win** — a shorter diff is not evidence of a better change, and a longer one that fully meets requirements is not a finding. Every solution-fit finding must cite `file:line` + the construct + the reason, or it stays a hypothesis and must not drive code deletion.
 
 ### Severity ladder
 
@@ -171,13 +178,14 @@ the main task already has write + verification evidence; the caller is not waiti
 
 ### Review order
 
-Apply the same lenses as Code Review's steps 2-6, scoped to what the diff actually touches:
+Apply the same lenses as Code Review's steps 2-7, scoped to what the diff actually touches:
 
 1. **Correctness** — Does the diff do what it looks like it's trying to do? Wrong assumptions, stale refs, missing cases?
 2. **Regression risk** — Any existing behavior/tests/contracts this plausibly breaks?
 3. **Safety / security / data loss** — Destructive actions, auth/permission, path handling, unsafe shell/DB/file ops.
 4. **Performance / scale** — Accidental N+1, repeated I/O, large scans in hot paths.
 5. **Maintainability** — Duplicated logic, dead branches, misleading naming, drift between docs/tests/source.
+6. **Solution fit** — Apply the same 5 evidence-first questions as Code Review step 7 (duplicate semantics / standard library or native suffices / simplification dropping validation, security, accessibility or tests / shared root cause / speculative abstraction). **Never grade brevity or line count as a quality win.** Findings must cite the construct + reason, and here they remain advisory hypotheses only — never a delete-list, never an edit.
 
 Do not re-run the project's full verification suite here — this is an advisory pass, not a gate.
 You may read files for context but this mode never edits anything.
