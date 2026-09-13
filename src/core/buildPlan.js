@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { selectManifestItems } from '../manifest/selectItems.js';
 import { renderTemplateString } from '../render/renderTemplate.js';
+import { UKIT_PACKAGE_NAME } from './update.js';
 
 const BINARY_TEMPLATE_EXTENSIONS = new Set([
   '.ttf',
@@ -42,6 +43,52 @@ function safeResolve(basePath, relativePath) {
   }
 
   return resolvedPath;
+}
+
+function isPathInside(parentPath, childPath) {
+  const relative = path.relative(parentPath, childPath);
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+function isDocsTarget(targetPath, projectRoot) {
+  const relative = path.relative(projectRoot, targetPath);
+  return relative === 'docs' || relative.startsWith(`docs${path.sep}`);
+}
+
+// Detect `ukit install` running against the UKit source repository itself. Two independent
+// signals: the templates resolve inside the install target (the repo has a templates/ dir, the
+// global CLI does not), or the target's package.json declares UKIT_PACKAGE_NAME (the path check
+// misses the common case where the global CLI runs inside the repo).
+async function isSelfInstall({ templatesRoot, projectRoot }) {
+  if (isPathInside(projectRoot, templatesRoot)) {
+    return true;
+  }
+  try {
+    const raw = await fs.readFile(path.join(projectRoot, 'package.json'), 'utf8');
+    return JSON.parse(raw)?.name === UKIT_PACKAGE_NAME;
+  } catch {
+    return false;
+  }
+}
+
+// In the UKit source repo, docs/ holds canonical sources that deliberately diverge from the
+// shipped copies under templates/ (docs/PROMPT_CACHING.md is the full ruleset while
+// templates/docs/ ships a distilled version). The refresh-on-update strategy would silently
+// clobber those canonical files, so downgrade docs overwrites to skip: seed a missing doc, but
+// never overwrite one that already exists.
+async function downgradeSelfInstallDocOverwrites(planEntries, { templatesRoot, projectRoot }) {
+  if (!(await isSelfInstall({ templatesRoot, projectRoot }))) {
+    return;
+  }
+
+  for (const entry of planEntries) {
+    if (entry.type === 'link' || entry.mergeStrategy !== 'overwrite_with_backup') {
+      continue;
+    }
+    if (isDocsTarget(entry.targetPath, projectRoot)) {
+      entry.mergeStrategy = 'skip';
+    }
+  }
 }
 
 async function readTemplateFile(filePath, { binary = false } = {}) {
@@ -262,6 +309,8 @@ export async function buildInstallPlan({
       });
     }
   }
+
+  await downgradeSelfInstallDocOverwrites(planEntries, { templatesRoot, projectRoot });
 
   return {
     selectedItems,

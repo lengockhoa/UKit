@@ -2,6 +2,41 @@
 
 Track session-level execution details.
 
+## 2026-09-13 — session "treo" là context-cap chờ user + self-install đè doc canonical (đã sửa)
+
+**Trigger**: user báo "vừa rồi session bị treo". Dò transcript + runtime ledgers.
+
+**Chẩn đoán** (không phải crash, không mất việc):
+- Ba session nối nhau: `438a9fed` → `/compact` → `continued-in` → `53fcf359` (09:05–11:54 UTC,
+  ~16:05–18:54 local) → user gõ `/compact` (11:53:45) → assistant xác nhận state đã lưu disk
+  (11:54:19) → transcript dừng, **không có turn kế tiếp**. Đây là stall im lặng chờ user: gate
+  context-cap (`context-guard-state.json` phase `hard` lúc 16:03) đúng quy trình chuyển sang chờ
+  `/compact`, và sau compact không có message nào kích hoạt resume cho tới prompt mới — session
+  hiện tại `3b48b46d` chính là lần resume đó.
+- BAGuide exec-ledger `438a9fed`: `sourceSucceeded=true`, `verificationSucceeded=true`,
+  `writeAttempted=false` — khớp báo cáo `BAGUIDE: HEALTHY`, không có edit dở dang.
+
+**Sự cố thật phát hiện kèm**: lúc 16:02:03 có `npm i -g @ngockhoale/ukit@latest && ukit install`
+chạy **ngay trong repo UKit**. `docs/PROMPT_CACHING.md` là target `overwrite_with_backup` nên
+install đã ghi đè canonical ruleset (368 dòng) bằng bản shipped từ `templates/docs/` (127 dòng).
+
+**Fix**:
+1. Khôi phục canonical từ `git HEAD` (bản shipped vẫn nguyên trong `templates/docs/`, đã commit —
+   không mất gì).
+2. `src/core/buildPlan.js`: thêm `downgradeSelfInstallDocOverwrites` — khi `buildInstallPlan` chạy
+   trên chính repo UKit (templates nằm trong projectRoot, HOẶC `package.json` name ===
+   `@ngockhoale/ukit`), mọi entry `overwrite_with_backup` target dưới `docs/` bị hạ xuống `skip`:
+   seed doc còn thiếu, nhưng không bao giờ đè doc canonical đã tồn tại. Không đụng downstream
+   project thật.
+3. Dọn residue: 5 `pending-<sha>.json` (vision lane) của 2 session đã kết thúc — tất cả đều có
+   `analyzed-<sha>.json` receipt tương ứng nên là marker chết; xoá kèm 2 session dir rỗng.
+
+**Verification**: `tests/core/buildPlan.test.js` thêm 3 test self-install guard (containment,
+package-name, downstream-không-bị-ảnh-hưởng) — targeted 9/9 + install-related 51/51; full
+`yarn test` **87 files / 1548 tests GREEN**; `node bin/ukit diff` trong repo UKit giờ báo
+`[skip] docs-prompt-caching` + `[skip] docs-bug-metrics`, không còn `docs/` nào ở nhóm update.
+Không commit/publish/push.
+
 ## 2026-09-13 (2.3.22) — consultation questions no longer fabricate mutation debt
 
 - **Incident (user-visible, same session).** After C16 closed, two Vietnamese consultation

@@ -252,3 +252,101 @@ describe('buildInstallPlan — excluded/selected item stat failures', () => {
     expect(autoEntry).toBeUndefined();
   });
 });
+
+describe('buildInstallPlan — self-install doc protection', () => {
+  function docManifest() {
+    return {
+      autoDiscoverTemplates: false,
+      items: [
+        {
+          id: 'docs-prompt-caching',
+          type: 'config',
+          sourceTemplate: 'docs/PROMPT_CACHING.md',
+          targetPath: 'docs/PROMPT_CACHING.md',
+          mergeStrategy: 'overwrite_with_backup',
+          packs: ['core'],
+          requires: [],
+        },
+        {
+          id: 'claude-md',
+          type: 'config',
+          sourceTemplate: 'CLAUDE.md',
+          targetPath: 'CLAUDE.md',
+          mergeStrategy: 'overwrite_with_backup',
+          packs: ['core'],
+          requires: [],
+        },
+      ],
+    };
+  }
+
+  it('downgrades docs overwrites to skip when templates live inside the target (repo self-install)', async () => {
+    await fs.writeFile(path.join(templatesRoot, 'CLAUDE.md'), 'claude template');
+    const docsDir = path.join(templatesRoot, 'docs');
+    await fs.mkdir(docsDir, { recursive: true });
+    await fs.writeFile(path.join(docsDir, 'PROMPT_CACHING.md'), 'distilled copy');
+
+    // projectRoot === tmpDir, so templatesRoot is inside it — the self-install shape.
+    const plan = await buildInstallPlan({
+      manifest: docManifest(),
+      stackContext: { detectedPacks: ['core'] },
+      templatesRoot,
+      variables: {},
+      projectRoot: tmpDir,
+      selectedAdapterItemIds: null,
+    });
+
+    const docEntry = plan.entries.find((entry) => entry.id === 'docs-prompt-caching');
+    const claudeEntry = plan.entries.find((entry) => entry.id === 'claude-md');
+    expect(docEntry.mergeStrategy).toBe('skip');
+    // Non-doc canonical-adjacent files keep their overwrite behavior.
+    expect(claudeEntry.mergeStrategy).toBe('overwrite_with_backup');
+  });
+
+  it('downgrades docs overwrites when the target package.json declares the UKit package name', async () => {
+    const externalTemplates = path.join(tmpDir, 'external-templates');
+    await fs.mkdir(externalTemplates, { recursive: true });
+    await fs.writeFile(path.join(externalTemplates, 'CLAUDE.md'), 'claude template');
+    const docsDir = path.join(externalTemplates, 'docs');
+    await fs.mkdir(docsDir, { recursive: true });
+    await fs.writeFile(path.join(docsDir, 'PROMPT_CACHING.md'), 'distilled copy');
+    await fs.writeFile(
+      path.join(projectRoot, 'package.json'),
+      JSON.stringify({ name: '@ngockhoale/ukit' }),
+    );
+
+    const plan = await buildInstallPlan({
+      manifest: docManifest(),
+      stackContext: { detectedPacks: ['core'] },
+      templatesRoot: externalTemplates,
+      variables: {},
+      projectRoot,
+      selectedAdapterItemIds: null,
+    });
+
+    expect(plan.entries.find((entry) => entry.id === 'docs-prompt-caching').mergeStrategy).toBe('skip');
+    expect(plan.entries.find((entry) => entry.id === 'claude-md').mergeStrategy).toBe('overwrite_with_backup');
+  });
+
+  it('keeps docs overwrite behavior for an ordinary downstream project', async () => {
+    await fs.writeFile(path.join(templatesRoot, 'CLAUDE.md'), 'claude template');
+    const docsDir = path.join(templatesRoot, 'docs');
+    await fs.mkdir(docsDir, { recursive: true });
+    await fs.writeFile(path.join(docsDir, 'PROMPT_CACHING.md'), 'shipped copy');
+    await fs.writeFile(
+      path.join(projectRoot, 'package.json'),
+      JSON.stringify({ name: 'some-downstream-app' }),
+    );
+
+    const plan = await buildInstallPlan({
+      manifest: docManifest(),
+      stackContext: { detectedPacks: ['core'] },
+      templatesRoot,
+      variables: {},
+      projectRoot,
+      selectedAdapterItemIds: null,
+    });
+
+    expect(plan.entries.find((entry) => entry.id === 'docs-prompt-caching').mergeStrategy).toBe('overwrite_with_backup');
+  });
+});
