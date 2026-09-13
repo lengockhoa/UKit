@@ -30,9 +30,11 @@ repo-hygiene restore, all shipped in one patch cycle.
   the helper's `implementWords` guard.
 - **Verification**: `yarn test` 87 files / 1,553 tests green (also `--sequence.shuffle`);
   `release:verify` exit 0; unpacked artifact ceiling 5,950,000→5,960,000 (observed 5,952,395).
-- **Open housekeeping (not a code bug)**: `docs/WORKLOG.md` is 1,5xx lines vs the 600-line
-  doctor budget (`ukit doctor` flags it). Deferred; archive oldest entries to
-  `docs/WORKLOG_ARCHIVE.md` on next docs pass.
+- **Housekeeping (not a code bug, CLOSED)**: `docs/WORKLOG.md` had grown to 1,556 lines vs the
+  600-line doctor budget. Archived the 36 oldest entries (≤2026-09-10 post-2.3.9) into the
+  gitignored `docs/WORKLOG_ARCHIVE.md`, preserving newest-first order across both files (20
+  entries / 549 lines remain in WORKLOG). `ukit doctor` now fully green; no code change, no
+  version bump.
 
 **2026-09-13 release 2.3.22 — consultation questions no longer fabricate mutation debt:**
 
