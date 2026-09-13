@@ -40,6 +40,7 @@ and even then, report it, don't ask about it.
 
 - List files to create/modify (max diff).
 - **Handoff mode only:** if no Test Plan exists in the task file and task is not `trivial`, write one inline before implementing (happy + ≥2 edge cases of different kinds; regression test if fixing a bug). In daily mode, skip this step.
+- **Choose the smallest solution that fully meets the stated requirements and project conventions.** When more than one option qualifies, prefer, in order: (1) reuse an existing codebase helper with the same semantics; (2) standard library, native platform API, or an already-installed dependency; (3) custom code or a new dependency (last resort). Never drop validation, security, accessibility, error handling, compatibility, or required tests to reduce code. A bugfix fixes the root cause and the affected callers. If the small option is insufficient, build the full option — never ship a weaker version and ask. No speculative abstraction for imagined needs.
 
 ### 3. Test First (RED) — Handoff mode
 
@@ -55,6 +56,7 @@ and even then, report it, don't ask about it.
 - Reuse existing code before creating new.
 - No unrelated changes or speculative refactors.
 - Follow project conventions (check `.claude/skills/` for patterns).
+- **Guard the smallest solution:** never weaken validation, security, accessibility, error handling, or required tests just to shorten the diff — fewer lines is not a reason to drop a guard.
 
 ### 5. Verify (REQUIRED before DONE in Handoff mode; targeted in Daily mode)
 

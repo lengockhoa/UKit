@@ -19,6 +19,7 @@ Patch the delivery skill — loaded in coding sessions — with the canonical so
 ## Progress
 
 <!-- Append milestone entries per the fixed format; see template comment. -->
+- 2026-09-14T00:41:51+0700 · milestone: ladder + index-first fix GREEN · last-green: yarn vitest run tests/consistency/solutionDisciplineDelivery.test.js tests/consistency/configDocsSync.test.js → 70 passed · files: templates/.claude/skills/delivery/SKILL.md, .claude/skills/delivery/SKILL.md, tests/consistency/solutionDisciplineDelivery.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -66,3 +67,27 @@ No lint/typecheck script exists in this repo (see PLAN §5) — N/A.
 
 ### 2026-09-13 · planner · bao-opus
 omp has no delivery-skill mirror (omp reads `.claude/skills/` directly) — only the two copies above. Keep the ladder as ONE section in Execution Rules area, not sprayed through every heading: the skill is loaded whole, repetition is token cost (the thing this cycle measures). Do not touch WORKLOG budgets or other docs drift (roadmap PT-03 scope line).
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  Worktree is a fresh git checkout; gitignored `.claude/` and `.ukit/` were absent, so the
+  active mirror and runtime config were bootstrapped from the main checkout before running
+  the baseline (configDocsSync green: 62 passed). New test then failed for the expected
+  reason:
+  FAIL tests/consistency/solutionDisciplineDelivery.test.js > templates/.claude/skills/delivery/SKILL.md > carries the canonical solution-selection ladder and carve-outs
+  AssertionError: missing anchor: smallest solution that fully meets: expected '---\nname: delivery\ndescription: Pro…' to contain 'smallest solution that fully meets'
+  FAIL … > drops the unconditional scan mandate for an index-first fallback
+  AssertionError: unconditional mandate still present: Glob file tree → know what exists where: expected … not to contain 'Glob file tree → know what exists whe…'
+  Test Files 1 failed (1) / Tests 4 failed | 4 passed (8) / exit code 1
+Verification Output: |
+  $ yarn vitest run tests/consistency/solutionDisciplineDelivery.test.js tests/consistency/configDocsSync.test.js
+  ✓ tests/consistency/solutionDisciplineDelivery.test.js (8 tests) 2ms
+  ✓ tests/consistency/configDocsSync.test.js (62 tests) 15ms
+  Test Files 2 passed (2)
+  Tests 70 passed (70)
+  exit code 0
+Status: PASS
+Note: Bootstrapped gitignored dev mirrors (.claude/skills, .ukit/storage, root CLAUDE.md/AGENTS.md) into the fresh worktree from the main checkout; these are gitignored so copy-back (`git diff` vs base) is unaffected. Tier 2 wording change applied to both template ({{…}} preserved) and active mirror by hand; the same-line Workflow step 2 "Scan" wording was updated for coherence. Other pinned anchors (Docs are the center, Source is always truth, No drive-by refactors, Smallest correct change set) retained.

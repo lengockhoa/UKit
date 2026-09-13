@@ -13,6 +13,16 @@ Project: {{project.name}} | Stack: {{project.stack}}
 - Review gate for non-trivial edits (>3 files or >50 lines).
 - Reuse existing code. No drive-by refactors.
 
+## Solution Selection Ladder
+
+Choose the smallest solution that fully meets the stated requirements and project conventions. When more than one option qualifies, prefer, in order:
+
+1. reuse an existing codebase helper with the same semantics;
+2. standard library, native platform API, or an already-installed dependency;
+3. custom code or a new dependency (last resort).
+
+Never drop validation, security, accessibility, error handling, compatibility, or required tests to reduce code. A bugfix fixes the root cause and the affected callers. If the small option is insufficient, build the full option — never ship a weaker version and ask. No speculative abstraction for imagined needs.
+
 ## Docs-Centric Principle
 
 **Docs are the center.** Read docs first, write docs last.
@@ -35,9 +45,9 @@ Read in order. Never skip to Tier 3 without Tier 1+2.
 - Recent `docs/WORKLOG.md` → when continuing prior work or debugging
 
 **Tier 2 — Structure Scan** (before opening source files):
-- Glob file tree → know what exists where
-- Grep function/class/export signatures → understand shape without full reads
-- Narrows exactly which files to open in Tier 3
+- Prefer the project index/resolver to find what exists where and the shape of symbols.
+- Fall back to raw Glob/Grep only when the index is stale, missing, or returns no match.
+- Narrows exactly which files to open in Tier 3; understanding source before editing is never skipped.
 
 **Tier 3 — Targeted Source Reads** (only what is needed):
 - Read only the specific files relevant to the task
@@ -57,7 +67,7 @@ After any non-trivial task, AI must update docs proactively — **do not wait to
 ## Workflow
 
 1. **Orient** — Tier 1: read docs, form hypothesis about the system
-2. **Scan** — Tier 2: Glob + Grep to verify hypothesis, find relevant files
+2. **Scan** — Tier 2: use the project index/resolver to verify the hypothesis and find relevant files; raw Glob/Grep only when the index is stale, missing, or returns no match
 3. **Verify** — if source contradicts docs, update docs first
 4. **Execute** — smallest change, follow existing patterns
 5. **Test** — run tests, check regressions
