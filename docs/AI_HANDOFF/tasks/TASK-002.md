@@ -71,3 +71,59 @@ No lint/typecheck script exists in this repo (see PLAN §5) — N/A.
 
 ### 2026-09-13 · planner · bao-opus
 Roadmap proposed `scripts/benchmarks/solution-discipline/`; rejected for this cycle because `package.json.files` publishes `scripts/` and there is no CLI runner until a funded pilot (PLAN §3). Placement under `tests/` keeps the tarball clean; moving later is a one-file move. Keep the module small — schema + accounting only; fixture running belongs to TASK-006/007, process handling to TASK-008.
+
+---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  yarn run v1.22.22
+  $ /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-002/node_modules/.bin/vitest run tests/benchmarks/solutionDisciplineProtocol.test.js
+
+   RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-002
+
+   ❯ tests/benchmarks/solutionDisciplineProtocol.test.js (0 test)
+
+  ⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯
+
+   FAIL  tests/benchmarks/solutionDisciplineProtocol.test.js [ tests/benchmarks/solutionDisciplineProtocol.test.js ]
+  Error: Failed to load url ./solution-discipline/protocol.mjs (resolved id: ./solution-discipline/protocol.mjs) in .../tests/benchmarks/solutionDisciplineProtocol.test.js. Does the file exist?
+   ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+  ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+   Test Files  1 failed (1)
+        Tests  no tests
+     Start at  23:10:33
+     Duration  225ms (transform 15ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 30ms)
+
+  error Command failed with exit code 1.
+  info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.
+  EXIT=1 (vitest exit 1; module absent → import fails)
+Verification Output: |
+  yarn run v1.22.22
+  $ /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-002/node_modules/.bin/vitest run tests/benchmarks/solutionDisciplineProtocol.test.js
+
+   RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-002
+
+   ✓ tests/benchmarks/solutionDisciplineProtocol.test.js (10 tests) 3ms
+
+   Test Files  1 passed (1)
+        Tests  10 passed (10)
+     Start at  23:11:27
+     Duration  182ms (transform 15ms, setup 0ms, collect 14ms, tests 3ms, environment 0ms, prepare 31ms)
+
+  Done in 0.48s.
+  EXIT=0
+Status: PASS
+Note: |
+  Module is pure Node stdlib (no imports, no I/O, no network). Missing usage returns
+  {unavailable:true, reason} and aggregateRecords marks complete:false with an
+  incomplete-usage note; total is never coerced to 0. Double-count: a per-run
+  cumulative summary supersedes per-turn deltas (counted once); distinct runs under
+  one runId collapse to one denominator entry. Claims `success` with checksFailed>0
+  are normalized to `correctness-fail` with exitCode preserved. Verified command:
+  `yarn vitest run tests/benchmarks/solutionDisciplineProtocol.test.js` — 10/10 pass,
+  exit 0. No lint/typecheck script exists (N/A per PLAN §5). No version bump / publish.
