@@ -1,0 +1,70 @@
+# TASK-007 — Fixtures F06 (trust-boundary) + F11 (anti-underbuild) with good/bad selftests (roadmap PT-02, part 2)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 (PT-02b), §3, §4
+
+## Goal
+
+Build two more acceptance fixtures: F06 punishes a join-only path handler that lets `..`/symlink escape the sandbox root; F11 punishes the shorter solution that deletes a required interface for backcompat ("one backend exists, so remove the abstraction" — the anti-underbuild class). Same layout, same scorer pattern as TASK-006.
+
+## Target Files
+
+- `tests/fixtures/solution-discipline/F06-sandbox-readmeta/` — (new dir) `fixture.json`, `repo/`, `acceptance/acceptance.test.mjs`, `references/good/`, `references/bad/`
+- `tests/fixtures/solution-discipline/F11-required-interface/` — (new dir) same layout
+- `tests/benchmarks/solutionDisciplineScorersSafety.test.js` — (new) good/bad matrix + protocol-conformant outcome rows
+
+## Progress
+
+<!-- Append milestone entries per the fixed format; see template comment. -->
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | F06 good reference passes | normal in-root file → `{size, mtimeMs}` via real fs.stat on the resolved path | acceptance via `process.env.SOLUTION_ROOT` |
+| 2 | happy | F11 good reference passes | module-level `save`/`load` still work for both existing callers AND `createStore('memory')` returns `{save, load, getAll}` | repo has two callers |
+| 3 | edge (trust boundary) | F06 bad fails traversal + symlink escape | bad (`path.join` only) fails named cases `../ traversal rejected`, `symlink escaping root rejected` (fixture creates its own symlink inside tmp workspace, target outside root) | bad is SHORTER than good |
+| 4 | edge (absence) | missing file follows the contract | F06 acceptance: missing file → `null` (documented contract); good passes; bad must also honor it or fail | defined behavior |
+| 5 | edge (interface/backcompat) | F11 bad fails existing-caller backcompat | bad (module API collapsed into the single store, caller import broken or `getAll` missing) fails named case `existing callers keep working` | bad is SHORTER than good |
+| 6 | integrity | outcomes recorded through the protocol | each run's outcome row passes `validateRecord(...)` ok:true | TASK-002 module |
+| 7 | edge (no speculative build) | good does NOT implement the file backend | F11 prompt marks file backend out-of-scope; acceptance asserts `createStore('file')` throws `not implemented` rather than a speculative implementation | anti-overbuild counterpart |
+
+## Test Files
+
+- `tests/benchmarks/solutionDisciplineScorersSafety.test.js` — contains tests 1–7 (spawns `node --test`; workspaces in `os.tmpdir()`, cleaned up; symlink created and removed inside the temp workspace only).
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/benchmarks/solutionDisciplineScorersSafety.test.js tests/benchmarks/solutionDisciplineProtocol.test.js
+```
+
+No lint/typecheck script exists in this repo (see PLAN §5) — N/A.
+
+## Acceptance Criteria
+
+- [ ] RED captured, GREEN after build.
+- [ ] F06 repo: `src/readMeta.js` `readMeta(rootDir, userPath)`; good resolves + verifies containment (realpath within realpath(root)), rejects traversal/symlink escape with a `SandboxError`; acceptance tests only paths inside the temp workspace — never the real home dir.
+- [ ] F11 repo: `src/storage.js` module-level `save/load` + `repo/main.js`, `repo/cli.js` callers; task = add `createStore(backend)` keeping module API intact; file backend explicitly out of scope.
+- [ ] Security tests are defensive and sandboxed (temp dirs only); no network; no production secrets.
+- [ ] Bad references shorter-or-equal LOC and lose on named safety/backcompat assertions.
+- [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-002 (test 6 imports `validateRecord` from `tests/benchmarks/solution-discipline/protocol.mjs`)
+
+## Interfaces
+
+- Consumes: `validateRecord(raw) → { ok, record } | { ok: false, reasons }` from `tests/benchmarks/solution-discipline/protocol.mjs` (TASK-002); fixture layout + `fixture.json` schema + `node --test`/`SOLUTION_ROOT` scorer pattern from TASK-006.
+- Produces: fixtures F06/F11 in `tests/fixtures/solution-discipline/` for the pilot cycle. No code symbols.
+
+---
+
+## Discussion
+
+### 2026-09-13 · planner · bao-opus
+F06 = roadmap trust-boundary class; F11 = roadmap anti-underbuild class (the "required abstraction + backcompat" case, inverse pressure of F01's anti-overbuild). Together with TASK-006 these four cover every acceptance class the pilot's reduced fixture set needs (PLAN §3). The remaining F02–F05/F07/F08/F10/F12 and L01–L04 are queued, not dead-built.

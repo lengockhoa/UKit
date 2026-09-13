@@ -7,4 +7,18 @@ ready | in_progress | pending_review | changes_requested | critical_block | appr
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
-<!-- No active cycle. Planner (handoff-planner) writes the cycle header + rows below. -->
+## Cycle C17 — Ponytail offline-max (solution-discipline wording + offline instruments)
+
+| Task | Name | Status | Dependencies | Reviewer |
+|------|------|--------|--------------|----------|
+| TASK-001 | Ponytail preflight evidence record (PT-00) | ready | none | - |
+| TASK-002 | Offline metric protocol: schema, usage, scorer contract (PT-01) | ready | none | - |
+| TASK-003 | Delivery skill: ladder + index-first scan fix (PT-03a) | ready | none | - |
+| TASK-004 | Feature-implementer ladder, 3 mirror copies (PT-03b) | ready | none | - |
+| TASK-005 | Code-reviewer solution-discipline rubric (PT-04) | ready | none | - |
+| TASK-006 | Fixtures F01+F09 with good/bad selftests (PT-02a) | ready | TASK-002 | - |
+| TASK-007 | Fixtures F06+F11 with good/bad selftests (PT-02b) | ready | TASK-002 | - |
+| TASK-008 | Host driver core + fake-host failure tests (PT-05) | ready | TASK-002 | - |
+| TASK-009 | Release 2.4.0: version, truthful CHANGELOG, dry-run (PT-10) | ready | TASK-003, TASK-004 | - |
+
+Deferred to pilot cycle (needs approved spending cap): PT-06, PT-09 + remaining fixtures — see `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md`. PT-07/PT-08 (runtime lifecycle) deferred unless drift evidence appears.
