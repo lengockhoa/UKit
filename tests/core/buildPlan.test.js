@@ -349,4 +349,32 @@ describe('buildInstallPlan — self-install doc protection', () => {
 
     expect(plan.entries.find((entry) => entry.id === 'docs-prompt-caching').mergeStrategy).toBe('overwrite_with_backup');
   });
+
+  // A project that installs UKit locally has templates under
+  // `node_modules/@ngockhoale/ukit/templates` — inside projectRoot, but NOT the repo layout.
+  // Treating that as a self-install downgraded every docs entry to skip, so `ukit update`
+  // silently stopped refreshing that project's docs.
+  it('keeps docs overwrite behavior when UKit is installed under node_modules', async () => {
+    const localPackageRoot = path.join(projectRoot, 'node_modules', '@ngockhoale', 'ukit');
+    const localTemplates = path.join(localPackageRoot, 'templates');
+    const docsDir = path.join(localTemplates, 'docs');
+    await fs.mkdir(docsDir, { recursive: true });
+    await fs.writeFile(path.join(localTemplates, 'CLAUDE.md'), 'claude template');
+    await fs.writeFile(path.join(docsDir, 'PROMPT_CACHING.md'), 'shipped copy');
+    await fs.writeFile(
+      path.join(projectRoot, 'package.json'),
+      JSON.stringify({ name: 'downstream-with-local-ukit' }),
+    );
+
+    const plan = await buildInstallPlan({
+      manifest: docManifest(),
+      stackContext: { detectedPacks: ['core'] },
+      templatesRoot: localTemplates,
+      variables: {},
+      projectRoot,
+      selectedAdapterItemIds: null,
+    });
+
+    expect(plan.entries.find((entry) => entry.id === 'docs-prompt-caching').mergeStrategy).toBe('overwrite_with_backup');
+  });
 });

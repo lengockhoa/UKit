@@ -263,8 +263,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   in src/core/buildPlan.js plus its buildPlan regression tests, with the 2.3.23 CHANGELOG
     //   entry, took packed to 1,890,314 (314 over). Raise only the packed ceiling once with
     //   modest headroom.
+    // + Post-2.3.23 routing/self-install audit: the isInformationalPrompt helper ported into
+    //   src/index/taskRouting.js (parity with the shipped route-task.mjs + skill-router.sh
+    //   copies) plus the isSelfInstall path-signal narrowing in src/core/buildPlan.js and their
+    //   regression tests took unpacked to 5,952,395 (2,395 over). Raise only the unpacked
+    //   ceiling once with modest headroom.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_900_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_950_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_960_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

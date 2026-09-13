@@ -95,3 +95,39 @@ describe('docs never hardcode a handoff config value', () => {
     });
   }
 });
+
+// The bug this guards: a `ukit install` run inside this repo (self-install) overwrites root
+// CLAUDE.md/AGENTS.md from templates/, silently wiping the repo-local Release Policy mirror
+// that docs/PROJECT.md mandates at the top of both files. PROJECT.md says the copies "can be
+// wiped … if missing, restore them"; this test fails loudly the moment that happens instead of
+// leaving it to be noticed by hand. Root CLAUDE.md/AGENTS.md are gitignored dev mirrors, so the
+// check skips on a fresh clone (no rendered copy) exactly like the byte-parity check above.
+describe('root CLAUDE.md/AGENTS.md keep the Release Policy mirror', () => {
+  const RELEASE_POLICY = '## Release Policy';
+
+  for (const rel of ['CLAUDE.md', 'AGENTS.md']) {
+    const file = abs(rel);
+    if (!fs.existsSync(file)) continue;
+
+    it(`${rel} carries the repo-local Release Policy section`, () => {
+      expect(fs.readFileSync(file, 'utf8')).toContain(RELEASE_POLICY);
+    });
+  }
+
+  const claude = abs('CLAUDE.md');
+  const agents = abs('AGENTS.md');
+  if (fs.existsSync(claude) && fs.existsSync(agents)) {
+    it('both copies carry the same Release Policy section', () => {
+      const block = (file) =>
+        fs
+          .readFileSync(file, 'utf8')
+          .split('\n')
+          .reduce((acc, line) => {
+            if (line.startsWith('## ')) acc.capture = line.startsWith(RELEASE_POLICY);
+            if (acc.capture) acc.lines.push(line);
+            return acc;
+          }, { capture: false, lines: [] }).lines.join('\n');
+      expect(block(claude)).toBe(block(agents));
+    });
+  }
+});

@@ -2,6 +2,38 @@
 
 ## Active work
 
+**2026-09-13 release 2.3.24 — post-2.3.23 audit: src routing divergence + self-install false-positive fixed; Release Policy mirror restored:**
+
+Two real defects found by an independent deep audit (each reproduced before acceptance) plus a
+repo-hygiene restore, all shipped in one patch cycle.
+
+- **`src/index/taskRouting.js` was missing `isInformationalPrompt`** — the shipped copies
+  (`templates/.claude/ukit/index/route-task.mjs`, `templates/.claude/hooks/skill-router.sh`) got
+  it in 2.2.14, src never did. Prompts with an embedded interrogative but no leading marker or
+  trailing `?` routed `shared-edit` **with a write+verification contract** in src (the
+  fabricated-mutation-debt class 2.3.22 claimed to close) while the shipped copies routed
+  `informational` — and src is the copy that drives `ukit index route`. Ported verbatim; new
+  `tests/index/taskRouting.test.js` regression (RED `shared-edit` → GREEN `informational`).
+- **Self-install detection false-positive** (`src/core/buildPlan.js`): `isSelfInstall` matched
+  any `templates/` dir inside projectRoot, so a downstream project with a **local** UKit install
+  (`node_modules/@ngockhoale/ukit/templates`) had every docs entry downgraded to `skip` and
+  `ukit update` silently stopped refreshing its docs. Now requires `<projectRoot>/templates`
+  exactly or the `@ngockhoale/ukit` package.json name. Dead `isPathInside` helper removed; new
+  `buildPlan` regression for the `node_modules` shape.
+- **Release Policy mirror restored** — the 09:02:03Z self-install incident had also wiped the
+  repo-local Release Policy section from root `CLAUDE.md`/`AGENTS.md` (mandated by
+  `docs/PROJECT.md`; proved via backups). Restored byte-identical; `tests/consistency/configDocsSync.test.js`
+  now fails if either copy loses it. Root `CLAUDE.md`/`AGENTS.md` are gitignored, so this is a
+  live-file restore, not a commit.
+- **Rejected (traced)**: audit's "isInformationalPrompt should honor targetFile" — that would
+  re-introduce the fabricated-debt bug; edit orders phrased as questions are already caught by
+  the helper's `implementWords` guard.
+- **Verification**: `yarn test` 87 files / 1,553 tests green (also `--sequence.shuffle`);
+  `release:verify` exit 0; unpacked artifact ceiling 5,950,000→5,960,000 (observed 5,952,395).
+- **Open housekeeping (not a code bug)**: `docs/WORKLOG.md` is 1,5xx lines vs the 600-line
+  doctor budget (`ukit doctor` flags it). Deferred; archive oldest entries to
+  `docs/WORKLOG_ARCHIVE.md` on next docs pass.
+
 **2026-09-13 release 2.3.22 — consultation questions no longer fabricate mutation debt:**
 
 User-visible bug fixed: two Vietnamese consultation questions were gate-blocked six times for

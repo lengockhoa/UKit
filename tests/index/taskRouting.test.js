@@ -1513,6 +1513,29 @@ describe('deriveTaskRoute', () => {
     }
   });
 
+  it('routes embedded-interrogative questions without mutation debt (isInformationalPrompt parity)', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    // These carry no trailing '?' and no LEADING interrogative, so the 2.3.22
+    // consultationOnlySignal does not catch them — they are the class that
+    // isInformationalPrompt exists for. The src canonical copy was missing that helper, so it
+    // fabricated a shared-edit write+verification contract here while the shipped templates
+    // routed informational. Same prompt must not diverge between src and the shipped copies.
+    for (const promptText of [
+      'please tell me what the auth module does',
+      'explain what files the installer writes',
+      'I was reading about the router? can you clarify',
+      'tell me which files matter',
+    ]) {
+      const route = await deriveTaskRoute({ rootDir: tmpDir, promptText });
+
+      expect(route.routeSummary.executionMode).toBe('informational');
+      expect(route.routeSummary.executionContract?.completionEvidence ?? []).not.toContain('write-evidence');
+      expect(route.routeSummary.continuationState.reasons).not.toContain('missing-write-evidence');
+      expect(route.routeSummary.continuationState.reasons).not.toContain('missing-verification-evidence');
+    }
+  });
+
   it('keeps implement- and debug-worded questions out of the consultation lane', async () => {
     await buildCodeIndex({ rootDir: tmpDir });
 

@@ -45,22 +45,25 @@ function safeResolve(basePath, relativePath) {
   return resolvedPath;
 }
 
-function isPathInside(parentPath, childPath) {
-  const relative = path.relative(parentPath, childPath);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
-}
-
 function isDocsTarget(targetPath, projectRoot) {
   const relative = path.relative(projectRoot, targetPath);
   return relative === 'docs' || relative.startsWith(`docs${path.sep}`);
 }
 
 // Detect `ukit install` running against the UKit source repository itself. Two independent
-// signals: the templates resolve inside the install target (the repo has a templates/ dir, the
-// global CLI does not), or the target's package.json declares UKIT_PACKAGE_NAME (the path check
-// misses the common case where the global CLI runs inside the repo).
+// signals: the templates resolve directly under the install target (`<projectRoot>/templates`
+// — the repo layout, which the global CLI does not have), or the target's package.json
+// declares UKIT_PACKAGE_NAME (the path check misses the common case where the global CLI runs
+// inside the repo).
+//
+// The path signal deliberately requires `<projectRoot>/templates` exactly, not merely
+// "templates somewhere inside projectRoot". A downstream project that installs UKit locally
+// (`node_modules/@ngockhoale/ukit/templates`) also has templates inside its root; treating
+// that as a self-install downgraded every docs entry to `skip`, so `ukit update` never
+// refreshed that project's docs. Only the package root itself being the project root is a
+// self-install.
 async function isSelfInstall({ templatesRoot, projectRoot }) {
-  if (isPathInside(projectRoot, templatesRoot)) {
+  if (path.dirname(path.resolve(templatesRoot)) === path.resolve(projectRoot)) {
     return true;
   }
   try {

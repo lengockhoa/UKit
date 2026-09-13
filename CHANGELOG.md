@@ -2,6 +2,40 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.24 - 2026-09-13
+
+Post-2.3.23 routing and self-install audit. Two real defects fixed, plus the repo-local
+Release Policy mirror restored and guarded.
+
+- **`isInformationalPrompt` ported into the src canonical copy.** `src/index/taskRouting.js`
+  was missing the informational-prompt guard that the shipped copies in
+  `templates/.claude/ukit/index/route-task.mjs` and `templates/.claude/hooks/skill-router.sh`
+  received in 2.2.14. The 2.3.22 `consultationOnlySignal` only catches question-shaped
+  prompts (trailing `?`, a leading interrogative, or Vietnamese `…là gì / được không`), so a
+  prompt with an **embedded** interrogative and no leading marker — `"please tell me what the
+  auth module does"`, `"explain what files the installer writes"` — routed to `shared-edit`
+  with a write+verification contract in src while the shipped templates routed it
+  `informational`. That is exactly the fabricated-mutation-debt class 2.3.22 set out to fix,
+  still live in the copy that drives `ukit index route`. The helper is now byte-equivalent
+  across all three copies; implement/debug-worded questions still keep their lanes. Locked by
+  a new `tests/index/taskRouting.test.js` regression (verified RED without the call site).
+- **Self-install detection no longer misfires on a local install.** The 2.3.23 guard treated
+  any `templates/` directory inside the install root as a self-install. A downstream project
+  that installs UKit locally (`node_modules/@ngockhoale/ukit/templates`) therefore matched,
+  and every `docs/` entry was downgraded to `skip` — so `ukit update` silently stopped
+  refreshing that project's docs. `isSelfInstall` now requires the package root itself to be
+  the project root (`<projectRoot>/templates` exactly) or the target `package.json` to name
+  `@ngockhoale/ukit`. Locked by a new `buildPlan` regression for the `node_modules` shape
+  (verified RED under the old containment test).
+- **Release Policy mirror restored.** A `ukit install` run inside this repo (self-install)
+  had overwritten root `CLAUDE.md`/`AGENTS.md` from `templates/`, wiping the repo-local
+  Release Policy section that `docs/PROJECT.md` mandates at the top of both files. Restored
+  from the byte-identical pre-wipe copy; a new `tests/consistency/configDocsSync.test.js`
+  guard fails loudly if a future self-install wipes either copy again.
+- **Verification.** `yarn test` 87 files / 1,553 tests green (also under `--sequence.shuffle`);
+  `yarn release:verify` exit 0; artifact unpacked ceiling raised once to 5,960,000 with
+  rationale in `tests/integration/packageArtifact.test.js`.
+
 ## 2.3.23 - 2026-09-13
 
 Self-install no longer clobbers UKit's own canonical docs. Running `ukit install` inside the UKit

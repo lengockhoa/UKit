@@ -2,6 +2,52 @@
 
 Track session-level execution details.
 
+## 2026-09-13 (2.3.24) — post-2.3.23 audit: src routing/copy divergence + self-install false-positive fixed; Release Policy mirror restored
+
+**Trigger**: user asked "kiểm tra xem tiếp cho tôi. Còn bug nào không" after the 2.3.23 release.
+
+**Method**: full suite + shuffle (both green), release:verify, static syntax sweep over all
+shipped `.sh`/`.mjs`, template↔live mirror parity (only `{{ }}` render diffs, as expected),
+runtime ledger/hook-errors inspection (all clean, `continuationCount=0`), npm/git/config version
+parity, and a background `bug-debugger` deep audit of the two newest fixes. Every audit finding
+was independently reproduced before being accepted.
+
+**Fixed (RED→GREEN, each independently reproduced first):**
+1. **`src/index/taskRouting.js` was missing `isInformationalPrompt`** (present in both shipped
+   copies since 2.2.14). Prompts with an embedded interrogative but no leading marker/trailing
+   `?` ("please tell me what the auth module does", "explain what files the installer writes")
+   routed `shared-edit` with a write+verification contract in src — the fabricated-mutation-debt
+   class 2.3.22 claimed to close — while the shipped copies routed `informational`. Ported the
+   helper verbatim; src is the canonical copy the mirrors are tested against. New regression in
+   `tests/index/taskRouting.test.js` (RED `shared-edit` → GREEN `informational`).
+2. **Self-install detection false-positive** (`src/core/buildPlan.js`): `isSelfInstall` used
+   `isPathInside(projectRoot, templatesRoot)`, which matched any downstream project that installs
+   UKit locally under `node_modules/@ngockhoale/ukit/templates`, downgrading every docs entry to
+   `skip` so `ukit update` never refreshed that project's docs. Now requires
+   `<projectRoot>/templates` exactly (package root === project root) or the package.json name
+   signal. Removed the now-dead `isPathInside` helper. New `buildPlan` regression for the
+   `node_modules` shape (RED under old logic).
+3. **Root `CLAUDE.md`/`AGENTS.md` lost the repo-local Release Policy mirror** that
+   `docs/PROJECT.md` mandates — wiped by the same 09:02:03Z self-install incident (proved via
+   `.claude/ukit/.ukit/backups/*.bak`). Restored byte-identical from the pre-wipe copy; added a
+   `tests/consistency/configDocsSync.test.js` guard that fails if either copy loses the section.
+   (Root `CLAUDE.md`/`AGENTS.md` are gitignored dev mirrors, so this is a live-file restore, not
+   a commit.)
+
+**Rejected (traced, not a bug)**: the audit's suggestion that `isInformationalPrompt` should
+honor `targetFile`. Making that change would send a targeted pure question to
+`consultationOnlySignal` (which also requires `!targetFile`) and then to `shared-edit` — i.e.
+re-introduce bug #1. Edit orders phrased as questions are already caught by the helper's
+`implementWords` guard, so the targetFile-ignoring is correct and all three copies now agree.
+
+**Release 2.3.24** (Release Policy: same-cycle publish, pre-authorized): `package.json` /
+`.ukit/storage/config.json` 2.3.23→2.3.24, `tests/core/packageVersion.test.js` literal, CHANGELOG
+entry, artifact unpacked ceiling 5,950,000→5,960,000 (observed 5,952,395) with rationale.
+
+**Verification**: full `yarn test` **87 files / 1,553 tests GREEN** (also under
+`--sequence.shuffle`); `yarn release:verify` exit 0. (Note: WORKLOG remains over its 600-line
+doctor budget — housekeeping deferred, see STATUS.)
+
 ## 2026-09-13 — session "treo" là context-cap chờ user + self-install đè doc canonical (đã sửa)
 
 **Trigger**: user báo "vừa rồi session bị treo". Dò transcript + runtime ledgers.
