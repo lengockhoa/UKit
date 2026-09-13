@@ -2,6 +2,25 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.23 - 2026-09-13
+
+Self-install no longer clobbers UKit's own canonical docs. Running `ukit install` inside the UKit
+source repository (e.g. the global CLI invoked from the repo) overwrote `docs/PROMPT_CACHING.md` —
+the canonical 368-line ruleset — with the distilled 127-line copy shipped under `templates/docs/`,
+because the manifest item is `overwrite_with_backup` and self-install went undetected.
+
+- **Self-install detection.** `buildInstallPlan` now recognizes an install targeting the UKit repo
+  by two independent signals: the templates resolving inside the install target (the repo has a
+  `templates/` directory, the global CLI does not), or the target `package.json` naming
+  `@ngockhoale/ukit`. This covers the common case where the global CLI runs inside the repo, which
+  the path-containment check alone misses.
+- **Docs downgraded to seed-only.** On a detected self-install, every `overwrite_with_backup`
+  entry whose target lives under `docs/` is downgraded to `skip`: a missing doc is seeded, but an
+  existing canonical doc is never overwritten. Downstream projects are unaffected — their docs
+  refresh on `ukit update` as before.
+- **Verification.** New `buildInstallPlan` regressions cover the containment signal, the
+  package-name signal, and the unchanged downstream path; the full suite stays green.
+
 ## 2.3.22 - 2026-09-13
 
 Consultation-question routing fix — pure questions no longer fabricate mutation debt that the

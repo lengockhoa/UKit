@@ -259,7 +259,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   to src/index/taskRouting.js plus the route-task.mjs and skill-router.sh embedded
     //   copies, with the 2.3.22 CHANGELOG entry, took unpacked to 5,943,915 (3,915 over).
     //   Raise only the unpacked ceiling once with modest headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_890_000);
+    // + Self-install doc-clobber fix (post-2.3.22): the downgradeSelfInstallDocOverwrites guard
+    //   in src/core/buildPlan.js plus its buildPlan regression tests, with the 2.3.23 CHANGELOG
+    //   entry, took packed to 1,890,314 (314 over). Raise only the packed ceiling once with
+    //   modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_900_000);
     expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_950_000);
 
     const canvasFontFiles = (packMeta.files || [])
