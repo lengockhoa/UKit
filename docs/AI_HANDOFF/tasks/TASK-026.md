@@ -124,3 +124,84 @@ touch hooks/CLAUDE.md (TASK-027/028 own those).
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet (runtime alias; unic-code / claude-sonnet tier)
+EXECUTOR_SUBAGENT: general-purpose
+RED_OUTPUT:
+```
+=== RED RUN: all Verification Commands against not-yet-written doc ===
+--- [1] grep -c '^## ' docs/PROMPT_CACHING.md ---
+ugrep: warning: docs/PROMPT_CACHING.md: No such file or directory
+exit=2
+--- [2] grep -n '^## ' ---
+ugrep: warning: docs/PROMPT_CACHING.md: No such file or directory
+exit=2
+--- [3] grep -cE CTX IDs ---
+ugrep: warning: docs/PROMPT_CACHING.md: No such file or directory
+exit=2
+--- [4] https://docs. count ---
+ugrep: warning: docs/PROMPT_CACHING.md: No such file or directory
+exit=2
+--- [5] 2026-09-13 count ---
+ugrep: warning: docs/PROMPT_CACHING.md: No such file or directory
+exit=2
+--- [6] evidence labels count ---
+ugrep: warning: docs/PROMPT_CACHING.md: No such file or directory
+exit=2
+--- [7] as of/currently ---
+ugrep: warning: docs/PROMPT_CACHING.md: No such file or directory
+exit=2
+```
+(7/7 commands RED — file absent, exit 2. Expected failure per §Test Cases pre-state.)
+
+Verification Output:
+```
+=== GREEN: Verification Commands ===
+--- [1] grep -c '^## ' ---
+11
+--- [1b] grep -n '^## ' ---
+19:## Overview
+41:## Evidence labels
+59:## Anthropic
+100:## OpenAI
+140:## DeepSeek
+172:## GLM
+208:## MiniMax
+247:## Non-items
+255:## Unified ruleset
+317:## Runtime tool-call policy
+338:## Adoption matrix
+--- [2] grep -cE CTX IDs (>=10) ---
+13
+--- [3a] https://docs. (>=10) ---
+10
+--- [3b] 2026-09-13 (>=1) ---
+12
+--- [3c] evidence labels (>=10) ---
+62
+--- [4] as of/currently (must all carry 2026 date; expect no undated hits) ---
+grep-exit=1   (zero undated hits)
+
+=== Acceptance-criteria greps ===
+no absolute paths:            exit 1 (no matches)
+no handoff config/keys:       exit 1 (no matches)
+UNIC-guarantee phrasing:      2 lines, both negations/qualified ("never statements of what UNIC
+                              guarantees"; "whether UNIC forwards ... is `unknown`") — 0 real
+                              guarantee claims
+header provenance:            docs/UNIC-CACHING-ROADMAP.md present; "Retrieved: 2026-09-13" present
+exact section headings:       6/6 match (Anthropic, OpenAI, DeepSeek, GLM, MiniMax, Unified ruleset)
+never-do list:                7 items present
+SHOULD list:                  §6.2 present
+PROPOSAL-C17 queue path:      cited 5x
+```
+Status: PASS
+Note: All 5 vendor sections web-verified 2026-09-13 against official docs (Anthropic, OpenAI,
+DeepSeek, GLM/Z.ai, MiniMax); each carries exact numbers + source URLs + evidence label.
+Evidence labels: mostly `documented`; two genuine `conflicting` (OpenAI usage field path
+`input_tokens_details` vs `prompt_tokens_details`; GLM 50% example vs per-model rate card) and
+recorded residues (`unknown`) where docs were silent (GLM/cache min-size+TTL, DeepSeek min-size+
+TTL, MiniMax passive TTL). Every UNIC-behavior statement labeled `unknown`/`inferred`; zero
+UNIC-guarantee phrasing. Deferred/rejected Track B/C rows point to
+docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md. Repo-local only — no templates/docs/ created.
