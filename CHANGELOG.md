@@ -2,6 +2,31 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.22 - 2026-09-13
+
+Consultation-question routing fix — pure questions no longer fabricate mutation debt that the
+completion gate then enforces against an answer turn. Observed live the same day: two Vietnamese
+consultation questions (no English signal word, no target file) scored every candidate mode ≤ 0,
+the mode ladder's upward bias resolved the find-cause/shared-edit tie to `shared-edit`, and the
+gate blocked the answer turn six times ("missing write-evidence / verification-evidence") until
+the continuation cap released it.
+
+- **Consultation questions carry no completion contract.** A question-shaped prompt (trailing `?`,
+  a leading English or ASCII-folded Vietnamese interrogative, or a `là gì / được không` tail) with
+  no implement/review/debug/failure/impact signal and no target file routes `informational` — the
+  same no-mutation-debt lane delivery-only requests already use. Applied to
+  `src/index/taskRouting.js`, the standalone router `route-task.mjs`, and the hook-embedded
+  routing copy in `skill-router.sh` (live twins byte-identical).
+- **Leading interrogatives override action words.** The router's signal regexes are English-only,
+  so Vietnamese how-questions mentioning an action ("Làm sao mà đo được khi tôi cài hệ thống
+  này…?") kept a mutation contract. A leading interrogative (làm sao / thế nào / tại sao / phải
+  làm gì / …) now marks the prompt consultative even when it contains implement verbs
+  (sửa / thêm / cài / cài đặt / …) — asking HOW something is done is not ordering the action
+  performed. Question-phrased edit orders ("bạn sửa giúp tôi… không?") keep their write contract.
+- **Verification.** New routing regressions lock the two incident prompts to `informational` with
+  empty contract evidence, and lock both guard directions (English signal-word questions and
+  question-phrased Vietnamese edit orders stay in their lanes); full suite green.
+
 ## 2.3.21 - 2026-09-13
 
 C16 release — the prompt-caching ruleset turns from research into shipped guidance, and the

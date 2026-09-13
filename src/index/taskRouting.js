@@ -452,6 +452,47 @@ function deriveExecutionMode({
     && !scores.smallFixSignal
     && !scores.sharedRisk
     && !targetFile;
+  // A pure consultation question ("Rồi việc kế tiếp của tôi phải làm gì…?", "how do I
+  // measure this on another machine?") asks for an answer, not a repository change. The
+  // signal regexes are English-only, so a Vietnamese (or signal-free English) question
+  // with no target file scores every candidate mode ≤ 0 and the ladder's upward bias
+  // resolves the 0-score find-cause/shared-edit tie to shared-edit — fabricating
+  // write+verification debt that a text answer can never satisfy, after which the
+  // completion gate blocks the answer turn until the continuation cap releases it.
+  // Consultation questions carry no completion contract instead. A question that also
+  // carries an implement/review/debug/failure signal keeps its lane; targeted questions
+  // (explicit file target) keep their contract so a Vietnamese edit order against a
+  // named file stays enforced.
+  const trimmedPromptText = String(promptText || '').trim();
+  const foldedPromptText = trimmedPromptText
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0111/g, 'd');
+  const leadingInterrogative = /^(?:what|how|which|when|where|who)\b/.test(foldedPromptText)
+    || /^(?:lam sao|the nao|nhu the nao|nhu nao|vi sao|tai sao|khi nao|bao gio|bao nhieu|o dau|phai lam gi|lam gi|lam cach nao)\b/.test(foldedPromptText);
+  const questionShapedPrompt = /\?\s*$/.test(trimmedPromptText)
+    || leadingInterrogative
+    || /\b(?:la gi|duoc khong)\s*$/.test(foldedPromptText);
+  // Implement verbs (Vietnamese included — the English-only scores above cannot see
+  // them) mark an action order even when phrased as a question ("ban sua giup toi…?" is
+  // an edit order, not a consultation). A leading interrogative overrides them:
+  // "Lam sao ma do duoc khi toi cai…?" asks HOW something is done, it does not order
+  // the action performed.
+  const consultationImplementWords = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|chạy|cài)(?![A-Za-z0-9_])/.test(trimmedPromptText);
+  const consultationOnlySignal = questionShapedPrompt
+    && (leadingInterrogative || !consultationImplementWords)
+    && scores.editCertainty === 0
+    && !scores.implementSignal
+    && !scores.reviewSignal
+    && !scores.debugSignal
+    && !scores.failureSignal
+    && !scores.impactSignal
+    && !scores.buildSignal
+    && !scores.directTransformSignal
+    && !scores.smallFixSignal
+    && !scores.sharedRisk
+    && !targetFile;
 
   if (
     releaseVerificationContinuation
@@ -460,7 +501,7 @@ function deriveExecutionMode({
     return 'review-release';
   }
 
-  if (deliveryOnlySignal) {
+  if (deliveryOnlySignal || consultationOnlySignal) {
     return 'informational';
   }
 

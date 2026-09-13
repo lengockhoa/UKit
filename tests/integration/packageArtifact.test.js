@@ -254,8 +254,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   CLI twin, the updated handoff-planner/feature-implementer/bridge templates, and the
     //   2.3.17 CHANGELOG entry took packed to 1,874,889 (14,889 over) and unpacked to
     //   5,913,705 (33,705 over). Raise both ceilings once with modest headroom.
+    // + Consultation-question routing fix (post-2.3.21): the consultationOnlySignal guard
+    //   (question-shaped prompts with no implement signal carry no completion contract) added
+    //   to src/index/taskRouting.js plus the route-task.mjs and skill-router.sh embedded
+    //   copies, with the 2.3.22 CHANGELOG entry, took unpacked to 5,943,915 (3,915 over).
+    //   Raise only the unpacked ceiling once with modest headroom.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_890_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_940_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_950_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

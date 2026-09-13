@@ -99,3 +99,46 @@ The probe is live-network and advisory. It prints one line per requirement:
 A `✗` is informational, not a release-blocker: it tells you exactly which requirement is
 failing and what to fix, but does not flip `ukit doctor`'s exit code (so existing scripts
 that run `ukit doctor` in CI keep their current contract).
+
+## 6. Secret scanning must not false-positive on ordinary request content
+
+Gateways that pre-screen request bodies for credentials (a "secret guard" that refuses to
+forward the request when it thinks it sees a key/password) MUST NOT block on content that is
+not a secret. A false positive here is worse than a missed detection of a real secret in
+practice: the entire request is dropped before the provider, and because the next retry
+re-sends the same conversation context, the same non-secret string re-trips the same rule —
+from the user's side the session simply looks dead, with no recovery path except rewriting
+unrelated content.
+
+Observed live on 2026-09-13 (UNIC gateway, Claude Code session): a request was blocked under
+the `high-entropy-string` rule, and the guard's own diagnostic — echoed back to the client as
+`matched value: ...` — revealed that the offending "secret" was the ordinary repo-relative
+path `templates/docs/PROMPT_CACHING` (reported as `temp...NG(len=29)`). A second block the
+same session matched `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime`. Both are kebab/snake-case
+paths with digits: high character variety, zero secret content. (An additional
+`credential-assignment` match of 21 characters was reported in the same window; its exact
+string was not re-verified after the session compacted, but the two proven path matches
+establish the class.) The verdict was also not stable: identical context that was blocked
+repeatedly passed on a later attempt with no content change on the client side.
+
+Requirements for a gateway-side secret scanner:
+
+- **Path-shaped strings are exempt.** A candidate containing `/` (or `\`), or matching a
+  repo-relative path grammar (segment`/`segment with a known extension), is not a credential.
+  Entropy scoring alone — character variety over a fixed window — misclassifies
+  kebab/snake-case identifiers with digits and blocks on them.
+- **Blocking is fail-visible.** The refusal must name the matched rule AND the matched value
+  (the observed guard already does this — it is how the false positive above was proven and
+  diagnosed; keep that behavior).
+- **An allowlist exists and is honored.** Known-safe strings must be registrable (the
+  observed guard advertises `SECRET_GUARD_ALLOWLIST`) so a proven false positive has a
+  remedy short of editing unrelated content.
+- **Verdicts are deterministic.** The same request bytes must produce the same verdict; a
+  scanner that flaps makes client retries indistinguishable from real blocks and defeats
+  any allowlist-based remedy.
+
+Client-side, UKit has no knob for this and deliberately adds none: the scanner runs before
+the provider boundary, so the remedy (path-shaped exemption, allowlist entry) is gateway-side
+work. `ukit doctor --gateway` does not probe this requirement — doing so would require
+sending a deliberately secret-shaped payload through the gateway, which is its own incident —
+so §6 is contract documentation only.

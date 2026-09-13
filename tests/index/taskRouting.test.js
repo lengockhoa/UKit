@@ -1490,6 +1490,62 @@ describe('deriveTaskRoute', () => {
     expect(route.routeSummary.executionMode).not.toBe('informational');
   });
 
+  it('routes pure consultation questions without mutation debt, in English and Vietnamese', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    // Real prompts from the 2026-09-13 incident: both are plain questions with no
+    // English signal word and no target file, so every candidate mode scored ≤ 0 and
+    // the ladder's upward bias resolved the find-cause/shared-edit tie to shared-edit —
+    // fabricating write+verification debt that a text answer can never satisfy, and the
+    // completion gate then blocked the answer turn six times until the cap released it.
+    for (const promptText of [
+      'Rồi việc kế tiếp của tôi phải làm gì để có những kết quả đó để so sánh và làm tiếp?',
+      'Làm sao mà đo được khi tôi cài hệ thống này lên chỗ máy khác và làm việc trên máy khác?',
+      'What should I do next to compare the results?',
+    ]) {
+      const route = await deriveTaskRoute({ rootDir: tmpDir, promptText });
+
+      expect(route.routeSummary.executionMode).toBe('informational');
+      expect(route.routeSummary.executionContract?.completionEvidence ?? []).not.toContain('write-evidence');
+      expect(route.routeSummary.executionContract?.completionEvidence ?? []).not.toContain('verification-evidence');
+      expect(route.routeSummary.continuationState.reasons).not.toContain('missing-write-evidence');
+      expect(route.routeSummary.continuationState.reasons).not.toContain('missing-verification-evidence');
+    }
+  });
+
+  it('keeps implement- and debug-worded questions out of the consultation lane', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    for (const promptText of [
+      'How do I fix the failing login test?',
+      'Which files should I update to add this feature?',
+    ]) {
+      const route = await deriveTaskRoute({ rootDir: tmpDir, promptText });
+
+      expect(route.routeSummary.executionMode).not.toBe('informational');
+    }
+  });
+
+  it('routes Vietnamese how-questions that merely mention an action to the consultation lane, but keeps question-phrased edit orders out', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    // "cài" (install) inside a leading "Làm sao…?" how-question asks HOW something is
+    // done — it must not fabricate a mutation contract for the answer turn.
+    const consultative = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Làm sao mà đo được khi tôi cài hệ thống này lên chỗ máy khác và làm việc trên máy khác?',
+    });
+    expect(consultative.routeSummary.executionMode).toBe('informational');
+
+    // A question-phrased Vietnamese edit order ("sửa… giúp tôi không?") is an order —
+    // its write contract stays enforced.
+    const editOrder = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'bạn có thể sửa module auth này giúp tôi không?',
+    });
+    expect(editOrder.routeSummary.executionMode).not.toBe('informational');
+  });
+
   it('biases uncertain direct-edit prompts upward to local-build instead of overcommitting to tiny-fix', async () => {
     await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
     await fs.writeFile(

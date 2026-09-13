@@ -1,6 +1,37 @@
 # STATUS
 
 ## Active work
+
+**2026-09-13 release 2.3.22 — consultation questions no longer fabricate mutation debt:**
+
+User-visible bug fixed: two Vietnamese consultation questions were gate-blocked six times for
+"missing write/verification evidence" — signal-free prompts with no target file tied
+find-cause/shared-edit at 0 and the ladder's upward bias picked `shared-edit`, so an answer
+turn carried a write+verification contract it could never satisfy. Fix: `consultationOnlySignal`
+in `deriveExecutionMode` (question-shaped + no signal + no target → `informational`, no
+contract); leading interrogatives (làm sao/what/how…) override VN implement verbs, while
+question-phrased edit orders keep their contract. Applied to src + route-task.mjs +
+skill-router.sh embedded copies (live twins byte-identical). RED was the real incident prompt.
+Verification: full suite 1545/1545, release:verify pass. Version ×3 bumped, CHANGELOG,
+artifact unpacked ceiling 5,940,000 → 5,950,000 with rationale. Residual (accepted): targeted
+questions keep contracts (enforcement for VN edit orders); non-question VN imperatives still
+over-gate — the safe direction. Same session: docs/GATEWAY.md §6 (Secret Guard false-positive
+class, gateway-side); BAGuide verified current at 2.3.21.
+
+**2026-09-13 gateway Secret Guard false-positive class (docs-only, no release):**
+
+The UNIC gateway's pre-forward secret scanner blocked whole requests on ordinary repo file
+paths — its own `matched value` diagnostic proved the "secrets" were
+`templates/docs/PROMPT_CACHING` and `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime` (plus one
+unverified 21-char `credential-assignment` match); retries re-sent the same context and
+re-tripped the rule, and the verdict was not stable (identical context later passed). Recorded
+as §6 in `docs/GATEWAY.md` (path-shaped exemption, fail-visible matches, allowlist,
+deterministic verdicts — all gateway-side; no UKit knob by design, `ukit doctor --gateway`
+deliberately does not probe it). `docs/` is in no npm `files` entry → repo-local only, no
+version bump/publish. Remedy for affected sessions: reword/mask the flagged path or have the
+gateway operator allowlist it.
+
+**2026-09-13 cycle C16 (2.3.21) — prompt-caching ruleset shipped + deterministic prompt assembly, publish pending orchestrator R5:**
 **2026-09-13 cycle C16 (2.3.21) — prompt-caching ruleset shipped + deterministic prompt assembly, publish pending orchestrator R5:**
 
 C16 turns the prompt-caching research into shipped guidance and makes the hook surfaces that inject

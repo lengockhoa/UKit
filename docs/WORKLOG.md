@@ -2,6 +2,61 @@
 
 Track session-level execution details.
 
+## 2026-09-13 (2.3.22) — consultation questions no longer fabricate mutation debt
+
+- **Incident (user-visible, same session).** After C16 closed, two Vietnamese consultation
+  questions ("Rồi việc kế tiếp của tôi phải làm gì…?", "Làm sao mà đo được khi tôi cài hệ thống
+  này…?") produced turns that the completion gate blocked six times in four seconds for
+  "missing write-evidence / verification-evidence", then released loud. Root cause chain: the
+  router's signal regexes are English-only → both prompts scored every candidate mode ≤ 0 →
+  the ladder's upward bias resolved the 0-score find-cause/shared-edit tie to `shared-edit`
+  (∈ IMPLEMENT_MODES) with a write+verification contract → a text answer can never satisfy
+  that contract → guaranteed block loop. General class: ANY signal-free prompt without a
+  target file (the default shape of a Vietnamese question) hit the same tie.
+- **Fix (TDD, RED→GREEN).** New `consultationOnlySignal` in `deriveExecutionMode`: a
+  question-shaped prompt (trailing `?`, leading EN/ASCII-folded-VN interrogative, or
+  `la gi / duoc khong` tail) with no implement/review/debug/failure/impact signal and no
+  target file routes `informational` (no completion contract), mirroring the delivery-only
+  lane. Leading interrogatives override VN implement verbs ("Làm sao mà đo được khi tôi
+  cài…?" is a how-question, not an install order); question-phrased edit orders
+  ("bạn sửa giúp tôi… không?") keep their write contract. RED was the real incident prompt
+  (`expected 'shared-edit' to be 'informational'`). Applied to `src/index/taskRouting.js`,
+  `templates/.claude/ukit/index/route-task.mjs`, and the hook-embedded copy in
+  `templates/.claude/hooks/skill-router.sh`; live twins byte-identical.
+- **Residual (accepted).** Targeted questions ("what does this function do?" with a file
+  target) keep their contract by design — a targeted VN edit order must stay enforced, and
+  dropping the target guard would under-gate those. Signal regexes remain English-only
+  otherwise; Vietnamese imperative statements (non-question) still over-gate to
+  `shared-edit` — the safe direction.
+- **Release 2.3.22.** Version ×3 (package.json, packageVersion test, runtime config.json),
+  CHANGELOG entry, artifact unpacked ceiling 5,940,000 → 5,950,000 (consultation guard in
+  three shipped copies + CHANGELOG = +3,915 bytes, rationale in the comment chain).
+- **Verification.** `yarn test` 1545/1545 green (87 files); `yarn release:verify` pass;
+  `tests/index/taskRouting.test.js` + `tests/hooks/skillRouterHook.test.js` 107/107.
+- **Also this session.** `docs/GATEWAY.md` §6 recorded the UNIC Secret Guard false-positive
+  class (see previous entry); BAGuide verified current at 2.3.21 (docs/PROMPT_CACHING.md +
+  both Prompt Caching sections installed).
+
+## 2026-09-13 — gateway Secret Guard false-positive class recorded in docs/GATEWAY.md §6 (docs-only)
+
+- **What happened.** The UNIC gateway's pre-forward Secret Guard blocked whole Claude Code
+  requests under `high-entropy-string` / `credential-assignment`. The guard's own
+  `matched value` diagnostic proved the matches were ordinary repo paths —
+  `templates/docs/PROMPT_CACHING` (the `temp...NG(len=29)` report) and
+  `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime` — not credentials; no rotation needed,
+  nothing reached the provider. Retries re-sent the same context and re-tripped the rule;
+  identical context later passed unchanged (verdict not deterministic).
+- **What changed.** `docs/GATEWAY.md` gains §6 "Secret scanning must not false-positive on
+  ordinary request content": path-shaped strings exempt from entropy rules, fail-visible
+  matches (keep the `matched value` echo), honored allowlist, deterministic verdicts — all
+  requirements on the gateway operator; UKit adds no client knob by design and
+  `ukit doctor --gateway` deliberately does not probe §6 (probing would require sending a
+  secret-shaped payload through the gateway). `docs/STATUS.md` Active work updated.
+- **Scope note.** `docs/` is absent from package.json `files` (verified via
+  `npm pack --dry-run` grep) → repo-local change, no version bump, no publish; 2.3.21 stays
+  the shipped latest. Remedy for a blocked session: reword/mask the flagged path or ask the
+  gateway operator to allowlist it.
+
 ## 2026-09-13 (C16, 2.3.21) — prompt-caching ruleset shipped, prompt assembly made deterministic
 
 - **C16 wave 1/2 shipped as 2.3.21.** TASK-026 distilled the UNIC caching roadmap (810 lines) into

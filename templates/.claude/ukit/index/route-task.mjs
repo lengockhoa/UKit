@@ -1832,7 +1832,38 @@ function deriveExecutionMode({
     return 'review-release';
   }
 
-  if (deliveryOnlySignal) {
+  const trimmedPromptText = String(promptText || '').trim();
+  const foldedPromptText = trimmedPromptText
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0111/g, 'd');
+  const leadingInterrogative = /^(?:what|how|which|when|where|who)\b/.test(foldedPromptText)
+    || /^(?:lam sao|the nao|nhu the nao|nhu nao|vi sao|tai sao|khi nao|bao gio|bao nhieu|o dau|phai lam gi|lam gi|lam cach nao)\b/.test(foldedPromptText);
+  const questionShapedPrompt = /\?\s*$/.test(trimmedPromptText)
+    || leadingInterrogative
+    || /\b(?:la gi|duoc khong)\s*$/.test(foldedPromptText);
+  // Implement verbs (Vietnamese included — the English-only scores above cannot see
+  // them) mark an action order even when phrased as a question ("ban sua giup toi…?" is
+  // an edit order, not a consultation). A leading interrogative overrides them:
+  // "Lam sao ma do duoc khi toi cai…?" asks HOW something is done, it does not order
+  // the action performed.
+  const consultationImplementWords = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|chạy|cài)(?![A-Za-z0-9_])/.test(trimmedPromptText);
+  const consultationOnlySignal = questionShapedPrompt
+    && (leadingInterrogative || !consultationImplementWords)
+    && scores.editCertainty === 0
+    && !scores.implementSignal
+    && !scores.reviewSignal
+    && !scores.debugSignal
+    && !scores.failureSignal
+    && !scores.impactSignal
+    && !scores.buildSignal
+    && !scores.directTransformSignal
+    && !scores.smallFixSignal
+    && !scores.sharedRisk
+    && !targetFile;
+  
+  if (deliveryOnlySignal || consultationOnlySignal) {
     return 'informational';
   }
 
