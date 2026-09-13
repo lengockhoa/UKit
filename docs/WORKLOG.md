@@ -35,7 +35,14 @@ install đã ghi đè canonical ruleset (368 dòng) bằng bản shipped từ `t
 package-name, downstream-không-bị-ảnh-hưởng) — targeted 9/9 + install-related 51/51; full
 `yarn test` **87 files / 1548 tests GREEN**; `node bin/ukit diff` trong repo UKit giờ báo
 `[skip] docs-prompt-caching` + `[skip] docs-bug-metrics`, không còn `docs/` nào ở nhóm update.
-Không commit/publish/push.
+
+**Release 2.3.23** (cùng phiên, user yêu cầu): bump `package.json` 2.3.22→2.3.23 (patch) +
+CHANGELOG entry; đồng bộ literal version trong `tests/core/packageVersion.test.js` và
+`.ukit/storage/config.json` (runtime, gitignored); nâng packed ceiling
+1,890,000→1,900,000 một lần kèm lý do (CHANGELOG + guard code đẩy packed lên 1,890,314). Commit
+`d3c20e4` (fix) + `7211ac4` (release) đã push `origin/main`; `npm publish` → `PUT 200`;
+`yarn release:verify --post-publish` xác nhận parity `package.json = npm registry = 2.3.23`
+(registry cần ~1 phút propagate).
 
 ## 2026-09-13 (2.3.22) — consultation questions no longer fabricate mutation debt
 
