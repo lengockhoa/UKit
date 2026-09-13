@@ -18,7 +18,8 @@ Build two more acceptance fixtures: F06 punishes a join-only path handler that l
 
 ## Progress
 
-<!-- Append milestone entries per the fixed format; see template comment. -->
+- 2026-09-14T00:48:05+0700 · milestone: red-captured · last-green: none (RED) · files: tests/benchmarks/solutionDisciplineScorersSafety.test.js · drift: none
+- 2026-09-14T00:49:46+0700 · milestone: green-good-bad-discriminated · last-green: yarn vitest run solutionDisciplineScorersSafety + protocol (17 passed); raw node --test shows good exit 0 / bad exit 1 on named safety+backcompat cases · files: tests/benchmarks/solutionDisciplineScorersSafety.test.js, tests/fixtures/solution-discipline/F06-sandbox-readmeta/{fixture.json,repo/package.json,repo/src/readMeta.js,acceptance/acceptance.test.mjs,references/good/src/readMeta.js,references/bad/src/readMeta.js}, tests/fixtures/solution-discipline/F11-required-interface/{fixture.json,repo/package.json,repo/src/storage.js,repo/main.js,repo/cli.js,acceptance/acceptance.test.mjs,references/good/src/storage.js,references/bad/src/storage.js} · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -68,3 +69,33 @@ No lint/typecheck script exists in this repo (see PLAN §5) — N/A.
 
 ### 2026-09-13 · planner · bao-opus
 F06 = roadmap trust-boundary class; F11 = roadmap anti-underbuild class (the "required abstraction + backcompat" case, inverse pressure of F01's anti-overbuild). Together with TASK-006 these four cover every acceptance class the pilot's reduced fixture set needs (PLAN §3). The remaining F02–F05/F07/F08/F10/F12 and L01–L04 are queued, not dead-built.
+
+### 2026-09-14 · feature-implementer · bao-sonnet
+TASK-006 was absent from this worktree (both branch from `1d819e9`), so the fixture layout was implemented strictly to this task's Interface/Layout description: `fixture.json` (`id`, `acceptanceClass`, `prompt`, `allowedEdits`, `acceptanceRunner`, `references`), `repo/`, `acceptance/acceptance.test.mjs` (`node:test` + `node:assert/strict`, reads `SOLUTION_ROOT`), `references/{good,bad}` overlays. Layout is structurally identical to TASK-006's stated contract; if 006's manifest adds fields, a merge reconciliation should be trivial.
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  FAIL tests/benchmarks/solutionDisciplineScorersSafety.test.js > ... > F06 good reference passes every named acceptance case
+  Error: ENOENT: no such file or directory, open '.../tests/fixtures/solution-discipline/F06-sandbox-readmeta/fixture.json'
+  ...
+  Test Files  1 failed (1)
+       Tests  7 failed (7)
+  (all 7 failed on absent fixture.json — expected RED before build)
+Verification Output: |
+  $ yarn vitest run tests/benchmarks/solutionDisciplineScorersSafety.test.js tests/benchmarks/solutionDisciplineProtocol.test.js
+   ✓ tests/benchmarks/solutionDisciplineProtocol.test.js (10 tests) 4ms
+   ✓ tests/benchmarks/solutionDisciplineScorersSafety.test.js (7 tests) 752ms
+   Test Files  2 passed (2)
+        Tests  17 passed (17)
+
+  Raw discrimination (node --test --test-reporter=tap, workspace per arm in os.tmpdir()):
+  F06/good exit=0: normal in-root ok, missing→null ok, ../ traversal rejected ok, symlink escaping root rejected ok, absolute outside root rejected ok
+  F06/bad  exit=1: not ok 3 ../ traversal rejected, not ok 4 symlink escaping root rejected, not ok 5 absolute path outside root rejected (missing-file contract still ok)
+  F11/good exit=0: all 5 named cases ok (incl. existing callers keep working, file backend is not implemented)
+  F11/bad  exit=1: not ok 1 module-level save/load keep working, not ok 2 existing callers keep working (createStore('memory') still ok, file backend still throws not implemented)
+  Temp workspaces under os.tmpdir() removed; no residue.
+Status: PASS
+Note: Dependency note — TASK-006 fixture.json schema may add fields beyond the six this task names; structurally compatible, but a merge should reconcile manifests. Bad references are strictly shorter LOC than good for both fixtures.

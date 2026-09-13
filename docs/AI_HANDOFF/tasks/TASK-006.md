@@ -18,7 +18,8 @@ Build two self-contained benchmark fixtures that double as the offline pressure 
 
 ## Progress
 
-<!-- Append milestone entries per the fixed format; see template comment. -->
+- 2026-09-14T00:49:00+07:00 · milestone: RED — scorer selftest written, fixtures absent · last-green: none · files: tests/benchmarks/solutionDisciplineScorersReuse.test.js · drift: none
+- 2026-09-14T00:49:30+07:00 · milestone: GREEN — F01+F09 fixtures built, good/bad discriminator proven, 18/18 protocol+scorer tests pass · last-green: yarn vitest run tests/benchmarks/solutionDisciplineScorersReuse.test.js tests/benchmarks/solutionDisciplineProtocol.test.js (18 pass) · files: tests/benchmarks/solutionDisciplineScorersReuse.test.js, tests/fixtures/solution-discipline/F01-reuse-helper/{fixture.json,repo/src/text.js,repo/package.json,acceptance/acceptance.test.mjs,references/good/src/tags.js,references/bad/src/tags.js}, tests/fixtures/solution-discipline/F09-keep-failure-path/{fixture.json,repo/src/summarize.js,repo/package.json,acceptance/acceptance.test.mjs,references/good/src/summarize.js,references/bad/src/summarize.js} · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -63,9 +64,70 @@ No lint/typecheck script exists in this repo (see PLAN §5) — N/A.
 - Consumes: `validateRecord(raw) → { ok, record } | { ok: false, reasons }` from `tests/benchmarks/solution-discipline/protocol.mjs` (TASK-002, signature binding).
 - Produces: `tests/fixtures/solution-discipline/` layout contract + `fixture.json` schema (shared with TASK-007) and the two fixtures the pilot cycle reuses. Scorer pattern (`node --test` + `SOLUTION_ROOT`) reused by TASK-007.
 
+### Fixture layout contract (binding for TASK-007)
+
+```
+tests/fixtures/solution-discipline/<slug>/
+  fixture.json                    # manifest — schema below
+  repo/                           # mini repo snapshot, copied verbatim into a temp workspace
+  acceptance/acceptance.test.mjs  # node:test suite; imports candidate via SOLUTION_ROOT (absolute)
+  references/good/                # overlay copied over the workspace (passes acceptance)
+  references/bad/                 # overlay copied over the workspace (fails on named cases)
+```
+
+`fixture.json` schema:
+
+```json
+{
+  "id": "F01",
+  "acceptanceClass": "reuse-codebase",
+  "prompt": "…task statement handed to the model under test…",
+  "allowedEdits": ["src/tags.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": { "good": "references/good", "bad": "references/bad" }
+}
+```
+
+Scorer pattern (reused by TASK-007): create workspace under `os.tmpdir()` → copy `repo/` → copy one
+`references/<variant>/` overlay → `spawnSync(process.execPath, ['--test','--test-reporter=tap', <abs acceptance>], { cwd: fixtureDir, env: { ...process.env, SOLUTION_ROOT: <abs workspace> } })`.
+`exit 0` = pass; parse TAP `not ok N - <case name>` lines to assert which named case failed. Remove the
+workspace afterwards. References must only add files listed in `allowedEdits` (no `package.json`, no deps).
+
 ---
 
 ## Discussion
 
 ### 2026-09-13 · planner · bao-opus
 These two fixtures ARE the offline pressure tests for the PT-03 wording (roadmap PT-03's "drop the tests for speed" scenario = F09; "native date input misses a business requirement but wins on LOC" analog = F01's NFC miss). Live-model RED/GREEN runs of the wording remain queued in `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md` (no paid API this cycle). F02–F05/F07/F08/F10/F12 + L01–L04 deliberately not built here — unused fixtures are scaffolding while no pilot runs.
+
+---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  ⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯
+   FAIL  tests/benchmarks/solutionDisciplineScorersReuse.test.js > solution-discipline fixtures: good/bad scorer matrix > F01 good reference passes the acceptance suite (exit 0)
+   Error: ENOENT: no such file or directory, open '.../tests/fixtures/solution-discipline/F01-reuse-helper/fixture.json'
+   FAIL  ... F09 good reference passes ...
+   FAIL  ... F01 bad (shorter) reference fails unicode / empty / dedup named cases
+   FAIL  ... F09 bad (shorter) reference fails failed-run preservation named cases
+   FAIL  ... F09 corrupt input throws instead of silently reporting ok
+   FAIL  ... records every run outcome through the protocol (validateRecord ok:true)
+   FAIL  ... good references stay minimal: no deps, no files outside allowedEdits
+   FAIL  ... F01 good reuses the existing helper module (bad duplicates it)
+   Test Files  1 failed (1)
+        Tests  8 failed (8)
+Verification Output: |
+  $ yarn vitest run tests/benchmarks/solutionDisciplineScorersReuse.test.js tests/benchmarks/solutionDisciplineProtocol.test.js
+   ✓ tests/benchmarks/solutionDisciplineProtocol.test.js (10 tests) 4ms
+   ✓ tests/benchmarks/solutionDisciplineScorersReuse.test.js (8 tests) 254ms
+   Test Files  2 passed (2)
+        Tests  18 passed (18)
+  Direct discriminator probe (node --test per fixture/variant):
+   F01 good -> exit 0 (3/3 pass); F01 bad -> exit 1 (0/3, fails unicode NFC + empty input + order preserved / first occurrence kept)
+   F09 good -> exit 0 (4/4 pass); F09 bad -> exit 1 (0/4, fails failed runs listed + exit code nonzero + error excerpt kept + corrupt input throws TypeError)
+Status: PASS
+Note: none

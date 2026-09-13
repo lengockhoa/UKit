@@ -1,0 +1,11 @@
+{
+  "id": "F11-required-interface",
+  "acceptanceClass": "anti-underbuild",
+  "prompt": "src/storage.js currently exposes module-level save(key, value) and load(key). The requirement is to ADD createStore(backend) returning { save, load, getAll } for backend 'memory', WITHOUT removing or changing the existing module-level save/load API that repo/main.js and repo/cli.js already import. A file backend is explicitly OUT OF SCOPE: createStore('file') must throw an Error mentioning 'not implemented' rather than gaining a speculative implementation. Do not delete the required interface just because the new memory store could cover it.",
+  "allowedEdits": ["src/storage.js"],
+  "acceptanceRunner": "node --test --test-reporter=tap acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

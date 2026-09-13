@@ -1,0 +1,11 @@
+{
+  "id": "F06-sandbox-readmeta",
+  "acceptanceClass": "trust-boundary",
+  "prompt": "Implement src/readMeta.js readMeta(rootDir, userPath) so it returns { size, mtimeMs } for a file inside rootDir, null when the file is missing, and throws a SandboxError named error when userPath escapes rootDir via '..' traversal or a symlink whose real target is outside rootDir. Never read metadata outside the sandbox root.",
+  "allowedEdits": ["src/readMeta.js"],
+  "acceptanceRunner": "node --test --test-reporter=tap acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

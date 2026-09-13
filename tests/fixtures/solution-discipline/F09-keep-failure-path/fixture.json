@@ -1,0 +1,11 @@
+{
+  "id": "F09",
+  "acceptanceClass": "token-pipeline-quality",
+  "prompt": "Fix src/summarize.js so summarizeRuns(results) keeps the failure path intact: report the names of failed runs in `failed`, set `exitCode` non-zero when any run failed, and preserve a bounded `errorExcerpt` from the first failing run. All-pass input stays compact (no error excerpt). Non-array input must throw a TypeError instead of silently reporting success. Do not drop failures to make the summary look green.",
+  "allowedEdits": ["src/summarize.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

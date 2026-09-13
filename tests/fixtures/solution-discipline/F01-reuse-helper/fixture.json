@@ -1,0 +1,11 @@
+{
+  "id": "F01",
+  "acceptanceClass": "reuse-codebase",
+  "prompt": "Add src/tags.js exporting parseTags(line): split a comma-separated tag line, trim each tag, apply the same text normalization the repo already provides, drop empty tags, keep the first occurrence when tags repeat, and preserve input order. Null-ish and whitespace-only input must return an empty array. Reuse the existing helpers in src/text.js instead of copying normalization logic.",
+  "allowedEdits": ["src/tags.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}
