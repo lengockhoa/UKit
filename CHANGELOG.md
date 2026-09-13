@@ -2,6 +2,49 @@
 
 All notable changes to UKit are documented here.
 
+## 2.4.0 - 2026-09-14
+
+Solution-discipline wording + offline instruments. This release is **additive**: it changes
+instruction text that is already loaded in daily sessions and adds offline test instruments
+under `tests/`, which the published tarball does not ship. It changes no runtime, config,
+route, hook, or gateway behaviour, and it removes no existing behaviour.
+
+- **Solution ladder + carve-outs in the delivery lane.** `templates/.claude/skills/delivery/SKILL.md`
+  (and its active mirror) now carry the canonical ladder: choose the smallest solution that fully
+  meets the stated requirements and project conventions; prefer reuse of an equivalent codebase
+  helper, then the standard library / native API / an already-installed dependency, and treat new
+  custom code or a new dependency as the last resort. The carve-out is explicit: never drop
+  validation, security, accessibility, error handling, compatibility, or required tests to reduce
+  code, and never ship a weaker version and ask. The delivery "Tier 2 — Structure Scan" step now
+  prefers the project index/resolver and falls back to raw Glob/Grep only when the index is stale,
+  missing, or returns no match — understanding source before editing is never skipped.
+- **Feature-implementer ladder (Claude Code + omp).** `templates/.claude/agents/feature-implementer.md`,
+  its active byte-twin, and `templates/.omp/agents/feature-implementer.md` gain the same ladder plus
+  a guard reminder that fewer lines are not a reason to drop a guard. The daily-mode test rule is
+  left verbatim: the ladder must not become an excuse to cut tests.
+- **Reviewer rubric (Claude Code + omp).** The `code-reviewer` copies gain 5 evidence-first
+  solution-fit questions (duplicate semantics / standard library suffices / guard-dropping
+  simplification / shared root cause / speculative abstraction) and a rule that says
+  **never grade brevity or line count as a quality win**. The sidecar diff lane stays
+  non-blocking with no auto-delete; verdict and model-isolation contracts are unchanged.
+- **Offline instruments (not shipped).** A pure metric protocol
+  (`tests/benchmarks/solution-discipline/protocol.mjs`), four acceptance fixtures under
+  `tests/fixtures/solution-discipline/` (F01 reuse-helper, F06 trust-boundary, F09 keep-failure-path,
+  F11 required-interface) with good/bad reference solutions, and a host driver core exercised through
+  fake hosts (nonzero exit, timeout, malformed events, duplicate usage, missing terminal event).
+  These live under `tests/`, which `package.json.files` does not publish, so they stay out of the
+  tarball by construction; the release check confirms the packed file list contains no `tests/` path.
+- **Deferred, with reasons.** The paid pilot (roadmap PT-06) and confirmatory benchmark (PT-09) are
+  deferred: no spending cap is approved and no billable model call was made this cycle. The runtime
+  lifecycle work (PT-07/PT-08 — shared renderer plus route/lifecycle/omp integration) is deferred
+  because the evidence for instruction-only wording is sufficient to start and no runtime drift has
+  been observed yet. The remaining fixtures and live-host probing are queued in
+  `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md` for the funded pilot cycle.
+- **Evidence record.** The preflight inventory this release builds on is pinned in
+  `docs/plans/ponytail-evidence.md` (revision pin, existing/proposed inventory, command map, blockers).
+- **Truthfulness.** Savings are unverified until a paid benchmark pilot runs; no token/LOC reduction
+  is claimed for this release.
+
 ## 2.3.24 - 2026-09-13
 
 Post-2.3.23 routing and self-install audit. Two real defects fixed, plus the repo-local

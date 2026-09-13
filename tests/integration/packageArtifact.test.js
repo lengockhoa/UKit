@@ -268,8 +268,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   copies) plus the isSelfInstall path-signal narrowing in src/core/buildPlan.js and their
     //   regression tests took unpacked to 5,952,395 (2,395 over). Raise only the unpacked
     //   ceiling once with modest headroom.
+    // + Solution-discipline wave (2.4.0): the delivery ladder + carve-out wording, the
+    //   feature-implementer ladder (Claude + omp), the code-reviewer solution-fit rubric, and
+    //   this release's CHANGELOG entry took unpacked to 5,964,424 (4,424 over the previous
+    //   5,960,000). The offline instruments themselves live under tests/ and ship nothing.
+    //   Raise only the unpacked ceiling once with modest headroom; packed stays under 1,900,000.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_900_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_960_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_975_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
