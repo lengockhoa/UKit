@@ -961,8 +961,12 @@ const { pathToFileURL } = require('url');
       return 0;
     }
 
-    const recencyBonus = getMemoryTimestamp(item) > 0 ? Math.min(1, getMemoryTimestamp(item) / Date.now()) : 0;
-    return score + recencyBonus;
+    // TASK-027 CTX-01/CTX-04: the ranking must be a pure function of the logical memory
+    // content. A recency bonus scaled by Date.now() made the score — and therefore the
+    // injected previous-context block, its persisted order, and the PreCompact reinjection —
+    // shift on every wall-clock tick. Eligibility is unchanged (still score > 0); only the
+    // volatile ordering signal is dropped.
+    return score;
   }
 
   function buildPreviousContextSnippet(item) {
@@ -1017,9 +1021,12 @@ const { pathToFileURL } = require('url');
         score: scoreMemoryItem(item, queryTokens),
       }))
       .filter((entry) => entry.score > 0)
+      // CTX-01: ties break on the stable logical id (never on a volatile timestamp), so the
+      // same memory set always yields the same injected order regardless of when the
+      // entries were last written/ended.
       .sort((left, right) => (
         right.score - left.score
-        || getMemoryTimestamp(right.item) - getMemoryTimestamp(left.item)
+        || left.item.id.localeCompare(right.item.id)
       ))
       .slice(0, 2)
       .map((entry) => entry.item);

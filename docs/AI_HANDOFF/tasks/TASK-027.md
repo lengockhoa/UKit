@@ -42,7 +42,9 @@ Explicitly NOT in this task (owned elsewhere): `templates/CLAUDE.md` + `template
 
 ## Progress
 
-<!-- Append milestone entries per the fixed format (see template comment). -->
+- 2026-09-13T13:45:00+0700 · milestone: RED determinism tests · last-green: none (pre-fix, expected RED) · files: tests/hooks/promptAssemblyDeterminism.test.js, tests/hooks/skillRouterHook.test.js · drift: none
+- 2026-09-13T13:51:20+0700 · milestone: GREEN deterministic memory-recall ordering · last-green: 116/116 targeted hook tests pass · files: templates/.claude/hooks/skill-router.sh, tests/hooks/promptAssemblyDeterminism.test.js, tests/hooks/skillRouterHook.test.js · drift: none
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -138,5 +140,91 @@ record `needs_human`-style note here instead of shipping no-op churn.
 
 ---
 
-<!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
+### 2026-09-13 · executor · feature-implementer
+Findings table (audit surface × CTX rule × verdict). Event column is taken from the LIVE
+wiring in `templates/.claude/settings.json`, not from the task/PLAN prose (P2.5 stale map):
+
+| Hook | Actual event (live wiring) | Audit result |
+|---|---|---|
+| `skill-router.sh` | UserPromptSubmit (+ PreToolUse Edit/Write) | **FIXED** — CTX-01/CTX-04 violation: memory-recall score added a `Date.now()`-scaled recency bonus and the tie-break compared `updatedAt/endedAt/startedAt` (`:964`, `:1022`). Same logical memory set produced a different `previousContext` order (persisted, re-injected by PreCompact) when timestamps changed. Dropped the volatile bonus; tie-break now `id.localeCompare` (stable). Eligibility (`score > 0`) and injected content unchanged. |
+| `context-window-guard.sh` | **UserPromptSubmit** (not SessionStart — confirmed from settings.json) | CLEAN — dynamic-last advisory. Token counts are input-derived; debounce state lives on disk, never in the emitted block. |
+| `reinject-context.sh` | PreCompact | CLEAN (hook shell). Fallback heredoc is static, no date/counter. The delegated runtime `templates/.claude/ukit/runtime/reinject-context.mjs` still has the same volatile tie-break — OUT OF SCOPE (owned by TASK-019), recorded below. |
+| `handoff-resume.sh` | SessionStart | CLEAN — emits only RUN.md field values; no `$(date`/counter in output. |
+| `auto-prune-bash.sh` | SessionStart | CLEAN — `$(date -u)` feeds a JSON **audit log** only (`stdout` redirected to `/dev/null`); §6.3-compliant log metadata, never model-visible. |
+| `reset-compact-pressure.sh` | SessionStart | CLEAN — silent (no stdout); Date.now/random used for lock/tmp filenames only. |
+| `session-start.md` | **NOT wired** (not present in settings.json `hooks`; manifest-only static doc, `hook-worklog-session-start`) | CLEAN — static instruction text, no date/timestamp. Not an injection surface today. |
+| `vision-router.sh` | UserPromptSubmit | CLEAN — emits only on newly-armed markers; text is prompt/extractor-derived, no per-run clock. |
+| `sensitive-data-guard.sh` | UserPromptSubmit (+ PreToolUse) | CLEAN — silent unless a violation; block message carries redacted previews and a sha256, no timestamp. |
+| `record-execution.sh` | PostToolUse | CLEAN (hook shell) — delegates to execution-ledger; only emits a fixed systemMessage on missing/failed runtime. Ledger writes carry `ts` but are outside model-visible content. |
+| `compress-output.sh` | PostToolUse | CLEAN — summary is command-output-derived; cache/tee metadata (timestamps) stays outside the stdout summary. |
+| `post-edit-verify.sh` | PostToolUse Edit/Write | CLEAN — message is path/line-count-derived; the ISO timestamp is stored in the rollback manifest, not emitted to the model. |
+| `templates/.claude/settings.json` | — | UNCHANGED — no reordering needed for output stability. |
+
+Out-of-scope finding (belongs to TASK-019 / C17 runtime queue): `templates/.claude/ukit/runtime/reinject-context.mjs:1028` duplicates the removed volatile tie-break. It never wins while `previousContext.line` is present, but on the fallback path (no shared line) it can order the injected block by timestamp. Not edited here — not in this task's Target Files.
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  FAIL tests/hooks/promptAssemblyDeterminism.test.js > hook prompt-assembly determinism (CTX-01/CTX-04) > hook output is byte-identical across runs
+  AssertionError: expected { …(2) } to deeply equal { …(2) }
+  - Expected
+  + Received
+    Object {
+  -   "line": "[session] Implement authentication flow session-c — outcome: done | [session] Implement authentication flow session-b — outcome: done",
+  +   "line": "[session] Implement authentication flow session-a — outcome: done | [session] Implement authentication flow session-c — outcome: done",
+      "selectedIds": Array [
+  +     "session:session-a",
+        "session:session-c",
+  -     "session:session-b",
+      ],
+    }
+  ❯ tests/hooks/promptAssemblyDeterminism.test.js:174:54
+
+  FAIL tests/hooks/skillRouterHook.test.js > skill-router hook > memory recall order is stable under shuffled updatedAt
+  AssertionError: expected [ 'session:session-a', …(1) ] to deeply equal [ 'session:session-c', …(1) ]
+  Array [
+  +   "session:session-a",
+      "session:session-c",
+  -   "session:session-b",
+  ]
+  ❯ tests/hooks/skillRouterHook.test.js:1858:49
+
+  Test Files  2 failed (2)
+       Tests  2 failed | 47 passed (49)
+  (Both demonstrated RED against the pre-fix hook extracted from git HEAD.)
+
+Verification Output:
+  $ yarn vitest run tests/hooks/promptAssemblyDeterminism.test.js tests/hooks/skillRouterHook.test.js tests/hooks/contextWindowGuard.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/outputCompressionHook.test.js tests/hooks/sessionPressureState.test.js
+   ✓ tests/hooks/outputCompressionHook.test.js (8 tests) 571ms
+   ✓ tests/hooks/promptAssemblyDeterminism.test.js (4 tests) 728ms
+   ✓ tests/hooks/reinjectContextHook.test.js (22 tests) 1083ms
+   ✓ tests/hooks/contextWindowGuard.test.js (28 tests) 1347ms
+   ✓ tests/hooks/sessionPressureState.test.js (9 tests) 5309ms
+   ✓ tests/hooks/skillRouterHook.test.js (45 tests) 6679ms
+   Test Files  6 passed (6)
+        Tests  116 passed (116)
+
+  $ yarn vitest run tests/manifest/settingsHookCoverage.test.js
+   Test Files  1 passed (1)   Tests  4 passed (4)
+
+  $ diff -q templates/.claude/hooks/<each scoped hook> .claude/hooks/<each scoped hook>
+   OK for all 12 scoped files (byte-identical).
+
+  $ grep -n '\$(date' templates/.claude/hooks/*.sh templates/.claude/hooks/session-start.md
+   templates/.claude/hooks/auto-prune-bash.sh:14 (audit-log only, stdout -> /dev/null)
+   templates/.claude/hooks/auto-allow-bash.sh:61 (out of scope)
+
+  $ yarn test:release-core
+   Test Files 5 failed | 81 passed (86); Tests 6 failed | 1456 passed | 1 skipped (1463)
+   All 6 failures are pre-existing fresh-worktree artifacts (missing gitignored `.ukit/`,
+   `.omp/` mirrors) — reproduced identically with the BASE hook checked out (HEAD~1), so
+   they are unrelated to this change.
+
+Status: PASS
+Note: Live `.claude/hooks/` twins did not exist in the fresh worktree (gitignored); created
+from templates so mirror parity is verifiable. One out-of-scope duplicate volatile tie-break
+remains in `runtime/reinject-context.mjs` (TASK-019) — recorded above, not edited.
+
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->

@@ -34,6 +34,8 @@ changes here.
 
 <!-- Append milestone entries per the fixed format (see template comment). -->
 
+- 2026-09-13T13:40:12+0700 · milestone: shipped-guidance-and-wiring · last-green: manifest+parity+config-docs suites 99 passed (2 vitest runs); CTX IDs 11 distinct; leakage grep 0 hits; proposal present · files: templates/docs/PROMPT_CACHING.md, manifests/platform.full.yaml, templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -122,4 +124,85 @@ contextDocsParity fails. Do not touch repo `docs/PROMPT_CACHING.md` (TASK-026's 
 ---
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  Provisioning note: the fresh worktree had no `.ukit/storage/config.json` (gitignored; created by
+  provision-worktree.mjs) and no gitignored live `.claude/` mirrors, so I restored config.json from
+  the main tree before running. Pre-change state:
+  ```
+  ### CMD1: manifest suites
+   Test Files  2 passed (2)
+        Tests  51 passed (51)          <- does not assert the new item yet
+  ### CMD2: parity + config-docs suites
+   Test Files  1 failed | 1 passed (2)
+        Tests  30 passed (30)          <- configDocsSync ENOENT .ukit/storage/config.json (env gap)
+  ### CMD3a: grep manifest item
+  exit=1                               <- no docs-prompt-caching item
+  ### CMD3b: sections
+  templates/AGENTS.md:0
+  templates/CLAUDE.md:0                  <- no ## Prompt Caching section
+  ### CMD3c: CTX ids
+  ugrep: warning: templates/docs/PROMPT_CACHING.md: No such file or directory
+  exit=2
+  ### CMD4a: leakage
+  ugrep: warning: templates/docs/PROMPT_CACHING.md: No such file or directory
+  exit=2
+  ### CMD4b: policy
+  ugrep: warning: templates/docs/PROMPT_CACHING.md: No such file or directory
+  exit=2
+  ### CMD4c: proposal exists
+  docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md
+  exit=0
+  ```
+  After restoring the gitignored `.ukit/storage/config.json`, CMD2 was green pre-change; the
+  discriminating RED for this task is CMD3/CMD4 (new file + new section absent).
+Verification Output: |
+  After restore of the gitignored config.json:
+  ```
+  ### CMD1: manifest suites
+   Test Files  2 passed (2)
+        Tests  51 passed (51)
+  ### CMD2: parity + config-docs suites
+   Test Files  2 passed (2)
+        Tests  48 passed (48)
+  ### CMD3a: manifest item
+  224:  - id: docs-prompt-caching
+  ### CMD3b: sections
+  templates/CLAUDE.md:1
+  templates/AGENTS.md:1
+  ### CMD3c: CTX ids
+  11
+  ### CMD4a: leakage (no output = clean)
+  grep exit=1
+  ### CMD4b: policy hits
+  1
+  ### CMD4c: proposal exists
+  docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md
+  ```
+  Extra checks: section bodies byte-identical between templates/CLAUDE.md and templates/AGENTS.md
+  (SECTION_BODIES_IDENTICAL); repo-root pointer lines identical (POINTER_IDENTICAL); distinct CTX
+  IDs = CTX-01..CTX-10; no `.worktrees`/`UNIC-CACHING-ROADMAP`/`unicjsc` leakage.
+  Full `yarn test:release-core`: 1469 passed / 7 failed — all 7 are PRE-EXISTING provisioning gaps
+  (missing gitignored live `.claude/hooks/*` mirrors + `.claude/settings.json` in a fresh worktree).
+  Proven pre-existing: re-ran those exact 7 suites with my changes stashed → same 7 failures.
+  None touch my scope.
+Status: PASS
+Note: |
+  - `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` already existed with the complete DEFER/REJECT
+    queue + revisit conditions (it was created at plan time; task file's "(new)" is stale). Per Safe
+    Patch, I read it and reconciled — content already correct, no rewrite needed.
+  - Repo-root `CLAUDE.md`/`AGENTS.md` are GITIGNORED generated mirrors (`.gitignore:60-61`) and are
+    NOT present in a fresh worktree; provisioning only copies `.claude/`, `.ukit/`, `.cache/`. I
+    materialized them from the main tree (`cp`), applied the IDENTICAL 3-line pointer to each
+    (verified byte-identical, diff vs main tree = exactly those 2 added lines per file), then
+    FORCE-ADDED both onto this worktree branch so the base-diff copy-back transports them. Without
+    `-f` they are invisible to both `git diff --name-only <base>` and
+    `git ls-files --others --exclude-standard`, so the pointer deliverable would silently vanish.
+    The branch is deleted after copy-back, so main-tree tracking state is unaffected; the copied
+    files land as gitignored working-tree edits, same as today.
+  - No hooks/runtime behavior changed; tool-call policy ships as guidance only.
+
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->

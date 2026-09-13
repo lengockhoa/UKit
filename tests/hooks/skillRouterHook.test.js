@@ -1780,4 +1780,82 @@ export async function resolveContext({ targetFile, taskType }) {
     const after = await fs.readFile(statePath, 'utf8');
     expect(after).not.toBe(before);
   });
+
+  // TASK-027 CTX-01/CTX-04: the injected previous-context block is persisted and re-injected
+  // by the PreCompact hook, so its ordering must be a deterministic function of the LOGICAL
+  // memory set — never of a volatile field like updatedAt/endedAt. Before the fix the
+  // ranking used a Date.now()-scaled recency bonus plus a timestamp tie-break, so the same
+  // logical entries injected in a different order when their timestamps changed.
+  it('memory recall order is stable under shuffled updatedAt', async () => {
+    await createSkill('delivery');
+
+    // Fully deterministic memory fixture: the project entry deliberately matches no query
+    // token (score 0, filtered), while three same-scoring session entries compete for the
+    // two injected slots. Only the tie-break can order them.
+    async function seedTiedSessions(timestamps) {
+      await fs.rm(path.join(tmpDir, '.ukit'), { recursive: true, force: true });
+      await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+      await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, 'package.json'),
+        JSON.stringify({ name: 'demo-project' }, null, 2) + '\n',
+        'utf8',
+      );
+      await fs.writeFile(
+        path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+        JSON.stringify({ memory: { enabled: true, progressiveRetrieval: true } }, null, 2) + '\n',
+        'utf8',
+      );
+      await fs.writeFile(
+        path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+        JSON.stringify({
+          id: 'demo-project',
+          name: 'Demo Project',
+          decisions: [{ what: 'Use a relational store', why: 'stable choice' }],
+          activeRules: ['keep scope tight'],
+          updatedAt: 1, // volatile field must never decide order
+        }, null, 2) + '\n',
+        'utf8',
+      );
+      const sessions = [
+        ['session-a', 'Implement authentication flow alpha', timestamps.a],
+        ['session-b', 'Implement authentication flow beta', timestamps.b],
+        ['session-c', 'Implement authentication flow gamma', timestamps.c],
+      ];
+      for (const [id, taskDescription, endedAt] of sessions) {
+        await fs.writeFile(
+          path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions', `${id}.json`),
+          JSON.stringify({
+            id,
+            projectId: 'demo-project',
+            taskDescription,
+            outcome: 'done',
+            keyActions: [],
+            nextSteps: [],
+            endedAt,
+          }, null, 2) + '\n',
+          'utf8',
+        );
+      }
+    }
+
+    const prompt = 'Implement authentication flow';
+
+    await seedTiedSessions({ a: 1_700_000_000_000, b: 1_700_000_100_000, c: 1_700_000_200_000 });
+    runHookSync({ cwd: tmpDir, input: { prompt } });
+    const first = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    // Same logical entries, timestamps shuffled (a later write/re-save) — the injected
+    // block must stay byte-identical.
+    await seedTiedSessions({ a: 1_700_000_200_000, b: 1_700_000_000_000, c: 1_700_000_100_000 });
+    runHookSync({ cwd: tmpDir, input: { prompt } });
+    const second = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+
+    expect(second.previousContext?.selectedIds).toEqual(first.previousContext?.selectedIds);
+    expect(second.previousContext?.line).toBe(first.previousContext?.line);
+  });
 });

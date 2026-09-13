@@ -218,6 +218,20 @@ items:
     packs:
       - core
 
+  # Shipped prompt-caching guidance (CTX-01..10 + never-do + tool-call policy + vendor cheat
+  # sheet). `overwrite_with_backup` so `ukit update` refreshes the ruleset — deliberately NOT
+  # `docs/PROJECT.md`, which is `mergeStrategy: skip` and must never be auto-overwritten.
+  - id: docs-prompt-caching
+    type: config
+    sourceTemplate: docs/PROMPT_CACHING.md
+    targetPath: docs/PROMPT_CACHING.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: core-skill-delivery
     type: skill
     sourceTemplate: .claude/skills/delivery/SKILL.md
