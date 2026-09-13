@@ -13,11 +13,14 @@ ticket runtime không khả thi thành host integration requirements có owner, 
 **Deferred (revisit when UNIC publishes a contract or the host exposes new extension points):**
 usage normalizer / `UsageRecord` (roadmap §11.1), cost engine + rate-card handling (§11.3),
 transport observer / boundary trace (§5.1, §8.3), open capability registry (§7, UKC-015),
-UNIC adapter (§8), benchmark runner + microbench/task suites (§12), session/epoch runtime
+UNIC adapter (§8), benchmark runner + microbench/task suites (§12), workload cache policies
+(§9.1–9.3 — same measured-data gate as §9.4), rollout/fallback operations (§16 — rides the
+deferred runtime layer), session/epoch runtime
 (§9.4 compaction retuning — UKit already ships compact plumbing; the roadmap itself forbids
 retuning thresholds without measured data). **Rejected outright:** the §17.1 new CLI commands
 (`ukit context audit/lint/diff/explain`, `ukit benchmark ...`) — UKit policy is that end users
-need only `ukit install` plus natural language; no new commands.
+need only `ukit install` plus natural language; no new commands. H05 (task-scoped skill
+loading) has no queue entry: UKit's skill-router already ships it — nothing to revisit.
 
 **Revisit conditions:** (1) UNIC publishes a real contract/docs URL for cache params, usage
 schema, or billing — then P3/UKC-015..018 become designable against evidence; (2) a host harness

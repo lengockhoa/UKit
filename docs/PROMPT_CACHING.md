@@ -356,6 +356,13 @@ do not ship this cycle.
 | §17.1 new CLI commands (`ukit context audit/lint/diff/explain`, `ukit benchmark …`) | **REJECT** | UKit policy: no new commands — `ukit install` plus natural language is the whole surface |
 | §1.2 response cache | **REJECT** | Distinct freshness/correctness problem; roadmap excludes it from MVP |
 | §8.5 / ADR-10 model routing | **REJECT** | UNIC owns routing; UKit must not compete with or pin it |
+| §4.1 H05 (full-skill loading noise) | **NO-OP (already built)** | skill-router already loads task-scoped skills only — loading every skill is not a UKit behavior to fix |
+| §9.1–9.3 workload-specific cache policies | **DEFER** | needs measured usage/billing data — same evidence gate as §9.4; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
+| §16 rollout, fallback, operations | **DEFER** | runtime rollout surface rides the deferred Track B/C layer; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
 
 Deferred rows are collected in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` so the next cycle
-can pick them up without re-litigating; they are queued, not silently dropped.
+can pick them up without re-litigating; they are queued, not silently dropped. Meta roadmap
+sections are process material, not deliverables: §13 (delivery phasing — superseded by this
+cycle's PLAN/waves), §21–§23 (master/phase prompts and the day-1 schedule — consumed at planning),
+§24 (open questions — answered where vendor-verifiable, UNIC-side stays labeled `unknown`),
+§25 (sources — folded into the vendor sections above with links and checked dates).
