@@ -28,6 +28,9 @@ repo-only rule); this task runs the dry run only.
 
 <!-- Append milestone entries per the fixed format (see template comment). -->
 
+- 2026-09-13T13:54:31+0700 · milestone: version-bump-and-release-docs · last-green: RED captured (expected '2.3.20' to be '2.3.21'); packageVersion.test.js 3/3 after bump (2 passed, 1 skipped) · files: package.json, tests/core/packageVersion.test.js, CHANGELOG.md, docs/WORKLOG.md, docs/STATUS.md · drift: none
+- 2026-09-13T13:57:00+0700 · milestone: verification-and-report · last-green: test:artifact 7/7; pack --dry-run clean (434 files, templates/docs/PROMPT_CACHING.md present); npm publish --dry-run 2.3.21; yarn test 1459 passed with 11 pre-existing fresh-worktree failures reproduced identically on base 846d330 · files: docs/AI_HANDOFF/tasks/TASK-029.md · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -107,4 +110,88 @@ and the parity test caught it — that is exactly what test #2 guards.
 ---
 
 <!-- Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này. -->
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  TDD sequence: `tests/core/packageVersion.test.js` literals bumped first, package.json still 2.3.20.
+  $ yarn vitest run tests/core/packageVersion.test.js
+   ❯ tests/core/packageVersion.test.js (3 tests | 1 failed | 1 skipped) 3ms
+     × package.json version > version is 2.3.21 3ms
+       → expected '2.3.20' to be '2.3.21' // Object.is equality
+
+   FAIL  tests/core/packageVersion.test.js > package.json version > version is 2.3.21
+  AssertionError: expected '2.3.20' to be '2.3.21' // Object.is equality
+
+  Expected: "2.3.21"
+  Received: "2.3.20"
+
+   ❯ tests/core/packageVersion.test.js:15:25
+  Test Files  1 failed (1)
+       Tests  1 failed | 1 passed | 1 skipped (3)
+  error Command failed with exit code 1.
+Verification Output: |
+  GREEN after package.json bump:
+  $ yarn vitest run tests/core/packageVersion.test.js
+   ✓ tests/core/packageVersion.test.js (3 tests | 1 skipped) 1ms
+   Test Files  1 passed (1)
+        Tests  2 passed | 1 skipped (3)
+
+  $ grep -n '2\.3\.20' package.json tests/core/packageVersion.test.js
+  (no output, exit 1)
+
+  $ yarn test
+   Test Files  10 failed | 77 passed (87)
+        Tests  11 failed | 1459 passed | 1 skipped (1471)
+  All 11 failures are the known fresh-worktree provisioning class: missing gitignored live mirrors
+  (`.claude/hooks/*`, `.omp/hooks/pre/ukit-bridge.js`) and missing `.ukit/storage/config.json`.
+  Their identities:
+    - tests/consistency/configDocsSync.test.js (collect failure: ENOENT .ukit/storage/config.json)
+    - tests/consistency/ompContextLayer.test.js (2)
+    - tests/core/autoCompactWindow.test.js (1)
+    - tests/core/runtimeConfigCompactDefault.test.js (2)
+    - tests/hooks/contextHardcapGate.test.js (1)
+    - tests/hooks/contextWindowGuard.test.js (1)
+    - tests/hooks/handoffResumeHook.test.js (1)
+    - tests/hooks/ompHookBridge.test.js (1)
+    - tests/hooks/skillRouterHook.test.js (1)
+    - tests/manifest/settingsHookCoverage.test.js (1)
+  BASE-COMMIT CONTROL: checked out base 846d330 in a scratch worktree (/tmp/task029-base) and ran
+  the same 10 files: identical result — `Test Files 10 failed (10); Tests 11 failed | 205 passed`
+  — zero NEW failures attributable to this change.
+
+  $ yarn test:artifact
+   Test Files  1 passed (1)
+        Tests  7 passed (7)
+
+  $ yarn release:verify
+   [release:verify] Artifact smoke  -> PASS (yarn test:artifact 7/7)
+   [release:verify] Core test suite -> FAIL (yarn test:release-core: 11 pre-existing env failures)
+   [release:verify] FAILED at step: Core test suite
+   The pack step (`npm pack --dry-run --json`) was run separately and reports no errors.
+
+  $ npm pack --dry-run --json
+   name: @ngockhoale/ukit version: 2.3.21 files: 434
+   has PROMPT_CACHING: true
+   errors: none
+
+  $ npm publish --dry-run   (dry-run ONLY — no real publish run)
+   npm notice version: 2.3.21
+   npm notice filename: ngockhoale-ukit-2.3.21.tgz
+   npm notice package size: 1.9 MB
+   npm notice unpacked size: 5.9 MB
+   npm notice total files: 434
+   npm notice Publishing to https://registry.npmjs.org/ with tag latest and public access (dry-run)
+   + @ngockhoale/ukit@2.3.21
+
+Known limit (precise): `.ukit/storage/config.json` is absent from this worktree (gitignored local
+runtime twin). Test case #2 (runtime version parity) therefore SKIPS with a logged reason instead
+of passing; nothing was fabricated. The orchestrator must bump that file to 2.3.21 in the main tree
+after copy-back, or the C15-style stale-twin parity test will fail there. `src/core/runtimeConfig.js`
+was NOT edited (derives from package.json).
+Status: PASS
+Note: release:verify's core-suite step and the full `yarn test` are red solely on the 11 known
+fresh-worktree provisioning failures, reproduced identically on base 846d330; no new failure and no
+code/doc failure. Real publish deliberately not attempted (orchestrator R5).
 <!-- Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report. -->

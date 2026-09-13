@@ -2,6 +2,31 @@
 
 All notable changes to UKit are documented here.
 
+## 2.3.21 - 2026-09-13
+
+C16 release — the prompt-caching ruleset turns from research into shipped guidance, and the
+prompt-assembly surfaces that inject into model context are made deterministic. No new commands
+and no default runtime behavior changes: the tool-call policy ships as guidance only, pending the
+A/B required before any behavior change.
+
+- **Canonical prompt-caching ruleset (`docs/PROMPT_CACHING.md`, repo-local).** Distills the UNIC
+  caching roadmap into CTX-01..10 (MUST), the SHOULD set, and the never-do list, with
+  evidence-labeled vendor sections (Anthropic, OpenAI, DeepSeek, GLM, MiniMax) and an
+  adopt/adapt/reject matrix. Upstream vendor docs are reference only — never UNIC guarantees
+  (UNIC behavior is labeled `unknown`/`inferred`). Repo-local by design; not shipped.
+- **Shipped caching guidance (`templates/docs/PROMPT_CACHING.md`).** The distilled CTX rules,
+  never-do list, and short tool-call policy now ship with UKit installs through a new manifest
+  item `docs-prompt-caching` (`mergeStrategy: overwrite_with_backup`, so `ukit update` refreshes
+  it). `templates/CLAUDE.md` and `templates/AGENTS.md` gain a matching `## Prompt Caching`
+  pointer section, and the repo-local `CLAUDE.md`/`AGENTS.md` carry a minimal pointer too.
+- **Deterministic prompt assembly.** `templates/.claude/hooks/skill-router.sh` ordered
+  model-visible memory-recall output by volatile `updatedAt` timestamps, so the same state could
+  assemble different prompt bytes across runs and defeat prompt caching (CTX-01/CTX-04). Ordering
+  is now a stable sort with a deterministic tiebreak and no volatile timestamps in model-visible
+  output; the live `.claude/hooks/` twin is byte-identical. Locked by the new
+  `tests/hooks/promptAssemblyDeterminism.test.js` plus an ordering regression in
+  `tests/hooks/skillRouterHook.test.js`.
+
 ## 2.3.20 - 2026-09-13
 
 C15 bug-fix release record — this release completes the silent-stop class on top of the

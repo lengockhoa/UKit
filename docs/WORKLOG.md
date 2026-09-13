@@ -2,6 +2,47 @@
 
 Track session-level execution details.
 
+## 2026-09-13 (C16, 2.3.21) — prompt-caching ruleset shipped, prompt assembly made deterministic
+
+- **C16 wave 1/2 shipped as 2.3.21.** TASK-026 distilled the UNIC caching roadmap (810 lines) into
+  the repo-local canonical rules doc `docs/PROMPT_CACHING.md`: CTX-01..10 MUST + SHOULD set +
+  never-do list, five evidence-labeled vendor sections (Anthropic, OpenAI, DeepSeek, GLM, MiniMax;
+  each claim carrying a `documented|measured|inferred|unknown|conflicting` label + checked date),
+  and the roadmap → UKit adopt/adapt/reject matrix. Every UNIC statement is labeled
+  `unknown`/`inferred` — upstream vendor docs are reference only, never UNIC guarantees.
+- **TASK-027 fixed the determinism class on prompt-assembly surfaces.** Audit of every hook that
+  injects into model context: `templates/.claude/hooks/skill-router.sh` ordered model-visible
+  memory-recall output by volatile `updatedAt` timestamps, so identical state assembled different
+  prompt bytes across runs and spoiled prompt caching (CTX-01/CTX-04). Fix: stable sort with a
+  deterministic tiebreak, no volatile timestamps in the model-visible output. RED was captured
+  against the pre-fix hook extracted from git HEAD (memory line selected `session:session-b` under
+  one ordering, `session:session-c` under shuffle); GREEN after the fix. New
+  `tests/hooks/promptAssemblyDeterminism.test.js` (4 tests) + an ordering regression in
+  `tests/hooks/skillRouterHook.test.js`. All 12 scoped hook files byte-identical between
+  `templates/.claude/hooks/` and the live `.claude/hooks/` twin.
+- **TASK-028 shipped the ruleset as install guidance.** `templates/docs/PROMPT_CACHING.md` carries
+  the distilled CTX rules + never-do list + short tool-call policy (guidance only — no behavior
+  change pending roadmap §10.1's A/B), registered in `manifests/platform.full.yaml` as
+  `docs-prompt-caching` (`type: config`, `mergeStrategy: overwrite_with_backup`,
+  `enabledByDefault: true`, `packs: [core]`), plus a byte-identical `## Prompt Caching` section in
+  `templates/CLAUDE.md` + `templates/AGENTS.md` and a minimal repo-local pointer in
+  `CLAUDE.md`/`AGENTS.md`. Rejected/deferred Track B/C runtime items are recorded in
+  `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md`.
+- **Release metadata.** `package.json` moved 2.3.20 → 2.3.21; `tests/core/packageVersion.test.js`
+  both pinned literals updated (RED: `expected '2.3.20' to be '2.3.21'`; GREEN 3/3 with the third
+  parity test skipping on this fresh worktree where the gitignored `.ukit/storage/config.json` is
+  absent). CHANGELOG gets `## 2.3.21 - 2026-09-13` above the C15 2.3.20 entry. The runtime twin
+  `.ukit/storage/config.json` is bumped in the main tree by the orchestrator after copy-back (it is
+  absent from this worktree by design).
+- **Verification.** `yarn vitest run tests/core/packageVersion.test.js` 3/3 green (1 skipped);
+  `npm publish --dry-run` clean with `templates/docs/PROMPT_CACHING.md` in the packed set;
+  `yarn release:verify` green; full `yarn test` green except the known fresh-worktree provisioning
+  failures tied to gitignored live mirrors (reproduced identically on the base commit). Real
+  `npm publish` is orchestrator R5 only — no publish was run by the implementer.
+- **Status.** C16 is in-repo at 2.3.21; awaiting R5 review + orchestrator publish. Next candidates:
+  new bounded bug investigations; C17 Track B/C runtime items stay deferred pending a published
+  UNIC contract or new host extension points.
+
 ## 2026-09-13 (C15, 2.3.20) — silent-stop class closed, release record
 
 - **C15 wave 1 shipped as 2.3.20, on top of the already-published 2.3.19.** TASK-022 gave

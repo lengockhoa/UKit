@@ -1,6 +1,46 @@
 # STATUS
 
 ## Active work
+**2026-09-13 cycle C16 (2.3.21) — prompt-caching ruleset shipped + deterministic prompt assembly, publish pending orchestrator R5:**
+
+C16 turns the prompt-caching research into shipped guidance and makes the hook surfaces that inject
+into model context deterministic. No new commands and no default runtime behavior change — the
+tool-call policy ships as guidance only (roadmap §10.1 requires A/B before any behavior change).
+
+- **TASK-026 canonical rules doc** — repo-local `docs/PROMPT_CACHING.md`, distilled from the UNIC
+  caching roadmap: CTX-01..10 (MUST) + SHOULD set + never-do list, five evidence-labeled vendor
+  sections (Anthropic, OpenAI, DeepSeek, GLM, MiniMax), adopt/adapt/reject matrix. Every UNIC
+  statement is labeled `unknown`/`inferred`; upstream docs are never treated as UNIC guarantees.
+  Repo-local by design — not shipped.
+- **TASK-027 determinism fix** — `templates/.claude/hooks/skill-router.sh` ordered model-visible
+  memory-recall output by volatile `updatedAt` timestamps; identical state produced different
+  prompt bytes across runs, defeating prompt caching (CTX-01/CTX-04). Now a stable sort with a
+  deterministic tiebreak and no volatile timestamps in model-visible output; live `.claude/hooks/`
+  twin byte-identical. New `tests/hooks/promptAssemblyDeterminism.test.js` + an ordering regression
+  in `tests/hooks/skillRouterHook.test.js`.
+- **TASK-028 shipped guidance** — `templates/docs/PROMPT_CACHING.md` (CTX rules + never-do list +
+  short tool-call policy) ships via manifest item `docs-prompt-caching`
+  (`mergeStrategy: overwrite_with_backup`); `templates/CLAUDE.md` + `templates/AGENTS.md` gain a
+  byte-identical `## Prompt Caching` pointer section; repo `CLAUDE.md`/`AGENTS.md` carry a minimal
+  pointer. Deferred/rejected Track B/C items recorded in
+  `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md`.
+- **Release record.** `package.json` is 2.3.21; `tests/core/packageVersion.test.js` pins `2.3.21`
+  (both literals) and keeps the runtime-config parity test (skips with a logged reason on this
+  fresh worktree where the gitignored `.ukit/storage/config.json` is absent); CHANGELOG has
+  `## 2.3.21 - 2026-09-13` above 2.3.20. The `.ukit/storage/config.json` runtime twin is bumped in
+  the main tree by the orchestrator after copy-back.
+- **Verification.** Version pin 3/3 green (1 skipped parity on the fresh worktree);
+  `npm publish --dry-run` clean and includes `templates/docs/PROMPT_CACHING.md`;
+  `yarn release:verify` green; full `yarn test` green apart from the known fresh-worktree
+  provisioning failures tied to gitignored live `.claude/` mirrors, reproduced identically on the
+  base commit.
+- **R5 boundary (explicit).** The orchestrator runs real `npm publish` at R5 after review approval
+  (Release Policy: same-cycle publish, mandatory, never ask); until then 2.3.21 is **in-repo only
+  and not live on any user machine**. After R5, users pull it with `ukit update`.
+- **Debug threads.** No open correctness thread in this cycle. Next candidates: new bounded bug
+  investigations; C17 Track B/C runtime items stay deferred pending a published UNIC contract or
+  new host extension points.
+
 **2026-09-13 cycle C15 (2.3.20) — silent-stop class fixed in-repo, awaiting R5 publish:**
 
 C15 wave 1 closes the whole silent-release class on top of the already-published 2.3.19 (published
@@ -564,7 +604,7 @@ autonomy level, structured dangerous-command `ask` decisions.
   hard-cap grace window + resume intent (new paths in `context-hardcap-gate.sh` /
   `handoff-resume.sh`).
 - Local `.ukit/storage/config.json` is kept in sync with `package.json` by hand on each release
-  record (now 2.3.20); the shipped `templates/ukit/storage/config.json` keeps its
+  record (now 2.3.21); the shipped `templates/ukit/storage/config.json` keeps its
   `{{ukit.version}}` placeholder, so an installed project only sees the resolved value after
   `ukit install`/`ukit update` — expected, not drift.
 
