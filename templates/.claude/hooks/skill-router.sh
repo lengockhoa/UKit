@@ -102,6 +102,17 @@ const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 
+// Wall-clock watchdog. This hook runs on the UserPromptSubmit/PreToolUse hot path but has
+// no host-side process-group kill: when indexed-context resolution hangs (a wedged import,
+// a stalled mount), the host kills only THIS bash wrapper, the node grandchild below is
+// reparented to launchd, and it spins forever. Verified: exactly one orphan leaked per run
+// of the router timeout test, 200+ accumulated over days. Self-exit at the deadline so a
+// hang can never outlive the hook. Advisory only — an early exit just drops the routing
+// hint, the same posture as a cache miss. Same watchdog task-watchdog.sh/handoff-resume.sh
+// already carry; keep this one aligned with them.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+
 (async () => {
   const STOPWORDS = new Set([
     'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',

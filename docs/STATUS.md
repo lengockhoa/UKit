@@ -1,12 +1,30 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-14 02:27
+- Last meaningful update: 2026-09-14 09:35
 - Updated by: Claude
 - Status confidence: high
 - Stale after: 72h
 
 ## Active work
+
+**2026-09-14 release 2.4.1 — skill-router orphan-leak freeze fixed:**
+
+Shipped `@ngockhoale/ukit@2.4.1` (npm `latest` = 2.4.1, parity confirmed). Bug-fix release, hook-only.
+
+- **Report**: user saw UKit "đứng ngang" (hang) with no message. Screenshot text illegible; diagnosis
+  from process/hook evidence.
+- **Root cause**: `skill-router.sh`'s node heredoc had no self-deadline watchdog (unlike siblings
+  `task-watchdog.sh`/`handoff-resume.sh`). A hung indexed-context resolution orphaned the node
+  grandchild to launchd (ppid=1) once per run; 200+ accumulated over days (~5.5 GB RSS) → freeze.
+- **Fix**: added the same watchdog (`HOOK_DEADLINE_MS` default 3000 ms, `UKIT_HOOK_DEADLINE_MS`
+  override) to live + template `skill-router.sh`, byte-identical. Advisory-only early exit.
+- **Cleanup**: killed 228 accumulated orphans → 0. ~4195 stale UKit temp dirs remain on disk
+  (non-critical); deletion deferred to a human — `block-dangerous.sh` correctly blocks `rm -rf`
+  outside the allowlist and was not bypassed.
+- **Verification**: skillRouterHook tests 45/45 (hung case 511 ms, 0 orphans after); `release:verify`
+  exit 0; truthfulness guard rotated `release240` → `release241`.
+- **Source of truth**: `CHANGELOG.md` 2.4.1, `docs/WORKLOG.md`.
 
 **2026-09-14 release 2.4.0 — Ponytail roadmap adopted offline-max (handoff cycle C17, 9/9 tasks done):**
 

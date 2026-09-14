@@ -16,7 +16,7 @@ const PACKAGE_ROOT = path.resolve(
 const pkg = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
 const changelog = fs.readFileSync(path.join(PACKAGE_ROOT, 'CHANGELOG.md'), 'utf8');
 
-// The 2.4.0 section runs from its heading to the next top-level release heading.
+// The 2.4.1 section runs from its heading to the next top-level release heading.
 function extractReleaseSection(text, version) {
   const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')} - \\d{4}-\\d{2}-\\d{2}\\s*$`, 'm');
   const start = heading.exec(text);
@@ -31,7 +31,7 @@ function extractReleaseSection(text, version) {
 let publishMeta;
 
 beforeAll(async () => {
-  const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-release240-cache-'));
+  const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-release241-cache-'));
   try {
     const { stdout } = await execFileAsync(
       'npm',
@@ -44,26 +44,25 @@ beforeAll(async () => {
   }
 }, 120_000);
 
-describe('release 2.4.0 truthfulness', () => {
-  it('pins package.json to 2.4.0 and carries a matching CHANGELOG entry', () => {
-    expect(pkg.version).toBe('2.4.0');
+describe('release 2.4.1 truthfulness', () => {
+  it('pins package.json to 2.4.1 and carries a matching CHANGELOG entry', () => {
+    expect(pkg.version).toBe('2.4.1');
 
-    const section = extractReleaseSection(changelog, '2.4.0');
-    expect(section, 'CHANGELOG must have a "## 2.4.0 - <date>" section at the top').not.toBeNull();
+    const section = extractReleaseSection(changelog, '2.4.1');
+    expect(section, 'CHANGELOG must have a "## 2.4.1 - <date>" section at the top').not.toBeNull();
 
     const lower = section.toLowerCase();
-    expect(lower).toContain('delivery');
-    expect(lower).toContain('feature-implementer');
-    expect(lower).toContain('reviewer');
-    expect(lower).toContain('offline');
+    expect(lower).toContain('skill-router');
+    expect(lower).toContain('watchdog');
+    expect(lower).toContain('orphan');
 
-    // The 2.4.0 heading must be the newest (first) release entry.
+    // The 2.4.1 heading must be the newest (first) release entry.
     const firstHeading = /^## \d+\.\d+\.\d+ - /m.exec(changelog);
-    expect(firstHeading && firstHeading[0]).toContain('2.4.0');
+    expect(firstHeading && firstHeading[0]).toContain('2.4.1');
   });
 
-  it('ships the new wording and none of the offline instruments', () => {
-    expect(publishMeta.version).toBe('2.4.0');
+  it('ships the watchdog hook and none of the test/offline instruments', () => {
+    expect(publishMeta.version).toBe('2.4.1');
     const paths = (publishMeta.files || []).map((entry) => entry.path);
 
     expect(paths.filter((p) => p.startsWith('tests/'))).toEqual([]);
@@ -73,18 +72,6 @@ describe('release 2.4.0 truthfulness', () => {
       paths.filter((p) => /(^|\/)(benchmarks?|run-artifacts|transcripts)\//i.test(p)),
     ).toEqual([]);
 
-    expect(paths).toContain('templates/.claude/skills/delivery/SKILL.md');
-    expect(paths).toContain('templates/.claude/agents/feature-implementer.md');
-  });
-
-  it('claims no measured token/LOC/cost saving for this change set', () => {
-    const section = extractReleaseSection(changelog, '2.4.0');
-    expect(section, 'CHANGELOG must have a "## 2.4.0" section').not.toBeNull();
-
-    expect(section).toContain('Savings are unverified');
-
-    const measuredClaim = /-?\d+(\.\d+)?%\s*(token|LOC|cost)/i;
-    const match = measuredClaim.exec(section);
-    expect(match && match[0], 'no measured %-saving claim may appear in the 2.4.0 entry').toBeFalsy();
+    expect(paths).toContain('templates/.claude/hooks/skill-router.sh');
   });
 });

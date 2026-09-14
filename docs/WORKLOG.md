@@ -2,6 +2,42 @@
 
 Track session-level execution details.
 
+## 2026-09-14 (2.4.1) — skill-router orphan-leak freeze fixed
+
+**Trigger**: user reported "Ukit lại đứng ngang nè. Không báo gì" (UKit hangs again, no message) with
+a screenshot. Screenshot text was illegible at that resolution — the vision specialist returned the
+same — so diagnosis ran on process/hook evidence, not the image.
+
+**Root cause**: `skill-router.sh` runs on the `UserPromptSubmit`/`PreToolUse` hot path but, unlike
+its sibling hooks `task-watchdog.sh` and `handoff-resume.sh`, its node heredoc had **no self-deadline
+watchdog**. When indexed-context resolution hung (wedged import, stalled mount), the host killed only
+the bash wrapper; the node grandchild reparented to launchd (ppid=1) and spun forever. Verified: one
+orphan leaked per run of the `skillRouterHook` timeout case (`resolveContext()` stub that never
+resolves, `timeout: 500`), 200+ accumulated over days — ~5.5 GB RSS, presenting as UKit freezing with
+no message. Ruled out: context-cap (session was ~2.8k tokens) and crash.
+
+**Fix**: armed the same wall-clock watchdog the siblings carry —
+`const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();` — so a hang can never outlive the hook.
+Early exit only drops the routing hint (advisory-only hook; same posture as a cache miss). Applied
+byte-identically to `.claude/hooks/skill-router.sh` (live, gitignored) and
+`templates/.claude/hooks/skill-router.sh` (shipped) — `cmp` byte-identical, `bash -n` OK.
+
+**Cleanup**: killed 228 accumulated orphan `node` processes (all bare `node`, ppid=1, cwd in deleted
+`ukit-skill-router-*`/`ukit-resume-*` temp dirs) → 0 remaining. 6 remaining ppid=1 node procs belong
+to a different project (`UnicDB`/`fake-ssh.mjs`), untouched. ~4195 stale UKit temp dirs remain on disk
+(non-critical OS-reclaimed clutter); removing them is deferred to a human decision — `rm -rf` outside
+the safe-cleanup allowlist is correctly blocked by `block-dangerous.sh` and was **not** bypassed.
+
+**Verification**: `tests/hooks/skillRouterHook.test.js` → 45/45 pass; the previously-hanging timeout
+case now completes in 511 ms; 0 UKit orphans after the run. Real hook invocation ~0.086 s; whole
+`UserPromptSubmit` chain (sensitive-data-guard/skill-router/vision-router/context-window-guard) well
+under 0.2 s. `yarn release:verify` exit 0. Release-truthfulness guard rotated `release240` → `release241`.
+
+**Shipped 2.4.1**: `npm publish` → `+ @ngockhoale/ukit@2.4.1`; parity confirmed
+(`npm view @ngockhoale/ukit version` = package.json = 2.4.1). Bug-fix release: hook-only change, no
+runtime/config/route/gateway behaviour change.
+
 ## 2026-09-14 (2.4.0) — Ponytail roadmap adopted offline-max (handoff cycle C17)
 
 **Trigger**: user ran `/ukit:handoff-fullstack` over `docs/plans/PONYTAIL-UKIT-ROADMAP-2026-09-13.md`

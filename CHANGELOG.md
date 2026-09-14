@@ -2,6 +2,20 @@
 
 All notable changes to UKit are documented here.
 
+## 2.4.1 - 2026-09-14
+
+Fix: the skill-router hook could hang the session and leak an orphaned process. `skill-router.sh`
+runs on the `UserPromptSubmit`/`PreToolUse` hot path. Unlike its sibling hooks
+(`task-watchdog.sh`, `handoff-resume.sh`), its node heredoc had no self-deadline watchdog: when
+indexed-context resolution hung (a wedged import, a stalled mount), the host killed only the bash
+wrapper with the node grandchild reparented to launchd and spinning forever — one orphan per run,
+hundreds accumulated over days, adding sustained RSS pressure that presented as UKit freezing with
+no message. The hook now arms the same wall-clock watchdog its siblings carry
+(`setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref()`, default 3000 ms, overridable via
+`UKIT_HOOK_DEADLINE_MS`), so a hang can never outlive the hook. Early exit only drops the routing
+hint — the same posture as a cache miss, and advisory-only as the hook already is. Applied
+byte-identically to the live and shipped (template) copies.
+
 ## 2.4.0 - 2026-09-14
 
 Solution-discipline wording + offline instruments. This release is **additive**: it changes
