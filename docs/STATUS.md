@@ -21,7 +21,21 @@
   All 4,205 stale `ukit-*` temp dirs removed from `$TMPDIR` (~40 MB, 0 remain) — the removal
   `block-dangerous.sh` deferred to a human was authorized by the user ("gỡ tiếp") and is recorded in
   `docs/WORKLOG.md`. 0 UKit orphans (2.4.1 watchdog holding); 6 VSDB `fake-ssh` orphans untouched.
-- No repo source/template/config change → no version bump, no release.
+- **Second stall datapoint (same day, screenshot 2): a VISIBLE completion-gate block, judged
+  correct-by-design.** A different session's turn ended after diagnosing a real defect
+  (`JSON.parse(undefined)`; a line-90 check tests only root-JSON emptiness, `username` unchecked
+  after parse; `fn_get_pr_status_list` may return rows without `username`) — gate blocked demanding
+  fix-or-clean-audit statement; user typed "làm tiếp đi". Audit was NOT clean (actionable defect,
+  named file+line), so the 2.3.9 valve rightly did not release. This is the opposite class from the
+  silent EPortal freeze: UKit worked as intended. Both pasted screenshots analysed natively; vision
+  receipts written under `.ukit/storage/cache/vision/` (0 pending markers).
+- **Open (needs user input):** that session's original prompt lives in Orca's own config dir
+  (unreadable from here). If it was a pure consultation question (no fix request, no target), the
+  route should have been `informational` and the block would be a 2.3.22-class false gate → router
+  fix + release would follow. Questions naming a target keep their contract per the documented
+  2.3.22 residual, and the analysis names file+line — contract likely stands. No router change
+  until the prompt is inspected. No repo source/template/config change otherwise → no version bump,
+  no release.
 
 **2026-09-14 release 2.4.1 — skill-router orphan-leak freeze fixed:**
 

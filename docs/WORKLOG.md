@@ -46,6 +46,19 @@ start). If a silent freeze recurs in a UKit-less project after the restart, next
 is the Orca spool (`~/.orca` hook spool) and the gateway probe (`ukit doctor --gateway` in a UKit
 project) — but per `docs/GATEWAY.md` the stall itself is gateway-operator-side.
 
+**Follow-up (same day) — second stall datapoint, different class.** Screenshot 2 showed another
+session's turn ending after a *successful* diagnosis (`JSON.parse(undefined)`: line 90 tests only
+root-JSON emptiness, `username` unchecked after parse, `fn_get_pr_status_list` can return rows
+without `username`), blocked by the completion gate demanding fix-or-clean-audit; user nudged
+"làm tiếp đi". Verdict: **gate correct-by-design** — the audit found an actionable defect
+(file+line) so the 2.3.9 clean-audit valve does not apply; the visible, reasoned block is the
+opposite of the silent EPortal freeze. Both screenshots analysed natively (no analyst dispatch);
+`analyzed-<sha>.json` receipts written for both, 0 pending markers left. Route correctness of that
+session is **unverified**: its transcript sits in Orca's own config dir, not `~/.claude/projects`;
+if the original prompt proves to be a pure consultation question, that would be a 2.3.22-class
+false route → router fix + release. Until the prompt is supplied, no router/runtime change, no
+version bump.
+
 No repo source/template/config change, no version bump, no release.
 
 ## 2026-09-14 (2.4.1) — skill-router orphan-leak freeze fixed
