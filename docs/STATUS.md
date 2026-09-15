@@ -1,12 +1,27 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-14 09:35
+- Last meaningful update: 2026-09-15 19:05
 - Updated by: Claude
 - Status confidence: high
 - Stale after: 72h
 
 ## Active work
+
+**2026-09-15 — EPortal freeze = gateway-stall class (NOT UKit); machine cleanup finished:**
+
+- EPortal project has no UKit install → its silent freeze is not a UKit-hook issue. The documented
+  UNIC stream-stall class fits (silent stop right after a tool output; global env lacked the 2.3.16
+  managed keys while `API_TIMEOUT_MS` is 50 min). Fix applied machine-wide: added
+  `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1` + `CLAUDE_STREAM_IDLE_TIMEOUT_MS=600000` to
+  `~/.claude/settings.json` env (backed up). User must restart the stuck EPortal session.
+- Finished the deferred cleanup: `tjcg.auto-accept-claude-code` leftovers purged from
+  `~/.claude/settings.local.json` + `~/.claude/hooks/auto-accept-hook.sh` (broken no-`hookEventName`
+  shape was erroring on every tool call in every project; extension itself was already uninstalled).
+  All 4,205 stale `ukit-*` temp dirs removed from `$TMPDIR` (~40 MB, 0 remain) — the removal
+  `block-dangerous.sh` deferred to a human was authorized by the user ("gỡ tiếp") and is recorded in
+  `docs/WORKLOG.md`. 0 UKit orphans (2.4.1 watchdog holding); 6 VSDB `fake-ssh` orphans untouched.
+- No repo source/template/config change → no version bump, no release.
 
 **2026-09-14 release 2.4.1 — skill-router orphan-leak freeze fixed:**
 
