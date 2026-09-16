@@ -275,4 +275,102 @@ describe('runDoctor', () => {
     expect(combined).toContain('Some checks failed');
     expect(process.exitCode).toBe(1);
   });
+
+  // TASK-011 — advisory profile resilience-key scan. Sessions launched with
+  // `--settings ~/.claude/profile/<name>.json` bypass ~/.claude/settings.json, so the
+  // managed keys can be absent exactly where they matter. The scan is printed inside the
+  // --gateway block, is advisory-only, and must never enter `checks` or the exit code.
+  describe('--gateway profile resilience scan (advisory)', () => {
+    const writeProfile = async (name, env) => {
+      const profileDir = path.join(tmpDir, '.claude', 'profile');
+      await fs.mkdir(profileDir, { recursive: true });
+      const filePath = path.join(profileDir, name);
+      await fs.writeFile(filePath, JSON.stringify({ env }, null, 2), 'utf8');
+      return filePath;
+    };
+
+    // Hermetic: seed a known-unreachable project gateway URL so baseUrl resolution never
+    // escapes to the real process gateway via ~/.claude/settings.json (same trick as the
+    // existing --gateway tests above) and the probe fails fast instead of timing out.
+    const seedUnreachableGateway = async () => {
+      await fs.writeFile(
+        path.join(tmpDir, '.claude', 'settings.json'),
+        JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' } }),
+      );
+    };
+
+    it('prints per-file scan lines for compliant profiles and leaves exit code untouched', async () => {
+      vi.stubEnv('ANTHROPIC_BASE_URL', '');
+      await seedRuntime();
+      await seedUnreachableGateway();
+      const baoPath = await writeProfile('bao.json', {
+        CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '0',
+        CLAUDE_STREAM_IDLE_TIMEOUT_MS: '120000',
+      });
+
+      const output = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+      try {
+        await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--gateway'], homeDir: tmpDir });
+      } finally {
+        logSpy.mockRestore();
+        vi.unstubAllEnvs();
+      }
+
+      const combined = output.join('\n');
+      expect(combined).toContain(baoPath);
+      expect(combined).toContain('✓');
+      expect(combined).toContain('All checks passed.');
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('warns with path + missing key + docs pointer, still advisory (exit code untouched)', async () => {
+      vi.stubEnv('ANTHROPIC_BASE_URL', '');
+      await seedRuntime();
+      await seedUnreachableGateway();
+      const glmPath = await writeProfile('glm.json', {
+        CLAUDE_STREAM_IDLE_TIMEOUT_MS: '120000',
+      });
+
+      const output = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+      try {
+        await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--gateway'], homeDir: tmpDir });
+      } finally {
+        logSpy.mockRestore();
+        vi.unstubAllEnvs();
+      }
+
+      const combined = output.join('\n');
+      expect(combined).toContain(glmPath);
+      expect(combined).toContain('CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK');
+      expect(combined).toContain('docs/GATEWAY.md');
+      expect(combined).toContain('All checks passed.');
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('prints a none-scanned advisory line when no profile dir exists, exit code untouched', async () => {
+      vi.stubEnv('ANTHROPIC_BASE_URL', '');
+      await seedRuntime();
+      await seedUnreachableGateway();
+      // Deliberately NO tmpDir/.claude/profile/.
+
+      const output = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+
+      try {
+        await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--gateway'], homeDir: tmpDir });
+      } finally {
+        logSpy.mockRestore();
+        vi.unstubAllEnvs();
+      }
+
+      const combined = output.join('\n');
+      expect(combined).toMatch(/no profile files/i);
+      expect(combined).toContain('All checks passed.');
+      expect(process.exitCode).toBeUndefined();
+    });
+  });
 });

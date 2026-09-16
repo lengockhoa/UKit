@@ -9,6 +9,7 @@ import {
   detectCustomGateway,
   applyGatewayResilienceEnv,
   formatGatewayResilienceReport,
+  scanProfileResilienceEnv,
 } from '../../src/core/gatewayResilienceEnv.js';
 
 let tmpDir;
@@ -444,5 +445,107 @@ describe('formatGatewayResilienceReport', () => {
     const joined = lines.join('\n');
     expect(joined).toContain('migrated from previous UKit default "600000"');
     expect(joined).toContain('"120000"');
+  });
+});
+
+describe('scanProfileResilienceEnv', () => {
+  // Profile sessions launched with `--settings ~/.claude/profile/<name>.json` bypass
+  // `~/.claude/settings.json`, so the managed resilience keys can be absent exactly where
+  // they matter. The scan is a PRESENCE check only — values are user/machine-owned and
+  // never validated.
+  const writeProfile = async (name, value) => {
+    const profileDir = path.join(homeDir, '.claude', 'profile');
+    await fs.mkdir(profileDir, { recursive: true });
+    const filePath = path.join(profileDir, name);
+    await fs.writeFile(filePath, typeof value === 'string' ? value : JSON.stringify(value, null, 2), 'utf8');
+    return { profileDir, filePath };
+  };
+
+  it('regression — profile file missing one key reports exactly that key (compliant false)', async () => {
+    const { profileDir, filePath } = await writeProfile('glm.json', {
+      env: { CLAUDE_STREAM_IDLE_TIMEOUT_MS: '120000' },
+    });
+
+    const result = await scanProfileResilienceEnv({ profileDir });
+
+    expect(result.profileDir).toBe(profileDir);
+    expect(result.scanned).toHaveLength(1);
+    expect(result.scanned[0].file).toBe(filePath);
+    expect(result.scanned[0].validJson).toBe(true);
+    expect(result.scanned[0].hasEnvBlock).toBe(true);
+    expect(result.scanned[0].missing).toEqual(['CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK']);
+    expect(result.compliant).toBe(false);
+  });
+
+  it('happy — two compliant profile files scan clean via homeDir resolution (compliant true)', async () => {
+    const expectedProfileDir = path.join(homeDir, '.claude', 'profile');
+    await writeProfile('bao.json', { env: { ...GATEWAY_RESILIENCE_ENV_DEFAULTS } });
+    // Presence-check, not value-check: legacy/user-tuned values still count as compliant.
+    await writeProfile('cc.json', {
+      env: {
+        CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
+        CLAUDE_STREAM_IDLE_TIMEOUT_MS: '900000',
+      },
+    });
+
+    const result = await scanProfileResilienceEnv({ homeDir });
+
+    expect(result.profileDir).toBe(expectedProfileDir);
+    expect(result.scanned.map((entry) => path.basename(entry.file))).toEqual(['bao.json', 'cc.json']);
+    for (const entry of result.scanned) {
+      expect(entry.validJson).toBe(true);
+      expect(entry.hasEnvBlock).toBe(true);
+      expect(entry.missing).toEqual([]);
+    }
+    expect(result.compliant).toBe(true);
+  });
+
+  it('edge — invalid JSON profile resolves validJson=false with all managed keys missing (no throw)', async () => {
+    const { profileDir, filePath } = await writeProfile('broken.json', '{invalid');
+
+    const result = await scanProfileResilienceEnv({ profileDir });
+
+    expect(result.scanned).toHaveLength(1);
+    expect(result.scanned[0].file).toBe(filePath);
+    expect(result.scanned[0].validJson).toBe(false);
+    expect(result.scanned[0].hasEnvBlock).toBe(false);
+    expect(result.scanned[0].missing).toEqual(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS));
+    expect(result.compliant).toBe(false);
+  });
+
+  it('edge — valid JSON without an env block counts every managed key as missing', async () => {
+    const { profileDir } = await writeProfile('noenv.json', { model: 'glm-4.7' });
+
+    const result = await scanProfileResilienceEnv({ profileDir });
+
+    expect(result.scanned).toHaveLength(1);
+    expect(result.scanned[0].validJson).toBe(true);
+    expect(result.scanned[0].hasEnvBlock).toBe(false);
+    expect(result.scanned[0].missing).toEqual(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS));
+    expect(result.compliant).toBe(false);
+  });
+
+  it('edge — only *.json files are scanned (.bak/.sh/decoy dir/subdir contents ignored)', async () => {
+    const profileDir = path.join(homeDir, '.claude', 'profile');
+    await fs.mkdir(path.join(profileDir, 'subdir'), { recursive: true });
+    await fs.writeFile(path.join(profileDir, 'x.json.bak-20260916'), '{}', 'utf8');
+    await fs.writeFile(path.join(profileDir, 'notes.sh'), '#!/bin/sh\n', 'utf8');
+    // A directory whose name ends in .json is still a directory — not a scannable file.
+    await fs.mkdir(path.join(profileDir, 'decoy.json'), { recursive: true });
+    await fs.writeFile(path.join(profileDir, 'subdir', 'inner.json'), JSON.stringify({ env: {} }), 'utf8');
+    await writeProfile('real1.json', { env: { ...GATEWAY_RESILIENCE_ENV_DEFAULTS } });
+    await writeProfile('real2.json', { env: { ...GATEWAY_RESILIENCE_ENV_DEFAULTS } });
+
+    const result = await scanProfileResilienceEnv({ profileDir });
+
+    expect(result.scanned.map((entry) => path.basename(entry.file))).toEqual(['real1.json', 'real2.json']);
+  });
+
+  it('edge — absent profile dir resolves empty and compliant (never throws)', async () => {
+    const missingDir = path.join(homeDir, '.claude', 'profile-does-not-exist');
+
+    const result = await scanProfileResilienceEnv({ profileDir: missingDir });
+
+    expect(result).toEqual({ profileDir: missingDir, scanned: [], compliant: true });
   });
 });

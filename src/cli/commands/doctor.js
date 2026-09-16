@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import { pathExists, readJsonIfExists } from '../../core/fileOps.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -13,6 +14,10 @@ import {
   resolveGatewayApiKey,
   probeGateway,
 } from '../../core/gatewayProbe.js';
+import {
+  GATEWAY_RESILIENCE_ENV_DEFAULTS,
+  scanProfileResilienceEnv,
+} from '../../core/gatewayResilienceEnv.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
 const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway']);
@@ -29,7 +34,7 @@ export function printDoctorHelp() {
   console.log('  --gateway       Live gateway probe (streaming + non-streaming); advisory only');
 }
 
-export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
+export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir = os.homedir() }) {
   const unknownFlags = argv.filter((flag) => !KNOWN_FLAGS.has(flag));
   if (unknownFlags.length > 0) {
     throw new Error(`Unknown option: ${unknownFlags[0]}. Supported: ${SUPPORTED_FLAGS_LIST}`);
@@ -159,6 +164,40 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
   if (argv.includes('--gateway')) {
     console.log('');
     console.log('[UKit] Gateway probe (advisory — does not affect exit code):');
+
+    // Per-profile resilience scan. A session launched with
+    // `--settings ~/.claude/profile/<name>.json` bypasses ~/.claude/settings.json, so the
+    // managed keys can be missing exactly where they matter while the main settings file
+    // looks healthy. Advisory only: this never enters `checks` and never touches exitCode.
+    console.log(
+      `[UKit]   Profile resilience scan (advisory) — managed keys: ${Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS).join(', ')}`,
+    );
+    let profileScan = null;
+    try {
+      profileScan = await scanProfileResilienceEnv({ homeDir });
+    } catch {
+      profileScan = null;
+    }
+    if (!profileScan || profileScan.scanned.length === 0) {
+      console.log('[UKit]   -  No profile files found (nothing to check).');
+    } else {
+      for (const entry of profileScan.scanned) {
+        if (entry.missing.length === 0) {
+          console.log(`[UKit]   ✓  ${entry.file}`);
+          continue;
+        }
+        console.log(
+          `[UKit]   ✗  ${entry.file} — ${entry.validJson ? `missing ${entry.missing.join(', ')}` : 'not valid JSON (assuming every managed key missing)'}`,
+        );
+        console.log(
+          `[UKit]      remedy: add ${entry.missing.join(', ')} to the profile's "env" block; see docs/GATEWAY.md`,
+        );
+      }
+      if (profileScan.compliant) {
+        console.log('[UKit]   All scanned profile files carry the managed resilience keys.');
+      }
+    }
+
     let resolved;
     try {
       resolved = await resolveGatewayBaseUrl({ projectRoot });

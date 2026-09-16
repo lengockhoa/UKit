@@ -46,6 +46,7 @@ export const GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS = Object.freeze({
 
 const BASE_URL_ENV_VAR = 'ANTHROPIC_BASE_URL';
 const SETTINGS_RELATIVE_PATH = path.join('.claude', 'settings.json');
+const PROFILE_RELATIVE_PATH = path.join('.claude', 'profile');
 
 function readBaseUrlFromEnvValue(value) {
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
@@ -330,4 +331,91 @@ export function formatGatewayResilienceReport(report) {
   }
 
   return lines;
+}
+
+/**
+ * Advisory presence scan of the per-profile settings files under
+ * `<homeDir>/.claude/profile/`. A session launched with
+ * `--settings ~/.claude/profile/<name>.json` bypasses `~/.claude/settings.json` entirely, so
+ * a managed resilience key can be absent exactly where it matters while every other check
+ * reports green. This is the delivery-gap detector for that hole.
+ *
+ * Presence-check only — never a value-check. After the documented posture flip the values
+ * are user/machine-owned (a profile may legitimately hold a legacy `'1'`/`'600000'` pair or a
+ * tuned number), so "is the key present" is the whole contract and no value is compared
+ * against `GATEWAY_RESILIENCE_ENV_DEFAULTS`.
+ *
+ * Only regular files ending in `.json` are scanned (sorted by name); decoys that live in the
+ * real profile dir — backups like `x.json.bak-20260916`, `notes.sh`, and subdirectories — are
+ * ignored, and the scan is not recursive. An absent profile directory is not an error: it
+ * resolves `{ scanned: [], compliant: true }` so a machine that never used profiles stays
+ * quiet. Never throws: an unreadable directory, unreadable file, or invalid JSON is
+ * reflected in the per-file result instead of propagating.
+ *
+ * @param {{ homeDir?: string, profileDir?: string|null, keys?: string[]|null }} [options]
+ * @returns {Promise<{ profileDir: string, scanned: Array<{ file: string, validJson: boolean, hasEnvBlock: boolean, missing: string[] }>, compliant: boolean }>}
+ */
+export async function scanProfileResilienceEnv({
+  homeDir = os.homedir(),
+  profileDir = null,
+  keys = null,
+} = {}) {
+  const resolvedProfileDir = profileDir || path.join(homeDir, PROFILE_RELATIVE_PATH);
+  const managedKeys = Array.isArray(keys) && keys.length > 0
+    ? keys
+    : Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS);
+
+  const emptyResult = { profileDir: resolvedProfileDir, scanned: [], compliant: true };
+
+  let entries;
+  try {
+    entries = await fs.readdir(resolvedProfileDir, { withFileTypes: true });
+  } catch {
+    // Absent (ENOENT) or unreadable (EACCES) profile dir — nothing to warn about.
+    return emptyResult;
+  }
+
+  const jsonFiles = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+    .map((entry) => entry.name)
+    .sort();
+
+  if (jsonFiles.length === 0) {
+    return emptyResult;
+  }
+
+  const scanned = [];
+  for (const name of jsonFiles) {
+    const file = path.join(resolvedProfileDir, name);
+    let raw;
+    try {
+      raw = await fs.readFile(file, 'utf8');
+    } catch {
+      scanned.push({ file, validJson: false, hasEnvBlock: false, missing: [...managedKeys] });
+      continue;
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      scanned.push({ file, validJson: false, hasEnvBlock: false, missing: [...managedKeys] });
+      continue;
+    }
+
+    const envBlock = parsed?.env;
+    const hasEnvBlock =
+      Boolean(envBlock) && typeof envBlock === 'object' && !Array.isArray(envBlock);
+    const missing = hasEnvBlock
+      ? managedKeys.filter((key) => !(key in envBlock))
+      : [...managedKeys];
+
+    scanned.push({ file, validJson: true, hasEnvBlock, missing });
+  }
+
+  return {
+    profileDir: resolvedProfileDir,
+    scanned,
+    compliant: scanned.every((entry) => entry.missing.length === 0),
+  };
 }

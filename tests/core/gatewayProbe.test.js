@@ -106,6 +106,24 @@ function makeFetchMalformed() {
   };
 }
 
+// TASK-010: non-OK HTTP response fake. The fix reads the failure body, so these fakes must
+// expose a `body` stream (failure responses previously needed no body at all).
+function makeFetchHttpError({ status, bodyText = '', headers = [] } = {}) {
+  return async (_url, options = {}) => {
+    const isStream = options?.body && /"stream"\s*:\s*true/.test(String(options.body));
+    const responseHeaders = makeHeaders([
+      ['content-type', isStream ? 'text/event-stream' : 'application/json'],
+      ...headers,
+    ]);
+    return {
+      ok: false,
+      status,
+      headers: responseHeaders,
+      body: bodyText === null ? null : makeSingleChunkStream(bodyText),
+    };
+  };
+}
+
 function makeFetchThrow() {
   return async () => {
     const err = new Error('fetch failed');
@@ -149,6 +167,9 @@ describe('gatewayProbe', () => {
       expect(result.nonStreaming.httpOk).toBe(true);
       expect(result.nonStreaming.isAnthropicMessage).toBe(true);
       expect(result.nonStreaming.requestIdPresent).toBe(true);
+      // TASK-010: success results stay unchanged — errorDetail is absent (=> null-ish).
+      expect(result.streaming.errorDetail == null).toBe(true);
+      expect(result.nonStreaming.errorDetail == null).toBe(true);
       expect(result.hints).toEqual([]);
     });
 
@@ -416,6 +437,109 @@ describe('gatewayProbe', () => {
       });
       expect(capturedModel).toBe('explicit-model');
       expect(result.model).toBe('explicit-model');
+    });
+
+    // TASK-010 case 1 (regression): 2026-09-16 live evidence — HTTP 404 whose body carries
+    // the operator-actionable cause ("No active credentials for provider: anthropic"). Today
+    // doctor prints only `error=HTTP 404` and hides it; the fix surfaces it via errorDetail
+    // plus the hint lines.
+    it('nonStreaming HTTP 404 + credential-flap body → errorDetail surfaces in hints', async () => {
+      const body = JSON.stringify({
+        error: {
+          message: 'No active credentials for provider: anthropic',
+          type: 'invalid_request_error',
+          code: 'model_not_found',
+        },
+      });
+      const fetchImpl = makeFetchHttpError({ status: 404, bodyText: body });
+      const result = await probeGateway({
+        baseUrl: 'https://example.test',
+        apiKey: 'sk-test',
+        fetchImpl,
+      });
+      expect(result.nonStreaming.errorDetail).toBe(
+        'No active credentials for provider: anthropic',
+      );
+      expect(result.nonStreaming.error).toBe('HTTP 404');
+      expect(result.verdict).toBe('fail');
+      expect(
+        result.hints.some((h) => h.includes('No active credentials for provider: anthropic')),
+      ).toBe(true);
+      expect(result.hints.some((h) => h.includes('docs/GATEWAY.md'))).toBe(true);
+    });
+
+    // TASK-010 case 2 (happy): the streaming probe's failure must carry its own body message
+    // so the streaming hint is actionable without disturbing the `HTTP <status>` format.
+    it('streaming 404 + JSON error body → streaming hint carries the message', async () => {
+      const errorBody = JSON.stringify({
+        error: { message: 'streaming route blocked by upstream policy', type: 'invalid_request_error' },
+      });
+      const fetchImpl = async (_url, options = {}) => {
+        const isStream = options?.body && /"stream"\s*:\s*true/.test(String(options.body));
+        if (isStream) {
+          return {
+            ok: false,
+            status: 404,
+            headers: makeHeaders([['content-type', 'application/json']]),
+            body: makeSingleChunkStream(errorBody),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: makeHeaders([
+            ['content-type', 'application/json'],
+            ['request-id', 'req_case2'],
+          ]),
+          body: makeSingleChunkStream(buildHealthyNonStreamingBody()),
+        };
+      };
+      const result = await probeGateway({
+        baseUrl: 'https://example.test',
+        apiKey: 'sk-test',
+        fetchImpl,
+      });
+      expect(result.streaming.errorDetail).toBe('streaming route blocked by upstream policy');
+      expect(result.streaming.error).toBe('HTTP 404');
+      expect(result.nonStreaming.ok).toBe(true);
+      expect(
+        result.hints.some((h) => h.includes('streaming route blocked by upstream policy')),
+      ).toBe(true);
+      expect(result.hints.some((h) => h.includes('HTTP 404'))).toBe(true);
+    });
+
+    // TASK-010 case 3 (edge, malformed input): a non-JSON body (HTML error page) must not
+    // crash and must leave errorDetail unset, falling back to today's wording.
+    it('502 + non-JSON HTML body → no crash, errorDetail unset', async () => {
+      const fetchImpl = makeFetchHttpError({ status: 502, bodyText: '<html>bad gateway</html>' });
+      const result = await probeGateway({
+        baseUrl: 'https://example.test',
+        apiKey: 'sk-test',
+        fetchImpl,
+      });
+      expect(result.verdict).toBe('fail');
+      expect(result.streaming.errorDetail == null).toBe(true);
+      expect(result.nonStreaming.errorDetail == null).toBe(true);
+      expect(result.nonStreaming.error).toBe('HTTP 502');
+      expect(result.hints.some((h) => h.includes('HTTP 502'))).toBe(true);
+      expect(result.hints.some((h) => h.includes('docs/GATEWAY.md'))).toBe(true);
+    });
+
+    // TASK-010 case 4 (edge, boundary): PLAN §3/§4 contract — the errorDetail cap is exactly
+    // 300 chars so a giant error page cannot flood the doctor output.
+    it('error message longer than 300 chars → errorDetail truncated to 300', async () => {
+      const longMessage = 'x'.repeat(500);
+      const fetchImpl = makeFetchHttpError({
+        status: 500,
+        bodyText: JSON.stringify({ error: { message: longMessage } }),
+      });
+      const result = await probeGateway({
+        baseUrl: 'https://example.test',
+        apiKey: 'sk-test',
+        fetchImpl,
+      });
+      expect(result.nonStreaming.errorDetail.length).toBe(300);
+      expect(result.streaming.errorDetail.length).toBe(300);
     });
   });
 

@@ -1,6 +1,6 @@
 # TASK-010 — gatewayProbe: surface HTTP error-body message in probe failures
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -24,7 +24,9 @@ Milestone landing (mandatory): append a Progress entry every `handoff.milestoneI
   - <ISO-8601 local timestamp> · milestone: <name> · last-green: <what passed> · files: <paths> · drift: none|<reason>
 -->
 
-- (executor appends milestone entries here)
+- 2026-09-16T23:08:44+07:00 · milestone: red — errorDetail tests written and failing · last-green: none (RED confirmed: 3 new tests fail on missing errorDetail) · files: tests/core/gatewayProbe.test.js · drift: none
+- 2026-09-16T23:11:36+07:00 · milestone: green — errorDetail surfaced + hints folded · last-green: yarn vitest run tests/core/gatewayProbe.test.js → 18/18 pass · files: tests/core/gatewayProbe.test.js, src/core/gatewayProbe.js · drift: none
+- 2026-09-16T23:15:23+07:00 · milestone: verify — full suite regression-checked (failing set identical to baseline, all pre-existing worktree artifacts) · last-green: targeted verification command pass · files: tests/core/gatewayProbe.test.js, src/core/gatewayProbe.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -77,3 +79,84 @@ Design note: `errorDetail` is additive on purpose — rewriting `error` to embed
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này (gồm EXECUTOR_TOOL/EXECUTOR_MODEL/RED_OUTPUT + verification output).
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: bao-sonnet
+- EXECUTOR_SUBAGENT: -
+- Status: PASS
+
+### RED_OUTPUT (before fix — `yarn vitest run tests/core/gatewayProbe.test.js`)
+
+```
+ FAIL  tests/core/gatewayProbe.test.js > gatewayProbe > probeGateway > nonStreaming HTTP 404 + credential-flap body → errorDetail surfaces in hints
+AssertionError: expected undefined to be 'No active credentials for provider: a…' // Object.is equality
+
+- Expected:
+"No active credentials for provider: anthropic"
+
++ Received:
+undefined
+
+ ❯ tests/core/gatewayProbe.test.js:460:47
+    458|         fetchImpl,
+    459|       });
+    460|       expect(result.nonStreaming.errorDetail).toBe(
+    |                                               ^
+    461|         'No active credentials for provider: anthropic',
+    462|       );
+
+ FAIL  tests/core/gatewayProbe.test.js > gatewayProbe > probeGateway > streaming 404 + JSON error body → streaming hint carries the message
+AssertionError: expected undefined to be 'streaming route blocked by upstream p…' // Object.is equality
+
+- Expected:
+"streaming route blocked by upstream policy"
+
++ Received:
+undefined
+
+ ❯ tests/core/gatewayProbe.test.js:502:44
+    500|         fetchImpl,
+    501|       });
+    502|       expect(result.streaming.errorDetail).toBe('streaming route block…
+
+ FAIL  tests/core/gatewayProbe.test.js > gatewayProbe > probeGateway > error message longer than 300 chars → errorDetail truncated to 300
+TypeError: Cannot read properties of undefined (reading 'length')
+ ❯ tests/core/gatewayProbe.test.js:541:46
+    539|         fetchImpl,
+    540|       });
+    541|       expect(result.nonStreaming.errorDetail.length).toBe(300);
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 15 passed (18)
+```
+
+Note: the 3 RED failures are exactly §Test Cases 1, 2, 4 (the errorDetail-producing cases). Cases 3 and 5 assert `errorDetail == null` (with `==`, deliberately loose), which `undefined` satisfies before the fix — they are post-fix guards against the fix accidentally setting errorDetail on non-JSON/success results, and behave as designed.
+
+### Verification Output (after fix — exact §Verification Command, run inside the worktree)
+
+```
+$ yarn vitest run tests/core/gatewayProbe.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-010
+
+ ✓ tests/core/gatewayProbe.test.js (18 tests) 17ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  23:11:36
+   Duration  231ms (transform 24ms, setup 0ms, collect 26ms, tests 17ms, environment 0ms, prepare 25ms)
+
+Done in 0.96s.
+```
+
+Full-suite regression check (`yarn vitest run`, worktree): 1572 passed / 25 failed / 1 skipped. The 25 failures are pre-existing worktree artifacts — a stash-baseline run without this change produced the IDENTICAL failing file set (17 files, e.g. `tests/manifest/settingsHookCoverage.test.js` ENOENT on gitignored `.claude/settings.json`) and identical 25 failed count. Diff of failing sets before vs after: empty. Not caused by this task; not in scope.
+
+### Implementation summary
+
+- `src/core/gatewayProbe.js`: new bounded `readBodyTextBounded` (caps collected text at 4096 chars, releases reader, never throws) + `extractErrorDetail` (`JSON.parse(...).error.message`, truncated to exactly 300 chars per PLAN §3/§4 contract; returns `null` for missing/non-JSON/no-message bodies). Both `runStreamingProbe` and `runNonStreamingProbe` now set `errorDetail: await extractErrorDetail(response)` on the `!response?.ok` failure return only — success returns and all other failure paths (`no readable body`, fetch rejection) are untouched, so `error` stays exactly `HTTP <status>`. `probeGateway` folds `errorDetail` into the two `... probe failed: <error>` hint lines as ` — <errorDetail>` (omitted when null); all other hints unchanged; `docs/GATEWAY.md` references preserved; `doctor.js` untouched (TASK-011).
+- `tests/core/gatewayProbe.test.js`: new `makeFetchHttpError` fake (failure responses carry a `body` stream since the fix reads it) + the 4 new §Test Cases, plus `errorDetail == null` assertions added to the existing healthy-gateway test. Reuses existing `makeSingleChunkStream`/`makeHeaders`/`buildHealthyNonStreamingBody` helpers.
+- Worktree note: worktree had no `node_modules`; ran `yarn install --frozen-lockfile` inside the worktree (gitignored, untracked) so the literal `yarn vitest run` command works there. Main working tree untouched; nothing pushed.
+- Milestone commits on `handoff/task-010`: `edfe2ea` (red), `606664e` (green).
+- NOTE: none

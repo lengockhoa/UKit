@@ -221,6 +221,62 @@ function parseSseEvents(text) {
   return count;
 }
 
+// TASK-010 (error-body surfacing): on a non-OK response the gateway body often carries the
+// operator-actionable cause (2026-09-16 live evidence: HTTP 404 + `{"error":{"message":"No
+// active credentials for provider: anthropic"}}`). The read is bounded and the surfaced
+// message is capped at 300 chars (PLAN §3/§4 contract) so a giant HTML error page can never
+// flood the doctor output.
+const ERROR_DETAIL_MAX_CHARS = 300;
+const ERROR_BODY_MAX_CHARS = 4096;
+
+async function readBodyTextBounded(response) {
+  const body = response?.body;
+  if (!body || typeof body.getReader !== 'function') return '';
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  try {
+    while (text.length < ERROR_BODY_MAX_CHARS) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) text += decoder.decode(value, { stream: true });
+    }
+  } catch {
+    // A failing/unreadable error body must never turn into a probe crash — fall back to
+    // whatever was collected so far (possibly empty).
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // reader may already be released
+    }
+  }
+  return text;
+}
+
+/**
+ * Extracts the gateway error message from a non-OK response body:
+ * `JSON.parse(text).error.message`, truncated to `ERROR_DETAIL_MAX_CHARS`. Returns `null`
+ * when the body is missing, unreadable, non-JSON, or carries no error message — callers
+ * then leave `errorDetail` unset and keep today's `HTTP <status>` wording. Never throws.
+ */
+async function extractErrorDetail(response) {
+  const text = await readBodyTextBounded(response);
+  if (!text) return null;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const message =
+    parsed && typeof parsed === 'object' && typeof parsed?.error?.message === 'string'
+      ? parsed.error.message
+      : null;
+  if (!message) return null;
+  return message.slice(0, ERROR_DETAIL_MAX_CHARS);
+}
+
 /**
  * Streaming probe: posts `stream: true` and counts SSE frames + distinct body reads.
  *
@@ -229,7 +285,8 @@ function parseSseEvents(text) {
  * buffering gateway dumps everything in one read.
  *
  * @returns {Promise<{ ok: boolean, eventsReceived: number, firstEventMs: number|null,
- *                    chunks: number, buffered: boolean, error?: string }>}
+ *                    chunks: number, buffered: boolean, error?: string,
+ *                    errorDetail?: string|null }>}
  */
 async function runStreamingProbe({ url, headers, body: requestBody, fetchImpl, timeoutMs }) {
   const controller = new AbortController();
@@ -250,6 +307,7 @@ async function runStreamingProbe({ url, headers, body: requestBody, fetchImpl, t
         chunks: 0,
         buffered: false,
         error: `HTTP ${response?.status ?? 'unknown'}`,
+        errorDetail: await extractErrorDetail(response),
       };
     }
     const body = response.body;
@@ -338,7 +396,8 @@ async function runStreamingProbe({ url, headers, body: requestBody, fetchImpl, t
  * gateway error envelope slip through Claude Code's retry path and kill the user's turn.
  *
  * @returns {Promise<{ ok: boolean, httpOk: boolean, isAnthropicMessage: boolean,
- *                    requestIdPresent: boolean, bodyBytes: number|null, error?: string }>}
+ *                    requestIdPresent: boolean, bodyBytes: number|null, error?: string,
+ *                    errorDetail?: string|null }>}
  */
 async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl, timeoutMs }) {
   const controller = new AbortController();
@@ -360,6 +419,7 @@ async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl
         requestIdPresent,
         bodyBytes: null,
         error: `HTTP ${response?.status ?? 'unknown'}`,
+        errorDetail: await extractErrorDetail(response),
       };
     }
     const body = response.body;
@@ -474,8 +534,9 @@ export async function probeGateway({
         `Gateway buffers the entire stream (the stall signature). Managed posture: keep CLAUDE_STREAM_IDLE_TIMEOUT_MS low so the idle watchdog fires, and keep the non-streaming fallback ENABLED so the aborted stream recovers via a non-streaming retry; see ${GATEWAY_DOC}.`,
       );
     } else if (streaming.error) {
+      const gatewayCause = streaming.errorDetail ? ` — ${streaming.errorDetail}` : '';
       hints.push(
-        `Streaming probe failed: ${streaming.error} (probed model: ${effectiveModel}) — see ${GATEWAY_DOC}.`,
+        `Streaming probe failed: ${streaming.error}${gatewayCause} (probed model: ${effectiveModel}) — see ${GATEWAY_DOC}.`,
       );
     } else {
       hints.push(
@@ -489,8 +550,9 @@ export async function probeGateway({
         `Non-streaming route returned JSON but not an Anthropic Message — leave CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1 (fallback must stay off); see ${GATEWAY_DOC}.`,
       );
     } else if (nonStreaming.error) {
+      const gatewayCause = nonStreaming.errorDetail ? ` — ${nonStreaming.errorDetail}` : '';
       hints.push(
-        `Non-streaming probe failed: ${nonStreaming.error} (probed model: ${effectiveModel}) — see ${GATEWAY_DOC}.`,
+        `Non-streaming probe failed: ${nonStreaming.error}${gatewayCause} (probed model: ${effectiveModel}) — see ${GATEWAY_DOC}.`,
       );
     } else {
       hints.push(`Non-streaming probe failed — see ${GATEWAY_DOC}.`);
