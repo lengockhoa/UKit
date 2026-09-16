@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: Dò lỗi treo phiên + bug "agent chạy xong để im không bị dọn" — linger đã fix repo-side (watchdog 18 hooks + 6 runtime .mjs); freeze root-cause chain đóng (posture flip 2.4.2 đã lật trên máy)
+Goal: C18 closeout (010/011/012) + user lệnh chạy full C19 (TASK-013..032, 20 task) + archive plan/proposal đã finish cuối run
 Base: main
-Phase: I3
-Cursor: wave 1 DONE — commit fcc1d89: TASK-010 PASS (gatewayProbe errorDetail 300-char cap + 18/18) + TASK-011 PASS (doctor profile scan + 41/41), cả hai đã copy-back + xóa worktree/branch.
-Next: wave 2 — TASK-012 (docs) đang chạy trong .worktrees/task-012 (kèm 3 clarity notes Round 1); báo về → copy-back + commit "handoff: wave 2 — TASK-012" → R-phases
+Phase: R4.5 (C18 fix round 1)
+Cursor: C18 R2: 011 approved_minor, 010 changes_requested (3 blocking side-lane: vision-router.sh 3000→8000, compress-output.sh 3000→8000, coverage test per-block + arm 3 block skill-router.sh), 012 reviewer chờ slot. P2.5 C19 đang chạy.
+Next: fix implementer (worktree task-010) về → copy-back + mirror live + commit "handoff: fix round 1 — TASK-010" → re-review 010; TASK-012 reviewer khi slot trống → R5 push C18 → C19 full

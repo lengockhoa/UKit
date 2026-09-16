@@ -27,9 +27,9 @@ Deferred to pilot cycle (needs approved spending cap): PT-06, PT-09 + remaining 
 
 | Task | Name | Status | Dependencies | Reviewer |
 |------|------|--------|--------------|----------|
-| TASK-010 | gatewayProbe: surface HTTP error-body message in probe failures | ready | none | - |
-| TASK-011 | doctor --gateway: advisory profile resilience-key scan | pending_review | none | - |
-| TASK-012 | Gateway docs: delivery-gap + failure signature; STATUS/WORKLOG records; WORKLOG under budget | ready | TASK-010, TASK-011 | - |
+| TASK-010 | gatewayProbe: surface HTTP error-body message in probe failures | changes_requested | none | bao-opus |
+| TASK-011 | doctor --gateway: advisory profile resilience-key scan | approved_minor | none | bao-opus |
+| TASK-012 | Gateway docs: delivery-gap + failure signature; STATUS/WORKLOG records; WORKLOG under budget | pending_review | TASK-010, TASK-011 | - |
 
 C18 remains open and is not superseded by C19. Its tasks retain their current states and can proceed independently unless they touch the same files as an active C19 wave.
 

@@ -164,3 +164,22 @@ Extra evidence (read-only smoke against the real `~/.claude/profile`, which carr
 ### HANDOFF_TO_REVIEWER
 
 yes — file-based handoff per RULES.md Phase 3→4: task + INDEX flipped to `pending_review`; next session (model ≠ bao-sonnet) runs review.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+  command: yarn vitest run tests/core/gatewayResilienceEnv.test.js tests/cli/doctorCommand.test.js
+  result: 41 pass / 0 fail (fresh re-run in repo root, 2026-09-16T23:52+0700)
+TEST_PLAN_COVERAGE: all-followed — cases 1-8 implemented plus one extra env-block edge; RED_OUTPUT is genuine (TypeError on absent export, 6 failed | 23 passed unit; 3 failed | 9 passed cli)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - src/cli/commands/doctor.js:181 — `!profileScan` branch prints "No profile files found" if the scan ever resolved null (unreachable per the never-throws contract); a distinct "scan failed" line would be more honest in that pathological case
+    - src/core/gatewayResilienceEnv.js:364 — explicit `keys: []` silently falls back to managed defaults; spec defines only `keys=null`, so document or reject the empty-array case
+    - repo-level, OUTSIDE task files and NOT caused by commit fcc1d89 — pre-implement checkpoint faf5bda left: release241Truthfulness pinning 2.4.1 vs package.json 2.4.2; configDocsSync CLAUDE.md/AGENTS.md Release-Policy mirror drift; autoCompactWindow failing on the stale untracked dev mirror (rerun `ukit install` to heal). Schedule the separate wave the executor proposed.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: The review range also carries the 2.4.2 posture flip + probe apiKey changes from checkpoint faf5bda (verified coherent: probeGateway accepts apiKey/apiKeySource, resolveGatewayApiKey exists; shared consumers diffPlan/gatewayProbe/installPipeline/installCommand pass 169/169). Full suite in main tree: 7 failures in 5 files, every one attributed to faf5bda or documented env classes (sensitiveDataGuard known case, packageArtifact dev checkout) — executor's account confirmed; the worktree-only ENOENT class does not reproduce in the main tree. Security checked: scan output prints absolute paths + key names only, never profile values or API keys.

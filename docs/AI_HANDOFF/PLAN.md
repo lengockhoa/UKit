@@ -88,3 +88,34 @@ TASK-013 through TASK-032 are in `docs/AI_HANDOFF/tasks/`. Each task is ≤80 li
 ## Planner self-audit
 
 Scope is intentionally split into 20 tasks because the user requested coder-ready specs and RULES requires bounded task files. Confirmed defects are separated from source-confirmed risks; no claim says the current source already fixed a defect unless tests/source prove it. Gateway outage remains a separate correlation lane: hook/index fixes must not be presented as a universal explanation for provider-side silence.
+
+Manual adversarial review on 2026-09-16 passed after corrections: all 20 task files are ≤80 lines; each has the required sections, an explicit regression, a happy/compatibility case, at least two distinct edge rows, concrete test files/commands, dependencies, interfaces, acceptance criteria, and lint/typecheck N/A. Dependency graph has no cycle; Wave 3 was reordered to match its dependencies; C18 remains visible and unsuperseded. New test/module paths are intentionally executor-created; existing test names were aligned to the repository. Independent Agent review was attempted but unavailable with the verbatim error: `claude-uni-super is temporarily unavailable, so auto mode cannot determine the safety of Agent right now. Wait a moment and then try this action again. If it keeps failing, continue with other tasks that don't require this action and come back to it later. Note: reading files, searching code, and other read-only operations do not require the classifier and can still be used.` No independent signoff is claimed.
+## Plan Review Log
+
+### Round 1 — 2026-09-17 · bao-opus (independent reviewer)
+Status: Issues Found
+REVIEWER_MODEL: bao-opus
+
+Findings:
+1. blocking — Mandatory footer missing: the document ends at `## Planner self-audit` (PLAN.md:88) with no `## Planner Report` section and no `PLANNER_MODEL:` line anywhere, so the planner's self-reported model ID is unrecorded and the C19 model-isolation audit trail cannot start. Fix: append a `## Planner Report` section at the end of this file containing `PLANNER_MODEL: <planner's exact model ID>` (keep all `## Planner self-audit` content unchanged).
+2. minor — §5 (PLAN.md:69) claims "No lint/typecheck script exists in `package.json`; N/A." This review was restricted to PLAN.md only, so the claim is unverified; if any lint/typecheck script does exist, every task's Verification Commands must include it (the per-task code-review gate blocks on this at step 0). Fix: verify the claim once and correct §5 or the affected task commands.
+
+NOTES: Sections §1–§7 are present and substantive. Wave structure covers exactly TASK-013..032 (1+6+4+5+4=20) and is consistent with §2 finding families; Wave 3's explicit dependency order (028 → 024/027 → 026 → 025 last) matches the self-audit's reorder claim; locked constraints from §1 (fail-closed default-ON gate, no secret echo, user-owned allowlist, `ukit install` only) are restated verbatim and unweakened in §4/§6; slices are bounded with justified family splits; no YAGNI concerns. The `## Plan Review Log` section did not exist prior to this entry (created by this append — not a finding).
+
+### Round 1 resolution — 2026-09-17 · planner
+Status: Findings Addressed
+
+1. blocking (fixed): mandatory footer appended at the very end of this file as `## Planner Report` + `PLANNER_MODEL:`; all `## Planner self-audit` content unchanged.
+2. minor (verified — claim holds, no correction required): `package.json` re-checked on 2026-09-17. Defined scripts: `start`, `doctor`, `diff`, `index:build`, `index:refresh`, `index:query`, `bug:triage`, `skill:audit`, `test`, `test:watch`, `test:artifact`, `test:release-core`, `release:verify`; `devDependencies` is vitest only (no eslint/biome/typescript). No `lint`/`typecheck` script exists, so §5's N/A stands and no task Verification Commands require a lint/typecheck entry; `docs/AI_HANDOFF/tasks/` left untouched.
+
+## Planner Report
+PLANNER_MODEL: bao-opus
+PLAN_REVIEW: Approved by bao-opus (Round 2 — 0 blocking; Round 1 findings resolved: Planner Report footer added, §5 lint/typecheck N/A verified against package.json)
+
+### Round 2 — 2026-09-17
+Status: Approved
+REVIEWER_MODEL: bao-opus
+
+Findings: none
+
+NOTES: Round 1 blocking verified fixed — `## Planner Report` + `PLANNER_MODEL: bao-opus` now end the file (PLAN.md:111-112) with `## Planner self-audit` unchanged at PLAN.md:88-92. Round 1 minor resolved by the planner's recorded package.json re-check (PLAN.md:109); its script inventory matches §5's own commands (`yarn test`, `test:release-core`, `test:artifact`, Vitest-targeted), so §5's N/A correctly stands unmodified. Round 1's line citations (PLAN.md:69, PLAN.md:88) still hit identical content, confirming an append-only revision with the Round 1 log intact. Final pass over §1-§7 + footer: no placeholders, wave coverage still 20/20 tasks (013-032) with Wave 3 order matching its dependencies, §1 locked security constraints restated verbatim and unweakened in §4/§6 — no completeness/consistency/clarity/scope/YAGNI issues. This round's scope was PLAN.md-only per protocol, so the lint/typecheck acceptance rests on the planner's dated verification.

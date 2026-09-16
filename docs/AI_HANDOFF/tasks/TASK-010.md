@@ -160,3 +160,25 @@ Full-suite regression check (`yarn vitest run`, worktree): 1572 passed / 25 fail
 - Worktree note: worktree had no `node_modules`; ran `yarn install --frozen-lockfile` inside the worktree (gitignored, untracked) so the literal `yarn vitest run` command works there. Main working tree untouched; nothing pushed.
 - Milestone commits on `handoff/task-010`: `edfe2ea` (red), `606664e` (green).
 - NOTE: none
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model=unic-smart; host bound bao-opus)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/gatewayProbe.test.js
+  result: 18 pass / 0 fail (fresh re-run in main tree). Side checks: tests/consistency/hookWatchdogCoverage.test.js 2/2; tests/cli/doctorCommand.test.js + tests/core/gatewayResilienceEnv.test.js 41/41; bash -n clean on all 21 hook templates; live .claude/ hooks + runtime .mjs byte-identical to templates.
+TEST_PLAN_COVERAGE: all-followed — §Test Cases 1-5 implemented; RED_OUTPUT contains real assertion failures for cases 1/2/4; cases 3/5 (`== null` guards) honestly documented as post-fix guards, not fake RED.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - templates/.claude/hooks/vision-router.sh:26 — deadline default 3000 is SHORTER than the extractor child's own bounded work (execFileSync timeout 6000 at vision-router.sh:175). A legal 3-6s extraction runs to completion, then the overdue timer exits(0) at the first event-loop turn (H02: timer cannot fire during the sync exec, so it always fires right after it) and discards the analysis the cost was already paid for; slow UniC-detection awaits lose the hint mid-flight. Same violated relation the side-lane itself fixed in the lock hooks (8000 > 5000); tracked as C19 PLAN H05. Fix: default 3000 → 8000 here AND in live mirror .claude/hooks/vision-router.sh:26.
+    - templates/.claude/hooks/compress-output.sh:13 — wrapper passes UKIT_HOOK_DEADLINE_MS default 3000 to output-compression.mjs, whose hook-path write runs withFileLock with the 5000ms default max wait (templates/.claude/ukit/runtime/token-utils.mjs:75, used at output-compression.mjs:1131 `appendOutputHistory`, called from hook flow at 1242/1282/1336). The watchdog can fire while the script is legally waiting for the lock or just after it acquires it — the exact hazard auto-allow-bash.sh:83-85 documents and avoids with 8000. Fix: default 3000 → 8000 here AND in live mirror .claude/hooks/compress-output.sh:13.
+    - tests/consistency/hookWatchdogCoverage.test.js:59-65 — arming is asserted once per FILE, not per spawn block, so the test's stated contract ("EVERY hook that spawns node must arm… inline (heredoc / node -e)") is not enforced. Live counterexample: skill-router.sh has 3 unarmed inline blocks (lines 12, 46, 81) while the heredoc arming at 113-114 satisfies the file-level check. Fix: enforce per-block (require an INLINE_ARM+EXIT_ARM pair before each inline spawn site) or arm the 3 skill-router.sh blocks.
+  minor:
+    - src/core/gatewayProbe.js:109-113 — readBodyTextBounded's 4096 cap bounds loop iterations, not a single read: one oversized chunk is accumulated in full before the length re-check. Harmless on this one-shot diagnostic path; `text = text.slice(0, ERROR_BODY_MAX_CHARS)` after append if the bound is meant to be hard.
+    - src/core/gatewayProbe.js / tests/core/gatewayProbe.test.js — no trailing newline at EOF.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: TASK-010's own diff is clean and approvable on its own — scoped exactly to §Target Files, error string format untouched, errorDetail additive on failure paths only, doctor.js untouched. All three blocking findings are in the unassigned watchdog side-lane (checkpoint commit faf5bda), each a surgical fix; re-review after fix is trivial.
