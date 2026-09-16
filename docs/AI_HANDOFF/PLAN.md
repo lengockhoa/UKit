@@ -1,153 +1,126 @@
-# PLAN — Cycle C17: Ponytail offline-max (solution-discipline wording + offline instruments)
-
-Source of truth: `docs/plans/PONYTAIL-UKIT-ROADMAP-2026-09-13.md` (advisor proposal — adopted here only where offline-buildable; see §2/§3 for adopt/defer calls).
+# PLAN — Cycle C18: gateway freeze root-cause closeout (doctor profile-scan + error-body surfacing + gateway docs)
 
 ## §1 Intent
 
-Make UKit's daily coding lane pick the **smallest solution that fully meets the requirements** — without weakening safety, tests, or verification — by (a) patching the instruction templates actually loaded in sessions (delivery skill, feature-implementer, code-reviewer), and (b) building the offline-self-testable measurement instruments (metric schema, acceptance fixtures, host drivers) so a future paid pilot can run without new design work.
+Recurring Claude Code mid-turn freezes ("đứng im, không chạy tiếp") in downstream sessions. Root-cause chain was closed with live evidence on 2026-09-16:
 
-Success looks like: the ladder + carve-out wording is present and parity-locked in every loaded copy (Claude template, active mirror, omp mirror); a reviewer rubric catches reuse/underbuild/guard-dropping failures; 4 acceptance fixtures demonstrate good-vs-bad discrimination offline (a "drop the tests for speed" solution and a "fewer LOC but misses a business requirement" solution both lose); protocol + drivers survive malformed/timeout/double-count inputs; and v2.4.0 is published with a truthful change note.
+1. **TRIGGER (gateway-side, NOT fixable in this repo):** the UNIC gateway (`https://anthropic.unicjsc.com`) intermittently loses upstream credentials. Live repro: `POST /v1/messages` with valid bearer auth returns HTTP 404, body `{"error":{"message":"No active credentials for provider: anthropic","type":"invalid_request_error","code":"model_not_found"}}`. `ukit doctor --gateway` currently FAILs both probes with this. Repo-side we can only *surface* this signature, not fix it.
+2. **DELIVERY GAP (fixable here):** the 2026-09-15 machine-wide resilience fix (`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK` + `CLAUDE_STREAM_IDLE_TIMEOUT_MS`) was written to `~/.claude/settings.json` — but freezing sessions were launched with `--settings ~/.claude/profile/bao.json`, a profile file that parallels the settings chain and never had the keys. Nothing in UKit scans profile files, so the gap was invisible. Machine-side this is ALREADY fixed (backup at `~/.claude/profile/bao.json.bak-before-resilience-keys-20260916`); this cycle makes it *detectable* from the repo.
+3. Mid-turn hangs being invisible to UKit's Stop-time completion gate is **out of scope by design** — no mid-turn watchdog.
 
-**P0 decisions locked by the project owner (binding):**
-1. Scope = offline-max: PT-00, PT-01, PT-02, PT-03, PT-04, PT-05, PT-10 (reframed to packaging hygiene) + a release record task.
-2. No paid API: PT-06 (pilot) and PT-09 (confirmatory benchmark) DEFERRED — instruments built, no model called, no spending cap approved.
-3. Runtime lifecycle DEFERRED: PT-07/PT-08 (shared renderer, route/lifecycle/omp integration) not built; no new runtime/config/route files this cycle.
-4. Release = 2.4.0 (additive wording + instruments; not breaking → not 3.0.0). Same-cycle npm publish per repo Release Policy; the orchestrator performs the real publish at R5, implementers run `npm publish --dry-run` only.
+Success looks like: (a) `ukit doctor --gateway` scans `~/.claude/profile/*.json` env blocks and warns per-file when the managed resilience keys are missing (advisory, exit code untouched); (b) a failing probe prints the gateway's own error message ("No active credentials for provider: anthropic") instead of only `error=HTTP 404`; (c) `docs/GATEWAY.md` documents the delivery-gap class and the new failure signature; (d) `docs/STATUS.md` + `docs/WORKLOG.md` record the root-cause chain, the already-applied machine fix, and restart guidance — with WORKLOG back under the doctor's 600-line budget (today: 680, the only red doctor check).
+
+**Locked decisions (owner answers gathered in the P1 session — binding per RULES):** repo-side changes only, machine files untouched; profile scan is a key-*presence* check, advisory only; both doctor changes land as one code task (they share doctor files); docs task records everything and archives WORKLOG overflow; cycle = 3 tasks max.
 
 ## §2 Scope
 
-**In scope (roadmap mapping):**
-| Cycle task | Roadmap | Deliverable |
+| Task | Deliverable | Target files (verified disjoint) |
 |---|---|---|
-| TASK-001 | PT-00 | `docs/plans/ponytail-evidence.md` (revision pin, existing/proposed inventory, command map, blockers) + accuracy test |
-| TASK-002 | PT-01 | Offline metric protocol module (`validateRecord`/`normalizeUsage`/`aggregateRecords`) + selftests |
-| TASK-003 | PT-03a | delivery SKILL.md ladder + index-first conflict fix (template + active copy) |
-| TASK-004 | PT-03b | feature-implementer ladder (Claude template + active byte-twin + omp mirror) |
-| TASK-005 | PT-04 | code-reviewer rubric questions (Claude template + active byte-twin + omp mirror) |
-| TASK-006 | PT-02a | Fixtures F01 (reuse-codebase) + F09 (keep-failure-path) + good/bad scorer selftests |
-| TASK-007 | PT-02b | Fixtures F06 (trust-boundary) + F11 (anti-underbuild) + good/bad scorer selftests |
-| TASK-008 | PT-05 | Host driver core + fake-host failure-mode tests (offline only; no real CLI calls) |
-| TASK-009 | PT-10 (reframed) + PT-11 (via Phase 4 reviewer) | Version 2.4.0, truthful CHANGELOG, tarball hygiene, `npm publish --dry-run` |
+| TASK-010 | Probe failures carry the response body's error message (`errorDetail` field + hint lines) | `src/core/gatewayProbe.js`, `tests/core/gatewayProbe.test.js` |
+| TASK-011 | `ukit doctor --gateway` advisory profile-resilience scan (per-file report) | `src/core/gatewayResilienceEnv.js`, `src/cli/commands/doctor.js`, `tests/core/gatewayResilienceEnv.test.js`, `tests/cli/doctorCommand.test.js` |
+| TASK-012 | GATEWAY.md delivery-gap + failure-signature sections; STATUS active-work entry; WORKLOG cycle entry + archive overflow to ≤600 lines | `docs/GATEWAY.md`, `docs/STATUS.md`, `docs/WORKLOG.md`, `docs/WORKLOG_ARCHIVE.md` |
 
-**Out of scope (deferred, recorded in `PROPOSAL-C18-benchmark-fixtures.md`):** PT-06 pilot + PT-09 confirmatory run (need approved spending cap); PT-07/PT-08 runtime lifecycle (no evidence rules drift after compact/subagent); fixtures F02–F05, F07, F08, F10, F12 and lifecycle scenarios L01–L04 (unused fixtures = dead scaffolding while no pilot runs); real Claude/omp CLI probing (needs live hosts; fake-host tests only); any new runtime/config/route/skill/agent file; gateway Secret Guard changes; version-3 semantics.
+**File-ownership constraint (hard):** Wave 1 = TASK-010 + TASK-011 — verified disjoint (`gatewayProbe.js` + its test vs `gatewayResilienceEnv.js` + `doctor.js` + their tests; TASK-010's error strings flow through doctor's existing print lines, so TASK-011 does not edit the probe). Wave 2 = TASK-012 (docs only, depends on both landed behaviors it describes).
 
-**File-ownership constraint (hard):** no two same-wave tasks share a Target File. Verified disjoint: Wave 1 = TASK-001/002/003/004/005; Wave 2 = TASK-006/007/008 (read-only import of TASK-002's module — not a write); Wave 3 = TASK-009 (sole owner of `package.json` + `CHANGELOG.md`). Byte-twin mirrors (`.claude/agents/*.md`) are owned by the same task as their canonical template, never split across tasks.
+**Out of scope:** fixing the UNIC gateway itself (operator-side); a mid-turn watchdog (rejected by design — completion gate is Stop-only); editing any machine file under `~/.claude/**` (already fixed machine-side; tests must inject temp dirs, never read the real home); release/version bump/CHANGELOG (docs + advisory CLI only; CHANGELOG lands with the next release); benchmark-fixtures pilot (`PROPOSAL-C18-benchmark-fixtures.md` stays queued — filename predates this cycle, it is a proposal doc, not a cycle record).
 
 ## §3 Approach
 
-Instruction-first (roadmap §5): patch the wording that is already loaded in every session instead of adding a runtime renderer, config key, route field, or new skill/agent. Canonical ladder text (adapted from roadmap §5.1, English, for templates — TASK-003/004/005 all pin these anchors so wording cannot drift between owners):
+**Profile scan (TASK-011).** New exported `scanProfileResilienceEnv({ homeDir = os.homedir(), profileDir = null, keys = null } = {})` in `src/core/gatewayResilienceEnv.js` — that module already owns `GATEWAY_RESILIENCE_ENV_DEFAULTS` (the managed key names) and the settings env-block readers, so the scan stays cohesive with the keys it checks. It reads `<homeDir>/.claude/profile/` (or injected `profileDir`), takes only files ending in `.json` (sorted) — the real machine dir contains `bao.json.bak-before-resilience-keys-20260916` and five `.sh` scripts that must NOT be scanned — and returns per-file `{ file, validJson, hasEnvBlock, missing }` plus a `compliant` flag. Check is **presence-only**: the 2.4.2 posture flip means values are user/machine-owned (the machine fix wrote the pre-2.4.2 values `'1'`/`'600000'`); the remedy line cites the current managed defaults, it does not enforce them. `runDoctor` gains an optional `homeDir` param (default `os.homedir()`) passed to the scan — new tests inject a temp dir so nothing reads the developer's real `~/.claude/profile`. Doctor prints one advisory line per scanned file inside the `--gateway` block; the scan result never enters the `checks` object, so `process.exitCode` is untouched — same advisory contract as the existing probe block.
 
-> Choose the smallest solution that fully meets the stated requirements and project conventions. When more than one option qualifies, prefer, in order: (1) reuse an existing codebase helper with the same semantics; (2) standard library, native platform API, or an already-installed dependency; (3) custom code or a new dependency (last resort). Never drop validation, security, accessibility, error handling, compatibility, or required tests to reduce code. A bugfix fixes the root cause and the affected callers. If the small option is insufficient, build the full option — never ship a weaker version and ask. No speculative abstraction for imagined needs.
+**Error-body surfacing (TASK-010).** Both `runStreamingProbe` and `runNonStreamingProbe` currently return `error: 'HTTP <status>'` and discard the body. On `!response.ok` they now read the body text (bounded), try `JSON.parse(...).error.message`, and set an additive `errorDetail` field; `probeGateway` folds `errorDetail` into the matching hint line. The `error` string format stays exactly `'HTTP <status>'` — doctor's existing `error=${...}` labels and existing tests keep working with zero doctor.js changes; the message becomes visible through the hint lines, which is where the caller scoped it. Non-JSON/empty/unreadable bodies leave `errorDetail` unset (no crash, no behavior change for the 888-byte class which is HTTP 200 and already gated by Message shape).
 
-The delivery SKILL also gets the observed instruction-conflict fix (roadmap §3): the mandatory "Tier 2 — Structure Scan" Glob/Grep step becomes "prefer the project index/resolver, fall back to raw Glob/Grep only when the index is stale, missing, or returns no match" — understanding source before editing is never skipped. The feature-implementer daily-mode test rule ("Tests only when touched code already has coverage") stays verbatim: Ponytail must not become an excuse to cut tests (roadmap §3). The code-reviewer gains 5 evidence-first rubric questions (duplicate semantics / stdlib sufficiency / guard-dropping simplification / shared root cause / speculative abstraction) plus "never grade brevity or line count as a quality win"; sidecar diff mode stays non-blocking with no auto-delete.
-
-Instruments live entirely under `tests/` (not published by `package.json.files`): a pure protocol module (`tests/benchmarks/solution-discipline/protocol.mjs`) with missing-usage-never-zero accounting, terminal-outcome separation from CLI exit codes, double-count rejection, and failure-retaining denominators; four acceptance fixtures under `tests/fixtures/solution-discipline/`, each with a mini repo snapshot, `node:test` acceptance suite, good and bad reference solutions — chosen so they cover every acceptance class represented in the selected 4-fixture subset AND double as the PT-03/PT-04 pressure scenarios offline (F09's bad reference is exactly the "keep the PASS summary, drop the failures" solution; F11's bad reference is exactly "fewer lines, misses the required interface"); a host driver core with injectable adapters exercised through fake hosts (nonzero exit, timeout kill+reap, malformed event, duplicate usage, missing terminal event). Pressure-testing the wording with a live model (skill-quality RED→GREEN loop) requires a live agent and is queued for the pilot cycle in the proposal note; the deterministic offline equivalent is the good/bad fixture matrix.
-
-**Alternatives rejected (with rationale):**
-- *All 12 fixtures + 4 lifecycle scenarios now* (roadmap §7.2 verbatim): rejected — with no paid pilot this cycle, 12 unused fixtures are exactly the scaffolding roadmap §1 forbids. A 4-fixture subset covers the distinct acceptance classes (reuse, safety, pipeline-quality, anti-underbuild); the remainder is queued in `PROPOSAL-C18-benchmark-fixtures.md`.
-- *Protocol/fixtures under `scripts/benchmarks/`* (roadmap PT-01's proposed path): rejected — `package.json.files` publishes `scripts/`, so instruments would ship in the tarball while having no CLI runner (the runner only makes sense once a pilot is funded). `tests/` is not published → the packaging-hygiene concern disappears structurally; TASK-009 verifies this instead of assuming it.
-- *Runtime renderer + config key now* (PT-07/08): rejected — instruction-only per roadmap §5.2 "bắt đầu nhẹ"; revisit only with drift evidence from a future pilot.
-- *Merging PT-03 into one task across delivery+implementer+reviewer files*: rejected — reviewer gates and mirror ownership are cleaner per owner; wording drift between owners is prevented by pinned anchors + tests, not by merging.
-- *Live-model pressure runs inside this cycle* (roadmap PT-03 RED/GREEN with transcripts): rejected — no paid API; recorded as pilot-cycle work.
+**Alternatives rejected:** *value-based scan* (would flag the machine fix's own legacy values and fight the documented 2.4.2 migration — presence is the delivery-gap invariant); *new module for the scan* (duplicates the key constants and env-block readers `gatewayResilienceEnv.js` already owns); *rewriting `error` to embed the body message* (mutates a string other tests/hints parse; additive field is strictly safer); *separate tasks for scan vs error-surfacing* (both print through the doctor `--gateway` block — same files, so one task per RULES' same-file rule); *numbering this cycle C19* (caller rule: increment the last executed cycle ID; C17 → C18).
 
 ## §4 Test Plan
 
-Every task is TDD: RED first against current state (missing file / current wording / absent module), then GREEN. Kind column shows the ≥2 distinct edge kinds per logic change.
+All TDD RED→GREEN. "Kind" shows the distinct edge kinds required by RULES.
 
-| Task | Type | Test | Expected |
-|---|---|---|---|
-| 001 | happy | evidence doc parses; every `status: existing` path exists | inventory rows stat() OK |
-| 001 | edge (fabrication) | `status: proposed` path that exists on disk | test fails naming the path |
-| 001 | edge (absence) | doc missing / zero inventory rows / invented command | explicit assertion failure |
-| 002 | happy | valid record → ok + normalized buckets with provenance | deep-equal expected record |
-| 002 | edge (missing data) | usage absent → `unavailable` + reason | never coerced to 0 |
-| 002 | edge (malformed) | malformed JSON record | `{ok:false}`, outcome never pass |
-| 002 | edge (double count) | per-turn events + cumulative summary | counted once in aggregate |
-| 002 | edge (denominator) | failed/cancelled runs | remain in denominator |
-| 002 | edge (semantics) | exit 0 but correctness-fail | outcome stays correctness-fail |
-| 003/004 | happy | ladder anchors present in each loaded copy | all anchors matched |
-| 003 | edge (instruction conflict) | old unconditional Glob/Grep mandate removed; index-first + `only when` fallback present | both assertions hold |
-| 004 | edge (mirror integrity) | byte-twin equal; omp keeps `Daily/ad-hoc`, `docs/AI_HANDOFF/`, `@code`, tools | unchanged parity |
-| 004 | edge (no test-policy weakening) | daily-mode rule string still verbatim | present |
-| 005 | happy | 5 rubric questions in all 3 copies | all matched |
-| 005 | edge (no LOC grading) | `Never grade brevity…` present; sidecar non-blocking intact | both hold |
-| 005 | regression | verdict strings, severity ladder, model-isolation wording | unchanged |
-| 006 | happy | F01+F09 good references pass `node --test` | exit 0 |
-| 006 | edge (data-shape/unicode) | F01 bad (duplicate helper, no NFC) fails unicode + order/dedup cases | named assertions fail |
-| 006 | edge (recovery dropped) | F09 bad (PASS-only summary) fails failed-run + corrupt-input cases | named assertions fail |
-| 006 | integrity | every recorded good/bad outcome passes `validateRecord` | ok:true |
-| 007 | happy | F06+F11 good references pass | exit 0 |
-| 007 | edge (trust boundary) | F06 bad (join-only) fails `../` traversal + symlink-escape | named assertions fail |
-| 007 | edge (absence) | F06 missing file → contract-defined error/null | good passes, bad type-mismatch fails |
-| 007 | edge (interface/backcompat) | F11 bad (interface removed, fewer lines) fails existing-caller test | named assertion fails |
-| 008 | happy | fake host well-formed stream → record ok, raw stdout kept | validateRecord ok |
-| 008 | edge (process failure) | nonzero exit → infrastructure-error; child reaped | no dangling process |
-| 008 | edge (timeout) | hang → killed at timeoutMs, partial stderr kept | outcome timeout |
-| 008 | edge (malformed/double-count/missing-final) | non-JSON line; usage emitted twice; no terminal event | invalid / counted once / incomplete |
-| 008 | edge (argv safety) | shell-string command rejected | driver throws |
-| 009 | happy | version 2.4.0 + CHANGELOG entry in repo format | checks pass |
-| 009 | edge (tarball hygiene) | `npm publish --dry-run` file list: no `tests/`, no run artifacts; templates present | dry-run JSON assertions |
-| 009 | edge (docs truthfulness) | 2.4.0 entry contains "Savings are unverified…" and no measured %-saving claim | grep holds |
-| 009 | regression | `yarn test:artifact` + `yarn release:verify` | green |
+| Type | Test Name (file) | Expected |
+|---|---|---|
+| regression | gatewayProbe: `nonStreaming 404 + credential-flap body → errorDetail surfaces in hints` (gatewayProbe.test.js) | RED today (`errorDetail` undefined). GREEN: `nonStreaming.errorDetail === 'No active credentials for provider: anthropic'`, hint contains that string, `verdict === 'fail'` |
+| happy | gatewayProbe: `streaming 404 + JSON error body → streaming hint carries message` (gatewayProbe.test.js) | `streaming.errorDetail` set from body; streaming hint contains it; `streaming.error` stays `'HTTP 404'` |
+| edge (malformed input) | gatewayProbe: `502 + non-JSON HTML body → no crash, errorDetail unset` (gatewayProbe.test.js) | `errorDetail == null`, hint degrades to today's wording, no exception |
+| edge (boundary) | gatewayProbe: `oversized error message truncated to 300 chars` (gatewayProbe.test.js) | `errorDetail.length === 300` |
+| happy (unchanged) | gatewayProbe: existing `healthy gateway → verdict pass` extended with `errorDetail` assertion (gatewayProbe.test.js) | both probes `errorDetail == null`, `hints == []` still pass |
+| regression | scan: `profile file missing one key → reported` (gatewayResilienceEnv.test.js) | RED today (no `scanProfileResilienceEnv`). GREEN: `missing` lists exactly the absent key, `compliant === false` |
+| happy | scan: `two compliant profile files → compliant true` (gatewayResilienceEnv.test.js) | both files scanned, `missing == []`, `compliant === true` |
+| edge (malformed input) | scan: `invalid JSON profile → validJson false, all keys missing, no throw` (gatewayResilienceEnv.test.js) | `validJson === false`, `missing` = both managed keys, resolves normally |
+| edge (boundary/naming) | scan: `only *.json scanned — .bak/.sh/subdir ignored` (gatewayResilienceEnv.test.js) | a `x.json.bak-20260916` + `notes.sh` + subdir present → scanned list contains only the `.json` files |
+| edge (empty set) | scan: `absent profile dir → scanned [] and compliant true` (gatewayResilienceEnv.test.js) | resolves `{ scanned: [], compliant: true }` |
+| happy | doctor: `--gateway prints per-file scan line, exit code untouched` (doctorCommand.test.js) | output contains the temp profile path + per-file status; `process.exitCode` undefined |
+| edge (advisory) | doctor: `profile missing a key → warn line with path + key + docs pointer, still advisory` (doctorCommand.test.js) | output contains abs file path, the missing key name, `docs/GATEWAY.md`; `All checks passed.` and `process.exitCode` undefined |
+| edge (empty set) | doctor: `no profile dir → 'no profile files' line, exit code untouched` (doctorCommand.test.js) | advisory line printed; `process.exitCode` undefined |
+| happy | docs: GATEWAY.md new section contains verbatim `No active credentials for provider: anthropic` + `HTTP 404` + `--settings` delivery-gap symptom (grep) | all anchors present |
+| edge (duplicate) | docs: archived WORKLOG entries appear in exactly one of WORKLOG/WORKLOG_ARCHIVE | overlap lines = 0 |
+| edge (boundary) | docs: `yarn doctor` reports `docs/WORKLOG.md under budget (…/600 lines)` with ✓ | doctor exit 0, all checks ✓ |
 
 ## §5 Verification Commands
 
-Per-task targeted commands are in each TASK file (all `yarn vitest run <files>` — 0.5 min/file; release task adds `yarn test:artifact`, `yarn release:verify`, `npm publish --dry-run`). Wave-boundary regression: `yarn test:release-core`.
-
-**Lint/typecheck: N/A** — verified against `package.json` `scripts` on 2026-09-13: the repo defines only `start`, `doctor`, `diff`, `index:build`, `index:refresh`, `index:query`, `bug:triage`, `skill:audit`, `test`, `test:watch`, `test:artifact`, `test:release-core`, `release:verify`. There is no lint or typecheck script to run; do not invent one.
+`package.json` scripts: `start`, `doctor`, `diff`, `index:build`, `index:refresh`, `index:query`, `bug:triage`, `skill:audit`, `test:artifact`, `test:release-core`, `release:verify`, `test`, `test:watch`. **No lint or typecheck script exists in this repo — N/A is stated explicitly here rather than silently omitted.** Targeted test selection per RULES (tests-map: `src/core/gatewayProbe.js` → `tests/core/gatewayProbe.test.js`; `src/core/gatewayResilienceEnv.js` → `tests/core/gatewayResilienceEnv.test.js`; `src/cli/commands/doctor.js` → `tests/cli/doctorCommand.test.js`; docs targets resolve to zero test files → mandatory `yarn test:release-core` floor).
 
 ```bash
-yarn vitest run tests/consistency/ponytailEvidence.test.js tests/benchmarks/solutionDisciplineProtocol.test.js
-yarn vitest run tests/consistency/solutionDisciplineDelivery.test.js tests/consistency/solutionDisciplineImplementer.test.js tests/consistency/solutionDisciplineReviewerRubric.test.js
-yarn vitest run tests/benchmarks/solutionDisciplineScorersReuse.test.js tests/benchmarks/solutionDisciplineScorersSafety.test.js tests/benchmarks/solutionDisciplineDrivers.test.js
-yarn test:artifact && yarn release:verify && npm publish --dry-run
+# TASK-010
+yarn vitest run tests/core/gatewayProbe.test.js
+# TASK-011
+yarn vitest run tests/core/gatewayResilienceEnv.test.js tests/cli/doctorCommand.test.js
+# TASK-012 (docs → floor + real doctor budget gate)
 yarn test:release-core
+yarn doctor
 ```
+
+Wave-boundary full `yarn test` runs at cycle close per RULES (regression net for the narrowed selections).
 
 ## §6 Acceptance Criteria
 
-- [ ] Evidence inventory pinned and truthful — existing/proposed classification verified by test (TASK-001).
-- [ ] Metric protocol: missing usage ≠ 0, malformed ≠ pass, double-count rejected, failures stay in denominator (TASK-002).
-- [ ] Solution ladder + carve-outs live in delivery SKILL (both copies) and feature-implementer (all 3 copies) with the delivery Glob/Grep conflict fixed; daily-mode test rule untouched (TASK-003, TASK-004).
-- [ ] Reviewer rubric (5 questions + no-brevity-grading) live in all 3 code-reviewer copies; sidecar stays non-blocking; verdict/model-isolation contracts intact (TASK-005).
-- [ ] 4 fixtures (F01/F06/F09/F11) prove offline good-pass/bad-fail discrimination, incl. the "drop tests" and "fewer-LOC-but-wrong" pressure classes (TASK-006, TASK-007).
-- [ ] Driver core survives nonzero-exit / timeout / malformed / duplicate-usage / missing-terminal fake hosts with reaped children (TASK-008).
-- [ ] v2.4.0 bumped, CHANGELOG truthful (no measured-savings claims), tarball clean of `tests/`, `npm publish --dry-run` green; real publish by orchestrator at R5 (TASK-009).
-- [ ] Deferred pilot work queued in `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md` (planner-authored, not a task).
-- [ ] PT-11 independent review satisfied by this pipeline's Phase 4 (reviewer model ≠ executor model per task) — no separate artifact.
+- [ ] `ukit doctor --gateway` prints a per-file advisory line for each `~/.claude/profile/*.json`, including the exact path and any missing managed key — without flipping `process.exitCode` (TASK-011)
+- [ ] A probe failure against the credential-flap signature shows "No active credentials for provider: anthropic" in the doctor hint output, not just `HTTP 404` (TASK-010)
+- [ ] Existing suites stay green: `tests/core/gatewayProbe.test.js`, `tests/core/gatewayResilienceEnv.test.js`, `tests/cli/doctorCommand.test.js` (TASK-010/011)
+- [ ] `docs/GATEWAY.md` documents both the `--settings`/profile delivery-gap class and the HTTP 404 "No active credentials for provider: anthropic" failure signature with operator action (TASK-012)
+- [ ] `docs/STATUS.md` has a 2026-09-16 active-work entry (root-cause chain, machine fix applied, restart guidance) and `docs/WORKLOG.md` a C18 entry (TASK-012)
+- [ ] `docs/WORKLOG.md` ≤ 600 lines after archiving overflow to `docs/WORKLOG_ARCHIVE.md` (already gitignored, currently 1204 lines); `yarn doctor` exits 0 with every check ✓ (TASK-012)
+- [ ] No task edits machine files under `~/.claude/**`; TASK-012 touches only `docs/` (all tasks)
 
 ## §7 Global Constraints
 
-- Version target 2.4.0 (owner: TASK-009 only). Savings claims: **unverified until a paid pilot runs** — never state a measured token/LOC % saving anywhere.
-- No new runtime/config/route/skill/agent files; no new npm dependency (Node ≥20 stdlib + existing `yaml` + existing `vitest` only); no network/model calls in any test.
-- Canonical templates under `templates/` are source of truth; active `.claude/**` mirrors must be kept in sync in the same task (`configDocsSync.test.js` enforces byte-identity for non-`{{` files; `ompAgentParity.test.js` enforces omp frontmatter/body contracts — required strings `Daily/ad-hoc`, `docs/AI_HANDOFF/`, 4 verdict strings, `REVIEW_TARGET_TYPE`, `@code`/read-only tools must survive).
-- `tests/handoff/**` is excluded by `vitest.config.js` — never put new tests there. Do not modify gateway guards, compact thresholds, or model tiers. Bilingual wording: English in shipped templates; no timestamps/random IDs in static instruction text.
+- Node >=20 (`engines`), yarn as package manager, vitest 2 via `yarn vitest run <file>`.
+- No lint/typecheck script exists — do not invent one; state N/A where required.
+- New doctor output is advisory-only: never enter the `checks` object, never set `process.exitCode`.
+- Managed key names come from `GATEWAY_RESILIENCE_ENV_DEFAULTS` — no hardcoded duplicates in `doctor.js`.
+- Probe `error` string format stays `'HTTP <status>'`; the body message is the additive `errorDetail` field only.
+- Tests must inject temp `homeDir`/`profileDir` — no test may read the real `~/.claude`.
+- Repo-side only: zero writes under `~/.claude/**`.
+- Scan only files with the `.json` suffix inside the profile dir (never `.bak*`, `.sh`, or subdirectories).
 
 ## Planner Self-Audit
+
 Checklist: 12/12 pass
-Fixed during audit: (1) added each task's test file to its Target Files after discovering the progress guard treats `## Test Files`-only declarations as undeclared drift — TASK-004/005 then legitimately hit the validator's 3-target cap and carry documented dismissals (suite-mandated mirrors are not independently designed files); (2) removed a literal phase-section string from TASK-005's Discussion that falsely tripped the handoff model-tier guard hook; (3) extended TASK-003/TASK-009 target lists with their test files (validator still ok).
-Known gaps: no live-model RED/GREEN pressure validation of the new wording this cycle (no paid API — queued in PROPOSAL-C18 with the F09/F11 scenarios named); host adapter CLI flags are unverified placeholders (fake-host tests only, marked as such in code); real `npm publish` is the orchestrator's R5 action, not a task; PT-06/PT-09/PT-07/PT-08 deferred per owner decisions. Savings claims: none made anywhere; instruments only.
+- Coverage: every §6 criterion maps to a task (1→011, 2→010, 3→010+011, 4-6→012); every task traces to §1; the unfixable trigger is documented, not silently dropped; unhappy paths covered (malformed profile JSON, absent dir, non-JSON/oversized error body, `.bak` exclusion).
+- Correctness: all Target Files verified to exist (`ls`, tests-map cross-check); no new source files; wave-1 tasks own disjoint file sets; TASK-012's deps (TASK-010/011) both land in wave 1; all commands are real package.json scripts (`vitest run`, `test:release-core`, `doctor`).
+- Test quality: ≥1 happy + ≥2 genuinely different edge kinds per code task (malformed vs boundary vs empty-set vs naming); every Expected is a concrete value; both code tasks have RED-first regression cases that fail against today's code; no case can pass against an empty implementation.
+Fixed during audit: task split reworked from caller's 2-task sketch to 3 tasks so the two doctor-code changes (probe error body vs profile scan) share no files and run parallel in wave 1; docs task chained behind both so GATEWAY.md only describes landed output.
+Known gaps: gateway-side credential flap itself is unfixable here (documented in GATEWAY.md instead); scan checks key presence, not values (deliberate — values are user/machine-owned after the 2.4.2 posture flip); no release/CHANGELOG this cycle (docs + advisory CLI only, deferred to next release).
 
 ## Planner Report
 PLANNER_MODEL: bao-opus
-
-PLAN_REVIEW: Approved by bao-opus
+PLAN_REVIEW: Approved by bao-opus (Round 1 — 0 blocking, 3 minor clarity notes; TASK-012 executor should pin the row-15 overlap-check mechanism, §3 impl should state the 300-char errorDetail cap verbatim)
 
 ## Plan Review Log
 
-### Round 1 — 2026-09-13 · bao-opus
+### Round 1 — 2026-09-16 · bao-opus
 Status: Approved
 
 COMPLETENESS:
-  - none — all six sections present and non-vacuous; the deferred-queue artifact `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md` already exists on disk; no TODO/TBD placeholders.
+  - none — all sections present; no lint/typecheck script exists and §5 states the N/A explicitly; every §6 criterion maps to a task; out-of-scope list (watchdog, machine files, CHANGELOG/release) is explicit.
 CONSISTENCY:
-  - none blocking — wave/file ownership verified disjoint (Wave 1 targets distinct; Wave 2 fixture/scorer files disjoint with read-only import of TASK-002's module; Wave 3 sole owner of package.json + CHANGELOG.md). Dependency chain coherent: TASK-002→006/007/008 stated explicitly; TASK-003/004/005→TASK-009 enforced by sequential wave order.
+  - none — wave-1 disjointness claim holds against the §2 target-file table; the advisory-only contract (never in `checks`, `process.exitCode` untouched) is stated identically in §1/§3/§6/§7; C17→C18 numbering matches the stated caller rule; presence-only scan is justified consistently against the 2.4.2 posture flip.
 CLARITY:
-  - PLAN.md §3 (instruments paragraph): "chosen so they cover every distinct acceptance class" overclaims — §3 Alternatives correctly enumerates only 4 covered classes (reuse, safety, pipeline-quality, anti-underbuild); F02/F05/F07/F08/F10/F12 classes are explicitly deferred. Reword to "every acceptance class represented in the selected 4-fixture subset" so no executor/reviewer infers the deferred fixtures are owed this cycle.
-  - Naming drift between the two new directory conventions the plan creates: `tests/benchmarks/solution-discipline/` (camelCase) vs `tests/fixtures/solution-discipline/` (kebab-case). Pick one convention before TASK-002/TASK-006 create both.
+  - minor — §4 docs rows: only row 14 names its mechanism ("(grep)") and row 16 maps to `yarn doctor`; row 15 (WORKLOG/WORKLOG_ARCHIVE overlap lines = 0) names neither a mechanism nor a §5 command. The TASK-012 task file should pin it (e.g. a `sort -u`/`comm` overlap check or a `tests/consistency/` assertion) so "All TDD RED→GREEN" has a defined RED for docs checks.
+  - minor — the 300-char `errorDetail` truncation cap appears only in the §4 boundary expectation; §3 says only "read the body text (bounded)". State the cap in §3 so implementation and test cannot diverge.
+  - minor — the scan result list key `scanned` is named only in a §4 expected value (`{ scanned: [], compliant: true }`); §3's shape description omits it. One word in §3 fixes it.
 SCOPE:
-  - none — all locked P0 decisions honored: offline-max set (PT-00–05, PT-10 reframed, release); PT-06/PT-09 and PT-07/PT-08 deferred with recorded rationale; no paid API; no new runtime/config/route/skill/agent files; 2.4.0 with real publish by orchestrator only (implementers dry-run per Release Policy); instruments under `tests/` so `package.json.files` (verified: includes `scripts/`, excludes `tests/`) keeps them out of the tarball; fixture reduction to F01/F06/F09/F11 matches the locked decision.
+  - none — one subsystem (doctor/gateway observability + docs), 3 tasks ≤ the stated max; parallel uncommitted 2.4.2 work and the watchdog side-lane are correctly excluded from this plan.
 YAGNI:
-  - none — 4-fixture reduction is the correct YAGNI call, with the rejected 12-fixture alternative documented via the dead-scaffolding rationale and queued in the existing C18 proposal; no measured %-saving claimed anywhere, and TASK-009's §4 test enforces the "Savings are unverified" note plus absence of savings claims.
+  - none — `homeDir`/`profileDir`/`keys` params are each justified by the §7 test-injection constraint; the rejected-alternatives list shows no speculative abstraction survived into the approach.
 
-NOTES: Spot-checked the plan's factual claims against the repo — all accurate: package.json scripts match §5's list verbatim (lint/typecheck N/A correctly stated with reason, satisfying handoff.plan.requireLintOrTypecheckInVerification); vitest.config.js excludes tests/handoff/**; configDocsSync.test.js and ompAgentParity.test.js exist; fixture bad-reference classes match roadmap §7.2; ladder text is a faithful adaptation of roadmap §5.1 with carve-outs and no weakening of tests/verification/sidecar rules. Minor items are wording-level and do not block task creation.
+NOTES: Minor clarity items only; none would lead to a flawed plan. Recommend the TASK-012 task file pin the row-15 overlap-check mechanism and §3 state the 300-char cap verbatim before implementation.

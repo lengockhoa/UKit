@@ -22,3 +22,11 @@ Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 | TASK-009 | Release 2.4.0: version, truthful CHANGELOG, dry-run (PT-10) | done | TASK-003, TASK-004 | bao-opus |
 
 Deferred to pilot cycle (needs approved spending cap): PT-06, PT-09 + remaining fixtures — see `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md`. PT-07/PT-08 (runtime lifecycle) deferred unless drift evidence appears.
+
+## Cycle C18 — Gateway freeze root-cause closeout (doctor profile-scan + error-body surfacing + docs)
+
+| Task | Name | Status | Dependencies | Reviewer |
+|------|------|--------|--------------|----------|
+| TASK-010 | gatewayProbe: surface HTTP error-body message in probe failures | ready | none | - |
+| TASK-011 | doctor --gateway: advisory profile resilience-key scan | ready | none | - |
+| TASK-012 | Gateway docs: delivery-gap + failure signature; STATUS/WORKLOG records; WORKLOG under budget | ready | TASK-010, TASK-011 | - |
