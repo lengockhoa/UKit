@@ -2,6 +2,60 @@
 
 All notable changes to UKit are documented here.
 
+## 2.4.2 - 2026-09-16
+
+Fix: the gateway resilience posture disabled the only recovery path a buffering gateway
+leaves open — the direct client-side cause of the recurring "session stands still mid-turn
+until the user interrupts and re-prompts" freeze. Live probes of the stall-class gateway on
+2026-09-16 proved the full chain: the gateway still buffers entire streams (a 16-token
+probe returned 23 SSE events in ONE body read), so a long generation is silent until it
+finishes; the non-streaming route is healthy (HTTP 200 + valid Anthropic Message); and the
+managed env shipped since 2.3.16 kept the non-streaming fallback DISABLED with a 10-minute
+stream-idle watchdog — meaning the client sat in dead air and, on abort, had no recovery
+path at all. The managed posture now flips to fail-fast-and-recover.
+
+- **Posture flip** (`src/core/gatewayResilienceEnv.js`): `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK`
+  managed default `'1'` → `'0'` (fallback stays enabled — on a buffering gateway a
+  non-streaming POST is the one request shape without an idle watchdog), and
+  `CLAUDE_STREAM_IDLE_TIMEOUT_MS` `'600000'` → `'120000'` (a silent stream aborts after
+  2 minutes and recovers via the healthy non-streaming route instead of hanging for 10).
+  Values equal to the previously shipped defaults are UKit's own earlier writes and are
+  migrated on the next `ukit install` (new `GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS` map +
+  `migrated` report field, backup written as usual); genuinely user-tuned values are still
+  never touched.
+- **Probe misdiagnosis fixed** (`src/core/gatewayProbe.js`): the probe 404'd healthy
+  alias-based gateways because it POSTed the built-in default `claude-sonnet-4-5`, which is
+  not provisioned there ("No active credentials for provider: claude", `model_not_found`,
+  reproduced live) while real sessions run on the `ANTHROPIC_DEFAULT_*_MODEL` lane aliases.
+  The probe now resolves `ANTHROPIC_MODEL` → `ANTHROPIC_DEFAULT_OPUS/SONNET/HAIKU_MODEL`
+  before the built-in default and reports the probed model. `anthropic-version` is now sent
+  for the Bearer scheme too (live-verified accepted), and the API key is resolved through
+  the same 3-tier order as the base URL (env → project settings → home settings) so plain
+  terminals no longer probe keyless (`resolveGatewayApiKey`).
+- **request-id re-classified** (same file, `docs/GATEWAY.md` §3): a missing `request-id`
+  on an HTTP 200 + valid Anthropic Message is an advisory hint, not a FAIL — the real
+  gateway ships no request-id even on healthy responses and sessions complete fine. The
+  Message-shape hard gate still catches the 888-byte error-envelope class from 2.3.16.
+- **Docs**: `docs/GATEWAY.md` intro/§1/§2/§3/§4/§5 updated for the fail-fast posture,
+  the 2026-09-16 buffering reconfirmation, the legacy-value migration, and the probe's
+  alias-model + key resolution.
+- **Verification**: focused suites green (gatewayProbe 14, gatewayResilienceEnv 23,
+  packageVersion 3); full `yarn test` green; live re-probe after the fix reports the alias
+  model, a healthy non-streaming route, and the still-present buffering signature.
+- **Orphan-leak class closed for the remaining hooks (2.4.1 follow-up)**: the 2.4.1 watchdog
+  shipped in exactly one hook (`skill-router.sh`); the other 18 node-spawning hooks could still
+  orphan a node grandchild to launchd when their work hung (wedged import, stalled mount — this
+  repo lives on an external volume). Every remaining hook now arms the same wall-clock
+  self-deadline: inline heredoc/`node -e` blocks carry
+  `setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref()` directly, wrapper hooks pass
+  `UKIT_HOOK_DEADLINE_MS` (default 3000 ms) and their runtime scripts (`execution-ledger`,
+  `output-compression`, `reinject-context`, `post-edit-verify`, `pre-edit-backup`,
+  `stale-spec-check`) self-exit only when that env var is present, so CLI usage is never
+  self-killed. Lock-mutation blocks with a 5000 ms bounded wait (auto-allow-bash,
+  auto-prune-bash, reset-compact-pressure) use an 8000 ms deadline so the watchdog can never
+  fire while the mutation is legally waiting for the lock.
+  `tests/consistency/hookWatchdogCoverage.test.js` enforces the coverage for every future hook.
+
 ## 2.4.1 - 2026-09-14
 
 Fix: the skill-router hook could hang the session and leak an orphaned process. `skill-router.sh`

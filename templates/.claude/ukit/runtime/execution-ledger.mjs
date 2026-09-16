@@ -7,6 +7,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withFileLock } from './token-utils.mjs';
 
+// Hook-context self-deadline (2.4.1 orphan-leak class): wrapper hooks pass
+// UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the
+// hook budget. CLI usage never sets it and is never self-killed.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
+if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+}
+
 const LEDGER_VERSION = 1;
 const RESUME_INTENT_VERSION = 1;
 const RESUME_INTENT_TTL_MS = 30 * 60 * 1000;

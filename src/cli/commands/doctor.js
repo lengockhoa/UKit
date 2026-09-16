@@ -10,6 +10,7 @@ import { detectProviders } from '../../context/detectProviders.js';
 import { profileSkills } from '../../core/skillProfile.js';
 import {
   resolveGatewayBaseUrl,
+  resolveGatewayApiKey,
   probeGateway,
 } from '../../core/gatewayProbe.js';
 
@@ -168,9 +169,25 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
       console.log('[UKit]   -  Gateway probe skipped — no custom gateway configured (ANTHROPIC_BASE_URL not set in env, project .claude/settings.json, or ~/.claude/settings.json).');
     } else {
       console.log(`[UKit]   baseUrl: ${resolved.baseUrl} (source: ${resolved.source})`);
+      // Plain terminals do not export ANTHROPIC_* (the key lives in settings.json env and is
+      // only injected into Claude Code sessions), so resolve the key through the same 3-tier
+      // order as the baseUrl — otherwise the probe authenticates keyless and misreports.
+      let keyInfo = null;
+      try {
+        keyInfo = await resolveGatewayApiKey({ projectRoot });
+      } catch {
+        keyInfo = null;
+      }
+      if (!keyInfo?.value) {
+        console.log('[UKit]   -  No API key found (env, project settings, home settings) — probe runs unauthenticated and may 401/404.');
+      }
       let result;
       try {
-        result = await probeGateway({ baseUrl: resolved.baseUrl });
+        result = await probeGateway({
+          baseUrl: resolved.baseUrl,
+          apiKey: keyInfo?.value ?? null,
+          apiKeySource: keyInfo?.scheme ?? null,
+        });
       } catch (error) {
         result = null;
         console.log(`[UKit]   ✗  Gateway probe threw: ${error?.message ?? String(error)}`);
@@ -178,6 +195,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [] }) {
       if (result) {
         const s = result.streaming;
         const n = result.nonStreaming;
+        console.log(`[UKit]   probed model: ${result.model}`);
         const streamingLabel = s.ok
           ? `streaming OK (events=${s.eventsReceived}, chunks=${s.chunks})`
           : `streaming FAIL (events=${s.eventsReceived}, chunks=${s.chunks}, buffered=${s.buffered}${s.error ? `, error=${s.error}` : ''})`;

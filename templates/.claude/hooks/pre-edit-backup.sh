@@ -10,4 +10,4 @@ if [ ! -f "$SCRIPT" ]; then
   exit 0
 fi
 
-printf '%s' "$INPUT" | node "$SCRIPT"
+printf '%s' "$INPUT" | UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT"

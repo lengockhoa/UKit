@@ -4,14 +4,24 @@ import os from 'node:os';
 import path from 'node:path';
 
 // Managed defaults that keep Claude Code responsive when it is pointed at a custom
-// gateway (any non-empty ANTHROPIC_BASE_URL). `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='1'`
-// forces streaming mode so the client never falls back to a non-streaming POST that can
-// stall for minutes waiting for the full response. `CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'`
-// raises Claude Code's internal idle timeout from its default (the gateway-side keep-alive
-// can sit idle longer than the default when the upstream is slow).
+// gateway (any non-empty ANTHROPIC_BASE_URL). Posture since 2.4.2 — "fail fast, recover
+// via non-streaming" — based on 2026-09-16 live probes of the stall-class gateway:
+//   * The gateway buffers entire streams (23 SSE events delivered in ONE body read), so a
+//     long generation is silent until it finishes and Claude Code's stream-idle watchdog
+//     is the only thing that can end the silence. `CLAUDE_STREAM_IDLE_TIMEOUT_MS='120000'`
+//     bounds that dead air to 2 minutes instead of hanging for 10.
+//   * The non-streaming route is HEALTHY on the stall-class gateway (HTTP 200 + valid
+//     Anthropic Message), and a non-streaming POST has no idle watchdog at all — it is the
+//     one request shape that reliably survives a buffered long generation. So the fallback
+//     must stay ENABLED (`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='0'`); disabling it
+//     (the 2.3.16–2.4.1 posture) removed the only recovery path and turned stalls into
+//     silent freezes the user had to interrupt by hand.
 //
 // These are written ONLY when no user-set value already lives in the project's
-// `.claude/settings.json` env block — never clobber, always preserve. Re-running
+// `.claude/settings.json` env block — never clobber, always preserve — EXCEPT for values
+// equal to `GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS` (the shipped defaults of
+// 2.3.16–2.4.1): those were written by UKit itself, so they migrate to the current
+// defaults on the next install instead of being mistaken for user intent. Re-running
 // `ukit install` is a no-op once the keys are in place.
 //
 // Probe order mirrors `templates/.claude/ukit/index/unic-gateway.mjs` (env → project
@@ -21,6 +31,15 @@ import path from 'node:path';
 // is pointed at ANY gateway, so we apply resilience regardless of vendor.
 
 export const GATEWAY_RESILIENCE_ENV_DEFAULTS = Object.freeze({
+  CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '0',
+  CLAUDE_STREAM_IDLE_TIMEOUT_MS: '120000',
+});
+
+// Values shipped as the managed defaults by 2.3.16–2.4.1. A settings env key holding one
+// of these exact values was written by UKit, not by the user, so `applyGatewayResilienceEnv`
+// migrates it to the current default. A user who deliberately tuned a value always uses a
+// non-shipped number (e.g. '300000', '900000') and stays untouched.
+export const GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS = Object.freeze({
   CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
   CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600000',
 });
@@ -124,6 +143,7 @@ function backupPathFor(settingsPath) {
  *   applied: string[],
  *   unchanged: string[],
  *   skipped: string[],
+ *   migrated: string[],
  *   changed: boolean,
  *   reason?: string,
  * }>}
@@ -162,6 +182,7 @@ export async function applyGatewayResilienceEnv({
         applied: [],
         unchanged: [],
         skipped: [],
+        migrated: [],
         changed: false,
         reason: `failed to read settings: ${error?.message ?? String(error)}`,
       };
@@ -180,6 +201,7 @@ export async function applyGatewayResilienceEnv({
         applied: [],
         unchanged: [],
         skipped: [],
+        migrated: [],
         changed: false,
         reason: `failed to parse settings JSON: ${error?.message ?? String(error)}`,
       };
@@ -204,6 +226,7 @@ export async function applyGatewayResilienceEnv({
   const applied = [];
   const unchanged = [];
   const skipped = [];
+  const migrated = [];
   let mutated = false;
 
   for (const [key, defaultValue] of Object.entries(GATEWAY_RESILIENCE_ENV_DEFAULTS)) {
@@ -218,6 +241,18 @@ export async function applyGatewayResilienceEnv({
       unchanged.push(key);
       continue;
     }
+    // A value equal to a previously-shipped UKit default was written by UKit itself —
+    // migrate it to the current default instead of treating it as user intent.
+    if (
+      typeof currentValue === 'string' &&
+      currentValue === GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS[key]
+    ) {
+      settings.env[key] = defaultValue;
+      applied.push(key);
+      migrated.push(key);
+      mutated = true;
+      continue;
+    }
     // User owns a non-default value — never touch it.
     skipped.push(key);
   }
@@ -228,6 +263,7 @@ export async function applyGatewayResilienceEnv({
       applied,
       unchanged,
       skipped,
+      migrated,
       changed: false,
     };
   }
@@ -243,6 +279,7 @@ export async function applyGatewayResilienceEnv({
     applied,
     unchanged,
     skipped,
+    migrated,
     changed: true,
   };
 }
@@ -271,7 +308,11 @@ export function formatGatewayResilienceReport(report) {
   );
 
   for (const key of report.applied || []) {
-    lines.push(`  - ${key} = ${JSON.stringify(GATEWAY_RESILIENCE_ENV_DEFAULTS[key])} (applied)`);
+    const legacyValue = GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS[key];
+    const migrated = (report.migrated || []).includes(key) && legacyValue !== undefined;
+    lines.push(
+      `  - ${key} = ${JSON.stringify(GATEWAY_RESILIENCE_ENV_DEFAULTS[key])}${migrated ? ` (migrated from previous UKit default ${JSON.stringify(legacyValue)})` : ' (applied)'}`,
+    );
   }
   for (const key of report.unchanged || []) {
     lines.push(`  - ${key} = ${JSON.stringify(GATEWAY_RESILIENCE_ENV_DEFAULTS[key])} (already set)`);

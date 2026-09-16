@@ -5,6 +5,7 @@ import os from 'node:os';
 
 import {
   GATEWAY_RESILIENCE_ENV_DEFAULTS,
+  GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS,
   detectCustomGateway,
   applyGatewayResilienceEnv,
   formatGatewayResilienceReport,
@@ -37,8 +38,15 @@ afterEach(async () => {
 });
 
 describe('GATEWAY_RESILIENCE_ENV_DEFAULTS', () => {
-  it('exposes both managed env keys as JSON strings', () => {
+  it('exposes both managed env keys as JSON strings (2.4.2 fail-fast posture)', () => {
     expect(GATEWAY_RESILIENCE_ENV_DEFAULTS).toEqual({
+      CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '0',
+      CLAUDE_STREAM_IDLE_TIMEOUT_MS: '120000',
+    });
+  });
+
+  it('exposes the 2.3.16–2.4.1 shipped values as legacy migration sources', () => {
+    expect(GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS).toEqual({
       CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
       CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600000',
     });
@@ -171,8 +179,8 @@ describe('applyGatewayResilienceEnv', () => {
     expect(result.changed).toBe(true);
 
     const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
-    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('1');
-    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('600000');
+    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('0');
+    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('120000');
     expect(after.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('60');
   });
 
@@ -215,8 +223,8 @@ describe('applyGatewayResilienceEnv', () => {
     expect(result.changed).toBe(true);
 
     const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
-    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('1');
-    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('600000');
+    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('0');
+    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('120000');
   });
 
   it('edge — never clobbers a user-set value (ownership conflict)', async () => {
@@ -238,7 +246,7 @@ describe('applyGatewayResilienceEnv', () => {
 
     const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
     expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('900000');
-    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('1');
+    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('0');
   });
 
   it('edge — second run is a no-op (idempotent, byte-identical file)', async () => {
@@ -272,6 +280,80 @@ describe('applyGatewayResilienceEnv', () => {
 
     const raw2 = await fs.readFile(settingsPath, 'utf8');
     expect(raw2).toBe(raw1);
+  });
+
+  // 2026-09-16 posture flip: 2.3.16–2.4.1 shipped fallback='1' + idle='600000' as UKit
+  // defaults, so every existing install holds those exact values. They were written by
+  // UKit, not the user, and must migrate to the new defaults on the next install —
+  // otherwise the old "disable the recovery path" posture would survive forever.
+  it('migrates legacy UKit-shipped values to the current defaults on re-install', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: {
+        ANTHROPIC_BASE_URL: 'https://example.com',
+        CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
+        CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600000',
+      },
+    });
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+
+    expect(result.changed).toBe(true);
+    expect(result.migrated).toEqual(
+      expect.arrayContaining([
+        'CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK',
+        'CLAUDE_STREAM_IDLE_TIMEOUT_MS',
+      ]),
+    );
+    expect(result.migrated).toHaveLength(2);
+    expect(result.skipped).toEqual([]);
+
+    const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
+    expect(after.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('0');
+    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('120000');
+  });
+
+  it('the run after a migration is a no-op (migrated values are now at default)', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: {
+        ANTHROPIC_BASE_URL: 'https://example.com',
+        CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '1',
+        CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600000',
+      },
+    });
+    await applyGatewayResilienceEnv({ projectRoot, homeDir, env: {} });
+
+    const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
+    const raw1 = await fs.readFile(settingsPath, 'utf8');
+    const second = await applyGatewayResilienceEnv({ projectRoot, homeDir, env: {} });
+
+    expect(second.changed).toBe(false);
+    expect(second.migrated).toEqual([]);
+    const raw2 = await fs.readFile(settingsPath, 'utf8');
+    expect(raw2).toBe(raw1);
+  });
+
+  it('a user-tuned non-shipped value is never migrated (only exact legacy defaults move)', async () => {
+    await writeJson(path.join(projectRoot, '.claude', 'settings.json'), {
+      env: {
+        ANTHROPIC_BASE_URL: 'https://example.com',
+        CLAUDE_STREAM_IDLE_TIMEOUT_MS: '600001',
+      },
+    });
+
+    const result = await applyGatewayResilienceEnv({
+      projectRoot,
+      homeDir,
+      env: {},
+    });
+
+    expect(result.skipped).toContain('CLAUDE_STREAM_IDLE_TIMEOUT_MS');
+    expect(result.migrated).toEqual([]);
+    const after = await readJson(path.join(projectRoot, '.claude', 'settings.json'));
+    expect(after.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('600001');
   });
 
   it('edge — writes nothing when no gateway is present anywhere', async () => {
@@ -344,7 +426,23 @@ describe('formatGatewayResilienceReport', () => {
     const joined = lines.join('\n');
     expect(joined).toContain('CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK');
     expect(joined).toContain('CLAUDE_STREAM_IDLE_TIMEOUT_MS');
-    expect(joined).toContain('1');
-    expect(joined).toContain('600000');
+    expect(joined).toContain('0');
+    expect(joined).toContain('120000');
+  });
+
+  it('marks migrated keys with their previous UKit default', () => {
+    const lines = formatGatewayResilienceReport({
+      customGateway: true,
+      source: 'env',
+      baseUrl: 'https://anthropic.unicjsc.com',
+      applied: ['CLAUDE_STREAM_IDLE_TIMEOUT_MS'],
+      unchanged: [],
+      skipped: [],
+      migrated: ['CLAUDE_STREAM_IDLE_TIMEOUT_MS'],
+      changed: true,
+    });
+    const joined = lines.join('\n');
+    expect(joined).toContain('migrated from previous UKit default "600000"');
+    expect(joined).toContain('"120000"');
   });
 });

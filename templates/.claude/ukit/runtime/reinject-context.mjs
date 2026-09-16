@@ -19,6 +19,14 @@ import {
   writeThresholdCompactPlan,
 } from './compact-threshold.mjs';
 
+// Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
+// UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
+// budget. Non-hook usage never sets it and is never self-killed.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
+if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+}
+
 const STATE_TTL_MS = 30 * 60 * 1000;
 const STOPWORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',

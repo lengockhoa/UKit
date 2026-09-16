@@ -10,7 +10,7 @@ SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/output-compression.mjs"
 
 if [ -f "$SCRIPT_PATH" ]; then
   INPUT="$(cat)"
-  printf '%s' "$INPUT" | node "$SCRIPT_PATH"
+  printf '%s' "$INPUT" | UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT_PATH"
   exit $?
 fi
 

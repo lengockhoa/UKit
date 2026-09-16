@@ -14,6 +14,10 @@ fi
 NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 node -e '
+// Deadline must exceed the bounded lock wait in this block (maxWaitMs = 5000) so the
+// watchdog can never fire while the mutation is still legally waiting for the lock.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 8000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");

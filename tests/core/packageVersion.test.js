@@ -11,8 +11,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const runtimeConfigPath = path.join(repoRoot, '.ukit', 'storage', 'config.json');
 
 describe('package.json version', () => {
-  it('version is 2.4.1', () => {
-    expect(pkg.version).toBe('2.4.1');
+  it('version is 2.4.2', () => {
+    expect(pkg.version).toBe('2.4.2');
   });
 
   it('version is valid semver major.minor.patch and starts with 2.', () => {

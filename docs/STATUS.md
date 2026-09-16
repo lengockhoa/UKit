@@ -1,12 +1,29 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-15 19:05
+- Last meaningful update: 2026-09-16 23:05
 - Updated by: Claude
 - Status confidence: high
 - Stale after: 72h
 
 ## Active work
+
+**2026-09-16 — agent-linger bug: hook orphan-leak class closed; client posture flipped to fail-fast:**
+
+- User report: finished agents left idle, never removed. Live proof in-session: 2 background agents
+  went silent with results uncollected (reaped by cleanup time). Repo-side: 18/21 hooks could still
+  orphan node grandchildren (2.4.1 covered only skill-router). Watchdog now armed in every
+  node-spawning hook + 6 runtime scripts (env-gated, CLI-safe), enforced by
+  `tests/consistency/hookWatchdogCoverage.test.js`; tests/hooks 414/415 (the 1 red —
+  `sensitiveDataGuard` password-assignment case — proven pre-existing on HEAD via stash check; needs
+  its own fix). Details: `docs/WORKLOG.md` 2026-09-16.
+- 2.4.2 posture (parallel evidence-backed work already in tree) supersedes the 09-15 machine fix:
+  `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='0'` + `CLAUDE_STREAM_IDLE_TIMEOUT_MS='120000'` now set
+  in `~/.claude/settings.json` + `~/.claude/profile/bao.json` (backups written). Restart long-running
+  sessions to pick it up.
+- C18 handoff cycle: plan ready (TASK-010 gatewayProbe error body, TASK-011 doctor profile scan,
+  TASK-012 GATEWAY.md/docs) → P2.5 plan review in flight. Watchdog side-lane landed uncommitted; rides
+  the checkpoint commit.
 
 **2026-09-15 — EPortal freeze = gateway-stall class (NOT UKit); machine cleanup finished:**
 

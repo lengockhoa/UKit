@@ -16,6 +16,14 @@ import {
 } from './token-utils.mjs';
 import { updateCompactPressureFromOutput } from './compact-threshold.mjs';
 
+// Hook-context self-deadline (2.4.1 orphan-leak class): the compress-output hook passes
+// UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
+// budget. Non-hook usage never sets it and is never self-killed.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
+if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+}
+
 const ANSI_RE = /\u001b\[[0-9;]*m/g;
 const DEFAULT_MAX_OUTPUT_TOKENS = 180;
 const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;

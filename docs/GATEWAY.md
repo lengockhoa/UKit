@@ -2,16 +2,26 @@
 
 Audience: operators of any LLM gateway, proxy, or MITM-style interceptor that sits in front of
 Claude Code's `ANTHROPIC_BASE_URL`. UKit applies two resilience env defaults
-(`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='1'` and `CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'`)
-inside the project's `.claude/settings.json` whenever `ANTHROPIC_BASE_URL` is non-empty —
-i.e. whenever Claude Code is pointed at anything other than the official Anthropic endpoint.
-This document states the contract the gateway must honour so those defaults actually help and
-so `ukit doctor --gateway` reports a healthy `pass` verdict.
+(`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='0'` and `CLAUDE_STREAM_IDLE_TIMEOUT_MS='120000'`
+since 2.4.2) inside the project's `.claude/settings.json` whenever `ANTHROPIC_BASE_URL` is
+non-empty — i.e. whenever Claude Code is pointed at anything other than the official Anthropic
+endpoint. This document states the contract the gateway must honour so those defaults actually
+help and so `ukit doctor --gateway` reports a healthy `pass` verdict.
+
+> **2.4.2 posture flip (2026-09-16).** The 2.3.16–2.4.1 defaults (`fallback='1'`,
+> `idle='600000'`) were a "wait it out" strategy: never fall back to non-streaming, wait up
+> to 10 minutes for the buffered stream. Live probes of the stall-class gateway on
+> 2026-09-16 proved that backwards: the gateway still buffers entire streams (23 SSE events
+> delivered in ONE body read), the non-streaming route is healthy (HTTP 200 + valid
+> Anthropic Message), and a silent 10-minute hang is exactly the freeze users had to
+> interrupt by hand. The managed posture is now **fail fast, recover via non-streaming**:
+> abort a silent stream after 2 minutes and let the healthy non-streaming route complete the
+> turn. Values equal to the old shipped defaults are migrated on the next `ukit install`.
 
 If you run Claude Code against the **official Anthropic endpoint** directly (no proxy, no
 gateway, no `ANTHROPIC_BASE_URL` override), the two managed keys are **safe no-ops** — the
 endpoint already satisfies all three requirements below, and `CLAUDE_STREAM_IDLE_TIMEOUT_MS`
-just relaxes Claude Code's own internal watchdog rather than changing anything the upstream
+just tunes Claude Code's own internal watchdog rather than changing anything the upstream
 sees. The keys only matter when an intermediary is in the path.
 
 ## 1. Streaming responses must be relayed incrementally (no full-response buffering)
@@ -24,8 +34,12 @@ the request long before a buffered gateway finishes assembling the response.
 Concrete test: a `stream: true` request to `/v1/messages` must produce **more than one
 readable chunk** on the client side, with each chunk carrying one or two SSE `data:` frames.
 A single chunk that already contains every event the upstream will send is the buffering
-signature. UKit's `probeGateway` (see §5) flags this as `streaming.buffered: true` and prints
-a ✗ line naming `CLAUDE_STREAM_IDLE_TIMEOUT_MS` as the client-side fallback.
+signature. UKit's `probeGateway` (see §5) flags this as `streaming.buffered: true`.
+
+**2026-09-16 live reconfirmation:** the stall-class gateway STILL fails this — a tiny
+16-token probe came back as 23 SSE events in a single body read (`buffered=true`). Until the
+operator fixes this, the client-side pair in §4 is what keeps the session alive: the idle
+watchdog bounds the silence and the non-streaming fallback completes the turn.
 
 This applies to all relays — including any "transparent" caching layer, request
 coalescing/shaping buffer, or response-size-thresholded flush policy. Tunables like NGINX
@@ -41,9 +55,12 @@ internal watchdog to match via `CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'`; if your
 the upstream connection sooner than that, the watchdog is irrelevant and the user's turn
 ends with a `StreamIdleTimeoutError`.
 
-Concrete test: a stream that emits no bytes for 590 seconds (well under the watchdog, well
-over a typical 60-120 second proxy idle default) must still be deliverable when the next
-event arrives. Idle timers at 30, 60, 120, or 300 seconds are too short.
+Concrete test: a stream that emits no bytes for 590 seconds must still be deliverable when
+the next event arrives — do NOT kill an in-flight request server-side while the client is
+still listening. Since 2.4.2 the CLIENT aborts a silent stream after
+`CLAUDE_STREAM_IDLE_TIMEOUT_MS='120000'` (2 minutes) and retries via the non-streaming
+route, so a proxy-side idle cut under ~2 minutes is now the failure mode that produces
+duplicated generation: the client's retry re-runs the whole request after your cut.
 
 ## 3. Non-streaming responses must be real Anthropic Messages with a `request-id` header
 
@@ -57,30 +74,36 @@ it as a successful fallback. To prevent this, the gateway MUST satisfy both:
   `type === 'message'` AND `Array.isArray(content)`. A JSON error envelope, a different
   provider's shape, an HTML error page, or any other 200-OK non-Message is not acceptable
   here.
-- **Request identifier**: the response must carry a `request-id` header (or the alias
-  `anthropic-request-id`). This is how Claude Code correlates the response with the
-  request that produced it, and how `ukit doctor --gateway` detects the malformed-body
-  failure mode above.
+- **Request identifier** (advisory since 2026-09-16): the response SHOULD carry a
+  `request-id` header (or the alias `anthropic-request-id`) so failures are correlatable.
+  Live evidence: the stall-class gateway sets no request-id even on 200 + valid Message
+  responses, and sessions complete fine — so `ukit doctor --gateway` reports its absence as
+  an advisory hint, not a FAIL. The body-shape requirement above remains the hard gate: it
+  is what catches the 888-byte error-envelope class.
 
-UKit disables the non-streaming fallback by default via
-`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='1'` so this path is rarely used on a healthy
-gateway, but a gateway that gets it wrong will silently break the fallback when streaming
-ever does time out.
+The non-streaming fallback stays ENABLED by default since 2.4.2
+(`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='0'`) — on a buffering gateway it is the one
+request shape that reliably completes a long generation, because non-streaming POSTs have no
+idle watchdog. Disable it only when your gateway's non-streaming route returns non-Message
+bodies on the success path (the probe's `non-streaming` line detects exactly that).
 
 ## 4. Client-side knobs
 
 | Knob | Where | Purpose | When it matters |
 |------|-------|---------|-----------------|
-| `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='1'` | Project `.claude/settings.json` `env` | Disable Claude Code's non-streaming fallback so the client stays on the streaming path even when the gateway returns a malformed non-streaming response. Safe no-op on the official Anthropic endpoint (no fallback would have triggered there). | Whenever `ANTHROPIC_BASE_URL` is set. |
-| `CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'` | Project `.claude/settings.json` `env` | Raise Claude Code's internal stream-idle watchdog from its default to 10 minutes so long pauses between events don't trip the watchdog. Safe no-op on the official Anthropic endpoint (the endpoint already satisfies §2). | Whenever `ANTHROPIC_BASE_URL` is set. |
-| `ukit doctor --gateway` | CLI | Live self-test of the three requirements above against the gateway currently configured for the project. Resolves `ANTHROPIC_BASE_URL` in the same order `ukit install` uses (env → project `.claude/settings.json` → home `~/.claude/settings.json`), then posts one tiny streaming and one tiny non-streaming probe. Prints `✓`/`✗` per requirement with the offending env key + this doc on failure. **Advisory only** — does NOT change `process.exitCode`, so scripted `ukit doctor` runs (CI, `yarn doctor`) stay hermetic. | Whenever you want to confirm a gateway satisfies the three requirements above. |
+| `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='0'` | Project `.claude/settings.json` `env` | Keep Claude Code's non-streaming fallback ENABLED — on a buffering gateway it is the only request shape that survives a long generation. Set it to `'1'` ONLY when the probe's non-streaming line reports a non-Message success body (the 888-byte class). Safe no-op on the official Anthropic endpoint (no fallback would have triggered there). | Whenever `ANTHROPIC_BASE_URL` is set. |
+| `CLAUDE_STREAM_IDLE_TIMEOUT_MS='120000'` | Project `.claude/settings.json` `env` | Abort a silent stream after 2 minutes so the fallback retry starts while the user is still present. With the fallback enabled this turns a 10-minute silent freeze into a ≤2-minute pause plus a completing retry. Safe no-op on the official Anthropic endpoint (the endpoint already satisfies §2). | Whenever `ANTHROPIC_BASE_URL` is set. |
+| `ukit doctor --gateway` | CLI | Live self-test of the requirements above against the gateway currently configured for the project. Resolves `ANTHROPIC_BASE_URL` in the same order `ukit install` uses (env → project `.claude/settings.json` → home `~/.claude/settings.json`), resolves the API key through the same order (so plain terminals probe authenticated), probes the REAL model (`ANTHROPIC_MODEL`, then the `ANTHROPIC_DEFAULT_*_MODEL` lane aliases — probing an unprovisioned default 404s with `model_not_found` on alias-based gateways), then posts one tiny streaming and one tiny non-streaming probe. Prints `✓`/`✗` per requirement with the offending env key + this doc on failure. **Advisory only** — does NOT change `process.exitCode`, so scripted `ukit doctor` runs (CI, `yarn doctor`) stay hermetic. | Whenever you want to confirm a gateway satisfies the requirements above. |
 
 The two env keys are written only when no user-set value already lives in the project's
 `.claude/settings.json` env block (`applied` = UKit wrote them; `unchanged` = UKit found them
 already at the managed value; `skipped` = the user owns a non-default value and UKit left it
-alone). Re-running `ukit install` is a no-op once the keys are in place. `ukit uninstall`
-deliberately leaves these inert defaults in place — restoring a non-gateway project does
-not require cleaning them up, because they are safe no-ops on the official Anthropic endpoint.
+alone). Values equal to the 2.3.16–2.4.1 shipped defaults (`'1'` / `'600000'`) are UKit's own
+earlier writes and are migrated to the current defaults on the next `ukit install` (reported
+as `migrated`, backup written as usual). Re-running `ukit install` is a no-op once the keys
+are in place. `ukit uninstall` deliberately leaves these inert defaults in place — restoring
+a non-gateway project does not require cleaning them up, because they are safe no-ops on the
+official Anthropic endpoint.
 
 ## 5. Verifying your gateway
 
@@ -92,9 +115,12 @@ The probe is live-network and advisory. It prints one line per requirement:
 
 - `✓ streaming: ...` — incrementing chunks, ≥1 SSE event, first event ≤ budget. The watchdog
   in §2 is exercised implicitly by the probe timeout (30 s default).
-- `✓ non-streaming: real Anthropic Message with request-id` — body shape + header both pass.
+- `✓ non-streaming: ...` — HTTP 200 + real Anthropic Message shape. A missing `request-id`
+  prints an advisory hint but still passes (§3).
 - `✗ ...` with a fix line naming the offending env key and this doc — see §1–§3 above for
-  the underlying requirement.
+  the underlying requirement. Failure lines include the probed model name: a 404
+  `model_not_found` / "No active credentials for provider" there means the probed model is
+  not provisioned on the gateway (§4 alias resolution normally prevents this).
 
 A `✗` is informational, not a release-blocker: it tells you exactly which requirement is
 failing and what to fix, but does not flip `ukit doctor`'s exit code (so existing scripts

@@ -2,6 +2,42 @@
 
 Track session-level execution details.
 
+## 2026-09-16 — agent-linger bug: orphan-leak class closed across all hooks; client posture flipped to fail-fast
+
+**Trigger**: user re-invoked `/ukit:handoff-fullstack`: "Dạo gần đây sau khi tạo xong agent và làm xong
+thì để im và không xóa agent chạy xong ra" (finished agents left idle, never removed).
+
+**Live proof in this session**: two background agents (freeze-forensics fork + P1 lite reader) did
+their work and went silent at 22:10/22:17 — results never collected, no completion event, exactly the
+reported symptom; both were already reaped from the task registry by cleanup time. The machine also
+still carried non-UKit orphans (4× VSDB `fake-ssh` 12–16 days, 1× hung `npx skills add …orca` 25 days).
+
+**Repo root cause**: 2.4.1 closed the hook orphan-leak class for ONE hook only. 18 of 21 hooks spawned
+node with no self-deadline: any hang (wedged import, stalled mount — this repo sits on an external
+volume) reparented the node grandchild to launchd (ppid=1) to spin forever.
+
+**Fix**: watchdog armed everywhere — inline heredoc/`node -e` hooks carry the 2.4.1 two-liner directly;
+wrapper hooks (completion-gate, record-execution, post-edit-verify, pre-edit-backup, compress-output,
+reinject-context, stale-spec-guard) pass `UKIT_HOOK_DEADLINE_MS` and their runtime `.mjs`
+(execution-ledger, output-compression, reinject-context, post-edit-verify, pre-edit-backup,
+stale-spec-check) self-exit only when that env is set, so CLI usage is never self-killed. Lock blocks
+with `maxWaitMs = 5000` use an 8000 ms deadline. Live + template copies byte-identical.
+
+**Verification**: new `tests/consistency/hookWatchdogCoverage.test.js` RED → GREEN (2/2); `bash -n` all
+hooks both copies; `node --check` on the 6 `.mjs`; autoPermissionHooks 29/29 — this suite caught a real
+regression (the 3000 ms deadline killed auto-allow-bash during its legal 5 s lock wait; fixed with
+8000 ms); tests/hooks 414/415 — the single red (`sensitiveDataGuard` "blocks a password assignment
+with a long value", expects status 2, got 0) proven pre-existing on HEAD via a one-file stash check.
+Smoke: gated self-exit fires with env, plain node unaffected, patched hooks still serve their lanes.
+
+**Posture correction (supersedes the 09-15 key values)**: the parallel 2.4.2 work in the tree (live
+probes: 23 SSE events in ONE body read = buffering gateway; non-streaming route healthy) proved the
+old posture backwards — `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1` removed the only recovery path.
+Both machine files flipped to the new managed posture (fallback `'0'` + idle `120000`):
+`~/.claude/settings.json` (backup `settings.json.bak-before-posture-flip-20260916`) and
+`~/.claude/profile/bao.json` (earlier backup still valid). Long-running sessions must be restarted to
+pick the env up.
+
 ## 2026-09-15 — EPortal freeze triaged as gateway-stall class; machine cleanup finished (auto-accept leftovers + 4,205 temp dirs)
 
 **Trigger**: user reported another silent freeze ("Vẫn bị đứng im nữa nè. Gỡ tiếp cho tôi") with a

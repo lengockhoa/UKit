@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import {
   resolveGatewayBaseUrl,
+  resolveGatewayApiKey,
   probeGateway,
 } from '../../src/core/gatewayProbe.js';
 
@@ -301,11 +305,19 @@ describe('gatewayProbe', () => {
       expect(capturedHeaders).not.toBeNull();
       expect(capturedHeaders['Authorization']).toBe('Bearer tok-real');
       expect(capturedHeaders['x-api-key']).toBeUndefined();
-      // Anthropic-version header is NOT required when using Bearer auth — gateways that
-      // proxy OpenAI-style endpoints ignore it; do not send it for the token path.
+      // 2026-09-16: anthropic-version is now sent for BOTH schemes — required by
+      // Anthropic-native gateways, ignored by OpenAI-style proxies (live evidence: the
+      // token-auth UNIC gateway returns 200 + a valid Anthropic Message with the header
+      // present).
+      expect(capturedHeaders['anthropic-version']).toBe('2023-06-01');
     });
 
-    it('streaming-ok but requestId absent is still a nonStreaming FAIL (regression pin)', async () => {
+    // 2026-09-16 live re-classification: the real UNIC gateway returns HTTP 200 + a valid
+    // Anthropic Message with NO request-id header, and real sessions complete fine — the
+    // old hard FAIL on missing request-id misreported a working route. The hard gate is
+    // the Message shape (it still catches the 888-byte error-envelope class); a missing
+    // request-id is an advisory hint only.
+    it('requestId absent but Message shape valid → nonStreaming passes with advisory hint', async () => {
       const fetchImpl = async (_url, options = {}) => {
         const isStream = options?.body && /"stream"\s*:\s*true/.test(String(options.body));
         if (isStream) {
@@ -332,11 +344,115 @@ describe('gatewayProbe', () => {
         fetchImpl,
       });
       expect(result.streaming.ok).toBe(true);
-      expect(result.nonStreaming.ok).toBe(false);
+      expect(result.nonStreaming.ok).toBe(true);
       expect(result.nonStreaming.requestIdPresent).toBe(false);
       expect(result.nonStreaming.isAnthropicMessage).toBe(true);
-      expect(result.verdict).toBe('fail');
-      expect(result.hints.length).toBeGreaterThan(0);
+      expect(result.verdict).toBe('pass');
+      expect(result.hints.some((h) => h.includes('request-id'))).toBe(true);
+      expect(result.hints.some((h) => h.includes('advisory'))).toBe(true);
+    });
+
+    // 2026-09-16 live regression: alias-based gateways provision ONLY the lane models
+    // (ANTHROPIC_DEFAULT_*_MODEL); probing the built-in default `claude-sonnet-4-5`
+    // returned HTTP 404 "No active credentials for provider: claude" while real sessions
+    // on the alias models worked. The probe must resolve the alias chain first.
+    it('probes the ANTHROPIC_DEFAULT_OPUS_MODEL alias when ANTHROPIC_MODEL is unset', async () => {
+      let capturedModel = null;
+      const fetchImpl = async (_url, options = {}) => {
+        capturedModel = JSON.parse(String(options.body)).model;
+        const isStream = options?.body && /"stream"\s*:\s*true/.test(String(options.body));
+        if (isStream) {
+          return {
+            ok: true,
+            status: 200,
+            headers: makeHeaders([['content-type', 'text/event-stream']]),
+            body: makeStreamFromChunks(buildHealthyStreamingBody()),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: makeHeaders([['content-type', 'application/json']]),
+          body: makeSingleChunkStream(buildHealthyNonStreamingBody()),
+        };
+      };
+      const result = await probeGateway({
+        baseUrl: 'https://example.test',
+        fetchImpl,
+        env: { ANTHROPIC_DEFAULT_OPUS_MODEL: 'bao-opus' },
+      });
+      expect(capturedModel).toBe('bao-opus');
+      expect(result.model).toBe('bao-opus');
+    });
+
+    it('ANTHROPIC_MODEL takes precedence over the DEFAULT_* aliases', async () => {
+      let capturedModel = null;
+      const fetchImpl = async (_url, options = {}) => {
+        capturedModel = JSON.parse(String(options.body)).model;
+        const isStream = options?.body && /"stream"\s*:\s*true/.test(String(options.body));
+        if (isStream) {
+          return {
+            ok: true,
+            status: 200,
+            headers: makeHeaders([['content-type', 'text/event-stream']]),
+            body: makeStreamFromChunks(buildHealthyStreamingBody()),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: makeHeaders([['content-type', 'application/json']]),
+          body: makeSingleChunkStream(buildHealthyNonStreamingBody()),
+        };
+      };
+      const result = await probeGateway({
+        baseUrl: 'https://example.test',
+        fetchImpl,
+        env: {
+          ANTHROPIC_MODEL: 'explicit-model',
+          ANTHROPIC_DEFAULT_OPUS_MODEL: 'bao-opus',
+          ANTHROPIC_DEFAULT_SONNET_MODEL: 'bao-sonnet',
+        },
+      });
+      expect(capturedModel).toBe('explicit-model');
+      expect(result.model).toBe('explicit-model');
+    });
+  });
+
+  describe('resolveGatewayApiKey', () => {
+    it('reads ANTHROPIC_AUTH_TOKEN from home settings when env is empty (3rd tier)', async () => {
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-gwkey-'));
+      try {
+        const homeDir = path.join(tmpDir, 'home');
+        await fs.mkdir(path.join(homeDir, '.claude'), { recursive: true });
+        await fs.writeFile(
+          path.join(homeDir, '.claude', 'settings.json'),
+          JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: 'tok-home' } }),
+          'utf8',
+        );
+        const result = resolveGatewayApiKey({ projectRoot: null, homeDir, env: {} });
+        expect(result).toEqual({ value: 'tok-home', scheme: 'auth-token', source: 'claude-settings' });
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('env wins over settings files and preserves the api-key scheme', () => {
+      const result = resolveGatewayApiKey({
+        projectRoot: null,
+        homeDir: '/tmp/ukit-gwkey-empty-home',
+        env: { ANTHROPIC_API_KEY: 'sk-env' },
+      });
+      expect(result).toEqual({ value: 'sk-env', scheme: 'api-key', source: 'env' });
+    });
+
+    it('returns nulls when no key exists anywhere', () => {
+      const result = resolveGatewayApiKey({
+        projectRoot: null,
+        homeDir: '/tmp/ukit-gwkey-missing-home',
+        env: {},
+      });
+      expect(result).toEqual({ value: null, scheme: null, source: null });
     });
   });
 });

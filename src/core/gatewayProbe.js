@@ -22,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const GATEWAY_DOC = 'docs/GATEWAY.md';
+const SETTINGS_RELATIVE_PROBE_PATH = path.join('.claude', 'settings.json');
 
 function safeReadFile(filePath) {
   try {
@@ -96,6 +97,53 @@ export async function resolveGatewayBaseUrl({
   return { baseUrl: null, source: null };
 }
 
+function readSettingsEnvBlock(filePath) {
+  const json = safeReadJson(filePath);
+  if (!json || typeof json !== 'object') return null;
+  const envBlock = json.env;
+  if (!envBlock || typeof envBlock !== 'object' || Array.isArray(envBlock)) return null;
+  return envBlock;
+}
+
+/**
+ * Resolves the API key the probe should authenticate with, mirroring the same 3-tier probe
+ * order as `resolveGatewayBaseUrl`: env → project `.claude/settings.json` env → home
+ * `~/.claude/settings.json` env. Plain terminals do not export ANTHROPIC_* (Claude Code
+ * injects its settings env only into its own sessions), so without the settings tiers
+ * `ukit doctor --gateway` probes keyless and misreports an auth-gated gateway.
+ *
+ * The `scheme` field mirrors `pickApiKey`'s source (`'api-key'` → x-api-key,
+ * `'auth-token'` → Authorization: Bearer) so callers can pass it straight into
+ * `probeGateway` as `apiKeySource`. Never throws.
+ *
+ * @param {{ projectRoot: string, homeDir?: string, env?: object }} options
+ * @returns {{ value: string|null, scheme: 'api-key'|'auth-token'|null,
+ *             source: 'env'|'claude-settings'|null }}
+ */
+export function resolveGatewayApiKey({
+  projectRoot,
+  homeDir = os.homedir(),
+  env = process.env,
+} = {}) {
+  const envKey = pickApiKey(env ?? {});
+  if (envKey) {
+    return { value: envKey.value, scheme: envKey.source, source: 'env' };
+  }
+  const settingsPaths = [
+    ...(projectRoot ? [path.join(projectRoot, SETTINGS_RELATIVE_PROBE_PATH)] : []),
+    path.join(homeDir, SETTINGS_RELATIVE_PROBE_PATH),
+  ];
+  for (const settingsPath of settingsPaths) {
+    const envBlock = readSettingsEnvBlock(settingsPath);
+    if (!envBlock) continue;
+    const key = pickApiKey(envBlock);
+    if (key) {
+      return { value: key.value, scheme: key.source, source: 'claude-settings' };
+    }
+  }
+  return { value: null, scheme: null, source: null };
+}
+
 function pickApiKey(envLike) {
   if (!envLike || typeof envLike !== 'object') return null;
   // Source matters: ANTHROPIC_API_KEY is sent by Claude Code as `x-api-key`, while
@@ -112,7 +160,16 @@ function pickApiKey(envLike) {
 
 function pickModel(envLike) {
   if (!envLike || typeof envLike !== 'object') return null;
-  return pickString(envLike.ANTHROPIC_MODEL);
+  // ANTHROPIC_MODEL wins, then the per-lane alias mappings Claude Code itself resolves
+  // (2026-09-16 live evidence: alias-based gateways provision ONLY the mapped lane models;
+  // probing the built-in default `claude-sonnet-4-5` returned HTTP 404 `model_not_found` /
+  // "No active credentials for provider: claude" on a gateway whose real sessions work).
+  return pickString(
+    envLike.ANTHROPIC_MODEL,
+    envLike.ANTHROPIC_DEFAULT_OPUS_MODEL,
+    envLike.ANTHROPIC_DEFAULT_SONNET_MODEL,
+    envLike.ANTHROPIC_DEFAULT_HAIKU_MODEL,
+  );
 }
 
 // Minimal VALID Anthropic Messages API body. The probe only measures transport shape
@@ -132,11 +189,14 @@ function buildRequestBody({ stream, model }) {
 //   * ANTHROPIC_API_KEY     -> x-api-key (Anthropic-native)
 //   * ANTHROPIC_AUTH_TOKEN  -> Authorization: Bearer (OpenAI-style / proxy gateways)
 // Without this split, token-auth gateways 401 the probe even when transport shape is
-// valid (Reviewer Round-1 important finding #3).
+// valid (Reviewer Round-1 important finding #3). `anthropic-version` is sent for BOTH
+// schemes: it is required by Anthropic-native gateways and ignored by OpenAI-style proxies
+// (2026-09-16 live evidence: the token-auth UNIC gateway returns 200 + valid Message with
+// the header present).
 function buildAuthHeaders(keyValue, keySource) {
   if (!keyValue) return {};
   if (keySource === 'auth-token') {
-    return { Authorization: `Bearer ${keyValue}` };
+    return { Authorization: `Bearer ${keyValue}`, 'anthropic-version': '2023-06-01' };
   }
   // Default to the Anthropic-native scheme — covers explicit apiKey arg and
   // ANTHROPIC_API_KEY env (the dominant case).
@@ -341,7 +401,12 @@ async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl
       typeof parsed === 'object' &&
       parsed.type === 'message' &&
       Array.isArray(parsed.content);
-    const ok = isAnthropicMessage && requestIdPresent;
+    // 2026-09-16 live re-classification: the real UNIC gateway returns HTTP 200 + a valid
+    // Anthropic Message with NO request-id header, and real sessions complete fine — the
+    // hard pass/fail gate is the Message shape (which still catches the 888-byte error-
+    // envelope class). A missing request-id is reported as an advisory hint instead of a
+    // hard fail; see GATEWAY_DOC §3.
+    const ok = isAnthropicMessage;
     return {
       ok,
       httpOk: true,
@@ -406,11 +471,11 @@ export async function probeGateway({
   if (!streaming.ok) {
     if (streaming.buffered) {
       hints.push(
-        `Set CLAUDE_STREAM_IDLE_TIMEOUT_MS=600000 in .claude/settings.json env — gateway appears to buffer the entire stream; see ${GATEWAY_DOC}.`,
+        `Gateway buffers the entire stream (the stall signature). Managed posture: keep CLAUDE_STREAM_IDLE_TIMEOUT_MS low so the idle watchdog fires, and keep the non-streaming fallback ENABLED so the aborted stream recovers via a non-streaming retry; see ${GATEWAY_DOC}.`,
       );
     } else if (streaming.error) {
       hints.push(
-        `Streaming probe failed: ${streaming.error} — see ${GATEWAY_DOC}.`,
+        `Streaming probe failed: ${streaming.error} (probed model: ${effectiveModel}) — see ${GATEWAY_DOC}.`,
       );
     } else {
       hints.push(
@@ -421,21 +486,22 @@ export async function probeGateway({
   if (!nonStreaming.ok) {
     if (nonStreaming.httpOk && !nonStreaming.isAnthropicMessage) {
       hints.push(
-        `Set CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1 in .claude/settings.json env — non-streaming route returned JSON but not an Anthropic Message; see ${GATEWAY_DOC}.`,
-      );
-    } else if (nonStreaming.httpOk && !nonStreaming.requestIdPresent) {
-      hints.push(
-        `Gateway must set the request-id (or anthropic-request-id) response header — see ${GATEWAY_DOC}.`,
+        `Non-streaming route returned JSON but not an Anthropic Message — leave CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1 (fallback must stay off); see ${GATEWAY_DOC}.`,
       );
     } else if (nonStreaming.error) {
       hints.push(
-        `Non-streaming probe failed: ${nonStreaming.error} — see ${GATEWAY_DOC}.`,
+        `Non-streaming probe failed: ${nonStreaming.error} (probed model: ${effectiveModel}) — see ${GATEWAY_DOC}.`,
       );
     } else {
       hints.push(`Non-streaming probe failed — see ${GATEWAY_DOC}.`);
     }
   }
+  if (nonStreaming.httpOk && nonStreaming.isAnthropicMessage && !nonStreaming.requestIdPresent) {
+    hints.push(
+      `Gateway did not set a request-id (or anthropic-request-id) header — advisory only, diagnosability is degraded but transport works; see ${GATEWAY_DOC}.`,
+    );
+  }
 
   const verdict = streaming.ok && nonStreaming.ok ? 'pass' : 'fail';
-  return { streaming, nonStreaming, verdict, hints };
+  return { streaming, nonStreaming, verdict, hints, model: effectiveModel };
 }
