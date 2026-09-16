@@ -2,8 +2,11 @@
 # PreToolUse (Read|Grep|Bash) + UserPromptSubmit hook: sensitive-data gate.
 #
 # Blocks sensitive data — API keys, private keys, credentials, secret files —
-# from being sent to the AI. Strict by design ("cảnh cực gắt"): mere suspicion
-# of private data blocks the call so the USER decides. Detection covers three
+# from being sent to the AI. Detection is format-true only (owner directive
+# "chặn khi thấy rõ" after repeated false positives): a text match must itself
+# BE a credential — a vendor-formatted key, a private key block, or a JWT.
+# Keyword-assignment guessing and loose bearer matching are gone on purpose;
+# code, config snippets, hashes and encoded blobs flow. Detection covers three
 # egress channels into model context:
 #   1. Read/Grep of secret files (.env*, *.pem, id_rsa, credentials.json, ...)
 #   2. Bash commands that dump secrets (cat .env, bare `env`, curl -u user:pass,
@@ -76,22 +79,26 @@ function pathAllowed(filePath) {
 }
 
 // --- high-confidence secret value patterns (shared by prompt + bash scanning) ---
+// AKIA/ASIA/AIza prefixes are pure base64-compatible text, so an encoded blob
+// can contain a coincidental key-shaped substring (round-17 live case: ASIA…
+// inside a base64 payload). Those rules must stand alone — no base64/base64url
+// character on either side. Padding "=" is a boundary: it only ends a blob.
 const TOKEN_PATTERNS = [
   { label: 'OpenAI/Anthropic-style API key', re: /\bsk-(?:proj-|ant-|svc-|acct-|admin-)?[A-Za-z0-9_-]{20,}/g },
-  { label: 'AWS access key id', re: /\bAKIA[0-9A-Z]{16}\b/g },
+  { label: 'AWS access key id', re: /(?<![A-Za-z0-9+/_-])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9+/_-])/g },
   { label: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },
   { label: 'GitHub fine-grained token', re: /\bgithub_pat_[A-Za-z0-9_]{20,}/g },
   { label: 'GitLab token', re: /\bglpat-[A-Za-z0-9_-]{20,}/g },
   { label: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}/g },
-  { label: 'Google API key', re: /\bAIza[0-9A-Za-z_-]{20,}/g },
+  { label: 'Google API key', re: /(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{20,}(?![A-Za-z0-9+/_-])/g },
   { label: 'Stripe live key', re: /\b[srp]k_live_[A-Za-z0-9]{20,}/g },
   { label: 'JWT', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
   { label: 'private key block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g },
-  { label: 'bearer token', re: /\bBearer\s+[A-Za-z0-9._+/=-]{20,}/gi },
 ];
 
-const ASSIGNMENT_RE = /(^|[^A-Za-z0-9_])(api[_-]?key|apikey|secret[_-]?key|secret|client[_-]?secret|password|passwd|auth[_-]?token|access[_-]?token|token)\s*[:=]\s*["']?([A-Za-z0-9+/_.~-]{16,})/gi;
-
+// No keyword-assignment lane ("password: …", "token = …") on purpose — it was
+// the source of every false positive: it guessed at whatever followed a
+// keyword, blocking code, prose and shell syntax that is never a secret.
 function scanSecretText(text) {
   const found = [];
   for (const { label, re } of TOKEN_PATTERNS) {
@@ -100,11 +107,6 @@ function scanSecretText(text) {
     while ((match = re.exec(text)) !== null) {
       found.push({ label, value: match[0] });
     }
-  }
-  ASSIGNMENT_RE.lastIndex = 0;
-  let match;
-  while ((match = ASSIGNMENT_RE.exec(text)) !== null) {
-    found.push({ label: `${match[2].toLowerCase()} assignment`, value: match[3] });
   }
   return found;
 }
@@ -264,8 +266,9 @@ function describeFinding(finding) {
 const lines = [
   `BLOCKED (sensitive data): ${findings.length} potential secret(s) detected. Nothing was sent to the AI.`,
   ...findings.map(describeFinding),
-  'This gate is intentionally strict — it blocks on suspicion so the USER decides.',
-  'To proceed, the USER must choose one of:',
+  'Detection is format-true only: a match must itself be a vendor-formatted key,',
+  'a private key block, a JWT, or a credentials file. Code, prose, hashes and',
+  'encoded blobs are not blocked. To proceed, the USER can choose one of:',
   '  1. Redact the secret (placeholder like <API_KEY>) and retry.',
   '  2. Approve it explicitly: add the full sha256 (shasum -a 256 of the value) or the file path',
   '     to .ukit/storage/security/allowlist.json — that file is protected from AI edits.',
