@@ -25,7 +25,9 @@ Milestone landing (mandatory): append a Progress entry every `handoff.milestoneI
   - <ISO-8601 local timestamp> · milestone: <name> · last-green: <what passed> · files: <paths> · drift: none|<reason>
 -->
 
-- (executor appends milestone entries here)
+- 2026-09-16T23:37:24+07:00 · milestone: gateway-docs §7+§7.1 · last-green: grep anchors 2/5/4 (+`scanned` ×2) all present in docs/GATEWAY.md · files: docs/GATEWAY.md · drift: none
+- 2026-09-16T23:47:00+07:00 · milestone: status-worklog-records-archive · last-green: overlap check 8/8 titles 0-in-WORKLOG/1-in-archive; wc -l docs/WORKLOG.md = 556 ≤ 580 · files: docs/STATUS.md, docs/WORKLOG.md, docs/AI_HANDOFF/tasks/TASK-012.md · drift: docs/WORKLOG_ARCHIVE.md (gitignored, machine-local — lives only in the main tree at 1204 lines; the 194-line moved block was inserted there directly, outside git, to avoid data loss; worktree has no copy to edit)
+- 2026-09-16T23:59:00+07:00 · milestone: verify-and-report · last-green: yarn doctor all-✓ exit 0 (WORKLOG under budget 557/600); grep anchor count = 2; wc -l = 556; test:release-core 1677 pass / 5 fail all pre-existing on base · files: docs/AI_HANDOFF/tasks/TASK-012.md · drift: none (worktree-local gitignored .ukit/.claude/.codex + node_modules provisioned to make `yarn doctor`/vitest runnable in a fresh worktree; zero tracked-file changes from provisioning)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -81,3 +83,69 @@ STATUS/WORKLOG must state plainly that the machine fix used the pre-2.4.2 values
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này (gồm EXECUTOR_TOOL/EXECUTOR_MODEL/RED_OUTPUT + verification output).
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+
+Verification Output:
+
+```
+RED (pre-edit state, captured before any change):
+  grep -c "No active credentials for provider: anthropic" docs/GATEWAY.md  -> 0
+  grep -c "HTTP 404" docs/GATEWAY.md                                       -> 0
+  grep -c -- "--settings" docs/GATEWAY.md                                  -> 0
+  yarn doctor -> "[UKit]   ✗  docs/WORKLOG.md under budget (716/600 lines)" (only red check; fresh-worktree .ukit/* checks also red until provisioning)
+
+POST-EDIT (fresh, this turn, inside .worktrees/task-012):
+  yarn test:release-core
+    -> Test Files 3 failed | 94 passed (97); Tests 5 failed | 1677 passed (1682)
+    -> All 5 failures pre-existing on base fcc1d89, none touch this task's diff (diff =
+       docs/AI_HANDOFF/tasks/TASK-012.md, docs/GATEWAY.md, docs/STATUS.md, docs/WORKLOG.md only):
+       - tests/consistency/release241Truthfulness.test.js ×2: package.json is already "2.4.2"
+         on base (2.4.2 posture-flip lane) vs the 2.4.1 pin — release-lane state, not docs.
+       - tests/consistency/configDocsSync.test.js ×2: gitignored root CLAUDE.md/AGENTS.md
+         rendered by `ukit install` in a fresh worktree lack the repo-local "## Release Policy"
+         section (live-file-only content per STATUS 2.3.24) — fresh-worktree environmental.
+       - tests/hooks/sensitiveDataGuard.test.js ×1: password-assignment case, documented
+         pre-existing on HEAD in STATUS 2026-09-16 entry ("proven pre-existing via stash check").
+  yarn doctor
+    -> every check ✓, "✓ docs/WORKLOG.md under budget (557/600 lines)", "All checks passed.",
+       exit code 0 (doctor_exit=0). Worktree had no gitignored .ukit/ runtime state, so
+       `node ./bin/ukit install` was run inside the worktree first (exit 0; zero tracked-file
+       changes, verified via git status) to make the command runnable per Test Case 3.
+  grep -c "No active credentials for provider: anthropic" docs/GATEWAY.md  -> 2
+  wc -l docs/WORKLOG.md -> 556 (target ≤ 580; doctor budget 600)
+
+Test-case results:
+  #1 GATEWAY.md anchors: verbatim credential line ×2, "HTTP 404" ×5, "--settings" ×4,
+     per-file doctor scan documented with exact key `scanned` — PASS
+  #2 archived entries in exactly one file: all 8 moved titles grep -Fc -> 0 in WORKLOG.md,
+     1 in docs/WORKLOG_ARCHIVE.md — PASS
+  #3 doctor budget: ✓ .../600 line, exit 0, all checks ✓ — PASS
+```
+
+Status: PASS
+
+Note:
+- Archive location decision (drift outside worktree, deliberate): `docs/WORKLOG_ARCHIVE.md` is
+  gitignored machine-local state that exists only in the main tree (1204 lines); a worktree-local
+  copy would fork the machine archive and lose the moved entries at copy-back. The 194-line block
+  (8 entries, 2026-09-11 2.3.13 → 2026-09-10 wave 6, contiguous, newest-first) was therefore
+  inserted into the main tree's `/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/docs/WORKLOG_ARCHIVE.md`
+  directly (now 1399 lines incl. separator). No git operation outside the worktree; no push.
+- Round-1 clarity notes honored: (1) overlap-check mechanism stated concretely in the WORKLOG
+  header + STATUS entry (per moved title `grep -Fc`: exactly 1 hit in archive, 0 in WORKLOG);
+  (2) `errorDetail` 300-character cap stated verbatim (`ERROR_DETAIL_MAX_CHARS = 300`) in §7.1;
+  (3) doctor profile-scan output uses the exact key name `scanned` in §7.
+- Machine record written as actually written per planner note: the fix wrote pre-2.4.2 values
+  `'1'`/`'600000'` (backup `~/.claude/profile/bao.json.bak-before-resilience-keys-20260916`
+  predates the keys — verified on disk); 2.4.2 posture flip later superseded both machine files
+  to `'0'`/`'120000'` (current on-disk state, verified); repo-side defaults `'0'`/`'120000'`
+  migrate old values on `ukit install`. Not retro-corrected.
+- Worktree-local gitignored provisioning for verification only: `yarn install` (node_modules)
+  + `node ./bin/ukit install` (.ukit/, .claude/, .codex/ mirrors). Both wrote zero tracked files.
+- Acceptance criteria: all 5 checked. Only Target-Files paths in the git diff; zero `~/`-level
+  machine-file writes by this task (the 2.4.2 machine writes it records were earlier parallel work).

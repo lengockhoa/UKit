@@ -1,12 +1,46 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-16 23:05
-- Updated by: Claude
+- Last meaningful update: 2026-09-16 23:40
+- Updated by: Claude (TASK-012 executor)
 - Status confidence: high
 - Stale after: 72h
 
 ## Active work
+
+**2026-09-16 — C18 freeze closeout (TASK-012): trigger = gateway credential flap (unfixable repo-side); delivery gap = `--settings` profile files; records + WORKLOG re-budget landed:**
+
+- **Root-cause chain.** Trigger: the gateway answered HTTP 404 `model_not_found` with the
+  verbatim body line `No active credentials for provider: anthropic` — a provider credential
+  flap on the gateway side, unfixable repo-side; only the gateway operator can restore
+  credentials. Delivery gap: sessions launched with `--settings ~/.claude/profile/<name>.json`
+  (wrapper apps) bypass `~/.claude/settings.json`, so the resilience keys never reached the
+  frozen process's env; wrapper-app sessions also store transcripts outside
+  `~/.claude/projects`, hiding them from transcript-side tooling. A mid-turn silent hang stays
+  invisible to the Stop-gate by design — out of scope, not a UKit defect. Contract documented
+  as `docs/GATEWAY.md` §7 (+ §7.1 failure signature).
+- **Machine fix already applied (recorded as actually written, not "corrected").** The fix
+  added the two resilience keys to `~/.claude/settings.json` + `~/.claude/profile/bao.json`
+  using the then-current pre-2.4.2 values
+  (`CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK='1'`, `CLAUDE_STREAM_IDLE_TIMEOUT_MS='600000'`);
+  the pre-fix backup `~/.claude/profile/bao.json.bak-before-resilience-keys-20260916` predates
+  the keys entirely. The 2.4.2 posture flip (entry below) later superseded them — both machine
+  files now hold `'0'`/`'120000'`, matching the repo-side managed defaults, which migrate old
+  `'1'`/`'600000'` writes on the next `ukit install`.
+- **Restart guidance:** frozen sessions must be fully restarted — relaunched through a
+  repaired profile file — to pick the keys up; env/settings changes never reach a running
+  process mid-session.
+- **C18 tasks:** TASK-010 (probe surfaces the gateway error message as `errorDetail`,
+  truncated to 300 chars) and TASK-011 (doctor per-file profile resilience scan, `scanned`
+  shape) landed; TASK-012 (this closeout: GATEWAY.md §7, status/worklog records, WORKLOG back
+  under budget) completes the cycle.
+- **WORKLOG budget.** `docs/WORKLOG.md` was 715 lines (doctor: 716/600 red — the only red
+  check). Moved the 8 oldest complete entries (2026-09-11 2.3.13 and older, through 2026-09-10
+  wave 6; 194 lines) to the gitignored machine-local `docs/WORKLOG_ARCHIVE.md`, inserted
+  newest-first above its previous head. Duplication check pinned (stated concretely): after
+  each move, every moved entry title is grepped verbatim (`grep -Fc "<title>"`) — exactly 1
+  hit in the archive, 0 in `docs/WORKLOG.md`; entries move as contiguous blocks, never copied,
+  so no non-header line exists in both files. Same mechanism is noted in the WORKLOG header.
 
 **2026-09-16 — agent-linger bug: hook orphan-leak class closed; client posture flipped to fail-fast:**
 

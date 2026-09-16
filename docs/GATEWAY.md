@@ -168,3 +168,69 @@ the provider boundary, so the remedy (path-shaped exemption, allowlist entry) is
 work. `ukit doctor --gateway` does not probe this requirement — doing so would require
 sending a deliberately secret-shaped payload through the gateway, which is its own incident —
 so §6 is contract documentation only.
+
+## 7. Delivery-gap class: `--settings` profile files
+
+Claude Code can be launched with an explicit settings file (`claude --settings <file>`), and
+wrapper apps / profile switchers do exactly that with files under `~/.claude/profile/`. A
+settings file passed via `--settings` replaces the normal settings chain for that session:
+env keys that live in `~/.claude/settings.json` are NOT inherited. The delivery gap: the two
+managed resilience keys (§4) are present in `~/.claude/settings.json` — so any check of that
+one file looks healthy — yet are absent from the frozen process's actual environment, because
+the session was launched from a profile file that predates the keys.
+
+Observed 2026-09-16: a wrapper-app session froze mid-turn on the §1 buffering gateway even
+though the resilience keys were "installed machine-wide". Two blind spots hid the gap:
+
+- **Profile files are not `~/.claude/settings.json`.** Every profile file under
+  `~/.claude/profile/` needs BOTH `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK` and
+  `CLAUDE_STREAM_IDLE_TIMEOUT_MS` in its own `env` block, or sessions launched through it run
+  without the client-side defenses entirely.
+- **Wrapper-app sessions are invisible to transcript-side tooling.** Sessions launched by a
+  wrapper app are stored outside `~/.claude/projects`, so tooling that discovers session
+  transcripts there cannot see them at all.
+
+**Remedy:** ensure both managed keys exist, at the §4 values, in the `env` block of EVERY
+profile file that can be passed via `--settings`. Since the 2026-09-16 doctor work
+(TASK-011), `ukit doctor --gateway` runs a per-file **profile resilience scan** before the
+live probe: `scanProfileResilienceEnv` reads every `*.json` file in `~/.claude/profile/`
+(sorted, non-recursive) and reports each one in its `scanned` array as
+`{ file, validJson, hasEnvBlock, missing }`; doctor prints one line per scanned file
+(`✓ <path>` compliant, or `✗ <path> — missing <keys>`, with invalid JSON counted as
+all-missing) plus a remedy line pointing at this document. The scan is advisory: it never
+enters the doctor's pass/fail `checks` and never changes the exit code. The machine fix
+applied 2026-09-16 wrote both keys into the profile files (pre-fix backup:
+`~/.claude/profile/bao.json.bak-before-resilience-keys-20260916`).
+
+### 7.1 Failure signature: HTTP 404 `model_not_found` — "No active credentials for provider: anthropic"
+
+Verbatim gateway error body observed live on 2026-09-16 during a credential flap — HTTP 404
+with an error envelope whose message line reads verbatim as below and whose code is
+`model_not_found`:
+
+```
+HTTP 404 — {"error":{"message":"No active credentials for provider: anthropic","code":"model_not_found"}}
+```
+
+- **What it means:** the gateway currently has NO active upstream credential for the
+  `anthropic` provider — a provider credential flap (expired/rotated/exhausted credentials on
+  the operator side). It is not a client bug, and it is distinct from the §4 alias case
+  (where only an unprovisioned default model name 404s while the real lane models work):
+  here ANY request 404s the same way regardless of model.
+- **Client-visible shape:** Claude Code surfaces it as a failed API request for the turn.
+  Through `ukit doctor --gateway` (since the TASK-010 probe work), the gateway's own message
+  is captured as `errorDetail` on the failed probe result and folded into the doctor hint
+  line, e.g. `Non-streaming probe failed: HTTP 404 — No active credentials for provider:
+  anthropic (probed model: ...) — see docs/GATEWAY.md.` The detail is truncated to 300
+  characters (`ERROR_DETAIL_MAX_CHARS = 300`) so a giant HTML error page can never flood the
+  output; a non-JSON error body leaves `errorDetail` unset and the hint falls back to plain
+  `HTTP <status>` wording.
+- **Operator action:** restore the gateway's provider credentials (re-authenticate, renew or
+  top up the upstream key). Nothing client-side fixes a credential-less gateway — retrying is
+  correct only after the operator restores service. Restarting the client alone is NOT the
+  fix, though a session that died mid-turn still needs to be restarted (through a §7-compliant
+  profile file) for its next turn.
+- **Why the probe verdict `fail` is correct:** both probes receive HTTP 404, so
+  `verdict: 'fail'` truthfully reports "this gateway cannot serve requests right now". The
+  verdict stays advisory (§5 — no exit-code change, so scripted doctor runs keep their
+  contract), but it is a real outage signal, not a false alarm.

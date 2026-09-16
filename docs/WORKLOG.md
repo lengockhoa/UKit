@@ -2,6 +2,41 @@
 
 Track session-level execution details.
 
+Budget rules: keep this file under the doctor's 600-line budget. Oldest-dated complete
+entries move to `docs/WORKLOG_ARCHIVE.md` (gitignored, machine-local; newest-first, matching
+this file's order) as contiguous blocks — entries are moved, never copied. Overlap check
+after each move, stated concretely: every moved entry title is grepped verbatim
+(`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
+so no non-header line of a moved entry exists in both files.
+
+## 2026-09-16 (C18, TASK-012) — gateway credential-flap closeout: delivery-gap + failure signature documented; WORKLOG re-budgeted
+
+- **Docs (TASK-012).** `docs/GATEWAY.md` gains §7 "Delivery-gap class: `--settings` profile
+  files" — managed resilience keys present in `~/.claude/settings.json` yet absent from the
+  frozen process's env when the session was launched via a `--settings` profile file; wrapper
+  apps store sessions outside `~/.claude/projects` so transcript-side tooling is blind;
+  remedy = both managed keys in every profile file's `env` block; the doctor per-file profile
+  resilience scan documented with its real output shape (`scanProfileResilienceEnv` →
+  `scanned: [{ file, validJson, hasEnvBlock, missing }]`). New §7.1 failure signature: HTTP
+  404 `model_not_found`, verbatim body line `No active credentials for provider: anthropic`
+  = provider credential flap (operator action: restore gateway credentials; not a client
+  bug); doctor hints surface the message as `errorDetail`, truncated to 300 characters
+  (TASK-010); probe verdict `fail` is the truthful report (advisory, no exit-code change).
+- **Machine record (honest chain, per planner note).** The 2026-09-16 machine fix added the
+  resilience keys to `~/.claude/settings.json` + `~/.claude/profile/bao.json` using the
+  then-current pre-2.4.2 values (`'1'`/`'600000'`); backup
+  `~/.claude/profile/bao.json.bak-before-resilience-keys-20260916` predates the keys
+  entirely. The 2.4.2 posture flip later superseded both files to `'0'`/`'120000'` (current
+  on-disk state); repo-side managed defaults are `'0'`/`'120000'`, migrating old
+  `'1'`/`'600000'` writes on the next `ukit install`. The machine record keeps what was
+  actually written — not retro-corrected to the new defaults.
+- **Docs housekeeping (this entry).** WORKLOG was 715 lines (doctor: 716/600 — the only red
+  check). Moved the 8 oldest complete entries (2026-09-11 `2.3.13`, post-2.3.11 sweep,
+  2.3.11 release, post-2.3.10 wave 11, post-2.3.9 waves 10 + 8, 2026-09-10 waves 7 + 6;
+  194 lines) to `docs/WORKLOG_ARCHIVE.md`, inserted newest-first above its previous head.
+  Overlap check per the pinned mechanism in the header: all 8 moved titles grep 1 hit in the
+  archive / 0 in this file.
+
 ## 2026-09-16 — agent-linger bug: orphan-leak class closed across all hooks; client posture flipped to fail-fast
 
 **Trigger**: user re-invoked `/ukit:handoff-fullstack`: "Dạo gần đây sau khi tạo xong agent và làm xong
@@ -519,197 +554,3 @@ CHANGELOG entry; đồng bộ literal version trong `tests/core/packageVersion.t
 - **Released 2.3.14** (release:verify green, published to npm) — user must run `ukit install`
   per project after upgrading the global CLI to 2.3.14.
 
-## 2026-09-11 (2.3.13) — vision-lane root cause part 2: Codex catalog deny fixed; released
-
-Follow-up to the C10 sweep, opened by the user's "vẫn lỗi, tìm hiểu tiếp". Fresh end-to-end
-repro (clean install into /tmp → fire vision-router.sh → live analyst dispatch) + a live
-gateway probe exposed the defect 2.3.12 left behind:
-
-- **Root cause.** `unic-gateway.mjs` derived `aliasAvailable` solely from
-  `~/.codex/model-catalog.json` (a Codex config). This machine's catalog exists but omits
-  `unic-vision` → `aliasAvailable: false` on every image prompt → both consumers
-  force-downgraded the lane ("Vision lane unavailable … do NOT dispatch"). Machines with no
-  Codex catalog at all got the same deny by default. Live probe the same day: the alias
-  dispatches through the real gateway (`STATUS: OK / MODEL: unic-vision`, real pixel data) —
-  the catalog verdict is false, and the hook misfired live inside the working session too.
-- **Fix (TDD).** The catalog may only CONFIRM: new `catalogListed` field; absent / malformed /
-  alias-omitting catalog → `aliasAvailable: true` + informational advisory. Consumer fallback
-  branches (`=== false`) kept as dormant code, still tested. Tests rewritten first (RED run
-  observed `visionModel: claude-sonnet-5` fallback from catalog silence), then GREEN.
-- **Verification.** All 7 vision suites green (unic-gateway, vision-lane-fallback,
-  vision-router-hint, route-vision, vision-hook, extract-image, extract-image-contract);
-  version test 2.3.13 green; fresh-install e2e re-run shows the honored-lane dispatch hint
-  with marker armed; `yarn release:verify` gate + `npm publish` → `+ @ngockhoale/ukit@2.3.13`.
-  This resolves the 2.3.12 residual unknown: a live UNIC round-trip dispatch was performed
-  manually on 2026-09-11 and succeeded.
-- **User action required:** global CLI is still 2.3.11 — `npm i -g @ngockhoale/ukit@latest`
-  then `ukit install` in each project.
-
-## 2026-09-11 (post-2.3.11) — vision-lane freeze-sweep closed; release record prepared (unreleased, version pin at 2.3.12)
-
-Cycle 10 of the handoff queue closed. The four vision-lane fixes from TASK-006/007/008 landed
-(wave 1: TASK-006 extractor contract + TASK-008 router fallback; wave 2: TASK-007 hook fixes),
-the cycle10 + cycle4 scripts now pass, and this session records the release without publishing.
-
-- **Record, do not ship.** `package.json` version pin 2.3.11 → 2.3.12 (TDD: test asserted
-  2.3.12 RED, paste in TASK-009 Executor Report; bump GREEN, `yarn test
-  tests/core/packageVersion.test.js` 2/2 green). CHANGELOG gets a new `## 2.3.12 - 2026-09-11`
-  section with four bold lead-ins matching the 2.3.11 voice (path resolution → marker contract →
-  session discovery → lane fallback) plus the agent-file mode hygiene note. No
-  `git add`/`commit`/`push`, no `ukit publish` — release decision is a human one.
-- **Coverage scope carried forward in `docs/STATUS.md`.** The cycle10 + cycle4 scripts prove
-  the plumbing (path resolution, contract shape, session discovery, hint construction, lane
-  fallback, agent-file mode). A real UNIC round-trip dispatch is still **not** covered by the
-  test suite — recorded as the residual unknown in STATUS rather than implied by green tests.
-- **Verification:** `yarn test tests/core/packageVersion.test.js` 2/2 green;
-  `node tests/handoff/cycle10/extract-image-contract.test.mjs` 9/9 green;
-  `node tests/handoff/cycle10/vision-router-hint.test.mjs` 9/9 green;
-  `node tests/handoff/cycle10/vision-lane-fallback.test.mjs` 5/5 green;
-  `node tests/handoff/cycle4/extract-image.test.mjs` 25/25 green;
-  `node tests/handoff/cycle4/vision-hook.test.mjs` green;
-  `node tests/handoff/cycle4/route-vision.test.mjs` green;
-  `node tests/handoff/cycle4/unic-gateway.test.mjs` green;
-  `yarn test:release-core` green (existing pre-release worktree-state ENOENTs in the absent
-  mirror dirs are unchanged from before this task; they are not regressions of TASK-009);
-  `yarn release:verify` exit 0. Full vision net (7 scripts) + version gate + release-verify
-  + test:release-core all pass.
-
-## 2026-09-11 (release 2.3.11) — wave 11 shipped; self-refresh downgrade trap avoided this cycle
-
-User said "bump". Release executed end-to-end: `yarn release:verify` passed (artifact smoke +
-core suite + pack dry-run, version pin updated to 2.3.11); commit `043635a`, tag `v2.3.11`,
-main + tag pushed; `npm publish --access public` → `@ngockhoale/ukit@2.3.11` (first `npm view`
-showed 2.3.10 — propagation lag, confirmed 2.3.11 ~20s later). Global CLI upgraded to 2.3.11
-**before** running `ukit install`, then every `templates/.claude/hooks/*.sh` and
-`templates/.omp/hooks/pre/*.js` mirror was byte-compared clean and the live hooks verified to
-contain the wave-11 content — the wave-11 downgrade incident did not repeat.
-
-## 2026-09-11 (post-2.3.10, wave 11) — SessionStart hang guarded; router state writes made atomic + audit merge locked
-
-User continued the standing mid-run silent-stop audit. Both deferred wave-10 candidates were fixed
-via the TDD loop, and a real downgrade incident surfaced during verification.
-
-- **P1 handoff-resume.sh had no wall-clock guard** (`templates/.claude/hooks/handoff-resume.sh`): its "always exit 0" promise rested on `|| true`, which cannot fire if the embedded node process hangs on `await runtime.readResumeIntent(...)` or a stalled file read. RED: a `readResumeIntent` fixture returning a never-settling promise (plus a live interval handle) made the hook hang until the test harness killed it (status 1 at 9s). Fix: 3s `setTimeout(() => process.exit(0)).unref()` watchdog (`UKIT_HOOK_DEADLINE_MS` env-tunable) plus converting the RUN.md read to `fs.promises.readFile` so sync I/O can't block the timer. GREEN: exits cleanly at ~3.0s, suite **6/6**.
-- **P1 skill-router.sh state writes were non-atomic; audit append was an unlocked read-modify-write** (`templates/.claude/hooks/skill-router.sh`): torn state parses as `{}` downstream, which is exactly the completion-gate "released Stop with no message" class. RED: 16 concurrent router invocations kept only **13/16** `route-audit.json` entries. Fix: new `writeJsonFileAtomic` (tmp+rename, same-dir, residue cleaned on error) used for all five state/audit writes; new self-contained `withStateLock` (PID + random owner token, liveness-checked reclaim, 5s fail-open) wrapping the audit merge; both audit call sites awaited. GREEN: **16/16** entries, state parses, no `.tmp-*`/`.lock` residue.
-- **Incident — self-refresh downgraded six live hooks:** the global CLI was still 2.3.9 when the post-publish `ukit install` ran, so it rewrote live `auto-allow-bash.sh`, `auto-prune-bash.sh`, `reset-compact-pressure.sh`, `verification-guard.sh`, `context-hardcap-gate.sh`, and `.omp/hooks/pre/ukit-bridge.js` with pre-release content, resurrecting the fixed lock-theft bugs (caught by the mirror-identity and bridge-parity tests, plus a manual byte-compare sweep). Fixed by `npm i -g @ngockhoale/ukit@latest` (→ 2.3.10) + `ukit install` + re-syncing the two wave-11 files over the fresh mirrors. Deferred: stale-CLI downgrade warning in `ukit install`.
-- **Artifact ceiling:** wave-11 code took unpacked to 5,786,278 (1,278 over); raised only the unpacked ceiling to 5,800,000 with a wave-11 ledger note, per the test's documented policy.
-- **Verification:** full suite **81 files / 1,444 tests green**. Template/live mirrors byte-compared clean after the incident repair. No release, tag, publish, or push of new versions was performed.
-
-## 2026-09-11 (post-2.3.9, wave 10) — Three remaining advisory hooks no longer steal live locks
-
-User continued the request to locate and fix mid-run silent stops. The next bounded lock audit found
-that three hook-local locks still used the superseded mtime-only reclaim pattern despite the shared
-runtime and verification guard already using PID + random owner-token ownership.
-
-- **P1 — live lock theft can reintroduce an unexpected permission prompt** (`templates/.claude/hooks/auto-allow-bash.sh`, `auto-prune-bash.sh`, `reset-compact-pressure.sh`): a slow but healthy holder older than 10 seconds could be forcibly removed; its unconditional `finally` then could delete a successor lock. For permission state, this can silently lose a new allow rule, so the next harmless Bash command waits for a human approval and looks like an unexplained stop. All three hooks now write `{ pid, token, ts }`, reclaim only a missing/malformed or proven-dead owner, and remove a lock only when its token still matches. They retain the existing bounded 5-second fail-open behavior, so advisory bookkeeping cannot itself stall a hook chain.
-- **Regression coverage:** added live-owner stale-lock cases to `autoPermissionHooks.test.js` for
-auto-allow and auto-prune and to `sessionPressureState.test.js` for the SessionStart reset path.
-- **Verification:** `yarn vitest run tests/hooks/autoPermissionHooks.test.js tests/hooks/sessionPressureState.test.js` — **2 files / 38 tests green**. Template/live Claude hook mirrors were copied and byte-compared.
-
-Deferred only after this proven fix: deterministic tests before changing `handoff-resume.sh` wall-clock
-handling and the separately identified `skill-router-state.json` atomic-write/lost-update path. No
-release, tag, publish, commit, or push was performed.
-
-## 2026-09-11 (post-2.3.9, wave 8) — Remaining liveness sweep: eight freeze paths fixed
-
-User continued the requirement to remove every UKit-related mid-run freeze. Repo telemetry had no
-hook errors/blockers, so the sweep traced every deferred liveness finding from wave 7 and
-TDD-locked all confirmed defects. All affected live mirrors were resynced.
-
-- **Clean map-impact loop:** `execution-ledger.mjs` now visibly releases a completed analysis-only
-  `map-impact` route when impact evidence exists but there was no mutation attempt/failed
-  verification. Incomplete analysis and any partial edit keep the normal gate; 3 ledger regressions.
-- **OMP progress recovery:** a killed child is now an infrastructure timeout, not a fail-closed
-  verdict for `protect-files` et al.; it warns and fails open. `block-dangerous.sh` stays closed.
-  Unknown mutation-shaped omp tools normalize to `Edit` and run the existing guard chain, instead
-  of emitting an impossible “add mapping” blocker; bridge suite 63/63.
-- **Session isolation + latency:** hard-cap grace sentinels are session-keyed (legacy no-session
-  calls use a `default` bucket); two live sessions cannot consume each other’s landing calls.
-  Transcript auto-compact fallback probes are persisted per session for 2 seconds, coalescing a
-  mutation burst from repeated 4MB tail scans to one scan. `skill-router.sh` skips its prompt-only
-  threshold subprocess for tool payloads, removing its second no-op Node spawn per mutation.
-- **Safe shared locks:** src and shipped `withFileLock` copies now stamp PID+random owner metadata,
-  reclaim only proven-dead holders, and delete only a matching owner token on release. This prevents
-  a stale holder from unlocking its successor; lock suite 11/11 including mirror protocol.
-- **Dead enforcement removed:** `verification-guard.sh` is always advisory; an inherited
-  `UKIT_VERIFICATION_GUARD_ENFORCE=1` can no longer turn test-order advice into an exit-2 freeze.
-  Guard/concurrency suite 28/28.
-- **Artifact guard:** package unpacked size observed 5,773,755, 3,755 over the preceding limit.
-  Ceiling raised once to 5,785,000 with rationale in `packageArtifact.test.js`; packed ceiling unchanged.
-
-Verification: focused suites **255/255**; complete `yarn test` **81 files / 1,439 tests green**.
-No tag, publish, or push was performed.
-
-## 2026-09-10 (post-2.3.9, wave 7) — Five mid-run-freeze defects fixed: continuation-cap reset, receipt race/wipe, lock-vs-budget kill, vibecode blocker exit, omp reentrant valve
-
-User: "rồi rà soát lại tiếp cho tôi bug bị đứng nữa chừng nữa… cần fix toàn bộ các bug có liên quan
-tới chỗ đó". Cross-confirmed findings from two sweep agents, all TDD-locked (RED observed first).
-Ledger suite 50→65 tests, omp bridge 43→62; full suite 81 files / 1,429 green.
-
-- **P1 — continuation budget keyed on `requestKey` reset on every re-key** (`execution-ledger.mjs`,
-  `ukit-bridge.js`): the router re-keys `requestKey` per tool call (targetFile is in the key), so
-  `carriedEvidenceLedger` kept evidence but reset `continuationCount`/dropped `notified`, and
-  `evaluateCompletion`/`incrementContinuation` treated the re-key as a new request. Cap unreachable →
-  infinite Stop loop on omp (no `stop_hook_active`). Fix: budget identity = `promptKey` everywhere;
-  counts, keys, and `notified` now carry across same-prompt re-keys and reset only on a new prompt.
-  omp also gained `noteStopProgress` reentrancy detection (receipts fingerprint unchanged since the
-  blocking stop → release with a visible notice; vibecode exempt), mirroring the CLI's
-  `stop_hook_active` valve.
-- **P1 — parallel receipts crashed and raced** (`execution-ledger.mjs`): same-process concurrent
-  writers shared one `.<pid>.tmp` atomic-write temp path → ENOENT crash mid-hook (observed RED);
-  unlocked read-modify-write also dropped receipts. Fix: unique temp paths + `withFileLock` around
-  the whole `recordExecutionReceipt`. A missing/foreign route state (single-owner slot re-stamped by
-  a parallel subagent) no longer rebuilds the session ledger from a blank — evidence banked before
-  the state loss survives.
-- **P1 — ledger lock waits (5s) exceeded the hook child budget (4s)** (`execution-ledger.mjs`): a
-  contended lock got the recording hook killed by `hook-chain-runner.mjs`, and omp's fail-closed
-  Edit|Write chain then blocked the edit itself. All ledger locks now wait ≤2.5s and fail open
-  (`HOOK_SAFE_LOCK_WAIT_MS`) — under extreme contention a receipt may be lost, but a hook is never
-  killed by its own chain.
-- **P1 — vibecode had no exit when verification kept failing** (`execution-ledger.mjs`, bridge): two
-  adjacent identical failed verifications (no edit in between; identity via
-  `terminalShellCommandUnit`) mint a visible `verification-loop` blocker; vibecode additionally
-  escapes after the same command fails 4× cumulatively across edits. `evaluateCompletion` surfaces
-  visible blockers (CLI systemMessage / omp display notice); permission blockers stay silent.
-  Streaks/blockers carry across re-keys, reset on a new prompt or that command's success.
-- Also this session (wave 7 earlier): piped/redirected verification (`yarn test 2>&1 | tail -6`)
-  counts as targeted via the pipe-aware scanner; delivery-only requests ("push this to git" /
-  "đẩy bộ này lên git đi") route `informational` with no fabricated mutation debt in all three
-  routing copies, including the hook's no-route branch.
-- Artifact size guard raised once with wave-7 rationale (`packageArtifact.test.js`): packed
-  1,830,339 / unpacked 5,761,875. Live mirrors resynced byte-identical; no release/tag/publish —
-  that needs its own decision.
-
-## 2026-09-10 (post-2.3.9, wave 6) — Chained-verification false negative + embedded-hook release routing + stale route cache fixed
-
-User: "tiếp tục dò tiếp. tập trung vào bug thôi. bug chuyên gây đứng AI". Two verified liveness
-defects, both TDD-locked (RED observed before each fix).
-
-- **P1 — `&&`-chained targeted verification counted as off-plan** (`templates/.claude/ukit/runtime/execution-ledger.mjs`):
-  a successful `node .claude/ukit/index/route-task.mjs '…' --session-id … && yarn test` receipt was
-  stored whole, and `matchesRoutedCommand()` only compared full-string equality/prefix. The planned
-  `yarn test` after a routing helper never matched → `targetedVerificationSucceeded` false →
-  `UKit completion gate: missing verification-evidence` loop despite a green run. Fix: conservative
-  `terminalShellCommandUnit()` scanner (quote-, escape-aware) that accepts only a simple top-level
-  `&&` chain and compares its terminal unit to the routed command. Everything else (`||`, `;`, `|`,
-  `` ` ``/`$( )`, `(`/`)`, newline, bare `&`, quoted mentions, malformed quotes, dangling escapes)
-  fails closed to broad — targeted evidence stays a narrow guarantee.
-- **P1 — Claude hook still classified release continuations as `map-impact`, and `route-v2` cache keys
-  could restore the stale contract** (`templates/.claude/hooks/skill-router.sh`,
-  `templates/.claude/ukit/index/route-task.mjs`): the hook embeds its own routing copy and had
-  neither the release-verification override nor the no-impact map-impact penalty (fixed earlier in
-  `src/index/taskRouting.js`, commit `d14e4ac`), so the exact Wave-5 release continuation still
-  produced fabricated impact/write/verification debt on Claude Code. Cache request keys were also
-  version-less, so an obsolete `route-v2` `map-impact` entry could be reused as-is. Fix: hook
-  routing aligned with source (release-verification continuation → `review-release`, verification-
-  only evidence; map-impact candidate penalized −5 without impact signal), request-key namespace
-  bumped `route-v2` → `route-v3` in both hook and standalone router (identity payload unchanged —
-  one-time behavior-compatibility boundary, not a cache wipe), live `.claude/hooks/skill-router.sh`
-  resynced byte-identical. Route state/cache files themselves were NOT hand-edited.
-- **Regressions:** `tests/hooks/executionLedgerCli.test.js` (real `recordExecutionReceipt()` path,
-  targeted-chain positive + 5 strict negatives), `tests/hooks/skillRouterHook.test.js` (exact Wave-5
-  prompt → `review-release` with verification-only debt and legacy `route-v2` cache non-reuse).
-- **Verification:** focused hook suite **43/43**; routing+contract+ledger **123/123**; full
-  `yarn test` **81 files / 1,404 tests green**; `bash -n` both hooks, `node --check` router/ledger,
-  live↔template `cmp` clean. Committed `0aae507` and pushed to main (`d14e4ac..0aae507`); no
-  tag/publish — next release needs its own decision.

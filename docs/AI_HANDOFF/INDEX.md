@@ -30,3 +30,30 @@ Deferred to pilot cycle (needs approved spending cap): PT-06, PT-09 + remaining 
 | TASK-010 | gatewayProbe: surface HTTP error-body message in probe failures | ready | none | - |
 | TASK-011 | doctor --gateway: advisory profile resilience-key scan | pending_review | none | - |
 | TASK-012 | Gateway docs: delivery-gap + failure signature; STATUS/WORKLOG records; WORKLOG under budget | ready | TASK-010, TASK-011 | - |
+
+C18 remains open and is not superseded by C19. Its tasks retain their current states and can proceed independently unless they touch the same files as an active C19 wave.
+
+## Cycle C19 — Intermittent hang liveness hardening
+
+| Task | Name | Status | Dependencies | Reviewer |
+|------|------|--------|--------------|----------|
+| TASK-013 | Align checked-in gateway fail-fast posture | ready | none | - |
+| TASK-014 | Bound hook stdin before shell materialization | ready | none | - |
+| TASK-015 | Remove synchronous work from hot hook deadlines | ready | TASK-014 | - |
+| TASK-016 | Kill timed-out hook process trees | ready | TASK-015 | - |
+| TASK-017 | Make context scanning tail-bounded and async | ready | TASK-014 | - |
+| TASK-018 | Classify output overflow and cap hook-chain latency | ready | TASK-016 | - |
+| TASK-019 | Add direct-hook latency telemetry | ready | TASK-014, TASK-016, TASK-018 | - |
+| TASK-020 | Reuse index discovery snapshot | ready | none | - |
+| TASK-021 | Bound discovery and contain symlinks | ready | TASK-020 | - |
+| TASK-022 | Limit index I/O concurrency and propagate cancellation | ready | TASK-020, TASK-021 | - |
+| TASK-023 | Make refresh `--changed` incremental | ready | TASK-020, TASK-021, TASK-022 | - |
+| TASK-024 | Serialize task-watchdog state updates | ready | TASK-028 | - |
+| TASK-025 | Coordinate Stop decisions once | ready | TASK-024, TASK-027, TASK-028 | - |
+| TASK-026 | Add vibecode liveness circuit breaker | ready | TASK-027 | - |
+| TASK-027 | Preserve ledger evidence on lock timeout | ready | TASK-028 | - |
+| TASK-028 | Replace blocking lock waits with abortable backoff | ready | TASK-015 | - |
+| TASK-029 | Negotiate context capacity instead of hard-coding 500k | ready | TASK-017 | - |
+| TASK-030 | Budget and cache skill-router hot paths | ready | TASK-014, TASK-015 | - |
+| TASK-031 | Remove OMP payload maintenance from critical path | ready | TASK-014, TASK-016, TASK-018 | - |
+| TASK-032 | Add liveness integration suite and classifier | ready | TASK-013–TASK-031 | - |
