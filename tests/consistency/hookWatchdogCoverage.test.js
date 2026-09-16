@@ -10,6 +10,13 @@ import { fileURLToPath } from 'node:url';
 // same wall-clock self-deadline, inline (heredoc / node -e) or via the env-gated
 // arming in the runtime script it wraps (UKIT_HOOK_DEADLINE_MS). CLI usage never
 // sets that env var, so the gated arming in shared runtime modules is hook-only.
+//
+// Enforcement is per BLOCK, not per file: a file whose heredoc arms while a sibling
+// `node -e` block runs bare still leaks an orphan from that bare block (the live
+// counterexample that motivated this check: skill-router.sh armed its heredoc while
+// three `node -e` guards ran unarmed). Each inline spawn block must carry its own
+// INLINE_ARM + EXIT_ARM pair, and each `node "$SCRIPT"`/`node "$SCRIPT_PATH"`
+// wrapper spawn must pass UKIT_HOOK_DEADLINE_MS on its own spawn line.
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LIVE_HOOKS_DIR = path.join(PACKAGE_ROOT, '.claude', 'hooks');
@@ -27,6 +34,45 @@ const INLINE_ARM = new RegExp(
 );
 const SCRIPT_ARM = /const HOOK_DEADLINE_MS = Number\.parseInt\(process\.env\.UKIT_HOOK_DEADLINE_MS \|\| '', 10\);/;
 
+// Extract every inline node spawn block body.
+// - `node -e '<js>'`: bash single quotes terminate at the next apostrophe, and the
+//   JS bodies of these hooks are forbidden to contain one (an apostrophe silently
+//   truncates the -e program and has broken a live hook before), so [^']* is the
+//   exact body, not a heuristic.
+// - `node <<'TAG'`: the body runs to the terminator line.
+function extractInlineBlocks(source) {
+  const blocks = [];
+  let m;
+  const evalRe = /\bnode\s+-e\s*'([^']*)'/g;
+  while ((m = evalRe.exec(source))) {
+    blocks.push({
+      kind: 'node -e',
+      line: source.slice(0, m.index).split('\n').length,
+      body: m[1],
+    });
+  }
+  const heredocRe = /\bnode\s*<<'(\w+)'/g;
+  while ((m = heredocRe.exec(source))) {
+    const tag = m[1];
+    const rest = source.slice(m.index + m[0].length);
+    const end = new RegExp(`^[ \\t]*${tag}[ \\t]*$`, 'm').exec(rest);
+    blocks.push({
+      kind: `heredoc <<'${tag}'`,
+      line: source.slice(0, m.index).split('\n').length,
+      body: end ? rest.slice(0, end.index) : rest,
+    });
+  }
+  return blocks;
+}
+
+// Every `node "$SCRIPT"` / `node "$SCRIPT_PATH"` spawn line (the wrapper lane).
+function wrapperSpawnSites(source) {
+  return source
+    .split('\n')
+    .map((text, index) => ({ line: index + 1, text }))
+    .filter((site) => WRAPPER_SPAWN.some((re) => re.test(site.text)));
+}
+
 function hookScriptPaths(source) {
   const paths = [];
   const re = /(?:SCRIPT|SCRIPT_PATH)="\$PROJECT_ROOT\/\.claude\/ukit\/(index|runtime)\/([\w./-]+\.mjs)"/g;
@@ -41,10 +87,6 @@ function hasNodeSpawn(source) {
   return [...INLINE_SPAWN, ...WRAPPER_SPAWN].some((re) => re.test(source));
 }
 
-function hasInlineSpawn(source) {
-  return INLINE_SPAWN.some((re) => re.test(source));
-}
-
 function hasWrapperSpawn(source) {
   return WRAPPER_SPAWN.some((re) => re.test(source));
 }
@@ -56,19 +98,37 @@ function scanHooksDir(dir, label) {
     const source = fs.readFileSync(path.join(dir, entry), 'utf8');
     if (!hasNodeSpawn(source)) continue;
 
-    if (hasInlineSpawn(source)) {
-      expect(
-        INLINE_ARM.test(source) && EXIT_ARM.test(source),
-        `${label}/${entry}: inline node block must arm the wall-clock watchdog ` +
-          `(const HOOK_DEADLINE_MS ... || 3000; setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref())`,
-      ).toBe(true);
-    }
+    // Per-BLOCK: EVERY inline spawn block must arm its own watchdog. An armed
+    // sibling anywhere else in the file no longer satisfies this — that weaker
+    // per-file pass is exactly how skill-router.sh's three bare `node -e` guards
+    // slipped through while its heredoc carried the only arm.
+    const unarmedInline = extractInlineBlocks(source)
+      .filter((block) => !(INLINE_ARM.test(block.body) && EXIT_ARM.test(block.body)))
+      .map((block) => `${label}/${entry}:${block.line} (${block.kind})`);
+    expect(
+      unarmedInline,
+      unarmedInline.length > 0
+        ? 'every inline node block must arm the wall-clock watchdog INSIDE its own block '
+          + `(const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || <ms>; `
+          + `setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref()) — unarmed blocks:\n`
+          + unarmedInline.join('\n')
+        : 'every inline node block must arm the wall-clock watchdog inside its own block',
+    ).toEqual([]);
 
     if (hasWrapperSpawn(source)) {
+      // Per-SPAWN: EVERY wrapper spawn line must pass UKIT_HOOK_DEADLINE_MS itself,
+      // so a second bare spawn added next to an armed one cannot hide.
+      const unarmedWrappers = wrapperSpawnSites(source)
+        .filter((site) => !/UKIT_HOOK_DEADLINE_MS=/.test(site.text))
+        .map((site) => `${label}/${entry}:${site.line} (node "$SCRIPT"/"$SCRIPT_PATH")`);
       expect(
-        /UKIT_HOOK_DEADLINE_MS=/.test(source),
-        `${label}/${entry}: wrapper must pass UKIT_HOOK_DEADLINE_MS to the wrapped script`,
-      ).toBe(true);
+        unarmedWrappers,
+        unarmedWrappers.length > 0
+          ? 'every node "$SCRIPT"/"$SCRIPT_PATH" wrapper spawn must pass UKIT_HOOK_DEADLINE_MS '
+            + 'on the spawn line — unarmed spawns:\n' + unarmedWrappers.join('\n')
+          : 'every wrapper spawn must pass UKIT_HOOK_DEADLINE_MS on the spawn line',
+      ).toEqual([]);
+
       for (const scriptPath of hookScriptPaths(source)) {
         expect(fs.existsSync(scriptPath), `${entry}: wrapped script missing: ${scriptPath}`).toBe(true);
         const scriptSource = fs.readFileSync(scriptPath, 'utf8');

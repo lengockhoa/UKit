@@ -10,6 +10,9 @@ PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 case "$INPUT" in
   *"<task-notification"*|*"<tool-result"*|*"<system-reminder"*|*"<local-command-caveat"*)
     INTERNAL_ORCHESTRATION=$(INPUT="$INPUT" node -e '
+// wall-clock watchdog: never let a wedged parse outlive the hook (same arm as the router heredoc below)
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 try {
   const payload = JSON.parse(process.env.INPUT || "{}");
   const candidates = [payload?.prompt, payload?.user_prompt, payload?.text, payload?.message, payload?.input]
@@ -44,6 +47,9 @@ esac
 case "$INPUT" in
   *".worktrees/"*)
     if printf '%s' "$INPUT" | node -e '
+// wall-clock watchdog: never let a wedged stdin read outlive the hook (same arm as the router heredoc below)
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const chunks = [];
 process.stdin.on("data", (c) => chunks.push(c));
 process.stdin.on("end", () => {
@@ -79,6 +85,9 @@ THRESHOLD_SCRIPT="$HOOK_DIR/../ukit/runtime/compact-threshold.mjs"
 case "$INPUT" in
   *'"agent_id"'*|*'"agent_type"'*)
     if printf '%s' "$INPUT" | node -e '
+// wall-clock watchdog: never let a wedged stdin read outlive the hook (same arm as the router heredoc below)
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const chunks = [];
 process.stdin.on("data", (c) => chunks.push(c));
 process.stdin.on("end", () => {

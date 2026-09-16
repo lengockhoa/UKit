@@ -182,3 +182,70 @@ FINDINGS:
     - src/core/gatewayProbe.js / tests/core/gatewayProbe.test.js — no trailing newline at EOF.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: TASK-010's own diff is clean and approvable on its own — scoped exactly to §Target Files, error string format untouched, errorDetail additive on failure paths only, doctor.js untouched. All three blocking findings are in the unassigned watchdog side-lane (checkpoint commit faf5bda), each a surgical fix; re-review after fix is trivial.
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: bao-sonnet
+- EXECUTOR_SUBAGENT: -
+- Status: PASS
+
+### RED_OUTPUT (strengthened test before any fix — `yarn vitest run tests/consistency/hookWatchdogCoverage.test.js`, worktree)
+
+```
+ FAIL  tests/consistency/hookWatchdogCoverage.test.js > hook watchdog coverage (orphan-leak class, 2.4.1 follow-up) > arms the self-deadline watchdog in every shipped node-spawning hook
+AssertionError: every inline node block must arm the wall-clock watchdog INSIDE its own block (const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || <ms>; setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref()) — unarmed blocks:
+templates/skill-router.sh:12 (node -e)
+templates/skill-router.sh:46 (node -e)
+templates/skill-router.sh:81 (node -e): expected [ …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "templates/skill-router.sh:12 (node -e)",
++   "templates/skill-router.sh:46 (node -e)",
++   "templates/skill-router.sh:81 (node -e)",
++ ]
+
+ ❯ scanHooksDir tests/consistency/hookWatchdogCoverage.test.js:116:7
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+```
+
+RED is exactly the 3 predicted skill-router.sh `node -e` blocks — no other unarmed inline block and no unarmed `node "$SCRIPT"`/`"$SCRIPT_PATH"` wrapper spawn exists anywhere in the covered set (inventoried all 21 hooks before writing the check).
+
+### Verification Output (after fixes, worktree)
+
+```
+$ yarn vitest run tests/consistency/hookWatchdogCoverage.test.js
+ ✓ tests/consistency/hookWatchdogCoverage.test.js (2 tests) 6ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+
+$ yarn vitest run tests/core/gatewayProbe.test.js        (TASK-010 §Verification Command)
+ ✓ tests/core/gatewayProbe.test.js (18 tests)
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+
+$ bash -n skill-router.sh && bash -n vision-router.sh && bash -n compress-output.sh
+bash -n: all 3 clean
+
+$ node /tmp/check-sr-blocks.mjs templates/.claude/hooks/skill-router.sh
+PASS b1 plain prompt: exit=0 stdout="0"        PASS b1 task-notification: exit=0 stdout="1"
+PASS b2 worktree path: exit=0                  PASS b2 normal path: exit=1
+PASS b3 agent payload: exit=0                  PASS b3 plain payload: exit=1
+PASS b1/b2/b3 watchdog arm present in body
+ALL BLOCK CHECKS PASS   (9/9 — each modified `node -e` block executed with real payloads, verdicts unchanged)
+```
+
+### Implementation summary
+
+- `templates/.claude/hooks/vision-router.sh:26` — inline watchdog default `3000` → `8000`, now exceeding the extractor child's bounded `execFileSync` timeout (6000 ms at vision-router.sh:175). Header's "8s budget" comment stays accurate.
+- `templates/.claude/hooks/compress-output.sh:13` — wrapper env default `${UKIT_HOOK_DEADLINE_MS:-3000}` → `:-8000`, now exceeding output-compression.mjs's 5000 ms `withFileLock` wait. No other deadline touched.
+- `tests/consistency/hookWatchdogCoverage.test.js` — strengthened from per-FILE to per-BLOCK: new `extractInlineBlocks` parses every `node -e '<js>'` body (exact `[^']*`, which itself relies on/encodes the no-apostrophe bash rule) and every `node <<'TAG'` heredoc body, requiring an INLINE_ARM + EXIT_ARM pair inside EACH block; new `wrapperSpawnSites` requires `UKIT_HOOK_DEADLINE_MS=` on EACH `node "$SCRIPT"`/`node "${SCRIPT}"`/`$SCRIPT_PATH` spawn line; aggregated failure lists name every offending `file:line`. Covered set unchanged in mechanism — `scanHooksDir` already scans every `.sh` in `templates/.claude/hooks` including skill-router.sh; per-block strength is what catches it.
+- `templates/.claude/hooks/skill-router.sh` — watchdog arm added inside all 3 previously bare `node -e` blocks (openers at lines 12/49/87 post-edit): `const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000; setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();` — double quotes inside the single-quoted shell strings, zero apostrophes (critical quoting rule); default 3000 matches the file's existing heredoc arm. Functional execution of all 3 blocks with real payloads confirms verdicts unchanged.
+- Live gitignored mirrors untouched (orchestrator mirrors after copy-back); worktree has no `.claude/hooks`, so the live-identical test skips here. Main tree untouched; nothing pushed.
+- Milestone commits on `handoff/task-010`: `c114a03` (red), `0e682fc` (green).
+- NOTE: residual gap flagged, deliberately out of scope — skill-router.sh:3021 spawns `node "$THRESHOLD_SCRIPT"` (compact-threshold.mjs) with no UKIT_HOOK_DEADLINE_MS and no self-arm in that script; variable name is outside the named `$SCRIPT`/`$SCRIPT_PATH` per-block scope, and fixing it would touch a runtime module beyond this round's findings. Needs a planner/reviewer decision.

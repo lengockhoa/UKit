@@ -9,6 +9,18 @@ after each move, stated concretely: every moved entry title is grepped verbatim
 (`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
 so no non-header line of a moved entry exists in both files.
 
+## 2026-09-16 — C19 intermittent-hang forensic audit and coder-ready plan
+
+**Scope**: audit + controlled reproduction only; no production source fix in this cycle. The handoff package lives in `docs/AI_HANDOFF/PLAN.md` and TASK-013–TASK-032. C18 remains open and visible rather than being silently replaced.
+
+**Confirmed reproductions**: 32 MiB shell stdin was fully copied before a 1 ms Node deadline (581.9 ms); a 100 ms timer could not fire during a 720 ms `execFileSync`; killing the wrapper left its Node grandchild alive until harness cleanup; six serial 200 ms OMP hooks took 1,254 ms runner time; 3 MiB stdout hit `ENOBUFS` under the 2 MiB runner buffer; 16 watchdog read-modify-writes persisted a count of 1; vibecode continued at counts through 100; stale-check + rebuild used four Git calls; failed-Git fallback followed a directory symlink outside root. A 23 MiB context scan took 328.7 ms cold and ~120 ms warm on healthy temp storage, while its sync design remains uninterruptible on the external-volume path.
+
+**Plan**: 25 findings H01–H25 map to 20 bounded TDD tasks in five waves: checked-in streaming posture; hook input/deadline/process-tree/telemetry; index snapshot/deadline/containment/concurrency/incremental refresh; Stop/state/async locks/vibecode cap; context capacity/router/OMP payload/liveness integration. Security remains invariant: “Sensitive-data gate is fail-closed and default-ON.” No detected secret is echoed; allowlist stays user-owned; contributor workflow remains `ukit install`.
+
+**Review**: manual task-gate script passed all 20 files (46–54 lines each; ACTIVE 8, INDEX 59), required sections, regression + happy/compatibility + at least two edge rows, commands, and lint/typecheck N/A. Dependency graph has no cycle; Wave 3 ordering was corrected. Existing test names were aligned; new paths are explicitly executor-created. Independent Agent review was attempted but unavailable: `claude-uni-super is temporarily unavailable, so auto mode cannot determine the safety of Agent right now. Wait a moment and then try this action again. If it keeps failing, continue with other tasks that don't require this action and come back to it later. Note: reading files, searching code, and other read-only operations do not require the classifier and can still be used.` No independent signoff or source fix is claimed.
+
+**Workspace note**: nine `.smbdelete*` placeholders appeared while exact-replacement edits ran on the SMB/external volume. Cleanup failed verbatim with `Operation not permitted`; the delete-permission tool then returned `Could not find mount for path: /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/docs/AI_HANDOFF/tasks/.smbdeleteAAA4fcc0c4. Make sure the path is within a mounted directory.` They are not handoff deliverables and must not be committed.
+
 ## 2026-09-16 (C18, TASK-012) — gateway credential-flap closeout: delivery-gap + failure signature documented; WORKLOG re-budgeted
 
 - **Docs (TASK-012).** `docs/GATEWAY.md` gains §7 "Delivery-gap class: `--settings` profile
