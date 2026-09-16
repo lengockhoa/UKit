@@ -1,6 +1,6 @@
 # TASK-013 — Align checked-in gateway fail-fast posture
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -31,9 +31,9 @@ yarn vitest run tests/core/gatewayResilienceEnv.test.js
 Lint/typecheck: N/A (no scripts).
 
 ## Acceptance Criteria
-- [ ] `.claude/settings.json` has fallback `0`, idle `120000`.
-- [ ] Template rendering remains owned by installer logic.
-- [ ] No unrelated settings change.
+- [x] `.claude/settings.json` has fallback `0`, idle `120000`.
+- [x] Template rendering remains owned by installer logic.
+- [x] No unrelated settings change.
 
 ## Dependencies
 - none
@@ -44,3 +44,34 @@ Lint/typecheck: N/A (no scripts).
 
 ## Discussion
 Regression is configuration drift, not a request to overwrite non-legacy user-tuned values during install.
+
+- 2026-09-17 (executor): Task premise said `.claude/settings.json` is tracked via a gitignore negated exception. Repo reality on `handoff/task-013` (base `a9a4092`): commit `b0e65ed` deleted the tracked file, `/.claude/` is root-anchored-ignored with NO negation, and the file survived only as an untracked local copy in the main checkout — still at the legacy `1`/`600000` posture (the H25 drift victim, 6767 bytes). Resolution: restored that exact byte-identical dev file into the worktree and re-tracked it with `git add -f`, the same tracked-despite-ignored mechanism the file had historically (`git log -S '!/.claude/settings.json'` shows a negation never existed). Chose force-add over adding a `!/.claude/settings.json` negation because git cannot re-include a file under an excluded directory (`/.claude/`), and swapping the entry to `/.claude/*` would fight `src/core/ensureGitignore.js` (expects the literal `/.claude/` UKIT entry) and exceed Target Files. "Checked-in dev settings" (Interfaces §) requires the file to be tracked; without re-tracking, copy-back would ship no fix at all.
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: |
+  RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-013
+   ❯ tests/core/gatewayResilienceEnv.test.js (32 tests | 2 failed) 41ms
+     × checked-in dev settings posture (.claude/settings.json) > regression — checked-in settings carry the 2.4.2 fail-fast posture (fallback 0, idle 120000) 6ms
+       → expected '1' to be '0' // Object.is equality
+     × checked-in dev settings posture (.claude/settings.json) > edge — installer round-trip over the checked-in file is a byte-identical no-op (posture already at default) 4ms
+       → expected true to be false // Object.is equality
+   AssertionError: expected '1' to be '0' // Object.is equality
+   Expected: "0"
+   Received: "1"
+   Test Files  1 failed (1)
+        Tests  2 failed | 30 passed (32)
+  (run before the fix, against the checked-in baseline re-tracked at its real legacy posture)
+Verification Output: |
+  $ yarn vitest run tests/core/gatewayResilienceEnv.test.js
+  RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-013
+   ✓ tests/core/gatewayResilienceEnv.test.js (32 tests) 34ms
+   Test Files  1 passed (1)
+        Tests  32 passed (32)
+   Start at  00:46:19
+   Duration  203ms (transform 18ms, setup 0ms, collect 20ms, tests 34ms, environment 0ms, prepare 20ms)
+  Done in 0.50s.
+Status: PASS
+Note: Change minimality verified: `git diff --numstat` = 2/2 lines in `.claude/settings.json` (only the two managed values), and a filtered byte comparison of the file outside the two managed lines is identical to the pre-fix baseline. Source defaults (`GATEWAY_RESILIENCE_ENV_DEFAULTS` = 0/120000) and the tokenized template were already green and are unchanged. Two orchestrator-side notes: (1) the MAIN checkout still holds its untracked local `.claude/settings.json` at legacy values — copy-back of the tracked file will collide with it and the local copy needs replacing during copy-back; (2) `yarn install --frozen-lockfile` was required in the fresh worktree (no node_modules). Known unrelated suite failures (2.4.1 version pins, sensitiveDataGuard) not touched; only the targeted suite was run per task scope.

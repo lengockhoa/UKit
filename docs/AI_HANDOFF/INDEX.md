@@ -37,7 +37,7 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 
 | Task | Name | Status | Dependencies | Reviewer |
 |------|------|--------|--------------|----------|
-| TASK-013 | Align checked-in gateway fail-fast posture | ready | none | - |
+| TASK-013 | Align checked-in gateway fail-fast posture | pending_review | none | - |
 | TASK-014 | Bound hook stdin before shell materialization | ready | none | - |
 | TASK-015 | Remove synchronous work from hot hook deadlines | ready | TASK-014 | - |
 | TASK-016 | Kill timed-out hook process trees | ready | TASK-015 | - |
