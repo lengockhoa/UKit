@@ -66,3 +66,6 @@ Thumbs.db
 # /UKit
 docs/WORKLOG_ARCHIVE.md
 
+
+# SMB temp files from external-volume copies
+.smbdeleteAAA*
