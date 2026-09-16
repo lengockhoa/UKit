@@ -149,3 +149,16 @@ Note:
   + `node ./bin/ukit install` (.ukit/, .claude/, .codex/ mirrors). Both wrote zero tracked files.
 - Acceptance criteria: all 5 checked. Only Target-Files paths in the git diff; zero `~/`-level
   machine-file writes by this task (the 2.4.2 machine writes it records were earlier parallel work).
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: <repo>/.claude/settings.json (gitignored machine mirror, not a task file) still holds '1'/'600000' — makes `yarn test:release-core` red in the MAIN tree (autoCompactWindow "expected '1' to be '0'"); remedy is a machine-side `ukit install`, correctly OUT of this task's "zero machine-file writes" scope. Follow-up for the maintainer, not the executor.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: All Round-1 clarity notes verified against source: GATEWAY.md §7/§7.1 exist with the verbatim cap `ERROR_DETAIL_MAX_CHARS = 300` (= src/core/gatewayProbe.js:229); `scanned` key + `{ file, validJson, hasEnvBlock, missing }` shape match src/core/gatewayResilienceEnv.js:356 and doctor.js:181-197 (incl. "sorted, non-recursive" = readdir+sort); overlap mechanism stated concretely in WORKLOG header + STATUS and independently reproduced 8/8 (0 in WORKLOG / 1 in archive). WORKLOG.md 568 lines (doctor ✓ 569/600, exit 0); archive 1399 lines with the 8 entries; STATUS machine record matches on-disk reality (both cited files hold '0'/'120000'; backup ~/.claude/profile/bao.json.bak-before-resilience-keys-20260916 exists); no secrets in the diff; 2.4.2 posture content intact and consistent with src defaults. Caveat recorded honestly: my `yarn test:release-core` rerun = 6 fail / 1676 pass (executor saw 5) — the 6th (autoCompactWindow) is the stale main-tree mirror above; all 6 are pre-existing/environmental/release-lane state owned by other tasks, none of the failing test files read docs/GATEWAY.md, docs/STATUS.md, or docs/WORKLOG.md, and the executor documented rather than hid them. Task-specific gates (doctor, grep anchors ×2, wc budget) all green fresh.

@@ -249,3 +249,22 @@ ALL BLOCK CHECKS PASS   (9/9 — each modified `node -e` block executed with rea
 - Live gitignored mirrors untouched (orchestrator mirrors after copy-back); worktree has no `.claude/hooks`, so the live-identical test skips here. Main tree untouched; nothing pushed.
 - Milestone commits on `handoff/task-010`: `c114a03` (red), `0e682fc` (green).
 - NOTE: residual gap flagged, deliberately out of scope — skill-router.sh:3021 spawns `node "$THRESHOLD_SCRIPT"` (compact-threshold.mjs) with no UKIT_HOOK_DEADLINE_MS and no self-arm in that script; variable name is outside the named `$SCRIPT`/`$SCRIPT_PATH` per-block scope, and fixing it would touch a runtime module beyond this round's findings. Needs a planner/reviewer decision.
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model=unic-smart; host bound bao-opus)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/consistency/hookWatchdogCoverage.test.js tests/core/gatewayProbe.test.js
+  result: 20 pass / 0 fail (fresh, main tree: 2/2 consistency incl. live-mirror parity assertion; 18/18 gatewayProbe). Side checks: cmp byte-identical for live .claude/hooks/{vision-router,compress-output,skill-router}.sh vs templates; bash -n clean on all 3.
+TEST_PLAN_COVERAGE: all-followed — all 3 round-1 blocking findings fixed exactly as prescribed: (1) templates/.claude/hooks/vision-router.sh:26 inline deadline 3000→8000, clearing the extractor's execFileSync timeout 6000 (vision-router.sh:175); (2) templates/.claude/hooks/compress-output.sh:13 env deadline 3000→8000, clearing output-compression.mjs's LOCK_MAX_WAIT_MS 5000 (token-utils.mjs:75); (3) hookWatchdogCoverage.test.js now enforces per-inline-block (INLINE_ARM+EXIT_ARM inside each node -e/heredoc body via extractInlineBlocks) and per-wrapper-spawn-line UKIT_HOOK_DEADLINE_MS, and skill-router.sh's 3 formerly bare node -e blocks are armed (lines 14-15, 51-52, 89-90; heredoc 122-123). Executor RED_OUTPUT lists exactly the 3 predicted blocks with the new assertion's message format — authentic RED.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/hooks/skill-router.sh:3021 — companion to RESIDUAL: `node "$THRESHOLD_SCRIPT"` is invisible to the test's WRAPPER_SPAWN regex (matches only $SCRIPT/$SCRIPT_PATH), so a future bare regression at this exact site would pass the test. C19 owner should widen WRAPPER_SPAWN to arbitrary `node "$VAR"` targets or arm this line when picking up TASK-030.
+    - carried from round 1, unchanged, non-blocking: src/core/gatewayProbe.js:109-113 accumulates one oversized chunk before the cap re-check; src/core/gatewayProbe.js and tests/core/gatewayProbe.test.js lack trailing EOF newline.
+RESIDUAL: deferred-to-C19 — skill-router.sh:3021 spawns `node "$THRESHOLD_SCRIPT"` (compact-threshold.mjs) with no deadline env and no self-arm, but exposure is bounded: fires once per user prompt only (tool payloads skipped by the tool_name case guard at :3019), and that script's only blocking primitives are withFileLock waits bounded at 5000ms fail-open (token-utils.mjs:75/182) inside advisory-only try/catch — no network, no nested exec, no concrete hang mechanism identified. TASK-014/015 own hook-boundary deadlines and TASK-030 owns skill-router. Real risk does not justify re-opening this round; noted for C19 planning.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Commit ba90a5b fixes all three round-1 blocking findings surgically with no unrelated changes; TASK-010 handoff gate passes. The residual is real but low-frequency, bounded, and owned by planned C19 tasks — flagged above so TASK-030's planner sees the test-visibility gap, not just the unarmed spawn.
