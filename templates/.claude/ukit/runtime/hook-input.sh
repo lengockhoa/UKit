@@ -5,6 +5,29 @@
 # through ukit_stage_hook_input, then hand UKIT_INPUT_FILE (a path, never
 # the payload) to Node or read a bounded view via command substitution.
 #
+# R4.5 fix (critical): staging itself is bounded. The previous version read the
+# capped prefix and then drained stdin with an unconditional `cat > /dev/null`,
+# so a producer that opens the pipe and never closes it held every migrated hook
+# — including the fail-closed security gate — open indefinitely, and the
+# security gate's deadline could not even start. Staging now:
+#   1. copies at most max_bytes + 1 bytes in the BACKGROUND, and
+#   2. waits for that copy with a hard staging bound (UKIT_HOOK_STAGE_MS,
+#      default 2000). At the bound the reader is killed, so the helper always
+#      returns inside the bound — a slow producer can never stall a hook. The
+#      default stays under the 3s hook-chain budget so even the fail-closed
+#      refusal returns before the harness gives up on this hook.
+#
+# Contract on a bounded stall (UKIT_HOOK_INPUT_STALLED=1, UKIT_INPUT_TRUNCATED=1):
+#   refuse              -> return 2 (fail-closed; an uninspected payload must
+#                          never be treated as a clean scan)
+#   truncate/temp-file  -> return 0 with a short/empty staged payload, which is
+#                          already the consumers' documented degrade path
+# An empty staged file must therefore never be interpreted as "no findings"
+# by a fail-closed hook — it is a refusal.
+#
+# The duplicating read descriptor is deliberately left OPEN for the producer:
+# we stop waiting on it, we never force a write-side EPIPE.
+#
 # Usage:
 #   source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
 #   trap ukit_cleanup_hook_input EXIT
@@ -20,15 +43,63 @@
 
 ukit_stage_hook_input() {
   local max_bytes="$1" policy="${2:-truncate}"
-  local dir file size
+  local dir file size stage_ms stage_s reader waiter rc
+  stage_ms="${UKIT_HOOK_STAGE_MS:-2000}"
+  case "$stage_ms" in
+    ''|*[!0-9]*) stage_ms=2000 ;;
+  esac
+  [ "$stage_ms" -gt 0 ] 2>/dev/null || stage_ms=2000
+  # `sleep` counts in SECONDS, the bound is configured in milliseconds.
+  printf -v stage_s '%d.%03d' $((stage_ms / 1000)) $((stage_ms % 1000))
   dir="$(mktemp -d "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")" || return 1
   file="$dir/payload"
-  head -c $((max_bytes + 1)) > "$file" 2>/dev/null
-  # Drain the remainder so the producer never sees EPIPE; discarded bytes
-  # are never materialized.
-  cat > /dev/null 2>&1 || true
+  # Dedicated read descriptor: the background reader must not race with the
+  # wrapper's own stdin consumers, and it must stay open for the producer. With
+  # no stdin at all (invoked with fd 0 closed) the dup fails; fall back to the
+  # reader's own stdin, which then reads an empty payload — the documented
+  # "nothing to scan" posture, never a stall.
+  # (the redirection on `exec` itself keeps its "Bad file descriptor" off stderr)
+  if [ -e /dev/fd/0 ]; then
+    exec 8<&0
+    head -c $((max_bytes + 1)) <&8 > "$file" 2>/dev/null &
+    reader=$!
+  else
+    head -c $((max_bytes + 1)) > "$file" 2>/dev/null &
+    reader=$!
+  fi
+  # Watchdog in a subshell: `wait` on a non-child pid only errors, so this is
+  # the portable way to bound the reader on bash 3.2 (macOS). Its own stdio is
+  # redirected to the null device so it can never hold the hook's output pipes
+  # open (which would stall the harness's close-after-earliest-eof contract).
+  ( sleep "$stage_s" 2>/dev/null; kill -9 "$reader" 2>/dev/null ) <&- >/dev/null 2>&1 &
+  waiter=$!
+  wait "$reader" 2>/dev/null
+  rc=$?
+  kill "$waiter" 2>/dev/null
+  wait "$waiter" 2>/dev/null
+  UKIT_HOOK_INPUT_STALLED=0
+  if [ "$rc" -ne 0 ]; then
+    UKIT_HOOK_INPUT_STALLED=1
+    if [ "$policy" = "refuse" ]; then
+      # Fail-closed: an unstaged payload was never inspected, and 1 is a
+      # *non-blocking* hook error — the gate would let unscannable input through.
+      exec 8<&-
+      rm -rf "$dir"
+      UKIT_INPUT_FILE=""
+      UKIT_INPUT_TRUNCATED=0
+      return 2
+    fi
+  fi
+  # Stop waiting on a producer that may hold the pipe open forever, and drop our
+  # read descriptor while the producer keeps its own write end (never an EPIPE).
+  exec 8<&-
   size="$(wc -c < "$file" | tr -d '[:space:]')"
+  # `rc != 0` here means the staged read was cut off by the staging bound before
+  # EOF: completeness cannot be proven, so the payload is flagged truncated even
+  # when the bytes that did arrive are under the cap. Consumers already degrade
+  # on a short payload; `refuse` never reaches this point.
   UKIT_INPUT_TRUNCATED=0
+  [ "$rc" -ne 0 ] && UKIT_INPUT_TRUNCATED=1
   if [ "$size" -gt "$max_bytes" ]; then
     case "$policy" in
       refuse)
@@ -65,4 +136,5 @@ ukit_cleanup_hook_input() {
   fi
   UKIT_INPUT_FILE=""
   UKIT_INPUT_TRUNCATED=0
+  UKIT_HOOK_INPUT_STALLED=0
 }

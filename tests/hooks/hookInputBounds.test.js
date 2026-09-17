@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawnSync, execFileSync, spawn } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -214,5 +214,146 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
       env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000' },
     });
     expect(result.status).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R4.5 reviewer finding (critical): the previous staging implementation wrote
+// the capped prefix and then drained stdin with an UNCONDITIONAL `cat >/dev/null`
+// before any wrapper armed its Node deadline. A producer that opens the pipe and
+// never closes it (hung harness, stalled upstream process, a shell holding a
+// background job's pipe) therefore held every migrated hook — including the
+// fail-closed security gate — open indefinitely, because `head -c` never returns
+// and the drain never sees EOF. The fix bounds staging itself: the reader is
+// killed at UKIT_HOOK_STAGE_MS, so `wait` always returns while the fd stays open
+// for the producer (no EPIPE).
+// ---------------------------------------------------------------------------
+describe('hook-input.sh — staging is bounded even when the producer holds stdin open (R4.5)', () => {
+  const STAGE_TEST_MS = 1500;
+
+  // Producer harness: opens the pipe, writes a valid prefix, then keeps the pipe
+  // OPEN for holdMs (never EOF) — the exact shape the reviewer described.
+  // It reports the CHILD's lifetime (not the producer's own hold), which is the
+  // liveness number under test: the hook must return on its own staging bound
+  // while the producer still holds the pipe.
+  const HELD_STDIN_PRODUCER = [
+    "const { spawn } = require('child_process');",
+    // `node -e` puts the extra args after argv[0] (the executable), not after a script path.
+    'const [, script, prefix, holdMs] = process.argv;',
+    'const started = Date.now();',
+    "const child = spawn('bash', [script], { stdio: ['pipe', 'pipe', 'pipe'] });",
+    "child.stdin.on('error', () => {});",
+    "try { child.stdin.write(prefix); } catch {}",
+    'const holder = setTimeout(() => { try { child.stdin.end(); } catch {} }, Number(holdMs));',
+    "let out = ''; let err = '';",
+    "child.stdout.on('data', (d) => { out += d; });",
+    "child.stderr.on('data', (d) => { err += d; });",
+    'child.on("close", (code) => {',
+    '  clearTimeout(holder);',
+    '  const elapsed = Date.now() - started;',
+    "  process.stdout.write(JSON.stringify({ code, elapsed, stdout: out, stderr: err }) + '\\n');",
+    '  process.exit(0);',
+    '});',
+  ].join('\n');
+
+  function runWithHeldStdin(script, prefix, holdMs, env = {}) {
+    const result = spawnSync('node', ['-e', HELD_STDIN_PRODUCER, script, prefix, String(holdMs)], {
+      encoding: 'utf8',
+      // Headroom over the producer's own hold: the producer is *supposed* to stall.
+      timeout: holdMs + SPAWN_TIMEOUT_MS,
+      killSignal: SPAWN_KILL_SIGNAL,
+      env: { ...process.env, UKIT_HOOK_STAGE_MS: String(STAGE_TEST_MS), ...env },
+    });
+    const lines = String(result.stdout ?? '').trim().split('\n');
+    let report = null;
+    try { report = JSON.parse(lines[lines.length - 1]); } catch { report = null; }
+    return {
+      report,
+      status: Number(report?.code ?? 1),
+      stdout: report?.stdout ?? '',
+      stderr: report?.stderr ?? '',
+      // Child lifetime only — the producer's deliberate hold is not a hook cost.
+      elapsed: Number(report?.elapsed ?? Number.POSITIVE_INFINITY),
+    };
+  }
+
+  function writeStageScript(dir, spec) {
+    const file = path.join(dir, 'stage.sh');
+    fs.writeFileSync(file, ['#!/bin/bash', `source '${HOOK_INPUT_SH}'`, spec].join('\n'));
+    return file;
+  }
+
+  it('ukit_stage_hook_input returns past the staging bound with a never-closing producer', () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stage-held-'));
+    const script = writeStageScript(
+      fixture,
+      [
+        'ukit_stage_hook_input 128 truncate',
+        'echo "rc=$?"',
+        'echo "bytes=$(wc -c < "$UKIT_INPUT_FILE" | tr -d "[:space:]")"',
+        'echo "truncated=$UKIT_INPUT_TRUNCATED"',
+        'echo "stalled=$UKIT_HOOK_INPUT_STALLED"',
+        'ukit_cleanup_hook_input',
+      ].join('\n'),
+    );
+    const result = runWithHeldStdin(script, 'x'.repeat(64), 25_000);
+    // Bounded: the helper must return on its own timer, not on producer EOF.
+    // This is the liveness guarantee the reviewer's finding asked for — the read
+    // is cut at the bound and the helper returns 0 (truncate posture), instead of
+    // blocking until the producer decides to close.
+    expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
+    expect(result.stdout).toContain('rc=0');
+    // The reader was SIGKILLed mid-copy, so no completeness claim is made: the
+    // payload is explicitly flagged incomplete rather than reported as a clean read.
+    expect(result.stdout).toContain('truncated=1');
+    expect(result.stdout).toContain('stalled=1');
+    fs.rmSync(fixture, { recursive: true, force: true });
+  });
+
+  it('an incomplete read is never reported as a complete payload', () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stage-flag-'));
+    const script = writeStageScript(
+      fixture,
+      [
+        'ukit_stage_hook_input 128 truncate',
+        'echo "stalled=$UKIT_HOOK_INPUT_STALLED truncated=$UKIT_INPUT_TRUNCATED"',
+        'ukit_cleanup_hook_input',
+      ].join('\n'),
+    );
+    // Producer holds the pipe open: the staged view cannot be proven complete.
+    const stalled = runWithHeldStdin(script, 'x'.repeat(64), 25_000);
+    expect(stalled.stdout.trim()).toBe('stalled=1 truncated=1');
+    // Producer closes normally: the payload IS complete and must not be flagged.
+    const complete = runWithHeldStdin(script, 'z'.repeat(64), 30);
+    expect(complete.stdout.trim()).toBe('stalled=0 truncated=0');
+    fs.rmSync(fixture, { recursive: true, force: true });
+  });
+
+  it('a burst payload ending in EOF is still staged in full (no premature kill)', () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stage-burst-'));
+    const script = writeStageScript(
+      fixture,
+      [
+        'ukit_stage_hook_input 128 truncate',
+        'echo "bytes=$(wc -c < "$UKIT_INPUT_FILE" | tr -d "[:space:]")"',
+        'echo "truncated=$UKIT_INPUT_TRUNCATED"',
+        'ukit_cleanup_hook_input',
+      ].join('\n'),
+    );
+    const result = runWithHeldStdin(script, 'y'.repeat(1000), 80);
+    expect(result.stdout).toContain('bytes=128');
+    expect(result.stdout).toContain('truncated=1');
+    fs.rmSync(fixture, { recursive: true, force: true });
+  });
+
+  it('sensitive-data-guard fails CLOSED and promptly with a never-closing producer', () => {
+    const payload = JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'ordinary text' });
+    const result = runWithHeldStdin(SENSITIVE_GUARD, payload, 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
+    // Bounded well inside the hook chain budget — this is the liveness defect.
+    expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
+    // Fail-closed, silent refusal (same posture as the oversize refusal).
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('');
   });
 });

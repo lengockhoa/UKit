@@ -20,13 +20,41 @@ if [ -f "$SCRIPT_PATH" ]; then
     # file is the transport and the shell var only mirrors the capped payload.
     ukit_stage_hook_input 33554432 temp-file || exit 0
   else
-    # Runtime helper missing (pre-install tree): bounded inline staging keeps the
-    # wrapper's own fail-loud/advisory behavior below alive.
-    UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")"
-    head -c 33554433 > "$UKIT_INPUT_FILE" 2>/dev/null
-    cat >/dev/null 2>&1
-    truncate -s 33554432 "$UKIT_INPUT_FILE" 2>/dev/null
+      # Runtime helper missing (pre-install tree): the SAME bounded staging,
+  # inline — `cat >/dev/null` used to block forever on a producer that never
+  # closes the pipe (R4.5). Read cap+1 in the background, bound the wait.
+  UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")"
+  if [ -e /dev/fd/0 ]; then
+    exec 8<&0
+    head -c 33554433 <&8 > "$UKIT_INPUT_FILE" 2>/dev/null &
+  else
+    head -c 33554433 > "$UKIT_INPUT_FILE" 2>/dev/null &
+  fi
+  __ukit_reader=$!
+  __ukit_stage_ms="${UKIT_HOOK_STAGE_MS:-2000}"
+  case "$__ukit_stage_ms" in
+    ''|*[!0-9]*) __ukit_stage_ms=2000 ;;
+  esac
+  [ "$__ukit_stage_ms" -gt 0 ] 2>/dev/null || __ukit_stage_ms=2000
+  printf -v __ukit_stage_s '%d.%03d' $((__ukit_stage_ms / 1000)) $((__ukit_stage_ms % 1000))
+  ( sleep "$__ukit_stage_s" 2>/dev/null; kill -9 "$__ukit_reader" 2>/dev/null ) <&- >/dev/null 2>&1 &
+  __ukit_waiter=$!
+  wait "$__ukit_reader" 2>/dev/null
+  __ukit_stage_rc=$?
+  kill "$__ukit_waiter" 2>/dev/null
+  wait "$__ukit_waiter" 2>/dev/null
+  exec 8<&-
+  __ukit_size="$(wc -c < "$UKIT_INPUT_FILE" 2>/dev/null | tr -d '[:space:]')"
+  if [ "$__ukit_stage_rc" -ne 0 ]; then
+    # Unstaged: the hook cannot inspect this payload.
+    rm -f "$UKIT_INPUT_FILE"
+    UKIT_INPUT_FILE=""
+  else
+    if [ "$__ukit_size" -gt 33554432 ]; then
+      truncate -s 33554432 "$UKIT_INPUT_FILE" 2>/dev/null
+    fi
     trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
+  fi
   fi
   INPUT="$(cat "$UKIT_INPUT_FILE")"
   printf '%s' "$INPUT" | UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-8000}" node "$SCRIPT_PATH"

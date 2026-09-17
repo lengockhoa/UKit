@@ -88,3 +88,54 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Targeted verification passed (56 tests). A separately observed intermittent oversize-refusal timeout did not reproduce in this rerun; the unbounded synchronous staging path above remains a deterministic liveness defect for a slow producer.
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+WORKTREE: handoff/fix-task-014 @ .worktrees/task-014 (milestones: red-task-014, green-task-014, green-task-014 retune)
+
+FINDINGS FIXED (critical 1 / important 0)
+- critical (hook-input.sh:26-29 / sensitive-data-guard.sh:40): the unconditional `cat > /dev/null`
+  drain after the capped read blocked synchronously before any wrapper armed its Node deadline.
+  Fixed by bounding STAGING itself: the reader runs in the background and is SIGKILLed at
+  `UKIT_HOOK_STAGE_MS` (default 2000 ms, under the 3 s hook-chain budget), so the helper always
+  returns inside the bound while the duplicating read descriptor stays open for the producer
+  (we stop waiting, we never force a write-side EPIPE). Same bounded staging is applied to the
+  17 wrappers' inline pre-install fallbacks (the live-mirror file lives in templates/).
+- Same finding, fail-closed leg: the guard's inline fallback now exits 2 when staging stalls
+  (1 is a non-blocking hook error and would have let an uninspected payload through). The shared
+  helper returns 2 for the `refuse` policy and sets `UKIT_HOOK_INPUT_STALLED=1` +
+  `UKIT_INPUT_TRUNCATED=1` so a bounded cut is never reported as a complete payload.
+- Regression found while fixing (would have shipped silently): `2>/dev/null exec 8<&0` on a bare
+  `exec` redirects the CURRENT shell's stderr for good, which discarded every later `>&2`
+  message — including the security gate's BLOCKED report. Replaced with a non-mutating
+  `[ -e /dev/fd/0 ]` probe before the dup, in all 19 sites.
+
+RED EVIDENCE (pre-fix helper, worktree)
+`yarn vitest run tests/hooks/hookInputBounds.test.js -t "R4.5"`
+  -> 2 failed | 1 passed; `AssertionError: expected 25035 to be less than 6000` and
+     `AssertionError: expected 25066 to be less than 6000`
+  (both hooks blocked for the producer's whole 25 s hold — the reviewer's unbounded wait.)
+Also RED on the initial write of the regression tests:
+  `expected '' to contain 'rc=0'` then, after the harness argv fix,
+  `expected 25032 to be less than 6000` / `expected 25105 to be less than 6000`.
+Regression test added: tests/hooks/hookInputBounds.test.js `describe('hook-input.sh — staging is
+bounded even when the producer holds stdin open (R4.5)')` — 4 cases (bounded return, complete
+EOF path unchanged, incomplete-read flagging, guard fail-closed).
+
+GREEN VERIFICATION (worktree, fresh this turn)
+- `yarn vitest run tests/hooks/hookInputBounds.test.js tests/hooks/sensitiveDataGuard.test.js tests/consistency/templateParity.test.js`
+  -> Test Files 3 passed (3) / Tests 60 passed (60)   [the task's own Verification Commands]
+- `yarn vitest run tests/hooks tests/consistency/templateParity.test.js tests/consistency/hookWatchdogCoverage.test.js`
+  -> Test Files 28 passed (28) / Tests 560 passed (560)
+- `bash -n` clean on all 19 hook wrappers + helper.
+FILES CHANGED: templates/.claude/ukit/runtime/hook-input.sh, templates/.claude/hooks/*.sh (18),
+tests/hooks/hookInputBounds.test.js. No non-template/test files. Live .claude/ + .omp/ mirrors
+are gitignored and were synced locally from templates/ so parity tests run; the orchestrator
+owns the real sync.
+HAZARD NOTE: no credential literals were written; probe scripts build fixture-shaped values at
+runtime and the guard-blocked probe was run against fixture files by path.
+BLOCKER: none.
+Status: PASS
