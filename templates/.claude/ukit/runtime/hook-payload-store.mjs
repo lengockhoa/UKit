@@ -1,0 +1,160 @@
+// hook-payload-store.mjs — atomic payload lifecycle for hook chains (TASK-031, H24).
+//
+// The OMP bridge used to stage EVERY chain payload through a temp file and pay a
+// synchronous stale-file sweep (readdir + statSync per entry) before each exec —
+// unbounded filesystem work on the critical path, outside the runner's timeout
+// scope. This module keeps `@temp-file` transport (macOS ARG_MAX protection for
+// PostToolUse payloads that embed whole tool outputs) but makes the request path
+// O(1):
+//   - payloads at or under PAYLOAD_INLINE_MAX_BYTES never touch the filesystem;
+//   - over-cap payloads are written once, atomically (tmp + rename), owner-only;
+//   - stale sweeps are sampled (default 1/16 of file-mode chains), bounded
+//     (<= maxEntries entries of stat/rm work), and deferred off the request path
+//     by the caller;
+//   - probePayloadIntegrity lets the bridge verify, after a chain returns, that
+//     the file it staged is what the chain actually read.
+// Readers (hook-chain-runner.mjs) keep accepting the `@path` argv form unchanged.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+// Comfortably under both macOS limits (256KB per argv entry, ~1MB total ARG_MAX
+// including environment), so a chain never fails exec before any hook runs.
+export const PAYLOAD_INLINE_MAX_BYTES = 64 * 1024;
+
+const SWEEP_PROBABILITY_DEFAULT = 1 / 16;
+const SWEEP_MAX_ENTRIES = 128;
+const SWEEP_MAX_AGE_MS = 60 * 60 * 1000;
+
+function sweepProbabilityFromEnv() {
+  const raw = Number(process.env.UKIT_HOOK_SWEEP_PROBABILITY);
+  if (!Number.isFinite(raw)) return SWEEP_PROBABILITY_DEFAULT;
+  return Math.min(1, Math.max(0, raw));
+}
+
+function inlineReference(payloadText, bytes) {
+  return {
+    mode: 'inline',
+    arg: payloadText,
+    text: payloadText,
+    path: null,
+    bytes,
+    cleanup() { /* nothing was staged — O(1) by construction */ },
+  };
+}
+
+// createPayloadReference(text, {maxBytes, deadlineMs, dir}) ->
+//   { mode: 'inline'|'file', arg, text, path, bytes, cleanup() }
+//
+// `arg` is what the bridge passes to the runner: the payload text itself for
+// inline mode (raw JSON never starts with '@', so the two forms stay
+// unambiguous), or `@<safe-temp-path>` for file mode. `cleanup()` removes a
+// staged file exactly once and is a no-op for inline mode. Any staging failure
+// (unwritable root, deadline exhausted) degrades to inline transport — the
+// bridge owns the policy for what an oversized argv then costs at exec.
+export function createPayloadReference(text, {
+  maxBytes = PAYLOAD_INLINE_MAX_BYTES,
+  deadlineMs = 250,
+  dir,
+} = {}) {
+  const payloadText = String(text ?? '');
+  const bytes = Buffer.byteLength(payloadText, 'utf8');
+  if (bytes <= maxBytes) return inlineReference(payloadText, bytes);
+  try {
+    const startedAt = Date.now();
+    if (!(deadlineMs > 0) || Date.now() - startedAt > deadlineMs) {
+      throw new Error('payload staging deadline exhausted');
+    }
+    if (!dir) throw new Error('payload staging dir is required for over-cap payloads');
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const name = `${Date.now().toString(36)}-${process.pid}-${crypto.randomBytes(6).toString('hex')}.json`;
+    const finalPath = path.join(dir, name);
+    const tmpPath = path.join(dir, `.${name}.tmp`);
+    // Atomic lifecycle: readers either see the complete previous state or the
+    // complete new file — never a partial write mid-stream.
+    fs.writeFileSync(tmpPath, payloadText, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmpPath, finalPath);
+    return {
+      mode: 'file',
+      arg: `@${finalPath}`,
+      text: payloadText,
+      path: finalPath,
+      bytes,
+      cleanup() {
+        try { fs.rmSync(finalPath, { force: true }); } catch { /* best effort */ }
+      },
+    };
+  } catch {
+    return inlineReference(payloadText, bytes);
+  }
+}
+
+// probePayloadIntegrity(reference) -> null | 'missing' | 'partial'
+//
+// O(1): one stat of the file this bridge staged. Called by the bridge after the
+// chain returns and before cleanup — if the file vanished or changed size
+// mid-flight, the scripts ran against something other than the host's payload
+// and their verdicts are void.
+export function probePayloadIntegrity(reference) {
+  if (!reference || reference.mode !== 'file' || !reference.path) return null;
+  try {
+    const stats = fs.statSync(reference.path);
+    return stats.size === reference.bytes ? null : 'partial';
+  } catch {
+    return 'missing';
+  }
+}
+
+// sweepStalePayloads(dir, {now, maxAgeMs, maxEntries}) -> {sampled, scanned, removed}
+//
+// Bounded: processes at most maxEntries directory entries regardless of how many
+// stale files accumulated (the crash-after-abandon scenario), so even an
+// unsampled sweep cannot stall a session on a huge directory. Fresh files and
+// non-payload entries are never removed.
+export function sweepStalePayloads(dir, {
+  now = Date.now,
+  maxAgeMs = SWEEP_MAX_AGE_MS,
+  maxEntries = SWEEP_MAX_ENTRIES,
+} = {}) {
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return { sampled: true, scanned: 0, removed: 0 };
+  }
+  const cutoff = now() - maxAgeMs;
+  let scanned = 0;
+  let removed = 0;
+  for (const name of names) {
+    if (scanned >= maxEntries) break;
+    scanned += 1;
+    if (!name.endsWith('.json') && !name.endsWith('.tmp')) continue;
+    const filePath = path.join(dir, name);
+    try {
+      if (fs.statSync(filePath).mtimeMs < cutoff) {
+        fs.rmSync(filePath, { force: true });
+        removed += 1;
+      }
+    } catch { /* raced away — fine */ }
+  }
+  return { sampled: true, scanned, removed };
+}
+
+// maybeSweepStalePayloads(dir, {probability, random, ...}) -> sweep report
+//
+// Sampled gate: by default only ~1 in 16 file-mode chain requests pays for a
+// (bounded) sweep at all. Probability comes from the caller, or from
+// UKIT_HOOK_SWEEP_PROBABILITY (clamped to [0,1]) so operators and tests can
+// disable or force sweeping without editing code.
+export function maybeSweepStalePayloads(dir, {
+  probability,
+  random = Math.random,
+  now,
+  maxAgeMs,
+  maxEntries,
+} = {}) {
+  const p = Number.isFinite(probability) ? Math.min(1, Math.max(0, probability)) : sweepProbabilityFromEnv();
+  if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
+  return sweepStalePayloads(dir, { now, maxAgeMs, maxEntries });
+}

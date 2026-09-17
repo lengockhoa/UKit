@@ -339,11 +339,15 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
     });
   });
 
-  it('routes the payload through a temp file when the project root is writable, and cleans it up', async () => {
+  it('routes an over-cap payload through an owner-only temp file, removes it after the chain, and keeps stale sweeping off the request path', async () => {
     // ARG_MAX (~256KB per argv entry on macOS) breaks chains whose payload embeds a large
     // Bash tool output: exec fails with E2BIG before any hook runs. Writable roots get the
-    // `@file` form; read-only roots (the /proj fixture above) keep the inline fallback.
+    // `@file` form for over-cap payloads; small payloads stay inline. TASK-031: stale-file
+    // sweeping is sampled + deferred, so a request must never synchronously drop other
+    // sessions' stale files.
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bridge-payload-'));
+    const previousProbability = process.env.UKIT_HOOK_SWEEP_PROBABILITY;
+    process.env.UKIT_HOOK_SWEEP_PROBABILITY = '0';
     try {
       const payloadsDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-payloads');
       fs.mkdirSync(payloadsDir, { recursive: true });
@@ -352,22 +356,41 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
       const staleTime = new Date(Date.now() - 2 * 60 * 60 * 1000);
       fs.utimesSync(stale, staleTime, staleTime);
 
-      const { pi, execCalls } = makeFakePi();
+      let payloadArg = null;
+      const pi = {
+        exec: async (command, args) => {
+          payloadArg = args[1];
+          return {
+            code: 0,
+            stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+            stderr: '',
+            killed: false,
+          };
+        },
+        logger: { warn: () => {} },
+        sendMessage: () => {},
+        on: () => {},
+      };
       await runToolCall(
         pi,
-        { type: 'tool_call', toolName: 'edit', toolCallId: 'call-1', input: { file_path: 'src/a.js' } },
+        {
+          type: 'tool_call',
+          toolName: 'edit',
+          toolCallId: 'call-1',
+          input: { file_path: 'src/a.js', content: 'z'.repeat(96 * 1024) },
+        },
         { projectRoot, context: makeContext() },
       );
-      expect(execCalls).toHaveLength(1);
-      const payloadArg = execCalls[0].args[1];
       expect(payloadArg.startsWith('@')).toBe(true);
       expect(payloadArg).toContain(path.join('.ukit', 'storage', 'cache', 'hook-payloads'));
       // The live payload file is removed as soon as the chain returns...
       expect(fs.existsSync(payloadArg.slice(1))).toBe(false);
-      // ...and the sweep dropped files older than an hour, not the fresh one's siblings.
-      expect(fs.existsSync(stale)).toBe(false);
-      expect(fs.readdirSync(payloadsDir)).toEqual([]);
+      // ...and the stale sibling was NOT swept synchronously by this request
+      // (sweeping is sampled + deferred off the critical path, TASK-031).
+      expect(fs.existsSync(stale)).toBe(true);
     } finally {
+      if (previousProbability === undefined) delete process.env.UKIT_HOOK_SWEEP_PROBABILITY;
+      else process.env.UKIT_HOOK_SWEEP_PROBABILITY = previousProbability;
       fs.rmSync(projectRoot, { recursive: true, force: true });
     }
   });
@@ -1781,5 +1804,387 @@ describe('default export', () => {
         'tool_result',
       ].sort(),
     );
+  });
+});
+
+// --- TASK-031: payload store — O(1) critical path, sampled cleanup, atomic lifecycle ---
+//
+// H24: the bridge used to sweep every stale payload file synchronously before each chain
+// (readdir + statSync per entry) and paid unbounded filesystem work before the runner's
+// timeout scope. `@temp-file` transport stays (macOS ARG_MAX protection) but the critical
+// path must be O(1): small payloads stay inline, over-cap payloads stage atomically into
+// an owner-only file, stale sweeping is sampled + bounded + deferred off the request
+// path, and a payload file that goes missing/partial mid-chain is a classified transport
+// failure with policy-correct handling and no payload content echoed anywhere.
+
+describe('TASK-031: OMP bridge payload transport — O(1) critical path and classified integrity', () => {
+  let tempRoot;
+  let previousProbability;
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-task-031-'));
+    previousProbability = process.env.UKIT_HOOK_SWEEP_PROBABILITY;
+    process.env.UKIT_HOOK_SWEEP_PROBABILITY = '0';
+  });
+
+  afterEach(() => {
+    if (previousProbability === undefined) delete process.env.UKIT_HOOK_SWEEP_PROBABILITY;
+    else process.env.UKIT_HOOK_SWEEP_PROBABILITY = previousProbability;
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  function payloadsDir() {
+    return path.join(tempRoot, '.ukit', 'storage', 'cache', 'hook-payloads');
+  }
+
+  function plantStalePayloadFiles(count) {
+    const dir = payloadsDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    for (let i = 0; i < count; i += 1) {
+      const file = path.join(dir, `stale-${i}.json`);
+      fs.writeFileSync(file, '{}');
+      fs.utimesSync(file, old, old);
+    }
+    return dir;
+  }
+
+  // A pi whose exec records everything observable about the payload transport at the
+  // moment the runner would read it (existence, mode, bytes) and reports a passing
+  // protect-files.sh so the chain resolves usable.
+  function recordingExecPi() {
+    const observed = { calls: [], warnings: [] };
+    const pi = {
+      exec: async (command, args) => {
+        const payloadArg = args[1];
+        const payloadPath = payloadArg.startsWith('@') ? payloadArg.slice(1) : null;
+        observed.calls.push({
+          payloadArg,
+          payloadPath,
+          existsAtExec: payloadPath ? fs.existsSync(payloadPath) : null,
+          modeAtExec: payloadPath && fs.existsSync(payloadPath)
+            ? (fs.statSync(payloadPath).mode & 0o777)
+            : null,
+          contentAtExec: payloadPath && fs.existsSync(payloadPath)
+            ? fs.readFileSync(payloadPath, 'utf8')
+            : null,
+        });
+        return {
+          code: 0,
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stderr: '',
+          killed: false,
+        };
+      },
+      logger: { warn: (msg) => observed.warnings.push(msg) },
+      sendMessage: () => {},
+      on: () => {},
+    };
+    return { pi, observed };
+  }
+
+  it('regression: a request with thousands of stale payload files never synchronously scans the payloads directory', async () => {
+    const dir = plantStalePayloadFiles(3000);
+    const readdirSpy = vi.spyOn(fs, 'readdirSync');
+    const statSpy = vi.spyOn(fs, 'statSync');
+    let observed = null;
+    try {
+      const recording = recordingExecPi();
+      await runToolCall(
+        recording.pi,
+        {
+          type: 'tool_call',
+          toolName: 'edit',
+          toolCallId: 'call-big',
+          input: { file_path: 'src/a.js', content: 'x'.repeat(96 * 1024) },
+        },
+        { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+      );
+      observed = recording.observed;
+      expect(observed.calls).toHaveLength(1);
+      expect(observed.calls[0].payloadArg.startsWith('@')).toBe(true);
+      // The request must not pay for directory maintenance: no readdir of the payloads
+      // dir, and no stat of any entry other than the payload file the chain itself staged.
+      expect(readdirSpy.mock.calls.filter(([p]) => String(p) === dir)).toEqual([]);
+      expect(
+        statSpy.mock.calls.filter(
+          ([p]) => String(p).startsWith(`${dir}${path.sep}`) && String(p) !== observed.calls[0].payloadPath,
+        ),
+      ).toEqual([]);
+    } finally {
+      readdirSpy.mockRestore();
+      statSpy.mockRestore();
+    }
+    // With sampling disabled (env probability 0), the request also must not have
+    // silently dropped any other session's stale files.
+    expect(fs.readdirSync(dir)).toHaveLength(3000);
+  });
+
+  it('happy: a normal small payload stays inline — byte-equivalent JSON reaches the runner and cleanup is O(1)', async () => {
+    const { pi, observed } = recordingExecPi();
+    const result = await runToolCall(
+      pi,
+      {
+        type: 'tool_call',
+        toolName: 'edit',
+        toolCallId: 'call-inline',
+        input: { file_path: 'src/a.js', content: 'small change' },
+      },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(result.block).toBe(false);
+    expect(observed.calls).toHaveLength(1);
+    const payloadArg = observed.calls[0].payloadArg;
+    // Inline transport: raw JSON, no temp file indirection, argv stays tiny.
+    expect(payloadArg.startsWith('@')).toBe(false);
+    const parsed = JSON.parse(payloadArg);
+    expect(parsed).toMatchObject({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Edit',
+      tool_input: { file_path: 'src/a.js', content: 'small change' },
+      tool_use_id: 'call-inline',
+      session_id: 'sess-1',
+    });
+    // Byte-equivalent: the JSON text travels as-is, no re-encoding or whitespace drift.
+    expect(Buffer.byteLength(payloadArg, 'utf8')).toBe(Buffer.byteLength(JSON.stringify(parsed), 'utf8'));
+    // O(1) cleanup: no payload staging happened at all — the dir is never even created.
+    expect(fs.existsSync(payloadsDir())).toBe(false);
+    expect(observed.warnings).toEqual([]);
+  });
+
+  it('edge: a payload above the inline cap stages through an owner-only temp file and is removed after use', async () => {
+    const { pi, observed } = recordingExecPi();
+    const big = 'y'.repeat(96 * 1024);
+    const result = await runToolCall(
+      pi,
+      {
+        type: 'tool_call',
+        toolName: 'edit',
+        toolCallId: 'call-big',
+        input: { file_path: 'src/a.js', content: big },
+      },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(result.block).toBe(false);
+    expect(observed.calls).toHaveLength(1);
+    const call = observed.calls[0];
+    // The `@file` arg keeps argv tiny (ARG_MAX safety on macOS).
+    expect(call.payloadArg.startsWith('@')).toBe(true);
+    expect(call.payloadArg.length).toBeLessThan(1024);
+    expect(call.existsAtExec).toBe(true);
+    // Owner-only: hooks and co-tenant processes on shared machines must not read payloads.
+    expect(call.modeAtExec).toBe(0o600);
+    // Byte-equivalent staging: the runner would read exactly the JSON the host built.
+    const staged = JSON.parse(call.contentAtExec);
+    expect(staged.tool_input.content).toBe(big);
+    // Removed after use, and no atomic-write temp residue left behind.
+    expect(fs.existsSync(call.payloadPath)).toBe(false);
+    for (const name of fs.readdirSync(payloadsDir())) {
+      expect(name.endsWith('.tmp')).toBe(false);
+    }
+  });
+
+  it('edge: a payload file that disappears mid-chain is a classified transport failure with policy-correct responses', async () => {
+    const makeMissingPayloadPi = (warnings) => ({
+      exec: async (command, args) => {
+        const payloadArg = args[1];
+        if (payloadArg.startsWith('@')) fs.rmSync(payloadArg.slice(1), { force: true });
+        return {
+          code: 0,
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stderr: '',
+          killed: false,
+        };
+      },
+      logger: { warn: (msg) => warnings.push(msg) },
+      sendMessage: () => {},
+      on: () => {},
+    });
+
+    // Edit|Write chains fail closed on transport errors: a missing payload means the
+    // guards may have run against an empty payload, so the verdict cannot be trusted.
+    const editWarnings = [];
+    const editResult = await runToolCall(
+      makeMissingPayloadPi(editWarnings),
+      {
+        type: 'tool_call',
+        toolName: 'edit',
+        toolCallId: 'call-miss-edit',
+        input: { file_path: 'src/a.js', content: 'x'.repeat(96 * 1024) },
+      },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(editResult.block).toBe(true);
+    expect(editResult.reason).toContain('payload');
+
+    // Bash chains carry block-dangerous.sh, which never fails open when the command
+    // could not actually be verified against its real payload.
+    const bashWarnings = [];
+    const bashResult = await runToolCall(
+      makeMissingPayloadPi(bashWarnings),
+      {
+        type: 'tool_call',
+        toolName: 'bash',
+        toolCallId: 'call-miss-bash',
+        input: { command: `echo ${'x'.repeat(96 * 1024)}` },
+      },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(bashResult.block).toBe(true);
+    expect(bashResult.reason).toContain('payload');
+
+    // Read|Grep|Glob chains stay fail-open (diagnosis tools are never bricked) but the
+    // loss must be loud, not silent.
+    const readWarnings = [];
+    const readResult = await runToolCall(
+      makeMissingPayloadPi(readWarnings),
+      {
+        type: 'tool_call',
+        toolName: 'read',
+        toolCallId: 'call-miss-read',
+        input: { file_path: 'src/a.js', query: 'x'.repeat(96 * 1024) },
+      },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(readResult.block).toBe(false);
+    expect(readWarnings.join('\n')).toContain('payload');
+  });
+
+  it('security: a truncated (partial) payload on a fail-closed chain blocks without echoing any payload excerpt', async () => {
+    const marker = 'UKIT-TASK-031-PAYLOAD-EXCERPT-MARKER-9f41c';
+    const warnings = [];
+    const pi = {
+      exec: async (command, args) => {
+        const payloadArg = args[1];
+        fs.truncateSync(payloadArg.slice(1), 16);
+        return {
+          code: 0,
+          stdout: JSON.stringify({ results: [{ scriptName: 'protect-files.sh', code: 0, stdout: '', stderr: '' }] }),
+          stderr: '',
+          killed: false,
+        };
+      },
+      logger: { warn: (msg) => warnings.push(msg) },
+      sendMessage: () => {},
+      on: () => {},
+    };
+    const result = await runToolCall(
+      pi,
+      {
+        type: 'tool_call',
+        toolName: 'edit',
+        toolCallId: 'call-partial',
+        input: { file_path: 'src/a.js', content: `legit ${marker} ${'x'.repeat(96 * 1024)}` },
+      },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('payload');
+    const surfaced = [result.reason, ...(result.context || []), ...warnings].join('\n');
+    expect(surfaced).not.toContain(marker);
+    expect(surfaced).not.toContain('xxxxx');
+  });
+});
+
+describe('TASK-031: hook-payload-store.mjs — atomic payload lifecycle unit contracts', () => {
+  const loadStore = () => import('../../templates/.claude/ukit/runtime/hook-payload-store.mjs');
+  let dir;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-store-'));
+  });
+
+  afterEach(() => {
+    fs.chmodSync(dir, 0o700);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('createPayloadReference keeps small payloads inline with a no-op cleanup', async () => {
+    const { createPayloadReference } = await loadStore();
+    const text = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Edit' });
+    const reference = createPayloadReference(text, { dir });
+    expect(reference.mode).toBe('inline');
+    expect(reference.arg).toBe(text);
+    expect(reference.bytes).toBe(Buffer.byteLength(text, 'utf8'));
+    expect(() => reference.cleanup()).not.toThrow();
+    // O(1) critical path: inline staging touches nothing inside the staging root.
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it('createPayloadReference stages over-cap payloads atomically and owner-only', async () => {
+    const { createPayloadReference } = await loadStore();
+    const text = 'z'.repeat(65 * 1024);
+    const reference = createPayloadReference(text, { dir });
+    expect(reference.mode).toBe('file');
+    expect(reference.arg).toBe(`@${reference.path}`);
+    expect(fs.statSync(reference.path).mode & 0o777).toBe(0o600);
+    expect(fs.readFileSync(reference.path, 'utf8')).toBe(text);
+    // Atomic lifecycle: readers never observe a partial file, and no .tmp residue remains.
+    for (const name of fs.readdirSync(dir)) {
+      expect(name.endsWith('.tmp')).toBe(false);
+    }
+    reference.cleanup();
+    expect(fs.existsSync(reference.path)).toBe(false);
+  });
+
+  it.skipIf(process.platform === 'win32')('createPayloadReference falls back to inline transport when staging is unavailable or past its deadline', async () => {
+    const { createPayloadReference } = await loadStore();
+    const text = 'z'.repeat(65 * 1024);
+    fs.chmodSync(dir, 0o500);
+    try {
+      const unwritable = createPayloadReference(text, { dir });
+      expect(unwritable.mode).toBe('inline');
+      expect(unwritable.arg).toBe(text);
+    } finally {
+      fs.chmodSync(dir, 0o700);
+    }
+    const expired = createPayloadReference(text, { dir, deadlineMs: 0 });
+    expect(expired.mode).toBe('inline');
+  });
+
+  it('sweepStalePayloads is bounded: it processes at most maxEntries entries and removes only stale files', async () => {
+    const { sweepStalePayloads } = await loadStore();
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    for (let i = 0; i < 300; i += 1) {
+      const file = path.join(dir, `stale-${i}.json`);
+      fs.writeFileSync(file, '{}');
+      fs.utimesSync(file, old, old);
+    }
+    const fresh = path.join(dir, 'fresh.json');
+    fs.writeFileSync(fresh, '{}');
+    const report = sweepStalePayloads(dir, { maxEntries: 50 });
+    expect(report.scanned).toBeLessThanOrEqual(50);
+    expect(report.removed).toBeLessThanOrEqual(50);
+    // Fresh files are never removed, and the sweep is a bounded slice, not a full scan.
+    expect(fs.existsSync(fresh)).toBe(true);
+    expect(fs.readdirSync(dir).length).toBeGreaterThanOrEqual(251);
+  });
+
+  it('maybeSweepStalePayloads gates on probability and does nothing when not sampled', async () => {
+    const { maybeSweepStalePayloads } = await loadStore();
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const file = path.join(dir, 'stale.json');
+    fs.writeFileSync(file, '{}');
+    fs.utimesSync(file, old, old);
+
+    const skipped = maybeSweepStalePayloads(dir, { probability: 0.5, random: () => 0.99 });
+    expect(skipped.sampled).toBe(false);
+    expect(fs.existsSync(file)).toBe(true);
+
+    const sampled = maybeSweepStalePayloads(dir, { probability: 0.5, random: () => 0 });
+    expect(sampled.sampled).toBe(true);
+    expect(sampled.removed).toBe(1);
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it('probePayloadIntegrity classifies missing and partial staged payloads', async () => {
+    const { createPayloadReference, probePayloadIntegrity } = await loadStore();
+    const reference = createPayloadReference('z'.repeat(65 * 1024), { dir });
+    expect(probePayloadIntegrity(reference)).toBe(null);
+    fs.truncateSync(reference.path, 10);
+    expect(probePayloadIntegrity(reference)).toBe('partial');
+    fs.rmSync(reference.path, { force: true });
+    expect(probePayloadIntegrity(reference)).toBe('missing');
+    expect(probePayloadIntegrity({ mode: 'inline', path: null })).toBe(null);
   });
 });

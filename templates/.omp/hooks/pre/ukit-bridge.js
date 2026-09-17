@@ -18,6 +18,12 @@ import {
   readRouteState,
   recordExecutionReceipt,
 } from '../../../.claude/ukit/runtime/execution-ledger.mjs';
+import {
+  PAYLOAD_INLINE_MAX_BYTES,
+  createPayloadReference,
+  maybeSweepStalePayloads,
+  probePayloadIntegrity,
+} from '../../../.claude/ukit/runtime/hook-payload-store.mjs';
 
 export const HOOK_EVENT_MAP = {
   tool_call: {
@@ -348,37 +354,25 @@ function resolveNodeExecutable() {
   return cachedNodeExecutable;
 }
 
-// argv is bounded: macOS allows ~256KB per argument (E2BIG), and PostToolUse Bash payloads
-// embed the whole tool output — routinely past that limit — so the exec fails before ANY
-// hook runs and the chain verdict is lost. Pass the payload through a temp file instead
-// (runner reads `@path` markers); inline argv stays as the fallback for read-only project
-// roots, and remains unambiguous because raw JSON never starts with '@'.
-function sweepStalePayloadFiles(dir) {
-  try {
-    const cutoff = Date.now() - 60 * 60 * 1000;
-    for (const name of fs.readdirSync(dir)) {
-      const filePath = path.join(dir, name);
-      try {
-        if (fs.statSync(filePath).mtimeMs < cutoff) fs.rmSync(filePath, { force: true });
-      } catch { /* raced away — fine */ }
-    }
-  } catch { /* sweeping is best effort */ }
+// TASK-031: payload staging moved to hook-payload-store.mjs. Small payloads stay inline
+// (zero filesystem work); over-cap payloads stage atomically into an owner-only file
+// (macOS allows ~256KB per argument (E2BIG), and PostToolUse Bash payloads embed whole
+// tool outputs — routinely past that limit, so the exec would fail before ANY hook runs
+// and the chain verdict would be lost). Stale sweeping is sampled, bounded, and deferred
+// off the request path; inline argv remains the fallback for read-only roots, unambiguous
+// because raw JSON never starts with '@'.
+function payloadsDirFor(projectRoot) {
+  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-payloads');
 }
 
-function writePayloadFile(projectRoot, payload) {
-  try {
-    const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-payloads');
-    fs.mkdirSync(dir, { recursive: true });
-    sweepStalePayloadFiles(dir);
-    const filePath = path.join(
-      dir,
-      `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.json`,
-    );
-    fs.writeFileSync(filePath, JSON.stringify(payload), 'utf8');
-    return filePath;
-  } catch {
-    return null;
-  }
+function schedulePayloadSweep(projectRoot) {
+  // Deferred: runs after the current turn settles, never inside the chain request.
+  const timer = setTimeout(() => {
+    try {
+      maybeSweepStalePayloads(payloadsDirFor(projectRoot));
+    } catch { /* deferred sweeping is best effort */ }
+  }, 0);
+  timer.unref?.();
 }
 
 export async function runScriptChain(
@@ -397,9 +391,13 @@ export async function runScriptChain(
   const scriptPaths = scripts.map((scriptName) => path.join(projectRoot, '.claude', 'hooks', scriptName));
   const nodeExecutable = resolveNodeExecutable();
   const startedAt = Date.now();
-  const payloadFile = writePayloadFile(projectRoot, payload);
-  const payloadArg = payloadFile ? `@${payloadFile}` : JSON.stringify(payload);
+  const payloadReference = createPayloadReference(JSON.stringify(payload), {
+    maxBytes: PAYLOAD_INLINE_MAX_BYTES,
+    dir: payloadsDirFor(projectRoot),
+  });
+  const payloadArg = payloadReference.arg;
   let execResult;
+  let payloadProbe = null;
   try {
     execResult = await pi.exec(
       nodeExecutable,
@@ -409,9 +407,12 @@ export async function runScriptChain(
   } catch (error) {
     execResult = { code: 1, stdout: '', stderr: error?.message ?? String(error), killed: false };
   } finally {
-    if (payloadFile) {
-      try { fs.rmSync(payloadFile, { force: true }); } catch { /* best effort cleanup */ }
-    }
+    // TASK-031: verify the staged payload survived the chain intact BEFORE removing it —
+    // a file that vanished or was truncated mid-flight means the scripts ran against a
+    // different payload than the host captured, so their verdicts are void.
+    payloadProbe = probePayloadIntegrity(payloadReference);
+    payloadReference.cleanup();
+    if (payloadReference.mode === 'file') schedulePayloadSweep(projectRoot);
   }
   const elapsedMs = Date.now() - startedAt;
 
@@ -426,7 +427,11 @@ export async function runScriptChain(
   }
 
   const hasUsableResults = Boolean(chainResult) && Array.isArray(chainResult.results) && chainResult.results.length > 0;
-  const transportFailed = Boolean(execResult?.killed) || Boolean(parseError) || Boolean(chainResult?.wrapperError) || !hasUsableResults;
+  const transportFailed = payloadProbe !== null
+    || Boolean(execResult?.killed)
+    || Boolean(parseError)
+    || Boolean(chainResult?.wrapperError)
+    || !hasUsableResults;
 
   if (transportFailed) {
     // The aggregate runner produced no verifiable per-script verdict. Never relabel this as a
@@ -440,6 +445,10 @@ export async function runScriptChain(
       // TASK-018: bounded + secret-masked excerpt only — raw hook/runner output
       // never reaches the hook-errors telemetry file.
       stderrExcerpt: redactDiagnosticText(execResult?.stderr),
+      // TASK-031: payload integrity is recorded as a classification + byte count,
+      // never as content.
+      payloadProbe,
+      payloadBytes: payloadReference.bytes,
       elapsedMs,
       nodeExecutable,
       nodeVersion: process.version,
@@ -448,15 +457,36 @@ export async function runScriptChain(
       wrapperError: chainResult?.wrapperError || null,
     };
     recordHookErrorDiagnostic(projectRoot, payload.session_id, diagnostic);
+    // TASK-031: a staged payload that was lost or corrupted mid-chain voids every
+    // verdict below it. Chains that must not fail open on an unverifiable verdict
+    // (Edit|Write transport policy, and block-dangerous.sh's never-fail-open rule)
+    // stay closed; everything else fails open loudly. Neither reason carries any
+    // payload content — only the classification and byte count.
+    const payloadStaysClosed = payloadProbe !== null
+      && (failClosedOnTransportError || scripts.includes('block-dangerous.sh'));
+    if (payloadStaysClosed) {
+      const integrityReason = `UKit hook payload transport failed: the staged payload file was `
+        + `${payloadProbe === 'missing' ? 'removed' : 'truncated'} before the chain could read it `
+        + `(expected ${payloadReference.bytes} bytes), so the scripts may have run against an empty `
+        + `or partial payload and their verdicts were discarded — the call could not be verified. `
+        + `See .ukit/storage/cache/hook-errors/.`;
+      return { block: true, reason: integrityReason, context, invoked };
+    }
     const nodePathHint = process.env.UKIT_NODE_PATH
       ? ''
       : ` UKit already tried process.execPath and a "node" PATH lookup; neither resolved to a `
         + `working Node.js binary (runtime="${diagnostic.nodeExecutable}"). Set UKIT_NODE_PATH to `
         + `an explicit Node.js binary path to override, e.g.: export UKIT_NODE_PATH="$(command -v node)".`;
-    const reason = `UKit OMP hook runner failed before producing a valid result `
-      + `(killed=${diagnostic.killed}, code=${diagnostic.code}, elapsedMs=${diagnostic.elapsedMs}, `
-      + `runtime=${diagnostic.nodeExecutable}). No safety-gate verdict was available for [${scripts.join(', ')}]. `
-      + `See .ukit/storage/cache/hook-errors/.${nodePathHint}`;
+    const reason = payloadProbe !== null
+      ? `UKit hook payload transport failed: the staged payload file was `
+        + `${payloadProbe === 'missing' ? 'removed' : 'truncated'} before the chain could read it `
+        + `(expected ${payloadReference.bytes} bytes), so the scripts may have run against an empty `
+        + `or partial payload and their verdicts were discarded — treated as "could not verify", `
+        + `not as a block. See .ukit/storage/cache/hook-errors/.`
+      : `UKit OMP hook runner failed before producing a valid result `
+        + `(killed=${diagnostic.killed}, code=${diagnostic.code}, elapsedMs=${diagnostic.elapsedMs}, `
+        + `runtime=${diagnostic.nodeExecutable}). No safety-gate verdict was available for [${scripts.join(', ')}]. `
+        + `See .ukit/storage/cache/hook-errors/.${nodePathHint}`;
     if (failClosedOnTransportError) {
       return { block: true, reason, context, invoked };
     }

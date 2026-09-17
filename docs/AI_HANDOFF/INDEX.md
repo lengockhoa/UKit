@@ -55,7 +55,7 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 | TASK-028 | Replace blocking lock waits with abortable backoff | pending_review | TASK-015 | - |
 | TASK-029 | Negotiate context capacity instead of hard-coding 500k | pending_review | TASK-017 | - |
 | TASK-030 | Budget and cache skill-router hot paths | pending_review | TASK-014, TASK-015 | - |
-| TASK-031 | Remove OMP payload maintenance from critical path | ready | TASK-014, TASK-016, TASK-018 | - |
+| TASK-031 | Remove OMP payload maintenance from critical path | pending_review | TASK-014, TASK-016, TASK-018 | - |
 | TASK-032 | Add liveness integration suite and classifier | ready | TASK-013–TASK-031 | - |
 | TASK-033 | Machine-envelope lane in sensitive-data gate (notifications deliver, prompts stay fail-closed) | pending_review | - | - |
 | TASK-034 | Deflake hook-suite intermittents (stateConcurrencySweep + oversize-refusal timeout) | ready | - | - |
