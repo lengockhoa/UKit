@@ -322,6 +322,64 @@ describe('context-window-guard.sh', () => {
     expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
   });
 
+  it('negotiates a smaller cap from a verified model — warns before the real window fills (H22)', () => {
+    // claude-sonnet-4-5 verifies at a 200k window. The derived cap (half ratio) is 100k,
+    // so ~200k estimated tokens must ALERT — the old unconditional 500k assumption sat
+    // at only 40% here and stayed silent while the real window was about to overflow.
+    setCap(500_000);
+    const transcript = writeTranscript([
+      assistantEntryWithModel('claude-sonnet-4-5'),
+      userEntry(800_000), // ~200k tokens
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(res.stdout).toMatch(/capacitySource=model/);
+  });
+
+  it('honors UKIT_CONTEXT_WINDOW_TOKENS over the configured cap and reports the source', () => {
+    // env=100k window -> derived cap 50k even though config hardCapTokens says 160k:
+    // the negotiated capacity tightens, the operator ceiling still applies.
+    setCap(160_000);
+    const transcript = writeTranscript([userEntry(400_000)]); // ~100k tokens
+    const result = spawnSync('bash', [HOOK], {
+      cwd: sandbox,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, UKIT_CONTEXT_WINDOW_TOKENS: '100000' },
+      input: JSON.stringify({ transcript_path: transcript }),
+      encoding: 'utf8',
+      timeout: 20000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/UKIT CONTEXT ALERT/); // 200% of the derived 50k cap
+    expect(result.stdout).toMatch(/capacitySource=env/);
+  });
+
+  it('labels the conservative fallback as capacitySource=default in diagnostics', () => {
+    setCap(50_000);
+    const transcript = writeTranscript([userEntry(400_000)]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(res.stdout).toMatch(/capacitySource=default/);
+  });
+
+  it('mid-session swap to a smaller model uses the latest verified capacity, not the earlier one', () => {
+    // First assistant entry ran on a 1M-window model; the CURRENT one is a 200k model.
+    // The cap must follow the latest verified model (100k derived), not the earlier
+    // estimate — and the routine-swap note still fires alongside.
+    setCap(500_000);
+    const transcript = writeTranscript([
+      assistantEntryWithModel('gpt-4.1'),
+      assistantEntryWithModel('claude-sonnet-4-5'),
+      userEntry(800_000), // ~200k tokens: 200% of the latest model's cap, 40% of the first's
+    ]);
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(res.stdout).toMatch(/capacitySource=model/);
+    expect(res.stdout).toMatch(/GATEWAY/);
+  });
+
   it('template and installed mirror stay byte-identical', () => {
     expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
   });
@@ -493,5 +551,113 @@ describe('transcript-tail.mjs — bounded reverse-safe JSONL tail reader (H04)',
     const res = await scanTranscriptTail(transcript, { signal: controller.signal });
     expect(Array.isArray(res.entries)).toBe(true);
     expect(typeof res.bytesRead).toBe('number');
+  });
+});
+
+describe('context-capacity.mjs — negotiated capacity instead of a hard-coded 500k (H22)', () => {
+  let capacityModule;
+
+  beforeAll(async () => {
+    capacityModule = await import(
+      pathToFileURL(path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'context-capacity.mjs')).href
+    );
+  });
+
+  it('produces the documented {tokens, source, confidence} shape', () => {
+    const resolved = capacityModule.resolveContextCapacity({});
+    expect(Object.keys(resolved).sort()).toEqual(['confidence', 'source', 'tokens']);
+    expect(typeof resolved.tokens).toBe('number');
+    expect(['verified', 'fallback']).toContain(resolved.confidence);
+  });
+
+  it('falls back conservatively when nothing is known — source=default', () => {
+    // Unverified route = the shipped conservative fallback, never a provider guess.
+    expect(capacityModule.resolveContextCapacity({})).toEqual({
+      tokens: 500_000,
+      source: 'default',
+      confidence: 'fallback',
+    });
+    expect(capacityModule.resolveContextCapacity({
+      modelMetadata: { model: 'totally-unknown-9000' },
+    })).toEqual({ tokens: 500_000, source: 'default', confidence: 'fallback' });
+    expect(capacityModule.resolveContextCapacity({
+      modelMetadata: { model: 'claude-sonnet-4-5', verified: false },
+    })).toEqual({ tokens: 500_000, source: 'default', confidence: 'fallback' });
+  });
+
+  it('documented precedence: env > config > verified model metadata', () => {
+    const base = {
+      env: { UKIT_CONTEXT_WINDOW_TOKENS: '1000000' },
+      config: { compact: { contextWindowTokens: 200_000 } },
+      modelMetadata: { model: 'claude-sonnet-4-5' },
+    };
+    expect(capacityModule.resolveContextCapacity(base)).toMatchObject({ tokens: 1_000_000, source: 'env' });
+    expect(capacityModule.resolveContextCapacity({ ...base, env: {} }))
+      .toMatchObject({ tokens: 200_000, source: 'config' });
+    expect(capacityModule.resolveContextCapacity({ ...base, env: {}, config: {} }))
+      .toMatchObject({ tokens: 200_000, source: 'model' });
+  });
+
+  it('malformed values skip one source instead of poisoning it', () => {
+    for (const bad of ['abc', '12.5', '-5', '0', '1e6', '  ']) {
+      expect(capacityModule.resolveContextCapacity({
+        env: { UKIT_CONTEXT_WINDOW_TOKENS: bad },
+        config: { compact: { contextWindowTokens: 300_000 } },
+      }).source).toBe('config');
+    }
+    expect(capacityModule.resolveContextCapacity({
+      config: { compact: { contextWindowTokens: 'bogus' } },
+      modelMetadata: { model: 'claude-sonnet-4-5' },
+    }).source).toBe('model');
+  });
+
+  it('clamps verified capacities to the documented lower/upper bounds', () => {
+    expect(capacityModule.MAX_CAPACITY_TOKENS).toBeGreaterThan(capacityModule.MIN_CAPACITY_TOKENS);
+    expect(capacityModule.resolveContextCapacity({
+      env: { UKIT_CONTEXT_WINDOW_TOKENS: '10' },
+    })).toMatchObject({ tokens: capacityModule.MIN_CAPACITY_TOKENS, source: 'env' });
+    expect(capacityModule.resolveContextCapacity({
+      env: { UKIT_CONTEXT_WINDOW_TOKENS: '99999999' },
+    })).toMatchObject({ tokens: capacityModule.MAX_CAPACITY_TOKENS, source: 'env' });
+    expect(capacityModule.resolveContextCapacity({
+      config: { compact: { contextWindowTokens: 5 } },
+    }).tokens).toBe(capacityModule.MIN_CAPACITY_TOKENS);
+  });
+
+  it('verified model lookup matches real model ids by prefix, never provider alone', () => {
+    expect(capacityModule.resolveContextCapacity({
+      modelMetadata: { model: 'claude-sonnet-4-5-20250929' },
+    })).toMatchObject({ source: 'model', confidence: 'verified' });
+    expect(capacityModule.resolveContextCapacity({
+      modelMetadata: { model: 'Claude-Sonnet-4-5' },
+    })).toMatchObject({ source: 'model' });
+    // A bare or novel provider id is NOT capacity metadata.
+    expect(capacityModule.resolveContextCapacity({
+      modelMetadata: { model: 'gpt-totally-new' },
+    })).toMatchObject({ source: 'default' });
+  });
+
+  it('derived cap: half-ratio for verified capacity, shipped cap unchanged for the fallback', () => {
+    // 200k verified model -> 100k derived cap.
+    expect(capacityModule.resolveContextCapTokens({
+      modelMetadata: { model: 'claude-sonnet-4-5' },
+    })).toMatchObject({ capTokens: 100_000 });
+    // env wins over the model for capacity.
+    expect(capacityModule.resolveContextCapTokens({
+      env: { UKIT_CONTEXT_WINDOW_TOKENS: '300000' },
+      modelMetadata: { model: 'claude-sonnet-4-5' },
+    })).toMatchObject({ capTokens: 150_000 });
+    // Default fallback keeps the shipped 500k cap (no unconditional assumption, but no
+    // behavior change for unverified sessions either).
+    expect(capacityModule.resolveContextCapTokens({})).toMatchObject({ capTokens: 500_000 });
+    // Operator hardCapTokens still ceilings a large derived cap.
+    expect(capacityModule.resolveContextCapTokens({
+      env: { UKIT_CONTEXT_WINDOW_TOKENS: '2000000' },
+      config: { compact: { hardCapTokens: 120_000 } },
+    })).toMatchObject({ capTokens: 120_000 });
+    // A tiny verified capacity never derives a zero cap.
+    expect(capacityModule.resolveContextCapTokens({
+      env: { UKIT_CONTEXT_WINDOW_TOKENS: '1000' },
+    }).capTokens).toBeGreaterThanOrEqual(1);
   });
 });

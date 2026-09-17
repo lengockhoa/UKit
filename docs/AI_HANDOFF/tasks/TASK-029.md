@@ -45,3 +45,56 @@ Lint/typecheck: N/A.
 
 ## Discussion
 Do not infer capacity from provider name alone; unverified routes use the conservative fallback.
+
+## Progress
+- 2026-09-17T11:44:04+0700 · milestone: red-negotiated-capacity-tests · last-green: none (11 new tests fail as designed: module absent, guard silent, no capacitySource label) · files: tests/hooks/contextWindowGuard.test.js · drift: none
+- 2026-09-17T11:47:45+0700 · milestone: green-negotiated-context-capacity · last-green: yarn vitest run tests/hooks/contextWindowGuard.test.js — 51/51 pass · files: templates/.claude/hooks/context-window-guard.sh, templates/.claude/ukit/runtime/context-capacity.mjs, tests/hooks/contextWindowGuard.test.js · drift: gitignored live mirrors (.claude/hooks/*, .claude/ukit/runtime/*) byte-copied inside worktree for parity tests; env-only, never committed
+
+## Executor Report
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: bao-sonnet
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+
+### RED_OUTPUT
+```
+RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-029
+ ❯ tests/hooks/contextWindowGuard.test.js (51 tests | 4 failed | 7 skipped) 1986ms
+   × context-window-guard.sh > negotiates a smaller cap from a verified model — warns before the real window fills (H22) 43ms
+     → expected '' to match /UKIT CONTEXT ALERT/
+   × context-window-guard.sh > honors UKIT_CONTEXT_WINDOW_TOKENS over the configured cap and reports the source 39ms
+     → expected '' to match /UKIT CONTEXT ALERT/
+   × context-window-guard.sh > labels the conservative fallback as capacitySource=default in diagnostics 53ms
+     → expected 'UKIT CONTEXT ALERT — live context ~10…' to match /capacitySource=default/
+   × context-window-guard.sh > mid-session swap to a smaller model uses the latest verified capacity, not the earlier one 57ms
+     → expected 'UKIT GATEWAY — routine backend model …' to match /UKIT CONTEXT ALERT/
+
+ FAIL  tests/hooks/contextWindowGuard.test.js > context-capacity.mjs — negotiated capacity instead of a hard-coded 500k (H22)
+Error: Failed to load url .../templates/.claude/ukit/runtime/context-capacity.mjs (resolved id: ...). Does the file exist?
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 40 passed | 7 skipped (51)
+```
+
+### Implementation Note
+- New `templates/.claude/ukit/runtime/context-capacity.mjs`: `resolveContextCapacity({env,config,modelMetadata})` → `{tokens,source,confidence}` with documented precedence env `UKIT_CONTEXT_WINDOW_TOKENS` > config `compact.contextWindowTokens` > verified model table (longest-prefix, provider-name alone never matches, explicit `verified:false` forces fallback) > conservative default 500k; clamps `[1_000, 2_000_000]`; `resolveContextCapTokens` composes the guard cap = min(operator `compact.hardCapTokens`, half-ratio of verified capacity; default source keeps the shipped 500k at face value). Unverified sessions behave byte-identically to before.
+- Guard (`context-window-guard.sh`): hoisted latest-model derivation above the ratio, loads the capacity module from `../ukit/runtime/` (fail-open to operator ceiling when missing, pre-install tree safe), appends `capacitySource=<source>` to WARNING/ALERT diagnostics. The unconditional 500k assumption is gone; 500k survives only as the documented conservative fallback.
+- One RED→GREEN fix: `resolveContextCapTokens` initially accepted a numeric-string `hardCapTokens` ('1' → cap 1) — tightened to number-only config validation, matching `compact-threshold.mjs`'s contract and restoring the shipped malformed-value fallback test.
+- Untouched on purpose (not named by this task): `templates/.claude/ukit/runtime/compact-threshold.mjs` 500k default, `templates/ukit/storage/config.json` schema/description, `context-hardcap-gate.sh`.
+
+### Verification Output
+```
+$ yarn vitest run tests/hooks/contextWindowGuard.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-029
+ ✓ tests/hooks/contextWindowGuard.test.js (51 tests) 2115ms
+ Test Files  1 passed (1)
+      Tests  51 passed (51)
+ Done in 2.65s.
+
+safety net (untouched sibling, shares compact-config domain):
+$ yarn vitest run tests/hooks/contextHardcapGate.test.js
+      Tests  36 passed (36)
+```
+(The hardcap mirror-parity test initially failed with ENOENT — the gitignored `.claude/hooks/context-hardcap-gate.sh` mirror is absent in a fresh worktree; byte-copying the untouched template fixed it. Environmental, not a code regression.)
+
+- Status: PASS
+- Note: Lint/typecheck N/A per task. INDEX.md untouched. Mirrors copied in-worktree only (gitignored): `.claude/hooks/context-window-guard.sh`, `.claude/hooks/context-hardcap-gate.sh`, `.claude/ukit/runtime/*`.
