@@ -108,6 +108,101 @@ async function readLockOwner(lockPath) {
   }
 }
 
+const RECLAIM_FILE = 'reclaim';
+
+function sameLockOwner(left, right) {
+  if (!left || !right) return left === right;
+  return left.pid === right.pid && left.token === right.token;
+}
+
+async function readReclaimOwner(lockPath) {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(lockPath, RECLAIM_FILE), 'utf8'));
+    const pid = Number(raw?.pid);
+    return Number.isInteger(pid) && pid > 0
+      ? { pid, token: typeof raw?.token === 'string' ? raw.token : null }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// Stale observers must claim the existing lock before removing it. The claim lives
+// inside the old generation, so a second observer cannot remove that generation while
+// the first observer is between its owner check and rm(). This closes the TOCTOU race
+// where a delayed stale observer deleted a freshly acquired successor lock.
+async function claimReclaim(lockPath, ownerToken, staleMs) {
+  const reclaimPath = path.join(lockPath, RECLAIM_FILE);
+  try {
+    const handle = await fs.open(reclaimPath, 'wx');
+    try {
+      await handle.writeFile(
+        `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now() })}\n`,
+        'utf8',
+      );
+    } finally {
+      await handle.close();
+    }
+    return true;
+  } catch (error) {
+    if (error?.code !== 'EEXIST') return false;
+
+    // A killed reclaimer can leave its claim behind. Only clear an old claim whose
+    // recorded process is gone; a live claim remains the exclusive reclaim authority.
+    try {
+      const stat = await fs.stat(reclaimPath);
+      if (Date.now() - stat.mtimeMs > staleMs) {
+        const claim = await readReclaimOwner(lockPath);
+        if (!claim || !isPidAlive(claim.pid)) {
+          await fs.rm(reclaimPath, { force: true });
+        }
+      }
+    } catch {
+      // The lock or claim vanished; the caller's normal retry handles it.
+    }
+    return false;
+  }
+}
+
+async function releaseReclaimClaim(lockPath, ownerToken) {
+  try {
+    const claim = await readReclaimOwner(lockPath);
+    if (claim?.token === ownerToken) {
+      await fs.rm(path.join(lockPath, RECLAIM_FILE), { force: true });
+    }
+  } catch {
+    // best-effort claim release; the stale-claim path handles an interrupted cleanup
+  }
+}
+
+async function quarantineReclaim(lockPath, owner, ownerToken) {
+  const quarantinePath = `${lockPath}.reclaim-${ownerToken}`;
+  try {
+    // The claim serializes stale observers. Re-read before the atomic rename so an
+    // observer never detaches a generation different from the one it validated.
+    const current = await readLockOwner(lockPath);
+    if (!sameLockOwner(current, owner)) {
+      await releaseReclaimClaim(lockPath, ownerToken);
+      return false;
+    }
+    // Rename is atomic within the lock's parent directory: the old generation is
+    // detached as one filesystem operation, so a successor created at lockPath can
+    // never be reached by cleanup of this quarantined generation.
+    await fs.rename(lockPath, quarantinePath);
+    await fs.rm(quarantinePath, { recursive: true, force: true });
+    return true;
+  } catch {
+    // Never recursively remove lockPath here. If rename lost a race or failed, the
+    // original path belongs to whoever currently holds it; a later poll can retry.
+    try {
+      await fs.rm(quarantinePath, { recursive: true, force: true });
+    } catch {
+      // best-effort cleanup of only this acquisition's quarantine path
+    }
+    return false;
+  }
+}
+
 // In-process holder registry: same-pid holders are parallel async flows whose liveness
 // a pid probe cannot prove, so the module tracks them itself (same as withFileLock).
 const inProcessLockHolders = new Map();
@@ -195,9 +290,11 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
         const reclaimable = !owner || owner.pid === process.pid
           ? !liveInProcess
           : !isPidAlive(owner.pid);
-        if (reclaimable) {
-          await fs.rm(lockPath, { recursive: true, force: true });
-          reclaimed = true;
+        if (reclaimable && await claimReclaim(lockPath, ownerToken, stale)) {
+          // Detach and clean only the generation that was validated. The atomic rename
+          // makes this safe even when another process acquires lockPath immediately
+          // after the stale generation is removed.
+          reclaimed = await quarantineReclaim(lockPath, owner, ownerToken);
         }
       }
     } catch {

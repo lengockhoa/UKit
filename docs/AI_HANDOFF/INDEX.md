@@ -48,7 +48,7 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 | TASK-021 | Bound discovery and contain symlinks | changes_requested | TASK-020 | bao-opus |
 | TASK-022 | Limit index I/O concurrency and propagate cancellation | pending_review | TASK-020, TASK-021 | - |
 | TASK-023 | Make refresh `--changed` incremental | critical_block | TASK-020, TASK-021, TASK-022 | bao-opus |
-| TASK-024 | Serialize task-watchdog state updates | critical_block | TASK-028 | bao-opus |
+| TASK-024 | Serialize task-watchdog state updates | pending_review | TASK-028 | bao-opus |
 | TASK-025 | Coordinate Stop decisions once | critical_block | TASK-024, TASK-027, TASK-028 | bao-opus |
 | TASK-026 | Add vibecode liveness circuit breaker | pending_review | TASK-027 | - |
 | TASK-027 | Preserve ledger evidence on lock timeout | changes_requested | TASK-028 | bao-opus |

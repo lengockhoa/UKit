@@ -119,3 +119,31 @@ FINDINGS:
   important: none
   minor: none
 NEXT_STATUS_FOR_INDEX: critical_block
+
+## Executor Report (fix round 1)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+SUMMARY: Fixed stale-lock reclaim TOCTOU by atomically quarantining the owner-validated lock generation before cleanup, preserving TASK-028 owner-stamp semantics. Added a separate-process stale-lock regression that requires all 16 concurrent watchdog increments to persist.
+TEST_PLAN_FOLLOWED: task §4 / existing Test Cases + reviewer-required regression
+FILES_CHANGED:
+  - templates/.claude/ukit/runtime/async-lock.mjs: atomically claim and quarantine the validated stale lock generation; never recursively remove the live lock path after a race
+  - tests/hooks/taskWatchdog.test.js: deterministic cross-process stale-reclaim concurrency regression
+TESTS_ADDED:
+  - tests/hooks/taskWatchdog.test.js: persists every increment when separate processes race to reclaim one stale lock
+RED_EVIDENCE: yarn vitest run tests/hooks/taskWatchdog.test.js against baseline async-lock; failed at persisted count assertion (expected 16, received 15), with 9/10 tests passing.
+GREEN_EVIDENCE: yarn vitest run tests/hooks/taskWatchdog.test.js; 10/10 tests passed.
+VERIFICATION:
+  command: yarn vitest run tests/hooks/taskWatchdog.test.js tests/hooks/asyncLock.test.js tests/hooks/stateConcurrencySweep.test.js tests/hooks/executionLedgerConcurrency.test.js
+  result: 29 pass / 0 fail / exit code 0
+  output_excerpt: |
+    ✓ tests/hooks/executionLedgerConcurrency.test.js (5 tests) 3654ms
+    ✓ tests/hooks/stateConcurrencySweep.test.js (2 tests) 519ms
+
+    Test Files  4 passed (4)
+         Tests  29 passed (29)
+    Done in 4.88s.
+ISSUES: none
+HANDOFF_TO_REVIEWER: yes — reviewer is enabled and configured with a different model
+NEXT: set TASK-024 to pending_review for independent review

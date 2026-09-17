@@ -107,6 +107,179 @@ describe('task-watchdog mutateWatchdogState (TASK-024)', () => {
     expect(entries.filter((name) => name.endsWith('.lock') || name.includes('.tmp'))).toEqual([]);
   }, 30_000);
 
+  // Review round 1 (critical): the 16-promise case above runs in ONE Node process, so
+  // it can never exercise the cross-process stale-reclaim race in async-lock. When
+  // several hook processes all observe the SAME stale lock, each may decide to reclaim
+  // it; a reclaimer that read the dead owner but is then delayed can remove the lock a
+  // faster sibling already re-acquired and stamped, letting two read-modify-write
+  // sections run at once. Every caller still reports success while increments vanish
+  // (observed: 15-19 of 20 persisted). This case starts from ONE stale, dead-owner lock,
+  // releases N separate processes against a shared start barrier, and requires every
+  // increment to survive.
+  it('persists every increment when separate processes race to reclaim one stale lock', async () => {
+    const statePath = path.join(tmpDir, 'state.json');
+    await fs.writeFile(
+      statePath,
+      `${JSON.stringify({ firstSeen: {}, hardBlocks: {} }, null, 1)}\n`,
+      'utf8',
+    );
+    // ONE stale lock, owned by a provably dead pid — the exact starting condition the
+    // hook finds after a killed Stop process.
+    await createLock(
+      statePath,
+      { pid: deadPid(), token: 'dead-owner', ts: Date.now() - 60_000 },
+      { ageMs: 60_000 },
+    );
+
+    const workers = 16;
+    const lockPath = `${statePath}.lock`;
+    const ownerPath = path.join(lockPath, 'owner');
+    const observerReadyPath = path.join(tmpDir, 'observer-ready');
+    const allowObserverPath = path.join(tmpDir, 'allow-observer');
+    const holderEnteredPath = path.join(tmpDir, 'holder-entered');
+    const observerEnteredPath = path.join(tmpDir, 'observer-entered');
+    const badRemovalPath = path.join(tmpDir, 'bad-removal');
+    const releasePath = path.join(tmpDir, 'release');
+    const childSource = `
+      import fs from 'node:fs/promises';
+      import { pathToFileURL } from 'node:url';
+      const { mutateWatchdogState, bumpHardBlocks } = await import(pathToFileURL(${JSON.stringify(RUNTIME_MODULE)}).href);
+      const role = process.env.ROLE;
+      const lockPath = ${JSON.stringify(lockPath)};
+      const ownerPath = ${JSON.stringify(ownerPath)};
+      const observerReadyPath = ${JSON.stringify(observerReadyPath)};
+      const allowObserverPath = ${JSON.stringify(allowObserverPath)};
+      const holderEnteredPath = ${JSON.stringify(holderEnteredPath)};
+      const observerEnteredPath = ${JSON.stringify(observerEnteredPath)};
+      const badRemovalPath = ${JSON.stringify(badRemovalPath)};
+      const releasePath = ${JSON.stringify(releasePath)};
+      async function waitForFile(filePath) {
+        while (true) {
+          try {
+            await fs.access(filePath);
+            return;
+          } catch {
+            await new Promise((resolve) => setTimeout(resolve, 2));
+          }
+        }
+      }
+      let observerEntered = false;
+      if (role === 'observer') {
+        // Pause after the stale owner has been read, before the buggy implementation's
+        // unguarded recursive rm. A sibling can now reclaim and acquire the lock.
+        const originalReadFile = fs.readFile;
+        let paused = false;
+        fs.readFile = async (filePath, ...rest) => {
+          const result = await originalReadFile.call(fs, filePath, ...rest);
+          if (!paused && String(filePath) === ownerPath) {
+            paused = true;
+            await fs.writeFile(observerReadyPath, 'ready', 'utf8');
+            await waitForFile(allowObserverPath);
+          }
+          return result;
+        };
+        const originalRm = fs.rm;
+        let marked = false;
+        fs.rm = async (filePath, ...rest) => {
+          const result = await originalRm.call(fs, filePath, ...rest);
+          if (!marked && !observerEntered && String(filePath) === lockPath) {
+            marked = true;
+            await fs.writeFile(badRemovalPath, 'removed', 'utf8');
+          }
+          return result;
+        };
+      }
+      const outcome = await mutateWatchdogState(
+        ${JSON.stringify(statePath)},
+        async (state) => {
+          if (role === 'holder' || role === 'observer') {
+            observerEntered = role === 'observer';
+            await fs.writeFile(role === 'holder' ? holderEnteredPath : observerEnteredPath, 'entered', 'utf8');
+            await waitForFile(releasePath);
+          } else {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          bumpHardBlocks(state, 'TASK-901');
+        },
+        { deadlineMs: 40_000 },
+      );
+      process.stdout.write(JSON.stringify(outcome));
+    `;
+    const childHandles = [];
+    const startChild = (role) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', childSource], {
+        env: { ...process.env, ROLE: role },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let out = '';
+      child.stdout.on('data', (chunk) => {
+        out += chunk;
+      });
+      const done = new Promise((resolve) => {
+        child.on('close', () => {
+          try {
+            resolve(JSON.parse(out));
+          } catch {
+            resolve({ ok: false, reason: 'unparsed-stdout', raw: out });
+          }
+        });
+      });
+      const handle = { child, done, exited: false };
+      done.then(() => { handle.exited = true; });
+      childHandles.push(handle);
+      return handle;
+    };
+    const waitForFile = async (filePath, timeoutMs = 5000) => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        try {
+          await fs.access(filePath);
+          return true;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+      }
+      return false;
+    };
+
+    try {
+      // A pauses after reading the dead owner. B then reclaims the old generation and
+      // enters its critical section. Releasing A's pause makes its stale rm target B's
+      // fresh lock under the buggy implementation.
+      const observer = startChild('observer');
+      expect(await waitForFile(observerReadyPath)).toBe(true);
+      const holder = startChild('holder');
+      expect(await waitForFile(holderEnteredPath)).toBe(true);
+      await fs.writeFile(allowObserverPath, 'continue', 'utf8');
+
+      // Under the buggy implementation A removes B's fresh lock and enters while B is
+      // still paused. Under the fixed implementation it waits for B, then enters only
+      // after B is released. Both paths are driven to the same 16-worker completion.
+      const buggyRemoval = await waitForFile(badRemovalPath, 2000);
+      if (!buggyRemoval) await fs.writeFile(releasePath, 'release', 'utf8');
+      expect(await waitForFile(observerEnteredPath)).toBe(true);
+
+      const ordinary = Array.from({ length: workers - 2 }, () => startChild('ordinary'));
+      await fs.writeFile(releasePath, 'release', 'utf8');
+      const outcomes = await Promise.all([
+        holder.done,
+        observer.done,
+        ...ordinary.map(({ done }) => done),
+      ]);
+
+      expect(outcomes.filter((outcome) => !outcome.ok)).toEqual([]);
+      const persisted = await readJson(statePath);
+      expect(persisted.hardBlocks['TASK-901']).toBe(workers);
+
+      const entries = await fs.readdir(tmpDir);
+      expect(entries.filter((name) => name.endsWith('.lock') || name.includes('.tmp'))).toEqual([]);
+    } finally {
+      for (const { child, exited } of childHandles) {
+        if (!exited) child.kill('SIGKILL');
+      }
+    }
+  }, 90_000);
+
   it('safely reclaims a stale lock owner under the existing ownership rules', async () => {
     const { mutateWatchdogState } = await loadRuntimeModule();
     const statePath = path.join(tmpDir, 'state.json');
