@@ -24,12 +24,13 @@ STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
 ROUTE_CACHE_FILE="$PROJECT_ROOT/.claude/ukit/route-cache.json"
 PROGRESS_FILE="$PROJECT_ROOT/.claude/ukit/verification-progress.json"
 
-INPUT_FILE="$UKIT_INPUT_FILE" STATE_FILE="$STATE_FILE" ROUTE_CACHE_FILE="$ROUTE_CACHE_FILE" PROGRESS_FILE="$PROGRESS_FILE" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" STATE_FILE="$STATE_FILE" ROUTE_CACHE_FILE="$ROUTE_CACHE_FILE" PROGRESS_FILE="$PROGRESS_FILE" UKIT_RUNTIME_DIR="$SCRIPT_DIR/../ukit/runtime" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+const LOCK_STARTED_AT = Date.now();
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 function readJson(filePath, fallback = null) {
   try {
@@ -56,86 +57,25 @@ function writeJsonAtomic(filePath, value) {
 // TASK-015: lock waits poll asynchronously. The old blocking shared-memory
 // sleep froze the event loop, so the unref'd deadline timer above could never
 // fire while waiting — a contended lock held the hook past its own 3s
-// self-deadline. setTimeout-based sleeps keep the loop live.
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function isPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error?.code === 'EPERM';
-  }
-}
-
-function readLockOwner(lockPath) {
-  const owner = readJson(path.join(lockPath, 'owner'), null);
-  return owner && Number.isInteger(owner.pid) && typeof owner.token === 'string'
-    ? owner
-    : null;
-}
-
-// mkdir-based lock, protocol-compatible with runtime token-utils withFileLock.
-// Async now (see sleep above): the single-syscall mkdir/stat/write critical
-// section stays synchronous, only the contention backoff awaits. Fail-open
-// after 5s: this hook must never hang a PreToolUse chain, and a lost progress
-// entry only costs one repeated advisory.
-async function withLock(lockPath, fn) {
-  const staleMs = 10000;
-  const maxWaitMs = 5000;
-  const startedAt = Date.now();
-  const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
-  let held = false;
-  while (!held) {
-    try {
-      fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-      fs.mkdirSync(lockPath);
+// self-deadline. TASK-028: the lock itself is the shared runtime async-lock
+// utility (same mkdir/owner protocol as token-utils withFileLock, jittered
+// async backoff, no blocking shared-memory wait), so this hook carries no
+// inline lock copy.
+let lockModulePromise = null;
+function loadLockModule() {
+  if (!lockModulePromise) {
+    lockModulePromise = (async () => {
+      const runtimeDir = process.env.UKIT_RUNTIME_DIR || '';
+      const modulePath = runtimeDir ? path.join(runtimeDir, 'async-lock.mjs') : '';
+      if (!modulePath || !fs.existsSync(modulePath)) return null;
       try {
-        fs.writeFileSync(path.join(lockPath, 'owner'), JSON.stringify({
-          pid: process.pid,
-          token: ownerToken,
-          ts: Date.now(),
-        }));
-      } catch (error) {
-        try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
-        } catch {}
-        throw error;
+        return await import(pathToFileURL(modulePath).href);
+      } catch {
+        return null;
       }
-      held = true;
-    } catch (error) {
-      if (!error || error.code !== 'EEXIST') return fn();
-      try {
-        const stat = fs.statSync(lockPath);
-        if (Date.now() - stat.mtimeMs > staleMs) {
-          const owner = readLockOwner(lockPath);
-          if (!owner || !isPidAlive(owner.pid)) {
-            try {
-              fs.rmSync(lockPath, { recursive: true, force: true });
-              continue;
-            } catch {}
-          }
-        }
-      } catch {}
-      if (Date.now() - startedAt > maxWaitMs) break;
-      await sleep(3 + Math.floor(Math.random() * 9));
-    }
+    })();
   }
-  try {
-    return await fn();
-  } finally {
-    if (held) {
-      const owner = readLockOwner(lockPath);
-      if (owner?.token === ownerToken) {
-        try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
-        } catch {}
-      }
-    }
-  }
+  return lockModulePromise;
 }
 
 function normalizeCommand(value) {
@@ -436,7 +376,7 @@ async function persistAttempt(commandText) {
   // Locked re-read + merge: parallel subagents record attempts concurrently, and a
   // stale-snapshot rewrite would silently drop their entries — the guard would then keep
   // advising instead of allowing, re-litigating verification order forever.
-  await withLock(`${progressPath}.lock`, async () => {
+  const mutation = async () => {
     const current = readJson(progressPath, {});
     const mergedAttempts = new Set(collectAttemptedCommands(current, {
       currentFingerprint: state?.fingerprint || null,
@@ -463,7 +403,25 @@ async function persistAttempt(commandText) {
       attemptedCommands: [...mergedAttempts],
       recentAttempts,
     });
-  });
+  };
+  const lockModule = await loadLockModule();
+  if (lockModule && typeof lockModule.withAsyncLock === 'function') {
+    // TASK-028: the acquisition budget derives from the remaining hook deadline minus
+    // a cleanup reserve, capped at a short slice — a contended lock can never hold
+    // this hook near its own 3s deadline. On busy/abort the persist is SKIPPED, not
+    // written unlocked: the progress file is advisory and the next uncontended run
+    // re-records the attempt.
+    const deadlineMs = lockModule.lockBudgetMs({
+      hookDeadlineMs: HOOK_DEADLINE_MS,
+      startedAt: LOCK_STARTED_AT,
+    });
+    const outcome = await lockModule.withAsyncLock(progressPath, { deadlineMs }, mutation);
+    if (!outcome.ok) return;
+    return;
+  }
+  // Degraded install (runtime module missing): advisory progress file — keep the
+  // pre-utility unlocked persist so the advisory lane stays lively.
+  await mutation();
 }
 
 const isPrimaryCommand = primaryCommands.includes(command);

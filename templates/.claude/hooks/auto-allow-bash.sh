@@ -86,24 +86,30 @@ MAX_RULES="${CLAUDE_AUTO_ALLOW_MAX_RULES:-150}"
 # stale snapshot and rewrite the whole file, silently dropping each other's allow rules
 # (verified: 30 concurrent invocations kept 26/30 rules and 23/30 usage records). A lost
 # rule means the NEXT invocation of that command prompts for permission again — the agent
-# stalls waiting for a human click. The lock protocol below is protocol-compatible with
-# runtime token-utils withFileLock / src/core/fileOps.js (mkdir-based `<file>.lock`),
-# with the usage file as the single serialization point for both files this hook writes.
+# stalls waiting for a human click. The lock is the shared runtime async-lock utility
+# (TASK-028): protocol-compatible with runtime token-utils withFileLock /
+# src/core/fileOps.js (mkdir-based `<file>.lock` + owner file), with the usage file as
+# the single serialization point for both files this hook writes.
 #
 # Why atomic writes: Claude Code re-reads settings.local.json to decide permissions.
 # A torn/partial write would fail JSON parsing and drop the ENTIRE allow list — every
 # command would prompt. tmp+rename makes readers see old-or-new, never half.
 #
-# Liveness over strictness: if the lock cannot be acquired within maxWaitMs the mutation
-# runs anyway (pre-lock behaviour) — this hook must never hang a PreToolUse chain.
-node -e '
-// Deadline must exceed the bounded lock wait in this block (maxWaitMs = 5000) so the
-// watchdog can never fire while the mutation is still legally waiting for the lock.
+# TASK-028 fail-closed policy: the acquisition budget derives from the remaining hook
+# deadline minus a cleanup reserve, capped at a short slice, so a contended lock can
+# never hold this hook near its own deadline. On busy/abort the mutation is SKIPPED —
+# sensitive permission state is never written unlocked, and the command simply falls
+# back to the normal permission prompt (the pre-UKit behaviour, always safe).
+UKIT_RUNTIME_DIR="$SCRIPT_DIR/../ukit/runtime" node -e '
+// Deadline must exceed the derived lock budget in this block (remaining deadline minus
+// reserve, capped at a short slice) so the watchdog can never fire while the mutation
+// is still legally waiting for the lock.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 8000;
+const LOCK_STARTED_AT = Date.now();
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { pathToFileURL } = require("url");
 
 const settingsPath = process.argv[1];
 const usagePath = process.argv[2];
@@ -139,84 +145,7 @@ function appendAudit(event, payload) {
   fs.appendFileSync(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
 }
 
-function isPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error?.code === "EPERM";
-  }
-}
-
-function readLockOwner(lockPath) {
-  const owner = readJson(path.join(lockPath, "owner"), null);
-  return owner && Number.isInteger(owner.pid) && typeof owner.token === "string"
-    ? owner
-    : null;
-}
-
-async function withLock(lockPath, fn) {
-  const staleMs = 10000;
-  const maxWaitMs = 5000;
-  const startedAt = Date.now();
-  const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString("hex")}`;
-  let held = false;
-  while (!held) {
-    try {
-      fs.mkdirSync(lockPath);
-      try {
-        fs.writeFileSync(path.join(lockPath, "owner"), JSON.stringify({
-          pid: process.pid,
-          token: ownerToken,
-          ts: Date.now(),
-        }));
-      } catch (error) {
-        try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
-        } catch {}
-        throw error;
-      }
-      held = true;
-    } catch (error) {
-      if (!error || error.code !== "EEXIST") return fn();
-      try {
-        const stat = fs.statSync(lockPath);
-        if (Date.now() - stat.mtimeMs > staleMs) {
-          const owner = readLockOwner(lockPath);
-          if (!owner || !isPidAlive(owner.pid)) {
-            try {
-              fs.rmSync(lockPath, { recursive: true, force: true });
-              continue;
-            } catch {}
-          }
-        }
-      } catch {}
-      if (Date.now() - startedAt > maxWaitMs) break;
-      await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
-    }
-  }
-  try {
-    return await fn();
-  } finally {
-    if (held) {
-      const owner = readLockOwner(lockPath);
-      if (owner?.token === ownerToken) {
-        try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
-        } catch {}
-      }
-    }
-  }
-}
-
-// The lock directory lives beside the usage file, so its parent must exist BEFORE the
-// lock is taken — a first-ever run in a fresh project would otherwise fail mkdir with
-// ENOENT, fail open, and race.
-fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-fs.mkdirSync(path.dirname(usagePath), { recursive: true });
-
-withLock(`${usagePath}.lock`, () => {
+async function applyMutation() {
   const settings = readJson(settingsPath, {});
   if (!settings.permissions || typeof settings.permissions !== "object") {
     settings.permissions = {};
@@ -268,7 +197,41 @@ withLock(`${usagePath}.lock`, () => {
     writeJsonAtomic(settingsPath, settings);
   }
   writeJsonAtomic(usagePath, usage);
-}).catch(() => {});
+}
+
+(async () => {
+  // The lock directory lives beside the usage file, so its parent must exist BEFORE
+  // the lock is taken — a first-ever run in a fresh project would otherwise fail
+  // mkdir with ENOENT.
+  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+  fs.mkdirSync(path.dirname(usagePath), { recursive: true });
+
+  const runtimeDir = process.env.UKIT_RUNTIME_DIR || "";
+  const lockModulePath = runtimeDir ? path.join(runtimeDir, "async-lock.mjs") : "";
+  let lockModule = null;
+  if (lockModulePath && fs.existsSync(lockModulePath)) {
+    try {
+      lockModule = await import(pathToFileURL(lockModulePath).href);
+    } catch {
+      lockModule = null;
+    }
+  }
+  if (!lockModule || typeof lockModule.withAsyncLock !== "function") {
+    // Degraded install (runtime module missing): fail closed. Writing permission
+    // state unlocked silently dropped allow rules under concurrency; skipping only
+    // costs the normal permission prompt for this one command.
+    return;
+  }
+  const deadlineMs = lockModule.lockBudgetMs({
+    hookDeadlineMs: HOOK_DEADLINE_MS,
+    startedAt: LOCK_STARTED_AT,
+  });
+  const outcome = await lockModule.withAsyncLock(usagePath, { deadlineMs }, applyMutation);
+  if (!outcome.ok) {
+    // busy or aborted: fail closed — write nothing unlocked, exit 0.
+    return;
+  }
+})().catch(() => {});
 ' "$SETTINGS_LOCAL" "$USAGE_FILE" "$AUDIT_FILE" "$RULE" "$NOW_UTC" "$MAX_RULES" >/dev/null 2>&1 || true
 
 exit 0

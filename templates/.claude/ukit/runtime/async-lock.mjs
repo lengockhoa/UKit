@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+// TASK-028: the one async lock utility for hook processes. Every hook lock used to
+// carry its own inline mkdir/owner/backoff copy (auto-allow-bash, verification-guard,
+// token-utils withFileLock, src/core/fileOps) with slightly divergent policies; this
+// module is the shared protocol-compatible implementation for hook-side callers:
+//
+// - Acquisition is an atomic `mkdir` of `<target>.lock`; the owner is stamped into
+//   `owner` (pid + random token + ts) so stale reclaim can be validated instead of
+//   guessed. Same lock path and owner format as token-utils withFileLock, so hook
+//   processes and runtime/CLI processes serialize against each other.
+// - Reclaim happens only after the stale threshold AND only when the recorded holder
+//   is provably gone (dead pid; a same-pid dir must also have no live in-process
+//   holder). A stale-LOOKING lock owned by a live process is never stolen.
+// - Waiting polls with a jittered ASYNC backoff — never a blocking shared-memory
+//   wait, so the unref'd hook self-deadline timer keeps firing while a contended
+//   lock is being polled.
+// - The acquisition budget is `deadlineMs`: callers derive it from the remaining
+//   hook deadline minus a cleanup reserve with lockBudgetMs (capped at a short
+//   slice), so a contended lock can never hold a hook near its own deadline.
+// - Timeout/abort NEVER run the callback: the outcome is a typed envelope
+//   `{ ok: false, reason: 'busy' | 'aborted' }` and the caller picks its policy.
+//   Sensitive mutations (permission settings) stay fail-closed on lock failure;
+//   never write state "just unlocked" because a budget expired.
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+// Protocol-compatible with token-utils withFileLock.
+export const LOCK_STALE_MS = 10_000;
+// Reserve of the hook deadline kept free for release/cleanup I/O after the wait.
+export const LOCK_RESERVE_MS = 500;
+// Short configured acquisition slice: a contended lock gives up here, far inside a
+// typical hook deadline, instead of riding the deadline out.
+export const LOCK_MAX_SLICE_MS = 1_200;
+
+const BACKOFF_MIN_MS = 3;
+const BACKOFF_SPREAD_MS = 9;
+
+/**
+ * Derive the lock acquisition budget from a hook's wall-clock deadline: the time
+ * remaining before that deadline, minus a reserve for release/cleanup, capped at the
+ * short configured slice (maxWaitMs). Always >= 0 — a budget smaller than the reserve
+ * budgets zero (single attempt, no waiting).
+ * @param {{ hookDeadlineMs?: number, startedAt?: number, reserveMs?: number, maxWaitMs?: number }} options
+ * @returns {number} budget in milliseconds
+ */
+export function lockBudgetMs({
+  hookDeadlineMs,
+  startedAt = Date.now(),
+  reserveMs = LOCK_RESERVE_MS,
+  maxWaitMs = LOCK_MAX_SLICE_MS,
+} = {}) {
+  const slice = Number.isFinite(maxWaitMs) && maxWaitMs >= 0 ? maxWaitMs : LOCK_MAX_SLICE_MS;
+  if (!Number.isFinite(hookDeadlineMs) || hookDeadlineMs < 0) {
+    return slice;
+  }
+  const elapsed = Math.max(0, Date.now() - startedAt);
+  const reserve = Number.isFinite(reserveMs) && reserveMs >= 0 ? reserveMs : LOCK_RESERVE_MS;
+  const remaining = Math.max(0, hookDeadlineMs - elapsed - reserve);
+  return Math.min(remaining, slice);
+}
+
+function lockBackoffDelayMs() {
+  return BACKOFF_MIN_MS + Math.floor(Math.random() * BACKOFF_SPREAD_MS);
+}
+
+// Resolves true when the sleep elapsed fully, false when the signal aborted first —
+// an abort cancels the pending timer immediately instead of waiting out the slice.
+function sleepWithAbort(ms, signal) {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let timer = null;
+    const onAbort = () => {
+      if (timer) clearTimeout(timer);
+      resolve(false);
+    };
+    timer = setTimeout(() => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function isPidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: the process exists but belongs to another user — still alive.
+    return error?.code === 'EPERM';
+  }
+}
+
+async function readLockOwner(lockPath) {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'));
+    const pid = Number(raw?.pid);
+    return Number.isInteger(pid) && pid > 0
+      ? { pid, token: typeof raw?.token === 'string' ? raw.token : null }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// In-process holder registry: same-pid holders are parallel async flows whose liveness
+// a pid probe cannot prove, so the module tracks them itself (same as withFileLock).
+const inProcessLockHolders = new Map();
+
+/**
+ * Serialize a mutation of a shared state file across hook processes and concurrent
+ * async flows. Protocol-compatible with token-utils withFileLock (`<file>.lock`
+ * directory + `owner` file). Unlike withFileLock this NEVER runs the callback
+ * unlocked: an expired budget or an aborted signal resolves with a typed outcome and
+ * the caller decides the fail-safe policy.
+ * @param {string} filePath - state file the mutation targets (lock lives beside it)
+ * @param {{
+ *   signal?: AbortSignal,
+ *   deadlineMs?: number,
+ *   staleMs?: number,
+ * }} [options]
+ * @param {() => Promise<*>} fn - critical section
+ * @returns {Promise<{ ok: true, value: * } | { ok: false, reason: 'busy' | 'aborted', waitedMs: number }>}
+ *   fn result wrapped on success, or a typed busy/abort outcome (fn never ran)
+ */
+export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SLICE_MS, staleMs = LOCK_STALE_MS } = {}, fn) {
+  if (typeof fn !== 'function') {
+    throw new TypeError('withAsyncLock(filePath, options, fn) requires a callback');
+  }
+  if (signal?.aborted) {
+    return { ok: false, reason: 'aborted', waitedMs: 0 };
+  }
+
+  const lockPath = `${filePath}.lock`;
+  const budget = Number.isFinite(deadlineMs) && deadlineMs >= 0 ? deadlineMs : LOCK_MAX_SLICE_MS;
+  const stale = Number.isFinite(staleMs) && staleMs >= 0 ? staleMs : LOCK_STALE_MS;
+  const startedAt = Date.now();
+  const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
+  let locked = false;
+  let ownerStamped = false;
+
+  while (true) {
+    try {
+      // The lock parent must exist before the atomic acquire — a first-ever run in a
+      // fresh project would otherwise fail mkdir with ENOENT.
+      await fs.mkdir(path.dirname(lockPath), { recursive: true });
+      await fs.mkdir(lockPath); // atomic acquire — EEXIST means another holder exists
+      locked = true;
+      inProcessLockHolders.set(lockPath, ownerToken);
+      try {
+        await fs.writeFile(
+          path.join(lockPath, 'owner'),
+          `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now() })}\n`,
+          'utf8',
+        );
+        ownerStamped = true;
+      } catch {
+        ownerStamped = false; // unverifiable release skips removal; stale reclaim cleans up
+      }
+      break;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+    }
+
+    // Someone holds the lock. Reclaim it only after the stale threshold AND only when
+    // the holder is provably gone — stealing a live holder reintroduces the exact
+    // interleaved-write race this lock exists to prevent.
+    let reclaimed = false;
+    try {
+      const stat = await fs.stat(lockPath);
+      if (Date.now() - stat.mtimeMs > stale) {
+        const owner = await readLockOwner(lockPath);
+        const liveInProcess = inProcessLockHolders.has(lockPath);
+        const reclaimable = !owner || owner.pid === process.pid
+          ? !liveInProcess
+          : !isPidAlive(owner.pid);
+        if (reclaimable) {
+          await fs.rm(lockPath, { recursive: true, force: true });
+          reclaimed = true;
+        }
+      }
+    } catch {
+      reclaimed = false; // lock vanished between mkdir and stat — plain retry handles it
+    }
+    if (reclaimed) continue;
+
+    const waitedMs = Date.now() - startedAt;
+    if (waitedMs >= budget) {
+      // Fail closed: the caller's policy decides what a busy lock means. The callback
+      // is NOT invoked unlocked.
+      return { ok: false, reason: 'busy', waitedMs };
+    }
+
+    // Jittered async backoff, clamped so a sleep never overshoots the budget.
+    const remaining = budget - (Date.now() - startedAt);
+    const sleptFully = await sleepWithAbort(Math.min(lockBackoffDelayMs(), Math.max(1, remaining)), signal);
+    if (!sleptFully) {
+      return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
+    }
+  }
+
+  try {
+    return { ok: true, value: await fn() };
+  } finally {
+    if (locked) {
+      try {
+        // Remove the lock only if THIS acquisition still owns it: after a stale
+        // reclaim another holder may already own the dir, and deleting it would
+        // unlock their critical section for a third waiter.
+        const current = ownerStamped ? await readLockOwner(lockPath) : null;
+        if (current && current.token === ownerToken) {
+          await fs.rm(lockPath, { recursive: true, force: true });
+        }
+      } catch {
+        // best-effort release; a leaked dir is reclaimed by the next waiter
+      }
+      if (inProcessLockHolders.get(lockPath) === ownerToken) inProcessLockHolders.delete(lockPath);
+    }
+  }
+}

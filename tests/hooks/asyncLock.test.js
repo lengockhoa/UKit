@@ -1,0 +1,292 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { spawn, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+// TASK-028: one async lock utility for hook processes. mkdir acquire, owner file,
+// validated stale reclaim, jittered async backoff. Its acquisition budget must fit
+// inside the hook deadline (minus a cleanup reserve) and must never block the event
+// loop (no Atomics.wait), and a budget timeout must return a typed busy outcome —
+// never run the mutation unlocked.
+
+const PROJECT_ROOT = path.resolve(process.cwd());
+const ASYNC_LOCK_MODULE = path.join(
+  PROJECT_ROOT,
+  'templates',
+  '.claude',
+  'ukit',
+  'runtime',
+  'async-lock.mjs',
+);
+
+let tmpDir;
+let liveProcess = null;
+
+async function readJson(filePath) {
+  return JSON.parse(await fs.readFile(filePath, 'utf8'));
+}
+
+async function createLock(targetPath, owner, { ageMs = 0 } = {}) {
+  const lockPath = `${targetPath}.lock`;
+  await fs.mkdir(path.dirname(lockPath), { recursive: true });
+  await fs.mkdir(lockPath, { recursive: true });
+  if (owner) {
+    await fs.writeFile(path.join(lockPath, 'owner'), JSON.stringify(owner), 'utf8');
+  }
+  if (ageMs > 0) {
+    const stale = new Date(Date.now() - ageMs);
+    await fs.utimes(lockPath, stale, stale);
+  }
+  return lockPath;
+}
+
+function loadLockModule() {
+  return import(pathToFileURL(ASYNC_LOCK_MODULE).href);
+}
+
+// A genuinely live foreign process (the lock validator must see its pid as alive).
+function startLiveForeignProcess() {
+  liveProcess = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], {
+    stdio: 'ignore',
+  });
+  return liveProcess.pid;
+}
+
+function deadPid() {
+  const exited = spawnSync(process.execPath, ['-e', 'process.exit(0)']);
+  return exited.pid;
+}
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-async-lock-'));
+});
+
+afterEach(async () => {
+  if (liveProcess) {
+    liveProcess.kill();
+    liveProcess = null;
+  }
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('async-lock withAsyncLock (TASK-028)', () => {
+  // Regression (TASK-015 lineage, utility-level contract): a lock held by a live
+  // foreign owner for 5s under an 8s hook budget must end acquisition at the short
+  // configured slice — not at the deadline, not at the 5s hold — and the event loop
+  // must stay live the whole time so the hook self-deadline timer can still fire.
+  // The budget is derived exactly the way the hooks derive it (lockBudgetMs).
+  it('gives up on a live-owner lock at the short slice under an 8s budget and keeps timers live', async () => {
+    const { withAsyncLock, lockBudgetMs } = await loadLockModule();
+    const target = path.join(tmpDir, 'state.json');
+    const pid = startLiveForeignProcess();
+    const lockPath = await createLock(target, { pid, token: 'foreign-live-owner', ts: Date.now() });
+    let mutationRan = false;
+    let timerFired = false;
+    const timer = setTimeout(() => {
+      timerFired = true;
+    }, 50);
+
+    const startedAt = Date.now();
+    const outcome = await withAsyncLock(
+      target,
+      { deadlineMs: lockBudgetMs({ hookDeadlineMs: 8000, startedAt }) },
+      async () => {
+        mutationRan = true;
+        return 'unlocked-run';
+      },
+    );
+    const elapsedMs = Date.now() - startedAt;
+    clearTimeout(timer);
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'busy' });
+    expect(mutationRan).toBe(false);
+    expect(elapsedMs).toBeLessThan(3000);
+    expect(timerFired).toBe(true);
+
+    const owner = await readJson(path.join(lockPath, 'owner'));
+    expect(owner.token).toBe('foreign-live-owner');
+  }, 15_000);
+
+  it('runs the callback once and removes the lock directory when uncontended', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'happy.json');
+    let calls = 0;
+
+    const outcome = await withAsyncLock(target, { deadlineMs: 1000 }, async () => {
+      calls += 1;
+      return 'result';
+    });
+
+    expect(outcome).toEqual({ ok: true, value: 'result' });
+    expect(calls).toBe(1);
+    await expect(fs.access(`${target}.lock`)).rejects.toThrow();
+  });
+
+  it('reclaims a stale lock after the threshold only when the recorded owner is provably dead', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'stale.json');
+    const lockPath = await createLock(
+      target,
+      { pid: deadPid(), token: 'dead-owner', ts: Date.now() - 60_000 },
+      { ageMs: 60_000 },
+    );
+
+    const outcome = await withAsyncLock(
+      target,
+      { deadlineMs: 5000, staleMs: 10_000 },
+      async () => 'reclaimed',
+    );
+
+    expect(outcome).toEqual({ ok: true, value: 'reclaimed' });
+    // Released cleanly after the critical section.
+    await expect(fs.access(lockPath)).rejects.toThrow();
+  });
+
+  it('does not reclaim before the stale threshold even when the recorded owner is dead', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'fresh-dead.json');
+    const lockPath = await createLock(
+      target,
+      { pid: deadPid(), token: 'dead-but-fresh', ts: Date.now() },
+    );
+    let mutationRan = false;
+
+    const outcome = await withAsyncLock(target, { deadlineMs: 0 }, async () => {
+      mutationRan = true;
+    });
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'busy' });
+    expect(mutationRan).toBe(false);
+    const owner = await readJson(path.join(lockPath, 'owner'));
+    expect(owner.token).toBe('dead-but-fresh');
+  });
+
+  it('does not reclaim a stale-threshold lock whose owner process is still alive', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'stale-live.json');
+    const pid = startLiveForeignProcess();
+    const lockPath = await createLock(
+      target,
+      { pid, token: 'alive-owner', ts: Date.now() - 60_000 },
+      { ageMs: 60_000 },
+    );
+    let mutationRan = false;
+
+    const outcome = await withAsyncLock(
+      target,
+      { deadlineMs: 200, staleMs: 10_000 },
+      async () => {
+        mutationRan = true;
+      },
+    );
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'busy' });
+    expect(mutationRan).toBe(false);
+    const owner = await readJson(path.join(lockPath, 'owner'));
+    expect(owner.token).toBe('alive-owner');
+  });
+
+  it('aborts immediately while sleeping in backoff and leaks no lock ownership', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'abort.json');
+    const pid = startLiveForeignProcess();
+    const lockPath = await createLock(target, { pid, token: 'foreign-owner', ts: Date.now() });
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 50);
+    let mutationRan = false;
+
+    const startedAt = Date.now();
+    const outcome = await withAsyncLock(
+      target,
+      { signal: controller.signal, deadlineMs: 30_000 },
+      async () => {
+        mutationRan = true;
+      },
+    );
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'aborted' });
+    expect(mutationRan).toBe(false);
+    expect(elapsedMs).toBeLessThan(2000);
+    const owner = await readJson(path.join(lockPath, 'owner'));
+    expect(owner.token).toBe('foreign-owner');
+  }, 15_000);
+
+  it('returns an aborted outcome without touching the filesystem when the signal is already aborted', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'pre-aborted.json');
+    const controller = new AbortController();
+    controller.abort();
+    let mutationRan = false;
+
+    const outcome = await withAsyncLock(
+      target,
+      { signal: controller.signal, deadlineMs: 100 },
+      async () => {
+        mutationRan = true;
+      },
+    );
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'aborted' });
+    expect(mutationRan).toBe(false);
+    await expect(fs.access(`${target}.lock`)).rejects.toThrow();
+  });
+
+  it('serializes 16 contenders so exactly one owner holds the lock at a time', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'contended.json');
+    const lockPath = `${target}.lock`;
+    const active = new Set();
+    let maxConcurrent = 0;
+    const ownerTokens = [];
+
+    const contenders = Array.from({ length: 16 }, (_, index) =>
+      withAsyncLock(target, { deadlineMs: 8000 }, async () => {
+        active.add(index);
+        maxConcurrent = Math.max(maxConcurrent, active.size);
+        const owner = await readJson(path.join(lockPath, 'owner'));
+        expect(owner.pid).toBe(process.pid);
+        ownerTokens.push(owner.token);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active.delete(index);
+        return index;
+      }),
+    );
+
+    const outcomes = await Promise.all(contenders);
+
+    expect(outcomes.every((outcome) => outcome.ok)).toBe(true);
+    expect(maxConcurrent).toBe(1);
+    expect(new Set(ownerTokens).size).toBe(16);
+    await expect(fs.access(lockPath)).rejects.toThrow();
+  }, 20_000);
+});
+
+describe('async-lock acquisition budget (TASK-028)', () => {
+  it('derives the budget from the remaining hook deadline minus a cleanup reserve, capped at a short slice', async () => {
+    const { lockBudgetMs, LOCK_MAX_SLICE_MS, LOCK_RESERVE_MS } = await loadLockModule();
+
+    expect(LOCK_MAX_SLICE_MS).toBeLessThan(5000);
+    expect(lockBudgetMs({ hookDeadlineMs: 8000, startedAt: Date.now() })).toBe(LOCK_MAX_SLICE_MS);
+    // 2s already elapsed: still capped at the short slice.
+    expect(lockBudgetMs({ hookDeadlineMs: 8000, startedAt: Date.now() - 2000 })).toBe(LOCK_MAX_SLICE_MS);
+    // An explicit larger slice: remaining deadline minus reserve (5500) wins over the
+    // default slice...
+    expect(lockBudgetMs({ hookDeadlineMs: 8000, startedAt: Date.now() - 2000, maxWaitMs: 7000 })).toBe(
+      8000 - 2000 - LOCK_RESERVE_MS,
+    );
+    // ...but an explicit slice can only lower the budget, never stretch past itself.
+    expect(lockBudgetMs({ hookDeadlineMs: 8000, startedAt: Date.now() - 2000, maxWaitMs: 5000 })).toBe(5000);
+    // A nearly exhausted deadline shrinks the budget accordingly.
+    expect(lockBudgetMs({ hookDeadlineMs: 600, startedAt: Date.now() })).toBe(600 - LOCK_RESERVE_MS);
+    // A deadline smaller than the reserve budgets zero — cleanup always fits.
+    expect(lockBudgetMs({ hookDeadlineMs: 300, startedAt: Date.now() })).toBe(0);
+  });
+
+  it('never uses Atomics.wait in the hook lock utility', async () => {
+    const source = await fs.readFile(ASYNC_LOCK_MODULE, 'utf8');
+    expect(source).not.toMatch(/Atomics\.wait/);
+  });
+});

@@ -319,19 +319,34 @@ describe('auto-allow-bash hook', () => {
     const stale = new Date(Date.now() - 60_000);
     await fs.utimes(lockPath, stale, stale);
 
+    const startedAt = Date.now();
     runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+        UKIT_HOOK_DEADLINE_MS: '8000',
+      },
       input: JSON.stringify({ tool_input: { command: 'yarn test' } }),
     });
+    const elapsedMs = Date.now() - startedAt;
 
-    // The advisory hook may fail open after its bounded wait, but must never steal an
-    // active holder's lock. Stealing it can drop permission state and reintroduce a
-    // human approval prompt in the middle of an otherwise running task.
+    // The hook must never steal an active holder's lock. Stealing it can drop
+    // permission state and reintroduce a human approval prompt in the middle of an
+    // otherwise running task.
     expect(await readJson(path.join(lockPath, 'owner'))).toEqual(owner);
-    const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
-    expect(settings.permissions.allow).toContain('Bash(yarn:*)');
-  }, 10_000);
+    // TASK-028: the acquisition exits at the short configured slice (well under the
+    // 8s hook deadline and the 5s hold), and the sensitive permission mutation is
+    // FAIL-CLOSED on lock failure — no rule is written unlocked, so the command
+    // simply falls back to the normal permission prompt.
+    expect(elapsedMs).toBeLessThan(
+      5000,
+      `contended lock must end acquisition at the short slice, not near the 8s deadline (took ${elapsedMs}ms)`,
+    );
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const settings = (await pathExists(settingsPath)) ? await readJson(settingsPath) : {};
+    expect(settings.permissions?.allow ?? []).not.toContain('Bash(yarn:*)');
+  }, 15_000);
 });
 
 describe('auto-prune-bash hook', () => {
@@ -1353,7 +1368,7 @@ describe('verification-guard hook', () => {
     expect(progress.attemptedCommands).toContain('yarn test tests/pages/AdminHome.test.js');
   });
 
-  it('still fail-opens by persisting the attempt after the 5s lock wait bound', async () => {
+  it('gives up at the short slice on a live-owner lock and skips the unlocked persist (TASK-028 fail-closed)', async () => {
     await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
     await fs.writeFile(
       path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
@@ -1372,8 +1387,10 @@ describe('verification-guard hook', () => {
       ) + '\n',
       'utf8',
     );
-    // Live owner + generous deadline: the 5s fail-open bound (not the watchdog)
-    // must end the wait and persist the attempt unlocked.
+    // Live owner + generous deadline: the acquisition budget (remaining hook deadline
+    // minus a cleanup reserve, capped at a short slice) must end the wait far below
+    // the deadline, and the guard must NOT persist the attempt unlocked — the next
+    // uncontended run re-records it instead.
     const lockPath = path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json.lock');
     await fs.mkdir(lockPath, { recursive: true });
     await fs.writeFile(
@@ -1397,10 +1414,16 @@ describe('verification-guard hook', () => {
     const elapsedMs = Date.now() - startedAt;
 
     expect(result.status).toBe(0);
-    expect(elapsedMs).toBeGreaterThanOrEqual(4500, 'wait must respect the 5s fail-open bound, not bail instantly');
-    expect(elapsedMs).toBeLessThan(9000, 'fail-open must end the wait around 5s, not hang');
-    const progress = await readJson(path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json'));
-    expect(progress.attemptedCommands).toContain('yarn test tests/pages/AdminHome.test.js');
+    expect(elapsedMs).toBeLessThan(4500, 'wait must end at the short configured slice, not hang or ride out the deadline');
+    // No unlocked write: the progress file was never created behind the live owner's back.
+    await expect(
+      fs.access(path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json')),
+    ).rejects.toThrow();
+    expect(await readJson(path.join(lockPath, 'owner'))).toEqual({
+      pid: process.pid,
+      token: 'external-live-owner',
+      ts: expect.any(Number),
+    });
   }, 15000);
 });
 
