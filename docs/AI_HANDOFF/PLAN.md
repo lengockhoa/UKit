@@ -119,3 +119,12 @@ REVIEWER_MODEL: bao-opus
 Findings: none
 
 NOTES: Round 1 blocking verified fixed — `## Planner Report` + `PLANNER_MODEL: bao-opus` now end the file (PLAN.md:111-112) with `## Planner self-audit` unchanged at PLAN.md:88-92. Round 1 minor resolved by the planner's recorded package.json re-check (PLAN.md:109); its script inventory matches §5's own commands (`yarn test`, `test:release-core`, `test:artifact`, Vitest-targeted), so §5's N/A correctly stands unmodified. Round 1's line citations (PLAN.md:69, PLAN.md:88) still hit identical content, confirming an append-only revision with the Round 1 log intact. Final pass over §1-§7 + footer: no placeholders, wave coverage still 20/20 tasks (013-032) with Wave 3 order matching its dependencies, §1 locked security constraints restated verbatim and unweakened in §4/§6 — no completeness/consistency/clarity/scope/YAGNI issues. This round's scope was PLAN.md-only per protocol, so the lint/typecheck acceptance rests on the planner's dated verification.
+
+## Addendum — TASK-033 (2026-09-17, user-ordered mid-cycle)
+
+Live stall class surfaced in a downstream project after C19 planning closed; user ordered "lên plan fix bug này luôn". Two halves:
+
+1. **Ours (fixed in TASK-033)** — the sensitive-data gate blocked harness-injected `<task-notification>` / `<system-reminder>` / `<cross-session-message>` UserPromptSubmit envelopes that quoted secret-shaped TEST FIXTURES (the TASK-014 task/test text contains fake tokens). The block silently dropped the notification → pipeline stalled at "Waiting for N background agents". Fix: machine-envelope lane — envelopes deliver (exit 0) with a redacted labels/counts-only systemMessage; user-typed prompts and all other channels stay fail-closed. Detection stays format-true; no value is ever echoed; gate remains default-ON.
+2. **Vendor-side (documented, not fixable here)** — the UNIC gateway's own secret filter blocks whole model requests containing secret-shaped fixture text; this silently killed executor agents and intermittently blocked orchestrator replies. Mitigation for all future briefs: reference fixture FILES by path (agents Read them locally) instead of pasting fixture values into prompts/briefs; the vendor `SECRET_GUARD_ALLOWLIST` is the escape hatch for unavoidable sample values.
+
+Scope guard: the original C19 task set (TASK-013..032) is unchanged; TASK-033 is an extra row reviewed in the same R-phases.

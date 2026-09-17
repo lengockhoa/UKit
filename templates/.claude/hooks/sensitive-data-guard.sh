@@ -281,6 +281,24 @@ if (findings.length === 0) {
   process.exit(0);
 }
 
+// --- machine-generated envelope lane (UserPromptSubmit only) ---
+// Harness plumbing (<task-notification>, <system-reminder>,
+// <cross-session-message>) legitimately carries fixture/log content through
+// the prompt channel — test tokens quoted in task bodies, CI logs, agent
+// results. Blocking it silently drops the notification and stalls pipelines
+// ("Waiting for N background agents"). These envelopes flow with a redacted
+// advisory: labels + counts only, never values. Everything a human types —
+// and every other event/channel — stays fail-closed below.
+const MACHINE_ENVELOPE_RE = /^\s*<(?:task-notification|system-reminder|cross-session-message)\b/i;
+const promptText = textChannels.length > 0 ? textChannels[0].text : null;
+if (event === 'UserPromptSubmit' && promptText && MACHINE_ENVELOPE_RE.test(promptText)) {
+  const labels = [...new Set(findings.map((f) => f.label))];
+  process.stdout.write(`${JSON.stringify({
+    systemMessage: `UKit sensitive-data gate: ${findings.length} secret-shaped value(s) inside a machine-generated notification (${labels.slice(0, 3).join('; ')}${labels.length > 3 ? '; …' : ''}). Delivered without blocking — treat as fixture/log plumbing, not a typed secret. Never repeat the values in your reply.`,
+  })}\n`);
+  process.exit(0);
+}
+
 // --- block message: redacted previews only, never the secret itself ---
 function describeFinding(finding) {
   const where = finding.preview

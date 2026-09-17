@@ -332,3 +332,41 @@ describe('sensitive-data-guard.sh — config and failure modes', () => {
     expect(result.status).toBe(0);
   });
 });
+
+// 2026-09-17 stall class: harness-injected notifications travel through
+// UserPromptSubmit carrying fixture/log content (test tokens pasted into task
+// bodies). Blocking them silently drops the notification and the pipeline
+// stalls ("Waiting for N background agents"). The machine-envelope lane
+// delivers with a redacted advisory; user-typed prompts stay fail-closed.
+describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromptSubmit)', () => {
+  const envelopeBody = `background agent finished; fixture value ${FAKE_AWS_KEY} present in task text`;
+
+  it('delivers a task-notification envelope containing a secret-shaped fixture (exit 0 + redacted systemMessage)', () => {
+    const result = runHook(promptPayload(`<task-notification>agent-1 done\n${envelopeBody}\n</task-notification>`), {
+      projectRoot: tempRoot,
+    });
+    expect(result.status).toBe(0);
+    const decision = JSON.parse(result.stdout.trim());
+    expect(decision.systemMessage).toMatch(/machine-generated notification/i);
+    expect(result.stdout).not.toContain(FAKE_AWS_KEY);
+    expect(result.stderr).not.toContain(FAKE_AWS_KEY);
+  });
+
+  it('delivers system-reminder and cross-session-message envelopes the same way', () => {
+    for (const tag of ['system-reminder', 'cross-session-message']) {
+      const result = runHook(promptPayload(`<${tag}>\n${envelopeBody}\n</${tag}>`), { projectRoot: tempRoot });
+      expect(result.status, `expected allow for <${tag}> envelope`).toBe(0);
+    }
+  });
+
+  it('still blocks the same fixture in a user-typed prompt (fail-closed unchanged)', () => {
+    const result = runHook(promptPayload(`configure aws with ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/BLOCKED/i);
+  });
+
+  it('still blocks an envelope-tag-shaped bash command (lane is prompt-only)', () => {
+    const result = runHook(bashPayload(`echo <task-notification> body ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
+    expect(result.status).toBe(2);
+  });
+});

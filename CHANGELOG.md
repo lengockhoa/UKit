@@ -65,6 +65,8 @@ path at all. The managed posture now flips to fail-fast-and-recover.
   bounded inline fallback when the helper is absent. Sensitive-data-guard overflow is
   fail-closed (`refuse`, silent exit 2); 32 MiB receipts verified < 10 s.
 
+- Machine-envelope lane in the sensitive-data gate: harness-injected notifications (task-notification / system-reminder / cross-session-message tags) now deliver with a redacted labels/counts advisory instead of being blocked when they quote secret-shaped test fixtures — ends the silent "Waiting for N background agents" stall. User-typed prompts, file/grep/bash channels, allowlist and overflow-refuse posture unchanged (fail-closed, default-ON, never echoes values).
+
 ## 2.4.1 - 2026-09-14
 
 Fix: the skill-router hook could hang the session and leak an orphaned process. `skill-router.sh`

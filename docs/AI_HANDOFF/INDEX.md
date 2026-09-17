@@ -39,9 +39,9 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 |------|------|--------|--------------|----------|
 | TASK-013 | Align checked-in gateway fail-fast posture | pending_review | none | - |
 | TASK-014 | Bound hook stdin before shell materialization | pending_review | none | - |
-| TASK-015 | Remove synchronous work from hot hook deadlines | ready | TASK-014 | - |
+| TASK-015 | Remove synchronous work from hot hook deadlines | pending_review | TASK-014 | - |
 | TASK-016 | Kill timed-out hook process trees | ready | TASK-015 | - |
-| TASK-017 | Make context scanning tail-bounded and async | ready | TASK-014 | - |
+| TASK-017 | Make context scanning tail-bounded and async | pending_review | TASK-014 | - |
 | TASK-018 | Classify output overflow and cap hook-chain latency | ready | TASK-016 | - |
 | TASK-019 | Add direct-hook latency telemetry | ready | TASK-014, TASK-016, TASK-018 | - |
 | TASK-020 | Reuse index discovery snapshot | ready | none | - |
@@ -57,3 +57,4 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 | TASK-030 | Budget and cache skill-router hot paths | ready | TASK-014, TASK-015 | - |
 | TASK-031 | Remove OMP payload maintenance from critical path | ready | TASK-014, TASK-016, TASK-018 | - |
 | TASK-032 | Add liveness integration suite and classifier | ready | TASK-013–TASK-031 | - |
+| TASK-033 | Machine-envelope lane in sensitive-data gate (notifications deliver, prompts stay fail-closed) | pending_review | - | - |
