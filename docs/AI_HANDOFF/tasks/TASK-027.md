@@ -227,3 +227,34 @@ FINDINGS:
   important: templates/.claude/ukit/runtime/execution-ledger.mjs:844-855 — the drain-side consume still performs an unlocked journal rewrite that can silently delete an acknowledged receipt. `drainJournal`'s `commit` does `readFile(journalPath)` → prefix-check → `writeTextAtomic`/`fs.rm` while holding only the MAIN ledger lock; it never joins the journal-local `withAsyncLock(journalPath)` that `appendJournalRecord` (lines 709-731) serializes producers under. A timed-out writer's `fs.appendFile` that lands in the window between commit's `readFile` (line 847) and its `rm`/rename (lines 854-855) is overwritten or deleted, yet that producer already returned `journaled: true` — silent evidence loss, the same class the round-1 finding fixed on the producer side. Fix: run the commit's fresh-read + remainder-write/`rm` inside the same journal-local `withAsyncLock(journalPath)` (lock order main→journal is safe: appenders only reach the journal lock after failing the main lock, so no deadlock), or switch consume to a rename-segment protocol where appends always hit the live path. Add a regression that interleaves an acknowledged append with a drain consume.
   minor: none
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 2)
+
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+SUMMARY: Fixed the round-2 finding — the drain-side journal commit's readFile→rm/rename ran outside the journal-local `withAsyncLock`, so an acknowledged `journaled:true` append landing between the commit's fresh-read and its `rm`/`writeTextAtomic` was silently deleted. `drainJournal`'s commit now runs its fresh-read + remainder-write/`rm` inside `withAsyncLock(journalPath)` — the same lock `appendJournalRecord` serializes producers under — so an acknowledged append either lands before the commit's read (kept as remainder) or after the commit completes (writes to the new journal). Lock order is main→journal only (appenders take the journal lock precisely because the main lock was unavailable), so no deadlock. If the journal-local lock stays busy through the budget, commit skips the consume entirely — consumed lines re-drain as `seen` ids next time (no loss, no duplication). `signal`/`deadlineMs` are threaded from `recordLedgerEvent` into `drainJournal` for the commit's acquisition budget.
+RED_EVIDENCE: `yarn vitest run tests/hooks/executionLedgerDrainCommitRace.test.js` against a temporary revert of the commit to the unlocked readFile→rm sequence — 1 failed: `journaled event … was lost: journal= seen=race-backlog-0 receipts=race-backlog-id,id-drain-race,id-final-race`. The fix was then restored byte-identically (sha256 match) and the test went GREEN (4 consecutive runs).
+FILES_CHANGED:
+- templates/.claude/ukit/runtime/execution-ledger.mjs: `drainJournal(target, { ledger, payload, signal, deadlineMs })`; commit wrapped in journal-local `withAsyncLock` (busy → skip consume, journal left intact); `recordLedgerEvent` passes `signal`/`deadlineMs` through.
+- tests/hooks/executionLedgerDrainCommitRace.test.js: new regression — `vi.mock`s `node:fs/promises.readFile` to snapshot-stall the commit's second journal read, parks a real producer on a held journal-local lock until its main-lock budget expires, releases the lock inside the stalled read→rm window so the acknowledged append lands squarely in the pre-fix race window; asserts the journaled event survives in journal, `journalSeen`, or applied receipts.
+- .claude/ukit/runtime/execution-ledger.mjs: gitignored live mirror re-materialized from the template for the parity test.
+- docs/AI_HANDOFF/tasks/TASK-027.md: this report.
+TESTS_ADDED:
+- tests/hooks/executionLedgerDrainCommitRace.test.js: `regression: an acknowledged journaled append racing the drain commit is never deleted`
+VERIFICATION:
+  command: `yarn vitest run tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/hooks/executionLedgerDrainCommitRace.test.js`
+  result: 87 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/hooks/executionLedgerConcurrency.test.js (8 tests)
+    ✓ tests/hooks/executionLedgerCli.test.js (78 tests)
+    ✓ tests/hooks/executionLedgerDrainCommitRace.test.js (1 test)
+      ✓ regression: an acknowledged journaled append racing the drain commit is never deleted
+    Test Files  3 passed (3)
+    Tests  87 passed (87)
+ADDITIONAL_VERIFICATION:
+  command: `yarn vitest run tests/hooks/executionLedger.test.js tests/hooks/asyncLock.test.js tests/hooks/stateConcurrencySweep.test.js tests/consistency/templateParity.test.js tests/hooks/handoffResumeHook.test.js`
+  result: 43 passed, 0 failed, exit code 0 — async-lock, concurrency sweep, handoff-resume, and template↔live parity all green
+ISSUES: none open.
+HANDOFF_TO_REVIEWER: yes — round-2 fix implemented with deterministic RED→GREEN regression; reviewer must use a different model (`unic-smart`).
+NEXT: ready for review; set TASK-027 to `pending_review` in INDEX.md via the reviewer pipeline.

@@ -797,7 +797,7 @@ function applyJournalRecord(ledger, record) {
 // Read the journal and apply every unseen record onto `ledger` IN MEMORY. The journal is
 // consumed only after the caller's ledger write lands (commit()), so a crash anywhere
 // before that leaves the journal intact and the records re-apply idempotently by eventId.
-async function drainJournal(target, { ledger, payload }) {
+async function drainJournal(target, { ledger, payload, signal, deadlineMs }) {
   const journalPath = journalPathFor(target);
   let text = null;
   try {
@@ -841,20 +841,35 @@ async function drainJournal(target, { ledger, payload }) {
 
   // Consume the drained records, preserving anything appended while we held the lock:
   // journal writers append only, so a fresh read is our snapshot plus a suffix.
+  // The fresh-read + remainder-write/`rm` runs under the SAME journal-local lock that
+  // serializes producers in appendJournalRecord — an acknowledged `journaled` append
+  // can never land inside the read→replace window and be silently deleted. Lock order
+  // is safe (main→journal only): appenders take the journal lock precisely because the
+  // main lock was unavailable, so no appender ever holds journal while waiting on main.
   const commit = async () => {
-    let fresh = null;
-    try {
-      fresh = await fs.readFile(journalPath, 'utf8');
-    } catch {
-      return;
-    }
-    if (!fresh.startsWith(text)) return; // rotated/rewritten under us: retry on the next drain
-    const remainder = fresh.slice(text.length);
-    try {
-      if (remainder.trim()) await writeTextAtomic(journalPath, remainder);
-      else await fs.rm(journalPath, { force: true });
-    } catch {
-      // Leftover consumed lines drain again as seen ids on the next lock — no duplication.
+    const outcome = await withAsyncLock(
+      journalPath,
+      { signal, deadlineMs: deadlineMs ?? LOCK_MAX_SLICE_MS },
+      async () => {
+        let fresh = null;
+        try {
+          fresh = await fs.readFile(journalPath, 'utf8');
+        } catch {
+          return;
+        }
+        if (!fresh.startsWith(text)) return; // rotated/rewritten under us: retry on the next drain
+        const remainder = fresh.slice(text.length);
+        try {
+          if (remainder.trim()) await writeTextAtomic(journalPath, remainder);
+          else await fs.rm(journalPath, { force: true });
+        } catch {
+          // Leftover consumed lines drain again as seen ids on the next lock — no duplication.
+        }
+      },
+    );
+    if (!outcome.ok) {
+      // Journal-local lock stayed busy: leave the journal intact. The consumed lines
+      // re-drain as `seen` ids on the next acquired lock — no duplication, no loss.
     }
   };
   return { ledger: next, applied, quarantined: malformed.length, commit };
@@ -1041,7 +1056,7 @@ export async function recordLedgerEvent(event, {
     let ledger = liveBaseLedger(event, current, payload, state, harness, fallbackLedger);
     // Reconcile pending journaled events first — inside this caller's acquired lock and
     // before its own evidence, so a timed-out writer's receipt is never stranded.
-    const drained = await drainJournal(target, { ledger, payload });
+    const drained = await drainJournal(target, { ledger, payload, signal, deadlineMs });
     ledger = drained.ledger;
     let value;
     if (event.type === 'receipt') {
