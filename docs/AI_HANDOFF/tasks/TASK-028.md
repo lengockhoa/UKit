@@ -103,3 +103,62 @@ FINDINGS:
   important: none
   minor: none
 NEXT_STATUS_FOR_INDEX: critical_block
+
+## Executor Report (fix round 1)
+- STATUS: DONE
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: bao-sonnet
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+- Finding fixed: `critical` — `templates/.claude/ukit/runtime/async-lock.mjs` owner-stamp failure
+  now fails closed instead of entering the critical section under an unstamped (ownerless)
+  lock. Before: a failed `owner` write still ran `fn` and left the directory behind; after
+  `staleMs` another contender read the missing owner as reclaimable and could delete the live
+  holder's lock, allowing concurrent mutation. Now the failed stamp undoes the mkdir (guarded
+  so a directory re-stamped by another holder is never removed) and returns
+  `{ ok:false, reason:'busy' }` with no callback — the same typed outcome every caller already
+  handles. `ownerStamped` was replaced by `owned`, which is true only when both the mkdir and
+  the stamp succeeded, so release still verifies against the recorded token. No `minor:`/`important:` findings existed.
+  Protocol preserved: mkdir acquire, owner token, validated stale reclaim (live pid / live
+  in-process holder never reclaimed), jittered async backoff, abortable wait, typed busy/abort
+  envelope, no `Atomics.wait`.
+- RED evidence (before the fix):
+  ```
+  $ yarn vitest run tests/hooks/asyncLock.test.js
+   × owner-stamp failure > fails closed and removes the acquired lock when the owner stamp cannot be written
+     → expected true to be false            // fn ran under the unstamped lock
+   × owner-stamp failure > leaves no ownerless lock behind for a cross-process contender to reclaim
+     → expected { ok: true, value: 'entered' } to match object { ok: false, reason: 'busy' }
+   Test Files  1 failed (1)   Tests  2 failed | 10 passed (12)
+  ```
+- GREEN evidence (after the fix):
+  ```
+  $ yarn vitest run tests/hooks/asyncLock.test.js
+   Test Files  1 passed (1)   Tests  12 passed (12)   Duration 1.84s
+
+  $ yarn vitest run tests/hooks/asyncLock.test.js tests/hooks/autoPermissionHooks.test.js
+   Test Files  2 passed (2)   Tests  44 passed (44)   Duration 12.78s
+  ```
+- Broader targeted verification (all pass, no test weakened or deleted):
+  ```
+  $ yarn vitest run tests/hooks/taskWatchdog.test.js tests/hooks/executionLedger.test.js \
+      tests/hooks/executionLedgerConcurrency.test.js tests/hooks/stopCoordinator.test.js \
+      tests/hooks/stateConcurrencySweep.test.js tests/liveness/hangScenarios.test.js
+   Test Files  6 passed (6)   Tests  70 passed (70)
+
+  $ yarn vitest run tests/consistency/templateParity.test.js tests/consistency/hookWatchdogCoverage.test.js \
+      tests/hooks/handoffResumeHook.test.js
+   Test Files  3 passed (3)   Tests  11 passed (11)
+  ```
+- Tests added: `tests/hooks/asyncLock.test.js` — "fails closed and removes the acquired lock when
+  the owner stamp cannot be written" (in-process, deterministic `fs.writeFile` fault injection on
+  the `owner` path) and "leaves no ownerless lock behind for a cross-process contender to reclaim"
+  (real child process, same fault injection, asserts typed busy + no leftover directory + the path
+  is immediately reusable).
+- Files changed: `templates/.claude/ukit/runtime/async-lock.mjs`, `tests/hooks/asyncLock.test.js`.
+  Live `.claude/` mirrors were seeded in the worktree only (gitignored) and are not tracked source.
+- Note: `deadlineMs`/`staleMs`/`signal` contracts and the `{ok,reason,waitedMs}` envelope are
+  unchanged, so `execution-ledger`, `task-watchdog`, `stop-coordinator`, `auto-allow-bash.sh`,
+  and `verification-guard.sh` callers needed no edits.
+- Commit: `handoff/fix-task-028` worktree — `8b5d2ef` milestone: red-task-028, `35e443b`
+  milestone: green-task-028 (+ verification-only follow-up commit).
+- Index status: `pending_review`.

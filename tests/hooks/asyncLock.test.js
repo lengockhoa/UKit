@@ -264,6 +264,88 @@ describe('async-lock withAsyncLock (TASK-028)', () => {
   }, 20_000);
 });
 
+describe('async-lock owner-stamp failure (TASK-028 review round 1)', () => {
+  // Regression: if the atomic mkdir acquire succeeds but writing the `owner` stamp
+  // fails, the old utility still invoked the callback under an UNSTAMPED lock and
+  // left the directory behind. After staleMs any contender reads a missing owner as
+  // "reclaimable" and removes the live holder's lock, so two critical sections run
+  // concurrently. The critical section must never start unless this acquisition
+  // actually stamped its owner.
+  it('fails closed and removes the acquired lock when the owner stamp cannot be written', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'unstamped.json');
+    const lockPath = `${target}.lock`;
+    const originalWriteFile = fs.writeFile;
+    let mutationRan = false;
+
+    fs.writeFile = async (filePath, ...rest) => {
+      if (String(filePath).endsWith(`${path.sep}owner`)) {
+        throw Object.assign(new Error('EACCES: owner stamp write denied'), { code: 'EACCES' });
+      }
+      return originalWriteFile.call(fs, filePath, ...rest);
+    };
+
+    let outcome;
+    try {
+      outcome = await withAsyncLock(target, { deadlineMs: 1000 }, async () => {
+        mutationRan = true;
+        return 'unstamped-run';
+      });
+    } finally {
+      fs.writeFile = originalWriteFile;
+    }
+
+    // Fail closed: no callback, typed outcome the callers already handle.
+    expect(mutationRan).toBe(false);
+    expect(outcome).toMatchObject({ ok: false, reason: 'busy' });
+    // The directory must not survive as an ownerless lock: another contender would
+    // treat the missing owner as reclaimable and delete a live holder's lock.
+    await expect(fs.access(lockPath)).rejects.toThrow();
+  });
+
+  it('leaves no ownerless lock behind for a cross-process contender to reclaim', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'cross-process-unstamped.json');
+    const lockPath = `${target}.lock`;
+    // A foreign process that cannot stamp its owner must not enter its critical
+    // section: under the old code it did, leaving an ownerless directory that any
+    // other process reads as reclaimable once staleMs passes — while the holder is
+    // still inside its critical section.
+    const childSource = `
+      import fs from 'node:fs/promises';
+      import path from 'node:path';
+      import { pathToFileURL } from 'node:url';
+      const originalWriteFile = fs.writeFile;
+      fs.writeFile = async (filePath, ...rest) => {
+        if (String(filePath).endsWith(path.sep + 'owner')) {
+          throw Object.assign(new Error('EACCES: owner stamp write denied'), { code: 'EACCES' });
+        }
+        return originalWriteFile.call(fs, filePath, ...rest);
+      };
+      const { withAsyncLock } = await import(pathToFileURL(${JSON.stringify(ASYNC_LOCK_MODULE)}).href);
+      const outcome = await withAsyncLock(${JSON.stringify(target)}, { deadlineMs: 1000 }, async () => 'entered');
+      process.stdout.write(JSON.stringify({ outcome }));
+    `;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', childSource], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+    const exitCode = await new Promise((resolve) => child.on('close', resolve));
+
+    expect(exitCode).toBe(0);
+    const report = JSON.parse(stdout);
+    expect(report.outcome).toMatchObject({ ok: false, reason: 'busy' });
+    await expect(fs.access(lockPath)).rejects.toThrow();
+
+    // And the path is immediately usable by the next contender.
+    const next = await withAsyncLock(target, { deadlineMs: 2000 }, async () => 'next-owner');
+    expect(next).toEqual({ ok: true, value: 'next-owner' });
+  }, 15_000);
+});
+
 describe('async-lock acquisition budget (TASK-028)', () => {
   it('derives the budget from the remaining hook deadline minus a cleanup reserve, capped at a short slice', async () => {
     const { lockBudgetMs, LOCK_MAX_SLICE_MS, LOCK_RESERVE_MS } = await loadLockModule();

@@ -21,6 +21,10 @@
 //   `{ ok: false, reason: 'busy' | 'aborted' }` and the caller picks its policy.
 //   Sensitive mutations (permission settings) stay fail-closed on lock failure;
 //   never write state "just unlocked" because a budget expired.
+// - An acquisition only counts once the owner stamp is durably on disk. A failed
+//   stamp undoes the mkdir and fails closed (no callback) instead of running under an
+//   ownerless lock: a contender reads a missing owner as reclaimable after `staleMs`,
+//   so an unstamped live holder could have its lock deleted mid-critical-section.
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -137,8 +141,9 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   const stale = Number.isFinite(staleMs) && staleMs >= 0 ? staleMs : LOCK_STALE_MS;
   const startedAt = Date.now();
   const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
-  let locked = false;
-  let ownerStamped = false;
+  // True only when THIS acquisition holds a lock it can prove it owns: the atomic
+  // mkdir succeeded AND the owner stamp is on disk. Release is verified against it.
+  let owned = false;
 
   while (true) {
     try {
@@ -146,7 +151,6 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
       // fresh project would otherwise fail mkdir with ENOENT.
       await fs.mkdir(path.dirname(lockPath), { recursive: true });
       await fs.mkdir(lockPath); // atomic acquire — EEXIST means another holder exists
-      locked = true;
       inProcessLockHolders.set(lockPath, ownerToken);
       try {
         await fs.writeFile(
@@ -154,10 +158,26 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
           `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now() })}\n`,
           'utf8',
         );
-        ownerStamped = true;
       } catch {
-        ownerStamped = false; // unverifiable release skips removal; stale reclaim cleans up
+        // Fail closed: an unstamped lock is not ours to enter. Running the callback
+        // anyway would leave an ownerless directory, and every other process reads a
+        // missing owner as reclaimable once `staleMs` passes — deleting a LIVE holder's
+        // lock mid-critical-section and letting two mutations interleave. Undo the
+        // acquire and report the typed busy outcome callers already handle.
+        try {
+          const current = await readLockOwner(lockPath);
+          // Never remove a directory some other holder has since stamped (only
+          // possible if this one was reclaimed in the window above).
+          if (!current || current.token === ownerToken) {
+            await fs.rm(lockPath, { recursive: true, force: true });
+          }
+        } catch {
+          // best-effort undo; a leftover dir is unheld and reclaimed by the next waiter
+        }
+        if (inProcessLockHolders.get(lockPath) === ownerToken) inProcessLockHolders.delete(lockPath);
+        return { ok: false, reason: 'busy', waitedMs: Date.now() - startedAt };
       }
+      owned = true;
       break;
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error;
@@ -203,12 +223,14 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   try {
     return { ok: true, value: await fn() };
   } finally {
-    if (locked) {
+    // `owned` is only true when the mkdir AND the owner stamp both succeeded, so a
+    // failed stamp never reaches the critical section and never needs releasing here.
+    if (owned) {
       try {
         // Remove the lock only if THIS acquisition still owns it: after a stale
         // reclaim another holder may already own the dir, and deleting it would
         // unlock their critical section for a third waiter.
-        const current = ownerStamped ? await readLockOwner(lockPath) : null;
+        const current = await readLockOwner(lockPath);
         if (current && current.token === ownerToken) {
           await fs.rm(lockPath, { recursive: true, force: true });
         }
