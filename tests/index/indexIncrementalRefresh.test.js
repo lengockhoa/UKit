@@ -271,6 +271,85 @@ describe('refresh-index CLI --changed performs incremental work', () => {
   });
 });
 
+describe('incremental refresh rejects hints and artifacts it cannot trust', () => {
+  // Review fix round 1 — critical: a hint that is lexically contained but
+  // resolves (through a symlink) outside the project must fall back to full
+  // discovery instead of incrementally indexing external content.
+  it('falls back to full discovery for a hinted symlink escaping the project', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-incremental-outside-'));
+    try {
+      await fs.writeFile(
+        path.join(outsideDir, 'secret.js'),
+        'export function externalSecret() {\n  return 42;\n}\n',
+      );
+      await fs.symlink(path.join(outsideDir, 'secret.js'), path.join(tmpDir, 'src/escape.js'));
+
+      // A real change the hints do not describe: only the full path sees it.
+      await fs.writeFile(path.join(tmpDir, 'src/core/beta.js'), 'export function betaEscaped() {\n  return 99;\n}\n');
+
+      const summary = await buildCodeIndex({ rootDir: tmpDir, changedFiles: ['src/escape.js'] });
+
+      expect(summary.mode).toBe('full');
+
+      const symbols = await readArtifact(tmpDir, INDEX_ARTIFACTS.symbols);
+      expect(symbols.items.some((item) => item.name === 'externalSecret')).toBe(false);
+      expect(symbols.items.some((item) => item.filePath === 'src/escape.js')).toBe(false);
+      // The undisclosed drift the escape hint tried to hide was picked up.
+      expect(symbols.items.some((item) => item.name === 'betaEscaped')).toBe(true);
+    } finally {
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  // Review fix round 1 — important: a schema-current but truncated artifact
+  // must not be merged. Previously the update accepted it and published only
+  // the changed file's symbols, dropping every unchanged file's.
+  it('falls back to a full rebuild when a reused artifact was truncated', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const symbolsPath = path.join(tmpDir, '.cache', 'index', INDEX_ARTIFACTS.symbols);
+    const truncated = await readArtifact(tmpDir, INDEX_ARTIFACTS.symbols);
+    expect(truncated.items.length).toBeGreaterThan(1);
+    truncated.items = truncated.items.slice(0, 1);
+    await fs.writeFile(symbolsPath, JSON.stringify(truncated, null, 2));
+
+    // The hint names only alpha, but beta drifted too: the truncated artifact
+    // cannot be merged, so the bounded full discovery must run and see beta.
+    await fs.writeFile(path.join(tmpDir, 'src/core/alpha.js'), 'export function alphaOne() {\n  return 111;\n}\n');
+    await fs.writeFile(path.join(tmpDir, 'src/core/beta.js'), 'export function betaTruncationHealed() {\n  return 2;\n}\n');
+
+    const summary = await buildCodeIndex({ rootDir: tmpDir, changedFiles: ['src/core/alpha.js'] });
+
+    expect(summary.mode).toBe('full');
+
+    const symbols = await readArtifact(tmpDir, INDEX_ARTIFACTS.symbols);
+    expect(symbols.items.some((item) => item.name === 'alphaOne')).toBe(true);
+    // Rebuilt from disk, not merged from the truncated artifact.
+    expect(symbols.items.some((item) => item.name === 'betaTruncationHealed')).toBe(true);
+  });
+
+  // Review fix round 1 — important: a style file whose content/mtime moved
+  // while staying in the style list is still a state change, so the refreshed
+  // fingerprint must be published to match a clean rebuild.
+  it('publishes a refreshed fingerprint when only style content changed', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src/styles'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/styles/theme.css'), '.alpha {\n  color: red;\n}\n');
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await fs.writeFile(path.join(tmpDir, 'src/styles/theme.css'), '.alpha {\n  color: blue;\n}\n');
+
+    const summary = await buildCodeIndex({ rootDir: tmpDir, changedFiles: ['src/styles/theme.css'] });
+
+    expect(summary.mode).toBe('incremental');
+
+    const incrementalArtifacts = await readAllIncrementalArtifacts(tmpDir);
+    await expectEquivalentToCleanFullRebuild(tmpDir, incrementalArtifacts);
+  });
+});
+
 describe('runtime mirror incremental parity', () => {
   it('supports changed and deleted hints in the runtime mirror', async () => {
     const { buildCodeIndex: runtimeBuildCodeIndex } = await import(
@@ -302,6 +381,36 @@ describe('runtime mirror incremental parity', () => {
       expect(files.items.map((item) => item.filePath)).not.toContain('src/util/gamma.js');
     } finally {
       await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  // Review fix round 1 — the critical symlink-escape fix must hold in the copy
+  // every installed project actually runs, not only in src/.
+  it('rejects an escaping hinted symlink in the runtime mirror too', async () => {
+    const { buildCodeIndex: runtimeBuildCodeIndex } = await import(
+      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+    );
+    const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-incremental-mirror-escape-'));
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-incremental-mirror-outside-'));
+
+    try {
+      await writeFixtureFiles(repoDir);
+      await runtimeBuildCodeIndex({ rootDir: repoDir });
+
+      await fs.writeFile(
+        path.join(outsideDir, 'secret.js'),
+        'export function mirrorExternalSecret() {\n  return 42;\n}\n',
+      );
+      await fs.symlink(path.join(outsideDir, 'secret.js'), path.join(repoDir, 'src/escape.js'));
+
+      const summary = await runtimeBuildCodeIndex({ rootDir: repoDir, changedFiles: ['src/escape.js'] });
+
+      expect(summary.mode).toBe('full');
+      const symbols = await readArtifact(repoDir, INDEX_ARTIFACTS.symbols);
+      expect(symbols.items.some((item) => item.name === 'mirrorExternalSecret')).toBe(false);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+      await fs.rm(outsideDir, { recursive: true, force: true });
     }
   });
 });

@@ -481,6 +481,15 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
     generatedAt,
     rootDir: absoluteRoot,
     sourceFingerprint,
+    // Item counts let a later incremental update prove the artifacts it reuses
+    // were not truncated between builds (TASK-023 review, important #2).
+    artifactItemCounts: {
+      [INDEX_ARTIFACTS.files]: fileRecords.length,
+      [INDEX_ARTIFACTS.symbols]: symbols.length,
+      [INDEX_ARTIFACTS.imports]: imports.length,
+      [INDEX_ARTIFACTS.calls]: calls.length,
+      [INDEX_ARTIFACTS.relations]: relations.length,
+    },
   });
   const preservedRuntimeCaches = canReuseFilesArtifact
     && canReuseAllParsedArtifacts
@@ -530,7 +539,13 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
 //   - the previous meta/files/symbols/imports/calls/relations artifacts all
 //     carry the current schema version and a source fingerprint to refresh;
 //   - every stat and read resolves unambiguously (ENOENT means deletion,
-//     anything else means "unknown" and falls back to full discovery).
+//     anything else means "unknown" and falls back to full discovery);
+//   - every existing hint still resolves (through `realpath`) to a target
+//     inside the resolved root, so a symlink cannot pull external content into
+//     the index that a clean discovery would have excluded;
+//   - every reused artifact is a well-formed item array whose entries stay
+//     contained in the files artifact, so a truncated artifact cannot make the
+//     merge publish a partial artifact.
 // Style files need one extra gate: discovery lists them but files.json never
 // tracks them, so the previous style list only survives inside the relations
 // artifact's source snapshot — without it the refreshed fingerprint could not
@@ -587,10 +602,74 @@ function isSafeContainedRelative(rootDir, relativePath) {
   return path.relative(rootDir, path.join(rootDir, relativePath)) === relativePath;
 }
 
+function isSafeArtifactItem(item) {
+  return Boolean(item)
+    && typeof item === 'object'
+    && !Array.isArray(item)
+    && isSafeArtifactItemPath(item.filePath);
+}
+
+function isSafeArtifactItemPath(relativePath) {
+  return typeof relativePath === 'string'
+    && relativePath !== ''
+    && !path.isAbsolute(relativePath)
+    && !relativePath.split(/[\\/]+/).some((segment) => segment === '..');
+}
+
+function isValidFileRecord(item) {
+  return isSafeArtifactItem(item)
+    && typeof item.domain === 'string'
+    && typeof item.ext === 'string'
+    && Number.isFinite(Number(item.mtimeMs))
+    && Number.isFinite(Number(item.size));
+}
+
+/**
+ * The merge reuses every item of these artifacts verbatim and groups them by
+ * the covered file path. They are only safe to reuse when the array is present
+ * and every entry is a well-formed item whose covered path the files artifact
+ * still tracks — a malformed or foreign entry falls back to the bounded full
+ * path instead of publishing a partial artifact.
+ */
+function isValidCoveredItems(items, fileRecords, keyFn) {
+  if (!Array.isArray(items)) {
+    return false;
+  }
+  const trackedPaths = new Set(fileRecords.map((record) => record.filePath));
+  return items.every((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return false;
+    }
+    const key = keyFn(item);
+    return isSafeArtifactItemPath(key) && trackedPaths.has(key);
+  });
+}
+
+/**
+ * Item shapes alone cannot detect a schema-current artifact whose `items` array
+ * lost entries: every surviving entry still looks valid, yet the merge would
+ * reuse it verbatim and publish an artifact missing the unchanged files. Each
+ * required artifact therefore records its item count in meta, and the count must
+ * match the array actually loaded — a mismatch (or a pre-count meta) falls back
+ * to full discovery.
+ */
+function artifactItemCountsMatch(metaArtifact, counts) {
+  const recorded = metaArtifact?.artifactItemCounts;
+  if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded)) {
+    return false;
+  }
+  return Object.entries(counts).every(([name, count]) => Number(recorded[name]) === count);
+}
+
 /**
  * Stat every hinted path and classify it as an upsert, a removal, or — for
  * extensions discovery never indexes — a no-op. Returns null when a hint
  * cannot be resolved unambiguously so the caller falls back to full discovery.
+ *
+ * Containment is re-checked against the RESOLVED root for every hint that still
+ * exists: `fs.stat` and `fs.readFile` both follow symlinks, so the lexical check
+ * alone would let `src/escape.js -> /outside/secret.js` pull external content
+ * into an incremental update that a clean discovery excludes.
  */
 async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsByPath) {
   const upserts = new Map();
@@ -598,14 +677,23 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
   const styleUpserts = new Set();
   const styleRemovals = new Set();
 
+  let rootRealPath = null;
+  try {
+    rootRealPath = await fs.realpath(rootDir);
+  } catch {
+    // The root itself cannot be resolved: no hint is trustworthy.
+    return null;
+  }
+
   for (const relativePath of changedPaths) {
     if (!isSafeContainedRelative(rootDir, relativePath)) {
       return null;
     }
 
+    const absolutePath = path.join(rootDir, relativePath);
     let stat = null;
     try {
-      stat = await fs.stat(path.join(rootDir, relativePath));
+      stat = await fs.stat(absolutePath);
     } catch (error) {
       if (error?.code !== 'ENOENT') {
         return null;
@@ -614,6 +702,19 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
 
     if (stat && !stat.isFile()) {
       return null;
+    }
+
+    if (stat) {
+      let realPath = null;
+      try {
+        realPath = await fs.realpath(absolutePath);
+      } catch {
+        // Vanished or unresolvable between stat and realpath: unknown state.
+        return null;
+      }
+      if (!isDiscoveryPathContained(rootRealPath, realPath)) {
+        return null;
+      }
     }
 
     const ext = path.extname(relativePath).toLowerCase();
@@ -672,6 +773,19 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.analogs),
   ]);
 
+  // A schema version matching is not enough: the merge reuses these items
+  // verbatim, so each artifact must still be a well-formed item array whose
+  // entries belong to the files artifact, at the item count the meta artifact
+  // recorded when it was published. A schema-current but truncated
+  // symbols.json would otherwise cause the update to publish only the changed
+  // file's symbols and silently drop every unchanged file's.
+  const artifactItemCounts = {
+    [INDEX_ARTIFACTS.files]: filesArtifact?.items?.length ?? -1,
+    [INDEX_ARTIFACTS.symbols]: symbolsArtifact?.items?.length ?? -1,
+    [INDEX_ARTIFACTS.imports]: importsArtifact?.items?.length ?? -1,
+    [INDEX_ARTIFACTS.calls]: callsArtifact?.items?.length ?? -1,
+    [INDEX_ARTIFACTS.relations]: relationsArtifact?.items?.length ?? -1,
+  };
   const previousArtifactsUsable = [
     metaArtifact,
     filesArtifact,
@@ -680,9 +794,15 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     callsArtifact,
     relationsArtifact,
   ].every((artifact) => artifact?.schemaVersion === INDEX_SCHEMA_VERSION)
-    && Array.isArray(filesArtifact?.items)
     && Boolean(metaArtifact?.sourceFingerprint)
-    && Array.isArray(relationsArtifact?.sourceSnapshot?.styleFiles);
+    && Array.isArray(filesArtifact.items)
+    && filesArtifact.items.every((item) => isValidFileRecord(item))
+    && isValidCoveredItems(symbolsArtifact.items, filesArtifact.items, (item) => item.filePath)
+    && isValidCoveredItems(importsArtifact.items, filesArtifact.items, (item) => item.from)
+    && isValidCoveredItems(callsArtifact.items, filesArtifact.items, (item) => item.filePath)
+    && isValidCoveredItems(relationsArtifact.items, filesArtifact.items, (item) => item.filePath)
+    && Array.isArray(relationsArtifact?.sourceSnapshot?.styleFiles)
+    && artifactItemCountsMatch(metaArtifact, artifactItemCounts);
   if (!previousArtifactsUsable) {
     return null;
   }
@@ -880,7 +1000,26 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     }
   }
 
-  const stateChanged = recordsChanged || parsedFiles.length > 0 || styleListChanged;
+  // The fingerprint covers the merged discovery view (tracked records +
+  // persisted style list), so recomputing it detects a style file whose
+  // content/mtime moved without changing list membership — something
+  // `styleListChanged` alone cannot see, and which a clean full rebuild would
+  // fold into `meta.sourceFingerprint`.
+  const mergedDiscoveredEntries = [
+    ...mergedFileRecords.map((record) => ({
+      absolutePath: path.join(absoluteRoot, record.filePath),
+      mtimeMs: record.mtimeMs,
+      size: record.size,
+    })),
+    ...styleEntries.filter(Boolean),
+  ];
+  const refreshedFingerprint = createSourceFingerprint(absoluteRoot, mergedDiscoveredEntries);
+  const fingerprintChanged = !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, refreshedFingerprint);
+
+  const stateChanged = recordsChanged
+    || parsedFiles.length > 0
+    || styleListChanged
+    || fingerprintChanged;
   const generatedAt = new Date().toISOString();
 
   // Same publish gate as the full path: an abort landing after parsing must
@@ -962,19 +1101,20 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     // Refresh the fingerprint over the merged discovery view (tracked records
     // + persisted style list), so staleness detection agrees with a clean
     // rebuild of the same disk state.
-    const mergedDiscoveredEntries = [
-      ...mergedFileRecords.map((record) => ({
-        absolutePath: path.join(absoluteRoot, record.filePath),
-        mtimeMs: record.mtimeMs,
-        size: record.size,
-      })),
-      ...styleEntries.filter(Boolean),
-    ];
     await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, {
       schemaVersion: INDEX_SCHEMA_VERSION,
       generatedAt,
       rootDir: absoluteRoot,
-      sourceFingerprint: createSourceFingerprint(absoluteRoot, mergedDiscoveredEntries),
+      sourceFingerprint: refreshedFingerprint,
+      // Keep the truncation guard armed for the next incremental update: these
+      // are the counts of the artifacts that now hold those items.
+      artifactItemCounts: {
+        [INDEX_ARTIFACTS.files]: mergedFileRecords.length,
+        [INDEX_ARTIFACTS.symbols]: symbols.length,
+        [INDEX_ARTIFACTS.imports]: imports.length,
+        [INDEX_ARTIFACTS.calls]: calls.length,
+        [INDEX_ARTIFACTS.relations]: relations.length,
+      },
     });
   }
 

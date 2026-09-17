@@ -280,7 +280,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   with modest headroom.
     // + C19 W5 close: packed 1,952,802 after the telemetry + OMP payload runtime; W7 close:
     //   packed 1,962,893 after the liveness suite. Raise once more (final wave of the cycle).
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_975_000);
+    // + C19 TASK-023 fix round 1: the review-fix hardening on the shipped index runtime grew
+    //   packed to 1,975,555 (555 over 1,975,000). Raise only the packed ceiling once with
+    //   modest headroom; the unpacked ceiling is left alone (it is already exceeded by other
+    //   lanes' merged runtime in this worktree and is not this task's growth to absorb).
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_980_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling

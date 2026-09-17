@@ -24,6 +24,11 @@ import {
   maybeSweepStalePayloads,
   probePayloadIntegrity,
 } from '../../../.claude/ukit/runtime/hook-payload-store.mjs';
+// TASK-018 review fix round 1: the chain budget is resolved by ONE shared module,
+// so the runner's inner deadline and this bridge's outer pi.exec timeout can never
+// drift apart (a configured 60-120s chain used to be killed here at 14-20s, which
+// for Edit|Write is a fail-closed transport failure = every edit blocked).
+import { resolveChainExecTimeoutMs } from '../../../.claude/ukit/runtime/hook-chain-budget.mjs';
 
 export const HOOK_EVENT_MAP = {
   tool_call: {
@@ -150,17 +155,20 @@ const SECRET_SHAPE_PATTERNS = [
   /\b[0-9a-f]{40,}\b/gi,
 ];
 
+// TASK-018 review fix round 1 (minor): mask BEFORE truncating. Truncating first
+// cut a secret that straddled the boundary, leaving a fragment whose pattern no
+// longer matched (the truncated head leaked). The raw string is bounded by the
+// runner's maxBuffer, so masking the full text stays cheap.
 function redactDiagnosticText(text, maxChars = 500) {
   const raw = String(text ?? '');
   if (!raw) return '';
-  const bounded = raw.length > maxChars
-    ? `${raw.slice(0, maxChars)}…[+${raw.length - maxChars} chars]`
-    : raw;
-  let redacted = bounded;
+  let redacted = raw;
   for (const pattern of SECRET_SHAPE_PATTERNS) {
     redacted = redacted.replace(pattern, '<redacted>');
   }
-  return redacted;
+  return raw.length > maxChars
+    ? `${redacted.slice(0, maxChars)}…[+${raw.length - maxChars} chars]`
+    : redacted;
 }
 
 function runtimeMetadata(event = {}, context = {}) {
@@ -256,9 +264,20 @@ function translateExecResult(scriptName, execResult) {
       : failureKind === 'budget-exhausted'
         ? 'did not run — the hook chain total budget was exhausted before it could'
         : 'exceeded its hook budget and was killed';
+    // TASK-018 review finding 3: the 16s ceiling makes a budget-exhausted skip of a
+    // LATE fail-closed guard (handoff-model-guard.sh / context-hardcap-gate.sh)
+    // realistic, and that guard fails open. This is deliberate anti-freeze policy:
+    // a guard that produced NO verdict is an infrastructure event, and blocking on
+    // it froze every Edit|Write whenever the machine was slow. Only
+    // block-dangerous.sh stays closed (TIMEOUT_STAYS_CLOSED) because destructive-
+    // command protection was explicitly required to never fail open. Stated in the
+    // warning so a skipped guard is never a silent one.
+    const failOpenTradeOff = FAIL_CLOSED_SCRIPTS.has(scriptName) && !TIMEOUT_STAYS_CLOSED.has(scriptName)
+      ? ` ${scriptName} is a fail-closed guard, but a guard that never produced a verdict is treated as "could not verify" rather than a block — the deliberate anti-freeze trade-off for infrastructure events; only block-dangerous.sh stays closed.`
+      : '';
     return {
       block: false,
-      warning: `${scriptName} ${why} — treated as "could not verify", not as a block (an infrastructure event, not a verdict): ${stderr || 'no stderr'}`,
+      warning: `${scriptName} ${why} — treated as "could not verify", not as a block (an infrastructure event, not a verdict): ${stderr || 'no stderr'}.${failOpenTradeOff}`,
       stdout,
       stderr,
     };
@@ -303,21 +322,13 @@ function translateExecResult(scriptName, execResult) {
 
 export { translateExecResult };
 
-// Mirrors hook-chain-runner.mjs's TOTAL/CHILD/CEILING budget constants: the exec
-// timeout must exceed the runner's own chain budget (min(max(10s, n×4s), 16s
-// ceiling)) plus enough margin to cover the runner's TERM→KILL grace and hard
-// settle slack (2.5s), or the bridge orphans the runner mid-chain once a chain
-// grows past 2 scripts. TASK-018: the ceiling caps what used to be linear growth.
-const HOOK_CHAIN_BASE_BUDGET_MS = 10000;
-const HOOK_CHAIN_CHILD_BUDGET_MS = 4000;
-const HOOK_CHAIN_CEILING_MS = 16000;
-function chainExecTimeoutMs(scriptCount) {
-  const budget = Math.min(
-    Math.max(HOOK_CHAIN_BASE_BUDGET_MS, scriptCount * HOOK_CHAIN_CHILD_BUDGET_MS),
-    HOOK_CHAIN_CEILING_MS,
-  );
-  return Math.min(30000, budget + 4000);
-}
+// The exec timeout must exceed the runner's own chain budget (resolved from the
+// SAME UKIT_HOOK_CHAIN_* knobs by hook-chain-budget.mjs) plus enough margin to
+// cover the runner's TERM→KILL grace and hard settle slack, or the bridge orphans
+// the runner mid-chain. TASK-018: the ceiling caps what used to be linear growth.
+// Review fix round 1: this used to be a separate hardcoded formula under a fixed
+// 30s cap that silently disagreed with the runner whenever the env knobs were set.
+const chainExecTimeoutMs = resolveChainExecTimeoutMs;
 
 function recordHookErrorDiagnostic(projectRoot, sessionId, diagnostic) {
   try {

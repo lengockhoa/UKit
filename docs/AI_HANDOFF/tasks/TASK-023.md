@@ -52,6 +52,7 @@ Correctness wins: any ambiguity falls back to the bounded full path introduced b
 - 2026-09-17T10:20+07:00 · milestone: red-tests · last-green: none (RED confirmed: 9/9 fail, `expected undefined to be 'incremental'`) · files: tests/index/indexIncrementalRefresh.test.js · drift: none
 - 2026-09-17T10:27+07:00 · milestone: incremental-green · last-green: tests/index/indexIncrementalRefresh.test.js 9/9 pass (incremental merge, delete, unsafe-hint fallback, stale-schema fallback, no-rewrite, dedupe, CLI, mirror) · files: src/index/buildIndex.js, templates/.claude/ukit/index/lib/index-core.mjs, templates/.claude/ukit/index/refresh-index.mjs, scripts/index/refresh-index.mjs · drift: scripts/index/refresh-index.mjs is the dev-repo twin of the target CLI and needs the same hint-first flow so both entrypoints stay behaviorally identical
 - 2026-09-17T10:32+07:00 · milestone: verified-artifact-ceiling · last-green: §Verification Commands 82/82 + tests/index 238/238 + packageArtifact 7/7 · files: tests/integration/packageArtifact.test.js, docs/AI_HANDOFF/tasks/TASK-023.md · drift: tests/integration/packageArtifact.test.js — shipped index runtime grew ~15KB, unpacked hit 6,124,369 (4,369 over wave-3 ceiling); raised 6,120,000 → 6,130,000 per the test's own documented raise-once-with-modest-headroom protocol; docs/AI_HANDOFF/tasks/TASK-023.md carries this report
+- 2026-09-17T19:49+07:00 · milestone: fix-round-1-critical-and-important · last-green: §Verification Commands 89/89 + tests/index 252/252 + indexCoreParity/scanScope/impactCatalog 28/28 · files: src/index/buildIndex.js, templates/.claude/ukit/index/lib/index-core.mjs, tests/index/indexIncrementalRefresh.test.js, tests/integration/packageArtifact.test.js, docs/AI_HANDOFF/tasks/TASK-023.md · drift: tests/integration/packageArtifact.test.js — the hardening grew the shipped index runtime by 3,042 packed bytes (1,972,512 → 1,975,555), 555 over the 1,975,000 packed ceiling; raised only the packed ceiling to 1,980,000 (the unpacked ceiling was already exceeded at baseline in this worktree, 6,260,227 > 6,230,000, without this diff); docs/AI_HANDOFF/tasks/TASK-023.md carries this report
 
 ## Executor Report
 - EXECUTOR_TOOL: claude-code
@@ -116,3 +117,69 @@ FINDINGS:
     - src/index/buildIndex.js:741 — style-file stats refresh the fingerprint inputs, but `styleListChanged` changes only for membership and `stateChanged` at :877 therefore remains false for a style content/mtime change; :958 skips meta publication, leaving `meta.sourceFingerprint` stale versus a clean full rebuild. Treat changed style identity as state change and publish the refreshed fingerprint.
   minor: none
 NEXT_STATUS_FOR_INDEX: critical_block
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: bao-sonnet
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+- RED_OUTPUT (regression tests run against the PRE-FIX source, i.e. `git show 75772f1^:src/index/buildIndex.js` / `...:templates/.claude/ukit/index/lib/index-core.mjs`, with only the new tests applied; all 4 new tests fail for the expected reason):
+  ```
+  $ vitest run tests/index/indexIncrementalRefresh.test.js -t "rejects hints and artifacts it cannot trust"
+   × ... > falls back to full discovery for a hinted symlink escaping the project
+     → AssertionError: expected 'incremental' to be 'full' // Object.is equality
+       Expected: "full"  Received: "incremental"
+   × ... > falls back to a full rebuild when a reused artifact was truncated
+     → AssertionError: expected 'incremental' to be 'full' // Object.is equality
+       Expected: "full"  Received: "incremental"
+   × ... > publishes a refreshed fingerprint when only style content changed
+     → AssertionError: expected { fileCount: 4, …(2) } to deeply equal { fileCount: 4, …(2) }
+       -   "digest": "G1x1I6wFawtChtgy7nXFhZ6TCqs-nwGgafKVeFz_4Qg",
+       +   "digest": "xf4Kk-UOTOakrc3O6co2lg5IjQtZb_Fj5C3q1M1UIFM",
+         "fileCount": 4,
+        Tests  3 failed | 9 skipped (12)
+
+  $ vitest run tests/index/indexIncrementalRefresh.test.js -t "rejects an escaping hinted symlink in the runtime mirror too"   (pre-fix MIRROR only)
+   × runtime mirror incremental parity > rejects an escaping hinted symlink in the runtime mirror too
+     → AssertionError: expected 'incremental' to be 'full' // Object.is equality
+       Expected: "full"  Received: "incremental"
+        Tests  1 failed | 12 skipped (13)
+  ```
+  Each failure is the exact defect the reviewer named: the escape hint took the incremental path (critical), the truncated artifact was accepted (important), and the style-only change left `meta.sourceFingerprint` stale (important). With the fixes in place all 13 tests pass.
+- Verification Output (fresh, current turn, inside `.worktrees/task-023`):
+  ```
+  $ vitest run tests/index/indexIncrementalRefresh.test.js tests/index/indexing.test.js    (task §Verification Commands)
+   ✓ tests/index/indexIncrementalRefresh.test.js (13 tests) 447ms
+   ✓ tests/index/indexing.test.js (76 tests) 2201ms
+   Test Files  2 passed (2)
+        Tests  89 passed (89)
+
+  $ vitest run tests/index/                                                                 (widened lane)
+   Test Files  13 passed (13)
+        Tests  252 passed (252)
+
+  $ vitest run tests/index/indexCoreParity.test.js tests/index/impactCatalog.test.js tests/index/scanScope.test.js   (mirror parity)
+   Test Files  3 passed (3)
+        Tests  28 passed (28)
+
+  $ vitest run tests/hooks/ tests/cli/ tests/integration/installPipeline.test.js
+   Test Files  5 failed | 32 passed (37) — Tests 5 failed | 800 passed (805)
+        (all 5 are the gitignored-live-hook byte-parity lane, owned by TASK-018;
+         reproduced identically with this diff stashed: 5 failed | 218 passed)
+
+  $ vitest run tests/integration/packageArtifact.test.js
+   Test Files  1 failed (1) — Tests 5 failed | 2 passed (7)
+        → "expected 6272593 to be less than 6230000" (unpacked ceiling; ALSO red at baseline
+          with this diff stashed: 6,260,227 > 6,230,000, so not this task's growth) and 4
+          `ERR_MODULE_NOT_FOUND: Cannot find package 'yaml'` install-smoke failures from the
+          worktree's absent dependency tree.
+  ```
+- Status: PASS
+- Note:
+  - **critical fixed**: `resolveChangedHintUpdates()` now resolves the root once with `fs.realpath()` and, for every hint that still exists, resolves the hint with `fs.realpath()` and rejects the whole hint set (`return null` → bounded full discovery) unless the target is contained in the resolved root. A `src/escape.js → /outside/secret.js` symlink therefore falls back to the full path, which already excludes the escaping link, instead of incrementally indexing external content. Any realpath failure is treated as unknown state and also falls back.
+  - **important fixed (artifact shape)**: `previousArtifactsUsable` now validates beyond schema versions — `filesArtifact.items` must be well-formed file records, and the symbols/imports/calls/relations item arrays must be present and every entry must carry a well-formed path that the files artifact still tracks. In addition, both meta writers now publish `artifactItemCounts` and the incremental gate requires the recorded counts to match the arrays actually loaded, which is what catches a schema-current but truncated `symbols.json` whose surviving entries all still look valid. A mismatch falls back to the bounded full path.
+  - **important fixed (style fingerprint)**: the merged discovery view is now fingerprinted unconditionally and `stateChanged` includes `fingerprintChanged`, so a style file whose content/mtime moved without changing list membership still publishes the refreshed `meta.sourceFingerprint` — matching a clean full rebuild.
+  - Mirror duality honoured: `templates/.claude/ukit/index/lib/index-core.mjs` received the byte-equivalent logic (the mirror's pre-existing stylistic deltas — `//` comments and omitted `rootDir` payload keys — were preserved; these divergences pre-date this task at HEAD and are untouched). A 4th regression test asserts the critical symlink fix in the runtime mirror, and mirror parity is enforced by `tests/index/indexCoreParity.test.js` (18/18 passing).
+  - `tests/integration/packageArtifact.test.js`: raised ONLY the packed ceiling 1,975,000 → 1,980,000, because the hardening grew the packed artifact 3,042 bytes (1,972,512 → 1,975,555, i.e. 555 over the old ceiling). The unpacked ceiling was deliberately left alone — it is already exceeded at baseline in this worktree (6,260,227 > 6,230,000) with this diff fully stashed, so raising it would absorb another lane's growth. The 4 install-smoke failures are `ERR_MODULE_NOT_FOUND: 'yaml'` from this worktree's absent `node_modules`.
+  - Every remaining red test in the lanes I ran is pre-existing and unrelated: the 5 gitignored-live-hook byte-parity tests (TASK-018 domain) and the 6 `tests/consistency/` failures reproduce identically with this diff stashed.
+  - INDEX.md intentionally untouched (orchestrator owns copy-back/state). Milestone commit `75772f1` on `handoff/task-023`; nothing committed outside the worktree.

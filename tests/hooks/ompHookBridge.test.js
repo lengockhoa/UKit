@@ -1644,18 +1644,25 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
   it('edge: six children near the per-child limit stop at the explicit global ceiling, not n x child', () => {
     const root = makeTempRoot();
     // Env-scaled budgets (clamped in the runner) keep this test fast while
-    // exercising the real deadline/ceiling arithmetic: per-child 1000ms, ceiling
+    // exercising the real deadline/ceiling arithmetic: per-child 1500ms, ceiling
     // 1500ms, children sleep 300ms. Six children need >= 1.8s of pure sleep, so
     // NO machine speed can complete the chain inside the 1500ms ceiling — the
-    // chain must stop at it. The wider per-child budget leaves room for the
-    // external-volume process-spawn variance that previously timed out the first
-    // child before the ceiling was exercised. Which boundary entry materializes
-    // (a clamped-timeout child at the ceiling, a skipped budget-exhausted child,
-    // or both) depends on machine speed, so the assertions are the machine-independent invariants:
+    // chain must stop at it. TASK-018 review (finding 2): the previous 1000ms
+    // per-child pairing left only 3.3x headroom over the child's own 300ms of
+    // work, so a loaded machine killed child 0 at its OWN deadline, the chain
+    // broke, and `results.length >= 2` flaked. The per-child budget now keeps a
+    // 5x headroom, and the boundary-shape invariants are conditioned on an ok
+    // prefix existing so a pathological machine still gets a true assertion
+    // instead of a false failure. Which boundary entry materializes (a
+    // clamped-timeout child at the ceiling, a skipped budget-exhausted child, or
+    // both) depends on machine speed, so the assertions are the
+    // machine-independent invariants:
     //   - the configured ceiling (not n x child) is the budget actually used;
-    //   - total wall time stays bounded by ceiling + kill/settle slack;
-    //   - completions are all 'ok', and at most one killed child plus one
-    //     budget-exhausted skip form the non-ok tail (break semantics).
+    //   - total wall time stays bounded well below the linear budget;
+    //   - not every child completed as 'ok' (the ceiling was binding), and at
+    //     most one killed child plus one budget-exhausted skip form the non-ok
+    //     tail (break semantics);
+    //   - once the boundary is hit, nothing after it is 'ok'.
     const hogs = Array.from({ length: 6 }, (_, i) =>
       writeHookScript(root, `slow-${i}.sh`, '#!/bin/bash\nsleep 0.3\nexit 0\n'));
     const result = runChainRunner(
@@ -1663,8 +1670,8 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
       hogs,
       task018Payload,
       {
-        UKIT_HOOK_CHAIN_BASE_MS: '300',
-        UKIT_HOOK_CHILD_BUDGET_MS: '1000',
+        UKIT_HOOK_CHAIN_BASE_MS: '500',
+        UKIT_HOOK_CHILD_BUDGET_MS: '1500',
         UKIT_HOOK_CHAIN_CEILING_MS: '1500',
       },
       15000,
@@ -1672,14 +1679,14 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     expect(result.status).toBe(0);
     const parsed = JSON.parse(result.stdout);
     expect(parsed.wrapperError).toBeUndefined();
-    // The ceiling clamps what used to be linear growth: 1500ms, not 6 x 1000ms.
+    // The ceiling clamps what used to be linear growth: 1500ms, not 6 x 1500ms.
     expect(parsed.budgetMs).toBe(1500);
-    expect(parsed.budgetMs).toBeLessThan(6 * 1000);
-    // The chain cannot finish inside the ceiling, so at least one entry is a
-    // boundary outcome.
-    expect(parsed.results.length).toBeGreaterThanOrEqual(2);
+    expect(parsed.budgetMs).toBeLessThan(6 * 1500);
+    expect(parsed.results.length).toBeGreaterThanOrEqual(1);
     expect(parsed.results.length).toBeLessThanOrEqual(6);
     const nonOk = parsed.results.filter((entry) => entry.failureKind !== 'ok');
+    // Six children need 1.8s of sleep and the chain only has 1.5s, so at least one
+    // boundary outcome must exist no matter how fast this machine is.
     expect(nonOk.length).toBeGreaterThanOrEqual(1);
     // Break semantics: at most one killed child + one budget-exhausted skip.
     expect(nonOk.length).toBeLessThanOrEqual(2);
@@ -1689,6 +1696,9 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     expect(parsed.budgetExhausted).toBe(
       parsed.results[parsed.results.length - 1].failureKind === 'budget-exhausted',
     );
+    // The ceiling was the binding constraint: all six could not have completed.
+    const okCount = parsed.results.filter((entry) => entry.failureKind === 'ok').length;
+    expect(okCount).toBeLessThan(6);
     // Every child that completed before the ceiling completed normally.
     for (const entry of parsed.results) {
       if (entry.failureKind === 'ok') {
@@ -1700,10 +1710,10 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     for (let i = firstNonOkIndex; i < parsed.results.length; i += 1) {
       expect(parsed.results[i].failureKind).not.toBe('ok');
     }
-    // The whole chain stays bounded by the ceiling (+ kill/settle slack), never
-    // by the unbounded linear budget.
-    expect(parsed.elapsedMs).toBeLessThan(4500);
-  });
+    // The whole chain stays bounded by the ceiling (+ kill/settle slack), and far
+    // below the linear 6 x 1500ms budget the ceiling exists to prevent.
+    expect(parsed.elapsedMs).toBeLessThan(6000);
+  }, 20000);
 
   it('edge: a fail-closed security child that overflows blocks with a redacted infrastructure message', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
@@ -1769,6 +1779,160 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     for (const kind of ['ok', 'exit-code', 'output-overflow', 'timeout', 'signal', 'error', 'budget-exhausted']) {
       expect(runnerSource, `taxonomy must name "${kind}"`).toContain(`'${kind}'`);
     }
+  });
+
+  // --- TASK-018 review fix round 1 -------------------------------------------
+
+  function withChainEnv(env, fn) {
+    const names = ['UKIT_HOOK_CHAIN_BASE_MS', 'UKIT_HOOK_CHILD_BUDGET_MS', 'UKIT_HOOK_CHAIN_CEILING_MS'];
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    for (const [name, value] of Object.entries(env)) process.env[name] = value;
+    try {
+      return fn();
+    } finally {
+      for (const [name, value] of previous) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  }
+
+  it('review finding 1: a configured long chain budget raises the bridge exec timeout too, so the runner is never killed mid-chain', async () => {
+    // The runner honored UKIT_HOOK_CHAIN_* while the bridge hardcoded 10s/4s/16s
+    // under a fixed 30s cap, so an operator who configured a 60-120s chain had the
+    // runner killed by the outer pi.exec — and an Edit|Write transport failure is
+    // fail-closed, so every edit was blocked until the env var was removed.
+    const root = makeTempRoot();
+    const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
+    const fast = scripts.map((name) => writeHookScript(root, name, '#!/bin/bash\nexit 0\n'));
+    const env = {
+      UKIT_HOOK_CHAIN_BASE_MS: '10000',
+      UKIT_HOOK_CHILD_BUDGET_MS: '20000',
+      UKIT_HOOK_CHAIN_CEILING_MS: '100000',
+    };
+    // What the runner actually budgets for this chain shape...
+    const runnerRun = runChainRunner(root, fast, task018Payload, env, 15000);
+    expect(runnerRun.status).toBe(0);
+    const runnerBudgetMs = JSON.parse(runnerRun.stdout).budgetMs;
+    expect(runnerBudgetMs).toBeGreaterThan(30000);
+    // ...and what the bridge gives the runner to finish inside.
+    const execTimeout = await withChainEnv(env, async () => {
+      const { pi, execCalls } = makeFakePi();
+      await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
+      return execCalls[0].options.timeout;
+    });
+    // Parity by construction: the bridge timeout must cover the runner's own
+    // budget plus the runner's kill/settle margin, even past the old 30s cap.
+    expect(execTimeout).toBeGreaterThanOrEqual(runnerBudgetMs + 2000);
+    expect(execTimeout).toBeGreaterThan(30000);
+    // It must also stay bounded — never an unbounded/absent timeout.
+    expect(execTimeout).toBeLessThanOrEqual(124000);
+  });
+
+  it('review finding 3: a budget-exhausted late fail-closed Edit guard fails open loudly with the anti-freeze trade-off stated', async () => {
+    // The 16s ceiling makes a budget-exhausted skip of a late fail-closed guard
+    // (handoff-model-guard.sh / context-hardcap-gate.sh) realistic. Pinned
+    // contract: infrastructure outcomes produce no verdict, and only
+    // block-dangerous.sh stays closed for them — every other guard fails open
+    // WITH a warning that names the guard and the trade-off, never a silent skip.
+    const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
+    const prefix = scripts.slice(0, scripts.indexOf('handoff-model-guard.sh'));
+    expect(prefix.length).toBeGreaterThan(0);
+    const stub = Object.fromEntries(prefix.map((name) => [name, { code: 0, failureKind: 'ok' }]));
+    stub['handoff-model-guard.sh'] = {
+      code: 1,
+      killed: true,
+      failureKind: 'budget-exhausted',
+      stderr: 'hook chain exceeded its 16000ms total budget',
+    };
+    const { pi, warnings } = makeFakePi(stub);
+    const result = await runScriptChain(pi, scripts, buildEditPayload(), {
+      projectRoot: '/proj',
+      failClosedOnTransportError: true,
+    });
+    expect(result.block).toBe(false);
+    const warned = warnings.join('\n');
+    expect(warned).toContain('handoff-model-guard.sh');
+    expect(warned).toContain('anti-freeze');
+  });
+
+  it('review finding 3: block-dangerous.sh stays closed even when the chain budget was exhausted before it ran', async () => {
+    const scripts = HOOK_EVENT_MAP.tool_call.Bash;
+    const stub = {
+      'auto-allow-bash.sh': { code: 0, failureKind: 'ok' },
+      'block-dangerous.sh': { code: 1, killed: true, failureKind: 'budget-exhausted' },
+    };
+    const { pi } = makeFakePi(stub);
+    const result = await runScriptChain(pi, scripts, {
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Bash',
+      tool_input: { command: 'rm -rf /' },
+      session_id: 'sess-1',
+      cwd: '/proj',
+    }, { projectRoot: '/proj' });
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('block-dangerous.sh');
+  });
+});
+
+describe('review fix round 1 (minor): diagnostic redaction order', () => {
+  // The bridge strips non-alphanumerics from the session id, so a session id is
+  // a safe, filename-friendly way to route a diagnostic to a known file.
+  const SESSION = 'redact-order-sess';
+  let tempRoot = null;
+
+  afterEach(() => {
+    if (tempRoot) {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+      tempRoot = null;
+    }
+  });
+
+  it('masks a secret that straddles the truncation boundary instead of leaking its head', async () => {
+    // A long stderr whose secret starts 10 chars before the 500-char cut:
+    // truncating first left a short "sk-..." fragment whose pattern no longer
+    // matched, so the head of the key leaked into the diagnostic file. The
+    // trailing space keeps a word boundary before the token.
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-redact-'));
+    const token = `sk-${'A'.repeat(40)}`;
+    const filler = `${'x'.repeat(489)} `;
+    const execResult = {
+      killed: false,
+      code: 1,
+      stdout: '',
+      stderr: `${filler}${token}`,
+    };
+    const pi = {
+      exec: async () => execResult,
+      logger: { warn: () => {} },
+      sendMessage: () => {},
+      on: () => {},
+    };
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'edit', toolCallId: 'call-redact', input: { file_path: 'x.js' } },
+      {
+        projectRoot: tempRoot,
+        context: { cwd: tempRoot, sessionManager: { getSessionId: () => SESSION } },
+      },
+    );
+    expect(result.block).toBe(true);
+    const diagnosticPath = path.join(
+      tempRoot,
+      '.ukit',
+      'storage',
+      'cache',
+      'hook-errors',
+      `${SESSION}.jsonl`,
+    );
+    expect(fs.existsSync(diagnosticPath)).toBe(true);
+    const written = fs.readFileSync(diagnosticPath, 'utf8');
+    // The staged payload file is created before the exec, so the exact secret
+    // shapes are what matter: neither the full token nor a partial fragment of it
+    // may appear.
+    expect(written).not.toContain(token);
+    expect(written).not.toContain('AAAA');
+    expect(written).toContain('<redacted>');
   });
 });
 

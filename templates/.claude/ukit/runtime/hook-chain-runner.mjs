@@ -9,6 +9,14 @@ import { runHookProcess } from './hook-process.mjs';
 // TASK-019: chain rows and direct-hook rows share one versioned schema and one
 // append API (hook-telemetry.mjs) — including safeName for session files.
 import { appendTelemetryRow, TELEMETRY_VERSION } from './hook-telemetry.mjs';
+// TASK-018 review fix round 1: the chain budget is resolved by ONE shared module
+// so the runner's inner deadline and the bridge's outer pi.exec timeout can never
+// disagree. Kept as a per-run resolution (not module constants) so an operator's
+// env change is honored without a reimport.
+import {
+  resolveChainBudgetMs,
+  resolveChainChildBudgetMs,
+} from './hook-chain-budget.mjs';
 
 const FAIL_CLOSED_SCRIPTS = new Set([
   'protect-files.sh',
@@ -18,21 +26,6 @@ const FAIL_CLOSED_SCRIPTS = new Set([
   'block-dangerous.sh',
 ]);
 
-// TASK-018: chain budget. The floor guarantees every child can run its full
-// per-child budget; the CEILING is the explicit critical-path cap that stops the
-// old linear growth (n × 4s used to reach 24s for six hooks) from silently
-// inflating PreToolUse latency on long chains. All three are env-tunable
-// (clamped) so operators — and tests — can scale them without editing code.
-// Mirrored by ukit-bridge.js's chainExecTimeoutMs; keep the two in sync.
-function envBudgetMs(name, fallback, min, max) {
-  const raw = Number(process.env[name]);
-  if (!Number.isFinite(raw) || raw <= 0) return fallback;
-  return Math.min(max, Math.max(min, raw));
-}
-
-const TOTAL_BUDGET_MS = envBudgetMs('UKIT_HOOK_CHAIN_BASE_MS', 10000, 500, 60000);
-const CHILD_BUDGET_MS = envBudgetMs('UKIT_HOOK_CHILD_BUDGET_MS', 4000, 100, 60000);
-const CHAIN_CEILING_MS = envBudgetMs('UKIT_HOOK_CHAIN_CEILING_MS', 16000, 500, 120000);
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
 
 // TASK-018 failure taxonomy (chain level; distinct from hook-process.mjs's
@@ -77,10 +70,9 @@ async function run(payloadText, scriptPaths) {
   // budget — a fixed total silently starves later scripts once a chain grows
   // (UserPromptSubmit now carries 4 hooks). The floor keeps short chains at 10s,
   // and TASK-018's explicit ceiling stops the per-chain growth from running away.
-  const totalBudgetMs = Math.min(
-    Math.max(TOTAL_BUDGET_MS, scriptPaths.length * CHILD_BUDGET_MS),
-    Math.max(CHAIN_CEILING_MS, TOTAL_BUDGET_MS),
-  );
+  // Resolved per run (not at import) so an env change takes effect immediately.
+  const childBudgetMs = resolveChainChildBudgetMs();
+  const totalBudgetMs = resolveChainBudgetMs(scriptPaths.length);
   const deadline = startedAt + totalBudgetMs;
   const results = [];
   let budgetExhausted = false;
@@ -107,7 +99,7 @@ async function run(payloadText, scriptPaths) {
       command: scriptPath,
       args: [],
       input: payloadText,
-      deadlineMs: Math.min(CHILD_BUDGET_MS, remainingMs),
+      deadlineMs: Math.min(childBudgetMs, remainingMs),
       maxBuffer: MAX_BUFFER_BYTES,
       cwd: projectRoot,
       env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
