@@ -269,3 +269,27 @@ NOTES: Taxonomy distinctness, ceiling formula, overflow stdout drop, fail-closed
 - HANDOFF_TO_REVIEWER: yes — all four findings addressed; two new focused tests for
   the important findings plus one for the minor, each proven RED on pre-fix code.
 - NEXT: ready for review (reviewer model must differ; task set to `pending_review`).
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/ompHookBridge.test.js
+  result: 88 pass / 0 fail (fresh run). Sweep with templateParity + hookProcessTree + executionLedgerCli + hookTelemetry + safePatchProtocol: 198 pass / 0 fail. Ceiling/flake-sensitive tests: 3/3 consecutive green runs. No lint/typecheck script exists in package.json, so "Lint/typecheck: N/A" is honest.
+TEST_PLAN_COVERAGE: all-followed — all 4 §Test Cases implemented plus 3 fix-round tests (shared-budget parity, pinned fail-open contract, redaction order); RED_OUTPUT in both rounds contains real failing assertion output.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/ukit/runtime/hook-chain-runner.mjs:143,148 — duplicate `elapsedMs` key in the telemetry record literal (last wins, same value, harmless; introduced by the TASK-019 wave-5 copy-back, not this task). Drop one in a later touch of this file.
+    - tests/hooks/ompHookBridge.test.js:321,433 — the two default-env timeout expectations still hardcode the old `min(30000, ...)` cap shape; the implementation now bounds at MAX_CHAIN_BUDGET_MS + margin = 124000. Values match at defaults (20000) so tests pass, but the stale 30000 constant documents the wrong bound; prefer asserting against resolveChainExecTimeoutMs or 124000 in a later touch.
+ROUND-1_FINDINGS_VERIFIED:
+  - finding 1 (shared budget helper): FIXED — new templates/.claude/ukit/runtime/hook-chain-budget.mjs is the single source of truth for both deadlines; hook-chain-runner.mjs:16-19 and ukit-bridge.js (`chainExecTimeoutMs = resolveChainExecTimeoutMs`) both import it; the hardcoded 30000 cap is replaced by the derived 124000 bound; per-run env resolution; regression test proves runner budget 100000ms is covered by exec timeout 104000ms for a configured chain.
+  - finding 2 (de-flaked ceiling test): FIXED — per-child 1500ms vs 300ms of child work (5x headroom), results.length floor >= 1, boundary-shape invariants conditioned while keeping machine-independent guarantees (budgetMs === ceiling, okCount < 6, break semantics, monotone ok-prefix, bounded wall time).
+  - finding 3 (pinned fail-open contract): FIXED — first verdict option chosen; translateExecResult's failOpenTradeOff warning names the guard and states the anti-freeze trade-off; two tests pin it (late Edit guard fails open loudly with "anti-freeze"; block-dangerous.sh stays closed on budget-exhausted).
+  - finding 4 (minor, redact-before-truncate): FIXED — redactDiagnosticText masks the full raw string before truncating; test proves a straddling sk- token leaves no 'AAAA' fragment. The 40-hex SHA over-masking sub-point consciously left (narrowing risks under-masking) — acceptable.
+MIRROR_PARITY: live-vs-template byte-identical (cmp) for .claude/ukit/runtime/hook-chain-budget.mjs, .claude/ukit/runtime/hook-chain-runner.mjs, .omp/hooks/pre/ukit-bridge.js; templateParity suite green.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: All four round-1 findings addressed with RED-proven tests and verified on re-run; acceptance criteria (distinct taxonomy, explicit tested ceiling, no hook stdout in telemetry) hold. Remaining items are cosmetic cleanups that do not block the handoff.
