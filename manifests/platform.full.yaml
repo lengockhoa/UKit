@@ -1059,7 +1059,7 @@ items:
     sourceTemplate: .claude/hooks/record-execution.sh
     targetPath: .claude/hooks/record-execution.sh
     requires:
-      - ukit-runtime-execution-ledger-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1071,7 +1071,7 @@ items:
     sourceTemplate: .claude/hooks/completion-gate.sh
     targetPath: .claude/hooks/completion-gate.sh
     requires:
-      - ukit-runtime-execution-ledger-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1139,7 +1139,7 @@ items:
     targetPath: .claude/hooks/skill-router.sh
     requires:
       - ukit-index-route-catalog-script
-      - ukit-runtime-compact-threshold-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1164,7 +1164,7 @@ items:
     sourceTemplate: .claude/hooks/context-hardcap-gate.sh
     targetPath: .claude/hooks/context-hardcap-gate.sh
     requires:
-      - ukit-runtime-compact-threshold-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1204,10 +1204,16 @@ items:
     packs:
       - core
 
-  - id: ukit-runtime-task-watchdog-script
+  # One directory item ships the whole runtime dir. autoDiscoverTemplates:false silently
+  # skips any template file without an explicit item, which is exactly how later-wave
+  # runtime modules (async-lock.mjs, hook-process.mjs, transcript-tail.mjs, hook-input.*)
+  # never reached installed projects and broke execution-ledger.mjs imports at hook time.
+  # A directory scan keeps every new runtime module shipping without a manifest edit; the
+  # walker preserves per-file modes (hook-input.sh keeps its exec bit).
+  - id: ukit-runtime-scripts
     type: config
-    sourceTemplate: .claude/ukit/runtime/task-watchdog.mjs
-    targetPath: .claude/ukit/runtime/task-watchdog.mjs
+    sourceTemplate: .claude/ukit/runtime
+    targetPath: .claude/ukit/runtime
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -1231,7 +1237,7 @@ items:
     sourceTemplate: .claude/hooks/compress-output.sh
     targetPath: .claude/hooks/compress-output.sh
     requires:
-      - ukit-runtime-output-compression-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1273,58 +1279,12 @@ items:
     packs:
       - core
 
-  - id: ukit-runtime-text-profile-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/text-profile.mjs
-    targetPath: .claude/ukit/runtime/text-profile.mjs
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: ukit-runtime-execution-ledger-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/execution-ledger.mjs
-    targetPath: .claude/ukit/runtime/execution-ledger.mjs
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: ukit-runtime-hook-chain-runner-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/hook-chain-runner.mjs
-    targetPath: .claude/ukit/runtime/hook-chain-runner.mjs
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: ukit-runtime-safe-patch-core-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/safe-patch-core.mjs
-    targetPath: .claude/ukit/runtime/safe-patch-core.mjs
-    requires:
-      - ukit-runtime-text-profile-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
   - id: ukit-index-anchor-search-script
     type: config
     sourceTemplate: .claude/ukit/index/anchor-search.mjs
     targetPath: .claude/ukit/index/anchor-search.mjs
     requires:
-      - ukit-runtime-text-profile-script
-      - ukit-runtime-safe-patch-core-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1348,8 +1308,7 @@ items:
     sourceTemplate: .claude/ukit/index/provision-worktree.mjs
     targetPath: .claude/ukit/index/provision-worktree.mjs
     requires:
-      - ukit-runtime-text-profile-script
-      - ukit-runtime-safe-patch-core-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1361,8 +1320,7 @@ items:
     sourceTemplate: .claude/ukit/index/stale-spec-check.mjs
     targetPath: .claude/ukit/index/stale-spec-check.mjs
     requires:
-      - ukit-runtime-text-profile-script
-      - ukit-runtime-safe-patch-core-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1374,8 +1332,7 @@ items:
     sourceTemplate: .claude/ukit/index/pre-edit-backup.mjs
     targetPath: .claude/ukit/index/pre-edit-backup.mjs
     requires:
-      - ukit-runtime-text-profile-script
-      - ukit-runtime-safe-patch-core-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1387,8 +1344,7 @@ items:
     sourceTemplate: .claude/ukit/index/post-edit-verify.mjs
     targetPath: .claude/ukit/index/post-edit-verify.mjs
     requires:
-      - ukit-runtime-text-profile-script
-      - ukit-runtime-safe-patch-core-script
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1543,54 +1499,6 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/cache-utils.mjs
     targetPath: .claude/ukit/index/cache-utils.mjs
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: ukit-runtime-token-utils-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/token-utils.mjs
-    targetPath: .claude/ukit/runtime/token-utils.mjs
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: ukit-runtime-compact-threshold-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/compact-threshold.mjs
-    targetPath: .claude/ukit/runtime/compact-threshold.mjs
-    requires:
-      - ukit-runtime-token-utils-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: ukit-runtime-reinject-context-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/reinject-context.mjs
-    targetPath: .claude/ukit/runtime/reinject-context.mjs
-    requires:
-      - ukit-runtime-token-utils-script
-      - ukit-runtime-compact-threshold-script
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  - id: ukit-runtime-output-compression-script
-    type: config
-    sourceTemplate: .claude/ukit/runtime/output-compression.mjs
-    targetPath: .claude/ukit/runtime/output-compression.mjs
-    requires:
-      - ukit-runtime-token-utils-script
-      - ukit-runtime-compact-threshold-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

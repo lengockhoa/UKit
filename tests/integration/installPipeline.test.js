@@ -939,6 +939,66 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(postEditHookCommands.some((command) => command.includes('post-edit-verify.sh'))).toBe(true);
   });
 
+  it('ships every packaged .claude/ukit/runtime module so relative imports resolve in the installed tree', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    // Generic completeness contract: the installed runtime dir must mirror the packaged
+    // one file-for-file. autoDiscoverTemplates:false silently skips any template file the
+    // manifest does not enumerate, which is how new runtime modules (async-lock.mjs,
+    // hook-process.mjs, transcript-tail.mjs, ...) went missing and broke imports of the
+    // installed execution-ledger.mjs. Pinning the whole dir makes a new module install
+    // automatically instead of needing a manifest edit.
+    const packagedRuntimeDir = path.join(PACKAGE_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+    const installedRuntimeDir = path.join(tmpDir, '.claude', 'ukit', 'runtime');
+    const collectRelativeFiles = async (dir) => {
+      const out = [];
+      for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+        if (entry.name === '.DS_Store') continue;
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          out.push(...(await collectRelativeFiles(fullPath)).map((rel) => path.join(entry.name, rel)));
+        } else if (entry.isFile()) {
+          out.push(entry.name);
+        }
+      }
+      return out;
+    };
+
+    const packagedFiles = await collectRelativeFiles(packagedRuntimeDir);
+    expect(packagedFiles.length).toBeGreaterThan(0);
+    const missingInstalled = [];
+    for (const rel of packagedFiles) {
+      if (!(await fileExists(path.join(installedRuntimeDir, rel)))) {
+        missingInstalled.push(rel);
+      }
+    }
+    expect(missingInstalled, `installed runtime tree misses packaged files: ${missingInstalled.join(', ')}`).toEqual([]);
+
+    // Every relative import of an installed runtime module must resolve to an installed
+    // file — the failure mode users actually hit (ESM resolution error at hook time).
+    const resolveFailureMessages = [];
+    for (const rel of packagedFiles) {
+      if (!rel.endsWith('.mjs')) continue;
+      const source = await fs.readFile(path.join(installedRuntimeDir, rel), 'utf8');
+      const importSpecifiers = [...source.matchAll(/(?:from\s+|import\()\s*['"](\.\.?\/[^'"]+)['"]/g)]
+        .map((match) => match[1]);
+      for (const specifier of importSpecifiers) {
+        const resolvedFromInstaller = path.resolve(installedRuntimeDir, path.dirname(rel), specifier);
+        if (!(await fileExists(resolvedFromInstaller))) {
+          resolveFailureMessages.push(`${rel} imports ${specifier} (missing: ${path.relative(tmpDir, resolvedFromInstaller)})`);
+        }
+      }
+    }
+    expect(
+      resolveFailureMessages,
+      `installed runtime modules have unresolved relative imports:\n${resolveFailureMessages.join('\n')}`,
+    ).toEqual([]);
+  });
+
   it('teaches post-compaction context to reuse compact routed lanes from shared route memory', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
