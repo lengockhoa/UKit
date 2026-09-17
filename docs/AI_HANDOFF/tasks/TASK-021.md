@@ -1,6 +1,6 @@
 # TASK-021 — Bound discovery and contain symlinks
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -163,3 +163,48 @@ HANDOFF_TO_REVIEWER: yes — fix round is ready for the next model; INDEX.md was
 NEXT: reviewer should rerun the fresh verification and inspect the source/mirror parity diff.
 
 COMMIT: f6046fdde444da4a09cc71b1521b9e650e95ecd5
+
+## Executor Report (fix round 2)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+SUMMARY: Fixed the remaining regular-file fallback stat propagation gap in both the source index builder and standalone shipped mirror. A timeout from the `stat-walk` worker now escapes its per-file resilience catch as `IndexDiscoveryTimeoutError`, while ordinary stat failures remain skipped.
+TEST_PLAN_FOLLOWED: task §4 / task Test Cases and Verification Commands; fix-round regression added for stalled regular-file stat, with explicit non-timeout ENOENT preservation and source/mirror coverage.
+FILES_CHANGED:
+  - src/index/buildIndex.js: rethrow `IndexDiscoveryTimeoutError` from the regular-file `stat-walk` worker while preserving non-timeout skip behavior.
+  - templates/.claude/ukit/index/lib/index-core.mjs: equivalent standalone mirror propagation fix.
+  - tests/index/indexDiscoveryLiveness.test.js: deterministic source/mirror stalled regular-file stat regression and missing-file ENOENT regression.
+  - docs/AI_HANDOFF/tasks/TASK-021.md: fix-round-2 Progress entries and this executor report.
+TESTS_ADDED:
+  - tests/index/indexDiscoveryLiveness.test.js: "propagates a stalled regular-file stat as a typed stat-walk timeout in source and mirror"; "continues to skip a regular file that disappears with a non-timeout ENOENT in source and mirror".
+RED: confirmed. The new stalled regular-file stat test failed against current main because discovery resolved partial output (`expected rejected, received resolved`) after the timeout was swallowed by the worker catch.
+GREEN: confirmed. The same regression passed after the source and standalone mirror catches rethrew `IndexDiscoveryTimeoutError`; the ENOENT regression also passed for both implementations.
+VERIFICATION:
+  command: yarn vitest run tests/index/indexDiscoveryLiveness.test.js -t "stalled regular-file stat"
+  result: 1 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/index/indexDiscoveryLiveness.test.js (18 tests | 17 skipped)
+    Test Files 1 passed (1)
+    Tests 1 passed (1)
+  command: yarn vitest run tests/index/indexDiscoveryLiveness.test.js tests/index/indexCoreParity.test.js
+  result: 36 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/index/indexCoreParity.test.js (18 tests) 547ms
+    ✓ tests/index/indexDiscoveryLiveness.test.js (18 tests) 2912ms
+    Test Files 2 passed (2)
+    Tests 36 passed (36)
+  command: yarn vitest run tests/index/ tests/cli/indexTools.test.js
+  result: 259 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/index/skillRouterLiveness.test.js (11 tests) 2952ms
+    Test Files 14 passed (14)
+    Tests 259 passed (259)
+  command: node --check templates/.claude/ukit/index/lib/index-core.mjs
+  result: passed, exit code 0
+  output_excerpt: |
+    (no output; syntax check passed)
+ISSUES: none. No package version, publish, push, INDEX.md, PLAN.md, or unrelated files changed. `yarn install --frozen-lockfile` was required because this fresh worktree initially lacked `node_modules`.
+HANDOFF_TO_REVIEWER: yes — reviewer must be a different model and rerun the task verification commands fresh; INDEX.md was intentionally not modified per instruction.
+NEXT: ready for independent review of the source/mirror stat-walk propagation and regression coverage.
+COMMIT: 57a56a9

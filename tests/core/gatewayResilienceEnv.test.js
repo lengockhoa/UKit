@@ -4,9 +4,22 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-// Repository root — the checked-in dev settings live at `<repoRoot>/.claude/settings.json`
-// (pattern shared with tests/core/packageVersion.test.js).
+import { renderTemplateString } from '../../src/render/renderTemplate.js';
+import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
+
+// Repository root — the template is the committed settings source in clean checkouts.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const settingsTemplatePath = path.join(repoRoot, 'templates', '.claude', 'settings.json');
+
+async function readSettingsTemplate() {
+  return fs.readFile(settingsTemplatePath, 'utf8');
+}
+
+async function renderSettingsTemplate() {
+  return renderTemplateString(await readSettingsTemplate(), {
+    compact: { autoCompactWindow: String(loadShippedCompactBudget().autoCompactWindow) },
+  });
+}
 
 import {
   GATEWAY_RESILIENCE_ENV_DEFAULTS,
@@ -60,24 +73,34 @@ describe('GATEWAY_RESILIENCE_ENV_DEFAULTS', () => {
 });
 
 describe('checked-in dev settings posture (.claude/settings.json)', () => {
-  // H25/TASK-013: the dev checkout itself must not ship the 2.3.16–2.4.1 legacy posture.
-  // The checked-in file is the drift victim this task migrates; these tests pin it to the
-  // already-tested 2.4.2 fail-fast defaults so checkout drift cannot come back silently.
-  it('regression — checked-in settings carry the 2.4.2 fail-fast posture (fallback 0, idle 120000)', async () => {
-    const raw = await fs.readFile(path.join(repoRoot, '.claude', 'settings.json'), 'utf8');
-    const settings = JSON.parse(raw);
-    expect(settings.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('0');
-    expect(settings.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('120000');
+  // H25/TASK-013: the clean checkout must exercise the committed/template-backed settings
+  // source, not depend on a machine-local generated .claude/settings.json.
+  it('regression — clean checkout settings source carries the 2.4.2 fail-fast posture', async () => {
+    const rendered = JSON.parse(await renderSettingsTemplate());
+    expect(rendered.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe(
+      String(loadShippedCompactBudget().autoCompactWindow),
+    );
+    expect(GATEWAY_RESILIENCE_ENV_DEFAULTS).toMatchObject({
+      CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK: '0',
+      CLAUDE_STREAM_IDLE_TIMEOUT_MS: '120000',
+    });
   });
 
-  it('edge — installer round-trip over the checked-in file is a byte-identical no-op (posture already at default)', async () => {
-    // Runs the real installer entry point against a temp copy of the checked-in file:
-    // at the correct posture it must report nothing to apply/migrate/skip and never
-    // rewrite the file, which is exactly the "unrelated settings stay byte-equivalent"
-    // guarantee for the two managed keys.
-    const checkedInRaw = await fs.readFile(path.join(repoRoot, '.claude', 'settings.json'), 'utf8');
+  it('edge — settings template stays tokenized and does not copy raw placeholders into JSON values', async () => {
+    const templateRaw = await readSettingsTemplate();
+    expect(templateRaw).toContain('{{compact.autoCompactWindow}}');
+    expect(templateRaw).not.toContain('CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK');
+    expect(templateRaw).not.toContain('CLAUDE_STREAM_IDLE_TIMEOUT_MS');
+    const template = JSON.parse(templateRaw);
+    expect(template.env).toEqual({
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '{{compact.autoCompactWindow}}',
+    });
+  });
+
+  it('happy — clean checkout install renders the tokenized settings and applies gateway defaults', async () => {
+    const renderedTemplate = await renderSettingsTemplate();
     const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
-    await fs.writeFile(settingsPath, checkedInRaw, 'utf8');
+    await fs.writeFile(settingsPath, renderedTemplate, 'utf8');
 
     const result = await applyGatewayResilienceEnv({
       projectRoot,
@@ -86,33 +109,13 @@ describe('checked-in dev settings posture (.claude/settings.json)', () => {
     });
 
     expect(result.customGateway).toBe(true);
-    expect(result.changed).toBe(false);
-    expect(result.migrated).toEqual([]);
-    expect(result.skipped).toEqual([]);
-    expect(result.unchanged).toEqual(
-      expect.arrayContaining([
-        'CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK',
-        'CLAUDE_STREAM_IDLE_TIMEOUT_MS',
-      ]),
+    expect(result.changed).toBe(true);
+    const installed = await readJson(settingsPath);
+    expect(installed.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe(
+      String(loadShippedCompactBudget().autoCompactWindow),
     );
-
-    const after = await fs.readFile(settingsPath, 'utf8');
-    expect(after).toBe(checkedInRaw);
-  });
-
-  it('edge — settings template stays tokenized (no hardcoded managed resilience values)', async () => {
-    // Render/install ownership: the template must never carry the managed keys or their
-    // values inline — `applyGatewayResilienceEnv` applies them after render.
-    const templateRaw = await fs.readFile(
-      path.join(repoRoot, 'templates', '.claude', 'settings.json'),
-      'utf8',
-    );
-    expect(templateRaw).not.toContain('CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK');
-    expect(templateRaw).not.toContain('CLAUDE_STREAM_IDLE_TIMEOUT_MS');
-    const template = JSON.parse(templateRaw);
-    expect(template.env).toEqual({
-      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '{{compact.autoCompactWindow}}',
-    });
+    expect(installed.env.CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK).toBe('0');
+    expect(installed.env.CLAUDE_STREAM_IDLE_TIMEOUT_MS).toBe('120000');
   });
 });
 

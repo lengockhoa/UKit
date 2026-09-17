@@ -13,6 +13,11 @@ const CONFIG = path.join(PROJECT_ROOT, 'templates', 'ukit', 'storage', 'config.j
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
+const readMirror = () => {
+  if (!fs.existsSync(MIRROR)) return JSON.parse(renderSettings());
+  return readJson(MIRROR);
+};
+
 // The template carries a {{compact.autoCompactWindow}} placeholder, not a literal, so every
 // assertion below has to look at what install actually writes.
 const budget = loadShippedCompactBudget();
@@ -60,7 +65,7 @@ describe('auto-compact window vs hard cap', () => {
     // Everything outside `env` must match exactly; inside `env`, the rendered keys must
     // match and every EXTRA key must be a UKit-managed default with its managed value.
     const rendered = JSON.parse(renderSettings());
-    const installed = readJson(MIRROR);
+    const installed = readMirror();
 
     const { env: renderedEnv = {}, ...restRendered } = rendered;
     const { env: installedEnv = {}, ...restInstalled } = installed;

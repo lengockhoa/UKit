@@ -1144,7 +1144,10 @@ async function collectFiles(scanRoots, discovery = null) {
           mtimeMs: Math.floor(stat.mtimeMs),
           size: stat.size,
         };
-      } catch {
+      } catch (error) {
+        if (error instanceof IndexDiscoveryTimeoutError) {
+          throw error;
+        }
         return null;
       }
     }, budget.signal, 'stat-walk')).filter(Boolean);

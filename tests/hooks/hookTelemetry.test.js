@@ -35,19 +35,20 @@ function readRawRows(root, session) {
     .map((line) => JSON.parse(line));
 }
 
-function runGuard(payload, projectRoot) {
+function runGuard(payload, projectRoot, options = {}) {
   try {
     const stdout = execFileSync(GUARD, [], {
       input: JSON.stringify(payload),
       encoding: 'utf8',
-      env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
-      timeout: 20000,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot, ...(options.env || {}) },
+      timeout: options.timeout ?? 20000,
     });
-    return { status: 0, stdout };
+    return { status: 0, stdout, timedOut: false };
   } catch (error) {
     return {
       status: Number(error.status ?? error.code ?? 1),
       stdout: String(error.stdout ?? ''),
+      timedOut: error.code === 'ETIMEDOUT',
     };
   }
 }
@@ -218,6 +219,38 @@ describe('direct hook telemetry — sensitive-data-guard.sh', () => {
     expect(typeof row.elapsedMs).toBe('number');
     expect(row.elapsedMs).toBeGreaterThanOrEqual(0);
     expect(row.outcome).toBe('ok');
+  });
+
+  it('regression: a wedged telemetry node cannot hold the direct hook EXIT trap', () => {
+    const root = makeRoot();
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-node-shim-'));
+    const realNode = process.execPath;
+    const shim = path.join(binDir, 'node');
+    fs.writeFileSync(
+      shim,
+      `#!/bin/sh\ncase "$*" in\n  *hook-telemetry.mjs* ) exec sleep 60 ;;\n  * ) exec "${realNode}" "$@" ;;\nesac\n`,
+    );
+    fs.chmodSync(shim, 0o755);
+
+    const result = runGuard(
+      {
+        hook_event_name: 'UserPromptSubmit',
+        session_id: 'tel-bounded-finish-1',
+        prompt: `please use ${SYNTHETIC_SECRET} for the call`,
+      },
+      root,
+      {
+        env: {
+          PATH: `${binDir}:${process.env.PATH || ''}`,
+          UKIT_HOOK_TELEMETRY_TIMEOUT_MS: '100',
+        },
+        timeout: 2000,
+      },
+    );
+
+    expect(result.timedOut).toBe(false);
+    // The telemetry timeout must not turn a fail-closed block into a hook timeout.
+    expect(result.status).toBe(2);
   });
 
   it('edge: a synthetic secret in the payload never reaches telemetry; only safe metadata is stored', () => {

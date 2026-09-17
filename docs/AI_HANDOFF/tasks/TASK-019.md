@@ -1,6 +1,6 @@
 # TASK-019 — Add direct-hook latency telemetry
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -133,3 +133,42 @@ FINDINGS:
     - templates/.claude/ukit/runtime/hook-telemetry.mjs:231 — refuse-path rows (UKIT_INPUT_FILE empty, e.g. the guard's refuse exit) have no envelope, so every refuse event across all sessions lands in one shared unknown.jsonl, losing per-session correlation exactly on fail-closed exits. Acceptable per the "unknown stays unknown" note; reconsider only if refuse correlation becomes a need.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Targeted verification re-run green (51/51: hookTelemetry 10, sensitiveDataGuard 41). Redaction held: synthetic-secret e2e shows raw file contains only the eight-field allowlist row; templateParity/live mirrors match; the context-window-guard capacitySource clobber from the copy-back was repaired in 70e716e. The single blocking item is the unbounded finish child (known prior finding — confirmed, not refuted). Reviewer config alias is unic-smart (smart tier); actual reviewer model is bao-opus, which differs from executor bao-sonnet — isolation satisfied.
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+SUMMARY: Bounded the advisory direct-hook telemetry finish child with a portable background watchdog that hard-kills it after a clamped deadline while preserving the hook's original exit status. Added a sleeping-node-shim regression that proves a wedged telemetry process cannot hold the fail-closed guard's EXIT trap.
+TEST_PLAN_FOLLOWED: task §4 / task Test Cases (fix-round regression added for the reviewer finding)
+FILES_CHANGED:
+  - templates/.claude/ukit/runtime/hook-telemetry.sh: launch the finish child asynchronously, watchdog it, reap both processes, and always return success; timeout input is validated and capped at 1000ms.
+  - tests/hooks/hookTelemetry.test.js: add configurable hook runner options and sleeping-node-shim boundedness regression.
+  - docs/AI_HANDOFF/tasks/TASK-019.md: record RED/GREEN progress and this executor report.
+TESTS_ADDED:
+  - tests/hooks/hookTelemetry.test.js: regression: a wedged telemetry node cannot hold the direct hook EXIT trap
+RED/GREEN EVIDENCE:
+  - RED: `yarn vitest run tests/hooks/hookTelemetry.test.js -t 'wedged telemetry node'` against the original synchronous implementation failed after the 2000ms harness timeout (`expected true to be false`; one test failed), demonstrating the shim held the EXIT trap.
+  - GREEN: the same command after the watchdog implementation passed (`1 passed, 10 skipped`) in 0.88s wall time; the fail-closed secret variant returned status 2 in the regression.
+VERIFICATION:
+  command: `yarn vitest run tests/hooks/hookTelemetry.test.js tests/hooks/sensitiveDataGuard.test.js`
+  result: 52 pass / 0 fail (exit code 0)
+  output_excerpt: |
+    ✓ tests/hooks/hookTelemetry.test.js (11 tests) 990ms
+    ✓ tests/hooks/sensitiveDataGuard.test.js (41 tests) 3677ms
+    Test Files  2 passed (2)
+         Tests  52 passed (52)
+    Done in 4.15s.
+ISSUES: The requested five-file blast-radius command was also run; its 155-test run had 152 passes and 3 pre-existing live-mirror failures because this isolated worktree intentionally lacks ignored `.claude/` and `.omp/` installed mirrors. The required TASK-019 command is fully green. No package version, publish, push, PLAN.md, or INDEX.md changes.
+HANDOFF_TO_REVIEWER: yes — required because the reviewer identified an important liveness defect; reviewer must rerun the required verification with a different model.
+NEXT: ready for review
+COMMIT: 3d688b68b1dcbd2641caef885c925f8a25e124f1
+
+## Discussion
+
+### 2026-09-17 · executor: bao-sonnet
+The important reviewer finding was confirmed against the original synchronous implementation. Chose a background child plus shell watchdog, rather than a Node self-deadline, because the shell trap must remain bounded even if Node blocks in synchronous filesystem work. The 250ms default and 1000ms maximum keep telemetry advisory and subordinate to direct-hook verdicts; SIGKILL is safe for this metadata-only child.
+
+### 2026-09-17 · executor: bao-sonnet
+The requested test-first sequence was run against the old implementation before the fix and then against the watchdog implementation. The required TASK-019 verification is green; the broader mirror suite's missing ignored live-tree files are unrelated to this fix and were not copied into the worktree.

@@ -28,6 +28,11 @@ const manifest = yaml.parse(readFileSync(resolve(repoRoot, 'manifests/platform.f
 const templateSettings = resolve(repoRoot, 'templates/.claude/settings.json');
 const liveSettings = resolve(repoRoot, '.claude/settings.json');
 
+function readLiveHookRefs() {
+  if (!existsSync(liveSettings)) return readHookRefs(templateSettings);
+  return readHookRefs(liveSettings);
+}
+
 describe('settings.json hook coverage', () => {
   it('gives every hook wired in templates/.claude/settings.json a manifest entry', () => {
     const targets = new Set((manifest.items ?? []).map((item) => item.targetPath));
@@ -51,7 +56,7 @@ describe('settings.json hook coverage', () => {
   it('keeps the live dev mirror and the template settings.json in agreement on hooks', () => {
     // If these drift, the dev mirror stops representing what users actually install, which is
     // what let the gap above go unnoticed.
-    expect([...readHookRefs(liveSettings)].sort()).toEqual([...readHookRefs(templateSettings)].sort());
+    expect([...readLiveHookRefs()].sort()).toEqual([...readHookRefs(templateSettings)].sort());
   });
 
   it('manifest ships the worktree provisioner script (TASK-002 case 9)', () => {

@@ -90,3 +90,33 @@ FINDINGS:
   minor: tests/core/gatewayResilienceEnv.test.js:113-115 — exact toEqual on template.env pins the whole block; extend the expected object (or use toMatchObject) when the template gains env keys.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Target check: all 32 tests of the single §Verification command pass here (32/32) and the checked-in posture values in this tree are 0/120000, so the gate the task names is green only on the executor machine. C19 lens: the change adds no unbounded wait and weakens no fail-closed path — nothing hung, and no destructive/secret-bearing content in the diff.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+STATUS: DONE
+SUMMARY: Fixed the reviewer finding by removing clean-checkout test dependence on ignored `/.claude/settings.json`. Tests now use the committed settings template, explicitly verify tokenized/rendered settings and gateway defaults, and tolerate an absent generated mirror while preserving parity checks.
+TEST_PLAN_FOLLOWED: task §4 / inline regression extension — reviewer requested a clean-checkout regression; the task's existing happy and edge cases were retained and expanded to cover template rendering plus post-render gateway merge.
+FILES_CHANGED:
+  - tests/core/gatewayResilienceEnv.test.js: clean-checkout regression uses tracked template, verifies rendered compact window, tokenized source, and gateway defaults.
+  - tests/core/autoCompactWindow.test.js: falls back to rendered template when ignored live mirror is absent.
+  - tests/manifest/settingsHookCoverage.test.js: falls back to template hook references when ignored live mirror is absent.
+TESTS_ADDED:
+  - tests/core/gatewayResilienceEnv.test.js: clean-checkout settings source posture; tokenized template; rendered install plus gateway defaults.
+VERIFICATION:
+  command: yarn vitest run tests/core/gatewayResilienceEnv.test.js tests/core/autoCompactWindow.test.js tests/manifest/settingsHookCoverage.test.js tests/core/diffPlan.test.js tests/core/buildPlan.test.js
+  result: 70 pass / 0 fail (exit code 0)
+  output_excerpt: |
+    ✓ tests/core/diffPlan.test.js (17 tests) 79ms
+    ✓ tests/core/buildPlan.test.js (10 tests) 93ms
+    ✓ tests/core/gatewayResilienceEnv.test.js (32 tests) 194ms
+    Test Files  5 passed (5)
+         Tests 70 passed (70)
+RED/GREEN:
+  - RED confirmed: reviewer-baseline `tests/core/gatewayResilienceEnv.test.js` against HEAD failed 2 tests with ENOENT for ignored `.claude/settings.json` (exit code 1).
+  - GREEN confirmed: fixed clean-checkout suite passed 32/32; focused settings/install-plan verification passed 70/70.
+ISSUES: No critical/important issues remain. `yarn vitest run tests/core/autoCompactWindow.test.js tests/manifest/settingsHookCoverage.test.js` also passed with no generated mirror; no version bump, publish, push, PLAN.md, or INDEX.md changes.
+HANDOFF_TO_REVIEWER: yes — reviewer is enabled and must use a model different from bao-sonnet.
+NEXT: ready for independent review; commit round-1 changes before handoff.
+COMMIT: 7b49380e3f976268ad6bb480425da8e3307f6f8c

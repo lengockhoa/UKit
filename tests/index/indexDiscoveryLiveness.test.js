@@ -239,6 +239,79 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
 });
 
 describe('index discovery liveness: deadline classification (TASK-021)', () => {
+  it('propagates a stalled regular-file stat as a typed stat-walk timeout in source and mirror', async () => {
+    const modules = [
+      ['source', await import('../../src/index/buildIndex.js')],
+      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+    ];
+
+    for (const [label, { discoverProjectFiles, IndexDiscoveryTimeoutError }] of modules) {
+      const root = await makeProjectDir(`stalled-file-${label.replace(/\\s+/g, '-')}`);
+      const filePath = path.join(root, 'inside.js');
+      await fs.writeFile(filePath, 'export const inside = 1;\\n');
+
+      const originalStat = fs.stat;
+      let releaseStat;
+      let stalledPathSeen = false;
+      const stalledStat = new Promise((resolve) => {
+        releaseStat = resolve;
+      });
+      const statSpy = vi.spyOn(fs, 'stat').mockImplementation(async (...args) => {
+        if (path.resolve(String(args[0])) === path.resolve(filePath)) {
+          stalledPathSeen = true;
+          return stalledStat;
+        }
+        return originalStat(...args);
+      });
+
+      let outcome;
+      try {
+        outcome = await observeDiscoveryOutcome(
+          discoverProjectFiles(root, { deadlineMs: 50 }),
+          500,
+        );
+      } finally {
+        releaseStat();
+        statSpy.mockRestore();
+      }
+
+      expect(stalledPathSeen, `${label} must exercise the regular-file stat worker`).toBe(true);
+      expect(outcome.kind, `${label} must reject instead of returning partial discovery`).toBe('rejected');
+      expect(outcome.error).toBeInstanceOf(IndexDiscoveryTimeoutError);
+      expect(outcome.error.phase).toBe('stat-walk');
+    }
+  });
+
+  it('continues to skip a regular file that disappears with a non-timeout ENOENT in source and mirror', async () => {
+    const modules = [
+      ['source', await import('../../src/index/buildIndex.js')],
+      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+    ];
+
+    for (const [label, { discoverProjectFiles }] of modules) {
+      const root = await makeProjectDir(`missing-file-${label.replace(/\\s+/g, '-')}`);
+      const filePath = path.join(root, 'missing.js');
+      await fs.writeFile(filePath, 'export const missing = 1;\\n');
+
+      const originalStat = fs.stat;
+      const statSpy = vi.spyOn(fs, 'stat').mockImplementation(async (...args) => {
+        if (path.resolve(String(args[0])) === path.resolve(filePath)) {
+          const error = new Error('fixture file disappeared');
+          error.code = 'ENOENT';
+          throw error;
+        }
+        return originalStat(...args);
+      });
+
+      try {
+        const files = await discoverProjectFiles(root, { deadlineMs: 500 });
+        expect(files, `${label} must preserve missing-file skip behavior`).toEqual([]);
+      } finally {
+        statSpy.mockRestore();
+      }
+    }
+  });
+
   it('classifies a deadline hit during the fallback walk and preserves prior artifacts', async () => {
     const { discoverProjectFiles, buildCodeIndex, IndexDiscoveryTimeoutError } = await loadDiscoveryModule();
     const repo = await makeProjectDir('artifact-repo');

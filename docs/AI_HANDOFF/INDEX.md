@@ -37,15 +37,15 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 
 | Task | Name | Status | Dependencies | Reviewer |
 |------|------|--------|--------------|----------|
-| TASK-013 | Align checked-in gateway fail-fast posture | changes_requested | none | bao-opus |
+| TASK-013 | Align checked-in gateway fail-fast posture | pending_review | none | bao-opus |
 | TASK-014 | Bound hook stdin before shell materialization | critical_block | none | bao-opus |
 | TASK-015 | Remove synchronous work from hot hook deadlines | pending_review | TASK-014 | bao-opus |
 | TASK-016 | Kill timed-out hook process trees | critical_block | TASK-015 | bao-opus |
 | TASK-017 | Make context scanning tail-bounded and async | done | TASK-014 | bao-opus |
 | TASK-018 | Classify output overflow and cap hook-chain latency | pending_review | TASK-016 | - |
-| TASK-019 | Add direct-hook latency telemetry | changes_requested | TASK-014, TASK-016, TASK-018 | bao-opus |
+| TASK-019 | Add direct-hook latency telemetry | pending_review | TASK-014, TASK-016, TASK-018 | bao-opus |
 | TASK-020 | Reuse index discovery snapshot | changes_requested | none | bao-opus |
-| TASK-021 | Bound discovery and contain symlinks | changes_requested | TASK-020 | bao-opus |
+| TASK-021 | Bound discovery and contain symlinks | pending_review | TASK-020 | bao-opus |
 | TASK-022 | Limit index I/O concurrency and propagate cancellation | pending_review | TASK-020, TASK-021 | - |
 | TASK-023 | Make refresh `--changed` incremental | critical_block | TASK-020, TASK-021, TASK-022 | bao-opus |
 | TASK-024 | Serialize task-watchdog state updates | pending_review | TASK-028 | bao-opus |
