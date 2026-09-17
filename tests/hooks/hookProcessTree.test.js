@@ -227,6 +227,68 @@ setInterval(() => {}, 1000);
     expect(result.elapsedMs).toBeGreaterThanOrEqual(0);
   }, 15000);
 
+  it('regression: a descendant that escapes its process group cannot hold the runner open past its bound', () => {
+    const dir = makeTempRoot();
+    const escapeePidFile = path.join(dir, 'escapee.pid');
+    // The grandchild calls setsid() (Node's `detached: true`) to leave the wrapper's
+    // process group — the group TERM/KILL can no longer reach it — and inherits the
+    // wrapper's stdio, so it keeps the runner-side pipe open after the deadline. That
+    // combination is what used to hang the chain runner: the deadline is bounded, but a
+    // live escaped descendant on the other end of the pipe held the event loop open.
+    const wrapper = writeScript(
+      dir,
+      'escapee-wrapper.sh',
+      `#!/bin/bash
+"${NODE_BIN}" -e 'const { spawn } = require("child_process"); const g = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "inherit" }); g.unref(); require("fs").writeFileSync(process.argv[1], String(g.pid));' "${escapeePidFile}"
+wait
+`,
+    );
+
+    const startedAt = Date.now();
+    let exec;
+    try {
+      exec = spawnSync(process.execPath, [chainRunnerPath, '{}', wrapper], {
+        encoding: 'utf8',
+        timeout: 8000,
+        cwd: dir,
+        env: {
+          ...process.env,
+          UKIT_HOOK_CHAIN_BASE_MS: '600',
+          UKIT_HOOK_CHILD_BUDGET_MS: '600',
+          UKIT_HOOK_CHAIN_CEILING_MS: '1000',
+        },
+      });
+    } finally {
+      // Register the escapee before any assertion, including a failing harness-timeout
+      // assertion, so RED runs cannot leave the deliberately detached fixture behind.
+      try {
+        const escapeePid = Number(fs.readFileSync(escapeePidFile, 'utf8').trim());
+        if (Number.isInteger(escapeePid) && escapeePid > 0) trackedPids.add(escapeePid);
+      } catch {
+        // If the wrapper never reached the spawn point, there is no escapee to reap.
+      }
+    }
+    const elapsed = Date.now() - startedAt;
+
+    // BOUNDED: the runner exits on its own. A harness timeout (exec.signal) is exactly
+    // the original hang — the escaped descendant holding the pipe open past the bound.
+    expect(exec.signal).toBeNull();
+    expect(exec.status).toBe(0);
+    expect(elapsed).toBeLessThan(7000);
+
+    const parsed = JSON.parse(exec.stdout);
+    expect(parsed.wrapperError).toBeUndefined();
+    expect(parsed.results).toHaveLength(1);
+    // LOUD: a tree that cannot be confirmed dead is reported as a kill, never as 'ok'.
+    expect(parsed.results[0].killed).toBe(true);
+    expect(parsed.results[0].failureKind).toBe('timeout');
+
+    // The escaped descendant is unkillable through the group; afterEach reaps it. The
+    // regression assertion is the runner's own bound, not an unbounded cleanup wait.
+    const escapeePid = Number(fs.readFileSync(escapeePidFile, 'utf8').trim());
+    expect(Number.isInteger(escapeePid) && escapeePid > 0).toBe(true);
+  }, 20000);
+
   it('H03 regression through the real chain runner: a timed-out wrapper leaves no grandchild behind', async () => {
     const dir = makeTempRoot();
     const pidDir = path.join(dir, 'pids');

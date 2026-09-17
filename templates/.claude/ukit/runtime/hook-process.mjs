@@ -7,8 +7,10 @@
 //   - On POSIX the child is spawned DETACHED, so it leads its own process
 //     group and `kill(-pid)` reaches every descendant, no matter how deep.
 //   - The deadline is a bounded TERM → KILL sequence: group SIGTERM first
-//     (graceful hooks can flush), then — after a bounded grace — group SIGKILL,
-//     which no descendant can ignore.
+//     (graceful hooks can flush), then — after a bounded grace — group SIGKILL.
+//     A descendant that escapes its group cannot be signalled by this runner, so
+//     the hard-settle backstop destroys the runner-owned streams before resolving;
+//     an escapee can never extend this runner's wall-clock bound.
 //   - The child exiting exactly as the escalation fires is the expected race:
 //     every group signal swallows ESRCH and never turns it into a failure.
 //   - On Windows there are no POSIX process groups; the degradation is
@@ -99,6 +101,7 @@ export function runHookProcess({
     const pid = child.pid;
     let settled = false;
     let deadlineFired = false;
+    let hardSettled = false;
     let overflowed = false;
     let spawnError = null;
     let stdoutBuf = Buffer.alloc(0);
@@ -129,9 +132,11 @@ export function runHookProcess({
         ? 'error'
         : overflowed
           ? 'overflow'
-          : code === null && deadlineFired
+          : hardSettled
             ? 'deadline'
-            : code === null && signal
+            : code === null && deadlineFired
+              ? 'deadline'
+              : code === null && signal
               ? 'signal'
               : 'none';
       resolve({
@@ -214,7 +219,21 @@ export function runHookProcess({
       // Expected never to fire: close settles first. Kept as the bound that
       // guarantees the chain runner itself can never hang.
       hardTimer = setTimeout(() => {
+        // A descendant may have escaped the process group (for example by calling
+        // setsid()) and still hold an inherited stdout/stderr pipe open. SIGKILL on
+        // the original group cannot reach that process, and waiting for `close` would
+        // therefore defeat the wall-clock bound. The runner owns these stream objects:
+        // destroy them before settling so an escaped writer cannot keep this process
+        // alive. The result is deliberately still a deadline failure, not a clean exit.
+        hardSettled = true;
         killTree();
+        for (const stream of [child.stdin, child.stdout, child.stderr]) {
+          try {
+            stream?.destroy();
+          } catch {
+            // Stream teardown is best-effort; the bounded result must still resolve.
+          }
+        }
         finish();
       }, deadlineMs + Math.max(0, graceMs) + HARD_SETTLE_SLACK_MS);
     }

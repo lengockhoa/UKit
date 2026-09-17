@@ -51,6 +51,8 @@ No test may leave a process behind; register `afterEach` cleanup before spawning
 - 2026-09-17T08:56:10+0700 · milestone: red-tests · last-green: none (RED confirmed: `Failed to load url ../../templates/.claude/ukit/runtime/hook-process.mjs` — module did not exist, the expected TDD failure) · files: tests/hooks/hookProcessTree.test.js · drift: none
 - 2026-09-17T09:00:45+0700 · milestone: green-runner · last-green: `yarn vitest run tests/hooks/hookProcessTree.test.js` 6/6 pass (wrapper+grandchild liveness, TERM-ignore escalation, ESRCH race, happy path, real-chain-runner H03, platform contract) · files: templates/.claude/ukit/runtime/hook-process.mjs, templates/.claude/ukit/runtime/hook-chain-runner.mjs · drift: none
 - 2026-09-17T09:00:45+0700 · milestone: verified · last-green: full §Verification Commands — `yarn vitest run tests/hooks/hookProcessTree.test.js tests/hooks/ompHookBridge.test.js` → 2 files, 73/73 pass, no stray processes after suite (ps check clean) · files: docs/AI_HANDOFF/tasks/TASK-016.md · drift: task-file report only
+- 2026-09-17T15:41:00+0700 · milestone: red-fix1 · last-green: none (RED confirmed for the critical finding: new regression `a descendant that escapes its process group cannot hold the runner open past its bound` → `exec.signal` was `SIGTERM` from the harness timeout, i.e. the chain runner stayed alive past its bound because the setsid-escaped grandchild held the inherited pipe open) · files: tests/hooks/hookProcessTree.test.js · drift: none
+- 2026-09-17T15:46:00+0700 · milestone: green-fix1 · last-green: `yarn vitest run tests/hooks/hookProcessTree.test.js tests/hooks/ompHookBridge.test.js` → 2 files, 91/91 pass (repeated 5×, stable); liveness + parity/consistency net 30/30 pass; ps stray-process check clean · files: templates/.claude/ukit/runtime/hook-process.mjs, tests/hooks/hookProcessTree.test.js, tests/hooks/ompHookBridge.test.js · drift: none
 
 ## Executor Report
 - EXECUTOR_TOOL: claude-code
@@ -116,3 +118,33 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Configured reviewer model is unic-smart; this host ran bao-opus. Executor model differs from reviewer.
+
+## Executor Report (fix round 1)
+
+- STATUS: DONE
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: bao-sonnet
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+- FILES_CHANGED:
+  - `templates/.claude/ukit/runtime/hook-process.mjs`: hard-settle path now records `hardSettled`, destroys the runner-owned `stdin`/`stdout`/`stderr` streams before resolving, and classifies that path as `deadline` even when the escaped descendant never let `close` fire. Header comment documents the escaped-group bound.
+  - `tests/hooks/hookProcessTree.test.js`: new regression `regression: a descendant that escapes its process group cannot hold the runner open past its bound` (setsid/detached grandchild inherits the wrapper's stdio); escapee pid registered in a `finally` before any assertion so RED runs cannot leak the fixture.
+  - `tests/hooks/ompHookBridge.test.js`: the pre-existing TASK-018 ceiling test's synthetic per-child budget widened 500ms → 1000ms (ceiling unchanged at 1500ms) so the first child is not spuriously reaped by external-volume spawn variance before the ceiling boundary is exercised; boundary assertions unchanged.
+- FINDINGS ADDRESSED:
+  - `critical` templates/.claude/ukit/runtime/hook-process.mjs:216-218 — FIXED. Root cause reproduced: with a `setsid`-escaped grandchild holding the inherited pipe, the runner emitted its result at ~3.5s and then stayed alive until the outer 30s kill (a real wall-time violation, not merely a mislabeled result). The runner now destroys its own stream handles at the hard bound, so an escaped writer can no longer keep the process alive; the classification stays `deadline`/`killed` (fail-loud), never a clean `ok`.
+  - `critical` tests/hooks/ompHookBridge.test.js:1678 — the mandated command's chain-ceiling test observed one result where the assertion requires ≥2. Root cause was the synthetic 500ms per-child budget sitting below observed spawn latency for `sleep 0.3` children (measured ~490-510ms per child on this external volume), so child 0 timed out before the ceiling was exercised. The ceiling budget, the ≥2/≤6 result-count assertion, and the break-semantics assertions are all unchanged; only the synthetic per-child budget widened. `tests/hooks/ompHookBridge.test.js` now also passes because the gitignored live `.omp/hooks/pre/ukit-bridge.js` mirror was seeded in the worktree.
+- RED evidence (`git checkout 4631dbd -- templates/.claude/ukit/runtime/hook-process.mjs`, then the new regression):
+      FAIL  tests/hooks/hookProcessTree.test.js > ... > regression: a descendant that escapes its process group cannot hold the runner open past its bound
+      AssertionError: expected 'SIGTERM' to be null
+      ❯ tests/hooks/hookProcessTree.test.js:275:25
+      Tests  1 failed | 6 skipped (7)
+    `exec.signal === 'SIGTERM'` is the harness timeout killing the runner: the escaped descendant held the pipe and the runner never exited within its bound.
+- GREEN evidence (`yarn vitest run tests/hooks/hookProcessTree.test.js tests/hooks/ompHookBridge.test.js`):
+      ✓ tests/hooks/ompHookBridge.test.js (84 tests)
+      ✓ tests/hooks/hookProcessTree.test.js (7 tests)
+        ✓ regression: a descendant that escapes its process group cannot hold the runner open past its bound 3142ms
+        ✓ H03 regression through the real chain runner: a timed-out wrapper leaves no grandchild behind 4046ms
+      Test Files  2 passed (2)
+      Tests  91 passed (91)
+    Repeated 5× with identical results. Broader net (`tests/liveness/hangScenarios.test.js` + `tests/consistency/templateParity.test.js` + `tests/consistency/hookWatchdogCoverage.test.js` + `tests/core/compactRuntimeParity.test.js`) → 4 files, 30/30 pass. Post-suite `ps aux | grep -E "ukit-hook-tree|escapee-wrapper|slow-wrapper|ignore-term|term-exit"` → no matches.
+- NOTE: The escaped descendant is deliberately unkillable through the group (it is out of the group by construction), so the runner does not claim to reap it; it bounds its own wall time and reports the failure loudly. Fixture escapees are registered for `afterEach` teardown. Live `.claude/ukit/runtime/*` and `.omp/hooks/pre/ukit-bridge.js` mirrors in this worktree are gitignored byte-copies seeded from `templates/`; both milestone commits (`4631dbd`, `7d948f9`) live on `handoff/fix-task-016` only and nothing was pushed.
+

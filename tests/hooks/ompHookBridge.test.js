@@ -1644,12 +1644,14 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
   it('edge: six children near the per-child limit stop at the explicit global ceiling, not n x child', () => {
     const root = makeTempRoot();
     // Env-scaled budgets (clamped in the runner) keep this test fast while
-    // exercising the real deadline/ceiling arithmetic: per-child 500ms, ceiling
+    // exercising the real deadline/ceiling arithmetic: per-child 1000ms, ceiling
     // 1500ms, children sleep 300ms. Six children need >= 1.8s of pure sleep, so
     // NO machine speed can complete the chain inside the 1500ms ceiling — the
-    // chain must stop at it. Which boundary entry materializes (a clamped-timeout
-    // child at the ceiling, a skipped budget-exhausted child, or both) depends on
-    // machine speed, so the assertions are the machine-independent invariants:
+    // chain must stop at it. The wider per-child budget leaves room for the
+    // external-volume process-spawn variance that previously timed out the first
+    // child before the ceiling was exercised. Which boundary entry materializes
+    // (a clamped-timeout child at the ceiling, a skipped budget-exhausted child,
+    // or both) depends on machine speed, so the assertions are the machine-independent invariants:
     //   - the configured ceiling (not n x child) is the budget actually used;
     //   - total wall time stays bounded by ceiling + kill/settle slack;
     //   - completions are all 'ok', and at most one killed child plus one
@@ -1662,7 +1664,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
       task018Payload,
       {
         UKIT_HOOK_CHAIN_BASE_MS: '300',
-        UKIT_HOOK_CHILD_BUDGET_MS: '500',
+        UKIT_HOOK_CHILD_BUDGET_MS: '1000',
         UKIT_HOOK_CHAIN_CEILING_MS: '1500',
       },
       15000,
@@ -1670,9 +1672,9 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     expect(result.status).toBe(0);
     const parsed = JSON.parse(result.stdout);
     expect(parsed.wrapperError).toBeUndefined();
-    // The ceiling clamps what used to be linear growth: 1500ms, not 6 x 500ms.
+    // The ceiling clamps what used to be linear growth: 1500ms, not 6 x 1000ms.
     expect(parsed.budgetMs).toBe(1500);
-    expect(parsed.budgetMs).toBeLessThan(6 * 500);
+    expect(parsed.budgetMs).toBeLessThan(6 * 1000);
     // The chain cannot finish inside the ceiling, so at least one entry is a
     // boundary outcome.
     expect(parsed.results.length).toBeGreaterThanOrEqual(2);
