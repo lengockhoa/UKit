@@ -1,6 +1,6 @@
 # TASK-017 — Make context scanning tail-bounded and async
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -125,3 +125,17 @@ VERIFICATION:
 ISSUES: The minor duplicate 4 MiB boundary literal remains unchanged; it is outside the confirmed important fix and addressing it would require a broader shared-runtime refactor. No other issues.
 HANDOFF_TO_REVIEWER: yes — reviewer requested important finding is fixed; re-run verification fresh.
 NEXT: pending_review
+
+## Reviewer Verdict (fix round 1 re-review)
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/ukit/runtime/compact-threshold.mjs:501 — the 4 MiB boundary-tail literal and near-duplicate tail-read logic remain separate from transcript-tail.mjs, leaving minor drift risk.
+    - templates/.claude/hooks/context-window-guard.sh:54-55 — an aborted scan resolves empty rather than reporting partial confidence; this remains an accepted fail-open posture.
+    - fix-round report omits a literal RED_OUTPUT block, although the oversized regression is independently shown to fail before the clamp.
+NEXT_STATUS_FOR_INDEX: approved_minor

@@ -41,7 +41,7 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 | TASK-014 | Bound hook stdin before shell materialization | critical_block | none | bao-opus |
 | TASK-015 | Remove synchronous work from hot hook deadlines | pending_review | TASK-014 | bao-opus |
 | TASK-016 | Kill timed-out hook process trees | critical_block | TASK-015 | bao-opus |
-| TASK-017 | Make context scanning tail-bounded and async | changes_requested | TASK-014 | bao-opus |
+| TASK-017 | Make context scanning tail-bounded and async | done | TASK-014 | bao-opus |
 | TASK-018 | Classify output overflow and cap hook-chain latency | pending_review | TASK-016 | - |
 | TASK-019 | Add direct-hook latency telemetry | changes_requested | TASK-014, TASK-016, TASK-018 | bao-opus |
 | TASK-020 | Reuse index discovery snapshot | changes_requested | none | bao-opus |
