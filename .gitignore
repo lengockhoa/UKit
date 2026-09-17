@@ -69,3 +69,7 @@ docs/WORKLOG_ARCHIVE.md
 
 # SMB temp files from external-volume copies
 .smbdeleteAAA*
+
+# Vision-analyzer runtime receipts (extract-image.mjs markers — never repo content)
+analyzed-*.json
+pending-*.json

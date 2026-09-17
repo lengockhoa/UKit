@@ -1,7 +1,0 @@
-{
- "sha": "5d35ac0d12a3a562eab239e3715d01d94f792802b2ba9b12d0eb4211e38d35c1",
- "sessionId": "9b1a72f3-1535-46a4-93da-e0fbca9bf8d6",
- "model": "bao-sonnet",
- "analyzedAt": "2026-09-17T01:30:00Z",
- "summary": "UKit session 06:49: retry agent result = request blocked by gateway Secret Guard at provider layer (nothing sent to AI) — explains silent executor deaths."
-}

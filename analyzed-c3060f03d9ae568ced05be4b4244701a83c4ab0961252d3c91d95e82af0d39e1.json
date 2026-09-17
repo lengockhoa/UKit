@@ -1,7 +1,0 @@
-{
- "sha": "c3060f03d9ae568ced05be4b4244701a83c4ab0961252d3c91d95e82af0d39e1",
- "sessionId": "9b1a72f3-1535-46a4-93da-e0fbca9bf8d6",
- "model": "bao-sonnet",
- "analyzedAt": "2026-09-17T01:30:00Z",
- "summary": "UKit session 06:48: UserPromptSubmit blocked with 5 fixture-shaped matches (API-key/AWS/GitHub-token/JWT/private-key-header shapes) — notification plumbing poisoned by TASK-014 test fixtures."
-}
