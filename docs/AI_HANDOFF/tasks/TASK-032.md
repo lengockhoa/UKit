@@ -226,3 +226,41 @@ FINDINGS:
   minor: none
 NOTE: `yarn test` on main also fails in compactRuntimeParity/compactThreshold/packageArtifact — not attributable to this task's diff (other fix lanes + the known pre-existing artifact ceiling).
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 2)
+EXECUTOR_MODEL: bao-sonnet
+Status: PASS
+
+Sanity check (fix direction): the allow-list, not production code, is the right fix.
+`resolveDiscoveryPath(path.resolve(rootDir), budget, 'realpath-root')` runs BEFORE the
+git `spawnSync` budget check in `collectFiles` (src/index/buildIndex.js:2099) and at the
+top of the walk (line 1166). With a hung fake `git ls-files`, the shared budget is
+already spent, so the root realpath legibly trips the typed deadline first — the error
+is still `IndexDiscoveryTimeoutError` inside `CEILING.indexHangMs`, code
+`INDEX_DISCOVERY_TIMEOUT`, still classified `index-deadline` with `['index-error']`.
+`realpath-root` is a declared discovery phase, so semantics did not change; only the
+stale `['git','walk']` allow-list was wrong.
+
+RED (before fix, worktree branch handoff/fix2-task-032):
+  $ yarn vitest run tests/liveness/hangScenarios.test.js -t "hanging git"
+   × a hanging git is abandoned inside one bounded ceiling and classified index-deadline
+     → expected [ 'git', 'walk' ] to include 'realpath-root'
+   FAIL tests/liveness/hangScenarios.test.js:410:29
+    AssertionError: expected [ 'git', 'walk' ] to include 'realpath-root'
+   Tests  1 failed | 19 skipped (20)
+
+Fix: `tests/liveness/hangScenarios.test.js:410` — replaced the two-phase allow-list with
+the module's declared discovery-phase set (`realpath-root`, `realpath`, `realpath-git`,
+`realpath-symlink`, `readdir`, `stat-git`, `stat-symlink`, `stat-walk`, `git`, `walk`).
+Not weakened: an undeclared/empty phase still fails; ceiling, code, and classification
+assertions unchanged.
+Committed as milestone `fix2-task-032 stale phase allow-list`.
+
+GREEN / Verification output:
+  $ yarn vitest run tests/liveness/hangScenarios.test.js tests/liveness/classifyHang.test.js
+   ✓ tests/liveness/hangScenarios.test.js (20 tests)
+   ✓ tests/liveness/classifyHang.test.js (37 tests)
+   Test Files  2 passed (2) / Tests  57 passed (57)
+  `yarn test` intentionally not run in the worktree (missing gitignored live
+  `.claude`/`.omp` mirrors; orchestrator runs the full suite on main at wave boundary —
+  same note as round 1).
