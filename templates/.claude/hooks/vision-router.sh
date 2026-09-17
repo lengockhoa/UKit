@@ -19,10 +19,15 @@
 # every unrelated prompt is the false-positive loop this version exists to kill.
 # A named path that does not resolve from the project root gets a short note only.
 
-INPUT=$(cat)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
+trap ukit_cleanup_hook_input EXIT
+# Bounded stdin (H01): stage before anything reads it; Node gets a path, never the payload.
+ukit_stage_hook_input 2097152 truncate || exit 0
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
-INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 8000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const fs = require('fs');
@@ -30,10 +35,12 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
 
+let rawInput = '';
+try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
 (async () => {
   const payload = (() => {
     try {
-      const parsed = JSON.parse(process.env.INPUT || '');
+      const parsed = JSON.parse(rawInput);
       return parsed && typeof parsed === 'object' ? parsed : {};
     } catch {
       return {};

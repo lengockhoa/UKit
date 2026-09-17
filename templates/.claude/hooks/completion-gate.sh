@@ -2,7 +2,13 @@
 # Stop hook: block premature terminal stops while routed completion evidence is missing.
 # ADVISORY ONLY — always exit 0. A missing or failing runtime must be loud, not a silent pass.
 
-INPUT=$(cat)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
+trap ukit_cleanup_hook_input EXIT
+# Bounded stdin (H01): stage before anything reads it; the shell var is capped.
+ukit_stage_hook_input 2097152 truncate || exit 0
+INPUT="$(cat "$UKIT_INPUT_FILE")"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 SCRIPT="$PROJECT_ROOT/.claude/ukit/runtime/execution-ledger.mjs"
 

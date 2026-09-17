@@ -2,19 +2,26 @@
 # Hook: route prompt/tool signals to the smallest useful installed skill set.
 # Used from UserPromptSubmit and PreToolUse so end users do not need to name skills.
 
-INPUT=$(cat)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
+trap ukit_cleanup_hook_input EXIT
+# Bounded stdin (H01): stage before anything reads it; the shell var is capped,
+# env passes only the staged-file path — never the payload.
+ukit_stage_hook_input 2097152 truncate || exit 0
+INPUT="$(cat "$UKIT_INPUT_FILE")"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 # Internal orchestration envelopes are not user requests. Ignore them before routing or
 # compact-pressure bookkeeping so task results cannot replace the active completion contract.
 case "$INPUT" in
   *"<task-notification"*|*"<tool-result"*|*"<system-reminder"*|*"<local-command-caveat"*)
-    INTERNAL_ORCHESTRATION=$(INPUT="$INPUT" node -e '
+    INTERNAL_ORCHESTRATION=$(INPUT_FILE="$UKIT_INPUT_FILE" node -e '
 // wall-clock watchdog: never let a wedged parse outlive the hook (same arm as the router heredoc below)
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 try {
-  const payload = JSON.parse(process.env.INPUT || "{}");
+  const payload = JSON.parse(require("fs").readFileSync(process.env.INPUT_FILE || "", "utf8") || "{}");
   const candidates = [payload?.prompt, payload?.user_prompt, payload?.text, payload?.message, payload?.input]
     .filter((value) => typeof value === "string")
     .map((value) => value.trim());
@@ -105,7 +112,7 @@ process.stdin.on("end", () => {
     ;;
 esac
 
-INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" HOOK_DIR="$HOOK_DIR" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" HOOK_DIR="$HOOK_DIR" node <<'NODE'
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -2575,7 +2582,8 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return compactState;
   }
 
-  const rawInput = process.env.INPUT || '';
+  let rawInput = '';
+  try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
   const projectRoot = process.env.PROJECT_ROOT || process.cwd();
   const statePath = process.env.STATE_FILE || path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
   const routeCachePath = path.join(projectRoot, '.claude', 'ukit', 'route-cache.json');

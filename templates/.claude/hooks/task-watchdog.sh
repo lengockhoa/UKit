@@ -29,14 +29,19 @@
 #   PostToolUse  → advisory only (systemMessage); NEVER emits decision.
 #   anything else → exit 0 silently.
 
-INPUT="$(cat)"
-# Cap the payload before it reaches node's env: oversized stdin would exceed the
-# exec environment limit and node would never start. A truncated payload simply
-# fails JSON.parse inside node → {} → silent degrade exit 0 (documented posture).
-INPUT="${INPUT:0:65536}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
+trap ukit_cleanup_hook_input EXIT
+# Bounded stdin (H01): the 64 KiB cap is preserved, but the payload now travels
+# as a staged file path — never through the exec environment, so an oversized
+# input can no longer stop node from starting (E2BIG) or stall the wrapper in
+# `cat`. A truncated payload simply fails JSON.parse inside node → {} → silent
+# degrade exit 0 (documented posture).
+ukit_stage_hook_input 65536 truncate || exit 0
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
-INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
 'use strict';
 
 const fsp = require('fs/promises');
@@ -50,10 +55,12 @@ const { pathToFileURL } = require('url');
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
+let rawInput = '';
+try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
 (async () => {
   const payload = (() => {
     try {
-      const parsed = JSON.parse(process.env.INPUT || '');
+      const parsed = JSON.parse(rawInput);
       return parsed && typeof parsed === 'object' ? parsed : {};
     } catch {
       return {};

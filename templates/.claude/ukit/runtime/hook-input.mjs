@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+// hook-input.mjs — canonical bounded stdin transport for UKit hooks (H01).
+//
+// readHookInput({ maxBytes, overflowPolicy, stdin }) ->
+//   Promise<{ text, truncated, tempPath }>
+//
+// Policies: 'truncate' | 'temp-file' | 'refuse' (throws HookInputOverflow
+// after draining stdin, so producers never see EPIPE).
+//
+// CLI form stages stdin to --out and prints one JSON report line:
+//   node hook-input.mjs --max-bytes 2097152 --policy truncate --out /tmp/staged
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
+
+export class HookInputOverflow extends Error {
+  constructor(maxBytes) {
+    super(`hook stdin exceeds ${maxBytes} bytes`);
+    this.name = 'HookInputOverflow';
+    this.maxBytes = maxBytes;
+  }
+}
+
+export async function readHookInput({
+  maxBytes = 2 * 1024 * 1024,
+  overflowPolicy = 'truncate',
+  stdin = process.stdin,
+  tempRoot = os.tmpdir(),
+} = {}) {
+  const chunks = [];
+  let total = 0;
+  let truncated = false;
+  let overflow = false;
+  for await (const chunk of stdin) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    if (truncated || overflow) continue;
+    if (total + buf.length > maxBytes) {
+      if (overflowPolicy === 'refuse') {
+        overflow = true;
+        continue;
+      }
+      const keep = maxBytes - total;
+      if (keep > 0) chunks.push(buf.subarray(0, keep));
+      truncated = true;
+      continue;
+    }
+    total += buf.length;
+    chunks.push(buf);
+  }
+  if (overflow) throw new HookInputOverflow(maxBytes);
+  const body = Buffer.concat(chunks);
+  let tempPath = null;
+  if (overflowPolicy === 'temp-file') {
+    const dir = fs.mkdtempSync(path.join(tempRoot, 'ukit-hook-in.'));
+    tempPath = path.join(dir, 'payload');
+    fs.writeFileSync(tempPath, body);
+  }
+  return { text: body.toString('utf8'), truncated, tempPath };
+}
+
+function parseArgs(argv) {
+  const parsed = { maxBytes: 2 * 1024 * 1024, policy: 'truncate', out: null };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--max-bytes') parsed.maxBytes = Number.parseInt(argv[++i], 10);
+    else if (arg === '--policy') parsed.policy = argv[++i];
+    else if (arg === '--out') parsed.out = argv[++i];
+  }
+  if (!['truncate', 'temp-file', 'refuse'].includes(parsed.policy)) {
+    throw new Error(`unknown overflow policy: ${parsed.policy}`);
+  }
+  if (!Number.isFinite(parsed.maxBytes) || parsed.maxBytes <= 0) {
+    throw new Error(`invalid --max-bytes: ${parsed.maxBytes}`);
+  }
+  return parsed;
+}
+
+async function cli(argv) {
+  const { maxBytes, policy, out } = parseArgs(argv);
+  let result;
+  try {
+    result = await readHookInput({ maxBytes, overflowPolicy: policy });
+  } catch (error) {
+    if (error instanceof HookInputOverflow) {
+      process.stderr.write(`${error.message} (policy: refuse)\n`);
+      return 2;
+    }
+    throw error;
+  }
+  if (out) fs.writeFileSync(out, result.text, 'utf8');
+  process.stdout.write(
+    `${JSON.stringify({
+      bytes: Buffer.byteLength(result.text),
+      truncated: result.truncated,
+      tempPath: result.tempPath,
+    })}\n`,
+  );
+  return 0;
+}
+
+const isMain = (() => {
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+})();
+
+if (isMain) {
+  cli(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error) => {
+      process.stderr.write(`hook-input: ${error?.message ?? error}\n`);
+      process.exit(1);
+    },
+  );
+}

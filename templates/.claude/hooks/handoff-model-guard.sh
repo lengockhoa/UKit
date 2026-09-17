@@ -11,7 +11,13 @@
 # Always hard-blocks (exit 2). No advisory/soft mode — the user explicitly asked for
 # strict enforcement of this contract.
 
-INPUT=$(cat)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
+trap ukit_cleanup_hook_input EXIT
+# Bounded stdin (H01): stage before anything reads it; the shell var is capped.
+ukit_stage_hook_input 2097152 truncate || exit 0
+INPUT="$(cat "$UKIT_INPUT_FILE")"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 # Fast path — skip the node spawn (~70ms) when this hook provably has nothing to say.
@@ -26,14 +32,16 @@ if ! printf '%s' "$INPUT" | grep -qE 'AI_HANDOFF|git[[:space:]]+push'; then
   exit 0
 fi
 
-INPUT="$INPUT" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const fs = require('fs');
 const path = require('path');
 
 const payload = (() => {
-  try { return JSON.parse(process.env.INPUT || '{}'); } catch { return {}; }
+  let raw = '';
+  try { raw = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+  try { return JSON.parse(raw || '{}'); } catch { return {}; }
 })();
 const projectRoot = process.env.PROJECT_ROOT;
 const toolName = payload?.tool_name || '';

@@ -119,9 +119,12 @@ describe('sensitive-data-guard.sh — prompt scanning (UserPromptSubmit)', () =>
     expect(result.status).toBe(2);
   });
 
-  it('blocks a password assignment with a long value', () => {
+  it('allows a keyword-assignment that is not itself a credential (format-true only)', () => {
+    // The guard deliberately has no keyword-assignment lane (source of every
+    // historical false positive): a match must itself BE a vendor key, private
+    // key block, or JWT. A prose password assignment flows.
     const result = runHook(promptPayload('db config: password = "Sup3rS3cretLongPassw0rd!"'), { projectRoot: tempRoot });
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0);
     expect(result.stderr).not.toContain('Sup3rS3cretLongPassw0rd!');
   });
 

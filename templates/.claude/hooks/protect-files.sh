@@ -2,7 +2,13 @@
 # PreToolUse hook: Block edits to sensitive/protected files
 # Matched on: Edit|Write
 
-INPUT=$(cat)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
+trap ukit_cleanup_hook_input EXIT
+# Bounded stdin (H01): stage before anything reads it; the shell var is capped.
+ukit_stage_hook_input 2097152 truncate || exit 0
+INPUT="$(cat "$UKIT_INPUT_FILE")"
 # jq is absent on stock macOS. Keep jq as the low-latency normal path, but fall back to
 # UKit's required Node runtime so a missing optional binary cannot disable this gate.
 if command -v jq >/dev/null 2>&1 && jq --version >/dev/null 2>&1; then
