@@ -292,7 +292,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   own growth; measured on the merged tree the combined W3+W4 runtime landed at
     //   6,130,424 (424 over the 6,130,000 a single-task worktree measured). Raise only the
     //   unpacked ceiling once with modest headroom; packed stays under 1,950,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_140_000);
+    // + C19 W4 close: TASK-027 ledger journal (bounded, route-scoped) grew unpacked to
+    //   6,148,674. Raise only the unpacked ceiling once with modest headroom; packed
+    //   stays under 1,950,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_160_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
