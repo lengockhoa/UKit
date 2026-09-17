@@ -225,6 +225,17 @@ describe('vibecode breaker progress bookkeeping on the real ledger', () => {
     },
     harness: 'claude-code',
   });
+  const recordRead = (file) => recordExecutionReceipt({
+    projectRoot: root,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Read',
+      session_id: SESSION,
+      tool_input: { file_path: file },
+      tool_output: { output: 'read' },
+    },
+    harness: 'claude-code',
+  });
   const bumpContinuation = async () => {
     const ledger = await readExecutionLedger(root, PAYLOAD);
     return incrementContinuation(root, PAYLOAD, ledger, VIBECODE_STATE.requestKey, null);
@@ -313,20 +324,70 @@ describe('vibecode breaker progress bookkeeping on the real ledger', () => {
     await recordEdit('src/a.js');
     await bumpContinuation();
 
-    await recordExecutionReceipt({
-      projectRoot: root,
-      payload: {
-        hook_event_name: 'PostToolUse',
-        tool_name: 'Read',
-        session_id: SESSION,
-        tool_input: { file_path: 'src/never-before-seen.js' },
-        tool_output: { output: 'read' },
-      },
-      harness: 'claude-code',
-    });
+    await recordRead('src/never-before-seen.js');
     await bumpContinuation();
 
     // An endless read loop must NOT be an infinite liveness escape.
     expect(readLedger().noProgressCount).toBe(2);
+  });
+
+  // FIX ROUND 1 (critical): the digest used to be computed over the sliding MAX_RECEIPTS
+  // window, so REPLAYED evidence re-entered the set as older receipts evicted and moved the
+  // digest with zero new progress. A stuck vibecode loop rewriting >MAX_RECEIPTS distinct
+  // targets in rotation therefore pinned noProgressCount at 0 forever and the breaker never
+  // fired. Evidence is now banked monotonically (never evicted), so a pure rotation of
+  // ALREADY-seen targets is a replay and the streak keeps climbing to the cap.
+  it('rewriting more than MAX_RECEIPTS distinct targets in rotation is replay, not progress', async () => {
+    const targets = Array.from({ length: 26 }, (_, i) => `src/rotate-${i}.js`); // > MAX_RECEIPTS (24)
+    for (const file of targets) await recordEdit(file);
+    await bumpContinuation(); // banks all 26 targets; digest D1
+    expect(readLedger().noProgressCount).toBe(0);
+
+    // Round 2 replays the SAME targets in an order that evicts earlier ones from any
+    // recency-bounded window. No new target ever appears.
+    for (const file of targets.slice().reverse()) await recordEdit(file);
+    await bumpContinuation();
+    expect(readLedger().noProgressCount).toBe(1);
+
+    for (const file of targets) await recordEdit(file);
+    await bumpContinuation();
+    expect(readLedger().noProgressCount).toBe(2);
+  });
+
+  it('read-only churn that evicts the write window is not progress either', async () => {
+    for (let i = 0; i < 26; i += 1) await recordEdit(`src/churn-${i}.js`);
+    await bumpContinuation(); // digest D1 over 26 writes
+    expect(readLedger().noProgressCount).toBe(0);
+
+    // 24+ Reads are excluded from the digest by design, but they still evict the write
+    // receipts from a recency-bounded window — which used to move the digest anyway.
+    for (let i = 0; i < 26; i += 1) await recordRead(`src/churn-${i}.js`);
+    await bumpContinuation();
+    expect(readLedger().noProgressCount).toBe(1);
+
+    await recordRead('src/churn-0.js');
+    await bumpContinuation();
+    expect(readLedger().noProgressCount).toBe(2);
+  });
+
+  it('the breaker fires on the real ledger under a rotating replay loop', async () => {
+    const targets = Array.from({ length: 26 }, (_, i) => `src/replay-${i}.js`);
+    for (const file of targets) await recordEdit(file);
+    await bumpContinuation(); // warm-up: banks the digest (the first continuation never counts)
+    expect(readLedger().noProgressCount).toBe(0);
+
+    let count = 0;
+    for (let round = 0; round < 40; round += 1) {
+      // A stuck loop: rewrite a rotating batch of ALREADY-banked targets, then take the
+      // continuation the gate grants.
+      for (let i = 0; i < 5; i += 1) {
+        await recordEdit(targets[(round * 5 + i) % targets.length]);
+      }
+      await bumpContinuation();
+      count = readLedger().noProgressCount;
+    }
+
+    expect(count).toBe(40);
+    expect(count).toBeGreaterThanOrEqual(20); // reaches (past) the breaker cap
   });
 });

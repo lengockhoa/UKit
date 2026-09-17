@@ -1,6 +1,6 @@
 # TASK-026 — Add vibecode liveness circuit breaker
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -122,3 +122,18 @@ FINDINGS:
     - templates/.claude/ukit/runtime/execution-ledger.mjs:1287 — `notified` is shared between the ordinary cap and the vibecode breaker, so a mid-request autonomyLevel flip can skip one notice phase (release stays loud and capped; edge-only).
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Verified good: progress detection resets the counter (:893-899), evidence-free and same-evidence loops stay bounded and release two-phase loud without fabricating completion, ordinary MAX_CONTINUATIONS=6 unchanged, live mirror byte-identical, RED_OUTPUT is real assertion output, §Verification Commands 81/81 fresh PASS. Long edit-test-fix cycles on one file with one command DO count as no-progress and trip at 20 — that is the documented design tradeoff, acceptable since release is loud.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: reverting only templates/.claude/ukit/runtime/execution-ledger.mjs to the pre-fix base (ebb846b) while keeping the new rotation regression fails:
+  × a rotating replay loop across more than MAX_RECEIPTS targets still trips the breaker
+    Expected: "no new verifiable progress"
+    Received: "UKit completion gate: missing verification-evidence. ... continuous (vibecode) execution is active: keep working ..."
+    at tests/hooks/executionLedgerCli.test.js:2130:34 — the breaker never fired on a >MAX_RECEIPTS rotation before the monotone bank.
+  (1 failed | 77 skipped after revert; passes with the fix restored.)
+SUMMARY: Replaced the sliding-window progressDigest with a monotone verifiable-progress BANK decoupled from MAX_RECEIPTS recency (BANK_FIELDS = {write: bankedWrites, verification: bankedVerifications}; bankedEvidenceTarget keys by distinct successful write file / verification command). Replayed evidence (rotating rewrites beyond the 24-receipt window, or read churn) can no longer move the digest without new progress, so VIBECODE_NO_PROGRESS_CAP=20 fires on the rotating-replay loop. Reads remain excluded. Added rotation regressions at tests/hooks/executionLedger.test.js (real ledger under rotating replay) and tests/hooks/executionLedgerCli.test.js:2095 (CLI end-to-end).
+VERIFICATION_OUTPUT: yarn vitest run tests/hooks/executionLedgerCli.test.js tests/hooks/executionLedger.test.js → Test Files 2 passed (2), Tests 99 passed (99), Duration 6.78s; the two rotation regressions pass. Ledger syntax check OK. Template mirror edited; live mirror synced.
+Status: PASS
+Note: fix is in templates/ (shipped source) + tests; live .claude mirror synced. The prior agent run was interrupted by transient gateway 502/503 errors before it appended this report; task-file content above is the executor's own copy-back of the code fix that verified green in the worktree.

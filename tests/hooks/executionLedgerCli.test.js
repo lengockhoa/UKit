@@ -2087,4 +2087,54 @@ describe('vibecode liveness circuit breaker (CLI end to end)', () => {
     expect(ledger.continuationCount).toBe(4);
     expect(ledger.noProgressCount).toBe(0);
   });
+
+  // FIX ROUND 1 (critical, end to end): a stuck vibecode loop rewriting >MAX_RECEIPTS
+  // distinct targets in rotation used to move the digest on every continuation (the
+  // evidence set was recomputed from the recency-bounded receipt window), so the counter
+  // stayed at 0 and the breaker NEVER fired. The gate must still release loudly.
+  it('a rotating replay loop across more than MAX_RECEIPTS targets still trips the breaker', () => {
+    seedVibecodeRoute('sess-vibe-rotate', 'req-vibe-rotate');
+
+    const targets = Array.from({ length: 26 }, (_, i) => `src/rotate-${i}.js`);
+    for (const file of targets) {
+      runLedger(linkedRoot, '--record', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-vibe-rotate',
+        tool_name: 'Edit',
+        tool_input: { file_path: file },
+        tool_output: { output: 'done' },
+      });
+    }
+
+    // 24 stops, each rewriting ONE already-banked target and walking the full rotation —
+    // a replay loop with zero new verifiable progress, which must be bounded.
+    const decisions = [];
+    for (let round = 0; round < 24; round += 1) {
+      runLedger(linkedRoot, '--record', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-vibe-rotate',
+        tool_name: 'Edit',
+        tool_input: { file_path: targets[round % targets.length] },
+        tool_output: { output: 'done' },
+      });
+      decisions.push(JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+        hook_event_name: 'Stop',
+        session_id: 'sess-vibe-rotate',
+      })));
+    }
+
+    // The first stop never counts as no-progress, so the counter reaches the cap on the
+    // 21st stop: final-notice block, then the loud release — never unbounded, never silent.
+    expect(decisions.slice(0, 21).every((decision) => decision.decision === 'block')).toBe(true);
+    expect(decisions[21].decision).toBe('block');
+    expect(decisions[21].reason).toContain('no new verifiable progress');
+    expect(decisions[21].reason).toContain('Tell the user');
+    expect(decisions.slice(22).every((decision) => decision.decision === undefined)).toBe(true);
+    expect(decisions[22].systemMessage).toContain('no new verifiable progress');
+    // Never fabricates completion: the release still names the evidence actually missing
+    // (the writes succeeded — the loop is stuck because no verification ever ran).
+    expect(decisions[22].systemMessage).toContain('missing evidence: verification-evidence');
+    // ...and it STAYS released: a rotation of already-banked targets never re-opens it.
+    expect(decisions[23].systemMessage).toContain('no new verifiable progress');
+  });
 });

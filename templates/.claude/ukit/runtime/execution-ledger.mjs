@@ -471,29 +471,67 @@ function appendReceipt(receipts, receipt) {
   return [...(receipts || []), compactReceipt(receipt)].slice(-MAX_RECEIPTS);
 }
 
-// TASK-026: verifiable-progress digest for the vibecode liveness breaker. Hashes the
-// DISTINCT sets of successful write targets and successful verification commands, so the
-// digest moves only when genuinely NEW evidence appears: rewriting the same file or
-// rerunning the same (even failing) check is a replay — hash unchanged, breaker keeps
-// climbing. Reads are deliberately excluded: reads are cheap, an endless read-only loop
-// must not reset an absolute liveness escape. Route state is not consulted (the digest is
-// computed from the ledger's own receipts) so journaled replays stay route-state-free.
-function progressDigest(ledger = {}) {
-  const receipts = Array.isArray(ledger.receipts) ? ledger.receipts : [];
-  const writes = new Set();
-  const verifications = new Set();
-  for (const receipt of receipts) {
-    if (!receipt || receipt.success !== true) continue;
-    if (receipt.kind === 'write' && receipt.file) {
-      writes.add(String(receipt.file));
-    } else if (receipt.kind === 'verification' && receipt.command) {
-      verifications.add(terminalShellCommandUnit(receipt.command) || String(receipt.command));
-    }
+// TASK-026: the monotone verifiable-progress BANK. The digest used to be recomputed from
+// ledger.receipts, which appendReceipt caps at MAX_RECEIPTS by recency — so REPLAYED evidence
+// re-entered the set as older receipts evicted, moving the digest with zero new progress and
+// pinning noProgressCount at 0 forever (a stuck loop rewriting >MAX_RECEIPTS distinct targets
+// in rotation never reached VIBECODE_NO_PROGRESS_CAP). Evidence is now banked MONOTONICALLY:
+// the first successful write to a target, or the first successful run of a verification
+// command, mints a bank key that is NEVER evicted by later receipts — so a replay is a no-op
+// however much recency churn happens around it. Keys are hashed to keep the bank compact; it
+// lives for one request only (a genuinely new promptKey gets a fresh ledger). Reads are
+// deliberately excluded: an endless read-only loop must not reset an absolute liveness
+// escape. Route state is not consulted (the bank is derived from the ledger itself) so
+// journaled replays stay route-state-free.
+const EVIDENCE_BANK_KEY_LENGTH = 16;
+const BANK_FIELDS = { write: 'bankedWrites', verification: 'bankedVerifications' };
+
+function evidenceBankKey(target) {
+  return crypto.createHash('sha256').update(String(target)).digest('hex').slice(0, EVIDENCE_BANK_KEY_LENGTH);
+}
+
+function bankedEvidenceTarget(receipt) {
+  if (!receipt || receipt.success !== true) return null;
+  if (receipt.kind === 'write') return receipt.file ? String(receipt.file) : null;
+  if (receipt.kind === 'verification') {
+    return receipt.command ? (terminalShellCommandUnit(receipt.command) || String(receipt.command)) : null;
   }
+  return null;
+}
+
+function seedBankFromReceipts(ledger = {}, field) {
+  const bank = {};
+  const receipts = Array.isArray(ledger?.receipts) ? ledger.receipts : [];
+  for (const receipt of receipts) {
+    const target = bankedEvidenceTarget(receipt);
+    if (!target || BANK_FIELDS[receipt.kind] !== field) continue;
+    bank[evidenceBankKey(target)] = true;
+  }
+  return bank;
+}
+
+// A ledger written before the bank existed is migrated from the receipt window it still
+// carries: an in-flight run must not re-count already-seen evidence as new progress.
+function evidenceBank(ledger = {}, field) {
+  const bank = ledger?.[field];
+  if (bank && typeof bank === 'object' && !Array.isArray(bank)) return bank;
+  return seedBankFromReceipts(ledger, field);
+}
+
+// Returns the next bank when `target` is genuinely NEW, or null when it is already banked
+// (a replay — never progress).
+function bankEvidence(ledger, field, target) {
+  const bank = evidenceBank(ledger, field);
+  const key = evidenceBankKey(target);
+  if (bank[key] === true) return null;
+  return { ...bank, [key]: true };
+}
+
+function progressDigest(ledger = {}) {
   return crypto.createHash('sha256')
     .update(JSON.stringify({
-      writes: [...writes].sort(),
-      verifications: [...verifications].sort(),
+      writes: Object.keys(evidenceBank(ledger, 'bankedWrites')).sort(),
+      verifications: Object.keys(evidenceBank(ledger, 'bankedVerifications')).sort(),
     }))
     .digest('hex');
 }
@@ -532,6 +570,13 @@ function carriedEvidenceLedger(fresh, current) {
     // which starts the breaker at zero.
     noProgressCount: Math.max(Number(fresh.noProgressCount || 0), Number(current.noProgressCount || 0)),
     lastProgressDigest: current.lastProgressDigest || fresh.lastProgressDigest || null,
+    // The evidence bank is monotone and request-scoped, so a same-prompt re-key must keep
+    // it: dropping it would let every already-banked target count as NEW progress again.
+    bankedWrites: { ...evidenceBank(current, 'bankedWrites'), ...evidenceBank(fresh, 'bankedWrites') },
+    bankedVerifications: {
+      ...evidenceBank(current, 'bankedVerifications'),
+      ...evidenceBank(fresh, 'bankedVerifications'),
+    },
     continuationRequestKey: current.continuationRequestKey || fresh.continuationRequestKey || null,
     notified: fresh.notified === true || current.notified === true,
     // Verification-loop tracking and any minted blocker belong to the same logical request
@@ -582,6 +627,10 @@ function freshLedger(payload, routeState, harness) {
     continuationCount: 0,
     noProgressCount: 0,
     lastProgressDigest: null,
+    // Monotone verifiable-progress bank (TASK-026 fix round 1): request-scoped, never
+    // evicted, so replaying banked evidence can never look like new progress.
+    bankedWrites: {},
+    bankedVerifications: {},
     notified: false,
     updatedAt: Date.now(),
   };
@@ -824,6 +873,13 @@ function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
     next.writeSucceeded = next.writeSucceeded || receipt.success;
     // A mutation attempt between failures breaks the "no change in between" loop shape.
     if (next.failedVerificationStreak) next.failedVerificationStreak = null;
+    // TASK-026 fix round 1: bank the FIRST successful write to this target. Later replays of
+    // a banked target are no-ops, so recency eviction of the receipt window can never make a
+    // rotation of already-seen targets look like new progress.
+    if (receipt.success && receipt.file) {
+      const banked = bankEvidence(next, 'bankedWrites', String(receipt.file));
+      if (banked) next.bankedWrites = banked;
+    }
   } else if (receipt.kind === 'verification') {
     // The targeted/broad scope is resolved at receipt time from the routed plan and
     // travels with the receipt, so a journaled replay needs no route state.
@@ -833,6 +889,17 @@ function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
     next.verificationAttempted = true;
     next.verificationSucceeded = next.verificationSucceeded || receipt.success;
     next.verificationFailed = next.verificationFailed || !receipt.success;
+    // TASK-026 fix round 1: bank the FIRST successful run of this command (same
+    // terminal-shell identity the loop tracker uses), so rerunning a banked check is a
+    // replay — never progress — regardless of receipt-window eviction.
+    if (receipt.success && receipt.command) {
+      const banked = bankEvidence(
+        next,
+        'bankedVerifications',
+        terminalShellCommandUnit(receipt.command) || String(receipt.command),
+      );
+      if (banked) next.bankedVerifications = banked;
+    }
 
     // Verification-loop tracking. `terminalShellCommandUnit` gives the loop identity:
     // the same failing check rerun — `setup && yarn test` and `yarn test 2>&1 | tail`
@@ -894,10 +961,11 @@ function applyContinuationToLedger(ledger, event) {
     && ledger.continuationRequestKey !== event.requestKey
     && !(event?.promptKey && ledger.promptKey && event.promptKey === ledger.promptKey);
   // TASK-026 vibecode liveness breaker: compare the verifiable-progress digest against
-  // the one banked at the previous continuation. An unchanged digest means this
-  // continuation bought nothing (same evidence replayed) and the no-progress streak
-  // grows; a moved digest means genuinely new write/test evidence landed and the
-  // streak resets for the current route. The very first continuation has no banked
+  // the one banked at the previous continuation. The digest is computed over the MONOTONE
+  // evidence bank (see progressDigest), so it moves only when genuinely NEW write/test
+  // evidence landed since — replaying already-banked evidence, however much receipt-window
+  // churn surrounds it, leaves the digest unchanged and the streak growing. A moved digest
+  // resets the streak for the current route. The very first continuation has no banked
   // digest and never counts as no-progress.
   const digest = progressDigest(ledger);
   const progressed = ledger?.lastProgressDigest !== digest;
