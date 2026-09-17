@@ -54,6 +54,15 @@ import { spawn } from 'node:child_process';
 
 import { withAsyncLock } from './async-lock.mjs';
 
+// Orphan-leak guard (2.4.1 / TASK-025): completion-gate.sh spawns this as
+// `node "$SCRIPT"`, so a host that kills the bash wrapper would reparent a
+// wedged coordinator to launchd. The env-gated arm is hook-only — CLI/tests
+// never set UKIT_HOOK_DEADLINE_MS, so this stays inert there.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
+if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+}
+
 // Two hook scripts registered on the same Stop fire within milliseconds of each
 // other; the shortest real recovery turn is many seconds. 2s only ever catches
 // same-event double registration, never legitimate consecutive Stops.
@@ -345,9 +354,8 @@ async function readStdin() {
 }
 
 async function main() {
-  const deadlineMs = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
-  setTimeout(() => process.exit(0), deadlineMs).unref();
-
+  // The self-deadline is armed once at module load (env-gated). A bare CLI run
+  // leaves it off, matching execution-ledger.mjs's posture.
   const rawInput = await readStdin();
   let payload = {};
   try {
