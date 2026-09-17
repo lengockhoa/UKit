@@ -1,6 +1,6 @@
 # TASK-029 — Negotiate context capacity instead of hard-coding 500k
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

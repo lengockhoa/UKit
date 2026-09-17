@@ -1,6 +1,6 @@
 # TASK-034 — Deflake intermittent hook-suite tests (C19 follow-up)
 
-- Status: `ready`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

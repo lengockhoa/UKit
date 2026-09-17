@@ -1,6 +1,6 @@
 # TASK-013 — Align checked-in gateway fail-fast posture
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

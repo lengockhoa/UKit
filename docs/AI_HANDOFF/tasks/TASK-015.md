@@ -1,6 +1,6 @@
 # TASK-015 — Remove synchronous work from hot hook deadlines
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

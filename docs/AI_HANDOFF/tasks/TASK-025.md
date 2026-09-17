@@ -1,6 +1,6 @@
 # TASK-025 — Coordinate Stop decisions once
 
-- Status: `ready`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

@@ -1,6 +1,6 @@
 # TASK-026 — Add vibecode liveness circuit breaker
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

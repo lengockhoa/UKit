@@ -1,6 +1,6 @@
 # TASK-020 — Reuse index discovery snapshot
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

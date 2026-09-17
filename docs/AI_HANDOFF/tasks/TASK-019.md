@@ -1,6 +1,6 @@
 # TASK-019 — Add direct-hook latency telemetry
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

@@ -1,6 +1,6 @@
 # TASK-021 — Bound discovery and contain symlinks
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -263,3 +263,20 @@ VERIFICATION:
 ISSUES: none. `yarn install --frozen-lockfile` run first (fresh worktree lacked node_modules). No version bump, publish, push, INDEX.md, or PLAN.md change.
 HANDOFF_TO_REVIEWER: yes — rerun the task verification commands fresh.
 NEXT: independent review of the symlink-branch rethrow in source and mirror.
+
+## Reviewer Verdict (round 3)
+
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-4-8 (API coding assistant; exact harness model ID unavailable to reviewer)
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+ROUND2_FINDING_DISPOSITION:
+  - buildIndex.js:1260 / index-core.mjs:2376 symlink-branch `catch {}` swallow: ADDRESSED — the catch now binds the error and rethrows `IndexDiscoveryTimeoutError` in both source (buildIndex.js:1260-1268) and committed template mirror (index-core.mjs:2373-2381); identical diff. The inner `realpath-symlink` rethrow at 1247 is now live code. Non-timeout failures still skip (broken-symlink behavior preserved, asserted by the new ENOENT regression).
+  - Installed mirror `.claude/ukit/index/lib/index-core.mjs` confirmed gitignored (`git check-ignore` positive) and byte-identical to committed `templates/.claude/ukit/index/lib/index-core.mjs` (`diff -q` silent).
+  - New regression "propagates a stalled symlink stat as a typed stat-symlink timeout in source and mirror" stalls `fs.stat` on the link path past a 50ms deadline and asserts `outcome.kind === 'rejected'` with `error instanceof IndexDiscoveryTimeoutError` and `phase === 'stat-symlink'` — it verifies the typed timeout surfaces rather than silently truncated output, for both source and mirror.
+VERIFICATION_NOTES: Re-ran on current main — `yarn vitest run tests/index/indexDiscoveryLiveness.test.js tests/index/indexCoreParity.test.js` → 38/38 pass (20 liveness + 18 parity). Model isolation OK (opus reviewer vs sonnet executor).
+NEXT_STATUS_FOR_INDEX: approved

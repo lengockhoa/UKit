@@ -1,6 +1,6 @@
 # TASK-031 — Remove OMP payload maintenance from critical path
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

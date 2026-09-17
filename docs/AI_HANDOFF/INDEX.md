@@ -37,25 +37,26 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 
 | Task | Name | Status | Dependencies | Reviewer |
 |------|------|--------|--------------|----------|
-| TASK-013 | Align checked-in gateway fail-fast posture | pending_review | none | bao-opus |
-| TASK-014 | Bound hook stdin before shell materialization | critical_block | none | bao-opus |
-| TASK-015 | Remove synchronous work from hot hook deadlines | pending_review | TASK-014 | bao-opus |
-| TASK-016 | Kill timed-out hook process trees | critical_block | TASK-015 | bao-opus |
+| TASK-013 | Align checked-in gateway fail-fast posture | done | none | bao-opus |
+| TASK-014 | Bound hook stdin before shell materialization | done | none | bao-opus |
+| TASK-015 | Remove synchronous work from hot hook deadlines | done | TASK-014 | bao-opus |
+| TASK-016 | Kill timed-out hook process trees | done | TASK-015 | bao-opus |
 | TASK-017 | Make context scanning tail-bounded and async | done | TASK-014 | bao-opus |
-| TASK-018 | Classify output overflow and cap hook-chain latency | approved_minor | TASK-016 | bao-opus |
-| TASK-019 | Add direct-hook latency telemetry | pending_review | TASK-014, TASK-016, TASK-018 | bao-opus |
-| TASK-020 | Reuse index discovery snapshot | changes_requested | none | bao-opus |
-| TASK-021 | Bound discovery and contain symlinks | pending_review | TASK-020 | bao-opus |
-| TASK-022 | Limit index I/O concurrency and propagate cancellation | pending_review | TASK-020, TASK-021 | - |
-| TASK-023 | Make refresh `--changed` incremental | approved_minor | TASK-020, TASK-021, TASK-022 | bao-opus |
-| TASK-024 | Serialize task-watchdog state updates | pending_review | TASK-028 | bao-opus |
-| TASK-025 | Coordinate Stop decisions once | critical_block | TASK-024, TASK-027, TASK-028 | bao-opus |
-| TASK-026 | Add vibecode liveness circuit breaker | pending_review | TASK-027 | - |
-| TASK-027 | Preserve ledger evidence on lock timeout | changes_requested | TASK-028 | bao-opus |
-| TASK-028 | Replace blocking lock waits with abortable backoff | pending_review | TASK-015 | - |
-| TASK-029 | Negotiate context capacity instead of hard-coding 500k | changes_requested | TASK-017 | bao-opus |
-| TASK-030 | Budget and cache skill-router hot paths | changes_requested | TASK-014, TASK-015 | bao-opus |
-| TASK-031 | Remove OMP payload maintenance from critical path | pending_review | TASK-014, TASK-016, TASK-018 | - |
-| TASK-032 | Add liveness integration suite and classifier | changes_requested | TASK-013–TASK-031 | bao-opus |
-| TASK-033 | Machine-envelope lane in sensitive-data gate (notifications deliver, prompts stay fail-closed) | changes_requested | - | bao-opus |
-| TASK-034 | Deflake hook-suite intermittents (stateConcurrencySweep + oversize-refusal timeout) | approved_minor | - | bao-opus |
+| TASK-018 | Classify output overflow and cap hook-chain latency | done | TASK-016 | bao-opus |
+| TASK-019 | Add direct-hook latency telemetry | done | TASK-014, TASK-016, TASK-018 | bao-opus |
+| TASK-020 | Reuse index discovery snapshot | done | none | bao-opus |
+| TASK-021 | Bound discovery and contain symlinks | done | TASK-020 | bao-opus |
+| TASK-022 | Limit index I/O concurrency and propagate cancellation | done | TASK-020, TASK-021 | - |
+| TASK-023 | Make refresh `--changed` incremental | done | TASK-020, TASK-021, TASK-022 | bao-opus |
+| TASK-024 | Serialize task-watchdog state updates | done | TASK-028 | bao-opus |
+| TASK-025 | Coordinate Stop decisions once | done | TASK-024, TASK-027, TASK-028 | bao-opus |
+| TASK-026 | Add vibecode liveness circuit breaker | done | TASK-027 | - |
+| TASK-027 | Preserve ledger evidence on lock timeout | done | TASK-028 | bao-opus |
+| TASK-028 | Replace blocking lock waits with abortable backoff | done | TASK-015 | - |
+| TASK-029 | Negotiate context capacity instead of hard-coding 500k | done | TASK-017 | bao-opus |
+| TASK-030 | Budget and cache skill-router hot paths | done | TASK-014, TASK-015 | bao-opus |
+| TASK-031 | Remove OMP payload maintenance from critical path | done | TASK-014, TASK-016, TASK-018 | - |
+| TASK-032 | Add liveness integration suite and classifier | done | TASK-013–TASK-031 | bao-opus |
+| TASK-033 | Machine-envelope lane in sensitive-data gate (notifications deliver, prompts stay fail-closed) | done | - | bao-opus |
+| TASK-034 | Deflake hook-suite intermittents (stateConcurrencySweep + oversize-refusal timeout) | done | - | bao-opus |
+| TASK-035 | Install ships every packaged runtime module (directory scan) | done | - | - |

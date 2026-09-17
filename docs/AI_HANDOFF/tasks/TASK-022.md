@@ -1,6 +1,6 @@
 # TASK-022 — Limit index I/O concurrency and propagate cancellation
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

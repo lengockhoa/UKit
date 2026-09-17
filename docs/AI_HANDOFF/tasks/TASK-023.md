@@ -1,6 +1,6 @@
 # TASK-023 — Make refresh `--changed` incremental
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

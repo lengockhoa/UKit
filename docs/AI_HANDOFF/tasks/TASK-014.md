@@ -1,6 +1,6 @@
 # TASK-014 — Bound hook stdin before shell materialization
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

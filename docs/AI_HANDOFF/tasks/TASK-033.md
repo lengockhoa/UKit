@@ -1,6 +1,6 @@
 # TASK-033 — Deliver machine-generated notification envelopes instead of blocking them
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: main orchestrator (user-ordered mid-cycle 2026-09-17: "Lỗi bị dừng này nữa nè … lên plan fix bug này luôn")
 - Reviewer: `-`

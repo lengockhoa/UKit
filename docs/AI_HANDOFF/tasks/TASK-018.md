@@ -1,6 +1,6 @@
 # TASK-018 — Classify output overflow and cap hook-chain latency
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

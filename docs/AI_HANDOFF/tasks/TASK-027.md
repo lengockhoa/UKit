@@ -1,6 +1,6 @@
 # TASK-027 — Preserve ledger evidence on lock timeout
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -258,3 +258,16 @@ ADDITIONAL_VERIFICATION:
 ISSUES: none open.
 HANDOFF_TO_REVIEWER: yes — round-2 fix implemented with deterministic RED→GREEN regression; reviewer must use a different model (`unic-smart`).
 NEXT: ready for review; set TASK-027 to `pending_review` in INDEX.md via the reviewer pipeline.
+
+## Reviewer Verdict (round 3)
+VERDICT: approved
+REVIEWER_MODEL: claude-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS — `yarn vitest run tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedgerCli.test.js` (+ `tests/hooks/executionLedgerDrainCommitRace.test.js`) on current main: 87/87 pass, exit 0 (fresh run this turn).
+ROUND_2_FINDING_STATUS: addressed — commit `2ef75cd` wraps `drainJournal`'s commit (fresh-read + prefix-check + remainder-write/`rm`) in the SAME journal-local `withAsyncLock(journalPath)` that serializes `appendJournalRecord` producers (templates/.claude/ukit/runtime/execution-ledger.mjs:849-874), so an acknowledged `journaled:true` append either lands before the commit's read (kept as remainder) or after the consume completes. `signal`/`deadlineMs` are threaded from `recordLedgerEvent` (line 1059); semantics are an acquisition budget, consistent with the producer side. Lock order verified main→journal only: appenders take the journal lock precisely because the main lock failed, so no holder of the journal lock ever waits on main — no deadlock cycle. Busy journal lock skips the consume entirely; the ledger write already persisted `journalSeen`, so consumed lines re-drain as seen ids — no loss, no duplication. Installed mirror `.claude/ukit/runtime/execution-ledger.mjs` is byte-identical to the template (sha256 `926deb73…`).
+INDEPENDENT_RED: reproduced this turn — temporarily reverted the template to `2ef75cd^` (sha `e7a64e44…`), ran `tests/hooks/executionLedgerDrainCommitRace.test.js` → 1 failed (`journaled event … was lost` at line 243), matching the executor's report; restored the fixed file byte-identically (sha `926deb73…`, git status clean). The test's stall-gate deterministically lands a real acknowledged append inside the commit's read→rm window on the unlocked path, and both post-fix contention orderings preserve the record — a faithful regression for the finding.
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved

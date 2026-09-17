@@ -1,6 +1,6 @@
 # TASK-032 — Add liveness integration suite and classifier
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -264,3 +264,15 @@ GREEN / Verification output:
   `yarn test` intentionally not run in the worktree (missing gitignored live
   `.claude`/`.omp` mirrors; orchestrator runs the full suite on main at wave boundary —
   same note as round 1).
+
+## Reviewer Verdict (round 3)
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none — the round-2 blocker is resolved: `yarn vitest run tests/liveness/hangScenarios.test.js tests/liveness/classifyHang.test.js` on current main (e2b8d92) passes 2 files / 57 tests; the hung-git scenario now accepts `realpath-root` and still asserts the typed `IndexDiscoveryTimeoutError` (`code: INDEX_DISCOVERY_TIMEOUT`) inside `CEILING.indexHangMs` and the `index-deadline` classification — abort semantics unchanged. Diff is test-side only.
+  important: none
+  minor: tests/liveness/hangScenarios.test.js:411-424 — the `DISCOVERY_PHASES` allow-list covers every phase the scenario can observe, but omits `start`, which the module does declare (`assertDiscoveryAlive(budget, 'start')`, src/index/buildIndex.js:1913; mirror index-core.mjs:3712). `start` is only reachable with a non-positive deadline or a signal already aborted at entry — impossible in this fixture — so the omission cannot false-fail or mask a bug; consider adding it (or sourcing the set from a shared constant) so the allow-list literally equals the declared phase set. Cosmetic completeness only.
+NOTE: `yarn test` on main fails in compactRuntimeParity (2), compactThreshold (1), packageArtifact packed-ceiling (1) — attributable to other fix lanes (TASK-029 threshold retune; merged runtime growth past the 1,980,000 packed ceiling), not to this task's diff. Same non-attributable status as round 2.
+NEXT_STATUS_FOR_INDEX: approved
