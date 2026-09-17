@@ -1,0 +1,281 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import {
+  runHookProcess,
+  signalProcessTree,
+  GROUP_KILL_SUPPORTED,
+} from '../../templates/.claude/ukit/runtime/hook-process.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '../..');
+const hookProcessPath = path.join(
+  repoRoot,
+  'templates',
+  '.claude',
+  'ukit',
+  'runtime',
+  'hook-process.mjs',
+);
+const chainRunnerPath = path.join(
+  repoRoot,
+  'templates',
+  '.claude',
+  'ukit',
+  'runtime',
+  'hook-chain-runner.mjs',
+);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * TASK-016 Discussion constraint: no test may leave a process behind.
+ * The cleanup registry and the afterEach hook are declared BEFORE any test
+ * spawns anything; every spawned pid is registered and force-killed on teardown.
+ */
+const tempRoots = [];
+const trackedPids = new Set();
+
+function makeTempRoot() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-hook-tree-'));
+  tempRoots.push(dir);
+  return dir;
+}
+
+function writeScript(dir, name, body) {
+  const filePath = path.join(dir, name);
+  fs.writeFileSync(filePath, body, { mode: 0o755 });
+  return filePath;
+}
+
+/** Poll until `kill(pid, 0)` fails (ESRCH). Returns false if still alive after the budget. */
+async function waitUntilDead(pid, timeoutMs = 5000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+    await sleep(50);
+  }
+  return false;
+}
+
+function trackPidsFromFiles(pidDir, names) {
+  const pids = {};
+  for (const name of names) {
+    const raw = fs.readFileSync(path.join(pidDir, `${name}.pid`), 'utf8').trim();
+    const pid = Number(raw);
+    expect(Number.isInteger(pid) && pid > 0, `${name}.pid must record a real pid, got ${raw}`).toBe(true);
+    pids[name] = pid;
+    trackedPids.add(pid);
+  }
+  return pids;
+}
+
+// Node binary interpolated into generated bash so the wrappers never depend on PATH.
+const NODE_BIN = process.execPath;
+
+describe.skipIf(process.platform === 'win32')('hook process-tree cleanup (TASK-016, POSIX)', () => {
+  afterEach(() => {
+    for (const pid of trackedPids) {
+      try {
+        process.kill(-pid, 'SIGKILL');
+      } catch {
+        try {
+          process.kill(pid, 'SIGKILL');
+        } catch {
+          // already gone — that is the state every test wants
+        }
+      }
+    }
+    trackedPids.clear();
+    for (const dir of tempRoots.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('regression: after a wrapper timeout neither the wrapper nor its long Node grandchild is alive', async () => {
+    const dir = makeTempRoot();
+    const pidDir = path.join(dir, 'pids');
+    fs.mkdirSync(pidDir);
+    const wrapper = writeScript(
+      dir,
+      'wrapper.sh',
+      `#!/bin/bash
+echo "$$" > "${pidDir}/wrapper.pid"
+"${NODE_BIN}" -e 'require("fs").writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)' "${pidDir}/grandchild.pid" &
+wait
+`,
+    );
+
+    const result = await runHookProcess({
+      command: wrapper,
+      args: [],
+      input: '{}',
+      deadlineMs: 600,
+      maxBuffer: 1024 * 1024,
+      cwd: dir,
+    });
+
+    // The timeout is classified as a deadline, not as an arbitrary signal death.
+    expect(result.failureKind).toBe('deadline');
+
+    const { wrapper: wrapperPid, grandchild: grandPid } = trackPidsFromFiles(pidDir, [
+      'wrapper',
+      'grandchild',
+    ]);
+
+    // Cleanup reached the whole tree: both PIDs refuse signal 0 (liveness probe).
+    expect(await waitUntilDead(wrapperPid)).toBe(true);
+    expect(await waitUntilDead(grandPid)).toBe(true);
+    expect(() => process.kill(wrapperPid, 0)).toThrow();
+    expect(() => process.kill(grandPid, 0)).toThrow();
+  }, 20000);
+
+  it('edge: a child that ignores SIGTERM is SIGKILLed after a bounded grace and classified as timeout', async () => {
+    const dir = makeTempRoot();
+    const pidFile = path.join(dir, 'child.pid');
+    const script = writeScript(
+      dir,
+      'ignore-term.cjs',
+      `const fs = require('fs');
+fs.writeFileSync(process.argv[2], String(process.pid));
+process.on('SIGTERM', () => { /* deliberately ignored */ });
+setInterval(() => {}, 1000);
+`,
+    );
+
+    const startedAt = Date.now();
+    const result = await runHookProcess({
+      command: process.execPath,
+      args: [script, pidFile],
+      input: '',
+      deadlineMs: 400,
+      graceMs: 300,
+      maxBuffer: 1024 * 1024,
+      cwd: dir,
+    });
+    const elapsed = Date.now() - startedAt;
+
+    expect(result.failureKind).toBe('deadline');
+    expect(result.signal).toBe('SIGKILL');
+    expect(result.code).toBeNull();
+    // Bounded: deadline + grace + slack, never the 30s+ the child would have run.
+    expect(elapsed).toBeLessThan(4000);
+
+    const childPid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+    trackedPids.add(childPid);
+    expect(await waitUntilDead(childPid)).toBe(true);
+  }, 15000);
+
+  it('edge: a child exiting during the TERM-to-KILL race is harmless (ESRCH swallowed, no false failure)', async () => {
+    // Unit half: signaling an already-reaped, non-group pid must not throw and must
+    // not assume pid === pgid (kill(-pid) hits ESRCH and reports false).
+    const quick = spawn(process.execPath, ['-e', 'process.exit(0)']);
+    const deadPid = quick.pid;
+    trackedPids.add(deadPid);
+    await new Promise((resolve) => quick.on('close', resolve));
+    expect(() => signalProcessTree(deadPid, 'SIGTERM')).not.toThrow();
+    expect(signalProcessTree(deadPid, 'SIGTERM')).toBe(false);
+
+    // Integration half: the child exits gracefully ON the deadline TERM, so the
+    // escalation SIGKILL lands on an empty group. The runner must swallow the ESRCH
+    // and report the child's real exit, not a fabricated timeout failure.
+    const dir = makeTempRoot();
+    const script = writeScript(
+      dir,
+      'term-exit.cjs',
+      `process.on('SIGTERM', () => { process.exit(0); });
+process.stdout.write('READY');
+setInterval(() => {}, 1000);
+`,
+    );
+    const result = await runHookProcess({
+      command: process.execPath,
+      args: [script],
+      input: '',
+      deadlineMs: 300,
+      graceMs: 300,
+      maxBuffer: 65536,
+      cwd: dir,
+    });
+    expect(result.code).toBe(0);
+    expect(result.signal).toBeNull();
+    expect(result.failureKind).toBe('none');
+    expect(result.stdout).toBe('READY');
+  }, 15000);
+
+  it('happy: a quick child preserves stdout, stderr, exit status, and timing', async () => {
+    const result = await runHookProcess({
+      command: process.execPath,
+      args: ['-e', 'process.stdout.write("OUT-42"); process.stderr.write("ERR-42"); process.exit(7)'],
+      input: '',
+      deadlineMs: 5000,
+      maxBuffer: 1024 * 1024,
+    });
+    expect(result.code).toBe(7);
+    expect(result.signal).toBeNull();
+    expect(result.stdout).toBe('OUT-42');
+    expect(result.stderr).toBe('ERR-42');
+    expect(result.failureKind).toBe('none');
+    expect(result.elapsedMs).toBeGreaterThanOrEqual(0);
+  }, 15000);
+
+  it('H03 regression through the real chain runner: a timed-out wrapper leaves no grandchild behind', async () => {
+    const dir = makeTempRoot();
+    const pidDir = path.join(dir, 'pids');
+    fs.mkdirSync(pidDir);
+    fs.mkdirSync(path.join(dir, '.claude', 'hooks'), { recursive: true });
+    const wrapper = writeScript(
+      path.join(dir, '.claude', 'hooks'),
+      'slow-wrapper.sh',
+      `#!/bin/bash
+echo "$$" > "${pidDir}/wrapper.pid"
+sleep 30 &
+echo "$!" > "${pidDir}/sleep.pid"
+wait
+`,
+    );
+
+    const startedAt = Date.now();
+    const exec = spawnSync(process.execPath, [chainRunnerPath, '{}', wrapper], {
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    const elapsed = Date.now() - startedAt;
+
+    expect(exec.status).toBe(0);
+    const parsed = JSON.parse(exec.stdout);
+    expect(parsed.wrapperError).toBeUndefined();
+    expect(parsed.results).toHaveLength(1);
+    expect(parsed.results[0].killed).toBe(true);
+    // The chain runner's per-child budget is 4000ms: the wrapper must be reaped by it,
+    // not left for the outer transport timeout.
+    expect(parsed.results[0].elapsedMs).toBeGreaterThanOrEqual(3000);
+    expect(elapsed).toBeLessThan(20000);
+
+    const { wrapper: wrapperPid, sleep: sleepPid } = trackPidsFromFiles(pidDir, [
+      'wrapper',
+      'sleep',
+    ]);
+    expect(await waitUntilDead(wrapperPid)).toBe(true);
+    expect(await waitUntilDead(sleepPid)).toBe(true);
+  }, 40000);
+});
+
+describe('hook process-tree platform contract (TASK-016)', () => {
+  it('exposes an explicit Windows degradation instead of assuming POSIX groups', () => {
+    // On POSIX the group kill is available; on Windows it must degrade explicitly.
+    expect(GROUP_KILL_SUPPORTED).toBe(process.platform !== 'win32');
+    const source = fs.readFileSync(hookProcessPath, 'utf8');
+    // The degradation is an explicit platform branch, not an accidental fallthrough.
+    expect(source).toContain('win32');
+    expect(source).toContain('GROUP_KILL_SUPPORTED');
+  });
+});

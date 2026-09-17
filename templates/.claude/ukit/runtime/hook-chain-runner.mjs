@@ -2,7 +2,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+// TASK-016: children run through the process-tree runner instead of bare
+// spawnSync — a timed-out child is TERM→KILLed as a whole POSIX process group,
+// so a bash wrapper can no longer orphan the Node grandchildren it spawned.
+import { runHookProcess } from './hook-process.mjs';
 
 const FAIL_CLOSED_SCRIPTS = new Set([
   'protect-files.sh',
@@ -31,7 +34,7 @@ function recordTiming(projectRoot, payload, timing) {
   }
 }
 
-function run(payloadText, scriptPaths) {
+async function run(payloadText, scriptPaths) {
   const payload = JSON.parse(payloadText || '{}');
   const firstScript = scriptPaths[0] || '';
   const projectRoot = firstScript
@@ -61,22 +64,27 @@ function run(payloadText, scriptPaths) {
     }
 
     const childStartedAt = Date.now();
-    const result = spawnSync(scriptPath, [], {
+    const result = await runHookProcess({
+      command: scriptPath,
+      args: [],
+      input: payloadText,
+      deadlineMs: Math.min(CHILD_BUDGET_MS, remainingMs),
+      maxBuffer: MAX_BUFFER_BYTES,
       cwd: projectRoot,
       env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
-      input: payloadText,
-      encoding: 'utf8',
-      timeout: Math.min(CHILD_BUDGET_MS, remainingMs),
-      maxBuffer: MAX_BUFFER_BYTES,
     });
-    const code = Number.isFinite(result.status) ? result.status : 1;
-    const killed = Boolean(result.signal || result.error?.code === 'ETIMEDOUT');
-    const stderr = [result.stderr, result.error?.message].filter(Boolean).join('\n');
+    const code = Number.isFinite(result.code) ? result.code : 1;
+    // Timeout classification lives in failureKind; `killed` keeps its old
+    // meaning for the bridge: the child was stopped before a natural exit.
+    const killed =
+      Boolean(result.signal) ||
+      result.failureKind === 'deadline' ||
+      result.failureKind === 'overflow';
     results.push({
       scriptName,
       code,
       stdout: result.stdout || '',
-      stderr,
+      stderr: result.stderr || '',
       killed,
       elapsedMs: Date.now() - childStartedAt,
     });
@@ -118,7 +126,7 @@ try {
       payloadText = '{}';
     }
   }
-  process.stdout.write(JSON.stringify(run(payloadText, scriptPaths)));
+  process.stdout.write(JSON.stringify(await run(payloadText, scriptPaths)));
 } catch (error) {
   process.stdout.write(JSON.stringify({
     results: [],
