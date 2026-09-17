@@ -566,3 +566,11 @@ CHANGELOG entry; đồng bộ literal version trong `tests/core/packageVersion.t
 - **Released 2.3.14** (release:verify green, published to npm) — user must run `ukit install`
   per project after upgrading the global CLI to 2.3.14.
 
+
+## 2026-09-18 — C19 handoff cycle closed (all tasks done, pushed 00afcf1)
+
+- Resumed interrupted handoff-fullstack run from `RUN.md` cursor (Phase R4.5 round-2 reviews); all 22 C19 tasks (TASK-013..034) + ad-hoc TASK-035 now `done`.
+- Round-2 verdicts: 20 approved*/2 changes_requested/1 critical_block → fix round 2 landed 06e39b6 (TASK-021 symlink-timeout rethrow), 2ef75cd (TASK-027 drain-commit journal lock + race test), e2b8d92+462b4e1 (TASK-032 stale phase allow-list) → all three re-reviewed approved/approved_minor.
+- Caught + fixed live-mirror drift (`.claude/ukit/runtime/execution-ledger.mjs`, `.claude/ukit/index/lib/index-core.mjs` — gitignored installed copies resynced to templates).
+- C19 PLAN + C12/C17/C18 proposals archived under `docs/AI_HANDOFF/archive/`; INDEX reconciled; pushed `a9a4092..00afcf1` to origin/main; npm parity confirmed at 2.4.2.
+- Preserved `handoff/fix-task-018` branch per prior cursor note; no worktrees remain.
