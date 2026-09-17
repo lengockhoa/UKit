@@ -26,10 +26,14 @@ beforeEach(() => {
   hookPath = path.join(sandbox, '.claude', 'hooks', 'handoff-resume.sh');
   fs.copyFileSync(TEMPLATE_HOOK, hookPath);
   fs.copyFileSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'));
-  // execution-ledger imports withFileLock from its sibling — ship the pair like installs do.
+  // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(
     path.join(path.dirname(RUNTIME_SRC), 'token-utils.mjs'),
     path.join(sandbox, '.claude', 'ukit', 'runtime', 'token-utils.mjs'),
+  );
+  fs.copyFileSync(
+    path.join(path.dirname(RUNTIME_SRC), 'async-lock.mjs'),
+    path.join(sandbox, '.claude', 'ukit', 'runtime', 'async-lock.mjs'),
   );
 });
 

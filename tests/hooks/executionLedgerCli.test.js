@@ -72,10 +72,14 @@ beforeEach(() => {
   realRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-ledger-'));
   fs.mkdirSync(path.join(realRoot, 'runtime'), { recursive: true });
   fs.copyFileSync(ledgerScript, path.join(realRoot, 'runtime/execution-ledger.mjs'));
-  // execution-ledger imports withFileLock from its sibling — ship the pair like installs do.
+  // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(
     path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
     path.join(realRoot, 'runtime/token-utils.mjs'),
+  );
+  fs.copyFileSync(
+    path.join(repoRoot, 'templates/.claude/ukit/runtime/async-lock.mjs'),
+    path.join(realRoot, 'runtime/async-lock.mjs'),
   );
   fs.mkdirSync(path.join(realRoot, '.claude/ukit'), { recursive: true });
   fs.writeFileSync(
@@ -1363,14 +1367,14 @@ describe('verification-loop blocker', () => {
 // fresh, un-reclaimable) lock the ledger must give up quickly and fail open instead.
 
 describe('ledger lock waits stay under the hook child budget', () => {
-  it('recordExecutionReceipt fails open inside 4s when the lock is held', async () => {
+  it('journals evidence fail-closed inside 4s when the lock is held, then reconciles on the next acquired lock', async () => {
     const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-lock.json');
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
     // Simulate a live holder: a fresh lock directory that is far from stale.
     fs.mkdirSync(`${ledgerFile}.lock`, { recursive: true });
 
     const startedAt = Date.now();
-    await recordExecutionReceipt({
+    const result = await recordExecutionReceipt({
       projectRoot: realRoot,
       payload: {
         hook_event_name: 'PostToolUse',
@@ -1383,9 +1387,32 @@ describe('ledger lock waits stay under the hook child budget', () => {
     });
     const elapsedMs = Date.now() - startedAt;
 
+    // TASK-027: an expired lock wait never mutates the main ledger unlocked — the
+    // receipt is journaled instead and the wait stays far inside the hook child budget.
     expect(elapsedMs).toBeLessThan(4000);
+    expect(result.journaled).toBe(true);
+    expect(result.committed).toBeFalsy();
+    expect(fs.existsSync(ledgerFile)).toBe(false);
+
+    // Release; the next acquired lock reconciles the journaled evidence.
+    fs.rmSync(`${ledgerFile}.lock`, { recursive: true, force: true });
+    const drained = await recordExecutionReceipt({
+      projectRoot: realRoot,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: 'sess-lock',
+        tool_input: { command: 'yarn test' },
+        tool_output: { output: 'pass', exitCode: 0 },
+      },
+      harness: 'claude-code',
+    });
+    expect(drained.committed).toBe(true);
+
     const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
     expect(ledger.writeSucceeded).toBe(true);
+    expect(ledger.verificationSucceeded).toBe(true);
+    expect(ledger.receipts).toHaveLength(2);
   });
 });
 
@@ -1777,6 +1804,10 @@ describe('resume intent identity', () => {
         path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),
       );
+      fs.copyFileSync(
+        path.join(repoRoot, 'templates/.claude/ukit/runtime/async-lock.mjs'),
+        path.join(root, 'runtime/async-lock.mjs'),
+      );
       // NO skill-router-state.json at all: the router crashed/timed out before persisting.
       fs.mkdirSync(path.join(root, '.ukit/storage/cache/exec-ledger'), { recursive: true });
       fs.writeFileSync(
@@ -1814,6 +1845,10 @@ describe('resume intent identity', () => {
       fs.copyFileSync(
         path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),
+      );
+      fs.copyFileSync(
+        path.join(repoRoot, 'templates/.claude/ukit/runtime/async-lock.mjs'),
+        path.join(root, 'runtime/async-lock.mjs'),
       );
       const out = execFileSync(process.execPath, [path.join(root, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
         input: JSON.stringify({ session_id: 'sess-fresh' }),
