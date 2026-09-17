@@ -244,6 +244,77 @@ function createRouteBudget({ signal = null, deadlineMs = null } = {}) {
   };
 }
 
+/**
+ * Caller-supplied cache adapters are outside the router's control and cannot be assumed to
+ * settle. Keep their promises observed (so a later rejection is harmless), but never let them
+ * extend the route's one top-level budget. A timeout only abandons the adapter operation; it
+ * cannot cancel arbitrary adapter code, so no value from a late settlement is used.
+ */
+function awaitBoundedRouteCacheOperation(operation, budget, operationName) {
+  if (budget.expired()) {
+    return Promise.resolve({
+      timedOut: true,
+      reason: budget.expiredReason(),
+    });
+  }
+
+  const remainingMs = budget.remainingMs();
+  if (remainingMs <= 0) {
+    return Promise.resolve({ timedOut: true, reason: 'deadline' });
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+
+    const timeoutResult = () => ({
+      timedOut: true,
+      reason: budget.expiredReason() === 'signal:aborted'
+        ? 'signal:aborted'
+        : `deadline:${operationName}`,
+    });
+    const cleanup = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+      budget.signal?.removeEventListener?.('abort', onAbort);
+    };
+    const settle = (result) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      const finalResult = result.timedOut || budget.expired()
+        ? (result.timedOut ? result : timeoutResult())
+        : result;
+      cleanup();
+      resolve(finalResult);
+    };
+    const onAbort = () => settle({ timedOut: true, reason: 'signal:aborted' });
+
+    timer = setTimeout(() => settle(timeoutResult()), remainingMs);
+    if (budget.signal) {
+      if (budget.signal.aborted) {
+        onAbort();
+        return;
+      }
+      budget.signal.addEventListener('abort', onAbort, { once: true });
+      if (budget.signal.aborted) {
+        onAbort();
+        return;
+      }
+    }
+
+    // Promise.resolve().then() also turns a synchronous adapter throw into an observed rejection.
+    Promise.resolve()
+      .then(operation)
+      .then(
+        (value) => settle({ value }),
+        (error) => settle({ error }),
+      );
+  });
+}
+
 async function countRouteIo(budget, promise) {
   budget.ioReads += 1;
   return promise;
@@ -558,12 +629,15 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
   if (scan.fingerprint === null) {
     return reduce(budget.expiredReason());
   }
-  let cachedEntry = null;
-  try {
-    cachedEntry = await hotCache.read(scan.fingerprint);
-  } catch {
-    cachedEntry = null;
+  const cacheRead = await awaitBoundedRouteCacheOperation(
+    () => hotCache.read(scan.fingerprint),
+    budget,
+    'cache-read',
+  );
+  if (cacheRead.timedOut) {
+    return reduce(cacheRead.reason);
   }
+  const cachedEntry = cacheRead.error ? null : cacheRead.value;
   const cachedState = buildCachedRouteLookupState(cachedEntry, normalizedInput);
   if (cachedState) {
     return finish(cachedState, { cacheHit: true });
@@ -599,6 +673,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
         logPrefix: 'route',
         signal: budget.signal,
         deadlineMs: budget.remainingMs(),
+        discoverySnapshot: null,
       });
     } catch (error) {
       if (isIndexDeadlineError(error) || budget.expired()) {
@@ -676,16 +751,18 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
   // scan now sees the post-route filesystem state) hits. Never cached: reduced routes.
   // A cache failure (malformed, unwritable, throwing adapter) must never fail the route.
   const postScan = await buildRouteHotFingerprint({ rootDir: absoluteRoot, input: normalizedInput, budget });
-  if (postScan.fingerprint !== null) {
-    try {
-      await hotCache.write({
+  if (postScan.fingerprint !== null && !budget.expired()) {
+    const cacheWrite = await awaitBoundedRouteCacheOperation(
+      () => hotCache.write({
         requestKey: postScan.fingerprint,
         updatedAt: Date.now(),
         state: buildRouteHotCacheState(sharedState),
-      });
-    } catch {
-      // cache store failure is advisory only — the computed route is still returned
-    }
+      }),
+      budget,
+      'cache-write',
+    );
+    // Cache store failure or timeout is advisory only — the computed route is still returned.
+    // `cacheWrite.error` is intentionally ignored to preserve existing error swallowing.
   }
   return finish(sharedState, { cacheHit: false });
 }
@@ -894,7 +971,7 @@ async function main() {
   printRouteState(sharedState);
 }
 
-async function ensureFreshIndex({ rootDir, logPrefix, signal = null, deadlineMs = null } = {}) {
+async function ensureFreshIndex({ rootDir, logPrefix, signal = null, deadlineMs = null, discoverySnapshot = null } = {}) {
   // TASK-030: the stale check and the rebuild are the router's heaviest unchanged-input
   // reads (one full repository enumeration each), so both accept the caller's top-level
   // deadline/signal. Omitted (main()'s CLI path) keeps the index-core defaults.
@@ -919,7 +996,7 @@ async function ensureFreshIndex({ rootDir, logPrefix, signal = null, deadlineMs 
     return lastRefreshMs;
   }
 
-  const summary = await buildCodeIndex({ rootDir, ...discoveryOptions });
+  const summary = await buildCodeIndex({ rootDir, ...discoveryOptions, discoverySnapshot });
   if (lastRefreshMs !== null) {
     console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
   } else {

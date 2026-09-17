@@ -251,6 +251,63 @@ describe('skill router liveness: fingerprint cache (TASK-030)', () => {
     expect(typeof result.routeSummary.line).toBe('string');
   }, 60_000);
 
+  it('returns a safe reduced route when the cache adapter read never settles', async () => {
+    const mod = await loadRouteTaskModule();
+    const root = await seedRouteFixtureProject('route-cache-read-hangs');
+    makeGitRepo(root);
+    let writeCalls = 0;
+    const hangingCache = {
+      read: () => new Promise(() => {}),
+      write: async () => {
+        writeCalls += 1;
+        return true;
+      },
+      cachePath: null,
+    };
+
+    const startedAt = Date.now();
+    const result = await mod.routeTask(routeInput(root), {
+      cache: hangingCache,
+      deadlineMs: 100,
+    });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(elapsedMs).toBeLessThan(2_000);
+    expect(result.cacheHit).toBe(false);
+    expect(result.routeMeta.reduced).toBe(true);
+    expect(result.routeMeta.reason).toMatch(/deadline|cache-read/i);
+    expect(result.activeSkills).toEqual([]);
+    expect(writeCalls).toBe(0);
+  }, 10_000);
+
+  it('does not wait for a cache adapter write after the route deadline', async () => {
+    const mod = await loadRouteTaskModule();
+    const root = await seedRouteFixtureProject('route-cache-write-hangs');
+    makeGitRepo(root);
+    let writeCalls = 0;
+    const hangingCache = {
+      read: async () => null,
+      write: () => {
+        writeCalls += 1;
+        return new Promise(() => {});
+      },
+      cachePath: null,
+    };
+
+    const startedAt = Date.now();
+    const result = await mod.routeTask(routeInput(root), {
+      cache: hangingCache,
+      deadlineMs: 100,
+    });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(elapsedMs).toBeLessThan(2_000);
+    expect(result.cacheHit).toBe(false);
+    expect(result.routeMeta.reduced).toBe(false);
+    expect(result.routeSummary.executionMode).toBeTruthy();
+    expect(writeCalls).toBe(1);
+  }, 10_000);
+
   it('never stores prompt bodies or command text in the cache', async () => {
     const mod = await loadRouteTaskModule();
     const root = await seedRouteFixtureProject('route-no-prompt');
