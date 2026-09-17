@@ -231,6 +231,133 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
     expect(journalRecords(ledgerFile)).toHaveLength(0);
   });
 
+  it('overflow: a full journal rejects new evidence without deleting unreconciled records', { timeout: 15_000 }, async () => {
+    const sessionId = 'sess-journal-overflow';
+    const ledgerFile = ledgerFileFor(sessionId);
+    const prior = {
+      version: 1,
+      sessionKey: sessionId,
+      sessionId,
+      requestKey: 'req-1',
+      receipts: [],
+      writeSucceeded: false,
+      continuationCount: 0,
+      updatedAt: 1,
+    };
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify(prior));
+
+    // Fill the bounded journal with valid, still-unreconciled evidence without spending
+    // 128 lock-timeout slices. Every record is parseable by the real drain protocol.
+    const capacity = 128;
+    const records = Array.from({ length: capacity }, (_, index) => ({
+      v: 1,
+      eventId: `journal-${index}`,
+      ts: index + 1,
+      sessionKey: sessionId,
+      sessionId,
+      requestKey: 'req-1',
+      promptKey: null,
+      type: 'receipt',
+      event: {
+        receipt: {
+          ts: index + 1,
+          kind: 'write',
+          toolName: 'Edit',
+          toolUseId: `id-${index}`,
+          success: true,
+          file: `src/file-${index}.js`,
+        },
+        vibecode: false,
+      },
+    }));
+    fs.writeFileSync(journalFileFor(ledgerFile), `${records.map((record) => JSON.stringify(record)).join('\n')}\n`);
+    holdLock(ledgerFile);
+
+    const result = await record(
+      sessionId,
+      'Edit',
+      { file_path: 'src/overflow.js' },
+      'id-overflow',
+      { output: 'done' },
+    );
+
+    // Bounded backpressure is fail-closed: retain every existing unreconciled record and
+    // explicitly reject the new event rather than silently dropping the journal prefix.
+    expect(result.rejected).toBe(true);
+    expect(result.journaled).toBeFalsy();
+    expect(result.reason).toBe('journal-full');
+    expect(readLedger(ledgerFile)).toEqual(prior);
+    const retained = journalRecords(ledgerFile);
+    expect(retained).toHaveLength(capacity);
+    const retainedIds = retained.map((line) => JSON.parse(line).eventId);
+    expect(new Set(retainedIds)).toEqual(new Set(records.map((record) => record.eventId)));
+    expect(retained.some((line) => line.includes('id-overflow'))).toBe(false);
+  });
+
+  it('edge: concurrent journal admission never exceeds the bounded producer capacity', { timeout: 20_000 }, async () => {
+    const sessionId = 'sess-journal-admission-race';
+    const ledgerFile = ledgerFileFor(sessionId);
+    const capacity = 128;
+    const prior = {
+      version: 1,
+      sessionKey: sessionId,
+      sessionId,
+      requestKey: 'req-1',
+      receipts: [],
+      writeSucceeded: false,
+      continuationCount: 0,
+      updatedAt: 1,
+    };
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify(prior));
+
+    // Leave one journal slot and make every producer contend for that same slot. The
+    // journal-local admission lock must serialize the read/check/append sequence.
+    const records = Array.from({ length: capacity - 1 }, (_, index) => ({
+      v: 1,
+      eventId: `admission-${index}`,
+      ts: index + 1,
+      sessionKey: sessionId,
+      sessionId,
+      requestKey: 'req-1',
+      promptKey: null,
+      type: 'receipt',
+      event: {
+        receipt: {
+          ts: index + 1,
+          kind: 'write',
+          toolName: 'Edit',
+          toolUseId: `admission-id-${index}`,
+          success: true,
+          file: `src/admission-${index}.js`,
+        },
+        vibecode: false,
+      },
+    }));
+    fs.writeFileSync(journalFileFor(ledgerFile), `${records.map((record) => JSON.stringify(record)).join('\n')}\n`);
+    holdLock(ledgerFile);
+
+    const results = await Promise.all(
+      Array.from({ length: 16 }, (_, index) => record(
+        sessionId,
+        'Edit',
+        { file_path: `src/race-${index}.js` },
+        `race-id-${index}`,
+        { output: 'done' },
+      )),
+    );
+
+    expect(results.filter((result) => result.journaled)).toHaveLength(1);
+    expect(results.filter((result) => result.rejected)).toHaveLength(15);
+    expect(results.every((result) => result.eventId)).toBe(true);
+    const retained = journalRecords(ledgerFile);
+    expect(retained).toHaveLength(capacity);
+    expect(new Set(retained.slice(0, capacity - 1).map((line) => JSON.parse(line).eventId)))
+      .toEqual(new Set(records.map((record) => record.eventId)));
+    expect(retained.slice(capacity - 1).some((line) => line.includes('race-id-'))).toBe(true);
+  });
+
   it('edge: a malformed journal record is quarantined and reported while valid records continue', async () => {
     const sessionId = 'sess-malformed';
     const ledgerFile = ledgerFileFor(sessionId);

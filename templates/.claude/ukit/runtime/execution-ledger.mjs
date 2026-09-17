@@ -650,31 +650,40 @@ function buildJournalRecord({ event, eventId, payload, routeState }) {
   };
 }
 
-async function appendJournalRecord(target, record) {
+async function appendJournalRecord(target, record, { signal, deadlineMs } = {}) {
   const journalPath = journalPathFor(target);
   try {
-    await fs.mkdir(path.dirname(journalPath), { recursive: true });
-    let existing = null;
-    try {
-      existing = await fs.readFile(journalPath, 'utf8');
-    } catch {
-      existing = null;
-    }
-    // Bound the journal: past the record cap keep only the newest half plus this record.
-    // This is the one unlocked journal rewrite and only runs in the pathological regime
-    // (a lock starved through 128 timeout slices); trimming a stale backlog beats an
-    // unbounded file. A drain racing this rewrite sees a changed prefix and retries on
-    // the next acquired lock — applied records are already in the ledger by then.
-    if (existing !== null) {
-      const lines = existing.split('\n').filter((line) => line.trim());
-      if (lines.length + 1 > MAX_JOURNAL_RECORDS) {
-        await writeTextAtomic(journalPath, `${lines.slice(-Math.floor(MAX_JOURNAL_RECORDS / 2)).join('\n')}\n`);
-      }
-    }
-    await fs.appendFile(journalPath, `${JSON.stringify(record)}\n`, 'utf8');
-    return true;
+    // Serialize the bounded-cap check with every producer. The main ledger lock is
+    // intentionally unavailable here (that is why this path is running), but a
+    // journal-local lock prevents concurrent read/check/append flows from exceeding
+    // the cap. A busy journal-local lock rejects the new event and leaves the existing
+    // unreconciled evidence untouched.
+    const outcome = await withAsyncLock(
+      journalPath,
+      { signal, deadlineMs: deadlineMs ?? LOCK_MAX_SLICE_MS },
+      async () => {
+        let existing = null;
+        try {
+          existing = await fs.readFile(journalPath, 'utf8');
+        } catch (error) {
+          if (error?.code !== 'ENOENT') return { ok: false, reason: 'journal-unavailable' };
+        }
+        // Never rewrite or trim an unlocked journal: a concurrent drain may be relying on
+        // its prefix, and trimming would silently destroy unreconciled evidence. Once the
+        // bounded producer queue is full, apply backpressure and reject this event while
+        // preserving every record for the next lock holder to reconcile.
+        const lines = existing === null
+          ? []
+          : existing.split('\n').filter((line) => line.trim());
+        if (lines.length >= MAX_JOURNAL_RECORDS) return { ok: false, reason: 'journal-full' };
+        await fs.appendFile(journalPath, `${JSON.stringify(record)}\n`, 'utf8');
+        return { ok: true };
+      },
+    );
+    if (!outcome.ok) return { ok: false, reason: 'journal-unavailable' };
+    return outcome.value;
   } catch {
-    return false;
+    return { ok: false, reason: 'journal-unavailable' };
   }
 }
 
@@ -995,10 +1004,10 @@ export async function recordLedgerEvent(event, {
   // Fail-closed: the acquisition budget expired or the wait aborted. The main ledger is
   // NEVER mutated unlocked — journal the event once; the next acquired lock reconciles it.
   const record = buildJournalRecord({ event, eventId, payload, routeState: routeState || null });
-  const journaled = await appendJournalRecord(target, record);
-  return journaled
+  const journalResult = await appendJournalRecord(target, record, { signal, deadlineMs });
+  return journalResult.ok
     ? { journaled: true, eventId }
-    : { rejected: true, eventId, reason: 'journal-unavailable' };
+    : { rejected: true, eventId, reason: journalResult.reason };
 }
 
 // TASK-027: the receipt is classified (kind, file, command, targeted/broad scope) from the

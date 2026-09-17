@@ -1,6 +1,6 @@
 # TASK-027 — Preserve ledger evidence on lock timeout
 
-- Status: `ready`
+- Status: `in_progress`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -13,7 +13,11 @@ Never mutate execution-ledger state unlocked after lock acquisition expires. Pre
 - `.claude/ukit/runtime/execution-ledger.mjs`, template mirror — journal/reconcile protocol.
 - `tests/hooks/executionLedgerConcurrency.test.js` — contention/crash regressions.
 
+## Progress
+- 2026-09-17T17:24:00+07:00 · milestone: journal-overflow-fix-verified · last-green: targeted TASK-027 verification 84/84 and ledger/concurrency regression suites 116/116 · files: templates/.claude/ukit/runtime/execution-ledger.mjs, tests/hooks/executionLedgerConcurrency.test.js, docs/AI_HANDOFF/tasks/TASK-027.md · drift: none
+
 ## Test Cases (TDD)
+
 | Type | Test | Expected |
 |---|---|---|
 | regression | lock timeout during evidence write | main state untouched; event journaled once |
@@ -47,11 +51,61 @@ Lint/typecheck: N/A.
 ## Discussion
 Never include prompt bodies or detected secrets in journal records; store hashes and safe metadata only.
 
+### 2026-09-17 · executor: claude-code/bao-sonnet
+The reviewer’s overflow finding was resolved with fail-closed backpressure: the journal is never trimmed, and a full bounded journal rejects the new event as `journal-full`. Journal admission now serializes the capacity check and append under a journal-local lock, so concurrent producers cannot exceed the 128-record bound. Existing receipt schema and sanitization are unchanged.
+
 ## Executor Report
 - EXECUTOR_TOOL: claude-code
 - EXECUTOR_MODEL: bao-sonnet
 - EXECUTOR_SUBAGENT: Claude:feature-implementer
 - Status: PASS
+
+## Executor Report (fix round 1)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+SUMMARY: Replaced the reviewer-identified destructive journal overflow rewrite with fail-closed backpressure. Journal admission is serialized under a journal-local lock, preserving all existing unreconciled records and enforcing the 128-record producer bound under concurrent writers.
+TEST_PLAN_FOLLOWED: task Test Cases plus inline overflow and concurrent-admission regressions
+RED_OUTPUT: `yarn vitest run tests/hooks/executionLedgerConcurrency.test.js -t "overflow"` against the pre-change implementation — 1 failed, 5 skipped; the overflow test reported `expected undefined to be true` because the old code accepted the 129th event instead of rejecting it.
+FILES_CHANGED:
+
+  - docs/AI_HANDOFF/tasks/TASK-027.md: fix-round discussion, progress milestone, and executor report
+
+  - templates/.claude/ukit/runtime/execution-ledger.mjs: serialize journal capacity check and append; reject full or unavailable journal without mutating existing evidence
+  - tests/hooks/executionLedgerConcurrency.test.js: add deterministic full-journal preservation and concurrent admission-capacity regressions
+TESTS_ADDED:
+  - templates/.claude/ukit/runtime/execution-ledger.mjs: serialize journal capacity check and append; reject full or unavailable journal without mutating existing evidence
+  - tests/hooks/executionLedgerConcurrency.test.js: add deterministic full-journal preservation and concurrent admission-capacity regressions
+TESTS_ADDED:
+  - tests/hooks/executionLedgerConcurrency.test.js: `overflow: a full journal rejects new evidence without deleting unreconciled records`; `edge: concurrent journal admission never exceeds the bounded producer capacity`
+VERIFICATION:
+  command: `yarn vitest run tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedgerCli.test.js`
+  result: 84 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/hooks/executionLedgerCli.test.js (77 tests)
+    ✓ tests/hooks/executionLedgerConcurrency.test.js (7 tests)
+    Test Files 2 passed (2)
+    Tests 84 passed (84)
+    Duration 6.36s
+ADDITIONAL_VERIFICATION:
+  command: `yarn vitest run tests/hooks/executionLedger.test.js tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/hooks/asyncLock.test.js tests/hooks/stateConcurrencySweep.test.js`
+  result: 116 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/hooks/asyncLock.test.js (12 tests)
+    ✓ tests/hooks/executionLedgerCli.test.js (77 tests)
+    ✓ tests/hooks/executionLedger.test.js (18 tests)
+    ✓ tests/hooks/executionLedgerConcurrency.test.js (7 tests)
+    ✓ tests/hooks/stateConcurrencySweep.test.js (2 tests)
+    Test Files 5 passed (5)
+    Tests 116 passed (116)
+ISSUES: none. `git diff --check` passed. No version bump, publish, push, PLAN.md, INDEX.md, or main-worktree changes performed.
+HANDOFF_TO_REVIEWER: yes — reviewer is enabled and must use a different model (`unic-smart`) per configuration.
+NEXT: ready for review; set TASK-027 to `pending_review` in INDEX.md by the orchestrator/reviewer pipeline.
+
+---
+
+## Reviewer Verdict
 
 ### RED_OUTPUT (tests/hooks/executionLedgerConcurrency.test.js against pre-change fail-open ledger)
 ```
