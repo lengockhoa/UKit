@@ -128,3 +128,15 @@ Live stall class surfaced in a downstream project after C19 planning closed; use
 2. **Vendor-side (documented, not fixable here)** — the UNIC gateway's own secret filter blocks whole model requests containing secret-shaped fixture text; this silently killed executor agents and intermittently blocked orchestrator replies. Mitigation for all future briefs: reference fixture FILES by path (agents Read them locally) instead of pasting fixture values into prompts/briefs; the vendor `SECRET_GUARD_ALLOWLIST` is the escape hatch for unavoidable sample values.
 
 Scope guard: the original C19 task set (TASK-013..032) is unchanged; TASK-033 is an extra row reviewed in the same R-phases.
+
+## Addendum — wave-5 copy-back clobber postmortem (2026-09-17)
+
+**Symptom:** after wave-5 copy-backs, `tests/hooks/contextWindowGuard.test.js` (4) + `autoPermissionHooks.test.js` (1) failed deterministically on main, though each task's own worktree was green.
+
+**Root cause (two distinct defects, both from the same wave):**
+1. TASK-019 and TASK-029 both target the SAME live file. Their Target Files lists look disjoint — TASK-029 names `.claude/hooks/context-window-guard.sh` (live mirror) while TASK-019 names `templates/.claude/hooks/*.sh` (template) — but the copy-back writes BOTH onto the same live/template pair. TASK-029's capacity-source logic (merged first, `3afc88e`) was overwritten by TASK-019's copy-back (`66787f9`), whose worktree branched before `3afc88e` existed and therefore carried a pre-029 guard.
+2. TASK-019's telemetry arm adds one advisory `node hook-telemetry.mjs --finish` spawn to every wrapper's cleanup path. `autoPermissionHooks.test.js` counted node invocations and expected exactly one; it now sees two (decision + advisory finish).
+
+**Fix (`70e716e`):** re-merged the TASK-029 guard body with TASK-019's 4-line telemetry arm; updated the node-count assertion to `['8','2']` (decision path still exactly one locked invocation).
+
+**Lesson for the conflict check (I2) and future waves:** the planner's per-task "Target Files" disjointness test is insufficient because of the template↔live-mirror duality and the all-wrappers copy-back. A task touching `templates/.claude/hooks/` implicitly collides with any task touching `.claude/hooks/` in the same wave. Treat template and live paths as the SAME file for same-wave conflict detection. A wave-boundary full `yarn test` (not just per-task targeted suites) is what caught this — keep running it at every boundary.
