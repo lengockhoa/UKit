@@ -118,6 +118,45 @@ function classifyFailure(scriptName) {
 // whose dangerous-command check timed out stays blocked with the honest reason.
 const TIMEOUT_STAYS_CLOSED = new Set(['block-dangerous.sh']);
 
+// TASK-018: the hook-chain-runner's failure taxonomy. Infrastructure outcomes
+// (overflow / timeout / signal / budget-exhausted) produced NO verdict, so their
+// captured output is untrustworthy and never reaches the model context, a block
+// reason, or telemetry. Legacy runner entries (killed without a kind) keep the
+// pre-TASK-018 timeout behavior.
+const INFRASTRUCTURE_FAILURE_KINDS = new Set([
+  'output-overflow',
+  'timeout',
+  'signal',
+  'budget-exhausted',
+]);
+
+// Telemetry redaction (TASK-018): hook stdout content never enters diagnostics by
+// construction (the runner drops it for infrastructure kinds, and only lengths are
+// recorded); stderr excerpts are bounded and high-signal secret shapes are masked
+// before anything is written to .ukit/storage/cache/hook-errors/ or logged.
+const SECRET_SHAPE_PATTERNS = [
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b/g,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b/g,
+  /\b[0-9a-f]{40,}\b/gi,
+];
+
+function redactDiagnosticText(text, maxChars = 500) {
+  const raw = String(text ?? '');
+  if (!raw) return '';
+  const bounded = raw.length > maxChars
+    ? `${raw.slice(0, maxChars)}…[+${raw.length - maxChars} chars]`
+    : raw;
+  let redacted = bounded;
+  for (const pattern of SECRET_SHAPE_PATTERNS) {
+    redacted = redacted.replace(pattern, '<redacted>');
+  }
+  return redacted;
+}
+
 function runtimeMetadata(event = {}, context = {}) {
   const sessionManager = context?.sessionManager;
   return {
@@ -170,24 +209,50 @@ function parseStructuredDecision(stdout) {
 }
 
 function translateExecResult(scriptName, execResult) {
-  const killed = Boolean(execResult?.killed);
-  const stdout = execResult?.stdout ?? '';
-  const stderr = killed
-    ? (execResult?.stderr || `${scriptName} was killed before it completed`)
+  const failureKind = typeof execResult?.failureKind === 'string' ? execResult.failureKind : null;
+  // Infrastructure outcomes produce no verdict: no captured content travels with
+  // them (overflowed stdout is truncated mid-stream and may embed secrets).
+  const infrastructure = failureKind
+    ? INFRASTRUCTURE_FAILURE_KINDS.has(failureKind)
+    : Boolean(execResult?.killed);
+  const stdout = infrastructure ? '' : (execResult?.stdout ?? '');
+  const stderr = infrastructure
+    ? redactDiagnosticText(execResult?.stderr)
     : (execResult?.stderr ?? '');
 
-  if (killed) {
+  if (infrastructure) {
+    if (failureKind === 'output-overflow') {
+      if (FAIL_CLOSED_SCRIPTS.has(scriptName)) {
+        return {
+          block: true,
+          reason: `${scriptName} overflowed its output capture buffer and was stopped before it produced a verdict, so UKit could not verify the call — the call stays blocked and no overflowed hook output was kept.`,
+          stdout,
+          stderr: '',
+        };
+      }
+      return {
+        block: false,
+        warning: `${scriptName} overflowed its output capture buffer and was stopped; its output was discarded — an infrastructure event, not a verdict.`,
+        stdout,
+        stderr: '',
+      };
+    }
     if (TIMEOUT_STAYS_CLOSED.has(scriptName)) {
       return {
         block: true,
-        reason: `${scriptName} exceeded its hook budget and was killed, so UKit could not verify the command is safe — the call stays blocked. Retry once; if this repeats, the machine is too slow for the guard to finish.`,
+        reason: `${scriptName} ${failureKind === 'budget-exhausted' ? 'was never reached — the hook chain total budget was exhausted' : 'exceeded its hook budget and was killed'}, so UKit could not verify the command is safe — the call stays blocked. Retry once; if this repeats, the machine is too slow for the guard to finish.`,
         stdout,
         stderr,
       };
     }
+    const why = failureKind === 'signal'
+      ? 'was terminated by a signal'
+      : failureKind === 'budget-exhausted'
+        ? 'did not run — the hook chain total budget was exhausted before it could'
+        : 'exceeded its hook budget and was killed';
     return {
       block: false,
-      warning: `${scriptName} exceeded its hook budget and was killed — treated as "could not verify", not as a block (a timeout is an infrastructure event, not a verdict): ${stderr}`,
+      warning: `${scriptName} ${why} — treated as "could not verify", not as a block (an infrastructure event, not a verdict): ${stderr || 'no stderr'}`,
       stdout,
       stderr,
     };
@@ -224,7 +289,7 @@ function translateExecResult(scriptName, execResult) {
   }
   return {
     block: false,
-    warning: `${scriptName} exited ${code} (failing open): ${stderr || 'no stderr'}`,
+    warning: `${scriptName} exited ${code} (failing open): ${redactDiagnosticText(stderr) || 'no stderr'}`,
     stdout,
     stderr,
   };
@@ -232,14 +297,20 @@ function translateExecResult(scriptName, execResult) {
 
 export { translateExecResult };
 
-// Mirrors hook-chain-runner.mjs's TOTAL/CHILD budget constants: the exec timeout must
-// exceed the runner's own chain budget (max(10s, scripts×4s)) plus parse margin, or the
-// bridge orphans the runner mid-chain once a chain grows past 2 scripts.
+// Mirrors hook-chain-runner.mjs's TOTAL/CHILD/CEILING budget constants: the exec
+// timeout must exceed the runner's own chain budget (min(max(10s, n×4s), 16s
+// ceiling)) plus enough margin to cover the runner's TERM→KILL grace and hard
+// settle slack (2.5s), or the bridge orphans the runner mid-chain once a chain
+// grows past 2 scripts. TASK-018: the ceiling caps what used to be linear growth.
 const HOOK_CHAIN_BASE_BUDGET_MS = 10000;
 const HOOK_CHAIN_CHILD_BUDGET_MS = 4000;
+const HOOK_CHAIN_CEILING_MS = 16000;
 function chainExecTimeoutMs(scriptCount) {
-  const budget = Math.max(HOOK_CHAIN_BASE_BUDGET_MS, scriptCount * HOOK_CHAIN_CHILD_BUDGET_MS);
-  return Math.min(30000, budget + 2000);
+  const budget = Math.min(
+    Math.max(HOOK_CHAIN_BASE_BUDGET_MS, scriptCount * HOOK_CHAIN_CHILD_BUDGET_MS),
+    HOOK_CHAIN_CEILING_MS,
+  );
+  return Math.min(30000, budget + 4000);
 }
 
 function recordHookErrorDiagnostic(projectRoot, sessionId, diagnostic) {
@@ -366,7 +437,9 @@ export async function runScriptChain(
       killed: Boolean(execResult?.killed),
       code: execResult?.code ?? null,
       stdoutLength: (execResult?.stdout || '').length,
-      stderr: execResult?.stderr || '',
+      // TASK-018: bounded + secret-masked excerpt only — raw hook/runner output
+      // never reaches the hook-errors telemetry file.
+      stderrExcerpt: redactDiagnosticText(execResult?.stderr),
       elapsedMs,
       nodeExecutable,
       nodeVersion: process.version,

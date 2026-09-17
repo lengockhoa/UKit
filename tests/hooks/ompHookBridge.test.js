@@ -71,8 +71,11 @@ function makeFakePi(stub = {}, { defaultCode = 0 } = {}) {
           stdout: entry?.stdout ?? '',
           stderr: entry?.throws ? entry.throws.message : (entry?.stderr ?? ''),
           killed: entry?.killed ?? false,
+          // TASK-018: stubs may carry the new runner failure taxonomy; omitted for
+          // legacy-shaped stubs so pre-TASK-018 behavior tests stay untouched.
+          ...(entry?.failureKind ? { failureKind: entry.failureKind } : {}),
         });
-        if (entry?.throws || entry?.killed || code !== 0) break;
+        if (entry?.throws || entry?.killed || entry?.failureKind === 'output-overflow' || code !== 0) break;
       }
       return {
         code: 0,
@@ -307,13 +310,17 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
     expect(result.toolName).toBe('Edit');
     expect(calls).toEqual(HOOK_EVENT_MAP.tool_call['Edit|Write']);
     expect(execCalls).toHaveLength(1);
-    // WS-B: the timeout scales with the chain (max(10s, scripts×4s) + 2s margin) —
-    // the Edit|Write chain has 6 scripts, so 26s. The old flat 12000 would have
-    // orphaned the runner mid-chain.
+    // WS-B + TASK-018: the timeout scales with the chain but is capped by the
+    // runner's explicit chain ceiling (min(max(10s, n×4s), 16s) + 4s margin, the
+    // margin covering the runner's TERM→KILL grace + hard settle slack) — the
+    // Edit|Write chain has 6 scripts, so 20s, not the linear 24s + margin.
     const editWriteCount = HOOK_EVENT_MAP.tool_call['Edit|Write'].length;
     expect(execCalls[0].options).toMatchObject({
       cwd: '/proj',
-      timeout: Math.min(30000, Math.max(10000, editWriteCount * 4000) + 2000),
+      timeout: Math.min(
+        30000,
+        Math.min(Math.max(10000, editWriteCount * 4000), 16000) + 4000,
+      ),
     });
     expect(execCalls[0].command).toBe(process.execPath);
     expect(execCalls[0].args[0]).toMatch(/\.claude\/ukit\/runtime\/hook-chain-runner\.mjs$/);
@@ -391,14 +398,16 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
   });
 
   it('scales the exec timeout with the chain size so later scripts are not orphaned', async () => {
-    // WS-B: before_agent_start carries 4 scripts; the runner budgets max(10s, n×4s)=16s,
-    // so the bridge timeout must be 16s + margin = 18000, not the flat 12000.
+    // WS-B + TASK-018: before_agent_start carries 4 scripts; the runner budgets
+    // max(10s, n×4s)=16s, which exactly equals the 16s chain ceiling, so the
+    // bridge timeout must be 16s + 4s margin = 20000, not the flat 12000 and not
+    // the unbounded linear growth.
     const scripts = HOOK_EVENT_MAP.before_agent_start;
     expect(scripts.length).toBeGreaterThanOrEqual(4);
     const { pi, execCalls } = makeFakePi();
     await runScriptChain(pi, scripts, { hook_event_name: 'UserPromptSubmit', prompt: 'hi' }, { projectRoot: '/proj' });
     expect(execCalls).toHaveLength(1);
-    const expected = Math.min(30000, Math.max(10000, scripts.length * 4000) + 2000);
+    const expected = Math.min(30000, Math.min(Math.max(10000, scripts.length * 4000), 16000) + 4000);
     expect(execCalls[0].options.timeout).toBe(expected);
     expect(execCalls[0].args.slice(2).map((scriptPath) => path.basename(scriptPath))).toEqual(scripts);
   });
@@ -1535,6 +1544,205 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
       vi.resetModules();
       if (previous === undefined) delete process.env.UKIT_NODE_PATH;
       else process.env.UKIT_NODE_PATH = previous;
+    }
+  });
+});
+
+// --- TASK-018: output overflow taxonomy and chain ceiling --------------------
+//
+// Regression: a child flooding stdout (the spawnSync ENOBUFS analogue) used to be
+// conflated with generic "killed" and reported as a timeout. The runner now
+// classifies failures (ok / exit-code / output-overflow / timeout / signal /
+// error / budget-exhausted) and the chain budget is capped by an explicit
+// critical-path ceiling instead of growing linearly to 24s for six hooks.
+
+describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
+  const tempRoots = [];
+
+  afterEach(() => {
+    for (const dir of tempRoots.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function makeTempRoot() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-task-018-'));
+    tempRoots.push(dir);
+    return dir;
+  }
+
+  function writeHookScript(root, name, body) {
+    const hooksDir = path.join(root, '.claude', 'hooks');
+    fs.mkdirSync(hooksDir, { recursive: true });
+    const scriptPath = path.join(hooksDir, name);
+    fs.writeFileSync(scriptPath, body, { mode: 0o755 });
+    return scriptPath;
+  }
+
+  function runChainRunner(root, scriptPaths, payload, envExtra = {}, timeoutMs = 8000) {
+    const runner = path.join(repoRoot, 'templates', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
+    return spawnSync(process.execPath, [runner, JSON.stringify(payload), ...scriptPaths], {
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      cwd: root,
+      env: { ...process.env, ...envExtra },
+    });
+  }
+
+  const task018Payload = {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Bash',
+    session_id: 'task-018-sess',
+    cwd: '/proj',
+  };
+
+  it('regression: a child emitting 3 MiB is classified output-overflow, not killed/timeout, and its stdout is dropped', () => {
+    const root = makeTempRoot();
+    const flooder = writeHookScript(
+      root,
+      'stdout-flooder.sh',
+      '#!/bin/bash\nhead -c 3145728 /dev/zero | tr "\\0" "a"\nexit 0\n',
+    );
+    const result = runChainRunner(root, [flooder], task018Payload);
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.wrapperError).toBeUndefined();
+    expect(parsed.results).toHaveLength(1);
+    const entry = parsed.results[0];
+    expect(entry.scriptName).toBe('stdout-flooder.sh');
+    expect(entry.failureKind).toBe('output-overflow');
+    expect(entry.failureKind).not.toBe('timeout');
+    expect(entry.killed).toBe(true);
+    // The overflowed child's captured output never leaves the runner: it must not
+    // reach the bridge, the model context, or telemetry.
+    expect(entry.stdout).toBe('');
+  });
+
+  it('edge: six children near the per-child limit stop at the explicit global ceiling, not n x child', () => {
+    const root = makeTempRoot();
+    // Env-scaled budgets (clamped in the runner) keep this test fast while
+    // exercising the real deadline/ceiling arithmetic: per-child 500ms, ceiling
+    // 1500ms, children sleep 300ms. Six children need >= 1.8s of pure sleep, so
+    // NO machine speed can complete the chain inside the 1500ms ceiling — the
+    // chain must stop at it. Which boundary entry materializes (a clamped-timeout
+    // child at the ceiling, a skipped budget-exhausted child, or both) depends on
+    // machine speed, so the assertions are the machine-independent invariants:
+    //   - the configured ceiling (not n x child) is the budget actually used;
+    //   - total wall time stays bounded by ceiling + kill/settle slack;
+    //   - completions are all 'ok', and at most one killed child plus one
+    //     budget-exhausted skip form the non-ok tail (break semantics).
+    const hogs = Array.from({ length: 6 }, (_, i) =>
+      writeHookScript(root, `slow-${i}.sh`, '#!/bin/bash\nsleep 0.3\nexit 0\n'));
+    const result = runChainRunner(
+      root,
+      hogs,
+      task018Payload,
+      {
+        UKIT_HOOK_CHAIN_BASE_MS: '300',
+        UKIT_HOOK_CHILD_BUDGET_MS: '500',
+        UKIT_HOOK_CHAIN_CEILING_MS: '1500',
+      },
+      15000,
+    );
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.wrapperError).toBeUndefined();
+    // The ceiling clamps what used to be linear growth: 1500ms, not 6 x 500ms.
+    expect(parsed.budgetMs).toBe(1500);
+    expect(parsed.budgetMs).toBeLessThan(6 * 500);
+    // The chain cannot finish inside the ceiling, so at least one entry is a
+    // boundary outcome.
+    expect(parsed.results.length).toBeGreaterThanOrEqual(2);
+    expect(parsed.results.length).toBeLessThanOrEqual(6);
+    const nonOk = parsed.results.filter((entry) => entry.failureKind !== 'ok');
+    expect(nonOk.length).toBeGreaterThanOrEqual(1);
+    // Break semantics: at most one killed child + one budget-exhausted skip.
+    expect(nonOk.length).toBeLessThanOrEqual(2);
+    for (const entry of nonOk) {
+      expect(['timeout', 'budget-exhausted']).toContain(entry.failureKind);
+    }
+    expect(parsed.budgetExhausted).toBe(
+      parsed.results[parsed.results.length - 1].failureKind === 'budget-exhausted',
+    );
+    // Every child that completed before the ceiling completed normally.
+    for (const entry of parsed.results) {
+      if (entry.failureKind === 'ok') {
+        expect(entry.code).toBe(0);
+      }
+    }
+    // Once the ceiling boundary is hit, only boundary outcomes may follow.
+    const firstNonOkIndex = parsed.results.findIndex((entry) => entry.failureKind !== 'ok');
+    for (let i = firstNonOkIndex; i < parsed.results.length; i += 1) {
+      expect(parsed.results[i].failureKind).not.toBe('ok');
+    }
+    // The whole chain stays bounded by the ceiling (+ kill/settle slack), never
+    // by the unbounded linear budget.
+    expect(parsed.elapsedMs).toBeLessThan(4500);
+  });
+
+  it('edge: a fail-closed security child that overflows blocks with a redacted infrastructure message', async () => {
+    const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
+    const marker = 'PROTECT-MARKER-OVERFLOW-DUMP-should-never-surface';
+    const { pi, calls, warnings } = makeFakePi({
+      'protect-files.sh': {
+        code: 0,
+        killed: true,
+        failureKind: 'output-overflow',
+        stdout: `${marker} ${'x'.repeat(64)}`,
+      },
+    });
+    const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
+    // Overflow of a fail-closed gate means no verdict was produced: fail closed.
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('protect-files.sh');
+    expect(result.reason).toContain('overflow');
+    const surfaced = [result.reason, ...(result.context || []), ...warnings].join('\n');
+    // Redacted: the overflowed child's output content must not surface anywhere.
+    expect(surfaced).not.toContain(marker);
+    expect(surfaced).not.toContain('xxxxx');
+    // The chain short-circuits at the overflowed gate.
+    expect(calls).toEqual(['protect-files.sh']);
+  });
+
+  it('happy: a normal six-hook chain preserves order and decisions under the taxonomy', async () => {
+    // Regression guard for the taxonomy refactor itself: an all-ok chain must
+    // still invoke all 6 scripts in declared order and stay non-blocking.
+    const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
+    const stub = Object.fromEntries(scripts.map((name) => [name, { code: 0, failureKind: 'ok' }]));
+    const { pi, calls } = makeFakePi(stub);
+    const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
+    expect(result.block).toBe(false);
+    expect(calls).toEqual(scripts);
+  });
+
+  it('happy (real runner): a fast six-script chain keeps order, ok kinds, and the 16s ceiling budget', () => {
+    const root = makeTempRoot();
+    const echos = Array.from({ length: 6 }, (_, i) =>
+      writeHookScript(root, `echo-${i}.sh`, '#!/bin/bash\nexit 0\n'));
+    const result = runChainRunner(root, echos, task018Payload, {}, 10000);
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.wrapperError).toBeUndefined();
+    expect(parsed.results.map((entry) => entry.scriptName)).toEqual(echos.map((p) => path.basename(p)));
+    for (const entry of parsed.results) {
+      expect(entry.failureKind).toBe('ok');
+      expect(entry.code).toBe(0);
+      expect(entry.killed).toBe(false);
+    }
+    expect(parsed.budgetExhausted).toBe(false);
+    // Ceiling caps what used to be linear growth to 24s for six hooks.
+    expect(parsed.budgetMs).toBe(16000);
+  });
+
+  it('runner failure taxonomy keeps overflow, timeout, signal, and exit-code failures distinct', () => {
+    // Source-level contract: the runner maps process-level kinds onto the chain
+    // vocabulary and never collapses two distinct failure modes.
+    const runnerSource = fs.readFileSync(
+      path.join(repoRoot, 'templates', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs'),
+      'utf8',
+    );
+    for (const kind of ['ok', 'exit-code', 'output-overflow', 'timeout', 'signal', 'error', 'budget-exhausted']) {
+      expect(runnerSource, `taxonomy must name "${kind}"`).toContain(`'${kind}'`);
     }
   });
 });

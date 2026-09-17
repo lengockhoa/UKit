@@ -15,9 +15,47 @@ const FAIL_CLOSED_SCRIPTS = new Set([
   'block-dangerous.sh',
 ]);
 
-const TOTAL_BUDGET_MS = 10000;
-const CHILD_BUDGET_MS = 4000;
+// TASK-018: chain budget. The floor guarantees every child can run its full
+// per-child budget; the CEILING is the explicit critical-path cap that stops the
+// old linear growth (n × 4s used to reach 24s for six hooks) from silently
+// inflating PreToolUse latency on long chains. All three are env-tunable
+// (clamped) so operators — and tests — can scale them without editing code.
+// Mirrored by ukit-bridge.js's chainExecTimeoutMs; keep the two in sync.
+function envBudgetMs(name, fallback, min, max) {
+  const raw = Number(process.env[name]);
+  if (!Number.isFinite(raw) || raw <= 0) return fallback;
+  return Math.min(max, Math.max(min, raw));
+}
+
+const TOTAL_BUDGET_MS = envBudgetMs('UKIT_HOOK_CHAIN_BASE_MS', 10000, 500, 60000);
+const CHILD_BUDGET_MS = envBudgetMs('UKIT_HOOK_CHILD_BUDGET_MS', 4000, 100, 60000);
+const CHAIN_CEILING_MS = envBudgetMs('UKIT_HOOK_CHAIN_CEILING_MS', 16000, 500, 120000);
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
+
+// TASK-018 failure taxonomy (chain level; distinct from hook-process.mjs's
+// process-level kinds). Overflow, timeout, signal, and exit-code failures are
+// distinct values so downstream consumers never have to guess:
+//   'ok'               — child exited 0 on its own
+//   'exit-code'        — child exited non-zero on its own (a verdict, possibly a block)
+//   'output-overflow'  — captured output exceeded maxBuffer; the tree was culled
+//   'timeout'          — this runner killed the child at its deadline
+//   'signal'           — the child died from a signal this runner did not send
+//   'error'            — the child never spawned (ENOENT and friends)
+//   'budget-exhausted' — the script never ran: the chain total budget was spent
+function chainFailureKind(processResult) {
+  switch (processResult?.failureKind) {
+    case 'overflow':
+      return 'output-overflow';
+    case 'deadline':
+      return 'timeout';
+    case 'signal':
+      return 'signal';
+    case 'error':
+      return 'error';
+    default:
+      return (processResult?.code ?? 1) === 0 ? 'ok' : 'exit-code';
+  }
+}
 
 function safeName(value) {
   return String(value || 'unknown').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'unknown';
@@ -43,10 +81,15 @@ async function run(payloadText, scriptPaths) {
   const startedAt = Date.now();
   // The chain budget must always be able to run EVERY child at its full per-child
   // budget — a fixed total silently starves later scripts once a chain grows
-  // (UserPromptSubmit now carries 4 hooks). The floor keeps short chains at 10s.
-  const totalBudgetMs = Math.max(TOTAL_BUDGET_MS, scriptPaths.length * CHILD_BUDGET_MS);
+  // (UserPromptSubmit now carries 4 hooks). The floor keeps short chains at 10s,
+  // and TASK-018's explicit ceiling stops the per-chain growth from running away.
+  const totalBudgetMs = Math.min(
+    Math.max(TOTAL_BUDGET_MS, scriptPaths.length * CHILD_BUDGET_MS),
+    Math.max(CHAIN_CEILING_MS, TOTAL_BUDGET_MS),
+  );
   const deadline = startedAt + totalBudgetMs;
   const results = [];
+  let budgetExhausted = false;
 
   for (const scriptPath of scriptPaths) {
     const scriptName = path.basename(scriptPath);
@@ -57,9 +100,11 @@ async function run(payloadText, scriptPaths) {
         code: 1,
         stdout: '',
         stderr: `hook chain exceeded its ${totalBudgetMs}ms total budget`,
+        failureKind: 'budget-exhausted',
         killed: true,
         elapsedMs: 0,
       });
+      budgetExhausted = true;
       break;
     }
 
@@ -73,18 +118,24 @@ async function run(payloadText, scriptPaths) {
       cwd: projectRoot,
       env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
     });
+    const failureKind = chainFailureKind(result);
     const code = Number.isFinite(result.code) ? result.code : 1;
-    // Timeout classification lives in failureKind; `killed` keeps its old
-    // meaning for the bridge: the child was stopped before a natural exit.
+    // `killed` keeps its old meaning for the bridge: the child was stopped before
+    // a natural exit. The DISTINCT cause lives in failureKind — an overflowing
+    // child is no longer reported as a generic kill or a timeout.
     const killed =
-      Boolean(result.signal) ||
-      result.failureKind === 'deadline' ||
-      result.failureKind === 'overflow';
+      failureKind === 'output-overflow' ||
+      failureKind === 'timeout' ||
+      failureKind === 'signal';
     results.push({
       scriptName,
       code,
-      stdout: result.stdout || '',
+      // TASK-018: an overflowed child's capture is truncated mid-stream and may
+      // embed anything (secrets included) — it never leaves this process. The
+      // emitting hook should keep its own output bounded; this is the backstop.
+      stdout: failureKind === 'output-overflow' ? '' : (result.stdout || ''),
       stderr: result.stderr || '',
+      failureKind,
       killed,
       elapsedMs: Date.now() - childStartedAt,
     });
@@ -102,15 +153,17 @@ async function run(payloadText, scriptPaths) {
     toolUseId: payload?.tool_use_id || null,
     elapsedMs,
     budgetMs: totalBudgetMs,
-    scripts: results.map(({ scriptName, code, killed, elapsedMs: scriptElapsedMs }) => ({
+    budgetExhausted,
+    scripts: results.map(({ scriptName, code, killed, failureKind, elapsedMs: scriptElapsedMs }) => ({
       scriptName,
       code,
       killed,
+      failureKind,
       elapsedMs: scriptElapsedMs,
     })),
   });
 
-  return { results, elapsedMs, budgetMs: totalBudgetMs };
+  return { results, elapsedMs, budgetMs: totalBudgetMs, budgetExhausted };
 }
 
 try {
