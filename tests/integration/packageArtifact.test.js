@@ -278,8 +278,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   and the gateway-resilience 2.4.2 CHANGELOG entry grew CHANGELOG.md to 198 KB. Both
     //   ceilings went over together (packed 1,905,051, unpacked 6,018,694). Raise both once
     //   with modest headroom.
-    // + C19 W5 close: packed 1,952,802 after the telemetry + OMP payload runtime. Raise once.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_960_000);
+    // + C19 W5 close: packed 1,952,802 after the telemetry + OMP payload runtime; W7 close:
+    //   packed 1,962,893 after the liveness suite. Raise once more (final wave of the cycle).
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_975_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -305,7 +306,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   ukit-runtime-scripts directory scan) plus the extracted evaluateStopWatchdog path
     //   in task-watchdog.mjs grew unpacked to 6,206,729. Raise only the unpacked ceiling
     //   once with modest headroom; packed (1,956,991) stays under 1,960,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_220_000);
+    // + C19 W7 close (TASK-032 liveness suite + classifier): the final gate added
+    //   src/diagnostics/classifyHang.js, two tests/liveness suites, and the test:liveness
+    //   script. Measured on the merged tree: unpacked 6,219,269. Raise only the unpacked
+    //   ceiling once with modest headroom — packed is raised above.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_230_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

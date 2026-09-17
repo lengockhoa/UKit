@@ -59,6 +59,7 @@
     "test:release-core": "vitest run --exclude tests/integration/packageArtifact.test.js",
     "release:verify": "node ./scripts/release/verify-release.mjs",
     "test": "vitest run",
+    "test:liveness": "vitest run tests/liveness/",
     "test:watch": "vitest"
   },
   "engines": {
