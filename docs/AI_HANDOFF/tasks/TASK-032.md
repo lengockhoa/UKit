@@ -162,3 +162,55 @@ FINDINGS:
   important: src/diagnostics/classifyHang.js:59,96-100 — `failureKind: 'signal'` is documented by the process runner as a signal it did not send, yet `ESCALATED_KINDS` classifies any nonempty survivors as `process-tree-leak`; this falsely asserts a TERM→KILL escalation from insufficient evidence. Require runner-escalation/deadline evidence before this lane, and add the signal-with-survivors unknown case.
   minor: none
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 1)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+
+Findings addressed:
+- important src/diagnostics/classifyHang.js:59,96-100 — fixed. `ESCALATED_KINDS`
+  (`deadline`|`signal`) is now `RUNNER_ESCALATION_KINDS` (`deadline` only). The process runner
+  documents `failureKind: 'signal'` as "the child died from a signal this runner did not
+  send" (templates/.claude/ukit/runtime/hook-process.mjs), so survivors beside it do NOT
+  prove a TERM→KILL escalation. Such a bundle is now `unknown`; only the runner's own
+  `deadline` verdict names `process-tree-leak`. Module contract header updated to state the
+  rule. `deadline` + survivors still classifies `process-tree-leak` (no false negative).
+- minor: none (none reported).
+
+Files changed:
+- `src/diagnostics/classifyHang.js` — constant rename + evidence gate + contract comment.
+- `tests/liveness/classifyHang.test.js` — 4 new regression tests (external signal ± survivors,
+  external SIGKILL + survivors, survivors never fabricate the leak lane, deadline+survivors
+  still names the leak). No existing test weakened or deleted.
+
+RED (before fix), `yarn vitest run tests/liveness/classifyHang.test.js`:
+  FAIL ... an externally-sent signal with survivors is NOT a runner escalation → never a leak
+    AssertionError: expected 'process-tree-leak' to be 'unknown'
+  FAIL ... an external SIGKILL with survivors is likewise not a proven escalation
+    AssertionError: expected 'process-tree-leak' to be 'unknown'
+  FAIL ... survivors beside an external signal never fabricate a leak lane
+    AssertionError: expected 'process-tree-leak' not to be 'process-tree-leak'
+   Tests  3 failed | 34 passed (37)
+Committed as `de79aa7` (milestone: red-task-032).
+
+GREEN (after fix):
+  $ yarn vitest run tests/liveness/hangScenarios.test.js tests/liveness/classifyHang.test.js
+   ✓ tests/liveness/classifyHang.test.js (37 tests) 7ms
+   ✓ tests/liveness/hangScenarios.test.js (20 tests) 5778ms
+   Test Files  2 passed (2) / Tests  57 passed (57)
+  $ yarn test:liveness → 2 files / 57 tests passed (x3 runs, no flake)
+  Post-run `ps` sweep: NO LEFTOVER PROCESSES.
+Committed as `f7b7e69` (milestone: green-task-032) on branch `handoff/fix-task-032`.
+
+Pre-existing failure, NOT caused by this fix: `tests/integration/packageArtifact.test.js`
+fails its unpacked-size ceiling (measured 6,246,245; ceiling 6,230,000). Base `main`
+(b364c06) already measures 6,245,177 unpacked via `npm pack --dry-run --json` in a clean
+detached worktree — over the ceiling before any change here. This diff adds ~1,068 published
+bytes (classifier 11,986 → 13,054). The gate needs a ceiling raise on main, outside this
+finding's scope; `yarn test` was not run per the task's verification note (worktrees lack the
+gitignored live `.claude`/`.omp` mirrors).
+
+Note: `yarn test` intentionally not run in the worktree (missing gitignored live mirrors);
+the orchestrator runs the full suite on main at the wave boundary.

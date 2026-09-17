@@ -12,6 +12,10 @@
 //     I/O — the caller supplies both the measurement and the clock.
 //   * NEVER GUESSES. A lane is only named when the evidence PROVES it:
 //       - `deadline` with zero survivors is a clean reap, not a process-tree leak;
+//       - survivors beside `failureKind: 'signal'` are NOT a leak: `signal` is documented
+//         by the runner as a signal IT DID NOT SEND, so there is no escalation to blame
+//         and the bundle is `unknown` (the runner's own `deadline` verdict is the only
+//         escalation proof);
 //       - a non-zero hook exit that finished inside its budget is a verdict, not a hang;
 //       - a non-typed index error is not a discovery deadline.
 //     Everything else is `unknown` with a concrete next check.
@@ -57,8 +61,16 @@ export const EVIDENCE_KINDS = Object.freeze([
 // own decision and prove nothing about liveness.
 const KILL_OUTCOMES = new Set(['timeout', 'output-overflow', 'budget-exhausted']);
 
-// A leak only exists AFTER an escalation attempt, and only if something is still alive.
-const ESCALATED_KINDS = new Set(['deadline', 'signal']);
+// A leak only exists AFTER the runner's OWN escalation attempt, and only if something is
+// still alive. `failureKind: 'deadline'` is the runner's kill verdict — the deadline timer
+// armed the TERM → KILL sequence, so survivors beside it really are an escapee (H03).
+//
+// `signal` is explicitly NOT escalation evidence: the runner documents it as "the child
+// died from a signal this runner did not send" (hook-process.mjs), which is an unprompted
+// EXTERNAL kill. Survivors beside an external signal may be unrelated processes, and naming
+// a lane off it would fabricate a TERM → KILL diagnosis the evidence cannot support. Such a
+// bundle is `unknown`, never `process-tree-leak`.
+const RUNNER_ESCALATION_KINDS = new Set(['deadline']);
 
 const UNKNOWN_CHECK = 'Collect hook telemetry, process-exit evidence, or an index/lock/context measurement for this stall — none of the current evidence proves a lane.';
 
@@ -97,7 +109,9 @@ function detectProcessTreeLeak(bundle) {
   // `survivors` must be an explicit, non-empty array: a missing field is unknown
   // evidence (the caller never probed), and an empty array is a clean reap.
   if (!Array.isArray(survivors) || survivors.length === 0) return null;
-  if (!ESCALATED_KINDS.has(processResult.failureKind)) return null;
+  // Survivors alone proves nothing — the runner must have escalated. `signal` is an
+  // external kill, so it stays `unknown` rather than claiming a leak.
+  if (!RUNNER_ESCALATION_KINDS.has(processResult.failureKind)) return null;
   return { evidenceIds: ['process-result'], confidence: 'high' };
 }
 

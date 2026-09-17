@@ -216,6 +216,62 @@ describe('classifyHang process-tree lane (TASK-032 §Test Cases row: edge / gran
     });
     expect(result.class).toBe(UNKNOWN_CLASS);
   });
+
+  // Regression (R4.5 review of TASK-032): `failureKind: 'signal'` is documented by the
+  // process runner (hook-process.mjs: failureKind contract) as "the child died from a
+  // signal this runner did not send". Survivors alongside an EXTERNAL signal therefore do
+  // NOT prove a TERM→KILL escalation, and naming `process-tree-leak` would fabricate a
+  // diagnosis the evidence cannot support — exactly the failure mode C19 hardening forbids.
+  it('an externally-sent signal with survivors is NOT a runner escalation → never a leak', () => {
+    const result = classifyHang({
+      processResult: {
+        failureKind: 'signal',
+        signal: 'SIGTERM',
+        code: null,
+        elapsedMs: 120,
+        survivors: [5150],
+      },
+    });
+
+    expect(result.class).toBe(UNKNOWN_CLASS);
+    expect(result.confidence).toBe('none');
+    // It considered the process evidence rather than pretending nothing was reported.
+    expect(result.evidenceIds).toContain('process-result');
+  });
+
+  it('an external SIGKILL with survivors is likewise not a proven escalation', () => {
+    const result = classifyHang({
+      processResult: {
+        failureKind: 'signal',
+        signal: 'SIGKILL',
+        code: null,
+        elapsedMs: 90,
+        survivors: [5151, 5152],
+      },
+    });
+    expect(result.class).toBe(UNKNOWN_CLASS);
+  });
+
+  it('survivors beside an external signal never fabricate a leak lane', () => {
+    // The invariant the finding is about: survivors alone are not a lane. Whatever else the
+    // bundle proves (here: an idle stream), the leak lane must not appear off this evidence.
+    const result = classifyHang({
+      processResult: { failureKind: 'signal', signal: 'SIGTERM', code: null, elapsedMs: 60, survivors: [99] },
+      stream: { idleMs: 300_000, idleTimeoutMs: 120_000 },
+    });
+    expect(result.class).not.toBe('process-tree-leak');
+    expectShape(result);
+  });
+
+  it('the deadline kill is the escalation proof, so deadline + survivors still names the leak', () => {
+    // Guard against over-correcting: removing the false positive must not create a false
+    // negative for the one failureKind that really does prove runner escalation.
+    const result = classifyHang({
+      processResult: { failureKind: 'deadline', signal: 'SIGKILL', code: null, elapsedMs: 900, survivors: [4242] },
+    });
+    expect(result.class).toBe('process-tree-leak');
+    expect(result.confidence).toBe('high');
+  });
 });
 
 // ─── index lane ─────────────────────────────────────────────────────────────
