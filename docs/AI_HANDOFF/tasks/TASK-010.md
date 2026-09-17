@@ -1,6 +1,6 @@
 # TASK-010 — gatewayProbe: surface HTTP error-body message in probe failures
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

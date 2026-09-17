@@ -1,6 +1,6 @@
 # TASK-011 — doctor --gateway: advisory profile resilience-key scan
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

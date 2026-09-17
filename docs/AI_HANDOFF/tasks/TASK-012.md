@@ -1,6 +1,6 @@
 # TASK-012 — gateway docs: delivery-gap + failure signature; status/worklog records; WORKLOG under budget
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

@@ -31,7 +31,7 @@ Deferred to pilot cycle (needs approved spending cap): PT-06, PT-09 + remaining 
 | TASK-011 | doctor --gateway: advisory profile resilience-key scan | done | none | bao-opus |
 | TASK-012 | Gateway docs: delivery-gap + failure signature; STATUS/WORKLOG records; WORKLOG under budget | done | TASK-010, TASK-011 | bao-opus |
 
-C18 remains open and is not superseded by C19. Its tasks retain their current states and can proceed independently unless they touch the same files as an active C19 wave.
+C18 closed 2026-09-17 — all three tasks `done` (commit a9a4092). Retained here for history; see `docs/AI_HANDOFF/archive/C18-PLAN-gateway-freeze-closeout.md`.
 
 ## Cycle C19 — Intermittent hang liveness hardening
 
