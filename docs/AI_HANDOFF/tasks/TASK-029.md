@@ -1,6 +1,6 @@
 # TASK-029 — Negotiate context capacity instead of hard-coding 500k
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -111,3 +111,15 @@ FINDINGS:
     - templates/.claude/ukit/runtime/context-capacity.mjs:24-30,126-127 — an unknown or malformed model preserves a 500,000-token advisory cap. A new route with a real window below 500,000 therefore receives no warning before its provider limit, so this is not the task's required conservative fallback; use a capacity-safe fallback (or an explicit required operator override) and test a smaller unknown window.
   minor: none
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: reverting only the source fixes (src/core/compact/threshold.js, templates/.claude/ukit/runtime/compact-threshold.mjs, context-capacity.mjs, hooks/context-window-guard.sh, context-hardcap-gate.sh) while keeping the new tests fails 18/61:
+  ❯ tests/hooks/contextWindowGuard.test.js (61 tests | 18 failed) 3309ms
+    Test Files 1 failed (1) | Tests 18 failed | 43 passed (61) — the negotiated-capacity routing + conservative-fallback regressions did not hold on pre-fix code.
+SUMMARY: Routed negotiated context capacity through the shared compact/hard-cap threshold path. templates/.claude/ukit/runtime/compact-threshold.mjs now imports resolveContextCapTokens from './context-capacity.mjs' (src/core/compact/threshold.js imports the template module by relative path), so the compact phase threshold and the hard-cap gate derive from resolved model capacity instead of the hard-coded 240,000/500,000. context-capacity.mjs fallback made capacity-safe for unknown/malformed models (no 500,000 advisory cap on a smaller real window). Added model/capacity-matrix regressions to tests/hooks/contextWindowGuard.test.js.
+VERIFICATION_OUTPUT: yarn vitest run tests/hooks/contextWindowGuard.test.js → Test Files 1 passed (1), Tests 61 passed (61), Duration 3.52s. Live .claude mirrors synced for all four changed template files.
+Status: PASS
+Note: prior agent attempt hit a prompt-length limit mid-run; the in-progress 6-file diff was verified green and the live mirrors synced here. Templates are the shipped source; live tree is gitignored.

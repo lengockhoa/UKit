@@ -181,7 +181,10 @@ function readRunCursor() {
   } catch {
     state = mod.buildCompactPressureState(rawState, sessionConfig);
   }
-  const thresholds = mod.buildCompactThresholds(config);
+  // projectRoot is passed explicitly so the cap is negotiated from THIS project's
+  // published capacity record rather than from whatever cwd the host happened to use —
+  // the gate is fail-closed, so it must read the same evidence the guard wrote.
+  const thresholds = mod.buildCompactThresholds({ ...config, projectRoot });
 
   // The grace budget must survive parallel subagents hitting the cap in the same episode.
   // A read-modify-write of one JSON file under-counts (two processes both read used=3 and

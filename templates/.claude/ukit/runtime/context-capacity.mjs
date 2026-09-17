@@ -10,7 +10,7 @@
 //   1. env.UKIT_CONTEXT_WINDOW_TOKENS   — operator override for this session/route.
 //   2. config.compact.contextWindowTokens — operator override in .ukit/storage/config.json.
 //   3. verified model metadata          — exact-prefix lookup in the verified window table.
-//   4. conservative default             — the shipped 500k fallback, source `default`.
+//   4. conservative default             — smallest verified window, source `default`.
 //
 // Rules this module enforces:
 //   - Never infer capacity from a provider name alone. A model id must match a verified
@@ -22,9 +22,15 @@
 //     typo cannot produce a zero-token session or an unbounded one.
 
 export const CAPACITY_ENV_VAR = 'UKIT_CONTEXT_WINDOW_TOKENS';
-// Unverified fallback: the shipped emergency cap, kept byte-compatible with the
-// pre-negotiation behavior (advisory warns at >=80% of it, alerts at >=100%).
-export const DEFAULT_CAPACITY_TOKENS = 500_000;
+// Unverified fallback CAP: what the guard assumes when nothing is known about the route.
+// Deliberately BELOW every verified window (smallest is gpt-4o, 128k), so an unknown route
+// is warned before its provider limit, not after — the old 500k sat above a 128k/200k
+// window and gave such a route no warning at all until the API rejected the request. A
+// known bigger-but-unlisted route is raised via UKIT_CONTEXT_WINDOW_TOKENS.
+export const DEFAULT_CAPACITY_TOKENS = 100_000;
+// The shipped operator ceiling (compact.hardCapTokens) — only ever an UPPER bound; negotiated
+// capacity can tighten it but never raise it.
+export const SHIPPED_HARD_CAP_TOKENS = 500_000;
 // A verified window is only ever usable as an estimate: the response itself plus the
 // char/token estimator's own undercount must fit too, so only half the window becomes
 // the advisory cap (500k cap from a 1M window — the original tuning, made explicit).
@@ -118,17 +124,21 @@ export function resolveContextCapacity({ env = {}, config = {}, modelMetadata = 
 
 // Compose the advisory cap for the context guard from the negotiated capacity plus the
 // operator's absolute ceiling (compact.hardCapTokens). The derived cap never exceeds the
-// operator ceiling and never lands at zero. Unverified sessions keep the shipped 500k
-// cap at face value — identical behavior to before negotiation existed.
+// operator ceiling and never lands at zero.
+//
+// An explicit compact.hardCapTokens IS a capacity declaration (an operator who wrote
+// 120_000 for their 200k model knows their window), so the conservative fallback only
+// applies when NOTHING is declared — no env, no contextWindowTokens, no hardCapTokens and
+// no verified model. Anything verified is halved (CAPACITY_TO_CAP_RATIO).
 export function resolveContextCapTokens({ env, config, modelMetadata } = {}) {
   const capacity = resolveContextCapacity({ env, config, modelMetadata });
-  const operatorHardCap = parseConfigTokenCount(config?.compact?.hardCapTokens)
-    ?? DEFAULT_CAPACITY_TOKENS;
+  const operatorHardCap = parseConfigTokenCount(config?.compact?.hardCapTokens);
+  const ceiling = operatorHardCap ?? SHIPPED_HARD_CAP_TOKENS;
   const derived = capacity.source === 'default'
-    ? capacity.tokens
+    ? (operatorHardCap ?? capacity.tokens)
     : Math.round(capacity.tokens * CAPACITY_TO_CAP_RATIO);
   return {
     capacity,
-    capTokens: Math.max(1, Math.min(operatorHardCap, derived)),
+    capTokens: Math.max(1, Math.min(ceiling, derived)),
   };
 }

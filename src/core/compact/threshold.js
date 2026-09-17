@@ -1,4 +1,11 @@
 import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+// The installed runtime is the single implementation of capacity negotiation; this source
+// twin consumes it rather than re-deriving the precedence rules. Both files ship together.
+import {
+  readContextCapacityRecord,
+  SOFT_TO_CAP_RATIO,
+} from '../../../templates/.claude/ukit/runtime/compact-threshold.mjs';
+import { resolveContextCapTokens } from '../../../templates/.claude/ukit/runtime/context-capacity.mjs';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { buildCompactMachineKey, compressLine, estimateTokenCount } from '../token/index.js';
 import { compactContextBlock } from './index.js';
@@ -436,22 +443,45 @@ function computeEstimatedTotalTokens({
   return baselineTokens + estimatedContextTokens + windowTokens + sessionExcess;
 }
 
+// The record the advisory guard published for this project, or null when nothing has been
+// negotiated yet (fresh install, non-project caller, tests).
+function readNegotiatedCapacity(config = {}) {
+  const record = readContextCapacityRecord(config?.projectRoot);
+  if (!record) return null;
+  return resolveContextCapTokens({
+    env: process.env,
+    config,
+    modelMetadata: { model: record.model },
+  });
+}
+
 export function buildCompactThresholds(config = {}) {
-  const softThreshold = Math.max(
-    1,
-    finiteNumber(config?.compact?.tokenThreshold, loadShippedCompactBudget().tokenThreshold),
+  const shippedHardCap = positiveInteger(
+    config?.compact?.hardCapTokens,
+    loadShippedCompactBudget().hardCapTokens,
   );
+  const explicitSoftThreshold = finiteNumber(config?.compact?.tokenThreshold, 0);
+  // Negotiated capacity (H22): the guard publishes what it derived from the live route and
+  // this shared path consumes it; without a record the shipped tuning applies unchanged.
+  const negotiated = readNegotiatedCapacity(config);
+  const hardCapTokens = negotiated
+    ? Math.max(1, Math.min(shippedHardCap, negotiated.capTokens))
+    : shippedHardCap;
+  // An explicit operator tokenThreshold is honored as-is; otherwise the advisory phase is
+  // derived from the negotiating cap so it can never sit above the cap it precedes.
+  const softThreshold = explicitSoftThreshold > 0
+    ? Math.max(1, explicitSoftThreshold)
+    : Math.max(1, Math.round(hardCapTokens * SOFT_TO_CAP_RATIO));
   const hardThreshold = Math.max(softThreshold + 1, Math.round(softThreshold * 1.6));
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
-  // Keep the source mirror's config contract aligned with the installed runtime: malformed
-  // caps fall back to a safe ceiling rather than turning every mutation into an over-cap call.
-  const hardCapTokens = positiveInteger(config?.compact?.hardCapTokens, loadShippedCompactBudget().hardCapTokens);
 
   return {
     softThreshold,
     hardThreshold,
     baselineTokens,
     hardCapTokens,
+    capacitySource: negotiated?.capacity?.source ?? 'shipped',
+    capacityTokens: negotiated?.capacity?.tokens ?? null,
   };
 }
 

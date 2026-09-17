@@ -199,21 +199,27 @@ describe('context-window-guard.sh', () => {
     expect(runHook({ transcript_path: transcript }).status).toBe(0);
   });
 
-  it('falls back to the shipped 500k default when config is missing or unreadable', () => {
-    const transcript = writeTranscript([userEntry(1_640_000)]); // ~410k tokens = 82%
+  it('falls back to the conservative capacity-derived cap when config is missing or unreadable', () => {
+    // No config and no model evidence: the guard must assume a small window (the
+    // conservative fallback), never the old unconditional 500k.
+    const transcript = writeTranscript([userEntry(1_640_000)]); // ~410k tokens
     fs.rmSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), { force: true });
     const res = runHook({ transcript_path: transcript });
-    expect(res.stdout).toMatch(/500,000 cap/);
+    expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(res.stdout).toMatch(/100,000 cap/);
+    expect(res.stdout).toMatch(/capacitySource=default/);
   });
 
   it.each([-1, 0, null, 'not-a-number', 1.5, true, '1'])(
-    'falls back to the shipped cap for malformed hardCapTokens=%j',
+    'falls back to a safe cap for malformed hardCapTokens=%j',
     (hardCapTokens) => {
       setCap(hardCapTokens);
-      const transcript = writeTranscript([userEntry(1_640_000)]); // ~410k, below safe 500k cap
+      const transcript = writeTranscript([userEntry(1_640_000)]); // ~410k, well over any real window
       const res = runHook({ transcript_path: transcript });
       expect(res.status).toBe(0);
-      expect(res.stdout).toMatch(/500,000 cap/);
+      // Malformed config must land on the conservative fallback, never on a 1-token cap
+      // that would alert on every single prompt.
+      expect(res.stdout).toMatch(/100,000 cap/);
       expect(res.stdout).not.toMatch(/1 cap/);
     },
   );
@@ -378,6 +384,55 @@ describe('context-window-guard.sh', () => {
     expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
     expect(res.stdout).toMatch(/capacitySource=model/);
     expect(res.stdout).toMatch(/GATEWAY/);
+  });
+
+  it('warns before a smaller unknown window fills — conservative fallback, not 500k (H22)', () => {
+    // Nothing is declared and the route is unknown, so the guard must assume a small window:
+    // ~200k estimated tokens ALERT against the conservative 100k cap. The old unconditional
+    // 500k advisory cap sat at 40% here and stayed silent while the real provider window of a
+    // 128k/200k route was about to be crossed.
+    fs.rmSync(path.join(sandbox, '.ukit', 'storage', 'config.json'), { force: true });
+    const transcript = writeTranscript([userEntry(800_000)]); // ~200k tokens
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT CONTEXT ALERT/);
+    expect(res.stdout).toMatch(/capacitySource=default/);
+    expect(res.stdout).toMatch(/100,000 cap/);
+  });
+
+  it('never tightens an explicit operator cap below what the operator declared (H22)', () => {
+    // compact.hardCapTokens is itself a capacity declaration: an operator who wrote 120_000
+    // for their 200k model must not have it silently re-derived down by the conservative
+    // fallback once nothing else is known.
+    setCap(120_000);
+    const transcript = writeTranscript([userEntry(400_000)]); // ~100k tokens = 83%
+    const res = runHook({ transcript_path: transcript });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT CONTEXT WARNING/);
+    expect(res.stdout).not.toMatch(/UKIT CONTEXT ALERT/);
+    expect(res.stdout).toMatch(/120,000 cap/);
+  });
+
+  it('shares the negotiated capacity with the threshold/gate path (H22)', () => {
+    // The guard is the only hook that can read the live model, so it publishes what it
+    // negotiated; buildCompactThresholds / context-hardcap-gate consume that record instead
+    // of assuming 500k. Without this write the fail-closed gate stays above a real window.
+    setCap(500_000);
+    const recordPath = path.join(sandbox, '.ukit', 'storage', 'cache', 'context-capacity.json');
+    fs.rmSync(recordPath, { force: true });
+    const transcript = writeTranscript([
+      assistantEntryWithModel('claude-sonnet-4-5'),
+      userEntry(1000),
+    ]);
+    runHook({ transcript_path: transcript });
+    const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
+    expect(record).toMatchObject({
+      tokens: 200_000,
+      source: 'model',
+      confidence: 'verified',
+      model: 'claude-sonnet-4-5',
+    });
+    expect(Number.isFinite(record.updatedAt)).toBe(true);
   });
 
   it('template and installed mirror stay byte-identical', () => {
@@ -579,18 +634,32 @@ describe('context-capacity.mjs — negotiated capacity instead of a hard-coded 5
   });
 
   it('falls back conservatively when nothing is known — source=default', () => {
-    // Unverified route = the shipped conservative fallback, never a provider guess.
+    // Unverified route = the conservative fallback, never a provider guess. It must sit
+    // BELOW every verified window class, so an unknown smaller route is still warned
+    // before its provider limit instead of after (the old 500k fallback sat above them).
+    const smallestVerifiedWindow = 128_000; // gpt-4o
     expect(capacityModule.resolveContextCapacity({})).toEqual({
-      tokens: 500_000,
+      tokens: capacityModule.DEFAULT_CAPACITY_TOKENS,
       source: 'default',
       confidence: 'fallback',
     });
-    expect(capacityModule.resolveContextCapacity({
-      modelMetadata: { model: 'totally-unknown-9000' },
-    })).toEqual({ tokens: 500_000, source: 'default', confidence: 'fallback' });
+    expect(capacityModule.DEFAULT_CAPACITY_TOKENS).toBeLessThan(smallestVerifiedWindow);
+    for (const model of ['totally-unknown-9000', 'gpt-totally-new']) {
+      expect(capacityModule.resolveContextCapacity({
+        modelMetadata: { model },
+      })).toEqual({
+        tokens: capacityModule.DEFAULT_CAPACITY_TOKENS,
+        source: 'default',
+        confidence: 'fallback',
+      });
+    }
     expect(capacityModule.resolveContextCapacity({
       modelMetadata: { model: 'claude-sonnet-4-5', verified: false },
-    })).toEqual({ tokens: 500_000, source: 'default', confidence: 'fallback' });
+    })).toEqual({
+      tokens: capacityModule.DEFAULT_CAPACITY_TOKENS,
+      source: 'default',
+      confidence: 'fallback',
+    });
   });
 
   it('documented precedence: env > config > verified model metadata', () => {
@@ -645,7 +714,7 @@ describe('context-capacity.mjs — negotiated capacity instead of a hard-coded 5
     })).toMatchObject({ source: 'default' });
   });
 
-  it('derived cap: half-ratio for verified capacity, shipped cap unchanged for the fallback', () => {
+  it('derived cap: half-ratio for verified capacity, conservative cap for the fallback', () => {
     // 200k verified model -> 100k derived cap.
     expect(capacityModule.resolveContextCapTokens({
       modelMetadata: { model: 'claude-sonnet-4-5' },
@@ -655,9 +724,10 @@ describe('context-capacity.mjs — negotiated capacity instead of a hard-coded 5
       env: { UKIT_CONTEXT_WINDOW_TOKENS: '300000' },
       modelMetadata: { model: 'claude-sonnet-4-5' },
     })).toMatchObject({ capTokens: 150_000 });
-    // Default fallback keeps the shipped 500k cap (no unconditional assumption, but no
-    // behavior change for unverified sessions either).
-    expect(capacityModule.resolveContextCapTokens({})).toMatchObject({ capTokens: 500_000 });
+    // Default fallback: the conservative cap, NOT the shipped 500k operator ceiling.
+    expect(capacityModule.resolveContextCapTokens({})).toMatchObject({
+      capTokens: capacityModule.DEFAULT_CAPACITY_TOKENS,
+    });
     // Operator hardCapTokens still ceilings a large derived cap.
     expect(capacityModule.resolveContextCapTokens({
       env: { UKIT_CONTEXT_WINDOW_TOKENS: '2000000' },
@@ -667,5 +737,157 @@ describe('context-capacity.mjs — negotiated capacity instead of a hard-coded 5
     expect(capacityModule.resolveContextCapTokens({
       env: { UKIT_CONTEXT_WINDOW_TOKENS: '1000' },
     }).capTokens).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// The important review finding: the compact/hard-cap thresholds used to derive ONLY from
+// tokenThreshold and hardCapTokens, so a verified 200k model still let automatic compact wait
+// until 240k and the fail-closed gate until 500k — both after the provider rejects the
+// request. These tests exercise the real cross-module path (guard publishes → shared
+// threshold consumer reads), not just each module in isolation.
+describe('negotiated capacity flows into the shared compact threshold/gate path (H22)', () => {
+  let compactModule;
+
+  beforeAll(async () => {
+    compactModule = await import(
+      pathToFileURL(path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'compact-threshold.mjs')).href
+    );
+  });
+
+  /** A sandbox project root with an optional published capacity record / config. */
+  function makeRoot({ record = null, compact = null } = {}) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-capacity-path-'));
+    fs.mkdirSync(path.join(dir, '.ukit', 'storage', 'cache'), { recursive: true });
+    if (record) {
+      fs.writeFileSync(
+        path.join(dir, '.ukit', 'storage', 'cache', 'context-capacity.json'),
+        JSON.stringify(record),
+      );
+    }
+    if (compact) {
+      fs.writeFileSync(
+        path.join(dir, '.ukit', 'storage', 'config.json'),
+        JSON.stringify({ compact }),
+      );
+    }
+    return dir;
+  }
+
+  it('the guard-published record drives the gate cap on a verified 200k model', () => {
+    const root = makeRoot({
+      record: { tokens: 200_000, source: 'model', confidence: 'verified', model: 'claude-sonnet-4-5' },
+      compact: { hardCapTokens: 500_000 },
+    });
+    try {
+      const thresholds = compactModule.buildCompactThresholds({ projectRoot: root });
+      // Half of the verified 200k window — far below the 500k the operator ceiling allowed
+      // and below the 240k the old hard phase sat at.
+      expect(thresholds.hardCapTokens).toBe(100_000);
+      expect(thresholds.capacitySource).toBe('model');
+      // The advisory soft phase must precede the cap it advises about, otherwise it can
+      // never fire before the gate blocks.
+      expect(thresholds.softThreshold).toBeLessThan(thresholds.hardCapTokens);
+      expect(thresholds.hardThreshold).toBeLessThanOrEqual(thresholds.hardCapTokens);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('the fail-closed gate fires on the negotiated cap, not the shipped 500k', () => {
+    const root = makeRoot({
+      record: { tokens: 200_000, source: 'model', confidence: 'verified', model: 'claude-sonnet-4-5' },
+      compact: { hardCapTokens: 500_000 },
+    });
+    try {
+      const { hardCapTokens } = compactModule.buildCompactThresholds({ projectRoot: root });
+      // 240k is over the negotiated 100k cap and under the old 500k one: the exact window
+      // where the gate used to be dead code.
+      expect(compactModule.isHardCapExceeded(240_000, { projectRoot: root })).toBe(true);
+      expect(compactModule.isHardCapExceeded(hardCapTokens - 1, { projectRoot: root })).toBe(false);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('a smaller unverified window still tightens the shared path (conservative fallback)', () => {
+    // No model evidence: the guard publishes the conservative fallback, and the shared path
+    // must honor it rather than keeping the 500k ceiling.
+    const root = makeRoot({
+      record: { tokens: 100_000, source: 'default', confidence: 'fallback', model: null },
+      compact: { hardCapTokens: 500_000 },
+    });
+    try {
+      const thresholds = compactModule.buildCompactThresholds({ projectRoot: root });
+      expect(thresholds.hardCapTokens).toBe(100_000);
+      expect(thresholds.capacitySource).toBe('default');
+      expect(compactModule.isHardCapExceeded(200_000, { projectRoot: root })).toBe(true);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('operator tokenThreshold still wins over the negotiated soft phase', () => {
+    const compact = { tokenThreshold: 80_000, hardCapTokens: 500_000 };
+    const root = makeRoot({
+      record: { tokens: 200_000, source: 'model', confidence: 'verified', model: 'claude-sonnet-4-5' },
+      compact,
+    });
+    try {
+      const thresholds = compactModule.buildCompactThresholds({ projectRoot: root, compact });
+      expect(thresholds.softThreshold).toBe(80_000);
+      expect(thresholds.hardThreshold).toBe(128_000);
+      // The negotiated capacity still bounds the absolute cap.
+      expect(thresholds.hardCapTokens).toBe(100_000);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the shipped tuning until a record exists, so installs never change silently', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-capacity-none-'));
+    try {
+      const thresholds = compactModule.buildCompactThresholds({ projectRoot: root });
+      expect(thresholds.hardCapTokens).toBe(500_000);
+      expect(thresholds.softThreshold).toBe(150_000);
+      expect(thresholds.hardThreshold).toBe(240_000);
+      expect(thresholds.capacitySource).toBe('shipped');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('end-to-end: the guard writes the record the shared path then enforces', () => {
+    // The full transport, in one test: run the real hook over a verified-model transcript in
+    // a sandbox, then read the thresholds the gate would use for that same sandbox.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-capacity-e2e-'));
+    try {
+      fs.mkdirSync(path.join(root, '.ukit', 'storage', 'cache'), { recursive: true });
+      fs.writeFileSync(
+        path.join(root, '.ukit', 'storage', 'config.json'),
+        JSON.stringify({ compact: { hardCapTokens: 500_000 } }),
+      );
+      const transcript = path.join(root, 'transcript.jsonl');
+      fs.writeFileSync(transcript, [
+        JSON.stringify(assistantEntryWithModel('claude-sonnet-4-5')),
+        JSON.stringify(userEntry(1000)),
+      ].join('\n') + '\n');
+
+      const res = spawnSync('bash', [HOOK], {
+        cwd: root,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+        input: JSON.stringify({ transcript_path: transcript }),
+        encoding: 'utf8',
+        timeout: 20000,
+      });
+      expect(Number.isFinite(res.status)).toBe(true);
+
+      const thresholds = compactModule.buildCompactThresholds({ projectRoot: root });
+      expect(thresholds.hardCapTokens).toBe(100_000);
+      expect(thresholds.capacitySource).toBe('model');
+      // The old behavior — the exact regression this task exists to prevent.
+      expect(compactModule.isHardCapExceeded(240_000, { projectRoot: root })).toBe(true);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

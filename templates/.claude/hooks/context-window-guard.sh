@@ -223,6 +223,7 @@ async function loadCapacityResolver() {
 
 let hardCap = operatorHardCap();
 let capacitySource = 'default';
+let negotiatedCapacity = null;
 try {
   const capacityModule = await loadCapacityResolver();
   if (capacityModule && typeof capacityModule.resolveContextCapTokens === 'function') {
@@ -233,9 +234,46 @@ try {
     });
     hardCap = resolved.capTokens;
     capacitySource = resolved.capacity?.source ?? 'default';
+    negotiatedCapacity = resolved.capacity ?? null;
   }
 } catch { /* negotiation is advisory — the operator ceiling already applies */ }
 const ratio = estimatedTokens / hardCap;
+
+// Publish what this hook negotiated so the compact-threshold/hard-cap-gate path stops
+// assuming a 500k window: this is the only place with live evidence (env + config + the
+// transcript's assistant models). Without the record, automatic compact waits until 240k
+// and the fail-closed gate until 500k on a verified 200k route — after the provider already
+// rejected the request. Best-effort: an unwritable cache dir must never break the guard.
+const CAPACITY_RECORD_PATH = path.join(projectRoot, '.ukit', 'storage', 'cache', 'context-capacity.json');
+if (negotiatedCapacity) {
+  try {
+    fs.mkdirSync(path.dirname(CAPACITY_RECORD_PATH), { recursive: true });
+    const previous = readCapacityRecord();
+    // Only rewrite when the evidence changed, so prompt caching sees a stable file.
+    if (!previous
+      || previous.tokens !== negotiatedCapacity.tokens
+      || previous.source !== negotiatedCapacity.source
+      || previous.model !== (currentModel ?? null)) {
+      const record = {
+        tokens: negotiatedCapacity.tokens,
+        source: negotiatedCapacity.source,
+        confidence: negotiatedCapacity.confidence,
+        model: currentModel ?? null,
+        updatedAt: Date.now(),
+      };
+      fs.writeFileSync(CAPACITY_RECORD_PATH, `${JSON.stringify(record)}\n`, 'utf8');
+    }
+  } catch { /* fail open: negotiation is advisory */ }
+}
+
+function readCapacityRecord() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(CAPACITY_RECORD_PATH, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 // Debounce/state file shared by the context warning and the gateway model-swap note.
 const GUARD_STATE_PATH = path.join(projectRoot, '.ukit', 'storage', 'cache', 'context-guard-state.json');

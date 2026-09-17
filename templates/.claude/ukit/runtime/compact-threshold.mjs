@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -11,6 +12,9 @@ import {
   withFileLock,
   writeJson,
 } from './token-utils.mjs';
+// Sibling runtime module: installs copy the whole runtime dir, so the negotiated-capacity
+// resolver is always present next to this file.
+import { resolveContextCapTokens } from './context-capacity.mjs';
 
 const DEFAULT_MAX_PROMPT_ENTRIES = 12;
 const DEFAULT_MAX_OUTPUT_ENTRIES = 12;
@@ -444,30 +448,64 @@ function computeEstimatedTotalTokens({
   return baselineTokens + estimatedContextTokens + windowTokens + sessionExcess;
 }
 
+// Live capacity evidence published by context-window-guard.sh — the only hook that sees the
+// real serving model. This record is how negotiated capacity reaches the shared
+// threshold/gate path; without it a verified 200k route would still compact at 240k.
+export const CAPACITY_RECORD_SEGMENTS = ['.ukit', 'storage', 'cache', 'context-capacity.json'];
+// Shipped tuning as a ratio of the absolute cap (150_000 soft of a 500_000 cap), so a
+// smaller verified window moves the advisory phases down with the cap they precede.
+export const SOFT_TO_CAP_RATIO = 0.3;
+
+export function readContextCapacityRecord(projectRoot) {
+  const root = projectRoot
+    || process.env.CLAUDE_PROJECT_DIR
+    || process.env.PROJECT_ROOT
+    || process.cwd();
+  try {
+    const parsed = JSON.parse(fsSync.readFileSync(path.join(root, ...CAPACITY_RECORD_SEGMENTS), 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// Negotiated capacity: env override > config override > the model the guard last observed >
+// conservative fallback. Exported so the source twin and diagnostics read the same number.
+export function resolveCompactCapacity(config = {}) {
+  const record = readContextCapacityRecord(config?.projectRoot);
+  return resolveContextCapTokens({
+    env: process.env,
+    config,
+    modelMetadata: { model: record?.model },
+  });
+}
+
 export function buildCompactThresholds(config = {}) {
-  const softThreshold = Math.max(1, finiteNumber(config?.compact?.tokenThreshold, 150_000));
+  const explicitSoftThreshold = finiteNumber(config?.compact?.tokenThreshold, 0);
+  const shippedHardCap = positiveInteger(config?.compact?.hardCapTokens, 500_000);
+  // Only tighten once a record exists: an install with no evidence yet (and every caller
+  // that passes no project root) keeps the shipped tuning unchanged.
+  const record = readContextCapacityRecord(config?.projectRoot);
+  const negotiated = record ? resolveCompactCapacity(config) : null;
+  const hardCapTokens = negotiated
+    ? Math.max(1, Math.min(shippedHardCap, negotiated.capTokens))
+    : shippedHardCap;
+  // An explicit operator tokenThreshold is honored as-is; otherwise the advisory phase is
+  // derived from the cap it precedes, so a soft phase can never sit above the cap (150k of
+  // advisory over a negotiated 100k cap would simply never fire).
+  const softThreshold = explicitSoftThreshold > 0
+    ? Math.max(1, explicitSoftThreshold)
+    : Math.max(1, Math.round(hardCapTokens * SOFT_TO_CAP_RATIO));
   const hardThreshold = Math.max(softThreshold + 1, Math.round(softThreshold * 1.6));
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
-  // Deliberately NOT coupled to hardThreshold: this is an absolute ceiling, so raising
-  // the advisory tokenThreshold must never silently raise the cap along with it.
-  //
-  // Must stay BELOW the model's real context window or the cap is unreachable: the API
-  // rejects the request with "input exceeds the context window" long before an estimate
-  // climbing toward a higher number ever trips this. 500_000 is half of a 1M window, which
-  // leaves ample headroom for the response plus the estimator's own undercount. On any
-  // smaller model this default sits ABOVE the window, so the gate can never fire and is
-  // dead code in exactly the situation it exists to prevent — set compact.hardCapTokens to
-  // 100_000 (200k model) or 128_000 (256k model) for those. Both
-  // env.CLAUDE_CODE_AUTO_COMPACT_WINDOW and omp's compaction.thresholdTokens are rendered
-  // from this number at install time (70% of it), so the client auto-compacts before the
-  // gate blocks tools without anyone hand-syncing a second value.
-  const hardCapTokens = positiveInteger(config?.compact?.hardCapTokens, 500_000);
 
   return {
     softThreshold,
     hardThreshold,
     baselineTokens,
     hardCapTokens,
+    capacitySource: negotiated?.capacity?.source ?? 'shipped',
+    capacityTokens: negotiated?.capacity?.tokens ?? null,
   };
 }
 
@@ -1175,14 +1213,21 @@ export async function readCompactPressureState(projectRoot, config = {}) {
 // their read-modify-write cycles and silently drop each other's sessionTokens.
 // Mutations are session-scoped: only the calling session's record is rewritten;
 // sibling session records pass through untouched.
+// Every async entry point already knows the project root; carry it into the config so the
+// negotiated-capacity lookup reads THIS project's record rather than guessing from cwd.
+function scopeCapacityConfig(config, projectRoot) {
+  return projectRoot ? { ...config, projectRoot } : config;
+}
+
 async function mutateCompactPressureState(projectRoot, mutator, config = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
+  const scopedConfig = scopeCapacityConfig(config, projectRoot);
   return withFileLock(runtimePaths.compactPressurePath, async () => {
     const sessions = readPressureDocument(await readJson(runtimePaths.compactPressurePath, null));
     const { id, record } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId));
-    const current = buildCompactPressureState(record, config);
+    const current = buildCompactPressureState(record, scopedConfig);
     const next = mutator(current);
-    const normalized = buildCompactPressureState(next, config);
+    const normalized = buildCompactPressureState(next, scopedConfig);
     sessions[id] = { ...normalized, updatedAt: Date.now() };
     await writeJson(runtimePaths.compactPressurePath, projectPressureDocument(sessions));
     return normalized;
@@ -1191,10 +1236,11 @@ async function mutateCompactPressureState(projectRoot, mutator, config = {}) {
 
 export async function writeCompactPressureState(projectRoot, state, config = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
+  const scopedConfig = scopeCapacityConfig(config, projectRoot);
   return withFileLock(runtimePaths.compactPressurePath, async () => {
     const sessions = readPressureDocument(await readJson(runtimePaths.compactPressurePath, null));
     const { id } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId));
-    const normalized = buildCompactPressureState(state, config);
+    const normalized = buildCompactPressureState(state, scopedConfig);
     sessions[id] = { ...normalized, updatedAt: Date.now() };
     await writeJson(runtimePaths.compactPressurePath, projectPressureDocument(sessions));
     return normalized;
@@ -1209,24 +1255,24 @@ function pressureSessionConfig(payload = {}, config = {}) {
 export async function updateCompactPressureFromPrompt(projectRoot, payload, config = {}) {
   return mutateCompactPressureState(
     projectRoot,
-    (current) => registerPromptPressure(current, payload, config),
-    pressureSessionConfig(payload, config),
+    (current) => registerPromptPressure(current, payload, scopeCapacityConfig(config, projectRoot)),
+    pressureSessionConfig(payload, scopeCapacityConfig(config, projectRoot)),
   );
 }
 
 export async function updateCompactPressureFromOutput(projectRoot, payload, config = {}) {
   return mutateCompactPressureState(
     projectRoot,
-    (current) => registerOutputPressure(current, payload, config),
-    pressureSessionConfig(payload, config),
+    (current) => registerOutputPressure(current, payload, scopeCapacityConfig(config, projectRoot)),
+    pressureSessionConfig(payload, scopeCapacityConfig(config, projectRoot)),
   );
 }
 
 export async function writeThresholdCompactPlan(projectRoot, plan, config = {}) {
   return mutateCompactPressureState(
     projectRoot,
-    (current) => registerThresholdCompactPlan(current, plan, config),
-    pressureSessionConfig(plan, config),
+    (current) => registerThresholdCompactPlan(current, plan, scopeCapacityConfig(config, projectRoot)),
+    pressureSessionConfig(plan, scopeCapacityConfig(config, projectRoot)),
   );
 }
 
@@ -1288,6 +1334,9 @@ async function runCli() {
     // this session's pressure history.
     const sessionConfig = {
       ...config,
+      // Thread the resolved project root so the negotiated-capacity lookup reads THIS
+      // project's record instead of guessing from cwd.
+      projectRoot,
       sessionId: typeof payload.session_id === 'string' && payload.session_id.trim()
         ? payload.session_id.trim()
         : undefined,
