@@ -72,3 +72,50 @@ FINDINGS:
     - templates/.claude/hooks/sensitive-data-guard.sh:10-12 — the file header still describes egress channel 3 as "UserPromptSubmit prompt text containing high-confidence secret patterns"; it does not mention the machine-envelope lane added at :288-303. Update the header so the channel list matches the code.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Executor RED claim is honest — reverting the template hook to 8122f64 and re-running reproduced "Tests 2 failed | 39 passed (41)" exactly; the 4-file gate is green and live/template parity holds (cmp exit 0). The stall path itself IS bounded and not merely moved (stdin staging + 3000 ms node self-deadline unchanged; fail-closed refuse overflow intact, nothing echoed). The blocking issue is the loosened match boundary. Vendor-side Secret Guard half stays out of this repo.
+
+## Progress
+- 2026-09-17T17:10:34+07:00 · milestone: red-regressions · last-green: none · files: tests/hooks/sensitiveDataGuard.test.js · drift: none
+  Old implementation run: `yarn vitest run tests/hooks/sensitiveDataGuard.test.js` — 3 failed, 41 passed (44). The three new boundary regressions all incorrectly returned exit 0 because the opening-tag-only lane accepted incomplete, mismatched, and trailing-text prompts.
+- 2026-09-17T17:12:36+07:00 · milestone: green-regressions · last-green: `yarn vitest run tests/hooks/sensitiveDataGuard.test.js` — 44 passed · files: templates/.claude/hooks/sensitive-data-guard.sh, .claude/hooks/sensitive-data-guard.sh, tests/hooks/sensitiveDataGuard.test.js · drift: none
+  Complete-envelope matching now requires an allowlisted tag, opening tag, matching closing tag at end of the trimmed prompt, and no trailing typed text. Bash scope regression uses an envelope-shaped command without a secret and passes.
+- 2026-09-17T17:12:36+07:00 · milestone: verify · last-green: `bash -n` on both guard wrappers and targeted guard suite — 44 passed · files: templates/.claude/hooks/sensitive-data-guard.sh, .claude/hooks/sensitive-data-guard.sh, tests/hooks/sensitiveDataGuard.test.js · drift: none
+  Fresh targeted verification is next; task report will record full output and commit hash.
+- 2026-09-17T17:13:55+07:00 · milestone: verification-green · last-green: full TASK-033 verification — 4 files, 68 tests passed · files: templates/.claude/hooks/sensitive-data-guard.sh, .claude/hooks/sensitive-data-guard.sh, tests/hooks/sensitiveDataGuard.test.js, docs/AI_HANDOFF/tasks/TASK-033.md · drift: none
+  `yarn vitest run tests/hooks/sensitiveDataGuard.test.js tests/consistency/templateParity.test.js tests/consistency/hookWatchdogCoverage.test.js tests/hooks/hookInputBounds.test.js` passed. The initially absent ignored live/runtime mirrors were materialized from templates solely to run the required parity check; no INDEX/PLAN/version/publish/push changes.
+- 2026-09-17T17:15:30+07:00 · milestone: report-complete · last-green: report includes RED/GREEN and full verification evidence · files: templates/.claude/hooks/sensitive-data-guard.sh, .claude/hooks/sensitive-data-guard.sh, tests/hooks/sensitiveDataGuard.test.js, docs/AI_HANDOFF/tasks/TASK-033.md · drift: none
+  Ready to commit the valid tracked changes; ignored mirrors remain local verification artifacts.
+
+## Discussion
+### 2026-09-17 · executor: claude-code/bao-sonnet
+Reviewer findings addressed: the envelope lane is now whole-prompt and matching-close bounded; Bash coverage no longer relies on secret scanning. The keyword-assignment assertion was retained as an existing format-true-only policy guard; no allowlist changes were made.
+
+## Executor Report (fix round 1)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+SUMMARY: Tightened the machine-envelope exception to require a complete allowlisted envelope covering the entire prompt, added deterministic incomplete/mismatched/trailing-text regressions, corrected Bash scope coverage to use a non-secret envelope-shaped command, extended envelope redaction assertions, and updated the hook header. Synced the live hook mirror.
+TEST_PLAN_FOLLOWED: task §Test Cases plus reviewer regressions (task §4 is the project-wide verification strategy)
+RED_OUTPUT: `yarn vitest run tests/hooks/sensitiveDataGuard.test.js` against the old implementation — 3 failed, 41 passed (44); each new boundary regression incorrectly returned exit 0.
+GREEN_OUTPUT: After implementation — `yarn vitest run tests/hooks/sensitiveDataGuard.test.js` — 44 passed, 0 failed (exit code 0).
+FILES_CHANGED:
+  - templates/.claude/hooks/sensitive-data-guard.sh: complete-envelope validation and header clarification
+  - .claude/hooks/sensitive-data-guard.sh: byte-identical live mirror
+  - tests/hooks/sensitiveDataGuard.test.js: deterministic boundary and Bash-channel regressions; redaction parity
+  - docs/AI_HANDOFF/tasks/TASK-033.md: Progress, Discussion, and executor report
+TESTS_ADDED:
+  - tests/hooks/sensitiveDataGuard.test.js: `does not apply the machine-envelope lane to Bash commands`; complete-envelope boundary table (3 cases)
+VERIFICATION:
+  command: `bash -n templates/.claude/hooks/sensitive-data-guard.sh && bash -n .claude/hooks/sensitive-data-guard.sh && yarn vitest run tests/hooks/sensitiveDataGuard.test.js tests/consistency/templateParity.test.js tests/consistency/hookWatchdogCoverage.test.js tests/hooks/hookInputBounds.test.js`
+  result: 4 test files passed / 68 pass / 0 fail / exit code 0
+  output_excerpt: |
+    ✓ tests/hooks/sensitiveDataGuard.test.js (44 tests) 3760ms
+    ✓ tests/hooks/hookInputBounds.test.js (17 tests) 9101ms
+    ✓ tests/consistency/templateParity.test.js (2 tests) 8ms
+    Test Files  4 passed (4)
+    Tests  68 passed (68)
+    Done in 9.73s
+ISSUES: none. The requested `.claude/hooks` live directory and runtime mirrors were absent on the fresh isolated checkout, so ignored local mirrors were materialized from templates solely for parity verification; `INDEX.md` was not touched. No allowlist, PLAN.md, version, publish, push, or main-tree copy-back changes.
+HANDOFF_TO_REVIEWER: yes — reviewer enabled and this fix round has fresh full verification green evidence
+NEXT: Ready for reviewer rerun of the task verification gate. Commit: 32e59adee621406a1b8d9687757c85c5773a6bd8.
+OUTCOME: PASS — tracked implementation, regression tests, task report, and commit are complete; reviewer must confirm on its own model.

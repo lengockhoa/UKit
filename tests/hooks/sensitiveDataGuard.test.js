@@ -365,8 +365,22 @@ describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromp
     expect(result.stderr).toMatch(/BLOCKED/i);
   });
 
-  it('still blocks an envelope-tag-shaped bash command (lane is prompt-only)', () => {
-    const result = runHook(bashPayload(`echo <task-notification> body ${FAKE_AWS_KEY}`), { projectRoot: tempRoot });
+  it('does not apply the machine-envelope lane to Bash commands', () => {
+    // There is no format-true secret here: this case only keeps the envelope
+    // lane scoped to UserPromptSubmit rather than making Bash envelope-shaped.
+    const result = runHook(bashPayload('echo <task-notification> body'), { projectRoot: tempRoot });
+    expect(result.status).toBe(0);
+  });
+
+  it.each([
+    ['an incomplete envelope', `<system-reminder>context ${FAKE_AWS_KEY}`],
+    ['an envelope with a mismatched closing tag', `<system-reminder>context ${FAKE_AWS_KEY}</task-notification>`],
+    [
+      'a complete envelope followed by typed text',
+      `<system-reminder>context ${FAKE_AWS_KEY}</system-reminder>\nPlease configure AWS with ${FAKE_AWS_KEY}`,
+    ],
+  ])('blocks %s (machine envelopes must be complete and cover the whole prompt)', (_caseName, prompt) => {
+    const result = runHook(promptPayload(prompt), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
   });
 });

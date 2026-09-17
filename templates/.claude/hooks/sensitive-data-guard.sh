@@ -11,7 +11,8 @@
 #   1. Read/Grep of secret files (.env*, *.pem, id_rsa, credentials.json, ...)
 #   2. Bash commands that dump secrets (cat .env, bare `env`, curl -u user:pass,
 #      URL-embedded credentials, any high-confidence token in the command text)
-#   3. UserPromptSubmit prompt text containing high-confidence secret patterns
+#   3. UserPromptSubmit prompt text containing high-confidence secret patterns;
+#      complete machine-generated envelopes are delivered with a redacted advisory
 #
 # FAIL-CLOSED on detection (exit 2). Never echoes the detected value — only a
 # redacted preview plus a truncated sha256 (12 hex chars: enough for the human
@@ -316,9 +317,17 @@ if (findings.length === 0) {
 // ("Waiting for N background agents"). These envelopes flow with a redacted
 // advisory: labels + counts only, never values. Everything a human types —
 // and every other event/channel — stays fail-closed below.
-const MACHINE_ENVELOPE_RE = /^\s*<(?:task-notification|system-reminder|cross-session-message)\b/i;
+const MACHINE_ENVELOPE_RE = /^(?:task-notification|system-reminder|cross-session-message)$/i;
+function isCompleteMachineEnvelope(text) {
+  const trimmed = String(text || '').trim();
+  const opening = /^<([a-z-]+)(?:\s[^>]*)?>/i.exec(trimmed);
+  if (!opening || !MACHINE_ENVELOPE_RE.test(opening[1])) return false;
+  const tag = opening[1];
+  const closing = new RegExp(`</${tag}>$`, 'i');
+  return closing.test(trimmed);
+}
 const promptText = textChannels.length > 0 ? textChannels[0].text : null;
-if (event === 'UserPromptSubmit' && promptText && MACHINE_ENVELOPE_RE.test(promptText)) {
+if (event === 'UserPromptSubmit' && promptText && isCompleteMachineEnvelope(promptText)) {
   const labels = [...new Set(findings.map((f) => f.label))];
   process.stdout.write(`${JSON.stringify({
     systemMessage: `UKit sensitive-data gate: ${findings.length} secret-shaped value(s) inside a machine-generated notification (${labels.slice(0, 3).join('; ')}${labels.length > 3 ? '; …' : ''}). Delivered without blocking — treat as fixture/log plumbing, not a typed secret. Never repeat the values in your reply.`,
