@@ -279,7 +279,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   ceilings went over together (packed 1,905,051, unpacked 6,018,694). Raise both once
     //   with modest headroom.
     expect(Number(packMeta.size ?? 0)).toBeLessThan(1_950_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_080_000);
+    // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
+    //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
+    //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
+    //   once with modest headroom; packed stays under 1,950,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_120_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
