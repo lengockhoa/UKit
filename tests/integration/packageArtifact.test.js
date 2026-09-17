@@ -278,7 +278,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   and the gateway-resilience 2.4.2 CHANGELOG entry grew CHANGELOG.md to 198 KB. Both
     //   ceilings went over together (packed 1,905,051, unpacked 6,018,694). Raise both once
     //   with modest headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_950_000);
+    // + C19 W5 close: packed 1,952,802 after the telemetry + OMP payload runtime. Raise once.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_960_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -295,7 +296,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C19 W4 close: TASK-027 ledger journal (bounded, route-scoped) grew unpacked to
     //   6,148,674. Raise only the unpacked ceiling once with modest headroom; packed
     //   stays under 1,950,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_160_000);
+    // + C19 W5 close (TASK-019 latency telemetry + TASK-031 OMP payload store): the shipped
+    //   runtime grew again — hook-telemetry.mjs/.sh, hook-payload-store.mjs, 18 wrapper
+    //   telemetry arms, plus their tests. Measured on the merged tree: packed 1,952,802
+    //   (2,802 over 1,950,000), unpacked 6,184,891 (24,891 over 6,160,000). Raise BOTH once
+    //   with modest headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_200_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
