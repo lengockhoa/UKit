@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 import { buildCodeIndex, getIndexArtifactGeneratedAt, isIndexStale } from '../../src/index/buildIndex.js';
 import { queryAnalog, queryCodeIndex } from '../../src/index/queryIndex.js';
@@ -2637,6 +2638,171 @@ describe('code index pipeline', () => {
       expect(artifactReads).toEqual([]);
     } finally {
       readSpy.mockRestore();
+    }
+  });
+});
+
+// Refresh flows (H09) — the new-interface functions are imported dynamically so a
+// missing export fails only these tests instead of the whole file.
+describe('refresh discovery snapshot reuse', () => {
+  const EXPECTED_DISCOVERY_CALLS = ['ls-files -z', 'ls-files -z --others --exclude-standard'];
+
+  async function createGitRepo(prefix) {
+    const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
+    const runGit = (args) => execFileSync('git', args, { cwd: repoDir, stdio: 'ignore' });
+    runGit(['init']);
+    runGit(['config', 'user.email', 'ukit-index-test@example.com']);
+    runGit(['config', 'user.name', 'UKit Index Test']);
+    await fs.mkdir(path.join(repoDir, 'src'), { recursive: true });
+    await fs.writeFile(path.join(repoDir, 'src/alpha.js'), 'export function alpha() {\n  return 1;\n}\n');
+    await fs.writeFile(path.join(repoDir, 'src/gone.js'), 'export function gone() {\n  return 2;\n}\n');
+    runGit(['add', '.']);
+    runGit(['commit', '-m', 'fixture']);
+    return repoDir;
+  }
+
+  async function countGitCalls(runMeasured) {
+    const fakeBin = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-fake-git-bin-'));
+    const logFile = path.join(fakeBin, 'calls.log');
+    const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    const wrapper = [
+      '#!/bin/sh',
+      'printf "%s\\n" "$*" >> "$GIT_CALL_LOG_FILE"',
+      `exec "${realGit}" "$@"`,
+      '',
+    ].join('\n');
+    await fs.writeFile(path.join(fakeBin, 'git'), wrapper, { mode: 0o755 });
+
+    const previousPath = process.env.PATH;
+    const previousLogFile = process.env.GIT_CALL_LOG_FILE;
+    process.env.PATH = `${fakeBin}${path.delimiter}${previousPath}`;
+    process.env.GIT_CALL_LOG_FILE = logFile;
+
+    let calls = [];
+    try {
+      await runMeasured();
+      const raw = await fs.readFile(logFile, 'utf8').catch(() => '');
+      calls = raw.trim() === '' ? [] : raw.trim().split('\n');
+    } finally {
+      if (previousPath === undefined) {
+        delete process.env.PATH;
+      } else {
+        process.env.PATH = previousPath;
+      }
+      if (previousLogFile === undefined) {
+        delete process.env.GIT_CALL_LOG_FILE;
+      } else {
+        process.env.GIT_CALL_LOG_FILE = previousLogFile;
+      }
+      await fs.rm(fakeBin, { recursive: true, force: true });
+    }
+
+    return calls;
+  }
+
+  it('costs two Git invocations for a changed-source refresh instead of four', async () => {
+    const { inspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const repoDir = await createGitRepo('ukit-index-git-refresh-');
+
+    try {
+      const firstSummary = await buildCodeIndex({ rootDir: repoDir });
+      expect(firstSummary.fileCount).toBeGreaterThan(0);
+
+      // A size change keeps the fingerprint mismatch deterministic — no sleep needed.
+      await fs.appendFile(path.join(repoDir, 'src/alpha.js'), '\nexport const marker = 1;\n');
+
+      const gitCalls = await countGitCalls(async () => {
+        const staleness = await inspectIndexStaleness({ rootDir: repoDir });
+        expect(staleness.stale).toBe(true);
+        await buildCodeIndex({ rootDir: repoDir, discoverySnapshot: staleness.snapshot });
+      });
+
+      expect(gitCalls).toEqual(EXPECTED_DISCOVERY_CALLS);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a discovery snapshot from another root or schema version and rediscovers once', async () => {
+    const { inspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const repoDir = await createGitRepo('ukit-index-git-snapshot-mismatch-');
+
+    try {
+      const staleness = await inspectIndexStaleness({ rootDir: repoDir });
+      expect(staleness.stale).toBe(true);
+
+      const alienRootCalls = await countGitCalls(async () => {
+        const summary = await buildCodeIndex({
+          rootDir: repoDir,
+          discoverySnapshot: { ...staleness.snapshot, rootDir: path.join(repoDir, 'not-the-root') },
+        });
+        expect(summary.fileCount).toBeGreaterThan(0);
+      });
+      expect(alienRootCalls).toEqual(EXPECTED_DISCOVERY_CALLS);
+
+      const staleSchemaCalls = await countGitCalls(async () => {
+        const summary = await buildCodeIndex({
+          rootDir: repoDir,
+          discoverySnapshot: { ...staleness.snapshot, schemaVersion: INDEX_SCHEMA_VERSION + 1 },
+        });
+        expect(summary.fileCount).toBeGreaterThan(0);
+      });
+      expect(staleSchemaCalls).toEqual(EXPECTED_DISCOVERY_CALLS);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it('skips a snapshot file that disappeared before parsing instead of failing the build', async () => {
+    const { inspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const repoDir = await createGitRepo('ukit-index-git-vanished-file-');
+
+    try {
+      const staleness = await inspectIndexStaleness({ rootDir: repoDir });
+      await fs.rm(path.join(repoDir, 'src/gone.js'));
+
+      const gitCalls = await countGitCalls(async () => {
+        await expect(
+          buildCodeIndex({ rootDir: repoDir, discoverySnapshot: staleness.snapshot }),
+        ).resolves.toMatchObject({ fileCount: expect.any(Number) });
+      });
+
+      // The vanished file is skipped during parse without a re-enumeration.
+      expect(gitCalls).toEqual([]);
+
+      const symbols = await readIndexArtifact(repoDir, 'symbols.json');
+      expect(symbols.items.some((item) => item.name === 'gone')).toBe(false);
+
+      const imports = await readIndexArtifact(repoDir, 'imports.json');
+      expect(imports.items.some((item) => item.from === 'src/gone.js')).toBe(false);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it('makes one discovery and skips the rebuild when the index is fresh', async () => {
+    const { inspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const repoDir = await createGitRepo('ukit-index-git-fresh-');
+
+    try {
+      await buildCodeIndex({ rootDir: repoDir });
+
+      let staleness = null;
+      const gitCalls = await countGitCalls(async () => {
+        staleness = await inspectIndexStaleness({ rootDir: repoDir });
+      });
+
+      expect(staleness.stale).toBe(false);
+      expect(staleness.snapshot).toMatchObject({
+        snapshotVersion: 1,
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        rootDir: repoDir,
+      });
+      expect(Object.isFrozen(staleness.snapshot)).toBe(true);
+      expect(Object.isFrozen(staleness.snapshot.files)).toBe(true);
+      expect(gitCalls).toEqual(EXPECTED_DISCOVERY_CALLS);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
     }
   });
 });

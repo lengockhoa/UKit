@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 import {
   extractSymbols as srcExtractSymbols,
@@ -244,5 +245,103 @@ describe('index-core mirror parity: getFileOutline', () => {
 
     expect(runtimeOutline).toEqual(srcOutline);
     expect(runtimeOutline).toEqual([]);
+  });
+});
+
+// Refresh discovery snapshot parity (H09) — the new-interface functions are imported
+// dynamically so a missing export fails only these tests instead of the whole file.
+describe('index-core mirror parity: discovery snapshot reuse', () => {
+  it('shares the discovery snapshot version between source and runtime mirror', async () => {
+    const { DISCOVERY_SNAPSHOT_VERSION: srcDiscoverySnapshotVersion } = await import('../../src/index/buildIndex.js');
+    const { DISCOVERY_SNAPSHOT_VERSION: runtimeDiscoverySnapshotVersion } = await import(
+      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+    );
+
+    expect(runtimeDiscoverySnapshotVersion).toBe(srcDiscoverySnapshotVersion);
+  });
+
+  it('builds identical files artifacts from a discovery snapshot in both', async () => {
+    const { inspectIndexStaleness: srcInspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const { inspectIndexStaleness: runtimeInspectIndexStaleness } = await import(
+      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+    );
+
+    await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/snapshotted.js'), 'export function snapshotted() {\n  return 1;\n}\n');
+
+    const srcStaleness = await srcInspectIndexStaleness({ rootDir: tmpDir });
+    expect(srcStaleness.stale).toBe(true);
+    await srcBuildCodeIndex({ rootDir: tmpDir, discoverySnapshot: srcStaleness.snapshot });
+    const srcFiles = JSON.parse(await fs.readFile(path.join(tmpDir, '.cache/index/files.json'), 'utf8'));
+
+    const runtimeStaleness = await runtimeInspectIndexStaleness({ rootDir: tmpDir });
+    expect(runtimeStaleness.stale).toBe(false);
+    await fs.rm(path.join(tmpDir, '.cache'), { recursive: true, force: true });
+    await runtimeBuildCodeIndex({ rootDir: tmpDir, discoverySnapshot: runtimeStaleness.snapshot });
+    const runtimeFiles = JSON.parse(await fs.readFile(path.join(tmpDir, '.cache/index/files.json'), 'utf8'));
+
+    expect(runtimeFiles.items).toEqual(srcFiles.items);
+    expect(runtimeFiles.items.map((item) => item.filePath)).toContain('src/snapshotted.js');
+  });
+
+  it('costs the runtime mirror two Git invocations for a changed-source refresh too', async () => {
+    const { inspectIndexStaleness: runtimeInspectIndexStaleness } = await import(
+      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+    );
+
+    const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-core-parity-git-'));
+    const runGit = (args) => execFileSync('git', args, { cwd: repoDir, stdio: 'ignore' });
+    runGit(['init']);
+    runGit(['config', 'user.email', 'ukit-parity-test@example.com']);
+    runGit(['config', 'user.name', 'UKit Parity Test']);
+    await fs.mkdir(path.join(repoDir, 'src'), { recursive: true });
+    await fs.writeFile(path.join(repoDir, 'src/alpha.js'), 'export function alpha() {\n  return 1;\n}\n');
+    runGit(['add', '.']);
+    runGit(['commit', '-m', 'fixture']);
+
+    const fakeBin = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-parity-fake-git-bin-'));
+    const logFile = path.join(fakeBin, 'calls.log');
+    const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    const wrapper = [
+      '#!/bin/sh',
+      'printf "%s\\n" "$*" >> "$GIT_CALL_LOG_FILE"',
+      `exec "${realGit}" "$@"`,
+      '',
+    ].join('\n');
+    await fs.writeFile(path.join(fakeBin, 'git'), wrapper, { mode: 0o755 });
+
+    const previousPath = process.env.PATH;
+    const previousLogFile = process.env.GIT_CALL_LOG_FILE;
+
+    try {
+      // Build the first index with the real git so the counted window covers
+      // only the refresh (stale-check + rebuild) after the source change.
+      await runtimeBuildCodeIndex({ rootDir: repoDir });
+      await fs.appendFile(path.join(repoDir, 'src/alpha.js'), '\nexport const marker = 1;\n');
+
+      process.env.PATH = `${fakeBin}${path.delimiter}${previousPath}`;
+      process.env.GIT_CALL_LOG_FILE = logFile;
+
+      const staleness = await runtimeInspectIndexStaleness({ rootDir: repoDir });
+      expect(staleness.stale).toBe(true);
+      await runtimeBuildCodeIndex({ rootDir: repoDir, discoverySnapshot: staleness.snapshot });
+
+      const raw = await fs.readFile(logFile, 'utf8');
+      const gitCalls = raw.trim() === '' ? [] : raw.trim().split('\n');
+      expect(gitCalls).toEqual(['ls-files -z', 'ls-files -z --others --exclude-standard']);
+    } finally {
+      if (previousPath === undefined) {
+        delete process.env.PATH;
+      } else {
+        process.env.PATH = previousPath;
+      }
+      if (previousLogFile === undefined) {
+        delete process.env.GIT_CALL_LOG_FILE;
+      } else {
+        process.env.GIT_CALL_LOG_FILE = previousLogFile;
+      }
+      await fs.rm(fakeBin, { recursive: true, force: true });
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
   });
 });

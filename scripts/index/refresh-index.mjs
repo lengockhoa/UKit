@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import {
   buildCodeIndex,
-  isIndexStale,
+  inspectIndexStaleness,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
 } from '../../src/index/buildIndex.js';
 
@@ -19,9 +19,10 @@ const changedFiles = changedArg
 
 const force = readBooleanFlag(args, '--force');
 const lastRefreshMs = await getLastRefreshTime(rootDir);
-const stale = force
-  ? true
-  : await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
+const staleness = force
+  ? null
+  : await inspectIndexStaleness({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
+const stale = force || staleness.stale;
 
 if (!stale) {
   console.log('[index:refresh] skipped (cache fresh)');
@@ -33,7 +34,11 @@ if (!stale) {
   }
   console.log(`root: ${rootDir}`);
 } else {
-  const summary = await buildCodeIndex({ rootDir });
+  // Reuse the staleness check's discovery snapshot: one enumeration per refresh.
+  const summary = await buildCodeIndex({
+    rootDir,
+    discoverySnapshot: staleness ? staleness.snapshot : null,
+  });
 
   console.log('[index:refresh] completed');
   if (lastRefreshMs !== null) {

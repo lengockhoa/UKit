@@ -2,7 +2,7 @@
 import path from 'node:path';
 import {
   buildCodeIndex,
-  isIndexStale,
+  inspectIndexStaleness,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
 } from './lib/index-core.mjs';
@@ -14,9 +14,10 @@ const changedFiles = changedArg ? changedArg.split(',').map((x) => x.trim()).fil
 const force = args.includes('--force');
 
 const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
-const stale = force
-  ? true
-  : await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS, generatedAtMs: lastRefreshMs });
+const staleness = force
+  ? null
+  : await inspectIndexStaleness({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS, generatedAtMs: lastRefreshMs });
+const stale = force || staleness.stale;
 
 if (!stale) {
   console.log('[ukit:index:refresh] skipped (cache fresh)');
@@ -28,7 +29,11 @@ if (!stale) {
   }
   console.log(`root: ${rootDir}`);
 } else {
-  const summary = await buildCodeIndex({ rootDir });
+  // Reuse the staleness check's discovery snapshot: one enumeration per refresh.
+  const summary = await buildCodeIndex({
+    rootDir,
+    discoverySnapshot: staleness ? staleness.snapshot : null,
+  });
 
   console.log('[ukit:index:refresh] completed');
   if (lastRefreshMs !== null) {

@@ -118,7 +118,11 @@ const VIETNAMESE_TOKEN_ALIASES = new Map([
 
 // ── Build Index ──
 
-export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
+// Bumped only when the snapshot shape itself changes; consumers must reject
+// snapshots from a different version instead of trusting unknown fields.
+export const DISCOVERY_SNAPSHOT_VERSION = 1;
+
+export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapshot = null } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
 
@@ -132,7 +136,13 @@ export async function buildCodeIndex({ rootDir = process.cwd() } = {}) {
     previousCodeFileRecords.map((item) => [item.filePath, { mtimeMs: Number(item.mtimeMs ?? -1), size: Number(item.size ?? -1) }]),
   );
 
-  const discoveredFiles = await discoverProjectFiles(absoluteRoot);
+  // Reuse the caller's discovery snapshot when it describes exactly this root
+  // under the current schema and snapshot version; anything else (foreign root,
+  // stale schema, wrong shape) is rejected and the repository is rediscovered
+  // once here. Keeps a stale-check + rebuild refresh at a single enumeration.
+  const discoveredFiles = isDiscoverySnapshotUsable(discoverySnapshot, absoluteRoot)
+    ? discoverySnapshot.files
+    : await discoverProjectFiles(absoluteRoot);
   const sourceFingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
   const styleFilePaths = discoveredFiles
     .map((entry) => {
@@ -2940,6 +2950,27 @@ async function discoverProjectFiles(rootDir) {
   return collectFiles([rootDir]);
 }
 
+function createDiscoverySnapshot(rootDir, files, fingerprint) {
+  // Frozen: the snapshot must stay byte-stable between the staleness inspection
+  // and the build that consumes it, and callers must not mutate shared state.
+  return Object.freeze({
+    snapshotVersion: DISCOVERY_SNAPSHOT_VERSION,
+    schemaVersion: INDEX_SCHEMA_VERSION,
+    rootDir,
+    fingerprint,
+    files: Object.freeze(files.slice()),
+  });
+}
+
+function isDiscoverySnapshotUsable(discoverySnapshot, absoluteRoot) {
+  return Boolean(discoverySnapshot)
+    && discoverySnapshot.snapshotVersion === DISCOVERY_SNAPSHOT_VERSION
+    && discoverySnapshot.schemaVersion === INDEX_SCHEMA_VERSION
+    && typeof discoverySnapshot.rootDir === 'string'
+    && path.resolve(discoverySnapshot.rootDir) === absoluteRoot
+    && Array.isArray(discoverySnapshot.files);
+}
+
 function runGit(rootDir, args) {
   const result = spawnSync('git', args, {
     cwd: rootDir,
@@ -3406,24 +3437,55 @@ export async function getIndexArtifactGeneratedAt({
   return parseArtifactGeneratedAt(artifact);
 }
 
+async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot }) {
+  const absoluteRoot = path.resolve(rootDir);
+  const metaArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta);
+  const effectiveGeneratedAtMs = Number.isFinite(generatedAtMs)
+    ? generatedAtMs
+    : parseArtifactGeneratedAt(metaArtifact);
+
+  const staleWithoutEnumeration = effectiveGeneratedAtMs === null
+    || typeof maxAgeMs !== 'number'
+    || Number.isNaN(maxAgeMs)
+    || maxAgeMs < 0
+    || (now - effectiveGeneratedAtMs) >= maxAgeMs
+    || !metaArtifact?.sourceFingerprint;
+
+  // Legacy boolean callers (query-index, triage, verify-context) stop here and
+  // let buildCodeIndex do its own discovery when a rebuild is needed.
+  if (staleWithoutEnumeration && !enumerateForSnapshot) {
+    return { stale: true, snapshot: null };
+  }
+
+  // Exactly one enumeration per inspection. In the refresh flow this snapshot is
+  // handed to buildCodeIndex, so stale-check + rebuild enumerates the repository
+  // once instead of twice.
+  const discoveredFiles = await discoverProjectFiles(absoluteRoot);
+  const fingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
+
+  return {
+    stale: staleWithoutEnumeration
+      ? true
+      : !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, fingerprint),
+    snapshot: createDiscoverySnapshot(absoluteRoot, discoveredFiles, fingerprint),
+  };
+}
+
+export async function inspectIndexStaleness({
+  rootDir = process.cwd(),
+  maxAgeMs = DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  now = Date.now(),
+  generatedAtMs = null,
+} = {}) {
+  return evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot: true });
+}
+
 export async function isIndexStale({
   rootDir = process.cwd(),
   maxAgeMs = DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   now = Date.now(),
   generatedAtMs = null,
 } = {}) {
-  const absoluteRoot = path.resolve(rootDir);
-  const metaArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta);
-  const effectiveGeneratedAtMs = Number.isFinite(generatedAtMs)
-    ? generatedAtMs
-    : parseArtifactGeneratedAt(metaArtifact);
-  if (effectiveGeneratedAtMs === null) return true;
-  if (typeof maxAgeMs !== 'number' || Number.isNaN(maxAgeMs) || maxAgeMs < 0) return true;
-  if ((now - effectiveGeneratedAtMs) >= maxAgeMs) return true;
-  if (!metaArtifact?.sourceFingerprint) return true;
-  const currentSourceFingerprint = createSourceFingerprint(
-    absoluteRoot,
-    await discoverProjectFiles(absoluteRoot),
-  );
-  return !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, currentSourceFingerprint);
+  const { stale } = await evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot: false });
+  return stale;
 }
