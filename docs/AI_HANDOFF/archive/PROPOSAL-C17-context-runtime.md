@@ -1,6 +1,6 @@
 # PROPOSAL-C17 — deferred/rejected context-runtime queue (from UNIC-CACHING-ROADMAP)
 
-Status: QUEUE ONLY — deliberately NOT tasked in C16. Source: `docs/UNIC-CACHING-ROADMAP.md`
+Status: QUEUE ONLY — deliberately NOT tasked in C16. Source: `docs/archive/roadmaps/UNIC-CACHING-ROADMAP.md`
 (user proposal v1.0, 2026-09-13) filtered through the orchestrator's adopt/reject/defer decisions
 (`docs/AI_HANDOFF/PLAN.md` §2). C16 adopts the roadmap's Track A/B surface only — canonical CTX
 rules (TASK-026), stable-context fixes to UKit-owned hooks/templates (TASK-027), shipped guidance

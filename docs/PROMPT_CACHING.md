@@ -1,6 +1,6 @@
 # UKit Prompt Caching — canonical ruleset and vendor evidence
 
-**Provenance:** distilled from `docs/UNIC-CACHING-ROADMAP.md` (user proposal v1.0, 2026-09-13),
+**Provenance:** distilled from `docs/archive/roadmaps/UNIC-CACHING-ROADMAP.md` (user proposal v1.0, 2026-09-13),
 filtered through the orchestrator's adopt/adapt/reject/defer decisions (C16 plan §2). This file is
 the UKit-canonical rules doc; the SHIPPED distillation for installed projects is a separate
 artifact.
