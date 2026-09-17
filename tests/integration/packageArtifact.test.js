@@ -283,7 +283,16 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
     //   once with modest headroom; packed stays under 1,950,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_120_000);
+    // + C19 TASK-023: incremental `--changed` refresh grew the shipped index runtime
+    //   (src/index/buildIndex.js + its index-core.mjs mirror + refresh CLIs) with the
+    //   validated-hint merge/delete path. Unpacked hit 6,124,369 (4,369 over the 6,120,000
+    //   set at wave 3). Raise only the unpacked ceiling once with modest headroom; packed
+    //   stays under 1,950,000.
+    // + C19 W4 note: wave tasks land from separate worktrees, so each task sees only its
+    //   own growth; measured on the merged tree the combined W3+W4 runtime landed at
+    //   6,130,424 (424 over the 6,130,000 a single-task worktree measured). Raise only the
+    //   unpacked ceiling once with modest headroom; packed stays under 1,950,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_140_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

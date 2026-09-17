@@ -139,9 +139,25 @@ const CALL_IGNORE_WORDS = new Set([
   'if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'typeof',
 ]);
 
-export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
+export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = null, discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
+
+  // ── Incremental fast path (TASK-023) ──
+  // Validated changed-file hints let an existing, schema-current index absorb
+  // the change set without a full repository discovery. Every unsafe hint, and
+  // every previous artifact that cannot be merged, falls back to the bounded
+  // full path below — correctness wins over the optimization, and incremental
+  // output must stay equivalent to a clean full rebuild.
+  const changedHintPlan = normalizeChangedFileHints(changedFiles);
+  if (changedHintPlan) {
+    const incremental = changedHintPlan.ok
+      ? await tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths: changedHintPlan.paths, signal })
+      : null;
+    if (incremental) {
+      return incremental;
+    }
+  }
 
   const previousFilesArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.files);
   const canReusePrevious = previousFilesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
@@ -494,6 +510,506 @@ export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapsho
     reusedRelations: canReuseRelations,
     reusedAnalogs: canReuseAnalogs,
     preservedRuntimeCaches,
+    mode: 'full',
+    parsedFiles: filesToParse.slice(),
+    removedFiles: [],
+  };
+}
+
+// ── Incremental refresh (TASK-023) ──────────────────────────────────────────
+//
+// `changedFiles` hints let refresh skip repository discovery entirely: the
+// caller (a watcher or git-status driven hook) asserts which paths changed and
+// the update merges exactly those paths into the existing artifacts. The path
+// is taken only when EVERY gate holds:
+//   - every hint is a safe project-relative path (no absolute form, no `..`
+//     segment, no NUL byte), deduplicated and normalized;
+//   - the previous meta/files/symbols/imports/calls/relations artifacts all
+//     carry the current schema version and a source fingerprint to refresh;
+//   - every stat and read resolves unambiguously (ENOENT means deletion,
+//     anything else means "unknown" and falls back to full discovery).
+// Style files need one extra gate: discovery lists them but files.json never
+// tracks them, so the previous style list only survives inside the relations
+// artifact's source snapshot — without it the refreshed fingerprint could not
+// match a clean rebuild.
+
+function normalizeChangedFileHints(changedFiles) {
+  if (!Array.isArray(changedFiles) || changedFiles.length === 0) {
+    return null;
+  }
+
+  const paths = [];
+  const seen = new Set();
+  for (const raw of changedFiles) {
+    if (typeof raw !== 'string' || raw.includes('\0')) {
+      return { ok: false, paths: [] };
+    }
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      continue;
+    }
+    // An absolute hint (POSIX or Windows drive form) can never describe a
+    // project-relative path, and a `..` segment cannot be trusted to stay
+    // contained — either rejects the whole hint set so the safe full
+    // discovery path runs instead.
+    if (path.isAbsolute(trimmed) || /^[A-Za-z]:[\\/]/.test(trimmed)) {
+      return { ok: false, paths: [] };
+    }
+    const segments = trimmed.split(/[\\/]+/);
+    if (segments.some((segment) => segment === '..')) {
+      return { ok: false, paths: [] };
+    }
+    const normalized = segments.filter((segment) => segment && segment !== '.').join('/');
+    if (!normalized || seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    paths.push(normalized);
+  }
+
+  if (paths.length === 0) {
+    // Hints were requested but none survived validation: treat the request as
+    // ambiguous instead of silently doing nothing.
+    return { ok: false, paths: [] };
+  }
+  return { ok: true, paths };
+}
+
+function isSafeContainedRelative(rootDir, relativePath) {
+  if (!relativePath || path.isAbsolute(relativePath)) {
+    return false;
+  }
+  // Round-trip containment check: joining and re-relativizing must return the
+  // exact hint, which rules out separator or prefix surprises.
+  return path.relative(rootDir, path.join(rootDir, relativePath)) === relativePath;
+}
+
+/**
+ * Stat every hinted path and classify it as an upsert, a removal, or — for
+ * extensions discovery never indexes — a no-op. Returns null when a hint
+ * cannot be resolved unambiguously so the caller falls back to full discovery.
+ */
+async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsByPath) {
+  const upserts = new Map();
+  const removals = new Set();
+  const styleUpserts = new Set();
+  const styleRemovals = new Set();
+
+  for (const relativePath of changedPaths) {
+    if (!isSafeContainedRelative(rootDir, relativePath)) {
+      return null;
+    }
+
+    let stat = null;
+    try {
+      stat = await fs.stat(path.join(rootDir, relativePath));
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        return null;
+      }
+    }
+
+    if (stat && !stat.isFile()) {
+      return null;
+    }
+
+    const ext = path.extname(relativePath).toLowerCase();
+    if (!stat) {
+      // Missing file: a removal when the index knows it, a no-op otherwise.
+      if (previousRecordsByPath.has(relativePath)) {
+        removals.add(relativePath);
+      } else if (STYLE_EXTENSIONS.has(ext)) {
+        styleRemovals.add(relativePath);
+      }
+      continue;
+    }
+
+    if (TRACKED_EXTENSIONS.has(ext)) {
+      upserts.set(relativePath, {
+        filePath: relativePath,
+        domain: relativePath.split('/')[0] ?? 'other',
+        ext,
+        mtimeMs: Math.floor(stat.mtimeMs),
+        size: stat.size,
+      });
+    } else if (STYLE_EXTENSIONS.has(ext)) {
+      styleUpserts.add(relativePath);
+    }
+    // Any other extension is never discovered, so a full rebuild would ignore
+    // it too — the hint is a safe no-op.
+  }
+
+  return { upserts, removals, styleUpserts, styleRemovals };
+}
+
+async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths, signal }) {
+  assertNotAborted(signal, 'incremental-stat');
+
+  const [
+    metaArtifact,
+    filesArtifact,
+    symbolsArtifact,
+    importsArtifact,
+    callsArtifact,
+    testsMapArtifact,
+    hotspotsArtifact,
+    archetypesArtifact,
+    relationsArtifact,
+    analogsArtifact,
+  ] = await Promise.all([
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.files),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.symbols),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.imports),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.calls),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.testsMap),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.hotspots),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.archetypes),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.relations),
+    readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.analogs),
+  ]);
+
+  const previousArtifactsUsable = [
+    metaArtifact,
+    filesArtifact,
+    symbolsArtifact,
+    importsArtifact,
+    callsArtifact,
+    relationsArtifact,
+  ].every((artifact) => artifact?.schemaVersion === INDEX_SCHEMA_VERSION)
+    && Array.isArray(filesArtifact?.items)
+    && Boolean(metaArtifact?.sourceFingerprint)
+    && Array.isArray(relationsArtifact?.sourceSnapshot?.styleFiles);
+  if (!previousArtifactsUsable) {
+    return null;
+  }
+
+  const previousRecordsByPath = new Map(filesArtifact.items.map((item) => [item.filePath, item]));
+  const hintUpdates = await resolveChangedHintUpdates(absoluteRoot, changedPaths, previousRecordsByPath);
+  if (!hintUpdates) {
+    return null;
+  }
+
+  // Merge the hint outcome into one sorted record set — the same shape and
+  // ordering the full discovery path produces.
+  const mergedRecordsByPath = new Map(previousRecordsByPath);
+  for (const removedPath of hintUpdates.removals) {
+    mergedRecordsByPath.delete(removedPath);
+  }
+  for (const [upsertedPath, record] of hintUpdates.upserts) {
+    mergedRecordsByPath.set(upsertedPath, record);
+  }
+  const mergedFileRecords = [...mergedRecordsByPath.values()]
+    .sort((a, b) => a.filePath.localeCompare(b.filePath));
+
+  const recordsChanged = !areFileRecordSnapshotsEqual(filesArtifact.items, mergedFileRecords);
+
+  // Only hinted code files whose on-disk identity actually moved are
+  // re-parsed; an unchanged hint must not rewrite anything.
+  const parsedFiles = [];
+  for (const [filePath, record] of hintUpdates.upserts) {
+    if (!CODE_EXTENSIONS.has(record.ext)) {
+      continue;
+    }
+    const previous = previousRecordsByPath.get(filePath);
+    const unchanged = previous
+      && Number(previous.mtimeMs ?? -1) === Number(record.mtimeMs)
+      && Number(previous.size ?? -1) === Number(record.size);
+    if (!unchanged) {
+      parsedFiles.push(filePath);
+    }
+  }
+  parsedFiles.sort((a, b) => a.localeCompare(b));
+
+  // Re-apply style hints to the persisted style list; a listed style file that
+  // vanished without a hint is real drift the update heals the same way a full
+  // rebuild would (by dropping it).
+  const styleSet = new Set(relationsArtifact.sourceSnapshot.styleFiles);
+  let styleListChanged = false;
+  for (const stylePath of hintUpdates.styleUpserts) {
+    if (!styleSet.has(stylePath)) {
+      styleSet.add(stylePath);
+      styleListChanged = true;
+    }
+  }
+  for (const stylePath of hintUpdates.styleRemovals) {
+    if (styleSet.has(stylePath)) {
+      styleSet.delete(stylePath);
+      styleListChanged = true;
+    }
+  }
+  const styleEntries = (await mapLimit([...styleSet].sort((a, b) => a.localeCompare(b)), INDEX_IO_CONCURRENCY, async (stylePath) => {
+    try {
+      const stat = await fs.stat(path.join(absoluteRoot, stylePath));
+      return {
+        absolutePath: path.join(absoluteRoot, stylePath),
+        mtimeMs: Math.floor(stat.mtimeMs),
+        size: stat.size,
+      };
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        styleListChanged = true;
+        return null;
+      }
+      // Unknown stat failure: cannot reconstruct the fingerprint input.
+      return { statError: true };
+    }
+  }, signal, 'stat-style'));
+  if (styleEntries.some((entry) => entry?.statError)) {
+    return null;
+  }
+  const styleFilePaths = styleEntries.filter(Boolean).map((entry) => normalizeRelative(absoluteRoot, entry.absolutePath));
+
+  const previousSymbolsByPath = groupBy(symbolsArtifact.items ?? [], (item) => item.filePath);
+  const previousImportsByPath = groupBy(importsArtifact.items ?? [], (item) => item.from);
+  const previousCallsByPath = groupBy(callsArtifact.items ?? [], (item) => item.filePath);
+
+  const parsedSet = new Set(parsedFiles);
+  const codeFiles = mergedFileRecords.filter((record) => CODE_EXTENSIONS.has(record.ext));
+  // A removal (or an add) changes code-file membership even when nothing is
+  // re-parsed — the merged artifacts must drop (or carry) that file's items.
+  const codeIdentitiesChanged = !haveStableTrackedFileIdentities(
+    filesArtifact.items.filter((item) => CODE_EXTENSIONS.has(item?.ext)),
+    codeFiles,
+  );
+  const parsedArtifactsChanged = parsedFiles.length > 0 || codeIdentitiesChanged;
+  const symbols = [];
+  const imports = [];
+  const calls = [];
+  let reusedCodeFileCount = 0;
+
+  // Full-path ordering: reused files first (sorted), then newly parsed files
+  // (sorted), so a merged artifact carries the same item order a rebuild
+  // produces for the same state.
+  for (const file of codeFiles) {
+    if (parsedSet.has(file.filePath)) {
+      continue;
+    }
+    symbols.push(...(previousSymbolsByPath.get(file.filePath) ?? []));
+    imports.push(...(previousImportsByPath.get(file.filePath) ?? []));
+    calls.push(...(previousCallsByPath.get(file.filePath) ?? []));
+    reusedCodeFileCount += 1;
+  }
+
+  if (parsedFiles.length > 0) {
+    const parsed = await mapLimit(parsedFiles, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
+      try {
+        const absolutePath = path.join(absoluteRoot, filePath);
+        const content = await fs.readFile(absolutePath, 'utf8');
+        const scriptContent = extractScriptContent(filePath, content);
+        return {
+          filePath,
+          symbols: extractSymbols(filePath, scriptContent),
+          imports: [
+            ...extractImports(filePath, scriptContent),
+            ...extractSupplementalImports(filePath, content),
+          ],
+          calls: extractFunctionCalls(filePath, scriptContent),
+        };
+      } catch {
+        return null;
+      }
+    }, signal, 'parse');
+
+    for (const parsedFile of parsed) {
+      if (!parsedFile) {
+        continue;
+      }
+      symbols.push(...parsedFile.symbols);
+      imports.push(...parsedFile.imports);
+      calls.push(...parsedFile.calls);
+    }
+  }
+
+  // Derived artifacts are recomputed in memory from the merged inputs — the
+  // expensive work being avoided is discovery and re-parsing, not these pure
+  // transformations, so their output stays identical to a clean rebuild.
+  const canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
+    && testsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
+  const testsMap = canReuseTestsMap ? testsMapArtifact.items : buildTestsMap(mergedFileRecords);
+
+  const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
+  const canReuseHotspots = hotspotsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
+    && areBugIndexSnapshotsEqual(hotspotsArtifact?.sourceSnapshot, bugIndexSnapshot);
+  const hotspots = canReuseHotspots ? hotspotsArtifact.items : await buildHotspots(absoluteRoot, bugIndexSnapshot);
+
+  const archetypes = classifyArchetypes(mergedFileRecords, symbols);
+  const previousCodePaths = new Set(
+    filesArtifact.items.filter((item) => CODE_EXTENSIONS.has(item?.ext)).map((item) => item.filePath),
+  );
+  const currentCodePaths = new Set(codeFiles.map((file) => file.filePath));
+  const canReuseArchetypes = parsedFiles.length === 0
+    && !recordsChanged
+    && archetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
+    && codeFiles.every((file) => previousCodePaths.has(file.filePath))
+    && archetypesArtifact?.items?.length === archetypes.length
+    && (archetypesArtifact.items ?? []).every((item) => currentCodePaths.has(item?.filePath));
+  const archetypeItems = canReuseArchetypes ? archetypesArtifact.items : archetypes;
+
+  const needsAliasContext = importsNeedAliasContext(imports);
+  const importAliasState = needsAliasContext
+    ? await loadImportAliasContextState({ rootDir: absoluteRoot })
+    : null;
+  const importAliasContext = importAliasState?.context ?? null;
+  const styleSnapshot = {
+    styleFiles: styleFilePaths,
+    importAliasSnapshot: importAliasState?.snapshot ?? [],
+  };
+
+  const graphInputsChanged = parsedArtifactsChanged || styleListChanged;
+  const canReuseRelations = !graphInputsChanged
+    && areStringArraysEqual(relationsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths)
+    && arePathSnapshotsEqual(relationsArtifact?.sourceSnapshot?.importAliasSnapshot, styleSnapshot.importAliasSnapshot);
+  const canReuseAnalogs = canReuseRelations
+    && analogsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
+
+  let relations = relationsArtifact.items;
+  let analogs = analogsArtifact?.items ?? null;
+  if (!canReuseRelations || !canReuseAnalogs) {
+    const indexedFileSet = new Set(codeFiles.map((file) => file.filePath));
+    const resolvedImportsBySource = buildResolvedImportMap(absoluteRoot, imports, indexedFileSet, importAliasContext);
+    const resolvedStyleImportsBySource = buildResolvedImportMap(absoluteRoot, imports, new Set(styleFilePaths), importAliasContext);
+    if (!canReuseRelations) {
+      relations = buildRelations(mergedFileRecords, archetypeItems, testsMap, resolvedImportsBySource, resolvedStyleImportsBySource);
+    }
+    if (!canReuseAnalogs) {
+      analogs = buildAnalogs(mergedFileRecords, archetypeItems, relations, resolvedImportsBySource);
+    }
+  }
+
+  const stateChanged = recordsChanged || parsedFiles.length > 0 || styleListChanged;
+  const generatedAt = new Date().toISOString();
+
+  // Same publish gate as the full path: an abort landing after parsing must
+  // not replace any artifact.
+  assertNotAborted(signal, 'publish');
+  await fs.mkdir(indexDir, { recursive: true });
+  if (recordsChanged) {
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      items: mergedFileRecords,
+    });
+  }
+  if (parsedArtifactsChanged) {
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      items: symbols,
+    });
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      items: imports,
+    });
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      items: calls,
+    });
+  }
+  if (!canReuseTestsMap) {
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      items: testsMap,
+    });
+  }
+  if (!canReuseHotspots) {
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      sourceSnapshot: bugIndexSnapshot,
+      items: hotspots,
+    });
+  }
+  if (!canReuseArchetypes) {
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      items: archetypeItems,
+    });
+  }
+  if (!canReuseRelations) {
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      sourceSnapshot: styleSnapshot,
+      items: relations,
+    });
+  }
+  if (!canReuseAnalogs) {
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      sourceSnapshot: styleSnapshot,
+      items: analogs,
+    });
+  }
+  if (stateChanged) {
+    // Refresh the fingerprint over the merged discovery view (tracked records
+    // + persisted style list), so staleness detection agrees with a clean
+    // rebuild of the same disk state.
+    const mergedDiscoveredEntries = [
+      ...mergedFileRecords.map((record) => ({
+        absolutePath: path.join(absoluteRoot, record.filePath),
+        mtimeMs: record.mtimeMs,
+        size: record.size,
+      })),
+      ...styleEntries.filter(Boolean),
+    ];
+    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      generatedAt,
+      rootDir: absoluteRoot,
+      sourceFingerprint: createSourceFingerprint(absoluteRoot, mergedDiscoveredEntries),
+    });
+  }
+
+  const preservedRuntimeCaches = !recordsChanged
+    && !parsedArtifactsChanged
+    && !styleListChanged
+    && canReuseTestsMap
+    && canReuseHotspots
+    && canReuseArchetypes
+    && canReuseRelations
+    && canReuseAnalogs;
+  if (!preservedRuntimeCaches) {
+    clearIndexArtifactCache(absoluteRoot);
+    clearRelatedTestArtifactCache(absoluteRoot);
+  }
+
+  return {
+    indexDir,
+    generatedAt,
+    generatedAtMs: Date.parse(generatedAt),
+    fileCount: mergedFileRecords.length,
+    symbolCount: symbols.length,
+    importCount: imports.length,
+    testsMapCount: testsMap.length,
+    hotspotCount: hotspots.length,
+    archetypeCount: archetypeItems.length,
+    relationCount: relations.length,
+    analogCount: analogs?.length ?? 0,
+    parsedCodeFileCount: parsedFiles.length,
+    reusedCodeFileCount,
+    reusedTestsMap: canReuseTestsMap,
+    reusedHotspots: canReuseHotspots,
+    reusedRelations: canReuseRelations,
+    reusedAnalogs: canReuseAnalogs,
+    preservedRuntimeCaches,
+    mode: 'incremental',
+    parsedFiles,
+    removedFiles: [...hintUpdates.removals].sort((a, b) => a.localeCompare(b)),
   };
 }
 
