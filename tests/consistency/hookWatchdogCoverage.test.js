@@ -141,6 +141,28 @@ function scanHooksDir(dir, label) {
   }
 }
 
+describe('hot-hook deadline hygiene (TASK-015)', () => {
+  // A self-deadline can only preempt work that yields to the event loop.
+  // execFileSync blocks the loop, so the unref'd watchdog timer can never fire
+  // while it runs; Atomics.wait blocks the loop the same way. Both are banned
+  // from the two deadline-scoped hot hooks: vision-router must async-spawn the
+  // extractor with an abort, verification-guard must poll the mkdir lock
+  // asynchronously.
+  it('keeps execFileSync and blocking Atomics.wait out of the deadline-scoped hot hooks', () => {
+    for (const entry of ['vision-router.sh', 'verification-guard.sh']) {
+      const source = fs.readFileSync(path.join(TEMPLATE_HOOKS_DIR, entry), 'utf8');
+      expect(
+        source,
+        `${entry}: execFileSync blocks the event loop so the self-deadline can never fire — use async spawn with an abort`,
+      ).not.toMatch(/execFileSync/);
+      expect(
+        source,
+        `${entry}: Atomics.wait blocks the event loop so the self-deadline can never fire — poll asynchronously`,
+      ).not.toMatch(/Atomics\.wait/);
+    }
+  });
+});
+
 describe('hook watchdog coverage (orphan-leak class, 2.4.1 follow-up)', () => {
   it('arms the self-deadline watchdog in every shipped node-spawning hook', () => {
     scanHooksDir(TEMPLATE_HOOKS_DIR, 'templates');

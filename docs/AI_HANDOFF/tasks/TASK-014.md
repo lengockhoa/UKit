@@ -57,3 +57,21 @@ Implementation: new `templates/.claude/ukit/runtime/hook-input.sh` (`ukit_stage_
 Verification Output: `yarn vitest run tests/hooks/hookInputBounds.test.js tests/hooks/sensitiveDataGuard.test.js tests/consistency/templateParity.test.js tests/consistency/hookWatchdogCoverage.test.js` → `Test Files  4 passed (4) / Tests  54 passed (54)` (13 new bounds tests incl. 32 MiB CLI regression <10s and 4 MiB guard-refuse-no-echo; parity template↔live byte-equal, install-rendered files ({{ }} placeholders, e.g. session-start.md) excluded by design). bash -n clean on all 19 wrappers + helper. Live mirrors cp'd from templates and exercised by the session's own hook chain during verification (no hangs).
 Note: pre-existing stale test `blocks a password assignment with a long value` contradicted the guard's documented format-true-only contract (keyword-assignment lane removed on purpose after round-17 false positives) and failed before this change; updated to assert the documented allow posture with no-echo kept. Live `.claude/hooks` mirrors are untracked by design; parity is enforced by tests, not git. Maintainer note for release: end-user repos need `ukit install` to receive the new runtime helper alongside the migrated wrappers.
 Status: PASS
+
+## Post-commit amendment (wave-1 boundary, same session)
+Two regressions from this task surfaced after the milestone commit and are FIXED in be52179:
+1. **Fail-loud regression (6 completionGateWrapper failures)**: sandbox tests copy ONLY the
+   wrapper, so `source ../ukit/runtime/hook-input.sh` failed and `|| exit 0` swallowed the
+   wrapper's own "run: ukit install" branch. Fix: tolerant-source + bounded inline staging
+   fallback (mktemp + `head -c` cap+1 + drain + size-guarded truncate) in all 16 wrappers;
+   sensitive-guard fallback replicates refuse inline. 4/4 completionGate tests green.
+2. **Truncate-grows-file bug (2 handoffResumeHook failures)**: macOS `truncate -s` SETS size —
+   the unconditional fallback `truncate -s CAP` NUL-padded small payloads (42-byte payload →
+   2 MiB), so JSON.parse silently degraded to `{}` and the resume hook went dead in the
+   fallback lane (proven by exact-shape spawnSync repro: old wrapper resumed, new wrapper
+   silent + intent not consumed). Fix: `truncate` only when `wc -c` > cap. 6/6 handoffResume
+   tests green.
+Full suite after fixes: `yarn test` → **1714 passed (1714)**. The 5 remaining pre-wave failures
+were pre-existing and repaired in the same commit (root CLAUDE.md/AGENTS.md Release Policy
+mirror restored per docs/PROJECT.md; release241Truthfulness → version-dynamic
+releaseTruthfulness; packageArtifact packed/unpacked ceilings raised once with dated comment).

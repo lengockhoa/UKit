@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -1251,6 +1251,157 @@ describe('verification-guard hook', () => {
 
     expect(result.status).toBe(0);
   });
+
+  // TASK-015: the progress lock used to be a synchronous Atomics.wait backoff
+  // loop. While blocked there, the unref'd 3s self-deadline timer could never
+  // fire, so a contended lock hung the hook past its own deadline (up to the
+  // 5s fail-open bound). The lock must poll asynchronously so the event loop
+  // stays live and the deadline can preempt it.
+  it('keeps the event loop live under a contended lock so the self-deadline still fires', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-lock-contended',
+          routeSummary: {
+            policyMode: 'auto-run-targeted-then-fallback',
+            primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test'],
+            preferredOrder: ['yarn test tests/pages/AdminHome.test.js', 'yarn test'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    // Live foreign owner (this vitest process) holds the lock: no takeover is
+    // possible, so the guard must wait — asynchronously, under the deadline.
+    const lockPath = path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json.lock');
+    await fs.mkdir(lockPath, { recursive: true });
+    await fs.writeFile(
+      path.join(lockPath, 'owner'),
+      JSON.stringify({ pid: process.pid, token: 'external-live-owner', ts: Date.now() }),
+      'utf8',
+    );
+
+    const startedAt = Date.now();
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+        UKIT_HOOK_DEADLINE_MS: '3000',
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test tests/pages/AdminHome.test.js' },
+      }),
+    });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(result.status).toBe(0);
+    expect(elapsedMs).toBeLessThan(
+      4500,
+      `contended lock must not hold the hook past its 3s self-deadline (took ${elapsedMs}ms)`,
+    );
+  }, 15000);
+
+  it('takes over a stale lock owned by a dead process and still persists the attempt', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-lock-stale',
+          routeSummary: {
+            policyMode: 'auto-run-targeted-then-fallback',
+            primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test'],
+            preferredOrder: ['yarn test tests/pages/AdminHome.test.js', 'yarn test'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    const exited = spawnSync(process.execPath, ['-e', 'process.exit(0)']);
+    const lockPath = path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json.lock');
+    await fs.mkdir(lockPath, { recursive: true });
+    await fs.writeFile(
+      path.join(lockPath, 'owner'),
+      JSON.stringify({ pid: exited.pid, token: 'dead-owner', ts: Date.now() - 60000 }),
+      'utf8',
+    );
+    const stale = new Date(Date.now() - 30000);
+    await fs.utimes(lockPath, stale, stale);
+
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test tests/pages/AdminHome.test.js' },
+      }),
+    });
+
+    expect(result.status).toBe(0);
+    const progress = await readJson(path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json'));
+    expect(progress.attemptedCommands).toContain('yarn test tests/pages/AdminHome.test.js');
+  });
+
+  it('still fail-opens by persisting the attempt after the 5s lock wait bound', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-lock-failopen',
+          routeSummary: {
+            policyMode: 'auto-run-targeted-then-fallback',
+            primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test'],
+            preferredOrder: ['yarn test tests/pages/AdminHome.test.js', 'yarn test'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    // Live owner + generous deadline: the 5s fail-open bound (not the watchdog)
+    // must end the wait and persist the attempt unlocked.
+    const lockPath = path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json.lock');
+    await fs.mkdir(lockPath, { recursive: true });
+    await fs.writeFile(
+      path.join(lockPath, 'owner'),
+      JSON.stringify({ pid: process.pid, token: 'external-live-owner', ts: Date.now() }),
+      'utf8',
+    );
+
+    const startedAt = Date.now();
+    const result = runHookResult(VERIFICATION_GUARD_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+        UKIT_HOOK_DEADLINE_MS: '12000',
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'yarn test tests/pages/AdminHome.test.js' },
+      }),
+    });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(result.status).toBe(0);
+    expect(elapsedMs).toBeGreaterThanOrEqual(4500, 'wait must respect the 5s fail-open bound, not bail instantly');
+    expect(elapsedMs).toBeLessThan(9000, 'fail-open must end the wait around 5s, not hang');
+    const progress = await readJson(path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json'));
+    expect(progress.attemptedCommands).toContain('yarn test tests/pages/AdminHome.test.js');
+  }, 15000);
 });
 
 describe('reset-auto-permissions script', () => {

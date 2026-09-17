@@ -1,0 +1,7 @@
+{
+ "sha": "f08d4d5168422f094f2890fe899a3cfa06ded54d6889483fdad5e348e0f9ac3a",
+ "sessionId": "9b1a72f3-1535-46a4-93da-e0fbca9bf8d6",
+ "model": "bao-sonnet",
+ "analyzedAt": "2026-09-17T01:30:00Z",
+ "summary": "UKit session 06:47: earlier status — TASK-020 PASS, TASK-014 executor died silently (156-byte transcript, reaped), new executor + liveness cron."
+}

@@ -43,8 +43,21 @@ const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || ''
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
+
+// TASK-015: a self-deadline can only preempt work that yields to the event
+// loop. The extractor is spawned asynchronously with an abort timer armed
+// strictly BEFORE HOOK_DEADLINE_MS (so the deadline always wins), killed with
+// SIGKILL (no child can ignore it), and every live child is reaped on process
+// exit as a backstop. The old synchronous spawn blocked the loop and made the
+// unref'd watchdog above un-fireable — banned on this hot path.
+const liveChildren = new Set();
+process.on('exit', () => {
+  for (const child of liveChildren) {
+    try { child.kill('SIGKILL'); } catch {}
+  }
+});
 
 let rawInput = '';
 try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
@@ -90,8 +103,9 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   // whose receipt could never be accepted. Only a POSITIVE false short-circuits; null
   // (detection failed) still routes, matching the gate's fail-safe direction.
   //
-  // Cheaper than the old order, too: this replaces an execFileSync node spawn per prompt
-  // with one local import on the overwhelmingly common off-gateway path.
+  // Cheaper than the old order, too: this replaces a synchronous node spawn
+  // per prompt with one local import on the overwhelmingly common off-gateway
+  // path.
   if (unicMode === false) {
     process.exit(0);
   }
@@ -162,6 +176,56 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
     return noSoft !== value ? noSoft : value;
   }
 
+  // TASK-015: async spawn, one settle path per child. The abort timer fires
+  // strictly before the hook deadline (min floor keeps it meaningful if the
+  // deadline is configured tiny) and is unref'd so it never holds the loop
+  // open by itself. Stdout capture is bounded; stream/child errors are absorbed
+  // so an abort racing a child exit settles exactly once with no unhandled
+  // rejection. Any failure degrades to a bounded diagnostic + advisory flow.
+  function runExtractorAsync(args) {
+    return new Promise((resolve, reject) => {
+      let child;
+      try {
+        child = spawn('node', args, { cwd: projectRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+      } catch (err) {
+        reject(err);
+        return;
+      }
+      liveChildren.add(child);
+      let stdout = '';
+      let settled = false;
+      let abortTimer = null;
+      const settle = (err, text) => {
+        if (settled) return;
+        settled = true;
+        if (abortTimer) clearTimeout(abortTimer);
+        liveChildren.delete(child);
+        if (err) reject(err);
+        else resolve(text);
+      };
+      abortTimer = setTimeout(() => {
+        try { child.kill('SIGKILL'); } catch {}
+        settle(new Error(`extractor killed at ${HOOK_DEADLINE_MS}ms hook deadline`));
+      }, Math.max(250, HOOK_DEADLINE_MS - 500));
+      abortTimer.unref();
+      child.stdout.on('error', () => {});
+      child.stderr.on('error', () => {});
+      child.stdout.on('data', (chunk) => {
+        if (stdout.length < 1000000) stdout += chunk; // bounded capture
+      });
+      child.on('error', (err) => settle(err));
+      child.on('close', (code) => {
+        if (code === 0) {
+          settle(null, stdout);
+        } else {
+          settle(new Error(code === null
+            ? 'extractor was killed before exiting'
+            : `extractor exited with code ${code}`));
+        }
+      });
+    });
+  }
+
   const urlMatches = promptText.match(URL_IMAGE_RE) || [];
   const textWithoutUrls = promptText.replace(URL_IMAGE_RE, ' ');
   const localMatches = textWithoutUrls.match(LOCAL_PATH_RE) || [];
@@ -186,15 +250,15 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
       // handing off so the hook and the extractor agree on the ref string.
       args.push('--ref', stripPathNoise(ref));
     }
+    let out = null;
     try {
-      const out = execFileSync('node', args, {
-        cwd: projectRoot,
-        encoding: 'utf8',
-        timeout: 6000,
-      });
+      out = await runExtractorAsync(args);
       extractorJson = JSON.parse(out);
     } catch (err) {
-      process.stderr.write(`vision-router: extractor call skipped (${err?.message ?? err})\n`);
+      // Bounded diagnostic: the head of whatever the extractor emitted (if
+      // anything) plus the failure reason. Never the whole payload.
+      const head = typeof out === 'string' && out ? `; output head: ${out.slice(0, 200)}` : '';
+      process.stderr.write(`vision-router: extractor call skipped (${err?.message ?? err})${head}\n`);
     }
   }
 

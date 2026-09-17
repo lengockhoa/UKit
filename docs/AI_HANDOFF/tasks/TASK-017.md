@@ -45,3 +45,39 @@ Lint/typecheck: N/A.
 
 ## Discussion
 If the tail omits the latest compact boundary, report estimate confidence as partial; do not pretend whole-session precision.
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: |
+  yarn vitest run tests/hooks/contextWindowGuard.test.js (before implementation):
+    ❯ tests/hooks/contextWindowGuard.test.js (40 tests | 1 failed | 10 skipped) 1734ms
+      × context-window-guard.sh > 24 MiB transcript: stays advisory, reads only a bounded tail, and flags the estimate as partial 156ms
+        → expected 'UKIT CONTEXT ALERT — live context ~1,…' to match /partial/i
+    ⎯⯏ Failed Suites 1 ⎯⯏
+    FAIL tests/hooks/contextWindowGuard.test.js > transcript-tail.mjs — bounded reverse-safe JSONL tail reader (H04)
+    Error: Failed to load url .../templates/.claude/ukit/runtime/transcript-tail.mjs (resolved id: ...). Does the file exist?
+    Tests  1 failed | 29 passed | 10 skipped (40)
+  (Module missing → scanner suite fails to load; old hook reads the whole file and has no
+  partial-confidence note → regression test fails. All 29 pre-existing cases still passed.)
+Verification Output: |
+  yarn vitest run tests/hooks/contextWindowGuard.test.js
+    ✓ tests/hooks/contextWindowGuard.test.js (40 tests) 1765ms
+    Test Files  1 passed (1)
+        Tests  40 passed (40)
+
+  yarn vitest run tests/consistency/templateParity.test.js
+    ✓ tests/consistency/templateParity.test.js (2 tests) 11ms
+    Test Files  2 passed (2)   [combined run: 42 passed (42)]
+
+  bash -n templates/.claude/hooks/context-window-guard.sh
+    BASH SYNTAX OK
+
+  Extra fail-open probe (pre-install tree, no runtime helpers, 24 MiB transcript):
+    exit=0, stdout empty, stderr empty
+Status: PASS
+Note: Live mirrors (.claude/hooks/context-window-guard.sh, .claude/ukit/runtime/transcript-tail.mjs)
+seeded byte-identical from templates (gitignored, parity-tested). Hook now runs its heredoc as
+ESM (`node --input-type=module`) for top-level await; all injected message texts unchanged;
+partial-confidence note only fires when the tail window omits the latest compact boundary.

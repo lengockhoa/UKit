@@ -53,11 +53,12 @@ function writeJsonAtomic(filePath, value) {
   }
 }
 
-// Sync sleep without burning CPU — the hook's flow calls process.exit right after
-// persistAttempt, so the critical section must complete synchronously.
-function sleepSync(ms) {
-  const buffer = new SharedArrayBuffer(4);
-  Atomics.wait(new Int32Array(buffer), 0, 0, ms);
+// TASK-015: lock waits poll asynchronously. The old blocking shared-memory
+// sleep froze the event loop, so the unref'd deadline timer above could never
+// fire while waiting — a contended lock held the hook past its own 3s
+// self-deadline. setTimeout-based sleeps keep the loop live.
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isPidAlive(pid) {
@@ -77,10 +78,12 @@ function readLockOwner(lockPath) {
     : null;
 }
 
-// mkdir-based lock, protocol-compatible with runtime token-utils withFileLock. Sync on
-// purpose (see sleepSync). Fail-open after 5s: this hook must never hang a PreToolUse
-// chain, and a lost progress entry only costs one repeated advisory.
-function withLockSync(lockPath, fn) {
+// mkdir-based lock, protocol-compatible with runtime token-utils withFileLock.
+// Async now (see sleep above): the single-syscall mkdir/stat/write critical
+// section stays synchronous, only the contention backoff awaits. Fail-open
+// after 5s: this hook must never hang a PreToolUse chain, and a lost progress
+// entry only costs one repeated advisory.
+async function withLock(lockPath, fn) {
   const staleMs = 10000;
   const maxWaitMs = 5000;
   const startedAt = Date.now();
@@ -118,11 +121,11 @@ function withLockSync(lockPath, fn) {
         }
       } catch {}
       if (Date.now() - startedAt > maxWaitMs) break;
-      sleepSync(3 + Math.floor(Math.random() * 9));
+      await sleep(3 + Math.floor(Math.random() * 9));
     }
   }
   try {
-    return fn();
+    return await fn();
   } finally {
     if (held) {
       const owner = readLockOwner(lockPath);
@@ -352,6 +355,10 @@ function advise(message) {
   process.exit(0);
 }
 
+// TASK-015: the whole flow runs in an async IIFE so the lock acquire can be
+// awaited (async polling) before the policy checks; every path still ends in
+// exit 0 — this hook is advisory by design.
+(async () => {
 let rawInput = '';
 try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
 const payload = (() => {
@@ -422,14 +429,14 @@ const attemptedCommands = collectAttemptedCommands(progress, {
   maxAgeMs: STATE_FRESH_MS,
 });
 
-function persistAttempt(commandText) {
+async function persistAttempt(commandText) {
   const normalizedCommandText = normalizeCommand(commandText);
   attemptedCommands.add(normalizedCommandText);
   const now = Date.now();
   // Locked re-read + merge: parallel subagents record attempts concurrently, and a
   // stale-snapshot rewrite would silently drop their entries — the guard would then keep
   // advising instead of allowing, re-litigating verification order forever.
-  withLockSync(`${progressPath}.lock`, () => {
+  await withLock(`${progressPath}.lock`, async () => {
     const current = readJson(progressPath, {});
     const mergedAttempts = new Set(collectAttemptedCommands(current, {
       currentFingerprint: state?.fingerprint || null,
@@ -483,7 +490,7 @@ const preferredText = formatCompactCommandList(preferredOrder, { separator: ' ->
 const missingPrimaryText = formatCompactCommandList(missingPrimary);
 
 if (isTargetedVerification) {
-  persistAttempt(command);
+  await persistAttempt(command);
   process.exit(0);
 }
 
@@ -518,15 +525,23 @@ if (policyMode === 'docs-light' && !explicitBroadRequested && isBroadTestCommand
 }
 
 if (isPrimaryCommand) {
-  persistAttempt(command);
+  await persistAttempt(command);
   process.exit(0);
 }
 
 if (isFallbackCommand || isVerificationCommand(command)) {
-  persistAttempt(command);
+  await persistAttempt(command);
 }
 
 process.exit(0);
+})().catch((err) => {
+  // Advisory hook: an unexpected error (including a rejected lock) must never
+  // turn into a non-zero exit — degrade to a bounded diagnostic and exit 0.
+  try {
+    fs.writeSync(2, `verification-guard: unexpected error (${err?.message ?? err})\n`);
+  } catch {}
+  process.exit(0);
+});
 NODE
 
 exit $?

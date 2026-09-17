@@ -444,6 +444,132 @@ check('14 (native-first): hint defines the fallback when the specialist fails', 
 });
 
 // ---------------------------------------------------------------------------
+// TASK-015 — deadline-scoped async extractor (no execFileSync on the hot path)
+// The extractor spawn must be async with an abort/kill tied to the hook
+// deadline: execFileSync blocked the event loop, so the unref'd watchdog
+// timer could never fire while it ran.
+// ---------------------------------------------------------------------------
+const SLOW_EXTRACTOR_BODY = `
+import { writeFileSync } from 'node:fs';
+try { writeFileSync(process.env.FAKE_EXTRACTOR_STARTED, 'started'); } catch {}
+const buf = new SharedArrayBuffer(4);
+Atomics.wait(new Int32Array(buf), 0, 0, 30000);
+try { writeFileSync(process.env.FAKE_EXTRACTOR_DONE, 'done'); } catch {}
+`;
+
+const TRUNCATED_JSON_EXTRACTOR_BODY = `process.stdout.write('{"pendingMarkers": ');\n`;
+
+const RACY_FAST_EXTRACTOR_BODY = `
+const buf = new SharedArrayBuffer(4);
+Atomics.wait(new Int32Array(buf), 0, 0, Number(process.env.RACY_EXTRACTOR_MS || 250));
+process.stdout.write(JSON.stringify({ pendingMarkers: [], alreadyAnalyzed: [], sessionId: 's-t015-race' }));
+`;
+
+function writeFakeExtractor(root, body) {
+  fs.writeFileSync(path.join(root, '.claude', 'ukit', 'index', 'extract-image.mjs'), body);
+}
+
+function noUnhandledRejection(stderr) {
+  assert.doesNotMatch(
+    stderr,
+    /UnhandledPromise/i,
+    `async extractor plumbing must never leak an unhandled rejection; stderr:\n${stderr}`,
+  );
+}
+
+check('15 (TASK-015): extractor sleeping past the 3s self-deadline is cancelled; hook exits 0 in time', () => {
+  const cwd = makeProjectRoot();
+  writeFakeExtractor(cwd, SLOW_EXTRACTOR_BODY);
+  const startedFile = path.join(cwd, 'extractor-started.txt');
+  const doneFile = path.join(cwd, 'extractor-done.txt');
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  const startedAt = Date.now();
+  const res = runHookJson(TEMPLATE_HOOK, {
+    prompt: `xem giúp ${imgPath}`,
+    transcript_path: path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl'),
+    session_id: 's-t015-slow',
+  }, cwd, {
+    UKIT_HOOK_DEADLINE_MS: '3000',
+    FAKE_EXTRACTOR_STARTED: startedFile,
+    FAKE_EXTRACTOR_DONE: doneFile,
+  });
+  const elapsedMs = Date.now() - startedAt;
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(
+    elapsedMs < 5000,
+    `hook must exit by its 3s self-deadline (took ${elapsedMs}ms); stderr=${res.stderr}`,
+  );
+  assert.ok(fs.existsSync(startedFile), 'slow extractor must have been spawned');
+  assert.ok(
+    !fs.existsSync(doneFile),
+    'sleeping extractor child must be cancelled by the deadline, never allowed to finish',
+  );
+  assert.match(res.stderr, /extractor/, 'deadline kill must leave a bounded diagnostic');
+  noUnhandledRejection(res.stderr);
+});
+
+check('16 (TASK-015): malformed extractor output -> bounded visible diagnostic, still exit 0', () => {
+  const cwd = makeProjectRoot();
+  writeFakeExtractor(cwd, TRUNCATED_JSON_EXTRACTOR_BODY);
+  // Path does not exist on disk; with the extractor's output unusable the
+  // marker set stays empty, so the hook must degrade to the unresolved advisory.
+  const imgPath = path.join(cwd, 'missing.png');
+  const res = runHookJson(TEMPLATE_HOOK, {
+    prompt: `xem giúp ${imgPath}`,
+    transcript_path: path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl'),
+    session_id: 's-t015-bad',
+  }, cwd);
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.match(res.stderr, /extractor call skipped/);
+  assert.ok(
+    res.stderr.includes('{"pendingMarkers"'),
+    `diagnostic must surface a bounded excerpt of the malformed output; stderr=${res.stderr}`,
+  );
+  assert.ok(res.stderr.length < 2000, `diagnostic must stay bounded; got ${res.stderr.length} chars`);
+  assert.match(res.stdout, /did not resolve/, 'malformed extractor output must degrade to the unresolved-path advisory');
+});
+
+check('17 (TASK-015): child exiting before the abort window yields one clean result, no unhandled rejection', () => {
+  const cwd = makeProjectRoot();
+  writeFakeExtractor(cwd, RACY_FAST_EXTRACTOR_BODY);
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  // Abort fires at deadline-500ms = 300ms; child finishes at 250ms — close wins.
+  const res = runHookJson(TEMPLATE_HOOK, {
+    prompt: `xem giúp ${imgPath}`,
+    transcript_path: path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl'),
+    session_id: 's-t015-race-a',
+  }, cwd, { UKIT_HOOK_DEADLINE_MS: '800', RACY_EXTRACTOR_MS: '250' });
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  noUnhandledRejection(res.stderr);
+  // Exactly one coherent outcome: the unresolved advisory (extractor armed no
+  // new markers for an existing path) — never a crash or garbled double output.
+  assert.match(res.stdout, /UKIT VISION ROUTE/);
+});
+
+check('18 (TASK-015): abort firing as the child exits is settled exactly once, exit 0', () => {
+  const cwd = makeProjectRoot();
+  writeFakeExtractor(cwd, RACY_FAST_EXTRACTOR_BODY);
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  // Abort fires at max(250, 500-500)=250ms — the same moment the 250ms child
+  // exits. Whether abort or close wins the race must be invisible to the caller:
+  // one settled result, bounded diagnostic at most, exit 0, no unhandled rejection.
+  const startedAt = Date.now();
+  const res = runHookJson(TEMPLATE_HOOK, {
+    prompt: `xem giúp ${imgPath}`,
+    transcript_path: path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl'),
+    session_id: 's-t015-race-b',
+  }, cwd, { UKIT_HOOK_DEADLINE_MS: '500', RACY_EXTRACTOR_MS: '250' });
+  const elapsedMs = Date.now() - startedAt;
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  noUnhandledRejection(res.stderr);
+  assert.ok(res.stderr.length < 2000, 'diagnostics must stay bounded');
+  assert.ok(elapsedMs < 3000, `hook must not linger after the abort window (took ${elapsedMs}ms)`);
+});
+
+// ---------------------------------------------------------------------------
 // Template + installed copy parity
 // ---------------------------------------------------------------------------
 check('10 (mirror): template and installed hook are byte-identical', () => {

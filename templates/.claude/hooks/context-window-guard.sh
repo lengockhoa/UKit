@@ -41,16 +41,24 @@ else
 fi
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
-INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" SCRIPT_DIR="$SCRIPT_DIR" node --input-type=module <<'NODE' || true
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+// H04: the transcript scan below is async and tail-bounded. It must be abandoned past
+// the existing 3 s self-deadline: this controller fires a moment BEFORE the hard exit so
+// the in-flight read unwinds cooperatively, and the timer underneath still guarantees the
+// process is gone at the deadline no matter what. Every path exits 0 — advisory only.
+const scanAbort = new AbortController();
+setTimeout(() => { try { scanAbort.abort(); } catch { /* already aborted */ } }, Math.max(0, HOOK_DEADLINE_MS - 250)).unref();
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-// Reading more than this per prompt is not worth the latency. Reading only the TAIL is
-// also the safe direction: if the last compact boundary is older than the tail, we count
-// the whole tail as live context, which over-estimates and warns earlier.
-const MAX_READ_BYTES = 24 * 1024 * 1024;
+// Reading only the TAIL is also the safe direction: if the last compact boundary is
+// older than the tail, we count the whole tail as live context, which over-estimates and
+// warns earlier. The byte ceiling itself lives in transcript-tail.mjs
+// (DEFAULT_TAIL_MAX_BYTES) so the reader and its regression tests share one number —
+// never again the old whole-transcript sync stat/read/split of up to 24 MiB per prompt.
 
 // Chars-per-token. Calibrated against a real 2843-line transcript: whole-file bytes read
 // ~1.44M "tokens" (constant false alarms), while message content after the last compact
@@ -72,23 +80,6 @@ const projectRoot = process.env.PROJECT_ROOT;
 const transcriptPath = typeof payload.transcript_path === 'string' ? payload.transcript_path.trim() : '';
 if (!transcriptPath) process.exit(0);
 
-function readTail(filePath) {
-  const stat = fs.statSync(filePath);
-  if (stat.size <= MAX_READ_BYTES) {
-    return { text: fs.readFileSync(filePath, 'utf8'), truncated: false };
-  }
-  const fd = fs.openSync(filePath, 'r');
-  try {
-    const buf = Buffer.allocUnsafe(MAX_READ_BYTES);
-    fs.readSync(fd, buf, 0, MAX_READ_BYTES, stat.size - MAX_READ_BYTES);
-    return { text: buf.toString('utf8'), truncated: true };
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-// The cap the rest of UKit already agrees on, so one config key tunes both this warning
-// and context-hardcap-gate.sh. Default mirrors compact-threshold.mjs.
 function loadHardCap() {
   try {
     const raw = fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8');
@@ -98,50 +89,69 @@ function loadHardCap() {
   return 500_000;
 }
 
-let text;
-let truncated;
+// H04: bounded async tail scan instead of a whole-transcript sync stat/read/split. The
+// runtime module owns the byte ceiling (DEFAULT_TAIL_MAX_BYTES, regression-tested well
+// under the old 24 MiB) and the fail-open posture. A missing runtime helper (pre-install
+// tree) simply means nothing to measure: the advisory guard exits 0.
+async function loadTailScanner() {
+  try {
+    return await import(pathToFileURL(path.join(
+      process.env.SCRIPT_DIR || process.cwd(),
+      '..',
+      'ukit',
+      'runtime',
+      'transcript-tail.mjs',
+    )).href);
+  } catch {
+    return null;
+  }
+}
+
+const scanner = await loadTailScanner();
+if (!scanner || typeof scanner.scanTranscriptTail !== 'function') process.exit(0);
+let tail;
 try {
-  ({ text, truncated } = readTail(transcriptPath));
+  tail = await scanner.scanTranscriptTail(transcriptPath, { signal: scanAbort.signal });
 } catch {
   // Transcript unreadable (first prompt of a session, permissions, races). Nothing to
   // measure and nothing worth reporting.
   process.exit(0);
 }
-
-const lines = text.split('\n').filter(Boolean);
-if (truncated) lines.shift(); // a tail read almost certainly split the first line
+const entries = Array.isArray(tail?.entries) ? tail.entries : [];
 
 // Everything before the last compact boundary is already summarised away and is NOT in
 // the live context. Counting it is what makes naive file-size estimates useless.
 let start = 0;
 let boundaryTs = null;
-for (let i = lines.length - 1; i >= 0; i -= 1) {
-  if (!lines[i].includes('compact_boundary')) continue;
-  try {
-    const entry = JSON.parse(lines[i]);
-    if (entry?.type === 'system' && entry?.subtype === 'compact_boundary') {
-      start = i + 1;
-      boundaryTs = Date.parse(entry.timestamp) || null;
-      break;
-    }
-  } catch { /* not a usable boundary line */ }
+for (let i = entries.length - 1; i >= 0; i -= 1) {
+  const entry = entries[i];
+  if (entry?.type === 'system' && entry?.subtype === 'compact_boundary') {
+    start = i + 1;
+    boundaryTs = Date.parse(entry.timestamp) || null;
+    break;
+  }
 }
+
+// If the tail window cuts off history AND holds no boundary, the newest compact boundary
+// may sit before the window: the estimate counts only what was read and is a lower
+// bound. Say so instead of pretending whole-session precision.
+const estimatePartial = Boolean(tail?.truncated) && boundaryTs === null;
 
 let contentChars = 0;
 let sidechainEntries = 0;
-for (let i = start; i < lines.length; i += 1) {
-  let entry;
-  try {
-    entry = JSON.parse(lines[i]);
-  } catch {
-    continue;
-  }
+const modelSequence = [];
+for (let i = start; i < entries.length; i += 1) {
+  const entry = entries[i];
   // Subagent traffic lives in its own context window, not the main one. Count it
   // separately: it is a leading indicator of the "many teammates at once" blow-up, but
   // adding it to the main estimate would overstate the main window.
   if (entry?.isSidechain) {
     sidechainEntries += 1;
     continue;
+  }
+  if (entry?.type === 'assistant') {
+    const model = entry?.message?.model;
+    if (typeof model === 'string' && model.trim()) modelSequence.push(model.trim());
   }
   if (entry?.type !== 'user' && entry?.type !== 'assistant' && entry?.type !== 'attachment') continue;
   try {
@@ -186,18 +196,7 @@ let persistedState = { ...guardState };
 // can happen at any context level.
 const RECENT_MODEL_WINDOW = 40;
 const SWAP_NOTE_COOLDOWN_MS = 60 * 60 * 1000;
-const modelSequence = [];
-for (let i = start; i < lines.length; i += 1) {
-  let entry;
-  try {
-    entry = JSON.parse(lines[i]);
-  } catch {
-    continue;
-  }
-  if (entry?.isSidechain || entry?.type !== 'assistant') continue;
-  const model = entry?.message?.model;
-  if (typeof model === 'string' && model.trim()) modelSequence.push(model.trim());
-}
+// modelSequence was collected in the single pass over entries above.
 const recentModels = modelSequence.slice(-RECENT_MODEL_WINDOW);
 const currentModel = recentModels[recentModels.length - 1] || null;
 let previousModel = null;
@@ -291,6 +290,10 @@ if (ratio >= 1) {
   lines_out.push('The next few turns risk "Your input exceeds the context window of this model".');
 } else {
   lines_out.push(`UKIT CONTEXT WARNING — live context ~${estimatedTokens.toLocaleString()} tokens (${pct}% of the ${hardCap.toLocaleString()} cap).`);
+}
+
+if (estimatePartial) {
+  lines_out.push(`Note: this estimate is partial — only the last ~${Math.max(1, Math.round(Number(tail?.bytesRead || 0) / 1024))} KiB of transcript were read, so real live context may be higher.`);
 }
 
 if (withinCooldown) {
