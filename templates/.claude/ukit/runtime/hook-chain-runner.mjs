@@ -6,6 +6,9 @@ import path from 'node:path';
 // spawnSync — a timed-out child is TERM→KILLed as a whole POSIX process group,
 // so a bash wrapper can no longer orphan the Node grandchildren it spawned.
 import { runHookProcess } from './hook-process.mjs';
+// TASK-019: chain rows and direct-hook rows share one versioned schema and one
+// append API (hook-telemetry.mjs) — including safeName for session files.
+import { appendTelemetryRow, TELEMETRY_VERSION } from './hook-telemetry.mjs';
 
 const FAIL_CLOSED_SCRIPTS = new Set([
   'protect-files.sh',
@@ -57,19 +60,10 @@ function chainFailureKind(processResult) {
   }
 }
 
-function safeName(value) {
-  return String(value || 'unknown').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'unknown';
-}
-
 function recordTiming(projectRoot, payload, timing) {
-  try {
-    const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-latency');
-    fs.mkdirSync(dir, { recursive: true });
-    const filePath = path.join(dir, `${safeName(payload?.session_id)}.jsonl`);
-    fs.appendFileSync(filePath, `${JSON.stringify(timing)}\n`, 'utf8');
-  } catch {
-    // Timing telemetry is advisory and must never delay or block a tool call.
-  }
+  // Timing telemetry is advisory and must never delay or block a tool call;
+  // appendTelemetryRow carries the same posture (and the per-session cap).
+  appendTelemetryRow(projectRoot, payload?.session_id, timing);
 }
 
 async function run(payloadText, scriptPaths) {
@@ -146,8 +140,16 @@ async function run(payloadText, scriptPaths) {
   }
 
   const elapsedMs = Date.now() - startedAt;
+  // TASK-019: versioned rows shared with direct hooks. `outcome` reuses this
+  // runner's own failure taxonomy — the aggregate of the worst child result —
+  // so consumers never re-measure or guess across the two hook paths.
+  const firstFailure = results.find((result) => result.failureKind !== 'ok');
   recordTiming(projectRoot, payload, {
+    v: TELEMETRY_VERSION,
     ts: Date.now(),
+    hook: 'hook-chain-runner',
+    elapsedMs,
+    outcome: budgetExhausted ? 'budget-exhausted' : (firstFailure?.failureKind ?? 'ok'),
     hookEvent: payload?.hook_event_name || null,
     toolName: payload?.tool_name || null,
     toolUseId: payload?.tool_use_id || null,

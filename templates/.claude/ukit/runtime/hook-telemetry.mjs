@@ -1,0 +1,255 @@
+#!/usr/bin/env node
+// hook-telemetry.mjs — shared, versioned, redacted hook latency telemetry.
+//
+// TASK-019: direct Claude hooks previously had no per-hook latency rows, so a
+// slow or silent hook was indistinguishable from a gateway stall. This module
+// is the ONE append API for both hook paths:
+//   - OMP rows: hook-chain-runner.mjs (per chain, taxonomy outcomes)
+//   - direct rows: hook-telemetry.sh + the `--finish` CLI below (per hook)
+// Both write `.ukit/storage/cache/hook-latency/<safeName(session)>.jsonl`.
+//
+// Redaction contract: rows are METADATA ONLY. buildTimingRow copies a fixed
+// allowlist of fields — payload bodies, tool_input, stdout/stderr, detected
+// secrets, or any unknown key can never reach a row. Session ids pass through
+// safeName (same sanitizer the chain runner has always used) so a hostile id
+// cannot escape the telemetry directory.
+//
+// Advisory contract: every entry point swallows failures and returns a
+// boolean. Telemetry must never delay, block, or change a hook verdict.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// Installed trees are frequently reached through a symlink (macOS /var ->
+// /private/var, /tmp -> /private/tmp, versioned install dirs). Node realpathes
+// import.meta.url but not process.argv[1], so BOTH spellings must match or the
+// --finish CLI silently becomes a no-op — exactly what main-detection is for.
+function invokedAsMain() {
+  if (!process.argv[1]) return false;
+  const argvPath = path.resolve(process.argv[1]);
+  if (import.meta.url === pathToFileURL(argvPath).href) return true;
+  try {
+    return import.meta.url === pathToFileURL(fs.realpathSync(argvPath)).href;
+  } catch {
+    return false;
+  }
+}
+
+export const TELEMETRY_VERSION = 1;
+
+// Per-session file cap (TASK-019 boundary): rotation keeps roughly the newest
+// half whenever an append would overflow. Env-tunable and clamped like the
+// chain budgets (TASK-018) so operators and tests can scale it without
+// editing code; the per-call override wins over the env value.
+const DEFAULT_MAX_BYTES = 512 * 1024;
+const MIN_MAX_BYTES = 1024;
+const MAX_MAX_BYTES = 8 * 1024 * 1024;
+
+function capBytes(override) {
+  const raw = Number(override ?? process.env.UKIT_HOOK_TELEMETRY_MAX_BYTES);
+  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_MAX_BYTES;
+  return Math.min(MAX_MAX_BYTES, Math.max(MIN_MAX_BYTES, raw));
+}
+
+export function safeName(value) {
+  return String(value || 'unknown').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'unknown';
+}
+
+function shortString(value, limit) {
+  const s = String(value ?? '');
+  return s ? s.slice(0, limit) : null;
+}
+
+function normalizeElapsedMs(value) {
+  if (!Number.isFinite(value)) return null;
+  return Math.max(0, Math.round(value));
+}
+
+// Allowlist builder — the ONLY place row fields are chosen. `elapsedMs` may be
+// null when the caller genuinely could not measure it (e.g. the hook exited
+// before its stdin envelope was staged); unknown stays unknown, never zero.
+export function buildTimingRow(entry = {}) {
+  return {
+    v: TELEMETRY_VERSION,
+    ts: Number.isFinite(entry.ts) ? entry.ts : Date.now(),
+    hookEvent: shortString(entry.event ?? entry.hookEvent, 64),
+    toolName: shortString(entry.tool ?? entry.toolName, 96),
+    toolUseId: shortString(entry.toolUseId, 128),
+    hook: shortString(entry.hook, 128),
+    elapsedMs: normalizeElapsedMs(entry.elapsedMs),
+    outcome: shortString(entry.outcome, 32) || 'ok',
+  };
+}
+
+export function telemetryDirFor(projectRoot) {
+  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-latency');
+}
+
+// Bounded work on THIS session's file only: stat, at most one read of a file
+// already capped at maxBytes, one rewrite of the kept half. The append path
+// never lists or sweeps the telemetry directory.
+function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
+  let size = 0;
+  try {
+    size = fs.statSync(filePath).size;
+  } catch {
+    return; // first row for this session
+  }
+  if (size + incomingBytes <= maxBytes) return;
+  try {
+    const lines = fs.readFileSync(filePath, 'utf8').split('\n');
+    if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    const keepBudget = Math.floor(maxBytes / 2);
+    const keep = [];
+    let kept = 0;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const lineBytes = Buffer.byteLength(lines[i], 'utf8') + 1;
+      if (kept + lineBytes > keepBudget) break;
+      keep.unshift(lines[i]);
+      kept += lineBytes;
+    }
+    fs.writeFileSync(filePath, keep.length ? `${keep.join('\n')}\n` : '', 'utf8');
+  } catch {
+    // Rotation failed; drop this row rather than grow past the cap.
+  }
+}
+
+export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
+  try {
+    if (!row || typeof row !== 'object') return false;
+    const dir = telemetryDirFor(projectRoot);
+    fs.mkdirSync(dir, { recursive: true });
+    const filePath = path.join(dir, `${safeName(sessionId)}.jsonl`);
+    const line = `${JSON.stringify(row)}\n`;
+    rotateIfNeeded(filePath, Buffer.byteLength(line, 'utf8'), capBytes(options.maxBytes));
+    fs.appendFileSync(filePath, line, 'utf8');
+    return true;
+  } catch {
+    // Advisory: an unwritable or corrupt telemetry target must never alter a
+    // hook's verdict, output, or exit status.
+    return false;
+  }
+}
+
+export function recordHookTiming({
+  sessionId,
+  event,
+  tool,
+  hook,
+  elapsedMs,
+  outcome,
+  toolUseId,
+  ts,
+  projectRoot,
+  maxBytes,
+} = {}) {
+  const row = buildTimingRow({ ts, event, tool, toolUseId, hook, elapsedMs, outcome });
+  const root = projectRoot || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  return appendTelemetryRow(root, sessionId, row, { maxBytes });
+}
+
+// --- `--finish` CLI: one short-lived node process per direct hook exit ------
+// Invoked by ukit_hook_telemetry_finish (hook-telemetry.sh) from the shared
+// cleanup path in hook-input.sh, while the staged payload file still exists.
+
+const FINISH_PARSE_LIMIT = 2 * 1024 * 1024; // all hooks except record-execution stage <= 2 MiB
+const FINISH_HEAD_BYTES = 256 * 1024; // bounded head scan for oversized payloads
+
+function pickEnvelope(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {};
+  return {
+    session_id: payload.session_id,
+    hook_event_name: payload.hook_event_name,
+    tool_name: payload.tool_name,
+    tool_use_id: payload.tool_use_id,
+  };
+}
+
+// Strict shape: a value containing escapes or quotes never partially matches.
+function envelopeField(head, name) {
+  const match = head.match(new RegExp(`"${name}"\\s*:\\s*"([^"\\\\]{1,128})"`));
+  return match ? match[1] : undefined;
+}
+
+function envelopeFromHead(inputFile, bytes) {
+  let head = '';
+  try {
+    const fd = fs.openSync(inputFile, 'r');
+    try {
+      const buf = Buffer.alloc(Math.min(bytes, fs.fstatSync(fd).size));
+      if (buf.length > 0) {
+        const read = fs.readSync(fd, buf, 0, buf.length, 0);
+        head = buf.subarray(0, read).toString('utf8');
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return {};
+  }
+  return {
+    session_id: envelopeField(head, 'session_id'),
+    hook_event_name: envelopeField(head, 'hook_event_name'),
+    tool_name: envelopeField(head, 'tool_name'),
+    tool_use_id: envelopeField(head, 'tool_use_id'),
+  };
+}
+
+// Full parse keeps metadata exact for normal payloads; oversized payloads
+// (record-execution stages up to 32 MiB) stay off the finish path via the
+// bounded head scan. Both paths feed the same allowlisted fields.
+function readEnvelope(inputFile) {
+  let size = 0;
+  try {
+    size = fs.statSync(inputFile).size;
+  } catch {
+    return {};
+  }
+  if (size > FINISH_PARSE_LIMIT) return envelopeFromHead(inputFile, FINISH_HEAD_BYTES);
+  try {
+    return pickEnvelope(JSON.parse(fs.readFileSync(inputFile, 'utf8')));
+  } catch {
+    return envelopeFromHead(inputFile, FINISH_HEAD_BYTES);
+  }
+}
+
+function finishMain() {
+  try {
+    // process.uptime() covers this spawn itself so the row measures the hook,
+    // not the telemetry process startup.
+    const spawnOverheadMs = process.uptime() * 1000;
+    const inputFile = process.env.UKIT_INPUT_FILE || '';
+    let startMs = null;
+    if (inputFile) {
+      try {
+        startMs = fs.statSync(inputFile).mtimeMs;
+      } catch {
+        startMs = null; // envelope never staged (refuse path) — unknown, not zero
+      }
+    }
+    const envelope = inputFile ? readEnvelope(inputFile) : {};
+    const rc = Number.parseInt(process.env.UKIT_TEL_RC ?? '', 10);
+    // The wrapper resolves PROJECT_ROOT before arming; fall back to the hook
+    // env's CLAUDE_PROJECT_DIR, then cwd (same resolution as the wrappers).
+    recordHookTiming({
+      projectRoot: process.env.PROJECT_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined,
+      sessionId: envelope.session_id,
+      event: envelope.hook_event_name,
+      tool: envelope.tool_name,
+      toolUseId: envelope.tool_use_id,
+      hook: process.env.UKIT_TEL_HOOK,
+      elapsedMs: startMs === null ? null : Date.now() - startMs - spawnOverheadMs,
+      // Direct rows reuse the chain taxonomy (TASK-018): a non-zero exit is a
+      // verdict ('exit-code'), not a guess. Timeout/overflow kills bypass the
+      // EXIT trap, so those kinds stay chain-runner-reported.
+      outcome: rc === 0 ? 'ok' : 'exit-code',
+    });
+  } catch {
+    // Advisory — never surface anything on the hook's stderr.
+  }
+}
+
+if (invokedAsMain()) {
+  if (process.argv[2] === '--finish') finishMain();
+}

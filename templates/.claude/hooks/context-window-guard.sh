@@ -25,6 +25,10 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
+# TASK-019: arm advisory latency telemetry; the finish row is written by the
+# shared cleanup path before the staged payload is removed. A missing
+# runtime (pre-install tree) simply leaves telemetry off.
+source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   trap ukit_cleanup_hook_input EXIT
   # Bounded stdin (H01): stage before anything reads it; Node gets a path, never the payload.
   ukit_stage_hook_input 2097152 truncate || exit 0
@@ -80,18 +84,12 @@ const projectRoot = process.env.PROJECT_ROOT;
 const transcriptPath = typeof payload.transcript_path === 'string' ? payload.transcript_path.trim() : '';
 if (!transcriptPath) process.exit(0);
 
-// Operator config is read once; a missing/corrupt file just means the defaults.
-let runtimeConfig = {};
-try {
-  runtimeConfig = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
-} catch { /* fall through to the defaults */ }
-if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
-
-// Absolute operator ceiling (compact.hardCapTokens). Negotiated capacity can only ever
-// tighten this, never raise it.
-function operatorHardCap() {
-  const value = runtimeConfig?.compact?.hardCapTokens;
-  if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0) return value;
+function loadHardCap() {
+  try {
+    const raw = fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8');
+    const value = JSON.parse(raw)?.compact?.hardCapTokens;
+    if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0) return value;
+  } catch { /* fall through to the default */ }
   return 500_000;
 }
 
@@ -166,49 +164,7 @@ for (let i = start; i < entries.length; i += 1) {
 }
 
 const estimatedTokens = Math.round(contentChars / CHARS_PER_TOKEN);
-
-// Latest assistant model in the live window — this is the model that must fit the NEXT
-// request, so capacity negotiation follows it. A mid-session gateway swap to a smaller
-// model tightens the cap immediately; the earlier model's window is never sticky.
-// (Hoisted above the ratio so both capacity negotiation and the swap note share it.)
-const RECENT_MODEL_WINDOW = 40;
-const recentModels = modelSequence.slice(-RECENT_MODEL_WINDOW);
-const currentModel = recentModels[recentModels.length - 1] || null;
-
-// Negotiated capacity (H22): derive the advisory cap from the best available evidence —
-// env override > config override > verified model table > conservative default — instead
-// of assuming one hard-coded 500k window. The source is surfaced in the warning lines
-// below (capacitySource=...) so a mis-negotiated cap is diagnosable at a glance. A
-// missing runtime helper (pre-install tree) keeps the shipped fallback behavior —
-// advisory and fail-open either way.
-async function loadCapacityResolver() {
-  try {
-    return await import(pathToFileURL(path.join(
-      process.env.SCRIPT_DIR || process.cwd(),
-      '..',
-      'ukit',
-      'runtime',
-      'context-capacity.mjs',
-    )).href);
-  } catch {
-    return null;
-  }
-}
-
-let hardCap = operatorHardCap();
-let capacitySource = 'default';
-try {
-  const capacityModule = await loadCapacityResolver();
-  if (capacityModule && typeof capacityModule.resolveContextCapTokens === 'function') {
-    const resolved = capacityModule.resolveContextCapTokens({
-      env: process.env,
-      config: runtimeConfig,
-      modelMetadata: { model: currentModel },
-    });
-    hardCap = resolved.capTokens;
-    capacitySource = resolved.capacity?.source ?? 'default';
-  }
-} catch { /* negotiation is advisory — the operator ceiling already applies */ }
+const hardCap = loadHardCap();
 const ratio = estimatedTokens / hardCap;
 
 // Debounce/state file shared by the context warning and the gateway model-swap note.
@@ -242,9 +198,11 @@ let persistedState = { ...guardState };
 // keep working through swaps, and on a tool error after a swap, re-check the tool and
 // call it again instead of stopping. Runs before the ratio early-exit because a swap
 // can happen at any context level.
+const RECENT_MODEL_WINDOW = 40;
 const SWAP_NOTE_COOLDOWN_MS = 60 * 60 * 1000;
-// recentModels/currentModel were hoisted above for capacity negotiation; modelSequence
-// was collected in the single pass over entries.
+// modelSequence was collected in the single pass over entries above.
+const recentModels = modelSequence.slice(-RECENT_MODEL_WINDOW);
+const currentModel = recentModels[recentModels.length - 1] || null;
 let previousModel = null;
 for (let i = recentModels.length - 2; i >= 0; i -= 1) {
   if (recentModels[i] !== currentModel) {
@@ -332,10 +290,10 @@ const run = readRunCursor();
 
 const lines_out = [];
 if (ratio >= 1) {
-  lines_out.push(`UKIT CONTEXT ALERT — live context ~${estimatedTokens.toLocaleString()} tokens, at/over the ${hardCap.toLocaleString()} cap (${pct}%, capacitySource=${capacitySource}).`);
+  lines_out.push(`UKIT CONTEXT ALERT — live context ~${estimatedTokens.toLocaleString()} tokens, at/over the ${hardCap.toLocaleString()} cap (${pct}%).`);
   lines_out.push('The next few turns risk "Your input exceeds the context window of this model".');
 } else {
-  lines_out.push(`UKIT CONTEXT WARNING — live context ~${estimatedTokens.toLocaleString()} tokens (${pct}% of the ${hardCap.toLocaleString()} cap, capacitySource=${capacitySource}).`);
+  lines_out.push(`UKIT CONTEXT WARNING — live context ~${estimatedTokens.toLocaleString()} tokens (${pct}% of the ${hardCap.toLocaleString()} cap).`);
 }
 
 if (estimatePartial) {

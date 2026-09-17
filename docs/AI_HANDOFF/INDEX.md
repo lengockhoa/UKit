@@ -43,7 +43,7 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 | TASK-016 | Kill timed-out hook process trees | pending_review | TASK-015 | - |
 | TASK-017 | Make context scanning tail-bounded and async | pending_review | TASK-014 | - |
 | TASK-018 | Classify output overflow and cap hook-chain latency | pending_review | TASK-016 | - |
-| TASK-019 | Add direct-hook latency telemetry | ready | TASK-014, TASK-016, TASK-018 | - |
+| TASK-019 | Add direct-hook latency telemetry | pending_review | TASK-014, TASK-016, TASK-018 | - |
 | TASK-020 | Reuse index discovery snapshot | ready | none | - |
 | TASK-021 | Bound discovery and contain symlinks | pending_review | TASK-020 | - |
 | TASK-022 | Limit index I/O concurrency and propagate cancellation | pending_review | TASK-020, TASK-021 | - |

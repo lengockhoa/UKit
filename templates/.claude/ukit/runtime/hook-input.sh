@@ -51,6 +51,14 @@ ukit_stage_hook_input() {
 }
 
 ukit_cleanup_hook_input() {
+  # TASK-019: emit the telemetry finish marker while the staged payload file
+  # still exists (its mtime is the envelope start). Strictly advisory — the
+  # marker never touches the hook's exit status, stdout, or stderr. The hook's
+  # own exit status is captured BEFORE this function's conditionals reset $?.
+  local __ukit_tel_rc=$?
+  if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
+    UKIT_TEL_RC="$__ukit_tel_rc" ukit_hook_telemetry_finish
+  fi
   if [ -n "${UKIT_INPUT_FILE:-}" ] && [ -f "$UKIT_INPUT_FILE" ]; then
     rm -f "$UKIT_INPUT_FILE"
     rmdir "$(dirname "$UKIT_INPUT_FILE")" 2>/dev/null || true
