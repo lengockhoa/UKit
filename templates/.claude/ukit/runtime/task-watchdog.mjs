@@ -2,10 +2,14 @@
 /**
  * task-watchdog.mjs — wall-clock watchdog runtime for handoff tasks.
  *
- * Self-contained runtime module. No imports from `src/`, no sibling imports
- * beyond `node:` builtins (the `token-utils` file lock is intentionally NOT
- * used — file-locking watchdog state under a Stop hook with a 4s budget is a
- * recipe for getting killed mid-write by its own chain).
+ * Self-contained runtime module. No imports from `src/`; the one allowed sibling
+ * import is the shared hook async-lock runtime (TASK-028, `./async-lock.mjs`) —
+ * since TASK-024, every state mutation is a lock-scoped read-modify-write through
+ * it, because atomic temp+rename alone still loses updates when two concurrent
+ * Stop hooks read-modify-write the same counters (last-writer-wins). The lock's
+ * budget-capped, never-callback-unlocked design keeps the mutation inside the
+ * hook deadline: an expired acquisition budget is a typed fail-open outcome, and
+ * nothing is ever written unlocked.
  *
  * Exports:
  *   DEFAULT_CONFIG                — fail-open defaults; identical to the
@@ -23,7 +27,13 @@
  *   readState(statePath) / writeState(statePath, value) —
  *                                   `.ukit/storage/cache/task-watchdog/state.json`,
  *                                   shape { firstSeen, hardBlocks }; any I/O error
- *                                   → treat as empty, never throw.
+ *                                   → treat as empty, never throw. writeState is
+ *                                   the low-level persist helper — call it only
+ *                                   from inside mutateWatchdogState (or tests).
+ *   mutateWatchdogState(statePath, updater, {signal, deadlineMs}) —
+ *                                   the ONLY way to mutate state: one lock-scoped
+ *                                   read → updater → write. Committed state, or a
+ *                                   typed `lock-timeout` outcome with no mutation.
  *
  * The hard clock does not reset on Progress appends on purpose: trickling entries
  * every 4 minutes must not buy an unlimited task. The newest Progress timestamp is
@@ -32,6 +42,8 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+
+import { withAsyncLock } from './async-lock.mjs';
 
 // ─── Defaults ─────────────────────────────────────────────────────────────
 export const DEFAULT_CONFIG = Object.freeze({
@@ -126,15 +138,65 @@ export async function readState(statePath) {
 
 export async function writeState(statePath, value) {
   if (!statePath) return;
+  let tempPath = null;
   try {
     await fs.mkdir(path.dirname(statePath), { recursive: true });
     // temp + rename to avoid leaving a half-written state file if the hook is killed.
-    const tempPath = `${statePath}.${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`;
+    tempPath = `${statePath}.${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`;
     await fs.writeFile(tempPath, `${JSON.stringify(value, null, 1)}\n`, 'utf8');
     await fs.rename(tempPath, statePath);
+    tempPath = null; // renamed into place — nothing left to clean up
   } catch {
     // Fail-open: never throw from state writes.
+  } finally {
+    if (tempPath) {
+      // TASK-024: a failed write/rename must not leak its temp file.
+      try {
+        await fs.rm(tempPath, { force: true });
+      } catch {}
+    }
   }
+}
+
+/**
+ * Lock-scoped read-modify-write of the watchdog state file (TASK-024). The ONLY
+ * sanctioned way to mutate state: read → updater → write all happen inside one
+ * `withAsyncLock` acquisition, so concurrent Stop hooks can never lose each
+ * other's firstSeen anchors or hard-block counts to last-writer-wins.
+ *
+ * The updater receives the freshly read state and mutates it in place (matching
+ * the existing ensureFirstSeen / bumpHardBlocks helpers); its return value is
+ * ignored and the mutated state is what gets persisted. An expired acquisition
+ * budget or an aborted signal is a typed fail-open outcome: the updater NEVER
+ * runs unlocked and nothing is written — the caller picks the policy.
+ *
+ * @param {string} statePath - state file to mutate (lock lives beside it)
+ * @param {(state: { firstSeen: Record<string, number>, hardBlocks: Record<string, number> }) => (void | Promise<void>)} updater
+ * @param {{ signal?: AbortSignal, deadlineMs?: number }} [options]
+ * @returns {Promise<{ ok: true, state: * } | { ok: false, reason: 'lock-timeout' | 'aborted', waitedMs: number }>}
+ *   committed state, or the typed no-mutation outcome
+ */
+export async function mutateWatchdogState(statePath, updater, { signal, deadlineMs } = {}) {
+  if (typeof statePath !== 'string' || !statePath) {
+    throw new TypeError('mutateWatchdogState(statePath, updater, options) requires a state path');
+  }
+  if (typeof updater !== 'function') {
+    throw new TypeError('mutateWatchdogState(statePath, updater, options) requires an updater function');
+  }
+  const outcome = await withAsyncLock(statePath, { signal, deadlineMs }, async () => {
+    const state = await readState(statePath);
+    await updater(state);
+    await writeState(statePath, state);
+    return state;
+  });
+  if (outcome.ok) {
+    return { ok: true, state: outcome.value };
+  }
+  // 'busy' (acquisition budget expired) is what the watchdog interface names a
+  // lock-timeout; 'aborted' passes through unchanged. Either way nothing ran.
+  return outcome.reason === 'aborted'
+    ? { ok: false, reason: 'aborted', waitedMs: outcome.waitedMs }
+    : { ok: false, reason: 'lock-timeout', waitedMs: outcome.waitedMs };
 }
 
 // ─── Task parser ──────────────────────────────────────────────────────────

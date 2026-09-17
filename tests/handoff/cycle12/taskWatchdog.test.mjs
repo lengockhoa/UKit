@@ -36,6 +36,16 @@ const TEMPLATE_RUNTIME = path.join(
   'runtime',
   'task-watchdog.mjs',
 );
+// TASK-024: the runtime serializes state mutations through the shared async-lock
+// runtime (TASK-028); sandboxes must stage that sibling dependency alongside it.
+const TEMPLATE_RUNTIME_ASYNC_LOCK = path.join(
+  worktreeRoot,
+  'templates',
+  '.claude',
+  'ukit',
+  'runtime',
+  'async-lock.mjs',
+);
 const TEMPLATE_SETTINGS = path.join(
   worktreeRoot,
   'templates',
@@ -133,6 +143,7 @@ function copyRuntimeTo(sandbox) {
   const dest = path.join(sandbox, '.claude', 'ukit', 'runtime', 'task-watchdog.mjs');
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.copyFileSync(TEMPLATE_RUNTIME, dest);
+  fs.copyFileSync(TEMPLATE_RUNTIME_ASYNC_LOCK, path.join(path.dirname(dest), 'async-lock.mjs'));
   return dest;
 }
 

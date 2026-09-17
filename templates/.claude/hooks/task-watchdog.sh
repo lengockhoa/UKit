@@ -56,6 +56,11 @@ INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
 'use strict';
 
 const fsp = require('fs/promises');
+// TASK-024 fix (regression from TASK-014's H01 bounded-staging refactor): the staged
+// payload is read with fs.readFileSync, but the `fs` require was dropped — every
+// payload read then threw ReferenceError, was swallowed by the try/catch, and the
+// hook silently became a no-op (empty payload → irrelevant event → exit 0).
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -151,16 +156,21 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
 
   // Stop: full evaluation, may emit decision=block under split policy.
   const now = Date.now();
-  for (const task of tasks) {
-    try {
-      await runtime.ensureFirstSeen(state, task.id, now);
-    } catch {}
-  }
-
   const evals = runtime.evaluateBudgets({ tasks, state, now, config });
 
-  // First save firstSeen updates so the next Stop sees the same anchored clock.
-  await runtime.writeState(statePath, state);
+  // TASK-024: anchor firstSeen via one lock-scoped read-modify-write — concurrent
+  // Stop invocations must not lose each other's anchors (atomic rename alone does
+  // not stop last-writer-wins). Fail-open: if the lock budget expires, skip the
+  // persist entirely; state is never written unlocked.
+  try {
+    await runtime.mutateWatchdogState(statePath, (fresh) => {
+      for (const task of tasks) {
+        try {
+          runtime.ensureFirstSeen(fresh, task.id, now);
+        } catch {}
+      }
+    });
+  } catch {}
 
   const hardResults = evals.filter((r) => r.phase === 'hard');
   const softResults = evals.filter((r) => r.phase === 'soft');
@@ -184,7 +194,6 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   // At least one hard-trip. Apply policy.
   const hardPolicy = String(config.taskBudgets?.hardPolicy || 'split');
   const firstHard = hardResults[0];
-  const blocks = Number(state.hardBlocks[firstHard.id] || 0);
 
   if (hardPolicy !== 'split') {
     // pause (or anything non-split) → advisory only, never block.
@@ -197,12 +206,29 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
     process.exit(0);
   }
 
-  // split policy + hard-trip — but the per-task block cap has already been
-  // hit. Degrade to advisory so the orchestrator can hand back to the user.
-  if (blocks >= (runtime.HARD_BLOCK_CAP || 2)) {
-    await runtime.bumpHardBlocks(state, firstHard.id);
-    await runtime.writeState(statePath, state);
-    const advisory = runtime.describeDegraded({ id: firstHard.id, hardBlocks: blocks + 1 });
+  // split policy + hard-trip. TASK-024: the cap check and the bump are ONE
+  // lock-scoped read-modify-write — two concurrent Stops must not both read
+  // "1 < cap" and both block, and a lost bump must never silently restart the
+  // block loop the cap exists to bound.
+  let bumped = false;
+  const bumpOutcome = await runtime.mutateWatchdogState(statePath, (fresh) => {
+    const current = Number(fresh.hardBlocks[firstHard.id] || 0);
+    if (current >= (runtime.HARD_BLOCK_CAP || 2)) return;
+    try {
+      runtime.bumpHardBlocks(fresh, firstHard.id);
+      bumped = true;
+    } catch {}
+  });
+  const persistedBlocks = Number(
+    (bumpOutcome.ok ? bumpOutcome.state : state)?.hardBlocks?.[firstHard.id] || 0,
+  );
+
+  // Degrade when the lock budget expired (fail-open: nothing was persisted and
+  // nothing is written unlocked — an unpersistable bump would restart the block
+  // loop forever) or when the persisted count already reached the cap. Either
+  // way the orchestrator can hand back to the user.
+  if (!bumpOutcome.ok || !bumped) {
+    const advisory = runtime.describeDegraded({ id: firstHard.id, hardBlocks: persistedBlocks });
     try {
       process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);
     } catch {}
@@ -213,8 +239,7 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   // with the visible split instruction. This is the "auto-split and continue"
   // path: blocking the stop IS the continue mechanism — the executor / orchestrator
   // performs the actual TASK-<id>-b cut on the next turn following the reason.
-  const newBlocks = await runtime.bumpHardBlocks(state, firstHard.id);
-  await runtime.writeState(statePath, state);
+  const newBlocks = persistedBlocks;
 
   const task = tasks.find((t) => t.id === firstHard.id) || { id: firstHard.id };
   const lastGreen = runtime.pickLastGreen(task);
