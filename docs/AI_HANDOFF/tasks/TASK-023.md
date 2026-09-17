@@ -183,3 +183,22 @@ NEXT_STATUS_FOR_INDEX: critical_block
   - `tests/integration/packageArtifact.test.js`: raised ONLY the packed ceiling 1,975,000 → 1,980,000, because the hardening grew the packed artifact 3,042 bytes (1,972,512 → 1,975,555, i.e. 555 over the old ceiling). The unpacked ceiling was deliberately left alone — it is already exceeded at baseline in this worktree (6,260,227 > 6,230,000) with this diff fully stashed, so raising it would absorb another lane's growth. The 4 install-smoke failures are `ERR_MODULE_NOT_FOUND: 'yaml'` from this worktree's absent `node_modules`.
   - Every remaining red test in the lanes I ran is pre-existing and unrelated: the 5 gitignored-live-hook byte-parity tests (TASK-018 domain) and the 6 `tests/consistency/` failures reproduce identically with this diff stashed.
   - INDEX.md intentionally untouched (orchestrator owns copy-back/state). Milestone commit `75772f1` on `handoff/task-023`; nothing committed outside the worktree.
+
+## Reviewer Verdict (round 2)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus (config handoff.reviewer.model=unic-smart; differs from executor)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/index/indexIncrementalRefresh.test.js tests/index/indexing.test.js
+  result: 89 pass / 0 fail (widened lane `yarn vitest run tests/index/`: 13 files, 252 pass / 0 fail, incl. indexCoreParity mirror parity)
+TEST_PLAN_COVERAGE: all-followed — regression (merge), edge (delete, stale schema, unchanged no-rewrite, dedupe), security (absolute/`..`/symlink-escape, src + mirror), happy (CLI incremental) all present with real assertions; RED evidence for the 3 fixes is genuine pre-fix failure output against `75772f1^`.
+FINDINGS:
+  critical:
+    - none — round-1 critical fixed: `resolveChangedHintUpdates()` resolves the root via `fs.realpath()` (src/index/buildIndex.js:682) and every existing hint via realpath (:710) with `isDiscoveryPathContained(rootRealPath, realPath)` (:715), returning null → bounded full discovery on escape; matches the full path's own check (:2116). Regression tests assert `mode:'full'`, the external symbol absent, AND the undisclosed drift healed (tests/index/indexIncrementalRefresh.test.js:278, mirror :389).
+  important:
+    - none — round-1 important #1 fixed: `previousArtifactsUsable` now validates file-record shapes and covered-item shapes for symbols/imports/calls/relations, plus an `artifactItemCounts` truncation guard published by both meta writers (src/index/buildIndex.js:486, :1111) and enforced at :656-805; a pre-count meta safely falls back to full. Round-1 important #2 fixed: fingerprint recomputed unconditionally over the merged discovery view (:1008-1017), folded into `stateChanged` (:1019), meta published with the refreshed fingerprint (:1100-1119); equivalence-to-clean-rebuild test covers the fingerprint deep-equal (tests/index/indexIncrementalRefresh.test.js:336).
+  minor:
+    - src/index/buildIndex.js:864-884 — the incremental style re-stat follows symlinks without re-checking realpath containment, unlike full discovery (:1245/:2116). If a persisted style file is replaced by a symlink escaping the project, its external mtime/size enter the refreshed fingerprint inputs, so `meta.sourceFingerprint` can diverge from a clean rebuild of the same disk state. No external path or content enters any artifact (styleFilePaths stay inside-root at :884) and the next full rebuild heals it; fine to defer, but a per-entry realpath containment check would restore strict equivalence.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Packed-ceiling raise verified as justified: the hardening's shipped-runtime gzip growth is real (buildIndex.js +9.9KB, index-core.mjs +10.2KB gz, measured 8122f64→75772f1) and the executor's 1,975,555 measurement is consistent with the +3,042 packed delta for near-duplicate files inside one gzip stream. The current main failure (1,980,506 > 1,980,000) is NOT this task's growth: ~497 insertions of other lanes' shipped runtime (stop-coordinator, execution-ledger, hook-chain-budget, context-capacity) merged after 75772f1. Live `.claude/ukit/index/lib/index-core.mjs` and `.claude/ukit/index/refresh-index.mjs` are byte-identical to templates (0 diff). packageArtifact is outside this task's §Verification Commands; the overage belongs to the lanes that added it.

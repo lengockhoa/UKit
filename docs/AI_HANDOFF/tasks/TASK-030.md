@@ -118,3 +118,21 @@ NEXT: Run the full TASK-030 verification, inspect the diff, commit tracked chang
 - EXECUTOR_SUBAGENT: Claude:feature-implementer
 - Status: PASS
 - Note: Fix round 1 cache adapters are deadline-bounded without cancellation assumptions; late adapter settlements are ignored.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/index/skillRouterLiveness.test.js tests/index/taskRouting.test.js
+  result: 74 pass / 0 fail (fresh run on current main, 2026-09-17 — skillRouterLiveness 11/11 incl. both hanging-adapter regressions, taskRouting 63/63)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/ukit/index/route-task.mjs:367-374 — the catalog digest in the fingerprint covers {id, path, order, contextMode} but not signal regexes/scores, so a UKit upgrade that only changes catalog signals produces identical fingerprints and can serve a stale cached route until another input changes; payload `version: 1` exists to force invalidation but requires a manual bump. Include signal descriptors in the digest or document the bump rule.
+    - templates/.claude/ukit/index/route-task.mjs:417-439 — the memory fingerprint is an unsorted `fs.readdir` slice capped at 16 entries, so session-memory changes beyond the cap never invalidate the cache and readdir ordering can cause spurious misses on large memory dirs; sorting dirents before slicing would make the bound deterministic.
+    - templates/.claude/ukit/index/route-task.mjs:295 — the cache-operation timeout timer is not `.unref()`ed; harmless today because the promise is always awaited, but a future fire-and-forget caller could hold the process for up to the deadline.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Regenerated full review (the round-1 verdict section was clobbered); scope covers implementation commit a6407ef plus fix commit 3dcc3b5. Fingerprint covers every routing-relevant input, cached state strips prompt bodies/command text (marker test proves it), reduced routes are never cached, and the bounded adapter race is fail-closed on abort/late settle. RED evidence is real failing output recorded in the Progress milestones (9/9 `routeTask is not a function`; both hanging-adapter tests timing out at 10 s). Regression risk is low: main()'s CLI path is unchanged, isDirectCliInvocation guards importers, and the live mirror is byte-identical. Follow-up note: skill-router.sh's embedded pipeline does not yet call routeTask — hook adoption appears to be a later step per plan §3; until then the fingerprint cache serves library/CLI callers only.

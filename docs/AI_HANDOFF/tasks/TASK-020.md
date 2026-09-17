@@ -176,3 +176,20 @@ ISSUES:
 HANDOFF_TO_REVIEWER: yes — reviewer re-check of the fix round.
 NEXT: ready for review (fix round 1)
 
+
+## Reviewer Verdict (round 2)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/index/indexing.test.js tests/index/indexCoreParity.test.js
+  result: 94 pass / 0 fail (2 files, fresh run on main @ c439dd1)
+TEST_PLAN_COVERAGE: all-followed — round-1 regression net kept; +3 indexing tests (frozen entries, escape → rediscover, relative path → rediscover) +1 parity test (fail-closed in both impls)
+FINDINGS:
+  critical: none
+  important: none — round-1 important finding verified fixed in c439dd1: `createDiscoverySnapshot()` now deep-freezes cloned `{absolutePath,mtimeMs,size}` records + fingerprint (src/index/buildIndex.js:1986-1996; mirror templates/.claude/ukit/index/lib/index-core.mjs:3573+ byte-identical, confirmed by block diff); `isDiscoverySnapshotUsable()` fails closed via `isSnapshotPathContained()` unless every entry is an absolute path strictly under `absoluteRoot` (src:1998-2024). The 3-field clone is complete — buildCodeIndex consumes only absolutePath/mtimeMs/size (src:185-212, 2149+).
+  minor:
+    - file: tests/index/indexCoreParity.test.js:401 — the `it(...)` header and the following `const { inspectIndexStaleness...` import were collapsed onto one line in the fix diff; syntactically valid and green, but unreadable — split onto two lines on next touch.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Independent containment repro confirmed by the new tests: forged `absolutePath` to a sibling tmp dir is rejected, root rediscovered once (EXPECTED_DISCOVERY_CALLS), foreign symbol absent from symbols.json.

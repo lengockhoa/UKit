@@ -208,3 +208,21 @@ ISSUES: none. No package version, publish, push, INDEX.md, PLAN.md, or unrelated
 HANDOFF_TO_REVIEWER: yes — reviewer must be a different model and rerun the task verification commands fresh; INDEX.md was intentionally not modified per instruction.
 NEXT: ready for independent review of the source/mirror stat-walk propagation and regression coverage.
 COMMIT: 57a56a9
+
+## Reviewer Verdict (round 2)
+
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important:
+    - src/index/buildIndex.js:1260 and templates/.claude/ukit/index/lib/index-core.mjs:2376 — the `catch {}` marked "broken symlink, skip" still swallows `IndexDiscoveryTimeoutError` thrown by the bounded `stat-symlink` operation and by the `realpath-symlink` rethrow at line 1247/2363 (making that inner rethrow dead code). A symlink stat or realpath stalled past the deadline is misclassified as a broken symlink; when the directory stack drains afterwards, `collectFiles` returns a silently truncated file list instead of the typed timeout — the same partial-discovery hole the round-1 verdict asked to close, now narrowed to the symlink branch only. Rethrow `IndexDiscoveryTimeoutError` in that outer catch in both source and mirror and add a stalled-symlink regression.
+  minor: none
+ROUND1_FINDING_DISPOSITION:
+  - buildIndex.js:1873 tracked-symlink containment: ADDRESSED — `collectGitTrackedFiles` resolves each candidate realpath and applies `isDiscoveryPathContained` against the resolved root; real-git `commitAll` regression added ("does not index a tracked symlink whose real file leaves the project root").
+  - buildIndex.js:1049 unbounded fallback fs ops: MOSTLY ADDRESSED — `resolveDiscoveryOperation` races every fallback op against the remaining shared budget and `realpath-root`/`realpath`/`readdir`/`stat-git`/`stat-walk` propagate the typed timeout (stat-walk swallow fixed in fix round 2, 57a56a9); residual symlink-branch swallow listed above.
+  - Fix round 2 (57a56a9, stat-walk rethrow + ENOENT preservation + mirror parity): verified, correct.
+VERIFICATION_NOTES: Re-ran on current main — `yarn vitest run tests/index/indexDiscoveryLiveness.test.js tests/index/indexCoreParity.test.js` → 36/36 pass; `node --check templates/.claude/ukit/index/lib/index-core.mjs` → clean. Model isolation OK (bao-opus vs bao-sonnet).
+NEXT_STATUS_FOR_INDEX: changes_requested

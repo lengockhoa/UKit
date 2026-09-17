@@ -120,3 +120,19 @@ ISSUES: No critical/important issues remain. `yarn vitest run tests/core/autoCom
 HANDOFF_TO_REVIEWER: yes — reviewer is enabled and must use a model different from bao-sonnet.
 NEXT: ready for independent review; commit round-1 changes before handoff.
 COMMIT: 7b49380e3f976268ad6bb480425da8e3307f6f8c
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: tests/core/gatewayResilienceEnv.test.js:75 — describe is still titled "checked-in dev settings posture (.claude/settings.json)" but no longer reads that path; a rename would avoid future confusion (cosmetic only).
+  minor: tests/core/gatewayResilienceEnv.test.js:92-93 — `not.toContain` on the managed key names remains permanently-true while the keys are owned by applyGatewayResilienceEnv (round-1 minor carried over), now backstopped by the exact `toEqual` on `template.env` — acceptable.
+  minor: tests/core/gatewayResilienceEnv.test.js:95-97 — exact `toEqual` on `template.env` still pins the whole env block (round-1 minor carried over, by design).
+  minor: tests/manifest/settingsHookCoverage.test.js:59 and tests/core/autoCompactWindow.test.js readMirror — absent-mirror fallbacks compare template/rendered against themselves, so the parity check silently no-ops on clean checkouts; matches the requested skip/fall-back guard style, but the real drift check only runs where a mirror exists.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Rerun on current main (723e102): `yarn vitest run tests/core/gatewayResilienceEnv.test.js` → 32/32 PASS. Clean-checkout repro of the round-1 failure (`git archive HEAD` to temp dir, node_modules symlinked, no `.claude/settings.json`) now runs green: gatewayResilienceEnv 32 + autoCompactWindow 7 + settingsHookCoverage 4 = 43/43. Important finding #2 is resolved by correct re-scoping: the committed source is the tokenized template (verified — no managed keys inline) and the new happy test proves `applyGatewayResilienceEnv` lands `0`/`120000` into the rendered file at install, so a fresh clone cannot carry the legacy posture; legacy `1`/`600000` survives only in GATEWAY_RESILIENCE_ENV_LEGACY_DEFAULTS as an intended migration source. The machine-local mirror was confirmed at `0`/`120000` (`.claude/settings.json:15-16`). C19 lens unchanged: no unbounded wait added, no fail-closed path weakened, no destructive or secret-bearing content in the diff. Fix-round diff for this task is confined to the three test files inside commit f9abde0 (shared landing commit; TASK-019/021 hunks not reviewed here).

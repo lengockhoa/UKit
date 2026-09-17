@@ -172,3 +172,20 @@ The important reviewer finding was confirmed against the original synchronous im
 
 ### 2026-09-17 · executor: bao-sonnet
 The requested test-first sequence was run against the old implementation before the fix and then against the watchdog implementation. The required TASK-019 verification is green; the broader mirror suite's missing ignored live-tree files are unrelated to this fix and were not copied into the worktree.
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important:
+    - none remaining — round-1 important (unbounded --finish child holding the hook EXIT trap) is resolved in 3d688b6, landed via f9abde0: the telemetry node now runs as a background child with a portable sleep+SIGKILL watchdog (UKIT_HOOK_TELEMETRY_TIMEOUT_MS, default 250ms, validated and clamped to ≤1000ms), the finish path waits bounded on both processes, preserves the hook's exit status, and still returns 0. Pinned by the new sleeping-node-shim regression, which now exercises the fail-closed secret path and asserts status 2 with no harness timeout under a 2s deadline.
+  minor (carried, non-blocking):
+    - templates/.claude/ukit/runtime/hook-telemetry.mjs:221,242 — spawnOverheadMs is still captured at finishMain entry, so elapsedMs retains the pre-envelope-read bias noted in round 1.
+    - templates/.claude/ukit/runtime/hook-telemetry.mjs:69,118 — appendTelemetryRow still serializes caller-supplied rows; the "ONLY place row fields are chosen" contract remains caller-discipline (chain-runner rows still carry extra fields). Metadata-only today.
+    - templates/.claude/ukit/runtime/hook-telemetry.mjs:56,228 — refuse-path rows still share unknown.jsonl; accepted in round 1 unless refuse correlation becomes a need.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fresh §Verification rerun on current main (723e102): 55/55 pass — hookTelemetry 11 (new wedged-node regression at 424ms), sensitiveDataGuard 44. Watchdog design reviewed: no `timeout` dependency (correct for stock macOS/bash 3.2), deadline is sanitized against non-numeric/zero/oversized env input, SIGKILL is appropriate for a metadata-only child, and verdict preservation is proven by the regression asserting exit 2 on the fail-closed block. Model isolation: reviewer bao-opus ≠ executor bao-sonnet.

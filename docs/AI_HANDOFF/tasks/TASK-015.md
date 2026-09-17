@@ -164,3 +164,16 @@ NEXT: set TASK-015 to pending_review; reviewer should rerun both Verification Co
 STATUS: PASS
 NOTE: This fix-round report supersedes the prior changes_requested report for the reviewer handoff.
 
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS (fresh on main @ 09727f9 — vitest 40/40 in 13.1s incl. stalled state-read + stalled progress-mutation deadline regressions; vision-router-hint 20/20 incl. checks 19-20)
+FINDINGS:
+  critical: none
+  important: none — both round-1 items resolved. vision-router.sh now awaits fs.promises for payload read, gateway/candidate/extractor probes (readTextSafe, fs.access); verification-guard.sh awaits readJson/writeJsonAtomic/persistAttempt and fs.access in loadLockModule. Fresh sync-token scan of both live hooks: zero matches for readFileSync/writeFileSync/existsSync/mkdirSync/renameSync/rmSync/statSync/accessSync/writeSync/execFileSync/spawnSync/Atomics.wait. Live .claude/hooks mirrors verified byte-identical to templates. New deterministic stall fixture (slow-sync-fs-preload.cjs, project-path-scoped, loader-excluded) proves the unref'd self-deadline fires while project-fs calls are stalled.
+  minor:
+    - templates/.claude/hooks/verification-guard.sh:324 — advise() now uses process.stdout.write immediately before process.exit(0); on a piped stdout Node does not guarantee the pending write flushes, so an advisory could theoretically be truncated (the fs.writeSync(1,...) it replaced could not). Tiny payload + passing tests make this low-impact; safe follow-up: process.exitCode = 0 + return, or write-then-exit on 'drain'.
+NEXT_STATUS_FOR_INDEX: done

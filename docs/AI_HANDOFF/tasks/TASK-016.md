@@ -148,3 +148,21 @@ NOTES: Configured reviewer model is unic-smart; this host ran bao-opus. Executor
     Repeated 5× with identical results. Broader net (`tests/liveness/hangScenarios.test.js` + `tests/consistency/templateParity.test.js` + `tests/consistency/hookWatchdogCoverage.test.js` + `tests/core/compactRuntimeParity.test.js`) → 4 files, 30/30 pass. Post-suite `ps aux | grep -E "ukit-hook-tree|escapee-wrapper|slow-wrapper|ignore-term|term-exit"` → no matches.
 - NOTE: The escaped descendant is deliberately unkillable through the group (it is out of the group by construction), so the runner does not claim to reap it; it bounds its own wall time and reports the failure loudly. Fixture escapees are registered for `afterEach` teardown. Live `.claude/ukit/runtime/*` and `.omp/hooks/pre/ukit-bridge.js` mirrors in this worktree are gitignored byte-copies seeded from `templates/`; both milestone commits (`4631dbd`, `7d948f9`) live on `handoff/fix-task-016` only and nothing was pushed.
 
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: |
+  Model isolation OK (executor bao-sonnet, reviewer bao-opus / configured smart tier).
+  Re-ran mandated command on current main (723e102): `yarn vitest run tests/hooks/hookProcessTree.test.js tests/hooks/ompHookBridge.test.js` → 2 files, 95/95 pass in 9.13s. Post-suite `ps` stray-process check clean; live `.claude/ukit/runtime/*` mirrors verified byte-identical to `templates/`.
+  Round-1 critical #1 (hook-process.mjs:216-218, escaped-descendant hang) FIXED in b364c06: the hard-settle backstop now sets `hardSettled`, destroys the runner-owned stdin/stdout/stderr before resolving, and classifies the path `deadline` (loud, never 'ok'); `finish()` retains the `settled` guard so no double-resolve. New regression test reproduces the exact scenario (setsid/detached grandchild inheriting stdio), asserts runner exits on its own <7s with killed=true/failureKind=timeout, and registers the escapee pid in `finally` so RED runs cannot leak it.
+  Round-1 critical #2 (ompHookBridge.test.js:1678 mandated-command failure) FIXED: per-child budget 500→1000ms with ceiling unchanged at 1500ms; boundary invariants (budgetMs=1500, <6*child, ≥2 results, wall-time bound) unchanged — the test still proves ceiling-clamps-linear growth. Passed on this rerun (1529ms).
+  No new issues found in the fix diff.

@@ -119,3 +119,25 @@ ISSUES: none. The requested `.claude/hooks` live directory and runtime mirrors w
 HANDOFF_TO_REVIEWER: yes — reviewer enabled and this fix round has fresh full verification green evidence
 NEXT: Ready for reviewer rerun of the task verification gate. Commit: 32e59adee621406a1b8d9687757c85c5773a6bd8.
 OUTCOME: PASS — tracked implementation, regression tests, task report, and commit are complete; reviewer must confirm on its own model.
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS (`bash -n` on both wrappers + `yarn vitest run tests/hooks/sensitiveDataGuard.test.js tests/consistency/templateParity.test.js tests/consistency/hookWatchdogCoverage.test.js tests/hooks/hookInputBounds.test.js` -> 4 files / 68 tests passed, exit 0; live vs template byte-identical, cmp exit 0)
+TEST_PLAN_COVERAGE: complete — 4 task cases plus the three reviewer-requested boundary regressions (incomplete, mismatched-close, trailing typed text) all present and asserted
+ROUND1_FINDINGS_DISPOSITION:
+  important #1 (envelope boundary): FIXED — `isCompleteMachineEnvelope` requires an allowlisted opening tag plus a matching closing tag at end of trimmed prompt; the reviewer's repro (`<system-reminder>ctx</system-reminder>` + typed prose with fixture) is now a pinned exit-2 regression.
+  important #2 (Bash scope test): FIXED per suggested remedy — Bash case now carries an envelope tag with no format-true secret and expects exit 0.
+  important #3 (keyword-assignment pin): RESOLVED — the exit-0 `format-true only` test with the owner-directive rationale comment already exists at 57cf46f and pins the policy; the round-1 claim that no test pinned it was based on a stale read.
+  minor #1 (redaction parity in reminder/cross-session loop): NOT FIXED — the loop still asserts only exit status; stdout/stderr fixture-absence is not re-asserted.
+  minor #2 (header channel list): FIXED — header line 3 now documents the machine-envelope delivery lane.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/hooks/sensitiveDataGuard.test.js:355-359 — the system-reminder / cross-session-message loop still asserts only exit 0; extend with `result.stdout`/`result.stderr` `not.toContain(FAKE_AWS_KEY)` for parity with the task-notification case (carried over from round-1 minor #1).
+    - tests/hooks/sensitiveDataGuard.test.js:368-373 — the Bash scope test would still pass if the lane were wired into PreToolUse (advisory path also exits 0); optionally assert no `systemMessage` on stdout to pin prompt-channel-only scope.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fix commit 4ac654c. Boundary fix is real and minimal: whole-prompt envelope with matching close, trailing typed text blocks. Fail-closed posture, overflow refuse, allowlist, and no-echo invariants untouched. Live mirror byte-identical. Vendor-side Secret Guard remains out of repo scope per task framing.

@@ -162,3 +162,14 @@ NEXT_STATUS_FOR_INDEX: critical_block
 - Commit: `handoff/fix-task-028` worktree — `8b5d2ef` milestone: red-task-028, `35e443b`
   milestone: green-task-028 (+ verification-only follow-up commit).
 - Index status: `pending_review`.
+
+## Reviewer Verdict (round 2)
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS — `yarn vitest run tests/hooks/asyncLock.test.js tests/hooks/autoPermissionHooks.test.js` on main (723e102): 2 files, 47/47 tests pass; fix commit 45077ce is an ancestor of HEAD.
+FINDINGS:
+  critical: none — round-1 critical resolved: on owner-stamp failure the utility now guards-undoes the mkdir (only removes the dir when unstamped or still stamped with this acquisition's token), drops the in-process holder entry, and returns `{ok:false, reason:'busy'}` without invoking `fn`; `owned` gates the release path so only stamped acquisitions release. Covered by 2 new regression tests (in-process fault injection + real child process asserting no leftover dir and immediate reusability).
+  important: none
+  minor: templates/.claude/ukit/runtime/async-lock.mjs:263-268 — the `!current → rm` undo can theoretically remove a successor's still-unstamped dir if the failed holder's dir was reclaimed inside the readLockOwner→rm window; only reachable with staleMs≈0 (default 10s) and the successor's own stamp then fails closed too. Non-blocking; acceptable residual.
+NEXT_STATUS_FOR_INDEX: approved

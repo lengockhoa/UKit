@@ -218,3 +218,33 @@ evaluator child. Pre-existing worktree failures (missing gitignored live mirrors
 node_modules for the packed-artifact suite, and the already-exceeded unpacked ceiling) are
 unrelated to this diff and reproduce at baseline HEAD.
 
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+ROUND1_RESOLUTION: |
+  critical (deadline silent release) — RESOLVED in b814101. The env-gated deadline no
+  longer exits silently: a `deadlineReached` flag armed 1ms ahead of the verbatim
+  canonical self-kill gates a synchronous `process.on('exit')` handler that emits the
+  fixed redacted fail-closed block via `fsSync.writeSync(1, …)` (un-droppable by
+  process.exit) and SIGKILLs `liveEvaluatorChildren` instead of orphaning them to
+  launchd. A shared `decisionEmitted` gate now funnels ALL emissions (deadline, main,
+  catch path) through `writeDecisionLine`, so one Stop can never carry two JSON
+  decisions — including the race where the deadline fires after main() already wrote.
+  The reviewer's requested end-to-end deadline test was added
+  (completionGateWrapper.test.js: real wrapper + real coordinator, deadline below the
+  ledger budget) plus two sandbox regressions and a unit degradation guard; all four
+  were demonstrated RED on the pre-fix module. A slow-but-healthy run that lingers past
+  the deadline still resolves fail-closed — the intended direction given the harness is
+  tearing the hook down at that point anyway; not a defect.
+  Verified on main: task §Verification Commands → 34/34 PASS;
+  tests/consistency/{hookWatchdogCoverage,templateParity} → 7/7 PASS;
+  templates ↔ live `.claude/` mirror byte-identical.
+NEXT_STATUS_FOR_INDEX: approved

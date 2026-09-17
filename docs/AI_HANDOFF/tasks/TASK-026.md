@@ -137,3 +137,18 @@ SUMMARY: Replaced the sliding-window progressDigest with a monotone verifiable-p
 VERIFICATION_OUTPUT: yarn vitest run tests/hooks/executionLedgerCli.test.js tests/hooks/executionLedger.test.js → Test Files 2 passed (2), Tests 99 passed (99), Duration 6.78s; the two rotation regressions pass. Ledger syntax check OK. Template mirror edited; live mirror synced.
 Status: PASS
 Note: fix is in templates/ (shipped source) + tests; live .claude mirror synced. The prior agent run was interrupted by transient gateway 502/503 errors before it appended this report; task-file content above is the executor's own copy-back of the code fix that verified green in the worktree.
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/ukit/runtime/execution-ledger.mjs:581 — round-1 minor still open: `notified` is shared between the ordinary cap and the vibecode breaker, so a mid-request autonomyLevel flip can skip one notice phase (release stays loud and capped; edge-only). Acceptable to ship; consider splitting per-gate notify flags later.
+    - templates/.claude/ukit/runtime/execution-ledger.mjs:503-511 — `seedBankFromReceipts` under-seeds a pre-fix ledger whose receipts already rotated past MAX_RECEIPTS, so a once-evicted target could mint progress once on first replay after upgrade. Bounded, upgrade-in-flight only, and errs toward liveness; no action needed.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Re-ran §Verification Commands on current main: 83/83 PASS (executionLedgerCli 78 + completionGateWrapper 5); plus executionLedger.test.js 21/21 and templateParity 2/2 PASS; live .claude mirror byte-identical to templates/. Critical fix verified: digest now hashes the monotone bank (bankedWrites/bankedVerifications, sha256 keys, never evicted) — the rotating-replay and read-churn regressions prove VIBECODE_NO_PROGRESS_CAP=20 fires with the two-phase loud release naming missing evidence, never fabricating completion. Important fix verified: reads bank nothing and churning them cannot move the digest. Bank carry is correctly promptKey-gated in carriedEvidenceLedger (genuinely new prompt returns fresh with empty banks); journaled receipts bank through applyReceiptToLedger; migration seeds legacy ledgers from their receipt window. All round-1 critical/important findings addressed.

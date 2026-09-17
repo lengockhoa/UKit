@@ -139,3 +139,19 @@ HAZARD NOTE: no credential literals were written; probe scripts build fixture-sh
 runtime and the guard-blocked probe was run against fixture files by path.
 BLOCKER: none.
 Status: PASS
+
+## Reviewer Verdict (round 2)
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: bao-opus[1m] (config handoff.reviewer.model=unic-smart)
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/hookInputBounds.test.js tests/hooks/sensitiveDataGuard.test.js tests/consistency/templateParity.test.js
+  result: 63 pass / 0 fail (3 files, fresh on main @ 723e102)
+TEST_PLAN_COVERAGE: all-followed — R4.5 regression block adds the never-closing-producer shape (bounded return, incomplete-read flagging, burst-EOF completeness, guard fail-closed+prompt); live guard also observed blocking this session's `env` dump.
+FINDINGS:
+  critical: none — round-1 critical resolved: staging is backgrounded and SIGKILL-bounded at UKIT_HOOK_STAGE_MS (default 2000 ms, <3s budget); stall sets UKIT_HOOK_INPUT_STALLED/TRUNCATED and `refuse` exits 2 (blocking, fail-closed); fd 8 stays open for the producer (no forced EPIPE); watchdog subshell stdio detached so it cannot hold harness pipes; stderr-mutating `2>/dev/null exec` replaced by `[ -e /dev/fd/0 ]` probe in all 19 sites.
+  important: none
+  minor:
+    - templates/.claude/ukit/runtime/hook-input.sh:59-60 — comment claims closed-stdin fallback "reads an empty payload — never a stall", but `head` on closed stdin exits non-zero → classified STALLED → refuse policy returns 2 (verified: head_rc=1). Fail-closed direction is safe and arguably correct, but the comment misdescribes the refuse path; reword or special-case rc.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: The guard-blocked `env` command in this review session is incidental live evidence the migrated wrapper chain still fires fail-closed on main.

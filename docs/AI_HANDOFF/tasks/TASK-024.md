@@ -147,3 +147,21 @@ VERIFICATION:
 ISSUES: none
 HANDOFF_TO_REVIEWER: yes — reviewer is enabled and configured with a different model
 NEXT: set TASK-024 to pending_review for independent review
+
+## Reviewer Verdict (round 2)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/ukit/runtime/async-lock.mjs:194-203 — if fs.rename(lockPath→quarantinePath) fails for a transient reason while the lock dir survives, the catch returns false without releasing this acquisition's `reclaim` claim, so the claim is only cleared via the stale-claim path once the claimant's pid dies (bounded by the acquisition budget → typed busy outcome; correctness unaffected, liveness edge only).
+NOTES:
+  - Model isolation: executor bao-sonnet, reviewer bao-opus — distinct, OK.
+  - Round-1 critical #1 (async-lock.mjs stale-reclaim TOCTOU): FIXED. f1f26c6 serializes stale observers with an exclusive `wx` `reclaim` claim inside the observed generation, re-reads and owner-matches via sameLockOwner() before detaching, and detaches with an atomic same-directory rename to `<lock>.reclaim-<token>` — a successor lock at lockPath can never be reached by the cleanup; the catch never recursively removes lockPath.
+  - Round-1 critical #2 (single-process regression could not exercise the cross-process race): FIXED. New test 'persists every increment when separate processes race to reclaim one stale lock' starts ONE dead-owner stale lock, pauses an observer child between owner-read and removal, runs 16 separate OS processes, and requires all 16 increments persisted. Reviewer built a scratch copy against the pre-fix async-lock (f1f26c6^): the test deterministically reproduces the race (15/16 persisted — lost increment), and passes on current main. True RED→GREEN.
+  - Re-runs on current main: `yarn vitest run tests/hooks/taskWatchdog.test.js` → 10/10 PASS; shared-lock regression sweep (asyncLock 12 + stateConcurrencySweep 2 + templateParity 2) → 16/16 PASS; live mirror `.claude/ukit/runtime/async-lock.mjs` identical to template.
+NEXT_STATUS_FOR_INDEX: approved_minor

@@ -215,3 +215,15 @@ ADDITIONAL_VERIFICATION:
 ISSUES: none open. `templates/.claude/ukit/runtime/execution-ledger.mjs` is byte-identical to base; only `tests/` gained a tracked change. The worktree's gitignored live mirrors (`.claude/hooks`, `.claude/ukit/runtime`, `.omp/hooks/pre`) were materialized from templates so the parity test holds; they are untracked and do not enter copy-back.
 HANDOFF_TO_REVIEWER: yes — fix round complete with fresh PASS output; reviewer must use a different model (`unic-smart`).
 NEXT: ready for review; set TASK-027 to `pending_review` in INDEX.md via the reviewer pipeline.
+
+## Reviewer Verdict (round 2)
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS — `yarn vitest run tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedgerCli.test.js` on current main: 86/86 pass, exit 0 (fresh run this turn).
+ROUND_1_FINDING_STATUS: addressed — commit `09b9475` removed the destructive newest-half rewrite from `appendJournalRecord`; capacity is now enforced fail-closed (`journal-full` rejection) under a journal-local `withAsyncLock`, and commit `43bf5f2` adds a deterministic >128-event burst regression proving zero backlog loss. Source sha256 `e7a64e44…` matches the reported byte-identical base.
+FINDINGS:
+  critical: none
+  important: templates/.claude/ukit/runtime/execution-ledger.mjs:844-855 — the drain-side consume still performs an unlocked journal rewrite that can silently delete an acknowledged receipt. `drainJournal`'s `commit` does `readFile(journalPath)` → prefix-check → `writeTextAtomic`/`fs.rm` while holding only the MAIN ledger lock; it never joins the journal-local `withAsyncLock(journalPath)` that `appendJournalRecord` (lines 709-731) serializes producers under. A timed-out writer's `fs.appendFile` that lands in the window between commit's `readFile` (line 847) and its `rm`/rename (lines 854-855) is overwritten or deleted, yet that producer already returned `journaled: true` — silent evidence loss, the same class the round-1 finding fixed on the producer side. Fix: run the commit's fresh-read + remainder-write/`rm` inside the same journal-local `withAsyncLock(journalPath)` (lock order main→journal is safe: appenders only reach the journal lock after failing the main lock, so no deadlock), or switch consume to a rename-segment protocol where appends always hit the live path. Add a regression that interleaves an acknowledged append with a drain consume.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested

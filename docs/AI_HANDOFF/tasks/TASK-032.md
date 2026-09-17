@@ -214,3 +214,15 @@ gitignored live `.claude`/`.omp` mirrors).
 
 Note: `yarn test` intentionally not run in the worktree (missing gitignored live mirrors);
 the orchestrator runs the full suite on main at the wave boundary.
+
+## Reviewer Verdict (round 2)
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: FAIL
+FINDINGS:
+  critical: tests/liveness/hangScenarios.test.js:410 — deterministic FAIL on current main (3/3 runs): `expect(['git','walk']).toContain(caught.phase)` now observes `realpath-root`. TASK-021 fix (8127d31, landed AFTER the wave-7 copy-back af90d26) added `resolveDiscoveryPath(..., 'realpath-root')` before the candidate fan-out, so the shared budget consumed by the hung fake `git ls-files` leaves the root realpath to trip the typed deadline first. Bounded-abort behaviour itself is intact (correct IndexDiscoveryTimeoutError inside the ceiling) — the test's phase allow-list is stale against the new phase ordering. Fix: accept `realpath-root` in the phase list (or assert against the module's declared phase set).
+  important: none — the round-1 important finding is correctly addressed in 08fc1ac: `ESCALATED_KINDS` → `RUNNER_ESCALATION_KINDS` (`deadline` only), matching the runner's documented contract that `failureKind:'signal'` is an EXTERNAL kill; 4 regression tests added including the signal-with-survivors `unknown` case and the deadline+survivors no-false-negative guard. No test weakened.
+  minor: none
+NOTE: `yarn test` on main also fails in compactRuntimeParity/compactThreshold/packageArtifact — not attributable to this task's diff (other fix lanes + the known pre-existing artifact ceiling).
+NEXT_STATUS_FOR_INDEX: changes_requested

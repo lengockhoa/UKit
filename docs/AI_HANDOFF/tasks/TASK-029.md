@@ -123,3 +123,20 @@ SUMMARY: Routed negotiated context capacity through the shared compact/hard-cap 
 VERIFICATION_OUTPUT: yarn vitest run tests/hooks/contextWindowGuard.test.js → Test Files 1 passed (1), Tests 61 passed (61), Duration 3.52s. Live .claude mirrors synced for all four changed template files.
 Status: PASS
 Note: prior agent attempt hit a prompt-length limit mid-run; the in-progress 6-file diff was verified green and the live mirrors synced here. Templates are the shipped source; live tree is gitignored.
+
+## Reviewer Verdict (round 2)
+VERDICT: approved
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/ukit/runtime/compact-threshold.mjs: resolveCompactCapacity() re-reads context-capacity.json a second time inside buildCompactThresholds (once for the record check, once for resolution) — a redundant sync read per call; cosmetic only.
+    - An explicit operator compact.tokenThreshold larger than a negotiated cap can still leave hardThreshold above hardCapTokens; contractually honored as-is, and the soft phase + gate still bound the session.
+RESOLUTION_OF_ROUND1:
+  - important/compact-threshold-240k-500k: FIXED — buildCompactThresholds (template + src/core/compact/threshold.js twin) now consumes the guard-published .ukit/storage/cache/context-capacity.json via resolveContextCapTokens; context-hardcap-gate.sh passes projectRoot explicitly; covered by a dedicated cross-module describe block including an end-to-end guard→record→gate test (61/61 pass).
+  - important/500k-fallback-not-conservative: FIXED — DEFAULT_CAPACITY_TOKENS is now 100_000, asserted toBeLessThan the smallest verified window (128k); explicit compact.hardCapTokens is treated as an operator capacity declaration and is honored rather than re-derived down (tested at 120k).
+NOTES: yarn vitest run tests/hooks/contextWindowGuard.test.js → 61/61 PASS on current main; tests/hooks/contextHardcapGate.test.js safety net → 36/36 PASS. Live .claude mirrors byte-identical to all four changed templates. runCli() is import.meta-guarded so the new src→templates import has no CLI side effects; both dirs ship in the npm files field.
+NEXT_STATUS_FOR_INDEX: done
