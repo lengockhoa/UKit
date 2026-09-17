@@ -1,6 +1,6 @@
 # TASK-027 — Preserve ledger evidence on lock timeout
 
-- Status: `in_progress`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -15,6 +15,7 @@ Never mutate execution-ledger state unlocked after lock acquisition expires. Pre
 
 ## Progress
 - 2026-09-17T17:24:00+07:00 · milestone: journal-overflow-fix-verified · last-green: targeted TASK-027 verification 84/84 and ledger/concurrency regression suites 116/116 · files: templates/.claude/ukit/runtime/execution-ledger.mjs, tests/hooks/executionLedgerConcurrency.test.js, docs/AI_HANDOFF/tasks/TASK-027.md · drift: none
+- 2026-09-17T21:20:00+07:00 · milestone: fix-round-1-burst-regression · last-green: task §Verification Commands 86/86 and bounded ledger+parity regression 123/123 · files: tests/hooks/executionLedgerConcurrency.test.js, docs/AI_HANDOFF/tasks/TASK-027.md · drift: none
 
 ## Test Cases (TDD)
 
@@ -171,3 +172,46 @@ FINDINGS:
   important: templates/.claude/ukit/runtime/execution-ledger.mjs:662-673 — when a lock remains contended past 128 journaled events, appendJournalRecord rewrites the unlocked journal to retain only its newest half before appending. This silently deletes receipts (e.g. events 0–63 of 129) before any acquired lock can reconcile them, violating the goal to preserve execution-ledger evidence; enforce a bounded producer/backpressure or a lossless rollover/reconciliation protocol instead.
   minor: none
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+SUMMARY: The reviewer's important finding is a destructive unlocked journal rewrite at the cited site in the pre-fix code. That exact rewrite is already gone from this worktree's base — commit `09b9475` ("R4.5 fix TASK-027 ledger overflow") replaced it with fail-closed backpressure at `appendJournalRecord`: the journal is never trimmed, and an append past `MAX_JOURNAL_RECORDS=128` returns `journal-full` (rejecting the producer) under a journal-local lock, so no unreconciled receipt is ever deleted. This round adds the missing deliverable the finding's remedy requires: a regression test that drives a >128-event contention burst and proves zero evidence loss, verified RED against the destructive rewrite and GREEN against the shipped backpressure.
+DISCUSSION (decisions taken, no human available): (1) The finding's line reference (662-673) matched the pre-fix trim at commit `c439dd1`; the fix commit `09b9475` is an ancestor of this task's base, so no new source change is required — re-editing `templates/.claude/ukit/runtime/execution-ledger.mjs` would be an unrelated change and is explicitly out of scope beyond the finding. Source is left byte-identical to base (sha256 `e7a64e4495946811b04d62680df9f8b1a55f2bcea755428bdb1959180d41b15a`). (2) RED was produced by temporarily reintroducing the exact destructive trim, running the new test, then restoring byte-identically — the pre-fix module cannot produce the bank-based assertion surface, so this is the faithful reproduction of the cited code path.
+RED_OUTPUT: `yarn vitest run tests/hooks/executionLedgerConcurrency.test.js -t ">128-event contention burst"` against the destructive trim reintroduced at `appendJournalRecord` — 1 failed | 7 skipped:
+```
+ × TASK-027 ledger lock-timeout journal protocol > regression: a >128-event contention burst preserves every unreconciled receipt 1268ms
+   → expected [ 'burst-backlog-0', …(63) ] to deeply equal []
+AssertionError: expected [ 'burst-backlog-0', …(63) ] to deeply equal []
+- Expected
++ Received
+  ❯ tests/hooks/executionLedgerConcurrency.test.js:377:102
+Test Files  1 failed (1)
+     Tests  1 failed | 7 skipped (8)
+```
+The received array is `burst-backlog-0` … `burst-backlog-63` — exactly the reviewer's "events 0–63 of 129": the trim rewrote the unlocked journal to its newest half, silently deleting 64 unreconciled receipts before any acquired lock could reconcile them.
+FILES_CHANGED:
+  - tests/hooks/executionLedgerConcurrency.test.js: new `regression: a >128-event contention burst preserves every unreconciled receipt` — 127-record backlog plus a 4-event contended burst (>128 total), asserting every backlog receipt survives in the journal, the burst boundary is exact (one free slot journals, the rest reject `journal-full`), and after reconcile the monotone evidence bank holds all 128 backlog targets with zero quarantines
+  - docs/AI_HANDOFF/tasks/TASK-027.md: fix-round discussion, progress milestone, this report
+  - templates/.claude/ukit/runtime/execution-ledger.mjs: no change — already carries the backpressure fix from `09b9475`; restored byte-identical after the RED reproduction (sha256 `e7a64e44…`)
+TESTS_ADDED:
+  - tests/hooks/executionLedgerConcurrency.test.js: `regression: a >128-event contention burst preserves every unreconciled receipt`
+VERIFICATION:
+  command: `yarn vitest run tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedgerCli.test.js`
+  result: 86 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/hooks/executionLedgerCli.test.js (78 tests)
+    ✓ tests/hooks/executionLedgerConcurrency.test.js (8 tests)
+      ✓ regression: lock timeout during an evidence write leaves main state untouched and journals the event once
+      ✓ regression: a >128-event contention burst preserves every unreconciled receipt
+    Test Files  2 passed (2)
+    Tests  86 passed (86)
+ADDITIONAL_VERIFICATION:
+  command: `yarn vitest run tests/hooks/executionLedger.test.js tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/hooks/asyncLock.test.js tests/hooks/stateConcurrencySweep.test.js tests/consistency/templateParity.test.js`
+  result: 123 passed, 0 failed, exit code 0 — TASK-026 evidence bank, async-lock, concurrency sweep, and template↔live parity all green
+ISSUES: none open. `templates/.claude/ukit/runtime/execution-ledger.mjs` is byte-identical to base; only `tests/` gained a tracked change. The worktree's gitignored live mirrors (`.claude/hooks`, `.claude/ukit/runtime`, `.omp/hooks/pre`) were materialized from templates so the parity test holds; they are untracked and do not enter copy-back.
+HANDOFF_TO_REVIEWER: yes — fix round complete with fresh PASS output; reviewer must use a different model (`unic-smart`).
+NEXT: ready for review; set TASK-027 to `pending_review` in INDEX.md via the reviewer pipeline.

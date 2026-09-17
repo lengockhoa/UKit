@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -62,6 +63,13 @@ function journalRecords(ledgerFile) {
   } catch {
     return [];
   }
+}
+
+// Same key derivation as the ledger's monotone evidence bank (sha256, 16 hex chars), so
+// the test can assert a reconciled write target is still banked after the receipt window
+// has churned.
+function bankKey(target) {
+  return crypto.createHash('sha256').update(String(target)).digest('hex').slice(0, 16);
 }
 
 // A live foreign holder (pid 1 is always alive): the stale-reclaim path can never fire
@@ -293,6 +301,116 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
     const retainedIds = retained.map((line) => JSON.parse(line).eventId);
     expect(new Set(retainedIds)).toEqual(new Set(records.map((record) => record.eventId)));
     expect(retained.some((line) => line.includes('id-overflow'))).toBe(false);
+  });
+
+  it('regression: a >128-event contention burst preserves every unreconciled receipt', { timeout: 20_000 }, async () => {
+    const sessionId = 'sess-journal-burst-over-cap';
+    const ledgerFile = ledgerFileFor(sessionId);
+    const capacity = 128;
+    const burstSize = 4;
+    // One slot short of the cap: the burst journals the 128th record and then overflows,
+    // reproducing the reviewer's "events past 128 while the lock stays contended" regime.
+    const backlogSize = capacity - 1;
+    const prior = {
+      version: 1,
+      sessionKey: sessionId,
+      sessionId,
+      requestKey: 'req-1',
+      receipts: [],
+      writeSucceeded: false,
+      continuationCount: 0,
+      updatedAt: 1,
+    };
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify(prior));
+
+    // Backlog: capacity-many valid, still-unreconciled receipts — every one distinct
+    // evidence. Parsed by the real drain protocol exactly like a genuine journal.
+    const backlog = Array.from({ length: backlogSize }, (_, index) => ({
+      v: 1,
+      eventId: `burst-backlog-${index}`,
+      ts: index + 1,
+      sessionKey: sessionId,
+      sessionId,
+      requestKey: 'req-1',
+      promptKey: null,
+      type: 'receipt',
+      event: {
+        receipt: {
+          ts: index + 1,
+          kind: 'write',
+          toolName: 'Edit',
+          toolUseId: `backlog-id-${index}`,
+          success: true,
+          file: `src/file-${index}.js`,
+        },
+        vibecode: false,
+      },
+    }));
+    fs.writeFileSync(journalFileFor(ledgerFile), `${backlog.map((entry) => JSON.stringify(entry)).join('\n')}\n`);
+    // A lock starved past the cap: the burst can only journal (or backpressure), never
+    // reconcile, so this is the exact regime the reviewer's finding described.
+    holdLock(ledgerFile);
+
+    const burst = await Promise.all(
+      Array.from({ length: burstSize }, (_, index) => record(
+        sessionId,
+        'Edit',
+        { file_path: `src/burst-${index}.js` },
+        `burst-id-${index}`,
+        { output: 'done' },
+      )),
+    );
+
+    // Every burst attempt resolves to an explicit outcome — committed, journaled, or an
+    // explicit fail-closed rejection. Never an undefined/silent drop.
+    for (const result of burst) {
+      expect(typeof result.eventId).toBe('string');
+      expect(result.committed === true || result.journaled === true || result.rejected === true).toBe(true);
+    }
+
+    // The finding: a burst past the record cap must not rewrite the unlocked journal and
+    // delete its prefix. Every backlog receipt must still be present — retained for the
+    // next lock holder, or explicitly accounted for. None may silently vanish.
+    const retainedLines = journalRecords(ledgerFile).map((line) => JSON.parse(line));
+    const retainedIds = new Set(retainedLines.map((entry) => entry.eventId));
+    expect(backlog.filter((entry) => !retainedIds.has(entry.eventId)).map((entry) => entry.eventId)).toEqual([]);
+
+    // Boundary behaviour at the producer cap: exactly the one free slot absorbs a burst
+    // event; the rest are explicitly rejected under backpressure. The journal never
+    // exceeds MAX_JOURNAL_RECORDS — it is never rewritten to make room (pre-fix, the
+    // rewrite kept only the newest half and deleted the prefix).
+    expect(retainedLines.length).toBeLessThanOrEqual(capacity);
+    expect(burst.filter((result) => result.journaled)).toHaveLength(capacity - backlogSize);
+    expect(burst.filter((result) => result.rejected)).toHaveLength(burstSize - (capacity - backlogSize));
+    expect(burst.filter((result) => result.rejected).every((result) => result.reason === 'journal-full')).toBe(true);
+
+    // Burst events that reported `journaled` must be in the journal too (their own record
+    // was accepted); events rejected under backpressure are explicitly absent by design.
+    const journaledBurstFiles = [];
+    for (const result of burst) {
+      if (!result.journaled) continue;
+      const line = retainedLines.find((entry) => entry.eventId === result.eventId);
+      expect(line).toBeTruthy();
+      journaledBurstFiles.push(line.event.receipt.file);
+    }
+
+    // Release and reconcile under the next acquired lock. The monotone evidence bank is
+    // never evicted by recency, so it is the loss-proof record of what actually landed.
+    releaseLock(ledgerFile);
+    const drained = await record(sessionId, 'Bash', { command: 'yarn test' }, 'burst-drain', { output: 'pass', exitCode: 0 });
+    expect(drained.committed).toBe(true);
+
+    const ledger = readLedger(ledgerFile);
+    const banked = ledger.bankedWrites || {};
+    // Not one of the 128 backlog receipts was silently dropped (pre-fix: events 0-63 gone).
+    expect(backlog.filter((entry) => banked[bankKey(entry.event.receipt.file)] !== true).map((entry) => entry.eventId))
+      .toEqual([]);
+    for (const file of journaledBurstFiles) {
+      expect(banked[bankKey(file)]).toBe(true);
+    }
+    expect(ledger.journalQuarantined || 0).toBe(0);
+    expect(journalRecords(ledgerFile)).toHaveLength(0);
   });
 
   it('edge: concurrent journal admission never exceeds the bounded producer capacity', { timeout: 20_000 }, async () => {
