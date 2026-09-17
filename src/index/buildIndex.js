@@ -66,7 +66,10 @@ export async function mapLimit(items, limit, worker, signal = null, phase = 'map
       nextIndex += 1;
       try {
         results[index] = await worker(items[index], index);
-      } catch {
+      } catch (error) {
+        if (error instanceof IndexDiscoveryTimeoutError || error instanceof IndexCancelledError) {
+          throw error;
+        }
         results[index] = null;
       }
     }
@@ -1017,38 +1020,29 @@ async function collectFiles(scanRoots, discovery = null) {
   const budget = discovery ?? createDiscoveryBudget({});
   const result = [];
   const stack = [...scanRoots];
-  const visitedDirectoryRealPaths = new Set();
-
-  // Containment is judged against the RESOLVED root: on macOS /var is a symlink
-  // to /private/var, so comparing raw paths would reject the project itself.
+  const rootPath = path.resolve(scanRoots[0]);
   let rootRealPath = null;
   try {
-    rootRealPath = await fs.realpath(stack[0]);
-  } catch {
-    rootRealPath = null;
+    rootRealPath = await resolveDiscoveryPath(rootPath, budget, 'realpath-root');
+  } catch (error) {
+    if (error instanceof IndexDiscoveryTimeoutError) {
+      throw error;
+    }
   }
-  // A directory's realpath must equal the root or begin with `root + path.sep`
-  // (the path.relative form below is the same rule, kept safe for root = '/').
-  // Fallback traversal may follow directory symlinks only while the directory's
-  // real path stays inside the root — the same rule applied to symlinked files.
-  const isInsideRoot = (realPath) => {
-    if (!realPath || !rootRealPath) {
-      return false;
-    }
-    if (realPath === rootRealPath) {
-      return true;
-    }
-    const relative = path.relative(rootRealPath, realPath);
-    return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
-  };
+
+  const isInsideRoot = (realPath) => isDiscoveryPathContained(rootRealPath, realPath);
+  const visitedDirectoryRealPaths = new Set();
 
   while (stack.length > 0) {
     assertDiscoveryAlive(budget, 'walk');
     const current = stack.pop();
     let currentRealPath;
     try {
-      currentRealPath = await fs.realpath(current);
-    } catch {
+      currentRealPath = await resolveDiscoveryPath(current, budget, 'realpath');
+    } catch (error) {
+      if (error instanceof IndexDiscoveryTimeoutError) {
+        throw error;
+      }
       continue;
     }
 
@@ -1063,8 +1057,15 @@ async function collectFiles(scanRoots, discovery = null) {
 
     let entries;
     try {
-      entries = await fs.readdir(current, { withFileTypes: true });
-    } catch {
+      entries = await resolveDiscoveryOperation(
+        () => fs.readdir(current, { withFileTypes: true }),
+        budget,
+        'readdir',
+      );
+    } catch (error) {
+      if (error instanceof IndexDiscoveryTimeoutError) {
+        throw error;
+      }
       continue;
     }
 
@@ -1080,7 +1081,11 @@ async function collectFiles(scanRoots, discovery = null) {
         directDirectories.push(fullPath);
       } else if (entry.isSymbolicLink()) {
         try {
-          const stat = await fs.stat(fullPath);
+          const stat = await resolveDiscoveryOperation(
+            () => fs.stat(fullPath),
+            budget,
+            'stat-symlink',
+          );
           if (stat.isDirectory() && !shouldSkipDirectory(entry.name)) {
             // Containment is re-checked from the link's realpath when the
             // directory is popped, so an escaping symlinked subtree is pruned.
@@ -1097,8 +1102,11 @@ async function collectFiles(scanRoots, discovery = null) {
             // the root; the link itself may point anywhere on disk.
             let realFilePath = null;
             try {
-              realFilePath = await fs.realpath(fullPath);
-            } catch {
+              realFilePath = await resolveDiscoveryPath(fullPath, budget, 'realpath-symlink');
+            } catch (error) {
+              if (error instanceof IndexDiscoveryTimeoutError) {
+                throw error;
+              }
               realFilePath = null;
             }
             if (isInsideRoot(realFilePath)) {
@@ -1126,7 +1134,11 @@ async function collectFiles(scanRoots, discovery = null) {
     const fileStats = (await mapLimit(fileEntries, INDEX_IO_CONCURRENCY, async (entry) => {
       try {
         const fullPath = path.join(current, entry.name);
-        const stat = await fs.stat(fullPath);
+        const stat = await resolveDiscoveryOperation(
+          () => fs.stat(fullPath),
+          budget,
+          'stat-walk',
+        );
         return {
           absolutePath: fullPath,
           mtimeMs: Math.floor(stat.mtimeMs),
@@ -1779,8 +1791,47 @@ function assertDiscoveryAlive({ signal, deadlineMs, deadline, startedAt }, phase
   }
 }
 
+function discoveryOperationTimeout(budget, phase) {
+  assertDiscoveryAlive(budget, phase);
+  return Math.max(1, Math.ceil(remainingDiscoveryMs(budget)));
+}
+
+async function resolveDiscoveryOperation(operation, budget, phase) {
+  const timeoutMs = discoveryOperationTimeout(budget, phase);
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new IndexDiscoveryTimeoutError({
+        deadlineMs: budget.deadlineMs,
+        phase,
+        elapsedMs: Date.now() - budget.startedAt,
+      }));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([Promise.resolve().then(operation), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveDiscoveryPath(filePath, budget, phase) {
+  return resolveDiscoveryOperation(() => fs.realpath(filePath), budget, phase);
+}
+
 function remainingDiscoveryMs({ deadline }) {
   return deadline - Date.now();
+}
+
+function isDiscoveryPathContained(rootRealPath, realPath) {
+  if (!rootRealPath || !realPath) {
+    return false;
+  }
+  if (realPath === rootRealPath) {
+    return true;
+  }
+  const relative = path.relative(rootRealPath, realPath);
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
 function createDiscoverySnapshot(rootDir, files, fingerprint) {
@@ -1894,11 +1945,32 @@ async function collectGitTrackedFiles(rootDir, discovery = null) {
   // Fixed pool instead of one unbounded promise per candidate: peak in-flight
   // stats stay at INDEX_IO_CONCURRENCY for a listing of any size, and an
   // aborted signal stops the fan-out with queued candidates unstat'ed.
+  let rootRealPath;
+  try {
+    rootRealPath = await resolveDiscoveryPath(path.resolve(rootDir), budget, 'realpath-root');
+  } catch (error) {
+    if (error instanceof IndexDiscoveryTimeoutError) {
+      throw error;
+    }
+    return null;
+  }
+
   const entries = await mapLimit(candidates, INDEX_IO_CONCURRENCY, async (relativePath) => {
     const absolutePath = path.join(rootDir, relativePath);
     try {
-      const stat = await fs.stat(absolutePath);
+      const stat = await resolveDiscoveryOperation(
+        () => fs.stat(absolutePath),
+        budget,
+        'stat-git',
+      );
       if (!stat.isFile()) {
+        return null;
+      }
+      // fs.stat follows symlinks. Resolve the final target before accepting a
+      // tracked path so Git cannot make an external file enter the index merely
+      // by tracking an escaping symlink.
+      const realPath = await resolveDiscoveryPath(absolutePath, budget, 'realpath-git');
+      if (!isDiscoveryPathContained(rootRealPath, realPath)) {
         return null;
       }
       return {
@@ -1906,8 +1978,11 @@ async function collectGitTrackedFiles(rootDir, discovery = null) {
         mtimeMs: Math.floor(stat.mtimeMs),
         size: stat.size,
       };
-    } catch {
-      // staged deletion, or a symlink pointing outside the worktree
+    } catch (error) {
+      if (error instanceof IndexDiscoveryTimeoutError) {
+        throw error;
+      }
+      // staged deletion, broken symlink, or an unreadable path
       return null;
     }
   }, budget.signal, 'stat-git');

@@ -65,6 +65,18 @@ const toRelativePaths = (root, files) => files
   .map((file) => path.relative(root, file.absolutePath))
   .sort((a, b) => a.localeCompare(b));
 
+async function observeDiscoveryOutcome(discoveryPromise, timeoutMs = 500) {
+  return Promise.race([
+    discoveryPromise.then(
+      () => ({ kind: 'resolved' }),
+      (error) => ({ kind: 'rejected', error }),
+    ),
+    new Promise((resolve) => {
+      setTimeout(() => resolve({ kind: 'harness-timeout' }), timeoutMs);
+    }),
+  ]);
+}
+
 describe('index discovery liveness: one deadline (TASK-021)', () => {
   it('exports the liveness interface', async () => {
     const mod = await loadDiscoveryModule();
@@ -171,6 +183,58 @@ describe('index discovery liveness: git discovery parity (TASK-021)', () => {
 
     // Equivalent to git's own view: tracked + untracked-not-ignored, no ignored output.
     expect(relatives).toEqual(['src/tracked.js', 'untracked.js']);
+  });
+
+  it('does not index a tracked symlink whose real file leaves the project root', async () => {
+    const { discoverProjectFiles } = await loadDiscoveryModule();
+    const repo = await makeProjectDir('tracked-link-repo');
+    const outside = await makeProjectDir('tracked-link-outside');
+    const git = makeGitRepo(repo);
+    await fs.writeFile(path.join(repo, 'inside.js'), 'export const inside = 1;\n');
+    await fs.writeFile(path.join(outside, 'external.js'), 'export const external = 1;\n');
+    await fs.symlink(path.join(outside, 'external.js'), path.join(repo, 'external.js'), 'file');
+    git.commitAll('tracked symlink fixture');
+
+    const files = await discoverProjectFiles(repo);
+    const relatives = toRelativePaths(repo, files);
+
+    expect(relatives).toContain('inside.js');
+    expect(relatives, 'tracked symlink target must remain contained').not.toContain('external.js');
+  });
+});
+
+describe('index discovery liveness: deadline classification (TASK-021)', () => {
+  it('classifies a stalled fallback filesystem operation instead of waiting indefinitely', async () => {
+    const { discoverProjectFiles, IndexDiscoveryTimeoutError } = await loadDiscoveryModule();
+    const root = await makeProjectDir('stalled-fallback-repo');
+    await fs.writeFile(path.join(root, 'inside.js'), 'export const inside = 1;\n');
+
+    const originalReaddir = fs.readdir;
+    let releaseReaddir;
+    const stalledReaddir = new Promise((resolve) => {
+      releaseReaddir = resolve;
+    });
+    const readdirSpy = vi.spyOn(fs, 'readdir').mockImplementation(async (...args) => {
+      if (path.resolve(String(args[0])) === path.resolve(root)) {
+        return stalledReaddir;
+      }
+      return originalReaddir(...args);
+    });
+
+    let outcome;
+    try {
+      outcome = await observeDiscoveryOutcome(
+        discoverProjectFiles(root, { deadlineMs: 50 }),
+        500,
+      );
+    } finally {
+      releaseReaddir([]);
+      readdirSpy.mockRestore();
+    }
+
+    expect(outcome.kind, 'fallback I/O must be bounded by the discovery deadline').toBe('rejected');
+    expect(outcome.error).toBeInstanceOf(IndexDiscoveryTimeoutError);
+    expect(outcome.error.phase).toBe('readdir');
   });
 });
 

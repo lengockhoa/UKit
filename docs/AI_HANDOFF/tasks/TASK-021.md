@@ -116,3 +116,50 @@ FINDINGS:
     - src/index/buildIndex.js:1049 — The fallback deadline is checked only before each stack iteration; awaited `fs.realpath`/`fs.readdir`/`fs.stat` operations (also lines 1065 and 1128) have neither a deadline race nor an abort mechanism. A stalled filesystem call can wait indefinitely, so the advertised single wall-clock discovery deadline does not bound total fallback discovery; time-bound each operation and propagate the typed timeout rather than swallowing it.
   minor: none
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Progress
+- 2026-09-17T17:10:05+07:00 · milestone: red-fix-round-1 · last-green: prior verification 23/23; new tracked-symlink and stalled-fallback regressions fail against main · files: tests/index/indexDiscoveryLiveness.test.js · drift: none
+- 2026-09-17T17:22:44+07:00 · milestone: green-fix-round-1 · last-green: discovery+liveness and mirror parity 34/34; broader index+CLI 255/255; mirror syntax check passed · files: src/index/buildIndex.js, templates/.claude/ukit/index/lib/index-core.mjs, tests/index/indexDiscoveryLiveness.test.js, docs/AI_HANDOFF/tasks/TASK-021.md · drift: none
+
+## Executor Report (fix round 1)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+SUMMARY: Fixed both reviewer-identified discovery gaps in the source builder and its standalone shipped mirror. Git candidates now resolve final realpaths and are accepted only when contained by the resolved project root; fallback realpath, readdir, and stat operations share the top-level deadline and typed timeout failures propagate fail-closed.
+TEST_PLAN_FOLLOWED: task §4 / task Test Cases and Verification Commands; existing task plan covered Git hang, symlink containment, normal Git parity, symlink cycles, and fallback timeout/artifact safety.
+FILES_CHANGED:
+  - src/index/buildIndex.js: bounded discovery filesystem operations, shared root containment, tracked-symlink filtering, and typed timeout propagation.
+  - templates/.claude/ukit/index/lib/index-core.mjs: equivalent adapted standalone mirror fix without source-only imports.
+  - tests/index/indexDiscoveryLiveness.test.js: deterministic tracked external-file symlink and stalled fallback readdir regressions.
+  - docs/AI_HANDOFF/tasks/TASK-021.md: fix-round progress and executor report.
+TESTS_ADDED:
+  - tests/index/indexDiscoveryLiveness.test.js: "does not index a tracked symlink whose real file leaves the project root"; "classifies a stalled fallback filesystem operation instead of waiting indefinitely".
+RED: confirmed. Against the unchanged implementation, the tracked-symlink regression returned external.js and the stalled-fallback regression reached the bounded harness timeout instead of rejecting with IndexDiscoveryTimeoutError.
+GREEN: confirmed. The two new regressions passed after the source fix; the adapted mirror was then patched and passed parity coverage.
+VERIFICATION:
+  command: yarn vitest run tests/index/indexDiscoveryLiveness.test.js tests/index/indexCoreParity.test.js
+  result: 34 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/index/indexCoreParity.test.js (18 tests) 808ms
+    ✓ tests/index/indexDiscoveryLiveness.test.js (16 tests) 2882ms
+    Test Files  2 passed (2)
+    Tests 34 passed (34)
+    Duration 3.08s
+  command: yarn vitest run tests/index/ tests/cli/indexTools.test.js
+  result: 255 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/index/skillRouterLiveness.test.js (9 tests) 2639ms
+    Test Files 14 passed (14)
+    Tests 255 passed (255)
+    Duration 4.67s
+  command: node --check templates/.claude/ukit/index/lib/index-core.mjs
+  result: passed, exit code 0
+  output_excerpt: |
+    (no output; syntax check passed)
+  note: An earlier required-verification attempt temporarily copied the source module over the standalone mirror and failed to import because source-only ./paths.js was unavailable beside the mirror. The mirror was restored, patched in its adapted standalone form, and the fresh verification above passed.
+ISSUES: none remaining; no package version bump, publish, push, PLAN.md change, INDEX.md change, or main-worktree copy was made.
+HANDOFF_TO_REVIEWER: yes — fix round is ready for the next model; INDEX.md was intentionally left untouched per the task instruction, so the orchestrator should perform any pending_review state transition.
+NEXT: reviewer should rerun the fresh verification and inspect the source/mirror parity diff.
+
+COMMIT: f6046fdde444da4a09cc71b1521b9e650e95ecd5
