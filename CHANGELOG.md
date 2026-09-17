@@ -55,6 +55,15 @@ path at all. The managed posture now flips to fail-fast-and-recover.
   auto-prune-bash, reset-compact-pressure) use an 8000 ms deadline so the watchdog can never
   fire while the mutation is legally waiting for the lock.
   `tests/consistency/hookWatchdogCoverage.test.js` enforces the coverage for every future hook.
+- **Bounded stdin transport for the hook chain (C19 wave 1, H01)**: hook payloads no longer
+  materialize unbounded in a shell variable or the exec environment — the exec-env path that
+  made large PreToolUse payloads fail `exec` outright (E2BIG) on macOS. New
+  `templates/.claude/ukit/runtime/hook-input.sh` (`ukit_stage_hook_input` via `mktemp` +
+  byte-capped `head`, drained producer, overflow policies `truncate`/`temp-file`/`refuse`)
+  and `hook-input.mjs` (streaming reader + CLI) stage every payload to a bounded temp file;
+  all 16 node-spawning wrapper hooks now pass `INPUT_FILE`, never the payload, with a
+  bounded inline fallback when the helper is absent. Sensitive-data-guard overflow is
+  fail-closed (`refuse`, silent exit 2); 32 MiB receipts verified < 10 s.
 
 ## 2.4.1 - 2026-09-14
 

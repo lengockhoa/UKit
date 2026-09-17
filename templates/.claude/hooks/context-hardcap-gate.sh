@@ -32,10 +32,21 @@
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=/dev/null
-source "$HOOK_DIR/../ukit/runtime/hook-input.sh"
-trap ukit_cleanup_hook_input EXIT
-# Bounded stdin (H01): stage before anything reads it; Node gets a path, never the payload.
-ukit_stage_hook_input 2097152 truncate || exit 0
+if source "$HOOK_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
+  trap ukit_cleanup_hook_input EXIT
+  # Bounded stdin (H01): stage before anything reads it; Node gets a path, never the payload.
+  ukit_stage_hook_input 2097152 truncate || exit 0
+else
+  # Runtime helper missing (pre-install tree): bounded inline staging keeps the
+  # advisory/fail-open behavior below alive with a capped payload file.
+  UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")"
+  head -c 2097153 > "$UKIT_INPUT_FILE" 2>/dev/null
+  cat >/dev/null 2>&1
+  if [ "$(wc -c < "$UKIT_INPUT_FILE" | tr -d '[:space:]')" -gt 2097152 ]; then
+    truncate -s 2097152 "$UKIT_INPUT_FILE" 2>/dev/null
+  fi
+  trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
+fi
 
 INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" HOOK_DIR="$HOOK_DIR" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;

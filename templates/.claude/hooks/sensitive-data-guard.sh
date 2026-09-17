@@ -26,17 +26,28 @@
 # a broken gate must not brick every session, but every real detection blocks.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=/dev/null
-source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
-trap ukit_cleanup_hook_input EXIT
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 # Bounded stdin (H01) — fail-closed overflow: an oversized payload is REFUSED
 # (silent exit 2, nothing staged, nothing echoed). The gate never truncates
 # unknown overflow and never materializes it in a shell variable.
-PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-ukit_stage_hook_input 2097152 refuse
-STAGE_RC=$?
-if [ "$STAGE_RC" -ne 0 ]; then
-  exit "$STAGE_RC"
+# shellcheck source=/dev/null
+if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
+  trap ukit_cleanup_hook_input EXIT
+  ukit_stage_hook_input 2097152 refuse
+  STAGE_RC=$?
+  if [ "$STAGE_RC" -ne 0 ]; then
+    exit "$STAGE_RC"
+  fi
+else
+  # Runtime helper missing (pre-install tree): same refuse posture, inline.
+  UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")" || exit 2
+  head -c 2097153 > "$UKIT_INPUT_FILE" 2>/dev/null
+  cat >/dev/null 2>&1
+  if [ "$(wc -c < "$UKIT_INPUT_FILE" | tr -d '[:space:]')" -gt 2097152 ]; then
+    rm -f "$UKIT_INPUT_FILE"
+    exit 2
+  fi
+  trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
 
 INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'

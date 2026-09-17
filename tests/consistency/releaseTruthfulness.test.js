@@ -16,7 +16,7 @@ const PACKAGE_ROOT = path.resolve(
 const pkg = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
 const changelog = fs.readFileSync(path.join(PACKAGE_ROOT, 'CHANGELOG.md'), 'utf8');
 
-// The 2.4.1 section runs from its heading to the next top-level release heading.
+// The release section runs from its heading to the next top-level release heading.
 function extractReleaseSection(text, version) {
   const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')} - \\d{4}-\\d{2}-\\d{2}\\s*$`, 'm');
   const start = heading.exec(text);
@@ -31,7 +31,7 @@ function extractReleaseSection(text, version) {
 let publishMeta;
 
 beforeAll(async () => {
-  const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-release241-cache-'));
+  const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-release-cache-'));
   try {
     const { stdout } = await execFileAsync(
       'npm',
@@ -44,25 +44,24 @@ beforeAll(async () => {
   }
 }, 120_000);
 
-describe('release 2.4.1 truthfulness', () => {
-  it('pins package.json to 2.4.1 and carries a matching CHANGELOG entry', () => {
-    expect(pkg.version).toBe('2.4.1');
+// Truth chain enforced here (docs/PROJECT.md Release Policy): package.json version ==
+// newest CHANGELOG section == version npm would actually publish. The former
+// release241Truthfulness.test.js hardcoded "2.4.1" and went stale the moment the next
+// release bumped the version; reading the version from package.json keeps the same
+// invariants alive for every future release without per-release test edits.
+describe('release truthfulness', () => {
+  it('package.json version matches the newest CHANGELOG release section', () => {
+    const section = extractReleaseSection(changelog, pkg.version);
+    expect(section, `CHANGELOG must have a "## ${pkg.version} - <date>" section at the top`).not.toBeNull();
+    expect(section.trim().length).toBeGreaterThan(0);
 
-    const section = extractReleaseSection(changelog, '2.4.1');
-    expect(section, 'CHANGELOG must have a "## 2.4.1 - <date>" section at the top').not.toBeNull();
-
-    const lower = section.toLowerCase();
-    expect(lower).toContain('skill-router');
-    expect(lower).toContain('watchdog');
-    expect(lower).toContain('orphan');
-
-    // The 2.4.1 heading must be the newest (first) release entry.
+    // The package.json version must be the newest (first) release entry.
     const firstHeading = /^## \d+\.\d+\.\d+ - /m.exec(changelog);
-    expect(firstHeading && firstHeading[0]).toContain('2.4.1');
+    expect(firstHeading && firstHeading[0]).toContain(pkg.version);
   });
 
-  it('ships the watchdog hook and none of the test/offline instruments', () => {
-    expect(publishMeta.version).toBe('2.4.1');
+  it('publishes exactly the package.json version and none of the test/offline instruments', () => {
+    expect(publishMeta.version).toBe(pkg.version);
     const paths = (publishMeta.files || []).map((entry) => entry.path);
 
     expect(paths.filter((p) => p.startsWith('tests/'))).toEqual([]);

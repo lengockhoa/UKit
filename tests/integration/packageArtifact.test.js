@@ -273,8 +273,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   this release's CHANGELOG entry took unpacked to 5,964,424 (4,424 over the previous
     //   5,960,000). The offline instruments themselves live under tests/ and ship nothing.
     //   Raise only the unpacked ceiling once with modest headroom; packed stays under 1,900,000.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_900_000);
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(5_975_000);
+    // + C19 wave 1 (post-2.4.2): H01 bounded stdin transport shipped hook-input.sh/.mjs
+    //   runtime helpers plus bounded-staging fallback blocks in all 16 wrapper templates,
+    //   and the gateway-resilience 2.4.2 CHANGELOG entry grew CHANGELOG.md to 198 KB. Both
+    //   ceilings went over together (packed 1,905,051, unpacked 6,018,694). Raise both once
+    //   with modest headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_950_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_080_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

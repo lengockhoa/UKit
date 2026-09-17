@@ -31,14 +31,25 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
-source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh"
-trap ukit_cleanup_hook_input EXIT
-# Bounded stdin (H01): the 64 KiB cap is preserved, but the payload now travels
-# as a staged file path — never through the exec environment, so an oversized
-# input can no longer stop node from starting (E2BIG) or stall the wrapper in
-# `cat`. A truncated payload simply fails JSON.parse inside node → {} → silent
-# degrade exit 0 (documented posture).
-ukit_stage_hook_input 65536 truncate || exit 0
+if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
+  trap ukit_cleanup_hook_input EXIT
+  # Bounded stdin (H01): the 64 KiB cap is preserved, but the payload now travels
+  # as a staged file path — never through the exec environment, so an oversized
+  # input can no longer stop node from starting (E2BIG) or stall the wrapper in
+  # `cat`. A truncated payload simply fails JSON.parse inside node → {} → silent
+  # degrade exit 0 (documented posture).
+  ukit_stage_hook_input 65536 truncate || exit 0
+else
+  # Runtime helper missing (pre-install tree): bounded inline staging keeps the
+  # 64 KiB cap and the advisory degrade path alive.
+  UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")"
+  head -c 65537 > "$UKIT_INPUT_FILE" 2>/dev/null
+  cat >/dev/null 2>&1
+  if [ "$(wc -c < "$UKIT_INPUT_FILE" | tr -d '[:space:]')" -gt 65536 ]; then
+    truncate -s 65536 "$UKIT_INPUT_FILE" 2>/dev/null
+  fi
+  trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
+fi
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
