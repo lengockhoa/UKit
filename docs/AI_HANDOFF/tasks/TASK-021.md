@@ -226,3 +226,40 @@ ROUND1_FINDING_DISPOSITION:
   - Fix round 2 (57a56a9, stat-walk rethrow + ENOENT preservation + mirror parity): verified, correct.
 VERIFICATION_NOTES: Re-ran on current main — `yarn vitest run tests/index/indexDiscoveryLiveness.test.js tests/index/indexCoreParity.test.js` → 36/36 pass; `node --check templates/.claude/ukit/index/lib/index-core.mjs` → clean. Model isolation OK (bao-opus vs bao-sonnet).
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 2 — second pass)
+
+STATUS: DONE
+EXECUTOR_MODEL: claude-sonnet-4-6 (API coding assistant; exact harness model ID unavailable to executor)
+SUMMARY: Closed the remaining symlink-branch swallow flagged by the round-2 verdict. The `catch {}` marked "broken symlink, skip" in `collectFiles` (src/index/buildIndex.js:1260 and the standalone mirror index-core.mjs:2376) now binds the error and rethrows `IndexDiscoveryTimeoutError`, so a stalled `stat-symlink` or `realpath-symlink` operation past the shared deadline surfaces as the typed timeout instead of resolving to silently truncated discovery. Ordinary stat failures (e.g. ENOENT on a dangling link) still skip. Audited every other bare `catch {}` in both files (buildIndex.js: 289, 683, 711, 932, 1821, 1848, 2200, 2213): none wrap a budgeted `resolveDiscovery*` operation — they guard unbounded fs calls in parse/hotspot/artifact lanes — so no other instance of this defect pattern exists.
+TEST_PLAN_FOLLOWED: task §4 / task Test Cases and Verification Commands; regression added for stalled symlink stat with dangling-symlink ENOENT preservation, covering source and standalone mirror.
+FILES_CHANGED:
+  - src/index/buildIndex.js: rethrow `IndexDiscoveryTimeoutError` from the per-entry symlink catch.
+  - templates/.claude/ukit/index/lib/index-core.mjs: identical standalone mirror fix.
+  - tests/index/indexDiscoveryLiveness.test.js: stalled-symlink stat regression + dangling-symlink ENOENT regression.
+  - docs/AI_HANDOFF/tasks/TASK-021.md: this report.
+TESTS_ADDED:
+  - "propagates a stalled symlink stat as a typed stat-symlink timeout in source and mirror" (asserts rejection with phase `stat-symlink`, not resolved partial output)
+  - "continues to skip a dangling symlink with a non-timeout ENOENT in source and mirror"
+RED: pattern identical to the stat-walk swallow fixed in 57a56a9 — before this edit the outer `catch {}` swallowed the typed timeout rethrown by the inner `realpath-symlink` catch (dead code per verdict) and by `stat-symlink`; the new regression would have observed `kind: 'resolved'` instead of `rejected`.
+GREEN: confirmed — both new tests pass for source and mirror; all prior discovery tests unchanged.
+VERIFICATION:
+  command: yarn vitest run tests/index/indexDiscoveryLiveness.test.js tests/index/indexCoreParity.test.js
+  result: 38 passed, 0 failed, exit code 0
+  output_excerpt: |
+    ✓ tests/index/indexCoreParity.test.js (18 tests) 543ms
+    ✓ tests/index/indexDiscoveryLiveness.test.js (20 tests) 2960ms
+    Test Files  2 passed (2)
+    Tests 38 passed (38)
+    Duration 3.11s
+  command: yarn vitest run tests/index/ tests/cli/indexTools.test.js
+  result: 265 passed, 0 failed, exit code 0
+  output_excerpt: |
+    Test Files 14 passed (14)
+    Tests 265 passed (265)
+    Duration 5.32s
+  command: node --check templates/.claude/ukit/index/lib/index-core.mjs
+  result: passed, exit code 0
+ISSUES: none. `yarn install --frozen-lockfile` run first (fresh worktree lacked node_modules). No version bump, publish, push, INDEX.md, or PLAN.md change.
+HANDOFF_TO_REVIEWER: yes — rerun the task verification commands fresh.
+NEXT: independent review of the symlink-branch rethrow in source and mirror.

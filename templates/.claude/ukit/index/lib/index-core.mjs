@@ -2373,7 +2373,13 @@ async function collectFiles(scanRoots, discovery = null) {
               });
             }
           }
-        } catch {
+        } catch (error) {
+          // A stalled stat/realpath past the shared deadline must surface as the
+          // typed timeout, not be misclassified as a broken symlink and resolve
+          // to silently truncated discovery.
+          if (error instanceof IndexDiscoveryTimeoutError) {
+            throw error;
+          }
           // broken symlink, skip
         }
       }

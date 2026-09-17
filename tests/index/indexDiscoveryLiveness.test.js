@@ -312,6 +312,68 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
     }
   });
 
+  it('propagates a stalled symlink stat as a typed stat-symlink timeout in source and mirror', async () => {
+    const modules = [
+      ['source', await import('../../src/index/buildIndex.js')],
+      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+    ];
+
+    for (const [label, { discoverProjectFiles, IndexDiscoveryTimeoutError }] of modules) {
+      const root = await makeProjectDir(`stalled-symlink-${label.replace(/\\s+/g, '-')}`);
+      const targetPath = path.join(root, 'real.js');
+      const linkPath = path.join(root, 'linked.js');
+      await fs.writeFile(targetPath, 'export const real = 1;\\n');
+      await fs.symlink(targetPath, linkPath, 'file');
+
+      const originalStat = fs.stat;
+      let releaseStat;
+      let stalledPathSeen = false;
+      const stalledStat = new Promise((resolve) => {
+        releaseStat = resolve;
+      });
+      const statSpy = vi.spyOn(fs, 'stat').mockImplementation(async (...args) => {
+        if (path.resolve(String(args[0])) === path.resolve(linkPath)) {
+          stalledPathSeen = true;
+          return stalledStat;
+        }
+        return originalStat(...args);
+      });
+
+      let outcome;
+      try {
+        outcome = await observeDiscoveryOutcome(
+          discoverProjectFiles(root, { deadlineMs: 50 }),
+          500,
+        );
+      } finally {
+        releaseStat();
+        statSpy.mockRestore();
+      }
+
+      expect(stalledPathSeen, `${label} must exercise the symlink stat branch`).toBe(true);
+      expect(outcome.kind, `${label} must reject instead of silently truncating discovery`).toBe('rejected');
+      expect(outcome.error).toBeInstanceOf(IndexDiscoveryTimeoutError);
+      expect(outcome.error.phase).toBe('stat-symlink');
+    }
+  });
+
+  it('continues to skip a dangling symlink with a non-timeout ENOENT in source and mirror', async () => {
+    const modules = [
+      ['source', await import('../../src/index/buildIndex.js')],
+      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+    ];
+
+    for (const [label, { discoverProjectFiles }] of modules) {
+      const root = await makeProjectDir(`dangling-symlink-${label.replace(/\\s+/g, '-')}`);
+      await fs.writeFile(path.join(root, 'inside.js'), 'export const inside = 1;\\n');
+      await fs.symlink(path.join(root, 'gone.js'), path.join(root, 'dangling.js'), 'file');
+
+      const files = await discoverProjectFiles(root, { deadlineMs: 500 });
+      const relatives = toRelativePaths(root, files);
+      expect(relatives, `${label} must preserve broken-symlink skip behavior`).toEqual(['inside.js']);
+    }
+  });
+
   it('classifies a deadline hit during the fallback walk and preserves prior artifacts', async () => {
     const { discoverProjectFiles, buildCodeIndex, IndexDiscoveryTimeoutError } = await loadDiscoveryModule();
     const repo = await makeProjectDir('artifact-repo');
