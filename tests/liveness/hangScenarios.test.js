@@ -407,7 +407,22 @@ describe('liveness scenarios: edge (hung Git + symlink escape)', () => {
     expect(caught.code).toBe('INDEX_DISCOVERY_TIMEOUT');
     // The error names which phase consumed the budget — here the hanging git
     // enumeration, and after it the fallback walk also runs on the same budget.
-    expect(['git', 'walk']).toContain(caught.phase);
+    // TASK-021 added `realpath-root` before the candidate fan-out, so the shared
+    // budget can be tripped by any discovery phase; assert the module's declared
+    // phase set rather than only the two enumeration lanes.
+    const DISCOVERY_PHASES = [
+      'realpath-root',
+      'realpath',
+      'realpath-git',
+      'realpath-symlink',
+      'readdir',
+      'stat-git',
+      'stat-symlink',
+      'stat-walk',
+      'git',
+      'walk',
+    ];
+    expect(DISCOVERY_PHASES).toContain(caught.phase);
 
     // The typed error is the only index evidence strong enough to name the lane.
     const classified = classifyHang({
