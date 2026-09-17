@@ -8,7 +8,33 @@ import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpec
 import { clearIndexArtifactCache } from './queryIndex.js';
 import { clearRelatedTestArtifactCache } from './relatedTests.js';
 
-const GIT_ENUMERATION_TIMEOUT_MS = 15_000;
+// One wall-clock ceiling for the WHOLE discovery phase: both `git ls-files`
+// enumerations AND the non-git fallback walk share this single budget. The
+// previous per-git-call 15s timeout let two hung enumerations cost 2 × 15s
+// before discovery ever fell back to the directory walk; now every stage
+// receives only the remaining budget and expiry throws a typed
+// IndexDiscoveryTimeoutError instead of degrading silently.
+export const DEFAULT_DISCOVERY_DEADLINE_MS = 30_000;
+
+/**
+ * Typed liveness failure for project discovery. Thrown when the discovery
+ * wall-clock deadline expires or the caller's AbortSignal fires — never a
+ * silent partial result.
+ */
+export class IndexDiscoveryTimeoutError extends Error {
+  constructor({ deadlineMs, phase, elapsedMs, aborted = false }) {
+    super(aborted
+      ? `Index discovery was aborted ${elapsedMs}ms into its ${deadlineMs}ms deadline (during ${phase}).`
+      : `Index discovery exceeded its ${deadlineMs}ms wall-clock deadline (elapsed ${elapsedMs}ms, during ${phase}).`);
+    this.name = 'IndexDiscoveryTimeoutError';
+    this.code = 'INDEX_DISCOVERY_TIMEOUT';
+    this.deadlineMs = deadlineMs;
+    this.phase = phase;
+    this.elapsedMs = elapsedMs;
+    this.aborted = aborted;
+  }
+}
+
 const EXCLUDED_DIR_NAMES = new Set([
   'node_modules',
   '.git',
@@ -44,7 +70,7 @@ const CALL_IGNORE_WORDS = new Set([
   'if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'typeof',
 ]);
 
-export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapshot = null } = {}) {
+export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
 
@@ -65,7 +91,9 @@ export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapsho
   // enumeration instead of two.
   const discoveredFiles = isDiscoverySnapshotUsable(discoverySnapshot, absoluteRoot)
     ? discoverySnapshot.files
-    : await discoverProjectFiles(absoluteRoot);
+    // Discovery precedes every artifact write, so a deadline expiry here aborts
+    // the build before any prior index artifact can be replaced.
+    : await discoverProjectFiles(absoluteRoot, { signal, deadlineMs });
   const sourceFingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
   const styleFilePaths = discoveredFiles
     .map((entry) => {
@@ -392,17 +420,46 @@ export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapsho
   };
 }
 
-async function collectFiles(scanRoots) {
+async function collectFiles(scanRoots, discovery = null) {
+  const budget = discovery ?? createDiscoveryBudget({});
   const result = [];
   const stack = [...scanRoots];
   const visitedDirectoryRealPaths = new Set();
 
+  // Containment is judged against the RESOLVED root: on macOS /var is a symlink
+  // to /private/var, so comparing raw paths would reject the project itself.
+  let rootRealPath = null;
+  try {
+    rootRealPath = await fs.realpath(stack[0]);
+  } catch {
+    rootRealPath = null;
+  }
+  // A directory's realpath must equal the root or begin with `root + path.sep`
+  // (the path.relative form below is the same rule, kept safe for root = '/').
+  // Fallback traversal may follow directory symlinks only while the directory's
+  // real path stays inside the root — the same rule applied to symlinked files.
+  const isInsideRoot = (realPath) => {
+    if (!realPath || !rootRealPath) {
+      return false;
+    }
+    if (realPath === rootRealPath) {
+      return true;
+    }
+    const relative = path.relative(rootRealPath, realPath);
+    return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  };
+
   while (stack.length > 0) {
+    assertDiscoveryAlive(budget, 'walk');
     const current = stack.pop();
     let currentRealPath;
     try {
       currentRealPath = await fs.realpath(current);
     } catch {
+      continue;
+    }
+
+    if (!isInsideRoot(currentRealPath)) {
       continue;
     }
 
@@ -432,13 +489,26 @@ async function collectFiles(scanRoots) {
         try {
           const stat = await fs.stat(fullPath);
           if (stat.isDirectory() && !shouldSkipDirectory(entry.name)) {
+            // Containment is re-checked from the link's realpath when the
+            // directory is popped, so an escaping symlinked subtree is pruned.
             symlinkDirectories.push(fullPath);
             continue;
           }
 
           if (stat.isFile()) {
             const ext = path.extname(entry.name).toLowerCase();
-            if (DISCOVERED_EXTENSIONS.has(ext)) {
+            if (!DISCOVERED_EXTENSIONS.has(ext)) {
+              continue;
+            }
+            // A symlinked FILE is indexed only when its real path stays inside
+            // the root; the link itself may point anywhere on disk.
+            let realFilePath = null;
+            try {
+              realFilePath = await fs.realpath(fullPath);
+            } catch {
+              realFilePath = null;
+            }
+            if (isInsideRoot(realFilePath)) {
               symlinkFiles.push({
                 absolutePath: fullPath,
                 mtimeMs: Math.floor(stat.mtimeMs),
@@ -1072,13 +1142,52 @@ function areBugIndexSnapshotsEqual(previousSnapshot, nextSnapshot) {
  *
  * Non-git projects fall back to walking the root with the same exclusion rules.
  */
-async function discoverProjectFiles(rootDir) {
-  const gitFiles = await collectGitTrackedFiles(rootDir);
+/**
+ * Discover project files under ONE top-level wall-clock deadline.
+ *
+ * @param {string} rootDir - project root.
+ * @param {{ signal?: AbortSignal|null, deadlineMs?: number }} [options]
+ *   `deadlineMs` is a single ceiling divided across both git enumerations and
+ *   the non-git fallback walk — not a per-call timeout. `signal` cancels early
+ *   and surfaces through the same typed error. A non-positive or non-finite
+ *   `deadlineMs` means "no budget": discovery throws immediately.
+ * @returns {Promise<Array<{absolutePath: string, mtimeMs: number, size: number}>>}
+ * @throws {IndexDiscoveryTimeoutError} when the deadline expires or `signal` aborts.
+ */
+export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
+  const budget = createDiscoveryBudget({ signal, deadlineMs });
+  assertDiscoveryAlive(budget, 'start');
+  const gitFiles = await collectGitTrackedFiles(rootDir, budget);
   if (gitFiles) {
     return gitFiles;
   }
 
-  return collectFiles([rootDir]);
+  return collectFiles([rootDir], budget);
+}
+
+function createDiscoveryBudget({ signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
+  const effectiveDeadlineMs = Number.isFinite(deadlineMs) && deadlineMs > 0 ? deadlineMs : 0;
+  const startedAt = Date.now();
+  return {
+    signal,
+    deadlineMs: effectiveDeadlineMs,
+    startedAt,
+    deadline: startedAt + effectiveDeadlineMs,
+  };
+}
+
+function assertDiscoveryAlive({ signal, deadlineMs, deadline, startedAt }, phase) {
+  const elapsedMs = Date.now() - startedAt;
+  if (signal?.aborted) {
+    throw new IndexDiscoveryTimeoutError({ deadlineMs, phase, elapsedMs, aborted: true });
+  }
+  if (Date.now() >= deadline) {
+    throw new IndexDiscoveryTimeoutError({ deadlineMs, phase, elapsedMs });
+  }
+}
+
+function remainingDiscoveryMs({ deadline }) {
+  return deadline - Date.now();
 }
 
 function createDiscoverySnapshot(rootDir, files, fingerprint) {
@@ -1102,12 +1211,18 @@ function isDiscoverySnapshotUsable(discoverySnapshot, absoluteRoot) {
     && Array.isArray(discoverySnapshot.files);
 }
 
-function runGit(rootDir, args) {
+function runGit(rootDir, args, budgetMs) {
+  // spawnSync treats `timeout: 0` as "no timeout", so an exhausted budget must
+  // short-circuit here instead of ever reaching an unbounded git call.
+  if (!(budgetMs > 0)) {
+    return null;
+  }
+
   const result = spawnSync('git', args, {
     cwd: rootDir,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
-    timeout: GIT_ENUMERATION_TIMEOUT_MS,
+    timeout: Math.ceil(budgetMs),
     windowsHide: true,
   });
 
@@ -1122,14 +1237,20 @@ function runGit(rootDir, args) {
  * @returns {Promise<Array<{absolutePath: string, mtimeMs: number, size: number}>|null>}
  *   `null` when this is not a usable git worktree, so the caller can fall back.
  */
-async function collectGitTrackedFiles(rootDir) {
+async function collectGitTrackedFiles(rootDir, discovery = null) {
+  const budget = discovery ?? createDiscoveryBudget({});
+  assertDiscoveryAlive(budget, 'git');
   // `-z` matters beyond separators: it also disables git's path quoting, which
   // would otherwise mangle non-ASCII filenames.
-  const tracked = runGit(rootDir, ['ls-files', '-z']);
+  const tracked = runGit(rootDir, ['ls-files', '-z'], remainingDiscoveryMs(budget));
   if (tracked === null) {
     return null;
   }
-  const untracked = runGit(rootDir, ['ls-files', '-z', '--others', '--exclude-standard']) ?? '';
+  // Both enumerations draw from the same budget: a first call that hung pays
+  // the whole ceiling, and the second call (and the fallback walk after it)
+  // only ever gets the remaining time.
+  assertDiscoveryAlive(budget, 'git');
+  const untracked = runGit(rootDir, ['ls-files', '-z', '--others', '--exclude-standard'], remainingDiscoveryMs(budget)) ?? '';
 
   const relativePaths = new Set();
   for (const entry of `${tracked}${untracked}`.split('\0')) {
@@ -1841,7 +1962,7 @@ export async function getIndexArtifactGeneratedAt({
   return parseArtifactGeneratedAt(artifact);
 }
 
-async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot }) {
+async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS }) {
   const absoluteRoot = path.resolve(rootDir);
   const metaArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta);
   const effectiveGeneratedAtMs = Number.isFinite(generatedAtMs)
@@ -1864,7 +1985,7 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
   // Exactly one enumeration per inspection. In the refresh flow this snapshot is
   // handed to buildCodeIndex, so stale-check + rebuild enumerates the repository
   // once instead of twice.
-  const discoveredFiles = await discoverProjectFiles(absoluteRoot);
+  const discoveredFiles = await discoverProjectFiles(absoluteRoot, { signal, deadlineMs });
   const fingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
 
   return {
@@ -1880,8 +2001,10 @@ export async function inspectIndexStaleness({
   maxAgeMs = DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   now = Date.now(),
   generatedAtMs = null,
+  signal = null,
+  deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS,
 } = {}) {
-  return evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot: true });
+  return evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot: true, signal, deadlineMs });
 }
 
 export async function isIndexStale({
@@ -1889,7 +2012,9 @@ export async function isIndexStale({
   maxAgeMs = DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   now = Date.now(),
   generatedAtMs = null,
+  signal = null,
+  deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS,
 } = {}) {
-  const { stale } = await evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot: false });
+  const { stale } = await evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot: false, signal, deadlineMs });
   return stale;
 }

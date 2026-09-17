@@ -4732,17 +4732,18 @@ syncBuiltinESMExports();
       dryRun: false,
     });
 
-    const externalDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-installed-symlink-file-target-'));
-
     try {
       await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+      await fs.mkdir(path.join(tmpDir, 'shared'), { recursive: true });
       await fs.writeFile(
-        path.join(externalDir, 'shared.js'),
+        path.join(tmpDir, 'shared', 'shared.js'),
         `export async function writeFileAtomic(filePath, content) {\n  return content;\n}\n`,
         'utf8',
       );
+      // TASK-021: discovery only indexes a symlinked file when its real path
+      // stays inside the project root, so the alias target must live in-root.
       await fs.symlink(
-        path.join(externalDir, 'shared.js'),
+        path.join(tmpDir, 'shared', 'shared.js'),
         path.join(tmpDir, 'src', 'fileOps.js'),
       );
 
@@ -4760,7 +4761,7 @@ syncBuiltinESMExports();
       );
       expect(stdout).toContain('src/fileOps.js');
     } finally {
-      await fs.rm(externalDir, { recursive: true, force: true });
+      await fs.rm(path.join(tmpDir, 'shared'), { recursive: true, force: true });
     }
   });
 

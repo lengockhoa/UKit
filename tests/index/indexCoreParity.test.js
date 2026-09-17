@@ -248,6 +248,28 @@ describe('index-core mirror parity: getFileOutline', () => {
   });
 });
 
+// Discovery liveness parity (TASK-021) — the mirror must expose the same
+// deadline ceiling and typed timeout error as the source module.
+describe('index-core mirror parity: discovery liveness interface', () => {
+  it('exposes the same deadline default and typed timeout error in source and mirror', async () => {
+    const src = await import('../../src/index/buildIndex.js');
+    const runtime = await import('../../templates/.claude/ukit/index/lib/index-core.mjs');
+
+    expect(typeof runtime.discoverProjectFiles).toBe('function');
+    expect(runtime.DEFAULT_DISCOVERY_DEADLINE_MS).toBe(src.DEFAULT_DISCOVERY_DEADLINE_MS);
+
+    const srcError = new src.IndexDiscoveryTimeoutError({ deadlineMs: 1000, phase: 'walk', elapsedMs: 1000 });
+    const runtimeError = new runtime.IndexDiscoveryTimeoutError({ deadlineMs: 1000, phase: 'walk', elapsedMs: 1000 });
+    expect(runtimeError.name).toBe(srcError.name);
+    expect(runtimeError.code).toBe(srcError.code);
+    expect(runtimeError.message).toBe(srcError.message);
+    expect(runtimeError.deadlineMs).toBe(srcError.deadlineMs);
+    expect(runtimeError.phase).toBe(srcError.phase);
+    expect(runtimeError.elapsedMs).toBe(srcError.elapsedMs);
+    expect(runtimeError.aborted).toBe(srcError.aborted);
+  });
+});
+
 // Refresh discovery snapshot parity (H09) — the new-interface functions are imported
 // dynamically so a missing export fails only these tests instead of the whole file.
 describe('index-core mirror parity: discovery snapshot reuse', () => {

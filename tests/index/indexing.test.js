@@ -2363,16 +2363,18 @@ describe('code index pipeline', () => {
 
   it('indexes supported symlinked source files so alias paths inside the repo stay searchable', async () => {
     const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-symlink-file-'));
-    const externalDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-symlink-file-target-'));
 
     try {
       await fs.mkdir(path.join(appDir, 'src'), { recursive: true });
+      await fs.mkdir(path.join(appDir, 'shared'), { recursive: true });
       await fs.writeFile(
-        path.join(externalDir, 'shared.js'),
+        path.join(appDir, 'shared', 'shared.js'),
         `export async function writeFileAtomic(filePath, content) {\n  return content;\n}\n`,
       );
+      // TASK-021: discovery only indexes a symlinked file when its real path
+      // stays inside the project root, so the alias target must live in-root.
       await fs.symlink(
-        path.join(externalDir, 'shared.js'),
+        path.join(appDir, 'shared', 'shared.js'),
         path.join(appDir, 'src', 'fileOps.js'),
       );
 
@@ -2389,7 +2391,6 @@ describe('code index pipeline', () => {
       expect(results.map((item) => item.filePath)).toContain('src/fileOps.js');
     } finally {
       await fs.rm(appDir, { recursive: true, force: true });
-      await fs.rm(externalDir, { recursive: true, force: true });
     }
   });
 
