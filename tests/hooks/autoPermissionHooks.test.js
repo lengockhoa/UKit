@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
+import { closeSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -50,6 +51,80 @@ function runHookResult(scriptPath, { cwd, env, input = '' }) {
       stderr: error.stderr?.toString?.() ?? '',
     };
   }
+}
+
+// TASK-015 fix round 1 (R4.5 review): a stalled project filesystem is modelled by
+// making hook-authored SYNCHRONOUS fs calls busy-wait. A blocking call cannot be
+// preempted by the hook's unref'd self-deadline timer because the loop never
+// turns; the awaited fs/promises equivalents are untouched and stay fast. The
+// preload deliberately excludes Node's own module loader (its readFileSync is a
+// platform property, not a hook decision), so only hook source is slowed.
+//
+// The test-side kill bound turns a starved hook into a failed assertion instead
+// of a stuck suite. A preload is required because the sync calls the finding
+// names are indistinguishable from the async ones by signature alone.
+const STALL_KILL_MS = 8000;
+const SLOW_FS_PRELOAD = path.join(PROJECT_ROOT, 'tests', 'hooks', 'fixtures', 'slow-sync-fs-preload.cjs');
+
+function runHookBounded(scriptPath, { args = [], cwd, env, input = '', timeoutMs = STALL_KILL_MS }) {
+  const startedAt = Date.now();
+  try {
+    const stdout = execFileSync(scriptPath, args, {
+      cwd,
+      env,
+      input,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: timeoutMs,
+      killSignal: 'SIGKILL',
+    });
+
+    return { status: 0, stdout, stderr: '', elapsedMs: Date.now() - startedAt, timedOut: false };
+  } catch (error) {
+    return {
+      status: Number(error.status ?? error.code ?? 1),
+      stdout: error.stdout?.toString?.() ?? '',
+      stderr: error.stderr?.toString?.() ?? '',
+      elapsedMs: Date.now() - startedAt,
+      timedOut: error.code === 'ETIMEDOUT' || error.signal === 'SIGKILL',
+    };
+  }
+}
+
+async function runInlineNodeBounded(program, { cwd, env, input = '', timeoutMs = STALL_KILL_MS }) {
+  const inputFile = path.join(cwd, 'hook-input.json');
+  await fs.writeFile(inputFile, input, 'utf8');
+  return runHookBounded(process.execPath, {
+    args: ['-e', program],
+    cwd,
+    env: {
+      ...env,
+      INPUT_FILE: inputFile,
+      STATE_FILE: path.join(cwd, '.claude', 'ukit', 'skill-router-state.json'),
+      ROUTE_CACHE_FILE: path.join(cwd, '.claude', 'ukit', 'route-cache.json'),
+      PROGRESS_FILE: path.join(cwd, '.claude', 'ukit', 'verification-progress.json'),
+      UKIT_RUNTIME_DIR: path.join(PROJECT_ROOT, '.claude', 'ukit', 'runtime'),
+    },
+    timeoutMs,
+  });
+}
+
+const VERIFICATION_NODE_PROGRAM = extractNodeProgram(
+  readFileSync(VERIFICATION_GUARD_HOOK, 'utf8'),
+);
+
+// Extract a hook's inline `node <<'TAG'` program so the deadline-scoped Node code
+// can be run directly with a controlled payload path — the bash wrapper derives
+// INPUT_FILE/STATE_FILE itself and would override whatever the test passes in.
+function extractNodeProgram(hookSource) {
+  const m = /\bnode\s*<<'(\w+)'/.exec(hookSource);
+  if (!m) throw new Error('inline node heredoc not found');
+  const tag = m[1];
+  const afterTag = hookSource.indexOf('\n', m.index + m[0].length);
+  const rest = hookSource.slice(afterTag + 1);
+  const end = new RegExp(`^[ \\t]*${tag}[ \\t]*$`, 'm').exec(rest);
+  if (!end) throw new Error(`node heredoc <<'${tag}' not terminated`);
+  return rest.slice(0, end.index);
 }
 
 async function pathExists(filePath) {
@@ -1429,6 +1504,129 @@ describe('verification-guard hook', () => {
       ts: expect.any(Number),
     });
   }, 15000);
+
+  // TASK-015 fix round 1 (R4.5 review): removing execFileSync/Atomics.wait was not
+  // enough. The payload/state reads and the progress-file mutation still ran
+  // through the SYNCHRONOUS fs API, which parks the event loop for as long as the
+  // underlying syscall takes — the unref'd watchdog then cannot fire, so a stalled
+  // project filesystem reintroduces the exact C19 hang class. These regressions
+  // slow every hook-authored sync fs call and assert the hook still ends inside a
+  // bound derived from its own self-deadline.
+  const slowSyncEnv = (extra = {}) => ({
+    ...process.env,
+    CLAUDE_PROJECT_DIR: tmpDir,
+    NODE_OPTIONS: `--require ${SLOW_FS_PRELOAD}`,
+    SLOW_SYNC_FS_MS: '6000',
+    SLOW_SYNC_FS_ROOT: tmpDir,
+    ...extra,
+  });
+
+  it('preload really blocks hook-authored sync fs calls (fixture self-check)', async () => {
+    const probe = path.join(tmpDir, 'probe.cjs');
+    await fs.writeFile(
+      probe,
+      [
+        "const fs = require('fs');",
+        `fs.writeFileSync(${JSON.stringify(path.join(tmpDir, 'unused.marker'))}, 'x');`,
+        "process.stdout.write('done');",
+        '',
+      ].join('\n'),
+    );
+    const startedAt = Date.now();
+    const result = runHookBounded(process.execPath, {
+      args: [probe],
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        NODE_OPTIONS: `--require ${SLOW_FS_PRELOAD}`,
+        SLOW_SYNC_FS_MS: '6000',
+        SLOW_SYNC_FS_ROOT: tmpDir,
+      },
+      input: '',
+      timeoutMs: 1200,
+    });
+    // The probe's own writeFileSync is slowed past the 1.2s bound: if it ever
+    // returns quickly the model is wrong and the assertions below prove nothing.
+    expect(result.timedOut, 'the slow-sync-fs preload must actually block sync fs calls').toBe(true);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1000);
+  }, 20000);
+
+  it('fires the self-deadline while the state-file read is stalled on the project filesystem', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-state-stall',
+          routeSummary: {
+            policyMode: 'auto-run-targeted-then-fallback',
+            primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test'],
+            preferredOrder: ['yarn test tests/pages/AdminHome.test.js', 'yarn test'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const result = await runInlineNodeBounded(VERIFICATION_NODE_PROGRAM, {
+      cwd: tmpDir,
+      env: slowSyncEnv({ UKIT_HOOK_DEADLINE_MS: '2000' }),
+      input: JSON.stringify({ tool_input: { command: 'yarn test tests/pages/AdminHome.test.js' } }),
+    });
+
+    expect(result.timedOut, 'hook never exited — the test-side SIGKILL bound caught it').toBe(false);
+    expect(result.status).toBe(0);
+    expect(result.elapsedMs).toBeLessThan(
+      3500,
+      `a stalled state read must not outlive the 2s self-deadline (took ${result.elapsedMs}ms) — `
+        + 'a synchronous read parks the event loop so the watchdog can never fire',
+    );
+  }, 25000);
+
+  it('fires the self-deadline while the progress-file mutation is stalled under the lock', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          fingerprint: 'verify-plan-write-stall',
+          routeSummary: {
+            policyMode: 'auto-run-targeted-then-fallback',
+            primaryCommands: ['yarn test tests/pages/AdminHome.test.js'],
+            fallbackCommands: ['yarn test'],
+            preferredOrder: ['yarn test tests/pages/AdminHome.test.js', 'yarn test'],
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+    // A pre-existing progress file makes the lock acquire succeed and the
+    // persist path run, so the sync mutation is what a stalled filesystem blocks.
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'verification-progress.json'),
+      JSON.stringify({ fingerprint: 'verify-plan-write-stall', updatedAt: Date.now(), attemptedCommands: [] }) + '\n',
+      'utf8',
+    );
+
+    const result = await runInlineNodeBounded(VERIFICATION_NODE_PROGRAM, {
+      cwd: tmpDir,
+      env: slowSyncEnv({ UKIT_HOOK_DEADLINE_MS: '2000' }),
+      input: JSON.stringify({ tool_input: { command: 'yarn test tests/pages/AdminHome.test.js' } }),
+    });
+
+    expect(result.timedOut, 'hook never exited — the test-side SIGKILL bound caught it').toBe(false);
+    expect(result.status).toBe(0);
+    expect(result.elapsedMs).toBeLessThan(
+      3500,
+      `a stalled progress mutation must not outlive the 2s self-deadline (took ${result.elapsedMs}ms) — `
+        + 'synchronous read/write/rename park the event loop so the watchdog can never fire',
+    );
+  }, 25000);
 });
 
 describe('reset-auto-permissions script', () => {

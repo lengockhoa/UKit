@@ -163,6 +163,81 @@ describe('hot-hook deadline hygiene (TASK-015)', () => {
   });
 });
 
+describe('hot-hook synchronous-fs hygiene (TASK-015 fix round 1)', () => {
+  // R4.5 review finding: execFileSync/Atomics.wait were removed, but the same
+  // deadline-blindness survived one layer down. Every synchronous fs call parks
+  // the event loop, so the unref'd watchdog CANNOT fire while it runs; in the
+  // deadline-scoped hot hooks even ordinary hot-path reads (a per-prompt payload
+  // read, a per-match path probe, a per-attempt state/progress mutation) are
+  // banned — awaited fs/promises equivalents share the ONE libuv thread pool, so
+  // an empty pool is the only stall the 3s deadline cannot preempt (that caveat
+  // matches the pre-existing async-lock module).
+  const SYNC_FS =
+    /\b(?:fs|fsPromises|require\(['"]node:fs['"]\)|require\(['"]fs['"]\))\.(?:readFileSync|writeFileSync|appendFileSync|existsSync|mkdirSync|renameSync|rmSync|rmdirSync|unlinkSync|statSync|lstatSync|readdirSync|copyFileSync|openSync|utimesSync|accessSync|chmodSync|mkdtempSync|realpathSync)\b/g;
+
+  function nodeBodies(source) {
+    const bodies = [];
+    let m;
+    const evalRe = /\bnode\s+-e\s*'([^']*)'/g;
+    while ((m = evalRe.exec(source))) bodies.push({ line: source.slice(0, m.index).split('\n').length, body: m[1] });
+    const heredocRe = /\bnode\s*<<'(\w+)'/g;
+    while ((m = heredocRe.exec(source))) {
+      const tag = m[1];
+      const rest = source.slice(m.index + m[0].length);
+      const end = new RegExp(`^[ \\t]*${tag}[ \\t]*$`, 'm').exec(rest);
+      bodies.push({
+        line: source.slice(0, m.index).split('\n').length,
+        body: end ? rest.slice(0, end.index) : rest,
+      });
+    }
+    return bodies;
+  }
+
+  // A comment may NAME the banned call (the hook documents why), so comments are
+  // stripped before scanning — the ban is on live code, not on the rationale.
+  function stripComments(code) {
+    return code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  }
+
+  it('keeps synchronous fs calls out of the deadline-scoped hot hooks', () => {
+    for (const entry of ['vision-router.sh', 'verification-guard.sh']) {
+      const source = fs.readFileSync(path.join(TEMPLATE_HOOKS_DIR, entry), 'utf8');
+      const offenses = [];
+      for (const { line, body } of nodeBodies(source)) {
+        const code = stripComments(body);
+        let hit;
+        SYNC_FS.lastIndex = 0;
+        while ((hit = SYNC_FS.exec(code))) {
+          const offsetInBody = hit.index;
+          const absLine = line + code.slice(0, offsetInBody).split('\n').length;
+          offenses.push(`${entry}:${absLine} ${hit[0]}`);
+        }
+      }
+      expect(
+        offenses,
+        'a synchronous fs call parks the event loop, so the unref\'d self-deadline '
+          + 'timer can never fire while it runs — use awaited fs/promises equivalents:\n'
+          + offenses.join('\n'),
+      ).toEqual([]);
+    }
+  });
+
+  it('rejects the sync-fs scanner when handed a file that still uses them (self-check)', () => {
+    const synthetic = [
+      '#!/bin/bash',
+      "node <<'NODE'",
+      "const fs = require('fs');",
+      "const raw = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8');",
+      'NODE',
+      '',
+    ].join('\n');
+    const findings = nodeBodies(synthetic).flatMap(({ body }) => (stripComments(body).match(SYNC_FS) || []));
+    expect(findings.length).toBeGreaterThan(0);
+    // And a comment naming the banned call must NOT trip the scanner.
+    expect(stripComments('// fs.readFileSync is banned here\nconst x = 1;')).not.toMatch(SYNC_FS);
+  });
+});
+
 describe('hook watchdog coverage (orphan-leak class, 2.4.1 follow-up)', () => {
   it('arms the self-deadline watchdog in every shipped node-spawning hook', () => {
     scanHooksDir(TEMPLATE_HOOKS_DIR, 'templates');

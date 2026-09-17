@@ -54,27 +54,30 @@ INPUT_FILE="$UKIT_INPUT_FILE" STATE_FILE="$STATE_FILE" ROUTE_CACHE_FILE="$ROUTE_
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 const LOCK_STARTED_AT = Date.now();
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const fs = require('fs');
+// TASK-015 fix round 1: the awaitable fs surface. Every state/progress read and
+// the atomic progress mutation is awaited so the unref'd self-deadline above can
+// always preempt it; synchronous fs calls park the event loop instead.
+const fs = require('fs').promises;
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-function readJson(filePath, fallback = null) {
+async function readJson(filePath, fallback = null) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return JSON.parse(await fs.readFile(filePath, 'utf8'));
   } catch {
     return fallback;
   }
 }
 
-function writeJsonAtomic(filePath, value) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+async function writeJsonAtomic(filePath, value) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   try {
-    fs.writeFileSync(tempPath, JSON.stringify(value, null, 2) + '\n');
-    fs.renameSync(tempPath, filePath);
+    await fs.writeFile(tempPath, JSON.stringify(value, null, 2) + '\n');
+    await fs.rename(tempPath, filePath);
   } catch (error) {
     try {
-      fs.rmSync(tempPath, { force: true });
+      await fs.rm(tempPath, { force: true });
     } catch {}
     throw error;
   }
@@ -93,8 +96,9 @@ function loadLockModule() {
     lockModulePromise = (async () => {
       const runtimeDir = process.env.UKIT_RUNTIME_DIR || '';
       const modulePath = runtimeDir ? path.join(runtimeDir, 'async-lock.mjs') : '';
-      if (!modulePath || !fs.existsSync(modulePath)) return null;
+      if (!modulePath) return null;
       try {
+        await fs.access(modulePath);
         return await import(pathToFileURL(modulePath).href);
       } catch {
         return null;
@@ -317,23 +321,30 @@ function advise(message) {
   // ledger, context hard-cap, protected-file, and destructive-command guards; turning
   // a verification-order recommendation into an exit-2 refusal gave a stale opt-in env
   // variable a way to freeze a run before it could diagnose or land its current change.
-  fs.writeSync(1, `${message.replace(/^BLOCKED:/, 'ADVISORY:')}\n`);
+  process.stdout.write(`${message.replace(/^BLOCKED:/, 'ADVISORY:')}\n`);
   process.exit(0);
 }
 
-// TASK-015: the whole flow runs in an async IIFE so the lock acquire can be
-// awaited (async polling) before the policy checks; every path still ends in
-// exit 0 — this hook is advisory by design.
+// TASK-015 fix round 1: the whole flow runs in an async IIFE and every
+// deadline-scoped filesystem operation yields to the event loop. Synchronous
+// reads/writes park the loop and make the self-deadline un-fireable.
 (async () => {
-let rawInput = '';
-try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
-const payload = (() => {
-  try {
-    return JSON.parse(rawInput || '{}');
-  } catch {
-    return {};
+  const rawInput = await readTextSafe(process.env.INPUT_FILE || '');
+  const payload = (() => {
+    try {
+      return JSON.parse(rawInput || '{}');
+    } catch {
+      return {};
+    }
+  })();
+
+  async function readTextSafe(filePath) {
+    try {
+      return await fs.readFile(filePath, 'utf8');
+    } catch {
+      return '';
+    }
   }
-})();
 const command = normalizeCommand(payload?.tool_input?.command || payload?.command || '');
 if (!command) {
   process.exit(0);
@@ -341,8 +352,8 @@ if (!command) {
 
 const statePath = process.env.STATE_FILE;
 const progressPath = process.env.PROGRESS_FILE;
-const state = readJson(statePath, null);
-const routeCache = readJson(process.env.ROUTE_CACHE_FILE, null);
+const state = await readJson(statePath, null);
+const routeCache = await readJson(process.env.ROUTE_CACHE_FILE, null);
 const recommendation = state?.verificationRecommendation ?? null;
 const routeSummary = state?.routeSummary ?? null;
 const helpers = state?.helpers ?? null;
@@ -389,7 +400,7 @@ if (!policyMode && primaryCommands.length === 0 && fallbackCommands.length === 0
   process.exit(0);
 }
 
-const progress = readJson(progressPath, {});
+const progress = await readJson(progressPath, {});
 const attemptedCommands = collectAttemptedCommands(progress, {
   currentFingerprint: state?.fingerprint || null,
   maxAgeMs: STATE_FRESH_MS,
@@ -403,7 +414,7 @@ async function persistAttempt(commandText) {
   // stale-snapshot rewrite would silently drop their entries — the guard would then keep
   // advising instead of allowing, re-litigating verification order forever.
   const mutation = async () => {
-    const current = readJson(progressPath, {});
+    const current = await readJson(progressPath, {});
     const mergedAttempts = new Set(collectAttemptedCommands(current, {
       currentFingerprint: state?.fingerprint || null,
       maxAgeMs: STATE_FRESH_MS,
@@ -423,7 +434,7 @@ async function persistAttempt(commandText) {
       .filter((entry, index, list) => (
         list.findLastIndex((candidate) => candidate.command === entry.command) === index
       ));
-    writeJsonAtomic(progressPath, {
+    await writeJsonAtomic(progressPath, {
       fingerprint: state?.fingerprint || null,
       updatedAt: now,
       attemptedCommands: [...mergedAttempts],
@@ -522,7 +533,7 @@ process.exit(0);
   // Advisory hook: an unexpected error (including a rejected lock) must never
   // turn into a non-zero exit — degrade to a bounded diagnostic and exit 0.
   try {
-    fs.writeSync(2, `verification-guard: unexpected error (${err?.message ?? err})\n`);
+    process.stderr.write(`verification-guard: unexpected error (${err?.message ?? err})\n`);
   } catch {}
   process.exit(0);
 });

@@ -67,7 +67,7 @@ PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE' || true
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 8000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const fs = require('fs');
+const fs = require('fs').promises;
 const path = require('path');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
@@ -85,9 +85,15 @@ process.on('exit', () => {
   }
 });
 
-let rawInput = '';
-try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+// TASK-015 fix round 1: every hot-path fs call is awaited. A synchronous read
+// parks the event loop for the whole syscall, so the unref'd self-deadline above
+// could never fire while a project filesystem stalled.
+async function readTextSafe(filePath) {
+  try { return await fs.readFile(filePath, 'utf8'); } catch { return ''; }
+}
+
 (async () => {
+  const rawInput = await readTextSafe(process.env.INPUT_FILE || '');
   const payload = (() => {
     try {
       const parsed = JSON.parse(rawInput);
@@ -112,7 +118,7 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   async function detectUnicModeSafe() {
     try {
       const gatewayPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
-      if (!fs.existsSync(gatewayPath)) return null;
+      try { await fs.access(gatewayPath); } catch { return null; }
       const mod = await import(pathToFileURL(gatewayPath).href);
       if (typeof mod.detectUnicGateway !== 'function') return null;
       return !!mod.detectUnicGateway({ rootDir: projectRoot })?.unicMode;
@@ -161,7 +167,7 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   // pair) and silently skips it. Kept here as a small inline copy rather than
   // a cross-file import — the contract is a few lines, the cost of drift is
   // small, and the hook must stay self-contained (no module resolution).
-  function stripPathNoise(raw) {
+  async function stripPathNoise(raw) {
     const value = String(raw ?? '').trim();
     if (!value) return value;
     const pairs = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" };
@@ -194,7 +200,8 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
     for (const c of candidates) {
       if (!c) continue;
       try {
-        if (fs.existsSync(path.resolve(c))) return c;
+        await fs.access(path.resolve(c));
+        return c;
       } catch {
         // ignore
       }
@@ -262,7 +269,8 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   // string inside the extractor.
   let extractorJson = null;
   const extractorPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'extract-image.mjs');
-  if (fs.existsSync(extractorPath)) {
+  try {
+    await fs.access(extractorPath);
     const args = [extractorPath, '--detect', '--mark-pending', '--json'];
     if (typeof payload?.transcript_path === 'string' && payload.transcript_path.trim()) {
       args.push('--session', payload.transcript_path.trim());
@@ -274,7 +282,7 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
       // Mirror extractor's resolveRefs input contract: the LLM sometimes leaves
       // trailing punctuation/quotes on a path named in a prompt. Clean before
       // handing off so the hook and the extractor agree on the ref string.
-      args.push('--ref', stripPathNoise(ref));
+      args.push('--ref', await stripPathNoise(ref));
     }
     let out = null;
     try {
@@ -286,6 +294,8 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
       const head = typeof out === 'string' && out ? `; output head: ${out.slice(0, 200)}` : '';
       process.stderr.write(`vision-router: extractor call skipped (${err?.message ?? err})${head}\n`);
     }
+  } catch {
+    // Missing extractor is a normal fail-open condition.
   }
 
   // TASK-006 contract: in --mark-pending --json mode `images[]` is the

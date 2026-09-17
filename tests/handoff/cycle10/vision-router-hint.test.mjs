@@ -76,6 +76,51 @@ function runHookJson(hookPath, payload, cwd, envOverlay = {}) {
   return runHook(hookPath, JSON.stringify(payload), cwd, envOverlay);
 }
 
+// Extract the deadline-scoped Node body so filesystem deadline regressions do not
+// accidentally measure shell staging or advisory telemetry. Those wrapper paths
+// have their own bounded-transport coverage; this helper targets the hot path.
+function extractNodeProgram(hookSource) {
+  const match = /\bnode\s*<<'(\w+)'/.exec(hookSource);
+  if (!match) throw new Error('inline node heredoc not found');
+  const tag = match[1];
+  const afterTag = hookSource.indexOf('\n', match.index + match[0].length);
+  const rest = hookSource.slice(afterTag + 1);
+  const end = new RegExp(`^[ \\t]*${tag}[ \\t]*$`, 'm').exec(rest);
+  if (!end) throw new Error(`node heredoc <<'${tag}' not terminated`);
+  return rest.slice(0, end.index);
+}
+
+const VISION_NODE_PROGRAM = extractNodeProgram(fs.readFileSync(TEMPLATE_HOOK, 'utf8'))
+  .replace(/^\s*NODE\s*$/m, '');
+
+function runInlineNodeWithDeadline(program, input, cwd, envOverlay = {}, timeoutMs = 8000) {
+  const inputFile = path.join(cwd, '.task-015-hook-input.json');
+  fs.writeFileSync(inputFile, input, 'utf8');
+  const startedAt = Date.now();
+  const result = spawnSync(process.execPath, ['-e', program], {
+    cwd,
+    env: {
+      ...process.env,
+      NODE_OPTIONS: `--require ${SLOW_FS_PRELOAD}`,
+      SLOW_SYNC_FS_MS: '6000',
+      SLOW_SYNC_FS_ROOT: cwd,
+      PROJECT_ROOT: cwd,
+      INPUT_FILE: inputFile,
+      ...envOverlay,
+    },
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    killSignal: 'SIGKILL',
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+    elapsedMs: Date.now() - startedAt,
+    timedOut: result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGKILL',
+  };
+}
+
 function cacheVisionDir(root) {
   return path.join(root, '.ukit', 'storage', 'cache', 'vision');
 }
@@ -567,6 +612,85 @@ check('18 (TASK-015): abort firing as the child exits is settled exactly once, e
   noUnhandledRejection(res.stderr);
   assert.ok(res.stderr.length < 2000, 'diagnostics must stay bounded');
   assert.ok(elapsedMs < 3000, `hook must not linger after the abort window (took ${elapsedMs}ms)`);
+});
+
+// ---------------------------------------------------------------------------
+// TASK-015 fix round 1 (R4.5 review) — hot-path fs must not park the loop
+// Removing execFileSync/Atomics.wait left the same deadline-blindness one layer
+// down: a synchronous fs call parks the event loop, so the unref'd self-deadline
+// can never fire while a project filesystem stalls. These checks slow every
+// hook-authored sync fs call and assert the hook still ends inside a bound
+// derived from its own self-deadline.
+// ---------------------------------------------------------------------------
+const SLOW_FS_PRELOAD = path.join(worktreeRoot, 'tests', 'hooks', 'fixtures', 'slow-sync-fs-preload.cjs');
+
+function runHookWithDeadline(hookPath, input, cwd, envOverlay = {}, timeoutMs = 8000) {
+  const startedAt = Date.now();
+  const baseEnv = { ...process.env, CLAUDE_PROJECT_DIR: cwd };
+  delete baseEnv.ANTHROPIC_BASE_URL;
+  delete baseEnv.OPENAI_BASE_URL;
+  const result = spawnSync('bash', [hookPath], {
+    cwd,
+    env: {
+      ...baseEnv,
+      NODE_OPTIONS: `--require ${SLOW_FS_PRELOAD}`,
+      SLOW_SYNC_FS_MS: '6000',
+      SLOW_SYNC_FS_ROOT: cwd,
+      ...envOverlay,
+    },
+    input,
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    killSignal: 'SIGKILL',
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+    elapsedMs: Date.now() - startedAt,
+    timedOut: result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGKILL',
+  };
+}
+
+check('19 (TASK-015 fix): stalled payload read cannot outlive the self-deadline', () => {
+  const cwd = makeProjectRoot();
+  const res = runInlineNodeWithDeadline(VISION_NODE_PROGRAM, JSON.stringify({
+    prompt: 'no image here',
+    session_id: 's-t015f-payload-stall',
+  }), cwd, {
+    UKIT_HOOK_DEADLINE_MS: '2000',
+  });
+
+
+  assert.ok(!res.timedOut, 'hook never exited — the test-side SIGKILL bound caught the stall');
+  assert.equal(res.status, 0, `hooks fail open; stderr=${res.stderr}`);
+  assert.ok(
+    res.elapsedMs < 3500,
+    `a stalled payload read must not outlive the 2s self-deadline (took ${res.elapsedMs}ms)`,
+  );
+});
+
+check('20 (TASK-015 fix): stalled path probes / gateway checks cannot outlive the self-deadline', () => {
+  const cwd = makeProjectRoot();
+  const imgPath = path.join(cwd, 'shot.png');
+  fs.writeFileSync(imgPath, PNG_BYTES);
+  // Two prompt-derived local paths plus the gateway probe on the routing path:
+  // every one of them is a sync fs call in the un-fixed hook.
+  const input = JSON.stringify({
+    prompt: `review ${imgPath} and ${path.join(cwd, 'other.png')}`,
+    transcript_path: path.join(worktreeRoot, 'tests/handoff/cycle4/fixtures/transcript-empty.jsonl'),
+    session_id: 's-t015f-probe-stall',
+  });
+  const res = runInlineNodeWithDeadline(VISION_NODE_PROGRAM, input, cwd, {
+    UKIT_HOOK_DEADLINE_MS: '2000',
+    PROJECT_ROOT: cwd,
+  });
+  assert.ok(!res.timedOut, 'hook never exited — the test-side SIGKILL bound caught the stall');
+  assert.equal(res.status, 0, `stderr=${res.stderr}`);
+  assert.ok(
+    res.elapsedMs < 3500,
+    `stalled path/gateway probes must not outlive the 2s self-deadline (took ${res.elapsedMs}ms)`,
+  );
 });
 
 // ---------------------------------------------------------------------------
