@@ -106,3 +106,16 @@ State loss is reproduced by 16 workers. Keep the test deterministic with a barri
 - Status: PASS
 - Note: Every state mutation now goes through one lock-scoped read-modify-write (`mutateWatchdogState`, reusing TASK-028's `withAsyncLock`): firstSeen anchoring in the Stop driver, and the cap-check+bump fused into a single critical section. Lock budget expiry yields the typed `{ ok: false, reason: 'lock-timeout' }` outcome and never writes unlocked (split path degrades to advisory so an unpersistable bump cannot restart the block loop). `writeState` cleans its temp file on failure. Also fixed the pre-existing H01 regression (missing `fs` require) that made the hook a silent no-op since TASK-014 — see Discussion. Unpacked artifact growth ~3KB, far under the 6,120,000 ceiling (headroom ~37KB at wave 3).
 
+## Reviewer Verdict
+
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical:
+    - templates/.claude/ukit/runtime/async-lock.mjs:179 — stale-lock reclaim checks the old owner and then recursively removes the lock without revalidating ownership. Concurrent Stop processes that observed the stale lock can delete a newly acquired lock, enter overlapping read-modify-write sections, and lose hard-block increments; a 20-child-process stress run persisted 15–19 increments while every mutation reported success. Reclaim only when the lock still has the originally observed owner/token (or equivalent generation identity).
+    - tests/hooks/taskWatchdog.test.js:84 — the 16-increment regression runs only concurrent promises in one Node process against a clean state, so it cannot detect the cross-process stale-reclaim race above. Add a separate-process concurrent case starting from one stale lock and require all increments to persist.
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: critical_block

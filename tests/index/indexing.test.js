@@ -2806,4 +2806,114 @@ describe('refresh discovery snapshot reuse', () => {
       await fs.rm(repoDir, { recursive: true, force: true });
     }
   });
+
+  // Review round 1 — a snapshot was only shallow-frozen and never validated, so a
+  // caller could mutate `files[0].absolutePath` to a file outside the snapshotted
+  // root and have the build index foreign content (reproduced before the fix).
+  it('deep-freezes snapshot file entries so a later mutation cannot redirect the build', async () => {
+    const { inspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const repoDir = await createGitRepo('ukit-index-git-snapshot-frozen-');
+
+    try {
+      const staleness = await inspectIndexStaleness({ rootDir: repoDir });
+      const entry = staleness.snapshot.files[0];
+      const originalAbsolutePath = entry.absolutePath;
+
+      expect(staleness.snapshot.files.length).toBeGreaterThan(0);
+      expect(Object.isFrozen(entry)).toBe(true);
+      expect(() => {
+        entry.absolutePath = path.join(repoDir, 'src/gone.js');
+      }).toThrow(TypeError);
+      expect(() => {
+        entry.mtimeMs = 0;
+      }).toThrow(TypeError);
+      expect(entry.absolutePath).toBe(originalAbsolutePath);
+
+      expect(() => {
+        staleness.snapshot.files[0] = entry;
+      }).toThrow(TypeError);
+      expect(() => {
+        staleness.snapshot.files.length = 0;
+      }).toThrow(TypeError);
+      expect(() => {
+        staleness.snapshot.files = [];
+      }).toThrow(TypeError);
+      expect(staleness.snapshot.files.length).toBeGreaterThan(0);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a snapshot whose file entry escapes the snapshot root and rediscovers instead of indexing it', async () => {
+    const { inspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const repoDir = await createGitRepo('ukit-index-git-snapshot-escape-');
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-outside-'));
+
+    try {
+      const foreignFilePath = path.join(outsideDir, 'foreign.js');
+      await fs.writeFile(foreignFilePath, 'export function foreignHelper() {\n  return 7;\n}\n');
+
+      const staleness = await inspectIndexStaleness({ rootDir: repoDir });
+      expect(staleness.snapshot.files.length).toBeGreaterThan(0);
+
+      // A caller holding the snapshot tries to point the build at a file outside
+      // the snapshotted root (a copy of the snapshot keeps the frozen original intact).
+      const forgedSnapshot = {
+        ...staleness.snapshot,
+        files: staleness.snapshot.files.map((fileEntry, index) => (index === 0
+          ? { ...fileEntry, absolutePath: foreignFilePath }
+          : fileEntry)),
+      };
+
+      const gitCalls = await countGitCalls(async () => {
+        const summary = await buildCodeIndex({ rootDir: repoDir, discoverySnapshot: forgedSnapshot });
+        expect(summary.fileCount).toBeGreaterThan(0);
+      });
+
+      // Fail closed: nothing uncontained is trusted, so the root is rediscovered once.
+      expect(gitCalls).toEqual(EXPECTED_DISCOVERY_CALLS);
+
+      const symbols = await readIndexArtifact(repoDir, 'symbols.json');
+      expect(symbols.items.some((item) => item.name === 'foreignHelper')).toBe(false);
+      expect(symbols.items.every((item) => !item.filePath.includes('..'))).toBe(true);
+      expect(symbols.items.some((item) => item.name === 'alpha')).toBe(true);
+
+      const files = await readIndexArtifact(repoDir, 'files.json');
+      expect(files.items.some((item) => item.filePath.includes('outside'))).toBe(false);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a snapshot file entry that is not an absolute path and rediscovers instead of indexing it', async () => {
+    const { inspectIndexStaleness } = await import('../../src/index/buildIndex.js');
+    const repoDir = await createGitRepo('ukit-index-git-snapshot-relative-');
+
+    try {
+      const staleness = await inspectIndexStaleness({ rootDir: repoDir });
+      expect(staleness.snapshot.files.length).toBeGreaterThan(0);
+
+      // A hand-built snapshot with a root-relative entry must not be trusted: the
+      // build has no way to root it safely, so it must rediscover.
+      const forgedSnapshot = {
+        ...staleness.snapshot,
+        files: [{ absolutePath: 'src/alpha.js', mtimeMs: 0, size: 0 }],
+      };
+
+      const gitCalls = await countGitCalls(async () => {
+        const summary = await buildCodeIndex({ rootDir: repoDir, discoverySnapshot: forgedSnapshot });
+        expect(summary.fileCount).toBeGreaterThan(0);
+      });
+
+      expect(gitCalls).toEqual(EXPECTED_DISCOVERY_CALLS);
+
+      // The truncated snapshot was discarded: both real source files are present.
+      const files = await readIndexArtifact(repoDir, 'files.json');
+      expect(files.items.map((item) => item.filePath)).toContain('src/alpha.js');
+      expect(files.items.map((item) => item.filePath)).toContain('src/gone.js');
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
 });

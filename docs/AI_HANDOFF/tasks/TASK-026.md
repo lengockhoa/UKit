@@ -105,3 +105,20 @@ This is not the ordinary cap copied verbatim: vibecode may continue longer only 
   (targeted widening beyond §Verification Commands: templateParity needs the worktree live mirrors, ompHookBridge imports the changed module through the live mirror, executionLedgerConcurrency shares the ledger journal protocol)
 - Status: PASS
 - Note: Design recorded in §Discussion (no-progress digest over distinct successful write files + distinct successful verification commands; reads excluded so a read loop is never an infinite escape; breaker state carried within the same promptKey; ceiling 20 with the ordinary cap's two-phase final-notice → loud capped release; never fabricates completion — every release names the missing evidence). Untouched: install-pipeline sources, src/index/, INDEX.md. Known unrelated red on main: tests/integration/installPipeline.test.js (parallel fix), not run here per instructions.
+
+## Reviewer Verdict
+
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical:
+    - templates/.claude/ukit/runtime/execution-ledger.mjs:481 — progressDigest hashes only the sliding 24-receipt window (appendReceipt :471 evicts by recency), so REPLAYED evidence re-enters the set and moves the digest with zero new progress: a stuck vibecode loop rewriting the same >=25 targets in rotation changed the digest on every continuation and VIBECODE_NO_PROGRESS_CAP=20 never fired — reproduced against the real module (325 continuations, noProgressCount pinned at 0, gate still continue=true). This contradicts the module's own invariant (:477-479 "rewriting the same file is a replay — hash unchanged, breaker keeps climbing") and defeats acceptance criterion 1 / H18's absolute liveness escape. Fix: digest cumulative banked evidence (monotone per-target counters or a dedicated evidence set decoupled from MAX_RECEIPTS recency) and add a rotation regression test (rewrite >MAX_RECEIPTS distinct targets across continuations -> breaker still fires).
+  important:
+    - templates/.claude/ukit/runtime/execution-ledger.mjs:481 — read-only churn drives the same eviction: after 24 banked writes, 24 Reads each changed the digest with no verifiable progress (reproduced: counter held 0 through those continuations, then climbed to 36) — bounded (~MAX_RECEIPTS free continuations), but "reads are deliberately excluded" (:479-480) only holds while the window is not rotating; the same fix covers it.
+  minor:
+    - tests/hooks/executionLedger.test.js:310 — the read-only test issues a single Read and never exercises eviction; add read-churn and rotation regressions alongside the fix.
+    - templates/.claude/ukit/runtime/execution-ledger.mjs:1287 — `notified` is shared between the ordinary cap and the vibecode breaker, so a mid-request autonomyLevel flip can skip one notice phase (release stays loud and capped; edge-only).
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Verified good: progress detection resets the counter (:893-899), evidence-free and same-evidence loops stay bounded and release two-phase loud without fabricating completion, ordinary MAX_CONTINUATIONS=6 unchanged, live mirror byte-identical, RED_OUTPUT is real assertion output, §Verification Commands 81/81 fresh PASS. Long edit-test-fix cycles on one file with one command DO count as no-progress and trip at 20 — that is the documented design tradeoff, acceptable since release is loud.

@@ -3571,15 +3571,34 @@ function remainingDiscoveryMs({ deadline }) {
 }
 
 function createDiscoverySnapshot(rootDir, files, fingerprint) {
-  // Frozen: the snapshot must stay byte-stable between the staleness inspection
-  // and the build that consumes it, and callers must not mutate shared state.
+  // Deep-frozen, and each file entry is cloned into a fresh frozen record: the
+  // snapshot must stay byte-stable between the staleness inspection and the
+  // build that consumes it, and a caller that keeps a reference must not be able
+  // to redirect the build by mutating `entry.absolutePath` after inspection.
   return Object.freeze({
     snapshotVersion: DISCOVERY_SNAPSHOT_VERSION,
     schemaVersion: INDEX_SCHEMA_VERSION,
     rootDir,
-    fingerprint,
-    files: Object.freeze(files.slice()),
+    fingerprint: Object.freeze({ ...fingerprint }),
+    files: Object.freeze(files.map((entry) => Object.freeze({
+      absolutePath: entry?.absolutePath,
+      mtimeMs: entry?.mtimeMs,
+      size: entry?.size,
+    }))),
   });
+}
+
+function isSnapshotPathContained(rootDir, absolutePath) {
+  if (typeof absolutePath !== 'string' || absolutePath === '' || !path.isAbsolute(absolutePath)) {
+    return false;
+  }
+  const resolved = path.resolve(absolutePath);
+  // A file entry can never be the root directory itself.
+  if (resolved === rootDir) {
+    return false;
+  }
+  const relative = path.relative(rootDir, resolved);
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
 function isDiscoverySnapshotUsable(discoverySnapshot, absoluteRoot) {
@@ -3588,7 +3607,14 @@ function isDiscoverySnapshotUsable(discoverySnapshot, absoluteRoot) {
     && discoverySnapshot.schemaVersion === INDEX_SCHEMA_VERSION
     && typeof discoverySnapshot.rootDir === 'string'
     && path.resolve(discoverySnapshot.rootDir) === absoluteRoot
-    && Array.isArray(discoverySnapshot.files);
+    && Array.isArray(discoverySnapshot.files)
+    // Fail closed: a snapshot is reusable only when EVERY entry is an absolute
+    // path contained by the snapshotted root. A mutated, relative, or foreign
+    // entry makes the whole snapshot untrusted — the repository is rediscovered
+    // once instead of letting caller-supplied paths steer the build.
+    && discoverySnapshot.files.every((entry) => Boolean(entry)
+      && typeof entry === 'object'
+      && isSnapshotPathContained(absoluteRoot, entry.absolutePath));
 }
 
 function runGit(rootDir, args, budgetMs) {

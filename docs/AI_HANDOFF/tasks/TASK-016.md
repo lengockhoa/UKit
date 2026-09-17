@@ -101,3 +101,18 @@ No test may leave a process behind; register `afterEach` cleanup before spawning
     only); on main, sync the gitignored live mirrors from `templates/` (the copy-back step or
     `ukit install` covers this).
 
+
+## Reviewer Verdict
+
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: FAIL
+FINDINGS:
+  critical:
+    - templates/.claude/ukit/runtime/hook-process.mjs:216-218 — the hard-settle path only SIGKILLs the original process group, then resolves without closing inherited stdio; a descendant that calls setsid() escapes that group and keeps its inherited pipe open, so the chain runner remained alive past 12s after its 4s deadline + 500ms grace + 2s slack. Track/reap escaped descendants or detach/destroy the runner-side streams so this path terminates within its documented bound.
+    - tests/hooks/ompHookBridge.test.js:1678 — the mandated verification command failed: the chain-ceiling test observed one result where the assertion requires at least two, so the task has no fresh passing verification evidence.
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Configured reviewer model is unic-smart; this host ran bao-opus. Executor model differs from reviewer.

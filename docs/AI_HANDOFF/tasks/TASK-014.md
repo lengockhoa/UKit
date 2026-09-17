@@ -75,3 +75,16 @@ Full suite after fixes: `yarn test` → **1714 passed (1714)**. The 5 remaining 
 were pre-existing and repaired in the same commit (root CLAUDE.md/AGENTS.md Release Policy
 mirror restored per docs/PROJECT.md; release241Truthfulness → version-dynamic
 releaseTruthfulness; packageArtifact packed/unpacked ceilings raised once with dated comment).
+
+## Reviewer Verdict
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical:
+    - templates/.claude/ukit/runtime/hook-input.sh:26-29 — `head -c` followed by an unconditional `cat > /dev/null` drains stdin synchronously before any wrapper starts its Node deadline; a slow or never-closing producer holds every migrated hook indefinitely. In particular, sensitive-data-guard invokes this at templates/.claude/hooks/sensitive-data-guard.sh:40 before its 3s timer at :58, so its fail-closed overflow path does not return within the hook deadline. Bound/cancel staging itself before draining, and add a slow-open-stdin regression test.
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Targeted verification passed (56 tests). A separately observed intermittent oversize-refusal timeout did not reproduce in this rerun; the unbounded synchronous staging path above remains a deterministic liveness defect for a slow producer.

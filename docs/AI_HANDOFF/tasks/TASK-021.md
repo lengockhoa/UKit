@@ -101,3 +101,18 @@ $ yarn vitest run tests/index/indexDiscoveryLiveness.test.js tests/index/indexCo
   Widened targeted lane (discovery is shared runtime): `yarn vitest run tests/index/ tests/cli/indexTools.test.js` → 12 files, 223/223 pass. `tests/integration/installPipeline.test.js -t "symlinked source-file"` → 1/1 pass. `node --check .claude/ukit/index/lib/index-core.mjs` → OK.
 - Status: PASS
 - Note: Implementation — `DEFAULT_DISCOVERY_DEADLINE_MS = 30_000` (one ceiling replacing the old 2 × 15 s worst case; both git enumerations + fallback walk divide the remaining budget), exported `discoverProjectFiles(root, { signal, deadlineMs })` and typed `IndexDiscoveryTimeoutError` (deadline or AbortSignal, classified with phase/elapsedMs), `runGit` short-circuits an exhausted budget before spawn (spawnSync `timeout: 0` means unbounded), `collectFiles` enforces realpath containment against the resolved root (macOS /var → /private/var safe; symlinked dirs pruned at pop, symlinked files indexed only when their realpath stays in-root) with the existing cycle guard intact, and `buildCodeIndex`/`inspectIndexStaleness`/`isIndexStale` thread `{ signal, deadlineMs }` — discovery precedes every artifact write, so a timeout can never replace valid prior artifacts (asserted byte-identical in tests). Live mirror copied to `.claude/ukit/index/lib/index-core.mjs` (gitignored, worktree-only). `docs/WORKLOG.md`/`docs/MEMORY.md` left to the cycle closer; no INDEX.md touched.
+
+
+## Reviewer Verdict
+
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important:
+    - src/index/buildIndex.js:1873 — Git-backed discovery accepts tracked file symlinks using only `fs.stat`, without resolving and containing their real path. A tracked `external.js` symlink to a file outside the root is returned and subsequently indexed; apply the same fail-closed realpath containment check used by fallback traversal and add a tracked-symlink regression.
+    - src/index/buildIndex.js:1049 — The fallback deadline is checked only before each stack iteration; awaited `fs.realpath`/`fs.readdir`/`fs.stat` operations (also lines 1065 and 1128) have neither a deadline race nor an abort mechanism. A stalled filesystem call can wait indefinitely, so the advertised single wall-clock discovery deadline does not bound total fallback discovery; time-bound each operation and propagate the typed timeout rather than swallowing it.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested

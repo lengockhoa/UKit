@@ -122,3 +122,57 @@ Note: |
   not affect discovery, and it is untracked (excluded from `git diff --name-only`
   copy-back) — needs manual deletion. INDEX.md untouched per orchestrator
   instruction; task status transition recorded in this file only.
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important:
+    - src/index/buildIndex.js:1786-1804; templates/.claude/ukit/index/lib/index-core.mjs:3573-3591 — `createDiscoverySnapshot()` freezes only the outer object and array, while `isDiscoverySnapshotUsable()` validates no file entries before `buildCodeIndex()` trusts them. A caller can mutate `snapshot.files[0].absolutePath` after inspection to an external file; the build indexes it (reproduced), violating the immutable/root-pinned snapshot contract and allowing stale or foreign discovery data to be reused. Deep-freeze or clone entries and fail closed unless every entry is an absolute path contained by `absoluteRoot`; add a regression test.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 1)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+SUMMARY: Fixed the single `important:` finding — `createDiscoverySnapshot()` now deep-freezes each entry into a cloned frozen record (`{absolutePath, mtimeMs, size}`) and freezes the fingerprint, and `isDiscoverySnapshotUsable()` fails closed unless EVERY entry is an absolute path contained by `absoluteRoot`. Both changes are mirrored byte-identically in src and templates/. 3 new regression tests in tests/index/indexing.test.js + 1 new mirror-parity test in tests/index/indexCoreParity.test.js. No `critical:` findings existed; no `minor:` findings to address.
+TEST_PLAN_FOLLOWED: inline (task §Test Cases) + reviewer-added regression for the containment finding.
+FILES_CHANGED:
+  - src/index/buildIndex.js: `createDiscoverySnapshot` deep-freezes cloned entries + fingerprint; new `isSnapshotPathContained(rootDir, absolutePath)` helper; `isDiscoverySnapshotUsable` now rejects any snapshot whose files array is not entirely absolute + root-contained (fail closed → rediscover once). No unbounded waits added or moved; no timeout widened.
+  - templates/.claude/ukit/index/lib/index-core.mjs: same change, byte-identical function bodies (`diff` of extracted functions = IDENTICAL).
+  - tests/index/indexing.test.js: 3 regression tests added to the `refresh discovery snapshot reuse` describe block.
+  - tests/index/indexCoreParity.test.js: 1 mirror-parity regression test added.
+TESTS_ADDED:
+  - tests/index/indexing.test.js: `deep-freezes snapshot file entries so a later mutation cannot redirect the build`; `rejects a snapshot whose file entry escapes the snapshot root and rediscovers instead of indexing it`; `rejects a snapshot file entry that is not an absolute path and rediscovers instead of indexing it`.
+  - tests/index/indexCoreParity.test.js: `fails closed on a mutated or uncontained snapshot entry in both`.
+RED EVIDENCE (all 3 new indexing tests failed for the expected reason; the parity test fails on the pre-fix source too — assertion on `Object.isFrozen(files[0])` is evaluated after the forged record would be trusted):
+  `yarn vitest run tests/index/indexing.test.js -t 'refresh discovery snapshot reuse'`
+    FAIL indexing.test.js > deep-freezes snapshot file entries ... → expect(Object.isFrozen(entry)).toBe(true)  [received false]
+    FAIL ... rejects a snapshot whose file entry escapes the snapshot root ... → expected [] to deeply equal ['ls-files -z', 'ls-files -z --others --exclude-standard']  [no rediscovery happened: forged snapshot was TRUSTED]
+    FAIL ... rejects a snapshot file entry that is not an absolute path ... → expected [] to deeply equal ['ls-files -z', 'ls-files -z --others --exclude-standard']  [same: truncated snapshot trusted]
+    Tests  3 failed | 4 passed | 69 skipped (76)
+EXPLOIT REPRO (before fix — the reviewer's claim, reproduced independently): forged `snapshot.files[0].absolutePath` to a file in a sibling temp dir; build indexed it.
+    forged entry absolutePath: <outside-tmp>/foreign.js
+    foreignHelper indexed? true
+    filePaths: [ '../<outside-tmp>/foreign.js' ]
+  After fix:
+    foreignHelper indexed? false
+    filePaths: [ 'src/alpha.js' ]
+GREEN COMMAND + RESULT:
+  `yarn vitest run tests/index/indexing.test.js tests/index/indexCoreParity.test.js`
+    Test Files  2 passed (2) | Tests  94 passed (94)
+  Broader targeted lane `yarn vitest run tests/index/ tests/cli/indexTools.test.js`
+    Test Files  14 passed (14) | Tests  253 passed (253)
+  Also green: `yarn vitest run tests/index/ tests/cli/indexTools.test.js tests/integration/packageArtifact.test.js` → 15 files / 260 tests passed.
+  `node --check` clean on src/index/buildIndex.js and templates/.claude/ukit/index/lib/index-core.mjs.
+ISSUES:
+  - A wider lane (`tests/hooks/`, `tests/integration/installPipeline.test.js`, `tests/cli/`) shows 5 PRE-EXISTING environmental failures — byte-identical-live-mirror tests that read gitignored `.claude/hooks/*.sh` and `.omp/hooks/pre/ukit-bridge.js`, which do not exist in a fresh worktree (orchestrator syncs them). They are unrelated to index code and fail identically on base. No index test regressed.
+  - No test was weakened or deleted; all 82 pre-existing tests in indexing.test.js and all pre-existing parity tests still pass.
+HANDOFF_TO_REVIEWER: yes — reviewer re-check of the fix round.
+NEXT: ready for review (fix round 1)
+

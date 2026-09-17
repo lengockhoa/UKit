@@ -92,3 +92,14 @@ Sensitive permission mutation remains fail-closed; liveness work must not author
   - [x] Timeout returns a policy-specific result; never runs mutation unlocked — `withAsyncLock` resolves `{ok:false,reason:'busy'|'aborted'}` without invoking fn; auto-allow (sensitive permission settings) skips the mutation fail-closed → normal permission prompt; guard skips the advisory persist (re-recorded next uncontended run). Degraded-install fallback: auto-allow still skips (fail-closed); guard keeps the pre-utility unlocked persist for its advisory-only progress file.
 - Status: PASS
 - Note: Base fast-forwarded to main (e4b647a) inside the worktree to pick up TASK-015/TASK-016 as stated — branch had 0 unique commits. `auto-prune-bash.sh` still carries its own inline lock (not in Target Files — left untouched; protocol-compatible with the new utility). Live mirrors (gitignored, worktree-only): `.claude/hooks/*`, `.claude/ukit/runtime/*`, `.omp/hooks/pre/ukit-bridge.js`. INDEX.md untouched per instructions.
+
+## Reviewer Verdict
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: templates/.claude/ukit/runtime/async-lock.mjs:156-159 — if writing `owner` fails after `mkdir` succeeds, the utility still invokes `fn` under an unstamped lock and deliberately leaves the directory behind; after `staleMs`, another contender treats the missing owner as reclaimable and can delete that live holder's lock, allowing concurrent mutation. Remove the acquired directory and return/throw a fail-closed outcome before invoking `fn` when owner stamping fails.
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: critical_block

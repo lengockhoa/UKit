@@ -106,3 +106,18 @@ $ yarn vitest run tests/hooks/hookInputBounds.test.js tests/hooks/hookProcessTre
 
 - Status: PASS
 - Note: Lint/typecheck N/A per task. INDEX.md untouched. `hook-chain-runner.mjs` untouched (TASK-019 telemetry lane serialization). Gitignored live mirrors copied in-worktree only: `.omp/hooks/pre/ukit-bridge.js`, `.claude/ukit/runtime/hook-payload-store.mjs`.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - templates/.claude/ukit/runtime/hook-payload-store.mjs:65-68 — prior finding :64-76 partially confirmed, partially refuted. Confirmed kernel: `deadlineMs` is decorative — it is checked once at line 66 before any fs op with `Date.now() - startedAt` ≈ 0, so it can only trip on `deadlineMs <= 0` and cannot abort `mkdirSync`/`writeFileSync`/`renameSync` (lines 70-77) mid-flight; the unit test (ompHookBridge.test.js:2141) only exercises the `deadlineMs: 0` path. Refuted: no "unbounded pre-chain wait" was reintroduced — the genuinely unbounded part (readdir + statSync per stale entry on every request) is gone from the request path, and residual staging is one bounded mkdir+write+rename of a single file, strictly less synchronous work than the pre-change code. Rename the parameter or document it as a best-effort pre-check.
+    - templates/.claude/ukit/runtime/hook-payload-store.mjs:99-107 — prior finding :98-105 confirmed as behavior: `stats.size === reference.bytes` accepts a same-size content replacement as intact. Severity stays minor, not blocking: the probe detects accidental loss/truncation and post-chain races, while a same-size tamper requires local write access to `.ukit/storage/cache/hook-payloads/` — an actor that already outranks this check (it can edit `.claude/hooks/*.sh` or the runner directly); the old code had no probe at all, so the diff strictly strengthens fail-closed posture. Fix options: scope the header comment (lines 14-15, 93-98) to corruption-detection, or store a sha256 at staging and compare at probe time (one post-chain read, off the pre-chain critical path).
+    - tests/hooks/ompHookBridge.test.js:1644,1678 — flake surfaced by the verification rerun, not by TASK-031's diff: "edge: six children near the per-child limit" (TASK-018 real-exec test) failed once under two-file parallel load (`results.length >= 2` assertion), passed 125/125 on rerun and 3/3 in isolation. Load-sensitive timing under concurrent node spawns; consider retry-tolerance or reduced parallelism for real-exec tests, per the C19 intermittent-failure theme.
+NEXT_STATUS_FOR_INDEX: approved_minor

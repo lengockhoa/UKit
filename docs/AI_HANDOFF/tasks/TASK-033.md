@@ -53,3 +53,22 @@ Verification Output: after `bash -n` + live-mirror cp, the 4-file run → `Test 
 Note: the vendor-side gateway filter (Secret Guard) is NOT UKit code and cannot be fixed here. Mitigations documented for briefs: reference fixture FILES by path (the model can Read them locally) instead of pasting fixture values; `SECRET_GUARD_ALLOWLIST` is the vendor escape hatch for sample values.
 Update 2026-09-17: the USER confirmed they fixed the vendor-side Secret Guard on the gateway ("tôi đã fix rồi") — vendor half resolved upstream; repo-side mitigations remain documented practice.
 Status: PASS
+
+## Reviewer Verdict
+
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS (yarn vitest run tests/hooks/sensitiveDataGuard.test.js tests/consistency/templateParity.test.js tests/consistency/hookWatchdogCoverage.test.js tests/hooks/hookInputBounds.test.js -> 4 files / 59 tests passed; live vs template byte-identical, cmp exit 0)
+TEST_PLAN_COVERAGE: partial — 4 cases present, but case 4 (envelope-tag-shaped Bash) does not exercise the new lane (see important #2)
+FINDINGS:
+  critical: none
+  important:
+    - .claude/hooks/sensitive-data-guard.sh:297-298 (templates/.claude/hooks/sensitive-data-guard.sh:297-298, byte-identical) — the lane matches only `^\s*<tag\b`, never requiring the closing tag, while the sibling boundary guard at .claude/hooks/skill-router.sh:43-49 requires the full `^<tag...>[\s\S]*</tag>$` block. Reproduced against the live hook: a UserPromptSubmit text that merely STARTS with `<system-reminder>ctx</system-reminder>` followed by typed prose containing a vendor-key-shaped fixture exits 0 with the advisory, whereas the same key in a plain prompt exits 2 with BLOCKED. A typed secret prefixed by a one-line notification/reminder quote now reaches model context. Fix: take the lane only for a complete envelope block (open + matching close, per skill-router's block() helper), and add a test asserting "typed text after a closed envelope still blocks (exit 2)".
+    - tests/hooks/sensitiveDataGuard.test.js:370-373 — test case 4 does not exercise the lane: scanSecretText already matches the AWS-shaped fixture inside the bash command string, so the exit 2 comes from the pre-existing PreToolUse path and would still pass if the lane had been wired into the Bash channel. Re-assert prompt-channel-only scope with a bash command carrying an envelope tag but NO format-true secret (expected 0), or drop the row.
+    - tests/hooks/sensitiveDataGuard.test.js:122-129 — the rename and exit-2 -> exit-0 flip for the keyword-assignment prompt is not covered by this task: it lands in commit 2652bbf (TASK-014 bounded stdin), not in the TASK-033 commit 57cf46f, and the 8122f64..af90d26 range never touches the keyword-assignment lane (format-true-only already at 8122f64). Not a TASK-033 regression, but a fail-closed assertion was converted into an allow assertion with no anti-regression test pinning the format-true-only policy. Add a test that pins the intended policy with the owner-directive rationale, or record the policy change on TASK-014's report.
+  minor:
+    - tests/hooks/sensitiveDataGuard.test.js:343-348 — the system-reminder / cross-session-message loop asserts only exit status; it does not re-assert the redaction invariant (fixture absent from stdout and stderr) that the task-notification test asserts. Extend the loop for parity.
+    - templates/.claude/hooks/sensitive-data-guard.sh:10-12 — the file header still describes egress channel 3 as "UserPromptSubmit prompt text containing high-confidence secret patterns"; it does not mention the machine-envelope lane added at :288-303. Update the header so the channel list matches the code.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Executor RED claim is honest — reverting the template hook to 8122f64 and re-running reproduced "Tests 2 failed | 39 passed (41)" exactly; the 4-file gate is green and live/template parity holds (cmp exit 0). The stall path itself IS bounded and not merely moved (stdin staging + 3000 ms node self-deadline unchanged; fail-closed refuse overflow intact, nothing echoed). The blocking issue is the loosened match boundary. Vendor-side Secret Guard half stays out of this repo.

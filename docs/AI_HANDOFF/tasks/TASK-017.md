@@ -81,3 +81,18 @@ Note: Live mirrors (.claude/hooks/context-window-guard.sh, .claude/ukit/runtime/
 seeded byte-identical from templates (gitignored, parity-tested). Hook now runs its heredoc as
 ESM (`node --input-type=module`) for top-level await; all injected message texts unchanged;
 partial-confidence note only fires when the tail window omits the latest compact boundary.
+
+## Reviewer Verdict
+
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important:
+    - templates/.claude/ukit/runtime/transcript-tail.mjs:33 — `positiveInteger(maxBytes, DEFAULT_TAIL_MAX_BYTES)` accepts ANY positive integer, so the 4 MiB constant (line 22) is a default, not the ceiling the header comment (lines 18-21, "this constant IS the ceiling") and the task's "bytes read have a tested hard ceiling smaller than 24 MiB" criterion claim. Confirmed empirically: on a 28.9 MiB transcript, `{maxBytes: 30*1024*1024}` returned bytesRead = 28.9 MiB with truncated=false — the pre-H04 whole-file read restored through the public option; `Buffer.allocUnsafe(length)` at line 45 makes an oversized cap a memory-amplification vector too. No test covers an oversized override (only 1024, 14, and DEFAULT_TAIL_MAX_BYTES are exercised), so the ceiling looks pinned when only its default is. Fix: clamp, e.g. `Math.min(positiveInteger(maxBytes, DEFAULT_TAIL_MAX_BYTES), DEFAULT_TAIL_MAX_BYTES)`, and add a regression test asserting bytesRead <= DEFAULT_TAIL_MAX_BYTES for an oversized maxBytes. A clamp keeps the existing suite green (all current overrides are at or under the cap).
+    - templates/.claude/ukit/runtime/transcript-tail.mjs:22 vs templates/.claude/ukit/runtime/compact-threshold.mjs:501 — the same 4 MiB tail-window number exists as two independent literals (`DEFAULT_TAIL_MAX_BYTES`, `BOUNDARY_TAIL_BYTES`), and compact-threshold.mjs:524 already performs the same stat/seek/drop-partial-first-line tail read. transcript-tail.mjs:19-21 claims "one number describes a UKit tail scan", but nothing enforces it, so the two can silently drift and that comment becomes false. Fix: export BOUNDARY_TAIL_BYTES (or extract a shared readTailText helper) and consume it here; keep both readers — only the duplicated window number/logic needs sharing.
+  minor:
+    - templates/.claude/hooks/context-window-guard.sh:54-55 — an abort (deadline-250ms) resolves the scan as EMPTY, so a slow-but-finishing read silently suppresses the warning entirely rather than degrading to a partial estimate. Fail-open is the right posture here; a one-line comment would stop a future reader from misdiagnosing it as a broken guard.
+NEXT_STATUS_FOR_INDEX: changes_requested

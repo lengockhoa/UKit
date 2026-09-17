@@ -75,3 +75,18 @@ Verification Output: |
   Done in 0.50s.
 Status: PASS
 Note: Change minimality verified: `git diff --numstat` = 2/2 lines in `.claude/settings.json` (only the two managed values), and a filtered byte comparison of the file outside the two managed lines is identical to the pre-fix baseline. Source defaults (`GATEWAY_RESILIENCE_ENV_DEFAULTS` = 0/120000) and the tokenized template were already green and are unchanged. Two orchestrator-side notes: (1) the MAIN checkout still holds its untracked local `.claude/settings.json` at legacy values — copy-back of the tracked file will collide with it and the local copy needs replacing during copy-back; (2) `yarn install --frozen-lockfile` was required in the fresh worktree (no node_modules). Known unrelated suite failures (2.4.1 version pins, sensitiveDataGuard) not touched; only the targeted suite was run per task scope.
+
+## Reviewer Verdict
+
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: tests/core/gatewayResilienceEnv.test.js:67,78 — test reads <repoRoot>/.claude/settings.json, which is untracked (git ls-tree -r HEAD lists only templates/.claude/settings.json; git check-ignore -> .gitignore:54 /.claude/) , so both posture tests ENOENT-fail on any checkout that is not this machine-local one. Reproduced: git archive HEAD into a temp dir + yarn vitest run tests/core/gatewayResilienceEnv.test.js -> 2 failed | 30 passed ("ENOENT ... /.claude/settings.json"). Correct: skip (or fall back) when the gitignored file is absent, same guard style as tests/core/packageVersion.test.js:23-26.
+  important: .claude/settings.json — absent from the committed HEAD tree, so the migration the task Goal requires ("remove checkout drift") ships no committed artifact; the corrected 0/120000 file exists only as the gitignored machine-local copy the executor hand-edited and could not git add -f. Either track the file for real (e.g. relocate the dev settings inside this repo and leave the gitignored path to install-time render) or scope the task as an environment fix; as submitted, a fresh clone still yields the red suite.
+  minor: tests/core/gatewayResilienceEnv.test.js:110-111 — not.toContain on the two key names is a permanently-true assertion while those keys stay owned by applyGatewayResilienceEnv; the coupled not.toBeUndefined assertion would catch a real template regression.
+  minor: tests/core/gatewayResilienceEnv.test.js:113-115 — exact toEqual on template.env pins the whole block; extend the expected object (or use toMatchObject) when the template gains env keys.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Target check: all 32 tests of the single §Verification command pass here (32/32) and the checked-in posture values in this tree are 0/120000, so the gate the task names is green only on the executor machine. C19 lens: the change adds no unbounded wait and weakens no fail-closed path — nothing hung, and no destructive/secret-bearing content in the diff.

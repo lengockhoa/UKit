@@ -98,3 +98,16 @@ $ yarn vitest run tests/hooks/contextHardcapGate.test.js
 
 - Status: PASS
 - Note: Lint/typecheck N/A per task. INDEX.md untouched. Mirrors copied in-worktree only (gitignored): `.claude/hooks/context-window-guard.sh`, `.claude/hooks/context-hardcap-gate.sh`, `.claude/ukit/runtime/*`.
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important:
+    - templates/.claude/ukit/runtime/compact-threshold.mjs:447-464 — the actual compact/hard-cap thresholds still derive solely from `tokenThreshold` and `hardCapTokens` (default hard phase 240,000 and hard cap 500,000), never `resolveContextCapacity()`. On the verified 200,000-token Claude model handled by the new resolver, automatic compact can still wait until 240,000 and the fail-closed gate until 500,000, after the provider rejects the request; route negotiated capacity through this shared threshold/gate path and cover it with an integration test.
+    - templates/.claude/ukit/runtime/context-capacity.mjs:24-30,126-127 — an unknown or malformed model preserves a 500,000-token advisory cap. A new route with a real window below 500,000 therefore receives no warning before its provider limit, so this is not the task's required conservative fallback; use a capacity-safe fallback (or an explicit required operator override) and test a smaller unknown window.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested

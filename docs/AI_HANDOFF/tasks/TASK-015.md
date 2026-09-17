@@ -107,3 +107,18 @@ Adjacent (not in task commands, targeted insurance): tests/handoff/cycle4/vision
 
 Status: PASS
 Note: Acceptance criteria met — no execFileSync/Atomics.wait tokens remain in either hook (incl. comments); extractor abort timer fires at deadline−500ms (min 250ms floor) with SIGKILL, unref'd, plus a process-exit child reaper; verification-guard lock polls via awaited setTimeout backoff preserving mkdir-lock protocol, stale/dead-owner takeover, and the 5s fail-open bound, with persistAttempt awaited at all three call sites inside an async IIFE ending in a catch → bounded stderr + exit 0. Vision routing policy and verification authorization semantics unchanged. Worktree lacked the gitignored .claude/ runtime (extract-image.mjs, unic-gateway.mjs, live hook mirrors); seeded from the main checkout's identical files (verified byte-identical mirrors pre-copy) — gitignored, no git impact. No git hooks configured in this repo.
+
+## Reviewer Verdict
+
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important:
+    - templates/.claude/hooks/vision-router.sh:65-66,174,242 — the deadline-scoped Node path still calls `fs.readFileSync`/`fs.existsSync`; a stalled filesystem or many prompt-derived local-path matches blocks the event loop, so the 3 s self-deadline cannot preempt it. Replace hot-path filesystem probes/reads with async, deadline-aware operations.
+    - templates/.claude/hooks/verification-guard.sh:38-57,305-322,382-408 — state reads and the progress-file mutation still use synchronous filesystem calls (`readFileSync`, `mkdirSync`, `writeFileSync`, `renameSync`, `rmSync`). A blocked project filesystem makes the 3 s watchdog un-fireable, reintroducing the C19 hang class; make these operations asynchronous before claiming the deadline covers the whole hook.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested
+

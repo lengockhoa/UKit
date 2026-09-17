@@ -106,3 +106,14 @@ TESTS_ADDED:
 ISSUES: none open. Note: the 16-writer/malformed tests intentionally drive the 1.2s busy slice (~1.2-1.4s each) to exercise the journal path deterministically.
 HANDOFF_TO_REVIEWER: yes — implementation + fresh verification complete in this turn.
 NEXT: ready for review (INDEX.md untouched per instructions).
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: templates/.claude/ukit/runtime/execution-ledger.mjs:662-673 — when a lock remains contended past 128 journaled events, appendJournalRecord rewrites the unlocked journal to retain only its newest half before appending. This silently deletes receipts (e.g. events 0–63 of 129) before any acquired lock can reconcile them, violating the goal to preserve execution-ledger evidence; enforce a bounded producer/backpressure or a lossless rollover/reconciliation protocol instead.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested

@@ -37,25 +37,25 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 
 | Task | Name | Status | Dependencies | Reviewer |
 |------|------|--------|--------------|----------|
-| TASK-013 | Align checked-in gateway fail-fast posture | pending_review | none | - |
-| TASK-014 | Bound hook stdin before shell materialization | pending_review | none | - |
-| TASK-015 | Remove synchronous work from hot hook deadlines | pending_review | TASK-014 | - |
-| TASK-016 | Kill timed-out hook process trees | pending_review | TASK-015 | - |
-| TASK-017 | Make context scanning tail-bounded and async | pending_review | TASK-014 | - |
+| TASK-013 | Align checked-in gateway fail-fast posture | changes_requested | none | bao-opus |
+| TASK-014 | Bound hook stdin before shell materialization | critical_block | none | bao-opus |
+| TASK-015 | Remove synchronous work from hot hook deadlines | changes_requested | TASK-014 | bao-opus |
+| TASK-016 | Kill timed-out hook process trees | critical_block | TASK-015 | bao-opus |
+| TASK-017 | Make context scanning tail-bounded and async | changes_requested | TASK-014 | bao-opus |
 | TASK-018 | Classify output overflow and cap hook-chain latency | pending_review | TASK-016 | - |
-| TASK-019 | Add direct-hook latency telemetry | pending_review | TASK-014, TASK-016, TASK-018 | - |
-| TASK-020 | Reuse index discovery snapshot | pending_review | none | - |
-| TASK-021 | Bound discovery and contain symlinks | pending_review | TASK-020 | - |
+| TASK-019 | Add direct-hook latency telemetry | changes_requested | TASK-014, TASK-016, TASK-018 | bao-opus |
+| TASK-020 | Reuse index discovery snapshot | changes_requested | none | bao-opus |
+| TASK-021 | Bound discovery and contain symlinks | changes_requested | TASK-020 | bao-opus |
 | TASK-022 | Limit index I/O concurrency and propagate cancellation | pending_review | TASK-020, TASK-021 | - |
-| TASK-023 | Make refresh `--changed` incremental | pending_review | TASK-020, TASK-021, TASK-022 | - |
-| TASK-024 | Serialize task-watchdog state updates | pending_review | TASK-028 | - |
-| TASK-025 | Coordinate Stop decisions once | pending_review | TASK-024, TASK-027, TASK-028 | - |
+| TASK-023 | Make refresh `--changed` incremental | critical_block | TASK-020, TASK-021, TASK-022 | bao-opus |
+| TASK-024 | Serialize task-watchdog state updates | critical_block | TASK-028 | bao-opus |
+| TASK-025 | Coordinate Stop decisions once | critical_block | TASK-024, TASK-027, TASK-028 | bao-opus |
 | TASK-026 | Add vibecode liveness circuit breaker | pending_review | TASK-027 | - |
-| TASK-027 | Preserve ledger evidence on lock timeout | pending_review | TASK-028 | - |
+| TASK-027 | Preserve ledger evidence on lock timeout | changes_requested | TASK-028 | bao-opus |
 | TASK-028 | Replace blocking lock waits with abortable backoff | pending_review | TASK-015 | - |
-| TASK-029 | Negotiate context capacity instead of hard-coding 500k | pending_review | TASK-017 | - |
-| TASK-030 | Budget and cache skill-router hot paths | pending_review | TASK-014, TASK-015 | - |
+| TASK-029 | Negotiate context capacity instead of hard-coding 500k | changes_requested | TASK-017 | bao-opus |
+| TASK-030 | Budget and cache skill-router hot paths | changes_requested | TASK-014, TASK-015 | bao-opus |
 | TASK-031 | Remove OMP payload maintenance from critical path | pending_review | TASK-014, TASK-016, TASK-018 | - |
-| TASK-032 | Add liveness integration suite and classifier | pending_review | TASK-013–TASK-031 | - |
-| TASK-033 | Machine-envelope lane in sensitive-data gate (notifications deliver, prompts stay fail-closed) | pending_review | - | - |
-| TASK-034 | Deflake hook-suite intermittents (stateConcurrencySweep + oversize-refusal timeout) | pending_review | - | - |
+| TASK-032 | Add liveness integration suite and classifier | changes_requested | TASK-013–TASK-031 | bao-opus |
+| TASK-033 | Machine-envelope lane in sensitive-data gate (notifications deliver, prompts stay fail-closed) | changes_requested | - | bao-opus |
+| TASK-034 | Deflake hook-suite intermittents (stateConcurrencySweep + oversize-refusal timeout) | approved_minor | - | bao-opus |

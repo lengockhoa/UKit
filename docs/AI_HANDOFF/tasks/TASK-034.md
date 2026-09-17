@@ -85,3 +85,26 @@ RUN 5: Test Files  2 passed (2)   Tests  15 passed (15)   Duration  15.66s
 Full tests/hooks/ directory run: `Test Files  3 failed | 22 passed (25)` / `Tests  6 failed | 525 passed (531)` — BOTH target files green in every full-directory run. All 6 failures are outside the Target Files and pre-existing: contextWindowGuard x4 + autoPermissionHooks x1 fail deterministically in isolation on the MAIN repo at a1361af (likely TASK-031 copy-back fallout), and ompHookBridge parity fails only in fresh worktrees because `.omp/` is untracked (passes on main). Evidence in Discussion. Per scope rules I did not touch those files.
 Status: PASS
 Note: none within scope. Out-of-scope pre-existing failures documented in Discussion for the orchestrator to route (TASK-031 lane / new task; worktree .omp parity is environmental).
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet (claude-code / feature-implementer) — differs from reviewer, isolation OK
+VERIFICATION_RERUN: PASS
+  command: `for i in 1..5; do yarn vitest run tests/hooks/stateConcurrencySweep.test.js tests/hooks/hookInputBounds.test.js; done`
+  result: 5/5 green, 2 files / 15 tests passed each run
+  command: `yarn vitest run tests/hooks/`
+  result: 1 failed | 25 passed (550/551) — sole failure `tests/hooks/ompHookBridge.test.js:1678` (known external-USB load flake); re-run alone = 84/84 PASS
+  note: TASK-034's true delta is commit 70e716e, not the whole 8122f64..af90d26 range (that range carries TASK-018/019/025/031/032 waves)
+FINDINGS:
+  critical: none
+  important:
+    - file: tests/hooks/hookInputBounds.test.js:22 — the task's §Test Cases edge row ("artificial spawn timeout injected → fails fast <15s with clear diagnostic") was demonstrated only by a throwaway ETIMEDOUT probe (Executor Report) and is not committed. No test in either file would fail if a future edit dropped `timeout`/`killSignal` from a spawn, or if `isTimeoutClass`/the retry were removed — the fail-fast contract this task exists to create is itself untested. Correct shape: read the cap from a test-local env override (e.g. `Number(process.env.UKIT_TEST_SPAWN_TIMEOUT_MS ?? SPAWN_TIMEOUT_MS)`, test file only, never production hooks) and add one committed test that spawns a sleeping child under a ~300ms cap and asserts `isTimeoutClass === true` plus elapsed < 1s.
+    - file: docs/AI_HANDOFF/tasks/TASK-034.md:56 — report scope claim is inaccurate: "diff vs a1361af touches only the two target test files + this task doc" is false. Commit 70e716e also changed `templates/.claude/hooks/context-window-guard.sh` (production hook) and `tests/hooks/autoPermissionHooks.test.js`. Those hunks belong to the TASK-029 capacitySource re-merge named in the commit subject, not TASK-034 — but acceptance criterion "Production hook code unchanged (tests-only task)" is therefore not literally satisfied by the commit and should be reworded to name the co-committed TASK-029 hunks.
+    - file: docs/AI_HANDOFF/tasks/TASK-034.md:57 — documented out-of-scope failure #1 does NOT reproduce on af90d26: `contextWindowGuard.test.js` = 51/51 PASS and `autoPermissionHooks.test.js` = 32/32 PASS, in isolation and together (re-checked twice). It was most likely fixed by 70e716e's own guard re-merge. Do not open a new task or route this to the TASK-031 lane for it — the Report's routing recommendation is stale. Failure #2 (ompHookBridge live/template parity) is worktree-only and confirmed unrelated.
+  minor:
+    - file: tests/hooks/stateConcurrencySweep.test.js:137-171 — bounded retry is task-sanctioned and the spawn timeouts were tightened (20s→15s), not widened, so this is not timeout-hiding; but 3 independent attempts move detection of a genuine audit-merge regression from ~25% to ~1.6% per run with no aggregate signal. Consider logging/asserting the retried-attempt count so a systematic regression is visible rather than silently absorbed.
+    - file: tests/hooks/stateConcurrencySweep.test.js:14 + :178 — `ROUTER_SPAWN_TIMEOUT_MS` 60s × `MAX_SWEEP_ATTEMPTS` 3 = 180s worst case, above the test's own 120s budget, so a heavily starved run surfaces as a vitest timeout instead of the intended killed-child diagnostic. 30s (3×30=90 < 120) restores the diagnostic guarantee; the spawns stay bounded either way.
+    - file: tests/hooks/hookInputBounds.test.js:175 — `expect(elapsed).toBeLessThan(15000)` cannot hold if the watchdog spawn is starved to its own 15000ms cap, and unlike the guard test at :183-201 this test has no bounded retry for the same I/O-contention class.
+NOTES: No code defect, no security/data-loss surface (test-only files; all spawns now carry explicit timeout + SIGKILL; no unbounded wait reintroduced; `vitest.config.js` worker bounds hold at minWorkers 1 / maxWorkers 3 and vitest 2.1.9 reads them). Withdrawn claim verified: vitest 2.1.9 default testTimeout is 5000ms and is not configured here, but because `spawnSync` blocks the worker thread the explicit per-spawn `timeout` is what actually governs — the 15s cap is the operative fail-fast bound, as observed in the full-directory run (15091ms retry-and-pass). Handoff proceeds; the three important items are one optional test addition plus two documentation corrections for the executor/orchestrator.

@@ -97,3 +97,14 @@ Lint/typecheck: N/A per task. Extra targeted evidence (same turn): CLI smoke —
 - EXECUTOR_SUBAGENT: Claude:feature-implementer
 - Status: PASS
 - Note: `main()` CLI behavior preserved byte-for-byte on the printed-state path; the hot cache is a separate file/namespace so `main()`'s `route-cache.json` (route-v3 post-pipeline keys) keeps working untouched. TASK-028 execution-ledger/lock files untouched. Acceptance criteria met: top-level deadline + I/O budget exported and enforced at phase boundaries; cache key covers every routing-relevant input; cache never stores prompt bodies (verified by marker test) and contains no secrets (only opaque keys, skill ids, compact route summaries).
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: templates/.claude/ukit/index/route-task.mjs:563 and :681 — `routeTask()` awaits the caller-supplied cache adapter without racing it against the remaining deadline or abort signal. A non-settling `cache.read()` kept `routeTask(..., { deadlineMs: 100 })` pending past 1s, reintroducing an unbounded hot-path wait; bound cache read/write to the route budget (return a reduced route on a timed-out read; abandon a timed-out write) and add a hanging-cache regression test.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested

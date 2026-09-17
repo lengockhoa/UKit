@@ -150,3 +150,15 @@ Status: PASS
 Note: `yarn test` intentionally not run in the worktree (missing gitignored live mirrors);
 the orchestrator runs the full suite on main at the wave boundary. Milestone commit
 `ed27fa7` on branch `handoff/task-032`.
+
+
+## Reviewer Verdict
+VERDICT: changes_requested
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: src/diagnostics/classifyHang.js:59,96-100 — `failureKind: 'signal'` is documented by the process runner as a signal it did not send, yet `ESCALATED_KINDS` classifies any nonempty survivors as `process-tree-leak`; this falsely asserts a TERM→KILL escalation from insufficient evidence. Require runner-escalation/deadline evidence before this lane, and add the signal-with-survivors unknown case.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested

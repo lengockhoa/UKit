@@ -100,3 +100,19 @@ Correctness wins: any ambiguity falls back to the bounded full path introduced b
   - tests/integration/packageArtifact.test.js ceiling raised 6,120,000 → 6,130,000 following the test's documented protocol; the growth is real shipped feature code, not bloat.
   - Known pre-existing environmental failure NOT from this diff: tests/hooks/skillRouterHook.test.js `keeps the live and template skill-router hooks byte-identical` — ENOENT on gitignored `.claude/hooks/skill-router.sh`, absent in any fresh worktree (0 tracked files under `.claude/hooks/`); the hook domain is owned by the parallel TASK-018 lane, so I did not create or copy hook files.
   - INDEX.md intentionally untouched (orchestrator owns copy-back/state); task status set to `pending_review` per RULES.md §executor flow.
+
+
+## Reviewer Verdict
+
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical:
+    - src/index/buildIndex.js:578 — lexical containment accepts `src/escape.js` when it is a symlink to a file outside the project; `resolveChangedHintUpdates()` then follows it with `fs.stat()` at :605 and incrementally indexes external content, whereas the non-git full discovery excludes that symlink. Resolve existing hints with `realpath` and return `null` (full-refresh fallback) when their target leaves the resolved root.
+  important:
+    - src/index/buildIndex.js:672 — `previousArtifactsUsable` validates only schemas, not `items` array shapes for symbols/imports/calls/relations. A schema-current but truncated `symbols.json` is accepted; an incremental update then publishes only the changed file's symbols and drops every unchanged file. Require validated artifact shapes or fall back to full discovery.
+    - src/index/buildIndex.js:741 — style-file stats refresh the fingerprint inputs, but `styleListChanged` changes only for membership and `stateChanged` at :877 therefore remains false for a style content/mtime change; :958 skips meta publication, leaving `meta.sourceFingerprint` stale versus a clean full rebuild. Treat changed style identity as state change and publish the refreshed fingerprint.
+  minor: none
+NEXT_STATUS_FOR_INDEX: critical_block

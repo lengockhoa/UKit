@@ -352,8 +352,53 @@ describe('index-core mirror parity: discovery snapshot reuse', () => {
     expect(runtimeFiles.items.map((item) => item.filePath)).toContain('src/snapshotted.js');
   });
 
-  it('costs the runtime mirror two Git invocations for a changed-source refresh too', async () => {
+  // Review round 1 (H09) — both implementations must reject an uncontained
+  // snapshot entry instead of indexing a path outside the snapshotted root.
+  it('fails closed on a mutated or uncontained snapshot entry in both', async () => {
+    const { inspectIndexStaleness: srcInspectIndexStaleness } = await import('../../src/index/buildIndex.js');
     const { inspectIndexStaleness: runtimeInspectIndexStaleness } = await import(
+      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+    );
+
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-parity-outside-'));
+    try {
+      await fs.writeFile(path.join(outsideDir, 'foreign.js'), 'export function foreignHelper() {\n  return 7;\n}\n');
+
+      for (const [buildCodeIndex, inspectIndexStaleness] of [
+        [srcBuildCodeIndex, srcInspectIndexStaleness],
+        [runtimeBuildCodeIndex, runtimeInspectIndexStaleness],
+      ]) {
+        const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-parity-containment-'));
+        try {
+          await fs.mkdir(path.join(repoDir, 'src'), { recursive: true });
+          await fs.writeFile(path.join(repoDir, 'src/kept.js'), 'export function kept() {\n  return 1;\n}\n');
+
+          const { snapshot } = await inspectIndexStaleness({ rootDir: repoDir });
+          expect(Object.isFrozen(snapshot.files[0])).toBe(true);
+          expect(() => {
+            snapshot.files[0].absolutePath = path.join(outsideDir, 'foreign.js');
+          }).toThrow(TypeError);
+
+          const forged = {
+            ...snapshot,
+            files: [{ ...snapshot.files[0], absolutePath: path.join(outsideDir, 'foreign.js') }],
+          };
+          await buildCodeIndex({ rootDir: repoDir, discoverySnapshot: forged });
+
+          const symbols = JSON.parse(await fs.readFile(path.join(repoDir, '.cache/index/symbols.json'), 'utf8'));
+          expect(symbols.items.some((item) => item.name === 'foreignHelper')).toBe(false);
+          // The forged snapshot was discarded, so the real root was rediscovered.
+          expect(symbols.items.some((item) => item.name === 'kept')).toBe(true);
+        } finally {
+          await fs.rm(repoDir, { recursive: true, force: true });
+        }
+      }
+    } finally {
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it('costs the runtime mirror two Git invocations for a changed-source refresh too', async () => {    const { inspectIndexStaleness: runtimeInspectIndexStaleness } = await import(
       '../../templates/.claude/ukit/index/lib/index-core.mjs'
     );
 

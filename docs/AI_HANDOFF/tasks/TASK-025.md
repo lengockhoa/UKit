@@ -96,3 +96,16 @@ Verification Output: |
   - tests/hooks/hookInputBounds.test.js, stateConcurrencySweep.test.js, core/repairBrokenHooks.test.js, core/diffPlan.test.js, cli/doctorCommand.test.js: all green
 Status: PASS
 Note: Merged main (through 2700e7e) before final verification per orchestrator; guard untouched. Fail-closed posture: crashed completion evaluator → redacted block; failed watchdog (advisory lane) → verbatim systemMessage, never blocks. Two known-pre-existing worktree failures (gitignored live `.claude/` and `.omp/` mirrors) are unrelated to this diff.
+
+## Reviewer Verdict
+
+VERDICT: critical_block
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: bao-sonnet
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical:
+    - templates/.claude/ukit/runtime/stop-coordinator.mjs:62 — the env-gated coordinator deadline calls `process.exit(0)` without emitting a decision; completion-gate.sh:48 treats that as a successful silent release. When the completion evaluator hangs until this deadline, Stop is released rather than fail-closed blocked. Emit the fixed redacted block before exit (and add an end-to-end deadline test).
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: critical_block
