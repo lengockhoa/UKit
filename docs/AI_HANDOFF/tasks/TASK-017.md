@@ -1,6 +1,6 @@
 # TASK-017 — Make context scanning tail-bounded and async
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -45,6 +45,9 @@ Lint/typecheck: N/A.
 
 ## Discussion
 If the tail omits the latest compact boundary, report estimate confidence as partial; do not pretend whole-session precision.
+
+### 2026-09-17 · role: executor · claude-code/bao-sonnet
+The important reviewer finding is fixed by clamping every positive `maxBytes` request to `DEFAULT_TAIL_MAX_BYTES`; the requested duplicate boundary literal remains unchanged as a minor finding to avoid a broader runtime refactor.
 
 ## Executor Report
 EXECUTOR_TOOL: claude-code
@@ -96,3 +99,29 @@ FINDINGS:
   minor:
     - templates/.claude/hooks/context-window-guard.sh:54-55 — an abort (deadline-250ms) resolves the scan as EMPTY, so a slow-but-finishing read silently suppresses the warning entirely rather than degrading to a partial estimate. Fail-open is the right posture here; a one-line comment would stop a future reader from misdiagnosing it as a broken guard.
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 1)
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: -
+SUMMARY: Clamped caller-provided transcript scan byte requests to the 4 MiB hard ceiling and added an oversized-override regression while preserving the existing async, reverse-safe JSONL behavior.
+TEST_PLAN_FOLLOWED: task Test Cases plus reviewer regression
+FILES_CHANGED:
+  - templates/.claude/ukit/runtime/transcript-tail.mjs: clamp every positive maxBytes request to DEFAULT_TAIL_MAX_BYTES
+  - tests/hooks/contextWindowGuard.test.js: assert oversized maxBytes cannot exceed the hard ceiling
+TESTS_ADDED:
+  - tests/hooks/contextWindowGuard.test.js: clamps an oversized maxBytes override to the hard tail ceiling
+VERIFICATION:
+  command: yarn vitest run tests/hooks/contextWindowGuard.test.js; yarn vitest run tests/consistency/templateParity.test.js; bash -n templates/.claude/hooks/context-window-guard.sh; yarn vitest run tests/liveness/hangScenarios.test.js; yarn vitest run tests/hooks/contextHardcapGate.test.js tests/hooks/compactThresholdHook.test.js
+  result: 5 commands pass, 0 fail (52 + 2 + shell syntax + 20 + 36 + 5 tests)
+  output_excerpt: |
+    ✓ tests/hooks/contextWindowGuard.test.js (52 tests)
+    ✓ tests/consistency/templateParity.test.js (2 tests)
+    bash -n templates/.claude/hooks/context-window-guard.sh: PASS
+    ✓ tests/liveness/hangScenarios.test.js (20 tests)
+    ✓ tests/hooks/contextHardcapGate.test.js (36 tests)
+    ✓ tests/hooks/compactThresholdHook.test.js (5 tests)
+ISSUES: The minor duplicate 4 MiB boundary literal remains unchanged; it is outside the confirmed important fix and addressing it would require a broader shared-runtime refactor. No other issues.
+HANDOFF_TO_REVIEWER: yes — reviewer requested important finding is fixed; re-run verification fresh.
+NEXT: pending_review

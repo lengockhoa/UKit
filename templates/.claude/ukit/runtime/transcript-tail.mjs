@@ -30,7 +30,7 @@ function positiveInteger(value, fallback) {
 }
 
 async function scanOnce(filePath, maxBytes) {
-  const cap = positiveInteger(maxBytes, DEFAULT_TAIL_MAX_BYTES);
+  const cap = Math.min(positiveInteger(maxBytes, DEFAULT_TAIL_MAX_BYTES), DEFAULT_TAIL_MAX_BYTES);
   const stat = await fsp.stat(filePath);
   if (!stat.isFile() || stat.size <= 0) {
     return EMPTY_RESULT();

@@ -475,6 +475,14 @@ describe('transcript-tail.mjs — bounded reverse-safe JSONL tail reader (H04)',
     expect(res.truncated).toBe(true);
   });
 
+  it('clamps an oversized maxBytes override to the hard tail ceiling', async () => {
+    const transcript = buildGiantTranscript('module-oversized-cap.jsonl', 600);
+    const res = await scanTranscriptTail(transcript, { maxBytes: 30 * 1024 * 1024 });
+    expect(res.bytesRead).toBeLessThanOrEqual(DEFAULT_TAIL_MAX_BYTES);
+    expect(res.bytesRead).toBeLessThan(24 * 1024 * 1024);
+    expect(res.truncated).toBe(true);
+  });
+
   it('skips a partial first line and parses the remaining complete records', async () => {
     const file = path.join(sandbox, 'partial-first-line.jsonl');
     const junk = 'z'.repeat(500);
