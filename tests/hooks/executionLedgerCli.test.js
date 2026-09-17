@@ -2018,3 +2018,73 @@ describe('C15 never-silent evaluated stop', () => {
     expect(parsed.systemMessage).toMatch(/route state .* lost/i);
   });
 });
+
+// --- TASK-026: vibecode liveness circuit breaker ----------------------------------------------
+// Vibecode bypasses MAX_CONTINUATIONS (H18: counts 0..100 all continued), and its only
+// previous exit was the verification-loop blocker — an evidence-free Stop loop (no receipts
+// at all) blocked FOREVER. The breaker bounds consecutive progress-free continuations with
+// the same two-phase release as the ordinary cap: one final notice, then a loud capped stop
+// that still names the missing evidence. It never fabricates completion.
+
+describe('vibecode liveness circuit breaker (CLI end to end)', () => {
+  const seedVibecodeRoute = (sessionId, requestKey) => fs.writeFileSync(
+    path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+    JSON.stringify({
+      sessionId,
+      requestKey,
+      routeSummary: {
+        autonomyLevel: 'vibecode',
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+      },
+    }),
+  );
+
+  it('an evidence-free vibecode loop gets the final notice, then a loud capped release', () => {
+    seedVibecodeRoute('sess-vibe-breaker', 'req-vibe-breaker');
+
+    const decisions = [];
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      decisions.push(JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+        hook_event_name: 'Stop',
+        session_id: 'sess-vibe-breaker',
+      })));
+    }
+
+    // 22 bounded blocks (recovery attempts + the single final notice), all silent to the user.
+    expect(decisions.slice(0, 22).every((decision) => decision.decision === 'block')).toBe(true);
+    expect(decisions[21].reason).toContain('no new verifiable progress');
+    expect(decisions[21].reason).toContain('Tell the user');
+
+    // Then the loud release — user-visible, never a fabricated completion, never silence.
+    for (const decision of decisions.slice(22)) {
+      expect(decision.decision).toBeUndefined();
+      expect(decision.systemMessage).toContain('no new verifiable progress');
+      expect(decision.systemMessage).toContain('write-evidence');
+    }
+  });
+
+  it('genuine write progress between stops keeps the breaker at zero', () => {
+    seedVibecodeRoute('sess-vibe-progress', 'req-vibe-progress');
+    const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-vibe-progress.json');
+
+    for (let round = 0; round < 4; round += 1) {
+      runLedger(linkedRoot, '--record', {
+        hook_event_name: 'PostToolUse',
+        session_id: 'sess-vibe-progress',
+        tool_name: 'Edit',
+        tool_input: { file_path: `src/progress-${round}.js` },
+        tool_output: { output: 'done' },
+      });
+      const parsed = JSON.parse(runLedger(linkedRoot, '--evaluate-stop', {
+        hook_event_name: 'Stop',
+        session_id: 'sess-vibe-progress',
+      }));
+      expect(parsed.decision).toBe('block');
+    }
+
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile, 'utf8'));
+    expect(ledger.continuationCount).toBe(4);
+    expect(ledger.noProgressCount).toBe(0);
+  });
+});

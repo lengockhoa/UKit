@@ -45,3 +45,63 @@ Lint/typecheck: N/A.
 
 ## Discussion
 This is not the ordinary cap copied verbatim: vibecode may continue longer only while verifiable progress occurs.
+
+- 2026-09-17 executor: chose a **no-progress digest** design. Verifiable progress = a NEW distinct successful write target or NEW distinct successful verification command (set membership over ledger receipts, hashed). Replaying the same evidence leaves the hash unchanged, so it never resets the breaker; reads are deliberately excluded (an endless read loop must not be an infinite liveness escape). The breaker state (`noProgressCount`, `lastProgressDigest`) is carried within the same promptKey (per-route), and drops with a genuinely new prompt. Ceiling: `VIBECODE_NO_PROGRESS_CAP = 20` (task table 0/6/20/100), releasing with the same two-phase shape as the ordinary cap: one final notice, then a loud capped stop naming missing evidence. Never fabricates completion.
+
+## Progress
+- 2026-09-17T11:25:13+07:00 · milestone: RED confirmed · last-green: none (13 new breaker tests fail for the expected reason: no noProgressCount field, vibecode never final-notices/caps) · files: tests/hooks/executionLedger.test.js, tests/hooks/executionLedgerCli.test.js · drift: none
+- 2026-09-17T11:27:30+07:00 · milestone: GREEN — vibecode no-progress breaker · last-green: tests/hooks/executionLedger.test.js 18/18 pass · files: templates/.claude/ukit/runtime/execution-ledger.mjs, tests/hooks/executionLedger.test.js · drift: none
+- 2026-09-17T11:29:30+07:00 · milestone: verified — task commands + neighbor suites green · last-green: §Verification Commands 81/81 pass; templateParity+ompHookBridge+executionLedgerConcurrency+executionLedger 98/98 pass · files: .claude/hooks/* + .claude/ukit/runtime/* + .omp/hooks/pre/ukit-bridge.js (worktree live mirrors copied from templates for parity tests, gitignored) · drift: live mirrors are gitignored byte-copies of templates/ required by tests/consistency/templateParity.test.js inside this worktree
+
+## Executor Report
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: bao-sonnet
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+- RED_OUTPUT (pasted):
+  ```
+  FAIL  tests/hooks/executionLedger.test.js > vibecode liveness circuit breaker (TASK-026) > continuation 0: an evidence-free vibecode run still continues (autonomy preserved)
+  FAIL  tests/hooks/executionLedger.test.js > vibecode liveness circuit breaker (TASK-026) > continuation 20: no progress through the cap gets the single final notice
+  FAIL  tests/hooks/executionLedger.test.js > vibecode liveness circuit breaker (TASK-026) > past the final notice the breaker releases loud and capped, still naming missing evidence
+  FAIL  tests/hooks/executionLedger.test.js > vibecode liveness circuit breaker (TASK-026) > continuation 100: a huge no-progress streak stays released — the escape is absolute
+  FAIL  tests/hooks/executionLedger.test.js > vibecode liveness circuit breaker (TASK-026) > continuation 100 with verifiable progress at every step keeps vibecode running
+  FAIL  tests/hooks/executionLedger.test.js > vibecode breaker progress bookkeeping on the real ledger > the first continuation starts the breaker at zero (not counted as no-progress)
+  FAIL  tests/hooks/executionLedger.test.js > vibecode breaker progress bookkeeping on the real ledger > replaying the SAME evidence does not reset the breaker — the digest is unchanged
+  FAIL  tests/hooks/executionLedger.test.js > vibecode breaker progress bookkeeping on the real ledger > genuinely new write evidence resets the no-progress counter for the current route
+  FAIL  tests/hooks/executionLedger.test.js > vibecode breaker progress bookkeeping on the real ledger > genuinely new successful test evidence resets the no-progress counter
+  FAIL  tests/hooks/executionLedger.test.js > vibecode breaker progress bookkeeping on the real ledger > a FAILED verification is not progress and does not reset the breaker
+  FAIL  tests/hooks/executionLedger.test.js > vibecode breaker progress bookkeeping on the real ledger > a read-only receipt is not verifiable progress and does not reset the breaker
+  AssertionError: expected undefined to be 1 // Object.is equality
+    ❯ tests/hooks/executionLedger.test.js:283:42
+        281|     await recordEdit('src/a.js');
+        282|     await bumpContinuation();
+        283|     expect(readLedger().noProgressCount).toBe(1);
+   Test Files  1 failed (1)
+        Tests  11 failed | 7 passed (18)
+  FAIL  tests/hooks/executionLedgerCli.test.js > vibecode liveness circuit breaker (CLI end to end) > an evidence-free vibecode loop gets the final notice, then a loud capped release
+  AssertionError: expected undefined to contain 'no new verifiable progress'
+    ❯ tests/hooks/executionLedgerCli.test.js:2056:36
+  FAIL  tests/hooks/executionLedgerCli.test.js > vibecode liveness circuit breaker (CLI end to end) > genuine write progress between stops keeps the breaker at zero
+  AssertionError: expected undefined to be +0 // Object.is equality
+    ❯ tests/hooks/executionLedgerCli.test.js:2088:36
+   Test Files  1 failed (1)
+        Tests  2 failed | 75 passed (77)
+  ```
+  RED note: the 7 immediately-passing tests are the compatibility row (ordinary MAX_CONTINUATIONS=6 behavior) — they pin pre-existing behavior and are expected green before the fix. One RED test was itself wrong on first GREEN run: the replay test recorded a NEW successful verification command, which is genuinely new evidence (reset to 0 was correct); the test was fixed to replay only already-banked evidence, then implementation held.
+- Verification Output (pasted):
+  ```
+  $ yarn vitest run tests/hooks/executionLedgerCli.test.js tests/hooks/completionGateWrapper.test.js
+   ✓ vibecode liveness circuit breaker (CLI end to end) > an evidence-free vibecode loop gets the final notice, then a loud capped release 631ms
+   Test Files  2 passed (2)
+        Tests  81 passed (81)
+     Start at  11:27:49
+     Duration  4.73s
+
+  $ yarn vitest run tests/consistency/templateParity.test.js tests/hooks/ompHookBridge.test.js tests/hooks/executionLedgerConcurrency.test.js tests/hooks/executionLedger.test.js
+   Test Files  4 passed (4)
+        Tests  98 passed (98)
+     Start at  11:27:59
+     Duration  3.93s
+  ```
+  (targeted widening beyond §Verification Commands: templateParity needs the worktree live mirrors, ompHookBridge imports the changed module through the live mirror, executionLedgerConcurrency shares the ledger journal protocol)
+- Status: PASS
+- Note: Design recorded in §Discussion (no-progress digest over distinct successful write files + distinct successful verification commands; reads excluded so a read loop is never an infinite escape; breaker state carried within the same promptKey; ceiling 20 with the ordinary cap's two-phase final-notice → loud capped release; never fabricates completion — every release names the missing evidence). Untouched: install-pipeline sources, src/index/, INDEX.md. Known unrelated red on main: tests/integration/installPipeline.test.js (parallel fix), not run here per instructions.

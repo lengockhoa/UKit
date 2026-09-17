@@ -33,6 +33,14 @@ const MAX_GATE_CRASHES = 3;
 const VERIFICATION_LOOP_STREAK = 2;
 const VIBECODE_VERIFICATION_FAILURE_LIMIT = 4;
 const MAX_TRACKED_VERIFICATIONS = 8;
+// TASK-026 vibecode liveness circuit breaker (H18): vibecode bypasses MAX_CONTINUATIONS,
+// so an evidence-free Stop loop had NO absolute escape — the verification-loop blocker only
+// fires when a check actually fails. This ceiling bounds consecutive PROGRESS-FREE
+// continuations; past it, vibecode releases exactly like the ordinary cap (one final
+// notice, then a loud capped stop naming the missing evidence). It never fabricates
+// completion. Genuinely new verifiable progress (see progressDigest) resets the counter,
+// so a run that keeps producing real evidence stays autonomous indefinitely.
+const VIBECODE_NO_PROGRESS_CAP = 20;
 // hook-chain-runner.mjs gives every hook script a 4s child budget, and omp blocks Edit|Write
 // when a chain script is killed. Waiting longer than that for a contended lock got the
 // recording hook killed mid-chain (receipt lost, edit blocked). Locking is FAIL-CLOSED
@@ -463,6 +471,33 @@ function appendReceipt(receipts, receipt) {
   return [...(receipts || []), compactReceipt(receipt)].slice(-MAX_RECEIPTS);
 }
 
+// TASK-026: verifiable-progress digest for the vibecode liveness breaker. Hashes the
+// DISTINCT sets of successful write targets and successful verification commands, so the
+// digest moves only when genuinely NEW evidence appears: rewriting the same file or
+// rerunning the same (even failing) check is a replay — hash unchanged, breaker keeps
+// climbing. Reads are deliberately excluded: reads are cheap, an endless read-only loop
+// must not reset an absolute liveness escape. Route state is not consulted (the digest is
+// computed from the ledger's own receipts) so journaled replays stay route-state-free.
+function progressDigest(ledger = {}) {
+  const receipts = Array.isArray(ledger.receipts) ? ledger.receipts : [];
+  const writes = new Set();
+  const verifications = new Set();
+  for (const receipt of receipts) {
+    if (!receipt || receipt.success !== true) continue;
+    if (receipt.kind === 'write' && receipt.file) {
+      writes.add(String(receipt.file));
+    } else if (receipt.kind === 'verification' && receipt.command) {
+      verifications.add(terminalShellCommandUnit(receipt.command) || String(receipt.command));
+    }
+  }
+  return crypto.createHash('sha256')
+    .update(JSON.stringify({
+      writes: [...writes].sort(),
+      verifications: [...verifications].sort(),
+    }))
+    .digest('hex');
+}
+
 // A re-key within the same logical request must not drop the evidence the request
 // already produced — that turned one finished task into a cap-exhausted forced stop.
 // A genuinely different prompt keeps a clean slate so old work never satisfies a new
@@ -491,6 +526,12 @@ function carriedEvidenceLedger(fresh, current) {
     // must keep counting toward the cap. Resetting it here made the cap unreachable and the
     // Stop gate loop forever on harnesses without a stop_hook_active valve.
     continuationCount: Math.max(Number(fresh.continuationCount || 0), Number(current.continuationCount || 0)),
+    // The vibecode liveness breaker (TASK-026) belongs to the same logical request: a
+    // same-prompt re-key must keep the no-progress streak, or a re-key mid-loop would
+    // grant a fresh escape budget. A genuinely different prompt returns `fresh` above,
+    // which starts the breaker at zero.
+    noProgressCount: Math.max(Number(fresh.noProgressCount || 0), Number(current.noProgressCount || 0)),
+    lastProgressDigest: current.lastProgressDigest || fresh.lastProgressDigest || null,
     continuationRequestKey: current.continuationRequestKey || fresh.continuationRequestKey || null,
     notified: fresh.notified === true || current.notified === true,
     // Verification-loop tracking and any minted blocker belong to the same logical request
@@ -539,6 +580,8 @@ function freshLedger(payload, routeState, harness) {
     receipts: [],
     blocker: null,
     continuationCount: 0,
+    noProgressCount: 0,
+    lastProgressDigest: null,
     notified: false,
     updatedAt: Date.now(),
   };
@@ -841,9 +884,19 @@ function applyContinuationToLedger(ledger, event) {
     && ledger?.continuationRequestKey
     && ledger.continuationRequestKey !== event.requestKey
     && !(event?.promptKey && ledger.promptKey && event.promptKey === ledger.promptKey);
+  // TASK-026 vibecode liveness breaker: compare the verifiable-progress digest against
+  // the one banked at the previous continuation. An unchanged digest means this
+  // continuation bought nothing (same evidence replayed) and the no-progress streak
+  // grows; a moved digest means genuinely new write/test evidence landed and the
+  // streak resets for the current route. The very first continuation has no banked
+  // digest and never counts as no-progress.
+  const digest = progressDigest(ledger);
+  const progressed = ledger?.lastProgressDigest !== digest;
   return {
     ...ledger,
     continuationCount: (stale ? 0 : Number(ledger?.continuationCount || 0)) + 1,
+    noProgressCount: progressed ? 0 : Number(ledger?.noProgressCount || 0) + 1,
+    lastProgressDigest: digest,
     ...(event?.requestKey ? { continuationRequestKey: event.requestKey } : {}),
     lastContinuationAt: Date.now(),
     updatedAt: Date.now(),
@@ -1225,11 +1278,40 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
     };
   }
 
+  // TASK-026 vibecode liveness circuit breaker: vibecode bypasses the continuation cap
+  // ONLY while verifiable progress occurs. A no-progress streak at the ceiling releases
+  // with the exact two-phase shape of the ordinary cap — one final notice, then a loud
+  // capped stop — so the escape is absolute for evidence-free loops. It never fabricates
+  // completion: every release still names the missing evidence.
+  const noProgressCount = Number(effectiveLedger?.noProgressCount || 0);
+  if (vibecode && noProgressCount >= VIBECODE_NO_PROGRESS_CAP) {
+    if (effectiveLedger?.notified === true) {
+      return {
+        continue: false,
+        capped: true,
+        notify: true,
+        noProgressCount,
+        missingEvidence,
+        reason: `UKit vibecode liveness breaker: ${noProgressCount} continuations produced no new verifiable progress (missing evidence: ${missingEvidence.join(', ')}). Stop and tell the user what is unfinished; do not keep continuing without new evidence.`,
+      };
+    }
+    return {
+      continue: true,
+      finalNotice: true,
+      notify: true,
+      capped: true,
+      noProgressCount,
+      missingEvidence,
+      reason: `UKit stopping with unfinished work: ${noProgressCount} continuations produced no new verifiable progress (${missingEvidence.join(', ')}). Tell the user what is unfinished and stop; do not continue further.`,
+    };
+  }
+
   const finalAttempt = !vibecode && continuationCount === MAX_CONTINUATIONS - 1;
   const instruction = recoveryInstruction(missingEvidence, effectiveLedger, routeSummary);
   return {
     continue: true,
     missingEvidence,
+    noProgressCount,
     reason: [
       `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
       instruction,

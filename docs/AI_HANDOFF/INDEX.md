@@ -50,7 +50,7 @@ C18 remains open and is not superseded by C19. Its tasks retain their current st
 | TASK-023 | Make refresh `--changed` incremental | pending_review | TASK-020, TASK-021, TASK-022 | - |
 | TASK-024 | Serialize task-watchdog state updates | pending_review | TASK-028 | - |
 | TASK-025 | Coordinate Stop decisions once | ready | TASK-024, TASK-027, TASK-028 | - |
-| TASK-026 | Add vibecode liveness circuit breaker | ready | TASK-027 | - |
+| TASK-026 | Add vibecode liveness circuit breaker | pending_review | TASK-027 | - |
 | TASK-027 | Preserve ledger evidence on lock timeout | pending_review | TASK-028 | - |
 | TASK-028 | Replace blocking lock waits with abortable backoff | pending_review | TASK-015 | - |
 | TASK-029 | Negotiate context capacity instead of hard-coding 500k | ready | TASK-017 | - |

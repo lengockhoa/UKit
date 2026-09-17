@@ -1,0 +1,332 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  evaluateCompletion,
+  incrementContinuation,
+  readExecutionLedger,
+  recordExecutionReceipt,
+} from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+
+// TASK-026 vibecode liveness circuit breaker. H18: vibecode bypasses MAX_CONTINUATIONS,
+// and continuation counts 0,1,5,6,7,20,100 ALL returned continue=true — an evidence-free
+// Stop loop had no absolute escape. The breaker lets vibecode keep running ONLY while
+// verifiable progress occurs; the no-progress test points (0/6/20/100) below are the
+// regression contract from the task's Test Cases table.
+const VIBECODE_NO_PROGRESS_CAP = 20;
+
+const VIBECODE_STATE = {
+  requestKey: 'req-vibe',
+  routingContext: { lastExplicitUserPromptText: 'run this task end to end' },
+  routeSummary: {
+    autonomyLevel: 'vibecode',
+    executionMode: 'local-fix',
+    executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+  },
+};
+
+const ORDINARY_STATE = {
+  requestKey: 'req-ordinary',
+  routingContext: { lastExplicitUserPromptText: 'fix this task' },
+  routeSummary: {
+    executionMode: 'local-fix',
+    executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+  },
+};
+
+// --- compatibility: ordinary autonomy keeps the existing MAX_CONTINUATIONS=6 behavior -------
+
+describe('ordinary autonomy keeps the existing cap behavior (TASK-026 compatibility)', () => {
+  it('continuation 0 keeps recovering without a final notice', () => {
+    const result = evaluateCompletion({ state: ORDINARY_STATE, ledger: { continuationCount: 0 } });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBeFalsy();
+    expect(result.capped).toBeFalsy();
+  });
+
+  it('continuation 6 emits exactly the one final notice', () => {
+    const result = evaluateCompletion({ state: ORDINARY_STATE, ledger: { continuationCount: 6 } });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBe(true);
+    expect(result.notify).toBe(true);
+    expect(result.reason).toContain('write-evidence');
+  });
+
+  it('continuation 6 after the notice releases capped and loud', () => {
+    const result = evaluateCompletion({
+      state: ORDINARY_STATE,
+      ledger: { continuationCount: 6, notified: true },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.capped).toBe(true);
+    expect(result.notify).toBe(true);
+    expect(result.missingEvidence).toContain('write-evidence');
+  });
+
+  it('a stale migrated ledger at continuation 100 stays capped for ordinary routes', () => {
+    const result = evaluateCompletion({
+      state: ORDINARY_STATE,
+      ledger: { continuationCount: 100, notified: true },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.capped).toBe(true);
+  });
+});
+
+// --- regression: vibecode no progress through the cap → final notice then loud release ------
+
+describe('vibecode liveness circuit breaker (TASK-026)', () => {
+  it('continuation 0: an evidence-free vibecode run still continues (autonomy preserved)', () => {
+    const result = evaluateCompletion({ state: VIBECODE_STATE, ledger: {} });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBeFalsy();
+    expect(result.capped).toBeFalsy();
+    expect(result.noProgressCount).toBe(0);
+  });
+
+  it('continuation 6: vibecode still continues past the ordinary cap while under the breaker', () => {
+    const result = evaluateCompletion({
+      state: VIBECODE_STATE,
+      ledger: { continuationCount: 6, noProgressCount: 6 },
+    });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBeFalsy();
+    expect(result.capped).toBeFalsy();
+  });
+
+  it(`continuation ${VIBECODE_NO_PROGRESS_CAP}: no progress through the cap gets the single final notice`, () => {
+    const result = evaluateCompletion({
+      state: VIBECODE_STATE,
+      ledger: { continuationCount: VIBECODE_NO_PROGRESS_CAP, noProgressCount: VIBECODE_NO_PROGRESS_CAP },
+    });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBe(true);
+    expect(result.capped).toBe(true);
+    expect(result.notify).toBe(true);
+    expect(result.noProgressCount).toBe(VIBECODE_NO_PROGRESS_CAP);
+    // Never fabricates completion: the notice still names the missing evidence.
+    expect(result.reason).toContain('write-evidence');
+    expect(result.reason).toContain('no new verifiable progress');
+  });
+
+  it('past the final notice the breaker releases loud and capped, still naming missing evidence', () => {
+    const result = evaluateCompletion({
+      state: VIBECODE_STATE,
+      ledger: {
+        continuationCount: VIBECODE_NO_PROGRESS_CAP + 1,
+        noProgressCount: VIBECODE_NO_PROGRESS_CAP,
+        notified: true,
+      },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.capped).toBe(true);
+    expect(result.notify).toBe(true);
+    expect(result.finalNotice).toBeFalsy();
+    expect(result.missingEvidence).toContain('write-evidence');
+    expect(result.reason).toContain('no new verifiable progress');
+  });
+
+  it('continuation 100: a huge no-progress streak stays released — the escape is absolute', () => {
+    const result = evaluateCompletion({
+      state: VIBECODE_STATE,
+      ledger: { continuationCount: 100, noProgressCount: 100, notified: true },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.capped).toBe(true);
+    expect(result.notify).toBe(true);
+  });
+
+  it('continuation 100 with verifiable progress at every step keeps vibecode running', () => {
+    const result = evaluateCompletion({
+      state: VIBECODE_STATE,
+      ledger: { continuationCount: 100, noProgressCount: 0 },
+    });
+
+    expect(result.continue).toBe(true);
+    expect(result.finalNotice).toBeFalsy();
+    expect(result.capped).toBeFalsy();
+    expect(result.noProgressCount).toBe(0);
+  });
+
+  it('a visible blocker still releases before the breaker is consulted', () => {
+    const result = evaluateCompletion({
+      state: VIBECODE_STATE,
+      ledger: {
+        noProgressCount: 100,
+        notified: true,
+        blocker: { kind: 'verification-loop', visible: true, detail: 'verification looped' },
+      },
+    });
+
+    expect(result.continue).toBe(false);
+    expect(result.reason).toContain('verification looped');
+  });
+
+  it('a genuinely new prompt starts the breaker fresh (breaker is per-route, not per-session)', () => {
+    const result = evaluateCompletion({
+      state: { ...VIBECODE_STATE, requestKey: 'req-vibe-2', routingContext: { lastExplicitUserPromptText: 'a different task' } },
+      ledger: {
+        requestKey: 'req-vibe-1',
+        routingContext: undefined,
+        promptKey: 'prompt-deadbeefdeadbeefdead',
+        continuationCount: 50,
+        noProgressCount: 50,
+        notified: true,
+      },
+    });
+
+    expect(result.continue).toBe(true);
+    expect(result.capped).toBeFalsy();
+  });
+});
+
+// --- progress: the breaker bookkeeping on the real (locked, fail-closed) ledger --------------
+
+describe('vibecode breaker progress bookkeeping on the real ledger', () => {
+  const SESSION = 'sess-breaker';
+  const PAYLOAD = { session_id: SESSION };
+  let root;
+
+  const seedRouteState = () => fs.writeFileSync(
+    path.join(root, '.claude', 'ukit', 'skill-router-state.json'),
+    JSON.stringify({ ...VIBECODE_STATE, sessionId: SESSION }),
+  );
+  const ledgerFile = () => path.join(root, '.ukit', 'storage', 'cache', 'exec-ledger', `${SESSION}.json`);
+  const readLedger = () => JSON.parse(fs.readFileSync(ledgerFile(), 'utf8'));
+  const recordEdit = (file) => recordExecutionReceipt({
+    projectRoot: root,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Edit',
+      session_id: SESSION,
+      tool_input: { file_path: file },
+      tool_output: { output: 'done' },
+    },
+    harness: 'claude-code',
+  });
+  const recordTest = (command, exitCode = 0) => recordExecutionReceipt({
+    projectRoot: root,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      session_id: SESSION,
+      tool_input: { command },
+      tool_output: { output: exitCode === 0 ? 'pass' : 'failed', exitCode },
+    },
+    harness: 'claude-code',
+  });
+  const bumpContinuation = async () => {
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    return incrementContinuation(root, PAYLOAD, ledger, VIBECODE_STATE.requestKey, null);
+  };
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-breaker-'));
+    fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
+    seedRouteState();
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('the first continuation starts the breaker at zero (not counted as no-progress)', async () => {
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+
+    const ledger = readLedger();
+    expect(ledger.noProgressCount).toBe(0);
+    expect(ledger.lastProgressDigest).toBeTruthy();
+  });
+
+  it('replaying the SAME evidence does not reset the breaker — the digest is unchanged', async () => {
+    // Bank one write and one verification, then replay exactly that evidence.
+    await recordEdit('src/a.js');
+    await recordTest('yarn vitest run tests/a.test.js');
+    await bumpContinuation(); // banks the digest over {src/a.js} + {yarn vitest tests/a}
+    await recordEdit('src/a.js'); // identical write replayed
+    await recordTest('yarn vitest run tests/a.test.js'); // identical verification replayed
+    await bumpContinuation();
+
+    expect(readLedger().noProgressCount).toBe(1);
+
+    // A third continuation over still-replayed evidence keeps climbing toward the cap.
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+    expect(readLedger().noProgressCount).toBe(2);
+  });
+
+  it('genuinely new write evidence resets the no-progress counter for the current route', async () => {
+    await recordEdit('src/a.js');
+    await bumpContinuation(); // digest D1
+    await recordEdit('src/a.js');
+    await bumpContinuation(); // replay → noProgress 1
+    expect(readLedger().noProgressCount).toBe(1);
+
+    await recordEdit('src/b.js'); // NEW route-owned write evidence
+    await bumpContinuation();
+
+    const ledger = readLedger();
+    expect(ledger.noProgressCount).toBe(0);
+    expect(ledger.continuationCount).toBe(3); // the budget itself keeps counting
+  });
+
+  it('genuinely new successful test evidence resets the no-progress counter', async () => {
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+    expect(readLedger().noProgressCount).toBe(1);
+
+    await recordTest('yarn vitest run tests/b.test.js'); // NEW successful verification
+    await bumpContinuation();
+
+    expect(readLedger().noProgressCount).toBe(0);
+  });
+
+  it('a FAILED verification is not progress and does not reset the breaker', async () => {
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+    expect(readLedger().noProgressCount).toBe(1);
+
+    await recordTest('yarn vitest run tests/b.test.js', 1);
+    await bumpContinuation();
+
+    expect(readLedger().noProgressCount).toBe(2);
+  });
+
+  it('a read-only receipt is not verifiable progress and does not reset the breaker', async () => {
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+    await recordEdit('src/a.js');
+    await bumpContinuation();
+
+    await recordExecutionReceipt({
+      projectRoot: root,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Read',
+        session_id: SESSION,
+        tool_input: { file_path: 'src/never-before-seen.js' },
+        tool_output: { output: 'read' },
+      },
+      harness: 'claude-code',
+    });
+    await bumpContinuation();
+
+    // An endless read loop must NOT be an infinite liveness escape.
+    expect(readLedger().noProgressCount).toBe(2);
+  });
+});
