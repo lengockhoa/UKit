@@ -1,6 +1,6 @@
 # TASK-028 — Replace blocking lock waits with abortable backoff
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

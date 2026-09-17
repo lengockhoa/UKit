@@ -1,6 +1,6 @@
 # TASK-024 — Serialize task-watchdog state updates
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

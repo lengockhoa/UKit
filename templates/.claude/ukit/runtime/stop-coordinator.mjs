@@ -35,6 +35,9 @@
  *                                 treated as one event (a recovery turn takes >>2s).
  *   redactInfrastructureReason  — the fixed redacted block reason for a failed
  *                                 fail-closed blocker; never repeats its input.
+ *   redactDeadlineReason        — the fixed redacted block reason for a deadline
+ *                                 overrun (budget, not crash — same redaction).
+ *   emitDeadlineBlock           — the deadline path's single fail-closed emission.
  *   normalizeEvaluatorStdout    — ledger stdout → { kind, reason?, systemMessage? }.
  *   coordinateStopDecisions     — the pure ordered merge; owns ordering + provenance
  *                                 only (evaluators stay independently testable).
@@ -45,6 +48,14 @@
  * Like every UKit hook runtime this fails loud and stays inside the hook deadline:
  * a self-kill timer honours UKIT_HOOK_DEADLINE_MS (default 3000ms), the ledger child
  * gets a bounded budget, and every path exits 0.
+ *
+ * Deadline posture (fix round 1 — reviewer critical): the deadline is the LAST line
+ * of defence for the fail-closed blocker, so it must not be a silent exit. The
+ * wrapper (`completion-gate.sh`) reads "exit 0 with empty stdout" as a clean release,
+ * which meant a coordinator that hit its own deadline while the completion evaluator
+ * hung RELEASED Stop instead of blocking it. The deadline now emits the same fixed
+ * redacted fail-closed block (synchronously, so process.exit cannot drop a buffered
+ * pipe write) and reaps any in-flight evaluator child before exiting.
  */
 
 import fs from 'node:fs/promises';
@@ -58,8 +69,84 @@ import { withAsyncLock } from './async-lock.mjs';
 // `node "$SCRIPT"`, so a host that kills the bash wrapper would reparent a
 // wedged coordinator to launchd. The env-gated arm is hook-only — CLI/tests
 // never set UKIT_HOOK_DEADLINE_MS, so this stays inert there.
+//
+// A hung completion evaluator keeps the event loop alive, which is exactly when this
+// timer fires — and firing it without a decision used to hand the wrapper a silent
+// release. The canonical self-kill line below is kept verbatim (the shipped-hook
+// watchdog gate in tests/consistency/hookWatchdogCoverage.test.js enforces it), so the
+// fail-closed block is emitted from a synchronous `exit` handler registered alongside
+// it: `process.exit` discards any write that comes after it, but `exit` listeners run
+// before the process actually terminates.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
+
+// Set by a timer scheduled 1ms ahead of the canonical self-kill. The exit handler uses
+// it to tell a genuine deadline exit apart from a naturally-finished-but-slow run: only
+// the former is a budget overrun of the fail-closed blocker and must block. Without this
+// distinction a slow (but healthy) evaluation that happened to finish just past the
+// budget would be blocked instead of released.
+let deadlineReached = false;
+
+// Evaluator children still running. The deadline path SIGKILLs them before exiting: a
+// `process.exit(0)` that abandons a spawned ledger would reparent it to launchd, the
+// same orphan class the deadline exists to prevent.
+const liveEvaluatorChildren = new Set();
+
+// Set once a decision has left this process (deadline block or normal main() output).
+// Idempotence matters because the deadline may fire after a normal emission, and two
+// JSON lines on one Stop would be two decisions — the exact thing this module removes.
+let decisionEmitted = false;
+
+/**
+ * The ONLY reason text the deadline path may put on stdout. Fixed string: no
+ * interpolation, no error messages, no paths. Distinct from
+ * `redactInfrastructureReason()` only so telemetry can tell a budget overrun from an
+ * evaluator crash without weakening redaction.
+ */
+export function redactDeadlineReason() {
+  return 'UKit stop coordinator: this stop exceeded the hook deadline before the fail-closed completion evaluator could decide, so the stop is blocked fail-closed (details withheld). Run: ukit install, then re-send the task in a new message.';
+}
+
+/**
+ * Emit exactly one JSON decision line, synchronously, at most once per process.
+ * `fs.writeSync` on fd 1 is required on BOTH paths: stdout is a pipe here, and a
+ * `process.exit()` — whether from the deadline timer or the natural end of main() —
+ * discards a buffered async write. An async write that the deadline won the race for
+ * would leave stdout empty, restoring the silent release this module exists to prevent.
+ */
+function writeDecisionLine(payload) {
+  if (decisionEmitted) return false;
+  decisionEmitted = true;
+  try {
+    fsSync.writeSync(1, `${JSON.stringify(payload)}\n`);
+  } catch {}
+  return true;
+}
+
+/**
+ * Emit the fixed fail-closed block for the deadline path, exactly once, synchronously.
+ * Exported so the deadline behaviour is directly testable.
+ */
+export function emitDeadlineBlock() {
+  return writeDecisionLine({
+    decision: 'block',
+    reason: redactDeadlineReason(),
+    policyOwner: 'fail-closed',
+  });
+}
+
 if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+  process.on('exit', () => {
+    // A run that finished inside its budget already emitted its decision (or decided to
+    // release) — main() owns that path. Only a run the deadline actually cut short is a
+    // budget overrun of the fail-closed blocker, and only that run blocks.
+    if (!deadlineReached) return;
+    emitDeadlineBlock();
+    for (const child of liveEvaluatorChildren) {
+      try { child.kill('SIGKILL'); } catch {}
+    }
+  });
+  // Flipped strictly before the canonical self-kill below, so the exit handler sees it.
+  setTimeout(() => { deadlineReached = true; }, Math.max(0, HOOK_DEADLINE_MS - 1)).unref();
   setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 }
 
@@ -216,6 +303,9 @@ function runEvaluatorChild(scriptPath, input, budgetMs) {
       env: { ...process.env, UKIT_HOOK_DEADLINE_MS: String(Math.max(250, budgetMs)) },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
+    // Tracked so the hook-deadline path can reap a still-running evaluator instead of
+    // orphaning it to launchd when it exits.
+    liveEvaluatorChildren.add(child);
     let stdout = '';
     let stderr = '';
     let settled = false;
@@ -230,12 +320,14 @@ function runEvaluatorChild(scriptPath, input, budgetMs) {
     child.on('error', (error) => {
       if (settled) return;
       settled = true;
+      liveEvaluatorChildren.delete(child);
       clearTimeout(timer);
       reject(error);
     });
     child.on('close', (code) => {
       if (settled) return;
       settled = true;
+      liveEvaluatorChildren.delete(child);
       clearTimeout(timer);
       if (timedOut) {
         reject(new Error(`completion evaluator exceeded its ${budgetMs}ms budget and was killed`));
@@ -367,19 +459,22 @@ async function main() {
   const { skip, merged } = await runStopCoordinator({ projectRoot, payload, rawInput, now: Date.now() });
   if (skip || !merged) return;
 
+  // Synchronous writes through the shared emission gate: the deadline timer can fire
+  // between any two turns of the event loop, and an already-written decision must never
+  // be followed by a second (deadline) block on the same Stop.
   if (merged.decision === 'block') {
     // One JSON line: the single decision, its provenance, and — when an advisory
     // lane failed or has news — the verbatim note. undefined fields are omitted.
-    process.stdout.write(`${JSON.stringify({
+    writeDecisionLine({
       decision: 'block',
       reason: merged.reason,
       systemMessage: merged.systemMessage,
       policyOwner: merged.policyOwner,
-    })}\n`);
+    });
     return;
   }
   if (merged.systemMessage) {
-    process.stdout.write(`${JSON.stringify({ systemMessage: merged.systemMessage, policyOwner: merged.policyOwner })}\n`);
+    writeDecisionLine({ systemMessage: merged.systemMessage, policyOwner: merged.policyOwner });
   }
   // Neither → silent release: both policies decided "complete".
 }
@@ -409,8 +504,6 @@ if (isDirectRun()) {
   main().catch((error) => {
     // Last-resort failure INSIDE the coordinator: still fail-closed, still redacted.
     process.stderr.write(`[ukit-stop-coordinator] ${error?.message || error}\n`);
-    try {
-      process.stdout.write(`${JSON.stringify({ decision: 'block', reason: redactInfrastructureReason() })}\n`);
-    } catch {}
+    writeDecisionLine({ decision: 'block', reason: redactInfrastructureReason() });
   });
 }

@@ -109,3 +109,112 @@ FINDINGS:
   important: none
   minor: none
 NEXT_STATUS_FOR_INDEX: critical_block
+
+### 2026-09-17 · executor · claude-code (bao-sonnet) — fix round 1
+
+Root cause of the critical: the env-gated deadline was a bare
+`setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref()` — it exited with **no stdout**,
+and `completion-gate.sh` reads "exit 0 + empty capture" as a clean release. So a hung
+completion evaluator *released* Stop instead of fail-closed blocking it.
+
+Reproduced before fixing: a ledger stub that never exits and never writes, run with
+`UKIT_HOOK_DEADLINE_MS=400` (below the coordinator's own `LEDGER_BUDGET_MS=1500`, so the
+coordinator's deadline — not the child budget — ends the run). Pre-fix the coordinator exits 0
+with empty stdout; pre-fix at the wrapper level the same shape produces no block at all.
+
+Design decision (recorded per autonomy model): the canonical self-kill line is kept **verbatim**,
+because `tests/consistency/hookWatchdogCoverage.test.js` enforces that exact literal as the
+orphan-leak gate for every shipped node-spawning hook. The fail-closed block is therefore
+emitted from a `process.on('exit')` handler (exit listeners run before termination, unlike a
+write issued after `process.exit`), gated by a `deadlineReached` flag set by a timer 1ms ahead
+of the self-kill — so only a run the deadline actually **cut short** blocks; a healthy run that
+merely finished near the budget still releases silently. `emitDeadlineBlock`/`writeDecisionLine`
+use `fs.writeSync(1, …)` and a single `decisionEmitted` flag, so process exit can never drop a
+buffered pipe write and a Stop can never carry two decisions. The deadline path also SIGKILLs
+any in-flight evaluator child (`liveEvaluatorChildren`) rather than orphaning it to launchd —
+verified manually: 0 orphaned `execution-ledger.mjs` processes after the deadline path.
+
+Parity note: the worktree ships no live `.claude/` mirror at all (head of Task-025 had no
+`.claude/hooks`, `.claude/ukit`, `.claude/agents`, …). `tests/consistency/templateParity.test.js`
+resolves its root from `process.cwd()`, and vitest's cwd is the MAIN repo, so in-worktree that
+test validates the main repo's live tree and passes vacuously. To exercise the shipped template
+copy honestly I materialized the live mirror in the worktree
+(`.claude/hooks`, `.claude/ukit` from `templates/.claude/…`), confirmed `templateParity` green
+against the actual worktree files, and edited the template copy (the shipped source). The live
+mirror is gitignored and therefore not part of this diff.
+
+## Progress (fix round 1)
+- 2026-09-17T20:07:00+07:00 · milestone: stop-coordinator-deadline-fail-closed · last-green: 34/34 pass in tests/hooks/{stopCoordinator,completionGateWrapper,taskWatchdog}.test.js plus tests/consistency/{templateParity,hookWatchdogCoverage}.test.js 7/7 · files: templates/.claude/ukit/runtime/stop-coordinator.mjs, tests/hooks/stopCoordinator.test.js, tests/hooks/completionGateWrapper.test.js · drift: none
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: bao-sonnet
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  $ node_modules/.bin/vitest run tests/hooks/stopCoordinator.test.js tests/hooks/completionGateWrapper.test.js --root .worktrees/task-025
+  (pre-fix coordinator restored from HEAD; new regression tests only)
+
+  FAIL  tests/hooks/completionGateWrapper.test.js > ... > wrapper blocks fail-closed when the coordinator hits its hook deadline (end-to-end)
+  AssertionError: expected '' not to be ''
+   ❯ tests/hooks/completionGateWrapper.test.js:133:38
+      131|     expect(result.status).toBe(0);
+      132|     // Non-negotiable: a coordinator that blew its deadline must not r…
+      133|     expect(result.stdout.trim()).not.toBe('');
+
+  FAIL  tests/hooks/stopCoordinator.test.js > ... > regression: completion evaluator hangs past the hook deadline → fail-closed block, not a silent release
+  AssertionError: expected null not to be null
+   ❯ tests/hooks/stopCoordinator.test.js:449:26
+      449|     expect(decision).not.toBeNull();
+
+  FAIL  tests/hooks/stopCoordinator.test.js > ... > regression: deadline path emits exactly one decision and never double-mutates watchdog state
+  AssertionError: expected [] to have a length of 1 but got +0
+   ❯ tests/hooks/stopCoordinator.test.js:471:19
+      471|     expect(lines).toHaveLength(1);
+
+  FAIL  tests/hooks/stopCoordinator.test.js > ... > degradation guard: deadline block is a real fail-closed decision with a redacted reason
+  TypeError: redactDeadlineReason is not a function (pre-fix module does not export it)
+
+   Test Files  2 failed (2)
+        Tests  4 failed | 20 passed (24)
+Verification Output: |
+  $ node_modules/.bin/vitest run tests/hooks/stopCoordinator.test.js tests/hooks/completionGateWrapper.test.js tests/hooks/taskWatchdog.test.js --root .worktrees/task-025
+
+   RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-025
+
+   ✓ tests/hooks/completionGateWrapper.test.js (5 tests) 568ms
+     ✓ ... > wrapper blocks fail-closed when the coordinator hits its hook deadline (end-to-end) 445ms
+   ✓ tests/hooks/stopCoordinator.test.js (19 tests) 1310ms
+     ✓ ... > regression: completion evaluator hangs past the hook deadline → fail-closed block, not a silent release 431ms
+     ✓ ... > regression: deadline path emits exactly one decision and never double-mutates watchdog state 454ms
+   ✓ tests/hooks/taskWatchdog.test.js (10 tests) 2601ms
+
+    Test Files  3 passed (3)
+         Tests  34 passed (34)
+
+  Adjacent gates (fix round 1):
+  - tests/consistency/hookWatchdogCoverage.test.js: 5 passed — the canonical self-kill arm literal is
+    preserved, so the orphan-leak gate for wrapped runtime scripts stays green (this gate failed
+    during development when the deadline was restructured without keeping the literal; fixed).
+  - tests/consistency/templateParity.test.js: 2 passed — with the worktree live mirror materialized
+    from templates (see parity note above).
+  - tests/hooks/ + tests/consistency/ full run: 763 passed, 5 failed — the identical 5 failures
+    reproduce at baseline HEAD (configDocsSync, ompContextLayer ×2, solutionDiscipline{Delivery,
+    Implementer,ReviewerRubric} live-mirror ENOENT, ompHookBridge live ENOENT); no new failures.
+  - tests/liveness/ tests/core/ tests/manifest/: 505 passed, 3 failed — all 3 reproduce at baseline
+    (runtimeConfigCompactDefault ×2, hangScenarios index-deadline).
+  - tests/integration/packageArtifact.test.js: 6 failures reproduce at baseline. Two causes, both
+    pre-existing: (a) the packed artifact cannot resolve `yaml` because the worktree has no
+    node_modules; (b) the unpacked-size ceiling is 6,230,000 and measured unpacked size at HEAD is
+    already 6,277,714 (pre-fix), so the ceiling was broken before this change. This fix adds ~3.4 KB
+    (measured unpacked with fix: 6,281,528), which does not alter the pass/fail outcome — the
+    assertion fails at HEAD either way. Deliberately NOT raised: the reviewer for Task-025 flagged a
+    single critical and asked for a regression test per critical; re-raising a byte ceiling is a
+    separate, explicitly-documented convention in that test and is out of scope for a fix round.
+Status: PASS
+Note: The one `critical` finding is fixed and covered by 4 new regression tests (unit + sandbox
+end-to-end + real-wrapper end-to-end), all of which fail on pre-fix code. No `important` or `minor`
+findings existed. Deadline path now blocks fail-closed, redacted, exactly once, and reaps its
+evaluator child. Pre-existing worktree failures (missing gitignored live mirrors, absent
+node_modules for the packed-artifact suite, and the already-exceeded unpacked ceiling) are
+unrelated to this diff and reproduce at baseline HEAD.
+

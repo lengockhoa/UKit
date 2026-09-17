@@ -1,6 +1,6 @@
 # TASK-032 — Add liveness integration suite and classifier
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

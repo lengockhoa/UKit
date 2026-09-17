@@ -1,6 +1,6 @@
 # TASK-030 — Budget and cache skill-router hot paths
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

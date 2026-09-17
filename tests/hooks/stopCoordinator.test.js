@@ -19,6 +19,9 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 //   matrix     | completion only / task only / neither | deterministic owner and reason
 //   edge       | one advisory evaluator fails | other evaluator decides; failure verbatim
 //   security   | fail-closed blocker fails    | block with redacted infrastructure reason
+//   regression | hook deadline hits first    | fail-closed block, never a silent release
+//              (fix round 1 — the env-gated deadline used to `process.exit(0)` with no
+//               decision, which completion-gate.sh reads as a clean release)
 
 // Resolved from THIS file's location (not process.cwd()): the worktree runner invokes
 // vitest with --root from the main repo, so cwd-based roots would read another tree's
@@ -156,6 +159,22 @@ describe('coordinateStopDecisions (ordered decision merge, TASK-025)', () => {
     expect(redactInfrastructureReason(`detail ${RAW_FAILURE_MARKER}`)).not.toContain(RAW_FAILURE_MARKER);
   });
 
+  it('degradation guard: deadline block is a real fail-closed decision with a redacted reason', async () => {
+    // Fix round 1 (reviewer critical) at the unit boundary: the emission helper itself
+    // must produce a parseable fail-closed Stop decision, and its reason must be a fixed
+    // string — never an interpolated error. The deadline path is the last line of defence
+    // for the fail-closed blocker, so this contract is asserted directly.
+    const { redactDeadlineReason } = await importCoordinator();
+
+    const reason = redactDeadlineReason(`detail ${RAW_FAILURE_MARKER}`);
+    expect(reason).toContain('ukit install');
+    expect(reason).toContain('fail-closed');
+    // Redaction: the helper ignores its input entirely.
+    expect(reason).not.toContain(RAW_FAILURE_MARKER);
+    // Deterministic — one fixed string, not a template that could drift per call.
+    expect(redactDeadlineReason()).toBe(reason);
+  });
+
   it('security: fail-closed failure outranks a watchdog block, provenance still retained', async () => {
     const { coordinateStopDecisions } = await importCoordinator();
 
@@ -228,6 +247,33 @@ describe('stop-coordinator.mjs --evaluate-stop (sandbox end-to-end)', () => {
       {
         cwd: sandbox,
         env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+        input: JSON.stringify(payload),
+        encoding: 'utf8',
+        timeout: 20_000,
+      },
+    );
+    return {
+      status: Number.isFinite(result.status) ? result.status : 1,
+      stdout: result.stdout ?? '',
+      stderr: result.stderr ?? '',
+    };
+  }
+
+  // The hook wrapper always exports UKIT_HOOK_DEADLINE_MS; that is the arm that used to
+  // die silently. An explicit deadline is required, and it is deliberately set far
+  // below the ledger stub's hang so the coordinator's own timer — not the spawned
+  // child — is what ends the run.
+  function runCoordinatorWithDeadline(payload, deadlineMs) {
+    const result = spawnSync(
+      process.execPath,
+      [coordinatorPath, '--evaluate-stop'],
+      {
+        cwd: sandbox,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: sandbox,
+          UKIT_HOOK_DEADLINE_MS: String(deadlineMs),
+        },
         input: JSON.stringify(payload),
         encoding: 'utf8',
         timeout: 20_000,
@@ -379,5 +425,56 @@ describe('stop-coordinator.mjs --evaluate-stop (sandbox end-to-end)', () => {
     expect(result.stdout.trim()).toBe('');
     const state = await readWatchdogState();
     expect(state.hardBlocks['TASK-901']).toBe(0);
+  }, 30_000);
+
+  it('regression: completion evaluator hangs past the hook deadline → fail-closed block, not a silent release', async () => {
+    // Fix round 1 (reviewer critical): the env-gated deadline used to `process.exit(0)`
+    // with no stdout, and completion-gate.sh reads empty stdout + exit 0 as a clean
+    // release — so a hung completion evaluator RELEASED Stop instead of blocking it.
+    // The deadline must emit the fixed redacted block before it exits.
+    //
+    // The stub deliberately never exits and never writes: the coordinator's own timer is
+    // the only thing that can end this run, and the ledger child it spawns is SIGKILLed
+    // by the coordinator's per-child budget (400ms < the deadline). No orphan is left
+    // behind, and the assertion runs well after both budgets have elapsed.
+    writeLedgerStub('setInterval(() => {}, 1_000);');
+    await writeTaskFile('TASK-901');
+    await seedWatchdogState({ minAgo: 0 }); // watchdog is healthy; the gate is what hung
+
+    const result = runCoordinatorWithDeadline(stopPayload('sess-H'), 400);
+
+    expect(result.status).toBe(0); // every path exits 0; the block travels on stdout
+    const decision = firstJsonLine(result.stdout);
+    // Non-negotiable: a wedged fail-closed blocker must never release the stop.
+    expect(decision).not.toBeNull();
+    expect(decision.decision).toBe('block');
+    expect(decision.policyOwner).toBe('fail-closed');
+    expect(decision.reason).toContain('ukit install');
+    // Redaction still holds on the deadline path.
+    expect(decision.reason).not.toContain('execution-ledger');
+  }, 30_000);
+
+  it('regression: deadline path emits exactly one decision and never double-mutates watchdog state', async () => {
+    // Companion assertion for the same critical. The deadline fires mid-evaluation, so
+    // the watchdog lane may not have run at all — that is fine and honest: the point is
+    // that the deadline produces ONE parseable fail-closed decision (pre-fix: zero
+    // lines, i.e. a silent release) and that the emit is idempotent — the timer must not
+    // bolt a second block onto output main() already wrote.
+    writeLedgerStub('setInterval(() => {}, 1_000);');
+    await writeTaskFile('TASK-901');
+    await seedWatchdogState({ minAgo: 35 }); // watchdog trips hot if it gets to run
+
+    const result = runCoordinatorWithDeadline(stopPayload('sess-I'), 400);
+
+    expect(result.status).toBe(0);
+    const lines = result.stdout.trim().split('\n').filter(Boolean);
+    expect(lines).toHaveLength(1);
+    const decision = JSON.parse(lines[0]);
+    expect(decision.decision).toBe('block');
+    expect(decision.policyOwner).toBe('fail-closed');
+    // At most one mutation: the deadline reaps the in-flight evaluator and exits, so the
+    // watchdog counter can be 0 (lane never reached) or 1 (lane completed) — never 2.
+    const state = await readWatchdogState();
+    expect(Number(state.hardBlocks['TASK-901'] || 0)).toBeLessThanOrEqual(1);
   }, 30_000);
 });

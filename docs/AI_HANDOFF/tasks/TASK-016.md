@@ -1,6 +1,6 @@
 # TASK-016 — Kill timed-out hook process trees
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

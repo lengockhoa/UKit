@@ -32,10 +32,10 @@ function writeRuntime(source) {
   fs.writeFileSync(path.join(runtimeDir, 'stop-coordinator.mjs'), source);
 }
 
-function runHook(hookPath, payload) {
+function runHook(hookPath, payload, env = {}) {
   const result = spawnSync('bash', [hookPath], {
     cwd: sandbox,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox, ...env },
     input: JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 20_000,
@@ -100,5 +100,41 @@ describe('completion-gate.sh / record-execution.sh fail-loud wrappers', () => {
     expect(parsed.decision).toBe('block');
     expect(parsed.reason).toMatch(/ukit install/);
     expect(parsed.reason).not.toContain('COORDINATOR_CRASH_DETAIL_SHOULD_NOT_LEAK');
+  });
+
+  it('wrapper blocks fail-closed when the coordinator hits its hook deadline (end-to-end)', () => {
+    // Fix round 1 (reviewer critical), end-to-end through the REAL wrapper + REAL
+    // coordinator. The hook wrapper is what turns the coordinator's output into a Stop
+    // decision, and it reads "exit 0 with empty stdout" as a clean release — so a
+    // coordinator that died on its own deadline without emitting a decision RELEASED
+    // Stop instead of blocking it.
+    //
+    // The env-gated deadline (400ms) is set BELOW the coordinator's per-child ledger
+    // budget (LEDGER_BUDGET_MS = 1500ms) on purpose: that is the only ordering in which
+    // the coordinator's own deadline, not the ledger child's budget, ends the run.
+    const runtimeDirName = path.join('.claude', 'ukit', 'runtime');
+    const templateRuntime = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+    for (const name of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs']) {
+      const dest = path.join(sandbox, runtimeDirName, name);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(path.join(templateRuntime, name), dest);
+    }
+    // A ledger stub that hangs forever: no output, no exit.
+    fs.writeFileSync(
+      path.join(sandbox, runtimeDirName, 'execution-ledger.mjs'),
+      'setInterval(() => {}, 1_000);\n',
+    );
+
+    const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
+    const result = runHook(hookPath, { session_id: 'session-deadline' }, { UKIT_HOOK_DEADLINE_MS: '400' });
+
+    expect(result.status).toBe(0);
+    // Non-negotiable: a coordinator that blew its deadline must not release the stop.
+    expect(result.stdout.trim()).not.toBe('');
+    const parsed = JSON.parse(result.stdout.trim());
+    expect(parsed.decision).toBe('block');
+    expect(parsed.reason).toMatch(/ukit install/);
+    // Redaction holds on this path too.
+    expect(parsed.reason).not.toContain('execution-ledger');
   });
 });
