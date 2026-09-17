@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
 // TASK-024: watchdog state updates must be a lock-scoped read-modify-write. The
 // state file is already written atomically (temp + rename), but atomic rename alone
@@ -12,7 +12,10 @@ import { pathToFileURL } from 'node:url';
 // mutateWatchdogState, which serializes read → updater → write under the shared
 // async-lock runtime (TASK-028) and never runs the updater unlocked.
 
-const PROJECT_ROOT = path.resolve(process.cwd());
+// Resolved from THIS file's location (not process.cwd()): the worktree runner invokes
+// vitest with --root from the main repo, so cwd-based roots would read another tree's
+// templates and silently test the wrong implementation.
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RUNTIME_MODULE = path.join(
   PROJECT_ROOT,
   'templates',
@@ -192,5 +195,108 @@ describe('task-watchdog mutateWatchdogState (TASK-024)', () => {
 
     const entries = await fs.readdir(tmpDir);
     expect(entries.filter((name) => name.includes('.tmp'))).toEqual([]);
+  });
+});
+
+// TASK-025: the watchdog's Stop-branch evaluation was extracted from the task-watchdog.sh
+// heredoc into an independently testable evaluator. The stop coordinator (TASK-025) runs
+// it exactly once per Stop and merges its result with the completion gate's decision, so
+// "at most one state mutation per invocation" is the contract this describe locks in.
+describe('task-watchdog evaluateStopWatchdog (TASK-025 evaluator extraction)', () => {
+  let projectRoot;
+
+  async function writeTaskFile(id, size = 'M', status = 'in_progress') {
+    const tasksDir = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'tasks');
+    await fs.mkdir(tasksDir, { recursive: true });
+    await fs.writeFile(
+      path.join(tasksDir, `${id}.md`),
+      `# ${id}\n- Status: \`${status}\`\n- Size: \`${size}\`\n`,
+      'utf8',
+    );
+  }
+
+  async function seedFirstSeen(id, minAgo) {
+    const stateDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'task-watchdog');
+    await fs.mkdir(stateDir, { recursive: true });
+    await fs.writeFile(
+      path.join(stateDir, 'state.json'),
+      `${JSON.stringify({ firstSeen: { [id]: Date.now() - minAgo * 60_000 }, hardBlocks: {} }, null, 1)}\n`,
+      'utf8',
+    );
+  }
+
+  async function readHardBlocks(id) {
+    const statePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'task-watchdog', 'state.json');
+    const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    return Number(state?.hardBlocks?.[id] || 0);
+  }
+
+  beforeEach(async () => {
+    projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-watchdog-stop-'));
+  });
+
+  afterEach(async () => {
+    await fs.rm(projectRoot, { recursive: true, force: true });
+  });
+
+  it('hard trip under split policy blocks and increments hardBlocks exactly once per invocation', async () => {
+    const { evaluateStopWatchdog } = await loadRuntimeModule();
+    await writeTaskFile('TASK-901');
+    await seedFirstSeen('TASK-901', 35); // M budget: soft 15 / hard 30
+
+    const first = await evaluateStopWatchdog({ projectRoot });
+    expect(first.kind).toBe('block');
+    expect(first.reason).toContain('TASK-901-b');
+    expect(await readHardBlocks('TASK-901')).toBe(1);
+
+    // A second full Stop evaluation is a second decision (still capped), but the
+    // counter reflects exactly one bump per invocation — never a double bump.
+    const second = await evaluateStopWatchdog({ projectRoot });
+    expect(second.kind).toBe('block');
+    expect(await readHardBlocks('TASK-901')).toBe(2);
+
+    // Past HARD_BLOCK_CAP the evaluator degrades to an advisory and stops mutating.
+    const third = await evaluateStopWatchdog({ projectRoot });
+    expect(third.kind).toBe('advisory');
+    expect(third.systemMessage).toContain('degrading to advisory');
+    expect(await readHardBlocks('TASK-901')).toBe(2);
+  });
+
+  it('soft overrun stays advisory and never blocks or bumps', async () => {
+    const { evaluateStopWatchdog } = await loadRuntimeModule();
+    await writeTaskFile('TASK-902');
+    await seedFirstSeen('TASK-902', 20); // inside M soft window (15..30)
+
+    const result = await evaluateStopWatchdog({ projectRoot });
+    expect(result.kind).toBe('advisory');
+    expect(result.systemMessage).toContain('soft overrun window');
+    expect(result.systemMessage).toContain('TASK-902');
+    expect(await readHardBlocks('TASK-902')).toBe(0);
+  });
+
+  it('pause policy never emits a decision', async () => {
+    const { evaluateStopWatchdog, DEFAULT_CONFIG } = await loadRuntimeModule();
+    await writeTaskFile('TASK-903');
+    await seedFirstSeen('TASK-903', 35);
+    const config = {
+      ...JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+      taskBudgets: {
+        ...JSON.parse(JSON.stringify(DEFAULT_CONFIG.taskBudgets)),
+        hardPolicy: 'pause',
+      },
+    };
+
+    const result = await evaluateStopWatchdog({ projectRoot, config });
+    expect(result.kind).toBe('advisory');
+    expect(result.systemMessage).toContain('pause');
+    expect(await readHardBlocks('TASK-903')).toBe(0);
+  });
+
+  it('no in_progress tasks evaluates to none', async () => {
+    const { evaluateStopWatchdog } = await loadRuntimeModule();
+    await writeTaskFile('TASK-904', 'M', 'ready');
+
+    const result = await evaluateStopWatchdog({ projectRoot });
+    expect(result).toEqual({ kind: 'none' });
   });
 });

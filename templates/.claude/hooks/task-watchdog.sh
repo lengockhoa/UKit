@@ -5,29 +5,27 @@
 #   The Quality Gate lets handoff runs go on for a while, but a wedged task
 #   that never reports a blocker still burns the rest of the pipeline. This
 #   hook measures wall-clock per in_progress task against approved budgets
-#   (S 8/15, M 15/30, L 25/45 minutes by default) and either:
-#     - soft overrun: emits a VISIBLE "checkpoint milestone now + split remainder"
-#                     advisory on Stop (systemMessage), never blocks.
-#     - hard overrun (split policy, default): emits Stop decision=block with a
-#                     visible split instruction naming the follow-up
-#                     TASK-<id>-b; keeps the cycle running instead of letting
-#                     the agent stop silently mid-budget.
-#     - hard overrun (pause policy, selectable in config): emits a pause
-#                     advisory on Stop, never blocks.
+#   (S 8/15, M 15/30, L 25/45 minutes by default).
 #
-#   PostToolUse NEVER emits decision — that would block the in-flight Edit.
-#   Stop is the only path that can hard-trip; PostToolUse stays advisory only.
+# TASK-025 (PLAN §2 H17): the watchdog no longer owns any Stop decision. A single
+# coordinator (.claude/ukit/runtime/stop-coordinator.mjs, registered once on Stop
+# through completion-gate.sh) evaluates BOTH the completion policy and this
+# watchdog's budget policy and emits at most one continuation decision — two
+# independent blockers used to double-block the same Stop.
+#
+# Dispatch on hook_event_name:
+#   Stop         → thin delegate: hand the staged payload to the stop coordinator
+#                  and pass its single decision through. Kept for legacy settings
+#                  that still register this script on Stop; the coordinator's
+#                  once-per-stop dedupe keeps a double-registered Stop inert.
+#   PostToolUse  → advisory only (systemMessage); NEVER emits decision. Re-evaluates
+#                  so the runtime state stays warm for the next Stop.
+#   anything else → exit 0 silently.
 #
 #   Everything fails open and stays inside the 4s hook-chain budget:
 #     - HOOK_DEADLINE_MS=3000 self-kill via setTimeout(...).unref()
 #     - all I/O is async (sync reads on a stalled mount would block the timer)
 #     - process.exit(0) on every path; never throws.
-#
-# Dispatch on hook_event_name:
-#   Stop         → evaluate and may emit decision=block; never emits decision
-#                  unless the trip crosses hardMin AND hardPolicy='split'.
-#   PostToolUse  → advisory only (systemMessage); NEVER emits decision.
-#   anything else → exit 0 silently.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
@@ -66,6 +64,7 @@ const fsp = require('fs/promises');
 // hook silently became a no-op (empty payload → irrelevant event → exit 0).
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 
 // Wall-clock watchdog. Anything that stalls here must end in clean exit 0 —
@@ -88,13 +87,49 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   })();
 
   const hookEvent = typeof payload.hook_event_name === 'string' ? payload.hook_event_name : '';
-  const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
   const projectRoot = process.env.PROJECT_ROOT || process.cwd();
 
   // Silent degrade for non-relevant events — same posture as every other
   // UKit advisory hook: only do work when the event type is ours.
   if (hookEvent !== 'Stop' && hookEvent !== 'PostToolUse') {
     process.exit(0);
+  }
+
+  // TASK-025: Stop is a thin delegate — the stop coordinator owns every Stop
+  // decision (completion policy + this watchdog's budget policy, merged into at
+  // most one continuation decision). Fail-open: a missing coordinator (pre-install
+  // tree) just means no watchdog Stop evaluation, as before the delegate existed.
+  if (hookEvent === 'Stop') {
+    const coordinatorPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'stop-coordinator.mjs');
+    try {
+      await fsp.access(coordinatorPath);
+    } catch {
+      process.exit(0);
+    }
+    const delegateInput = rawInput;
+    const child = spawn(process.execPath, [coordinatorPath, '--evaluate-stop'], {
+      cwd: projectRoot,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let delegatedOutput = '';
+    const killTimer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch {}
+    }, HOOK_DEADLINE_MS);
+    if (typeof killTimer.unref === 'function') killTimer.unref();
+    child.stdout.on('data', (chunk) => { delegatedOutput += chunk; });
+    child.stdin.on('error', () => {}); // a stub coordinator that never reads stdin must not crash us
+    child.on('error', () => {
+      try { process.exit(0); } catch {}
+    });
+    child.on('close', () => {
+      try {
+        if (delegatedOutput.trim()) process.stdout.write(delegatedOutput);
+      } catch {}
+      process.exit(0);
+    });
+    child.stdin.end(delegateInput);
+    return;
   }
 
   const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'task-watchdog.mjs');
@@ -130,132 +165,30 @@ try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch 
   // PostToolUse: advisory only. NEVER emit decision — that would block the
   // in-flight Edit and stall the run. We still re-evaluate so the runtime
   // state stays warm and the next Stop sees an up-to-date view.
-  if (hookEvent === 'PostToolUse') {
-    const now = Date.now();
-    const evals = runtime.evaluateBudgets({ tasks, state, now, config });
-    const advisories = evals
-      .filter((r) => r.phase !== 'ok')
-      .map((r) => {
-        const task = tasks.find((t) => t.id === r.id);
-        if (!task) return null;
-        if (r.phase === 'hard') {
-          const blocks = Number(state.hardBlocks[r.id] || 0);
-          if (blocks >= (runtime.HARD_BLOCK_CAP || 2)) {
-            return runtime.describeDegraded({ id: r.id, hardBlocks: blocks });
-          }
-          return runtime.describeHardAdvisory(r, r.id);
-        }
-        return runtime.describeSoft(r, r.id);
-      })
-      .filter(Boolean);
-
-    if (advisories.length > 0) {
-      const message = advisories.join('\n');
-      try {
-        process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
-      } catch {}
-    }
-    process.exit(0);
-  }
-
-  // Stop: full evaluation, may emit decision=block under split policy.
   const now = Date.now();
   const evals = runtime.evaluateBudgets({ tasks, state, now, config });
-
-  // TASK-024: anchor firstSeen via one lock-scoped read-modify-write — concurrent
-  // Stop invocations must not lose each other's anchors (atomic rename alone does
-  // not stop last-writer-wins). Fail-open: if the lock budget expires, skip the
-  // persist entirely; state is never written unlocked.
-  try {
-    await runtime.mutateWatchdogState(statePath, (fresh) => {
-      for (const task of tasks) {
-        try {
-          runtime.ensureFirstSeen(fresh, task.id, now);
-        } catch {}
+  const advisories = evals
+    .filter((r) => r.phase !== 'ok')
+    .map((r) => {
+      const task = tasks.find((t) => t.id === r.id);
+      if (!task) return null;
+      if (r.phase === 'hard') {
+        const blocks = Number(state.hardBlocks[r.id] || 0);
+        if (blocks >= (runtime.HARD_BLOCK_CAP || 2)) {
+          return runtime.describeDegraded({ id: r.id, hardBlocks: blocks });
+        }
+        return runtime.describeHardAdvisory(r, r.id);
       }
-    });
-  } catch {}
+      return runtime.describeSoft(r, r.id);
+    })
+    .filter(Boolean);
 
-  const hardResults = evals.filter((r) => r.phase === 'hard');
-  const softResults = evals.filter((r) => r.phase === 'soft');
-
-  if (hardResults.length === 0) {
-    // No hard trips. Emit a soft advisory if anything is in the soft zone,
-    // then exit 0 cleanly. We deliberately do not emit decision here — the
-    // completion gate owns Stop's continuation logic and we never want to
-    // double-block for the same reason.
-    if (softResults.length > 0) {
-      const advisory = softResults
-        .map((r) => runtime.describeSoft(r, r.id))
-        .join('\n');
-      try {
-        process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);
-      } catch {}
-    }
-    process.exit(0);
-  }
-
-  // At least one hard-trip. Apply policy.
-  const hardPolicy = String(config.taskBudgets?.hardPolicy || 'split');
-  const firstHard = hardResults[0];
-
-  if (hardPolicy !== 'split') {
-    // pause (or anything non-split) → advisory only, never block.
-    const advisory = hardResults
-      .map((r) => runtime.describePause({ id: r.id, result: r }))
-      .join('\n');
+  if (advisories.length > 0) {
+    const message = advisories.join('\n');
     try {
-      process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);
+      process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
     } catch {}
-    process.exit(0);
   }
-
-  // split policy + hard-trip. TASK-024: the cap check and the bump are ONE
-  // lock-scoped read-modify-write — two concurrent Stops must not both read
-  // "1 < cap" and both block, and a lost bump must never silently restart the
-  // block loop the cap exists to bound.
-  let bumped = false;
-  const bumpOutcome = await runtime.mutateWatchdogState(statePath, (fresh) => {
-    const current = Number(fresh.hardBlocks[firstHard.id] || 0);
-    if (current >= (runtime.HARD_BLOCK_CAP || 2)) return;
-    try {
-      runtime.bumpHardBlocks(fresh, firstHard.id);
-      bumped = true;
-    } catch {}
-  });
-  const persistedBlocks = Number(
-    (bumpOutcome.ok ? bumpOutcome.state : state)?.hardBlocks?.[firstHard.id] || 0,
-  );
-
-  // Degrade when the lock budget expired (fail-open: nothing was persisted and
-  // nothing is written unlocked — an unpersistable bump would restart the block
-  // loop forever) or when the persisted count already reached the cap. Either
-  // way the orchestrator can hand back to the user.
-  if (!bumpOutcome.ok || !bumped) {
-    const advisory = runtime.describeDegraded({ id: firstHard.id, hardBlocks: persistedBlocks });
-    try {
-      process.stdout.write(`${JSON.stringify({ systemMessage: advisory })}\n`);
-    } catch {}
-    process.exit(0);
-  }
-
-  // Hard trip + split policy + under the cap → emit Stop decision=block
-  // with the visible split instruction. This is the "auto-split and continue"
-  // path: blocking the stop IS the continue mechanism — the executor / orchestrator
-  // performs the actual TASK-<id>-b cut on the next turn following the reason.
-  const newBlocks = persistedBlocks;
-
-  const task = tasks.find((t) => t.id === firstHard.id) || { id: firstHard.id };
-  const lastGreen = runtime.pickLastGreen(task);
-  const reason = runtime.describeSplitReason({
-    id: firstHard.id,
-    result: firstHard,
-    hardBlocks: newBlocks,
-    lastGreen,
-  });
-  try {
-    process.stdout.write(`${JSON.stringify({ decision: 'block', reason })}\n`);
-  } catch {}
   process.exit(0);
 })().catch(() => {
   // Fail-open: never let an exception kill the hook.

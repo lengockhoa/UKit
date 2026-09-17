@@ -3,8 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const PROJECT_ROOT = path.resolve(process.cwd());
+// Resolved from THIS file's location (not process.cwd()): the worktree runner invokes
+// vitest with --root from the main repo, so cwd-based roots would read another tree's
+// templates and silently test the wrong implementation.
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TEMPLATE_DIR = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks');
 const GATE_TEMPLATE = path.join(TEMPLATE_DIR, 'completion-gate.sh');
 const RECORD_TEMPLATE = path.join(TEMPLATE_DIR, 'record-execution.sh');
@@ -22,7 +26,10 @@ function installWrapper(template, name) {
 
 function writeRuntime(source) {
   fs.mkdirSync(runtimeDir, { recursive: true });
-  fs.writeFileSync(path.join(runtimeDir, 'execution-ledger.mjs'), source);
+  // TASK-025: completion-gate.sh is a thin delegate to the Stop coordinator now —
+  // the wrapper's runtime contract is stop-coordinator.mjs, which in turn evaluates
+  // the completion ledger and the task watchdog and emits at most one decision.
+  fs.writeFileSync(path.join(runtimeDir, 'stop-coordinator.mjs'), source);
 }
 
 function runHook(hookPath, payload) {
@@ -79,15 +86,19 @@ describe('completion-gate.sh / record-execution.sh fail-loud wrappers', () => {
     expect(parsed.systemMessage).toMatch(/ukit install/);
   });
 
-  it('wrapper is loud when the runtime script fails', () => {
+  it('wrapper blocks fail-closed with a redacted reason when the coordinator crashes', () => {
     const hookPath = installWrapper(GATE_TEMPLATE, 'completion-gate.sh');
-    writeRuntime('process.exit(1);\n');
+    // TASK-025: a crashed Stop coordinator must not silently release the stop. The
+    // reason stays redacted — the crash detail must never leak into the decision.
+    writeRuntime('process.stderr.write("COORDINATOR_CRASH_DETAIL_SHOULD_NOT_LEAK");\nprocess.exit(1);\n');
 
     const result = runHook(hookPath, { session_id: 'session-a' });
 
     expect(result.status).toBe(0);
     expect(result.stdout.trim()).not.toBe('');
     const parsed = JSON.parse(result.stdout.trim());
-    expect(parsed.systemMessage).toMatch(/ukit install/);
+    expect(parsed.decision).toBe('block');
+    expect(parsed.reason).toMatch(/ukit install/);
+    expect(parsed.reason).not.toContain('COORDINATOR_CRASH_DETAIL_SHOULD_NOT_LEAK');
   });
 });

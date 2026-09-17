@@ -301,7 +301,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   telemetry arms, plus their tests. Measured on the merged tree: packed 1,952,802
     //   (2,802 over 1,950,000), unpacked 6,184,891 (24,891 over 6,160,000). Raise BOTH once
     //   with modest headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_200_000);
+    // + C19 TASK-025: the Stop coordinator (stop-coordinator.mjs, shipped through the
+    //   ukit-runtime-scripts directory scan) plus the extracted evaluateStopWatchdog path
+    //   in task-watchdog.mjs grew unpacked to 6,206,729. Raise only the unpacked ceiling
+    //   once with modest headroom; packed (1,956,991) stays under 1,960,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_220_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

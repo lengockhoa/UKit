@@ -1,6 +1,17 @@
 #!/bin/bash
-# Stop hook: block premature terminal stops while routed completion evidence is missing.
-# ADVISORY ONLY — always exit 0. A missing or failing runtime must be loud, not a silent pass.
+# Stop hook: the ONE Stop delegate (TASK-025). Blocks premature terminal stops while
+# routed completion evidence is missing, and — via stop-coordinator.mjs — merges the
+# task watchdog's budget policy into the same single decision (PLAN §2 H17: both hooks
+# used to block Stop independently).
+#
+# This script is a thin delegate: it stages the hook payload, hands it to
+# .claude/ukit/runtime/stop-coordinator.mjs once, and passes the single decision
+# through. Failure posture:
+#   - coordinator script missing (pre-install tree) → loud advisory release ("ukit install")
+#   - coordinator crashed (non-zero exit)           → fail-closed BLOCK with a fixed,
+#                                                     redacted infrastructure reason;
+#                                                     a crashed gate must not silently
+#                                                     release the stop.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
@@ -14,7 +25,7 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   ukit_stage_hook_input 2097152 truncate || exit 0
 else
   # Runtime helper missing (pre-install tree): bounded inline staging keeps the
-  # wrapper's own fail-loud/advisory behavior below alive.
+  # wrapper's own fail-loud behavior below alive.
   UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")"
   head -c 2097153 > "$UKIT_INPUT_FILE" 2>/dev/null
   cat >/dev/null 2>&1
@@ -25,10 +36,10 @@ else
 fi
 INPUT="$(cat "$UKIT_INPUT_FILE")"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-SCRIPT="$PROJECT_ROOT/.claude/ukit/runtime/execution-ledger.mjs"
+SCRIPT="$PROJECT_ROOT/.claude/ukit/runtime/stop-coordinator.mjs"
 
 if [ ! -f "$SCRIPT" ]; then
-  printf '%s\n' '{"systemMessage":"UKit completion gate: runtime script missing — run: ukit install"}'
+  printf '%s\n' '{"systemMessage":"UKit stop coordinator: runtime script missing — run: ukit install"}'
   exit 0
 fi
 
@@ -36,7 +47,10 @@ OUTPUT=$(printf '%s' "$INPUT" | UKIT_HARNESS=claude-code UKIT_HOOK_DEADLINE_MS="
 STATUS=$?
 
 if [ "$STATUS" -ne 0 ]; then
-  printf '%s\n' '{"systemMessage":"UKit completion gate: runtime script failed — run: ukit install"}'
+  # TASK-025: the Stop coordinator is the fail-closed blocker — a crash must not
+  # release the stop. The reason is a fixed redacted string: crash detail (already
+  # written to stderr by the coordinator) never leaks into the decision.
+  printf '%s\n' '{"decision":"block","reason":"UKit stop coordinator: infrastructure failure while evaluating this stop — the stop is blocked fail-closed (details withheld). Run: ukit install, then re-send the task in a new message."}'
   exit 0
 fi
 
