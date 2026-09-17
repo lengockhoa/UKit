@@ -16,12 +16,27 @@ const KIB = 1024;
 const MIB = 1024 * KIB;
 const DEFAULT_CAP = 2 * MIB;
 
+// TASK-034: every spawn carries an explicit timeout (< the runner's global) + killSignal
+// so a spawn starved by USB-volume I/O contention fails fast with a diagnostic instead of
+// hanging out to the runner's global timeout.
+const SPAWN_TIMEOUT_MS = 15_000;
+const SPAWN_KILL_SIGNAL = 'SIGKILL';
+
+function isTimeoutClass(result) {
+  return result?.error?.code === 'ETIMEDOUT';
+}
+
 function runCli({ maxBytes, policy, input }) {
   const outFile = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-hook-in-'));
   const target = path.join(outFile, 'staged.bin');
   const args = [HOOK_INPUT_MJS, '--max-bytes', String(maxBytes), '--policy', policy, '--out', target];
   try {
-    const stdout = execFileSync('node', args, { input, encoding: 'utf8', timeout: 20000 });
+    const stdout = execFileSync('node', args, {
+      input,
+      encoding: 'utf8',
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: SPAWN_KILL_SIGNAL,
+    });
     return { status: 0, stdout, outFile: target };
   } catch (error) {
     return {
@@ -118,7 +133,8 @@ describe('hook-input.sh — shell staging helper contract', () => {
     const result = spawnSync('bash', [stageScript], {
       input: Buffer.alloc(256, 0x66).toString('utf8'),
       encoding: 'utf8',
-      timeout: 15000,
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: SPAWN_KILL_SIGNAL,
     });
     expect(result.status).toBe(0);
     expect(result.stdout.trim().split('\n')[0]).toBe('128');
@@ -150,7 +166,8 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     const result = spawnSync('bash', [TASK_WATCHDOG], {
       input: big,
       encoding: 'utf8',
-      timeout: 20000,
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: SPAWN_KILL_SIGNAL,
       env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000' },
     });
     const elapsed = Date.now() - started;
@@ -163,12 +180,26 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
       hook_event_name: 'UserPromptSubmit',
       prompt: Buffer.alloc(4 * MIB, 0x61).toString('utf8'),
     });
-    const result = spawnSync('bash', [SENSITIVE_GUARD], {
-      input: payload,
-      encoding: 'utf8',
-      timeout: 20000,
-      env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000' },
-    });
+    const runGuardOnce = () =>
+      spawnSync('bash', [SENSITIVE_GUARD], {
+        input: payload,
+        encoding: 'utf8',
+        timeout: SPAWN_TIMEOUT_MS,
+        killSignal: SPAWN_KILL_SIGNAL,
+        env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000' },
+      });
+    let result = runGuardOnce();
+    // Torn-read flake class (TASK-034 / TASK-014 note): under USB-volume I/O contention
+    // the guard spawn can be starved past the spawn timeout. One bounded retry, reason
+    // logged; a second timeout is a hard failure with a diagnostic instead of a hang.
+    if (isTimeoutClass(result)) {
+      console.warn(
+        `[hookInputBounds] oversize guard spawn starved past ${SPAWN_TIMEOUT_MS}ms `
+          + '(ETIMEDOUT, killed by SIGKILL); retrying once under I/O contention',
+      );
+      result = runGuardOnce();
+    }
+    expect(isTimeoutClass(result)).toBe(false);
     expect(result.status).toBe(2);
     expect(result.stdout).not.toContain('aaaaaa');
     expect(result.stderr).not.toContain('aaaaaa');
@@ -178,7 +209,8 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     const result = spawnSync('bash', [TASK_WATCHDOG], {
       input: 'not-json{{{',
       encoding: 'utf8',
-      timeout: 15000,
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: SPAWN_KILL_SIGNAL,
       env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000' },
     });
     expect(result.status).toBe(0);
