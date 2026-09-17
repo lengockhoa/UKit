@@ -16,6 +16,73 @@ import { clearRelatedTestArtifactCache } from './relatedTests.js';
 // IndexDiscoveryTimeoutError instead of degrading silently.
 export const DEFAULT_DISCOVERY_DEADLINE_MS = 30_000;
 
+// Upper bound on in-flight filesystem stat calls during discovery: git
+// candidate stats and the non-git fallback walk share this fixed pool.
+// The previous `Promise.all(candidates.map(stat))` produced one unbounded
+// promise per candidate, so a 10k-file listing held 10k concurrent stats
+// (descriptors + scheduler pressure) at once. With the pool, peak in-flight
+// I/O stays flat no matter the repository size.
+export const INDEX_IO_CONCURRENCY = 64;
+
+/**
+ * Typed cancellation failure for build phases beyond discovery (stat pools,
+ * file reads/parse, artifact publish) when the caller's AbortSignal fires.
+ * Discovery keeps its own deadline/abort classification in
+ * IndexDiscoveryTimeoutError; this error reports explicit caller cancellation
+ * of the rest of the pipeline.
+ */
+export class IndexCancelledError extends Error {
+  constructor({ phase } = {}) {
+    super(`Index work was cancelled by its AbortSignal (during ${phase}).`);
+    this.name = 'IndexCancelledError';
+    this.code = 'INDEX_CANCELLED';
+    this.phase = phase;
+  }
+}
+
+/**
+ * Fixed-concurrency worker pool over `items`.
+ *
+ * At most `limit` workers run at once, so in-flight I/O never scales with the
+ * item count. Each worker re-checks `signal` BEFORE claiming its next item, so
+ * an abort leaves queued work unstarted and the promise rejects with
+ * IndexCancelledError. A worker rejection maps that one item to `null` while
+ * the remaining items still process — a single failing stat/read can never
+ * hang or kill the pool.
+ *
+ * @returns {Promise<Array>} results in `items` order (null for failed items).
+ */
+export async function mapLimit(items, limit, worker, signal = null, phase = 'map') {
+  const concurrency = Math.max(1, Math.floor(Number(limit)) || 1);
+  const results = new Array(items.length);
+  let nextIndex = 0;
+
+  const runWorker = async () => {
+    while (nextIndex < items.length) {
+      if (signal?.aborted) {
+        throw new IndexCancelledError({ phase });
+      }
+      const index = nextIndex;
+      nextIndex += 1;
+      try {
+        results[index] = await worker(items[index], index);
+      } catch {
+        results[index] = null;
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => runWorker()));
+  return results;
+}
+
+/** Gate for phases between discovery and publish: abort means nothing is written. */
+function assertNotAborted(signal, phase) {
+  if (signal?.aborted) {
+    throw new IndexCancelledError({ phase });
+  }
+}
+
 /**
  * Typed liveness failure for project discovery. Thrown when the discovery
  * wall-clock deadline expires or the caller's AbortSignal fires — never a
@@ -65,7 +132,9 @@ export const DEFAULT_INDEX_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Bumped only when the snapshot shape itself changes; consumers must reject
 // snapshots from a different version instead of trusting unknown fields.
 export const DISCOVERY_SNAPSHOT_VERSION = 1;
-const INDEX_PARSE_BATCH_SIZE = 8;
+// Parse-phase read/extract concurrency — deliberately tighter than the
+// discovery stat pool because parsing holds file content in memory.
+export const INDEX_PARSE_BATCH_SIZE = 8;
 const CALL_IGNORE_WORDS = new Set([
   'if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'typeof',
 ]);
@@ -180,32 +249,36 @@ export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapsho
   }
   const canReuseAllParsedArtifacts = canReuseParsedArtifacts && filesToParse.length === 0 && reusableCodeFiles.length === codeFiles.length;
 
-  for (let start = 0; start < filesToParse.length; start += INDEX_PARSE_BATCH_SIZE) {
-    const batch = filesToParse.slice(start, start + INDEX_PARSE_BATCH_SIZE);
-    const parsedBatch = (await Promise.all(batch.map(async (filePath) => {
-      try {
-        const absolutePath = path.join(absoluteRoot, filePath);
-        const content = await fs.readFile(absolutePath, 'utf8');
-        const scriptContent = extractScriptContent(filePath, content);
-        return {
-          filePath,
-          symbols: extractSymbols(filePath, scriptContent),
-          imports: [
-            ...extractImports(filePath, scriptContent),
-            ...extractSupplementalImports(filePath, content),
-          ],
-          calls: extractFunctionCalls(filePath, scriptContent),
-        };
-      } catch {
-        return null;
-      }
-    }))).filter(Boolean);
-
-    for (const parsedFile of parsedBatch) {
-      symbols.push(...parsedFile.symbols);
-      imports.push(...parsedFile.imports);
-      calls.push(...parsedFile.calls);
+  // Parse through the same fixed pool as discovery stats: reads stay bounded
+  // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
+  // every new file, so an abort stops the phase with queued files unread.
+  // Results come back in filesToParse order, matching the previous batch loop.
+  const parsedFiles = await mapLimit(filesToParse, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
+    try {
+      const absolutePath = path.join(absoluteRoot, filePath);
+      const content = await fs.readFile(absolutePath, 'utf8');
+      const scriptContent = extractScriptContent(filePath, content);
+      return {
+        filePath,
+        symbols: extractSymbols(filePath, scriptContent),
+        imports: [
+          ...extractImports(filePath, scriptContent),
+          ...extractSupplementalImports(filePath, content),
+        ],
+        calls: extractFunctionCalls(filePath, scriptContent),
+      };
+    } catch {
+      return null;
     }
+  }, signal, 'parse');
+
+  for (const parsedFile of parsedFiles) {
+    if (!parsedFile) {
+      continue;
+    }
+    symbols.push(...parsedFile.symbols);
+    imports.push(...parsedFile.imports);
+    calls.push(...parsedFile.calls);
   }
 
   const canReuseTestsMapCandidate = canReusePrevious
@@ -308,6 +381,10 @@ export async function buildCodeIndex({ rootDir = process.cwd(), discoverySnapsho
 
   const generatedAt = new Date().toISOString();
 
+  // No partial artifact publish: an abort landing after parsing (during the
+  // artifact-graph phases above) must not replace any artifact either, so the
+  // whole write block sits behind this gate.
+  assertNotAborted(signal, 'publish');
   await fs.mkdir(indexDir, { recursive: true });
   if (!canReuseFilesArtifact) {
     await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, {
@@ -530,7 +607,7 @@ async function collectFiles(scanRoots, discovery = null) {
       const ext = path.extname(entry.name).toLowerCase();
       return DISCOVERED_EXTENSIONS.has(ext);
     });
-    const fileStats = (await Promise.all(fileEntries.map(async (entry) => {
+    const fileStats = (await mapLimit(fileEntries, INDEX_IO_CONCURRENCY, async (entry) => {
       try {
         const fullPath = path.join(current, entry.name);
         const stat = await fs.stat(fullPath);
@@ -542,7 +619,7 @@ async function collectFiles(scanRoots, discovery = null) {
       } catch {
         return null;
       }
-    }))).filter(Boolean);
+    }, budget.signal, 'stat-walk')).filter(Boolean);
     result.push(...fileStats, ...symlinkFiles);
   }
 
@@ -1272,7 +1349,10 @@ async function collectGitTrackedFiles(rootDir, discovery = null) {
     return !relativePath.split('/').some((segment) => EXCLUDED_DIR_NAMES.has(segment));
   });
 
-  const entries = await Promise.all(candidates.map(async (relativePath) => {
+  // Fixed pool instead of one unbounded promise per candidate: peak in-flight
+  // stats stay at INDEX_IO_CONCURRENCY for a listing of any size, and an
+  // aborted signal stops the fan-out with queued candidates unstat'ed.
+  const entries = await mapLimit(candidates, INDEX_IO_CONCURRENCY, async (relativePath) => {
     const absolutePath = path.join(rootDir, relativePath);
     try {
       const stat = await fs.stat(absolutePath);
@@ -1288,7 +1368,7 @@ async function collectGitTrackedFiles(rootDir, discovery = null) {
       // staged deletion, or a symlink pointing outside the worktree
       return null;
     }
-  }));
+  }, budget.signal, 'stat-git');
 
   return entries.filter(Boolean);
 }

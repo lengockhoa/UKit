@@ -270,6 +270,52 @@ describe('index-core mirror parity: discovery liveness interface', () => {
   });
 });
 
+// I/O concurrency + cancellation parity (TASK-022) — the mirror must carry the
+// same named constant, typed cancellation error, and worker-pool semantics.
+describe('index-core mirror parity: I/O concurrency and cancellation', () => {
+  it('exposes the same concurrency constant, typed cancellation error, and mapLimit semantics', async () => {
+    const src = await import('../../src/index/buildIndex.js');
+    const runtime = await import('../../templates/.claude/ukit/index/lib/index-core.mjs');
+
+    expect(runtime.INDEX_IO_CONCURRENCY).toBe(src.INDEX_IO_CONCURRENCY);
+    expect(runtime.INDEX_IO_CONCURRENCY).toBeGreaterThan(0);
+    expect(runtime.INDEX_PARSE_BATCH_SIZE).toBe(src.INDEX_PARSE_BATCH_SIZE);
+    expect(typeof runtime.mapLimit).toBe('function');
+
+    const srcError = new src.IndexCancelledError({ phase: 'parse' });
+    const runtimeError = new runtime.IndexCancelledError({ phase: 'parse' });
+    expect(runtimeError.name).toBe(srcError.name);
+    expect(runtimeError.code).toBe(srcError.code);
+    expect(runtimeError.message).toBe(srcError.message);
+    expect(runtimeError.phase).toBe(srcError.phase);
+
+    // Skip-and-continue: a rejected item becomes null while the pool finishes.
+    const doubleOrFail = async (n) => {
+      if (n === 3) throw new Error('skip me');
+      return n * 2;
+    };
+    const srcResults = await src.mapLimit([1, 2, 3, 4], 2, doubleOrFail);
+    const runtimeResults = await runtime.mapLimit([1, 2, 3, 4], 2, doubleOrFail);
+    expect(runtimeResults).toEqual(srcResults);
+    expect(runtimeResults).toEqual([2, 4, null, 8]);
+
+    // Abort: queued work never starts and both pools reject with their own
+    // identically-shaped typed error.
+    for (const mod of [src, runtime]) {
+      const controller = new AbortController();
+      let calls = 0;
+      const pending = mod.mapLimit(Array.from({ length: 50 }, (_, i) => i), 2, async () => {
+        calls += 1;
+        if (calls === 4) controller.abort();
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        return calls;
+      }, controller.signal, 'parity');
+      await expect(pending).rejects.toBeInstanceOf(mod.IndexCancelledError);
+      expect(calls).toBeLessThan(50);
+    }
+  });
+});
+
 // Refresh discovery snapshot parity (H09) — the new-interface functions are imported
 // dynamically so a missing export fails only these tests instead of the whole file.
 describe('index-core mirror parity: discovery snapshot reuse', () => {

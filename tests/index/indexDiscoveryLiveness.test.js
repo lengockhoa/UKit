@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -204,5 +204,244 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
 
     expect(await fs.readFile(metaPath, 'utf8')).toBe(metaBefore);
     expect(await fs.readFile(filesPath, 'utf8')).toBe(filesBefore);
+  }, 30_000);
+});
+
+// ── TASK-022: bounded I/O concurrency + cancellation through stat/read/parse ──
+
+// Wraps fs.stat with an in-flight counter so a test can observe how many stat
+// calls were active at the same instant. The original function is captured
+// BEFORE spyOn so the mock delegates to the real implementation.
+async function trackStatConcurrency() {
+  const originalStat = fs.stat;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const spy = vi.spyOn(fs, 'stat').mockImplementation(async (...args) => {
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    try {
+      return await originalStat(...args);
+    } finally {
+      inFlight -= 1;
+    }
+  });
+  return { spy, getMaxInFlight: () => maxInFlight };
+}
+
+describe('index discovery liveness: bounded stat concurrency (TASK-022)', () => {
+  it('never exceeds the configured stat limit across 1,000 candidates', async () => {
+    const { discoverProjectFiles, INDEX_IO_CONCURRENCY } = await loadDiscoveryModule();
+    const repo = await makeProjectDir('wide-repo');
+    const git = makeGitRepo(repo);
+    await Promise.all(Array.from({ length: 1000 }, (_, i) => (
+      fs.writeFile(path.join(repo, `candidate${i}.js`), `export const value${i} = ${i};\n`)
+    )));
+    git.commitAll('fixture');
+
+    const { spy, getMaxInFlight } = await trackStatConcurrency();
+    let files;
+    try {
+      files = await discoverProjectFiles(repo);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const maxInFlight = getMaxInFlight();
+    expect(
+      maxInFlight,
+      `active stat calls peaked at ${maxInFlight}; the pool must stay within INDEX_IO_CONCURRENCY (${INDEX_IO_CONCURRENCY})`,
+    ).toBeLessThanOrEqual(INDEX_IO_CONCURRENCY);
+    // The pool must genuinely overlap I/O, not degrade into a serial walk.
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(files).toHaveLength(1000);
+  }, 30_000);
+
+  it('exposes a positive named stat/read concurrency constant', async () => {
+    const { INDEX_IO_CONCURRENCY, INDEX_PARSE_BATCH_SIZE } = await loadDiscoveryModule();
+
+    expect(Number.isFinite(INDEX_IO_CONCURRENCY)).toBe(true);
+    expect(INDEX_IO_CONCURRENCY).toBeGreaterThan(0);
+    expect(Number.isFinite(INDEX_PARSE_BATCH_SIZE)).toBe(true);
+    expect(INDEX_PARSE_BATCH_SIZE).toBeGreaterThan(0);
+  });
+});
+
+describe('index discovery liveness: mapLimit worker pool (TASK-022)', () => {
+  it('starts no queued work after abort and rejects with typed cancellation', async () => {
+    const { mapLimit, IndexCancelledError } = await loadDiscoveryModule();
+    const controller = new AbortController();
+    const items = Array.from({ length: 200 }, (_, index) => index);
+    let started = 0;
+
+    let caught = null;
+    try {
+      await mapLimit(items, 4, async () => {
+        started += 1;
+        if (started === 8) {
+          controller.abort();
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        return started;
+      }, controller.signal, 'stat');
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught, 'expected the pool to reject with typed cancellation').toBeInstanceOf(IndexCancelledError);
+    expect(caught?.code).toBe('INDEX_CANCELLED');
+    expect(caught?.phase).toBe('stat');
+    // Abort landed while ~192 items were still queued: none of them may start.
+    expect(started).toBeLessThan(items.length);
+  }, 15_000);
+
+  it('skips a rejected item and finishes the pool without leaking workers', async () => {
+    const { mapLimit } = await loadDiscoveryModule();
+    const items = Array.from({ length: 50 }, (_, index) => index);
+    let completed = 0;
+
+    const results = await mapLimit(items, 4, async (item) => {
+      if (item === 7) {
+        throw new Error('stat failed');
+      }
+      completed += 1;
+      return item * 2;
+    });
+
+    // One rejection maps to null; every other item is still processed and the
+    // pool resolves instead of deadlocking.
+    expect(results).toHaveLength(50);
+    expect(results[7]).toBeNull();
+    expect(results.filter((value) => value !== null)).toHaveLength(49);
+    expect(completed).toBe(49);
+  }, 15_000);
+});
+
+describe('index discovery liveness: cancellation through the build (TASK-022)', () => {
+  it('rejects a build whose signal is already aborted before discovery starts', async () => {
+    const { buildCodeIndex, IndexDiscoveryTimeoutError } = await loadDiscoveryModule();
+    const repo = await makeProjectDir('preaborted-repo');
+    const git = makeGitRepo(repo);
+    await fs.writeFile(path.join(repo, 'solo.js'), 'export const solo = 1;\n');
+    git.commitAll('fixture');
+
+    const controller = new AbortController();
+    controller.abort();
+
+    let caught = null;
+    try {
+      await buildCodeIndex({ rootDir: repo, signal: controller.signal });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught, 'expected the pre-aborted signal to cancel discovery').toBeInstanceOf(IndexDiscoveryTimeoutError);
+    expect(caught?.aborted).toBe(true);
+    // No artifact directory may appear for a build that never started writing.
+    await expect(fs.access(path.join(repo, '.cache', 'index'))).rejects.toThrow();
+  }, 15_000);
+
+  it('aborts parsing mid-build and publishes no partial artifacts', async () => {
+    const { buildCodeIndex, IndexCancelledError } = await loadDiscoveryModule();
+    const repo = await makeProjectDir('parse-abort-repo');
+    const git = makeGitRepo(repo);
+    await fs.mkdir(path.join(repo, 'src'), { recursive: true });
+    await Promise.all(Array.from({ length: 40 }, (_, i) => (
+      fs.writeFile(path.join(repo, 'src', `mod${i}.js`), `export function mod${i}() {\n  return ${i};\n}\n`)
+    )));
+    git.commitAll('fixture');
+
+    const controller = new AbortController();
+    const originalReadFile = fs.readFile;
+    let jsReads = 0;
+    const spy = vi.spyOn(fs, 'readFile').mockImplementation(async (...args) => {
+      if (String(args[0]).endsWith('.js')) {
+        jsReads += 1;
+        if (jsReads === 5) {
+          controller.abort();
+        }
+      }
+      return originalReadFile(...args);
+    });
+
+    let caught = null;
+    try {
+      try {
+        await buildCodeIndex({ rootDir: repo, signal: controller.signal });
+      } finally {
+        spy.mockRestore();
+      }
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught, 'expected typed cancellation out of the parse phase').toBeInstanceOf(IndexCancelledError);
+    // Reads that were queued behind the abort must never have started.
+    expect(jsReads).toBeLessThan(40);
+    await expect(fs.access(path.join(repo, '.cache', 'index', 'meta.json'))).rejects.toThrow();
+    await expect(fs.access(path.join(repo, '.cache', 'index', 'files.json'))).rejects.toThrow();
+  }, 30_000);
+});
+
+describe('index discovery liveness: small repository output parity (TASK-022)', () => {
+  it('produces artifacts equal to the pre-change output for a small repository', async () => {
+    const { buildCodeIndex } = await loadDiscoveryModule();
+    const repo = await makeProjectDir('golden-repo');
+    const git = makeGitRepo(repo);
+    await fs.mkdir(path.join(repo, 'src'), { recursive: true });
+    await fs.mkdir(path.join(repo, 'tests'), { recursive: true });
+    await fs.writeFile(path.join(repo, 'src', 'alpha.js'), [
+      'import { beta } from \'./beta.js\';',
+      '',
+      'export function alpha() {',
+      '  return beta();',
+      '}',
+      '',
+    ].join('\n'));
+    await fs.writeFile(path.join(repo, 'src', 'beta.js'), [
+      'export function beta() {',
+      '  return 1;',
+      '}',
+      '',
+    ].join('\n'));
+    await fs.writeFile(path.join(repo, 'tests', 'alpha.test.js'), [
+      'import { alpha } from \'../src/alpha.js\';',
+      '',
+      'export function alphaTestHelper() {',
+      '  return alpha();',
+      '}',
+      '',
+    ].join('\n'));
+    git.commitAll('fixture');
+
+    await buildCodeIndex({ rootDir: repo });
+
+    const readArtifact = async (name) => JSON.parse(
+      await fs.readFile(path.join(repo, '.cache', 'index', name), 'utf8'),
+    );
+    const [files, symbols, imports, calls, relations] = await Promise.all([
+      readArtifact('files.json'),
+      readArtifact('symbols.json'),
+      readArtifact('imports.json'),
+      readArtifact('calls.json'),
+      readArtifact('relations.json'),
+    ]);
+
+    expect(files.items.map((item) => item.filePath)).toEqual(['src/alpha.js', 'src/beta.js', 'tests/alpha.test.js']);
+    expect(symbols.items).toEqual([
+      { name: 'alpha', type: 'function', filePath: 'src/alpha.js', line: 3, signature: 'export function alpha()' },
+      { name: 'beta', type: 'function', filePath: 'src/beta.js', line: 1, signature: 'export function beta()' },
+      { name: 'alphaTestHelper', type: 'function', filePath: 'tests/alpha.test.js', line: 3, signature: 'export function alphaTestHelper()' },
+    ]);
+    expect(imports.items).toEqual([
+      { from: 'src/alpha.js', to: './beta.js', kind: 'import' },
+      { from: 'tests/alpha.test.js', to: '../src/alpha.js', kind: 'import' },
+    ]);
+    expect(calls.items).toEqual([
+      { filePath: 'src/alpha.js', symbol: 'alpha', exported: true, calls: ['beta'] },
+      { filePath: 'src/beta.js', symbol: 'beta', exported: true, calls: [] },
+      { filePath: 'tests/alpha.test.js', symbol: 'alphaTestHelper', exported: true, calls: ['alpha'] },
+    ]);
+    expect(relations.items.find((item) => item.filePath === 'src/alpha.js')?.relations?.tests)
+      .toEqual(['tests/alpha.test.js']);
   }, 30_000);
 });
