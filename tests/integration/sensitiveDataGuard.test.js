@@ -50,6 +50,16 @@ const CASES = [
     want: 2,
   },
   {
+    name: 'gitlab + stripe live keys block via shared scanner',
+    payload: prompt('tokens glpat-aB-1aB-1aB-1aB-1aB-1aB-1 and sk_live_4eC39HiyLyjWijnajMigCwTS'),
+    want: 2,
+  },
+  {
+    name: 'github fine-grained + slack tokens block via shared scanner',
+    payload: prompt('leak github_pat_Ab_1Ab_1Ab_1Ab_1Ab_1Ab_1Ab_1Ab_1Ab_1Ab_1 and xoxb-1234567890-abcdef'),
+    want: 2,
+  },
+  {
     name: 'bash cat .env blocks but docker uid:gid passes',
     payload: bash('cat .env && docker run --user 1000:1000 alpine echo hi'),
     want: 2,

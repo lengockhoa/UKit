@@ -1001,7 +1001,6 @@ items:
       - hook-block-dangerous
       - hook-handoff-model-guard
       - hook-auto-prune-bash
-      - hook-project-important
     # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
     # gateway-resilience defaults without clobbering user values, so the diff ignores
     # the env block — byte-equality on the rest of the file is enough to flag an update.
@@ -1292,21 +1291,6 @@ items:
     sourceTemplate: .claude/hooks/reinject-context.sh
     targetPath: .claude/hooks/reinject-context.sh
     requires: []
-    mergeStrategy: overwrite_with_backup
-    variables: []
-    enabledByDefault: true
-    packs:
-      - core
-
-  # SessionStart mandate hook (TASK-041, spec §9): thin wrapper spawning the
-  # shared runtime renderer, so it requires ukit-runtime-scripts — settings must
-  # never install pointing at a hook whose runtime was not shipped.
-  - id: hook-project-important
-    type: hook
-    sourceTemplate: .claude/hooks/project-important.sh
-    targetPath: .claude/hooks/project-important.sh
-    requires:
-      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

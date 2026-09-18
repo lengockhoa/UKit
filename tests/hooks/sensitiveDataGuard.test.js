@@ -4,8 +4,13 @@ import os from 'node:os';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import yaml from 'yaml';
+import { fileURLToPath } from 'node:url';
 
 const HOOK = path.join(process.cwd(), 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const LIVE_HOOK = path.join(REPO_ROOT, '.claude', 'hooks', 'sensitive-data-guard.sh');
+const SCANNER_MODULE = path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs');
 
 let tempRoot;
 
@@ -382,5 +387,131 @@ describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromp
   ])('blocks %s (machine envelopes must be complete and cover the whole prompt)', (_caseName, prompt) => {
     const result = runHook(promptPayload(prompt), { projectRoot: tempRoot });
     expect(result.status).toBe(2);
+  });
+});
+
+// TASK-039: the high-confidence secret-VALUE scan delegates to the shared
+// runtime module templates/.claude/ukit/runtime/sensitive-value-scanner.mjs.
+// File/path classification and Bash command shapes stay in the hook. These
+// cases pin the extraction contract: no drifted pattern copy, identical
+// verdicts through both lanes, fail-closed scanner posture, watchdog arming,
+// manifest requires ordering, and dev-mirror byte parity.
+describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', () => {
+  const HOOK_SRC = fs.readFileSync(HOOK, 'utf8');
+
+  it('carries no independent copy of the token regexes (single implementation)', () => {
+    expect(HOOK_SRC).toContain('sensitive-value-scanner.mjs');
+    expect(HOOK_SRC).not.toContain('TOKEN_PATTERNS');
+    expect(HOOK_SRC).not.toContain('sk-(?:proj-');
+    expect(HOOK_SRC).not.toContain('AKIA|ASIA');
+    expect(HOOK_SRC).not.toContain('github_pat_');
+    expect(HOOK_SRC).not.toContain('PRIVATE KEY-----');
+    expect(HOOK_SRC).toMatch(/\bscanText\b/);
+    expect(HOOK_SRC).toMatch(/\bisSensitiveDataGateEnabled\b/);
+    expect(HOOK_SRC).toMatch(/\bloadSensitiveAllowlist\b/);
+  });
+
+  it('yields verdicts identical to sensitive-value-scanner.mjs on a per-pattern corpus', async () => {
+    const scanner = await import(SCANNER_MODULE);
+    const corpus = [
+      [`key=${FAKE_OPENAI_KEY}`, true],
+      [`configure aws with ${FAKE_AWS_KEY}`, true],
+      [`token ghp_${'a1B2c3'.repeat(6)}`, true],
+      [`token github_pat_${'Ab_1'.repeat(10)}`, true],
+      [`token glpat-${'aB-1'.repeat(6)}`, true],
+      [`token xoxb-${'1234567890-abc'.repeat(2)}`, true],
+      [`key AIza${'Bc9_'.repeat(10)}`, true],
+      [`key sk_live_${'4eC39HiyLyjWijnajMigCwTS'}`, true],
+      [`jwt ${FAKE_JWT}`, true],
+      ['blob AACdQQAKIAABCDEFGHIJKLMNOPWw== embedded', false],
+      ['fix the login bug in src/auth/login.py', false],
+      ['the test fixture uses token sk-test-123', false],
+    ];
+    for (const [text, want] of corpus) {
+      const result = runHook(promptPayload(text), { projectRoot: tempRoot });
+      expect(result.status === 2, `hook verdict for: ${text}`).toBe(want);
+      expect(scanner.scanText(text).hasSecret, `scanner verdict for: ${text}`).toBe(want);
+    }
+  });
+
+  it('fails closed with no silent bypass when the scanner module is missing', () => {
+    // Stage the hook where its ../ukit/runtime/ sibling does not exist.
+    const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-guard-noscan-'));
+    const hooksDir = path.join(stage, 'hooks');
+    fs.mkdirSync(hooksDir, { recursive: true });
+    const stagedHook = path.join(hooksDir, 'sensitive-data-guard.sh');
+    fs.copyFileSync(HOOK, stagedHook);
+    fs.chmodSync(stagedHook, 0o755);
+    try {
+      for (const text of [`key=${FAKE_OPENAI_KEY}`, 'a perfectly normal prompt']) {
+        let status = 0;
+        try {
+          execFileSync(stagedHook, [], {
+            input: JSON.stringify(promptPayload(text)),
+            encoding: 'utf8',
+            stdio: ['pipe', 'pipe', 'pipe'],
+            env: { ...process.env, CLAUDE_PROJECT_DIR: tempRoot },
+          });
+        } catch (error) {
+          status = Number(error.status ?? error.code ?? 1);
+        }
+        expect(status, `expected fail-closed for: ${text}`).toBe(2);
+      }
+    } finally {
+      fs.rmSync(stage, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed when the scanner module crashes on import', () => {
+    const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-guard-crash-'));
+    fs.mkdirSync(path.join(stage, 'hooks'), { recursive: true });
+    fs.mkdirSync(path.join(stage, 'ukit', 'runtime'), { recursive: true });
+    const stagedHook = path.join(stage, 'hooks', 'sensitive-data-guard.sh');
+    fs.copyFileSync(HOOK, stagedHook);
+    fs.chmodSync(stagedHook, 0o755);
+    fs.writeFileSync(
+      path.join(stage, 'ukit', 'runtime', 'sensitive-value-scanner.mjs'),
+      'throw new Error("boom");\n',
+    );
+    try {
+      let status = 0;
+      try {
+        execFileSync(stagedHook, [], {
+          input: JSON.stringify(promptPayload(`key=${FAKE_OPENAI_KEY}`)),
+          encoding: 'utf8',
+          stdio: ['pipe', 'pipe', 'pipe'],
+          env: { ...process.env, CLAUDE_PROJECT_DIR: tempRoot },
+        });
+      } catch (error) {
+        status = Number(error.status ?? error.code ?? 1);
+      }
+      expect(status).toBe(2);
+    } finally {
+      fs.rmSync(stage, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the dev mirror byte-identical to the template', () => {
+    expect(fs.existsSync(LIVE_HOOK), 'live dev mirror .claude/hooks/sensitive-data-guard.sh must exist').toBe(true);
+    expect(fs.readFileSync(LIVE_HOOK, 'utf8')).toBe(HOOK_SRC);
+  });
+
+  it('arms the scanner lane: node spawn passes UKIT_HOOK_DEADLINE_MS and the wrapped module carries SCRIPT_ARM + EXIT_ARM', () => {
+    expect(HOOK_SRC).toMatch(/UKIT_HOOK_DEADLINE_MS=\S+\s+node\s*<<'NODE'/);
+    const decl = /SCRIPT_PATH="\$HOOK_DIR\/\.\.\/(ukit\/[\w./-]+\.mjs)"/.exec(HOOK_SRC);
+    expect(decl, 'hook must declare SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/sensitive-value-scanner.mjs"').not.toBeNull();
+    const resolved = path.join(REPO_ROOT, 'templates', '.claude', decl[1]);
+    expect(resolved).toBe(SCANNER_MODULE);
+    expect(fs.existsSync(resolved)).toBe(true);
+    const src = fs.readFileSync(resolved, 'utf8');
+    expect(src).toMatch(/const HOOK_DEADLINE_MS = Number\.parseInt\(process\.env\.UKIT_HOOK_DEADLINE_MS \|\| '', 10\);/);
+    expect(src).toMatch(/setTimeout\(\(\) => process\.exit\(0\), HOOK_DEADLINE_MS\)\.unref\(\)/);
+  });
+
+  it('declares hook-sensitive-data-guard requires ukit-runtime-scripts (module installed before the hook)', () => {
+    const manifest = yaml.parse(fs.readFileSync(path.join(REPO_ROOT, 'manifests', 'platform.full.yaml'), 'utf8'));
+    const item = (manifest.items || []).find((entry) => entry.id === 'hook-sensitive-data-guard');
+    expect(item, 'manifest item hook-sensitive-data-guard').toBeTruthy();
+    expect(item.requires).toContain('ukit-runtime-scripts');
   });
 });

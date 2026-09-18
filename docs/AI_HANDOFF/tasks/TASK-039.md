@@ -1,6 +1,6 @@
 # TASK-039 — sensitive-data-guard.sh consumes shared scanner
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -64,6 +64,48 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 
 - Consumes: `scanText`, `isSensitiveDataGateEnabled`, `loadSensitiveAllowlist` from `templates/.claude/ukit/runtime/sensitive-value-scanner.mjs` (TASK-038).
 - Produces: `(none)` — hook behavior contract unchanged for all other consumers.
+
+---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-1
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (before implementation, `yarn vitest run tests/hooks/sensitiveDataGuard.test.js tests/integration/sensitiveDataGuard.test.js tests/consistency/hookWatchdogCoverage.test.js`):
+
+```
+× sensitive-data-guard.sh — shared scanner consumption (TASK-039) > carries no independent copy of the token regexes (single implementation) 9ms
+× sensitive-data-guard.sh — shared scanner consumption (TASK-039) > fails closed with no silent bypass when the scanner module is missing 198ms
+× sensitive-data-guard.sh — shared scanner consumption (TASK-039) > arms the scanner lane: node spawn passes UKIT_HOOK_DEADLINE_MS and the wrapped module carries SCRIPT_ARM + EXIT_ARM 1ms
+ FAIL  tests/hooks/sensitiveDataGuard.test.js > sensitive-data-guard.sh — shared scanner consumption (TASK-039) > carries no independent copy of the token regexes (single implementation)
+ FAIL  tests/hooks/sensitiveDataGuard.test.js > sensitive-data-guard.sh — shared scanner consumption (TASK-039) > fails closed with no silent bypass when the scanner module is missing
+ FAIL  tests/hooks/sensitiveDataGuard.test.js > sensitive-data-guard.sh — shared scanner consumption (TASK-039) > arms the scanner lane: node spawn passes UKIT_HOOK_DEADLINE_MS and the wrapped module carries SCRIPT_ARM + EXIT_ARM
+ Test Files  1 failed | 2 passed (3)
+      Tests  3 failed | 73 passed (76)
+```
+
+Verification Output (after implementation, same command):
+
+```
+ ✓ tests/consistency/hookWatchdogCoverage.test.js (5 tests) 11ms
+ ✓ tests/integration/sensitiveDataGuard.test.js (20 tests) 1291ms
+ ✓ tests/hooks/sensitiveDataGuard.test.js (51 tests) 4656ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > allows normal commands 302ms
+   ✓ sensitive-data-guard.sh — shared scanner consumption (TASK-039) > yields verdicts identical to sensitive-value-scanner.mjs on a per-pattern corpus 733ms
+
+ Test Files  3 passed (3)
+      Tests  76 passed (76)
+   Duration  4.81s
+Done in 5.16s.
+```
+
+Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
+
+Status: PASS
+
+Note: The hook consumes `scanText`/`isSensitiveDataGateEnabled`/`loadSensitiveAllowlist` via `await import()` of `SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/sensitive-value-scanner.mjs"` inside the existing (already armed) heredoc; the spawn line now also passes `UKIT_HOOK_DEADLINE_MS=` explicitly so the module's env-gated SCRIPT_ARM is live. Scanner-missing/crash is fail-closed (exit 2, redacted message — no silent bypass), consistent with `FAIL_CLOSED_SCRIPTS` membership and the manifest `requires: [ukit-runtime-scripts]` asserted in this task's tests. One intentional message delta: the shared scanner's leak-safe contract returns labels only, so blocked-value previews now print `(value withheld)` instead of `xxx…(N chars, sha256 …)` — verdicts and exit codes are unchanged. `.claude/hooks/sensitive-data-guard.sh` dev mirror is byte-identical (gitignored install output, copied). Worktree `.claude/ukit/` dev mirrors were copied from the main tree so the integration suite's dev-copy lane resolves the runtime module.
 
 ---
 

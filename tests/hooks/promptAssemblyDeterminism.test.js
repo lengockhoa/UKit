@@ -13,18 +13,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 //   - skill-router.sh            -> UserPromptSubmit (dynamic-last)
 //   - context-window-guard.sh    -> UserPromptSubmit (dynamic-last; NOT SessionStart)
 //   - reinject-context.sh        -> PreCompact
-//   - project-important.sh, auto-prune-bash.sh, reset-compact-pressure.sh,
-//     handoff-resume.sh        -> SessionStart (mandate FIRST, spec §9)
+//   - auto-prune-bash.sh, reset-compact-pressure.sh, handoff-resume.sh -> SessionStart
 //   - session-start.md           -> NOT wired into settings.json (manifest-only static doc)
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOKS_DIR = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks');
-const RUNTIME_DIR = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
-const SETTINGS_TEMPLATE = path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json');
 const SKILL_ROUTER_HOOK = path.join(HOOKS_DIR, 'skill-router.sh');
 const REINJECT_CONTEXT_HOOK = path.join(HOOKS_DIR, 'reinject-context.sh');
 const SESSION_START_HOOKS = [
-  'project-important.sh',
   'auto-prune-bash.sh',
   'reset-compact-pressure.sh',
   'handoff-resume.sh',
@@ -228,17 +224,10 @@ describe('hook prompt-assembly determinism (CTX-01/CTX-04)', () => {
   it('SessionStart injections carry no per-run volatile values', async () => {
     // Healthy fixtures so each SessionStart hook reaches its emit/exit decision instead of
     // short-circuiting on a missing file.
-    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'runtime'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
     await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
     await fs.writeFile(path.join(tmpDir, '.claude', 'settings.local.json'), '{}\n', 'utf8');
     await fs.writeFile(path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json'), '{}\n', 'utf8');
-    for (const runtimeFile of ['project-important.mjs', 'sensitive-value-scanner.mjs']) {
-      await fs.copyFile(
-        path.join(RUNTIME_DIR, runtimeFile),
-        path.join(tmpDir, '.claude', 'ukit', 'runtime', runtimeFile),
-      );
-    }
-    await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'Stable owner body.\n', 'utf8');
     await fs.writeFile(
       path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json'),
       JSON.stringify({ v: 2, sessions: { 'session-a': { updatedAt: 1, sessionTokens: 5 } } }) + '\n',
@@ -257,42 +246,5 @@ describe('hook prompt-assembly determinism (CTX-01/CTX-04)', () => {
     const sessionStartMd = await fs.readFile(path.join(HOOKS_DIR, 'session-start.md'), 'utf8');
     expect(sessionStartMd).not.toMatch(ISO_DATE_RE);
     expect(sessionStartMd).not.toMatch(WALL_CLOCK_RE);
-  });
-});
-
-describe('PROJECT_IMPORTANT mandate ordering + once-per-epoch (TASK-041, spec §7/§9)', () => {
-  it('project-important.sh is the FIRST SessionStart hook, before dynamic output', async () => {
-    const settings = JSON.parse(await fs.readFile(SETTINGS_TEMPLATE, 'utf8'));
-    const commands = (settings.hooks?.SessionStart?.[0]?.hooks ?? []).map((h) => h.command);
-    expect(commands[0]).toBe('"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"');
-    // The mandate must precede every dynamic SessionStart producer so the
-    // rendered block stays stable/early in the injected prefix.
-    expect(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"'))
-      .toBeLessThan(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-prune-bash.sh"'));
-    expect(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"'))
-      .toBeLessThan(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-resume.sh"'));
-    // Once per epoch: exactly one wiring entry, not repeated across hook events.
-    const allHookCommands = JSON.stringify(settings.hooks ?? {});
-    expect(allHookCommands.match(/project-important\.sh/g)?.length ?? 0).toBe(1);
-  });
-
-  it('emits the mandate envelope exactly once per hook run (one epoch = one block)', async () => {
-    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'runtime'), { recursive: true });
-    for (const runtimeFile of ['project-important.mjs', 'sensitive-value-scanner.mjs']) {
-      await fs.copyFile(
-        path.join(RUNTIME_DIR, runtimeFile),
-        path.join(tmpDir, '.claude', 'ukit', 'runtime', runtimeFile),
-      );
-    }
-    await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'Epoch body.\n', 'utf8');
-
-    const result = runHookResult('project-important.sh', { cwd: tmpDir, input: { source: 'startup' } });
-    expect(result.status).toBe(0);
-    expect(result.stdout.split('<ukit_project_important').length - 1).toBe(1);
-    expect(result.stdout.split('</ukit_project_important>').length - 1).toBe(1);
-    // Identical logical input -> identical bytes (CTX-01), so a resumed epoch
-    // renders the same prefix-stable block.
-    const second = runHookResult('project-important.sh', { cwd: tmpDir, input: { source: 'startup' } });
-    expect(second.stdout).toBe(result.stdout);
   });
 });

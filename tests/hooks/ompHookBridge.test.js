@@ -572,10 +572,11 @@ describe('case 7: prompt and context lifecycle contracts', () => {
 
   // TASK-002: rewritten from the former single-case test
   // "preserves source=compact and sends post-compact resume output to the next model turn"
-  // (which asserted `messages` as a one-element array) into cases 1-3 below, now that
-  // runSessionCompact delivers via both 'steer' and 'nextTurn'. Cases 4-6 are new.
+  // (which asserted `messages` as a one-element array) into cases 1-3 below.
+  // TASK-042: delivery is exact-once again — a single 'steer' channel; the former
+  // dual steer+nextTurn send produced two model-visible copies of the same context.
 
-  it('case 1: post-compact resume reaches the running turn', async () => {
+  it('case 1: post-compact resume reaches the running turn exactly once', async () => {
     const { pi, messages } = makeFakePi({
       'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
     });
@@ -585,10 +586,8 @@ describe('case 7: prompt and context lifecycle contracts', () => {
       { projectRoot: '/proj', context: makeContext() },
     );
 
-    expect(messages).toHaveLength(2);
-    for (const entry of messages) {
-      expect(entry.message.content).toContain('Resume immediately from cursor P2');
-    }
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.content).toContain('Resume immediately from cursor P2');
     expect(result).toBeUndefined();
   });
 
@@ -607,7 +606,7 @@ describe('case 7: prompt and context lifecycle contracts', () => {
     expect(payload.hook_event_name).toBe('SessionStart');
   });
 
-  it('case 3: steer precedes nextTurn', async () => {
+  it('case 3: post-compact delivery uses the single steer channel', async () => {
     const { pi, messages } = makeFakePi({
       'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
     });
@@ -617,7 +616,7 @@ describe('case 7: prompt and context lifecycle contracts', () => {
       { projectRoot: '/proj', context: makeContext() },
     );
 
-    expect(messages.map((m) => m.options.deliverAs)).toEqual(['steer', 'nextTurn']);
+    expect(messages.map((m) => m.options.deliverAs)).toEqual(['steer']);
   });
 
   it('case 4: an empty resume produces no messages', async () => {
@@ -680,10 +679,149 @@ describe('case 10: compaction lane maps both events in settings.json order', () 
   it("HOOK_EVENT_MAP['session_start'] deep-equals SessionStart's ordered script list", () => {
     expect(HOOK_EVENT_MAP.session_start).toEqual(scriptsForNoMatcher(settings.hooks.SessionStart));
     expect(HOOK_EVENT_MAP.session_start).toEqual([
+      'project-important.sh',
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
     ]);
+  });
+});
+
+// --- TASK-042: mandate-first session_start wiring + exact-once compact -------
+
+describe('TASK-042: project-important mandate wiring and exact-once compact delivery', () => {
+  const MANDATE_ENVELOPE = [
+    '<ukit_project_important source="PROJECT_IMPORTANT.md" authority="project-owner">',
+    'MANDATE BODY',
+    '</ukit_project_important>',
+  ].join('\n');
+  const SECRET_BLOCKED_WARNING =
+    '[UKit] PROJECT_IMPORTANT.md was not injected because it contains a high-confidence secret-shaped value. Redact it or explicitly allowlist it, then run `ukit doctor`.';
+
+  it('case 4 (ordering): session_start leads with project-important.sh and it is advisory-only', () => {
+    expect(HOOK_EVENT_MAP.session_start).toEqual([
+      'project-important.sh',
+      'auto-prune-bash.sh',
+      'reset-compact-pressure.sh',
+      'handoff-resume.sh',
+    ]);
+    expect(HOOK_EVENT_MAP.session_start[0]).toBe('project-important.sh');
+    expect(ADVISORY_SCRIPTS.has('project-important.sh')).toBe(true);
+    expect(FAIL_CLOSED_SCRIPTS.has('project-important.sh')).toBe(false);
+  });
+
+  it('case 1 (regression): post-compact sends exactly one copy — never steer+nextTurn together', async () => {
+    const { pi, messages } = makeFakePi({
+      'project-important.sh': { stdout: MANDATE_ENVELOPE },
+      'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
+    });
+    await runSessionCompact(
+      pi,
+      { type: 'session_compact', compactionEntry: {}, fromExtension: false },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].options.deliverAs).toBe('steer');
+  });
+
+  it('case 2 (happy): cold start emits one message with the mandate envelope preceding dynamic context', async () => {
+    const { pi, messages, calls } = makeFakePi({
+      'project-important.sh': { stdout: MANDATE_ENVELOPE },
+      'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
+    });
+    await runSessionStart(
+      pi,
+      { type: 'session_start', sessionId: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(calls[0]).toBe('project-important.sh');
+    expect(messages).toHaveLength(1);
+    const content = messages[0].message.content;
+    const mandateAt = content.indexOf(MANDATE_ENVELOPE);
+    const resumeAt = content.indexOf('Resume immediately from cursor P2');
+    expect(mandateAt).toBeGreaterThanOrEqual(0);
+    expect(resumeAt).toBeGreaterThan(mandateAt);
+  });
+
+  it('case 3 (crash): a failing mandate script fails open and remaining context still delivers', async () => {
+    // The real hook-chain-runner continues past an advisory non-zero exit (it only
+    // breaks on exit 2, a killed child, or a fail-closed script), so this fake exec
+    // returns a full per-script results array instead of using makeFakePi's
+    // break-on-first-failure stub.
+    const warnings = [];
+    const messages = [];
+    const pi = {
+      exec: async (command, args) => {
+        const scriptPaths = args.slice(2);
+        const results = scriptPaths.map((scriptPath) => {
+          const name = path.basename(scriptPath);
+          if (name === 'project-important.sh') {
+            return { scriptName: name, code: 1, stdout: '', stderr: 'renderer boom', killed: false };
+          }
+          if (name === 'handoff-resume.sh') {
+            return { scriptName: name, code: 0, stdout: 'Resume immediately from cursor P2', stderr: '', killed: false };
+          }
+          return { scriptName: name, code: 0, stdout: '', stderr: '', killed: false };
+        });
+        return { code: 0, stdout: JSON.stringify({ results }), stderr: '', killed: false };
+      },
+      sendMessage: (message, options) => messages.push({ message, options }),
+      logger: { warn: (msg) => warnings.push(msg) },
+      on: () => {},
+    };
+    const result = await runSessionStart(
+      pi,
+      { type: 'session_start', sessionId: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(result.block).toBe(false);
+    expect(warnings).toHaveLength(1);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.content).toContain('Resume immediately from cursor P2');
+    expect(messages[0].message.content).not.toContain(MANDATE_ENVELOPE);
+  });
+
+  it('case 5 (regression): handoff-resume output is delivered exactly once on both session paths', async () => {
+    const cold = makeFakePi({
+      'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
+    });
+    await runSessionStart(
+      cold.pi,
+      { type: 'session_start', sessionId: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(cold.messages).toHaveLength(1);
+    expect(cold.messages[0].message.content).toContain('Resume immediately from cursor P2');
+
+    const compact = makeFakePi({
+      'handoff-resume.sh': { stdout: 'Resume immediately from cursor P2' },
+    });
+    await runSessionCompact(
+      compact.pi,
+      { type: 'session_compact', compactionEntry: {}, fromExtension: false },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(compact.messages).toHaveLength(1);
+    expect(compact.messages[0].message.content).toContain('Resume immediately from cursor P2');
+  });
+
+  it('case 6 (leak): a secret-blocked mandate emits only the frozen warning, never the secret', async () => {
+    const { pi, messages } = makeFakePi({
+      'project-important.sh': { stdout: SECRET_BLOCKED_WARNING },
+    });
+    await runSessionStart(
+      pi,
+      { type: 'session_start', sessionId: 'sess-1' },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.content).toBe(SECRET_BLOCKED_WARNING);
+    expect(messages[0].message.content).not.toMatch(/sk-[A-Za-z0-9]/);
+    expect(messages[0].message.content).not.toContain('BEGIN');
   });
 });
 
@@ -781,6 +919,7 @@ describe('classification tables', () => {
       'task-watchdog.sh',
       'compress-output.sh',
       'reinject-context.sh',
+      'project-important.sh',
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',

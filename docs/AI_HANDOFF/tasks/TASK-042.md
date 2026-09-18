@@ -67,3 +67,31 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: 10 tests failed pre-implementation (run inside worktree):
+  FAIL tests/hooks/ompHookBridge.test.js > case 1: event table matches settings.json exactly > HOOK_EVENT_MAP deep-equals the ordered script lists parsed out of templates/.claude/settings.json
+  FAIL tests/hooks/ompHookBridge.test.js > case 7: prompt and context lifecycle contracts > case 1: post-compact resume reaches the running turn exactly once — AssertionError: expected 2 messages, length assertion for exact-once failed (dual steer+nextTurn send present)
+  FAIL tests/hooks/ompHookBridge.test.js > case 7: prompt and context lifecycle contracts > case 3: post-compact delivery uses the single steer channel — expected ['steer'], received ['steer','nextTurn']
+  FAIL tests/hooks/ompHookBridge.test.js > case 10: compaction lane maps both events in settings.json order > HOOK_EVENT_MAP['session_start'] deep-equals SessionStart's ordered script list — project-important.sh missing from session_start
+  FAIL tests/hooks/ompHookBridge.test.js > TASK-042 > case 4 (ordering): session_start leads with project-important.sh and it is advisory-only
+  FAIL tests/hooks/ompHookBridge.test.js > TASK-042 > case 1 (regression): post-compact sends exactly one copy — never steer+nextTurn together — expected 1 message, got 2
+  FAIL tests/hooks/ompHookBridge.test.js > TASK-042 > case 2 (happy): cold start emits one message with the mandate envelope preceding dynamic context
+  FAIL tests/hooks/ompHookBridge.test.js > TASK-042 > case 3 (crash): a failing mandate script fails open and remaining context still delivers
+  FAIL tests/hooks/ompHookBridge.test.js > TASK-042 > case 5 (regression): handoff-resume output is delivered exactly once on both session paths — expected 1 message, got 2 post-compact
+  FAIL tests/hooks/ompHookBridge.test.js > TASK-042 > case 6 (leak): a secret-blocked mandate emits only the frozen warning — expected 1 message, got 0 (project-important.sh not in chain)
+  Test Files 1 failed (1) | Tests 10 failed | 84 passed (94)
+Verification Output:
+  $ yarn vitest run tests/hooks/ompHookBridge.test.js
+    Test Files 1 passed (1)
+         Tests 94 passed (94)
+      Start at 09:59:27
+      Duration 3.71s
+  Done in 4.06s.
+  Mirror parity: `diff -q .omp/hooks/pre/ukit-bridge.js templates/.omp/hooks/pre/ukit-bridge.js` → identical (worktree mirror + live repo-root mirror both copied byte-identically).
+Status: PASS
+Note: changes — HOOK_EVENT_MAP.session_start now ['project-important.sh','auto-prune-bash.sh','reset-compact-pressure.sh','handoff-resume.sh']; 'project-important.sh' added to ADVISORY_SCRIPTS (not FAIL_CLOSED); runSessionCompact now sends context on 'steer' only (dropped duplicate 'nextTurn'). Also updated pre-existing tests that asserted the dual-send bug (case 7 cases 1+3, case 10 literal list, classification-table advisory list). Live omp smoke (cold start; edit→compact→single copy; handoff intact) NOT executed — no live omp session available in this environment; channel choice 'steer' retained per spec default since no smoke proved otherwise.

@@ -56,7 +56,7 @@ export const HOOK_EVENT_MAP = {
   },
   before_agent_start: ['sensitive-data-guard.sh', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
   'session.compacting': ['reinject-context.sh'],
-  session_start: ['auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh'],
+  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh'],
 };
 
 const TOOL_NAME_MAP = {
@@ -111,6 +111,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'task-watchdog.sh',
   'compress-output.sh',
   'reinject-context.sh',
+  'project-important.sh',
   'auto-prune-bash.sh',
   'reset-compact-pressure.sh',
   'handoff-resume.sh',
@@ -703,10 +704,12 @@ export async function runSessionCompact(pi, event, { projectRoot, context: exten
   // session_compact fires only after agent.replaceMessages()/rebaseAfterCompaction() already
   // ran (session-maintenance.ts), i.e. the session is idle here, and agent-session.ts's
   // sendCustomMessage() non-streaming branch appends the message to the live context
-  // regardless of deliverAs — so 'steer' is accepted right after a compaction. Not a live
-  // repro, so the 'nextTurn' copy below stays as defense in depth.
+  // regardless of deliverAs — so 'steer' is accepted right after a compaction.
+  // TASK-042: delivery is exact-once. The former defense-in-depth 'nextTurn' copy produced
+  // a second model-visible duplicate of the same context; per spec §10/§17 Phase 5 keep
+  // 'steer' only (switch to 'nextTurn' ONLY if a live omp smoke proves 'steer' is not
+  // retained after compact — never both).
   sendContext(pi, result.context, 'steer');
-  sendContext(pi, result.context, 'nextTurn');
   return undefined;
 }
 

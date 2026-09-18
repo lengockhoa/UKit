@@ -27,6 +27,8 @@
 # a broken gate must not brick every session, but every real detection blocks.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HOOK_DIR="$SCRIPT_DIR"
+SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/sensitive-value-scanner.mjs"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 # Bounded stdin (H01) — fail-closed overflow: an oversized payload is REFUSED
 # (silent exit 2, nothing staged, nothing echoed). The gate never truncates
@@ -78,7 +80,7 @@ else
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
 
-INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" SCRIPT_PATH="$SCRIPT_PATH" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const fs = require('fs');
@@ -132,37 +134,44 @@ function pathAllowed(filePath) {
   return allowedPaths.some((allowed) => allowed === normalized || allowed === relative);
 }
 
-// --- high-confidence secret value patterns (shared by prompt + bash scanning) ---
-// AKIA/ASIA/AIza prefixes are pure base64-compatible text, so an encoded blob
-// can contain a coincidental key-shaped substring (round-17 live case: ASIA…
-// inside a base64 payload). Those rules must stand alone — no base64/base64url
-// character on either side. Padding "=" is a boundary: it only ends a blob.
-const TOKEN_PATTERNS = [
-  { label: 'OpenAI/Anthropic-style API key', re: /\bsk-(?:proj-|ant-|svc-|acct-|admin-)?[A-Za-z0-9_-]{20,}/g },
-  { label: 'AWS access key id', re: /(?<![A-Za-z0-9+/_-])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9+/_-])/g },
-  { label: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },
-  { label: 'GitHub fine-grained token', re: /\bgithub_pat_[A-Za-z0-9_]{20,}/g },
-  { label: 'GitLab token', re: /\bglpat-[A-Za-z0-9_-]{20,}/g },
-  { label: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}/g },
-  { label: 'Google API key', re: /(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{20,}(?![A-Za-z0-9+/_-])/g },
-  { label: 'Stripe live key', re: /\b[srp]k_live_[A-Za-z0-9]{20,}/g },
-  { label: 'JWT', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
-  { label: 'private key block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g },
-];
-
-// No keyword-assignment lane ("password: …", "token = …") on purpose — it was
-// the source of every false positive: it guessed at whatever followed a
-// keyword, blocking code, prose and shell syntax that is never a secret.
-function scanSecretText(text) {
-  const found = [];
-  for (const { label, re } of TOKEN_PATTERNS) {
-    re.lastIndex = 0;
-    let match;
-    while ((match = re.exec(text)) !== null) {
-      found.push({ label, value: match[0] });
-    }
+// --- high-confidence secret value scan (TASK-039: shared runtime module) ---
+// The token-pattern definitions and matching live in the shared runtime
+// module ukit/runtime/sensitive-value-scanner.mjs (manifest requires:
+// ukit-runtime-scripts) — there is deliberately NO local pattern copy here, so
+// the hook and the PROJECT_IMPORTANT renderer can never drift apart. File/path
+// classification and Bash command shapes stay in this hook.
+// Leak-safety: the scanner returns labels only — never a value, excerpt, or
+// hash — so blocked-prompt previews can no longer print a value's truncated
+// sha256; the redacted block message says the value is withheld instead.
+const SCANNER_PATH = process.env.SCRIPT_PATH || '';
+let scannerModule = null;
+let scannerTried = false;
+async function loadScanner() {
+  if (scannerTried) return scannerModule;
+  scannerTried = true;
+  try {
+    const { pathToFileURL } = require('url');
+    scannerModule = await import(pathToFileURL(SCANNER_PATH).href);
+  } catch {
+    scannerModule = null;
   }
-  return found;
+  return scannerModule;
+}
+
+// The gate is fail-closed on detection AND on scanner availability: a missing
+// or crashing scanner must never silently bypass a channel that could carry a
+// secret (the module is shipped by ukit-runtime-scripts, which the manifest
+// declares this hook requires). Same redacted block shape as a detection.
+function blockScannerUnavailable() {
+  process.stderr.write(
+    'BLOCKED (sensitive data gate unavailable): the shared scanner module '
+    + 'ukit/runtime/sensitive-value-scanner.mjs is missing or failed to load, '
+    + 'so this payload cannot be proven clean. Run `ukit install` to restore it.\n',
+  );
+  process.stdout.write(`${JSON.stringify({
+    systemMessage: 'UKit blocked this call: the sensitive-data scanner module is unavailable (fail-closed). Run `ukit install`.',
+  })}\n`);
+  process.exit(2);
 }
 
 // --- secret file classification ---
@@ -266,7 +275,8 @@ if (event === 'UserPromptSubmit') {
   process.exit(0);
 }
 
-// --- collect findings ---
+// --- collect findings (async: the value scan delegates to the shared module) ---
+void (async () => {
 const findings = [];
 
 for (const filePath of filePathChannels) {
@@ -276,14 +286,36 @@ for (const filePath of filePathChannels) {
   }
 }
 
-const seenValues = new Set();
+// The value scan needs the shared scanner module only when a text/bash
+// channel exists to scan; a pure secret-file Read verdict never depends on it.
+const needsScanner = textChannels.length > 0 || bashCommand;
+let scanner = null;
+if (needsScanner) {
+  scanner = await loadScanner();
+  if (!scanner || typeof scanner.scanText !== 'function') {
+    blockScannerUnavailable();
+  }
+}
+const gateEnabled = scanner ? scanner.isSensitiveDataGateEnabled(config) !== false : true;
+const allowlistHashes = scanner ? scanner.loadSensitiveAllowlist({ security: { allowlist } }) : [];
+
+function scanTextLabels(text) {
+  let verdict;
+  try {
+    verdict = scanner.scanText(text, { allowlistHashes, gateEnabled });
+  } catch {
+    blockScannerUnavailable();
+  }
+  return verdict && Array.isArray(verdict.labels) ? verdict.labels : [];
+}
+
+const seenLabels = new Set();
 for (const { channel, text } of textChannels) {
-  for (const finding of scanSecretText(text)) {
-    if (allowedValueHashes.has(sha256(finding.value))) continue;
-    const key = `${channel}:${finding.label}:${finding.value}`;
-    if (seenValues.has(key)) continue;
-    seenValues.add(key);
-    findings.push({ label: `${finding.label} in ${channel}`, value: finding.value });
+  for (const label of scanTextLabels(text)) {
+    const key = `${channel}:${label}`;
+    if (seenLabels.has(key)) continue;
+    seenLabels.add(key);
+    findings.push({ label: `${label} in ${channel}` });
   }
 }
 
@@ -296,12 +328,11 @@ if (bashCommand) {
     if (allowedValueHashes.has(sha256(finding.value))) continue;
     findings.push({ label: `${finding.label} in bash command`, value: finding.value });
   }
-  for (const finding of scanSecretText(bashCommand)) {
-    if (allowedValueHashes.has(sha256(finding.value))) continue;
-    const key = `bash:${finding.label}:${finding.value}`;
-    if (seenValues.has(key)) continue;
-    seenValues.add(key);
-    findings.push({ label: `${finding.label} in bash command`, value: finding.value });
+  for (const label of scanTextLabels(bashCommand)) {
+    const key = `bash:${label}`;
+    if (seenLabels.has(key)) continue;
+    seenLabels.add(key);
+    findings.push({ label: `${label} in bash command` });
   }
 }
 
@@ -336,10 +367,10 @@ if (event === 'UserPromptSubmit' && promptText && isCompleteMachineEnvelope(prom
 }
 
 // --- block message: redacted previews only, never the secret itself ---
+// The shared scanner returns labels only, so value findings can no longer show
+// a truncated sha256 — the value stays withheld entirely (leak-safe contract).
 function describeFinding(finding) {
-  const where = finding.preview
-    ? `${finding.preview}`
-    : `${String(finding.value).slice(0, 3)}…(${String(finding.value).length} chars, sha256 ${sha256(String(finding.value)).slice(0, 12)}…)`;
+  const where = finding.preview ? `${finding.preview}` : '(value withheld)';
   return `  - ${finding.label}: ${where}`;
 }
 
@@ -363,6 +394,7 @@ process.stdout.write(`${JSON.stringify({
   systemMessage: `UKit blocked this call: ${findings.length} potential secret(s) detected (${findings.map((f) => f.label).slice(0, 3).join('; ')}${findings.length > 3 ? '; …' : ''}). Redact the value, allowlist its sha256, or ask the user to decide.`,
 })}\n`);
 process.exit(2);
+})();
 NODE
 
 exit $?
