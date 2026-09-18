@@ -9,7 +9,7 @@
 ## Confirmed bugs (fixable work list)
 
 ### BUG-C21-01 · Truncated/stalled staged stdin degrades every gate fail-OPEN, silently
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Cross-lane files: (none)
@@ -22,7 +22,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-02 · sensitive-data-guard staging refusal blocks with zero user-visible reason
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Cross-lane files: (none)
@@ -35,7 +35,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-03 · Fail-closed secret gate fails OPEN on self-deadline / node crash
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Cross-lane files: (none)
@@ -48,7 +48,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-04 · Sync fs inside deadline-guarded node blocks defeats the self-kill (stalled mount)
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: A
 - Cross-lane files: `templates/.claude/hooks/context-window-guard.sh`, `.claude/hooks/context-window-guard.sh`, `templates/.claude/hooks/context-hardcap-gate.sh`, `.claude/hooks/context-hardcap-gate.sh` — **granted to Lane D for this cycle** (collision with BUG-C21-15's granted files; lane D fixes the sync-I/O lines in those two files under this row's spec so no wave-3 task pair shares a file)
@@ -61,7 +61,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-05 · Internal staging+node budgets exceed the registered host timeout
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: D (fix confined to the settings timeout table — lane-D-owned files; per SPEC §6 `.claude/settings*.json` is WRITTEN only by lane D)
 - Cross-lane files: (none — fix raises registered timeouts only; hook deadline constants unchanged. If the executor instead lowers hook budgets, the granted files would be `.claude/hooks/{completion-gate,task-watchdog,record-execution,compress-output}.sh` + templates — record before editing)
@@ -74,7 +74,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-06 · stale-spec-guard worktree pre-check: deadline exit(0) conflates "stall" with "match"
-- Status: confirmed
+- Status: fixed
 - Severity: low (latent — requires node stall, the class this cycle hunts)
 - Lane: A
 - Cross-lane files: (none)
@@ -87,7 +87,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-07 · tee/ cache dir grows without bound
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: B (majority of fix files: runtime writer + installed mirror)
 - Cross-lane files: `src/core/output/index.js` (lane-C file granted to lane B for this cycle — the mirrored writer must gain the same bound)
@@ -100,7 +100,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-08 · provision-worktree spawnSync calls carry no timeout
-- Status: confirmed (dedupe of lane-B B-02 + lane-C "reassigned suspect" — same mechanism, one row)
+- Status: fixed (dedupe of lane-B B-02 + lane-C "reassigned suspect" — same mechanism, one row)
 - Severity: medium (helper not wired into a hook today — callers are tests/manual — but a hung `git` blocks the caller forever)
 - Lane: B
 - Cross-lane files: (none)
@@ -113,7 +113,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-09 · hook-errors diagnostics jsonl is fully unbounded
-- Status: confirmed
+- Status: fixed
 - Severity: low-medium
 - Lane: B
 - Cross-lane files: (none)
@@ -126,7 +126,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-10 · hook-latency session files accumulate forever (count-unbounded)
-- Status: confirmed
+- Status: fixed
 - Severity: low
 - Lane: B
 - Cross-lane files: (none)
@@ -139,7 +139,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-11 · exec-ledger session files accumulate forever (count-unbounded)
-- Status: confirmed
+- Status: fixed
 - Severity: low
 - Lane: B
 - Cross-lane files: (none)
@@ -152,7 +152,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-12 · `ukit update`/`install` spawnSync calls have no timeout — wedged npm hangs the CLI forever
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: C
 - Cross-lane files: (none)
@@ -165,7 +165,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-13 · `promptYesNo` readline hangs forever on stdin EOF (and crashes on post-EOF re-question)
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: C
 - Cross-lane files: (none)
@@ -178,7 +178,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-14 · manifest drops `task-budget-validator.mjs` — documented command 404s on fresh installs
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: D
 - Cross-lane files: (none)
@@ -191,7 +191,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-15 · `Phase: blocked` treated as live by 3 of 4 RUN.md consumers → dead runs nag forever
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: D (SPEC §6: RUN.md semantics fixes are lane D's regardless of which hook reads them)
 - Cross-lane files: `.claude/hooks/handoff-resume.sh`, `.claude/hooks/context-window-guard.sh`, `.claude/hooks/context-hardcap-gate.sh` + `templates/.claude/hooks/` mirrors (lane-A files granted to lane D for this cycle); lane D also fixes the BUG-C21-04 sync-I/O lines inside `context-window-guard.sh`/`context-hardcap-gate.sh` while holding them
@@ -204,7 +204,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-16 · `verification-guard.sh` shipped + installed + manifest-listed, registered on zero events
-- Status: confirmed
+- Status: fixed
 - Severity: low-medium
 - Lane: D
 - Cross-lane files: (none)
@@ -217,7 +217,7 @@
 - Fix commit: (pending)
 
 ### BUG-C21-17 · shipped `config.json` `subagents.decisionPolicy.decisions` missing `codex-context-budget`
-- Status: confirmed
+- Status: fixed
 - Severity: low
 - Lane: D
 - Cross-lane files: (none)
