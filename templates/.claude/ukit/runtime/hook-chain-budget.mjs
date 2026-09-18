@@ -17,13 +17,20 @@
 //
 // The clamps are intentionally generous (up to 120s) because they are an
 // explicit operator/test affordance, not a default: an unconfigured chain still
-// resolves to the 10s/4s/16s defaults that keep a PreToolUse call inside omp's
-// own handler budget.
+// resolves to the 10s/12s/52s defaults documented below.
+//
+// BUG-C22-25: the child fallback MUST cover a child's own internal worst case —
+// every staged .sh hook stages stdin (UKIT_HOOK_STAGE_MS default 2000) then arms
+// a node deadline of 3000-8000ms, so a child legitimately needs up to ~10s. The
+// old 4000ms fallback killed legal hooks mid-evaluation (recorded
+// failureKind:'timeout'; on tool_call chains the killed script can be a
+// FAIL_CLOSED gate). 12000 = 2000 stage + 8000 deadline + 2000 margin. The
+// ceiling fallback scales with it: 4 chained children × 12000 + 4000 slack.
 
 export const CHAIN_BUDGET_SPECS = {
   base: { name: 'UKIT_HOOK_CHAIN_BASE_MS', fallback: 10000, min: 500, max: 60000 },
-  child: { name: 'UKIT_HOOK_CHILD_BUDGET_MS', fallback: 4000, min: 100, max: 60000 },
-  ceiling: { name: 'UKIT_HOOK_CHAIN_CEILING_MS', fallback: 16000, min: 500, max: 120000 },
+  child: { name: 'UKIT_HOOK_CHILD_BUDGET_MS', fallback: 12000, min: 100, max: 60000 },
+  ceiling: { name: 'UKIT_HOOK_CHAIN_CEILING_MS', fallback: 52000, min: 500, max: 120000 },
 };
 
 // Margin the outer timeout adds on top of the runner's own budget: enough to
