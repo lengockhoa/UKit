@@ -255,8 +255,15 @@ export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxW
           continue; // the slot is free now — retry immediately
         }
       }
-    } catch {
-      continue; // lock vanished between mkdir and stat — retry immediately
+    } catch (statError) {
+      // BUG-C22-17: a persistent stat error (EPERM/ENOTDIR/EIO on a failing
+      // mount, or ELOOP/ENOENT on a dangling symlink where mkdir still reports
+      // EEXIST) must not busy-spin — a bare `continue` skipped both the
+      // maxWait break and the backoff sleep, looping mkdir→stat→throw forever.
+      if (Date.now() - startedAt >= maxWaitMs) break; // fail open — run unlocked
+      if (statError?.code === 'ENOENT') continue; // lock vanished — retry immediately
+      await sleep(lockBackoffDelayMs());
+      continue;
     }
 
     if (Date.now() - startedAt >= maxWaitMs) break; // fail open — run unlocked
