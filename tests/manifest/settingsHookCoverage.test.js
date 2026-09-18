@@ -107,35 +107,33 @@ describe('hook timeout budget vs internal deadline (BUG-C21-05)', () => {
   }
 
   function registeredTimeoutSec(hookName) {
-    const commands = JSON.stringify(settings.hooks ?? {});
-    const timeouts = [...commands.matchAll(/hooks\/([^"]+)"\s*,\s*"timeout":\s*(\d+)/g)]
-      .filter((m) => m[1] === hookName)
-      .map((m) => Number(m[2]));
-    // matchAll on "command","timeout" order inside each hook object
-    if (timeouts.length === 0) {
-      for (const event of Object.values(settings.hooks ?? {})) {
-        for (const entry of event) {
-          for (const hook of entry.hooks ?? []) {
-            if (String(hook.command ?? '').includes(`hooks/${hookName}`)) timeouts.push(Number(hook.timeout));
-          }
+    const timeouts = [];
+    for (const event of Object.values(settings.hooks ?? {})) {
+      for (const entry of event) {
+        for (const hook of entry.hooks ?? []) {
+          if (String(hook.command ?? '').includes(`hooks/${hookName}`)) timeouts.push(Number(hook.timeout));
         }
       }
     }
     return timeouts;
   }
 
-  const BUDGETED_HOOKS = [
-    'completion-gate.sh',
-    'task-watchdog.sh',
-    'record-execution.sh',
-    'compress-output.sh',
-  ];
+  // The spec is every registered hook, not a hand-picked list — C21-05 shipped precisely
+  // because a fixed BUDGETED_HOOKS list let four same-class hooks (auto-allow-bash,
+  // vision-router, auto-prune-bash, reset-compact-pressure) drift out of coverage.
+  const REGISTERED_HOOKS = [
+    ...new Set(
+      Object.values(settings.hooks ?? {})
+        .flatMap((event) => event.flatMap((entry) => entry.hooks ?? []))
+        .map((hook) => String(hook.command ?? '').match(/hooks\/([A-Za-z0-9._-]+\.sh)/)?.[1])
+        .filter(Boolean),
+    ),
+  ].sort();
   const MARGIN_MS = 1000;
 
-  for (const hookName of BUDGETED_HOOKS) {
+  for (const hookName of REGISTERED_HOOKS) {
     it(`registered timeout for ${hookName} covers stage + deadline + margin`, () => {
       const { stageMs, deadlineMs } = declaredBudgetMs(hookName);
-      expect(deadlineMs).toBeGreaterThan(0);
       const timeouts = registeredTimeoutSec(hookName);
       expect(timeouts.length).toBeGreaterThan(0);
       const requiredMs = stageMs + deadlineMs + MARGIN_MS;

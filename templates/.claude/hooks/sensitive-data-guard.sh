@@ -45,11 +45,11 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   if [ "$STAGE_RC" -ne 0 ]; then
     # BUG-C21-02: a fail-closed refusal must never be a SILENT block — emit the
     # §8 reason (labels only, no payload bytes) so the user sees why it stopped.
-    if [ "$STAGE_RC" -eq 2 ]; then
-      printf '%s\n' '{"systemMessage":"UKit sensitive-data gate blocked this call: the payload could not be staged within bounds (oversized or stalled stdin), so it was never scanned. Fail-closed — reduce the payload or check for a stalled producer."}'
-      echo 'BLOCKED (sensitive data gate): payload could not be staged within bounds; never scanned (fail-closed).' >&2
-    fi
-    exit "$STAGE_RC"
+    # Any non-zero rc is fail-closed: rc=1 is a staging infra failure and a bare
+    # exit 1 is a *non-blocking* hook error that would let unscanned input pass.
+    printf '%s\n' '{"systemMessage":"UKit sensitive-data gate blocked this call: the payload could not be staged within bounds (oversized or stalled stdin), so it was never scanned. Fail-closed — reduce the payload or check for a stalled producer."}'
+    echo 'BLOCKED (sensitive data gate): payload could not be staged within bounds; never scanned (fail-closed).' >&2
+    exit 2
   fi
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
@@ -100,6 +100,11 @@ setTimeout(() => {
     process.stdout.write(`${JSON.stringify({
       systemMessage: 'UKit sensitive-data gate timed out before finishing its scan; blocked fail-closed rather than pass an uninspected payload.',
     })}\n`);
+  } catch {}
+  try {
+    // stderr mirror: piped stdout is async and process.exit() can truncate the
+    // pending write — without this the block can arrive with no visible reason.
+    process.stderr.write('BLOCKED (sensitive data gate): scan timed out; blocked fail-closed rather than pass an uninspected payload.\n');
   } catch {}
   process.exit(2);
 }, HOOK_DEADLINE_MS).unref();

@@ -428,7 +428,10 @@ export async function sweepTeeCache(dir, {
     } catch { /* raced away — fine */ }
   }
   entries.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
-  const overflow = Math.max(0, names.length - maxFiles);
+  // Overflow counts eligible FILES only — foreign entries (non-matching names,
+  // dirs) inflate `names.length` and would evict real entries while the dir is
+  // actually under the cap.
+  const overflow = Math.max(0, entries.length - maxFiles);
   let removed = 0;
   for (const entry of entries) {
     if (removed >= maxRemovals) break;

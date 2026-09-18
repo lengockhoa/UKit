@@ -44,6 +44,11 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     console.log('[UKit] Run `ukit install` inside a project to set it up.');
     return;
   }
+  if (reason === 'global-root-query-timeout') {
+    console.log('[UKit] Update complete, but locating the upgraded CLI timed out.');
+    console.log('[UKit] `npm root -g` did not answer within 15s — check for a wedged npm/network, then run `ukit install` to refresh this project.');
+    return;
+  }
   if (reason === 'global-bin-not-found') {
     console.log('[UKit] Update complete, but the upgraded CLI could not be located.');
     console.log('[UKit] Run `ukit install` to refresh this project.');

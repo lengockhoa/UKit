@@ -387,10 +387,14 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     const result = runWithHeldStdin(SENSITIVE_GUARD, payload, 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
     // Bounded well inside the hook chain budget — this is the liveness defect.
     expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
-    // Fail-closed, silent refusal (same posture as the oversize refusal).
+    // Fail-closed refusal, ANNOUNCED (BUG-C21-01/02 §8 contract): a silent
+    // block is indistinguishable from a stall in the UI, so the refusal must
+    // carry a reason — systemMessage on stdout, BLOCKED marker on stderr,
+    // and never any payload bytes.
     expect(result.status).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toBe('');
+    expect(result.stdout).toContain('"systemMessage"');
+    expect(result.stdout).not.toContain('ordinary text');
+    expect(result.stderr).toContain('BLOCKED');
   });
 
   it('project-important.sh returns within the staging bound with a never-closing producer (TASK-041)', () => {

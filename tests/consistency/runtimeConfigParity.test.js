@@ -23,4 +23,26 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
       .toEqual(defaults?.subagents?.decisionPolicy?.decisions);
     expect(shipped.subagents.decisionPolicy.decisions).toContain('codex-context-budget');
   });
+
+  it('every array field under subagents matches the code default', () => {
+    // decisions-only parity left smallTaskUseCases/keepMainModelFor/optimizeOrder
+    // drifting silently — same drift class as C21-17. Guard all of them.
+    const shipped = JSON.parse(
+      readFileSync(resolve(repoRoot, 'templates/ukit/storage/config.json'), 'utf8'),
+    );
+    const defaults = buildDefaultRuntimeConfig();
+
+    const arrayPaths = [];
+    (function walk(node, path) {
+      if (Array.isArray(node)) arrayPaths.push(path);
+      else if (node && typeof node === 'object') {
+        for (const [key, value] of Object.entries(node)) walk(value, [...path, key]);
+      }
+    })(defaults.subagents ?? {}, ['subagents']);
+
+    for (const path of arrayPaths) {
+      const at = (obj) => path.reduce((acc, key) => acc?.[key], obj);
+      expect(at(shipped), `${path.join('.')} drifted from code default`).toEqual(at(defaults));
+    }
+  });
 });

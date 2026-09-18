@@ -18,7 +18,13 @@ if [ -f "$SCRIPT_PATH" ]; then
     trap ukit_cleanup_hook_input EXIT
     # Bounded stdin (H01): compressed tool output can be large, so the staged
     # file is the transport and the shell var only mirrors the capped payload.
-    ukit_stage_hook_input 33554432 temp-file || exit 0
+    ukit_stage_hook_input 33554432 temp-file
+    __ukit_main_stage_rc=$?
+    if [ "$__ukit_main_stage_rc" -ne 0 ]; then
+      # Infra failure during staging (mktemp/truncate): payload was never
+      # inspected — announce the degrade (SPEC §8), never a silent pass.
+      ukit_emit_input_degraded advisory "output compression"
+    fi
     # BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
     ukit_input_degraded && ukit_emit_input_degraded advisory "output compression"
   else
@@ -47,17 +53,15 @@ if [ -f "$SCRIPT_PATH" ]; then
   wait "$__ukit_waiter" 2>/dev/null
   exec 8<&-
   __ukit_size="$(wc -c < "$UKIT_INPUT_FILE" 2>/dev/null | tr -d '[:space:]')"
-  if [ "$__ukit_stage_rc" -ne 0 ]; then
-    # Unstaged: the hook cannot inspect this payload — announce the degrade
-    # (SPEC §8) instead of silently compressing an empty input (SUS-02).
+  if [ "$__ukit_stage_rc" -ne 0 ] || [ "$__ukit_size" -gt 33554432 ]; then
+    # Unstaged or oversized: the hook cannot inspect this payload — announce
+    # the degrade (SPEC §8) instead of silently compressing an empty or
+    # truncated input (SUS-02 / BUG-C21-01 fallback parity).
     rm -f "$UKIT_INPUT_FILE"
     UKIT_INPUT_FILE=""
-    printf '%s\n' '{"systemMessage":"UKit output compression: tool-call payload stalled during stdin staging; skipped this pass rather than act on incomplete input."}'
+    printf '%s\n' '{"systemMessage":"UKit output compression: tool-call payload was truncated or stalled during stdin staging; skipped this pass rather than act on incomplete input."}'
     exit 0
   else
-    if [ "$__ukit_size" -gt 33554432 ]; then
-      truncate -s 33554432 "$UKIT_INPUT_FILE" 2>/dev/null
-    fi
     trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
   fi
   fi

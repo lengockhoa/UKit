@@ -215,6 +215,7 @@ check('all RUN.md consumers treat done|blocked as terminal', () => {
     'templates/.claude/hooks/handoff-resume.sh',
     'templates/.claude/hooks/context-window-guard.sh',
     'templates/.claude/hooks/context-hardcap-gate.sh',
+    'templates/.claude/ukit/runtime/stop-coordinator.mjs',
   ]) {
     const src = fs.readFileSync(path.join(worktreeRoot, rel), 'utf8');
     assert.match(src, /\^\(done\|blocked\)|done\\b.*blocked\\b/, `${rel} has no done|blocked terminal predicate`);

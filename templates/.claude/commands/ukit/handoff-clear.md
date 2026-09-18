@@ -49,8 +49,8 @@ PLAN.md  → "# PLAN\n_(empty)_"
 SPEC.md  → restore the untouched template (keep section headings, clear content)
 INDEX.md → empty table header only
 ACTIVE.md → "# ACTIVE\n_(no active cycle)_"
-RUN.md   → set `Phase: done` (or delete) — a live non-done cursor makes the Stop gate
-           refuse the next session's stops; clearing a cycle MUST close the cursor.
+RUN.md   → set `Phase: done` (or delete) — a live cursor that is neither `done` nor `blocked`
+           makes the Stop gate refuse the next session's stops; clearing a cycle MUST close the cursor.
 tasks/TASK-*.md → delete all (keep _TEMPLATE.md)
 ```
 

@@ -77,13 +77,16 @@ interrupted run into a continuable one.
 
 ### Resume — when the run is re-invoked mid-flight
 
-If `docs/AI_HANDOFF/RUN.md` exists with `Phase:` not `done`, this is a **continuation, not a
-new cycle**. Do NOT re-plan, do NOT overwrite `PLAN.md`, do NOT ask the human whether to
-continue. Read the cursor, then jump straight to `Next:` and carry on. Tasks already `done`
-or `pending_review` are skipped; only `ready`, `in_progress`, `changes_requested` and
-`blocked` tasks are picked up.
+If `docs/AI_HANDOFF/RUN.md` exists with `Phase:` not `done` or `blocked`, this is a
+**continuation, not a new cycle**. Do NOT re-plan, do NOT overwrite `PLAN.md`, do NOT ask
+the human whether to continue. Read the cursor, then jump straight to `Next:` and carry on.
+Tasks already `done` or `pending_review` are skipped; only `ready`, `in_progress`,
+`changes_requested` and `blocked` tasks are picked up.
 
-Only when `RUN.md` is absent or `Phase: done` does a new request start a fresh cycle.
+`Phase: blocked` is terminal for the run — the machinery (Stop gate, hooks, stop-coordinator)
+all treats it as closed. It is *paused*, not abandoned: an explicit `/ukit:handoff-fullstack`
+re-invocation resumes it as a continuation; `ukit handoff-clear` abandons it. Only when
+`RUN.md` is absent or `Phase: done` does a new request start a fresh cycle.
 
 ---
 

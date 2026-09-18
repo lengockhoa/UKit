@@ -168,13 +168,23 @@ export async function sweepExecLedgerDir(dir, {
     } catch { /* raced away — fine */ }
   }
   entries.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
-  const overflow = Math.max(0, names.length - maxFiles);
+  // Overflow counts eligible FILES only — foreign entries (`.lock` dirs, other
+  // state files sharing the dir) inflate `names.length` and would evict real
+  // ledgers while the dir is actually under the cap.
+  const overflow = Math.max(0, entries.length - maxFiles);
   let removed = 0;
   for (const entry of entries) {
     if (removed >= maxRemovals) break;
     const stale = entry.mtimeMs < cutoff;
     const evictable = entry.mtimeMs < countCapCutoff;
-    if (stale || (removed < overflow && evictable)) {
+    // Journals/quarantines are the ONLY copy of a fail-closed event until
+    // drained, and the crash counter is stuck-loop state — evicting them by
+    // recency silently loses receipts the protocol promises to keep. They
+    // still age out via the 30d stale cutoff, never via the count cap.
+    const receiptProtected = entry.name.endsWith('.journal')
+      || entry.name.endsWith('.quarantine')
+      || entry.name === 'gate-crash-counter.json';
+    if (stale || (removed < overflow && evictable && !receiptProtected)) {
       try {
         await fs.rm(path.join(dir, entry.name), { force: true });
         removed += 1;

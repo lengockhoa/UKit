@@ -14,10 +14,17 @@ const INSTALLED_MARKERS = ['.ukit', '.claude', 'CLAUDE.md', 'AGENTS.md', '.codex
 // (network partition, hung credential helper) would block the CLI forever.
 // Per-operation CLI budgets: a pure `npm root -g` resolution is cheap (~15s);
 // `npm install -g` and the post-update reinstall child get a generous 10-minute
-// bound so slow-but-alive installs still finish. On expiry Node kills the child
-// and surfaces `result.error` with code ETIMEDOUT.
+// bound so slow-but-alive installs still finish.
+// killSignal SIGKILL, not the default SIGTERM: a wedged child that ignores
+// SIGTERM (npm's signal-exit cleanup handler can itself wedge) would keep
+// spawnSync waiting past the timeout — verified on Node v22: SIGTERM on a
+// signal-ignoring child blocks indefinitely, SIGKILL returns ~immediately with
+// ETIMEDOUT. Direct-child kill only (no process-group tree kill): these are
+// short-lived CLI one-shots; the detached-group TERM→KILL posture stays in
+// templates/.claude/ukit/runtime/hook-process.mjs where hooks need it.
 export const NPM_QUERY_TIMEOUT_MS = 15_000;
 export const NPM_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
+const KILL_ON_TIMEOUT = 'SIGKILL';
 
 export function hasUkitInstalled(projectRoot) {
   return INSTALLED_MARKERS.some((marker) => fs.existsSync(path.join(projectRoot, marker)));
@@ -32,15 +39,23 @@ export function hasUkitInstalled(projectRoot) {
  * Only a fresh child process picks up the newly written package.
  */
 export function resolveGlobalUkitBin({ spawnSync = defaultSpawnSync } = {}) {
+  return resolveGlobalUkitBinDetailed({ spawnSync }).binPath;
+}
+
+// Detailed variant: also reports WHY resolution failed, so callers can surface
+// a timeout as actionable ("npm query timed out — is the network/proxy wedged?")
+// instead of misattributing it to a missing file.
+function resolveGlobalUkitBinDetailed({ spawnSync = defaultSpawnSync } = {}) {
   const result = spawnSync('npm', ['root', '-g'], {
     encoding: 'utf8',
     timeout: NPM_QUERY_TIMEOUT_MS,
+    killSignal: KILL_ON_TIMEOUT,
   });
   if (result.error || result.status !== 0 || typeof result.stdout !== 'string') {
-    return null;
+    return { binPath: null, timedOut: result.error?.code === 'ETIMEDOUT' };
   }
   const binPath = path.join(result.stdout.trim(), ...UKIT_PACKAGE_NAME.split('/'), 'bin', 'ukit');
-  return fs.existsSync(binPath) ? binPath : null;
+  return { binPath: fs.existsSync(binPath) ? binPath : null, timedOut: false };
 }
 
 /**
@@ -57,15 +72,16 @@ export function runInstallAfterUpdate({
     return { ran: false, reason: 'not-a-ukit-project' };
   }
 
-  const binPath = resolveGlobalUkitBin({ spawnSync });
+  const { binPath, timedOut } = resolveGlobalUkitBinDetailed({ spawnSync });
   if (!binPath) {
-    return { ran: false, reason: 'global-bin-not-found' };
+    return { ran: false, reason: timedOut ? 'global-root-query-timeout' : 'global-bin-not-found' };
   }
 
   const result = spawnSync(execPath, [binPath, 'install'], {
     cwd: projectRoot,
     stdio: 'inherit',
     timeout: NPM_INSTALL_TIMEOUT_MS,
+    killSignal: KILL_ON_TIMEOUT,
   });
   if (result.error) {
     return { ran: false, reason: `install-failed: ${result.error.message}` };
@@ -80,6 +96,7 @@ export function updateUkit({ spawnSync = defaultSpawnSync } = {}) {
   const result = spawnSync('npm', ['install', '-g', UKIT_PACKAGE_NAME], {
     stdio: 'inherit',
     timeout: NPM_INSTALL_TIMEOUT_MS,
+    killSignal: KILL_ON_TIMEOUT,
   });
 
   if (result.error) {

@@ -15,7 +15,13 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   # Bounded stdin (H01): the SessionStart payload is unused, but it still flows
   # through the staging bound so a producer that never closes the pipe cannot
   # hold this hook open (R4.5).
-  ukit_stage_hook_input 1048576 truncate || exit 0
+  ukit_stage_hook_input 1048576 truncate
+  __ukit_main_stage_rc=$?
+  if [ "$__ukit_main_stage_rc" -ne 0 ]; then
+    # Infra failure during staging (mktemp/truncate): payload was never
+    # inspected — announce the degrade (SPEC §8), never a silent pass.
+    ukit_emit_input_degraded advisory "project-important"
+  fi
 # BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
 ukit_input_degraded && ukit_emit_input_degraded advisory "project-important"
 else
@@ -39,9 +45,18 @@ else
   ( sleep "$__ukit_stage_s" 2>/dev/null; kill -9 "$__ukit_reader" 2>/dev/null ) <&- >/dev/null 2>&1 &
   __ukit_waiter=$!
   wait "$__ukit_reader" 2>/dev/null
+  __ukit_stage_rc=$?
   kill "$__ukit_waiter" 2>/dev/null
   wait "$__ukit_waiter" 2>/dev/null
   exec 8<&-
+  if [ "$__ukit_stage_rc" -ne 0 ]; then
+    # BUG-C21-01 fallback parity (SPEC §8): a stalled SessionStart payload is
+    # announced, never silently swallowed.
+    rm -f "$UKIT_INPUT_FILE"
+    UKIT_INPUT_FILE=""
+    printf '%s\n' '{"systemMessage":"UKit project-important: session payload stalled during stdin staging; skipped this pass rather than act on incomplete input."}'
+    exit 0
+  fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
 

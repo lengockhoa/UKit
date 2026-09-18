@@ -28,7 +28,15 @@ const WRAPPER_SPAWN = [
   /\|\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*node\s+"\$\{?(SCRIPT|SCRIPT_PATH)\b/,
   /^[ \t]*node\s+"\$\{?(SCRIPT|SCRIPT_PATH)\b/m,
 ];
-const EXIT_ARM = /setTimeout\(\(\) => process\.exit\(0\), HOOK_DEADLINE_MS\)\.unref\(\)/;
+// The arm's exit CODE is posture, not coverage: exit(0) fails open for advisory
+// hooks; BUG-C21-06 pre-checks must exit non-zero so a stall falls through
+// instead of matching; BUG-C21-03 fail-closed gates must exit 2. What matters
+// is that a wall-clock watchdog exists — any literal exit code satisfies it.
+const EXIT_ARM = /setTimeout\(\(\) => process\.exit\(\d+\), HOOK_DEADLINE_MS\)\.unref\(\)/;
+// BUG-C21-03 exception: a fail-closed gate's deadline must BLOCK (exit 2 with a
+// §8 reason), never pass silently — its arm is a function body, not the bare
+// exit shape above. Still an armed wall-clock watchdog, different posture.
+const EXIT_ARM_FAILCLOSED = /setTimeout\(\(\) => \{[\s\S]*?process\.exit\(2\)[\s\S]*?\}, HOOK_DEADLINE_MS\)\.unref\(\)/;
 const INLINE_ARM = new RegExp(
   `const HOOK_DEADLINE_MS = Number\\.parseInt\\(process\\.env\\.UKIT_HOOK_DEADLINE_MS \\|\\| (?:''|""), 10\\) \\|\\| \\d+;`,
 );
@@ -103,7 +111,8 @@ function scanHooksDir(dir, label) {
     // per-file pass is exactly how skill-router.sh's three bare `node -e` guards
     // slipped through while its heredoc carried the only arm.
     const unarmedInline = extractInlineBlocks(source)
-      .filter((block) => !(INLINE_ARM.test(block.body) && EXIT_ARM.test(block.body)))
+      .filter((block) => !(INLINE_ARM.test(block.body)
+        && (EXIT_ARM.test(block.body) || EXIT_ARM_FAILCLOSED.test(block.body))))
       .map((block) => `${label}/${entry}:${block.line} (${block.kind})`);
     expect(
       unarmedInline,

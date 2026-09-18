@@ -103,7 +103,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-allow-bash.sh\"",
-            "timeout": 8
+            "timeout": 12
           },
           {
             "type": "command",
@@ -196,7 +196,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/vision-router.sh\"",
-            "timeout": 8
+            "timeout": 12
           },
           {
             "type": "command",
@@ -239,12 +239,12 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-prune-bash.sh\"",
-            "timeout": 8
+            "timeout": 12
           },
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/reset-compact-pressure.sh\"",
-            "timeout": 8
+            "timeout": 12
           },
           {
             "type": "command",

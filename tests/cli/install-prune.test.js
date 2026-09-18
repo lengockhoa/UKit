@@ -315,4 +315,45 @@ describe('pruneDeselectedAdapters — removal safety', () => {
       logSpy.mockRestore();
     }
   });
+
+  // BUG-C21-13 second mechanism: a garbage line consumed by the pending
+  // question, then EOF — the NEXT question() on the closed interface throws
+  // ERR_USE_AFTER_CLOSE. The EOF guard must treat that as decline, not crash.
+  it('treats a post-EOF question (ERR_USE_AFTER_CLOSE) as decline, not a crash', async () => {
+    const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
+    await writeInstallMetadata([{ p: '.codex/settings.json', t: 'config' }]);
+
+    const inputStream = new PassThrough();
+    inputStream.isTTY = true;
+    const outputStream = new PassThrough();
+    outputStream.isTTY = true;
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const pending = pruneDeselectedAdapters({
+        projectRoot: tmpDir,
+        optionalToolKeys: [],
+        io: { input: inputStream, output: outputStream },
+        createInterface: (opts) => readline.createInterface(opts),
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // Garbage answer the first question can't use, then EOF mid-loop: the
+      // re-ask races the close; the guarded path must resolve, never throw.
+      inputStream.write('not-an-answer\n');
+      inputStream.end();
+
+      const result = await Promise.race([
+        pending,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('HANG: prompt never settled')), 3000)),
+      ]);
+
+      expect(result.retainedManagedPaths).toEqual(['.codex/settings.json']);
+      await expect(fs.lstat(settingsPath)).resolves.toBeDefined();
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
 });
