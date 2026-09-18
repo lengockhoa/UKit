@@ -1,12 +1,29 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-18
-- Updated by: Claude (C21 closeout)
+- Last meaningful update: 2026-09-19
+- Updated by: Claude (C22 regression gate + release prep)
 - Status confidence: high
 - Stale after: 72h
 
 ## Active work
+
+**2026-09-19 — cycle-22 re-audit: 25 fixes → 2.6.4 (release in flight).** Second
+full-repo audit (handoff-fullstack C22, 4 audit lanes) on the 2.6.3 base confirmed
+25 hang/freeze/silent-idle/silent-hook bugs with root causes — all fixed
+(one-bug-one-commit), all register rows `verified`. Carried C21 residuals closed:
+R1 = full async-fsp conversion of the compact-threshold chain + `isDirectRun`
+basename guard before `realpathSync`; R2 = handoff-resume sync fs inside deadline.
+Headlines: completion-gate crash-streak breaker (cap `stopGateMaxCrashStreaks`=3,
+omp parity), §8 announcements on missing-script/deadline-expiry silent exits,
+self-deadlines for compact-threshold CLI / verify-release / parallel-agents,
+`withFileLock` stat-error busy-spin bounded (both twins), 4 unreachable sweep caps
+fixed, vision receipt lifecycle fixed both directions, all registered timeouts ≥
+internal worst case + margin. Gate: 2329 + 101 + 2318 + 11 + 4 checks green.
+Register: `docs/AI_HANDOFF/BUGS-2.6.4.md`. Remaining: lane reviews → publish 2.6.4
+→ cycle archive.
+
+**2026-09-18 — cycle-21 stability release 2.6.2.** Full-repo audit (handoff-fullstack
 
 **2026-09-18 — cycle-21 stability release 2.6.2.** Full-repo audit (handoff-fullstack
 cycle-21, 4 audit lanes) confirmed 17 hang/silent-idle/silent-hook bugs with root causes —

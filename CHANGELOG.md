@@ -2,6 +2,91 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.4 - 2026-09-19
+
+Stability release — second full audit pass on the 2.6.3 base (cycle C22). 25
+confirmed hang / freeze / silent-idle / silent-hook defects fixed with root causes
+(full register: `docs/AI_HANDOFF/BUGS-2.6.4.md`), including the two carried C21
+residual lineages: **R1** (sync fs inside the hardcap-gate deadline → BUG-C22-01)
+and **R2** (sync fs inside handoff-resume deadline → BUG-C22-02).
+
+- **Stalled-mount freeze in the compact/hardcap chain (R1, BUG-C22-01)**: the entire
+  compact-threshold fs path (`readNegotiatedCapacity`, `buildCompactThresholds`,
+  `resolveCompactPhase`, `buildCompactPressureState`, pressure registration, compact
+  plan) converted to async `fsp`; every caller in hooks, `src/core/compact`, and
+  `src/core/status.js` now awaits; `isDirectRun` in `execution-ledger.mjs` /
+  `stop-coordinator.mjs` guards `realpathSync` behind a basename check so module
+  import no longer does sync fs on the deadline path.
+- **handoff-resume sync fs inside its deadline (R2, BUG-C22-02)** plus the same
+  sync-fs-under-deadline class in `reset-compact-pressure` (BUG-C22-03),
+  `auto-prune-bash` (BUG-C22-04) and `auto-allow-bash` (BUG-C22-06) — sync calls
+  inside armed unref'd hook deadlines parked the event loop so the deadline itself
+  could never fire.
+- **Stop-gate crash → block-forever (BUG-C22-05)**: a `completion-gate` coordinator
+  crash used to produce an unconditional `decision:block` on every subsequent stop.
+  New crash-streak breaker (`.ukit/storage/cache/completion-gate-crash.streak`,
+  byte-append counter, cap `handoff.fullstack.stopGateMaxCrashStreaks` default 3)
+  fails closed up to the cap then releases *loud*; omp bridge got the identical
+  try/catch + streak parity.
+- **Silent `exit 0` / `exit(0)` clusters now announce (§8 contract)**: missing-script
+  silent exits in 4 hooks (BUG-C22-07), deadline-expiry silent exits on 3 gated
+  hooks plus the hardcap-gate sites (BUG-C22-08), and `verification-guard`
+  stderr-only catch-all (BUG-C22-09) all emit the fail-open §8 JSON + stderr
+  announcement instead of going quiet.
+- **Unbounded spawned children get self-deadlines**: `compact-threshold.mjs`
+  `runCli` (BUG-C22-15, `UKIT_COMPACT_CLI_DEADLINE_MS` default 4s — bounds the
+  skill-router spawn too), `verify-release.mjs` spawn watchdog + tree-kill
+  (BUG-C22-20), `parallel-agents.mjs` per-level `UKIT_BENCH_LEVEL_TIMEOUT_MS`
+  30 min deadline with detached process-group SIGKILL (BUG-C22-21).
+- **`withFileLock` busy-spin on persistent stat errors (BUG-C22-16 runtime twin /
+  BUG-C22-17 core twin)**: a stat error inside the retry loop skipped both the
+  `maxWaitMs` check and the backoff sleep → tight spin for the process lifetime.
+  The budget check now lives inside the catch path in both copies.
+- **Sweep caps that could never fire (BUG-C22-10/11/12/13)**: tee sweep,
+  hook-telemetry sweep, exec-ledger sweep and omp hook-errors sweep computed the
+  overflow from the scanned *sample* instead of the eligible count, so configured
+  max-file caps (e.g. `TEE_MAX_FILES=500`) were unreachable.
+- **Vision receipts eaten / orphaned (BUG-C22-14/18)**: the vision marker-dir sweep
+  deleted `analyzed-*` receipts early → vision gate re-fired on every image; legacy
+  top-level `vision/analyzed-*.json` orphans had no pruner at all. Both prunes are
+  now TTL-coordinated with `isAlreadyAnalyzed`.
+- **Unbounded `.bak` backup writer (BUG-C22-19)**: `.claude/ukit/.ukit/backups/`
+  had no pruner; `pruneOldBackups` is now bounded.
+- **Registered timeout < internal worst case (BUG-C22-22/23/24/25)**:
+  `auto-allow-bash` 12→15s (internal worst 13s), `skill-router` 8→20s (worst
+  ~18s), `stale-spec-guard` 8→11s, and omp chain child budget 4000→12000ms with
+  ceiling 16000→52000ms — a hook can no longer be killed mid-work by a budget
+  smaller than its own declared worst case.
+
+Full fixed-bug enumeration (register `docs/AI_HANDOFF/BUGS-2.6.4.md`, all rows
+`verified`):
+
+- BUG-C22-01 (R1) — sync fs inside hardcap-gate deadline (compact-threshold + execution-ledger)
+- BUG-C22-02 (R2) — sync fs inside handoff-resume deadline
+- BUG-C22-03 — reset-compact-pressure: swallow-all + sync fs inside deadline
+- BUG-C22-04 — auto-prune-bash: invisible prune failure + sync fs inside deadline
+- BUG-C22-05 — completion-gate: persistent coordinator crash → block-forever (crash-streak breaker)
+- BUG-C22-06 — auto-allow-bash: sync fs inside deadline
+- BUG-C22-07 — missing-script silent `exit 0` cluster (4 hooks)
+- BUG-C22-08 — deadline-expiry silent `exit(0)` on gated hooks (+ hardcap sites)
+- BUG-C22-09 — verification-guard catch-all degrade on stderr only
+- BUG-C22-10 — tee sweep count cap unreachable (`TEE_MAX_FILES=500` never enforced)
+- BUG-C22-11 — hook-telemetry sweep count cap unreachable
+- BUG-C22-12 — exec-ledger sweep count cap unreachable
+- BUG-C22-13 — omp hook-errors sweep count cap unreachable
+- BUG-C22-14 — vision marker-dir sweep deletes `analyzed-*` receipts → vision gate re-fires
+- BUG-C22-15 — skill-router spawns `node compact-threshold.mjs prompt` unbounded (CLI self-deadline)
+- BUG-C22-16 — `withFileLock` busy-spin, runtime twin (token-utils.mjs)
+- BUG-C22-17 — `withFileLock` busy-spin, core twin (fileOps.js)
+- BUG-C22-18 — legacy top-level `vision/analyzed-*.json` orphans never pruned
+- BUG-C22-19 — `.claude/ukit/.ukit/backups/` `.bak` writer had no pruner
+- BUG-C22-20 — `verify-release.mjs` spawns with no timeout (watchdog + tree-kill)
+- BUG-C22-21 — `parallel-agents.mjs` N children, no timeout, partial-settle hang
+- BUG-C22-22 — auto-allow-bash registered timeout < internal worst case (12→15s)
+- BUG-C22-23 — skill-router registered timeout < internal worst case (8→20s)
+- BUG-C22-24 — stale-spec-guard registered timeout zero margin (8→11s)
+- BUG-C22-25 — omp chain child budget < every staged hook's worst case (4000→12000ms, ceiling 16000→52000ms)
+
 ## 2.6.3 - 2026-09-18
 
 - **Informational side-questions no longer self-block at the Stop gate.** A no-route

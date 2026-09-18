@@ -2,6 +2,25 @@
 
 Track session-level execution details.
 
+## 2026-09-19 — cycle-22 re-audit: 25 hang/freeze/silent-idle fixes → 2.6.4
+
+- **Second audit pass (handoff-fullstack C22).** 4 audit lanes on the 2.6.3 base
+  confirmed 25 bugs with root causes (BUGS-2.6.4.md), incl. the two carried C21
+  residuals — R1 (sync fs in compact-threshold/execution-ledger inside the
+  hardcap deadline) and R2 (sync fs inside handoff-resume deadline).
+- **Headline fixes.** Full async-`fsp` conversion of the compact-threshold chain
+  with every caller awaited (hooks + src/core); completion-gate crash-streak
+  breaker + omp parity so a persistent coordinator crash can no longer
+  block-forever; §8 announcements on the missing-script and deadline-expiry
+  silent-exit clusters; self-deadlines for `compact-threshold.mjs` CLI,
+  `verify-release.mjs` and `parallel-agents.mjs` children; `withFileLock`
+  stat-error busy-spin bounded in both twins; four sweep count caps made actually
+  reachable; vision `analyzed-*` receipt lifecycle fixed both directions; every
+  registered timeout now exceeds its internal worst case + margin.
+- **Gate.** TASK-069 green: yarn test 134 files / 2329 tests, liveness 9/101,
+  release-core 133/2318, artifact 11/11, cycle22 node checks 4/4; all 25 register
+  rows `verified`.
+
 Budget rules: keep this file under the doctor's 600-line budget. Oldest-dated complete
 entries move to `docs/WORKLOG_ARCHIVE.md` (gitignored, machine-local; newest-first, matching
 this file's order) as contiguous blocks — entries are moved, never copied. Overlap check
