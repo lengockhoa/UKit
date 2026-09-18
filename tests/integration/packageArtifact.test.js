@@ -328,7 +328,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   Correction (post-C20 advisory): real headroom at raise time was ~0.22%
     //   (6,362,430 vs 6,370,000) and is ~0.1% now — the "~5%" note above overstated it;
     //   the ceiling itself is measured and correct.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_370_000);
+    // + handoff-fullstack v2 wave: SPEC.md template (both trees), handoff-cursor Stop lane
+    //   in stop-coordinator.mjs (source + mirror), RULES/CLAUDE/AGENTS/omp-RULES handoff-loop
+    //   sections, command edits, and config handoff.fullstack keys took unpacked to
+    //   6,392,526 — 22,526 over. Raised once for the wave, measured not guessed.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_420_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

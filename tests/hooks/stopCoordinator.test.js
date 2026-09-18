@@ -190,6 +190,51 @@ describe('coordinateStopDecisions (ordered decision merge, TASK-025)', () => {
     expect(merged.reason).toContain('task-watchdog');
     expect(merged.policies).toEqual(['completion-gate', 'task-watchdog']);
   });
+
+  it('matrix: handoff-cursor only → block owned by handoff-cursor', async () => {
+    const { coordinateStopDecisions } = await importCoordinator();
+
+    const merged = coordinateStopDecisions({
+      completion: { kind: 'complete' },
+      handoff: { kind: 'block', reason: 'UKit handoff run in progress — continue Next: wave 2' },
+      watchdog: { kind: 'none' },
+    });
+
+    expect(merged.decision).toBe('block');
+    expect(merged.policyOwner).toBe('handoff-cursor');
+    expect(merged.reason).toContain('wave 2');
+    expect(merged.policies).toEqual(['handoff-cursor']);
+  });
+
+  it('matrix: handoff block outranks watchdog block; watchdog provenance kept', async () => {
+    const { coordinateStopDecisions } = await importCoordinator();
+
+    const merged = coordinateStopDecisions({
+      completion: { kind: 'complete' },
+      handoff: { kind: 'block', reason: 'UKit handoff run in progress — Next: R3' },
+      watchdog: WATCHDOG_BLOCK,
+    });
+
+    expect(merged.decision).toBe('block');
+    expect(merged.policyOwner).toBe('handoff-cursor');
+    expect(merged.reason).toContain('task-watchdog also requested a block');
+    expect(merged.policies).toEqual(['handoff-cursor', 'task-watchdog']);
+  });
+
+  it('matrix: completion block outranks handoff block; handoff provenance kept', async () => {
+    const { coordinateStopDecisions } = await importCoordinator();
+
+    const merged = coordinateStopDecisions({
+      completion: COMPLETION_BLOCK,
+      handoff: { kind: 'block', reason: 'UKit handoff run in progress — Next: R3' },
+      watchdog: null,
+    });
+
+    expect(merged.decision).toBe('block');
+    expect(merged.policyOwner).toBe('completion-gate');
+    expect(merged.reason).toContain('handoff-cursor also requested a block');
+    expect(merged.policies).toEqual(['completion-gate', 'handoff-cursor']);
+  });
 });
 
 // ─── CLI sandbox end-to-end ─────────────────────────────────────────────────
@@ -476,5 +521,136 @@ describe('stop-coordinator.mjs --evaluate-stop (sandbox end-to-end)', () => {
     // watchdog counter can be 0 (lane never reached) or 1 (lane completed) — never 2.
     const state = await readWatchdogState();
     expect(Number(state.hardBlocks['TASK-901'] || 0)).toBeLessThanOrEqual(1);
+  }, 30_000);
+});
+
+// ─── Handoff-cursor lane ────────────────────────────────────────────────────
+
+describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
+  let sandbox;
+
+  async function writeRunMd(fields) {
+    const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
+    await fsp.mkdir(dir, { recursive: true });
+    const body = Object.entries({ Command: 'handoff-fullstack', ...fields })
+      .map(([k, v]) => `${k}: ${v}`)
+      .join('\n');
+    await fsp.writeFile(path.join(dir, 'RUN.md'), `${body}\n`, 'utf8');
+  }
+
+  async function writeConfig(gate) {
+    const dir = path.join(sandbox, '.ukit', 'storage');
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(
+      path.join(dir, 'config.json'),
+      JSON.stringify({ handoff: { fullstack: gate } }),
+      'utf8',
+    );
+  }
+
+  beforeEach(() => {
+    sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-handoff-cursor-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  });
+
+  it('matrix: in-flight Phase blocks the stop with the Next step as the reason', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'wave 1 done', Next: 'wave 2 batch 1', Goal: 'ship it' });
+
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('wave 2 batch 1');
+    expect(result.reason).toContain('HANDOFF FULLSTACK COMPLETE');
+  });
+
+  it('matrix: Phase done releases', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-' });
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('matrix: Phase blocked releases (a genuinely stuck run is a legal final report)', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'blocked', Next: '-' });
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('edge: absent RUN.md releases — no cursor, no gate', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('edge: malformed RUN.md without a Phase field releases', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Goal: 'x' });
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('config: stopGateEnabled=false silences the lane', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Next: 'wave 2' });
+    await writeConfig({ stopGateEnabled: false });
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('liveness: un-advancing cursor releases after stopGateMaxStalledBlocks', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'stuck', Next: 'same step' });
+    await writeConfig({ stopGateEnabled: true, stopGateMaxStalledBlocks: 2 });
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('block'); // 1
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('block'); // 2
+    const third = await evaluateHandoffCursor({ projectRoot: sandbox });                // 3 > cap
+    expect(third.kind).toBe('advisory');
+    expect(third.systemMessage).toContain('stalled');
+  });
+
+  it('liveness: an ADVANCING cursor keeps blocking — progress resets the streak', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeConfig({ stopGateEnabled: true, stopGateMaxStalledBlocks: 2 });
+    await writeRunMd({ Phase: 'I3', Cursor: 'wave 1', Next: 'wave 2' });
+    await evaluateHandoffCursor({ projectRoot: sandbox });
+    await evaluateHandoffCursor({ projectRoot: sandbox });
+    // Cursor moved: streak resets, the lane must keep blocking, not release.
+    await writeRunMd({ Phase: 'I3', Cursor: 'wave 2', Next: 'wave 3' });
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('block');
+  });
+
+  it('sandbox e2e: coordinator blocks a Stop while RUN.md is in flight', async () => {
+    // Full path: stop-coordinator.mjs spawned like the hook spawns it, ledger stub
+    // silent so only the handoff lane can decide.
+    const destDir = path.join(sandbox, '.claude', 'ukit', 'runtime');
+    fs.mkdirSync(destDir, { recursive: true });
+    for (const name of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs']) {
+      fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(destDir, name));
+    }
+    fs.writeFileSync(path.join(destDir, 'execution-ledger.mjs'), '', 'utf8');
+    await writeRunMd({ Phase: 'I3', Cursor: 'wave 1 done', Next: 'wave 2 batch 1' });
+
+    const result = spawnSync(
+      process.execPath,
+      [path.join(destDir, 'stop-coordinator.mjs'), '--evaluate-stop'],
+      {
+        cwd: sandbox,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+        input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-handoff' }),
+        encoding: 'utf8',
+        timeout: 20_000,
+      },
+    );
+
+    expect(result.status).toBe(0);
+    const line = String(result.stdout).split('\n').map((s) => s.trim()).find(Boolean);
+    const decision = JSON.parse(line);
+    expect(decision.decision).toBe('block');
+    expect(decision.policyOwner).toBe('handoff-cursor');
+    expect(decision.reason).toContain('wave 2 batch 1');
   }, 30_000);
 });

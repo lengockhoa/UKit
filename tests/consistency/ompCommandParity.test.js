@@ -147,7 +147,7 @@ describe('omp command parity — additive delegation sites (TASK-005)', () => {
     // these only alongside a deliberate decision to soften the corresponding imperative.
     const EXPECTED = {
       'handoff-create.md': { doNot: 4, clause: 2 },
-      'handoff-fullstack.md': { doNot: 9, clause: 4 },
+      'handoff-fullstack.md': { doNot: 10, clause: 4 },
       'handoff-implement.md': { doNot: 2, clause: 1 },
       'handoff-review.md': { doNot: 1, clause: 1 },
     };

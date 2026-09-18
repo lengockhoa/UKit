@@ -74,7 +74,7 @@ describe('omp context layer', () => {
   it('RULES.md headings stay uniquely and sequentially numbered', () => {
     const text = readText(rulesPath);
     const numbers = [...text.matchAll(/^## (\d+)\./gm)].map((m) => Number(m[1]));
-    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('the maintainer note stays last', () => {

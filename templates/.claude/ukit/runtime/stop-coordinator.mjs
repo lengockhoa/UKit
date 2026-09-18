@@ -12,9 +12,18 @@
  *     `--evaluate-stop` exactly once (the ledger owns its own counting semantics);
  *   - it evaluates the watchdog policy in-process through task-watchdog.mjs's
  *     exported `evaluateStopWatchdog` exactly once;
- *   - it merges the two evaluator results with a deterministic owner order —
- *     fail-closed completion failure > completion block > watchdog block > merged
- *     advisory > silent release — and emits AT MOST ONE Stop JSON line;
+ *   - it evaluates the handoff-cursor policy in-process: while
+ *     `docs/AI_HANDOFF/RUN.md` carries `Phase:` other than `done`/`blocked`, a
+ *     handoff-fullstack run is still in flight and the stop is bounced back with
+ *     the cursor's `Next:` step — this is what keeps an overnight run moving
+ *     after a recap instead of stalling idle. A stalled-cursor breaker releases
+ *     the stop if the cursor has not advanced across `stopGateMaxStalledBlocks`
+ *     consecutive blocked stops (same liveness shape as the ledger's
+ *     noProgressCount breaker);
+ *   - it merges the three evaluator results with a deterministic owner order —
+ *     fail-closed completion failure > completion block > handoff-cursor block >
+ *     watchdog block > merged advisory > silent release — and emits AT MOST ONE
+ *     Stop JSON line;
  *   - a lock-scoped once-per-stop guard makes a legacy double-registered Stop
  *     (old settings.json still listing both hooks) inert: the second coordinator
  *     invocation for the same session inside the dedupe window emits nothing and
@@ -41,6 +50,7 @@
  *   normalizeEvaluatorStdout    — ledger stdout → { kind, reason?, systemMessage? }.
  *   coordinateStopDecisions     — the pure ordered merge; owns ordering + provenance
  *                                 only (evaluators stay independently testable).
+ *   evaluateHandoffCursor       — in-process RUN.md lane; advisory on any failure.
  *   evaluateCompletionPolicy    — spawns the ledger once, returns the normalized
  *                                 completion evaluator result (throws on failure).
  *   runStopCoordinator          — event guard + dedupe + both evaluators + merge.
@@ -162,6 +172,20 @@ const LOCK_BUDGET_MS = 600;
 
 const WATCHDOG_PROVENANCE_PREFIX = '[ukit-stop-coordinator] task-watchdog also requested a block: ';
 const WATCHDOG_FAILURE_PREFIX = '[ukit-stop-coordinator] task-watchdog evaluator failed (advisory lane, reported verbatim): ';
+const HANDOFF_PROVENANCE_PREFIX = '[ukit-stop-coordinator] handoff-cursor also requested a block: ';
+const HANDOFF_FAILURE_PREFIX = '[ukit-stop-coordinator] handoff-cursor evaluator failed (advisory lane, reported verbatim): ';
+
+// Handoff-cursor lane defaults. Both are overridable through
+// `.ukit/storage/config.json` → `handoff.fullstack.*`; any read/parse error fails
+// OPEN to these values — the lane is advisory and must never wedge a session.
+export const HANDOFF_CURSOR_DEFAULTS = Object.freeze({
+  enabled: true,
+  // A cursor that has not advanced across this many consecutive blocked stops is
+  // a run that can no longer make progress (wedged wave, dead dependency). The
+  // gate releases instead of trapping the session in an unstoppable loop — same
+  // liveness shape as the ledger's noProgressCount breaker.
+  maxStalledBlocks: 12,
+});
 
 // ─── Redaction ────────────────────────────────────────────────────────────
 /**
@@ -223,24 +247,33 @@ export function normalizeEvaluatorStdout(stdout) {
  *   advisory-lane failures travel in the single systemMessage) — one decision, no
  *   duplicate prompts.
  */
-export function coordinateStopDecisions({ completion = null, watchdog = null, failures = {} } = {}) {
+export function coordinateStopDecisions({ completion = null, watchdog = null, handoff = null, failures = {} } = {}) {
   const completionFailed = typeof failures?.completion === 'string' && failures.completion.length > 0;
   const watchdogFailed = typeof failures?.watchdog === 'string' && failures.watchdog.length > 0;
+  const handoffFailed = typeof failures?.handoff === 'string' && failures.handoff.length > 0;
   const watchdogFailureNote = watchdogFailed
     ? `${WATCHDOG_FAILURE_PREFIX}${failures.watchdog}`
     : null;
+  const handoffFailureNote = handoffFailed
+    ? `${HANDOFF_FAILURE_PREFIX}${failures.handoff}`
+    : null;
   const watchdogAdvisory = watchdog?.kind === 'advisory' ? watchdog.systemMessage : null;
+  const handoffAdvisory = handoff?.kind === 'advisory' ? handoff.systemMessage : null;
   const policies = [];
 
   // 1. The fail-closed blocker itself failed → block, redacted, detail on stderr only.
   if (completionFailed) {
     policies.push('completion-gate');
     let reason = redactInfrastructureReason();
+    if (handoff?.kind === 'block') {
+      policies.push('handoff-cursor');
+      reason += `\n${HANDOFF_PROVENANCE_PREFIX}${handoff.reason}`;
+    }
     if (watchdog?.kind === 'block') {
       policies.push('task-watchdog');
       reason += `\n${WATCHDOG_PROVENANCE_PREFIX}${watchdog.reason}`;
     }
-    const notes = [watchdogFailureNote, watchdogAdvisory].filter(Boolean);
+    const notes = [watchdogFailureNote, handoffFailureNote, watchdogAdvisory, handoffAdvisory].filter(Boolean);
     return {
       decision: 'block',
       reason,
@@ -254,11 +287,15 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, fa
   if (completion?.kind === 'block') {
     policies.push('completion-gate');
     let reason = completion.reason;
+    if (handoff?.kind === 'block') {
+      policies.push('handoff-cursor');
+      reason += `\n${HANDOFF_PROVENANCE_PREFIX}${handoff.reason}`;
+    }
     if (watchdog?.kind === 'block') {
       policies.push('task-watchdog');
       reason += `\n${WATCHDOG_PROVENANCE_PREFIX}${watchdog.reason}`;
     }
-    const notes = [watchdogFailureNote, watchdogAdvisory].filter(Boolean);
+    const notes = [watchdogFailureNote, handoffFailureNote, watchdogAdvisory, handoffAdvisory].filter(Boolean);
     return {
       decision: 'block',
       reason,
@@ -268,11 +305,30 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, fa
     };
   }
 
-  // 3. Watchdog block → watchdog owns this stop; completion advisory rides along.
+  // 3. Handoff-cursor block → an unfinished handoff-fullstack run owns this stop.
+  if (handoff?.kind === 'block') {
+    policies.push('handoff-cursor');
+    let reason = handoff.reason;
+    if (watchdog?.kind === 'block') {
+      policies.push('task-watchdog');
+      reason += `\n${WATCHDOG_PROVENANCE_PREFIX}${watchdog.reason}`;
+    }
+    const notes = [completion?.systemMessage, watchdogFailureNote, watchdogAdvisory].filter(Boolean);
+    return {
+      decision: 'block',
+      reason,
+      systemMessage: notes.length > 0 ? notes.join('\n') : undefined,
+      policyOwner: 'handoff-cursor',
+      policies,
+    };
+  }
+
+  // 4. Watchdog block → watchdog owns this stop; other advisories ride along.
   if (watchdog?.kind === 'block') {
     policies.push('task-watchdog');
     if (completion?.kind === 'advisory') policies.push('completion-gate');
-    const notes = [completion?.systemMessage, watchdogFailureNote].filter(Boolean);
+    if (handoff?.kind === 'advisory') policies.push('handoff-cursor');
+    const notes = [completion?.systemMessage, handoffAdvisory, watchdogFailureNote, handoffFailureNote].filter(Boolean);
     return {
       decision: 'block',
       reason: watchdog.reason,
@@ -282,10 +338,11 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, fa
     };
   }
 
-  // 4. No block → merge advisories + verbatim failures into ONE systemMessage, or stay silent.
+  // 5. No block → merge advisories + verbatim failures into ONE systemMessage, or stay silent.
   if (completion?.kind === 'advisory') policies.push('completion-gate');
   if (watchdog?.kind === 'advisory') policies.push('task-watchdog');
-  const notes = [completion?.systemMessage, watchdogAdvisory, watchdogFailureNote].filter(Boolean);
+  if (handoff?.kind === 'advisory') policies.push('handoff-cursor');
+  const notes = [completion?.systemMessage, watchdogAdvisory, handoffAdvisory, watchdogFailureNote, handoffFailureNote].filter(Boolean);
   return {
     decision: null,
     reason: undefined,
@@ -357,6 +414,131 @@ export async function evaluateCompletionPolicy({ projectRoot, rawInput, budgetMs
   }
   const { stdout } = await runEvaluatorChild(ledgerPath, String(rawInput || ''), budgetMs);
   return normalizeEvaluatorStdout(stdout);
+}
+
+// ─── Handoff-cursor evaluator (in-process, advisory-on-failure) ───────────
+/**
+ * Read `.ukit/storage/config.json` → `handoff.fullstack.stopGate*` merged over
+ * HANDOFF_CURSOR_DEFAULTS. Any failure returns the defaults — a broken config
+ * must never silence the lane outright NOR wedge it; defaults keep both sane.
+ */
+async function loadHandoffGateConfig(projectRoot) {
+  try {
+    const parsed = JSON.parse(
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'),
+    );
+    const gate = parsed?.handoff?.fullstack;
+    return {
+      enabled: typeof gate?.stopGateEnabled === 'boolean' ? gate.stopGateEnabled : HANDOFF_CURSOR_DEFAULTS.enabled,
+      maxStalledBlocks: Number.isFinite(gate?.stopGateMaxStalledBlocks)
+        ? Math.max(1, gate.stopGateMaxStalledBlocks)
+        : HANDOFF_CURSOR_DEFAULTS.maxStalledBlocks,
+    };
+  } catch {
+    return { ...HANDOFF_CURSOR_DEFAULTS };
+  }
+}
+
+function parseRunCursor(text) {
+  const field = (name) => (String(text).match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1] || '').trim();
+  return {
+    command: field('Command'),
+    goal: field('Goal'),
+    phase: field('Phase'),
+    cursor: field('Cursor'),
+    next: field('Next'),
+  };
+}
+
+/**
+ * Mutate `.ukit/storage/cache/stop-coordinator/state.json`'s `handoff` slot:
+ * { signature, count }. Same signature as last time → count+1; a moved cursor
+ * resets the streak. Returns the committed streak count; a lock-timeout or any
+ * I/O failure returns null (fail-open — never decides the stop).
+ */
+async function bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs }) {
+  const statePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'stop-coordinator', 'state.json');
+  try {
+    const outcome = await withAsyncLock(statePath, { deadlineMs: lockBudgetMs }, async () => {
+      let current = {};
+      try {
+        current = JSON.parse(await fs.readFile(statePath, 'utf8')) || {};
+      } catch {}
+      const prev = current.handoff || {};
+      const count = prev.signature === signature ? (Number(prev.count) || 0) + 1 : 1;
+      await fs.mkdir(path.dirname(statePath), { recursive: true });
+      await fs.writeFile(
+        statePath,
+        `${JSON.stringify({ ...current, handoff: { signature, count } }, null, 1)}\n`,
+        'utf8',
+      );
+      return count;
+    });
+    return outcome.ok ? outcome.value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The handoff-cursor policy lane.
+ *
+ * BLOCKS the stop while `docs/AI_HANDOFF/RUN.md` reports an in-flight phase —
+ * the run's own `Next:` line is the continuation instruction, so a recap or a
+ * premature "done" reply gets bounced straight back into the pipeline. Releases
+ * when the cursor says `done` (or `blocked` — a genuinely stuck run is a
+ * legitimate final report), when RUN.md is absent/unreadable, or when the same
+ * un-advancing cursor has already bounced `maxStalledBlocks` stops in a row
+ * (liveness breaker — the gate must never be an unstoppable loop).
+ *
+ * Advisory lane: EVERY failure path returns { kind: 'none' }, never throws.
+ */
+export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS } = {}) {
+  const gate = await loadHandoffGateConfig(projectRoot);
+  if (!gate.enabled) return { kind: 'none' };
+
+  let text;
+  try {
+    text = await fs.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+  } catch {
+    return { kind: 'none' };
+  }
+  const { goal, phase, cursor, next } = parseRunCursor(text);
+  if (!phase || /^done\b/i.test(phase) || /^blocked\b/i.test(phase)) {
+    return { kind: 'none' };
+  }
+
+  const signature = `${phase}|${cursor}|${next}`;
+  const streak = await bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs });
+  if (streak !== null && streak > gate.maxStalledBlocks) {
+    return {
+      kind: 'advisory',
+      systemMessage:
+        `[ukit-stop-coordinator] handoff-cursor released this stop: the run cursor ` +
+        `("${signature}") has not advanced across ${streak - 1} consecutive blocked stops ` +
+        `(cap ${gate.maxStalledBlocks}), so the gate treats the run as stalled rather than ` +
+        `looping forever. Inspect docs/AI_HANDOFF/RUN.md and docs/AI_HANDOFF/INDEX.md; ` +
+        `the run can be resumed with /ukit:handoff-fullstack or cleared with /ukit:handoff-clear.`,
+    };
+  }
+
+  const lines = [
+    'UKit handoff run in progress — this stop is refused. A handoff-fullstack cycle is still',
+    'in flight; a recap, wave summary, or "waiting" reply is NOT completion. The only valid',
+    'terminal outputs are "HANDOFF FULLSTACK COMPLETE" (all gates passed, cursor set to',
+    '`Phase: done`) or "HANDOFF FULLSTACK BLOCKED" (every remaining task externally blocked,',
+    'cursor set to `Phase: blocked`).',
+    '',
+    `  Goal:   ${goal || '(not recorded)'}`,
+    `  Phase:  ${phase}`,
+    `  Cursor: ${cursor || '(not recorded)'}`,
+    `  Next:   ${next || '(not recorded)'}`,
+    '',
+    'CONTINUE IMMEDIATELY: read docs/AI_HANDOFF/RUN.md and docs/AI_HANDOFF/INDEX.md, execute',
+    'the `Next:` step exactly, rewrite the run cursor, and keep working until the completion',
+    'gate in .claude/commands/ukit/handoff-fullstack.md passes.',
+  ];
+  return { kind: 'block', reason: lines.join('\n') };
 }
 
 // ─── Once-per-stop guard ──────────────────────────────────────────────────
@@ -434,7 +616,15 @@ export async function runStopCoordinator({
     process.stderr.write(`[ukit-stop-coordinator] task-watchdog evaluator failed: ${failures.watchdog}\n`);
   }
 
-  return { skip: null, merged: coordinateStopDecisions({ completion, watchdog, failures }) };
+  let handoff = null;
+  try {
+    handoff = await evaluateHandoffCursor({ projectRoot, now, lockBudgetMs });
+  } catch (error) {
+    failures.handoff = error?.message || String(error);
+    process.stderr.write(`[ukit-stop-coordinator] handoff-cursor evaluator failed: ${failures.handoff}\n`);
+  }
+
+  return { skip: null, merged: coordinateStopDecisions({ completion, watchdog, handoff, failures }) };
 }
 
 // ─── CLI ──────────────────────────────────────────────────────────────────

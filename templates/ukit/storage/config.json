@@ -144,9 +144,18 @@
       }
     },
     "modelTiers": {
-      "lite": { "claudeModel": "claude-haiku-4-5", "genericModel": "unic-lite" },
-      "code": { "claudeModel": "claude-sonnet-5", "genericModel": "unic-code" },
-      "smart": { "claudeModel": "claude-opus-5", "genericModel": "unic-smart" },
+      "lite": {
+        "claudeModel": "claude-haiku-4-5",
+        "genericModel": "unic-lite"
+      },
+      "code": {
+        "claudeModel": "claude-sonnet-5",
+        "genericModel": "unic-code"
+      },
+      "smart": {
+        "claudeModel": "claude-opus-5",
+        "genericModel": "unic-smart"
+      },
       "vision": {
         "claudeModel": "unic-vision",
         "genericModel": "unic-vision",
@@ -158,7 +167,11 @@
     "escalation": {
       "enabled": true,
       "debugLoopThreshold": 2,
-      "tierOrder": ["lite", "code", "smart"],
+      "tierOrder": [
+        "lite",
+        "code",
+        "smart"
+      ],
       "cap": "smart"
     }
   },
@@ -242,12 +255,29 @@
       "done"
     ],
     "taskBudgets": {
-      "S": { "softMin": 8, "hardMin": 15 },
-      "M": { "softMin": 15, "hardMin": 30 },
-      "L": { "softMin": 25, "hardMin": 45 },
+      "S": {
+        "softMin": 8,
+        "hardMin": 15
+      },
+      "M": {
+        "softMin": 15,
+        "hardMin": 30
+      },
+      "L": {
+        "softMin": 25,
+        "hardMin": 45
+      },
       "hardPolicy": "split"
     },
-    "milestoneIntervalMin": 5
+    "milestoneIntervalMin": 5,
+    "fullstack": {
+      "stopGateEnabled": true,
+      "stopGateMaxStalledBlocks": 12,
+      "quietScansRequired": 2,
+      "idleWatchdogMin": 5,
+      "autoArchive": true,
+      "specRequired": true
+    }
   },
   "subagents": {
     "enabled": true,
@@ -545,7 +575,15 @@
         "rerunVerificationCommands": "Reviewer phải tự chạy lại Verification Commands, không tin output executor.",
         "appendVerdictToTaskFile": "Reviewer append `## Reviewer Verdict` vào task file để khép vòng handoff."
       },
-      "statusFlow": "Danh sách status hợp lệ trong INDEX.md. Đổi tên trong này = đổi state machine handoff."
+      "statusFlow": "Danh sách status hợp lệ trong INDEX.md. Đổi tên trong này = đổi state machine handoff.",
+      "fullstack": {
+        "stopGateEnabled": "Bật Stop gate handoff: RUN.md Phase != done/blocked → Stop hook từ chối stop kèm Next step, giữ handoff-fullstack chạy tiếp thay vì đứng sau recap. Tắt chỉ khi debug.",
+        "stopGateMaxStalledBlocks": "Liveness breaker: cursor không nhích qua N lần block liên tiếp thì gate thả stop (tránh vòng lặp vô tận). Mặc định 12.",
+        "quietScansRequired": "Số scan liên tiếp không thấy việc mới trước khi handoff-fullstack được phép đóng run. Mặc định 2.",
+        "idleWatchdogMin": "Khoảng phút cho scheduled wakeup nếu harness hỗ trợ (cron/loop). Mặc định 5.",
+        "autoArchive": "true = Phase F tự archive cycle vào docs/AI_HANDOFF/archive/cycle-NN/ khi hoàn tất.",
+        "specRequired": "true = handoff-create bắt buộc viết docs/AI_HANDOFF/SPEC.md chi tiết trước khi tạo task."
+      }
     }
   }
 }

@@ -57,7 +57,15 @@ Prefer unique current-file anchors over line numbers or stale pasted blocks. Nev
 stale spec — re-read current source and confirm before applying. Preserve existing BOM and line
 endings.
 
-## 8. Never end a turn silently
+## 8. Handoff runs never park mid-cycle
+
+While `docs/AI_HANDOFF/RUN.md` `Phase:` is not `done`/`blocked`, a handoff-fullstack run is
+still in flight: a recap or checkpoint is progress output, never a stopping point. Continue
+the cursor's `Next:` step; only `HANDOFF FULLSTACK COMPLETE` or `HANDOFF FULLSTACK BLOCKED`
+ends the run. `handoff-clear` must close the cursor (`Phase: done` or delete) or the gate
+keeps the next session running too.
+
+## 9. Never end a turn silently
 
 Ending a turn with no output is a defect, not a pause. If you stop before the work is finished, the
 last thing you emit is one short line naming what is unfinished and what you need. Silence is never

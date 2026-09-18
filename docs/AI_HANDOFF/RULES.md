@@ -19,10 +19,12 @@
 
 Mọi giao tiếp giữa các AI trong handoff CHỈ qua file dưới `docs/AI_HANDOFF/`:
 
+- `SPEC.md` — spec chi tiết (15 section, viết ở handoff-create trước PLAN tasks). Executor implement theo SPEC + task file, không theo prompt thô.
 - `PLAN.md` — brainstorm + Test Plan tổng (Phase 1).
 - `INDEX.md` — bảng task + status (mọi phase đọc/ghi).
 - `tasks/TASK-xxx.md` — nơi sống của từng task: Goal + Test Cases + Verification + Executor Report + Reviewer Verdict + **Discussion thread**.
 - `ACTIVE.md` — snapshot cycle hiện tại.
+- `RUN.md` — run cursor của `/ukit:handoff-fullstack`; `Phase:` ≠ `done`/`blocked` khiến Stop gate từ chối stop → run tự chạy tiếp.
 - `archive/` — cycle cũ.
 
 **Cấm**: AI gửi câu hỏi/comment qua chat tool khác, qua commit message, hay qua file ngoài thư mục này. Lý do: cross-tool/cross-subagent chỉ đồng bộ được qua file. AI nào không đọc folder này = không tham gia handoff.
@@ -115,7 +117,37 @@ brainstorm ──[plan approved]──▶ ready ──[executor pick]──▶ i
 pending_review ──[reviewer]──▶ approved | approved_minor ──▶ done
                             ├▶ changes_requested ──[fix]──▶ in_progress
                             └▶ critical_block      ──[fix]──▶ in_progress
+<any stuck state> ──[record không resume được]──▶ cancelled_superseded → TASK-xxx-R<n> mới
 ```
+
+### Recovery — `cancelled_superseded` + `-R<n>`
+
+Task ở `pending`, stale `in_progress`, hay `blocked` mà record không resume sạch được
+(worktree mất, report mâu thuẫn, state invalid): **không bỏ lơi**. Đánh
+`cancelled_superseded`, tạo `TASK-xxx-R1` (`-R2`, …) giữ nguyên spec references +
+acceptance + verification, link `## Discussion` hai chiều, chạy task mới ngay trong
+cycle hiện tại.
+
+### Handoff-fullstack loop (autonomous)
+
+`/ukit:handoff-fullstack` = create → implement → review → recovery → docs → archive,
+chạy **đến khi không còn gì để làm**:
+
+- Chỉ 2 output kết thúc hợp lệ: `HANDOFF FULLSTACK COMPLETE` hoặc
+  `HANDOFF FULLSTACK BLOCKED`. Recap/checkpoint không phải điểm dừng — dùng form
+  `CHECKPOINT — WORK CONTINUING` rồi làm tiếp ngay.
+- Phase 0 sweep gom mọi unfinished work: INDEX, task files, cycle cũ (HISTORY/archive),
+  `docs/TASKS.md` `Ready for AI`, uncommitted WIP.
+- Quiet-period: chỉ đóng run khi backlog rỗng + `handoff.fullstack.quietScansRequired`
+  (mặc định 2) scan liên tiếp không thấy việc mới.
+- Stop gate (Claude Code): `RUN.md` `Phase:` ≠ `done`/`blocked` → Stop hook từ chối
+  stop kèm `Next:` step. Breaker `stopGateMaxStalledBlocks` (mặc định 12) thả ra nếu
+  cursor không nhích — lối thoát, không phải đường thường.
+- `handoff-clear` PHẢI đặt `Phase: done` (hoặc xóa RUN.md) — cursor sống sẽ giữ gate
+  chặn stop của session sau.
+- Phase F: docs sync (WORKLOG luôn; PROJECT/CODE_MAP/CHANGELOG khi đổi surface) →
+  archive cycle vào `archive/cycle-NN/` (khi `autoArchive=true`) → `Phase: done` →
+  Final Report với marker.
 
 ### 4 Phases
 
@@ -179,12 +211,13 @@ Missing any → `needs_breakdown`, `blocked`, or `needs_human`.
 
 ## Clear Handoff
 
-1. Archive current cycle → `archive/cycle-NNN.md`.
-2. If archive > 3 files → delete oldest, append 1-line summary to `HISTORY.md`.
+1. Archive current cycle → `archive/cycle-NNN.md` hoặc `archive/cycle-NN/` (gồm PLAN + SPEC + task files).
+2. If archive > 3 entries → delete oldest, append 1-line summary to `HISTORY.md`.
 3. Reset `ACTIVE.md` to empty template.
 4. Clear `INDEX.md`.
-5. Delete all files in `tasks/`.
-6. Clear `PLAN.md`.
+5. Delete all files in `tasks/` (keep `_TEMPLATE.md`).
+6. Clear `PLAN.md`; restore `SPEC.md` về template.
+7. **`RUN.md` → `Phase: done` hoặc xóa** — bắt buộc, không thì Stop gate chặn session sau.
 
 ## Docs Sync
 

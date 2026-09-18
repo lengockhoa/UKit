@@ -37,6 +37,7 @@ Write `docs/AI_HANDOFF/archive/cycle-NNN.md` (if there is anything worth archivi
 ```
 # Cycle NNN — <YYYY-MM-DD> — ABORTED
 ## Summary: cycle was cleared before completion
+## Spec: <copy SPEC.md — or note its path if archived separately>
 ## Tasks: <copy INDEX.md table as-is>
 ```
 If `archive/` has > 3 files → delete oldest, append 1-line summary to `HISTORY.md`.
@@ -45,8 +46,11 @@ If `archive/` has > 3 files → delete oldest, append 1-line summary to `HISTORY
 
 ```
 PLAN.md  → "# PLAN\n_(empty)_"
+SPEC.md  → restore the untouched template (keep section headings, clear content)
 INDEX.md → empty table header only
 ACTIVE.md → "# ACTIVE\n_(no active cycle)_"
+RUN.md   → set `Phase: done` (or delete) — a live non-done cursor makes the Stop gate
+           refuse the next session's stops; clearing a cycle MUST close the cursor.
 tasks/TASK-*.md → delete all (keep _TEMPLATE.md)
 ```
 
