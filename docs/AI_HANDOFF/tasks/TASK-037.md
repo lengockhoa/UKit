@@ -100,3 +100,14 @@ Done in 0.51s.
 ```
 Status: PASS
 Note: vitest.config.js excludes `**/.worktrees/**` — tests must run with cwd inside the worktree (verified). O_NONBLOCK used so FIFO open fails fast instead of blocking; framing newline added before END marker only when body lacks trailing newline (body bytes verbatim, spec §6 allows framing newline outside body). No `.length` on owner text; bounded fd-read stops at code point 6,001.
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: bao-opus
+EXECUTOR_MODEL: claude-opus-4-8
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: src/core/projectImportant.js:20 — `stat` imported as `lstat` but follows symlinks; open-error fallback (line 140) can label a symlinked path 'unreadable' instead of 'unsafe-type' (rarely reached; fail-closed either way). src/core/projectImportant.js:171 — BOM stripped only when first read returns >=3 bytes; a short first read would leak BOM into body/count (implausible for regular files). src/core/projectImportant.js:309 — renderProjectImportant throws TypeError on fabricated `{state:'ready', body:undefined}` input instead of warning fallback.
+NEXT_STATUS_FOR_INDEX: approved_minor

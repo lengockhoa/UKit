@@ -54,6 +54,7 @@ fi
 
 # The wrapped runtime self-arms on UKIT_HOOK_DEADLINE_MS (SCRIPT_ARM/EXIT_ARM),
 # so a wedged read exits 0 inside the deadline instead of orphaning a node child.
+INPUT="$(cat "$UKIT_INPUT_FILE" 2>/dev/null)"
 OUTPUT=$(printf '%s' "$INPUT" | UKIT_PROJECT_ROOT="$PROJECT_ROOT" UKIT_HARNESS=claude-code UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT" 2>/dev/null)
 STATUS=$?
 

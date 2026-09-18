@@ -110,3 +110,14 @@ $ yarn vitest run tests/core/projectImportant.test.js tests/hooks/sensitiveDataG
 Status: PASS
 
 Note: `.claude/` is gitignored install output — live dev mirrors were created for this checkout (byte-identical to templates) but are not committed; the byte-parity lane skips when `.claude/ukit/runtime/` is absent, matching the hookWatchdogCoverage live-hooks convention. Both runtime modules arm the env-gated watchdog (SCRIPT_ARM + EXIT_ARM) per the watchdog contract. Fail-open: render/inspect entry points degrade to the deterministic `unreadable` warning instead of throwing.
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-4-1
+EXECUTOR_MODEL: claude-opus-4-8
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: templates/.claude/ukit/runtime/project-important.mjs:132 — `path.join(projectRoot, …)` runs before the try block, so a non-string projectRoot throws TypeError instead of degrading to `unreadable`; this overstates the header's "no documented entry point throws" guarantee. Low risk: the hook-facing entry `renderProjectImportantForProject` wraps the call, all fs/read/render failures do degrade, and behavior is parity-identical to src (task intends mirror semantics).
+NEXT_STATUS_FOR_INDEX: done
