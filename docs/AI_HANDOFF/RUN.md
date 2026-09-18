@@ -1,7 +1,7 @@
 Command: handoff-fullstack
 Goal: Review all of UKit, debug and fix ≥10 system-hang/idle/silent-hook bugs with concrete root causes, release 2.6.2 with fewest bugs possible.
 Base: main
-Phase: R1
-Cursor: wave 3 done — all 17 confirmed bugs fixed (A:5/5 commit 4d157d4, B:5/5 commit 4d157d4, C:2/2 cherry-pick 85ae64c, D:5/5 cherry-pick 0d1c3d9); BUGS-2.6.2.md all rows Status: fixed; INDEX.md fix tasks pending_review
-Next: R2–R4 parallel code-reviewer reviews over diff 7cce764..HEAD (one reviewer per pending_review task, reviewer model ≠ executor; TASK-050 executor model unknown → flag), re-run Verification Commands, then R4.5 auto-fix loop (≤2 rounds)
+Phase: R4.5
+Cursor: reviews done (TASK-054 CHANGES_REQUESTED, TASK-055 PASS_WITH_NITS, TASK-056 CHANGES_REQUESTED, TASK-057 CHANGES_REQUESTED); round 1+2 fixes committed 368a5f0 — all reviewer majors/minors applied, residual rows C21-R1/R2 recorded as deferred; impacted suites green (492 + 70 + 77)
+Next: TASK-058 full regression gate (full yarn test + §8 announcement sweep), then TASK-059 docs sync + atomic 2.6.2 release (version bump + npm publish, pre-approved), then Phase F quiet scans (0/2) + archive cycle-21
 QuietScans: 0/2
