@@ -59,8 +59,12 @@ If this file already exists with `Phase:` not `done` when the command starts, th
 
 Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
 Read `docs/AI_HANDOFF/INDEX.md` → collect `ready` tasks (or the specific task named in the request above).
-If there are no `ready` tasks, check for `changes_requested`/`blocked` ones and run those
-instead. Only if nothing is actionable → report and stop.
+If there are no `ready` tasks, check for `changes_requested`/`blocked`/stale `in_progress`
+ones and run those instead. A stuck record that cannot resume (orphaned worktree,
+contradicting reports) gets the recovery treatment: mark it `cancelled_superseded`, create
+`TASK-xxx-R1` with the same spec references/acceptance/verification, and run the
+replacement — never leave stranded work just because a record was pending.
+Only if nothing is actionable → report and stop.
 
 Verify working tree state:
 ```bash
@@ -125,6 +129,9 @@ Each spawned agent works independently in its own worktree — **NO git commit, 
 
 ```
 Read docs/AI_HANDOFF/tasks/TASK-xxx.md
+Read the SPEC.md sections named in the task's `Spec references` — the spec is the contract;
+the task file is the slice. If they disagree, implement the spec and note it in the task's
+## Discussion.
 
 TDD — mandatory:
   1. Write tests from §Test Cases

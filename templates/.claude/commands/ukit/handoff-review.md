@@ -86,7 +86,10 @@ git status              # overview of modified/new/deleted files
 ```
 
 Review as one unified diff — correctness, regression risk, security, edge cases, maintainability.
-Cross-reference with each task's intent in `docs/AI_HANDOFF/tasks/TASK-xxx.md`.
+Cross-reference each task's intent in `docs/AI_HANDOFF/tasks/TASK-xxx.md` AND the
+`Spec references` sections it names in `docs/AI_HANDOFF/SPEC.md` — spec compliance is the
+primary correctness bar; a diff that drifts from the spec's contract fails even when it
+matches the task file's wording.
 
 ### 2d — Append verdict to each task file
 

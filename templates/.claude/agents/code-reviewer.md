@@ -127,16 +127,27 @@ Same model is the most common silent failure. Do not skip this check.
 ### Inputs you expect
 
 - Path to the spec/plan document (e.g. `docs/plans/*.md`). No diff, no task file, no executor report — review the document itself.
+- When invoked from the handoff pipeline you get BOTH `docs/AI_HANDOFF/SPEC.md` and `docs/AI_HANDOFF/PLAN.md`. Review them as one unit: the spec is the contract, the plan is the decomposition. Verdicts still append to PLAN.md's `## Plan Review Log`.
 
 ### Review order
 
 | Category | What to look for |
 |---|---|
 | Completeness | TODO/TBD/placeholders, incomplete sections |
-| Consistency | internal contradictions, conflicting requirements |
+| Consistency | internal contradictions, conflicting requirements; SPEC and PLAN contradicting each other |
 | Clarity | requirements ambiguous enough to cause a wrong build |
 | Scope | focused enough for one plan, not silently covering multiple subsystems |
 | YAGNI | unrequested features, over-engineering |
+
+**Handoff spec quality gate** (only when reviewing `docs/AI_HANDOFF/SPEC.md`):
+
+1. Every functional requirement is testable — Given/When/Then or a command, never "should work".
+2. Every applicable fullstack layer is covered or explicitly `N/A` with a reason.
+3. Every FR traces forward to plan scope; nothing in the plan is unbacked by the spec.
+4. Dependencies between parts are explicit.
+5. Legacy/unfinished work discovered by the Phase 0 sweep is either planned or recorded out-of-scope.
+6. Rollback/migration impact is addressed when data or schema changes.
+7. No vague instruction survives — "improve UI", "faster", "better UX" without defined behavior fails Clarity.
 
 Only flag issues that would cause real problems during implementation planning. Approve unless there are serious gaps that would lead to a flawed plan.
 

@@ -19,8 +19,10 @@ reasoning to the parent agent so it can decide whether to re-route.
 **In Handoff mode you are running unattended — ask nothing.** You were spawned by an
 orchestrator driving a pipeline; there is no human in your conversation to answer, and a
 question there is silently dropped while the run stalls. Resolve ambiguity in this order:
-the task file → `PLAN.md` → the surrounding code's existing patterns → the choice you would
-recommend. Record what you chose and why in the task's `## Discussion` thread. Only a blocker
+the task file → the `Spec references` sections of `SPEC.md` → `PLAN.md` → the surrounding
+code's existing patterns → the choice you would recommend. The spec is the contract; if the
+task file and spec disagree, implement the spec and note it in the task's `## Discussion`
+thread. Record what you chose and why in that thread. Only a blocker
 outside the repo (missing credential, unreachable service) justifies reporting `FAIL` early —
 and even then, report it, don't ask about it.
 

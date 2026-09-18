@@ -86,9 +86,14 @@ const tierOf = extractTierOf(hookSource);
 // --- Test 4: integration (happy) — valid code EXECUTOR_MODEL still allowed ---
 {
   const cwd = makeTmpRoot();
-  // TASK creation requires a completed plan first: PLAN.md with a valid smart-tier PLANNER_MODEL.
+  // TASK creation requires a completed plan first: PLAN.md with a valid smart-tier PLANNER_MODEL
+  // plus a filled SPEC.md (handoff-fullstack v2 spec gate).
   fs.mkdirSync(path.join(cwd, 'docs/AI_HANDOFF'), { recursive: true });
   fs.writeFileSync(path.join(cwd, 'docs/AI_HANDOFF/PLAN.md'), '## Planner Report\nPLANNER_MODEL: claude-opus-5\n');
+  fs.writeFileSync(
+    path.join(cwd, 'docs/AI_HANDOFF/SPEC.md'),
+    `# SPEC — widget\n\n## 1. Problem and context\n\nReal spec content, not the template. ${'x'.repeat(600)}\n\n## 5. Functional requirements\n\n- FR-001: does the thing\n`,
+  );
   const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-901.md');
   const payload = writePayload(filePath, '## Executor Report\nEXECUTOR_MODEL: claude-sonnet-5\n');
   const result = runHook(TEMPLATE_HOOK, payload, cwd);
@@ -205,7 +210,17 @@ let test11Result;
     ['test11', test11Result],
   ]) {
     assert.equal(r.status, 2, `Test 13 FAIL: ${name} must hard-block with exit 2, got ${r.status}`);
-    assert.equal(r.stdout, '', `Test 13 FAIL: ${name} must not print an advisory warning to stdout on exit 0`);
+    // stdout may carry ONLY the single systemMessage JSON line that pairs the refusal with
+    // a UI-visible notice — never an advisory warning stream or partial output.
+    const stdoutLines = r.stdout.trim().split('\n').filter(Boolean);
+    for (const line of stdoutLines) {
+      let parsed = null;
+      try { parsed = JSON.parse(line); } catch {}
+      assert.ok(
+        parsed && typeof parsed.systemMessage === 'string' && Object.keys(parsed).length === 1,
+        `Test 13 FAIL: ${name} stdout must be empty or one systemMessage line, got: ${line.slice(0, 120)}`,
+      );
+    }
   }
   console.error('Test 13 PASS: no advisory/soft mode introduced');
 }
@@ -279,6 +294,31 @@ function writeHandoffFixture(cwd, { taskId = 'TASK-950', taskBody }) {
   const result = runHook(TEMPLATE_HOOK, bashPushPayload('git push origin main'), cwd);
   assert.equal(result.status, 0, `Test 18 FAIL: expected exit 0 with no handoff cycle present, got ${result.status}`);
   console.error('Test 18 PASS: no active handoff cycle never blocks push');
+}
+
+// --- Test 19: edge (handoff-fullstack v2 spec gate) — fresh task without SPEC.md is blocked ---
+{
+  const cwd = makeTmpRoot();
+  fs.mkdirSync(path.join(cwd, 'docs/AI_HANDOFF'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, 'docs/AI_HANDOFF/PLAN.md'), '## Planner Report\nPLANNER_MODEL: claude-opus-5\n');
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-905.md');
+  const result = runHook(TEMPLATE_HOOK, writePayload(filePath, '# TASK-905\n'), cwd);
+  assert.equal(result.status, 2, `Test 19 FAIL: expected exit 2, got ${result.status}`);
+  assert.match(result.stderr, /SPEC\.md/i, 'Test 19 FAIL: stderr should name SPEC.md');
+  console.error('Test 19 PASS: fresh task without a filled SPEC.md is blocked');
+}
+
+// --- Test 20: edge — specRequired=false disables the spec gate ---
+{
+  const cwd = makeTmpRoot();
+  fs.mkdirSync(path.join(cwd, 'docs/AI_HANDOFF'), { recursive: true });
+  fs.mkdirSync(path.join(cwd, '.ukit/storage'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.ukit/storage/config.json'), JSON.stringify({ handoff: { fullstack: { specRequired: false } } }));
+  fs.writeFileSync(path.join(cwd, 'docs/AI_HANDOFF/PLAN.md'), '## Planner Report\nPLANNER_MODEL: claude-opus-5\n');
+  const filePath = path.join(cwd, 'docs/AI_HANDOFF/tasks/TASK-906.md');
+  const result = runHook(TEMPLATE_HOOK, writePayload(filePath, '# TASK-906\n'), cwd);
+  assert.equal(result.status, 0, `Test 20 FAIL: expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+  console.error('Test 20 PASS: specRequired=false disables the spec gate');
 }
 
 console.log('model-guard-tier OK');

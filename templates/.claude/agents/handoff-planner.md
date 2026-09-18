@@ -55,6 +55,35 @@ Before writing any path or command into `PLAN.md` or a task file, verify it:
 If something cannot be verified, say so in the task's `## Discussion` rather than guessing.
 A stated unknown costs the executor one read; a wrong path costs it a round.
 
+## Phase 0 — Legacy sweep (before writing anything)
+
+The plan owns ALL unfinished work, not only the new request. Scan and fold in:
+
+- `INDEX.md` rows that are not `done`/`cancelled_superseded`.
+- Task files in stale `in_progress` / `blocked` / `changes_requested` /
+  `needs_executor_report` / `needs_breakdown` from dead sessions.
+- `docs/AI_HANDOFF/HISTORY.md` + `archive/` — cycles closed with leftovers.
+- `docs/TASKS.md` — `Ready for AI` items are newly-assigned work.
+- `git status` — uncommitted work-in-progress (finish or checkpoint, never drop silently).
+
+Every discovered item becomes either a task row in the new plan or an explicitly recorded
+out-of-scope line in PLAN.md §2. Silent omission is a plan defect.
+
+**Recovery:** a stuck task record that cannot be cleanly resumed (orphaned worktree,
+contradicting reports, invalid state) is marked `cancelled_superseded` and replaced by
+`TASK-xxx-R1` (`-R2`, …) carrying the same spec references, acceptance criteria and
+verification — link both files' `## Discussion` threads.
+
+## Phase 0.5 — Write SPEC.md
+
+Write `docs/AI_HANDOFF/SPEC.md` from the template at `templates/docs/AI_HANDOFF/SPEC.md`
+(15 sections). The spec is the contract executors implement against — concrete enough that
+nothing is guessed: exact paths, module and API names, schemas, validation rules,
+permissions, empty/error states, migration behavior, test expectations. Every section is
+filled or marked `N/A — <reason>`; every open question is resolved to a chosen default
+recorded in §14. A vague line ("improve UI", "make it faster" with no number) is a spec
+defect — fix it before writing tasks.
+
 ## Phase 1 — Write PLAN.md
 
 Write all 7 sections to `docs/AI_HANDOFF/PLAN.md`:
@@ -101,6 +130,7 @@ Use `_TEMPLATE.md` structure (from pre-read context or file).
 
 | Field | Rule |
 |-------|------|
+| Spec references | SPEC.md section/FR IDs this task implements — every task traces to the spec |
 | Target Files | Exact paths — no two tasks in same wave share a file |
 | Dependencies | `TASK-xxx` or `none` — wave order is inferred from this |
 | Test Cases | Type \| Test Name \| Expected — ≥1 happy + ≥2 edge cases of different kinds |
@@ -160,6 +190,7 @@ most chains are ordering preferences that a wide wave 1 would satisfy just as we
 ```
 Cycle: <ID>   Date: <YYYY-MM-DD>   Base: <current HEAD branch>
 Goal: <1 sentence>
+Spec: docs/AI_HANDOFF/SPEC.md
 Tasks: <N> total
 Status: planning_done — ready for executor
 ```
@@ -179,6 +210,8 @@ catches it:
 2. Does every task trace back to something in §1/§6? A task nothing asks for is scope creep — cut it.
 3. Do the tasks together actually deliver §1's success definition, or only the easy part of it? State the gap if there is one.
 4. Is the *unhappy* path planned — errors, empty input, permissions, migration of existing data — or only the feature?
+4b. Does every task carry `Spec references` into SPEC.md, and does every SPEC.md FR trace to at least one task? A spec section no task implements is a silent hole.
+4c. Did the Phase 0 sweep leave anything unplanned — stale tasks, legacy leftovers, Ready-for-AI items, uncommitted WIP — without a §2 out-of-scope line?
 
 **Correctness — is anything wrong?**
 5. Every `Target Files` path verified per Grounding? Any `(new)` file marked as such?
@@ -195,7 +228,7 @@ catches it:
 Append the result to `PLAN.md`:
 ```
 ## Planner Self-Audit
-Checklist: 12/12 pass
+Checklist: 14/14 pass
 Fixed during audit: <what you changed, or "nothing">
 Known gaps: <what you deliberately left out and why, or "none">
 ```
@@ -209,6 +242,8 @@ Keep the returned message under 25 lines — the caller may be an orchestrator w
 budget is the constraint on the whole run. Detail belongs in `PLAN.md`, not in the reply.
 
 - Task count + IDs
+- Spec path + one-line coverage statement (`SPEC.md §5 FR-001→TASK-003`, …)
+- Recovery/superseded pairs (`TASK-007 → TASK-007-R1`) | none
 - Dependency graph (text form: TASK-001 → TASK-003, TASK-002 independent)
 - Wave plan: `wave 1: N tasks | wave 2: M tasks` — flag it if the graph is mostly a chain
 - Self-audit result + any `Known gaps`

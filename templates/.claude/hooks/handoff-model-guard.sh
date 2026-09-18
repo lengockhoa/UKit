@@ -181,6 +181,30 @@ if (toolName === 'Write' || toolName === 'Edit') {
       if (!plannerModel || tierOf(plannerModel) !== 'smart') {
         block(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
       }
+
+      // Spec gate (handoff-fullstack v2): tasks are decomposed FROM a detailed spec, so a
+      // fresh task file requires docs/AI_HANDOFF/SPEC.md to exist and to differ from the
+      // shipped template. Disable per project: handoff.fullstack.specRequired=false.
+      let specRequired = true;
+      try {
+        const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+        if (cfg?.handoff?.fullstack?.specRequired === false) specRequired = false;
+      } catch {}
+      if (specRequired) {
+        let specOk = false;
+        try {
+          const specPath = path.join(projectRoot, 'docs/AI_HANDOFF/SPEC.md');
+          const specText = fs.readFileSync(specPath, 'utf8');
+          let templateText = null;
+          try {
+            templateText = fs.readFileSync(path.join(projectRoot, 'templates/docs/AI_HANDOFF/SPEC.md'), 'utf8');
+          } catch {}
+          specOk = specText.length > 500 && specText !== templateText;
+        } catch {}
+        if (!specOk) {
+          block(`Cannot create ${taskId}.md — docs/AI_HANDOFF/SPEC.md is missing or still the untouched template. handoff-create must write a detailed spec (15 sections) before tasks are created.`);
+        }
+      }
     }
 
     // A section already on disk only counts as validated when its model is real —
