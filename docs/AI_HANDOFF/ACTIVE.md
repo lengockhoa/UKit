@@ -2,7 +2,7 @@
 
 <!-- Planner (handoff-planner) maintains the active cycle header below. -->
 
-Cycle: C19   Date: 2026-09-16   Base: main
-Goal: Eliminate intermittent UKit hangs across hook input/process lifetime, index discovery, Stop/state coordination, context pressure, and streaming posture without weakening fail-closed security.
-Tasks: 23 C19 tasks (TASK-013–TASK-035) — all done; C18 (TASK-010–012) also closed
-Status: done — C19 closed (all 23 tasks approved, 2 fix rounds, shipped v2.4.3, pushed to main). Next: a new handoff-fullstack run starts a fresh cycle (needs a new Problem/feature).
+Cycle: C20   Date: 2026-09-18   Base: main
+Goal: Implement the PROJECT_IMPORTANT.md feature exactly per approved spec docs/PROJECT_IMPORTANT_SPEC.md — seed-once owner-canonical instruction file, bounded deterministic once-per-epoch injection on Claude/omp, static AGENTS.md fallback for Codex/OpenCode, shared secret scanner, typed status/doctor, uninstall backup — shipped as release 2.5.0.
+Tasks: 13 C20 tasks (TASK-036–TASK-048) — all ready, wave structure in PLAN.md §2
+Status: planning_done — ready for executor
