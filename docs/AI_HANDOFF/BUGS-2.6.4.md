@@ -20,7 +20,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 ## Confirmed rows
 
 ### BUG-C22-01 · R1 — sync fs inside hardcap-gate deadline (compact-threshold + execution-ledger)
-- Status: fixed
+- Status: verified
 - Severity: critical
 - Lane: B
 - Source: carried C21 residual R1
@@ -49,7 +49,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: a9e7bac
 
 ### BUG-C22-02 · R2 — sync fs inside handoff-resume deadline
-- Status: fixed
+- Status: verified
 - Severity: critical
 - Lane: A
 - Source: carried C21 residual R2
@@ -62,7 +62,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 21565e6
 
 ### BUG-C22-03 · reset-compact-pressure — swallow-all + sync fs inside deadline
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: A
 - Source: C21-suspect SUS-01 (+ SUS-01b new facet, merged — same file)
@@ -75,7 +75,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 060d429
 
 ### BUG-C22-04 · auto-prune-bash — invisible prune failure + sync fs inside deadline
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: A
 - Source: C21-suspect SUS-03 (+ SUS-03b new facet, merged — same file)
@@ -88,7 +88,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 8813e09
 
 ### BUG-C22-05 · completion-gate — persistent coordinator crash → block-forever
-- Status: fixed
+- Status: verified
 - Severity: critical
 - Lane: B
 - Source: C21-suspect SUS-07
@@ -98,11 +98,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: the `STATUS -ne 0` crash path emits `decision:block` unconditionally on EVERY Stop with no streak counter — a persistent coordinator failure blocks every Stop forever; FR-004 requires a loud terminal state within a configured cap
 - Evidence: repro — 3 consecutive Stops against a stub crashing coordinator each emitted identical `{"decision":"block","reason":"UKit stop coordinator: infrastructure failure..."}` rc=0, no counter, no release
 - Fix spec: add a crash-streak counter (config key e.g. `handoff.fullstack.stopGateMaxCrashStreaks`) that after N consecutive crash-blocks releases with a loud `systemMessage`/`decision.reason` naming the infra failure and remediation; apply the same streak-breaker to `evaluateCompletion` in `ukit-bridge.js` (LD-06 parity); keep block-until-cap posture fail-closed.
-- Regression test: `tests/handoff/completionGateCrashStreak.test.js` (crash-streak → release-with-notice after N blocks; assertion spec recorded here — tests/handoff/** is lane D, lane B writes the needed assertions in this row and lane D implements, OR orchestrator grants the file; DEFAULT: lane D writes the test from this spec, lane B writes the code)
+- Regression test: `tests/handoff/completionGateCrashStreak.test.js` (crash-streak → release-with-notice after N blocks; assertion spec recorded here — tests/handoff/** is lane D, lane B writes the needed assertions in this row and lane D implements, OR orchestrator grants the file; DEFAULT: lane D writes the test from this spec, lane B writes the code — DONE: tests/handoff/cycle22/completionGateCrashStreak.test.mjs @ e37d3eb)
 - Fix commit: 9cc2eb3
 
 ### BUG-C22-06 · auto-allow-bash — sync fs inside deadline
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: A
 - Source: new (LA-01)
@@ -115,7 +115,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: ca6e9c3
 
 ### BUG-C22-07 · missing-script silent `exit 0` cluster (4 hooks)
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: A
 - Source: new (LA-02)
@@ -128,7 +128,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: a75f1f2
 
 ### BUG-C22-08 · deadline-expiry silent `exit(0)` on 3 gated hooks
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: A
 - Source: new (LA-03)
@@ -141,7 +141,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 31fb726 + b045229
 
 ### BUG-C22-09 · verification-guard — catch-all degrade on stderr only
-- Status: fixed
+- Status: verified
 - Severity: medium
 - Lane: A
 - Source: new (LA-04)
@@ -154,7 +154,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 31fb726
 
 ### BUG-C22-10 · tee sweep count cap unreachable — `TEE_MAX_FILES=500` never enforced
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: B
 - Source: new (B-03)
@@ -167,7 +167,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 0c9764b
 
 ### BUG-C22-11 · hook-telemetry sweep count cap unreachable
-- Status: fixed
+- Status: verified
 - Severity: medium
 - Lane: B
 - Source: new (B-04)
@@ -180,7 +180,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 75113b2
 
 ### BUG-C22-12 · exec-ledger sweep count cap unreachable
-- Status: fixed
+- Status: verified
 - Severity: medium
 - Lane: B
 - Source: new (B-05)
@@ -193,7 +193,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 9fa42e1
 
 ### BUG-C22-13 · omp bridge hook-errors sweep count cap unreachable
-- Status: fixed
+- Status: verified
 - Severity: medium
 - Lane: B
 - Source: new (B-06)
@@ -206,7 +206,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: b902179
 
 ### BUG-C22-14 · vision marker-dir sweep deletes `analyzed-*` receipts → vision gate re-fires
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: B
 - Source: C21-suspect SUS-04
@@ -219,7 +219,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 6be5ef6
 
 ### BUG-C22-15 · skill-router spawns `node compact-threshold.mjs prompt` unbounded
-- Status: fixed
+- Status: verified
 - Severity: critical
 - Lane: B
 - Source: new (B-11)
@@ -233,7 +233,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: b121ac7
 
 ### BUG-C22-16 · `withFileLock` busy-spin — runtime twin (token-utils.mjs)
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: B
 - Source: C21-suspect SUS-05
@@ -246,7 +246,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 6f07717
 
 ### BUG-C22-17 · `withFileLock` busy-spin — core twin (fileOps.js)
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: C
 - Source: new (C-08; lane-C twin of B-09)
@@ -259,7 +259,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 4d9bbe7
 
 ### BUG-C22-18 · legacy top-level `vision/analyzed-*.json` orphans never pruned
-- Status: fixed
+- Status: verified
 - Severity: low
 - Lane: B
 - Source: C21-suspect SUS-06
@@ -272,7 +272,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 151c355
 
 ### BUG-C22-19 · `.claude/ukit/.ukit/backups/` `.bak` writer has no pruner
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: C
 - Source: new (B-07 ≈ C-01, deduped — one row; fix file is lane C)
@@ -285,7 +285,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 0f0c635
 
 ### BUG-C22-20 · `verify-release.mjs` spawns with no timeout
-- Status: fixed
+- Status: verified
 - Severity: medium
 - Lane: C
 - Source: new (C-02)
@@ -298,7 +298,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 7508c3b
 
 ### BUG-C22-21 · `parallel-agents.mjs` — N children, no timeout, partial-settle hang
-- Status: fixed
+- Status: verified
 - Severity: medium
 - Lane: C
 - Source: new (C-03)
@@ -311,7 +311,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 690c563
 
 ### BUG-C22-22 · auto-allow-bash worst-case internal budget (13s) > registered timeout (12s)
-- Status: confirmed
+- Status: verified
 - Severity: high
 - Lane: D
 - Source: new (LD-01)
@@ -322,10 +322,10 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: arithmetic on shipped constants; settings timeout `12`; deadlines `:35`/`:68`/`:147`; template twins identical
 - Fix spec: raise the registered timeout to cover stage + Σ sequential block deadlines + margin (e.g., 15s) in `templates/.claude/settings.json` (install renders installed copy) — matches C21-05's chosen posture; OR lower/remove a script-side deadline via the cross-lane grant. Record chosen option in row when fixing.
 - Regression test: `tests/consistency/settingsTimeoutBudget.test.js` (every registered hook: timeout > stage + Σ sequential block deadlines + margin)
-- Fix commit:
+- Fix commit: 1db6673 (settings option: timeout 12→15)
 
 ### BUG-C22-23 · skill-router worst-case internal budget (≤14s+) > registered timeout (8s)
-- Status: confirmed
+- Status: verified
 - Severity: high
 - Lane: D
 - Source: new (LD-02)
@@ -336,10 +336,10 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: block map `:68`/`:109`/`:150`/`:173` with unref'd deadlines `:71`/`:115`/`:155`/`:188`; spawn `:3104`
 - Fix spec: raise registered timeout to cover worst sequential case + margin (e.g., 16-18s) in `templates/.claude/settings.json`; OR reduce sequential pre-blocks script-side. Interacts with BUG-C22-15 (unbounded child) — fix independently; the child self-deadline shrinks the tail term.
 - Regression test: `tests/consistency/settingsTimeoutBudget.test.js` (same suite — asserts skill-router entry specifically)
-- Fix commit:
+- Fix commit: 1db6673 (settings option: timeout 8→20 — worst case 2000+4×3000+4000 child=18000)
 
 ### BUG-C22-24 · stale-spec-guard internal budget == registered timeout (zero margin)
-- Status: confirmed
+- Status: verified
 - Severity: medium
 - Lane: D
 - Source: new (LD-03)
@@ -350,10 +350,10 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: `:35` stage; pre-check deadline `:84`; main deadline env `:106`; timeout `8` in both settings files
 - Fix spec: raise registered timeout to ≥10s in `templates/.claude/settings.json` (margin per C21-05 formula); OR tighten the pre-check deadline.
 - Regression test: `tests/consistency/settingsTimeoutBudget.test.js` (same suite)
-- Fix commit:
+- Fix commit: 1db6673 (settings option: timeout 8→11 — worst case 8000 needed >0 margin)
 
 ### BUG-C22-25 · omp chain child budget (4000ms) < every staged hook's internal worst case (5000-10000ms)
-- Status: fixed
+- Status: verified
 - Severity: high
 - Lane: B
 - Source: new (LD-04)
