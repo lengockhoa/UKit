@@ -149,17 +149,25 @@ export async function sweepExecLedgerDir(dir, {
   maxEntries = LEDGER_SWEEP_MAX_ENTRIES,
   maxRemovals = LEDGER_SWEEP_MAX_REMOVALS,
 } = {}) {
-  let names;
+  let dirents;
   try {
-    names = await fs.readdir(dir);
+    dirents = await fs.readdir(dir, { withFileTypes: true });
   } catch {
     return { scanned: 0, removed: 0 };
   }
   const cutoff = now() - maxAgeMs;
   const countCapCutoff = now() - LEDGER_COUNT_CAP_MIN_AGE_MS;
+  // BUG-C22-12: eligible count comes from the dirents (one bounded readdir, no
+  // per-name stat) so the count cap is enforceable even though
+  // maxFiles > maxEntries — capping `scanned` first made `entries.length` an
+  // under-count and `overflow` was always 0.
+  const eligibleNames = [];
+  for (const dirent of dirents) {
+    if (dirent.isFile()) eligibleNames.push(dirent.name);
+  }
   const entries = [];
   let scanned = 0;
-  for (const name of names) {
+  for (const name of eligibleNames) {
     if (scanned >= maxEntries) break;
     scanned += 1;
     try {
@@ -169,9 +177,9 @@ export async function sweepExecLedgerDir(dir, {
   }
   entries.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
   // Overflow counts eligible FILES only — foreign entries (`.lock` dirs, other
-  // state files sharing the dir) inflate `names.length` and would evict real
+  // state files sharing the dir) inflate the dir listing and would evict real
   // ledgers while the dir is actually under the cap.
-  const overflow = Math.max(0, entries.length - maxFiles);
+  const overflow = Math.max(0, eligibleNames.length - maxFiles);
   let removed = 0;
   for (const entry of entries) {
     if (removed >= maxRemovals) break;
