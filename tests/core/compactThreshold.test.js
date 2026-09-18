@@ -309,7 +309,7 @@ describe('compact threshold planning', () => {
   });
 
   it('buildCompactThresholds falls back to the shipped soft threshold', () => {
-    const thresholds = buildCompactThresholds({});
+    const thresholds = buildCompactThresholds({ projectRoot: '/nonexistent-ukit-test-root' });
     expect(thresholds.softThreshold).toBe(150_000);
     expect(thresholds.hardThreshold).toBe(240_000);
   });

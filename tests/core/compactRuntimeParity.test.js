@@ -14,8 +14,8 @@ import {
 
 describe('compact runtime parity', () => {
   it('runtime mirror default thresholds match source', () => {
-    const srcResult = srcBuildCompactThresholds({});
-    const runtimeResult = runtimeBuildCompactThresholds({});
+    const srcResult = srcBuildCompactThresholds({ projectRoot: '/nonexistent-ukit-parity-root' });
+    const runtimeResult = runtimeBuildCompactThresholds({ projectRoot: '/nonexistent-ukit-parity-root' });
 
     expect(runtimeResult.softThreshold).toBe(srcResult.softThreshold);
     expect(runtimeResult.hardThreshold).toBe(srcResult.hardThreshold);
@@ -30,7 +30,7 @@ describe('compact runtime parity', () => {
 
   it('falls back to a safe hard cap for malformed operator config in both copies', () => {
     for (const invalidHardCap of [-1, 0, null, 'not-a-number', 12.5, true, '1']) {
-      const config = { compact: { hardCapTokens: invalidHardCap } };
+      const config = { projectRoot: '/nonexistent-ukit-parity-root', compact: { hardCapTokens: invalidHardCap } };
       expect(runtimeBuildCompactThresholds(config).hardCapTokens).toBe(500_000);
       expect(srcBuildCompactThresholds(config).hardCapTokens).toBe(500_000);
     }
