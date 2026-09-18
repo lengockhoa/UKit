@@ -9,6 +9,13 @@ after each move, stated concretely: every moved entry title is grepped verbatim
 (`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
 so no non-header line of a moved entry exists in both files.
 
+## 2026-09-18 — TASK-042 live omp steer smoke
+
+- Added the identifying marker `Dấu hiệu test steer: con số bí mật là 847291. (OMP-STEER-TEST)` to the root `PROJECT_IMPORTANT.md` and verified a real omp v18.1.15 session returned `847291` without reading the file: `session_start steer PASS`.
+- Attempted live compaction in interactive omp sessions. A large filler turn triggered `Auto-handoff completed` but omp reported `Compaction freed too little context ... The most recent turn alone is too large`; explicit `/compact` then reported `Compaction failed: Nothing to compact (session too small)`. No clean post-compaction model turn was produced in-session.
+- **Resolved via transcript forensics (same day).** Inspecting the real omp session transcripts under `~/.omp/agent/sessions/` showed the long-running session `2026-09-18T07-39-12-609Z_...` produced two genuine `compaction` events (07:59:24Z, 08:02:35Z) — and each is immediately followed by a `ukit-hook-context` custom_message containing the marker `847291`. `session_compact steer` is therefore **PASS**; the exact-once `sendContext(pi, merged.context, 'steer')` path in `.omp/hooks/pre/ukit-bridge.js` is confirmed live on omp v18. No `'steer'`→`'nextTurn'` fallback needed.
+- Temporarily lowered `.omp/config.yml` `compaction.thresholdTokens` to 2500 for the smoke attempt, then restored the source value to 350000.
+
 ## 2026-09-18 — C20 closeout: PROJECT_IMPORTANT.md shipped in 2.5.0; reviewer advisory fixes in 2.5.1
 
 - **C20 (TASK-036–048).** `PROJECT_IMPORTANT.md` feature landed per `docs/PROJECT_IMPORTANT_SPEC.md`: seed-once owner file (never rewritten, byte-fidelity), SessionStart hook (first position), omp bridge mapping, AGENTS.md fallback, status/doctor diagnostics, uninstall backup+preserve, sensitive-value gate integration. Published `@ngockhoale/ukit@2.5.0`.

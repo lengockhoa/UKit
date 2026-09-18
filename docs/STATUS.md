@@ -12,8 +12,11 @@
 (13 handoff tasks, spec `docs/PROJECT_IMPORTANT_SPEC.md`). Post-release advisory fixes in
 2.5.1: real `lstat` in the projectImportant odd-error fallback (broken symlink now correctly
 `unsafe-type`, not `missing`), non-string `projectRoot` guard, uninstall backup-exhaustion
-warning, SessionStart index-0 assertion. No active blockers; deferred: live omp 'steer'
-smoke (needs a real omp session). Older entries below are historical context.
+warning, SessionStart index-0 assertion. No active blockers; the live omp 'steer'
+smoke is now **PASS on both lanes** — transcript forensics on a real omp session show
+`ukit-hook-context` delivering `PROJECT_IMPORTANT.md` (marker 847291) at session_start
+and immediately after each of two real `compaction` events. Older entries below are
+historical context.
 
 ## Previous work (historical)
 
