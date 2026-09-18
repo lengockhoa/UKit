@@ -85,3 +85,14 @@ Verification Output: |
         Tests  46 passed (46)
 Status: PASS
 Note: Fresh worktree needed `yarn install` plus a copy of the gitignored live `.claude/` mirror (hooks + ukit/runtime) from the main tree before templateParity.test.js could pass — an environment precondition, unrelated to the change. `templates/CLAUDE.md` untouched; ompDocsSync/templateParity needed no extension beyond the copied live mirror.
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-api-session (exact ID unexposed; not claude-opus-4-8)
+EXECUTOR_MODEL: claude-opus-4-8
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: tests/consistency/contextDocsParity.test.js:178 — "no owner-body embedding" uses a length-delta proxy (`agents.length - claude.length < 2000`); current delta is ~1,115 chars, so ~885 chars of headroom before a legitimate AGENTS-only section growth could false-fail — consider asserting absence of owner-body marker text instead. Spec §11 verbatim match, Codex/OpenCode scoping, CLAUDE.md untouched, and all four AGENTS_ONLY reason bullets verified against spec.
+NEXT_STATUS_FOR_INDEX: approved_minor

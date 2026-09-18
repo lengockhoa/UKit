@@ -156,3 +156,17 @@ $ yarn test:release-core   (= vitest run --exclude tests/integration/packageArti
 
 Status: PASS
 Note: Review verdict APPROVED-WITH-MINOR. Zero Critical/High against the C20 diff. Mediums: M1 (uninstall backup lstat→read TOCTOU — dispositioned, hardening recommended, not a blocker), M2 (partial-backup cleanup rm race — same disposition), M3 (4 pre-existing non-C20 test failures — must be resolved before TASK-048 release gate; tracked as a fix-round item, not a C20 defect). Review-only task: no production edits made; stray untracked PROJECT_IMPORTANT.md at worktree root was byte-identical to templates/PROJECT_IMPORTANT.md and was removed.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-opus-4-1
+VERIFICATION_RERUN: PASS
+
+FINDINGS:
+  critical: none
+  important: tests/core/autoCompactWindow.test.js:16-19,61-82 — readMirror() compares the live gitignored .claude/settings.json against the rendered template; the host persisted a foreign worktree.bgIsolation key into it (mtime 2026-09-18 09:53, no repo source writes it), making the suite red on this machine. Proven environmental, not a C20 defect: with the foreign key removed the test passes 7/7 and full yarn test is green (119 files / 2186 tests); yarn test:release-core green (118 files / 2175 tests). The M3 set from the executor run is fully resolved by 5f58c18. Residual risk: the mirror check is host-fragile — recommend tolerating unknown non-env keys or skipping when the mirror carries non-UKit keys.
+  minor: src/core/uninstall.js:137-141 — security-lane M2 disposition (partial-backup rm cleanup race) cites no test unlike M1's symlink-refusal tests; reasoning is sound (rm only runs on a path the walk proved absent, best-effort), but a test pinning cleanup scope would close it. Task header Status field still reads `ready` — stale bookkeeping; INDEX should advance per verdict.
+
+NEXT_STATUS_FOR_INDEX: approved_minor

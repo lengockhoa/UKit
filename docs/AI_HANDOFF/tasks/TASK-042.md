@@ -95,3 +95,14 @@ Verification Output:
   Mirror parity: `diff -q .omp/hooks/pre/ukit-bridge.js templates/.omp/hooks/pre/ukit-bridge.js` → identical (worktree mirror + live repo-root mirror both copied byte-identically).
 Status: PASS
 Note: changes — HOOK_EVENT_MAP.session_start now ['project-important.sh','auto-prune-bash.sh','reset-compact-pressure.sh','handoff-resume.sh']; 'project-important.sh' added to ADVISORY_SCRIPTS (not FAIL_CLOSED); runSessionCompact now sends context on 'steer' only (dropped duplicate 'nextTurn'). Also updated pre-existing tests that asserted the dual-send bug (case 7 cases 1+3, case 10 literal list, classification-table advisory list). Live omp smoke (cold start; edit→compact→single copy; handoff intact) NOT executed — no live omp session available in this environment; channel choice 'steer' retained per spec default since no smoke proved otherwise.
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-api-session (exact ID unexposed; not claude-sonnet-4-6)
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: templates/.omp/hooks/pre/ukit-bridge.js:712 — 'steer'-only delivery is spec-correct but the live omp smoke AC was not executed (executor disclosed); if steer is not retained post-compact in real omp, post-compact context is silently lost — schedule the deferred smoke before relying on this in production
+  minor: none — event map order, advisory-only classification, single-channel send, test coverage (all 7 cases), and byte-parity mirror all verified; updated pre-existing dual-send assertions are faithful
+NEXT_STATUS_FOR_INDEX: approved_minor

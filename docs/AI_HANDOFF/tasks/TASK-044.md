@@ -87,3 +87,14 @@ $ yarn vitest run tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.j
       Tests  34 passed (34)
 Status: PASS
 Note: Broader tests/hooks + tests/consistency show 13 pre-existing failures from live dev-mirror (.claude/.omp copied from repo root) being ahead of worktree templates (TASK-041/042 sibling work: project-important.sh SessionStart entry, bridge edits, runtime .mjs mirrors) — unrelated to this task's files; target verification command is fully green.
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-api-session (exact ID unexposed; differs from claude-opus-4-6)
+EXECUTOR_MODEL: claude-opus-4-6
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: src/cli/commands/doctor.js — dead `failed` field on each projectChecks object (never read; blockingFailures uses !passed); identical `[install-repairable] Run ukit install` remedy lines repeat per failed check; generic `Re-run ukit install` hint is suppressed when an old-check failure coexists with an owner-action failure; "All checks passed." prints even when an advisory-host-limit ✗ line (unreadable) was emitted; no explicit test for the advisory-alone → no-forced-exit-1 clause (behavior implemented correctly via blockingFailures filter)
+NEXT_STATUS_FOR_INDEX: approved_minor

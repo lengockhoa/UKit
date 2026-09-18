@@ -147,3 +147,14 @@ Note: packed-install smoke proven — seed byte-equal, hook executable + Session
 wired, owner bytes survive reinstall, omp session_start bridge maps
 project-important.sh. The 2.4.3 CHANGELOG entry was a pre-existing base gap
 (version/npm already 2.4.3) fixed in this task; TASK-048 still owns the 2.5.0 entry.
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-sonnet (session model per .claude/settings.json; exact build ID unexposed — not claude-opus-4-8)
+EXECUTOR_MODEL: claude-opus-4-8
+VERIFICATION_RERUN: PASS (24 files / 559 tests green; npm pack dry-run 2.5.0: size 2,003,212 < 2,020,000, unpacked 6,362,430 < 6,370,000, all 4 Phase-9 assets present, hook mode 0755)
+FINDINGS:
+  critical: none
+  important: src/core/projectImportant.js:20 + templates/.claude/ukit/runtime/project-important.mjs:28 — `import { stat as lstat }` follows symlinks where the odd-error fallback (~line 157, "distinguish symlink/type via lstat") needs real lstat semantics: a symlink-to-file is indistinguishable (degrades to 'unreadable' instead of 'unsafe-type') and a broken symlink yields 'missing' instead of 'unsafe-type' — mislabels spec §6.1 warning state/remediationClass. Narrow blast radius (only odd open errors, still fail-open); authored in TASK-038 and carried verbatim by this task's mirror restore — recommend a follow-up fix across both files (parity-locked).
+  minor: tests/integration/packageArtifact.test.js:320 — comment claims "~5% headroom" on the unpacked ceiling; real headroom was ~0.22% at raise time and is ~0.1% now (6,362,430 vs 6,370,000) — measurement note overstates headroom, ceiling itself is measured+correct. Also the packed-install smoke asserts SessionStart *contains* project-important.sh but not index 0 ("must be first") — template order + wiring inspector idx===0 cover it, a direct assertion would be tighter.
+NEXT_STATUS_FOR_INDEX: approved_minor

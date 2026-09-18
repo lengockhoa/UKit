@@ -93,3 +93,14 @@ Done in 0.75s.
 ```
 Status: PASS
 Note: Implementation = backup-before-delete preflight (planImportantBackup + createImportantBackup in src/core/uninstall.js) using lstat no-follow + copyFileRawExclusive (COPYFILE_EXCL), bounded collision walk (100), reuse on equal bytes, abort-before-deletion on failure with partial-backup cleanup; result shape gains wouldBackup/backupPaths/preservedPaths/backupWarnings; CLI prints `[UKit] Preserved PROJECT_IMPORTANT.md.` and `[UKit] Backup: <name>` (+ dry-run `Would back up to` + warnings). One test initially asserted wouldBackup=true on a byte-identical reuse; corrected to false (no new file would be created — resolved candidate still reported in backupPaths). Out-of-scope: 11 other suites fail in the worktree for pre-existing/environmental reasons (package.json version drift 2.4.3 vs pinned 2.4.2, live `.claude` dev-mirror drift vs branch templates, missing .omp mirror) — none touched by this change; uninstall suites fully green.
+
+## Reviewer Verdict
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-api-session (exact ID unexposed; differs from claude-sonnet-4-5)
+EXECUTOR_MODEL: claude-sonnet-4-5
+VERIFICATION_RERUN: PASS (69/69 tests, both target files green in main tree)
+FINDINGS:
+  critical: none
+  important: src/core/uninstall.js:91 — `plan.exhausted` is set but never consumed; when all 101 backup slots are occupied the real run skips `createImportantBackup` (wouldBackup=false) and proceeds silently — no abort, no warning — making the throw-on-exhaustion path in createImportantBackup unreachable and "bounded limit fails safe" ambiguous (no data loss: source is preserved in place regardless; suggest surfacing a backupWarning or aborting on plan.exhausted)
+  minor: src/core/uninstall.js:85-88 — stale-byte reuse window: source read at plan time, so a source modified between plan and createImportantBackup can "reuse" an existing backup matching old bytes (harmless, source never deleted); src/core/uninstall.js:140 — fs.rm force-cleanup after a non-EEXIST copy error could remove a racing process's file at the candidate path; plan-time readFile failure on a regular-but-unreadable source throws raw (also on dry-run) instead of the friendly abort message
+NEXT_STATUS_FOR_INDEX: approved_minor

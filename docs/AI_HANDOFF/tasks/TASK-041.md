@@ -136,3 +136,14 @@ RED_OUTPUT: reviewer finding — `$INPUT` never set (staged var is `UKIT_INPUT_F
 Verification Output: yarn vitest run tests/hooks/projectImportantHook.test.js tests/hooks/hookInputBounds.test.js tests/hooks/promptAssemblyDeterminism.test.js → 3 files / 37 tests all pass
 Status: PASS
 Note: restored Executor Report + 2 test files from 2b36785 (stale wave-4 copy-back had overwritten them); added missing `INPUT="$(cat "$UKIT_INPUT_FILE")"` line to template + live mirror.
+
+## Reviewer Verdict (fix round 1)
+VERDICT: approved
+REVIEWER_MODEL: claude-api-session (exact ID unexposed; not claude-opus-4-8)
+EXECUTOR_MODEL: claude-opus-4-8
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none — restored files verified byte-identical vs 2b36785 (hookInputBounds.test.js, promptAssemblyDeterminism.test.js, 0 diff lines); TASK-041.md Executor Report + fix-round-1 report restored; `INPUT="$(cat "$UKIT_INPUT_FILE" 2>/dev/null)"` present at :57 in BOTH template and live .claude mirror (diff: IDENTICAL); UKIT_INPUT_FILE is set by ukit_stage_hook_input (:120) before use; INPUT bounded ≤1MiB+1 in both helper and fallback staging paths; settings template+live both keep project-important.sh first in SessionStart
+  minor: none new — fix-round diff touches only the staged-var read; cat-failure falls back to empty INPUT → unreadable warning, fail-open per advisory contract
+NEXT_STATUS_FOR_INDEX: approved
