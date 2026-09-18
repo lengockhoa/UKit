@@ -71,3 +71,37 @@ npm view @ngockhoale/ukit version    # MUST print 2.6.4
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code · EXECUTOR_MODEL: claude-sonnet (code tier) · EXECUTOR_SUBAGENT: none (orchestrator direct)
+
+- CHANGELOG.md: 2.6.4 entry — headline fixes grouped by family + full 25-ID enumeration (`grep -c 'BUG-C22' CHANGELOG.md` = 44 ≥ 25), R1/R2 named with lineage (BUG-C22-01/02).
+- docs/WORKLOG.md: cycle-22 entry added. docs/STATUS.md: active-work updated to C22. docs/MEMORY.md: durable decision recorded (no sync fs inside armed unref'd hook deadlines + companion invariants).
+- Version bump: `package.json` + `.ukit/storage/config.json` → 2.6.4 (template uses `{{ukit.version}}` placeholder — no template bump needed).
+- `yarn release:verify` (pre-publish): PASS — "All release checks passed."
+- `npm publish --dry-run`: @ngockhoale/ukit@2.6.4, 453 files, tarball spot-check confirmed `compact-threshold.mjs`, `handoff-resume.sh`, `hook-chain-budget.mjs` present.
+- `npm publish`: `+ @ngockhoale/ukit@2.6.4` — registry propagation took ~4 min (initial parity check failed at 2.6.3, resolved on retry).
+- `npm view @ngockhoale/ukit version` → `2.6.4`; `time."2.6.4"` = 2026-09-18T21:55:21Z.
+- `yarn release:verify --post-publish`: PASS — registry 2.6.4 == package.json 2.6.4.
+- Commits: 1adca9f (docs sync), 9997f5b (review verdicts + INDEX), 9a62ea2 (release bump).
+
+Acceptance: all boxes satisfied pending reviewer verdict.
+
+---
+
+## Reviewer Verdict
+
+**Verdict: APPROVED** (minor note only)
+
+REVIEWER_MODEL: claude-opus (smart tier) · phase-4 review · 2026-09-19
+
+Findings — all acceptance criteria verified independently:
+
+1. Registry parity: `npm view @ngockhoale/ukit version` → `2.6.4` (== package.json).
+2. CHANGELOG completeness: `grep -c 'BUG-C22' CHANGELOG.md` = **44 ≥ 25**; all **25** unique IDs in `BUGS-2.6.4.md` appear in the CHANGELOG (`comm` diff: zero missing); R1 (BUG-C22-01, hardcap-gate sync fs) and R2 (BUG-C22-02, handoff-resume sync fs) named with lineage.
+3. Atomicity: `git show 9a62ea2 --stat` → only `package.json` + `docs/AI_HANDOFF/INDEX.md` (2 files, 2 insertions, 2 deletions) — no stray files; `.ukit/storage/config.json` correctly absent (gitignored).
+4. Docs sync: `docs/WORKLOG.md` has dated cycle-22 entry; `docs/STATUS.md` active-work reflects C22 (minor: tail says "release in flight" though publish completed — orientation-only, non-blocking; next update/archive cycle will correct).
+5. Tarball spot-check: `npm pack --dry-run` (453 files) includes `templates/.claude/ukit/runtime/compact-threshold.mjs` (52.6kB), `templates/.claude/hooks/handoff-resume.sh` (8.6kB), `hook-chain-budget.mjs` (4.6kB).
+
+Executor report (release:verify PASS pre+post, real publish in-cycle per Release Policy, commits 1adca9f/9997f5b/9a62ea2) is consistent with all observed evidence. 2.6.4 is live on npm; cycle-22 is in releasable state for archive.
