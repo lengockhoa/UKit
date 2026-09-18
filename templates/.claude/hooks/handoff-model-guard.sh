@@ -21,6 +21,8 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   trap ukit_cleanup_hook_input EXIT
   # Bounded stdin (H01): stage before anything reads it; the shell var is capped.
   ukit_stage_hook_input 2097152 truncate || exit 0
+# BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
+ukit_input_degraded && ukit_emit_input_degraded advisory "handoff model-tier guard"
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline - `cat >/dev/null` used to block forever on a producer that never
@@ -73,11 +75,22 @@ INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
 
+// BUG-C21-04: every fs call in this deadline-guarded block is async — a sync
+// read on a stalled mount parks the event loop and the deadline can never fire.
+void (async () => {
+async function pathExists(filePath) {
+  try { await fsp.access(filePath); return true; } catch { return false; }
+}
+async function readTextSafe(filePath) {
+  try { return await fsp.readFile(filePath, 'utf8'); } catch { return ''; }
+}
+
+let raw = '';
+try { raw = await fsp.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
 const payload = (() => {
-  let raw = '';
-  try { raw = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
   try { return JSON.parse(raw || '{}'); } catch { return {}; }
 })();
 const projectRoot = process.env.PROJECT_ROOT;
@@ -137,8 +150,8 @@ if (toolName === 'Write' || toolName === 'Edit') {
   const taskMatch = relPath.match(/^docs\/AI_HANDOFF\/tasks\/(TASK-\d+)\.md$/);
   if (!isPlan && !taskMatch) process.exit(0);
 
-  const fileExists = fs.existsSync(filePath);
-  const currentContent = fileExists ? fs.readFileSync(filePath, 'utf8') : '';
+  const fileExists = await pathExists(filePath);
+  const currentContent = fileExists ? await readTextSafe(filePath) : '';
 
   function resultingContent() {
     if (toolName === 'Write') {
@@ -176,7 +189,7 @@ if (toolName === 'Write' || toolName === 'Edit') {
     const hasReviewerVerdict = /## Reviewer Verdict/.test(newVisible);
     const isFreshTaskFile = !fileExists;
     if (isFreshTaskFile) {
-      const planContent = fs.existsSync(planPath) ? fs.readFileSync(planPath, 'utf8') : '';
+      const planContent = (await pathExists(planPath)) ? await readTextSafe(planPath) : '';
       const plannerModel = extractField(stripHtmlComments(planContent), 'PLANNER_MODEL');
       if (!plannerModel || tierOf(plannerModel) !== 'smart') {
         block(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
@@ -187,17 +200,17 @@ if (toolName === 'Write' || toolName === 'Edit') {
       // shipped template. Disable per project: handoff.fullstack.specRequired=false.
       let specRequired = true;
       try {
-        const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+        const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
         if (cfg?.handoff?.fullstack?.specRequired === false) specRequired = false;
       } catch {}
       if (specRequired) {
         let specOk = false;
         try {
           const specPath = path.join(projectRoot, 'docs/AI_HANDOFF/SPEC.md');
-          const specText = fs.readFileSync(specPath, 'utf8');
+          const specText = await fsp.readFile(specPath, 'utf8');
           let templateText = null;
           try {
-            templateText = fs.readFileSync(path.join(projectRoot, 'templates/docs/AI_HANDOFF/SPEC.md'), 'utf8');
+            templateText = await fsp.readFile(path.join(projectRoot, 'templates/docs/AI_HANDOFF/SPEC.md'), 'utf8');
           } catch {}
           specOk = specText.length > 500 && specText !== templateText;
         } catch {}
@@ -298,17 +311,17 @@ if (toolName === 'Bash') {
 
   const activePath = path.join(projectRoot, 'docs/AI_HANDOFF/ACTIVE.md');
   const indexPath = path.join(projectRoot, 'docs/AI_HANDOFF/INDEX.md');
-  if (!fs.existsSync(activePath) || !fs.existsSync(indexPath)) process.exit(0); // no handoff cycle here
+  if (!(await pathExists(activePath)) || !(await pathExists(indexPath))) process.exit(0); // no handoff cycle here
 
-  const taskIds = [...fs.readFileSync(indexPath, 'utf8').matchAll(/TASK-\d+/g)]
+  const taskIds = [...(await fsp.readFile(indexPath, 'utf8')).matchAll(/TASK-\d+/g)]
     .map((m) => m[0])
     .filter((v, i, a) => a.indexOf(v) === i);
 
   const problems = [];
   for (const taskId of taskIds) {
     const taskPath = path.join(projectRoot, `docs/AI_HANDOFF/tasks/${taskId}.md`);
-    if (!fs.existsSync(taskPath)) continue;
-    const text = stripHtmlComments(fs.readFileSync(taskPath, 'utf8'));
+    if (!(await pathExists(taskPath))) continue;
+    const text = stripHtmlComments(await fsp.readFile(taskPath, 'utf8'));
     if (!text.includes('## Reviewer Verdict')) continue; // not yet reviewed, not this push's concern
 
     // A documented, human-approved exception (e.g. an opus-tier executor escalation left no
@@ -338,6 +351,7 @@ if (toolName === 'Bash') {
 }
 
 process.exit(0);
+})();
 NODE
 
 exit $?

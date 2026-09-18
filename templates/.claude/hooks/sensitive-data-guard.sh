@@ -43,6 +43,12 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   ukit_stage_hook_input 2097152 refuse
   STAGE_RC=$?
   if [ "$STAGE_RC" -ne 0 ]; then
+    # BUG-C21-02: a fail-closed refusal must never be a SILENT block — emit the
+    # §8 reason (labels only, no payload bytes) so the user sees why it stopped.
+    if [ "$STAGE_RC" -eq 2 ]; then
+      printf '%s\n' '{"systemMessage":"UKit sensitive-data gate blocked this call: the payload could not be staged within bounds (oversized or stalled stdin), so it was never scanned. Fail-closed — reduce the payload or check for a stalled producer."}'
+      echo 'BLOCKED (sensitive data gate): payload could not be staged within bounds; never scanned (fail-closed).' >&2
+    fi
     exit "$STAGE_RC"
   fi
 else
@@ -73,8 +79,12 @@ else
   __ukit_size="$(wc -c < "$UKIT_INPUT_FILE" 2>/dev/null | tr -d '[:space:]')"
   if [ "$__ukit_stage_rc" -ne 0 ] || [ "$__ukit_size" -gt 2097152 ]; then
     # Fail-closed: an unstaged/oversized payload was never inspected
-    # (exit 2 blocks; 1 would be a non-blocking hook error).
+    # (exit 2 blocks; 1 would be a non-blocking hook error). BUG-C21-02: the
+    # refusal announces its §8 reason — a silent block is indistinguishable
+    # from a stall in the UI.
     rm -f "$UKIT_INPUT_FILE"
+    printf '%s\n' '{"systemMessage":"UKit sensitive-data gate blocked this call: the payload could not be staged within bounds (oversized or stalled stdin), so it was never scanned. Fail-closed — reduce the payload or check for a stalled producer."}'
+    echo 'BLOCKED (sensitive data gate): payload could not be staged within bounds; never scanned (fail-closed).' >&2
     exit 2
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
@@ -82,13 +92,27 @@ fi
 
 INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" SCRIPT_PATH="$SCRIPT_PATH" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
-setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+// BUG-C21-03 (chosen posture: FAIL-CLOSED, parity with the staging refusal):
+// a wedged scan must never pass an uninspected payload. The deadline emits a
+// redacted §8 degrade reason and exits 2 — never a silent exit-0 pass.
+setTimeout(() => {
+  try {
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: 'UKit sensitive-data gate timed out before finishing its scan; blocked fail-closed rather than pass an uninspected payload.',
+    })}\n`);
+  } catch {}
+  process.exit(2);
+}, HOOK_DEADLINE_MS).unref();
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
 const { createHash } = require('crypto');
 
+// BUG-C21-04: every fs call below is async — a sync read on a stalled mount
+// parks the event loop and the deadline above could never fire.
+void (async () => {
 let rawInput = '';
-try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+try { rawInput = await fsp.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
 const payload = (() => {
   try {
     const parsed = JSON.parse(rawInput);
@@ -100,20 +124,20 @@ const payload = (() => {
 
 const projectRoot = process.env.PROJECT_ROOT || process.cwd();
 
-function readJsonSafe(filePath, fallback) {
+async function readJsonSafe(filePath, fallback) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return JSON.parse(await fsp.readFile(filePath, 'utf8'));
   } catch {
     return fallback;
   }
 }
 
-const config = readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'config.json'), null);
+const config = await readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'config.json'), null);
 if (config && config.security && config.security.sensitiveDataGate === false) {
   process.exit(0);
 }
 
-const allowlist = readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'security', 'allowlist.json'), null) || {};
+const allowlist = (await readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'security', 'allowlist.json'), null)) || {};
 const allowedValueHashes = new Set(
   Array.isArray(allowlist.values) ? allowlist.values.filter((v) => typeof v === 'string') : [],
 );
@@ -395,6 +419,16 @@ process.stdout.write(`${JSON.stringify({
 })}\n`);
 process.exit(2);
 })();
+})();
 NODE
 
-exit $?
+NODE_RC=$?
+# BUG-C21-03: a node crash (any non-blocking non-zero exit) means the payload
+# was never fully scanned — fail-closed parity: announce + block, never a
+# silent non-blocking hook error.
+if [ "$NODE_RC" -ne 0 ] && [ "$NODE_RC" -ne 2 ]; then
+  printf '%s\n' '{"systemMessage":"UKit sensitive-data gate crashed before finishing its scan; blocked fail-closed rather than pass an uninspected payload. Run `ukit install` if this repeats."}'
+  echo "BLOCKED (sensitive data gate): scanner process exited $NODE_RC; payload never inspected (fail-closed)." >&2
+  exit 2
+fi
+exit "$NODE_RC"

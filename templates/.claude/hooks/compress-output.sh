@@ -19,6 +19,8 @@ if [ -f "$SCRIPT_PATH" ]; then
     # Bounded stdin (H01): compressed tool output can be large, so the staged
     # file is the transport and the shell var only mirrors the capped payload.
     ukit_stage_hook_input 33554432 temp-file || exit 0
+    # BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
+    ukit_input_degraded && ukit_emit_input_degraded advisory "output compression"
   else
       # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline — `cat >/dev/null` used to block forever on a producer that never
@@ -46,9 +48,12 @@ if [ -f "$SCRIPT_PATH" ]; then
   exec 8<&-
   __ukit_size="$(wc -c < "$UKIT_INPUT_FILE" 2>/dev/null | tr -d '[:space:]')"
   if [ "$__ukit_stage_rc" -ne 0 ]; then
-    # Unstaged: the hook cannot inspect this payload.
+    # Unstaged: the hook cannot inspect this payload — announce the degrade
+    # (SPEC §8) instead of silently compressing an empty input (SUS-02).
     rm -f "$UKIT_INPUT_FILE"
     UKIT_INPUT_FILE=""
+    printf '%s\n' '{"systemMessage":"UKit output compression: tool-call payload stalled during stdin staging; skipped this pass rather than act on incomplete input."}'
+    exit 0
   else
     if [ "$__ukit_size" -gt 33554432 ]; then
       truncate -s 33554432 "$UKIT_INPUT_FILE" 2>/dev/null

@@ -41,6 +41,8 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   # `cat`. A truncated payload simply fails JSON.parse inside node → {} → silent
   # degrade exit 0 (documented posture).
   ukit_stage_hook_input 65536 truncate || exit 0
+# BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
+ukit_input_degraded && ukit_emit_input_degraded advisory "task-watchdog"
 else
   # 64 KiB cap and the advisory degrade path alive.
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
@@ -97,9 +99,12 @@ const { pathToFileURL } = require('url');
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
-let rawInput = '';
-try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
 (async () => {
+  // BUG-C21-04: the staged-payload read must be async too — a sync
+  // readFileSync on a stalled mount parks the event loop and the deadline
+  // above can never fire (orphan node grandchild).
+  let rawInput = '';
+  try { rawInput = await fsp.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
   const payload = (() => {
     try {
       const parsed = JSON.parse(rawInput);

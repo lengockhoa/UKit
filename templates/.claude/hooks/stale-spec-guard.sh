@@ -12,6 +12,8 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   trap ukit_cleanup_hook_input EXIT
   # Bounded stdin (H01): stage before anything reads it; the shell var is capped.
   ukit_stage_hook_input 2097152 truncate || exit 0
+# BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
+ukit_input_degraded && ukit_emit_input_degraded advisory "stale-spec guard"
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline - `cat >/dev/null` used to block forever on a producer that never
@@ -65,7 +67,11 @@ case "$INPUT" in
   *".worktrees/"*)
     if printf '%s' "$INPUT" | node -e '
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
-setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+// BUG-C21-06: the deadline path must NOT exit 0 — the wrapper treats exit 0 as
+// "worktree match → skip the guard", which silently dropped the stale-spec
+// check whenever the pre-check stalled. Non-zero falls THROUGH to the real
+// check below (documented fail-open posture), never a silent skip.
+setTimeout(() => process.exit(1), HOOK_DEADLINE_MS).unref();
 const chunks = [];
 process.stdin.on("data", (c) => chunks.push(c));
 process.stdin.on("end", () => {

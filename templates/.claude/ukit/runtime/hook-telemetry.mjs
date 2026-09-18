@@ -87,8 +87,8 @@ export function telemetryDirFor(projectRoot) {
 }
 
 // Bounded work on THIS session's file only: stat, at most one read of a file
-// already capped at maxBytes, one rewrite of the kept half. The append path
-// never lists or sweeps the telemetry directory.
+// already capped at maxBytes, one rewrite of the kept half. Directory growth is
+// bounded separately by the sampled sweepTelemetryDir below (BUG-C21-10).
 function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
   let size = 0;
   try {
@@ -115,6 +115,84 @@ function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
   }
 }
 
+// --- hook-latency dir bound (BUG-C21-10, FR-006) -----------------------------
+// Per-session files were byte-capped but the directory was never swept, so file
+// count grew with every session. The sweep is SAMPLED off the append path
+// (default ~1/16 appends, UKIT_TELEMETRY_SWEEP_PROBABILITY to force/disable)
+// and BOUNDED — at most maxEntries stats and maxRemovals unlinks per sweep, so
+// a pre-existing oversized dir is amortized down rather than stalling a hook.
+const TELEMETRY_SWEEP_PROBABILITY_DEFAULT = 1 / 16;
+const TELEMETRY_SWEEP_MAX_ENTRIES = 128;
+const TELEMETRY_SWEEP_MAX_REMOVALS = 64;
+const TELEMETRY_MAX_FILES = 200;
+const TELEMETRY_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+
+function telemetrySweepProbabilityFromEnv() {
+  const raw = Number(process.env.UKIT_TELEMETRY_SWEEP_PROBABILITY);
+  if (!Number.isFinite(raw)) return TELEMETRY_SWEEP_PROBABILITY_DEFAULT;
+  return Math.min(1, Math.max(0, raw));
+}
+
+// sweepTelemetryDir(dir, {now, maxAgeMs, maxFiles, maxEntries, maxRemovals}) ->
+//   { scanned, removed }
+//
+// Removes .jsonl entries older than maxAgeMs; while the dir exceeds maxFiles,
+// removes the oldest scanned entries (bounded by maxRemovals). Fresh session
+// files under the count cap are never touched.
+export function sweepTelemetryDir(dir, {
+  now = Date.now,
+  maxAgeMs = TELEMETRY_MAX_AGE_MS,
+  maxFiles = TELEMETRY_MAX_FILES,
+  maxEntries = TELEMETRY_SWEEP_MAX_ENTRIES,
+  maxRemovals = TELEMETRY_SWEEP_MAX_REMOVALS,
+} = {}) {
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return { scanned: 0, removed: 0 };
+  }
+  const cutoff = now() - maxAgeMs;
+  const entries = [];
+  let scanned = 0;
+  for (const name of names) {
+    if (scanned >= maxEntries) break;
+    scanned += 1;
+    if (!name.endsWith('.jsonl')) continue;
+    try {
+      const stats = fs.statSync(path.join(dir, name));
+      if (stats.isFile()) entries.push({ name, mtimeMs: stats.mtimeMs });
+    } catch { /* raced away — fine */ }
+  }
+  entries.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
+  const overflow = Math.max(0, names.length - maxFiles);
+  let removed = 0;
+  for (const entry of entries) {
+    if (removed >= maxRemovals) break;
+    if (removed < overflow || entry.mtimeMs < cutoff) {
+      try {
+        fs.rmSync(path.join(dir, entry.name), { force: true });
+        removed += 1;
+      } catch { /* raced away — fine */ }
+    }
+  }
+  return { scanned, removed };
+}
+
+// Sampled gate — same shape as the payload-store sweep: by default ~1 in 16
+// appends pays for a bounded sweep at all.
+export function maybeSweepTelemetryDir(dir, {
+  probability,
+  random = Math.random,
+  ...options
+} = {}) {
+  const p = Number.isFinite(probability)
+    ? Math.min(1, Math.max(0, probability))
+    : telemetrySweepProbabilityFromEnv();
+  if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
+  return { sampled: true, ...sweepTelemetryDir(dir, options) };
+}
+
 export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
   try {
     if (!row || typeof row !== 'object') return false;
@@ -124,6 +202,9 @@ export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
     const line = `${JSON.stringify(row)}\n`;
     rotateIfNeeded(filePath, Buffer.byteLength(line, 'utf8'), capBytes(options.maxBytes));
     fs.appendFileSync(filePath, line, 'utf8');
+    // Sampled bounded dir sweep (BUG-C21-10): advisory — a sweep failure must
+    // never alter the row this call just appended.
+    try { maybeSweepTelemetryDir(dir); } catch { /* advisory */ }
     return true;
   } catch {
     // Advisory: an unwritable or corrupt telemetry target must never alter a

@@ -13,6 +13,8 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   # Bounded stdin (H01): receipts can legitimately be large, so the staged file
   # is the transport and the shell var only mirrors the capped payload.
   ukit_stage_hook_input 33554432 temp-file || exit 0
+# BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
+ukit_input_degraded && ukit_emit_input_degraded advisory "record-execution"
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline - `cat >/dev/null` used to block forever on a producer that never

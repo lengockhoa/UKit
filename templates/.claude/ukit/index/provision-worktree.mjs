@@ -19,6 +19,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+// FR-005 (BUG-C21-08): every spawnSync below must carry an explicit timeout — a
+// wedged `git` (hung credential helper, stalled volume) otherwise blocks this
+// process forever. 15s is generous for the two metadata probes used here;
+// UKIT_PROVISION_GIT_TIMEOUT_MS overrides it for tests and pathological hosts.
+const GIT_CALL_TIMEOUT_MS = (() => {
+  const raw = Number(process.env.UKIT_PROVISION_GIT_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : 15000;
+})();
+
+// Runs a git probe with the bounded budget. Returns the spawnSync result, or
+// { error, timedOut: true } shape already present on result.error when the
+// child was killed for exceeding GIT_CALL_TIMEOUT_MS.
+function gitProbe(args, root) {
+  const res = spawnSync('git', ['-C', root, ...args], {
+    encoding: 'utf8',
+    timeout: GIT_CALL_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  });
+  return res;
+}
+
 function fail(msg) {
   process.stderr.write(`provision-worktree: ${msg}\n`);
   process.exit(1);
@@ -86,7 +107,8 @@ if (mainPkg && wtPkg) {
 // idempotent, untracked local-metadata change — never part of any commit.
 function excludeNodeModulesFromGit(root) {
   try {
-    const common = spawnSync('git', ['-C', root, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' });
+    const common = gitProbe(['rev-parse', '--git-common-dir'], root);
+    if (common.error) return false; // wedged/timed-out git — best effort, skip the exclude
     if (common.status !== 0) return false; // not a git repo (e.g. unit-test fixture) — best effort
     const gitCommonDir = path.resolve(root, common.stdout.trim());
     const excludePath = path.join(gitCommonDir, 'info', 'exclude');
@@ -109,7 +131,13 @@ function excludeNodeModulesFromGit(root) {
 // worktree's tracked file with main's unreviewed local state.
 function trackedClaudeFiles(root) {
   try {
-    const res = spawnSync('git', ['-C', root, 'ls-files', '--', '.claude'], { encoding: 'utf8' });
+    const res = gitProbe(['ls-files', '--', '.claude'], root);
+    // A timed-out/wedged git must surface loudly: returning an empty set here
+    // would let the copy clobber a git-tracked file under .claude/. A non-zero
+    // status only means "not a git repo" (unit-test fixture) and stays benign.
+    if (res.error) {
+      fail(`git ls-files probe failed (${res.error.code || res.error.message || res.error}); cannot verify tracked .claude files — aborting rather than risk clobbering them`);
+    }
     if (res.status !== 0 || !res.stdout) return new Set();
     return new Set(res.stdout.split('\n').map((s) => s.trim()).filter(Boolean));
   } catch {

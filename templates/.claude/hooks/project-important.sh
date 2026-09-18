@@ -16,6 +16,8 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   # through the staging bound so a producer that never closes the pipe cannot
   # hold this hook open (R4.5).
   ukit_stage_hook_input 1048576 truncate || exit 0
+# BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
+ukit_input_degraded && ukit_emit_input_degraded advisory "project-important"
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline — read cap+1 in the background, bound the wait, never drain with an

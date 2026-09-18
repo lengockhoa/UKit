@@ -353,6 +353,78 @@ function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0 } = {}) {
   return null;
 }
 
+// --- tee/ cache bound (BUG-C21-07, FR-006) -----------------------------------
+// Mirror of the bound in templates/.claude/ukit/runtime/output-compression.mjs —
+// keep the two implementations identical. persistRawOutput wrote one preserved
+// file per compression and nothing ever deleted from tee/. Sweeps are SAMPLED
+// (~1/16 writes, UKIT_TEE_SWEEP_PROBABILITY to force/disable) and BOUNDED
+// (<= maxEntries stats, <= maxRemovals unlinks per sweep).
+const TEE_SWEEP_PROBABILITY_DEFAULT = 1 / 16;
+const TEE_SWEEP_MAX_ENTRIES = 128;
+const TEE_SWEEP_MAX_REMOVALS = 64;
+const TEE_MAX_FILES = 500;
+const TEE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function teeSweepProbabilityFromEnv() {
+  const raw = Number(process.env.UKIT_TEE_SWEEP_PROBABILITY);
+  if (!Number.isFinite(raw)) return TEE_SWEEP_PROBABILITY_DEFAULT;
+  return Math.min(1, Math.max(0, raw));
+}
+
+// See the runtime mirror for the contract: removes entries older than maxAgeMs,
+// then the oldest scanned entries while the dir count exceeds maxFiles — all
+// bounded by maxEntries/maxRemovals so an oversized dir is amortized down.
+export async function sweepTeeCache(dir, {
+  now = Date.now,
+  maxAgeMs = TEE_MAX_AGE_MS,
+  maxFiles = TEE_MAX_FILES,
+  maxEntries = TEE_SWEEP_MAX_ENTRIES,
+  maxRemovals = TEE_SWEEP_MAX_REMOVALS,
+} = {}) {
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return { sampled: true, scanned: 0, removed: 0 };
+  }
+  const cutoff = now() - maxAgeMs;
+  const entries = [];
+  let scanned = 0;
+  for (const name of names) {
+    if (scanned >= maxEntries) break;
+    scanned += 1;
+    try {
+      const stats = await fs.stat(path.join(dir, name));
+      if (stats.isFile()) entries.push({ name, mtimeMs: stats.mtimeMs });
+    } catch { /* raced away — fine */ }
+  }
+  entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+  const overflow = Math.max(0, names.length - maxFiles);
+  let removed = 0;
+  for (const entry of entries) {
+    if (removed >= maxRemovals) break;
+    if (removed < overflow || entry.mtimeMs < cutoff) {
+      try {
+        await fs.rm(path.join(dir, entry.name), { force: true });
+        removed += 1;
+      } catch { /* raced away — fine */ }
+    }
+  }
+  return { sampled: true, scanned, removed };
+}
+
+export async function maybeSweepTeeCache(dir, {
+  probability,
+  random = Math.random,
+  ...options
+} = {}) {
+  const p = Number.isFinite(probability)
+    ? Math.min(1, Math.max(0, probability))
+    : teeSweepProbabilityFromEnv();
+  if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
+  return sweepTeeCache(dir, options);
+}
+
 async function persistRawOutput(projectRoot, {
   command = '',
   summary = '',
@@ -379,6 +451,8 @@ async function persistRawOutput(projectRoot, {
 
   await fs.mkdir(teeCacheDir, { recursive: true });
   await fs.writeFile(absolutePath, rawOutputText, 'utf8');
+  // Bounded, sampled tee/ prune (BUG-C21-07): advisory only.
+  await maybeSweepTeeCache(teeCacheDir).catch(() => {});
 
   return {
     rawSaved: true,

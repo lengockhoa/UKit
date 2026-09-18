@@ -121,6 +121,31 @@ ukit_stage_hook_input() {
   return 0
 }
 
+# BUG-C21-01 (SPEC §8 announcement contract): a staged truncation or staging
+# stall means the hook is about to inspect an INCOMPLETE payload. Gated hooks
+# must announce that instead of silently passing on input they never fully
+# read:
+#   ukit_input_degraded                    — predicate: staging cut the payload
+#   ukit_emit_input_degraded <posture> <hook-name>
+#       failclosed → PreToolUse "ask" decision JSON on stdout, then exit 2
+#                    (fail-closed gates defer the uninspectable call to a human)
+#       advisory   → systemMessage degrade notice on stdout, then exit 0
+# Both shapes use the §8 contract keys only; payload bytes are never echoed.
+ukit_input_degraded() {
+  [ "${UKIT_INPUT_TRUNCATED:-0}" = "1" ] || [ "${UKIT_HOOK_INPUT_STALLED:-0}" = "1" ]
+}
+
+ukit_emit_input_degraded() {
+  local posture="${1:-advisory}" hook_name="${2:-hook}"
+  if [ "$posture" = "failclosed" ]; then
+    printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so ${hook_name} cannot prove it safe. UKit defers this to a human decision.\"}}"
+    echo "BLOCKED: ${hook_name} could not inspect a truncated/stalled payload; deferred to human." >&2
+    exit 2
+  fi
+  printf '%s\n' "{\"systemMessage\":\"UKit ${hook_name}: tool-call payload was truncated or stalled during stdin staging; skipped this pass rather than act on incomplete input.\"}"
+  exit 0
+}
+
 ukit_cleanup_hook_input() {
   # TASK-019: emit the telemetry finish marker while the staged payload file
   # still exists (its mtime is the envelope start). Strictly advisory — the

@@ -115,6 +115,89 @@ function crashCounterPath(projectRoot) {
   );
 }
 
+// --- exec-ledger dir bound (BUG-C21-11, FR-006) -------------------------------
+// One ledger file per session identity plus journals/quarantines used to
+// accumulate forever (no GC, no sweep). The sweep is SAMPLED off the mutation
+// path (~1/16 locked writes, UKIT_LEDGER_SWEEP_PROBABILITY to force/disable)
+// and BOUNDED — <= maxEntries stats and <= maxRemovals unlinks per sweep, so a
+// pre-existing oversized dir is amortized down instead of stalling a hook.
+// Count-cap removals only touch files older than LEDGER_COUNT_CAP_MIN_AGE_MS so
+// a live session's ledger/journal is never evicted by recency ordering.
+const LEDGER_SWEEP_PROBABILITY_DEFAULT = 1 / 16;
+const LEDGER_SWEEP_MAX_ENTRIES = 128;
+const LEDGER_SWEEP_MAX_REMOVALS = 64;
+const LEDGER_MAX_FILES = 200;
+const LEDGER_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const LEDGER_COUNT_CAP_MIN_AGE_MS = 24 * 60 * 60 * 1000;
+
+function ledgerSweepProbabilityFromEnv() {
+  const raw = Number(process.env.UKIT_LEDGER_SWEEP_PROBABILITY);
+  if (!Number.isFinite(raw)) return LEDGER_SWEEP_PROBABILITY_DEFAULT;
+  return Math.min(1, Math.max(0, raw));
+}
+
+// sweepExecLedgerDir(dir, {now, maxAgeMs, maxFiles, maxEntries, maxRemovals}) ->
+//   { scanned, removed }
+//
+// Removes ledger/journal/quarantine files older than maxAgeMs; while the dir
+// exceeds maxFiles, removes the oldest scanned entries that are ALSO older than
+// LEDGER_COUNT_CAP_MIN_AGE_MS — fresh files for live sessions are never evicted.
+export async function sweepExecLedgerDir(dir, {
+  now = Date.now,
+  maxAgeMs = LEDGER_MAX_AGE_MS,
+  maxFiles = LEDGER_MAX_FILES,
+  maxEntries = LEDGER_SWEEP_MAX_ENTRIES,
+  maxRemovals = LEDGER_SWEEP_MAX_REMOVALS,
+} = {}) {
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return { scanned: 0, removed: 0 };
+  }
+  const cutoff = now() - maxAgeMs;
+  const countCapCutoff = now() - LEDGER_COUNT_CAP_MIN_AGE_MS;
+  const entries = [];
+  let scanned = 0;
+  for (const name of names) {
+    if (scanned >= maxEntries) break;
+    scanned += 1;
+    try {
+      const stats = await fs.stat(path.join(dir, name));
+      if (stats.isFile()) entries.push({ name, mtimeMs: stats.mtimeMs });
+    } catch { /* raced away — fine */ }
+  }
+  entries.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
+  const overflow = Math.max(0, names.length - maxFiles);
+  let removed = 0;
+  for (const entry of entries) {
+    if (removed >= maxRemovals) break;
+    const stale = entry.mtimeMs < cutoff;
+    const evictable = entry.mtimeMs < countCapCutoff;
+    if (stale || (removed < overflow && evictable)) {
+      try {
+        await fs.rm(path.join(dir, entry.name), { force: true });
+        removed += 1;
+      } catch { /* raced away — fine */ }
+    }
+  }
+  return { scanned, removed };
+}
+
+// Sampled gate — by default only ~1 in 16 ledger mutations pays for a bounded
+// sweep at all. Advisory: a sweep failure must never lose a ledger event.
+export async function maybeSweepExecLedgerDir(dir, {
+  probability,
+  random = Math.random,
+  ...options
+} = {}) {
+  const p = Number.isFinite(probability)
+    ? Math.min(1, Math.max(0, probability))
+    : ledgerSweepProbabilityFromEnv();
+  if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
+  return { sampled: true, ...(await sweepExecLedgerDir(dir, options)) };
+}
+
 function resumeIntentPath(projectRoot, sessionId) {
   return path.join(
     projectRoot,
@@ -1082,7 +1165,12 @@ export async function recordLedgerEvent(event, {
     if (drained.commit) await drained.commit();
     return { committed: true, eventId, value, drained: drained.applied, quarantined: drained.quarantined };
   });
-  if (outcome.ok) return outcome.value;
+  if (outcome.ok) {
+    // Sampled bounded dir sweep (BUG-C21-11): runs outside the ledger lock so a
+    // contended acquisition never pays sweep latency. Advisory — never throws.
+    try { await maybeSweepExecLedgerDir(path.dirname(target)); } catch { /* advisory */ }
+    return outcome.value;
+  }
 
   // Fail-closed: the acquisition budget expired or the wait aborted. The main ledger is
   // NEVER mutated unlocked — journal the event once; the next acquired lock reconciles it.

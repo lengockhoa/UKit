@@ -376,6 +376,87 @@ function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0 } = {}) {
   return null;
 }
 
+// --- tee/ cache bound (BUG-C21-07, FR-006) -----------------------------------
+// persistRawOutput used to write one preserved-output file per compression and
+// nothing ever deleted from tee/ (live dir: 3,642 files / 26M). The bound below
+// mirrors the hook-payload-store sweep pattern: sweeps are SAMPLED off the hot
+// path (default ~1/16 writes, UKIT_TEE_SWEEP_PROBABILITY to force/disable) and
+// BOUNDED — at most TEE_SWEEP_MAX_ENTRIES stats and TEE_SWEEP_MAX_REMOVALS
+// unlinks per sweep, so a pre-existing oversized dir is amortized down instead
+// of stalling a single PostToolUse.
+const TEE_SWEEP_PROBABILITY_DEFAULT = 1 / 16;
+const TEE_SWEEP_MAX_ENTRIES = 128;
+const TEE_SWEEP_MAX_REMOVALS = 64;
+const TEE_MAX_FILES = 500;
+const TEE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function teeSweepProbabilityFromEnv() {
+  const raw = Number(process.env.UKIT_TEE_SWEEP_PROBABILITY);
+  if (!Number.isFinite(raw)) return TEE_SWEEP_PROBABILITY_DEFAULT;
+  return Math.min(1, Math.max(0, raw));
+}
+
+// sweepTeeCache(dir, {now, maxAgeMs, maxFiles, maxEntries, maxRemovals}) ->
+//   { sampled, scanned, removed }
+//
+// Removes entries older than maxAgeMs; if the directory still exceeds maxFiles
+// (count from the single readdir listing), removes the oldest scanned entries —
+// capped by maxRemovals — so each sampled sweep makes bounded progress toward
+// the count cap on a pre-existing oversized dir.
+export async function sweepTeeCache(dir, {
+  now = Date.now,
+  maxAgeMs = TEE_MAX_AGE_MS,
+  maxFiles = TEE_MAX_FILES,
+  maxEntries = TEE_SWEEP_MAX_ENTRIES,
+  maxRemovals = TEE_SWEEP_MAX_REMOVALS,
+} = {}) {
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return { sampled: true, scanned: 0, removed: 0 };
+  }
+  const cutoff = now() - maxAgeMs;
+  const entries = [];
+  let scanned = 0;
+  for (const name of names) {
+    if (scanned >= maxEntries) break;
+    scanned += 1;
+    try {
+      const stats = await fs.stat(path.join(dir, name));
+      if (stats.isFile()) entries.push({ name, mtimeMs: stats.mtimeMs });
+    } catch { /* raced away — fine */ }
+  }
+  entries.sort((a, b) => a.mtimeMs - b.mtimeMs); // oldest first
+  const overflow = Math.max(0, names.length - maxFiles);
+  let removed = 0;
+  for (const entry of entries) {
+    if (removed >= maxRemovals) break;
+    if (removed < overflow || entry.mtimeMs < cutoff) {
+      try {
+        await fs.rm(path.join(dir, entry.name), { force: true });
+        removed += 1;
+      } catch { /* raced away — fine */ }
+    }
+  }
+  return { sampled: true, scanned, removed };
+}
+
+// Sampled gate identical in shape to maybeSweepStalePayloads: only ~1 in 16
+// writes pays for a bounded sweep at all. UKIT_TEE_SWEEP_PROBABILITY (clamped to
+// [0,1]) forces or disables sweeping without editing code.
+export async function maybeSweepTeeCache(dir, {
+  probability,
+  random = Math.random,
+  ...options
+} = {}) {
+  const p = Number.isFinite(probability)
+    ? Math.min(1, Math.max(0, probability))
+    : teeSweepProbabilityFromEnv();
+  if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
+  return sweepTeeCache(dir, options);
+}
+
 async function persistRawOutput(projectRoot, {
   command = '',
   summary = '',
@@ -402,6 +483,9 @@ async function persistRawOutput(projectRoot, {
 
   await fs.mkdir(teeCacheDir, { recursive: true });
   await fs.writeFile(absolutePath, rawOutputText, 'utf8');
+  // Bounded, sampled tee/ prune (BUG-C21-07): advisory only — a sweep failure
+  // must never lose the preserved output this call just wrote.
+  await maybeSweepTeeCache(teeCacheDir).catch(() => {});
 
   return {
     rawSaved: true,
