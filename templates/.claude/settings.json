@@ -73,7 +73,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/stale-spec-guard.sh\"",
-            "timeout": 8
+            "timeout": 11
           },
           {
             "type": "command",
@@ -83,7 +83,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\"",
-            "timeout": 8
+            "timeout": 20
           },
           {
             "type": "command",
@@ -103,7 +103,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-allow-bash.sh\"",
-            "timeout": 12
+            "timeout": 15
           },
           {
             "type": "command",
@@ -191,7 +191,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\"",
-            "timeout": 8
+            "timeout": 20
           },
           {
             "type": "command",
