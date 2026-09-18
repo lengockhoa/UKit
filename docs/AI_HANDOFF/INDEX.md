@@ -21,7 +21,7 @@ Cycle: C22 · Target release: 2.6.4 · Base: main @ 2.6.3 · Spec: `docs/AI_HAND
 | TASK-067 | Lane-C fixes (CLI/core/scripts) | high | L | done | claude-code | opus-review | tasks/TASK-067.md |
 | TASK-068 | Lane-D fixes (wiring/manifest/handoff-state) | high | M | done | - | opus-review | tasks/TASK-068.md |
 | TASK-069 | Regression gate: suite + §8 sweep + parity + residual verify | high | M | done | claude-code | opus-review | tasks/TASK-069.md |
-| TASK-070 | Docs sync + atomic 2.6.4 release (publish pre-approved) | high | M | ready | - | - | tasks/TASK-070.md |
+| TASK-070 | Docs sync + atomic 2.6.4 release (publish pre-approved) | high | M | in_progress | claude-code | - | tasks/TASK-070.md |
 
 Waves: W1={060,061,062,063} → W2={064} → W3={065,066,067,068} → W4={069} → W5={070}
 Carried-in fix-track: BUG-C21-R1 (→lane B), BUG-C21-R2 (→lane A) — already confirmed, numbered into BUGS-2.6.4.md by TASK-064.
