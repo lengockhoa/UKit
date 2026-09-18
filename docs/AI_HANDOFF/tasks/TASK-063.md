@@ -1,8 +1,8 @@
 # TASK-063 — Lane-D audit: wiring/manifest/settings + RUN.md consumers + residual verification
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
-- Owner: `-`
+- Owner: `claude-code`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 wave 1
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §1 seeds, §5 FR-001/FR-002/FR-004, §6 lane D, §10 edges

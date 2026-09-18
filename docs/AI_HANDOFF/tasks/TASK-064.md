@@ -1,8 +1,8 @@
 # TASK-064 — Consolidate BUGS-2.6.4.md register + ≥10 confirmed gate
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
-- Owner: `-`
+- Owner: `claude-code`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 wave 2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-002/FR-009, §6 lane-assignment rules, §7 schema

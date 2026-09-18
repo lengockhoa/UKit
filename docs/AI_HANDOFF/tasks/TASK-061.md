@@ -1,8 +1,8 @@
 # TASK-061 — Lane-B audit: runtime modules + index helpers + storage growth + R1 surface
 
-- Status: `ready`
+- Status: `in_progress`
 - Size: `L`
-- Owner: `-`
+- Owner: `claude-code`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 wave 1
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §1 seeds, §5 FR-001/FR-002/FR-005/FR-006, §6 lane B, §10 edges

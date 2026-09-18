@@ -11,13 +11,13 @@ Cycle: C22 · Target release: 2.6.4 · Base: main @ 2.6.3 · Spec: `docs/AI_HAND
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-060 | Lane-A audit: hooks + staging + post-fix regression surface | high | M | ready | - | - | tasks/TASK-060.md |
-| TASK-061 | Lane-B audit: runtime/index/storage growth + R1 surface | high | L | ready | - | - | tasks/TASK-061.md |
-| TASK-062 | Lane-C audit: CLI + src core + scripts | high | M | ready | - | - | tasks/TASK-062.md |
-| TASK-063 | Lane-D audit: wiring/manifest/RUN.md consumers + residual verify | high | M | ready | - | - | tasks/TASK-063.md |
-| TASK-064 | Consolidate BUGS-2.6.4.md + ≥10 confirmed gate | high | M | ready | - | - | tasks/TASK-064.md |
-| TASK-065 | Lane-A fixes (hooks/staging/announce + R2 residual) | high | L | ready | - | - | tasks/TASK-065.md |
-| TASK-066 | Lane-B fixes (runtime/storage + R1 residual) | high | L | ready | - | - | tasks/TASK-066.md |
+| TASK-060 | Lane-A audit: hooks + staging + post-fix regression surface | high | M | done | claude-code | - | tasks/TASK-060.md |
+| TASK-061 | Lane-B audit: runtime/index/storage growth + R1 surface | high | L | done | claude-code | - | tasks/TASK-061.md |
+| TASK-062 | Lane-C audit: CLI + src core + scripts | high | M | done | claude-code | - | tasks/TASK-062.md |
+| TASK-063 | Lane-D audit: wiring/manifest/RUN.md consumers + residual verify | high | M | done | claude-code | - | tasks/TASK-063.md |
+| TASK-064 | Consolidate BUGS-2.6.4.md + ≥10 confirmed gate | high | M | done | claude-code | - | tasks/TASK-064.md |
+| TASK-065 | Lane-A fixes (hooks/staging/announce + R2 residual) | high | L | in_progress | claude-code | - | tasks/TASK-065.md |
+| TASK-066 | Lane-B fixes (runtime/storage + R1 residual) | high | L | in_progress | claude-code | - | tasks/TASK-066.md |
 | TASK-067 | Lane-C fixes (CLI/core/scripts) | high | L | ready | - | - | tasks/TASK-067.md |
 | TASK-068 | Lane-D fixes (wiring/manifest/handoff-state) | high | M | ready | - | - | tasks/TASK-068.md |
 | TASK-069 | Regression gate: suite + §8 sweep + parity + residual verify | high | M | ready | - | - | tasks/TASK-069.md |

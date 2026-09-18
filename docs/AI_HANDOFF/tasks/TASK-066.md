@@ -1,8 +1,8 @@
 # TASK-066 — Lane-B fixes: runtime/index/storage bugs + R1 residual (compact-threshold + execution-ledger)
 
-- Status: `ready`
+- Status: `in_progress`
 - Size: `L`
-- Owner: `-`
+- Owner: `claude-code`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 wave 3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-004/FR-005/FR-006/FR-007/FR-008, §6 lane B, §10 edges

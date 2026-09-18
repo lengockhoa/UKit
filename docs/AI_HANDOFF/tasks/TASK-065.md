@@ -1,8 +1,8 @@
 # TASK-065 — Lane-A fixes: hook scripts, stdin staging, announcements, R2 residual
 
-- Status: `ready`
+- Status: `in_progress`
 - Size: `L`
-- Owner: `-`
+- Owner: `claude-code`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 wave 3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-003/FR-004/FR-007/FR-008, §8 output contract, §10 edges

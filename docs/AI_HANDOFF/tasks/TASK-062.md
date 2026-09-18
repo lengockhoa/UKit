@@ -1,8 +1,8 @@
 # TASK-062 — Lane-C audit: CLI + source core + scripts + diagnostics
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
-- Owner: `-`
+- Owner: `claude-code`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 wave 1
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §1 seeds, §5 FR-001/FR-002/FR-005, §6 lane C, §10 edges

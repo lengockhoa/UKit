@@ -1,8 +1,8 @@
 # TASK-060 — Lane-A audit: hook scripts + stdin staging + post-fix regression surface
 
-- Status: `ready`
+- Status: `in_progress`
 - Size: `M`
-- Owner: `-`
+- Owner: `claude-code`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2 wave 1
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §1 seeds, §5 FR-001/FR-002/FR-003, §6 lane A, §8 contract, §10 edges
