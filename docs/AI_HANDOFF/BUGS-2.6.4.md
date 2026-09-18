@@ -303,12 +303,13 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Lane: C
 - Source: new (C-03)
 - Surface: `scripts/bench/parallel-agents.mjs:51` + `runLevel` settle loop `:68-72`
+- Status: fixed
 - Symptom: hang
 - Root cause: `resolve` fires only when `settled === n`; one wedged `shell:true` child leaves `settled < n` forever → benchmark hangs mid-level with partial output; no `timeout`, no kill timer, no level deadline
 - Evidence: code inspection — `exit`/`error` are the only settle paths
-- Fix spec: add a per-level deadline (armed `setTimeout` → SIGKILL unsettled children, resolve with marked-failed results) and/or per-child `timeout`+`killSignal`.
+- Fix spec: add a per-level deadline (armed `setTimeout` → SIGKILL unsettled children, resolve with marked-failed results) and/or per-child `timeout`+`killSignal`. IMPLEMENTED: unref'd per-level deadline (`UKIT_BENCH_LEVEL_TIMEOUT_MS`, default 30min) → `detached:true` children, process-group `SIGKILL` on unsettled, level resolves `timedOut:true` + console.error notice; `timedOut` propagated to result JSON.
 - Regression test: `tests/scripts/parallelAgentsTimeout.test.js` (one wedged child → level resolves with failure marker in bounded time)
-- Fix commit:
+- Fix commit: 690c563
 
 ### BUG-C22-22 · auto-allow-bash worst-case internal budget (13s) > registered timeout (12s)
 - Status: confirmed
