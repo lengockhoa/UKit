@@ -69,6 +69,26 @@ If maintainers roll out a newer CLI build, the in-project workflow still stays t
 - `.claude/ukit/.ukit/` — installer manifests, metadata, backups
 - `.ukit/` — hidden shared runtime storage for config, cache, and cross-agent memory
 - `docs/` — PROJECT / MEMORY / AI_HANDOFF / WORKLOG baseline
+- `PROJECT_IMPORTANT.md` — your project-owner instruction file (see below)
+
+## `PROJECT_IMPORTANT.md` — project-owner instructions
+
+`ukit install` seeds a root `PROJECT_IMPORTANT.md` **once**. After that the file is
+yours: UKit never rewrites, merges, formats, chmods, tracks, or deletes it — edits
+survive every `ukit install` rerun byte-for-byte, and deleting it + reinstalling
+seeds a fresh copy. It is also excluded from `ukit uninstall` deletion; uninstall
+backs it up to a sibling `PROJECT_IMPORTANT.md.ukit-backup[.n]` file at project
+root (never overwritten — a new suffix is chosen, and dry-run creates nothing).
+
+Put your non-negotiable project rules there. On each session start your AI tool
+receives its contents as advisory project-owner context — Claude Code and omp via
+their session hooks (and once more after a compaction, which starts a new context
+epoch), Codex and OpenCode via a static pointer in `AGENTS.md` (read-the-file
+instructions, not a runtime hook). Keep the file at or below **6,000 Unicode code
+points** — anything past that is truncated with an explicit warning, and the fix is
+to shorten the file, not rerun `ukit install`. Do not put credentials or secrets in
+it: a fail-closed sensitive-value scan runs on the exact body before injection and
+blocks anything that looks like a key or token.
 
 ## UKit v1.3.1 Runtime
 

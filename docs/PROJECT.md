@@ -19,14 +19,25 @@
 
 ## Architecture
 
-<!-- 3-5 sentences describing what this system does, its main components, and how they connect. -->
-<!-- Fill in after initial setup. If empty, AI must read source carefully — no shortcuts. -->
+UKit is a CLI (`bin/ukit`) that installs a project-local AI workspace: a YAML manifest
+(`manifests/platform.full.yaml`) declares every installable item, `buildPlan`/`applyPlan`
+render templates into the target project, and per-adapter files (`.claude/`, `.codex/`,
+`.omp/`, `opencode.json`, `AGENTS.md`) give each supported AI tool the same instructions,
+skills, and hooks. A hidden `.ukit/` runtime holds shared state. One durable contract:
+`PROJECT_IMPORTANT.md` is seeded once at project root and then is owner property —
+`mergeStrategy: skip` keeps it out of `install.json.files`, so reinstalls never touch it
+and uninstall never deletes it (it backs it up instead). At each context epoch the
+installed `project-important.sh` hook + `project-important.mjs` runtime render its body
+(up to 6,000 Unicode code points) into advisory session context; the inspector lives in
+`src/core/projectImportant.js` with a byte-parity mirror for the installed runtime.
 
 ## Key Modules
 
-<!-- path/ — what it is responsible for — entry point if non-obvious -->
-<!-- Example: src/auth/    — JWT + session management        — auth.service.ts -->
-<!-- Example: src/orders/  — core business logic             — orders.service.ts -->
+- `src/core/projectImportant.js` — PROJECT_IMPORTANT.md inspector + deterministic envelope renderer (6,000-code-point limit, strict UTF-8, no symlink follow)
+- `src/core/sensitiveValueScanner.js` — fail-closed secret scan gating mandate injection (labels only, never values)
+- `src/core/uninstall.js` — managed-file deletion + owner-file backup (`*.ukit-backup[.n]` siblings at root)
+- `src/core/runInstallPipeline.js` — manifest → render → plan → apply install flow
+- `templates/.claude/ukit/runtime/project-important.mjs` — installed-runtime mirror (parity locked by tests/consistency/)
 
 ## Data Flow
 

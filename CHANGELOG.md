@@ -2,6 +2,37 @@
 
 All notable changes to UKit are documented here.
 
+## 2.5.0 - 2026-09-18
+
+C20 feature release (14 handoff tasks + 3-lane review): project-owner instructions via a
+seeded root `PROJECT_IMPORTANT.md`, delivered once per context epoch on every supported
+host.
+
+- **`PROJECT_IMPORTANT.md` seed-once ownership**: `ukit install` creates the file only
+  when missing (`mergeStrategy: skip`, exclusive `'wx'` create, `lstat`-based existence);
+  it is never rewritten, merged, chmodded, tracked in `install.json.files`, or deleted —
+  reinstalls preserve it byte-for-byte, and delete + reinstall re-seeds.
+- **Once-per-epoch injection**: Claude Code `SessionStart` (including
+  `source:'compact'` post-compact) and omp `session_start`/`session_compact` (steer only
+  — exactly one copy per epoch) render the file into advisory context; Codex and OpenCode
+  get a static read-the-file pointer in `AGENTS.md` (pointer, not runtime delivery).
+- **Bounded deterministic render** (`src/core/projectImportant.js` + installed-runtime
+  mirror): 6,000-Unicode-code-point limit with an explicit oversized warning, strict
+  UTF-8 decode (malformed input is never injected), BOM excluded from count and body,
+  `O_NOFOLLOW`/`O_NONBLOCK` open so symlinks/FIFOs/devices are never followed or hung on,
+  and a byte-identical envelope (no volatile metadata) for identical input.
+- **Fail-closed secret gate** (`src/core/sensitiveValueScanner.js`): the exact body to
+  be injected is scanned for high-confidence secret shapes; blocks report labels only —
+  never a value, excerpt, or hash.
+- **Uninstall backup**: `ukit uninstall` backs the file up to a sibling
+  `PROJECT_IMPORTANT.md.ukit-backup[.n]` at project root (`COPYFILE_EXCL`, bounded suffix
+  walk, byte-identical reuse, dry-run plans only) and aborts before any managed deletion
+  if the backup cannot be made.
+- **Honest-status surface**: `ukit status`/`ukit doctor` report per-check remediation
+  classes (`owner-action`/`install-repairable`/`advisory-host-limit`) and label local
+  prompt-cache stats as `Local p-cache` — provider telemetry is reported `unknown`, never
+  zero.
+
 ## 2.4.3 - 2026-09-18
 
 C19 liveness-hardening release (23 handoff tasks): a full sweep of the shipped hook and

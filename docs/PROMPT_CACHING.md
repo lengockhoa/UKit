@@ -273,6 +273,16 @@ governs content UKit itself renders.
 | CTX-09 | Never treat missing usage as zero | Nullable usage contract | Missing cache counters are `null` + lowered coverage, never a reported miss |
 | CTX-10 | Never exceed existing instructions/permissions to cut calls | Policy regression fixture | Reducing tool calls never means skipping a required check or test |
 
+### UKit application note — `PROJECT_IMPORTANT.md` once-per-epoch rule
+
+The project-owner instruction file is injected **once per context epoch** — at
+`SessionStart` and again only when a compaction starts a new epoch (CTX-05). It is
+never re-injected per turn, never cached across source edits (the inspector re-reads
+the file each epoch), and its envelope renders stable deterministic bytes intended to preserve cacheable prefixes: fixed header/marker/footer, no clock values, hashes,
+or session IDs in model-visible content. Honest-claims boundary: deterministic bytes
+are the claim — nothing here asserts a provider-side hit, an elevated instruction
+role, or parity between hook-capable hosts and pointer-only hosts.
+
 ### SHOULD — roadmap §6.2
 
 - Rules carry a version and are not paraphrased on every request. **UKit:** versioned rule blocks.
