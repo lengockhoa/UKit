@@ -2,6 +2,32 @@
 
 All notable changes to UKit are documented here.
 
+## 2.4.3 - 2026-09-18
+
+C19 liveness-hardening release (23 handoff tasks): a full sweep of the shipped hook and
+runtime surface against the freeze/stall/orphan classes behind the recurring "session
+stands still mid-turn" reports, plus the regression instruments that keep them closed.
+
+- **Bounded hook stdin staging (H01)**: `hook-input.sh`/`hook-input.mjs` runtime helpers
+  plus bounded-staging fallback blocks in all 16 hook wrapper templates — a producer that
+  never closes the pipe can no longer hold a hook open (SIGKILL at the staging bound).
+- **Deadline-aware hot-hook filesystem work**: hook runtime modules self-arm on
+  `UKIT_HOOK_DEADLINE_MS` so a wedged read or lock wait exits inside the hook budget
+  instead of orphaning a node child.
+- **Process-tree + lock containment**: bounded process-tree kill when a descendant escapes
+  its group, atomic quarantine of validated stale lock generations, owner-stamp failure
+  no longer runs the callback under an ownerless lock, and deep-freeze + containment
+  fail-closed for discovery snapshot reuse.
+- **Liveness suite + classifier**: `src/diagnostics/classifyHang.js`, `tests/liveness/`,
+  and the `test:liveness` script — evidence-only hang classification (an external signal
+  is not a TERM→KILL leak) with regression scenarios pinned in tests.
+- **Execution-ledger hardening**: bounded route-scoped ledger journal, overflow guard on
+  drain commits, journal-local locking, and the Stop coordinator
+  (`stop-coordinator.mjs`) with its extracted watchdog path.
+- **Runtime shipping fix**: the install pipeline ships every packaged
+  `.claude/ukit/runtime` module via the `ukit-runtime-scripts` directory item (TASK-035),
+  closing the class where a new runtime module shipped to npm but never installed.
+
 ## 2.4.2 - 2026-09-16
 
 Fix: the gateway resilience posture disabled the only recovery path a buffering gateway

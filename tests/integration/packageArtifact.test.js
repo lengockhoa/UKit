@@ -284,7 +284,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   packed to 1,975,555 (555 over 1,975,000). Raise only the packed ceiling once with
     //   modest headroom; the unpacked ceiling is left alone (it is already exceeded by other
     //   lanes' merged runtime in this worktree and is not this task's growth to absorb).
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(1_980_000);
+    // + C20 Phase 9 regression gate (TASK-046): same measurement note as the unpacked
+    //   ceiling below — packed 2,000,788 on the merged waves 1-5 tree, raised once to
+    //   measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_020_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -314,7 +317,15 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   src/diagnostics/classifyHang.js, two tests/liveness suites, and the test:liveness
     //   script. Measured on the merged tree: unpacked 6,219,269. Raise only the unpacked
     //   ceiling once with modest headroom — packed is raised above.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_230_000);
+    // + C20 Phase 9 regression gate (TASK-046): PROJECT_IMPORTANT.md owner-file lane —
+    //   templates/PROJECT_IMPORTANT.md seed, project-important.sh hook, and the
+    //   project-important.mjs + sensitive-value-scanner.mjs runtime modules. Measured on
+    //   the merged waves 1-5 tree: packed 2,000,788 (20,788 over the previous 1,980,000),
+    //   unpacked 6,355,774 (125,774 over the previous 6,230,000 — the merged C20 runtime
+    //   growth from waves 1-5 lands here, not just the four Phase-9 files). Both ceilings
+    //   raised once to the measured delta plus ~5% headroom for the remaining C20
+    //   review/release tasks (TASK-047/048), never a guessed limit (spec bug #44).
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_370_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -511,6 +522,102 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
   // case 10: templates/.omp/** is force-added into git, so it is easy for it to be
   // tracked locally yet absent from the tarball. Only a real pack proves it ships.
+  // TASK-046 / spec §17 Phase 9: the PROJECT_IMPORTANT.md owner-file lane must ship in
+  // the tarball — the seed, the SessionStart hook, and both runtime modules the hook
+  // shells out to. All four live under packaged dirs, so only a real pack proves it.
+  it('ships all four Phase-9 PROJECT_IMPORTANT.md assets in the npm tarball', async () => {
+    const [packMeta] = await getPackedFiles({ dryRun: true });
+    const packedPaths = new Set(packMeta.files.map((entry) => entry.path));
+
+    const required = [
+      'templates/PROJECT_IMPORTANT.md',
+      'templates/.claude/hooks/project-important.sh',
+      'templates/.claude/ukit/runtime/project-important.mjs',
+      'templates/.claude/ukit/runtime/sensitive-value-scanner.mjs',
+    ];
+    const missing = required.filter((filePath) => !packedPaths.has(filePath));
+    expect(missing).toEqual([]);
+
+    const modeByPath = new Map(packMeta.files.map((entry) => [entry.path, Number(entry.mode ?? 0)]));
+    expect(modeByPath.get('templates/.claude/hooks/project-important.sh') & 0o001).toBe(0o001);
+  });
+
+  it('seeds PROJECT_IMPORTANT.md and wires the project-important hook from a packed install', async () => {
+    const projectDir = path.join(tmpDir, 'pi-packed-project');
+    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({ name: 'pi-packed-project', packageManager: 'yarn@1.22.22' }, null, 2),
+      'utf8',
+    );
+
+    const artifactRoot = await installPackedCli({ projectDir, args: ['install'] });
+
+    // Seed created with exact template bytes.
+    const expected = await fs.readFile(path.join(artifactRoot, 'templates', 'PROJECT_IMPORTANT.md'));
+    const seeded = await fs.readFile(path.join(projectDir, 'PROJECT_IMPORTANT.md'));
+    expect(seeded.equals(expected)).toBe(true);
+
+    // Runtime hook installed + executable, plus the runtime modules it resolves.
+    const hookPath = path.join(projectDir, '.claude', 'hooks', 'project-important.sh');
+    const hookStat = await fs.stat(hookPath);
+    expect(hookStat.mode & 0o111).not.toBe(0);
+    await expect(
+      fs.access(path.join(projectDir, '.claude', 'ukit', 'runtime', 'project-important.mjs')),
+    ).resolves.toBeUndefined();
+    await expect(
+      fs.access(path.join(projectDir, '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs')),
+    ).resolves.toBeUndefined();
+
+    // Settings wiring: SessionStart carries the hook command.
+    const settings = JSON.parse(
+      await fs.readFile(path.join(projectDir, '.claude', 'settings.json'), 'utf8'),
+    );
+    const sessionStartCommands = (settings.hooks?.SessionStart ?? [])
+      .flatMap((entry) => entry.hooks || [])
+      .map((hook) => hook.command || '');
+    expect(sessionStartCommands.some((command) => command.includes('project-important.sh'))).toBe(true);
+  });
+
+  it('keeps owner edits to PROJECT_IMPORTANT.md byte-identical across a packed reinstall', async () => {
+    const projectDir = path.join(tmpDir, 'pi-reinstall-project');
+    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({ name: 'pi-reinstall-project', packageManager: 'yarn@1.22.22' }, null, 2),
+      'utf8',
+    );
+
+    await installPackedCli({ projectDir, args: ['install'] });
+
+    const ownerBytes = Buffer.from('# Owner rules — do not overwrite.\ncustom line\n', 'utf8');
+    await fs.writeFile(path.join(projectDir, 'PROJECT_IMPORTANT.md'), ownerBytes);
+
+    await installPackedCli({ projectDir, args: ['install'] });
+
+    const after = await fs.readFile(path.join(projectDir, 'PROJECT_IMPORTANT.md'));
+    expect(after.equals(ownerBytes)).toBe(true);
+  });
+
+  it('ships the omp bridge mapping for project-important.sh in a packed omp install', async () => {
+    const projectDir = path.join(tmpDir, 'pi-omp-packed-project');
+    await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({ name: 'pi-omp-packed-project', packageManager: 'yarn@1.22.22' }, null, 2),
+      'utf8',
+    );
+
+    await installPackedCli({ projectDir, args: ['install', '--tools=omp'] });
+
+    const bridge = await fs.readFile(
+      path.join(projectDir, '.omp', 'hooks', 'pre', 'ukit-bridge.js'),
+      'utf8',
+    );
+    expect(bridge).toContain('project-important.sh');
+    expect(bridge).toMatch(/session_start[^\n]*project-important\.sh/);
+  });
+
   it('installs the omp adapter from the packed artifact', async () => {
     const projectDir = path.join(tmpDir, 'omp-packed-project');
     await fs.mkdir(path.join(projectDir, 'src'), { recursive: true });

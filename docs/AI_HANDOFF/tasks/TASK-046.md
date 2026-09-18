@@ -65,3 +65,85 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-8
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+
+```
+FAIL tests/integration/packageArtifact.test.js > release artifact smoke > seeds PROJECT_IMPORTANT.md and wires the project-important hook from a packed install
+Error: ENOENT: no such file or directory, stat '.../pi-packed-project/.claude/hooks/project-important.sh'
+   ❯ tests/integration/packageArtifact.test.js:563:22
+ Test Files  1 failed (1) · Tests  1 failed | 10 passed (11)
+
+FAIL tests/hooks/projectImportantHook.test.js > cold SessionStart emits the envelope exactly once and exits 0
+  → expected '[UKit] PROJECT_IMPORTANT.md was not i…' to contain '<ukit_project_important source="PROJE…'
+  Received: [UKit] PROJECT_IMPORTANT.md was not injected: the file could not be read. Run `ukit doctor`.
+FAIL tests/hooks/projectImportantHook.test.js > invalid states emit their frozen spec §6.1 warning lines and exit 0
+  Expected: "...file is missing. Run `ukit install`." / Received: "...the file could not be read..."
+ Tests 4 failed | 6 passed (10)
+
+FAIL tests/integration/packageArtifact.test.js > keeps the packed artifact lean ...
+  AssertionError: expected 2000788 to be less than 1980000  (unpacked 6,355,774 vs 6,230,000 ceiling)
+```
+
+Root causes fixed (all real regressions from stale worktree-diff wave merges, not env drift):
+1. `templates/.claude/ukit/runtime/project-important.mjs` was missing the CLI entry
+   block (and its `fileURLToPath` import) — `node project-important.mjs` printed
+   nothing, so the hook always degraded to `unreadable`. Restored from the live
+   dev mirror, which still carried TASK-041's entry.
+2. `templates/.claude/settings.json` lost the `project-important.sh` SessionStart
+   entry (must be first, timeout 8). Restored.
+3. `manifests/platform.full.yaml` lost the `hook-project-important` item
+   (type hook, requires [ukit-runtime-scripts], overwrite_with_backup, packs [core])
+   and the `hook-project-important` entry in `claude-settings-json.requires`. Restored —
+   packed installs now place the hook + wire SessionStart.
+4. Artifact ceiling: measured `npm pack --dry-run --json` on the merged waves-1-5 tree —
+   packed 2,001,764 / unpacked 6,358,970 (CHANGELOG entry adds ~3 KB to both). Ceilings
+   raised once to measured delta + modest headroom: packed < 2,020,000, unpacked <
+   6,370,000, with the measurement note inline (spec bug #44).
+5. `CHANGELOG.md` had no `## 2.4.3` section although package.json AND npm are already
+   at 2.4.3 — the `release: 2.4.3` commit bumped the version only. Added a truthful
+   2.4.3 entry summarizing the C19 liveness-hardening wave (fails
+   `releaseTruthfulness.test.js` on base d6f936b — pre-existing base gap, fixed here).
+
+Environment fixes (gitignored dev mirrors, not regressions): copied `.claude/`, `.omp/`,
+`.ukit/storage/`, and root `CLAUDE.md`/`AGENTS.md` from the repo root; `yarn install`.
+Without `.ukit/storage/config.json`, `configDocsSync`/`ompContextLayer` ENOENT;
+without root doc mirrors, the Release-Policy-mirror describe registers zero tests and
+vitest reports "No test found in suite" — all environment-only.
+
+New tests added (all in tests/integration/packageArtifact.test.js):
+- `ships all four Phase-9 PROJECT_IMPORTANT.md assets in the npm tarball` (tarball
+  contains the 4 spec §17 Phase-9 paths; hook mode has exec bit).
+- `seeds PROJECT_IMPORTANT.md and wires the project-important hook from a packed
+  install` (seed = template bytes, hook installed + executable, runtime modules
+  present, SessionStart command wired).
+- `keeps owner edits to PROJECT_IMPORTANT.md byte-identical across a packed reinstall`.
+- `ships the omp bridge mapping for project-important.sh in a packed omp install`.
+
+Verification Output:
+
+```
+$ yarn vitest run tests/hooks/reinjectContextHook.test.js tests/hooks/hookInputBounds.test.js tests/hooks/promptAssemblyDeterminism.test.js tests/liveness/ tests/integration/installPipeline.test.js tests/integration/packageArtifact.test.js tests/consistency/
+ Test Files  24 passed (24)
+      Tests  553 passed (553)
+   Duration  22.48s
+
+$ npm pack --dry-run --json
+ @ngockhoale/ukit 2.4.3  size 2001764  unpackedSize 6358970  files 452
+ (tarball contains templates/PROJECT_IMPORTANT.md,
+  templates/.claude/hooks/project-important.sh,
+  templates/.claude/ukit/runtime/project-important.mjs,
+  templates/.claude/ukit/runtime/sensitive-value-scanner.mjs)
+```
+
+Status: PASS
+Note: packed-install smoke proven — seed byte-equal, hook executable + SessionStart
+wired, owner bytes survive reinstall, omp session_start bridge maps
+project-important.sh. The 2.4.3 CHANGELOG entry was a pre-existing base gap
+(version/npm already 2.4.3) fixed in this task; TASK-048 still owns the 2.5.0 entry.
