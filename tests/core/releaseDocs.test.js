@@ -15,8 +15,10 @@ const read = (rel) => readFileSync(path.join(repoRoot, rel), 'utf8');
 // cycle that ships it (encoded here as the expected 2.5.0 bump being present). Case 5:
 // docs must not overclaim cache/role/runtime-equivalence.
 describe('TASK-048 docs + 2.5.0 release gate', () => {
-  it('package.json version is 2.5.0 (atomic bump inside the release cycle)', () => {
-    expect(pkg.version).toBe('2.5.0');
+  it('package.json version is at least 2.5.0 (atomic bump shipped; later patch bumps must not break this gate)', () => {
+    const [major, minor, patch] = pkg.version.split('.').map(Number);
+    const atLeast250 = major > 2 || (major === 2 && (minor > 5 || (minor === 5 && patch >= 0)));
+    expect(atLeast250).toBe(true);
   });
 
   it('CHANGELOG.md has a 2.5.0 entry', () => {

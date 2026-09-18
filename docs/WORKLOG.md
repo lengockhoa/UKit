@@ -9,6 +9,17 @@ after each move, stated concretely: every moved entry title is grepped verbatim
 (`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
 so no non-header line of a moved entry exists in both files.
 
+## 2026-09-18 — C20 closeout: PROJECT_IMPORTANT.md shipped in 2.5.0; reviewer advisory fixes in 2.5.1
+
+- **C20 (TASK-036–048).** `PROJECT_IMPORTANT.md` feature landed per `docs/PROJECT_IMPORTANT_SPEC.md`: seed-once owner file (never rewritten, byte-fidelity), SessionStart hook (first position), omp bridge mapping, AGENTS.md fallback, status/doctor diagnostics, uninstall backup+preserve, sensitive-value gate integration. Published `@ngockhoale/ukit@2.5.0`.
+- **Post-release advisory fixes (2.5.1).**
+  - `src/core/projectImportant.js` + both `project-important.mjs` mirrors: `import { stat as lstat }` followed symlinks — the odd-open-error fallback mislabeled broken symlinks `missing` and symlink-to-file `unreadable` instead of `unsafe-type` (spec §6.1). Now imports real `lstat`; parity-locked across all three copies.
+  - `inspectProjectImportant`: `path.join(projectRoot, …)` ran before the try block — a non-string `projectRoot` threw TypeError instead of degrading to `unreadable`, overstating the "no documented entry point throws" header guarantee. Guard added in src + both mirrors.
+  - `src/core/uninstall.js`: `plan.exhausted` (101 backup-name collisions) was set but never surfaced — silent skip with no backup. Now emits a `backupWarnings` line telling the user to free a slot and rerun.
+  - `tests/integration/packageArtifact.test.js`: headroom comment corrected (real ~0.22%, not "~5%"); packed-install smoke now asserts `project-important.sh` is SessionStart index 0 (spec "must be first"), not merely present.
+- **Verification.** `projectImportant` + parity + hook + uninstall suites 124/124 green; `packageArtifact` 11/11 green (packed-install smoke confirms index-0 wiring).
+- **Deferred.** TASK-042 advisory: live omp smoke on the 'steer' path needs a real omp session — environmental, not repo-fixable here.
+
 ## 2026-09-16 — C19 intermittent-hang forensic audit and coder-ready plan
 
 **Scope**: audit + controlled reproduction only; no production source fix in this cycle. The handoff package lives in `docs/AI_HANDOFF/PLAN.md` and TASK-013–TASK-032. C18 remains open and visible rather than being silently replaced.

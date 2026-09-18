@@ -325,6 +325,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   growth from waves 1-5 lands here, not just the four Phase-9 files). Both ceilings
     //   raised once to the measured delta plus ~5% headroom for the remaining C20
     //   review/release tasks (TASK-047/048), never a guessed limit (spec bug #44).
+    //   Correction (post-C20 advisory): real headroom at raise time was ~0.22%
+    //   (6,362,430 vs 6,370,000) and is ~0.1% now — the "~5%" note above overstated it;
+    //   the ceiling itself is measured and correct.
     expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_370_000);
 
     const canvasFontFiles = (packMeta.files || [])
@@ -577,6 +580,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       .flatMap((entry) => entry.hooks || [])
       .map((hook) => hook.command || '');
     expect(sessionStartCommands.some((command) => command.includes('project-important.sh'))).toBe(true);
+    // Spec: project-important.sh must run FIRST in SessionStart so the owner
+    // instruction reaches the context before any other hook output.
+    expect(sessionStartCommands[0]).toContain('project-important.sh');
   });
 
   it('keeps owner edits to PROJECT_IMPORTANT.md byte-identical across a packed reinstall', async () => {

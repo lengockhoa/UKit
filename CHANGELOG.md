@@ -2,6 +2,25 @@
 
 All notable changes to UKit are documented here.
 
+## 2.5.1 - 2026-09-18
+
+Post-release fixes from C20 reviewer advisories.
+
+- **`projectImportant` symlink fallback**: the odd-open-error fallback imported
+  `stat` as `lstat`, which follows symlinks — a broken symlink degraded to `missing`
+  and a symlink-to-file to `unreadable` instead of the correct `unsafe-type`
+  (spec §6.1). Now uses real `lstat`; fixed in `src/core/projectImportant.js` and both
+  installed-runtime mirrors (parity-locked).
+- **`inspectProjectImportant` guard**: a non-string `projectRoot` threw `TypeError`
+  before the try block instead of degrading to `unreadable`, violating the
+  "no documented entry point throws" contract. Guard added (src + mirrors).
+- **Uninstall backup exhaustion surfaced**: when all 101 backup-name candidates are
+  occupied, `PROJECT_IMPORTANT.md` was silently preserved without a backup. Now emits
+  a `backupWarnings` line telling the user to free a slot and rerun.
+- **Test tightening**: the packed-install smoke now asserts `project-important.sh`
+  occupies SessionStart index 0 (spec: must run first); corrected a stale "~5%
+  headroom" comment on the unpacked-size ceiling.
+
 ## 2.5.0 - 2026-09-18
 
 C20 feature release (14 handoff tasks + 3-lane review): project-owner instructions via a

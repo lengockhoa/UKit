@@ -89,6 +89,10 @@ async function planImportantBackup(projectRoot) {
   }
 
   plan.exhausted = true;
+  plan.backupWarnings.push(
+    `[UKit] Backup name space exhausted (${IMPORTANT_BACKUP_COLLISION_LIMIT + 1} candidates in use); `
+      + `${PROJECT_IMPORTANT_FILENAME} preserved in place without a backup. Free a backup slot and rerun \`ukit uninstall\`.`,
+  );
   return plan;
 }
 

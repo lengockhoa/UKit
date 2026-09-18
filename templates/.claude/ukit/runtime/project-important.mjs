@@ -25,7 +25,7 @@
  */
 
 import fs from 'node:fs';
-import { open, stat as lstat } from 'node:fs/promises';
+import { open, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -129,6 +129,9 @@ function invalidResult(state) {
  */
 export async function inspectProjectImportant(options = {}) {
   const { projectRoot, config } = options;
+  if (typeof projectRoot !== 'string' || projectRoot.length === 0) {
+    return invalidResult('unreadable');
+  }
   const target = path.join(projectRoot, PROJECT_IMPORTANT_FILENAME);
 
   let handle;

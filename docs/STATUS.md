@@ -1,12 +1,21 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-16 23:40
-- Updated by: Claude (TASK-012 executor)
+- Last meaningful update: 2026-09-18
+- Updated by: Claude (C20 closeout)
 - Status confidence: high
 - Stale after: 72h
 
 ## Active work
+
+**2026-09-18 — C20 closed; 2.5.0 + 2.5.1 published.** `PROJECT_IMPORTANT.md` feature shipped
+(13 handoff tasks, spec `docs/PROJECT_IMPORTANT_SPEC.md`). Post-release advisory fixes in
+2.5.1: real `lstat` in the projectImportant odd-error fallback (broken symlink now correctly
+`unsafe-type`, not `missing`), non-string `projectRoot` guard, uninstall backup-exhaustion
+warning, SessionStart index-0 assertion. No active blockers; deferred: live omp 'steer'
+smoke (needs a real omp session). Older entries below are historical context.
+
+## Previous work (historical)
 
 **2026-09-16 — C18 freeze closeout (TASK-012): trigger = gateway credential flap (unfixable repo-side); delivery gap = `--settings` profile files; records + WORKLOG re-budget landed:**
 

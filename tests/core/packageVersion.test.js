@@ -13,7 +13,8 @@ const runtimeConfigPath = path.join(repoRoot, '.ukit', 'storage', 'config.json')
 describe('package.json version', () => {
   it('version is at least 2.4.2 (no hardcoded pin — release bumps must not break this suite)', () => {
     const [major, minor, patch] = pkg.version.split('.').map(Number);
-    expect([major, minor, patch] >= [2, 4, 2]).toBe(true);
+    const atLeast242 = major > 2 || (major === 2 && (minor > 4 || (minor === 4 && patch >= 2)));
+    expect(atLeast242).toBe(true);
   });
 
   it('version is valid semver major.minor.patch and starts with 2.', () => {
