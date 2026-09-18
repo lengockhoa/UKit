@@ -1310,6 +1310,24 @@ function extractPrompt(payload = {}) {
 }
 
 async function runCli() {
+  // BUG-C22-15: this CLI is spawned unbounded by skill-router.sh — every read it
+  // does (config, pressure record, transcript tail, capacity record) sits on the
+  // .ukit/transcript filesystem, so a stalled mount used to hang the child forever
+  // (the shell `|| true` swallows exit codes, not time, and the host SIGKILLs
+  // silently). Arm a self-deadline so ALL invokers get a bounded, announced exit.
+  const CLI_DEADLINE_MS = Number.parseInt(process.env.UKIT_COMPACT_CLI_DEADLINE_MS || '', 10) || 4000;
+  const cliDeadline = setTimeout(() => {
+    try {
+      process.stdout.write(
+        `[ukit-skill-router] compact-threshold prompt CLI exceeded its ${CLI_DEADLINE_MS}ms deadline — `
+          + 'pressure bookkeeping skipped this pass (likely stalled filesystem). The hook continues unharmed; '
+          + 'if this repeats, check the .ukit volume or raise UKIT_COMPACT_CLI_DEADLINE_MS.\n',
+      );
+    } catch { /* stdout already gone */ }
+    process.exit(0);
+  }, CLI_DEADLINE_MS);
+  cliDeadline.unref();
+
   const mode = String(process.argv[2] ?? '').trim();
   if (!mode) {
     return;
