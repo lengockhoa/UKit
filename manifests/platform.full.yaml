@@ -1548,6 +1548,22 @@ items:
     packs:
       - core
 
+  # BUG-C21-14: this file shipped in templates/ but was never manifest-listed, so
+  # autoDiscoverTemplates:false silently skipped it and the agent-documented
+  # `node .claude/ukit/index/task-budget-validator.mjs` command 404'd on installs.
+  # tests/manifest/settingsHookCoverage.test.js now asserts every file under
+  # templates/.claude/ukit/index/ is covered, which immunizes the next added module.
+  - id: ukit-index-task-budget-validator-script
+    type: config
+    sourceTemplate: .claude/ukit/index/task-budget-validator.mjs
+    targetPath: .claude/ukit/index/task-budget-validator.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: gitignore-root
     type: config
     sourceTemplate: .gitignore

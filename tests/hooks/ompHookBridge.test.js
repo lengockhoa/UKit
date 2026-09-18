@@ -924,6 +924,8 @@ describe('classification tables', () => {
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
       'record-execution.sh',
+      // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
+      'verification-guard.sh',
     ];
     expect([...FAIL_CLOSED_SCRIPTS].sort()).toEqual(expectedGate.sort());
     expect([...ADVISORY_SCRIPTS].sort()).toEqual(expectedAdvisory.sort());

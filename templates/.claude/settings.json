@@ -124,6 +124,11 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/context-hardcap-gate.sh\"",
             "timeout": 8
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/verification-guard.sh\"",
+            "timeout": 8
           }
         ]
       }
@@ -135,7 +140,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.sh\"",
-            "timeout": 4
+            "timeout": 8
           }
         ]
       },
@@ -150,12 +155,12 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.sh\"",
-            "timeout": 4
+            "timeout": 8
           },
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/task-watchdog.sh\"",
-            "timeout": 4
+            "timeout": 8
           }
         ]
       },
@@ -165,12 +170,12 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/compress-output.sh\"",
-            "timeout": 8
+            "timeout": 12
           },
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.sh\"",
-            "timeout": 4
+            "timeout": 8
           }
         ]
       }
@@ -207,7 +212,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/completion-gate.sh\"",
-            "timeout": 4
+            "timeout": 8
           }
         ]
       }

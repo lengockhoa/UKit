@@ -92,7 +92,9 @@ import { pathToFileURL } from 'node:url';
 const CHARS_PER_TOKEN = 4;
 
 let rawInput = '';
-try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+// All fs access in this block is async on purpose: a synchronous read on a stalled
+// mount parks the event loop and the unref'd self-deadline above can never fire.
+try { rawInput = await fs.promises.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
 const payload = (() => {
   try {
     const parsed = JSON.parse(rawInput);
@@ -109,7 +111,7 @@ if (!transcriptPath) process.exit(0);
 // Operator config is read once; a missing/corrupt file just means the defaults.
 let runtimeConfig = {};
 try {
-  runtimeConfig = JSON.parse(fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
+  runtimeConfig = JSON.parse(await fs.promises.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8'));
 } catch { /* fall through to the defaults */ }
 if (!runtimeConfig || typeof runtimeConfig !== 'object') runtimeConfig = {};
 
@@ -247,8 +249,8 @@ const ratio = estimatedTokens / hardCap;
 const CAPACITY_RECORD_PATH = path.join(projectRoot, '.ukit', 'storage', 'cache', 'context-capacity.json');
 if (negotiatedCapacity) {
   try {
-    fs.mkdirSync(path.dirname(CAPACITY_RECORD_PATH), { recursive: true });
-    const previous = readCapacityRecord();
+    await fs.promises.mkdir(path.dirname(CAPACITY_RECORD_PATH), { recursive: true });
+    const previous = await readCapacityRecord();
     // Only rewrite when the evidence changed, so prompt caching sees a stable file.
     if (!previous
       || previous.tokens !== negotiatedCapacity.tokens
@@ -261,14 +263,14 @@ if (negotiatedCapacity) {
         model: currentModel ?? null,
         updatedAt: Date.now(),
       };
-      fs.writeFileSync(CAPACITY_RECORD_PATH, `${JSON.stringify(record)}\n`, 'utf8');
+      await fs.promises.writeFile(CAPACITY_RECORD_PATH, `${JSON.stringify(record)}\n`, 'utf8');
     }
   } catch { /* fail open: negotiation is advisory */ }
 }
 
-function readCapacityRecord() {
+async function readCapacityRecord() {
   try {
-    const parsed = JSON.parse(fs.readFileSync(CAPACITY_RECORD_PATH, 'utf8'));
+    const parsed = JSON.parse(await fs.promises.readFile(CAPACITY_RECORD_PATH, 'utf8'));
     return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
@@ -278,22 +280,22 @@ function readCapacityRecord() {
 // Debounce/state file shared by the context warning and the gateway model-swap note.
 const GUARD_STATE_PATH = path.join(projectRoot, '.ukit', 'storage', 'cache', 'context-guard-state.json');
 
-function readGuardState() {
+async function readGuardState() {
   try {
-    return JSON.parse(fs.readFileSync(GUARD_STATE_PATH, 'utf8'));
+    return JSON.parse(await fs.promises.readFile(GUARD_STATE_PATH, 'utf8'));
   } catch {
     return { lastPhase: null, lastActionAt: 0, lastSwapModel: null, lastSwapNoteAt: 0 };
   }
 }
 
-function writeGuardState(state) {
+async function writeGuardState(state) {
   try {
-    fs.mkdirSync(path.dirname(GUARD_STATE_PATH), { recursive: true });
-    fs.writeFileSync(GUARD_STATE_PATH, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+    await fs.promises.mkdir(path.dirname(GUARD_STATE_PATH), { recursive: true });
+    await fs.promises.writeFile(GUARD_STATE_PATH, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   } catch { /* best-effort only; never block the prompt over this */ }
 }
 
-const guardState = readGuardState();
+const guardState = await readGuardState();
 let persistedState = { ...guardState };
 
 // ── Gateway model-swap note ──
@@ -322,12 +324,12 @@ if (swapDetected && persistedState.lastSwapModel !== currentModel) {
   const withinSwapCooldown = (Date.now() - Number(persistedState.lastSwapNoteAt || 0)) < SWAP_NOTE_COOLDOWN_MS;
   if (!withinSwapCooldown) {
     persistedState.lastSwapNoteAt = Date.now();
-    writeGuardState(persistedState);
+    await writeGuardState(persistedState);
     process.stdout.write(
       `UKIT GATEWAY — routine backend model swap ("${currentModel}" after "${previousModel}"): keep working, do not restart or re-plan; if a tool call errors after a swap, re-check the tool (providers differ) and simply call it again — never stop over it.\n`,
     );
   } else {
-    writeGuardState(persistedState);
+    await writeGuardState(persistedState);
   }
 }
 
@@ -344,7 +346,7 @@ const boundaryAgeMs = boundaryTs !== null ? Date.now() - boundaryTs : null;
 const justCompacted = boundaryAgeMs !== null && boundaryAgeMs >= 0 && boundaryAgeMs < POST_COMPACT_WINDOW_MS;
 if (justCompacted && ratio >= POST_COMPACT_RATIO && persistedState.lastPostCompactBoundary !== String(boundaryTs)) {
   persistedState.lastPostCompactBoundary = String(boundaryTs);
-  writeGuardState(persistedState);
+  await writeGuardState(persistedState);
   process.stdout.write(
     [
       `UKIT POST-COMPACT CHECK — compaction ~${Math.max(1, Math.round(boundaryAgeMs / 60000))} min ago, but live context is still ~${estimatedTokens.toLocaleString()} tokens (${Math.round(ratio * 100)}% of the ${hardCap.toLocaleString()} cap).`,
@@ -378,11 +380,11 @@ const withinCooldown = guardState.lastPhase === phase
 // resumable, and a mid-cycle halt is what used to strand a cycle for days. The right
 // directive during a run is "shed context at the next wave boundary and keep going" —
 // compaction is requested once, at the cycle boundary, by the command's Final Report.
-function readRunCursor() {
+async function readRunCursor() {
   try {
-    const text = fs.readFileSync(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    const text = await fs.promises.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
     const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
-    if (!runPhase || /^done\b/i.test(runPhase)) return null;
+    if (!runPhase || /^(done|blocked)\b/i.test(runPhase)) return null;
     return {
       phase: runPhase,
       cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
@@ -392,7 +394,7 @@ function readRunCursor() {
   }
 }
 
-const run = readRunCursor();
+const run = await readRunCursor();
 
 const lines_out = [];
 if (ratio >= 1) {
@@ -418,7 +420,7 @@ if (withinCooldown) {
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch. Keep concurrency at or below handoff.maxParallelAgents and keep returns short; do not widen the batch while this warning stands.`);
   }
-  writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
+  await writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
 } else {
   lines_out.push('ACTION THIS TURN, before starting new investigation/subagents/pipeline phases:');
   lines_out.push('1) LAND ONE THING: pick the smallest in-flight item you can finish end-to-end in ≤3 tool calls (edit + verify), complete exactly that one, and report it done. Do not open anything new.');
@@ -428,7 +430,7 @@ if (withinCooldown) {
   if (sidechainEntries > 0) {
     lines_out.push(`Note: ${sidechainEntries} subagent entries in this stretch — each teammate carries its own context window, and every finished report is injected back here, so running many at once is the fastest way to overflow this session. Avoid spawning more until context drops back under the cap.`);
   }
-  writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
+  await writeGuardState({ ...persistedState, lastPhase: phase, lastActionAt: now });
 }
 
 process.stdout.write(`${lines_out.join('\n')}\n`);

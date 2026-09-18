@@ -78,23 +78,12 @@ INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" HOOK_DIR="$HOOK_DIR" 
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-let rawInput = '';
-try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
-const payload = (() => {
-  try {
-    const parsed = JSON.parse(rawInput);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-})();
-
 const projectRoot = process.env.PROJECT_ROOT;
 const hookDir = process.env.HOOK_DIR;
-const toolName = payload?.tool_name || '';
 
 // Gate only mutating/costly tools. Everything else (Read, Grep, Glob, TodoWrite, ...)
 // stays free so the agent can still respond and tell the user to compact.
@@ -102,25 +91,34 @@ const toolName = payload?.tool_name || '';
 // matches NotebookEdit/MultiEdit -- an exact !== comparison would let those slip through
 // the gate while still firing the hook.
 const GATED_TOOLS = new Set(['Edit', 'Write', 'Bash', 'NotebookEdit', 'MultiEdit']);
-if (!GATED_TOOLS.has(toolName)) {
-  process.exit(0);
-}
 
-function readJsonSafe(filePath, fallback = null) {
+// Every fs access below is async on purpose: a synchronous read on a stalled mount
+// parks the event loop and the unref'd self-deadline above can never fire (C21-04).
+async function readJsonSafe(filePath, fallback = null) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return JSON.parse(await fsp.readFile(filePath, 'utf8'));
   } catch {
     return fallback;
   }
 }
 
-// An unfinished handoff run — same cursor file the resume hook and the advisory
-// context guard read. `Phase: done` (or no file) means there is nothing in flight.
-function readRunCursor() {
+async function pathExists(filePath) {
   try {
-    const text = fs.readFileSync(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    await fsp.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// An unfinished handoff run — same cursor file the resume hook and the advisory
+// context guard read. `Phase: done` and `Phase: blocked` are both terminal (the
+// same posture stop-coordinator.mjs uses); only other phases mean a run is in flight.
+async function readRunCursor() {
+  try {
+    const text = await fsp.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
     const runPhase = (text.match(/^Phase:\s*(.+)$/m)?.[1] || '').trim();
-    if (!runPhase || /^done\b/i.test(runPhase)) return null;
+    if (!runPhase || /^(done|blocked)\b/i.test(runPhase)) return null;
     return {
       phase: runPhase,
       cursor: (text.match(/^Cursor:\s*(.+)$/m)?.[1] || '').trim(),
@@ -131,7 +129,22 @@ function readRunCursor() {
 }
 
 (async () => {
-  const config = readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'config.json'), {}) || {};
+  let rawInput = '';
+  try { rawInput = await fsp.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+  const payload = (() => {
+    try {
+      const parsed = JSON.parse(rawInput);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  })();
+  const toolName = payload?.tool_name || '';
+  if (!GATED_TOOLS.has(toolName)) {
+    process.exit(0);
+  }
+
+  const config = await readJsonSafe(path.join(projectRoot, '.ukit', 'storage', 'config.json'), {}) || {};
   // Session-scoped pressure bookkeeping: the gate decides for THIS session's record, so a
   // sibling session starting (SessionStart reset) or compacting never trips or clears
   // this gate for the wrong session.
@@ -152,18 +165,18 @@ function readRunCursor() {
   }
 
   const thresholdModulePath = path.join(hookDir, '..', 'ukit', 'runtime', 'compact-threshold.mjs');
-  if (!fs.existsSync(thresholdModulePath)) {
+  if (!(await pathExists(thresholdModulePath))) {
     process.exit(0);
     return;
   }
 
   const mod = await import(pathToFileURL(thresholdModulePath).href);
   const ledgerModulePath = path.join(hookDir, '..', 'ukit', 'runtime', 'execution-ledger.mjs');
-  const ledgerMod = fs.existsSync(ledgerModulePath)
+  const ledgerMod = (await pathExists(ledgerModulePath))
     ? await import(pathToFileURL(ledgerModulePath).href)
     : null;
   const pressurePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'compact-pressure.json');
-  const rawState = readJsonSafe(pressurePath, null);
+  const rawState = await readJsonSafe(pressurePath, null);
 
   // A compaction the PreCompact hook missed (SDK/VSCode auto-compact) leaves the tracked
   // counter counting history that was already summarised away — the exact failure that
@@ -205,9 +218,9 @@ function readRunCursor() {
   const gracePath = path.join(graceDir, graceBaseName);
   const slotPath = (n) => path.join(graceDir, `${graceBaseName}.${n}`);
   const slotPattern = new RegExp(`^${graceBaseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(\\d+)$`);
-  const readSlots = () => {
+  const readSlots = async () => {
     try {
-      return fs.readdirSync(graceDir)
+      return (await fsp.readdir(graceDir))
         .map((name) => slotPattern.exec(name))
         .filter(Boolean)
         .map((m) => Number(m[1]))
@@ -216,21 +229,21 @@ function readRunCursor() {
       return [];
     }
   };
-  const clearGrace = () => {
-    try { fs.rmSync(gracePath, { force: true }); } catch { /* advisory only */ }
-    for (const n of readSlots()) {
-      try { fs.rmSync(slotPath(n), { force: true }); } catch { /* advisory only */ }
+  const clearGrace = async () => {
+    try { await fsp.rm(gracePath, { force: true }); } catch { /* advisory only */ }
+    for (const n of await readSlots()) {
+      try { await fsp.rm(slotPath(n), { force: true }); } catch { /* advisory only */ }
     }
   };
 
   if (state.estimatedTotalTokens < thresholds.hardCapTokens) {
     // Back under the cap — the episode is over, so the next one starts with a full budget.
-    clearGrace();
+    await clearGrace();
     process.exit(0);
     return;
   }
 
-  const run = readRunCursor();
+  const run = await readRunCursor();
   let ordinaryTask = null;
   if (!run && ledgerMod) {
     try {
@@ -252,10 +265,10 @@ function readRunCursor() {
       ? configuredGraceCalls
       : 10;
 
-    let slots = readSlots();
+    let slots = await readSlots();
     let startedAtTokens = null;
     for (const n of slots) {
-      const data = readJsonSafe(slotPath(n), null);
+      const data = await readJsonSafe(slotPath(n), null);
       if (data && Number.isFinite(data.startedAtTokens)) {
         startedAtTokens = Math.max(startedAtTokens ?? -Infinity, data.startedAtTokens);
       }
@@ -264,7 +277,7 @@ function readRunCursor() {
     // real compaction/shed happened. Advancing the cursor alone must NOT top the budget up,
     // otherwise a long run gets unlimited grace and the ceiling stops meaning anything.
     if (startedAtTokens !== null && state.estimatedTotalTokens < startedAtTokens) {
-      clearGrace();
+      await clearGrace();
       slots = [];
       startedAtTokens = null;
     }
@@ -278,12 +291,17 @@ function readRunCursor() {
       let used = 0;
       let counterFailed = false;
       try {
-        fs.mkdirSync(graceDir, { recursive: true });
+        await fsp.mkdir(graceDir, { recursive: true });
         for (let n = spent + 1; n <= graceCalls; n += 1) {
           try {
-            const fd = fs.openSync(slotPath(n), 'wx');
-            fs.writeSync(fd, JSON.stringify({ startedAtTokens, used: n, ts: Date.now() }));
-            fs.closeSync(fd);
+            // Exclusive-create via 'wx' keeps the EEXIST race semantics of the old
+            // openSync('wx') claim: the sentinel exists exactly once per spent call.
+            const handle = await fsp.open(slotPath(n), 'wx');
+            try {
+              await handle.writeFile(JSON.stringify({ startedAtTokens, used: n, ts: Date.now() }));
+            } finally {
+              await handle.close();
+            }
             used = n;
             break;
           } catch (err) {
@@ -297,7 +315,7 @@ function readRunCursor() {
       if (used === 0 && counterFailed) used = spent + 1;
       if (used > 0 && used <= graceCalls) {
         try {
-          fs.writeFileSync(gracePath, JSON.stringify({ startedAtTokens, used }));
+          await fsp.writeFile(gracePath, JSON.stringify({ startedAtTokens, used }));
           if (ordinaryTask && ledgerMod && used === 1) {
             await ledgerMod.writeResumeIntent(projectRoot, payload);
           }

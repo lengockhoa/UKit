@@ -82,3 +82,127 @@ describe('settings.json hook coverage', () => {
     expect(existsSync(resolve(repoRoot, 'templates', hit.sourceTemplate))).toBe(true);
   });
 });
+
+// BUG-C21-05: a registered hook timeout below the hook's own worst-case internal budget
+// (stdin staging bound + node self-deadline) means the host SIGKILLs the bash wrapper
+// while the node child still legally runs — an orphaned grandchild, and for the Stop
+// gate a silently abandoned decision. Every registered timeout must cover
+// stage-bound + deadline + margin.
+describe('hook timeout budget vs internal deadline (BUG-C21-05)', () => {
+  const templateHooksDir = resolve(repoRoot, 'templates/.claude/hooks');
+  const settings = JSON.parse(readFileSync(templateSettings, 'utf8'));
+
+  function declaredBudgetMs(hookName) {
+    const src = readFileSync(resolve(templateHooksDir, hookName), 'utf8');
+    const stageMs = Number(src.match(/UKIT_HOOK_STAGE_MS:-(\d+)/)?.[1] ?? 2000);
+    const deadlineMs = Math.max(
+      0,
+      ...src
+        .split('\n')
+        .filter((line) => line.includes('UKIT_HOOK_DEADLINE_MS'))
+        .flatMap((line) => [...line.matchAll(/(\d+)/g)].map((m) => Number(m[1])))
+        .filter((n) => n >= 500),
+    );
+    return { stageMs, deadlineMs };
+  }
+
+  function registeredTimeoutSec(hookName) {
+    const commands = JSON.stringify(settings.hooks ?? {});
+    const timeouts = [...commands.matchAll(/hooks\/([^"]+)"\s*,\s*"timeout":\s*(\d+)/g)]
+      .filter((m) => m[1] === hookName)
+      .map((m) => Number(m[2]));
+    // matchAll on "command","timeout" order inside each hook object
+    if (timeouts.length === 0) {
+      for (const event of Object.values(settings.hooks ?? {})) {
+        for (const entry of event) {
+          for (const hook of entry.hooks ?? []) {
+            if (String(hook.command ?? '').includes(`hooks/${hookName}`)) timeouts.push(Number(hook.timeout));
+          }
+        }
+      }
+    }
+    return timeouts;
+  }
+
+  const BUDGETED_HOOKS = [
+    'completion-gate.sh',
+    'task-watchdog.sh',
+    'record-execution.sh',
+    'compress-output.sh',
+  ];
+  const MARGIN_MS = 1000;
+
+  for (const hookName of BUDGETED_HOOKS) {
+    it(`registered timeout for ${hookName} covers stage + deadline + margin`, () => {
+      const { stageMs, deadlineMs } = declaredBudgetMs(hookName);
+      expect(deadlineMs).toBeGreaterThan(0);
+      const timeouts = registeredTimeoutSec(hookName);
+      expect(timeouts.length).toBeGreaterThan(0);
+      const requiredMs = stageMs + deadlineMs + MARGIN_MS;
+      for (const t of timeouts) {
+        expect(t * 1000, `${hookName} timeout ${t}s < internal budget ${requiredMs}ms`).toBeGreaterThanOrEqual(requiredMs);
+      }
+    });
+  }
+});
+
+// BUG-C21-14: autoDiscoverTemplates:false silently skips any template file without a
+// manifest item — task-budget-validator.mjs shipped in templates/ but never installed,
+// so the agent-documented command 404'd on fresh installs. Every file under
+// templates/.claude/ukit/index/ must be covered by a manifest item.
+describe('ukit index manifest coverage (BUG-C21-14)', () => {
+  it('every template file under .claude/ukit/index/ is covered by a manifest item', async () => {
+    const { readdirSync, statSync } = await import('node:fs');
+    const indexDir = resolve(repoRoot, 'templates/.claude/ukit/index');
+    const files = [];
+    (function walk(dir) {
+      for (const name of readdirSync(dir)) {
+        const p = resolve(dir, name);
+        if (statSync(p).isDirectory()) walk(p);
+        else files.push(p);
+      }
+    })(indexDir);
+
+    const covered = new Set();
+    for (const item of manifest.items ?? []) {
+      // Link items' sourceTemplate is relative to projectRoot, not templatesRoot.
+      if (item.type === 'link' || typeof item.sourceTemplate !== 'string') continue;
+      const src = resolve(repoRoot, 'templates', item.sourceTemplate);
+      if (!existsSync(src)) continue;
+      if (statSync(src).isDirectory()) {
+        (function walk(dir) {
+          for (const name of readdirSync(dir)) {
+            const p = resolve(dir, name);
+            if (statSync(p).isDirectory()) walk(p);
+            else covered.add(p);
+          }
+        })(src);
+      } else {
+        covered.add(src);
+      }
+    }
+
+    const uncovered = files.filter((f) => !covered.has(f)).map((f) => f.replace(`${repoRoot}/`, ''));
+    expect(uncovered).toEqual([]);
+  });
+});
+
+// BUG-C21-16: verification-guard.sh was shipped + manifest-listed but registered on zero
+// events — the policy it enforces could never execute. It is a PreToolUse Bash gate.
+describe('verification-guard wiring (BUG-C21-16)', () => {
+  it('templates/.claude/settings.json registers verification-guard.sh on PreToolUse Bash', () => {
+    const settings = JSON.parse(readFileSync(templateSettings, 'utf8'));
+    const bashCommands = (settings.hooks?.PreToolUse ?? [])
+      .filter((entry) => entry.matcher === 'Bash')
+      .flatMap((entry) => entry.hooks ?? [])
+      .map((hook) => String(hook.command ?? ''));
+    expect(bashCommands.some((command) => command.includes('verification-guard.sh'))).toBe(true);
+  });
+
+  it('omp bridge maps tool_call.Bash to verification-guard.sh as an advisory script', async () => {
+    const bridge = await import(resolve(repoRoot, 'templates/.omp/hooks/pre/ukit-bridge.js'));
+    expect(bridge.HOOK_EVENT_MAP.tool_call.Bash).toContain('verification-guard.sh');
+    expect(bridge.ADVISORY_SCRIPTS.has('verification-guard.sh')).toBe(true);
+    expect(bridge.FAIL_CLOSED_SCRIPTS.has('verification-guard.sh')).toBe(false);
+  });
+});

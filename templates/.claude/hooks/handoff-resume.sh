@@ -131,8 +131,9 @@ async function emitOrdinaryResume() {
   const field = (name) => (text.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1] || '').trim();
 
   const phase = field('Phase');
-  // `done` means the last cycle finished cleanly. Anything else means a step was in flight.
-  if (!phase || /^done\b/i.test(phase)) {
+  // `done` and `blocked` are both terminal (blocked = closed with instructions, the
+  // same posture stop-coordinator.mjs uses). Anything else means a step was in flight.
+  if (!phase || /^(done|blocked)\b/i.test(phase)) {
     await emitOrdinaryResume();
     process.exit(0);
   }

@@ -47,6 +47,7 @@ export const HOOK_EVENT_MAP = {
       'sensitive-data-guard.sh',
       'handoff-model-guard.sh',
       'context-hardcap-gate.sh',
+      'verification-guard.sh',
     ],
   },
   tool_result: {
@@ -102,6 +103,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
 
 export const ADVISORY_SCRIPTS = new Set([
   'skill-router.sh',
+  'verification-guard.sh',
   'record-execution.sh',
   'auto-allow-bash.sh',
   'pre-edit-backup.sh',

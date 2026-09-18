@@ -329,6 +329,7 @@
         "skill-routing-needed",
         "step-budget-enough",
         "compact-now-or-later",
+        "codex-context-budget",
         "summarize-docs-or-keep-detail"
       ],
       "stepBudgets": {

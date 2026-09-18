@@ -864,7 +864,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(postToolHookCommands.some((command) => command.includes('compress-output.sh'))).toBe(true);
   });
 
-  it('ships the verification guard hook file but does not wire verification-guard or skill-router into the default Bash chain', async () => {
+  it('ships the verification guard hook file and wires it into the default Bash chain (BUG-C21-16)', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -886,9 +886,12 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     const routerIndex = bashPreToolHookCommands.findIndex((command) => command.includes('skill-router.sh'));
     const dangerousIndex = bashPreToolHookCommands.findIndex((command) => command.includes('block-dangerous.sh'));
 
-    expect(guardIndex).toBe(-1);
+    // BUG-C21-16: shipped-but-never-registered was a silent dead gate; it is an
+    // advisory PreToolUse Bash hook, so it belongs in this chain after the gates.
+    expect(guardIndex).toBeGreaterThanOrEqual(0);
     expect(routerIndex).toBe(-1);
     expect(dangerousIndex).toBeGreaterThanOrEqual(0);
+    expect(dangerousIndex).toBeLessThan(guardIndex);
   });
 
   it('installs Safe Patch Protocol helpers and wires them before skill-router on Edit/Write', async () => {
