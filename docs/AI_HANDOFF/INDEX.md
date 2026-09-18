@@ -65,16 +65,16 @@ C18 closed 2026-09-17 — all three tasks `done` (commit a9a4092). Retained here
 
 | Task | Name | Status | Dependencies | Reviewer |
 |------|------|--------|--------------|----------|
-| TASK-036 | Shared secret-value scanner (source side) | ready | none | - |
-| TASK-037 | Source-side inspector + renderer + fixtures | ready | TASK-036 | - |
-| TASK-038 | Installed runtime mirrors + parity gate | ready | TASK-036, TASK-037 | - |
-| TASK-039 | sensitive-data-guard.sh consumes shared scanner | ready | TASK-038 | - |
-| TASK-040 | Seed-once install semantics (template + manifest + race-safe apply) | ready | none | - |
-| TASK-041 | Claude SessionStart wiring: hook template + manifest + settings | ready | TASK-038, TASK-040 | - |
-| TASK-042 | omp bridge event map + exact-once compact fix | ready | TASK-038, TASK-041 | - |
-| TASK-043 | Codex/OpenCode AGENTS.md fallback | ready | none | - |
-| TASK-044 | Status + doctor typed contract | ready | TASK-037, TASK-038, TASK-040, TASK-041, TASK-042, TASK-043 | - |
-| TASK-045 | Uninstall backup + preserve | ready | TASK-040 | - |
-| TASK-046 | Security/liveness/cache/artifact regression gate | ready | TASK-036–TASK-045 | - |
-| TASK-047 | Mandatory 3-lane fresh-context review | ready | TASK-046 | - |
-| TASK-048 | Docs + atomic 2.5.0 release | ready | TASK-047 | - |
+| TASK-036 | Shared secret-value scanner (source side) | pending_review | none | - |
+| TASK-037 | Source-side inspector + renderer + fixtures | pending_review | TASK-036 | - |
+| TASK-038 | Installed runtime mirrors + parity gate | pending_review | TASK-036, TASK-037 | - |
+| TASK-039 | sensitive-data-guard.sh consumes shared scanner | pending_review | TASK-038 | - |
+| TASK-040 | Seed-once install semantics (template + manifest + race-safe apply) | pending_review | none | - |
+| TASK-041 | Claude SessionStart wiring: hook template + manifest + settings | pending_review | TASK-038, TASK-040 | - |
+| TASK-042 | omp bridge event map + exact-once compact fix | pending_review | TASK-038, TASK-041 | - |
+| TASK-043 | Codex/OpenCode AGENTS.md fallback | pending_review | none | - |
+| TASK-044 | Status + doctor typed contract | pending_review | TASK-037, TASK-038, TASK-040, TASK-041, TASK-042, TASK-043 | - |
+| TASK-045 | Uninstall backup + preserve | pending_review | TASK-040 | - |
+| TASK-046 | Security/liveness/cache/artifact regression gate | pending_review | TASK-036–TASK-045 | - |
+| TASK-047 | Mandatory 3-lane fresh-context review | pending_review | TASK-046 | - |
+| TASK-048 | Docs + atomic 2.5.0 release | pending_review | TASK-047 | - |
