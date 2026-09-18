@@ -17,9 +17,24 @@ node -e '
 // Deadline must exceed the bounded lock wait in this block (maxWaitMs = 5000) so the
 // watchdog can never fire while the mutation is still legally waiting for the lock.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 8000;
-setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+
+// SPEC §8: a failed prune abandons configured work — announce it (success stays silent).
+// Unpruned rules are harmless (stale entries simply never match again), so degrade is
+// advisory-only and still exits 0.
+function emitDegrade(reason) {
+  try {
+    process.stdout.write(JSON.stringify({
+      systemMessage: `UKit auto-prune-bash: ${reason}`,
+    }) + "\n");
+  } catch {}
+}
+
+setTimeout(() => {
+  emitDegrade("prune exceeded its deadline; stale Bash auto-allow rules were not pruned this session — the next session retries.");
+  process.exit(0);
+}, HOOK_DEADLINE_MS).unref();
 const crypto = require("crypto");
-const fs = require("fs");
+const fsp = require("fs").promises;
 const path = require("path");
 
 const settingsPath = process.argv[1];
@@ -29,30 +44,30 @@ const ttlDays = Math.max(1, Number(process.argv[4]) || 30);
 const nowUtc = process.argv[5];
 const cutoff = Date.now() - ttlDays * 24 * 60 * 60 * 1000;
 
-function readJson(filePath) {
+async function readJson(filePath) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return JSON.parse(await fsp.readFile(filePath, "utf8"));
   } catch {
     return null;
   }
 }
 
-function writeJsonAtomic(filePath, value) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+async function writeJsonAtomic(filePath, value) {
+  await fsp.mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   try {
-    fs.writeFileSync(tempPath, JSON.stringify(value, null, 2) + "\n");
-    fs.renameSync(tempPath, filePath);
+    await fsp.writeFile(tempPath, JSON.stringify(value, null, 2) + "\n");
+    await fsp.rename(tempPath, filePath);
   } catch (error) {
     try {
-      fs.rmSync(tempPath, { force: true });
+      await fsp.rm(tempPath, { force: true });
     } catch {}
     throw error;
   }
 }
 
-function appendAudit(event, payload) {
-  fs.appendFileSync(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
+async function appendAudit(event, payload) {
+  await fsp.appendFile(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
 }
 
 // Same lock point as auto-allow-bash.sh (<usage>.lock): the two hooks serialize their
@@ -70,8 +85,8 @@ function isPidAlive(pid) {
   }
 }
 
-function readLockOwner(lockPath) {
-  const owner = readJson(path.join(lockPath, "owner"), null);
+async function readLockOwner(lockPath) {
+  const owner = await readJson(path.join(lockPath, "owner"));
   return owner && Number.isInteger(owner.pid) && typeof owner.token === "string"
     ? owner
     : null;
@@ -85,17 +100,17 @@ async function withLock(lockPath, fn) {
   let held = false;
   while (!held) {
     try {
-      fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-      fs.mkdirSync(lockPath);
+      await fsp.mkdir(path.dirname(lockPath), { recursive: true });
+      await fsp.mkdir(lockPath);
       try {
-        fs.writeFileSync(path.join(lockPath, "owner"), JSON.stringify({
+        await fsp.writeFile(path.join(lockPath, "owner"), JSON.stringify({
           pid: process.pid,
           token: ownerToken,
           ts: Date.now(),
         }));
       } catch (error) {
         try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
+          await fsp.rm(lockPath, { recursive: true, force: true });
         } catch {}
         throw error;
       }
@@ -103,12 +118,12 @@ async function withLock(lockPath, fn) {
     } catch (error) {
       if (!error || error.code !== "EEXIST") return fn();
       try {
-        const stat = fs.statSync(lockPath);
+        const stat = await fsp.stat(lockPath);
         if (Date.now() - stat.mtimeMs > staleMs) {
-          const owner = readLockOwner(lockPath);
+          const owner = await readLockOwner(lockPath);
           if (!owner || !isPidAlive(owner.pid)) {
             try {
-              fs.rmSync(lockPath, { recursive: true, force: true });
+              await fsp.rm(lockPath, { recursive: true, force: true });
               continue;
             } catch {}
           }
@@ -122,10 +137,10 @@ async function withLock(lockPath, fn) {
     return await fn();
   } finally {
     if (held) {
-      const owner = readLockOwner(lockPath);
+      const owner = await readLockOwner(lockPath);
       if (owner?.token === ownerToken) {
         try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
+          await fsp.rm(lockPath, { recursive: true, force: true });
         } catch {}
       }
     }
@@ -133,8 +148,8 @@ async function withLock(lockPath, fn) {
 }
 
 withLock(`${usagePath}.lock`, async () => {
-  const settings = readJson(settingsPath);
-  const usage = readJson(usagePath);
+  const settings = await readJson(settingsPath);
+  const usage = await readJson(usagePath);
   if (!settings || !usage) return;
   if (!settings.permissions || typeof settings.permissions !== "object") return;
   if (!Array.isArray(settings.permissions.allow)) return;
@@ -155,20 +170,23 @@ withLock(`${usagePath}.lock`, async () => {
     }
     delete usage.managedRules[rule];
     prunedCount += 1;
-    appendAudit("auto_prune_ttl", { rule, ttlDays });
+    await appendAudit("auto_prune_ttl", { rule, ttlDays });
   }
 
   usage.lastPruneAt = nowUtc;
 
   if (changedSettings) {
-    writeJsonAtomic(settingsPath, settings);
+    await writeJsonAtomic(settingsPath, settings);
   }
-  writeJsonAtomic(usagePath, usage);
+  await writeJsonAtomic(usagePath, usage);
 
   if (prunedCount > 0) {
-    appendAudit("auto_prune_summary", { prunedCount, ttlDays });
+    await appendAudit("auto_prune_summary", { prunedCount, ttlDays });
   }
-}).catch(() => {});
-' "$SETTINGS_LOCAL" "$USAGE_FILE" "$AUDIT_FILE" "$TTL_DAYS" "$NOW_UTC" >/dev/null 2>&1 || true
+}).catch((error) => {
+  emitDegrade(`prune failed (${error?.message ?? error}); stale Bash auto-allow rules were not pruned this session — the next session retries.`);
+  process.exit(0);
+});
+' "$SETTINGS_LOCAL" "$USAGE_FILE" "$AUDIT_FILE" "$TTL_DAYS" "$NOW_UTC" 2>/dev/null || true
 
 exit 0
