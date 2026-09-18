@@ -76,3 +76,27 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-8 (model id not directly exposed; session model per harness = opus-tier)
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+ FAIL  tests/core/projectImportant.test.js [ tests/core/projectImportant.test.js ]
+Error: Failed to load url ../../src/core/projectImportant.js (resolved id: ../../src/core/projectImportant.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-037/tests/core/projectImportant.test.js. Does the file exist?
+ loadAndTransform node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+Verification Output:
+```
+$ yarn vitest run tests/core/projectImportant.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-037
+ ✓ tests/core/projectImportant.test.js (30 tests) 42ms
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+Done in 0.51s.
+```
+Status: PASS
+Note: vitest.config.js excludes `**/.worktrees/**` — tests must run with cwd inside the worktree (verified). O_NONBLOCK used so FIFO open fails fast instead of blocking; framing newline added before END marker only when body lacks trailing newline (body bytes verbatim, spec §6 allows framing newline outside body). No `.length` on owner text; bounded fd-read stops at code point 6,001.
