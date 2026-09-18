@@ -1,6 +1,6 @@
 Command: handoff-fullstack
 Goal: Implement PROJECT_IMPORTANT.md feature per docs/PROJECT_IMPORTANT_SPEC.md (target release 2.5.0).
 Base: main
-Phase: R2
-Cursor: review nearly done — 036-046 all approved/approved_minor (041 via fix round 1); 047+048 reviewing
-Next: last verdicts → INDEX done → R5 final commit+push → npm publish 2.5.0 (release policy: publish same cycle)
+Phase: done
+Cursor: C20 CLOSED — all 13 tasks (036–048) done; 1 fix round (041); 3 tier re-reviews (036/042/045); pushed cc60332; npm 2.5.0 live
+Next: none — cycle complete. A new handoff-fullstack run starts a fresh cycle (needs a new Problem/feature).
