@@ -256,7 +256,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: code path trace — `mkdir` → EEXIST (:241) → `stat` throws → `continue` (:259) → loop; exits at :239/:262 unreachable
 - Fix spec: same fix as BUG-C22-16 — check maxWait/attempt budget inside the catch path. Two-files-two-lanes: each lane patches its own file symmetrically (no cross-grant needed).
 - Regression test: `tests/core/fileOpsLockSpin.test.js`
-- Fix commit: __PENDING__
+- Fix commit: 4d9bbe7
 
 ### BUG-C22-18 · legacy top-level `vision/analyzed-*.json` orphans never pruned
 - Status: fixed
