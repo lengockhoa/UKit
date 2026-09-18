@@ -2,6 +2,39 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.0 - 2026-09-18
+
+handoff-fullstack v2 — autonomous create→implement→review loop that runs to 100%
+completion of all unfinished work, with a mandatory detailed SPEC gate.
+
+- **Never-stall Stop gate**: `stop-coordinator.mjs` gained a `handoff-cursor` lane that
+  reads `docs/AI_HANDOFF/RUN.md` and blocks stop while `Phase:` is not `done`/`blocked`,
+  carrying the cursor's `Next:` step. Liveness breaker releases after
+  `handoff.fullstack.stopGateMaxStalledBlocks` (default 12) un-advancing blocks; the lane
+  is advisory-on-failure and `stopGateEnabled` disables it. This fixes the observed
+  stall where runs went idle after a recap.
+- **Mandatory SPEC.md**: `handoff-create` now writes `docs/AI_HANDOFF/SPEC.md` — a
+  15-section template (FRs with Given/When/Then, fullstack scope, data model, API
+  contract, test matrix, acceptance criteria, migration, chosen defaults) — before task
+  files. Tasks carry `Spec references`; `handoff-model-guard.sh` hard-blocks fresh task
+  creation without a filled SPEC (`handoff.fullstack.specRequired=false` bypasses).
+- **Autonomous loop contract**: only `HANDOFF FULLSTACK COMPLETE` / `HANDOFF FULLSTACK
+  BLOCKED` may end a run; `CHECKPOINT — WORK CONTINUING` replaces bare recaps. Phase 0
+  sweeps INDEX, task files, HISTORY/archive, `docs/TASKS.md` Ready-for-AI, and
+  uncommitted WIP. Stuck tasks recover via `cancelled_superseded` + `TASK-xxx-R<n>`
+  replacement tasks. `idleWatchdogMin` (default 5) scheduled wakeups keep the loop
+  alive off-Claude-Code; `quietScansRequired` (default 2) guards completion; Phase F
+  runs docs sync → `archive/cycle-NN/` → `Phase: done` → marker report.
+- **Agent + command wiring**: `handoff-planner` gained legacy-sweep and SPEC-authoring
+  phases; `code-reviewer` reviews SPEC+PLAN against a 7-point spec quality gate;
+  `feature-implementer` treats `Spec references` as outranking task-file wording;
+  `handoff-implement`/`handoff-review` codify spec-is-the-contract and `-R<n>`
+  recovery. `handoff-clear` archives SPEC and must close RUN.md; `handoff-status`
+  reports run phase + spec presence.
+- **Config**: `handoff.fullstack.*` keys (`stopGateEnabled`, `stopGateMaxStalledBlocks`,
+  `quietScansRequired`, `idleWatchdogMin`, `autoArchive`, `specRequired`) with `_help`
+  notes, in both config trees.
+
 ## 2.5.1 - 2026-09-18
 
 Post-release fixes from C20 reviewer advisories.

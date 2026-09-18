@@ -8,6 +8,12 @@
 
 ## Active work
 
+**2026-09-18 — handoff-fullstack v2 shipped in 2.6.0.** Autonomous create→implement→review
+loop: handoff-cursor Stop-gate lane (never-stall fix for post-recap idle), mandatory
+15-section SPEC.md enforced by `handoff-model-guard.sh`, Phase 0 legacy sweep,
+`cancelled_superseded` + `-R<n>` recovery, idle watchdog + quiet-period close, Phase F
+docs-sync/archive. Commits `78b3392` + `26d29b3`; full suite 2203/2203 green.
+
 **2026-09-18 — C20 closed; 2.5.0 + 2.5.1 published.** `PROJECT_IMPORTANT.md` feature shipped
 (13 handoff tasks, spec `docs/PROJECT_IMPORTANT_SPEC.md`). Post-release advisory fixes in
 2.5.1: real `lstat` in the projectImportant odd-error fallback (broken symlink now correctly
