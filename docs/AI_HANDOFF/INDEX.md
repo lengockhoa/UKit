@@ -88,9 +88,9 @@ C18 closed 2026-09-17 — all three tasks `done` (commit a9a4092). Retained here
 | TASK-051 | Lane-C audit: CLI + source core + diagnostics | done | none | - |
 | TASK-052 | Lane-D audit: wiring, state machinery, config drift | done | none | - |
 | TASK-053 | Consolidate BUGS-2.6.2.md + gate ≥10 confirmed | done | TASK-049, TASK-050, TASK-051, TASK-052 | - |
-| TASK-054 | Lane-A fixes: hooks, stdin staging, announcements | pending_review | TASK-053 | - |
-| TASK-055 | Lane-B fixes: runtime, index helpers, omp bridge, cache growth | pending_review | TASK-053 | - |
-| TASK-056 | Lane-C fixes: CLI, source core, diagnostics | pending_review | TASK-053 | - |
-| TASK-057 | Lane-D fixes: wiring, manifest, handoff-state machinery | pending_review | TASK-053 | - |
-| TASK-058 | Regression gate: full suite + announcement sweep + verify | ready | TASK-054, TASK-055, TASK-056, TASK-057 | - |
+| TASK-054 | Lane-A fixes: hooks, stdin staging, announcements | done | TASK-053 | - |
+| TASK-055 | Lane-B fixes: runtime, index helpers, omp bridge, cache growth | done | TASK-053 | - |
+| TASK-056 | Lane-C fixes: CLI, source core, diagnostics | done | TASK-053 | - |
+| TASK-057 | Lane-D fixes: wiring, manifest, handoff-state machinery | done | TASK-053 | - |
+| TASK-058 | Regression gate: full suite + announcement sweep + verify | in_progress | TASK-054, TASK-055, TASK-056, TASK-057 | - |
 | TASK-059 | Docs + atomic 2.6.2 release | ready | TASK-058 | - |

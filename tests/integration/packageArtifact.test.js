@@ -287,7 +287,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C20 Phase 9 regression gate (TASK-046): same measurement note as the unpacked
     //   ceiling below — packed 2,000,788 on the merged waves 1-5 tree, raised once to
     //   measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_020_000);
+    // + C21 R4.5 regression gate: §8 degraded-input announcements added to all 18 hook
+    //   templates (fail-closed ask-JSON + advisory systemMessage blocks) plus SIGKILL
+    //   timeout hardening grew packed to 2,028,878 (8,878 over 2,020,000). Raise once to
+    //   measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_050_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -332,7 +336,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   in stop-coordinator.mjs (source + mirror), RULES/CLAUDE/AGENTS/omp-RULES handoff-loop
     //   sections, command edits, and config handoff.fullstack keys took unpacked to
     //   6,392,526 — 22,526 over. Raised once for the wave, measured not guessed.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_420_000);
+    // + C21 R4.5 regression gate: same wave as the packed raise above — §8 announce
+    //   blocks in all 18 hook templates took unpacked to 6,450,009 (30,009 over).
+    //   Raised once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_520_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
