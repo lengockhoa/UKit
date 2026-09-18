@@ -62,3 +62,23 @@ node --check <file.mjs>   # syntax sanity while auditing (no mutation)
 ## Discussion
 
 (chưa có comment)
+
+---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (feature-implementer agent)
+- EXECUTOR_MODEL: claude (exact model ID not exposed to executor context)
+- EXECUTOR_SUBAGENT: none — direct execution
+- RED_OUTPUT (key evidence):
+  - `ls .ukit/storage/cache/tee | wc -l` → `3642`; `du -sh tee` → `26M`; zero pruner (`grep prune|sweep|unlink` in `output-compression.mjs` → only `output-history` slice :1122)
+  - `provision-worktree.mjs:89,112` — `spawnSync('git', …, { encoding: 'utf8' })`, no `timeout`; `grep -n timeout provision-worktree.mjs` → no matches
+  - `ukit-bridge.js:335-342` — `recordHookErrorDiagnostic` `appendFileSync` to `hook-errors/<session>.jsonl`, no rotation/sweep
+  - `hook-telemetry.mjs:91` — "never lists or sweeps the telemetry directory" (live: 31 files / 2.9M); `exec-ledger/` one file per session, no GC (live: 29 files / 212K)
+  - live `.claude/ukit/query-index-cache.json.lock` owner `{"pid":2,…,"ts":1789670654021}` ~17h stale → reclaimable (dead pid), lifecycle cleared
+- Verification Output:
+  - `git status --porcelain` → clean except `docs/AI_HANDOFF/audit/lane-b-runtime.md` (audit file only, no shipped source touched)
+  - `node --check` ×16 audited modules (runtime: provision-worktree, route-task, index-core, cache-utils, extract-image, async-lock, token-utils, output-compression, hook-process, hook-chain-runner, hook-telemetry, hook-payload-store, execution-ledger, stop-coordinator, task-watchdog; bridge: ukit-bridge.js) → all `OK`
+  - `diff -q` template ↔ installed mirror: provision-worktree.mjs, output-compression.mjs, token-utils.mjs, ukit-bridge.js → identical
+- Status: PASS
+- Note: 5 confirmed findings (B-01 tee growth, B-02 provision-worktree no-timeout, B-03 hook-errors unbounded, B-04 hook-latency count-unbounded, B-05 exec-ledger count-unbounded) + 3 suspects (B-06 vision marker resurrection loop, B-07 token-utils catch-continue spin window, B-08 legacy vision orphan files). All 4 lane-B seeds resolved; all 9 spawn call sites classified; C19 posture verified-clean everywhere except the NEW B-04 directory-count gap.

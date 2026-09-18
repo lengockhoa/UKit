@@ -61,4 +61,21 @@ diff -rq templates/.claude/settings.json .claude/settings.json   # drift check (
 
 ## Discussion
 
-(chưa có comment)
+### Executor Report — TASK-052
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-5 (reported as best-known exact ID; runtime did not expose a literal model string)
+- EXECUTOR_SUBAGENT: feature-implementer (this session)
+- RED_OUTPUT (key evidence excerpts):
+  - `grep 'verification-guard' templates/.claude/settings.json` → 0 hits; absent from `ukit-bridge.js` HOOK_EVENT_MAP — shipped/manifested hook registered nowhere (BUG-LD-02).
+  - `comm` templates-file list vs manifest `sourceTemplate:` values → `.claude/ukit/index/task-budget-validator.mjs` is the only uncovered index file; installed `install.json` `files[]` confirms it was never shipped (BUG-LD-01).
+  - `handoff-resume.sh:135`, `context-window-guard.sh:385`, `context-hardcap-gate.sh:123` exempt only `/^done\b/i` while `stop-coordinator.mjs:507` also exempts `/^blocked\b/i` — a correctly closed `Phase: blocked` run stays "in flight" to 3 of 4 consumers forever; no mtime/staleness check anywhere (BUG-LD-03).
+  - Flatten-diff `buildDefaultRuntimeConfig()` vs `templates/ukit/storage/config.json`: only semantic diff = `subagents.decisionPolicy.decisions` missing `codex-context-budget` in shipped file (BUG-LD-04).
+  - Stale-cursor seed CLEARED: `stop-coordinator.mjs:513-523` releases with a loud advisory after `stopGateMaxStalledBlocks` (12) identical-signature blocks.
+- Verification Output:
+  - `git status --porcelain` → `?? docs/AI_HANDOFF/audit/` only (no shipped source touched).
+  - `diff -rq templates/.claude/settings.json .claude/settings.json` → differs (exit 1): placeholder render `{{compact.autoCompactWindow}}`→`350000` + gateway-resilience env keys injected by `src/core/gatewayResilienceEnv.js` — manifest-explained, recorded in audit drift table.
+  - Hook↔registration cross-check: all registered scripts exist; `verification-guard.sh` is the only shipped-but-unregistered hook.
+  - Manifest↔templates coverage sweep: `task-budget-validator.mjs` is the sole gap under `.claude/ukit/`.
+- Status: PASS
+- Note: 4 confirmed bugs (BUG-LD-01..04) + 1 suspect (BUG-LD-05, fail-closed Stop block lacks a crash-streak breaker). All indefinite-block mechanisms otherwise reach a loud terminal path. Findings consolidated in `docs/AI_HANDOFF/audit/lane-d-wiring.md`.
