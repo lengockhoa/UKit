@@ -89,24 +89,14 @@ const { pathToFileURL } = require('url');
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
-let rawInput = '';
-try { rawInput = fs.readFileSync(process.env.INPUT_FILE || '', 'utf8'); } catch {}
-const payload = (() => {
-  try {
-    const parsed = JSON.parse(rawInput);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-})();
-
 const projectRoot = process.env.PROJECT_ROOT;
 const runPath = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md');
 const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
-const source = typeof payload.source === 'string' ? payload.source : 'startup';
 
-async function emitOrdinaryResume() {
-  if (!fs.existsSync(runtimePath)) return false;
+async function emitOrdinaryResume(payload, source) {
+  let runtimeExists = false;
+  try { await fs.promises.access(runtimePath); runtimeExists = true; } catch {}
+  if (!runtimeExists) return false;
   try {
     const runtime = await import(pathToFileURL(runtimePath).href);
     const intent = await runtime.readResumeIntent(projectRoot, payload, { consume: true });
@@ -130,13 +120,25 @@ async function emitOrdinaryResume() {
 }
 
 (async () => {
+  // Async on purpose — a sync read on a stalled mount would block the watchdog timer.
+  let rawInput = '';
+  try { rawInput = await fs.promises.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+  const payload = (() => {
+    try {
+      const parsed = JSON.parse(rawInput);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  })();
+  const source = typeof payload.source === 'string' ? payload.source : 'startup';
+
   let text;
   try {
-    // Async on purpose — a sync read on a stalled mount would block the watchdog timer.
     text = await fs.promises.readFile(runPath, 'utf8');
   } catch {
     // No handoff cursor: an ordinary routed-task intent may still be resumable.
-    await emitOrdinaryResume();
+    await emitOrdinaryResume(payload, source);
     process.exit(0);
   }
 
@@ -146,7 +148,7 @@ async function emitOrdinaryResume() {
   // `done` and `blocked` are both terminal (blocked = closed with instructions, the
   // same posture stop-coordinator.mjs uses). Anything else means a step was in flight.
   if (!phase || /^(done|blocked)\b/i.test(phase)) {
-    await emitOrdinaryResume();
+    await emitOrdinaryResume(payload, source);
     process.exit(0);
   }
 
