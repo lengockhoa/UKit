@@ -34,6 +34,25 @@ describe('updateUkit', () => {
 
     expect(() => updateUkit({ spawnSync })).toThrow('exited with code 1');
   });
+
+  // BUG-C21-12: a wedged npm must never block `ukit update` forever — every
+  // spawnSync call site carries an explicit, documented timeout.
+  it('passes an explicit timeout to npm install -g', () => {
+    const spawnSync = vi.fn().mockReturnValue({ status: 0, error: null });
+
+    updateUkit({ spawnSync });
+
+    const options = spawnSync.mock.calls[0][2];
+    expect(typeof options.timeout).toBe('number');
+    expect(options.timeout).toBeGreaterThan(0);
+  });
+
+  it('surfaces a wedged npm as an actionable error instead of hanging', () => {
+    const timeoutError = Object.assign(new Error('spawnSync npm ETIMEDOUT'), { code: 'ETIMEDOUT' });
+    const spawnSync = vi.fn().mockReturnValue({ status: null, error: timeoutError });
+
+    expect(() => updateUkit({ spawnSync })).toThrow(/Failed to run npm install -g.*ETIMEDOUT/);
+  });
 });
 
 describe('auto-install after update', () => {
@@ -93,6 +112,17 @@ describe('auto-install after update', () => {
       const spawnSync = vi.fn().mockReturnValue({ status: 1, error: null, stdout: '' });
       expect(resolveGlobalUkitBin({ spawnSync })).toBeNull();
     });
+
+    it('passes an explicit timeout to `npm root -g` (BUG-C21-12)', () => {
+      createGlobalBin();
+      const spawnSync = npmRootSpawn();
+
+      resolveGlobalUkitBin({ spawnSync });
+
+      const options = spawnSync.mock.calls[0][2];
+      expect(typeof options.timeout).toBe('number');
+      expect(options.timeout).toBeGreaterThan(0);
+    });
   });
 
   describe('runInstallAfterUpdate', () => {
@@ -125,6 +155,20 @@ describe('auto-install after update', () => {
         [binPath, 'install'],
         expect.objectContaining({ cwd: sandbox, stdio: 'inherit' }),
       );
+    });
+
+    it('passes an explicit timeout to the reinstall child (BUG-C21-12)', () => {
+      fs.mkdirSync(path.join(sandbox, '.ukit'));
+      createGlobalBin();
+      const spawnSync = vi.fn()
+        .mockReturnValueOnce({ status: 0, error: null, stdout: `${globalRoot}\n` })
+        .mockReturnValueOnce({ status: 0, error: null });
+
+      runInstallAfterUpdate({ projectRoot: sandbox, spawnSync, execPath: '/usr/bin/node' });
+
+      const options = spawnSync.mock.calls[1][2];
+      expect(typeof options.timeout).toBe('number');
+      expect(options.timeout).toBeGreaterThan(0);
     });
 
     it('reports a non-zero install exit instead of claiming success', () => {

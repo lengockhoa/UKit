@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { PassThrough } from 'node:stream';
+import readline from 'node:readline/promises';
 import { pruneDeselectedAdapters } from '../../src/cli/commands/install.js';
 
 let tmpDir;
@@ -269,6 +271,46 @@ describe('pruneDeselectedAdapters — removal safety', () => {
       expect(metadata.files).toEqual([]);
 
       expect(logSpy).toHaveBeenCalledWith('[UKit] Removed 7 Oh My Pi (omp) path(s).');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  // BUG-C21-13: readline `question()` never settles on stdin EOF — a stream that
+  // ends without a pending newline left `runInstall` idle forever. On EOF the
+  // prompt must resolve as the default answer (decline → retain) instead of hanging.
+  it('resolves the prompt on stdin EOF instead of hanging (BUG-C21-13)', async () => {
+    const settingsPath = path.join(tmpDir, '.codex', 'settings.json');
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    await fs.writeFile(settingsPath, JSON.stringify({ fastMode: true }, null, 2));
+    await writeInstallMetadata([{ p: '.codex/settings.json', t: 'config' }]);
+
+    const inputStream = new PassThrough();
+    inputStream.isTTY = true;
+    const outputStream = new PassThrough();
+    outputStream.isTTY = true;
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const pending = pruneDeselectedAdapters({
+        projectRoot: tmpDir,
+        optionalToolKeys: [],
+        io: { input: inputStream, output: outputStream },
+        createInterface: (opts) => readline.createInterface(opts),
+      });
+
+      // Let the interface arm, then end stdin without answering (Ctrl+D).
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      inputStream.end();
+
+      const result = await Promise.race([
+        pending,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('HANG: prompt never settled')), 3000)),
+      ]);
+
+      // EOF = default answer (No) → path retained, metadata untouched.
+      expect(result.retainedManagedPaths).toEqual(['.codex/settings.json']);
+      await expect(fs.lstat(settingsPath)).resolves.toBeDefined();
     } finally {
       logSpy.mockRestore();
     }

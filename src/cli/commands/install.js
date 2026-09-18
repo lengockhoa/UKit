@@ -81,9 +81,46 @@ async function loadTrackedManagedPathSet(projectRoot) {
   );
 }
 
+// BUG-C21-13: `readline/promises` `question()` does not settle when the input
+// stream hits EOF without a pending newline — the promise stays pending after
+// the interface `close` event, so an unattended Ctrl+D / piped stdin froze
+// `runInstall` forever. Race every question against the interface's `close`
+// event; on EOF treat it as the default answer (decline → retain) and stop.
+// A post-EOF `question()` also throws ERR_USE_AFTER_CLOSE — same treatment.
+function onceInterfaceClosed(line) {
+  return new Promise((resolve) => {
+    if (typeof line.once === 'function') {
+      line.once('close', resolve);
+    }
+  });
+}
+
+async function askWithEofGuard(line, question) {
+  if (line.closed === true) {
+    return null;
+  }
+  try {
+    const answer = await Promise.race([line.question(question), onceInterfaceClosed(line)]);
+    return typeof answer === 'string' ? answer : null;
+  } catch (error) {
+    if (error?.code === 'ERR_USE_AFTER_CLOSE') {
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function promptYesNo(line, question) {
   while (true) {
-    const answer = (await line.question(question)).trim().toLowerCase();
+    const raw = await askWithEofGuard(line, question);
+
+    if (raw === null) {
+      // EOF / interface closed: default answer (No) — never re-prompt a dead stream.
+      console.log('[UKit] Input ended (EOF) — keeping existing files.');
+      return false;
+    }
+
+    const answer = raw.trim().toLowerCase();
 
     if (answer === '') {
       return false;
@@ -97,6 +134,12 @@ async function promptYesNo(line, question) {
       return false;
     }
 
+    // A real terminal stays open after a bad answer, so re-prompting is safe —
+    // but if the stream just closed mid-loop, bail out as EOF.
+    if (line.closed === true) {
+      console.log('[UKit] Input ended (EOF) — keeping existing files.');
+      return false;
+    }
     console.log('[UKit] Please answer y/yes or n/no.');
   }
 }
@@ -191,7 +234,11 @@ export async function pruneDeselectedAdapters({
       console.log(`[UKit] Removed ${removedCount} ${adapter.label} path(s).`);
     }
   } finally {
-    line.close();
+    try {
+      line.close();
+    } catch {
+      // close() is best-effort cleanup — never let it mask the real result.
+    }
   }
 
   return { retainedManagedPaths: [...new Set(retainedManagedPaths)] };
