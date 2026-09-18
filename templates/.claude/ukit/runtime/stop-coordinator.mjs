@@ -683,6 +683,9 @@ function isDirectRun() {
     selfUrlPath = null;
   }
   if (selfUrlPath && selfUrlPath === selfPath) return true;
+  // BUG-C22-01: skip fs entirely for non-matching importers — a stalled mount
+  // must not park the event loop during `await import` inside an armed deadline.
+  if (selfUrlPath && path.basename(selfUrlPath) !== path.basename(selfPath)) return false;
   try {
     return fsSync.realpathSync(selfUrlPath) === fsSync.realpathSync(selfPath);
   } catch {

@@ -13,9 +13,9 @@ import {
 } from '../../templates/.claude/ukit/runtime/compact-threshold.mjs';
 
 describe('compact runtime parity', () => {
-  it('runtime mirror default thresholds match source', () => {
-    const srcResult = srcBuildCompactThresholds({ projectRoot: '/nonexistent-ukit-parity-root' });
-    const runtimeResult = runtimeBuildCompactThresholds({ projectRoot: '/nonexistent-ukit-parity-root' });
+  it('runtime mirror default thresholds match source', async () => {
+    const srcResult = await srcBuildCompactThresholds({ projectRoot: '/nonexistent-ukit-parity-root' });
+    const runtimeResult = await runtimeBuildCompactThresholds({ projectRoot: '/nonexistent-ukit-parity-root' });
 
     expect(runtimeResult.softThreshold).toBe(srcResult.softThreshold);
     expect(runtimeResult.hardThreshold).toBe(srcResult.hardThreshold);
@@ -28,36 +28,36 @@ describe('compact runtime parity', () => {
     expect(runtimeResult.hardThreshold).toBe(240_000);
   });
 
-  it('falls back to a safe hard cap for malformed operator config in both copies', () => {
+  it('falls back to a safe hard cap for malformed operator config in both copies', async () => {
     for (const invalidHardCap of [-1, 0, null, 'not-a-number', 12.5, true, '1']) {
       const config = { projectRoot: '/nonexistent-ukit-parity-root', compact: { hardCapTokens: invalidHardCap } };
-      expect(runtimeBuildCompactThresholds(config).hardCapTokens).toBe(500_000);
-      expect(srcBuildCompactThresholds(config).hardCapTokens).toBe(500_000);
+      expect((await runtimeBuildCompactThresholds(config)).hardCapTokens).toBe(500_000);
+      expect((await srcBuildCompactThresholds(config)).hardCapTokens).toBe(500_000);
     }
   });
 
-  it('runtime mirror accumulates session pressure like source', () => {
+  it('runtime mirror accumulates session pressure like source', async () => {
     const config = { compact: { tokenThreshold: 600 } };
     const promptText = 'Implement feature in src/core/threshold.js and keep tests green always. '.repeat(6);
 
     // Feed same prompts to both source and runtime
-    let srcState = srcBuildCompactPressureState(null, config);
-    let runtimeState = runtimeBuildCompactPressureState(null, config);
+    let srcState = await srcBuildCompactPressureState(null, config);
+    let runtimeState = await runtimeBuildCompactPressureState(null, config);
 
     // Both start with zero sessionTokens
     expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
 
     // Register a prompt on both
-    srcState = srcRegisterPromptPressure(srcState, { promptText }, config);
-    runtimeState = runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
+    srcState = await srcRegisterPromptPressure(srcState, { promptText }, config);
+    runtimeState = await runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
 
     // sessionTokens should accumulate the same way
     expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
     expect(runtimeState.sessionTokens).toBeGreaterThan(0);
 
     // Register a second prompt on both
-    srcState = srcRegisterPromptPressure(srcState, { promptText }, config);
-    runtimeState = runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
+    srcState = await srcRegisterPromptPressure(srcState, { promptText }, config);
+    runtimeState = await runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
 
     // sessionTokens should keep accumulating identically
     expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
@@ -66,17 +66,17 @@ describe('compact runtime parity', () => {
     expect(runtimeState.phase).toBe(srcState.phase);
   });
 
-  it('runtime mirror sessionTokens decays on hard compact plan like source', () => {
+  it('runtime mirror sessionTokens decays on hard compact plan like source', async () => {
     const config = { compact: { tokenThreshold: 600 } };
     const promptText = 'Implement feature in src/core/threshold.js and keep tests green always always. '.repeat(8);
 
-    let srcState = srcBuildCompactPressureState(null, config);
-    let runtimeState = runtimeBuildCompactPressureState(null, config);
+    let srcState = await srcBuildCompactPressureState(null, config);
+    let runtimeState = await runtimeBuildCompactPressureState(null, config);
 
     // Accumulate enough pressure to reach hard phase
     for (let i = 0; i < 10; i++) {
-      srcState = srcRegisterPromptPressure(srcState, { promptText }, config);
-      runtimeState = runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
+      srcState = await srcRegisterPromptPressure(srcState, { promptText }, config);
+      runtimeState = await runtimeRegisterPromptPressure(runtimeState, { promptText }, config);
     }
 
     const srcSessionBefore = srcState.sessionTokens;
@@ -95,14 +95,14 @@ describe('compact runtime parity', () => {
       savedTokens: 40,
     };
 
-    srcState = srcRegisterThresholdCompactPlan(srcState, hardPlan, config);
-    runtimeState = runtimeRegisterThresholdCompactPlan(runtimeState, hardPlan, config);
+    srcState = await srcRegisterThresholdCompactPlan(srcState, hardPlan, config);
+    runtimeState = await runtimeRegisterThresholdCompactPlan(runtimeState, hardPlan, config);
 
     // sessionTokens should decay identically (reset to recent-window tokens)
     expect(runtimeState.sessionTokens).toBe(srcState.sessionTokens);
   });
 
-  it('runtime mirror surfaced sessionTokens in buildCompactPressureState return value', () => {
+  it('runtime mirror surfaced sessionTokens in buildCompactPressureState return value', async () => {
     const config = { compact: { tokenThreshold: 30_000 } };
     const rawState = {
       sessionTokens: 12345,
@@ -110,8 +110,8 @@ describe('compact runtime parity', () => {
       recentOutputs: [],
     };
 
-    const srcResult = srcBuildCompactPressureState(rawState, config);
-    const runtimeResult = runtimeBuildCompactPressureState(rawState, config);
+    const srcResult = await srcBuildCompactPressureState(rawState, config);
+    const runtimeResult = await runtimeBuildCompactPressureState(rawState, config);
 
     // sessionTokens must be present in both return values
     expect(typeof runtimeResult.sessionTokens).toBe('number');

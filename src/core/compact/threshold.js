@@ -445,8 +445,10 @@ function computeEstimatedTotalTokens({
 
 // The record the advisory guard published for this project, or null when nothing has been
 // negotiated yet (fresh install, non-project caller, tests).
-function readNegotiatedCapacity(config = {}) {
-  const record = readContextCapacityRecord(config?.projectRoot);
+// BUG-C22-01: async on purpose — readContextCapacityRecord now uses fsp so a
+// stalled .ukit mount cannot park the event loop inside an armed hook deadline.
+async function readNegotiatedCapacity(config = {}) {
+  const record = await readContextCapacityRecord(config?.projectRoot);
   if (!record) return null;
   return resolveContextCapTokens({
     env: process.env,
@@ -455,7 +457,7 @@ function readNegotiatedCapacity(config = {}) {
   });
 }
 
-export function buildCompactThresholds(config = {}) {
+export async function buildCompactThresholds(config = {}) {
   const shippedHardCap = positiveInteger(
     config?.compact?.hardCapTokens,
     loadShippedCompactBudget().hardCapTokens,
@@ -463,7 +465,7 @@ export function buildCompactThresholds(config = {}) {
   const explicitSoftThreshold = finiteNumber(config?.compact?.tokenThreshold, 0);
   // Negotiated capacity (H22): the guard publishes what it derived from the live route and
   // this shared path consumes it; without a record the shipped tuning applies unchanged.
-  const negotiated = readNegotiatedCapacity(config);
+  const negotiated = await readNegotiatedCapacity(config);
   const hardCapTokens = negotiated
     ? Math.max(1, Math.min(shippedHardCap, negotiated.capTokens))
     : shippedHardCap;
@@ -485,7 +487,7 @@ export function buildCompactThresholds(config = {}) {
   };
 }
 
-function buildReleaseThresholds(thresholds = buildCompactThresholds()) {
+function buildReleaseThresholds(thresholds) {
   const softReleaseThreshold = Math.max(
     Math.min(thresholds.softThreshold, Math.round(thresholds.softThreshold * SOFT_RELEASE_RATIO)),
     1,
@@ -501,11 +503,12 @@ function buildReleaseThresholds(thresholds = buildCompactThresholds()) {
   };
 }
 
-export function resolveCompactPhase(
+export async function resolveCompactPhase(
   estimatedTotalTokens,
-  thresholds = buildCompactThresholds(),
+  thresholds = null,
   previousState = {},
 ) {
+  thresholds = thresholds ?? await buildCompactThresholds();
   const previousPhase = normalizePhase(previousState?.phase ?? previousState);
   const releaseThresholds = buildReleaseThresholds(thresholds);
   if (estimatedTotalTokens >= thresholds.hardThreshold) {
@@ -527,7 +530,7 @@ function resolvePhaseCooldownMs(phase) {
   return PHASE_COOLDOWN_MS[normalizePhase(phase)] ?? 0;
 }
 
-function resolvePlanDeltaThreshold(phase, thresholds = buildCompactThresholds()) {
+function resolvePlanDeltaThreshold(phase, thresholds) {
   return normalizePhase(phase) === 'hard'
     ? Math.max(60, Math.round(thresholds.hardThreshold * 0.14))
     : Math.max(40, Math.round(thresholds.softThreshold * 0.12));
@@ -660,9 +663,9 @@ function projectPressureDocument(sessions) {
   };
 }
 
-export function buildCompactPressureState(rawState = null, config = {}) {
+export async function buildCompactPressureState(rawState = null, config = {}) {
   rawState = resolvePressureRecord(rawState, config);
-  const thresholds = buildCompactThresholds(config);
+  const thresholds = await buildCompactThresholds(config);
   const rawSoftThreshold = finiteNumber(rawState?.softThreshold, 0);
   const rawHardThreshold = finiteNumber(rawState?.hardThreshold, 0);
   if (!finiteNumber(config?.compact?.tokenThreshold, 0) && rawSoftThreshold > 0) {
@@ -711,7 +714,7 @@ export function buildCompactPressureState(rawState = null, config = {}) {
     estimatedContextTokens,
     sessionTokens,
     estimatedTotalTokens,
-    phase: resolveCompactPhase(estimatedTotalTokens, thresholds, rawState),
+    phase: await resolveCompactPhase(estimatedTotalTokens, thresholds, rawState),
     taskMode,
     cooldownUntil: finiteNumber(rawState?.cooldownUntil, 0),
     routingContext: rawState?.routingContext && typeof rawState.routingContext === 'object'
@@ -725,14 +728,14 @@ export function buildCompactPressureState(rawState = null, config = {}) {
   };
 }
 
-export function registerPromptPressure(state, {
+export async function registerPromptPressure(state, {
   promptText = '',
   routingContext = {},
   previousContext = null,
   routeSummary = null,
   timestamp = Date.now(),
 } = {}, config = {}) {
-  const current = buildCompactPressureState(state, config);
+  const current = await buildCompactPressureState(state, config);
   const normalizedPrompt = String(promptText || routingContext?.lastExplicitUserPromptText || '').trim();
   if (!normalizedPrompt) {
     return current;
@@ -753,7 +756,7 @@ export function registerPromptPressure(state, {
       })
     : current.recentPrompts;
 
-  return buildCompactPressureState({
+  return await buildCompactPressureState({
     ...current,
     updatedAt: timestamp,
     routingContext,
@@ -773,7 +776,7 @@ export function registerPromptPressure(state, {
   }, config);
 }
 
-export function registerOutputPressure(state, {
+export async function registerOutputPressure(state, {
   command = '',
   profile = 'generic',
   summary = '',
@@ -783,7 +786,7 @@ export function registerOutputPressure(state, {
   exitCode = null,
   timestamp = Date.now(),
 } = {}, config = {}) {
-  const current = buildCompactPressureState(state, config);
+  const current = await buildCompactPressureState(state, config);
   const normalizedSummary = summarizeOutputText(summary, command);
   if (!normalizedSummary) {
     return current;
@@ -805,7 +808,7 @@ export function registerOutputPressure(state, {
     keyBuilder: (candidate) => `${candidate.command ?? ''}|${candidate.summary ?? ''}`,
   });
 
-  return buildCompactPressureState({
+  return await buildCompactPressureState({
     ...current,
     updatedAt: timestamp,
     recentOutputs,
@@ -819,8 +822,8 @@ export function registerOutputPressure(state, {
   }, config);
 }
 
-export function registerThresholdCompactPlan(state, plan, config = {}) {
-  const current = buildCompactPressureState(state, config);
+export async function registerThresholdCompactPlan(state, plan, config = {}) {
+  const current = await buildCompactPressureState(state, config);
   if (!plan?.active) {
     return current;
   }
@@ -836,7 +839,7 @@ export function registerThresholdCompactPlan(state, plan, config = {}) {
     lines: plan.lines,
   });
   if (current.latestPlan?.fingerprint === fingerprint) {
-    return buildCompactPressureState({
+    return await buildCompactPressureState({
       ...current,
       updatedAt: now,
       latestPlan: {
@@ -854,7 +857,7 @@ export function registerThresholdCompactPlan(state, plan, config = {}) {
   const materialChange = isMaterialThresholdPlanChange(current.latestPlan, plan, thresholds);
 
   if (withinCooldown && !materialChange) {
-    return buildCompactPressureState({
+    return await buildCompactPressureState({
       ...current,
       updatedAt: now,
       latestPlan: {
@@ -889,7 +892,7 @@ export function registerThresholdCompactPlan(state, plan, config = {}) {
     ? Math.min(current.sessionTokens, decayTarget)
     : current.sessionTokens;
 
-  return buildCompactPressureState({
+  return await buildCompactPressureState({
     ...current,
     updatedAt: now,
     sessionTokens: decayedSessionTokens,
@@ -910,7 +913,7 @@ export function registerThresholdCompactPlan(state, plan, config = {}) {
   }, config);
 }
 
-export function buildThresholdCompactPlan({
+export async function buildThresholdCompactPlan({
   state,
   config = {},
   routeState = {},
@@ -918,8 +921,8 @@ export function buildThresholdCompactPlan({
   dynamicLines = [],
   maxTokens = 280,
 } = {}) {
-  const normalizedState = buildCompactPressureState(state, config);
-  const thresholds = buildCompactThresholds(config);
+  const normalizedState = await buildCompactPressureState(state, config);
+  const thresholds = await buildCompactThresholds(config);
   const phase = normalizedState.phase;
   if (phase === 'monitor') {
     return {
@@ -1042,7 +1045,7 @@ export function buildThresholdCompactPlan({
 
 export async function readCompactPressureState(projectRoot, config = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  return buildCompactPressureState(await readJsonIfExists(runtimePaths.compactPressurePath), config);
+  return await buildCompactPressureState(await readJsonIfExists(runtimePaths.compactPressurePath), config);
 }
 
 // All compact-pressure mutations share one lock on the state file: without it,
@@ -1055,9 +1058,9 @@ async function mutateCompactPressureState(projectRoot, mutator, config = {}) {
   return withFileLock(runtimePaths.compactPressurePath, async () => {
     const sessions = readPressureDocument(await readJsonIfExists(runtimePaths.compactPressurePath));
     const { id, record } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId));
-    const current = buildCompactPressureState(record, config);
-    const next = mutator(current);
-    const normalized = buildCompactPressureState(next, config);
+    const current = await buildCompactPressureState(record, config);
+    const next = await mutator(current);
+    const normalized = await buildCompactPressureState(next, config);
     sessions[id] = { ...normalized, updatedAt: Date.now() };
     await writeJson(runtimePaths.compactPressurePath, projectPressureDocument(sessions));
     return normalized;
@@ -1069,7 +1072,7 @@ export async function writeCompactPressureState(projectRoot, state, config = {})
   return withFileLock(runtimePaths.compactPressurePath, async () => {
     const sessions = readPressureDocument(await readJsonIfExists(runtimePaths.compactPressurePath));
     const { id } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId));
-    const normalized = buildCompactPressureState(state, config);
+    const normalized = await buildCompactPressureState(state, config);
     sessions[id] = { ...normalized, updatedAt: Date.now() };
     await writeJson(runtimePaths.compactPressurePath, projectPressureDocument(sessions));
     return normalized;

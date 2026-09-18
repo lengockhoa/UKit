@@ -143,7 +143,7 @@ export async function buildStatusReport(projectRoot) {
   const config = await loadRuntimeConfig(projectRoot);
   const compactHistory = normalizeCompactEntries(await readStatusJson(runtimePaths.compactHistoryPath));
   const compactSummary = buildCompactSummary(compactHistory);
-  const compactPressure = buildCompactPressureState(
+  const compactPressure = await buildCompactPressureState(
     await readStatusJson(runtimePaths.compactPressurePath),
     config,
   );

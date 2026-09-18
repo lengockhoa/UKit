@@ -108,7 +108,7 @@ async function main() {
   // (writeThresholdCompactPlan) re-read from disk, so they build on the zeroed state and
   // keep their own stats increments intact. Session-scoped: sibling sessions keep their
   // own records.
-  await writeCompactPressureState(projectRoot, resetCompactPressureState(pressureState, sessionConfig), sessionConfig);
+  await writeCompactPressureState(projectRoot, await resetCompactPressureState(pressureState, sessionConfig), sessionConfig);
   const anchorLines = dynamicLines.filter((line) => (
     line.startsWith('- Recent routed lane:')
     || line.startsWith('- Current approach:')
@@ -124,7 +124,7 @@ async function main() {
     || line.startsWith('- Recent delegation hint:')
   ));
   const maxTokens = Math.max(160, Math.min(320, Number(config.memory?.maxInjectionTokens) || 320));
-  const thresholdPlan = buildThresholdCompactPlan({
+  const thresholdPlan = await buildThresholdCompactPlan({
     state: pressureState,
     config,
     routeState: state,

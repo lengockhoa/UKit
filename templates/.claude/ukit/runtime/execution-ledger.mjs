@@ -1709,6 +1709,11 @@ function isDirectRun() {
   const selfPath = fileURLToPath(import.meta.url);
   const resolved = path.resolve(argvPath);
   if (selfPath === resolved) return true;
+  // BUG-C22-01: a stalled mount must not park the event loop during `await import`
+  // — importing this module inside an armed hook deadline used to run realpathSync
+  // here for EVERY importer. Skip fs entirely when the basename cannot match (any
+  // importer argv like reinject-context.mjs differs from execution-ledger.mjs).
+  if (path.basename(selfPath) !== path.basename(resolved)) return false;
   try {
     return fsSync.realpathSync(selfPath) === fsSync.realpathSync(resolved);
   } catch {

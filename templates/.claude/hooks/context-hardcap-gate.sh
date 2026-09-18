@@ -196,7 +196,7 @@ async function readRunCursor() {
   // bricks a healthy session at this cap. The transcript's own compact_boundary entries
   // are the reliable record of real compactions, so sync before deciding, and persist the
   // reset so it re-arms exactly once per boundary instead of disabling the gate.
-  let state = mod.buildCompactPressureState(rawState, sessionConfig);
+  let state = await mod.buildCompactPressureState(rawState, sessionConfig);
   try {
     const synced = await mod.syncCompactPressureStateWithTranscript(state, sessionConfig, payload.transcript_path);
     if (synced.reset || synced.probed) {
@@ -205,12 +205,12 @@ async function readRunCursor() {
       state = await mod.writeCompactPressureState(projectRoot, synced.state, sessionConfig);
     }
   } catch {
-    state = mod.buildCompactPressureState(rawState, sessionConfig);
+    state = await mod.buildCompactPressureState(rawState, sessionConfig);
   }
   // projectRoot is passed explicitly so the cap is negotiated from THIS project's
   // published capacity record rather than from whatever cwd the host happened to use —
   // the gate is fail-closed, so it must read the same evidence the guard wrote.
-  const thresholds = mod.buildCompactThresholds({ ...config, projectRoot });
+  const thresholds = await mod.buildCompactThresholds({ ...config, projectRoot });
 
   // The grace budget must survive parallel subagents hitting the cap in the same episode.
   // A read-modify-write of one JSON file under-counts (two processes both read used=3 and

@@ -12,7 +12,7 @@ import {
 } from '../../src/core/compact/threshold.js';
 
 describe('compact threshold planning', () => {
-  it('bounds forced anchors when compact context anchor lines are too large', () => {
+  it('bounds forced anchors when compact context anchor lines are too large', async () => {
     const longAnchor = `Important anchor ${'detail '.repeat(160)}`;
     const result = compactContextBlock([
       'Small useful line',
@@ -28,8 +28,8 @@ describe('compact threshold planning', () => {
     expect(result.text).toContain('Important anchor');
   });
 
-  it('derives a soft threshold and a 60% higher hard threshold', () => {
-    expect(buildCompactThresholds({
+  it('derives a soft threshold and a 60% higher hard threshold', async () => {
+    expect(await buildCompactThresholds({
       compact: {
         tokenThreshold: 100_000,
       },
@@ -39,14 +39,14 @@ describe('compact threshold planning', () => {
     });
   });
 
-  it('tracks prompt and output pressure and escalates from soft to hard compact phases', () => {
-    let state = buildCompactPressureState(null, {
+  it('tracks prompt and output pressure and escalates from soft to hard compact phases', async () => {
+    let state = await buildCompactPressureState(null, {
       compact: {
         tokenThreshold: 600,
       },
     });
 
-    state = registerPromptPressure(state, {
+    state = await registerPromptPressure(state, {
       promptText: 'Implement authentication flow in src/auth/login.js and keep quality-first routing intact. '.repeat(24),
       routingContext: {
         taskType: 'non-trivial',
@@ -59,7 +59,7 @@ describe('compact threshold planning', () => {
     expect(state.taskMode).toBe('coding');
     expect(state.recentPrompts[0]?.summary).toContain('src/auth/login.js');
 
-    state = registerOutputPressure(state, {
+    state = await registerOutputPressure(state, {
       command: 'npx vitest run tests/auth/login.test.js',
       profile: 'test-runner',
       summary: [
@@ -79,8 +79,8 @@ describe('compact threshold planning', () => {
     expect(state.estimatedTotalTokens).toBeGreaterThanOrEqual(720);
   });
 
-  it('builds a layered threshold compact plan that preserves critical anchors and flags ask-before-drop', () => {
-    const state = buildCompactPressureState({
+  it('builds a layered threshold compact plan that preserves critical anchors and flags ask-before-drop', async () => {
+    const state = await buildCompactPressureState({
       estimatedTotalTokens: 760,
       taskMode: 'coding',
       recentPrompts: [
@@ -121,7 +121,7 @@ describe('compact threshold planning', () => {
       },
     });
 
-    const plan = buildThresholdCompactPlan({
+    const plan = await buildThresholdCompactPlan({
       state,
       config: {
         compact: {
@@ -172,8 +172,8 @@ describe('compact threshold planning', () => {
     expect(text).not.toContain('progress resolved 214');
   });
 
-  it('uses hysteresis so pressure phases do not flap immediately when token pressure dips slightly', () => {
-    const hardState = buildCompactPressureState({
+  it('uses hysteresis so pressure phases do not flap immediately when token pressure dips slightly', async () => {
+    const hardState = await buildCompactPressureState({
       softThreshold: 600,
       hardThreshold: 720,
       estimatedTotalTokens: 700,
@@ -188,7 +188,7 @@ describe('compact threshold planning', () => {
         },
       ],
     });
-    const softenedState = buildCompactPressureState({
+    const softenedState = await buildCompactPressureState({
       softThreshold: 600,
       hardThreshold: 720,
       estimatedTotalTokens: 650,
@@ -203,14 +203,14 @@ describe('compact threshold planning', () => {
         },
       ],
     });
-    const stickySoftState = buildCompactPressureState({
+    const stickySoftState = await buildCompactPressureState({
       softThreshold: 600,
       hardThreshold: 720,
       estimatedTotalTokens: 560,
       phase: 'soft',
       taskMode: 'coding',
     });
-    const releasedState = buildCompactPressureState({
+    const releasedState = await buildCompactPressureState({
       softThreshold: 600,
       hardThreshold: 720,
       estimatedTotalTokens: 300,
@@ -224,9 +224,9 @@ describe('compact threshold planning', () => {
     expect(releasedState.phase).toBe('monitor');
   });
 
-  it('applies cooldown so repeated threshold plans do not over-count compact hits', () => {
+  it('applies cooldown so repeated threshold plans do not over-count compact hits', async () => {
     const now = Date.now();
-    const state = buildCompactPressureState({
+    const state = await buildCompactPressureState({
       softThreshold: 600,
       hardThreshold: 720,
       estimatedTotalTokens: 760,
@@ -253,7 +253,7 @@ describe('compact threshold planning', () => {
       },
     });
 
-    const repeated = registerThresholdCompactPlan(state, {
+    const repeated = await registerThresholdCompactPlan(state, {
       active: true,
       phase: 'hard',
       estimatedTotalTokens: 756,
@@ -267,7 +267,7 @@ describe('compact threshold planning', () => {
       savedTokens: 80,
     });
 
-    const escalated = registerThresholdCompactPlan(repeated, {
+    const escalated = await registerThresholdCompactPlan(repeated, {
       active: true,
       phase: 'hard',
       estimatedTotalTokens: 860,
@@ -291,7 +291,7 @@ describe('compact threshold planning', () => {
     expect(escalated.cooldownUntil).toBeGreaterThan(now);
   });
 
-  it('tightens compaction budgets more aggressively in hard phase than soft phase', () => {
+  it('tightens compaction budgets more aggressively in hard phase than soft phase', async () => {
     const softBudget = resolveThresholdCompactBudget({
       phase: 'soft',
       maxTokens: 300,
@@ -308,22 +308,22 @@ describe('compact threshold planning', () => {
     expect(hardBudget.maxLines).toBeLessThan(softBudget.maxLines);
   });
 
-  it('buildCompactThresholds falls back to the shipped soft threshold', () => {
-    const thresholds = buildCompactThresholds({ projectRoot: '/nonexistent-ukit-test-root' });
+  it('buildCompactThresholds falls back to the shipped soft threshold', async () => {
+    const thresholds = await buildCompactThresholds({ projectRoot: '/nonexistent-ukit-test-root' });
     expect(thresholds.softThreshold).toBe(150_000);
     expect(thresholds.hardThreshold).toBe(240_000);
   });
 
-  it('cumulative pressure escalates monitor to soft over many small prompts', () => {
+  it('cumulative pressure escalates monitor to soft over many small prompts', async () => {
     // Use a low threshold to verify cumulative sessionTokens drives phase escalation
     const threshold = 1_000;
-    let state = buildCompactPressureState(null, {
+    let state = await buildCompactPressureState(null, {
       compact: { tokenThreshold: threshold },
     });
 
     // Each prompt adds ~20 tokens; after 45 prompts sessionTokens > threshold, phase reaches soft
     for (let i = 0; i < 45; i++) {
-      state = registerPromptPressure(state, {
+      state = await registerPromptPressure(state, {
         promptText: `Small feature task ${i}: update handler src/api/handler${i}.js minor change fix bug`,
         routingContext: {
           taskType: 'trivial',
@@ -336,14 +336,14 @@ describe('compact threshold planning', () => {
     expect(state.sessionTokens).toBeGreaterThan(0);
   });
 
-  it('accumulated small session yields active compact plan', () => {
+  it('accumulated small session yields active compact plan', async () => {
     const threshold = 1_000;
-    let state = buildCompactPressureState(null, {
+    let state = await buildCompactPressureState(null, {
       compact: { tokenThreshold: threshold },
     });
 
     for (let i = 0; i < 50; i++) {
-      state = registerPromptPressure(state, {
+      state = await registerPromptPressure(state, {
         promptText: `Feature ${i}: implement login handler src/auth/login${i}.js with token validation fix`,
         routingContext: {
           taskType: 'trivial',
@@ -352,7 +352,7 @@ describe('compact threshold planning', () => {
       }, { compact: { tokenThreshold: threshold } });
     }
 
-    const plan = buildThresholdCompactPlan({
+    const plan = await buildThresholdCompactPlan({
       state,
       config: { compact: { tokenThreshold: threshold } },
       maxTokens: 280,
@@ -361,14 +361,14 @@ describe('compact threshold planning', () => {
     expect(plan.active).toBe(true);
   });
 
-  it('sessionTokens decays after hard compact plan registers', () => {
+  it('sessionTokens decays after hard compact plan registers', async () => {
     const threshold = 1_000;
-    let state = buildCompactPressureState(null, {
+    let state = await buildCompactPressureState(null, {
       compact: { tokenThreshold: threshold },
     });
 
     for (let i = 0; i < 50; i++) {
-      state = registerPromptPressure(state, {
+      state = await registerPromptPressure(state, {
         promptText: `Feature ${i}: implement endpoint src/api/route${i}.js with middleware handler`,
         routingContext: {
           taskType: 'trivial',
@@ -380,13 +380,13 @@ describe('compact threshold planning', () => {
     const sessionTokensBefore = state.sessionTokens ?? 0;
 
     // Force hard phase by escalating tokens
-    state = buildCompactPressureState({
+    state = await buildCompactPressureState({
       ...state,
       estimatedTotalTokens: state.hardThreshold + 1000,
       phase: 'hard',
     }, { compact: { tokenThreshold: threshold } });
 
-    const afterRegister = registerThresholdCompactPlan(state, {
+    const afterRegister = await registerThresholdCompactPlan(state, {
       active: true,
       phase: 'hard',
       estimatedTotalTokens: state.estimatedTotalTokens,
@@ -400,8 +400,8 @@ describe('compact threshold planning', () => {
     expect(afterRegister.sessionTokens).toBeLessThan(sessionTokensBefore);
   });
 
-  it('explicit config tokenThreshold overrides new default', () => {
-    const thresholds = buildCompactThresholds({ compact: { tokenThreshold: 600 } });
+  it('explicit config tokenThreshold overrides new default', async () => {
+    const thresholds = await buildCompactThresholds({ compact: { tokenThreshold: 600 } });
     expect(thresholds.softThreshold).toBe(600);
   });
 });
