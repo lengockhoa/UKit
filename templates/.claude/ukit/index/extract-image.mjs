@@ -46,6 +46,12 @@ const DEFAULT_LIMIT = 3;
 const MAX_DECODED_BYTES = 10 * 1024 * 1024; // 10 MB
 const RETENTION_MAX_IMAGE_FILES = 20;
 const MARKER_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24h
+// analyzed-<sha>.json receipts outlive their marker dir: deleting the dir at
+// 24h also deletes the receipt isAlreadyAnalyzed() reads, which re-arms
+// pending-<sha>.json for an already-analyzed image and re-fires the vision
+// gate every sweep (BUG-C22-14). Receipts get their own longer TTL, shared
+// with the legacy top-level analyzed-*.json pruner (BUG-C22-18).
+const ANALYZED_RECEIPT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30d
 
 /**
  * Single shared hash function for both the image filename sha and the
@@ -511,6 +517,10 @@ function pruneMarkerDirs(outDir) {
       continue;
     }
     if (now - mtimeMs > MARKER_MAX_AGE_MS) {
+      // BUG-C22-14: a dir holding an analyzed-<sha>.json receipt younger than
+      // the receipt TTL is kept — deleting it would erase the only record
+      // isAlreadyAnalyzed() reads and re-arm the vision gate every sweep.
+      if (hasLiveAnalyzedReceipt(full, now)) continue;
       try {
         fs.rmSync(full, { recursive: true, force: true });
       } catch {
@@ -518,6 +528,28 @@ function pruneMarkerDirs(outDir) {
       }
     }
   }
+}
+
+// Returns true when the marker dir still carries an analyzed-<sha>.json receipt
+// inside its TTL — the receipt outlives the 24h dir sweep so the analyzed-sha
+// filter keeps suppressing re-arms until the receipt itself ages out.
+function hasLiveAnalyzedReceipt(markerDir, now) {
+  let names;
+  try {
+    names = fs.readdirSync(markerDir);
+  } catch {
+    return false;
+  }
+  for (const name of names) {
+    if (!name.startsWith('analyzed-') || !name.endsWith('.json')) continue;
+    try {
+      const mtimeMs = fs.statSync(path.join(markerDir, name)).mtimeMs;
+      if (now - mtimeMs <= ANALYZED_RECEIPT_MAX_AGE_MS) return true;
+    } catch {
+      // ignore
+    }
+  }
+  return false;
 }
 
 function printResult(opts, result) {
