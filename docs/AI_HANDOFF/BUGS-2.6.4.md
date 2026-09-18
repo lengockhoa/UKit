@@ -20,7 +20,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 ## Confirmed rows
 
 ### BUG-C22-01 · R1 — sync fs inside hardcap-gate deadline (compact-threshold + execution-ledger)
-- Status: confirmed
+- Status: fixed
 - Severity: critical
 - Lane: B
 - Source: carried C21 residual R1
@@ -46,7 +46,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
     | tests | `tests/core/compactThreshold.test.js` + importers | update with signature |
   - Note: `buildCompactPressureState` is sync AND transitively calls `buildCompactThresholds` — converting it makes the gate's :198 call async too. Skill-router CLI surface is `runCli` (already async) — its internal sync fs becomes `fsp` with no signature change there.
 - Regression test: `tests/liveness/compactThresholdAsync.test.js` (stalled-fs capacity read → gate deadline still fires; all callers updated)
-- Fix commit:
+- Fix commit: a9e7bac
 
 ### BUG-C22-02 · R2 — sync fs inside handoff-resume deadline
 - Status: fixed
@@ -88,7 +88,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 8813e09
 
 ### BUG-C22-05 · completion-gate — persistent coordinator crash → block-forever
-- Status: confirmed
+- Status: fixed
 - Severity: critical
 - Lane: B
 - Source: C21-suspect SUS-07
@@ -99,7 +99,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: repro — 3 consecutive Stops against a stub crashing coordinator each emitted identical `{"decision":"block","reason":"UKit stop coordinator: infrastructure failure..."}` rc=0, no counter, no release
 - Fix spec: add a crash-streak counter (config key e.g. `handoff.fullstack.stopGateMaxCrashStreaks`) that after N consecutive crash-blocks releases with a loud `systemMessage`/`decision.reason` naming the infra failure and remediation; apply the same streak-breaker to `evaluateCompletion` in `ukit-bridge.js` (LD-06 parity); keep block-until-cap posture fail-closed.
 - Regression test: `tests/handoff/completionGateCrashStreak.test.js` (crash-streak → release-with-notice after N blocks; assertion spec recorded here — tests/handoff/** is lane D, lane B writes the needed assertions in this row and lane D implements, OR orchestrator grants the file; DEFAULT: lane D writes the test from this spec, lane B writes the code)
-- Fix commit:
+- Fix commit: 9cc2eb3
 
 ### BUG-C22-06 · auto-allow-bash — sync fs inside deadline
 - Status: fixed
@@ -219,7 +219,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 6be5ef6
 
 ### BUG-C22-15 · skill-router spawns `node compact-threshold.mjs prompt` unbounded
-- Status: confirmed
+- Status: fixed
 - Severity: critical
 - Lane: B
 - Source: new (B-11)
@@ -230,7 +230,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: `grep -n "setTimeout|DEADLINE" compact-threshold.mjs` → no deadline in runCli; spawn line carries no `timeout` (contrast: telemetry child gets a kill-watchdog in hook-telemetry.sh)
 - Fix spec: add a self-deadline inside `runCli()` (unref'd `setTimeout` → emit degrade + `process.exit(0)`) so the CLI is bounded for ALL invokers; optionally also bound the shell spawn. Coordinates with BUG-C22-01 — `compact-threshold.mjs` is wholly lane B for both rows.
 - Regression test: `tests/liveness/compactThresholdCliDeadline.test.js` (stalled-fs → runCli exits within deadline with degrade notice)
-- Fix commit:
+- Fix commit: b121ac7
 
 ### BUG-C22-16 · `withFileLock` busy-spin — runtime twin (token-utils.mjs)
 - Status: fixed
@@ -298,12 +298,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 7508c3b
 
 ### BUG-C22-21 · `parallel-agents.mjs` — N children, no timeout, partial-settle hang
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: C
 - Source: new (C-03)
 - Surface: `scripts/bench/parallel-agents.mjs:51` + `runLevel` settle loop `:68-72`
-- Status: fixed
 - Symptom: hang
 - Root cause: `resolve` fires only when `settled === n`; one wedged `shell:true` child leaves `settled < n` forever → benchmark hangs mid-level with partial output; no `timeout`, no kill timer, no level deadline
 - Evidence: code inspection — `exit`/`error` are the only settle paths
@@ -354,7 +353,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit:
 
 ### BUG-C22-25 · omp chain child budget (4000ms) < every staged hook's internal worst case (5000-10000ms)
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: B
 - Source: new (LD-04)
@@ -365,7 +364,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: `hook-chain-budget.mjs:24-27` specs; `hook-chain-runner.mjs:74,:97-104`; per-hook budget table in lane-d audit; defaults apply because the runner passes no override env
 - Fix spec: raise `UKIT_HOOK_CHILD_BUDGET_MS` fallback to ≥ stage+deadline+margin (e.g., 12000) OR pass tightened `UKIT_HOOK_STAGE_MS`/`UKIT_HOOK_DEADLINE_MS` env to children; check chain `ceiling` still covers per-child growth (config grant recorded above if needed). Mirror to template twin.
 - Regression test: `tests/liveness/hookChainBudget.test.js` (child with 5000ms internal worst case is not killed at 4000; chain ceiling consistent)
-- Fix commit:
+- Fix commit: 19d68c6
 
 ---
 
