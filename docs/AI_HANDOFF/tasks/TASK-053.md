@@ -64,3 +64,16 @@ git status --porcelain                                                          
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code (feature-implementer)
+- EXECUTOR_MODEL: claude-sonnet-4-6 (exact session model id not surfaced by harness; code-tier per UKit routing)
+- EXECUTOR_SUBAGENT: none — executed inline
+- RED_OUTPUT: n/a (consolidation task; "RED" = each confirmed row carries audit-supplied repro/code-level evidence; 17 rows meet the FR-002 bar)
+- Verification Output:
+  - `grep -c "Status: confirmed|fixed|verified" docs/AI_HANDOFF/BUGS-2.6.2.md` → 17 (>=10 PASS)
+  - `grep -n "Status:" docs/AI_HANDOFF/BUGS-2.6.2.md | wc -l` → 17 (== entry count, PASS; suspects table uses no `Status:` lines)
+  - `git status --porcelain` → `?? docs/AI_HANDOFF/BUGS-2.6.2.md` only (lane audit files already committed)
+- Status: done
+- Note: 17 confirmed bugs consolidated (A:5, B:5, C:2, D:5); gate ≥10 PASSED, no second-round audit. Dedupe: lane-C provision-worktree suspect merged into BUG-C21-08 (lane B). Collision resolved: context-window-guard.sh + context-hardcap-gate.sh granted wholly to lane D (BUG-C21-15); lane A's BUG-C21-04 skips them — zero same-file cross-lane pairs. Cross-lane grants recorded: C21-07→B gains src/core/output/index.js; C21-15→D gains three hook files. 7 suspects demoted to non-fixable table. Every lane ≥2 bugs → no cancelled_superseded recommendation.
