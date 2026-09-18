@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.3 - 2026-09-18
+
+- **Informational side-questions no longer self-block at the Stop gate.** A no-route
+  question ("còn task nào dang dở không", "is anything left?") carries the previous
+  prompt's `routeSummary` + completion contract forward by design — but the prompt
+  re-key also empties the effective ledger, so the gate unconditionally demanded
+  write+verification evidence that a text answer can never produce. `evaluateCompletion`
+  now releases silently when the turn is informational (routed `executionMode` or the
+  no-route branch's `routingContext.executionMode` marker). The carried contract stays
+  on disk, so real work after the question is still gated. One fix covers Claude Code
+  and omp (shared `execution-ledger.mjs`). 3 regression tests.
+
 ## 2.6.2 - 2026-09-18
 
 Stability release — 17 confirmed hang / silent-idle / silent-hook defects fixed with

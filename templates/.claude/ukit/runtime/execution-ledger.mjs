@@ -1357,6 +1357,22 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
     // (e.g. the omp bridge for a session it does not own) must not be force-notified.
     return { continue: false, notify: false, missingEvidence: [] };
   }
+  // An informational turn carries no completion contract of its own. Two paths land here:
+  // a fully-routed informational prompt (routeSummary.executionMode === 'informational',
+  // contract null) and a no-route side-question that CARRIES the previous prompt's
+  // routeSummary + contract forward — skill-router marks exactly this case via
+  // routingContext.executionMode === 'informational' (skill-router.sh no-route branch).
+  // Enforcing the carried write+verify debt against a question turn is a guaranteed
+  // self-block: the prompt re-key empties the effective ledger (sameRequest below), so a
+  // mid-session status question like "còn task nào dang dở không" can never produce the
+  // evidence the old contract demands. Release silently — the carried routeSummary stays
+  // on disk, so the previous contract still survives until a real route replaces it.
+  if (
+    mode === 'informational'
+    || state?.routingContext?.executionMode === 'informational'
+  ) {
+    return { continue: false, notify: false, complete: true, missingEvidence: [] };
+  }
   if (evidence.length === 0) {
     // A route with no completion evidence has no actionable block reason — blocking would
     // loop unboundedly. Release loud instead of ending indistinguishable from a stall.

@@ -877,6 +877,56 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
 });
 
 describe('evaluateCompletion', () => {
+  it('informational side-question carrying a previous contract releases silently (C21 follow-up)', () => {
+    // Regression: a no-route informational prompt ("còn task nào dang dở không") carries
+    // the previous prompt's routeSummary + contract forward (skill-router no-route
+    // branch), but the prompt re-key empties the effective ledger — so the gate
+    // unconditionally blocked the question turn demanding write+verification evidence.
+    const state = {
+      requestKey: 'route-v3:previous-task',
+      routeSummary: {
+        executionMode: 'find-cause',
+        executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+      },
+      routingContext: { executionMode: 'informational' },
+    };
+
+    const result = evaluateCompletion({ state, ledger: {} });
+
+    expect(result.continue).toBe(false);
+    expect(result.notify).toBe(false);
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('fully-routed informational prompt releases silently instead of the loud no-evidence path', () => {
+    const state = {
+      routeSummary: { executionMode: 'informational', executionContract: null },
+    };
+
+    const result = evaluateCompletion({ state, ledger: {} });
+
+    expect(result.continue).toBe(false);
+    expect(result.notify).toBe(false);
+  });
+
+  it('a real work contract is still enforced right after an informational release', () => {
+    // The carried routeSummary survives on disk; a subsequent work prompt must still be
+    // gated — the informational release must not disarm the gate for real work.
+    const state = {
+      requestKey: 'r1',
+      routeSummary: {
+        executionMode: 'local-fix',
+        executionContract: { completionEvidence: ['write-evidence'] },
+      },
+      routingContext: {},
+    };
+
+    const result = evaluateCompletion({ state, ledger: {} });
+
+    expect(result.continue).toBe(true);
+    expect(result.missingEvidence).toContain('write-evidence');
+  });
+
   it('map-impact with no receipts asks for a continuation', () => {
     const state = {
       requestKey: 'r1',
