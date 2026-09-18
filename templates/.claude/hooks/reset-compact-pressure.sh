@@ -29,9 +29,23 @@ node -e '
 // Deadline must exceed the bounded lock wait in this block (maxWaitMs = 5000) so the
 // watchdog can never fire while the mutation is still legally waiting for the lock.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 8000;
-setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+
+// SPEC §8: this hook is the documented escape hatch for a stuck compact gate, so a
+// failure must be announced — a silent failure leaves the gate bricked with no hint.
+function emitDegrade(reason) {
+  try {
+    process.stdout.write(JSON.stringify({
+      systemMessage: `UKit reset-compact-pressure: ${reason}`,
+    }) + "\n");
+  } catch {}
+}
+
+setTimeout(() => {
+  emitDegrade("reset exceeded its deadline; the compact-pressure record may still be stale — restarting the session retries the reset.");
+  process.exit(0);
+}, HOOK_DEADLINE_MS).unref();
 const crypto = require("crypto");
-const fs = require("fs");
+const fsp = require("fs").promises;
 const path = require("path");
 
 function isPidAlive(pid) {
@@ -44,9 +58,9 @@ function isPidAlive(pid) {
   }
 }
 
-function readLockOwner(lockPath) {
+async function readLockOwner(lockPath) {
   try {
-    const owner = JSON.parse(fs.readFileSync(path.join(lockPath, "owner"), "utf8"));
+    const owner = JSON.parse(await fsp.readFile(path.join(lockPath, "owner"), "utf8"));
     return Number.isInteger(owner?.pid) && typeof owner.token === "string" ? owner : null;
   } catch {
     return null;
@@ -61,16 +75,16 @@ async function withLock(lockPath, fn) {
   let held = false;
   while (!held) {
     try {
-      fs.mkdirSync(lockPath);
+      await fsp.mkdir(lockPath);
       try {
-        fs.writeFileSync(path.join(lockPath, "owner"), JSON.stringify({
+        await fsp.writeFile(path.join(lockPath, "owner"), JSON.stringify({
           pid: process.pid,
           token: ownerToken,
           ts: Date.now(),
         }));
       } catch (error) {
         try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
+          await fsp.rm(lockPath, { recursive: true, force: true });
         } catch {}
         throw error;
       }
@@ -78,12 +92,12 @@ async function withLock(lockPath, fn) {
     } catch (error) {
       if (!error || error.code !== "EEXIST") return fn();
       try {
-        const stat = fs.statSync(lockPath);
+        const stat = await fsp.stat(lockPath);
         if (Date.now() - stat.mtimeMs > staleMs) {
-          const owner = readLockOwner(lockPath);
+          const owner = await readLockOwner(lockPath);
           if (!owner || !isPidAlive(owner.pid)) {
             try {
-              fs.rmSync(lockPath, { recursive: true, force: true });
+              await fsp.rm(lockPath, { recursive: true, force: true });
               continue;
             } catch {}
           }
@@ -97,10 +111,10 @@ async function withLock(lockPath, fn) {
     return await fn();
   } finally {
     if (held) {
-      const owner = readLockOwner(lockPath);
+      const owner = await readLockOwner(lockPath);
       if (owner?.token === ownerToken) {
         try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
+          await fsp.rm(lockPath, { recursive: true, force: true });
         } catch {}
       }
     }
@@ -120,17 +134,17 @@ process.stdin.on("end", () => {
   const sessionId = typeof payload.session_id === "string" ? payload.session_id.trim() : "";
   const pressurePath = process.argv[1];
 
-  withLock(`${pressurePath}.lock`, () => {
-    const raw = (() => {
+  withLock(`${pressurePath}.lock`, async () => {
+    const raw = await (async () => {
       try {
-        return JSON.parse(fs.readFileSync(pressurePath, "utf8"));
+        return JSON.parse(await fsp.readFile(pressurePath, "utf8"));
       } catch {
         return null;
       }
     })();
     if (!raw || typeof raw !== "object") {
       try {
-        fs.rmSync(pressurePath, { force: true });
+        await fsp.rm(pressurePath, { force: true });
       } catch {}
       return;
     }
@@ -139,7 +153,7 @@ process.stdin.on("end", () => {
     // the documented escape hatch for a bricked gate, and it must stay one.
     if (!sessionId || !raw.sessions || typeof raw.sessions !== "object") {
       try {
-        fs.rmSync(pressurePath, { force: true });
+        await fsp.rm(pressurePath, { force: true });
       } catch {}
       return;
     }
@@ -150,7 +164,7 @@ process.stdin.on("end", () => {
       .sort(([, a], [, b]) => (b?.updatedAt ?? 0) - (a?.updatedAt ?? 0))[0]?.[1] ?? null;
     const tempPath = `${pressurePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     try {
-      fs.writeFileSync(
+      await fsp.writeFile(
         tempPath,
         JSON.stringify({
           ...(newest && typeof newest === "object" ? newest : {}),
@@ -159,15 +173,18 @@ process.stdin.on("end", () => {
           sessions,
         }, null, 2) + "\n",
       );
-      fs.renameSync(tempPath, pressurePath);
+      await fsp.rename(tempPath, pressurePath);
     } catch (error) {
       try {
-        fs.rmSync(tempPath, { force: true });
+        await fsp.rm(tempPath, { force: true });
       } catch {}
       throw error;
     }
-  }).catch(() => {});
+  }).catch((error) => {
+    emitDegrade(`reset failed (${error?.message ?? error}); the compact-pressure record may still be stale — restarting the session retries the reset.`);
+    process.exit(0);
+  });
 });
-' "$PRESSURE_FILE" >/dev/null 2>&1 || true
+' "$PRESSURE_FILE" 2>/dev/null || true
 
 exit 0
