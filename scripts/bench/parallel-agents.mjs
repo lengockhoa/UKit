@@ -18,6 +18,14 @@ import { spawn } from 'node:child_process';
 
 const SLOWDOWN_LIMIT = 2.0;
 
+// BUG-C22-21: a level must never wait forever — one wedged `shell:true` child
+// used to leave `settled < n` permanently and hang the whole benchmark
+// mid-level. A per-level deadline SIGKILLs unsettled children (their whole
+// process group — detached:true puts each `sh -c` in its own group so
+// grandchildren die too) and resolves the level marked timedOut.
+// UKIT_BENCH_LEVEL_TIMEOUT_MS overrides the budget for tests.
+const LEVEL_TIMEOUT_MS = Number(process.env.UKIT_BENCH_LEVEL_TIMEOUT_MS) || 30 * 60 * 1000; // 30 min
+
 function parseArgs(argv) {
   const opts = { levels: '1,3,5,10', cmd: 'yarn test:release-core', out: '.cache/bench/parallel-agents.json' };
   for (let i = 0; i < argv.length; i += 2) {
@@ -46,19 +54,43 @@ function runLevel(n, cmd) {
     let highWater = 0;
     let failures = 0;
     let settled = 0;
+    let timedOut = false;
+    let finished = false;
     const children = [];
+    // BUG-C22-21: per-level deadline — kill stragglers and resolve marked-failed.
+    const deadline = setTimeout(() => {
+      timedOut = true;
+      for (const child of children) {
+        if (!child.ukitSettled) {
+          child.ukitSettled = true;
+          settled += 1;
+          failures += 1;
+          try {
+            process.kill(-child.pid, 'SIGKILL'); // kill the whole process tree
+          } catch {
+            try { child.kill('SIGKILL'); } catch { /* already gone */ }
+          }
+        }
+      }
+      maybeFinish();
+    }, LEVEL_TIMEOUT_MS);
+    deadline.unref();
     for (let i = 0; i < n; i += 1) {
-      const child = spawn(cmd, { shell: true, stdio: 'ignore' });
+      const child = spawn(cmd, { shell: true, stdio: 'ignore', detached: true });
       live += 1;
       highWater = Math.max(highWater, live);
       children.push(child);
       child.on('error', () => {
+        if (child.ukitSettled) return;
+        child.ukitSettled = true;
         live -= 1;
         settled += 1;
         failures += 1;
         maybeFinish();
       });
       child.on('exit', (code) => {
+        if (child.ukitSettled) return;
+        child.ukitSettled = true;
         live -= 1;
         settled += 1;
         if (code !== 0) failures += 1;
@@ -66,8 +98,14 @@ function runLevel(n, cmd) {
       });
     }
     function maybeFinish() {
+      if (finished) return;
       if (settled === n) {
-        resolve({ n, wallClockMs: Date.now() - t0, failures, concurrencyHighWaterMark: highWater });
+        finished = true;
+        clearTimeout(deadline);
+        if (timedOut) {
+          console.error(`[bench] level n=${n}: deadline ${LEVEL_TIMEOUT_MS}ms exceeded — unsettled children killed and counted as failures`);
+        }
+        resolve({ n, wallClockMs: Date.now() - t0, failures, concurrencyHighWaterMark: highWater, timedOut });
       }
     }
   });
@@ -110,8 +148,8 @@ async function main() {
 
   const result = {
     cpuCount,
-    levels: rows.map(({ n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark }) => ({
-      n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark,
+    levels: rows.map(({ n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut }) => ({
+      n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut,
     })),
     recommended,
     measurementConditions: { loadAvgStart, loadAvgEnd, startedAt, finishedAt, cpuCount },
