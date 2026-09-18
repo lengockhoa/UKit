@@ -1,6 +1,6 @@
 # TASK-065 — Lane-A fixes: hook scripts, stdin staging, announcements, R2 residual
 
-- Status: `in_progress`
+- Status: `done`
 - Size: `L`
 - Owner: `claude-code`
 - Reviewer: `-`

@@ -49,7 +49,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit:
 
 ### BUG-C22-02 · R2 — sync fs inside handoff-resume deadline
-- Status: confirmed
+- Status: fixed
 - Severity: critical
 - Lane: A
 - Source: carried C21 residual R2
@@ -58,11 +58,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: both sync calls run inside the node block whose 3000ms unref'd deadline arms at :90; a stalled mount parks the loop so the deadline cannot fire — identical mechanism to C21-04. The RUN.md read was converted (`await fs.promises.readFile` :136); the fix was partial.
 - Evidence: live code at :93/:109; deadline armed :90; header comment :87-88 states the all-async invariant these violate. Line drift from recorded :81/:97 acknowledged — mechanism anchored.
 - Fix spec: convert both reads to `fsp` async inside the armed window (same pattern as C21-04); mirror to template twin.
-- Regression test: `tests/hooks/handoffResumeSyncFs.test.js` (stalled-fs INPUT_FILE/runtimePath read → deadline fires)
-- Fix commit:
+- Regression test: tests/hooks/c22LaneAFixes.test.js (BUG-C22-02 describes)
+- Fix commit: 21565e6
 
 ### BUG-C22-03 · reset-compact-pressure — swallow-all + sync fs inside deadline
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Source: C21-suspect SUS-01 (+ SUS-01b new facet, merged — same file)
@@ -71,11 +71,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: (1) every failure path is swallowed → pressure record stays intact with zero output → the documented "restart clears a stuck gate" escape hatch fails silently (FR-003(ii)); (2) ~13 sync fs calls inside the unref'd 8s deadline — stalled mount defeats the escape hatch itself (host kills at 12s, silently)
 - Evidence: `.catch(()=>{})` :169; `|| true` :171; `exit 0` :173 with no emission anywhere; grep inventory of sync fs calls; deadline :32 unref'd. NOTE: C21's "8s deadline races 8s host timeout" sub-claim was WRONG — settings registers SessionStart timeout=12s; the silent-swallow stands on its own.
 - Fix spec: add §8 `systemMessage` degrade emission on every failure path before `exit 0`; convert sync fs to `fsp` inside the armed window; mirror to template twin.
-- Regression test: `tests/hooks/resetCompactPressure.test.js` (failure path emits systemMessage; stalled-fs → deadline fires)
-- Fix commit:
+- Regression test: tests/hooks/c22LaneAFixes.test.js (BUG-C22-03 describes)
+- Fix commit: 060d429
 
 ### BUG-C22-04 · auto-prune-bash — invisible prune failure + sync fs inside deadline
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Source: C21-suspect SUS-03 (+ SUS-03b new facet, merged — same file)
@@ -84,8 +84,8 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: same dual mechanism as BUG-C22-03 — every failure produces zero output (FR-003(ii) abandoned configured work) and ~12 sync fs calls defeat the unref'd deadline on a stalled mount
 - Evidence: no stdout emission on any path except file-internal `appendAudit`; sync fs grep inventory; deadline :20 unref'd
 - Fix spec: add rate-limitable §8 `systemMessage` degrade on failure paths; convert sync fs to `fsp`; mirror to template twin. Owner posture decision: emit on failure only (keep success silent per §8 no-op row).
-- Regression test: `tests/hooks/autoPruneBash.test.js` (lock-timeout/write-error emits systemMessage; stalled-fs → deadline fires)
-- Fix commit:
+- Regression test: tests/hooks/c22LaneAFixes.test.js (BUG-C22-04 describes)
+- Fix commit: 8813e09
 
 ### BUG-C22-05 · completion-gate — persistent coordinator crash → block-forever
 - Status: confirmed
@@ -102,7 +102,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit:
 
 ### BUG-C22-06 · auto-allow-bash — sync fs inside deadline
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Source: new (LA-01)
@@ -111,11 +111,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: 10 sync fs calls inside the unref'd deadline on the PreToolUse Bash hot path (host timeout 12s); stalled mount defeats the deadline — same defect class as R2, file was never in the C21-04 grant
 - Evidence: grep inventory of shipped file; `unref()` at :147
 - Fix spec: convert sync fs to `fsp` inside the armed window; mirror to template twin.
-- Regression test: `tests/hooks/autoAllowSyncFs.test.js` (stalled-fs → deadline fires, no residual sync calls in window)
-- Fix commit:
+- Regression test: tests/hooks/c22LaneAFixes.test.js (BUG-C22-06 describes)
+- Fix commit: ca6e9c3
 
 ### BUG-C22-07 · missing-script silent `exit 0` cluster (4 hooks)
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Source: new (LA-02)
@@ -124,11 +124,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: `[ ! -f "$SCRIPT" ] → exit 0` silently disables a registered, configured gate/backup on any broken/partial install — zero output; inconsistent with sibling hooks that DO announce (`project-important.sh:67-70`, `record-execution.sh:66-68`, `completion-gate.sh:76-78`). For the hardcap gate it silently drops a fail-closed control.
 - Evidence: code-level proof in 4 shipped files; contrast rows cited
 - Fix spec: emit §8 `systemMessage` (or `permissionDecisionReason` where a decision shape is already emitted) naming the missing script before `exit 0` on all 4 paths; mirror to template twins.
-- Regression test: `tests/hooks/missingScriptAnnounce.test.js` (removed-script → user-visible reason on each of the 4 hooks)
-- Fix commit:
+- Regression test: tests/hooks/c22LaneAFixes.test.js (BUG-C22-07 describes; lane-A sites only — hardcap site delegated to lane B)
+- Fix commit: a75f1f2
 
 ### BUG-C22-08 · deadline-expiry silent `exit(0)` on 3 gated hooks
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: A
 - Source: new (LA-03)
@@ -137,11 +137,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: each deadline-killer is `setTimeout(() => process.exit(0), …)` — on expiry the gate times out and the tool call proceeds with NO §8 emission, while sibling fail-closed gate `sensitive-data-guard.sh:98-110` announces + exits 2 on the same condition; a timed-out gate silently passes work it never evaluated
 - Evidence: deadline bodies emit nothing before `process.exit(0)`; contrast :98-110
 - Fix spec: on deadline-expiry emit §8 degrade (`systemMessage` naming the gate + timeout) before `exit(0)`; posture per gate (fail-open gates keep exit 0 + announce; do NOT change allow/deny posture in this fix). Mirror to template twins.
-- Regression test: `tests/hooks/deadlineExpiryAnnounce.test.js` (forced deadline expiry → stdout JSON carries reason)
-- Fix commit:
+- Regression test: tests/hooks/c22LaneAFixes.test.js (BUG-C22-08 describes; lane-A sites only — hardcap site delegated to lane B)
+- Fix commit: 31fb726 + b045229
 
 ### BUG-C22-09 · verification-guard — catch-all degrade on stderr only
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: A
 - Source: new (LA-04)
@@ -150,11 +150,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: `.catch((err) => { stderr.write(...); process.exit(0) })` — the only diagnostic for an unexpected gate failure goes to stderr, which SPEC §9 says hosts may not surface; a wedged/crashed gate looks identical to a clean pass
 - Evidence: code-level proof at :544-549
 - Fix spec: emit §8 `systemMessage` degrade on stdout in the catch-all before `exit(0)` (keep stderr mirror); mirror to template twin.
-- Regression test: `tests/hooks/verificationGuardDegrade.test.js` (injected gate failure → stdout systemMessage)
-- Fix commit:
+- Regression test: tests/hooks/c22LaneAFixes.test.js (BUG-C22-09 describes)
+- Fix commit: 31fb726
 
 ### BUG-C22-10 · tee sweep count cap unreachable — `TEE_MAX_FILES=500` never enforced
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: B
 - Source: new (B-03)
@@ -163,11 +163,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: `entries` is built from at most `TEE_SWEEP_MAX_ENTRIES=128` scanned names (`scanned >= maxEntries → break`, :419-427), so `entries.length ≤ 128 < maxFiles=500` → `overflow` is ALWAYS 0 → the count-eviction branch is dead code. Only the 7-day age cutoff deletes; idle sessions never sweep at all (`maybeSweepTeeCache` only runs inside `persistRawOutput` :491).
 - Evidence: live `tee/` = 3,422 files (>6.8× cap); only 705 >7d old — even a full age pass leaves ~2,700; math: `removed < overflow` unreachable
 - Fix spec: compute `overflow` from the eligible-file count (full bounded readdir or running total of eligible names), not the scanned sample; additionally trigger the sweep on a bounded interval independent of writes (or state expected drain time per FR-006). Mirror to template twin.
-- Regression test: `tests/liveness/teeSweepCountCap.test.js` (>cap dir → count eviction converges to TEE_MAX_FILES)
-- Fix commit:
+- Regression test: tests/liveness/c22SweepCountCap.test.js
+- Fix commit: 0c9764b
 
 ### BUG-C22-11 · hook-telemetry sweep count cap unreachable
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: B
 - Source: new (B-04)
@@ -176,11 +176,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: identical shape — `TELEMETRY_SWEEP_MAX_ENTRIES=128 < TELEMETRY_MAX_FILES=200` → `overflow` always 0; only the 14d age cutoff deletes
 - Evidence: identical `overflow = Math.max(0, entries.length - maxFiles)` after a `scanned >= maxEntries` break; live dir 31 files (latent)
 - Fix spec: same one-line-class fix as BUG-C22-10 — compute overflow from eligible count, not scanned sample. Mirror to template twin.
-- Regression test: `tests/liveness/telemetrySweepCountCap.test.js`
-- Fix commit:
+- Regression test: tests/liveness/c22SweepCountCap.test.js
+- Fix commit: 75113b2
 
 ### BUG-C22-12 · exec-ledger sweep count cap unreachable
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: B
 - Source: new (B-05)
@@ -189,11 +189,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: `LEDGER_SWEEP_MAX_ENTRIES=128 < LEDGER_MAX_FILES=200` → count-cap branch (`removed < overflow && evictable && !receiptProtected`) unreachable; only the 30d age cutoff deletes
 - Evidence: code proof identical to BUG-C22-10; live dir 29 files
 - Fix spec: compute overflow from eligible count. Mirror to template twin. NOTE: same file as BUG-C22-01's `isDirectRun` edit — both rows already Lane B; single lane implements both, keep commits sliced one-bug-one-commit.
-- Regression test: `tests/liveness/execLedgerSweepCountCap.test.js`
-- Fix commit:
+- Regression test: tests/liveness/c22SweepCountCap.test.js
+- Fix commit: 9fa42e1
 
 ### BUG-C22-13 · omp bridge hook-errors sweep count cap unreachable
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: B
 - Source: new (B-06)
@@ -202,11 +202,11 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: `HOOK_ERROR_SWEEP_MAX_ENTRIES=128 < HOOK_ERROR_MAX_FILES=200` → `overflow` always 0; only age cutoff deletes
 - Evidence: `grep -n "overflow = Math.max" .omp/hooks/pre/ukit-bridge.js` → :412
 - Fix spec: compute overflow from eligible count. Mirror to template twin.
-- Regression test: `tests/liveness/ompBridgeSweepCountCap.test.js`
-- Fix commit:
+- Regression test: tests/liveness/c22SweepCountCap.test.js
+- Fix commit: b902179
 
 ### BUG-C22-14 · vision marker-dir sweep deletes `analyzed-*` receipts → vision gate re-fires
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: B
 - Source: C21-suspect SUS-04
@@ -215,8 +215,8 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: the 24h dir sweep removes the dir containing `analyzed-<sha>.json` receipts; `isAlreadyAnalyzed` (whose own comment :590-594 says it exists to stop re-arm loops) then sees no receipt → `--mark-pending` re-arms `pending-<sha>.json` for the same already-analyzed image → gate re-dispatches; repeats every 24h forever for any image in the selectImages window
 - Evidence: `pruneMarkerDirs` removes dirs only (`entry.isDirectory()` gate :505) and `analyzed-*` files live INSIDE those dirs; live tree shows both states coexisting (6 marker dirs with `pending-*` armed, 16 top-level orphans)
 - Fix spec: preserve/relocate `analyzed-*` receipts when pruning their marker dir (e.g., write receipts to an age-bounded sibling file, or skip dirs containing `analyzed-*` until a longer receipt TTL); mirror to template twin.
-- Regression test: `tests/liveness/visionRearmLoop.test.js` (aged marker dir + analyzed receipt → no re-arm)
-- Fix commit:
+- Regression test: tests/liveness/* (C22-14/18 regression tests, commit d1b41a1)
+- Fix commit: 6be5ef6
 
 ### BUG-C22-15 · skill-router spawns `node compact-threshold.mjs prompt` unbounded
 - Status: confirmed
@@ -233,7 +233,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit:
 
 ### BUG-C22-16 · `withFileLock` busy-spin — runtime twin (token-utils.mjs)
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: B
 - Source: C21-suspect SUS-05
@@ -242,8 +242,8 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: a persistent `fs.stat(lockPath)` error (EPERM/ENOTDIR/EIO — not the ENOENT "vanished" case the comment assumes) makes `continue` jump to `while (!locked)` top BEFORE both the `maxWaitMs` break and the backoff sleep → tight mkdir→stat→throw loop for the process lifetime
 - Evidence: code path trace — acquire fails EEXIST → stat throws → continue → mkdir EEXIST → stat throws → loop; exits at :154/:182 unreachable while stat keeps throwing
 - Fix spec: move the `maxWaitMs` check (and a bounded failure counter) before/inside the catch so a persistent stat error still reaches the exit path and sleeps between retries; mirror to template twin. Keep patch symmetric with BUG-C22-17.
-- Regression test: `tests/liveness/tokenUtilsLockSpin.test.js` (persistent stat error → exits within maxWait)
-- Fix commit:
+- Regression test: tests/liveness/tokenUtilsLockSpin.test.js
+- Fix commit: 6f07717
 
 ### BUG-C22-17 · `withFileLock` busy-spin — core twin (fileOps.js)
 - Status: confirmed
@@ -259,7 +259,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit:
 
 ### BUG-C22-18 · legacy top-level `vision/analyzed-*.json` orphans never pruned
-- Status: confirmed
+- Status: fixed
 - Severity: low
 - Lane: B
 - Source: C21-suspect SUS-06
@@ -268,8 +268,8 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Root cause: top-level `analyzed-<sha>.json` files match neither pruner's filter and no other code path removes them; growth bounded only by unique-sha count but never converges
 - Evidence: live `find .ukit/storage/cache/vision -maxdepth 1 -name "analyzed-*"` = 16 files; zero removal code for that path
 - Fix spec: extend `pruneImageFiles` (or add a third bounded pass) to remove aged top-level `analyzed-*.json` receipts — coordinate the TTL with BUG-C22-14 so receipts needed by `isAlreadyAnalyzed` are not deleted early; mirror to template twin.
-- Regression test: `tests/liveness/visionOrphans.test.js`
-- Fix commit:
+- Regression test: tests/liveness/* (C22-14/18 regression tests, commit d1b41a1)
+- Fix commit: 151c355
 
 ### BUG-C22-19 · `.claude/ukit/.ukit/backups/` `.bak` writer has no pruner
 - Status: confirmed
