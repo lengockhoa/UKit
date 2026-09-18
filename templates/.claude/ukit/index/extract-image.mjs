@@ -497,6 +497,23 @@ function pruneImageFiles(outDir) {
       // ignore
     }
   }
+
+  // BUG-C22-18: legacy top-level analyzed-<sha>.json receipts match neither
+  // pruner and never converge — remove them once past the shared receipt TTL.
+  // Safe: isAlreadyAnalyzed() only reads receipts INSIDE marker dirs; nothing
+  // consults the top-level orphans.
+  const now = Date.now();
+  for (const e of entries) {
+    if (!e.isFile() || !e.name.startsWith('analyzed-') || !e.name.endsWith('.json')) continue;
+    try {
+      const full = path.join(outDir, e.name);
+      if (now - fs.statSync(full).mtimeMs > ANALYZED_RECEIPT_MAX_AGE_MS) {
+        fs.unlinkSync(full);
+      }
+    } catch {
+      // ignore
+    }
+  }
 }
 
 function pruneMarkerDirs(outDir) {
