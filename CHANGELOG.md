@@ -2,6 +2,53 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.2 - 2026-09-18
+
+Stability release — 17 confirmed hang / silent-idle / silent-hook defects fixed with
+root causes (full register: `docs/AI_HANDOFF/BUGS-2.6.2.md`), focused on the "system
+goes quiet and does nothing" failure class.
+
+- **No more silent degraded input (§8 contract, BUG-C21-01/02/03)**: every hook that
+  stages stdin now *announces* when staging fails, stalls, or refuses — fail-closed
+  hooks (`block-dangerous`, `protect-files`, `context-hardcap-gate`,
+  `sensitive-data-guard`) emit an `ask`/`systemMessage` JSON + stderr `BLOCKED` +
+  `exit 2`; advisory hooks emit a `systemMessage` + `exit 0`. The old bounded-cut
+  silently truncated and proceeded. `sensitive-data-guard` now also fails closed
+  (exit 2) on any non-refusal staging failure and mirrors its deadline block to
+  stderr so the reason survives `process.exit` truncation.
+- **Sync-fs defeats inside self-deadlines removed (BUG-C21-04)**: the
+  deadline-guarded node blocks in `context-window-guard.sh` and
+  `context-hardcap-gate.sh` no longer call synchronous `fs.*Sync` inside the kill
+  window — a stalled `.ukit` mount can no longer freeze the gate so the unref'd
+  deadline can never fire. (Residual call-frame past the grant boundary recorded
+  as BUG-C21-R1/R2 for the next cycle.)
+- **Host timeouts now cover internal budgets (BUG-C21-05)**: every hook registered
+  in `settings.json` gets `timeout ≥ stage bound + node deadline + margin`; the
+  regression test iterates *all* registered hooks instead of a hand-picked list,
+  and four under-budgeted hooks (`auto-allow-bash`, `vision-router`,
+  `auto-prune-bash`, `reset-compact-pressure`) were raised to 12s.
+- **Missing `await` in skill-router (review major)**: an un-awaited async context
+  snapshot could leave the router writing a stale/partial decision silently.
+- **CLI hangs eliminated (BUG-C21-12/13)**: `ukit update`/`install` `spawnSync`
+  calls now carry timeouts with `killSignal: 'SIGKILL'` (SIGTERM alone keeps
+  waiting on signal-resistant children); a wedged `npm root -g` now reports
+  `global-root-query-timeout` instead of hanging forever. `promptYesNo` resolves
+  on stdin EOF / `ERR_USE_AFTER_CLOSE` instead of hanging or crashing.
+- **Unbounded growth bounded (BUG-C21-07/09/10/11)**: `tee/` cache, hook-errors
+  jsonl, hook-latency and exec-ledger session files now have count caps; the
+  ledger protects receipt files (`.journal`, `.quarantine`, gate crash counter)
+  from count-cap eviction, and the overflow basis uses `entries.length`
+  (post-filter) everywhere.
+- **Handoff machinery (BUG-C21-15)**: all four `RUN.md` `Phase:` consumers treat
+  `done`/`blocked` as terminal — dead runs no longer nag forever.
+- **Wiring/parity (BUG-C21-06/08/14/16/17)**: stale-spec-guard deadline exits
+  distinguish "stall" from "match"; `provision-worktree` spawnSync calls carry
+  timeouts; `task-budget-validator.mjs` is manifest-covered so the documented
+  command works on fresh installs; `verification-guard.sh` is actually registered
+  on PreToolUse Bash; shipped `config.json` regained `codex-context-budget` and a
+  parity test now guards every array field under `subagents`.
+
+
 ## 2.6.0 - 2026-09-18
 
 handoff-fullstack v2 — autonomous create→implement→review loop that runs to 100%

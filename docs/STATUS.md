@@ -2,11 +2,21 @@
 
 ## Freshness
 - Last meaningful update: 2026-09-18
-- Updated by: Claude (C20 closeout)
+- Updated by: Claude (C21 closeout)
 - Status confidence: high
 - Stale after: 72h
 
 ## Active work
+
+**2026-09-18 — cycle-21 stability release 2.6.2.** Full-repo audit (handoff-fullstack
+cycle-21, 4 audit lanes) confirmed 17 hang/silent-idle/silent-hook bugs with root causes —
+all fixed, reviewed (4 independent reviewers), and re-fixed over 2 auto-fix rounds.
+Headline: every hook now *announces* on degraded/stalled input per §8 (fail-closed
+ask-JSON + stderr BLOCKED + exit 2; advisory systemMessage + exit 0) — no more silent
+truncation; sync fs removed from deadline-guarded node blocks; all registered hook
+timeouts cover stage+deadline+margin; spawnSync timeouts use SIGKILL; `ukit update`
+reports `global-root-query-timeout` instead of hanging. Residuals BUG-C21-R1/R2 deferred
+(next cycle). Full suite 2265/2265. Register: `docs/AI_HANDOFF/BUGS-2.6.2.md`.
 
 **2026-09-18 — handoff-fullstack v2 shipped in 2.6.0.** Autonomous create→implement→review
 loop: handoff-cursor Stop-gate lane (never-stall fix for post-recap idle), mandatory

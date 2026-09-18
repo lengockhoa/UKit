@@ -9,6 +9,30 @@ after each move, stated concretely: every moved entry title is grepped verbatim
 (`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
 so no non-header line of a moved entry exists in both files.
 
+## 2026-09-18 — cycle-21 stability audit: 17 hang/silent-idle fixes → 2.6.2
+
+- **Audit + fix (handoff-fullstack cycle-21).** 4 parallel audit lanes confirmed 17 bugs with
+  root causes (BUGS-2.6.2.md); all fixed and reviewed (4 reviewers, CHANGES_REQUESTED on 3 →
+  R4.5 two-round auto-fix). Headline: §8 degraded-input announcements on all 18 hooks
+  (fail-closed ask-JSON+stderr+exit 2 / advisory systemMessage+exit 0 — the old bounded-cut
+  truncated silently); sync-fs removed from deadline-guarded node blocks (stalled `.ukit`
+  mount defeated self-kill); every registered hook timeout now ≥ stage+deadline+margin
+  (4 raised to 12s, test iterates all registered hooks); spawnSync timeouts use
+  killSignal SIGKILL (SIGTERM keeps waiting on signal-resistant children); promptYesNo
+  resolves on EOF/ERR_USE_AFTER_CLOSE; tee/hook-errors/hook-latency/exec-ledger growth
+  bounded with receipt-file eviction protection; RUN.md `Phase: blocked` terminal in all
+  4 consumers; task-budget-validator manifest-covered; verification-guard actually
+  registered; shipped config parity guarded for all subagents arrays.
+- **Residuals deferred:** BUG-C21-R1 (sync readFileSync via buildCompactThresholds inside
+  gate deadline — needs sync→async API change) and BUG-C21-R2 (handoff-resume sync fs)
+  recorded in BUGS-2.6.2.md for the next cycle.
+- **Incidents:** PROJECT_IMPORTANT.md deleted mid-run by a lane agent and restored;
+  two agents vanished from the task registry (SMB drive) — verdicts recovered from JSONL
+  transcripts; installed settings mirror briefly held raw {{compact.autoCompactWindow}}
+  placeholder after a resync — re-rendered.
+- **Release:** 2.6.2 — version bump + CHANGELOG + npm publish in this cycle.
+- Verification: full `yarn test` 2265/2265 green post-fix; §8 announce sweep green.
+
 ## 2026-09-18 — handoff-fullstack v2: autonomous loop, spec gate, never-stall Stop gate
 
 - **Root cause of the post-recap stall found + fixed.** `execution-ledger.mjs` (the fail-closed completion evaluator the Stop coordinator spawns) had no awareness of `docs/AI_HANDOFF/RUN.md` — a mid-run stop after a recap was released and the session went idle. Added a third lane to `stop-coordinator.mjs` (source + templates mirror): `evaluateHandoffCursor` reads the run cursor and emits `decision: block` carrying the cursor's `Next:` step while `Phase:` is not `done`/`blocked`. Merge order is now fail-closed completion failure > completion block > handoff-cursor block > watchdog block > merged advisory > silent. Liveness breaker: an un-advancing cursor releases after `handoff.fullstack.stopGateMaxStalledBlocks` (default 12) consecutive blocks — same shape as the ledger's noProgressCount breaker; the lane is advisory-on-failure and `stopGateEnabled` can disable it.
