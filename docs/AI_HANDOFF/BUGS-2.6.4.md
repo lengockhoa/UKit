@@ -285,7 +285,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 0f0c635
 
 ### BUG-C22-20 · `verify-release.mjs` spawns with no timeout
-- Status: confirmed
+- Status: fixed
 - Severity: medium
 - Lane: C
 - Source: new (C-02)
@@ -295,7 +295,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: `sed -n 70,100p` — options carry `cwd/env/stdio` only; `npm view` is a live network call
 - Fix spec: add explicit `timeout` + `killSignal:'SIGKILL'` (or an armed watchdog that tree-kills and rejects with a named step-timeout error) to both spawn sites; document per-step budgets.
 - Regression test: `tests/scripts/verifyReleaseTimeout.test.js` (wedged fake child → step fails with timeout error in bounded time)
-- Fix commit:
+- Fix commit __PENDING__
 
 ### BUG-C22-21 · `parallel-agents.mjs` — N children, no timeout, partial-settle hang
 - Status: confirmed
