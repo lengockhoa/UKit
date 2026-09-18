@@ -78,3 +78,19 @@ C18 closed 2026-09-17 — all three tasks `done` (commit a9a4092). Retained here
 | TASK-046 | Security/liveness/cache/artifact regression gate | done | TASK-036–TASK-045 | - |
 | TASK-047 | Mandatory 3-lane fresh-context review | done | TASK-046 | - |
 | TASK-048 | Docs + atomic 2.5.0 release | done | TASK-047 | - |
+
+## Cycle C21 — Hang/idle/silent-block audit + fix (release 2.6.2)
+
+| Task | Name | Status | Dependencies | Reviewer |
+|------|------|--------|--------------|----------|
+| TASK-049 | Lane-A audit: hook scripts + stdin staging + registration | ready | none | - |
+| TASK-050 | Lane-B audit: runtime modules + index helpers + omp bridge + cache growth | ready | none | - |
+| TASK-051 | Lane-C audit: CLI + source core + diagnostics | ready | none | - |
+| TASK-052 | Lane-D audit: wiring, state machinery, config drift | ready | none | - |
+| TASK-053 | Consolidate BUGS-2.6.2.md + gate ≥10 confirmed | ready | TASK-049, TASK-050, TASK-051, TASK-052 | - |
+| TASK-054 | Lane-A fixes: hooks, stdin staging, announcements | ready | TASK-053 | - |
+| TASK-055 | Lane-B fixes: runtime, index helpers, omp bridge, cache growth | ready | TASK-053 | - |
+| TASK-056 | Lane-C fixes: CLI, source core, diagnostics | ready | TASK-053 | - |
+| TASK-057 | Lane-D fixes: wiring, manifest, handoff-state machinery | ready | TASK-053 | - |
+| TASK-058 | Regression gate: full suite + announcement sweep + verify | ready | TASK-054, TASK-055, TASK-056, TASK-057 | - |
+| TASK-059 | Docs + atomic 2.6.2 release | ready | TASK-058 | - |

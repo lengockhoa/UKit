@@ -1,6 +1,7 @@
 Command: handoff-fullstack
-Goal: Implement PROJECT_IMPORTANT.md feature per docs/PROJECT_IMPORTANT_SPEC.md (target release 2.5.0).
+Goal: Review all of UKit, debug and fix ≥10 system-hang/idle/silent-hook bugs with concrete root causes, release 2.6.2 with fewest bugs possible.
 Base: main
-Phase: done
-Cursor: C20 CLOSED — all 13 tasks (036–048) done; 1 fix round (041); 3 tier re-reviews (036/042/045); pushed cc60332; npm 2.5.0 live
-Next: none — cycle complete. A new handoff-fullstack run starts a fresh cycle (needs a new Problem/feature).
+Phase: P3
+Cursor: plan approved (Round 2) — 11 tasks TASK-049..059, 5 waves
+Next: P3 commit plan, then I1 setup + wave 1 (4 parallel audit tasks 049-052)
+QuietScans: 0/2
