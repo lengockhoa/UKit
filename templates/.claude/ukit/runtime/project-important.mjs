@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import { open, stat as lstat } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   scanText,
@@ -356,5 +357,25 @@ export async function renderProjectImportantForProject(projectRoot, options = {}
     return inspection;
   } catch {
     return invalidResult('unreadable');
+  }
+}
+
+// CLI entry (TASK-041, spec §9): `node project-important.mjs` prints the
+// deterministic rendered envelope — or the frozen invalid-state warning — for
+// the resolved project root. Advisory fail-open: any unexpected error degrades
+// to the deterministic `unreadable` warning and the process still exits 0, so a
+// SessionStart hook can never block the session on a renderer fault.
+if (
+  process.argv[1]
+  && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  try {
+    const projectRoot = process.env.UKIT_PROJECT_ROOT
+      || process.env.CLAUDE_PROJECT_DIR
+      || process.cwd();
+    const inspection = await renderProjectImportantForProject(projectRoot);
+    process.stdout.write(`${inspection.rendered ?? PROJECT_IMPORTANT_WARNINGS.unreadable}\n`);
+  } catch {
+    process.stdout.write(`${PROJECT_IMPORTANT_WARNINGS.unreadable}\n`);
   }
 }

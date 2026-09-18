@@ -2,5 +2,5 @@ Command: handoff-fullstack
 Goal: Implement PROJECT_IMPORTANT.md feature per docs/PROJECT_IMPORTANT_SPEC.md (target release 2.5.0).
 Base: main
 Phase: I3
-Cursor: wave 2 done — TASK-037 PASS, committed 851dba3; wave 3 TASK-038 running
-Next: TASK-038 completes → copy-back via `git diff main` → wave-3 commit → wave 4 (TASK-039, 041→042 serial)
+Cursor: wave 3 done — TASK-038 PASS, committed 5ffefb0; wave 4 batch 1 running (TASK-039 + TASK-041 parallel)
+Next: both complete → copy-back (+ gitignored .claude mirrors) → TASK-042 (needs 041 merged) → wave-4 commit → wave 5 (044, 045)

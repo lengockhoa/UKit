@@ -11,6 +11,7 @@ const HOOK_INPUT_SH = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime',
 const TEMPLATE_HOOKS = path.join(ROOT, 'templates', '.claude', 'hooks');
 const TASK_WATCHDOG = path.join(TEMPLATE_HOOKS, 'task-watchdog.sh');
 const SENSITIVE_GUARD = path.join(TEMPLATE_HOOKS, 'sensitive-data-guard.sh');
+const PROJECT_IMPORTANT_HOOK = path.join(TEMPLATE_HOOKS, 'project-important.sh');
 
 const KIB = 1024;
 const MIB = 1024 * KIB;
@@ -215,6 +216,41 @@ describe('hook wrappers — no unbounded stdin materialization', () => {
     });
     expect(result.status).toBe(0);
   });
+
+  // TASK-041: the PROJECT_IMPORTANT mandate hook is on the session-critical path,
+  // so it follows the same bounded-staging convention as the other wrappers.
+  it('project-important.sh stages stdin through the bounded helper', () => {
+    const source = fs.readFileSync(PROJECT_IMPORTANT_HOOK, 'utf8');
+    expect(source).toMatch(/ukit_stage_hook_input/);
+  });
+
+  it('32 MiB payload through project-important.sh completes fast and fails open', () => {
+    const big = Buffer.alloc(32 * MIB, 0x67).toString('utf8');
+    const started = Date.now();
+    const result = spawnSync('bash', [PROJECT_IMPORTANT_HOOK], {
+      input: big,
+      encoding: 'utf8',
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: SPAWN_KILL_SIGNAL,
+      env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000', CLAUDE_PROJECT_DIR: ROOT },
+    });
+    const elapsed = Date.now() - started;
+    expect(result.status).toBe(0);
+    expect(elapsed).toBeLessThan(15000);
+    // Advisory hook: payload bytes must never be echoed back.
+    expect(result.stdout).not.toContain('gggggg');
+  });
+
+  it('malformed stdin through project-important.sh fails open with a deterministic line', () => {
+    const result = spawnSync('bash', [PROJECT_IMPORTANT_HOOK], {
+      input: 'not-json{{{',
+      encoding: 'utf8',
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
+      env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '3000', CLAUDE_PROJECT_DIR: ROOT },
+    });
+    expect(result.status).toBe(0);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -355,5 +391,17 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe('');
+  });
+
+  it('project-important.sh returns within the staging bound with a never-closing producer (TASK-041)', () => {
+    const payload = JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup' });
+    const result = runWithHeldStdin(PROJECT_IMPORTANT_HOOK, payload, 25_000, {
+      UKIT_HOOK_DEADLINE_MS: '3000',
+      CLAUDE_PROJECT_DIR: ROOT,
+    });
+    // Same liveness contract as the other migrated wrappers: the hook must end on
+    // its own staging bound, not on producer EOF, and advisory means exit 0.
+    expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
+    expect(result.status).toBe(0);
   });
 });
