@@ -310,17 +310,14 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
     expect(result.toolName).toBe('Edit');
     expect(calls).toEqual(HOOK_EVENT_MAP.tool_call['Edit|Write']);
     expect(execCalls).toHaveLength(1);
-    // WS-B + TASK-018: the timeout scales with the chain but is capped by the
-    // runner's explicit chain ceiling (min(max(10s, n×4s), 16s) + 4s margin, the
-    // margin covering the runner's TERM→KILL grace + hard settle slack) — the
-    // Edit|Write chain has 6 scripts, so 20s, not the linear 24s + margin.
+    // WS-B + TASK-018 + BUG-C22-25: the timeout scales with the chain but is
+    // capped by the runner's chain ceiling (min(max(10s, n×12s), 52s) + 4s margin,
+    // the margin covering the runner's TERM→KILL grace + hard settle slack) — the
+    // Edit|Write chain has 6 scripts, so min(72s,52s)+4s = 56s.
     const editWriteCount = HOOK_EVENT_MAP.tool_call['Edit|Write'].length;
     expect(execCalls[0].options).toMatchObject({
       cwd: '/proj',
-      timeout: Math.min(
-        30000,
-        Math.min(Math.max(10000, editWriteCount * 4000), 16000) + 4000,
-      ),
+      timeout: Math.min(Math.max(10000, editWriteCount * 12000), 52000) + 4000,
     });
     expect(execCalls[0].command).toBe(process.execPath);
     expect(execCalls[0].args[0]).toMatch(/\.claude\/ukit\/runtime\/hook-chain-runner\.mjs$/);
@@ -421,16 +418,15 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
   });
 
   it('scales the exec timeout with the chain size so later scripts are not orphaned', async () => {
-    // WS-B + TASK-018: before_agent_start carries 4 scripts; the runner budgets
-    // max(10s, n×4s)=16s, which exactly equals the 16s chain ceiling, so the
-    // bridge timeout must be 16s + 4s margin = 20000, not the flat 12000 and not
-    // the unbounded linear growth.
+    // WS-B + TASK-018 + BUG-C22-25: before_agent_start carries 4 scripts; the
+    // runner budgets min(max(10s, n×12s), 52s) = 48s, so the bridge timeout must
+    // be 48s + 4s margin = 52000, not the flat 12000 and not unbounded growth.
     const scripts = HOOK_EVENT_MAP.before_agent_start;
     expect(scripts.length).toBeGreaterThanOrEqual(4);
     const { pi, execCalls } = makeFakePi();
     await runScriptChain(pi, scripts, { hook_event_name: 'UserPromptSubmit', prompt: 'hi' }, { projectRoot: '/proj' });
     expect(execCalls).toHaveLength(1);
-    const expected = Math.min(30000, Math.min(Math.max(10000, scripts.length * 4000), 16000) + 4000);
+    const expected = Math.min(Math.max(10000, scripts.length * 12000), 52000) + 4000;
     expect(execCalls[0].options.timeout).toBe(expected);
     expect(execCalls[0].args.slice(2).map((scriptPath) => path.basename(scriptPath))).toEqual(scripts);
   });
@@ -1906,8 +1902,8 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
       expect(entry.killed).toBe(false);
     }
     expect(parsed.budgetExhausted).toBe(false);
-    // Ceiling caps what used to be linear growth to 24s for six hooks.
-    expect(parsed.budgetMs).toBe(16000);
+    // BUG-C22-25: ceiling is now 52s; six children at 12s each budget 72s → capped.
+    expect(parsed.budgetMs).toBe(52000);
   });
 
   it('runner failure taxonomy keeps overflow, timeout, signal, and exit-code failures distinct', () => {

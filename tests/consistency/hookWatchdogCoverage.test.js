@@ -37,6 +37,9 @@ const EXIT_ARM = /setTimeout\(\(\) => process\.exit\(\d+\), HOOK_DEADLINE_MS\)\.
 // §8 reason), never pass silently — its arm is a function body, not the bare
 // exit shape above. Still an armed wall-clock watchdog, different posture.
 const EXIT_ARM_FAILCLOSED = /setTimeout\(\(\) => \{[\s\S]*?process\.exit\(2\)[\s\S]*?\}, HOOK_DEADLINE_MS\)\.unref\(\)/;
+// BUG-C22-08 posture: a fail-open arm that announces the degrade before exit(0) —
+// same watchdog, function body with an emission instead of the bare exit shape.
+const EXIT_ARM_FAILOPEN_EMITTING = /setTimeout\(\(\) => \{[\s\S]*?process\.exit\(0\)[\s\S]*?\}, HOOK_DEADLINE_MS\)\.unref\(\)/;
 const INLINE_ARM = new RegExp(
   `const HOOK_DEADLINE_MS = Number\\.parseInt\\(process\\.env\\.UKIT_HOOK_DEADLINE_MS \\|\\| (?:''|""), 10\\) \\|\\| \\d+;`,
 );
@@ -112,7 +115,7 @@ function scanHooksDir(dir, label) {
     // slipped through while its heredoc carried the only arm.
     const unarmedInline = extractInlineBlocks(source)
       .filter((block) => !(INLINE_ARM.test(block.body)
-        && (EXIT_ARM.test(block.body) || EXIT_ARM_FAILCLOSED.test(block.body))))
+        && (EXIT_ARM.test(block.body) || EXIT_ARM_FAILCLOSED.test(block.body) || EXIT_ARM_FAILOPEN_EMITTING.test(block.body))))
       .map((block) => `${label}/${entry}:${block.line} (${block.kind})`);
     expect(
       unarmedInline,

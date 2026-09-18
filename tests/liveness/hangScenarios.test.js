@@ -194,7 +194,13 @@ exit 0
     const exec = spawnSync(NODE_BIN, [CHAIN_RUNNER, '{"session_id":"liveness-chain"}', ...scripts], {
       encoding: 'utf8',
       timeout: 30_000,
-      env: { ...process.env, UKIT_HOOK_CHILD_BUDGET_MS: '4000' },
+      env: {
+        ...process.env,
+        // Pin the pre-C22-25 budget shape so this H06 regression keeps asserting
+        // the ceiling mechanism itself (n×child capped), not the new defaults.
+        UKIT_HOOK_CHILD_BUDGET_MS: '4000',
+        UKIT_HOOK_CHAIN_CEILING_MS: '16000',
+      },
     });
     const elapsedMs = Date.now() - startedAt;
 
