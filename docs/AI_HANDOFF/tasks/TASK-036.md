@@ -114,3 +114,14 @@ FINDINGS:
   important: none — all 10 TOKEN_PATTERNS verified verbatim vs base-commit hook (labels + regexes identical), gate (`sensitiveDataGate === false`) and SHA-256 exact-value allowlist semantics match; leak-safe return shape asserted; module has no consumers yet so zero regression surface
   minor: tests/core/sensitiveValueScanner.test.js:23 — odd spacing `'Ab3-_' .repeat(5)` (cosmetic); `allowed` flag semantics are module-defined since interface does not pin it
 NEXT_STATUS_FOR_INDEX: approved
+
+## Reviewer Verdict (tier re-review)
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5
+EXECUTOR_MODEL: claude-opus-4-8
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none — re-verified in main tree: all 10 TOKEN_PATTERNS verbatim vs base-commit hook (labels + regexes identical), explicit-false gate and SHA-256 exact-value allowlist semantics match the hook, lastIndex reset prevents /g state bleed, return shape is labels-only (leak-safe), and the hook now consumes the mirror via scanText labels — parity chain hook → sensitive-value-scanner.mjs ≡ src/core/sensitiveValueScanner.js holds; zero regression surface (no other consumers yet)
+  minor: tests/core/sensitiveValueScanner.test.js:15 — cosmetic spacing `'Ab3-_' .repeat(5)`; loadSensitiveAllowlist's 64-hex filter is stricter than the hook's typeof-string filter (semantically equivalent — non-hex strings can never match a real digest); `allowed:false` when mixed allowlisted+flagged matches is module-defined, interface does not pin it
+NEXT_STATUS_FOR_INDEX: approved

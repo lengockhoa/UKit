@@ -106,3 +106,14 @@ FINDINGS:
   important: templates/.omp/hooks/pre/ukit-bridge.js:712 — 'steer'-only delivery is spec-correct but the live omp smoke AC was not executed (executor disclosed); if steer is not retained post-compact in real omp, post-compact context is silently lost — schedule the deferred smoke before relying on this in production
   minor: none — event map order, advisory-only classification, single-channel send, test coverage (all 7 cases), and byte-parity mirror all verified; updated pre-existing dual-send assertions are faithful
 NEXT_STATUS_FOR_INDEX: approved_minor
+
+## Reviewer Verdict (tier re-review)
+VERDICT: approved_minor
+REVIEWER_MODEL: unic-smart (handoff.reviewer binding; exact upstream model ID unexposed — not claude-sonnet-4-6)
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: live omp smoke AC still unexecuted (executor-disclosed); 'steer'-only post-compact delivery is spec §10/§17-correct and consistent with the in-code omp v18.0.10 source-read note, but if real omp drops 'steer' post-compact the context is silently lost — schedule the deferred smoke before production reliance
+  minor: .omp/ dev mirror is gitignored so it never appears in `git diff`; byte-parity re-verified manually via `diff -q` (identical) — parity rests on the install-time copy, not on tracked history; settings.json SessionStart order re-verified to match HOOK_EVENT_MAP literally
+NEXT_STATUS_FOR_INDEX: approved_minor

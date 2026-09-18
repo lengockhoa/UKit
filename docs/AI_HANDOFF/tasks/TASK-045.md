@@ -104,3 +104,14 @@ FINDINGS:
   important: src/core/uninstall.js:91 — `plan.exhausted` is set but never consumed; when all 101 backup slots are occupied the real run skips `createImportantBackup` (wouldBackup=false) and proceeds silently — no abort, no warning — making the throw-on-exhaustion path in createImportantBackup unreachable and "bounded limit fails safe" ambiguous (no data loss: source is preserved in place regardless; suggest surfacing a backupWarning or aborting on plan.exhausted)
   minor: src/core/uninstall.js:85-88 — stale-byte reuse window: source read at plan time, so a source modified between plan and createImportantBackup can "reuse" an existing backup matching old bytes (harmless, source never deleted); src/core/uninstall.js:140 — fs.rm force-cleanup after a non-EEXIST copy error could remove a racing process's file at the candidate path; plan-time readFile failure on a regular-but-unreadable source throws raw (also on dry-run) instead of the friendly abort message
 NEXT_STATUS_FOR_INDEX: approved_minor
+
+## Reviewer Verdict (tier re-review)
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-4-5
+EXECUTOR_MODEL: claude-sonnet-4-5
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: src/core/uninstall.js:91 — plan.exhausted set but never consumed; when all 101 backup slots are occupied the real run skips createImportantBackup (wouldBackup=false) and deletes managed paths silently with no backup and no warning — "bounded limit fails safe" is ambiguous (no data loss: source preserved in place; suggest surfacing a backupWarning or aborting on plan.exhausted)
+  minor: src/core/uninstall.js:65-88 — stale-byte reuse window (source read at plan time; a source modified before createImportantBackup can "reuse" a backup matching old bytes — harmless, source never deleted); src/core/uninstall.js:138 — fs.rm force-cleanup after a non-EEXIST copy error could remove a racing process's file at the candidate path; src/core/uninstall.js:65 — plan-time readFile failure on a regular-but-unreadable source throws raw (also on dry-run) instead of the friendly abort message
+NEXT_STATUS_FOR_INDEX: approved_minor
