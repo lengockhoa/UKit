@@ -82,12 +82,33 @@ OUTPUT=$(printf '%s' "$INPUT" | UKIT_HARNESS=claude-code UKIT_HOOK_DEADLINE_MS="
 STATUS=$?
 
 if [ "$STATUS" -ne 0 ]; then
+  # BUG-C22-05: a PERSISTENT coordinator crash must not block every Stop forever.
+  # Byte-append one marker per crash; a clean run deletes the file, so the count
+  # is consecutive crashes, not lifetime crashes. File-based (no node) so the
+  # breaker still works when node itself is what is crashing.
+  CRASH_FILE="$PROJECT_ROOT/.ukit/storage/cache/completion-gate-crash.streak"
+  mkdir -p "$(dirname "$CRASH_FILE")" 2>/dev/null
+  printf '.' >> "$CRASH_FILE" 2>/dev/null
+  STREAK="$(wc -c < "$CRASH_FILE" 2>/dev/null | tr -d '[:space:]')"
+  case "$STREAK" in ''|*[!0-9]*) STREAK=1 ;; esac
+  MAX_STREAK="$(sed -n 's/.*"stopGateMaxCrashStreaks"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$PROJECT_ROOT/.ukit/storage/config.json" 2>/dev/null | head -1)"
+  case "$MAX_STREAK" in ''|*[!0-9]*) MAX_STREAK=3 ;; esac
+  if [ "$STREAK" -gt "$MAX_STREAK" ]; then
+    # Loud release after the cap: the gate is broken, not the work — say so,
+    # name remediation, and let the session end instead of looping forever.
+    rm -f "$CRASH_FILE" 2>/dev/null
+    printf '%s\n' '{"systemMessage":"UKit stop coordinator released this stop after '"$MAX_STREAK"' consecutive infrastructure failures (the coordinator crashed every Stop — gate fail-closed cap reached). The completion gate is DOWN, not your work: run `ukit install` to repair, then re-send the task in a new message if the run must continue."}'
+    exit 0
+  fi
   # TASK-025: the Stop coordinator is the fail-closed blocker — a crash must not
   # release the stop. The reason is a fixed redacted string: crash detail (already
   # written to stderr by the coordinator) never leaks into the decision.
-  printf '%s\n' '{"decision":"block","reason":"UKit stop coordinator: infrastructure failure while evaluating this stop — the stop is blocked fail-closed (details withheld). Run: ukit install, then re-send the task in a new message."}'
+  printf '%s\n' '{"decision":"block","reason":"UKit stop coordinator: infrastructure failure while evaluating this stop — the stop is blocked fail-closed (crash streak '"$STREAK"'/'"$MAX_STREAK"'; details withheld). Run: ukit install, then re-send the task in a new message."}'
   exit 0
 fi
+
+# A clean coordinator run resets the consecutive-crash streak.
+rm -f "$PROJECT_ROOT/.ukit/storage/cache/completion-gate-crash.streak" 2>/dev/null
 
 if [ -n "$OUTPUT" ]; then
   printf '%s\n' "$OUTPUT"
