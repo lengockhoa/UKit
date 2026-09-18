@@ -164,7 +164,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: live `tee/` = 3,422 files (>6.8× cap); only 705 >7d old — even a full age pass leaves ~2,700; math: `removed < overflow` unreachable
 - Fix spec: compute `overflow` from the eligible-file count (full bounded readdir or running total of eligible names), not the scanned sample; additionally trigger the sweep on a bounded interval independent of writes (or state expected drain time per FR-006). Mirror to template twin.
 - Regression test: tests/liveness/c22SweepCountCap.test.js
-- Fix commit: 0c9764b
+- Fix commit: 060d429 (fix shipped inside lane-A BUG-C22-03 commit — cross-lane slicing deviation recorded by reviewer; 0c9764b contains only the test file)
 
 ### BUG-C22-11 · hook-telemetry sweep count cap unreachable
 - Status: verified

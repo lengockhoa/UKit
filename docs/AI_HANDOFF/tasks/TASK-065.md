@@ -70,3 +70,27 @@ bash -n .claude/hooks/*.sh templates/.claude/hooks/*.sh
 (chưa có comment)
 
 ---
+
+## Reviewer Verdict
+
+- **Verdict: APPROVED-WITH-MINOR** — all 7 lane-A fixes correct against their register root causes; §8 `systemMessage` emissions byte-correct; template↔installed parity byte-identical; all lanes green. One bookkeeping/ownership deviation only.
+- REVIEWER_MODEL: claude-opus
+- REVIEW_TARGET_TYPE: task
+- Scope: BUG-C22-02/03/04/06/07/08/09 + R2 residual; commits 21565e6, 060d429, 8813e09, ca6e9c3, a75f1f2, 31fb726, b045229.
+
+### Findings
+
+- PASS — sync fs inside armed unref'd deadlines converted to `fsp` async; missing-script, deadline-expiry, and catch-all paths now emit `{"systemMessage":"UKit <hook>: ..."}` on stdout before `exit 0`; fail-open postures preserved; BUG-C22-03 correctly dropped `>/dev/null` so emissions reach stdout.
+- PASS — `diff -q` byte-identical on all 9 touched hooks + `output-compression.mjs` (installed copies gitignored).
+- PASS — zero residual sync fs calls inside deadline windows of handoff-resume, reset-compact-pressure, auto-prune-bash, auto-allow-bash.
+- MINOR-1 — commit 060d429 (BUG-C22-03) also ships the BUG-C22-10 count-cap overflow fix inside `templates/.claude/ukit/runtime/output-compression.mjs` — a lane-B file with no `Cross-lane files:` grant on BUG-C22-03's row; BUG-C22-10's recorded `Fix commit: 0c9764b` contains only the test file, so the register's fix-commit field does not point at the actual fix. Code is correct (eligible-count from dirents, not scanned sample) and covered by `tests/liveness/c22SweepCountCap.test.js` — bookkeeping deviation only.
+- MINOR-2 — test file needed follow-up b045229 replacing fifo-stall fixtures with never-settling-lock/big-read fixtures (fifo reads keep a threadpool request alive past `process.exit`); reasonable correction, green.
+
+### Fresh verification (reviewer-run, this session)
+
+- `yarn test tests/hooks` → 31 files / 672 tests PASS (41.6s)
+- `yarn vitest run tests/hooks/c22LaneAFixes.test.js` → 14/14 PASS
+- `yarn vitest run tests/liveness/c22SweepCountCap.test.js` → 6/6 PASS
+- `diff -q` parity: 9 hooks + output-compression.mjs identical
+- `grep` for sync fs in 4 deadline-window hooks: none
+- `git show --stat` on all 7 fix commits: file sets match register Surfaces except MINOR-1

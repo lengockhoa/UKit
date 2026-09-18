@@ -1,6 +1,6 @@
 # TASK-068 — Lane-D fixes: wiring / manifest / settings / handoff-state bugs
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -71,3 +71,21 @@ diff <(grep -o 'hooks/[a-z-]*\.sh' .claude/settings.json | sort -u) <(ls .claude
 (chưa có comment)
 
 ---
+
+## Reviewer Verdict
+
+**Verdict: APPROVED** — reviewer model: claude-opus (Phase-4, lane D + regression gate, cycle C22).
+
+Findings:
+- BUG-C22-22 (auto-allow-bash): registered 15s vs measured worst case 2000+3000+8000=13000ms → 2000ms margin. Script deadlines confirmed at `.claude/hooks/auto-allow-bash.sh:35` (stage 2000), `:67-68` (jq-fallback 3000), `:145-147` (main 8000).
+- BUG-C22-23 (skill-router): registered 20s vs worst case 2000+4×3000+4000 child=18000ms → 2000ms margin. Deadlines confirmed `:71/:115/:155/:188` (3000 each) + `:36` stage + compact-CLI child 4000 (BUG-C22-15 fix b121ac7).
+- BUG-C22-24 (stale-spec-guard): registered 11s vs worst case 2000+3000+3000=8000ms → 3000ms margin. Confirmed `:35/:80-85/:107`.
+- Template↔installed `settings.json`: all hook `timeout` values identical; only `env` block diverges (rendered `{{compact.autoCompactWindow}}` + 2 install-time keys) — expected render output, not a parity violation.
+- `stopGateMaxCrashStreaks: 3` parity confirmed: `templates/ukit/storage/config.json:276` == `.ukit/storage/config.json:276`, docs entry `:584` present in both, consumed by `completion-gate.sh:94` and `ukit-bridge.js:856`.
+- BUG-C22-05 test (e37d3eb): covers BOTH template and installed gate — block fail-closed to cap (3/3), loud release at N+1, clean-run reset, streak restart at 1. Correct semantics per LD-06.
+
+Fresh verification (this review, not executor output):
+- `yarn vitest run tests/consistency/settingsTimeoutBudget.test.js tests/consistency/hookWatchdogCoverage.test.js tests/hooks/ompHookBridge.test.js` → 105/105 pass.
+- `node tests/handoff/cycle22/completionGateCrashStreak.test.mjs` → 4/4 pass.
+
+Minor (non-blocking): none.

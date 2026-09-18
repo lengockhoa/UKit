@@ -1,6 +1,6 @@
 # TASK-067 — Lane-C fixes: CLI / source core / scripts bugs
 
-- Status: `ready`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -67,3 +67,22 @@ yarn test tests/liveness/classifyHang.test.js   # if touched
 (chưa có comment)
 
 ---
+## Reviewer Verdict
+
+- **Verdict: APPROVED-WITH-MINOR** — all 4 lane-C rows verified (`Status: verified` confirmed in `docs/AI_HANDOFF/BUGS-2.6.4.md`).
+- Reviewer model: Claude Opus 4.x (unic-smart tier, Phase-4 reviewer). Date: 2026-09-19.
+
+### Per-row findings
+
+- **BUG-C22-17** (`withFileLock` busy-spin, fileOps.js, fix `4d9bbe7`) — spot-checked: stat-error catch now breaks on `maxWaitMs`, fast-retries only on `ENOENT`, and sleeps `lockBackoffDelayMs()` otherwise. Correct and symmetric with lane-B twin `6f07717` (token-utils.mjs). Diff limited to fileOps.js + new test + row bookkeeping.
+- **BUG-C22-19** (unbounded `.ukit/backups/`, `0f0c635`) — `pruneOldBackups` bounded on count(100)/age(30d)/scan(5000), advisory, emits log line, call site wrapped in try/catch. Verified.
+- **BUG-C22-20** (`verify-release.mjs` spawns, `7508c3b`) — both spawn sites bounded via `spawnBounded` (detached + unref'd watchdog + process-group SIGKILL + named timeout messages). Spot-checked `scripts/release/verify-release.mjs:127`. MINOR: `child.on('close')` → `child.on('exit')` in `readRegistryVersion` — with stdio pipe, `exit` can fire before stdout fully drains, so a healthy `npm view` could theoretically resolve `<unavailable>`. Soft-fail path only (parity check degrades gracefully, no hang); success path untested. Acceptable.
+- **BUG-C22-21** (`parallel-agents.mjs`, `690c563`) — unref'd per-level deadline (`UKIT_BENCH_LEVEL_TIMEOUT_MS`, default 30min), process-group SIGKILL on unsettled detached children, `timedOut` propagated to JSON, settle-guards prevent double-resolve. Verified.
+- **`threshold.js` async conversion** (`a9e7bac`, lane-B commit w/ recorded grant over lane-C file) — all fs-touching exports async; external consumers `src/core/status.js:146` and `src/core/memory/retrieval.js:384` both `await` (spot-checked); `src/index/impactCatalog.js:86` is a string label. Mutator callbacks in `mutateCompactPressureState` are awaited at line 1062 (`await mutator(current)`). Note: `resolveThresholdCompactBudget` remains sync — intentional, it is a pure computation with no fs calls. No un-awaited call sites to async exports.
+
+### Fresh verification (this session)
+
+- 4 new regression tests: 12/12 pass
+- `tests/scripts`: 8/8
+- `tests/core`: 492/492
+- Async-conversion suites (compactThreshold, compactRuntimeParity, runtimeConfigCompactDefault, compactThresholdAsync, compactThresholdCliDeadline, tokenUtilsLockSpin): 37/37

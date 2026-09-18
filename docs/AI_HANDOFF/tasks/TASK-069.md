@@ -1,6 +1,7 @@
 # TASK-069 — Regression gate: full suite + §8 announcement sweep + parity + residual verify
 
-- Status: `ready`
+- Status: `in_progress`
+- Owner: `claude-code`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -68,3 +69,16 @@ diff -r templates/.claude/hooks .claude/hooks --exclude='*.md'   # parity spot-c
 (chưa có comment)
 
 ---
+
+## Reviewer Verdict
+
+**Verdict: APPROVED** — reviewer model: claude-opus (Phase-4, regression gate, cycle C22).
+
+Findings:
+- Fix-fallout commit 6d3e58f correctly re-baselines stale expectations to the lane-B C22-25 defaults (child budget 4000→12000, chain ceiling 16000→52000): `ompHookBridge.test.js` case-6 + TASK-018 assertions now compute `min(max(10s, n×12s), 52s)+4s`, matching `hook-chain-runner`/`runScriptChain` behavior.
+- `hookWatchdogCoverage.test.js` adds `EXIT_ARM_FAILOPEN_EMITTING` — a function-body arm that announces degrade before `exit(0)` (BUG-C22-08 posture). Detector still rejects truly unarmed inline blocks; coverage intact.
+- `hangScenarios.test.js` H06 pins `UKIT_HOOK_CHILD_BUDGET_MS=4000`/`CEILING=16000` env so it keeps asserting the ceiling *mechanism* rather than new defaults — sound approach.
+- Gate slice re-run fresh by reviewer: `settingsTimeoutBudget` 6/6, `hookWatchdogCoverage` 5/5, `ompHookBridge` 94/94, `completionGateCrashStreak` 4/4 — all green on current HEAD (566398f).
+- Template↔installed settings parity verified (hook timeouts identical); `stopGateMaxCrashStreaks=3` parity across template config, installed config, and docs entry.
+
+Minor (non-blocking): the new 12s/52s defaults are exercised by unit assertions only; the liveness suite runs the pinned legacy budget. Acceptable — mechanism coverage retained, defaults covered by consistency suite.
