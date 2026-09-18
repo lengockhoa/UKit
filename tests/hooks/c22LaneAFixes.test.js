@@ -109,18 +109,29 @@ describe('BUG-C22-07: missing runtime script announces instead of silent exit 0'
 });
 
 describe('BUG-C22-08: deadline expiry announces a degrade instead of silent exit(0)', () => {
-  it('verification-guard: stalled state read -> deadline emits systemMessage', async () => {
-    const { dir, hookPath } = stageHookTree('verification-guard.sh');
+  it('verification-guard: never-resolving lock -> deadline emits systemMessage', async () => {
+    const { dir, hookPath } = stageHookTree('verification-guard.sh', {
+      extraRuntime: {
+        // withAsyncLock never settles -> the deadline must fire and announce.
+        // The ref'd interval keeps the event loop alive (a bare pending promise lets
+        // node exit before the unref'd timer); process.exit in the deadline kills it.
+        'async-lock.mjs': [
+          'export function lockBudgetMs() { return 60000; }',
+          'export function withAsyncLock() { setInterval(() => {}, 1000); return new Promise(() => {}); }',
+        ].join('\n'),
+      },
+    });
     const projectRoot = path.join(dir, 'proj');
     const stateDir = path.join(projectRoot, '.claude', 'ukit');
     fs.mkdirSync(stateDir, { recursive: true });
-    // fifo that never yields -> the fsp.readFile stays pending, deadline must fire
-    const fifo = path.join(stateDir, 'skill-router-state.json');
-    const { execFileSync } = await import('node:child_process');
-    execFileSync('mkfifo', [fifo]);
+    fs.writeFileSync(path.join(stateDir, 'skill-router-state.json'), JSON.stringify({
+      ts: Date.now(),
+      fingerprint: 'fp1',
+      routeSummary: { policyMode: 'auto-run-targeted', primaryCommands: ['yarn test foo'] },
+    }));
     const result = await runHook(hookPath, {
       env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '400' },
-      stdin: '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}',
+      stdin: '{"tool_name":"Bash","tool_input":{"command":"yarn test foo"}}',
       deadlineMs: 12000,
     });
     expect(result.timedOut).toBe(false);
@@ -129,22 +140,24 @@ describe('BUG-C22-08: deadline expiry announces a degrade instead of silent exit
     expect(typeof json.systemMessage).toBe('string');
   });
 
-  it('handoff-model-guard: stalled task read -> deadline emits systemMessage', async () => {
+  it('handoff-model-guard: read outlives 1ms deadline -> deadline emits systemMessage', async () => {
     const { dir, hookPath } = stageHookTree('handoff-model-guard.sh');
     const projectRoot = path.join(dir, 'proj');
     const taskDir = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'tasks');
     fs.mkdirSync(taskDir, { recursive: true });
-    const fifo = path.join(taskDir, 'TASK-001.md');
-    const { execFileSync } = await import('node:child_process');
-    execFileSync('mkfifo', [fifo]);
+    // A multi-MB task file keeps the first fsp.readFile in flight long past a 1ms
+    // deadline; the deadline fires mid-read and must announce (exit waits for the
+    // read to finish, which is bounded — unlike a truly stalled mount).
+    const taskFile = path.join(taskDir, 'TASK-001.md');
+    fs.writeFileSync(taskFile, `# TASK-001\n\n${'x'.repeat(8 * 1024 * 1024)}\n`);
     const payload = JSON.stringify({
       tool_name: 'Edit',
-      tool_input: { file_path: fifo, old_string: 'a', new_string: 'b' },
+      tool_input: { file_path: taskFile, old_string: 'a', new_string: 'b' },
     });
     const result = await runHook(hookPath, {
-      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '400' },
+      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '1' },
       stdin: payload,
-      deadlineMs: 12000,
+      deadlineMs: 20000,
     });
     expect(result.timedOut).toBe(false);
     const json = stdoutJson(result.stdout);
