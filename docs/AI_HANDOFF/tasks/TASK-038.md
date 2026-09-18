@@ -72,3 +72,41 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-8
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+ FAIL  tests/consistency/projectImportantRuntimeParity.test.js [ tests/consistency/projectImportantRuntimeParity.test.js ]
+ FAIL  tests/hooks/projectImportantRuntime.test.js [ tests/hooks/projectImportantRuntime.test.js ]
+Error: Failed to load url ../../templates/.claude/ukit/runtime/project-important.mjs (resolved id: ../../templates/.claude/ukit/runtime/project-important.mjs) in tests/hooks/projectImportantRuntime.test.js. Does the file exist?
+ Test Files  2 failed (2)
+      Tests  no tests
+error Command failed with exit code 1.
+```
+
+Verification Output:
+```
+$ yarn vitest run tests/hooks/projectImportantRuntime.test.js tests/consistency/projectImportantRuntimeParity.test.js tests/consistency/hookWatchdogCoverage.test.js
+ RUN  v2.1.9  /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-038
+ ✓ tests/consistency/hookWatchdogCoverage.test.js (5 tests) 6ms
+ ✓ tests/hooks/projectImportantRuntime.test.js (9 tests) 7ms
+ ✓ tests/consistency/projectImportantRuntimeParity.test.js (27 tests) 46ms
+ Test Files  3 passed (3)
+      Tests  41 passed (41)
+Done in 0.80s.
+```
+Sanity (related existing suites, same run environment):
+```
+$ yarn vitest run tests/core/projectImportant.test.js tests/hooks/sensitiveDataGuard.test.js
+ Test Files  2 passed (2)
+      Tests  74 passed (74)
+```
+
+Status: PASS
+
+Note: `.claude/` is gitignored install output — live dev mirrors were created for this checkout (byte-identical to templates) but are not committed; the byte-parity lane skips when `.claude/ukit/runtime/` is absent, matching the hookWatchdogCoverage live-hooks convention. Both runtime modules arm the env-gated watchdog (SCRIPT_ARM + EXIT_ARM) per the watchdog contract. Fail-open: render/inspect entry points degrade to the deterministic `unreadable` warning instead of throwing.
