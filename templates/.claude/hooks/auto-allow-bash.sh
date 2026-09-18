@@ -145,7 +145,7 @@ UKIT_RUNTIME_DIR="$SCRIPT_DIR/../ukit/runtime" node -e '
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 8000;
 const LOCK_STARTED_AT = Date.now();
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const fs = require("fs");
+const fsp = require("fs").promises;
 const path = require("path");
 const { pathToFileURL } = require("url");
 
@@ -156,35 +156,44 @@ const rule = process.argv[4];
 const nowUtc = process.argv[5];
 const maxRules = Math.max(1, Number(process.argv[6]) || 150);
 
-function readJson(filePath, fallback) {
-  if (!fs.existsSync(filePath)) return fallback;
+async function pathExists(filePath) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    await fsp.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readJson(filePath, fallback) {
+  if (!(await pathExists(filePath))) return fallback;
+  try {
+    return JSON.parse(await fsp.readFile(filePath, "utf8"));
   } catch {
     return fallback;
   }
 }
 
-function writeJsonAtomic(filePath, value) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+async function writeJsonAtomic(filePath, value) {
+  await fsp.mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   try {
-    fs.writeFileSync(tempPath, JSON.stringify(value, null, 2) + "\n");
-    fs.renameSync(tempPath, filePath);
+    await fsp.writeFile(tempPath, JSON.stringify(value, null, 2) + "\n");
+    await fsp.rename(tempPath, filePath);
   } catch (error) {
     try {
-      fs.rmSync(tempPath, { force: true });
+      await fsp.rm(tempPath, { force: true });
     } catch {}
     throw error;
   }
 }
 
-function appendAudit(event, payload) {
-  fs.appendFileSync(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
+async function appendAudit(event, payload) {
+  await fsp.appendFile(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
 }
 
 async function applyMutation() {
-  const settings = readJson(settingsPath, {});
+  const settings = await readJson(settingsPath, {});
   if (!settings.permissions || typeof settings.permissions !== "object") {
     settings.permissions = {};
   }
@@ -192,7 +201,7 @@ async function applyMutation() {
     settings.permissions.allow = [];
   }
 
-  const usage = readJson(usagePath, {});
+  const usage = await readJson(usagePath, {});
   if (!usage.managedRules || typeof usage.managedRules !== "object") {
     usage.managedRules = {};
   }
@@ -203,7 +212,7 @@ async function applyMutation() {
   if (!allow.includes(rule)) {
     allow.push(rule);
     settingsChanged = true;
-    appendAudit("auto_add", { rule });
+    await appendAudit("auto_add", { rule });
   }
 
   const prevMeta = usage.managedRules[rule] || {};
@@ -227,27 +236,27 @@ async function applyMutation() {
         allow.splice(idx, 1);
         settingsChanged = true;
       }
-      appendAudit("auto_prune_cap", { rule: evictRule, maxRules });
+      await appendAudit("auto_prune_cap", { rule: evictRule, maxRules });
     }
   }
 
   if (settingsChanged) {
-    writeJsonAtomic(settingsPath, settings);
+    await writeJsonAtomic(settingsPath, settings);
   }
-  writeJsonAtomic(usagePath, usage);
+  await writeJsonAtomic(usagePath, usage);
 }
 
 (async () => {
   // The lock directory lives beside the usage file, so its parent must exist BEFORE
   // the lock is taken — a first-ever run in a fresh project would otherwise fail
   // mkdir with ENOENT.
-  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-  fs.mkdirSync(path.dirname(usagePath), { recursive: true });
+  await fsp.mkdir(path.dirname(settingsPath), { recursive: true });
+  await fsp.mkdir(path.dirname(usagePath), { recursive: true });
 
   const runtimeDir = process.env.UKIT_RUNTIME_DIR || "";
   const lockModulePath = runtimeDir ? path.join(runtimeDir, "async-lock.mjs") : "";
   let lockModule = null;
-  if (lockModulePath && fs.existsSync(lockModulePath)) {
+  if (lockModulePath && (await pathExists(lockModulePath))) {
     try {
       lockModule = await import(pathToFileURL(lockModulePath).href);
     } catch {
