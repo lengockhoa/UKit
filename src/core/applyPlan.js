@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { writeFileAtomic, copyFileSafe, createDirectoryLink, removeLinkOnly } from './fileOps.js';
+import { writeFileAtomic, writeFileExclusive, copyFileSafe, createDirectoryLink, removeLinkOnly } from './fileOps.js';
 
 // legacy: '.antigravity/' stays TCC-protected — Antigravity adapter removed in v2.2.0, but a
 // stale install may still have the dir and must not lose TCC protection.
@@ -107,9 +107,24 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
           )
           : entry.renderedContent;
 
+    // Race-safe seed: a `create` entry with `mergeStrategy: skip` must not overwrite a
+    // target that appeared after the diff ran. Exclusive 'wx' create fails with EEXIST
+    // instead — that becomes a skipped create (no rewrite, no chmod, no tracked write),
+    // and install continues. Temp+rename is NOT used here because rename overwrites.
+    const exclusiveSkipCreate = entry.action === 'create' && entry.mergeStrategy === 'skip';
+
     try {
-      await writeFileAtomic(entry.targetPath, nextContent);
+      if (exclusiveSkipCreate) {
+        await writeFileExclusive(entry.targetPath, nextContent);
+      } else {
+        await writeFileAtomic(entry.targetPath, nextContent);
+      }
     } catch (writeError) {
+      if (writeError.code === 'EEXIST' && exclusiveSkipCreate) {
+        skippedUpdates += 1;
+        skippedByAction.create += 1;
+        continue;
+      }
       if (
         (writeError.code === 'EPERM' || writeError.code === 'EACCES') &&
         isTccProtectedPath(entry.targetPath)

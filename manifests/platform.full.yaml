@@ -19,6 +19,20 @@ items:
     packs:
       - core
 
+  # Owner-instruction seed. `mergeStrategy: skip` gives seed-once semantics: UKit writes it
+  # only when the path is truly absent (exclusive 'wx' create in applyPlan), never rewrites,
+  # merges, formats, chmods or tracks it in install.json afterwards.
+  - id: project-important
+    type: config
+    sourceTemplate: PROJECT_IMPORTANT.md
+    targetPath: PROJECT_IMPORTANT.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: docs-memory
     type: config
     sourceTemplate: docs/MEMORY.md
@@ -1111,11 +1125,15 @@ items:
     packs:
       - core
 
+  # requires: [ukit-runtime-scripts] is forward-declared for the shared sensitive-value
+  # scanner (consumed by the guard once TASK-039 wires it). The guard is fail-closed, so
+  # its runtime dependency must be installed first — keeps the ordering posture explicit.
   - id: hook-sensitive-data-guard
     type: hook
     sourceTemplate: .claude/hooks/sensitive-data-guard.sh
     targetPath: .claude/hooks/sensitive-data-guard.sh
-    requires: []
+    requires:
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

@@ -59,6 +59,21 @@ describe('settings.json hook coverage', () => {
     expect([...readLiveHookRefs()].sort()).toEqual([...readHookRefs(templateSettings)].sort());
   });
 
+  it('project-important seed item resolves its sourceTemplate (TASK-040)', () => {
+    const item = (manifest.items ?? []).find((entry) => entry.id === 'project-important');
+    expect(item).toBeDefined();
+    expect(item.mergeStrategy).toBe('skip');
+    expect(item.targetPath).toBe('PROJECT_IMPORTANT.md');
+    expect(item.packs).toEqual(['core']);
+    expect(existsSync(resolve(repoRoot, 'templates', item.sourceTemplate))).toBe(true);
+  });
+
+  it('hook-sensitive-data-guard requires ukit-runtime-scripts (fail-closed ordering, TASK-040)', () => {
+    const item = (manifest.items ?? []).find((entry) => entry.id === 'hook-sensitive-data-guard');
+    expect(item).toBeDefined();
+    expect(item.requires).toContain('ukit-runtime-scripts');
+  });
+
   it('manifest ships the worktree provisioner script (TASK-002 case 9)', () => {
     const hit = (manifest.items ?? []).find(
       (item) => item.targetPath === '.claude/ukit/index/provision-worktree.mjs',

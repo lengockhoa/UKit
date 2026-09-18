@@ -220,6 +220,23 @@ describe('selectManifestItems', () => {
     });
   });
 
+  describe('project-important seed item (TASK-040)', () => {
+    it('is selected for core-only packs', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+      const selected = selectManifestItems({
+        items: manifest.items,
+        detectedPacks: ['core'],
+        selectedAdapterItemIds: [],
+      });
+      const ids = selected.map((item) => item.id);
+      expect(ids).toContain('project-important');
+      // Dependency order: ukit-runtime-scripts must precede hook-sensitive-data-guard.
+      expect(ids.indexOf('ukit-runtime-scripts')).toBeLessThan(
+        ids.indexOf('hook-sensitive-data-guard'),
+      );
+    });
+  });
+
   describe('omp adapter — manifest coverage (TASK-006)', () => {
     // case 5: autoDiscoverTemplates is false, so a template file with no manifest item
     // is silently never installed. Checked in BOTH directions: a missing item and a

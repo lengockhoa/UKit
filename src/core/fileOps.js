@@ -128,6 +128,32 @@ export async function copyFileSafe(fromPath, toPath) {
   await fs.copyFile(fromPath, toPath);
 }
 
+/**
+ * Exclusive-create write ('wx'): succeeds only when `filePath` does not already exist.
+ * Used for seed-once (`mergeStrategy: skip`) creates so a file that appears between
+ * diff and apply is never overwritten — the caller maps EEXIST to a skipped create.
+ * Never used as a temp+rename pair: rename could overwrite a target that just appeared.
+ * @param {string} filePath
+ * @param {string|Buffer} content - raw bytes; no encoding/normalization is applied
+ */
+export async function writeFileExclusive(filePath, content) {
+  await ensureDir(path.dirname(filePath));
+  await fs.writeFile(filePath, content, { flag: 'wx' });
+}
+
+/**
+ * Raw-byte copy into a path that must not already exist (exclusive destination create,
+ * `fs.constants.COPYFILE_EXCL`). No decode/re-encode — the destination is byte-identical
+ * to the source. Source is opened by path; callers needing no-follow semantics must
+ * verify the source type before calling. EEXIST propagates for the caller to handle.
+ * @param {string} fromPath
+ * @param {string} toPath
+ */
+export async function copyFileRawExclusive(fromPath, toPath) {
+  await ensureDir(path.dirname(toPath));
+  await fs.copyFile(fromPath, toPath, fs.constants.COPYFILE_EXCL);
+}
+
 export async function writeJson(filePath, data) {
   await writeFileAtomic(filePath, `${JSON.stringify(data, null, 2)}\n`);
 }

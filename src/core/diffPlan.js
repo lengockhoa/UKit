@@ -132,6 +132,37 @@ function resolveFileAction(entry, existingContent) {
   return { ...entry, exists, action, existingContent };
 }
 
+// A `mergeStrategy: skip` target must never be classified as "missing" just because it
+// cannot be READ — a directory, broken symlink, FIFO/device, or unreadable (EACCES) file
+// at the seed path all mean "exists, do not touch". readFileOrNull would turn every one
+// of those into null → 'create' → an overwrite attempt. Existence for skip entries is
+// decided by lstat (no symlink follow, no device open — reading a FIFO would hang).
+async function resolveSkipEntryAction(entry) {
+  let stat;
+  try {
+    stat = await fs.lstat(entry.targetPath);
+  } catch {
+    // ENOENT (or a stat failure we cannot distinguish from it) is the only state that
+    // means "seed me"; the apply step still uses an exclusive 'wx' create for the race.
+    return { ...entry, exists: false, action: 'create', existingContent: null };
+  }
+
+  // Only a regular, readable file can prove byte-equality for an 'unchanged' verdict.
+  // Anything else — directory, symlink (valid or broken), FIFO, socket, device, or a
+  // file we cannot read — is simply 'skip': present, owner-owned, hands off.
+  let existingContent = null;
+  if (stat.isFile() && !stat.isSymbolicLink()) {
+    existingContent = await readFileOrNull(
+      entry.targetPath,
+      Buffer.isBuffer(entry.renderedContent) ? null : 'utf8',
+    );
+  }
+  if (existingContent === null) {
+    return { ...entry, exists: true, action: 'skip', existingContent: null };
+  }
+  return resolveFileAction(entry, existingContent);
+}
+
 export async function diffInstallPlan(plan) {
   // Check all entries in parallel
   const results = await Promise.all(
@@ -139,6 +170,10 @@ export async function diffInstallPlan(plan) {
       if (entry.type === 'link') {
         const action = await checkLinkStatus(entry.targetPath, entry.linkTarget);
         return { ...entry, exists: action !== 'create', action, existingContent: null };
+      }
+
+      if (entry.mergeStrategy === 'skip') {
+        return resolveSkipEntryAction(entry);
       }
 
       const existingContent = await readFileOrNull(

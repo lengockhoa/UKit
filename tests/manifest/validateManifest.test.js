@@ -254,6 +254,27 @@ describe('validateManifest', () => {
     });
   });
 
+  describe('platform.full.yaml — project-important seed (TASK-040)', () => {
+    it('project-important item matches spec §2.2 and the manifest still validates', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+      const item = manifest.items.find((entry) => entry.id === 'project-important');
+
+      expect(item).toBeDefined();
+      expect(item.type).toBe('config');
+      expect(item.sourceTemplate).toBe('PROJECT_IMPORTANT.md');
+      expect(item.targetPath).toBe('PROJECT_IMPORTANT.md');
+      expect(item.requires).toEqual([]);
+      expect(item.mergeStrategy).toBe('skip');
+      expect(item.variables).toEqual([]);
+      expect(item.enabledByDefault).toBe(true);
+      expect(item.packs).toEqual(['core']);
+
+      const result = validateManifest(manifest);
+      expect(result.errors).toEqual([]);
+      expect(result.valid).toBe(true);
+    });
+  });
+
   describe('platform.full.yaml — omp adapter (TASK-006)', () => {
     it('the 11 omp items are unique, relative and traversal-free, and the manifest still validates', async () => {
       const manifest = await loadManifest(platformManifestPath);

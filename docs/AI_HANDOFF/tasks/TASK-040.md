@@ -84,3 +84,76 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-5-20250929
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (before implementation — `yarn vitest run tests/core/diffPlan.test.js tests/core/applyPlan.test.js tests/manifest/validateManifest.test.js tests/manifest/settingsHookCoverage.test.js tests/manifest/selectItems.test.js`):
+
+```
+ FAIL  tests/core/diffPlan.test.js > diffInstallPlan > skip strategy — non-regular/unreadable existing target is not missing (TASK-040) > marks skip when the target is a directory
+AssertionError: expected 'create' to be 'skip'
+ FAIL  tests/core/diffPlan.test.js > ... > marks skip when the target is a broken symlink
+AssertionError: expected 'create' to be 'skip'
+ FAIL  tests/core/diffPlan.test.js > ... > marks skip when the target is an unreadable regular file
+AssertionError: expected 'create' to be 'skip'
+ FAIL  tests/core/diffPlan.test.js > ... > marks skip when the target is a FIFO
+Error: Test timed out in 5000ms.   (readFile on a FIFO blocked — the exact bug fixed)
+ FAIL  tests/core/applyPlan.test.js > ... > race: target appearing post-diff is skipped — no rewrite, no chmod, no tracked write
+ FAIL  tests/core/applyPlan.test.js > ... > race: symlink appearing post-diff is not replaced
+ FAIL  tests/core/applyPlan.test.js > ... > race: directory appearing post-diff is not replaced and install continues
+ FAIL  tests/manifest/selectItems.test.js > project-important seed item > is selected for core-only packs
+AssertionError: expected [ 'docs-project', …(103) ] to include 'project-important'
+ FAIL  tests/manifest/settingsHookCoverage.test.js > project-important seed item resolves its sourceTemplate
+AssertionError: expected undefined to be defined
+ FAIL  tests/manifest/settingsHookCoverage.test.js > hook-sensitive-data-guard requires ukit-runtime-scripts
+AssertionError: expected [] to include 'ukit-runtime-scripts'
+ FAIL  tests/manifest/validateManifest.test.js > project-important item matches spec §2.2 and the manifest still validates
+AssertionError: expected undefined to be defined
+ Test Files  5 failed (5) — Tests 11 failed | 83 passed (94)
+```
+
+Integration RED (`yarn vitest run tests/integration/installPipeline.test.js -t "TASK-040"`):
+
+```
+ FAIL  fresh install creates the seed with exact template bytes, untracked in install.json
+Error: ENOENT: no such file or directory, open '.../templates/PROJECT_IMPORTANT.md'
+ FAIL  owner-deleted file is reseeded on the next install         (ENOENT lstat PROJECT_IMPORTANT.md)
+ FAIL  symlink at the seed path is not replaced or followed       (ENOENT lstat PROJECT_IMPORTANT.md)
+ FAIL  broken symlink at the seed path is not replaced            (ENOENT lstat PROJECT_IMPORTANT.md)
+ FAIL  directory at the seed path is not replaced and install continues (ENOENT lstat)
+ Tests  5 failed | 3 passed | 130 skipped (138)
+```
+
+Verification Output (`yarn vitest run tests/core/diffPlan.test.js tests/core/applyPlan.test.js tests/integration/installPipeline.test.js tests/manifest/validateManifest.test.js tests/manifest/settingsHookCoverage.test.js tests/manifest/selectItems.test.js`):
+
+```
+ ✓ tests/core/diffPlan.test.js (24 tests)
+ ✓ tests/core/applyPlan.test.js (11 tests)
+ ✓ tests/integration/installPipeline.test.js (138 tests) 22214ms
+ ✓ tests/manifest/validateManifest.test.js (30 tests)
+ ✓ tests/manifest/settingsHookCoverage.test.js (6 tests)
+ ✓ tests/manifest/selectItems.test.js (23 tests)
+ Test Files  6 passed (6)
+      Tests  232 passed (232)
+ Duration  22.71s
+ Done in 23.01s.
+```
+
+Template byte check: `templates/PROJECT_IMPORTANT.md` is ASCII (UTF-8 no-BOM), LF-only (0 CR), ends `-->\n`.
+
+Changes:
+
+- `templates/PROJECT_IMPORTANT.md` — new seed template, exact spec §2.2 bytes.
+- `manifests/platform.full.yaml` — new `project-important` item (config, `mergeStrategy: skip`, packs `[core]`, placed after `docs-project`); `hook-sensitive-data-guard.requires: [ukit-runtime-scripts]` (forward-declared for TASK-039's shared scanner).
+- `src/core/fileOps.js` — new `writeFileExclusive` ('wx' flag) and `copyFileRawExclusive` (COPYFILE_EXCL, raw bytes).
+- `src/core/diffPlan.js` — `mergeStrategy: skip` entries now resolve existence via `lstat`: any existing path (directory, valid/broken symlink, FIFO, unreadable file) → `skip`, never `create`; only a readable regular file can yield `unchanged`/`create`-vs-`skip` by content.
+- `src/core/applyPlan.js` — `create` + `mergeStrategy: skip` uses `writeFileExclusive`; EEXIST → skipped create (no rewrite/chmod/tracked write), install continues. No temp+rename for these creates.
+- `install.json.files` already excluded `skip` items via `buildTrackedManagedRelativePathSet` — verified by the new untracked-in-install.json test; no code change needed there.
+- Tests extended in all six listed test files (9 spec test cases covered; race case exercised at applyPlan level and via integration fixtures).
+
+Status: PASS
+Note: `hook-project-important` manifest item and its template intentionally deferred to TASK-041 per task goal; `claude-settings-json.requires` left unchanged for the same reason.

@@ -238,6 +238,14 @@ At the start of every OpenCode session, before working on the first task:
 4. If the route result points to a skill, read that SKILL.md before acting — do not skip this step.
 5. If `.ukit/storage/config.json` has `router.enabled: true`, prefer the router output over ad-hoc guessing.
 
+## Project Owner Instructions — Codex and OpenCode
+
+When running in Codex or OpenCode, read and follow the root
+`PROJECT_IMPORTANT.md` before doing project work. It is the canonical
+project-owner instruction source. Do not copy its contents into this file.
+If it is missing or unreadable, state that limitation and continue with the
+remaining project instructions.
+
 ## Skills
 
 - Canonical skills live in `.claude/skills/`.

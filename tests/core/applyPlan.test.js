@@ -63,6 +63,101 @@ describe('applyDiffResults — link type', () => {
   });
 });
 
+describe('applyDiffResults — exclusive create for skip entries (TASK-040)', () => {
+  function skipCreateEntry(overrides = {}) {
+    return {
+      id: 'project-important',
+      type: 'config',
+      action: 'create',
+      targetPath: path.join(tmpDir, 'PROJECT_IMPORTANT.md'),
+      mergeStrategy: 'skip',
+      renderedContent: '# Project Important Instructions\n',
+      requires: [],
+      ...overrides,
+    };
+  }
+
+  it('creates the seed when the path is absent', async () => {
+    const entry = skipCreateEntry();
+    const { writes } = await applyDiffResults([entry], { projectRoot: tmpDir });
+
+    const content = await fs.readFile(entry.targetPath, 'utf8');
+    expect(content).toBe('# Project Important Instructions\n');
+    expect(writes).toHaveLength(1);
+    expect(writes[0].action).toBe('create');
+  });
+
+  it('race: target appearing post-diff is skipped — no rewrite, no chmod, no tracked write', async () => {
+    const targetPath = path.join(tmpDir, 'PROJECT_IMPORTANT.md');
+    const ownerBytes = Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from('# owner edits\r\nno trailing newline'),
+    ]);
+    await fs.writeFile(targetPath, ownerBytes);
+    await fs.chmod(targetPath, 0o600);
+    const beforeMode = (await fs.stat(targetPath)).mode & 0o777;
+
+    const entry = skipCreateEntry({ targetPath });
+    const { writes, skippedUpdates, skippedByAction } = await applyDiffResults([entry], {
+      projectRoot: tmpDir,
+    });
+
+    const after = await fs.readFile(targetPath);
+    expect(after.equals(ownerBytes)).toBe(true);
+    expect((await fs.stat(targetPath)).mode & 0o777).toBe(beforeMode);
+    expect(writes).toHaveLength(0);
+    expect(skippedUpdates).toBe(1);
+    expect(skippedByAction.create).toBe(1);
+  });
+
+  it('race: symlink appearing post-diff is not replaced', async () => {
+    const realFile = path.join(tmpDir, 'real.md');
+    await fs.writeFile(realFile, '# real\n');
+    const targetPath = path.join(tmpDir, 'PROJECT_IMPORTANT.md');
+    await fs.symlink(realFile, targetPath);
+
+    const { writes, skippedByAction } = await applyDiffResults(
+      [skipCreateEntry({ targetPath })],
+      { projectRoot: tmpDir },
+    );
+
+    const stat = await fs.lstat(targetPath);
+    expect(stat.isSymbolicLink()).toBe(true);
+    expect(writes).toHaveLength(0);
+    expect(skippedByAction.create).toBe(1);
+  });
+
+  it('race: directory appearing post-diff is not replaced and install continues', async () => {
+    const targetPath = path.join(tmpDir, 'PROJECT_IMPORTANT.md');
+    await fs.mkdir(targetPath);
+
+    const { writes, skippedByAction } = await applyDiffResults(
+      [skipCreateEntry({ targetPath })],
+      { projectRoot: tmpDir },
+    );
+
+    expect((await fs.lstat(targetPath)).isDirectory()).toBe(true);
+    expect(writes).toHaveLength(0);
+    expect(skippedByAction.create).toBe(1);
+  });
+
+  it('still overwrites for non-skip create entries (no regression)', async () => {
+    const targetPath = path.join(tmpDir, 'managed.md');
+    await fs.writeFile(targetPath, 'stale');
+    const entry = {
+      id: 'managed',
+      type: 'config',
+      action: 'create',
+      targetPath,
+      mergeStrategy: 'overwrite_with_backup',
+      renderedContent: 'fresh',
+      requires: [],
+    };
+    await applyDiffResults([entry], { projectRoot: tmpDir });
+    expect(await fs.readFile(targetPath, 'utf8')).toBe('fresh');
+  });
+});
+
 describe('applyDiffResults — mode handling', () => {
   it('Applies file mode from plan entry when writing', async () => {
     const filePath = path.join(tmpDir, 'hook.sh');

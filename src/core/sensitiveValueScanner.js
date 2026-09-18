@@ -1,0 +1,118 @@
+/**
+ * sensitiveValueScanner.js (TASK-036)
+ *
+ * Shared source-side extraction of the high-confidence secret *value* scanner
+ * that lives in templates/.claude/hooks/sensitive-data-guard.sh. One semantic
+ * implementation is consumed by the runtime hook mirror (TASK-038/039) and the
+ * PROJECT_IMPORTANT.md renderer (TASK-037).
+ *
+ * Scope is the value scanner only: vendor/API-key patterns, JWT, private-key
+ * block, SHA-256 exact-value allowlist matching, and the
+ * security.sensitiveDataGate config read. File/path classification and Bash
+ * command-shape logic stay in the hook.
+ *
+ * Leak-safety contract: return values carry labels only — never a secret
+ * value, prefix, suffix, excerpt, or hash of a matched secret.
+ */
+
+import { createHash } from 'node:crypto';
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+// --- high-confidence secret value patterns ---
+// Semantically identical to TOKEN_PATTERNS in sensitive-data-guard.sh.
+// AKIA/ASIA/AIza prefixes are pure base64-compatible text, so an encoded blob
+// can contain a coincidental key-shaped substring — those rules must stand
+// alone with no base64/base64url character on either side.
+const TOKEN_PATTERNS = [
+  { label: 'OpenAI/Anthropic-style API key', re: /\bsk-(?:proj-|ant-|svc-|acct-|admin-)?[A-Za-z0-9_-]{20,}/g },
+  { label: 'AWS access key id', re: /(?<![A-Za-z0-9+/_-])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9+/_-])/g },
+  { label: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g },
+  { label: 'GitHub fine-grained token', re: /\bgithub_pat_[A-Za-z0-9_]{20,}/g },
+  { label: 'GitLab token', re: /\bglpat-[A-Za-z0-9_-]{20,}/g },
+  { label: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}/g },
+  { label: 'Google API key', re: /(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{20,}(?![A-Za-z0-9+/_-])/g },
+  { label: 'Stripe live key', re: /\b[srp]k_live_[A-Za-z0-9]{20,}/g },
+  { label: 'JWT', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
+  { label: 'private key block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g },
+];
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+
+/**
+ * Scan text for high-confidence secret values.
+ *
+ * @param {string} text
+ * @param {{ allowlistHashes?: string[], gateEnabled?: boolean }} [options]
+ *   allowlistHashes: SHA-256 hex digests of explicitly approved exact values.
+ *   gateEnabled: pass isSensitiveDataGateEnabled(config); when false the scan
+ *   reports the gate's exit-0 semantics (no detection) like today's hook.
+ * @returns {{ hasSecret: boolean, allowed: boolean, labels: string[] }}
+ *   labels only — never values, excerpts, or hashes.
+ */
+export function scanText(text, options = {}) {
+  const { allowlistHashes = [], gateEnabled = true } = options || {};
+  const clean = { hasSecret: false, allowed: false, labels: [] };
+  if (gateEnabled === false) return clean;
+  if (typeof text !== 'string' || text.length === 0) return clean;
+
+  const allowed = new Set(
+    Array.isArray(allowlistHashes) ? allowlistHashes.filter((h) => typeof h === 'string') : [],
+  );
+
+  const labels = new Set();
+  let sawAllowlisted = false;
+  for (const { label, re } of TOKEN_PATTERNS) {
+    re.lastIndex = 0;
+    let match;
+    while ((match = re.exec(text)) !== null) {
+      if (allowed.has(sha256(match[0]))) {
+        sawAllowlisted = true;
+        continue;
+      }
+      labels.add(label);
+    }
+  }
+
+  if (labels.size === 0) {
+    return { hasSecret: false, allowed: sawAllowlisted, labels: [] };
+  }
+  return { hasSecret: true, allowed: false, labels: [...labels] };
+}
+
+/**
+ * Gate toggle: enabled unless security.sensitiveDataGate === false
+ * (mirrors the hook's explicit-false check on .ukit/storage/config.json).
+ *
+ * @param {object|null|undefined} config injected config object
+ * @returns {boolean}
+ */
+export function isSensitiveDataGateEnabled(config) {
+  if (config && config.security && config.security.sensitiveDataGate === false) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Load the SHA-256 exact-value allowlist from an injected config object.
+ * Accepts security.allowlist.values (mirror of allowlist.json) or
+ * security.sensitiveDataAllowlist; keeps only well-formed 64-hex digests.
+ *
+ * @param {object|null|undefined} config
+ * @returns {string[]} SHA-256 hex digests
+ */
+export function loadSensitiveAllowlist(config) {
+  if (!config || typeof config !== 'object') return [];
+  const security = config.security && typeof config.security === 'object' ? config.security : {};
+  const candidates = [];
+  if (security.allowlist && Array.isArray(security.allowlist.values)) {
+    candidates.push(...security.allowlist.values);
+  }
+  if (Array.isArray(security.sensitiveDataAllowlist)) {
+    candidates.push(...security.sensitiveDataAllowlist);
+  }
+  return candidates.filter((v) => typeof v === 'string' && SHA256_HEX_RE.test(v));
+}

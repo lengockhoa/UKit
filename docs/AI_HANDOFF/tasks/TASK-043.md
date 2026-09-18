@@ -64,3 +64,24 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-8
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  × CLAUDE.md and AGENTS.md stay one instruction set across harnesses > neither doc has a section the other lacks without a stated reason
+    → sections in AGENTS.md but not CLAUDE.md: expected [ 'Project Owner Instructions — Codex and OpenCode' ] to deeply equal []
+    (after AGENTS_ONLY allowlist entry added: "AGENTS_ONLY lists \"Project Owner Instructions — Codex and OpenCode\" but AGENTS.md has no such section")
+  × AGENTS.md Codex/OpenCode owner-instructions fallback > AGENTS.md contains the exact spec §11 section text
+    AssertionError: expected templates/AGENTS.md toContain "## Project Owner Instructions — Codex and OpenCode\n\nWhen running in Codex or OpenCode, read and follow the root\n`PROJECT_IMPORTANT.md` ..."
+    tests/consistency/contextDocsParity.test.js:162:41
+  Result: Test Files 1 failed (1) | Tests 2 failed | 33 passed (35)
+Verification Output: |
+  $ yarn vitest run tests/consistency/contextDocsParity.test.js tests/consistency/ompDocsSync.test.js tests/consistency/templateParity.test.js
+   ✓ tests/consistency/templateParity.test.js (2 tests) 8ms
+   ✓ tests/consistency/contextDocsParity.test.js (35 tests) 4ms
+   ✓ tests/consistency/ompDocsSync.test.js (9 tests) 47ms
+   Test Files  3 passed (3)
+        Tests  46 passed (46)
+Status: PASS
+Note: Fresh worktree needed `yarn install` plus a copy of the gitignored live `.claude/` mirror (hooks + ukit/runtime) from the main tree before templateParity.test.js could pass — an environment precondition, unrelated to the change. `templates/CLAUDE.md` untouched; ompDocsSync/templateParity needed no extension beyond the copied live mirror.

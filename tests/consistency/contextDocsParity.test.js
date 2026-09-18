@@ -31,6 +31,11 @@ const AGENTS_ONLY = {
     'OpenCode reads AGENTS.md at session start but does NOT auto-load .claude/skills/, so it ' +
     'needs an explicit read-the-SKILL.md routine. Claude Code and omp both discover skills ' +
     'natively and would only be slowed down by it.',
+  'Project Owner Instructions — Codex and OpenCode':
+    'Claude gets the project-owner instructions through a runtime hook, and omp gets them ' +
+    'through its runtime hook too. Codex and OpenCode have no verified runtime include ' +
+    'channel, so they need an in-file pointer. Copying the section to CLAUDE.md would create ' +
+    'an unnecessary correctness dependency on a doc Claude never needs to re-read.',
 };
 
 /** Split a doc into `## `-level sections. `###` subsections stay inside their parent. */
@@ -137,5 +142,41 @@ describe('both context docs are shipped with the same variable set', () => {
 
   it('root-agents-md declares the same variables as root-claude-md', () => {
     expect(varsFor('root-agents-md')).toEqual(varsFor('root-claude-md'));
+  });
+});
+
+describe('AGENTS.md Codex/OpenCode owner-instructions fallback', () => {
+  // Spec §11: Codex and OpenCode read AGENTS.md but have no runtime hook channel, so the file
+  // must carry an explicit pointer to PROJECT_IMPORTANT.md. The section is verbatim spec text.
+  const SPEC_SECTION = [
+    '## Project Owner Instructions — Codex and OpenCode',
+    '',
+    'When running in Codex or OpenCode, read and follow the root',
+    '`PROJECT_IMPORTANT.md` before doing project work. It is the canonical',
+    'project-owner instruction source. Do not copy its contents into this file.',
+    'If it is missing or unreadable, state that limitation and continue with the',
+    'remaining project instructions.',
+  ].join('\n');
+
+  it('AGENTS.md contains the exact spec §11 section text', () => {
+    expect(read('templates/AGENTS.md')).toContain(SPEC_SECTION);
+  });
+
+  it('the section is explicitly scoped to Codex and OpenCode', () => {
+    // omp imports root AGENTS.md; without the "when running in Codex or OpenCode" scoping it
+    // would read PROJECT_IMPORTANT.md a second time and duplicate the runtime-injected body.
+    expect(SPEC_SECTION).toMatch(/when running in Codex or OpenCode/i);
+    expect(SPEC_SECTION).not.toMatch(/\bomp\b/i);
+  });
+
+  it('CLAUDE.md does not gain an owner-instructions section', () => {
+    expect(read('templates/CLAUDE.md')).not.toContain('Project Owner Instructions');
+  });
+
+  it('AGENTS.md gains only the pointer — no owner-body embedding', () => {
+    // Spec forbids copying the ~6,000-code-point owner body into AGENTS.md.
+    const agents = read('templates/AGENTS.md');
+    const claude = read('templates/CLAUDE.md');
+    expect(agents.length - claude.length).toBeLessThan(2000);
   });
 });

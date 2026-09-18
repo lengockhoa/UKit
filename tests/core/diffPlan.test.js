@@ -160,6 +160,81 @@ describe('diffInstallPlan', () => {
     expect(results[1].action).toBe('create');
   });
 
+  describe('skip strategy — non-regular/unreadable existing target is not missing (TASK-040)', () => {
+    function skipEntry(overrides = {}) {
+      return entry({ mergeStrategy: 'skip', ...overrides });
+    }
+
+    it('marks create when the path truly does not exist', async () => {
+      const plan = { entries: [skipEntry()] };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('create');
+      expect(results[0].exists).toBe(false);
+    });
+
+    it('marks skip when the target is a directory', async () => {
+      const targetPath = path.join(tmpDir, 'seed-dir');
+      await fs.mkdir(targetPath);
+      const plan = { entries: [skipEntry({ targetPath })] };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('skip');
+      expect(results[0].exists).toBe(true);
+    });
+
+    it('marks skip when the target is a broken symlink', async () => {
+      const targetPath = path.join(tmpDir, 'seed-link');
+      await fs.symlink(path.join(tmpDir, 'does-not-exist'), targetPath);
+      const plan = { entries: [skipEntry({ targetPath })] };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('skip');
+      expect(results[0].exists).toBe(true);
+    });
+
+    it('marks skip when the target is a symlink to a readable file', async () => {
+      const realFile = path.join(tmpDir, 'real.md');
+      await fs.writeFile(realFile, '# real\n');
+      const targetPath = path.join(tmpDir, 'seed-link');
+      await fs.symlink(realFile, targetPath);
+      const plan = { entries: [skipEntry({ targetPath })] };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('skip');
+      expect(results[0].exists).toBe(true);
+    });
+
+    it('marks skip when the target is an unreadable regular file', async () => {
+      const targetPath = path.join(tmpDir, 'seed-unreadable.md');
+      await fs.writeFile(targetPath, '# owner\n');
+      await fs.chmod(targetPath, 0o000);
+      try {
+        const plan = { entries: [skipEntry({ targetPath })] };
+        const results = await diffInstallPlan(plan);
+        expect(results[0].action).toBe('skip');
+        expect(results[0].exists).toBe(true);
+      } finally {
+        await fs.chmod(targetPath, 0o644);
+      }
+    });
+
+    it('marks skip when the target is a FIFO', async () => {
+      if (process.platform === 'win32') return;
+      const targetPath = path.join(tmpDir, 'seed-fifo');
+      const { execFileSync } = await import('node:child_process');
+      execFileSync('mkfifo', [targetPath]);
+      const plan = { entries: [skipEntry({ targetPath })] };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('skip');
+      expect(results[0].exists).toBe(true);
+    });
+
+    it('marks unchanged when a regular file already has identical content', async () => {
+      const targetPath = path.join(tmpDir, 'seed-same.md');
+      await fs.writeFile(targetPath, '# Hello\n');
+      const plan = { entries: [skipEntry({ targetPath, renderedContent: '# Hello\n' })] };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('unchanged');
+    });
+  });
+
   describe('merge_env_overwrite_with_backup strategy', () => {
     function settingsEntry(overrides = {}) {
       return entry({
