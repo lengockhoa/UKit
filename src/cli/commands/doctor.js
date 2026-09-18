@@ -18,6 +18,10 @@ import {
   GATEWAY_RESILIENCE_ENV_DEFAULTS,
   scanProfileResilienceEnv,
 } from '../../core/gatewayResilienceEnv.js';
+import {
+  inspectProjectImportant,
+  inspectProjectImportantWiring,
+} from '../../core/projectImportant.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
 const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway']);
@@ -103,6 +107,109 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
 
   const ok = (v) => (v ? '✓' : '✗');
 
+  // TASK-044 — typed PROJECT_IMPORTANT.md checks (spec §14). Each failure
+  // carries a class: install-repairable | owner-action | advisory-host-limit.
+  const INSTALL_REPAIR = 'Run ukit install';
+  const piInspection = await inspectProjectImportant({
+    projectRoot,
+    config: runtimeConfigInspection.config,
+  });
+  const piWiring = await inspectProjectImportantWiring(projectRoot, { trackedPaths });
+  const piState = piInspection.state;
+
+  const contentCheck = (failedState, label, remedy) => ({
+    label,
+    passed: piState !== failedState && piState !== 'missing' && piState !== 'unsafe-type' && piState !== 'unreadable',
+    applicable: piState !== 'missing' && piState !== 'unsafe-type' && piState !== 'unreadable',
+    failed: piState === failedState,
+    remediationClass: 'owner-action',
+    remedy,
+  });
+
+  const projectChecks = [
+    {
+      label: 'PROJECT_IMPORTANT.md exists',
+      passed: piState !== 'missing',
+      failed: piState === 'missing',
+      remediationClass: 'install-repairable',
+      remedy: INSTALL_REPAIR,
+    },
+    {
+      label: 'PROJECT_IMPORTANT.md is a regular non-symlink file',
+      passed: piState !== 'unsafe-type' && piState !== 'missing',
+      failed: piState === 'unsafe-type',
+      applicable: piState !== 'missing',
+      remediationClass: 'owner-action',
+      remedy: 'Replace PROJECT_IMPORTANT.md with a regular file at the project root.',
+    },
+    {
+      label: 'PROJECT_IMPORTANT.md is readable',
+      passed: piState !== 'unreadable' && piState !== 'missing' && piState !== 'unsafe-type',
+      failed: piState === 'unreadable',
+      applicable: piState !== 'missing' && piState !== 'unsafe-type',
+      remediationClass: 'advisory-host-limit',
+      remedy: 'Check PROJECT_IMPORTANT.md file permissions; the host cannot read it.',
+    },
+    contentCheck('invalid-utf8', 'PROJECT_IMPORTANT.md is valid UTF-8',
+      'Save PROJECT_IMPORTANT.md as valid UTF-8 without changing its intended content.'),
+    contentCheck('unsafe-control', 'PROJECT_IMPORTANT.md free of unsupported control characters',
+      'Remove unsupported control characters from PROJECT_IMPORTANT.md.'),
+    contentCheck('empty', 'PROJECT_IMPORTANT.md is not empty',
+      'Add project-owner instructions to PROJECT_IMPORTANT.md.'),
+    contentCheck('oversized', 'PROJECT_IMPORTANT.md within 6,000 code points',
+      'Shorten PROJECT_IMPORTANT.md to 6,000 Unicode code points or fewer.'),
+    contentCheck('secret-blocked', 'PROJECT_IMPORTANT.md free of unallowlisted secrets',
+      'Redact the secret or explicitly allowlist it.'),
+    {
+      label: 'Runtime module .claude/ukit/runtime/project-important.mjs',
+      passed: piWiring.claude.runtimeModule,
+      failed: !piWiring.claude.runtimeModule,
+      remediationClass: 'install-repairable',
+      remedy: INSTALL_REPAIR,
+    },
+    {
+      label: 'Hook wrapper .claude/hooks/project-important.sh installed and executable',
+      passed: piWiring.claude.hookInstalled && piWiring.claude.hookExecutable,
+      failed: !(piWiring.claude.hookInstalled && piWiring.claude.hookExecutable),
+      remediationClass: 'install-repairable',
+      remedy: INSTALL_REPAIR,
+    },
+    {
+      label: 'Claude settings SessionStart order (project-important.sh first)',
+      passed: piWiring.claude.settingsWired,
+      failed: !piWiring.claude.settingsWired,
+      remediationClass: 'install-repairable',
+      remedy: INSTALL_REPAIR,
+    },
+  ];
+  if (piWiring.omp.installed) {
+    projectChecks.push({
+      label: 'omp bridge session_start order (project-important.sh first)',
+      passed: piWiring.omp.wired,
+      failed: !piWiring.omp.wired,
+      remediationClass: 'install-repairable',
+      remedy: INSTALL_REPAIR,
+    });
+  }
+  if (piWiring.codex.installed) {
+    projectChecks.push({
+      label: 'Codex fallback present (AGENTS.md owner-instructions section)',
+      passed: piWiring.codex.wired,
+      failed: !piWiring.codex.wired,
+      remediationClass: 'install-repairable',
+      remedy: INSTALL_REPAIR,
+    });
+  }
+  if (piWiring.opencode.installed) {
+    projectChecks.push({
+      label: 'OpenCode fallback present (AGENTS.md owner-instructions section)',
+      passed: piWiring.opencode.wired,
+      failed: !piWiring.opencode.wired,
+      remediationClass: 'install-repairable',
+      remedy: INSTALL_REPAIR,
+    });
+  }
+
   const providerNames = Object.keys(providers.providers);
   const providerStatus = providerNames
     .map((name) => `${name}=${ok(providers.providers[name].supported)}`)
@@ -138,6 +245,12 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     console.log(`[UKit]   ${ok(checks.codexSettingsLocalExists)}  .codex/settings.local.json`);
   }
   console.log(`[UKit]   ${ok(checks.allProvidersConfigured)}  All providers configured`);
+
+  console.log('[UKit] Project rules checks:');
+  for (const check of projectChecks) {
+    if (check.applicable === false) continue;
+    console.log(`[UKit]   ${ok(check.passed)}  ${check.label}`);
+  }
 
   if (runtimeConfigInspection.errors.length > 0) {
     console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);
@@ -254,8 +367,25 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   }
 
   const allPassed = Object.values(checks).every(Boolean);
-  if (!allPassed) {
-    console.log('[UKit] Some checks failed. Run `ukit install` to fix missing files.');
+  const failedProjectChecks = projectChecks.filter(
+    (check) => check.applicable !== false && !check.passed,
+  );
+  const blockingFailures = failedProjectChecks.filter(
+    (check) => check.remediationClass === 'install-repairable' || check.remediationClass === 'owner-action',
+  );
+
+  if (failedProjectChecks.length > 0) {
+    console.log('[UKit] Remedies:');
+    for (const check of failedProjectChecks) {
+      console.log(`[UKit]   - [${check.remediationClass}] ${check.remedy}`);
+    }
+  }
+
+  if (!allPassed || blockingFailures.length > 0) {
+    console.log('[UKit] Some checks failed.');
+    if (!allPassed && blockingFailures.length === 0) {
+      console.log('[UKit] Re-run `ukit install` to repair install-managed files.');
+    }
     process.exitCode = 1;
   } else {
     console.log('[UKit] All checks passed.');

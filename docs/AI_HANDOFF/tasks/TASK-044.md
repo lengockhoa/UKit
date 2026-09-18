@@ -73,3 +73,17 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-6
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: 18 failed / 16 passed before implementation — e.g. `AssertionError: expected 'UKit v1.4.0 — Status\n…Prompt cache:   3 entries / 9 hits…' to contain 'Local p-cache:  3 entries / 9 hits'`; `toContain('secret-blocked')`, `toMatch(/Project rules:\s+ready \/ \d+ of 6,000 code points/)`, and all doctor typed-remediation cases failing (no Project rules checks block, generic 'Run `ukit install` to fix missing files.' tail only).
+Verification Output:
+$ yarn vitest run tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js
+ ✓ tests/cli/statusCommand.test.js (9 tests) 149ms
+ ✓ tests/cli/doctorCommand.test.js (25 tests) 470ms
+ Test Files  2 passed (2)
+      Tests  34 passed (34)
+Status: PASS
+Note: Broader tests/hooks + tests/consistency show 13 pre-existing failures from live dev-mirror (.claude/.omp copied from repo root) being ahead of worktree templates (TASK-041/042 sibling work: project-important.sh SessionStart entry, bridge edits, runtime .mjs mirrors) — unrelated to this task's files; target verification command is fully green.

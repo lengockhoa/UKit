@@ -697,3 +697,301 @@ describe('symlinked parent directories (P0: delete-through-symlink data loss)', 
     expect(await exists('.codex/skills')).toBe(false);
   });
 });
+
+// TASK-045 — PROJECT_IMPORTANT.md uninstall preservation contract
+// (docs/PROJECT_IMPORTANT_SPEC.md §15). The source is NEVER deleted/renamed/
+// chmodded/rewritten/tracked/followed; a regular source gets a byte-identical
+// raw backup at project root BEFORE any destructive step.
+describe('uninstallUkit — PROJECT_IMPORTANT.md preservation (TASK-045)', () => {
+  const SOURCE_BYTES = 'owner instructions\nline two\n';
+
+  async function createImportantSource(content = SOURCE_BYTES, mode) {
+    const full = path.join(tmpDir, 'PROJECT_IMPORTANT.md');
+    await fs.writeFile(full, content);
+    if (mode !== undefined) {
+      await fs.chmod(full, mode);
+    }
+    return full;
+  }
+
+  // 1. happy: regular source → root backup, source preserved
+  it('backs up a regular source byte-identically at project root and preserves it', async () => {
+    await markAsInstalled();
+    await createFile('CLAUDE.md');
+    await createImportantSource();
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    // source untouched
+    expect(await fs.readFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'utf8')).toBe(SOURCE_BYTES);
+    // backup exists beside the source at project root, byte-identical
+    const backupPath = path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup');
+    expect(await fs.readFile(backupPath, 'utf8')).toBe(SOURCE_BYTES);
+    expect(result.backupPaths).toContain(backupPath);
+    expect(result.wouldBackup).toBe(true);
+    expect(result.preservedPaths).toContain(path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+    // managed paths still removed
+    expect(await exists('CLAUDE.md')).toBe(false);
+  });
+
+  it('preserves the source file mode on the backup where the platform supports it', async () => {
+    if (process.platform === 'win32') return;
+    await markAsInstalled();
+    await createImportantSource(SOURCE_BYTES, 0o600);
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    const backupStat = await fs.stat(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup'));
+    expect(backupStat.mode & 0o777).toBe(0o600);
+  });
+
+  // 2. regression: tracked + old-metadata + forged metadata preserve source
+  it('never deletes the source even when tracked metadata claims it', async () => {
+    await markAsInstalled([
+      { p: 'CLAUDE.md', t: 'config' },
+      { p: 'PROJECT_IMPORTANT.md', t: 'config' },
+    ]);
+    await createFile('CLAUDE.md');
+    await createImportantSource();
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await fs.readFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'utf8')).toBe(SOURCE_BYTES);
+    expect(await exists('CLAUDE.md')).toBe(false);
+  });
+
+  it('preserves the source under legacy metadata (no files list)', async () => {
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, JSON.stringify({ tool: 'ukit', version: '0.0.0' }));
+    await createFile('CLAUDE.md');
+    await createImportantSource();
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await fs.readFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'utf8')).toBe(SOURCE_BYTES);
+    expect(await exists('CLAUDE.md')).toBe(false);
+  });
+
+  it('preserves the source when forged metadata claims ownership', async () => {
+    // Forged install.json: wrong tool name AND a tracked PROJECT_IMPORTANT.md.
+    // Neither path may touch the source.
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(
+      full,
+      JSON.stringify({ tool: 'not-ukit', files: [{ p: 'PROJECT_IMPORTANT.md' }] }),
+    );
+    await createImportantSource();
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await fs.readFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'utf8')).toBe(SOURCE_BYTES);
+    expect(await exists('PROJECT_IMPORTANT.md.ukit-backup')).toBe(false);
+  });
+
+  // 3. edge (collision): backup collision walk
+  it('reuses an existing byte-identical backup without creating a new file', async () => {
+    await markAsInstalled();
+    await createImportantSource();
+    const existing = path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup');
+    await fs.writeFile(existing, SOURCE_BYTES);
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(result.backupPaths).toEqual([existing]);
+    // wouldBackup is false: the existing backup already matches, nothing new
+    // would be created — the resolved candidate is reported via backupPaths.
+    expect(result.wouldBackup).toBe(false);
+    expect(await exists('PROJECT_IMPORTANT.md.ukit-backup.1')).toBe(false);
+  });
+
+  it('walks to the next suffix when the unsuffixed backup holds different bytes', async () => {
+    await markAsInstalled();
+    await createImportantSource();
+    const first = path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup');
+    await fs.writeFile(first, 'different old backup bytes');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    const second = path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup.1');
+    expect(await fs.readFile(second, 'utf8')).toBe(SOURCE_BYTES);
+    // existing path never overwritten
+    expect(await fs.readFile(first, 'utf8')).toBe('different old backup bytes');
+    expect(result.backupPaths).toEqual([second]);
+  });
+
+  it('skips non-regular occupants and never overwrites any existing path', async () => {
+    await markAsInstalled();
+    await createImportantSource();
+    await fs.mkdir(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup'));
+    await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup.1'), 'other bytes');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    const third = path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup.2');
+    expect(await fs.readFile(third, 'utf8')).toBe(SOURCE_BYTES);
+    const stat0 = await fs.lstat(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup'));
+    expect(stat0.isDirectory()).toBe(true);
+    expect(await fs.readFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup.1'), 'utf8')).toBe('other bytes');
+    expect(result.backupPaths).toEqual([third]);
+  });
+
+  // 4. edge (symlink): no symlink following anywhere
+  it('does not follow a symlinked source — preserves it in place with a warning', async () => {
+    const externalDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-uninstall-src-'));
+    try {
+      await markAsInstalled();
+      await fs.writeFile(path.join(externalDir, 'real-target.md'), 'external bytes');
+      await fs.symlink(
+        path.join(externalDir, 'real-target.md'),
+        path.join(tmpDir, 'PROJECT_IMPORTANT.md'),
+      );
+
+      const result = await uninstallUkit({ projectRoot: tmpDir });
+
+      const stat = await fs.lstat(path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+      expect(stat.isSymbolicLink()).toBe(true);
+      expect(result.preservedPaths).toContain(path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+      expect(result.wouldBackup).toBe(false);
+      expect(result.backupPaths ?? []).toEqual([]);
+      expect(result.backupWarnings.length).toBeGreaterThan(0);
+      expect(result.backupWarnings.join(' ')).toContain('PROJECT_IMPORTANT.md');
+      expect(await exists('PROJECT_IMPORTANT.md.ukit-backup')).toBe(false);
+    } finally {
+      await fs.rm(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), { force: true });
+      await fs.rm(externalDir, { recursive: true, force: true });
+    }
+  });
+
+  it('tries the next suffix when a backup candidate is a symlink', async () => {
+    await markAsInstalled();
+    await createImportantSource();
+    await fs.symlink('/non-existent-target', path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup'));
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    const second = path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup.1');
+    expect(await fs.readFile(second, 'utf8')).toBe(SOURCE_BYTES);
+    expect(result.backupPaths).toEqual([second]);
+    const stat = await fs.lstat(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup'));
+    expect(stat.isSymbolicLink()).toBe(true); // never overwritten/followed
+  });
+
+  // 5. edge (failure ordering): backup failure aborts before deletion
+  it('aborts uninstall before deleting managed paths when the backup fails', async () => {
+    if (process.platform === 'win32') return; // chmod-based failure is POSIX-only
+    await markAsInstalled();
+    await createFile('CLAUDE.md');
+    await createImportantSource();
+
+    // Deny writes to the project root so the backup copy fails.
+    await fs.chmod(tmpDir, 0o500);
+    let error;
+    try {
+      await uninstallUkit({ projectRoot: tmpDir });
+    } catch (e) {
+      error = e;
+    } finally {
+      await fs.chmod(tmpDir, 0o700);
+    }
+
+    expect(error).toBeDefined();
+    expect(error.message).toContain('Uninstall aborted');
+    expect(error.message).not.toContain(SOURCE_BYTES); // no source content in the error
+    // managed paths intact — deletion never started
+    expect(await exists('CLAUDE.md')).toBe(true);
+    // source intact
+    expect(await fs.readFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'utf8')).toBe(SOURCE_BYTES);
+    // no partial backup left behind
+    expect(await exists('PROJECT_IMPORTANT.md.ukit-backup')).toBe(false);
+  });
+
+  // 6. edge (dry-run): mutates nothing
+  it('dry-run reports wouldBackup, candidate, preservedPaths and warnings without writing', async () => {
+    await markAsInstalled();
+    await createFile('CLAUDE.md');
+    await createImportantSource();
+    // plant a collision so the candidate resolves to .1
+    await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup'), 'old bytes');
+
+    const before = await fs.readdir(tmpDir);
+    const result = await uninstallUkit({ projectRoot: tmpDir, dryRun: true });
+    const after = await fs.readdir(tmpDir);
+
+    expect(result.wouldBackup).toBe(true);
+    expect(result.backupPaths).toEqual([path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup.1')]);
+    expect(result.preservedPaths).toContain(path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+    expect(result.backupWarnings).toEqual([]);
+    expect(result.skippedSymlinkParents).toBeDefined();
+    // zero filesystem writes
+    expect(after.sort()).toEqual(before.sort());
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('dry-run still reports a symlinked-source refusal without writing', async () => {
+    const externalDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-uninstall-src-'));
+    try {
+      await markAsInstalled();
+      await fs.writeFile(path.join(externalDir, 'real-target.md'), 'external');
+      await fs.symlink(
+        path.join(externalDir, 'real-target.md'),
+        path.join(tmpDir, 'PROJECT_IMPORTANT.md'),
+      );
+
+      const before = await fs.readdir(tmpDir);
+      const result = await uninstallUkit({ projectRoot: tmpDir, dryRun: true });
+      const after = await fs.readdir(tmpDir);
+
+      expect(result.wouldBackup).toBe(false);
+      expect(result.backupPaths).toEqual([]);
+      expect(result.backupWarnings.length).toBeGreaterThan(0);
+      expect(result.preservedPaths).toContain(path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+      expect(after.sort()).toEqual(before.sort());
+    } finally {
+      await fs.rm(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), { force: true });
+      await fs.rm(externalDir, { recursive: true, force: true });
+    }
+  });
+
+  // 7. edge (destination): backups survive state-dir deletion
+  it('keeps the backup at project root — never under a UKit-owned dir — after full uninstall', async () => {
+    await markAsInstalled([
+      { p: 'CLAUDE.md', t: 'config' },
+      { p: '.ukit/storage/config.json', t: 'config' },
+      { p: '.codex/README.md', t: 'config' },
+      { p: '.omp/README.md', t: 'config' },
+    ]);
+    await createFile('CLAUDE.md');
+    await createFile('.ukit/storage/config.json');
+    await createFile('.codex/README.md');
+    await createFile('.omp/README.md');
+    await createImportantSource();
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    const backupPath = result.backupPaths[0];
+    expect(backupPath).toBe(path.join(tmpDir, 'PROJECT_IMPORTANT.md.ukit-backup'));
+    for (const managedRoot of ['.claude', '.ukit', '.codex', '.omp']) {
+      expect(backupPath.startsWith(path.join(tmpDir, managedRoot))).toBe(false);
+    }
+    // UKit-owned dirs gone; backup remains at root
+    expect(await exists('.claude')).toBe(false);
+    expect(await exists('.ukit')).toBe(false);
+    expect(await exists('.codex')).toBe(false);
+    expect(await exists('.omp')).toBe(false);
+    expect(await exists('PROJECT_IMPORTANT.md.ukit-backup')).toBe(true);
+  });
+
+  it('leaves no backup and no preserved entry when the source does not exist', async () => {
+    await markAsInstalled();
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(result.wouldBackup).toBe(false);
+    expect(result.backupPaths).toEqual([]);
+    expect(result.preservedPaths).toEqual([]);
+    expect(await exists('PROJECT_IMPORTANT.md.ukit-backup')).toBe(false);
+  });
+});

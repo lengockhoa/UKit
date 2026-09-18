@@ -42,10 +42,28 @@ export async function runUninstall({ projectRoot, argv = [] }) {
     for (const p of result.wouldRemove) {
       console.log(`  - ${path.relative(projectRoot, p)}`);
     }
+    for (const p of result.preservedPaths ?? []) {
+      console.log(`[UKit] Preserved ${path.basename(p)}.`);
+    }
+    if (result.wouldBackup && (result.backupPaths ?? []).length > 0) {
+      console.log(`[UKit] Would back up to ${path.basename(result.backupPaths[0])}.`);
+    }
+    for (const warning of result.backupWarnings ?? []) {
+      console.log(warning);
+    }
     console.log(`[UKit] Would remove ${result.wouldRemove.length} path(s). Run without --dry-run to actually uninstall.`);
     return;
   }
 
+  for (const p of result.preservedPaths ?? []) {
+    console.log(`[UKit] Preserved ${path.basename(p)}.`);
+  }
+  for (const p of result.backupPaths ?? []) {
+    console.log(`[UKit] Backup: ${path.basename(p)}`);
+  }
+  for (const warning of result.backupWarnings ?? []) {
+    console.log(warning);
+  }
   console.log(`[UKit] Uninstall complete. Removed ${result.removed}/${result.attempted} managed paths.`);
   console.log('[UKit] Note: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md contain user content and were preserved. Delete manually if needed.');
 }

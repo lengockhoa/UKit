@@ -6,6 +6,36 @@ import { runStatus } from '../../src/cli/commands/status.js';
 
 let tmpDir;
 
+async function seedProjectImportantWiring() {
+  await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'runtime'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, '.claude', 'ukit', 'runtime', 'project-important.mjs'), '// runtime mirror\n');
+  await fs.mkdir(path.join(tmpDir, '.claude', 'hooks'), { recursive: true });
+  const hookPath = path.join(tmpDir, '.claude', 'hooks', 'project-important.sh');
+  await fs.writeFile(hookPath, '#!/bin/sh\nexit 0\n');
+  await fs.chmod(hookPath, 0o755);
+  await fs.writeFile(path.join(tmpDir, '.claude', 'settings.json'), JSON.stringify({
+    hooks: {
+      SessionStart: [
+        { hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"' }] },
+      ],
+    },
+  }));
+  await fs.writeFile(path.join(tmpDir, 'AGENTS.md'), '# agents\n\n## Project Owner Instructions — Codex and OpenCode\n\nRead PROJECT_IMPORTANT.md.\n');
+}
+
+async function captureStatus() {
+  const output = [];
+  const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+    output.push(args.join(' '));
+  });
+  try {
+    await runStatus({ projectRoot: tmpDir });
+  } finally {
+    logSpy.mockRestore();
+  }
+  return output.join('\n');
+}
+
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-status-'));
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'cache'), { recursive: true });
@@ -116,7 +146,8 @@ describe('runStatus', () => {
     expect(combined).toContain('Compact lanes:  memory-recall 1 / 55% avg; precompact-reinject 1 / 40% avg; tool-output 1 / 60% avg');
     expect(combined).toContain('Ctx pressure:   108400 est / soft 100000 / hard 160000 (soft)');
     expect(combined).toContain('Threshold cmp:  2 runs (soft 1 / hard 1)');
-    expect(combined).toContain('Prompt cache:   3 entries / 9 hits');
+    expect(combined).toContain('Local p-cache:  3 entries / 9 hits');
+    expect(combined).toContain('Provider cache: unknown (host telemetry unavailable)');
     expect(combined).toContain('Cache lanes:    tool-output 5 hits; memory-recall 3 hits; precompact-reinject 1 hit');
     expect(combined).toContain('Output comp.:   3 entries / 47% avg / 1 recovery');
     expect(combined).toContain('Output lanes:   search 1 / 50% avg; paths 1 / 50% avg; git 1 / 40% avg');
@@ -198,5 +229,120 @@ describe('runStatus', () => {
     const withOmp = await runAndCapture();
     expect(withOmp).toContain('Oh My Pi (omp)');
     expect(withOmp).toContain('Adapters:       Claude Code, OpenAI Codex, OpenCode, Oh My Pi (omp)');
+  });
+
+  // TASK-044 — projectImportant status block (spec §13).
+  describe('projectImportant block', () => {
+    it('reports ready state and Claude wiring when install is healthy', async () => {
+      await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'owner rules\n');
+      await seedProjectImportantWiring();
+
+      const combined = await captureStatus();
+      expect(combined).toMatch(/Project rules:\s+ready \/ \d+ of 6,000 code points/);
+      expect(combined).toMatch(/Rule wiring:.*Claude runtime ✓/);
+      // .codex/ + opencode.json are seeded by the fixture → their fallbacks are checked.
+      expect(combined).toMatch(/Rule wiring:.*Codex fallback ✓/);
+      expect(combined).toMatch(/Rule wiring:.*OpenCode fallback ✓/);
+      // omp is not installed → not reported, not a failure.
+      expect(combined).not.toContain('omp runtime');
+    });
+
+    it('reports each of the nine typed states with its spec §13 label', async () => {
+      const cases = [
+        {
+          name: 'ready',
+          setup: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'owner rules\n'),
+          expect: /Project rules:\s+ready \/ \d+ of 6,000 code points/,
+        },
+        {
+          name: 'oversized',
+          setup: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'x'.repeat(6001)),
+          expect: /Project rules:\s+oversized \/ >6,000 code points \/ injects first 6,000/,
+        },
+        {
+          name: 'empty',
+          setup: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), ''),
+          expect: /Project rules:\s+empty \/ not injected/,
+        },
+        {
+          name: 'missing',
+          setup: async () => {},
+          expect: /Project rules:\s+missing \/ not injected/,
+        },
+        {
+          name: 'invalid-utf8',
+          setup: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), Buffer.from([0xff, 0xfe, 0x61])),
+          expect: /Project rules:\s+invalid UTF-8 \/ not injected/,
+        },
+        {
+          name: 'unsafe-control',
+          setup: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'okbad'),
+          expect: /Project rules:\s+unsupported control characters \/ not injected/,
+        },
+        {
+          name: 'secret-blocked',
+          setup: () => fs.writeFile(
+            path.join(tmpDir, 'PROJECT_IMPORTANT.md'),
+            'key: sk-ant-ABCDEFGHIJKLMNOPQRSTUVWX\n',
+          ),
+          expect: /Project rules:\s+secret-blocked \/ not injected/,
+        },
+        {
+          name: 'unsafe-type',
+          setup: async () => {
+            await fs.writeFile(path.join(tmpDir, 'real-target.md'), 'x\n');
+            await fs.symlink('real-target.md', path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+          },
+          expect: /Project rules:\s+unsafe symlink \/ not injected/,
+        },
+        {
+          name: 'unreadable',
+          setup: async () => {
+            const target = path.join(tmpDir, 'PROJECT_IMPORTANT.md');
+            await fs.writeFile(target, 'owner rules\n');
+            await fs.chmod(target, 0o000);
+          },
+          expect: /Project rules:\s+unreadable \/ not injected/,
+        },
+      ];
+
+      for (const testCase of cases) {
+        await fs.rm(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), { force: true });
+        await fs.rm(path.join(tmpDir, 'real-target.md'), { force: true });
+        await testCase.setup();
+        const combined = await captureStatus();
+        expect(combined, `state=${testCase.name}`).toMatch(testCase.expect);
+        await fs.chmod(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 0o644).catch(() => {});
+      }
+    });
+
+    it('marks unwired installed adapters with ✗ and omits absent adapters', async () => {
+      await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'owner rules\n');
+      // No wiring at all: no hook, no settings, no AGENTS.md. .codex/ + opencode.json exist.
+      const combined = await captureStatus();
+      expect(combined).toMatch(/Rule wiring:.*Claude runtime ✗/);
+      expect(combined).toMatch(/Rule wiring:.*Codex fallback ✗/);
+      expect(combined).toMatch(/Rule wiring:.*OpenCode fallback ✗/);
+      expect(combined).not.toContain('omp runtime');
+    });
+
+    it('never prints body, excerpt, or secret content in status output', async () => {
+      const secret = 'sk-ant-LEAKMARKER0000000000000000';
+      await fs.writeFile(
+        path.join(tmpDir, 'PROJECT_IMPORTANT.md'),
+        `confidential body ${secret}\n`,
+      );
+      const combined = await captureStatus();
+      expect(combined).toContain('secret-blocked');
+      expect(combined).not.toContain(secret);
+      expect(combined).not.toContain('confidential body');
+    });
+
+    it('labels local prompt cache honestly and reports provider cache as unknown', async () => {
+      const combined = await captureStatus();
+      expect(combined).toContain('Local p-cache:  3 entries / 9 hits');
+      expect(combined).toContain('Provider cache: unknown (host telemetry unavailable)');
+      expect(combined).not.toMatch(/Provider cache:\s+\d/);
+    });
   });
 });

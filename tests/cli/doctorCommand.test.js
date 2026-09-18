@@ -22,6 +22,34 @@ afterEach(async () => {
   process.exitCode = undefined;
 });
 
+const PROJECT_IMPORTANT_SESSION_START = {
+  hooks: [
+    { type: 'command', command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"' },
+    { type: 'command', command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-prune-bash.sh"' },
+    { type: 'command', command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/reset-compact-pressure.sh"' },
+    { type: 'command', command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-resume.sh"' },
+  ],
+};
+
+async function writeClaudeSettings(extra = {}) {
+  await fs.mkdir(path.join(tmpDir, '.claude'), { recursive: true });
+  await fs.writeFile(
+    path.join(tmpDir, '.claude', 'settings.json'),
+    JSON.stringify({ hooks: { SessionStart: [PROJECT_IMPORTANT_SESSION_START] }, ...extra }),
+  );
+}
+
+async function seedProjectImportantInstall() {
+  await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'owner rules\n');
+  await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'runtime'), { recursive: true });
+  await fs.writeFile(path.join(tmpDir, '.claude', 'ukit', 'runtime', 'project-important.mjs'), '// runtime mirror\n');
+  await fs.mkdir(path.join(tmpDir, '.claude', 'hooks'), { recursive: true });
+  const hookPath = path.join(tmpDir, '.claude', 'hooks', 'project-important.sh');
+  await fs.writeFile(hookPath, '#!/bin/sh\nexit 0\n');
+  await fs.chmod(hookPath, 0o755);
+  await writeClaudeSettings();
+}
+
 async function seedRuntime({ invalidConfig = false } = {}) {
   await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', '.ukit'), { recursive: true });
   await fs.writeFile(path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json'), JSON.stringify({ tool: 'ukit', files: [] }));
@@ -69,6 +97,7 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   }));
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), JSON.stringify({ entries: [] }));
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'), JSON.stringify({ preferences: {}, rules: [], updatedAt: 0 }));
+  await seedProjectImportantInstall();
 }
 
 describe('runDoctor', () => {
@@ -167,10 +196,7 @@ describe('runDoctor', () => {
     vi.stubEnv('ANTHROPIC_BASE_URL', '');
     await seedRuntime();
     // Seed project .claude/settings.json with a known-unreachable URL.
-    await fs.writeFile(
-      path.join(tmpDir, '.claude', 'settings.json'),
-      JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' } }),
-    );
+    await writeClaudeSettings({ env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' } });
 
     const output = [];
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
@@ -199,10 +225,7 @@ describe('runDoctor', () => {
     const PROJECT_URL = 'http://127.0.0.1:9';
     vi.stubEnv('ANTHROPIC_BASE_URL', ENV_URL);
     await seedRuntime();
-    await fs.writeFile(
-      path.join(tmpDir, '.claude', 'settings.json'),
-      JSON.stringify({ env: { ANTHROPIC_BASE_URL: PROJECT_URL } }),
-    );
+    await writeClaudeSettings({ env: { ANTHROPIC_BASE_URL: PROJECT_URL } });
 
     const output = [];
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
@@ -293,10 +316,7 @@ describe('runDoctor', () => {
     // escapes to the real process gateway via ~/.claude/settings.json (same trick as the
     // existing --gateway tests above) and the probe fails fast instead of timing out.
     const seedUnreachableGateway = async () => {
-      await fs.writeFile(
-        path.join(tmpDir, '.claude', 'settings.json'),
-        JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' } }),
-      );
+      await writeClaudeSettings({ env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' } });
     };
 
     it('prints per-file scan lines for compliant profiles and leaves exit code untouched', async () => {
@@ -371,6 +391,144 @@ describe('runDoctor', () => {
       expect(combined).toMatch(/no profile files/i);
       expect(combined).toContain('All checks passed.');
       expect(process.exitCode).toBeUndefined();
+    });
+  });
+
+  // TASK-044 — typed PROJECT_IMPORTANT.md checks + remediation (spec §14).
+  describe('project-important typed checks', () => {
+    async function runAndCapture() {
+      const output = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+      try {
+        await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: [] });
+      } finally {
+        logSpy.mockRestore();
+      }
+      return output.join('\n');
+    }
+
+    it('passes all §14 checks on a healthy install', async () => {
+      await seedRuntime();
+      const combined = await runAndCapture();
+      expect(combined).toContain('PROJECT_IMPORTANT.md');
+      expect(combined).toContain('project-important.mjs');
+      expect(combined).toContain('project-important.sh');
+      expect(combined).toContain('All checks passed.');
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('missing file → install-repairable, Run ukit install, exit 1', async () => {
+      await seedRuntime();
+      await fs.rm(path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+      const combined = await runAndCapture();
+      expect(combined).toContain('Run ukit install');
+      expect(combined).toContain('Some checks failed');
+      expect(process.exitCode).toBe(1);
+    });
+
+    it('missing hook wrapper → install-repairable, exit 1', async () => {
+      await seedRuntime();
+      await fs.rm(path.join(tmpDir, '.claude', 'hooks', 'project-important.sh'));
+      const combined = await runAndCapture();
+      expect(combined).toContain('project-important.sh');
+      expect(combined).toContain('Run ukit install');
+      expect(process.exitCode).toBe(1);
+    });
+
+    it('unwired settings → install-repairable, exit 1', async () => {
+      await seedRuntime();
+      await fs.writeFile(
+        path.join(tmpDir, '.claude', 'settings.json'),
+        JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-prune-bash.sh"' }] }] } }),
+      );
+      const combined = await runAndCapture();
+      expect(combined).toContain('Run ukit install');
+      expect(process.exitCode).toBe(1);
+    });
+
+    it('missing runtime module → install-repairable, exit 1', async () => {
+      await seedRuntime();
+      await fs.rm(path.join(tmpDir, '.claude', 'ukit', 'runtime', 'project-important.mjs'));
+      const combined = await runAndCapture();
+      expect(combined).toContain('Run ukit install');
+      expect(process.exitCode).toBe(1);
+    });
+
+    const ownerActionCases = [
+      {
+        name: 'oversized',
+        mutate: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), 'x'.repeat(6001)),
+        remedy: 'Shorten PROJECT_IMPORTANT.md to 6,000 Unicode code points or fewer.',
+      },
+      {
+        name: 'empty',
+        mutate: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), ''),
+        remedy: 'Add project-owner instructions to PROJECT_IMPORTANT.md.',
+      },
+      {
+        name: 'invalid-utf8',
+        mutate: () => fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), Buffer.from([0xff, 0xfe])),
+        remedy: 'Save PROJECT_IMPORTANT.md as valid UTF-8 without changing its intended content.',
+      },
+      {
+        name: 'unsafe-type (symlink)',
+        mutate: async () => {
+          await fs.rm(path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+          await fs.writeFile(path.join(tmpDir, 'target.md'), 'x\n');
+          await fs.symlink('target.md', path.join(tmpDir, 'PROJECT_IMPORTANT.md'));
+        },
+        remedy: 'Replace PROJECT_IMPORTANT.md with a regular file at the project root.',
+      },
+      {
+        name: 'secret-blocked',
+        mutate: () => fs.writeFile(
+          path.join(tmpDir, 'PROJECT_IMPORTANT.md'),
+          'key: sk-ant-ABCDEFGHIJKLMNOPQRSTUVWX\n',
+        ),
+        remedy: 'Redact the secret or explicitly allowlist it.',
+      },
+    ];
+
+    for (const testCase of ownerActionCases) {
+      it(`${testCase.name} → owner-action with exact spec remedy, exit 1`, async () => {
+        await seedRuntime();
+        await testCase.mutate();
+        const combined = await runAndCapture();
+        expect(combined).toContain(testCase.remedy);
+        expect(combined).toContain('Some checks failed');
+        expect(process.exitCode).toBe(1);
+      });
+    }
+
+    it('owner-action failures do not print install advice as the remedy', async () => {
+      await seedRuntime();
+      await fs.writeFile(path.join(tmpDir, 'PROJECT_IMPORTANT.md'), '');
+      const combined = await runAndCapture();
+      expect(combined).toContain('Add project-owner instructions to PROJECT_IMPORTANT.md.');
+      // The generic tail must not claim ukit install fixes owner-action failures.
+      expect(combined).not.toContain('Run `ukit install` to fix missing files.');
+    });
+
+    it('never leaks body, excerpt, or hash of file content — including secret-blocked', async () => {
+      await seedRuntime();
+      const secret = 'sk-ant-LEAKMARKER9999999999999999';
+      await fs.writeFile(
+        path.join(tmpDir, 'PROJECT_IMPORTANT.md'),
+        `top secret body ${secret} tail\n`,
+      );
+      const combined = await runAndCapture();
+      expect(combined).not.toContain(secret);
+      expect(combined).not.toContain('top secret body');
+      expect(combined).toContain('Redact the secret or explicitly allowlist it.');
+    });
+
+    it('absent omp/Codex/OpenCode adapters produce no adapter failure lines', async () => {
+      await seedRuntime();
+      const combined = await runAndCapture();
+      expect(combined).toContain('All checks passed.');
+      expect(combined).not.toMatch(/omp.*✗/i);
+      expect(combined).not.toMatch(/Codex fallback.*✗/);
+      expect(combined).not.toMatch(/OpenCode fallback.*✗/);
     });
   });
 });

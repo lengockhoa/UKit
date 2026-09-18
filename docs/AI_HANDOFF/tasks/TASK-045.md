@@ -69,3 +69,27 @@ Lint/typecheck: N/A — no lint/typecheck script exists in this repo.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: `yarn vitest run tests/core/uninstall.test.js tests/cli/uninstall.test.js` with implementation stashed (git stash of src/core/uninstall.js + src/cli/commands/uninstall.js): `Test Files 2 failed (2) | Tests 16 failed | 53 passed (69)`. All 16 new TASK-045 tests failed (e.g. `TypeError: Cannot read properties of undefined (reading '0')` on `result.backupPaths[0]`, `expected undefined to be false` on `result.wouldBackup`, missing CLI output lines); all 53 pre-existing tests passed. Implementation restored via `git stash pop`.
+Verification Output:
+```
+$ yarn vitest run tests/core/uninstall.test.js tests/cli/uninstall.test.js
+stderr | tests/core/uninstall.test.js > uninstallUkit — PROJECT_IMPORTANT.md preservation (TASK-045) > never deletes the source even when tracked metadata claims it
+[UKit] Skipping invalid uninstall paths from install metadata: [ 'PROJECT_IMPORTANT.md' ]
+
+ ✓ tests/core/uninstall.test.js (57 tests) 90ms
+ ✓ tests/cli/uninstall.test.js (12 tests)
+
+ Test Files  2 passed (2)
+      Tests  69 passed (69)
+   Duration  273ms
+
+Done in 0.75s.
+```
+Status: PASS
+Note: Implementation = backup-before-delete preflight (planImportantBackup + createImportantBackup in src/core/uninstall.js) using lstat no-follow + copyFileRawExclusive (COPYFILE_EXCL), bounded collision walk (100), reuse on equal bytes, abort-before-deletion on failure with partial-backup cleanup; result shape gains wouldBackup/backupPaths/preservedPaths/backupWarnings; CLI prints `[UKit] Preserved PROJECT_IMPORTANT.md.` and `[UKit] Backup: <name>` (+ dry-run `Would back up to` + warnings). One test initially asserted wouldBackup=true on a byte-identical reuse; corrected to false (no new file would be created — resolved candidate still reported in backupPaths). Out-of-scope: 11 other suites fail in the worktree for pre-existing/environmental reasons (package.json version drift 2.4.3 vs pinned 2.4.2, live `.claude` dev-mirror drift vs branch templates, missing .omp mirror) — none touched by this change; uninstall suites fully green.

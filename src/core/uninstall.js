@@ -2,12 +2,154 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   cleanupEmptyParents,
+  copyFileRawExclusive,
   readJsonIfExists,
   removeLinkOrDir,
   removeLinkOnly,
   resolveProjectRelativePath,
 } from './fileOps.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
+import { PROJECT_IMPORTANT_FILENAME } from './projectImportant.js';
+
+// PROJECT_IMPORTANT.md is owner content, never UKit-managed. It must NEVER appear
+// in ALLOWED_UNINSTALL_PREFIXES and is never deleted/renamed/chmodded/rewritten/
+// tracked/followed. Before any destructive uninstall step a regular source gets a
+// raw-byte backup beside it at the project root (never under .claude/.ukit/.codex/
+// .omp — those may be deleted): `<name>.ukit-backup`, then `.ukit-backup.1`, `.2`, …
+// via bounded exclusive-create collision walk. See docs/PROJECT_IMPORTANT_SPEC.md §15.
+const IMPORTANT_BACKUP_SUFFIX = '.ukit-backup';
+const IMPORTANT_BACKUP_COLLISION_LIMIT = 100;
+
+function importantBackupCandidateName(index) {
+  return index === 0
+    ? `${PROJECT_IMPORTANT_FILENAME}${IMPORTANT_BACKUP_SUFFIX}`
+    : `${PROJECT_IMPORTANT_FILENAME}${IMPORTANT_BACKUP_SUFFIX}.${index}`;
+}
+
+// Read-only inspection used by BOTH dry-run and real runs: resolves which backup
+// candidate would be used without creating anything. An existing backup whose
+// bytes already match the source is reused; a different-bytes or non-regular
+// occupant pushes the walk to the next suffix. Nothing is ever overwritten.
+async function planImportantBackup(projectRoot) {
+  const sourcePath = path.join(projectRoot, PROJECT_IMPORTANT_FILENAME);
+  const plan = {
+    sourcePath,
+    sourceBytes: null,
+    sourceExists: false,
+    sourceIsRegular: false,
+    wouldBackup: false,
+    backupPath: null,
+    reused: false,
+    exhausted: false,
+    preservedPaths: [],
+    backupWarnings: [],
+  };
+
+  let stat;
+  try {
+    stat = await fs.lstat(sourcePath); // lstat: never follow a source symlink
+  } catch {
+    return plan; // no source — nothing to preserve or back up
+  }
+  plan.sourceExists = true;
+  plan.preservedPaths.push(sourcePath);
+
+  if (!stat.isFile() || stat.isSymbolicLink()) {
+    // Symlink/non-regular source: never followed or copied — preserved in place.
+    plan.backupWarnings.push(
+      `[UKit] ${PROJECT_IMPORTANT_FILENAME} is not a regular file; preserved in place without a backup. Run \`ukit doctor\`.`,
+    );
+    return plan;
+  }
+  plan.sourceIsRegular = true;
+  plan.sourceBytes = await fs.readFile(sourcePath); // raw bytes, no decode
+
+  for (let index = 0; index <= IMPORTANT_BACKUP_COLLISION_LIMIT; index += 1) {
+    const candidatePath = path.join(projectRoot, importantBackupCandidateName(index));
+    let candidateStat;
+    try {
+      candidateStat = await fs.lstat(candidatePath);
+    } catch {
+      candidateStat = null;
+    }
+    if (!candidateStat) {
+      plan.wouldBackup = true;
+      plan.backupPath = candidatePath;
+      return plan;
+    }
+    if (candidateStat.isFile() && !candidateStat.isSymbolicLink()) {
+      const existingBytes = await fs.readFile(candidatePath).catch(() => null);
+      if (existingBytes && existingBytes.equals(plan.sourceBytes)) {
+        plan.backupPath = candidatePath;
+        plan.reused = true;
+        return plan;
+      }
+    }
+    // different bytes or non-regular — try next suffix
+  }
+
+  plan.exhausted = true;
+  return plan;
+}
+
+// Real-run backup: byte-identical raw copy via exclusive create (COPYFILE_EXCL —
+// never overwrites). EEXIST means the slot filled between plan and copy; the walk
+// re-checks it (equal bytes → reuse, else next suffix). Any other failure cleans
+// up a possible partial copy and ABORTS uninstall before managed deletion.
+async function createImportantBackup(projectRoot, sourcePath, sourceBytes) {
+  for (let index = 0; index <= IMPORTANT_BACKUP_COLLISION_LIMIT; index += 1) {
+    const candidatePath = path.join(projectRoot, importantBackupCandidateName(index));
+    let candidateStat;
+    try {
+      candidateStat = await fs.lstat(candidatePath);
+    } catch {
+      candidateStat = null;
+    }
+    if (candidateStat) {
+      if (candidateStat.isFile() && !candidateStat.isSymbolicLink()) {
+        const existingBytes = await fs.readFile(candidatePath).catch(() => null);
+        if (existingBytes && existingBytes.equals(sourceBytes)) {
+          return candidatePath; // reused — already byte-identical
+        }
+      }
+      continue;
+    }
+    try {
+      await copyFileRawExclusive(sourcePath, candidatePath); // preserves mode where supported
+      return candidatePath;
+    } catch (error) {
+      if (error?.code === 'EEXIST') {
+        // Lost the race — the slot now exists. Reuse it when its bytes match the
+        // source; otherwise advance to the next suffix.
+        try {
+          const racedStat = await fs.lstat(candidatePath);
+          if (racedStat.isFile() && !racedStat.isSymbolicLink()) {
+            const racedBytes = await fs.readFile(candidatePath).catch(() => null);
+            if (racedBytes && racedBytes.equals(sourceBytes)) {
+              return candidatePath;
+            }
+          }
+        } catch {
+          // vanished again — either way, move on
+        }
+        continue;
+      }
+      try {
+        await fs.rm(candidatePath, { force: true }); // clean partial backup
+      } catch {
+        // best-effort cleanup only
+      }
+      // Error carries no source content — only the failing operation.
+      throw new Error(
+        `[UKit] Uninstall aborted: could not back up ${PROJECT_IMPORTANT_FILENAME} (${error?.code || error?.message}). Managed paths were not removed.`,
+        { cause: error },
+      );
+    }
+  }
+  throw new Error(
+    `[UKit] Uninstall aborted: no free backup name for ${PROJECT_IMPORTANT_FILENAME} after ${IMPORTANT_BACKUP_COLLISION_LIMIT} collisions. Managed paths were not removed.`,
+  );
+}
 
 // Use lstat (not access) so broken symlinks are also detected as existing.
 async function pathExistsLstat(targetPath) {
@@ -254,13 +396,42 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     );
   }
 
+  // PROJECT_IMPORTANT.md preservation — read-only plan first (spec §15). The
+  // source is never touched: only inspected via lstat + readFile.
+  const importantPlan = await planImportantBackup(projectRoot);
+
   if (dryRun) {
-    // Use lstat (not access) so broken symlinks are included in the report.
+    // Dry run creates nothing: report the collision-resolved candidate and the
+    // preserved/refused state only. lstat (not access) keeps broken symlinks visible.
     const wouldRemove = [];
     for (const { abs } of safeEntries) {
       if (await pathExistsLstat(abs)) wouldRemove.push(abs);
     }
-    return { removed: 0, attempted: allEntries.length, wasInstalled: true, wouldRemove, skippedSymlinkParents };
+    return {
+      removed: 0,
+      attempted: allEntries.length,
+      wasInstalled: true,
+      wouldRemove,
+      wouldBackup: importantPlan.wouldBackup,
+      backupPaths: importantPlan.backupPath ? [importantPlan.backupPath] : [],
+      preservedPaths: importantPlan.preservedPaths,
+      backupWarnings: importantPlan.backupWarnings,
+      skippedSymlinkParents,
+    };
+  }
+
+  // Backup runs BEFORE any destructive step. A failure here aborts uninstall —
+  // managed paths stay intact and the source is never modified.
+  const backupPaths = [];
+  if (importantPlan.wouldBackup) {
+    const backupPath = await createImportantBackup(
+      projectRoot,
+      importantPlan.sourcePath,
+      importantPlan.sourceBytes,
+    );
+    backupPaths.push(backupPath);
+  } else if (importantPlan.backupPath && importantPlan.reused) {
+    backupPaths.push(importantPlan.backupPath); // existing byte-identical backup
   }
 
   // Remove all paths in parallel
@@ -289,5 +460,14 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     await cleanupEmptyParents(removedPath, projectRoot);
   }
 
-  return { removed, attempted: allEntries.length, wasInstalled: true, skippedSymlinkParents };
+  return {
+    removed,
+    attempted: allEntries.length,
+    wasInstalled: true,
+    wouldBackup: importantPlan.wouldBackup,
+    backupPaths,
+    preservedPaths: importantPlan.preservedPaths,
+    backupWarnings: importantPlan.backupWarnings,
+    skippedSymlinkParents,
+  };
 }

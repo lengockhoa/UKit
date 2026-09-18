@@ -7,6 +7,7 @@ import { buildPromptCacheStats } from './token/index.js';
 import { countMemoryItems } from './memory/store.js';
 import { buildCompactPressureState } from './compact/threshold.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
+import { inspectProjectImportant, inspectProjectImportantWiring } from './projectImportant.js';
 
 function formatPrimaryAgent(agentKey) {
   if (agentKey === 'claude-code') return 'Claude Code';
@@ -151,6 +152,29 @@ export async function buildStatusReport(projectRoot) {
   const memoryCounts = await countMemoryItems(projectRoot);
   const adapters = await detectAdapterLabels(projectRoot, config.agent);
 
+  // TASK-044 — typed projectImportant state + conditional adapter wiring (spec §13).
+  const installMeta = await readStatusJson(
+    path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'),
+  );
+  const trackedPaths = Array.isArray(installMeta?.files)
+    ? installMeta.files
+      .map((entry) => (typeof entry === 'string' ? entry : entry?.p))
+      .filter((entry) => typeof entry === 'string')
+    : [];
+  const piInspection = await inspectProjectImportant({ projectRoot, config });
+  const piWiring = await inspectProjectImportantWiring(projectRoot, { trackedPaths });
+  const projectImportant = {
+    state: piInspection.state,
+    codePointCount: piInspection.codePointCount,
+    oversized: piInspection.oversized,
+    wiring: {
+      claude: piWiring.claude.wired,
+      omp: piWiring.omp.installed ? piWiring.omp.wired : undefined,
+      codex: piWiring.codex.installed ? piWiring.codex.wired : undefined,
+      opencode: piWiring.opencode.installed ? piWiring.opencode.wired : undefined,
+    },
+  };
+
   return {
     version: config.version,
     projectName: projectContext.project.name,
@@ -176,7 +200,34 @@ export async function buildStatusReport(projectRoot) {
     ),
     defaultModel: config.router.defaultModel,
     advisorEnabled: Boolean(config.router.advisorEnabled),
+    projectImportant,
   };
+}
+
+const PROJECT_IMPORTANT_STATE_LABELS = {
+  ready: (pi) => `ready / ${pi.codePointCount.toLocaleString('en-US')} of 6,000 code points`,
+  oversized: () => 'oversized / >6,000 code points / injects first 6,000',
+  empty: () => 'empty / not injected',
+  missing: () => 'missing / not injected',
+  'invalid-utf8': () => 'invalid UTF-8 / not injected',
+  'unsafe-control': () => 'unsupported control characters / not injected',
+  'secret-blocked': () => 'secret-blocked / not injected',
+  'unsafe-type': () => 'unsafe symlink / not injected',
+  unreadable: () => 'unreadable / not injected',
+};
+
+function formatProjectImportantRules(pi) {
+  const formatter = PROJECT_IMPORTANT_STATE_LABELS[pi?.state] ?? (() => 'unreadable / not injected');
+  return formatter(pi);
+}
+
+function formatProjectImportantWiring(pi) {
+  const mark = (wired) => (wired ? '✓' : '✗');
+  const parts = [`Claude runtime ${mark(pi.wiring.claude)}`];
+  if (pi.wiring.omp !== undefined) parts.push(`omp runtime ${mark(pi.wiring.omp)}`);
+  if (pi.wiring.codex !== undefined) parts.push(`Codex fallback ${mark(pi.wiring.codex)}`);
+  if (pi.wiring.opencode !== undefined) parts.push(`OpenCode fallback ${mark(pi.wiring.opencode)}`);
+  return parts.join(' / ');
 }
 
 export function formatStatusReport(report) {
@@ -184,6 +235,8 @@ export function formatStatusReport(report) {
     `UKit v${report.version} — Status`,
     '─────────────────────',
     `${padLabel('Project')} ${report.projectName}`,
+    `${padLabel('Project rules')} ${formatProjectImportantRules(report.projectImportant)}`,
+    `${padLabel('Rule wiring')} ${formatProjectImportantWiring(report.projectImportant)}`,
     `${padLabel('Adapters')} ${report.adapters.join(', ')}`,
     `${padLabel('Memory items')} ${report.memoryCounts.projectCount} project / ${report.memoryCounts.sessionCount} session / ${report.memoryCounts.userCount} user`,
     `${padLabel('Last compact')} ${report.lastCompact}`,
@@ -191,7 +244,8 @@ export function formatStatusReport(report) {
     `${padLabel('Compact lanes')} ${report.compactLanes}`,
     `${padLabel('Ctx pressure')} ${report.contextPressure}`,
     `${padLabel('Threshold cmp')} ${report.thresholdCompact}`,
-    `${padLabel('Prompt cache')} ${report.promptCache}`,
+    `${padLabel('Local p-cache')} ${report.promptCache}`,
+    `${padLabel('Provider cache')} unknown (host telemetry unavailable)`,
     `${padLabel('Cache lanes')} ${report.cacheLanes}`,
     `${padLabel('Output comp.')} ${report.outputCompression}`,
     `${padLabel('Output lanes')} ${report.outputLanes}`,
