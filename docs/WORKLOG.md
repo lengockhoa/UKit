@@ -9,6 +9,20 @@ after each move, stated concretely: every moved entry title is grepped verbatim
 (`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
 so no non-header line of a moved entry exists in both files.
 
+## 2026-09-18 — 2.6.3: informational side-questions no longer self-block the Stop gate
+
+- **Root cause.** skill-router's no-route branch carries the previous prompt's
+  `routeSummary`+`executionContract` forward by design; for an informational question the
+  prompt re-key also empties the effective ledger → unconditional "missing
+  write-evidence, verification-evidence" block on a text-answer turn.
+- **Fix.** `evaluateCompletion` (execution-ledger.mjs, covers Claude Code + omp) releases
+  silently when the turn is informational (`routeSummary.executionMode` or
+  `routingContext.executionMode` marker). Carried contract survives for the next work
+  prompt. 3 regression tests; hooks+liveness 731/731.
+- **Docs tidy (this entry's session).** ACTIVE.md closed to "no active cycle"; HISTORY
+  gained C18–C21 rows; WORKLOG re-budgeted 634→580 (3 oldest entries → archive, overlap
+  check 1/0); stale TASK-001..048 archived to legacy/ + cycle-20/.
+
 ## 2026-09-18 — cycle-21 stability audit: 17 hang/silent-idle fixes → 2.6.2
 
 - **Audit + fix (handoff-fullstack cycle-21).** 4 parallel audit lanes confirmed 17 bugs with
@@ -578,57 +592,3 @@ CHANGELOG entry; đồng bộ literal version trong `tests/core/packageVersion.t
   `.ukit/` / `.omp/` mirror files produce the same ENOENT noise in `yarn test:release-core`
   that wave 1 saw. Main tree passes 1457/1457; worktree-level failures are all the known
   mirror-absence set, none touch TASK-013 behavior.
-
-## 2026-09-11 (2.3.15) — vision-lane root cause part 4: native-first order; no more WRONG_MODEL dead-end
-
-- **User's correction reframed the lane.** They do NOT use OpenCode; the failure is "images sent
-  in Claude Code or omp go through the vision gate and the content is not read", with
-  minimax/glm/chatgpt behind the gateway's vision routing.
-- **Evidence from their real sessions + user's authoritative correction.** The failed AI-Gateway
-  analyst subagent transcript is 3 lines with ZERO Read calls: it refused by name (`MODEL:
-  unic-lite` … "must refuse to open, describe, or guess") without probing. The user confirmed the
-  gateway's vision routing is stable by design — unic-vision (minimax/glm/chatgpt backends)
-  always reads images, never falls back to a non-visual lane; the response `model` field showing
-  `glm-5-turbo`/`MiniMax-M3` is just the backend identity, not a downgrade. Failure was entirely
-  UKit-side: name-refusal template + no fallback after refusal. VSDB main transcript: OK ×14
-  (main Claude lanes read images fine) alongside the refusals.
-- **Live repro today.** UnicDB session 21:08 — hint fired, old 2.3.9 extractor returned 0 images
-  (attachment shapes, fixed only in 2.3.14), NO_IMAGE; project runtime confirmed 2.3.9
-  (installed 09-08). Projects MUST rerun `ukit install` after CLI upgrade.
-- **Fix (TDD).** vision-router.sh honored-lane hint rewritten native-first (step 2 parent reads +
-  writes receipts; step 3 dispatch only on failed native read; step 4 WRONG_MODEL/NO_IMAGE
-  fallback). Both analyst templates (.claude, .omp) now decide by probe only — omp's
-  refuse-before-probing §2 removed (RED: vision-agent test 13, vision-router-hint tests 13–14;
-  then GREEN). Hint kept ≤20 lines (vision-hook compactness). All vision suites green.
-- **Release:** 2.3.15 — commit + npm publish; user action: `ukit install` in each project.
-
-## 2026-09-11 (2.3.14) — vision-lane root cause part 3: real transcript shapes; user's screenshots read
-
-- **Evidence loop closed on the user's insistence ("lỗi nằm ngay chỗ hình ảnh").** Ran the
-  extractor against the user's REAL transcripts: 9Router (pasted screenshot), Desktop
-  (tool-returned), AI-Gateway + omp (flat). All contained `"type":"image"` per grep, all
-  extracted `imageCount: 0`. Root cause: Claude Code stores pasted images in a top-level
-  `attachment` envelope (`attachment.prompt[]`), not `message.content[]`; tool screenshots
-  nest inside `tool_result.content[]`. The old parser handled only the flat shape.
-- **Fix (TDD).** Bounded collector (depth ≤ 3) across message.content[], nested content
-  arrays, attachment.prompt[]/content[]. New contract cases 12–14 copy the real envelope
-  structures verbatim — RED pre-fix, GREEN post-fix. 48 MB transcript parses in 0.2 s, ruling
-  out hook timeout.
-- **Real-data validation.** Post-fix the same four transcripts extract valid images (PNG
-  2278×2154 paste, JPEG 1400×884 tool_result, flat PNG/JPEG). Live `ukit-vision-analyst`
-  dispatch read the real pasted screenshot end-to-end (STATUS: OK, unic-vision).
-- **What the user's screenshots show.** The 9Router pasted screenshot is an OpenCode
-  workspace Usage History page whose COST column renders a raw i18n placeholder — every cell
-  shows `Go ($0.0195)`-style text — and the SESSION column is empty; no error dialog. The
-  Desktop/AI-Gateway images were read to inventory which one carries the reported UI bug.
-- **Released 2.3.14** (release:verify green, published to npm) — user must run `ukit install`
-  per project after upgrading the global CLI to 2.3.14.
-
-
-## 2026-09-18 — C19 handoff cycle closed (all tasks done, pushed 00afcf1)
-
-- Resumed interrupted handoff-fullstack run from `RUN.md` cursor (Phase R4.5 round-2 reviews); all 22 C19 tasks (TASK-013..034) + ad-hoc TASK-035 now `done`.
-- Round-2 verdicts: 20 approved*/2 changes_requested/1 critical_block → fix round 2 landed 06e39b6 (TASK-021 symlink-timeout rethrow), 2ef75cd (TASK-027 drain-commit journal lock + race test), e2b8d92+462b4e1 (TASK-032 stale phase allow-list) → all three re-reviewed approved/approved_minor.
-- Caught + fixed live-mirror drift (`.claude/ukit/runtime/execution-ledger.mjs`, `.claude/ukit/index/lib/index-core.mjs` — gitignored installed copies resynced to templates).
-- C19 PLAN + C12/C17/C18 proposals archived under `docs/AI_HANDOFF/archive/`; INDEX reconciled; pushed `a9a4092..00afcf1` to origin/main; npm parity confirmed at 2.4.2.
-- Preserved `handoff/fix-task-018` branch per prior cursor note; no worktrees remain.
