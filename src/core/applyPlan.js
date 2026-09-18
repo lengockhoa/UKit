@@ -15,6 +15,71 @@ export function isTccProtectedPath(filePath) {
   });
 }
 
+// BUG-C22-19: every `overwrite_with_backup` write adds a timestamped `.bak` under
+// backupRoot and nothing ever removed them (239 live files at census, still
+// growing). Bound the dir: keep at most BACKUP_MAX_FILES of the newest `.bak`
+// files and nothing older than BACKUP_MAX_AGE_MS. The listing itself is capped
+// (BACKUP_SCAN_LIMIT) so a huge pre-existing dir can't stall install on a slow
+// external mount; a backlog beyond the cap drains over successive installs.
+export const BACKUP_MAX_FILES = 100;
+export const BACKUP_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+export const BACKUP_SCAN_LIMIT = 5000;
+
+async function collectBackupFiles(dir, out, budget) {
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return; // unreadable/missing dir — nothing to prune here
+  }
+  for (const entry of entries) {
+    if (out.length >= budget) return;
+    const entryPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await collectBackupFiles(entryPath, out, budget);
+    } else if (entry.isFile() && entry.name.endsWith('.bak')) {
+      let mtimeMs = 0;
+      try {
+        ({ mtimeMs } = await fs.stat(entryPath));
+      } catch {
+        // Vanished or unstat-able — keep mtimeMs 0 so it is treated as oldest.
+      }
+      out.push({ path: entryPath, mtimeMs });
+    }
+  }
+}
+
+export async function pruneOldBackups(backupRoot, {
+  maxFiles = BACKUP_MAX_FILES,
+  maxAgeMs = BACKUP_MAX_AGE_MS,
+  scanLimit = BACKUP_SCAN_LIMIT,
+  now = Date.now(),
+} = {}) {
+  const files = [];
+  await collectBackupFiles(backupRoot, files, scanLimit);
+
+  // Newest first — survivors are the newest maxFiles that are also within the age bound.
+  files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  let removed = 0;
+  for (let i = 0; i < files.length; i += 1) {
+    const file = files[i];
+    const overCount = i >= maxFiles;
+    const overAge = now - file.mtimeMs > maxAgeMs;
+    if (!overCount && !overAge) continue;
+    try {
+      await fs.rm(file.path, { force: true }); // force:true — ENOENT under a concurrent reader is fine
+      removed += 1;
+    } catch {
+      // Advisory prune — a stubborn file is retried next install, never a hard failure.
+    }
+  }
+
+  if (removed > 0) {
+    console.log(`[UKit] Pruned ${removed} old backup file(s) under ${backupRoot} (kept ≤${maxFiles}, ≤${Math.round(maxAgeMs / 86400000)}d old).`);
+  }
+  return { scanned: files.length, removed };
+}
+
 export async function applyDiffResults(diffResults, { backupRoot, projectRoot } = {}) {
   const writes = [];
   let skippedUpdates = 0;

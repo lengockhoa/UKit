@@ -7,7 +7,7 @@ import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
 import { diffInstallPlan } from './diffPlan.js';
-import { applyDiffResults } from './applyPlan.js';
+import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
@@ -309,6 +309,15 @@ export async function runInstallPipeline({
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
     });
+
+    // BUG-C22-19: bound the .bak accumulation — every overwrite_with_backup write
+    // adds one and nothing removed them. Advisory: a prune failure must never
+    // fail the install.
+    try {
+      await pruneOldBackups(pathConfig.backupRoot);
+    } catch (pruneError) {
+      console.warn(`[UKit] Warning: backup pruning skipped — ${pruneError?.message ?? pruneError}`);
+    }
 
     // Only run migration cleanup on reinstalls. Fresh installs have no legacy
     // UKit files to migrate, so running cleanup risks deleting user files that

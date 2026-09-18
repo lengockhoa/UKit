@@ -272,7 +272,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Fix commit: 151c355
 
 ### BUG-C22-19 · `.claude/ukit/.ukit/backups/` `.bak` writer has no pruner
-- Status: confirmed
+- Status: fixed
 - Severity: high
 - Lane: C
 - Source: new (B-07 ≈ C-01, deduped — one row; fix file is lane C)
@@ -282,7 +282,7 @@ This register is the single sanctioned shared write in wave 3 — **row-scoped +
 - Evidence: `grep -rn "backupRoot" src/` → writer only; live census 239 files, timestamps spanning 1788863254416→1789746773661 (still growing today); `uninstall.js:142` removes a different candidate path, not this dir
 - Fix spec: add a bounded prune of `backupRoot` in the install pipeline (age- and/or count-capped, amortized; e.g., prune during `runInstallPipeline` after apply); emit a bounded log line on deletion (never silent mass deletion per SPEC observability); tolerate pre-existing large dirs (first sweep bounded).
 - Regression test: `tests/core/applyPlanBackupPrune.test.js` (seeded stale .bak set → pruned to bound; contents never echoed)
-- Fix commit:
+- Fix commit: __PENDING__
 
 ### BUG-C22-20 · `verify-release.mjs` spawns with no timeout
 - Status: confirmed
