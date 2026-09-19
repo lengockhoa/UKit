@@ -1,6 +1,6 @@
 # TASK-219 — Procedural fingerprints + real analogy lane (CI-302)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -24,7 +24,8 @@ ranks analogies by Jaccard; `compiler.js` wires it into `compileContext`.
 
 ## Progress
 
-<!-- append per RULES.md milestone format; start empty -->
+- 2026-09-19 — RED: `analogy.test.js` failed to load (`analogy.js` missing); `codeintel.test.js` analogy-lane test failed on stub packet.
+- 2026-09-19 — GREEN: implemented `analogy.js` + compiler wiring; 32/32 scoped tests pass; smoke CLI emits real lane, no `provider unavailable` for analogy; `deep_flow` stub retained.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -81,3 +82,55 @@ Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này
 Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
   - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (API harness)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT:
+  ```
+  FAIL tests/core/analogy.test.js [ tests/core/analogy.test.js ]
+  Error: Failed to load url ../../src/core/codeintel/analogy.js ... Does the file exist?
+  FAIL tests/core/codeintel.test.js > compileContext > analogy mode ... → analogy-lane omitted missing (stub 'provider unavailable')
+  Test Files 2 failed (2) · Tests 2 failed | 21 passed (23)
+  ```
+
+### Implementation
+
+- `src/core/codeintel/analogy.js` (NEW): `fingerprintText` (lowercase `[a-z0-9_$.-]` tokens, length≥3, stopword-filtered, camelCase/punctuation sub-splits, sorted-unique); `fingerprintRecord` (procedure-only, text+meta+provenance); `fingerprintFile` (path tokens incl. dir basenames + symbol names); `findAnalogies(projectRoot, query, {limit=5})` — Jaccard over fingerprint sets, score>0 only, `matched` ≤8, ties by `ref` localeCompare. Memory lane lazy-imports `storeV2Loader`/`records` inside try/catch, respects `memoryV2.enabled===false` → `omitted:{what:'analogy-lane',why:'memory-unavailable'}`; index side reads `files.json`/`symbols.json` schema-guarded. Never throws, read-only.
+- `src/core/codeintel/compiler.js`: `'analogy'` removed from `UNAVAILABLE_LANES` (`'deep_flow'` retained — TASK-221); mode `analogy` block after retrieve maps procedure hits → `{level:'L2', source:'memory', why:'analogy: <ref> (score s)'}` + `packet.memory.push({id,score})`, code hits → `{level:'L2', source:'index'}` + deduped anchors; lane `omitted` forwarded; empty result → `omitted:{analogy-lane, no-match}`.
+- `tests/core/analogy.test.js` (NEW): cases 1–5 (9 tests).
+- `tests/core/codeintel.test.js`: split deep_flow/analogy stub test (deep_flow keeps `provider unavailable`), added analogy integration test (memory+index evidence, `packet.memory` rows, validatePacket-clean), empty-result test, and exact-shape regression asserting targeted/explore packets unchanged (baselines captured pre-change).
+
+### Verification
+
+```
+vitest run tests/core/analogy.test.js tests/core/codeintel.test.js
+  ✓ tests/core/analogy.test.js (9 tests)
+  ✓ tests/core/codeintel.test.js (23 tests)
+  Tests 32 passed (32)
+
+node bin/ukit code context "find pattern similar to skill routing" --mode analogy --json
+  task_type 'analogy'; no 'graph evidence / provider unavailable' in omitted;
+  degraded reasons only (index-missing, memory-unavailable, no-match) — worktree has no index.
+
+vitest run (full suite, wave-boundary regression net)
+  Test Files 3 failed | 163 passed · Tests 5 failed | 2671 passed
+  — the 5 failures (contextDocsParity/instructionRender render drift ×3, packageVersion) are
+    identical on the untouched main repo baseline; unrelated to this change.
+```
+
+### Files changed
+
+- `src/core/codeintel/analogy.js` (new)
+- `src/core/codeintel/compiler.js` (modified)
+- `tests/core/analogy.test.js` (new)
+- `tests/core/codeintel.test.js` (modified)
+- `docs/AI_HANDOFF/tasks/TASK-219.md`, `docs/AI_HANDOFF/INDEX.md` (status/report)
+
+### Deviations / notes
+
+- Worktree lacks gitignored runtime dirs (`.claude/`, `.ukit/`, `node_modules`, generated `CLAUDE.md`/`AGENTS.md`/`docs/WORKLOG_ARCHIVE.md`/`.codex`/`.omp`); copied/symlinked them in to run the full suite. `node_modules` had to be a real dir of per-package symlinks — Node ESM does not resolve through a symlink-to-symlink `node_modules`.
+- `fingerprintText` also emits camelCase/punctuation sub-features (e.g. `routeTaskFiles` → `route`,`files`) so code fingerprints can share features with natural-language queries — consistent with spec's feature-set definition, noted for reviewer.
+- No commits made, per task instructions.

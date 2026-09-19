@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION } from '../../index/paths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
+import { readCoChanges, coChangeEdges } from './cochange.js';
 
 // Multi-hop impact/trace engine (SPEC §4) — cycle-safe BFS over imports.json +
 // calls.json edges. `dependents` walks reverse edges (who imports the seed),
@@ -246,6 +247,28 @@ export async function impactSet(projectRoot, seeds, {
     return false;
   };
   if (frontierCheck('rev') || (wantDeps && frontierCheck('fwd'))) truncated = true;
+
+  // Co-change lane (SPEC §6): when enabled (in-code default true) and the
+  // direction touches dependents, union kind:'cochange' edges for seed peers
+  // (count ≥ minCount) as context — peers join `nodes` at hop:0 with via:[],
+  // not as graph hops. Missing artifact → omitted reason; never fatal.
+  const cochangeConfig = config?.codeIntel?.cochange;
+  const cochangeEnabled = cochangeConfig?.enabled !== false;
+  if (cochangeEnabled && wantRev) {
+    const cochangeArtifact = await readCoChanges(rootDir);
+    if (!cochangeArtifact) {
+      omitted.push({ what: 'cochange-lane', why: 'index-missing' });
+    } else {
+      const minCount = typeof cochangeConfig?.minCount === 'number' ? cochangeConfig.minCount : 2;
+      const coEdges = await coChangeEdges(rootDir, seedFiles, { minCount });
+      for (const edge of coEdges) {
+        emitEdge(edge);
+        if (!nodes.has(edge.to)) {
+          nodes.set(edge.to, { file: edge.to, hop: 0, via: [] });
+        }
+      }
+    }
+  }
 
   return { nodes: [...nodes.values()], edges, truncated, omitted };
 }

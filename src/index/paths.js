@@ -11,6 +11,7 @@ export const INDEX_ARTIFACTS = {
   archetypes: 'archetypes.json',
   relations: 'relations.json',
   analogs: 'analogs.json',
+  cochange: 'cochange.json',
 };
 
 export const INDEX_SCHEMA_VERSION = 8;

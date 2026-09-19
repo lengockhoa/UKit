@@ -356,16 +356,124 @@ describe('compileContext', () => {
     expect(validatePacket(packet).ok).toBe(true);
   });
 
-  it("deep_flow/analogy without graph or embedding lanes → omitted 'provider unavailable'", async () => {
+  it("deep_flow without graph lanes → omitted 'provider unavailable'", async () => {
     await seedCompilerFixture(tmpDir);
 
-    for (const mode of ['deep_flow', 'analogy']) {
-      const packet = await compileContext(tmpDir, 'refactor the pipeline', { mode });
-      expect(packet.task_type).toBe(mode);
-      expect(packet.omitted).toEqual(
-        expect.arrayContaining([expect.objectContaining({ why: 'provider unavailable' })]),
-      );
-      expect(validatePacket(packet).ok).toBe(true);
-    }
+    const packet = await compileContext(tmpDir, 'refactor the pipeline', { mode: 'deep_flow' });
+    expect(packet.task_type).toBe('deep_flow');
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([expect.objectContaining({ why: 'provider unavailable' })]),
+    );
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it("analogy mode emits real lane evidence — memory items for procedure hits, no 'provider unavailable'", async () => {
+    await seedCompilerFixture(tmpDir);
+    const recordsDir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(recordsDir, { recursive: true });
+    await fs.writeFile(
+      path.join(recordsDir, 'records.json'),
+      JSON.stringify({
+        schemaVersion: 2,
+        records: [{
+          id: 'mem_aaaabbbbcccc',
+          type: 'procedure',
+          scope: 'repo',
+          text: 'find pattern similar to skill routing for alphaFn',
+          provenance: null,
+          source_fingerprint: null,
+          confidence: 1,
+          created_by: 'test',
+          created_at: Date.now(),
+          valid_until: null,
+          status: 'active',
+          project_id: null,
+          meta: {},
+        }],
+      }, null, 2),
+    );
+
+    const packet = await compileContext(
+      tmpDir,
+      'find pattern similar to skill routing alphaFn',
+      { mode: 'analogy' },
+    );
+    expect(packet.task_type).toBe('analogy');
+    // real lane — the stub reason must be gone for analogy
+    expect(packet.omitted.some(
+      (o) => o.what === 'graph evidence' && o.why === 'provider unavailable',
+    )).toBe(false);
+    // procedure hit → L2 memory evidence + packet.memory row
+    const memEvidence = packet.evidence.filter((e) => e.source === 'memory');
+    expect(memEvidence.length).toBeGreaterThan(0);
+    expect(memEvidence[0].level).toBe('L2');
+    expect(memEvidence[0].why).toContain('analogy');
+    expect(packet.memory).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'mem_aaaabbbbcccc' }),
+      ]),
+    );
+    const memEntry = packet.memory.find((m) => m.id === 'mem_aaaabbbbcccc');
+    expect(typeof memEntry.score).toBe('number');
+    // code hits → L2 index evidence + anchor
+    const idxEvidence = packet.evidence.find((e) => e.source === 'index' && /analogy/.test(e.why ?? ''));
+    expect(idxEvidence).toBeTruthy();
+    expect(idxEvidence.level).toBe('L2');
+    expect(packet.anchors.some((a) => a.path === idxEvidence.path)).toBe(true);
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('analogy mode with no records and no matches → omitted analogy-lane, still valid', async () => {
+    await writeIndexArtifact(tmpDir, 'files.json', {
+      items: [{ filePath: 'src/zzz.js', ext: '.js', mtimeMs: 1, size: 10 }],
+    });
+    await writeIndexArtifact(tmpDir, 'symbols.json', { items: [] });
+
+    const packet = await compileContext(tmpDir, 'qqq nonexistent analogy', { mode: 'analogy' });
+    expect(packet.task_type).toBe('analogy');
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([expect.objectContaining({ what: 'analogy-lane' })]),
+    );
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('regression: targeted/explore packets unchanged by the analogy lane', async () => {
+    await seedCompilerFixture(tmpDir);
+
+    // Since CI-301 the dep-free vector lane also contributes to non-analogy
+    // modes; the regression contract here is (a) no analogy-lane entries and
+    // (b) the bm25 head hit still ranks first — not byte-exact evidence.
+    const targeted = await compileContext(tmpDir, 'where is alphaFn?', { mode: 'targeted' });
+    expect(targeted.task_type).toBe('targeted');
+    expect(targeted.evidence[0]).toEqual({
+      level: 'L1',
+      source: 'index',
+      why: 'bm25 match (score 0.97)',
+      path: 'src/alpha.js',
+    });
+    expect(targeted.evidence.every((e) => !e.why.startsWith('analogy'))).toBe(true);
+    expect(targeted.anchors[0]).toEqual({ path: 'src/alpha.js' });
+    expect(targeted.relations).toEqual([]);
+    expect(targeted.memory).toEqual([]);
+    expect(targeted.omitted).toContainEqual({ what: 'semantic-lane', why: 'unavailable' });
+    expect(targeted.omitted.some((o) => o.what === 'analogy-lane')).toBe(false);
+
+    const explore = await compileContext(tmpDir, 'where is alphaFn?', { mode: 'explore' });
+    expect(explore.task_type).toBe('explore');
+    expect(explore.evidence[0]).toEqual({
+      level: 'L1',
+      source: 'index',
+      why: 'bm25 match (score 0.97)',
+      path: 'src/alpha.js',
+      excerpt: 'export function alphaFn() { return 1; }\n',
+    });
+    expect(explore.evidence.every((e) => !e.why.startsWith('analogy'))).toBe(true);
+    expect(explore.anchors[0]).toEqual({ path: 'src/alpha.js' });
+    expect(explore.relations).toEqual([]);
+    expect(explore.memory).toEqual([]);
+    expect(explore.omitted).toContainEqual({ what: 'semantic-lane', why: 'unavailable' });
+    expect(explore.omitted.some((o) => o.what === 'analogy-lane')).toBe(false);
+    expect(validatePacket(targeted).ok).toBe(true);
+    expect(validatePacket(explore).ok).toBe(true);
   });
 });

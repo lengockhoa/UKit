@@ -8,6 +8,7 @@ import { retrieve } from './retriever.js';
 import { impactSet } from './impact.js';
 import { readDirty } from './invalidation.js';
 import { runDiagnostics } from './diagnostics.js';
+import { findAnalogies } from './analogy.js';
 import { createEdge } from './providers.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 
@@ -21,7 +22,9 @@ import { loadRuntimeConfig } from '../runtimeConfig.js';
 //   peek                → L0 outline only (no excerpts, no relations)
 //   targeted | explore  → L1 + anchors + relations
 //   impact              → L2 + 1-hop reverse-import edges (retrieve mode impact)
-//   deep_flow | analogy → routed but no graph/embedding lanes in v1 →
+//   analogy             → L2 + procedural-fingerprint lane (memory procedures
+//                         + index symbols/files ranked by Jaccard)
+//   deep_flow           → routed but no graph lane in v1 →
 //                         `omitted: { what:'graph evidence', why:'provider unavailable' }`
 //   read                → L2 excerpts; emitted when depth >= 2 or `read:true`.
 //
@@ -44,7 +47,7 @@ const DEPTH_LEVEL = Object.freeze({
   analogy: 'L2',
 });
 
-const UNAVAILABLE_LANES = new Set(['deep_flow', 'analogy']);
+const UNAVAILABLE_LANES = new Set(['deep_flow']);
 
 function estimateTokens(value) {
   try {
@@ -230,6 +233,50 @@ export async function compileContext(projectRoot, task, options = {}) {
       }
     } catch {
       packet.omitted.push({ what: 'impact-lane', why: 'impact-error' });
+    }
+  }
+
+  // Analogy lane (SPEC §4/§5, CI-302): fingerprints memory `procedure`
+  // records + index symbols/files, ranks by Jaccard. Procedure hits land in
+  // `packet.memory` + L2 memory evidence; code hits become anchors + L2 index
+  // evidence. Read-only, degrades into `omitted` — never throws.
+  if (mode === 'analogy') {
+    try {
+      const analogyLimit = typeof config?.codeIntel?.analogy?.limit === 'number'
+        ? config.codeIntel.analogy.limit
+        : 5;
+      const lane = await findAnalogies(rootDir, query, { limit: analogyLimit });
+      const seenAnchorPaths = new Set((result.anchors ?? []).map((a) => a?.path));
+      for (const entry of lane.analogies ?? []) {
+        if (entry.kind === 'procedure') {
+          result.evidence.push({
+            level: 'L2',
+            source: 'memory',
+            why: `analogy: ${entry.ref} (score ${entry.score.toFixed(2)})`,
+            ...(entry.path ? { path: entry.path } : {}),
+          });
+          packet.memory.push({ id: entry.ref, score: entry.score });
+        } else {
+          result.evidence.push({
+            level: 'L2',
+            source: 'index',
+            why: `analogy: ${entry.ref} (score ${entry.score.toFixed(2)})`,
+            path: entry.path,
+          });
+          if (entry.path && !seenAnchorPaths.has(entry.path)) {
+            seenAnchorPaths.add(entry.path);
+            result.anchors.push({ path: entry.path });
+          }
+        }
+      }
+      if ((lane.analogies ?? []).length === 0) {
+        packet.omitted.push({ what: 'analogy-lane', why: 'no-match' });
+      }
+      for (const entry of lane.omitted ?? []) {
+        packet.omitted.push(entry);
+      }
+    } catch {
+      packet.omitted.push({ what: 'analogy-lane', why: 'analogy-error' });
     }
   }
 

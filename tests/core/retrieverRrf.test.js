@@ -147,4 +147,36 @@ describe('retrieve — RRF hybrid merge', () => {
     // 'm/tgt.js' exact#1 = 1/61; 'z/sym.js' symbol#1 = 1/61 → tie → localeCompare
     expect(result.anchors.map((a) => a.path).slice(0, 2)).toEqual(['m/tgt.js', 'z/sym.js']);
   });
+
+  it('vector lane: trigram hits join the RRF merge; weights.vector:0 removes them', async () => {
+    // 'task' shares no whole token with 'x/tasky.js' (token 'tasky'), so bm25
+    // misses it — but word-boundary trigrams ('tas','ask') make it a vector hit.
+    await writeIndexArtifact(tmpDir, 'files.json', {
+      items: [fileItem('x/tasky.js'), fileItem('y/other.js')],
+    });
+    await writeIndexArtifact(tmpDir, 'symbols.json', { items: [] });
+
+    const withVector = await retrieve(tmpDir, 'task');
+    expect(withVector.anchors.some((a) => a.path === 'x/tasky.js')).toBe(true);
+
+    const without = await retrieve(tmpDir, 'task', { weights: { vector: 0 } });
+    expect(without.anchors.some((a) => a.path === 'x/tasky.js')).toBe(false);
+    expect(withVector.anchors.map((a) => a.path)).not.toEqual(without.anchors.map((a) => a.path));
+  });
+
+  it("merge:'concat' keeps exact → symbol → bm25 ordering for pre-vector lanes", async () => {
+    await writeIndexArtifact(tmpDir, 'files.json', {
+      items: [fileItem('p/alpha.js'), fileItem('q/alpha.js'), fileItem('s/sym.js')],
+    });
+    await writeIndexArtifact(tmpDir, 'symbols.json', {
+      items: [{ name: 'alpha.js', filePath: 's/sym.js', kind: 'function', line: 2 }],
+    });
+
+    const concat = await retrieve(tmpDir, 'alpha.js', { merge: 'concat' });
+    // exact lane paths come first, then symbol-only hits — vector hits, if any,
+    // slot between bm25 and semantic without disturbing the earlier lanes.
+    const order = concat.anchors.map((a) => a.path);
+    expect(order.slice(0, 2)).toEqual(['p/alpha.js', 'q/alpha.js']);
+    expect(order.indexOf('s/sym.js')).toBeGreaterThanOrEqual(2);
+  });
 });

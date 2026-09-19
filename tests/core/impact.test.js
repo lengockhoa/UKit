@@ -162,4 +162,64 @@ describe('impactSet', () => {
     expect(capped.nodes.length).toBe(1);
     expect(capped.truncated).toBe(true);
   });
+
+  it("unions kind:'cochange' edges + hop:0 peers for dependents direction", async () => {
+    await writeChainIndex(tmpDir);
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.writeFile(
+      path.join(indexDir, 'cochange.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        generatedAt: '2026-09-19T00:00:00Z',
+        headSha: 'abc123',
+        pairs: [{ a: 'src/a.js', b: 'src/peer.js', count: 4, lastSha: 'abc123' }],
+        fileCounts: { 'src/a.js': 4, 'src/peer.js': 4 },
+        truncated: false,
+      }),
+    );
+
+    const result = await impactSet(tmpDir, ['src/a.js'], { depth: 2, direction: 'dependents' });
+    const coEdge = result.edges.find((e) => e.kind === 'cochange');
+    expect(coEdge).toBeTruthy();
+    expect(coEdge.from).toBe('src/a.js');
+    expect(coEdge.to).toBe('src/peer.js');
+    expect(coEdge.provider).toBe('git-cochange');
+    expect(coEdge.confidence).toBeCloseTo(0.4);
+    expect(coEdge.snapshot).toBe('abc123');
+
+    const nodes = nodeMap(result);
+    expect(nodes.get('src/peer.js').hop).toBe(0);
+    expect(nodes.get('src/peer.js').via).toEqual([]);
+    // structural lanes still intact
+    expect(nodes.get('src/b.js').hop).toBe(1);
+  });
+
+  it("direction:'dependencies' skips the co-change lane", async () => {
+    await writeChainIndex(tmpDir);
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.writeFile(
+      path.join(indexDir, 'cochange.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        generatedAt: '2026-09-19T00:00:00Z',
+        headSha: 'abc123',
+        pairs: [{ a: 'src/a.js', b: 'src/peer.js', count: 4, lastSha: 'abc123' }],
+        fileCounts: { 'src/a.js': 4, 'src/peer.js': 4 },
+        truncated: false,
+      }),
+    );
+
+    const result = await impactSet(tmpDir, ['src/a.js'], { depth: 2, direction: 'dependencies' });
+    expect(result.edges.every((e) => e.kind !== 'cochange')).toBe(true);
+    expect(nodeMap(result).has('src/peer.js')).toBe(false);
+  });
+
+  it('missing cochange.json → unchanged result + omitted cochange-lane reason', async () => {
+    await writeChainIndex(tmpDir);
+    const result = await impactSet(tmpDir, ['src/a.js'], { depth: 2, direction: 'dependents' });
+    expect(result.edges.every((e) => e.kind !== 'cochange')).toBe(true);
+    expect(result.omitted).toContainEqual({ what: 'cochange-lane', why: 'index-missing' });
+    const nodes = nodeMap(result);
+    expect(nodes.get('src/b.js').hop).toBe(1);
+  });
 });

@@ -47,8 +47,14 @@ function sortedByJson(items) {
 async function artifactMtimes(rootDir) {
   const mtimes = {};
   for (const artifactName of Object.values(INDEX_ARTIFACTS)) {
-    const stat = await fs.stat(path.join(rootDir, '.cache', 'index', artifactName));
-    mtimes[artifactName] = stat.mtimeMs;
+    // Optional artifacts (e.g. cochange.json — produced by git-history mining,
+    // not by build/refresh) may be absent; only stat what exists.
+    try {
+      const stat = await fs.stat(path.join(rootDir, '.cache', 'index', artifactName));
+      mtimes[artifactName] = stat.mtimeMs;
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err;
+    }
   }
   return mtimes;
 }

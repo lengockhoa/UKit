@@ -5,6 +5,7 @@ import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, normalizeRelati
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createEdge, getSemanticProvider, IndexFileSyntaxProvider } from './providers.js';
 import { createSemanticProvider } from './semanticProvider.js';
+import { createEmbeddingProvider } from './vectorProvider.js';
 
 // Hybrid Retriever (SPEC §3): each lane produces a ranked list of file paths,
 // then lanes merge via Reciprocal Rank Fusion (k=60, per-lane weights from
@@ -15,8 +16,8 @@ import { createSemanticProvider } from './semanticProvider.js';
 const DEFAULT_LIMIT = 20;
 const DEFAULT_BM25 = { k1: 1.2, b: 0.75 };
 const DEFAULT_RRF_K = 60;
-const DEFAULT_WEIGHTS = { exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0 };
-const LANE_ORDER = ['exact', 'symbol', 'bm25', 'semantic'];
+const DEFAULT_WEIGHTS = { exact: 1.0, symbol: 1.2, bm25: 0.8, vector: 0.6, semantic: 1.0 };
+const LANE_ORDER = ['exact', 'symbol', 'bm25', 'vector', 'semantic'];
 
 async function readArtifact(rootDir, name) {
   try {
@@ -56,6 +57,7 @@ function retrieverDefaults(config) {
       exact: weight('exact'),
       symbol: weight('symbol'),
       bm25: weight('bm25'),
+      vector: weight('vector'),
       semantic: weight('semantic'),
     },
   };
@@ -192,6 +194,39 @@ async function semanticLane(rootDir, normalizedQuery, config, fileSet, snapshotI
   return { lane, why: lane.length === 0 ? 'no-match' : null };
 }
 
+// Vector lane (SPEC §2/§3): dep-free hashed embedding provider; mirrors the
+// semantic lane. Edges' `to` carries "file:0" — reduce to a ranked file list.
+async function vectorLane(rootDir, normalizedQuery, config, fileSet, snapshotId) {
+  const provider = createEmbeddingProvider({ projectRoot: rootDir, config });
+  if (!provider || provider.name === 'null' || typeof provider.resolve !== 'function') {
+    return { lane: null, why: 'unavailable' };
+  }
+  let edges;
+  try {
+    edges = await provider.resolve(normalizedQuery, { limit: DEFAULT_LIMIT, snapshot: snapshotId });
+  } catch {
+    return { lane: null, why: 'provider-error' };
+  }
+  if (edges === null || edges === undefined) {
+    return { lane: null, why: 'unavailable' };
+  }
+  if (!Array.isArray(edges) || edges.length === 0) {
+    return { lane: [], why: 'no-match' };
+  }
+  const lane = [];
+  const seen = new Set();
+  for (const edge of edges) {
+    const target = typeof edge?.to === 'string' ? edge.to.split(':')[0] : null;
+    if (!target) continue;
+    const rel = path.isAbsolute(target) ? normalizeRelative(rootDir, target) : target;
+    if (seen.has(rel)) continue;
+    if (fileSet.size > 0 && !fileSet.has(rel)) continue;
+    seen.add(rel);
+    lane.push(laneEntry(rel, `vector ${edge.kind ?? 'match'} for "${normalizedQuery}"`));
+  }
+  return { lane, why: lane.length === 0 ? 'no-match' : null };
+}
+
 function rrfMerge(lanes, weights, rrfK) {
   const scores = new Map();
   const meta = new Map();
@@ -199,6 +234,7 @@ function rrfMerge(lanes, weights, rrfK) {
     const lane = lanes.get(laneName);
     if (!lane) continue;
     const w = weights[laneName] ?? 0;
+    if (w <= 0) continue;
     lane.forEach((entry, index) => {
       scores.set(entry.path, (scores.get(entry.path) ?? 0) + w / (rrfK + index + 1));
       if (!meta.has(entry.path)) meta.set(entry.path, entry);
@@ -312,7 +348,17 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
     lanes.set('bm25', bm25.slice(0, Math.max(effectiveLimit, 100)));
   }
 
-  // Lane 4 — semantic provider (defensive; absent → skipped, never fatal).
+  // Lane 4 — dep-free hashed vector provider (index-bound; absent → omitted).
+  const vector = await vectorLane(rootDir, normalizedQuery, config, fileSet, snapshotId);
+  if (vector.lane === null) {
+    omitted.push({ what: 'vector-lane', why: vector.why });
+  } else if (vector.lane.length > 0) {
+    lanes.set('vector', vector.lane);
+  } else {
+    omitted.push({ what: 'vector-lane', why: vector.why });
+  }
+
+  // Lane 5 — semantic provider (defensive; absent → skipped, never fatal).
   const semantic = await semanticLane(rootDir, normalizedQuery, config, fileSet, snapshotId);
   if (semantic.lane === null) {
     omitted.push({ what: 'semantic-lane', why: semantic.why });

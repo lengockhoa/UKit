@@ -361,7 +361,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   RRF retriever, impact/invalidation/diagnostics modules, docContracts +
     //   consolidated bug docs took unpacked to 6,762,913 (913 over 6,762,000).
     //   Raised once to measured delta plus ~0.6% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_800_000);
+    // + C30 code-intel scale wave (TASK-218..222): vectorProvider, analogy,
+    //   cochange modules + tests took unpacked to 6,808,652 (8,652 over
+    //   6,800,000). Raised once to measured delta plus ~1.3% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_900_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
