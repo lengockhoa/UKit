@@ -61,3 +61,29 @@ yarn test tests/core/codeintel.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+$ vitest run tests/core/codeintel.test.js
+ ❯ tests/core/codeintel.test.js (0 test)
+ FAIL  tests/core/codeintel.test.js [ tests/core/codeintel.test.js ]
+Error: Failed to load url ../../src/core/codeintel/providers.js (resolved id: ../../src/core/codeintel/providers.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-005/tests/core/codeintel.test.js. Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+error Command failed with exit code 1.
+```
+Verification Output:
+```
+$ vitest run tests/core/codeintel.test.js
+ RUN  v2.1.9  /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-005
+ ✓ tests/core/codeintel.test.js (8 tests) 8ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+Done in 0.59s.
+```
+Status: PASS
+Note: none — registry dispatches custom providers ahead of built-in `index-file` fallback; duplicate names rejected via UnsupportedOperation; all edges carry confidence+provider+evidence+snapshot via createEdge.

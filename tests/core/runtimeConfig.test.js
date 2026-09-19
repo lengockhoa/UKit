@@ -277,3 +277,90 @@ describe('omp adapter — runtime config (TASK-007)', () => {
     }
   });
 });
+
+describe('codeIntel / memoryV2 defaults (SPEC §9)', () => {
+  it('ships SPEC §9 default blocks and validates clean', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.codeIntel.enabled).toBe(true);
+    expect(config.codeIntel.router).toEqual({ enabled: true, defaultMode: 'auto' });
+    expect(config.codeIntel.budgets).toEqual({
+      peek: 500,
+      targeted: 2000,
+      impact: 3000,
+      explore: 4000,
+      deep_flow: 6000,
+      analogy: 4000,
+    });
+    expect(config.codeIntel.freshness).toEqual({ guardLevel: 'L0', autoRefresh: false });
+    expect(config.codeIntel.retriever.limit).toBe(20);
+    expect(config.codeIntel.retriever.bm25).toEqual({ k1: 1.2, b: 0.75 });
+    expect(config.codeIntel.providers).toEqual({ semantic: 'null' });
+
+    expect(config.memoryV2.enabled).toBe(true);
+    expect(config.memoryV2.autoMigrate).toBe(true);
+    expect(config.memoryV2.episodeTtlDays).toBe(90);
+    expect(config.memoryV2.promotion).toEqual({ episodeToRuleRequiresApproval: true });
+    expect(config.memoryV2.recall).toEqual({ maxRecords: 8 });
+
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('produces error lines for invalid guardLevel and non-boolean enabled via inspectRuntimeConfig', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        codeIntel: {
+          enabled: 'yes',
+          freshness: { guardLevel: 'L9' },
+        },
+      }),
+    );
+
+    const inspection = await inspectRuntimeConfig(tmpDir);
+
+    expect(inspection.valid).toBe(false);
+    expect(inspection.errors).toContain('codeIntel.enabled must be boolean.');
+    expect(
+      inspection.errors.some((e) => e.startsWith('codeIntel.freshness.guardLevel must be one of')),
+    ).toBe(true);
+  });
+
+  it('rejects non-positive codeIntel budgets and invalid router.defaultMode', () => {
+    const config = buildDefaultRuntimeConfig({
+      codeIntel: {
+        router: { defaultMode: 'bogus' },
+        budgets: { targeted: -5 },
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('codeIntel.budgets.targeted must be a positive number.');
+    expect(
+      validation.errors.some((e) => e.startsWith('codeIntel.router.defaultMode must be one of')),
+    ).toBe(true);
+  });
+
+  it('rejects malformed memoryV2 fields', () => {
+    const config = buildDefaultRuntimeConfig({
+      memoryV2: {
+        enabled: 'yes',
+        autoMigrate: 'no',
+        episodeTtlDays: 0,
+        promotion: { episodeToRuleRequiresApproval: 'maybe' },
+        recall: { maxRecords: -1 },
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('memoryV2.enabled must be boolean.');
+    expect(validation.errors).toContain('memoryV2.autoMigrate must be boolean.');
+    expect(validation.errors).toContain('memoryV2.episodeTtlDays must be a positive number.');
+    expect(validation.errors).toContain('memoryV2.promotion.episodeToRuleRequiresApproval must be boolean.');
+    expect(validation.errors).toContain('memoryV2.recall.maxRecords must be a positive number.');
+  });
+});

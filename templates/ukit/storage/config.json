@@ -175,6 +175,28 @@
       "cap": "smart"
     }
   },
+  "codeIntel": {
+    "enabled": true,
+    "router": { "enabled": true, "defaultMode": "auto" },
+    "budgets": {
+      "peek": 500,
+      "targeted": 2000,
+      "impact": 3000,
+      "explore": 4000,
+      "deep_flow": 6000,
+      "analogy": 4000
+    },
+    "freshness": { "guardLevel": "L0", "autoRefresh": false },
+    "retriever": { "limit": 20, "bm25": { "k1": 1.2, "b": 0.75 } },
+    "providers": { "semantic": "null" }
+  },
+  "memoryV2": {
+    "enabled": true,
+    "autoMigrate": true,
+    "episodeTtlDays": 90,
+    "promotion": { "episodeToRuleRequiresApproval": true },
+    "recall": { "maxRecords": 8 }
+  },
   "memory": {
     "enabled": true,
     "autoCapture": true,

@@ -157,6 +157,28 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         cap: 'smart',
       },
     },
+    codeIntel: {
+      enabled: true,
+      router: { enabled: true, defaultMode: 'auto' },
+      budgets: {
+        peek: 500,
+        targeted: 2000,
+        impact: 3000,
+        explore: 4000,
+        deep_flow: 6000,
+        analogy: 4000,
+      },
+      freshness: { guardLevel: 'L0', autoRefresh: false },
+      retriever: { limit: 20, bm25: { k1: 1.2, b: 0.75 } },
+      providers: { semantic: 'null' },
+    },
+    memoryV2: {
+      enabled: true,
+      autoMigrate: true,
+      episodeTtlDays: 90,
+      promotion: { episodeToRuleRequiresApproval: true },
+      recall: { maxRecords: 8 },
+    },
     memory: {
       enabled: true,
       autoCapture: true,
@@ -351,6 +373,73 @@ export function validateRuntimeConfig(config) {
     pushBooleanError(errors, config.orchestration.advisorEnabled, 'orchestration.advisorEnabled');
     if (!isPlainObject(config.orchestration.contracts)) {
       errors.push('orchestration.contracts must be an object.');
+    }
+  }
+
+  if (!isPlainObject(config.codeIntel)) {
+    errors.push('codeIntel must be an object.');
+  } else {
+    const codeIntel = config.codeIntel;
+    pushBooleanError(errors, codeIntel.enabled, 'codeIntel.enabled');
+    if (!isPlainObject(codeIntel.router)) {
+      errors.push('codeIntel.router must be an object.');
+    } else {
+      pushBooleanError(errors, codeIntel.router.enabled, 'codeIntel.router.enabled');
+      const VALID_ROUTER_MODES = new Set(['auto', 'none', 'peek', 'targeted', 'explore', 'impact', 'deep_flow', 'analogy']);
+      if (!VALID_ROUTER_MODES.has(codeIntel.router.defaultMode)) {
+        errors.push(`codeIntel.router.defaultMode must be one of: ${[...VALID_ROUTER_MODES].join(', ')}.`);
+      }
+    }
+    if (!isPlainObject(codeIntel.budgets)) {
+      errors.push('codeIntel.budgets must be an object.');
+    } else {
+      for (const key of ['peek', 'targeted', 'impact', 'explore', 'deep_flow', 'analogy']) {
+        pushPositiveNumberError(errors, codeIntel.budgets[key], `codeIntel.budgets.${key}`);
+      }
+    }
+    if (!isPlainObject(codeIntel.freshness)) {
+      errors.push('codeIntel.freshness must be an object.');
+    } else {
+      const VALID_GUARD_LEVELS = new Set(['L0', 'L1', 'L2', 'L3', 'L4']);
+      if (!VALID_GUARD_LEVELS.has(codeIntel.freshness.guardLevel)) {
+        errors.push(`codeIntel.freshness.guardLevel must be one of: ${[...VALID_GUARD_LEVELS].join(', ')}.`);
+      }
+      pushBooleanError(errors, codeIntel.freshness.autoRefresh, 'codeIntel.freshness.autoRefresh');
+    }
+    if (!isPlainObject(codeIntel.retriever)) {
+      errors.push('codeIntel.retriever must be an object.');
+    } else {
+      pushPositiveNumberError(errors, codeIntel.retriever.limit, 'codeIntel.retriever.limit');
+      if (!isPlainObject(codeIntel.retriever.bm25)) {
+        errors.push('codeIntel.retriever.bm25 must be an object.');
+      } else {
+        pushPositiveNumberError(errors, codeIntel.retriever.bm25.k1, 'codeIntel.retriever.bm25.k1');
+        pushPositiveNumberError(errors, codeIntel.retriever.bm25.b, 'codeIntel.retriever.bm25.b');
+      }
+    }
+    if (!isPlainObject(codeIntel.providers)) {
+      errors.push('codeIntel.providers must be an object.');
+    } else {
+      pushNonEmptyStringError(errors, codeIntel.providers.semantic, 'codeIntel.providers.semantic');
+    }
+  }
+
+  if (!isPlainObject(config.memoryV2)) {
+    errors.push('memoryV2 must be an object.');
+  } else {
+    const memoryV2 = config.memoryV2;
+    pushBooleanError(errors, memoryV2.enabled, 'memoryV2.enabled');
+    pushBooleanError(errors, memoryV2.autoMigrate, 'memoryV2.autoMigrate');
+    pushPositiveNumberError(errors, memoryV2.episodeTtlDays, 'memoryV2.episodeTtlDays');
+    if (!isPlainObject(memoryV2.promotion)) {
+      errors.push('memoryV2.promotion must be an object.');
+    } else {
+      pushBooleanError(errors, memoryV2.promotion.episodeToRuleRequiresApproval, 'memoryV2.promotion.episodeToRuleRequiresApproval');
+    }
+    if (!isPlainObject(memoryV2.recall)) {
+      errors.push('memoryV2.recall must be an object.');
+    } else {
+      pushPositiveNumberError(errors, memoryV2.recall.maxRecords, 'memoryV2.recall.maxRecords');
     }
   }
 
