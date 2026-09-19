@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -474,12 +475,15 @@ export async function readContextCapacityRecord(projectRoot) {
 
 // Negotiated capacity: env override > config override > the model the guard last observed >
 // conservative fallback. Exported so the source twin and diagnostics read the same number.
-export async function resolveCompactCapacity(config = {}) {
-  const record = await readContextCapacityRecord(config?.projectRoot);
+export async function resolveCompactCapacity(config = {}, { record } = {}) {
+  // BUG-C23-09: callers that already read the capacity record (buildCompactThresholds)
+  // pass it in — a second serial fs.readFile on .ukit doubles the stalled-mount
+  // window on the hardcap hot path.
+  const resolvedRecord = record !== undefined ? record : await readContextCapacityRecord(config?.projectRoot);
   return resolveContextCapTokens({
     env: process.env,
     config,
-    modelMetadata: { model: record?.model },
+    modelMetadata: { model: resolvedRecord?.model },
   });
 }
 
@@ -489,7 +493,7 @@ export async function buildCompactThresholds(config = {}) {
   // Only tighten once a record exists: an install with no evidence yet (and every caller
   // that passes no project root) keeps the shipped tuning unchanged.
   const record = await readContextCapacityRecord(config?.projectRoot);
-  const negotiated = record ? await resolveCompactCapacity(config) : null;
+  const negotiated = record ? await resolveCompactCapacity(config, { record }) : null;
   const hardCapTokens = negotiated
     ? Math.max(1, Math.min(shippedHardCap, negotiated.capTokens))
     : shippedHardCap;
@@ -1317,12 +1321,16 @@ async function runCli() {
   // silently). Arm a self-deadline so ALL invokers get a bounded, announced exit.
   const CLI_DEADLINE_MS = Number.parseInt(process.env.UKIT_COMPACT_CLI_DEADLINE_MS || '', 10) || 4000;
   const cliDeadline = setTimeout(() => {
+    // BUG-C23-02: fsSync.writeSync(1, …), never process.stdout.write — on a pipe
+    // (this CLI is always piped) a same-tick process.exit() can discard the
+    // buffered async write, and the bare text line wasn't §8 JSON anyway.
     try {
-      process.stdout.write(
-        `[ukit-skill-router] compact-threshold prompt CLI exceeded its ${CLI_DEADLINE_MS}ms deadline — `
+      fsSync.writeSync(1, `${JSON.stringify({
+        systemMessage:
+          `[ukit-skill-router] compact-threshold prompt CLI exceeded its ${CLI_DEADLINE_MS}ms deadline — `
           + 'pressure bookkeeping skipped this pass (likely stalled filesystem). The hook continues unharmed; '
-          + 'if this repeats, check the .ukit volume or raise UKIT_COMPACT_CLI_DEADLINE_MS.\n',
-      );
+          + 'if this repeats, check the .ukit volume or raise UKIT_COMPACT_CLI_DEADLINE_MS.',
+      })}\n`);
     } catch { /* stdout already gone */ }
     process.exit(0);
   }, CLI_DEADLINE_MS);
