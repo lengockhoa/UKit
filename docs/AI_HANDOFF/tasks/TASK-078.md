@@ -114,3 +114,21 @@ Suite pre-fix: **18 failed / 1 passed**. Post-fix: **19 passed (19)**.
 - C23-09: `resolveCompactCapacity(config, {record})` accepts the already-read record; single read per `buildCompactThresholds`.
 - C23-10: exported `noteSweepFailure` (1st + every 25th, writeSync §8) wired into all three sweep catches; convergence comment corrected to write-dependent drain.
 - C23-13: `invokedPath`/`import.meta.url` direct-run guard on both modules' bottom `main()`.
+
+---
+
+## Reviewer Report
+
+- REVIEWER_TOOL: claude-code
+- REVIEWER_MODEL: swe-2-medium
+- REVIEW_TARGET_TYPE: diff (`143681e..380f691` + fallout `efca101`)
+- VERDICT: **APPROVED-WITH-MINOR**
+
+### Findings
+
+1. `templates/.claude/ukit/index/stale-spec-check.mjs:223` — **minor**: `emitSystemMessage` on the exit-2 path is unconditional; under `--json` stdout then carries verdict JSON + systemMessage = two lines, the exact corruption `efca101` repaired in post-edit-verify (`if (!json)` guard) but never mirrored here. Latent — no shipped caller passes `--json` (grep-verified); sibling parity argues for the same guard.
+2. `output-compression.mjs` / `execution-ledger.mjs` / `hook-telemetry.mjs` `noteSweepFailure` — **informational**: `sweepFailureCount` is per-process; every failing hook spawn announces once (the 25-failure rate-limit only binds inside long-lived importers). Louder than "one per N" across invocations but bounded (1 line/spawn) and consistent with §8 posture — acceptable.
+3. C23-08 verified: `alreadyCoordinatedThisStop` (stop-coordinator.mjs:600) precedes `evaluateHandoffCursor`→`bumpHandoffStallCount` (:625→512), so `{...current, lastStop}` preserves the streak; regression test drives 6 distinct-session invocations past the dedupe window and asserts monotonic `handoff.count` + advisory release at cap — proves the row.
+4. §8 contract holds: all new emissions are `fsSync.writeSync(1, JSON.stringify({systemMessage}))`, single-line, deadline/crash/block paths only; `efca101` correctly keeps `--json` verdict stdout single-line (installed twin carries the guard at :248).
+5. C23-09: `resolveCompactCapacity(config,{record})` optional param is backward compatible; sole caller is `buildCompactThresholds` (`isHardCapExceeded` routes through it); src mirror already single-read. FIFO one-shot test proves single read.
+6. Dual-twin: all 9 touched files byte-identical `templates/`↔`.claude/` (cmp-verified); diff scope clean (register rows + granted `handoff-resume.sh` + tests + own register/task rows). Suite: 19/19 green this run.

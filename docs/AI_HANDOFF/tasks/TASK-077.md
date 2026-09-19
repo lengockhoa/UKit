@@ -100,3 +100,19 @@ Design notes:
 - Known pre-existing noise in this worktree: template/live mirror-parity tests fail ENOENT because `.claude/` is gitignored and absent from worktrees (unrelated to the fixes; main-repo twins were synced byte-identical).
 
 Status: PASS
+
+---
+
+## Reviewer Report
+
+REVIEWER_TOOL: claude-code · REVIEWER_MODEL: swe-2-medium · REVIEW_TARGET_TYPE: diff (143681e..12caefe + a1b922c)
+
+VERDICT: **APPROVED-WITH-MINOR** — all 5 rows fixed per spec; §8 JSON valid; twins byte-identical (`cmp -s`); `bash -n` clean ×6; c23LaneAFixes 8/8 + stateConcurrencySweep 2/2 GREEN; diff isolation holds.
+
+Findings:
+- `skill-router.sh:2665-2673` (+exit-fold :2627-2632) — LOW: claim-by-rename then `readFile` has no rename-back — a transient read failure after claim deletes staged entries unread (the silent-drop class this fix kills). Also `fsp.appendFile` stage `catch {}` means stage-failure + lock-expiry announces "staged to the sidecar" when nothing was staged.
+- `completion-gate.sh:86` — LOW: coordinator stderr discarded via `2>/dev/null`; crash detail the C22-05 comment cites as "already written to stderr" is lost (diagnostics only, not contract).
+- `skill-router.sh:2588` — INFO: `const fsSync = fs` deliberately bypasses the C21-04 sync-fs guard; correct+documented for `process.on('exit')` handlers — flagged so the alias pattern does not spread to normal-path code.
+- `c23LaneAFixes.test.js` — INFO: register enumerates 6 C23-07 paths; suite exercises 4 (vision outer-catch, watchdog spawn-error untested — same-emission siblings). C23-12: a `pruneAuditLog` throw aborts the rule-prune pass — announced via catch degrade, retries next session; acceptable.
+
+Verified per-row: C23-05 catch emits single-line `systemMessage` + exit 0 (fail-open kept); C23-06 killer at deadline+1500ms → STATUS 137 → crash-streak/`decision:block` path (spec-matching, bounded <8s proven); C23-07 degrade JSONs are sole-JSON on stdout (hint paths emit plain text only); C23-15 stage-before-lock + `maxWaitMs` capped `HOOK_DEADLINE_MS-500` + bounded exit-fold — entries cannot be silently dropped on announced paths; C23-12 TTL prune inside existing lock, atomic rename, garbage dropped.
