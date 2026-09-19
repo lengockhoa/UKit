@@ -48,6 +48,10 @@ the root contract is the only carrier — keep both in sync with
   [--target <file>]` when routing is complex or ambiguous.
 - Prefer `node .claude/ukit/index/resolve-context.mjs ...` for indexed related-file context.
 - Prefer `node .claude/ukit/index/verify-context.mjs ...` for concrete verification lanes.
+- Context-layer docs are declared in `manifests/documentation.yaml` (`context_layers`) and
+  surfaced in the route summary line via the `docs=[...]` basename segment
+  (`routeSummary.contextDocs`; DOC-201). The routing-side copy is `CONTEXT_LAYER_DOCS` in
+  `src/index/taskRouting.js` / `route-task.mjs` — keep it in sync with the manifest.
 - Do not ask normal contributors to memorize `ukit doctor`, `ukit diff`, `ukit uninstall`,
   or `ukit index ...` unless they explicitly need maintainer/debug help.
 - If the workspace needs a refresh, prefer telling them to rerun `ukit install`.

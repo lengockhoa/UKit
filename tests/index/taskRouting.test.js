@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { deriveTaskRoute, checkWorklogBudget } from '../../src/index/taskRouting.js';
+import { deriveTaskRoute, buildRouteSummary, checkWorklogBudget } from '../../src/index/taskRouting.js';
 import { ORCHESTRATION_LADDER_CASES } from '../fixtures/orchestrationLadderCases.js';
 
 let tmpDir;
@@ -1682,5 +1682,56 @@ describe('deriveTaskRoute', () => {
     });
 
     expect(route.routeSummary.delegateHint).toBe('feature-implementer');
+  });
+});
+
+// TASK-207 (DOC-201 FR-002): route summary carries the declared context-layer docs
+// (manifests/documentation.yaml `context_layers`) as `contextDocs` + a `docs=` segment.
+describe('buildRouteSummary — context layer docs segment', () => {
+  it('non-trivial taskType surfaces MEMORY/PROJECT/CODE_MAP and a docs= segment', () => {
+    const summary = buildRouteSummary({ routingContext: { taskType: 'non-trivial' } });
+    expect(summary.contextDocs).toEqual([
+      'docs/MEMORY.md',
+      'docs/PROJECT.md',
+      'docs/CODE_MAP.md',
+    ]);
+    expect(summary.line).toContain('docs=[');
+    expect(summary.line).toContain('MEMORY.md');
+  });
+
+  it('simple taskType surfaces only docs/MEMORY.md', () => {
+    const summary = buildRouteSummary({ routingContext: { taskType: 'simple' } });
+    expect(summary.contextDocs).toEqual(['docs/MEMORY.md']);
+    expect(summary.line).toContain('docs=[MEMORY.md]');
+  });
+
+  it('trivial or missing taskType emits no docs= segment and empty contextDocs', () => {
+    const trivial = buildRouteSummary({ routingContext: { taskType: 'trivial' } });
+    expect(trivial.contextDocs).toEqual([]);
+    expect(trivial.line).not.toContain('docs=');
+    const empty = buildRouteSummary({ routingContext: {} });
+    expect(empty.contextDocs).toEqual([]);
+    expect(empty.line).not.toContain('docs=');
+  });
+
+  it('handoff intentMode appends docs/AI_HANDOFF/INDEX.md', () => {
+    const summary = buildRouteSummary({
+      routingContext: { taskType: 'non-trivial', intentMode: 'handoff' },
+    });
+    expect(summary.contextDocs).toContain('docs/AI_HANDOFF/INDEX.md');
+    expect(summary.line).toContain('INDEX.md');
+  });
+
+  it('docs= segment truncates to 4 basenames when the resolved layer is larger', () => {
+    const summary = buildRouteSummary({
+      routingContext: { taskType: 'non-trivial' },
+      contextDocs: [
+        'docs/A.md', 'docs/B.md', 'docs/C.md', 'docs/D.md', 'docs/E.md',
+      ],
+    });
+    expect(summary.contextDocs.length).toBeLessThanOrEqual(4);
+    const segment = summary.line.split(' | ').find((s) => s.startsWith('docs=['));
+    expect(segment).toBeTruthy();
+    expect(segment).toBe('docs=[A.md,B.md,C.md,D.md]');
   });
 });

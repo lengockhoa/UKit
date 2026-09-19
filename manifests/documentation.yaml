@@ -305,6 +305,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: dir entry — covers all files beneath
+  - id: docs-ai-handoff-index
+    path: docs/AI_HANDOFF/INDEX.md
+    class: runtime
+    audience: [agent, maintainer]
+    owner: runtime
+    source_of_truth: docs/AI_HANDOFF/INDEX.md
+    merge_strategy: none
+    load_policy: task-routed
+    validation: [manual]
+    archive_policy: never
+    notes: handoff run cursor index; declared in context_layers.intents.handoff (DOC-201)
   - id: docs-archive
     path: docs/archive/
     class: archive
@@ -670,3 +681,50 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+
+  # ── Same-wave additions (DOC-201 batch; files authored by TASK-208/212) ────
+  - id: docs-host-capability-matrix
+    path: docs/HOST_CAPABILITY_MATRIX.md
+    class: canonical
+    audience: [maintainer, contributor]
+    owner: adapter
+    source_of_truth: docs/HOST_CAPABILITY_MATRIX.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: hand-authored from manifests/hostCapabilities.yaml (TASK-208 adds hostCapabilityMatrix.test.js enforcement)
+  - id: manifest-host-capabilities
+    path: manifests/hostCapabilities.yaml
+    class: canonical
+    audience: [maintainer]
+    owner: adapter
+    source_of_truth: manifests/hostCapabilities.yaml
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: machine-readable host capability states (DOC-202); matrix doc renders from it
+  - id: docs-prompt-caching-vendor-evidence
+    path: docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md
+    merge_strategy: none
+    load_policy: never
+    validation: [manual]
+    archive_policy: immutable
+    notes: vendor evidence extracted from docs/PROMPT_CACHING.md (DOC-206, TASK-212)
+
+# Declared complexity→docs mapping consumed by the router's `docs=` summary segment
+# (src/index/taskRouting.js CONTEXT_LAYER_DOCS mirrors this block; DOC-201 FR-001/002).
+# queued-task intent omitted v1: docs/TASKS.md is optional per-repo (SPEC §14).
+context_layers:
+  task_types:
+    trivial: []
+    simple: [docs/MEMORY.md]
+    non-trivial: [docs/MEMORY.md, docs/PROJECT.md, docs/CODE_MAP.md]
+  intents:
+    open-ended: [docs/STATUS.md]
+    handoff: [docs/AI_HANDOFF/INDEX.md]

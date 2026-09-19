@@ -1,6 +1,6 @@
 # TASK-212 — PROMPT_CACHING shipped/internal split (DOC-206)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -76,3 +76,45 @@ grep -nE "anthropic|openai|deepseek|z\.ai|minimax" docs/PROMPT_CACHING.md; echo 
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (API assistant)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Date: 2026-09-19 | Worktree: `.worktrees/task-212` (branch `handoff/task-212`)
+
+### TDD flow
+
+- RED: extended `instructionRender.test.js` with new test `docs/PROMPT_CACHING.md split: canonical keeps ruleset, vendor evidence moved (DOC-206)` + registry-derived floor (replacing bare `>=120`). RED output:
+  ```
+  FAIL tests/consistency/instructionRender.test.js > DOC-104 shrink — budgets, anchors, extraction > docs/PROMPT_CACHING.md split: canonical keeps ruleset, vendor evidence moved (DOC-206)
+  → expected '# UKit Prompt Caching — canonical rul…' to contain 'docs/research/PROMPT_CACHING_VENDOR_E…'
+  Tests  1 failed | 18 passed (19)
+  ```
+- GREEN: extracted lines 59–253 of `docs/PROMPT_CACHING.md` verbatim into new `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md` (title + provenance/back-pointer header prepended); canonical file got a `## Vendor evidence` pointer paragraph (no vendor names/domains left in canonical). All green.
+
+### Verification output (fresh run)
+
+```
+vitest run tests/core/releaseDocs.test.js tests/consistency/instructionRender.test.js tests/integration/artifactReferenceIntegrity.test.js tests/consistency/docRegistry.test.js
+ Test Files  4 passed (4)
+      Tests  46 passed (46)
+wc -l docs/PROMPT_CACHING.md docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md
+     190 docs/PROMPT_CACHING.md
+     203 docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md
+grep -nE "anthropic|openai|deepseek|z\.ai|minimax" docs/PROMPT_CACHING.md → exit=1 (zero matches)
+```
+
+### Files changed
+
+- `docs/PROMPT_CACHING.md` — 378→190 lines; vendor sections + Sources removed, `## Vendor evidence` pointer added; header/provenance, Overview, evidence labels, CTX-01..10, application note, SHOULD, never-do, history boundary, correctness-over-prefix, runtime tool-call policy, adoption matrix all retained.
+- `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md` — NEW, 203 lines: provenance header + all 5 vendor sections + Non-items verbatim.
+- `tests/consistency/instructionRender.test.js` — `>=120` floor replaced by registry-derived `budget.min_lines` lookup (per-file entry → `tpl-docs-dir` fallback → named constant `TPL_PROMPT_CACHING_MIN_LINES_FALLBACK = 120` with registry-link comment); added DOC-206 split test.
+- `docs/AI_HANDOFF/tasks/TASK-212.md`, `docs/AI_HANDOFF/INDEX.md` — status → `pending_review`.
+
+### Deviations
+
+- Test case 3 pattern includes vendor *names*, not just domains — pointer paragraph written without any vendor names to keep canonical at zero matches.
+- Worktree was missing gitignored install artifacts (`CLAUDE.md`, `AGENTS.md`, `.ukit/README.md`, `.codex/README.md`, `.omp/`, `docs/WORKLOG_ARCHIVE.md`) required by render/registry tests; regenerated/copied from main repo. All are gitignored — no tracked pollution.
+- `templates/docs/PROMPT_CACHING.md` untouched. No commits made.

@@ -22,6 +22,34 @@ const {
 } = indexCore;
 
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
+
+// Declared complexity→docs mapping (DOC-201 FR-001). Canonical declaration lives in
+// manifests/documentation.yaml `context_layers`; this constant is the routing-side copy
+// (the router must not read the registry at runtime — zero new deps). Keep in sync.
+// `queued-task` is omitted v1: docs/TASKS.md does not exist in every repo (SPEC §14).
+// `shared-simple` mirrors the non-trivial layer to match deriveContextMode's FULL lane.
+const CONTEXT_LAYER_DOCS = {
+  taskTypes: {
+    trivial: [],
+    simple: ['docs/MEMORY.md'],
+    'non-trivial': ['docs/MEMORY.md', 'docs/PROJECT.md', 'docs/CODE_MAP.md'],
+    'shared-simple': ['docs/MEMORY.md', 'docs/PROJECT.md', 'docs/CODE_MAP.md'],
+  },
+  intents: {
+    'open-ended': ['docs/STATUS.md'],
+    'open-ended-status': ['docs/STATUS.md'],
+    handoff: ['docs/AI_HANDOFF/INDEX.md'],
+  },
+};
+const CONTEXT_DOCS_MAX = 4;
+
+function deriveContextDocs({ taskType = null, intentMode = null } = {}) {
+  const docs = [
+    ...(CONTEXT_LAYER_DOCS.taskTypes[taskType] ?? []),
+    ...(CONTEXT_LAYER_DOCS.intents[intentMode] ?? []),
+  ];
+  return unique(docs).slice(0, CONTEXT_DOCS_MAX);
+}
 const STOPWORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
   'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
@@ -1293,6 +1321,7 @@ function formatDisplayRouteSummary(routeSummary = null, routingContext = {}) {
     taskSegment,
     extractRouteLineSegment(line, 'handoff'),
     extractRouteLineSegment(line, 'targets'),
+    extractRouteLineSegment(line, 'docs'),
     extractRouteLineSegment(line, 'tests'),
     extractRouteLineSegment(line, 'styles'),
     policySegment,
@@ -2108,6 +2137,7 @@ function buildRouteSummary({
   contextRecommendation = null,
   verificationRecommendation = null,
   nextAction = null,
+  contextDocs = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -2174,10 +2204,19 @@ function buildRouteSummary({
   const nextActionCommand = compactHelperLane ? null : nextAction?.command ?? null;
   const handoffFile = routingContext.intentMode === 'handoff' ? 'docs/AI_HANDOFF/ACTIVE.md' : null;
   const visionLane = Boolean(routingContext.visionLane);
+  // DOC-201 FR-002: resolved context-layer docs (declared in manifests/documentation.yaml).
+  // Explicit override wins; otherwise derive from taskType + intentMode.
+  const resolvedContextDocs = ((Array.isArray(contextDocs) ? contextDocs : null)
+    ?? deriveContextDocs({ taskType, intentMode: routingContext.intentMode ?? null }))
+    .slice(0, CONTEXT_DOCS_MAX);
+  const docsSegment = resolvedContextDocs.length > 0
+    ? `docs=[${resolvedContextDocs.slice(0, CONTEXT_DOCS_MAX).map((p) => path.posix.basename(String(p).replaceAll('\\', '/'))).join(',')}]`
+    : null;
   const line = [
     routingContext.taskType ? `task=${routingContext.taskType}` : null,
     handoffFile ? `handoff=${handoffFile}` : null,
     formatCompactSegment('targets', primaryTargets),
+    docsSegment,
     formatCompactSegment('tests', relatedTests),
     formatCompactSegment('styles', styleFiles),
     editGuardHint ? `editGuard=${editGuardHint}` : null,
@@ -2209,6 +2248,7 @@ function buildRouteSummary({
     nextActionCommand,
     helperHint,
     contextMode,
+    contextDocs: resolvedContextDocs,
     ...(visionLane ? {
       visionLane: true,
       visionReason: routingContext.visionReason ?? null,

@@ -1,6 +1,6 @@
 # TASK-207 — Routing context-layer metadata (DOC-201)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -78,3 +78,46 @@ diff -q templates/.claude/ukit/index/route-task.mjs .claude/ukit/index/route-tas
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (agent harness) / EXECUTOR_MODEL: claude-sonnet-4-6 / EXECUTOR_SUBAGENT: none (direct execution) / RED_OUTPUT: see below
+- Date: 2026-09-19 | Worktree: `.worktrees/task-207` (branch `handoff/task-207`)
+
+### RED_OUTPUT (TDD — tests added first, before implementation)
+
+```
+FAIL tests/index/taskRouting.test.js > buildRouteSummary — context layer docs segment (5 failed)
+  non-trivial taskType surfaces MEMORY/PROJECT/CODE_MAP and a docs= segment → contextDocs undefined
+  docs= segment truncates to 4 basenames → TypeError: Cannot read properties of undefined (reading 'length')
+Test Files 1 failed (1) | Tests 5 failed | 63 passed (68)
+```
+
+### GREEN / verification (fresh run, cwd=worktree)
+
+```
+vitest run tests/index/taskRouting.test.js tests/consistency/docRegistry.test.js
+  Test Files 2 passed (2) | Tests 82 passed (82)
+vitest run tests/index/   → 13 files, 259 tests, all passed (no regression)
+node .claude/ukit/index/route-task.mjs "refactor the parser" | grep docs=
+  → line 3: `summary: task=simple | docs=[MEMORY.md]`
+diff -q templates/.claude/ukit/index/route-task.mjs .claude/ukit/index/route-task.mjs → identical
+```
+
+### Files changed
+
+- `src/index/taskRouting.js` — `CONTEXT_LAYER_DOCS`/`CONTEXT_DOCS_MAX` constants + `deriveContextDocs()`; `buildRouteSummary` gains `contextDocs` param, `docs=` segment after `targets`, `contextDocs` field on routeSummary.
+- `templates/.claude/ukit/index/route-task.mjs` — same change mirrored; `formatDisplayRouteSummary` also passes through the `docs` segment so the printed summary shows it.
+- `.claude/ukit/index/route-task.mjs` — live copy synced (byte-identical to template; full `.claude/ukit/` runtime copied so the router is runnable).
+- `manifests/documentation.yaml` — `context_layers` block (task_types trivial/simple/non-trivial; intents open-ended/handoff; `queued-task` omitted per SPEC §14) + registry entries: `docs/HOST_CAPABILITY_MATRIX.md`, `manifests/hostCapabilities.yaml`, `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md`, plus `docs/AI_HANDOFF/INDEX.md` (needed: context_layers schema requires exact-path registry entries, the `docs/AI_HANDOFF/` dir entry did not satisfy it).
+- `tests/index/taskRouting.test.js` — 5 new cases (cases 1–5 from task spec).
+- `templates/docs/UKIT_INTERNALS.md` — context-layer pointer paragraph.
+- Placeholders created (same-wave files owned by TASK-208/212; registry schema demands on-disk existence): `docs/HOST_CAPABILITY_MATRIX.md`, `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md`, `manifests/hostCapabilities.yaml` (`version: 1` skeleton). 208/212 should overwrite with real content.
+- Gitignored copies restored in worktree for the registry existence check: `CLAUDE.md`, `AGENTS.md`, `docs/WORKLOG_ARCHIVE.md`, `.codex/README.md`, `.omp/`, `.ukit/README.md` (copied from main repo — worktrees lack these; not committed).
+
+### Deviations
+
+- Added `shared-simple` to the `CONTEXT_LAYER_DOCS` task_types code constant (not in the declared YAML layer) to match `deriveContextMode`'s FULL lane — commented in code. Declared YAML stays SPEC-exact.
+- `formatDisplayRouteSummary` gained a `docs` segment pass-through (required by acceptance: `docs=` must appear in printed summary line).
+- Placeholder files for 208/212 targets noted above — required for `docRegistry.test.js` to pass in this isolated worktree (per PLAN, files land same wave).
+

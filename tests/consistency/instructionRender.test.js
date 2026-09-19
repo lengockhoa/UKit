@@ -255,8 +255,42 @@ describe('DOC-104 shrink — budgets, anchors, extraction', () => {
       expect(internals, `UKIT_INTERNALS.md missing ${needle}`).toContain(needle);
     }
     expect(read('templates/docs/AI_HANDOFF/RULES.md')).toContain('RUN.md');
-    // PROMPT_CACHING.md unchanged-or-grew vs its pre-shrink tracked size floor
-    expect(read('templates/docs/PROMPT_CACHING.md').split('\n').length).toBeGreaterThanOrEqual(120);
+    // PROMPT_CACHING.md unchanged-or-grew vs its tracked size floor. The floor is
+    // derived from manifests/documentation.yaml when a per-file registry entry
+    // (or the covering `tpl-docs-dir` entry) declares `budget.min_lines`;
+    // otherwise fall back to the named constant below, which mirrors the
+    // registry contract for `templates/docs/` (entry `tpl-docs-dir`).
+    const TPL_PROMPT_CACHING_PATH = 'templates/docs/PROMPT_CACHING.md';
+    const TPL_PROMPT_CACHING_MIN_LINES_FALLBACK = 120; // registry: tpl-docs-dir covers this path; no budget.min_lines declared yet
+    const docRegistry = YAML.parse(read('manifests/documentation.yaml'));
+    const tplEntry =
+      docRegistry.entries.find((e) => e.path === TPL_PROMPT_CACHING_PATH) ||
+      docRegistry.entries.find((e) => e.id === 'tpl-docs-dir');
+    const minLinesFloor =
+      tplEntry?.budget?.min_lines ?? TPL_PROMPT_CACHING_MIN_LINES_FALLBACK;
+    expect(read(TPL_PROMPT_CACHING_PATH).split('\n').length).toBeGreaterThanOrEqual(minLinesFloor);
+  });
+
+  it('docs/PROMPT_CACHING.md split: canonical keeps ruleset, vendor evidence moved (DOC-206)', () => {
+    const canonical = read('docs/PROMPT_CACHING.md');
+    // Canonical file points at the extracted vendor-evidence research file.
+    expect(canonical).toContain('docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md');
+    // Canonical file retains the full CTX ruleset + once-per-epoch note.
+    for (const id of ['CTX-01', 'CTX-02', 'CTX-03', 'CTX-04', 'CTX-05', 'CTX-06', 'CTX-07', 'CTX-08', 'CTX-09', 'CTX-10']) {
+      expect(canonical, `canonical lost ${id}`).toContain(id);
+    }
+    expect(canonical).toMatch(/once per context epoch/i);
+    // No orphan claims: vendor URLs/domains must not remain in canonical file.
+    expect(canonical.match(/anthropic|openai|deepseek|z\.ai|minimax/i)).toBeNull();
+    // Canonical file stays within its post-split budget.
+    expect(canonical.split('\n').length).toBeLessThanOrEqual(230);
+    // Vendor evidence lives verbatim under docs/research/ with provenance.
+    const evidence = read('docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md');
+    for (const heading of ['## Anthropic', '## OpenAI', '## DeepSeek', '## GLM', '## MiniMax', '## Non-items']) {
+      expect(evidence, `evidence missing ${heading}`).toContain(heading);
+    }
+    expect(evidence.match(/checked 2026-09-13/g)?.length).toBeGreaterThanOrEqual(5);
+    expect(evidence).toContain('docs/PROMPT_CACHING.md');
   });
 
   it('Release Policy still absent from templates, present in roots', async () => {

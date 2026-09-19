@@ -1,6 +1,6 @@
 # TASK-208 — Host capability matrix with evidence states (DOC-202)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -74,3 +74,18 @@ Create `manifests/hostCapabilities.yaml` (machine-readable capability × host gr
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code / EXECUTOR_MODEL: claude-sonnet-4-6 / EXECUTOR_SUBAGENT: none (direct execution) / RED_OUTPUT: `tests/consistency/hostCapabilityMatrix.test.js — 6 failed (6), ENOENT manifests/hostCapabilities.yaml` (first run, before manifest+doc existed)
+- TDD: test file written first, ran RED (6/6 fail, manifest unreadable), then manifest + doc implemented, GREEN.
+- States grounded by surveying `tests/`: `tested` only where an existing automated test covers the shipped artifact (installPipeline, artifactReferenceIntegrity, instructionRender, mappingFingerprint, tests/hooks/*, repairBrokenHooks, ompAgentParity). Cells without automated coverage are `observed` (with note) or `unknown`.
+- Verification (fresh run, worktree cwd, main-repo vitest binary):
+  - `vitest run tests/consistency/hostCapabilityMatrix.test.js` → **6/6 PASS**
+  - `vitest run tests/consistency/docRegistry.test.js` → 2 failures: (a) 9 schema problems are **pre-existing** in this worktree (CLAUDE.md, AGENTS.md, docs/WORKLOG_ARCHIVE.md absent on disk — confirmed identical failure with all my files stashed); (b) coverage failure `docs/HOST_CAPABILITY_MATRIX.md` uncovered — **expected**, registry entry is batched into TASK-207 per SPEC §15 / task Dependencies.
+- Files changed:
+  - `manifests/hostCapabilities.yaml` (NEW — version 1, 4 hosts × 9 capabilities, all cells `tested|observed|unknown`)
+  - `docs/HOST_CAPABILITY_MATRIX.md` (NEW — table + legend + evidence pointers, ≤80 lines)
+  - `tests/consistency/hostCapabilityMatrix.test.js` (NEW — 6 cases per §Test Cases incl. fixture-driven edges)
+- Deviations: `observed` cells carry a `note` field (validator also accepts `evidence` string) since SPEC schema shows `evidence?` optional; doc table cell states match manifest cell-for-cell.
+- No commits made.
