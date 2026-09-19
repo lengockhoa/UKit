@@ -70,3 +70,85 @@ git status --porcelain                                # only the two target file
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-opus-4-8
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT: confirmed via a RED variant (`tests/integration/__redcheck__.test.js`, deleted after run) identical to the shipped test but with the 9 `pdf-processing*` `scripts/*.py` allowlist entries removed. Actual failing output:
+
+```
+ ❯ tests/integration/__redcheck__.test.js (6 tests | 1 failed) 732ms
+   × artifact reference integrity > every internal ref in shipped docs resolves into the npm pack artifact 15ms
+     → expected [ …(19) ] to deeply equal []
+
+ FAIL  tests/integration/__redcheck__.test.js > artifact reference integrity > every internal ref in shipped docs resolves into the npm pack artifact
+AssertionError: expected [ …(19) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "templates/.claude/skills/pdf-processing/SKILL.md: 'scripts/analyze_form.py' → expected scripts/analyze_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing/SKILL.md: 'scripts/fill_form.py' → expected scripts/fill_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing/SKILL.md: 'scripts/extract_tables.py' → expected scripts/extract_tables.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/FORMS.md: 'scripts/validate_form.py' → expected scripts/validate_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/FORMS.md: 'scripts/fill_form.py' → expected scripts/fill_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/FORMS.md: 'scripts/flatten_form.py' → expected scripts/flatten_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/SKILL.md: 'scripts/fill_form.py' → expected scripts/fill_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/SKILL.md: 'scripts/extract_tables.py' → expected scripts/extract_tables.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/SKILL.md: 'scripts/validate_form.py' → expected scripts/validate_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/SKILL.md: 'scripts/extract_text.py' → expected scripts/extract_text.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/SKILL.md: 'scripts/merge_pdfs.py' → expected scripts/merge_pdfs.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/SKILL.md: 'scripts/split_pdf.py' → expected scripts/split_pdf.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/SKILL.md: 'scripts/validate_pdf.py' → expected scripts/validate_pdf.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/TABLES.md: 'scripts/extract_tables.py' → expected scripts/extract_tables.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/workflows-and-troubleshooting.md: 'scripts/validate_form.py' → expected scripts/validate_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/workflows-and-troubleshooting.md: 'scripts/fill_form.py' → expected scripts/fill_form.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/workflows-and-troubleshooting.md: 'scripts/validate_pdf.py' → expected scripts/validate_pdf.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/workflows-and-troubleshooting.md: 'scripts/extract_tables.py' → expected scripts/extract_tables.py missing from npm pack artifact",
++   "templates/.claude/skills/pdf-processing-pro/workflows-and-troubleshooting.md: 'scripts/extract_text.py' → expected scripts/extract_text.py missing from npm pack artifact",
++ ]
+
+ ❯ tests/integration/__redcheck__.test.js:245:22
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+```
+
+### Verification Output
+
+`yarn test:artifact` (both artifact tests):
+```
+ ✓ tests/integration/artifactReferenceIntegrity.test.js (6 tests) 769ms
+ ✓ tests/integration/packageArtifact.test.js (11 tests) 8743ms
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+```
+
+`yarn test tests/integration/artifactReferenceIntegrity.test.js`:
+```
+ ✓ tests/integration/artifactReferenceIntegrity.test.js (6 tests) 576ms
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+```
+
+`yarn test tests/integration/packageArtifact.test.js`:
+```
+ ✓ tests/integration/packageArtifact.test.js (11 tests) 8328ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+```
+
+`git diff package.json` (only the test:artifact line changed):
+```
+-    "test:artifact": "vitest run tests/integration/packageArtifact.test.js",
++    "test:artifact": "vitest run tests/integration/packageArtifact.test.js tests/integration/artifactReferenceIntegrity.test.js",
+```
+
+`git status --porcelain`: clean (no output) after milestone commit `0118c07`.
+
+- Status: PASS
+- Note: extractor implements SPEC §8 patterns exactly (`.claude` ext-filtered, `.codex` skills/ukit/agents symlink map, `.omp` ext-filtered, `.ukit`→`ukit/` map, repo-path groups requiring a file ext or trailing `/`, `docs/*.md` two-context, `ukit <cmd>`); command set = `src/cli/commands/*.js` minus `{indexArgs,indexTools}` plus dispatched extras `{index,build,help,version}` per src/cli/index.js. Allowlist is a const `{token: reason}` map (50 entries, all literal tokens, no regex) covering runtime-generated paths, consumer-project doc conventions, placeholders, the pre-existing pdf-processing* helper gap (roadmap §6.1 class), and the `/ukit:handoff-clear` slash command. Empty-reason allowlist entries are rejected by a test.

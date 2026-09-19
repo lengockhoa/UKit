@@ -68,3 +68,51 @@ git status --porcelain                        # only the two target files
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (feature-implementer subagent lane)
+- EXECUTOR_MODEL: not-exposed-to-executor (Claude via API; exact model ID unavailable in-session)
+- EXECUTOR_SUBAGENT: feature-implementer (direct execution, no nested subagent)
+- RED_OUTPUT (first run, before `manifests/documentation.yaml` existed — run via worktree-rooted vitest config, see Note):
+
+```
+ FAIL  tests/consistency/docRegistry.test.js > docRegistry — schema (SPEC §7.1) > parses with version 1, generated false, non-empty schema-valid entries
+Error: ENOENT: no such file or directory, open '.../task-001/manifests/documentation.yaml'
+ ❯ loadRegistry tests/consistency/docRegistry.test.js:22:24
+ FAIL  tests/consistency/docRegistry.test.js > docRegistry — coverage (SPEC §7.2, FR-001) > every .md under root, docs/, and templates/ is classified
+Error: ENOENT: no such file or directory, open '.../task-001/manifests/documentation.yaml'
+ FAIL  tests/consistency/docRegistry.test.js > docRegistry — manifest consistency (FR-002) > every platform.full.yaml mergeStrategy:skip item has a registry entry with merge_strategy: skip
+Error: ENOENT: no such file or directory, open '.../task-001/manifests/documentation.yaml'
+ FAIL  tests/consistency/docRegistry.test.js > docRegistry — budgets > entries with budget.enforcement: error obey max_lines on disk
+Error: ENOENT: no such file or directory, open '.../task-001/manifests/documentation.yaml'
+ FAIL  tests/consistency/docRegistry.test.js > docRegistry — budgets > docs/STATUS.md starts at warning enforcement (TASK-005 flips it)
+Error: ENOENT: no such file or directory, open '.../task-001/manifests/documentation.yaml'
+ FAIL  tests/consistency/docRegistry.test.js > docRegistry — matching semantics > a deeper file entry overrides a dir entry
+Error: ENOENT: no such file or directory, open '.../task-001/manifests/documentation.yaml'
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 6 passed (12)
+```
+
+- Verification Output:
+
+```
+$ vitest run tests/consistency/docRegistry.test.js
+ ✓ tests/consistency/docRegistry.test.js (12 tests) 97ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+
+$ vitest run tests/consistency tests/manifest
+ Test Files  24 passed (24)
+      Tests  453 passed (453)
+
+$ node -e "const y=require('yaml');const d=y.parse(require('fs').readFileSync('manifests/documentation.yaml','utf8'));console.log(d.entries.length,'entries')"
+56 entries
+
+$ git status --porcelain
+(empty — only the two target files changed, both committed)
+```
+
+- Status: PASS
+- Note: The repo's `vitest.config.js` excludes `**/.worktrees/**`, which also matches this worktree's own absolute path, so plain `yarn test` inside the worktree finds no test files (pre-existing harness behavior, not a regression). All vitest runs above used the main-repo vitest binary with a temporary `/tmp/vitest.task001.config.mjs` (same settings, `root:` = worktree, `.worktrees` glob removed) — config file lives outside the tree so `git status` stays clean. Also: gitignored mirror files (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.codex/`, `.omp/`, `.ukit/`, `docs/WORKLOG_ARCHIVE.md`) don't materialize in a fresh worktree; they were copied in (gitignored, no status noise) because SPEC §7.2 requires registry paths to exist on disk and sibling parity suites read the live `.claude` mirror. Registry = 56 entries; all 14 manifest `mergeStrategy: skip` items mapped (11 files + 2 dirs + `templates/.gitignore`); `docs/STATUS.md` at `warning` per spec. Milestone commits: `8649254 milestone: tests red`, `125dc96 milestone: registry green`.
