@@ -1,0 +1,79 @@
+# TASK-214 — Path-scoped instruction rules (DOC-302)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3, §7
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §FR-003, §FR-004
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Give `manifests/instructionRules.yaml` an optional `paths: [glob]` field (rules that apply to work under repo path globs, e.g. handoff rules → `docs/AI_HANDOFF/**`), validated by `validateRules`, plus a pure matcher `matchPathScope`/`rulesForPath` in `semanticParity.js`. Metadata + matcher only — no router wiring this cycle.
+
+## Target Files
+
+- `manifests/instructionRules.yaml` — schema doc comment for `paths`; seed `paths: [docs/AI_HANDOFF/**]` on HAND-01 and HAND-02 (executor may add more only if genuinely path-scoped).
+- `tests/consistency/helpers/semanticParity.js` — add `matchPathScope(pattern, relPath)` + `rulesForPath(rules, relPath)`; `ruleCoverageReport` unchanged.
+- `tests/consistency/instructionRules.test.js` — `paths` schema-validation cases + matcher cases.
+
+## Progress
+
+(planner: executor appends milestone entries per RULES.md)
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit | `matchPathScope('docs/AI_HANDOFF/**', 'docs/AI_HANDOFF/tasks/TASK-1.md')` → true; `'src/x.js'` → false | boolean per case | pure fn calls |
+| 2 | edge | glob edge kinds: `*` single-segment must NOT cross `/` (`a/*/c` vs `a/b/d/c` false); `?` matches exactly one char | expected booleans per pattern/path pair | fixture table incl. `**` at start/end, `?`, trailing `**` |
+| 3 | edge | `paths` schema violations: non-array, empty string, `..`, leading `/`, backslash, non-string item → each rejected by `validateRules` | problem strings naming the rule id | manifest fixture objects |
+| 4 | unit | `rulesForPath(rules, 'docs/AI_HANDOFF/INDEX.md')` returns HAND-01/HAND-02; file-scoped-only rules (no `paths`) never returned | subset filter correct | real manifest via `loadInstructionRules` + one synthetic rule without `paths` |
+| 5 | regression | existing rules without `paths` still validate clean; real manifest passes `validateRules` with `paths` present | `validateRules(realManifest, {})` = `[]` | real `manifests/instructionRules.yaml` |
+
+## Test Files
+
+- `tests/consistency/instructionRules.test.js` — all cases above.
+
+## Verification Commands
+
+```bash
+yarn test tests/consistency/instructionRules.test.js tests/consistency/contextDocsParity.test.js
+```
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS.
+- [ ] `paths` is optional — every existing rule without it stays valid; no marker/anchor behavior change (`ruleCoverageReport` untouched).
+- [ ] Glob matcher is local (no new dep): `**` any-depth, `*` one segment, `?` one char; repo-relative `/`-separated paths.
+- [ ] Không regression ở suite liên quan.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none)
+
+## Interfaces
+
+- Consumes: `(none)` — reads the existing manifest shape only.
+- Produces: `matchPathScope(pattern: string, relPath: string) → boolean`; `rulesForPath(rules: Rule[], relPath: string) → Rule[]` (returns only rules whose `paths` matches; rules lacking `paths` are never returned). Future router/doc tooling consumes these; nothing in-cycle does.
+
+---
+
+## Discussion
+
+(chưa có comment)
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->

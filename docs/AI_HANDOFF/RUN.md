@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: Run all queued cycles — C27 done (CI-201..206); C28 = DOC-201..206 all implemented; then DOC-3xx; CI-3xx gated on 2 release cycles
+Goal: Run all queued cycles — C27 (CI-2xx) + C28 (DOC-2xx) done; C29 = DOC-301..305; CI-3xx last (gate: 2 stable release cycles post-C27)
 Base: main
-Phase: review
-Cursor: cycle 28 waves committed (1d6ac53, 2fafd7a, 879dc94) — 6/6 tasks pending_review, suite 2638/2638 green; R4 reviewer running
-Next: apply auto-fix if changes_requested; else docs sync → archive cycle-28 → push → next cycle (DOC-3xx or CI-3xx gate check)
+Phase: implement
+Cursor: cycle 29 planned — SPEC.md + PLAN.md written, tasks TASK-213..217 created ready (wave 0: {213,214,217}; wave 1: {215→216 sequential}), INDEX updated
+Next: implement wave 0 (TASK-213, TASK-214, TASK-217) TDD, commit per wave, then wave 1 TASK-215→216, review, archive, push
