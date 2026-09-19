@@ -1,4 +1,10 @@
 # Worklog
+## 2026-09-19 — repository architecture description and Git-tracked baseline
+
+- Added `docs/PROJECT_DESCRIPTION.md`: source-grounded description for customer/AI Advisor covering installer flow, manifest, adapters, skills, agents, hooks, runtime, index, memory, tests, release, current C26 state, gaps, and Git refresh protocol.
+- Analysis baseline: package `2.6.7`, commit `f45eab2`; working tree was already non-clean with active C26 handoff/code-intelligence and memory-v2 changes.
+- Verification: targeted reads and indexed multi-lane source survey; no test suite run because this was a documentation analysis task.
+
 
 Track session-level execution details.
 
