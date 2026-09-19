@@ -134,7 +134,8 @@ entries:
     load_policy: task-routed
     validation: [manual]
     archive_policy: never
-    budget: { max_lines: 250, enforcement: warning }
+    budget: { max_lines: 120, enforcement: warning }
+    notes: 'recalibrated TASK-217: actual 92 lines; 250 was >2.7× actual — 120 leaves ~30% headroom'
   - id: docs-improvement-roadmap
     path: docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md
     class: canonical
@@ -175,7 +176,8 @@ entries:
     load_policy: task-routed
     validation: [manual]
     archive_policy: never
-    budget: { max_lines: 200, enforcement: warning }
+    budget: { max_lines: 110, enforcement: warning }
+    notes: 'recalibrated TASK-217: actual 82 lines; 200 was ~2.4× actual — 110 leaves ~34% headroom'
   - id: docs-project
     path: docs/PROJECT.md
     class: canonical
@@ -206,7 +208,8 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: replace-with-snapshot
-    notes: archived DOC-106 → docs/archive/specs/; live file is compact decision record
+    budget: { max_lines: 60, enforcement: warning }
+    notes: 'archived DOC-106 → docs/archive/specs/; live file is compact decision record. TASK-217: budget added (audit listed 44/150) — actual 44 lines, 60 leaves ~36% headroom'
   - id: docs-context-budget
     path: docs/CONTEXT_BUDGET.md
     class: canonical
@@ -281,7 +284,7 @@ entries:
     validation: [manual]
     archive_policy: date-rotate
     budget: { max_lines: 150, enforcement: error }
-    notes: enforcement flipped to error by TASK-005 (2026-09-19)
+    notes: enforcement flipped to error by TASK-005 (2026-09-19); TASK-217 audit — actual 83 lines (~55% headroom), value kept
   - id: docs-worklog
     path: docs/WORKLOG.md
     class: runtime
@@ -293,7 +296,7 @@ entries:
     validation: [manual]
     archive_policy: never
     budget: { max_lines: 600, enforcement: warning }
-    notes: rotation = DOC-105
+    notes: 'rotation = DOC-105; TASK-217 audit — actual 528 lines (~12% headroom), value kept pending rotation'
   - id: docs-ai-handoff
     path: docs/AI_HANDOFF/
     class: runtime
@@ -403,7 +406,7 @@ entries:
     validation: [manual]
     archive_policy: never
     budget: { max_lines: 160, enforcement: warning }
-    notes: canonical shared core; pre-shrink >160 is warning-only (DOC-104 shrinks)
+    notes: 'canonical shared core; TASK-217 shrink 210→157 lines — budget 160 kept per SPEC §14 (now obeyed, warning-only)'
   - id: tpl-omp-rules
     path: templates/.omp/RULES.md
     class: generated

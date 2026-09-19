@@ -1,6 +1,6 @@
 # TASK-214 — Path-scoped instruction rules (DOC-302)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -77,3 +77,32 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (handoff-fullstack executor lane)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: (none — direct execution)
+- RED_OUTPUT (fresh run before implementation):
+  ```
+  FAIL  tests/consistency/instructionRules.test.js > path-scoped rules — DOC-302 (FR-003/FR-004) > matchPathScope: glob edges …
+  TypeError: matchPathScope is not a function
+  FAIL  … > rulesForPath returns rules whose paths match; rules without paths are never returned
+  TypeError: rulesForPath is not a function
+  Tests  3 failed | 10 passed (13)
+  ```
+- Verification (fresh run after GREEN):
+  ```
+  vitest run tests/consistency/instructionRules.test.js tests/consistency/contextDocsParity.test.js
+  ✓ tests/consistency/instructionRules.test.js (13 tests)
+  ✓ tests/consistency/contextDocsParity.test.js (19 tests)
+  Test Files  2 passed (2) · Tests  32 passed (32)
+  ```
+- Files changed:
+  - `manifests/instructionRules.yaml` — schema doc comment for optional `paths`; seeded `paths: [docs/AI_HANDOFF/**]` on HAND-01 + HAND-02 (no other rule was genuinely path-scoped — audit done).
+  - `tests/consistency/helpers/semanticParity.js` — added `matchPathScope(pattern, relPath)` (local glob engine: `**` any depth incl. zero, `*` one segment, `?` one char; no deps) + `rulesForPath(rules, relPath)` (rules without `paths` never returned). `ruleCoverageReport` untouched.
+  - `tests/consistency/instructionRules.test.js` — `validateRules` gained `paths` validation (non-array/empty, empty/non-string items, `..`, leading `/`, backslash — each message names the rule id); new `describe` block with 5 tests covering all §Test Cases rows.
+- Deviations / notes:
+  - First verification run showed `contextDocsParity.test.js` failing with drift `['CLAUDE.md','AGENTS.md']` — reproduced on clean tree (git stash): root CLAUDE.md/AGENTS.md are gitignored dev mirrors absent in a fresh worktree. Resolved by running `node scripts/docs/render-instructions.mjs --write` in the worktree (regenerated all 5 outputs); `git status` shows zero tracked rendered-file diffs, so no unrelated change was introduced.
+  - `yarn test` not run inside worktree (no node_modules in worktree); vitest invoked via main-repo binary per task instructions.
+- Milestones: RED test authored → RED confirmed (3 failures) → matcher + schema + manifest seeded → verification green (32/32).

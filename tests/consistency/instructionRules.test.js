@@ -3,6 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import {
+  loadInstructionRules,
+  matchPathScope,
+  rulesForPath,
+} from './helpers/semanticParity.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(root, p);
@@ -72,6 +77,30 @@ export function validateRules(manifest, fileTexts) {
     }
     if (r.kind === 'critical' && (!r.anchor || !String(r.anchor).trim())) {
       problems.push(`${r.id}: critical rule requires a non-empty anchor`);
+    }
+    // DOC-302 (FR-003): optional `paths` — array of repo-relative glob strings.
+    // `**` = any depth, `*` = one segment, `?` = one char; `/`-separated;
+    // no leading `/`, no `..`, no backslashes, no empty/non-string items.
+    if (r.paths !== undefined) {
+      if (!Array.isArray(r.paths) || r.paths.length === 0) {
+        problems.push(`${r.id}: paths must be a non-empty list of glob strings`);
+      } else {
+        for (const p of r.paths) {
+          if (typeof p !== 'string' || !p.trim()) {
+            problems.push(`${r.id}: paths item must be a non-empty string`);
+            continue;
+          }
+          if (p.startsWith('/')) {
+            problems.push(`${r.id}: paths pattern must be repo-relative (no leading /): ${p}`);
+          }
+          if (p.includes('..')) {
+            problems.push(`${r.id}: paths pattern must not contain '..': ${p}`);
+          }
+          if (p.includes('\\')) {
+            problems.push(`${r.id}: paths pattern must use '/' separators: ${p}`);
+          }
+        }
+      }
     }
   }
 
@@ -209,5 +238,90 @@ describe('instructionRules.yaml — SPEC §7.1/§7.2/§7.3 (DOC-101)', () => {
       if (!exists(f)) continue;
       expect(collectMarkedIds(read(f)), `${f} must stay marker-free`).toEqual([]);
     }
+  });
+});
+
+describe('path-scoped rules — DOC-302 (FR-003/FR-004)', () => {
+  const baseRule = () => ({
+    id: 'TEST-01',
+    title: 'x',
+    kind: 'supporting',
+    statement: 'x',
+    marker_in: ['templates/CLAUDE.md'],
+  });
+
+  it('matchPathScope: `**` matches any depth under the scoped dir', () => {
+    expect(matchPathScope('docs/AI_HANDOFF/**', 'docs/AI_HANDOFF/tasks/TASK-1.md')).toBe(true);
+    expect(matchPathScope('docs/AI_HANDOFF/**', 'docs/AI_HANDOFF/INDEX.md')).toBe(true);
+    expect(matchPathScope('docs/AI_HANDOFF/**', 'src/x.js')).toBe(false);
+    expect(matchPathScope('docs/AI_HANDOFF/**', 'docs/OTHER/x.md')).toBe(false);
+  });
+
+  it('matchPathScope: glob edges — `*` stays inside one segment, `?` is exactly one char, `**` works at start/end', () => {
+    // `*` must not cross `/`
+    expect(matchPathScope('a/*/c', 'a/b/c')).toBe(true);
+    expect(matchPathScope('a/*/c', 'a/b/d/c')).toBe(false);
+    expect(matchPathScope('a/*/c', 'a/c')).toBe(false);
+    // `?` matches exactly one character
+    expect(matchPathScope('a/b?.js', 'a/bx.js')).toBe(true);
+    expect(matchPathScope('a/b?.js', 'a/b.js')).toBe(false);
+    expect(matchPathScope('a/b?.js', 'a/bxy.js')).toBe(false);
+    // `**` at start matches any leading depth
+    expect(matchPathScope('**/x.md', 'x.md')).toBe(true);
+    expect(matchPathScope('**/x.md', 'a/b/x.md')).toBe(true);
+    // `**` at end matches any trailing depth including zero segments
+    expect(matchPathScope('docs/**', 'docs')).toBe(true);
+    expect(matchPathScope('docs/**', 'docs/a/b/c.md')).toBe(true);
+    // no match
+    expect(matchPathScope('src/**', 'tests/src/x.js')).toBe(false);
+    // exact path without globs
+    expect(matchPathScope('docs/INDEX.md', 'docs/INDEX.md')).toBe(true);
+    expect(matchPathScope('docs/INDEX.md', 'docs/index.md')).toBe(false);
+  });
+
+  it('paths schema violations are rejected by validateRules, naming the rule id', () => {
+    const cases = [
+      { paths: 'docs/**', why: 'non-array' },
+      { paths: [], why: 'empty list' },
+      { paths: [''], why: 'empty string' },
+      { paths: ['docs/../x/**'], why: '..' },
+      { paths: ['/abs/**'], why: 'leading /' },
+      { paths: ['docs\\x\\**'], why: 'backslash' },
+      { paths: [42], why: 'non-string item' },
+    ];
+    for (const c of cases) {
+      const manifest = { rules: [{ ...baseRule(), paths: c.paths }] };
+      const problems = validateRules(manifest, {});
+      expect(
+        problems.some((p) => p.startsWith('TEST-01: paths')),
+        `${c.why} (${JSON.stringify(c.paths)}) should be rejected; got: ${problems.join(' | ')}`,
+      ).toBe(true);
+    }
+  });
+
+  it('rulesForPath returns rules whose paths match; rules without paths are never returned', () => {
+    const rules = loadInstructionRules(root);
+    const scoped = rulesForPath(rules, 'docs/AI_HANDOFF/INDEX.md');
+    const ids = scoped.map((r) => r.id);
+    expect(ids).toContain('HAND-01');
+    expect(ids).toContain('HAND-02');
+    // file-scoped-only rules (no `paths`) are never path-scoped
+    const synthetic = { ...baseRule(), id: 'SYN-01' };
+    const mixed = [...rules, synthetic];
+    expect(rulesForPath(mixed, 'docs/AI_HANDOFF/x.md').map((r) => r.id)).not.toContain('SYN-01');
+    // outside the scope → no handoff rules
+    expect(rulesForPath(rules, 'src/x.js').map((r) => r.id)).not.toContain('HAND-01');
+    // a synthetic scoped rule matches its own glob
+    const scoped2 = { ...baseRule(), id: 'SYN-02', paths: ['src/**'] };
+    expect(rulesForPath([...rules, scoped2], 'src/a/b.js').map((r) => r.id)).toContain('SYN-02');
+  });
+
+  it('regression: real manifest with `paths` present validates clean; rules without `paths` stay valid', () => {
+    const manifest = loadManifest();
+    const problems = validateRules(manifest, {});
+    expect(problems, problems.join('\n')).toEqual([]);
+    // a rule with no `paths` adds no problem
+    const problems2 = validateRules({ rules: [baseRule()] }, {});
+    expect(problems2.filter((p) => p.includes('paths')), problems2.join('\n')).toEqual([]);
   });
 });

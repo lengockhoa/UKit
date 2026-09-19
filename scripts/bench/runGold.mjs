@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Gold-task benchmark harness skeleton (SPEC §10).
 // Loads a corpus of {id, prompt, expectedMode, expectedAnchors[], maxTokens}
-// cases, runs routeTask + compileContext per case, prints a scorecard, and
-// exits 0 only when every case passes. CI-3xx adds score aggregation.
+// cases, runs routeTask + compileContext per case, prints a scorecard with a
+// totals block, optionally writes an aggregated JSON scorecard (--json <path>),
+// and exits 0 only when every case passes. CI-3xx gates on the JSON summary.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -14,6 +15,7 @@ const DEFAULT_CORPUS = path.join(REPO_ROOT, 'scripts', 'bench', 'goldTasks.json'
 function parseArgs(argv) {
   let corpusPath = DEFAULT_CORPUS;
   let projectRoot = REPO_ROOT;
+  let jsonPath = null;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--corpus') {
       corpusPath = path.resolve(argv[i + 1] ?? corpusPath);
@@ -21,9 +23,12 @@ function parseArgs(argv) {
     } else if (argv[i] === '--project') {
       projectRoot = path.resolve(argv[i + 1] ?? projectRoot);
       i += 1;
+    } else if (argv[i] === '--json') {
+      jsonPath = argv[i + 1] ? path.resolve(argv[i + 1]) : null;
+      i += 1;
     }
   }
-  return { corpusPath, projectRoot };
+  return { corpusPath, projectRoot, jsonPath };
 }
 
 async function loadCorpus(corpusPath) {
@@ -70,8 +75,13 @@ export async function runGoldCase(projectRoot, testCase, { compileContext, route
   }
 
   const anchorPaths = anchorPathsOf(packet);
+  const anchorHits = [];
+  const anchorMisses = [];
   for (const expected of expectedAnchors) {
-    if (!anchorPaths.has(expected)) {
+    if (anchorPaths.has(expected)) {
+      anchorHits.push(expected);
+    } else {
+      anchorMisses.push(expected);
       failures.push(`anchor missing: ${expected}`);
     }
   }
@@ -85,6 +95,9 @@ export async function runGoldCase(projectRoot, testCase, { compileContext, route
     mode: packet.task_type,
     expectedMode,
     anchors: [...anchorPaths],
+    expectedAnchors,
+    anchorHits,
+    anchorMisses,
     budgetUsed: packet.budget?.used ?? 0,
     maxTokens,
     routedMode: routed.mode,
@@ -116,6 +129,59 @@ export async function runGold({ projectRoot, corpusPath } = {}) {
   return { results, pass: results.every((r) => r.pass) };
 }
 
+/**
+ * Aggregate per-case results into a machine-readable summary for CI gating.
+ * Pooled anchor precision = hits/found, recall = hits/expected; cases with
+ * empty expectedAnchors contribute 0 to both denominators (excluded, not 1).
+ * @param {Array<object>} results per-case runGoldCase outputs
+ * @returns {{total:number, passed:number, passRate:number, modeAccuracy:number|null, anchorPrecision:number|null, anchorRecall:number|null, meanBudgetUsedPct:number|null}}
+ */
+export function summarizeResults(results) {
+  const total = results.length;
+  const passed = results.filter((r) => r.pass).length;
+  const passRate = total === 0 ? 0 : passed / total;
+
+  const withMode = results.filter((r) => r.expectedMode);
+  const modeCorrect = withMode.filter((r) => r.mode === r.expectedMode).length;
+  const modeAccuracy = withMode.length === 0 ? null : modeCorrect / withMode.length;
+
+  let hits = 0;
+  let found = 0;
+  let expected = 0;
+  for (const r of results) {
+    hits += Array.isArray(r.anchorHits) ? r.anchorHits.length : 0;
+    found += Array.isArray(r.anchors) ? r.anchors.length : 0;
+    expected += Array.isArray(r.expectedAnchors) ? r.expectedAnchors.length : 0;
+  }
+  const anchorPrecision = found === 0 ? null : hits / found;
+  const anchorRecall = expected === 0 ? null : hits / expected;
+
+  const budgeted = results.filter((r) => typeof r.maxTokens === 'number' && r.maxTokens > 0);
+  const meanBudgetUsedPct = budgeted.length === 0
+    ? null
+    : budgeted.reduce((acc, r) => acc + (r.budgetUsed ?? 0) / r.maxTokens, 0) / budgeted.length;
+
+  return { total, passed, passRate, modeAccuracy, anchorPrecision, anchorRecall, meanBudgetUsedPct };
+}
+
+/**
+ * Write { generatedAt, results, summary } scorecard JSON to `jsonPath` (pretty-printed).
+ * @param {string} jsonPath output file path
+ * @param {Array<object>} results per-case runGoldCase outputs
+ */
+export async function writeScorecardJson(jsonPath, results) {
+  const payload = {
+    generatedAt: new Date().toISOString(),
+    results,
+    summary: summarizeResults(results),
+  };
+  await fs.writeFile(jsonPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+}
+
+function fmtPct(value) {
+  return value === null ? 'n/a' : `${(value * 100).toFixed(1)}%`;
+}
+
 export function printScorecard(results) {
   console.log('id | mode | expected | anchors | budget | verdict');
   console.log('---|------|----------|---------|--------|--------');
@@ -127,16 +193,23 @@ export function printScorecard(results) {
       console.log(`  ! ${failure}`);
     }
   }
-  const passed = results.filter((r) => r.pass).length;
-  console.log(`scorecard: ${passed}/${results.length} passed`);
+  const s = summarizeResults(results);
+  console.log(`scorecard: ${s.passed}/${s.total} passed`);
+  console.log(
+    `totals: passRate: ${fmtPct(s.passRate)} | modeAccuracy: ${fmtPct(s.modeAccuracy)} | anchorPrecision: ${fmtPct(s.anchorPrecision)} | anchorRecall: ${fmtPct(s.anchorRecall)} | meanBudgetUsedPct: ${fmtPct(s.meanBudgetUsedPct)}`,
+  );
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const { corpusPath, projectRoot } = parseArgs(process.argv.slice(2));
+  const { corpusPath, projectRoot, jsonPath } = parseArgs(process.argv.slice(2));
   try {
     const { results, pass } = await runGold({ projectRoot, corpusPath });
     printScorecard(results);
+    if (jsonPath) {
+      await writeScorecardJson(jsonPath, results);
+      console.log(`[bench] scorecard JSON written: ${jsonPath}`);
+    }
     if (!pass) {
       process.exitCode = 1;
     }

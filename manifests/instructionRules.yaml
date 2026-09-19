@@ -11,6 +11,11 @@ description: >-
 # SHARED) — its anchor `PROJECT_IMPORTANT.md` does not exist in the CLAUDE
 # files, and markers are comment-only (no prose edits allowed). AGENTS-set
 # coverage matches the HOST-OC-01/HOST-OWN-01 rows that tag the same overlay.
+# paths (optional, DOC-302): list of repo-relative glob strings naming the
+# work-tree scope a rule applies to. `**` = any depth, `*` = one segment,
+# `?` = one char; `/`-separated, no leading `/`, no `..`, no backslashes.
+# Absent = file-scoped only (marker_in governs rendered coverage; paths is
+# metadata for future router/doc tooling, consumed by rulesForPath).
 rules:
   - id: CORE-01
     title: One remembered command — ukit install
@@ -268,6 +273,7 @@ rules:
       The handoff quality gate activates only when a task goes through
       docs/AI_HANDOFF; daily prompts keep the old flow.
     marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+    paths: [docs/AI_HANDOFF/**]
   - id: HAND-02
     title: RUN.md is the authoritative handoff run cursor
     kind: critical
@@ -277,6 +283,7 @@ rules:
       a run.
     marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: 'RUN.md'
+    paths: [docs/AI_HANDOFF/**]
   - id: BUDGET-01
     title: Context budget per task class
     kind: critical

@@ -11,11 +11,11 @@ Cycle: C29 (planned) — last completed: C28 (see `archive/cycle-28/`)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-213 | Benchmark scorecard aggregation (runGold `summarizeResults` + `--json` output) | P3 | M | ready | - | - | tasks/TASK-213.md |
-| TASK-214 | Path-scoped instruction rules (`paths:` glob field + `rulesForPath`/`matchPathScope`) | P3 | M | ready | - | - | tasks/TASK-214.md |
+| TASK-213 | Bench scorecard | P3 | M | pending_review | - | - | tasks/TASK-213.md |
+| TASK-214 | Path-scoped rules | P3 | M | pending_review | - | - | tasks/TASK-214.md |
 | TASK-215 | Dead-doc detection (`dead-docs` warning check in docContracts.js + link-index helpers) | P3 | M | ready | - | - | tasks/TASK-215.md |
 | TASK-216 | Archive suggestions (`archive-suggestions` check: unreferenced + over-budget + stale mtime) | P3 | M | ready | - | - | tasks/TASK-216.md |
-| TASK-217 | Budget revisit + core.md shrink to ≤158 (renders regenerated, budgets recalibrated) | P3 | L | ready | - | - | tasks/TASK-217.md |
+| TASK-217 | Budget revisit (core.md ≤158 + registry budgets) | P3 | M | pending_review | - | - | tasks/TASK-217.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 

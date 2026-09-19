@@ -1,6 +1,6 @@
 # TASK-217 — Budget revisit + core.md shrink (DOC-305)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -83,3 +83,35 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (API)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT: `docContracts.test.js` — 3 failed | 8 passed: `live repo: core.md is under its 160 budget with planner headroom (≤158)` → `expected 211 to be <= 158`; `live repo: every registry budgeted file satisfies max_lines` → detail `"templates/instructions/core.md: 211 lines > max_lines 160"`; plus `happy path` failure listing the same budgets violation.
+
+### Implementation
+
+- `templates/instructions/core.md` shrunk 210 → 157 lines (`wc -l` ≤158, under `max_lines: 160` warning budget). Method: prose compression within sections (denser bullets, merged triggers table to 3 lines, merged contract-map/escalation bullets) + removed redundant blank lines after `## ` headings and `<!-- RULE -->` markers (renderer treats body as raw slice; markdown rendering unaffected since markers are comments). All 26 `##` sections, every `<!-- RULE -->`/`<!-- RULES -->` marker (exactly once each), and every critical-rule `anchor` string preserved verbatim — verified green by `instructionRules.test.js` + `instructionRender.test.js`.
+- `yarn docs:render` regenerated all 5 outputs: `CLAUDE.md` (170), `AGENTS.md` (185), `templates/CLAUDE.md` (161), `templates/AGENTS.md` (176), `templates/.omp/RULES.md` (77 — unchanged content). `docs:render:check` = 0 drift.
+- `manifests/documentation.yaml` budget audit (actual vs declared): CODE_MAP 92/250 → **120** (>2.7× actual); MEMORY 82/200 → **110** (~2.4×); PROJECT_IMPORTANT_SPEC 44 — added missing budget **60**; STATUS 83/150 error → kept (~55% headroom, sane); WORKLOG 528/600 → kept (~12% headroom, pending rotation); core.md 157/160 → kept per SPEC §14. Each change/keep has a `notes` justification.
+- TDD: 2 new live-repo tests appended to `tests/consistency/docContracts.test.js` (core.md ≤158; budgets check clean, no core.md in advisory detail). `instructionRender.test.js` untouched — no assertions keyed on old line counts.
+
+### Verification output
+
+```
+$ wc -l templates/instructions/core.md → 157
+$ yarn docs:render → WROTE 5 files; $ yarn docs:render:check → 0 drift (exit 0)
+$ vitest run instructionRender instructionRules contextDocsParity docRegistry docContracts staleVersionProse
+  Test Files 6 passed (6) · Tests 80 passed (80)
+```
+
+### Files changed
+
+- `templates/instructions/core.md`, `manifests/documentation.yaml`, `tests/consistency/docContracts.test.js`, `CLAUDE.md`, `AGENTS.md`, `templates/CLAUDE.md`, `templates/AGENTS.md`, `templates/.omp/RULES.md` (rendered), `docs/AI_HANDOFF/tasks/TASK-217.md`, `docs/AI_HANDOFF/INDEX.md`
+
+### Deviations / notes
+
+- Worktree lacked gitignored runtime files (`.codex/`, `.omp/`, `.ukit/`, `docs/WORKLOG_ARCHIVE.md`) that the `registry` check requires; copied from main repo (untracked, `.gitignore`d — not committed). docRegistry/docContracts happy-path then pass.
+- Assertion detail fix: `budgets` check keeps `severity: 'error'` even when clean — test asserts `passed` + detail content instead.

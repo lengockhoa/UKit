@@ -3,8 +3,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { runGold, runGoldCase, printScorecard } from '../../scripts/bench/runGold.mjs';
+import { runGold, runGoldCase, printScorecard, summarizeResults, writeScorecardJson } from '../../scripts/bench/runGold.mjs';
 import { compileContext } from '../../src/core/codeintel/compiler.js';
 import { routeTask } from '../../src/core/codeintel/router.js';
 
@@ -107,5 +110,140 @@ describe('bench skeleton runGold', () => {
     expect(out).toContain('a | none | none');
     expect(out).toContain('b | peek | targeted');
     expect(out).toContain('scorecard: 1/2 passed');
+    // totals block added by DOC-301
+    expect(out).toContain('totals:');
+    expect(out).toContain('passRate: 50.0%');
+    expect(out).toContain('modeAccuracy: 50.0%');
+    expect(out).toContain('anchorPrecision:');
+    expect(out).toContain('anchorRecall:');
+    expect(out).toContain('meanBudgetUsedPct:');
+  });
+});
+
+describe('summarizeResults aggregation', () => {
+  it('computes passRate/modeAccuracy/anchorPrecision/anchorRecall/meanBudgetUsedPct on a 3-result fixture', () => {
+    const results = [
+      {
+        id: 'ok-1', mode: 'targeted', expectedMode: 'targeted',
+        anchors: ['a.js', 'b.js'], anchorHits: ['a.js', 'b.js'], anchorMisses: [],
+        expectedAnchors: ['a.js', 'b.js'], budgetUsed: 100, maxTokens: 200, pass: true, failures: [],
+      },
+      {
+        id: 'ok-2', mode: 'none', expectedMode: 'none',
+        anchors: [], anchorHits: [], anchorMisses: [],
+        expectedAnchors: [], budgetUsed: 50, maxTokens: 100, pass: true, failures: [],
+      },
+      {
+        id: 'bad', mode: 'peek', expectedMode: 'targeted',
+        anchors: ['c.js'], anchorHits: ['c.js'], anchorMisses: ['d.js'],
+        expectedAnchors: ['c.js', 'd.js'], budgetUsed: 300, maxTokens: 100, pass: false, failures: ['x'],
+      },
+    ];
+    const s = summarizeResults(results);
+    expect(s.total).toBe(3);
+    expect(s.passed).toBe(2);
+    expect(s.passRate).toBeCloseTo(2 / 3);
+    expect(s.modeAccuracy).toBeCloseTo(2 / 3);
+    // pooled precision: hits 3 / found 3 = 1; recall: hits 3 / expected 4 = 0.75
+    expect(s.anchorPrecision).toBe(1);
+    expect(s.anchorRecall).toBeCloseTo(3 / 4);
+    // mean budget pct: (0.5 + 0.5 + 3) / 3 = 4/3
+    expect(s.meanBudgetUsedPct).toBeCloseTo(4 / 3);
+  });
+
+  it('empty results returns zeros/nulls without divide-by-zero throw', () => {
+    const s = summarizeResults([]);
+    expect(s.total).toBe(0);
+    expect(s.passed).toBe(0);
+    expect(s.passRate).toBe(0);
+    expect(s.modeAccuracy).toBeNull();
+    expect(s.anchorPrecision).toBeNull();
+    expect(s.anchorRecall).toBeNull();
+    expect(s.meanBudgetUsedPct).toBeNull();
+  });
+
+  it('result with empty anchor sets is excluded from precision/recall denominators', () => {
+    const results = [
+      {
+        id: 'empty-anchors', mode: 'none', expectedMode: 'none',
+        anchors: [], anchorHits: [], anchorMisses: [],
+        expectedAnchors: [], budgetUsed: 10, maxTokens: 100, pass: true, failures: [],
+      },
+      {
+        id: 'hit', mode: 'targeted', expectedMode: 'targeted',
+        anchors: ['a.js'], anchorHits: ['a.js'], anchorMisses: [],
+        expectedAnchors: ['a.js'], budgetUsed: 10, maxTokens: 100, pass: true, failures: [],
+      },
+    ];
+    const s = summarizeResults(results);
+    // empty-anchor case contributes 0 to both denominators; pooled over real anchors only
+    expect(s.anchorPrecision).toBe(1);
+    expect(s.anchorRecall).toBe(1);
+  });
+});
+
+describe('runGoldCase anchor hit/miss', () => {
+  it('returns anchorHits/anchorMisses partitioning expectedAnchors', async () => {
+    const stubCompile = async () => ({
+      task_type: 'targeted',
+      anchors: [{ path: 'src/a.js' }],
+      evidence: [],
+      budget: { used: 10 },
+    });
+    const stubRoute = () => ({ mode: 'targeted' });
+    const result = await runGoldCase(tmpDir, {
+      id: 'case-anchors',
+      prompt: 'p',
+      expectedMode: 'targeted',
+      expectedAnchors: ['src/a.js', 'src/missing.js'],
+      maxTokens: 100,
+    }, { compileContext: stubCompile, routeTask: stubRoute });
+    expect(result.anchorHits).toEqual(['src/a.js']);
+    expect(result.anchorMisses).toEqual(['src/missing.js']);
+    expect([...result.anchorHits, ...result.anchorMisses].sort()).toEqual(['src/a.js', 'src/missing.js']);
+    expect(result.expectedAnchors).toEqual(['src/a.js', 'src/missing.js']);
+  });
+});
+
+describe('--json scorecard output', () => {
+  it('writeScorecardJson writes parseable { generatedAt, results, summary }', async () => {
+    const outPath = path.join(tmpDir, 'scorecard.json');
+    const results = [
+      {
+        id: 'r1', mode: 'none', expectedMode: 'none', anchors: [],
+        anchorHits: [], anchorMisses: [], expectedAnchors: [],
+        budgetUsed: 10, maxTokens: 100, pass: true, failures: [],
+      },
+    ];
+    await writeScorecardJson(outPath, results);
+    const parsed = JSON.parse(await fs.readFile(outPath, 'utf8'));
+    expect(typeof parsed.generatedAt).toBe('string');
+    expect(parsed.results).toHaveLength(1);
+    expect(parsed.summary.total).toBe(1);
+    expect(parsed.summary.passed).toBe(1);
+    expect(parsed.summary.passRate).toBe(1);
+  });
+
+  it('--json bad path → stderr + exit code 1', async () => {
+    const script = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..', '..', 'scripts', 'bench', 'runGold.mjs',
+    );
+    const badPath = path.join(tmpDir, 'no-such-dir', 'deep', 'scorecard.json');
+    // valid empty corpus so the ONLY failure is the --json write
+    await fs.writeFile(corpusPath, JSON.stringify([]));
+    let code = 0;
+    let stderr = '';
+    try {
+      execFileSync(process.execPath, [script, '--project', tmpDir, '--corpus', corpusPath, '--json', badPath], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      code = error.status;
+      stderr = error.stderr?.toString() ?? '';
+    }
+    expect(code).toBe(1);
+    expect(stderr).toContain('[bench]');
   });
 });

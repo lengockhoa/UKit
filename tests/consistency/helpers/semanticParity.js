@@ -56,6 +56,68 @@ export function ruleCoverageReport(rules, contentsByTarget) {
   return { missing, duplicate, missingTargets };
 }
 
+// DOC-302 (FR-004): path-scoped rule matcher. Local glob engine — no deps.
+// Pattern semantics over repo-relative `/`-separated paths:
+//   `**` = any depth (zero or more whole segments)
+//   `*`  = any run inside one segment (never crosses `/`)
+//   `?`  = exactly one non-`/` character
+const GLOB_SEGMENT_RE_CHARS = /[.+^${}()|[\]\\]/g;
+
+function globSegmentToRe(seg) {
+  return seg
+    .replace(GLOB_SEGMENT_RE_CHARS, '\\$&')
+    .replace(/\*/g, '[^/]*')
+    .replace(/\?/g, '[^/]');
+}
+
+/** → RegExp matching `relPath` against a repo-relative glob `pattern`. */
+function globToRegExp(pattern) {
+  const segs = String(pattern).split('/');
+  let re = '^';
+  let pendingSlash = false; // a `/` separator is owed before the next segment
+  segs.forEach((seg, i) => {
+    const isLast = i === segs.length - 1;
+    if (seg === '**') {
+      if (pendingSlash) {
+        // `a/**` or `a/**/b`: zero or more `/seg` groups; following
+        // segments still owe their own `/`.
+        re += '(?:/[^/]+)*';
+      } else if (isLast) {
+        // pattern is exactly `**` (or trailing after a `**/`): match all
+        re += '.*';
+      } else {
+        // leading `**/x`: zero or more `seg/` groups — zero groups means the
+        // next segment starts at position 0, so no `/` is owed after it.
+        re += '(?:[^/]+/)*';
+      }
+      return;
+    }
+    re += (pendingSlash ? '/' : '') + globSegmentToRe(seg);
+    pendingSlash = true;
+  });
+  return new RegExp(re + '$');
+}
+
+/**
+ * → true when repo-relative `relPath` (`/`-separated) matches glob `pattern`.
+ * matchPathScope('docs/AI_HANDOFF/**', 'docs/AI_HANDOFF/tasks/TASK-1.md') → true
+ */
+export function matchPathScope(pattern, relPath) {
+  if (typeof pattern !== 'string' || typeof relPath !== 'string') return false;
+  return globToRegExp(pattern).test(relPath);
+}
+
+/**
+ * → rules from `rules` whose `paths` list has ≥1 pattern matching `relPath`.
+ * Rules without `paths` are file-scoped (marker_in) and are NEVER returned —
+ * path scoping is opt-in per rule.
+ */
+export function rulesForPath(rules, relPath) {
+  return (rules || []).filter(
+    (r) => Array.isArray(r.paths) && r.paths.some((p) => matchPathScope(p, relPath)),
+  );
+}
+
 /** → parsed manifests/instructionRules.yaml `rules` array. */
 export function loadInstructionRules(repoRoot) {
   const manifest = YAML.parse(

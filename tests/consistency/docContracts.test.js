@@ -155,6 +155,25 @@ describe('docContracts — budgets check', () => {
     expect(budgets.detail).toMatch(/docs\/ONE\.md/);
     expect(result.summary.errors).toBe(0);
   });
+
+  it('live repo: core.md is under its 160 budget with planner headroom (≤158)', async () => {
+    // SPEC FR-009 / TASK-217 — the 210-vs-160 overage is resolved by shrinking;
+    // 158 gives ≥1% headroom under the warning budget so routine edits do not
+    // immediately re-trip the advisory.
+    const content = fs.readFileSync(path.join(root, 'templates/instructions/core.md'), 'utf8');
+    const lines = content.split('\n').length;
+    expect(lines).toBeLessThanOrEqual(158);
+  });
+
+  it('live repo: every registry budgeted file satisfies max_lines', async () => {
+    const result = await runDocContractChecks({ rootDir: root });
+    const budgets = byId(result, 'budgets');
+    // check is clean (no error-budget violations) and the advisory detail
+    // must not list core.md post-shrink; note budgets.severity stays 'error'
+    // by design — 'passed' is the violation signal
+    expect(budgets.passed).toBe(true);
+    expect(budgets.detail ?? '').not.toMatch(/templates\/instructions\/core\.md/);
+  });
 });
 
 describe('docContracts — templates check (FR-013)', () => {
