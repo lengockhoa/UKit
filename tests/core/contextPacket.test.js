@@ -62,6 +62,30 @@ describe('Context Packet v1', () => {
     // deterministic: same input → same output
     expect(packetToText(packet)).toBe(text);
   });
+
+  it('packetToText renders e.summary line under evidence items (L3 summaries)', () => {
+    const packet = createPacket({ repo: '/r', snapshot: 'abc', taskType: 'deep_flow', budget: { requested: 4000 } });
+    addEvidence(packet, {
+      level: 'L3',
+      source: 'index',
+      path: 'src/a.js',
+      why: 'bm25 match',
+      summary: 'Alpha module handles routing.',
+    });
+    addEvidence(packet, { level: 'L3', source: 'index', path: 'src/b.js', why: 'bm25 match' });
+
+    const text = packetToText(packet);
+    expect(text).toContain('Alpha module handles routing.');
+    const summaryLine = text.split('\n').find((l) => l.includes('Alpha module handles routing.'));
+    expect(summaryLine).toMatch(/^\s{2,}/); // indented under the evidence item
+
+    // regression: summary-less packets render byte-identical to pre-summary shape
+    const bare = createPacket({ repo: '/r', snapshot: 'abc', taskType: 'targeted', budget: { requested: 2000 } });
+    addEvidence(bare, { level: 'L1', source: 'index', path: 'src/x.js', why: 'anchor match' });
+    const bareText = packetToText(bare);
+    expect(bareText).not.toContain('summary');
+    expect(packetToText(bare)).toBe(bareText);
+  });
 });
 
 describe('packetToText object next_actions (TASK-206)', () => {

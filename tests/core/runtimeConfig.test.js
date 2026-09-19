@@ -371,7 +371,7 @@ describe('codeIntel SPEC §10 config blocks (TASK-206)', () => {
 
     expect(config.codeIntel.retriever.merge).toBe('rrf');
     expect(config.codeIntel.retriever.rrfK).toBe(60);
-    expect(config.codeIntel.retriever.weights).toEqual({ exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0 });
+    expect(config.codeIntel.retriever.weights).toEqual({ exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0, vector: 0.6 });
     expect(config.codeIntel.impact).toEqual({ defaultDepth: 2, maxDepth: 4, maxNodes: 200 });
     expect(config.codeIntel.diagnostics).toEqual({ enabled: true, timeoutMs: 8000 });
     expect(config.codeIntel.freshness.incremental).toBe(true);
@@ -390,6 +390,17 @@ describe('codeIntel SPEC §10 config blocks (TASK-206)', () => {
     expect(inspection.errors.some((e) => e.startsWith('codeIntel.retriever.merge must be one of'))).toBe(true);
   });
 
+  it('rejects codeIntel.retriever.weights missing vector lane', () => {
+    const config = buildDefaultRuntimeConfig({
+      codeIntel: { retriever: { weights: { vector: 'fast' } } },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('codeIntel.retriever.weights.vector must be a number.');
+  });
+
   it('rejects non-positive impact depth and diagnostics timeoutMs', () => {
     const config = buildDefaultRuntimeConfig({
       codeIntel: {
@@ -405,5 +416,98 @@ describe('codeIntel SPEC §10 config blocks (TASK-206)', () => {
     expect(validation.errors).toContain('codeIntel.impact.defaultDepth must be a positive number.');
     expect(validation.errors).toContain('codeIntel.diagnostics.timeoutMs must be a positive number.');
     expect(validation.errors).toContain('codeIntel.freshness.incremental must be boolean.');
+  });
+});
+
+describe('codeIntel C30 config batch (SPEC §10 — TASK-222)', () => {
+  it('ships embedding/analogy/cochange/summaries/graph defaults + weights.vector', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.codeIntel.embedding).toEqual({ provider: 'hashed', dimensions: 256 });
+    expect(config.codeIntel.retriever.weights.vector).toBe(0.6);
+    expect(config.codeIntel.analogy).toEqual({ enabled: true, limit: 5 });
+    expect(config.codeIntel.cochange).toEqual({
+      enabled: true, maxCommits: 500, minCount: 2, timeoutMs: 5000,
+    });
+    expect(config.codeIntel.summaries).toEqual({ enabled: true, maxItems: 5 });
+    expect(config.codeIntel.graph).toEqual({ enabled: true, store: 'json' });
+
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('rejects bogus graph.store and embedding.provider', () => {
+    const config = buildDefaultRuntimeConfig({
+      codeIntel: {
+        graph: { store: 'bogus' },
+        embedding: { provider: 'bogus' },
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(
+      validation.errors.some((e) => e.startsWith('codeIntel.graph.store must be one of')),
+    ).toBe(true);
+    expect(
+      validation.errors.some((e) => e.startsWith('codeIntel.embedding.provider must be one of')),
+    ).toBe(true);
+  });
+
+  it('accepts all valid embedding providers and graph stores', () => {
+    for (const provider of ['hashed', 'auto', 'null']) {
+      const config = buildDefaultRuntimeConfig({ codeIntel: { embedding: { provider } } });
+      expect(validateRuntimeConfig(config).valid).toBe(true);
+    }
+    for (const store of ['json', 'scip', 'pdg', 'lsp', 'null']) {
+      const config = buildDefaultRuntimeConfig({ codeIntel: { graph: { store } } });
+      expect(validateRuntimeConfig(config).valid).toBe(true);
+    }
+  });
+
+  it('rejects non-positive/non-integer embedding.dimensions and >4096', () => {
+    for (const dimensions of [0, -1, 1.5, 4097, 'big']) {
+      const config = buildDefaultRuntimeConfig({ codeIntel: { embedding: { dimensions } } });
+      const validation = validateRuntimeConfig(config);
+      expect(validation.valid).toBe(false);
+      expect(validation.errors).toContain(
+        'codeIntel.embedding.dimensions must be a positive integer <= 4096.',
+      );
+    }
+  });
+
+  it('rejects malformed analogy/cochange/summaries fields', () => {
+    const config = buildDefaultRuntimeConfig({
+      codeIntel: {
+        analogy: { enabled: 'yes', limit: 0 },
+        cochange: { enabled: 'yes', maxCommits: -1, minCount: 0, timeoutMs: 0 },
+        summaries: { enabled: 'yes', maxItems: -2 },
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('codeIntel.analogy.enabled must be boolean.');
+    expect(validation.errors).toContain('codeIntel.analogy.limit must be a positive number.');
+    expect(validation.errors).toContain('codeIntel.cochange.enabled must be boolean.');
+    expect(validation.errors).toContain('codeIntel.cochange.maxCommits must be a positive number.');
+    expect(validation.errors).toContain('codeIntel.cochange.minCount must be a positive number.');
+    expect(validation.errors).toContain('codeIntel.cochange.timeoutMs must be a positive number.');
+    expect(validation.errors).toContain('codeIntel.summaries.enabled must be boolean.');
+    expect(validation.errors).toContain('codeIntel.summaries.maxItems must be a positive number.');
+  });
+
+  it('surfaces C30 errors via inspectRuntimeConfig', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ codeIntel: { graph: { store: 'bogus' }, embedding: { provider: 'bogus' } } }),
+    );
+
+    const inspection = await inspectRuntimeConfig(tmpDir);
+
+    expect(inspection.valid).toBe(false);
+    expect(inspection.errors.some((e) => e.startsWith('codeIntel.graph.store must be one of'))).toBe(true);
+    expect(inspection.errors.some((e) => e.startsWith('codeIntel.embedding.provider must be one of'))).toBe(true);
   });
 });

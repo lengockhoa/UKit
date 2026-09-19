@@ -12,6 +12,7 @@ export const INDEX_ARTIFACTS = {
   relations: 'relations.json',
   analogs: 'analogs.json',
   cochange: 'cochange.json',
+  codegraph: 'codegraph.json',
 };
 
 export const INDEX_SCHEMA_VERSION = 8;

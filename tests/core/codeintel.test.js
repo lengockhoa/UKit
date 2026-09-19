@@ -356,14 +356,63 @@ describe('compileContext', () => {
     expect(validatePacket(packet).ok).toBe(true);
   });
 
-  it("deep_flow without graph lanes → omitted 'provider unavailable'", async () => {
+  it("deep_flow (L3): evidence carries summary on top-N path items, no 'provider unavailable'", async () => {
     await seedCompilerFixture(tmpDir);
 
     const packet = await compileContext(tmpDir, 'refactor the pipeline', { mode: 'deep_flow' });
     expect(packet.task_type).toBe('deep_flow');
-    expect(packet.omitted).toEqual(
-      expect.arrayContaining([expect.objectContaining({ why: 'provider unavailable' })]),
+    // L3 deep_flow is a real lane now — the stub reason must be gone
+    expect(packet.omitted.some(
+      (o) => o.what === 'graph evidence' && o.why === 'provider unavailable',
+    )).toBe(false);
+    // top evidence items with a path carry a deterministic summary
+    const withPath = packet.evidence.filter((e) => e.path);
+    expect(withPath.length).toBeGreaterThan(0);
+    const summarized = withPath.filter((e) => typeof e.summary === 'string' && e.summary.length > 0);
+    expect(summarized.length).toBeGreaterThan(0);
+    for (const item of packet.evidence) {
+      expect(item.level).toBe('L3');
+    }
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it("analogy (L3): index evidence carries summary on path items", async () => {
+    await seedCompilerFixture(tmpDir);
+    const recordsDir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(recordsDir, { recursive: true });
+    await fs.writeFile(
+      path.join(recordsDir, 'records.json'),
+      JSON.stringify({
+        schemaVersion: 2,
+        records: [{
+          id: 'mem_aaaabbbbcccc',
+          type: 'procedure',
+          scope: 'repo',
+          text: 'find pattern similar to skill routing for alphaFn',
+          provenance: null,
+          source_fingerprint: null,
+          confidence: 1,
+          created_by: 'test',
+          created_at: Date.now(),
+          valid_until: null,
+          status: 'active',
+          project_id: null,
+          meta: {},
+        }],
+      }, null, 2),
     );
+
+    const packet = await compileContext(
+      tmpDir,
+      'find pattern similar to skill routing alphaFn',
+      { mode: 'analogy' },
+    );
+    expect(packet.task_type).toBe('analogy');
+    const idxEvidence = packet.evidence.find((e) => e.source === 'index' && e.path);
+    expect(idxEvidence).toBeTruthy();
+    expect(idxEvidence.level).toBe('L3');
+    expect(typeof idxEvidence.summary).toBe('string');
+    expect(idxEvidence.summary.length).toBeGreaterThan(0);
     expect(validatePacket(packet).ok).toBe(true);
   });
 
@@ -406,7 +455,7 @@ describe('compileContext', () => {
     // procedure hit → L2 memory evidence + packet.memory row
     const memEvidence = packet.evidence.filter((e) => e.source === 'memory');
     expect(memEvidence.length).toBeGreaterThan(0);
-    expect(memEvidence[0].level).toBe('L2');
+    expect(memEvidence[0].level).toBe('L3');
     expect(memEvidence[0].why).toContain('analogy');
     expect(packet.memory).toEqual(
       expect.arrayContaining([
@@ -418,7 +467,7 @@ describe('compileContext', () => {
     // code hits → L2 index evidence + anchor
     const idxEvidence = packet.evidence.find((e) => e.source === 'index' && /analogy/.test(e.why ?? ''));
     expect(idxEvidence).toBeTruthy();
-    expect(idxEvidence.level).toBe('L2');
+    expect(idxEvidence.level).toBe('L3');
     expect(packet.anchors.some((a) => a.path === idxEvidence.path)).toBe(true);
     expect(validatePacket(packet).ok).toBe(true);
   });

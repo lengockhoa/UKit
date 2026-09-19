@@ -1,6 +1,6 @@
 # TASK-222 — Graph contract + JSON store + C30 config batch (CI-305)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -86,3 +86,58 @@ Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này
 Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
   - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code / EXECUTOR_MODEL: claude-sonnet-4-6 / EXECUTOR_SUBAGENT: feature-implementer
+- RED_OUTPUT:
+  ```
+  FAIL tests/core/graphStore.test.js [ module resolution — src/core/codeintel/graph.js does not exist ]
+  FAIL tests/core/runtimeConfig.test.js > codeIntel C30 config batch > ships embedding/analogy/cochange/summaries/graph defaults + weights.vector
+  FAIL tests/core/runtimeConfig.test.js > codeIntel C30 config batch > rejects bogus graph.store and embedding.provider
+  FAIL tests/core/runtimeConfig.test.js > codeIntel C30 config batch > rejects non-positive/non-integer embedding.dimensions and >4096
+  FAIL tests/core/runtimeConfig.test.js > codeIntel C30 config batch > rejects malformed analogy/cochange/summaries fields
+  FAIL tests/core/runtimeConfig.test.js > codeIntel C30 config batch > surfaces C30 errors via inspectRuntimeConfig
+  FAIL tests/consistency/runtimeConfigParity.test.js > every codeIntel key ... exists in the shipped template
+     AssertionError: expected undefined to deeply equal { provider: 'hashed', dimensions: 256 }
+  Test Files 3 failed (3) | Tests 7 failed | 23 passed (30)
+  ```
+- GREEN_OUTPUT: after implementation — `Test Files 6 passed (6) | Tests 54 passed (54)` for the spec's
+  verification command set (graphStore + runtimeConfig + runtimeConfigParity + CompactDefault +
+  MergeSafety + Version). Extended regression net (cochange/impact/retrieverRrf/analogy/codeintel/
+  vectorProvider/contextPacket + templateParity/configDocsSync): 110+26 all green.
+
+### Files changed (worktree `.worktrees/task-222`, branch `handoff/task-222`, commit `d12fbbf`)
+
+- `src/core/codeintel/graph.js` — NEW: `GRAPH_SCHEMA_VERSION=1`, `JsonGraphStore`
+  (schema-guarded lazy load of `codegraph.json`; `nodes()`/`edgesFrom(id)`/`query(q)`,
+  never throws), `NullGraphProvider` (all-false caps), `buildGraphArtifact`
+  (merges imports.json+calls.json+cochange.json → deduped file/symbol nodes +
+  createEdge-shaped edges; atomic write via `fileOps.writeJson`; null when no
+  sources), `createGraphProvider` (`json`/unset→JsonGraphStore; scip/pdg/lsp/null
+  →NullGraphProvider; unknown→NullGraphProvider('null')).
+- `src/index/paths.js` — added `codegraph: 'codegraph.json'` to `INDEX_ARTIFACTS`.
+- `src/core/runtimeConfig.js` — defaults + validation for
+  `codeIntel.embedding{provider∈hashed|auto|null, dimensions:positive int ≤4096}`,
+  `analogy{enabled,limit}`, `cochange{enabled,maxCommits,minCount,timeoutMs}`,
+  `summaries{enabled,maxItems}`, `graph{enabled,store∈json|scip|pdg|lsp|null}`;
+  `retriever.weights.vector` added to defaults (0.6) and validation lane list.
+- `templates/ukit/storage/config.json` — mirrors the same `codeIntel.*` keys.
+- `tests/core/graphStore.test.js` — NEW, cases 1-5.
+- `tests/core/runtimeConfig.test.js` — case 6 + weights.vector coverage;
+  updated the TASK-206 weights assertion to include `vector:0.6`.
+- `tests/consistency/runtimeConfigParity.test.js` — case 7: shipped-template
+  leaf parity over the whole `codeIntel` subtree + C30 spot checks.
+
+### Deviations / notes
+
+- Symbol node ids use `symbol:<name>` (spec fixes `kind:'file'|'symbol'`; id
+  format was unspecified). Co-change pairs emit bidirectional edges with
+  `confidence=min(1,count/10)` — confidence scaling unspecified in SPEC §9.
+- `createGraphProvider` maps unknown `graph.store` values to `NullGraphProvider`
+  (defensive; `validateRuntimeConfig` already rejects them).
+- Worktree env: `node_modules` created via per-entry symlinks per task brief;
+  gitignored live mirrors (`.ukit/storage/config.json`, `.claude/hooks`,
+  `.claude/ukit`, root CLAUDE.md/AGENTS.md) copied from main repo so
+  worktree-dependent consistency tests run green — these are not committed.
+- No new deps, no SQLite; SCIP/PDG/LSP remain contract-only null providers.

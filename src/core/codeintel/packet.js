@@ -108,6 +108,7 @@ export function packetToText(packet) {
   lines.push('## Evidence');
   for (const e of packet.evidence ?? []) {
     lines.push(`- [${e.level}/${e.source}] ${e.path ?? ''} — ${e.why ?? ''}`);
+    if (e.summary) lines.push(`  summary: ${e.summary}`);
     if (e.excerpt) lines.push(`  ${e.excerpt}`);
   }
   if ((packet.evidence ?? []).length === 0) lines.push('(none)');

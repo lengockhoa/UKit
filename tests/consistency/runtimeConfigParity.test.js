@@ -45,4 +45,34 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
       expect(at(shipped), `${path.join('.')} drifted from code default`).toEqual(at(defaults));
     }
   });
+
+  // TASK-222 (C30): the shipped template must mirror every codeIntel key the
+  // code default carries — including the embedding/analogy/cochange/summaries/
+  // graph blocks and retriever.weights.vector added this cycle.
+  it('every codeIntel key in the code default exists in the shipped template with the same value', () => {
+    const shipped = JSON.parse(
+      readFileSync(resolve(repoRoot, 'templates/ukit/storage/config.json'), 'utf8'),
+    );
+    const defaults = buildDefaultRuntimeConfig();
+
+    const leafPaths = [];
+    (function walk(node, path) {
+      if (node && typeof node === 'object' && !Array.isArray(node)) {
+        for (const [key, value] of Object.entries(node)) walk(value, [...path, key]);
+      } else {
+        leafPaths.push(path);
+      }
+    })(defaults.codeIntel ?? {}, ['codeIntel']);
+
+    expect(leafPaths.length).toBeGreaterThan(0);
+    for (const path of leafPaths) {
+      const at = (obj) => path.reduce((acc, key) => acc?.[key], obj);
+      expect(at(shipped), `${path.join('.')} drifted from code default`).toEqual(at(defaults));
+    }
+
+    // Spot-check the C30 additions explicitly.
+    expect(shipped.codeIntel.embedding).toEqual({ provider: 'hashed', dimensions: 256 });
+    expect(shipped.codeIntel.graph).toEqual({ enabled: true, store: 'json' });
+    expect(shipped.codeIntel.retriever.weights.vector).toBe(0.6);
+  });
 });

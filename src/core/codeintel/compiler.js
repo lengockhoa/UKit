@@ -9,6 +9,7 @@ import { impactSet } from './impact.js';
 import { readDirty } from './invalidation.js';
 import { runDiagnostics } from './diagnostics.js';
 import { findAnalogies } from './analogy.js';
+import { summarizeFile } from './summaries.js';
 import { createEdge } from './providers.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 
@@ -22,10 +23,10 @@ import { loadRuntimeConfig } from '../runtimeConfig.js';
 //   peek                → L0 outline only (no excerpts, no relations)
 //   targeted | explore  → L1 + anchors + relations
 //   impact              → L2 + 1-hop reverse-import edges (retrieve mode impact)
-//   analogy             → L2 + procedural-fingerprint lane (memory procedures
-//                         + index symbols/files ranked by Jaccard)
-//   deep_flow           → routed but no graph lane in v1 →
-//                         `omitted: { what:'graph evidence', why:'provider unavailable' }`
+//   analogy             → L3 + procedural-fingerprint lane (memory procedures
+//                         + index symbols/files ranked by Jaccard) + summaries
+//   deep_flow           → L3 + deterministic extractive summaries on top-N
+//                         path evidence (summaries.js — no graph lane in v1)
 //   read                → L2 excerpts; emitted when depth >= 2 or `read:true`.
 //
 // Budget units are token estimates (≈ 4 chars/token over serialized evidence).
@@ -43,11 +44,13 @@ const DEPTH_LEVEL = Object.freeze({
   targeted: 'L1',
   explore: 'L1',
   impact: 'L2',
-  deep_flow: 'L2',
-  analogy: 'L2',
+  deep_flow: 'L3',
+  analogy: 'L3',
 });
 
-const UNAVAILABLE_LANES = new Set(['deep_flow']);
+// Kept for the unavailable-lane contract — deep_flow became a real L3 lane in
+// CI-304, so the set is empty but the omission mechanism remains for future lanes.
+const UNAVAILABLE_LANES = new Set();
 
 function estimateTokens(value) {
   try {
@@ -286,6 +289,29 @@ export async function compileContext(projectRoot, task, options = {}) {
     delete next.excerpt;
     return next;
   });
+
+  // L3 summaries lane (SPEC §7, CI-304): attach a deterministic extractive
+  // summary to the top `codeIntel.summaries.maxItems` (default 5) evidence
+  // items that carry a path. Pre-budget so token cost is accounted for.
+  if (level === 'L3' && config?.codeIntel?.summaries?.enabled !== false) {
+    const maxItems = typeof config?.codeIntel?.summaries?.maxItems === 'number'
+      ? config.codeIntel.summaries.maxItems
+      : 5;
+    let attached = 0;
+    for (const item of candidates) {
+      if (attached >= maxItems) break;
+      if (!item.path) continue;
+      try {
+        const result = await summarizeFile(rootDir, item.path);
+        if (result && result.summary) {
+          item.summary = result.summary;
+          attached += 1;
+        }
+      } catch {
+        // summary lane degrades silently — evidence stays valid without it
+      }
+    }
+  }
 
   // L2 read lane: attach excerpts to the top candidates only.
   if (wantRead && level !== 'L0') {

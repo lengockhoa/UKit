@@ -192,11 +192,16 @@
       "bm25": { "k1": 1.2, "b": 0.75 },
       "merge": "rrf",
       "rrfK": 60,
-      "weights": { "exact": 1.0, "symbol": 1.2, "bm25": 0.8, "semantic": 1.0 }
+      "weights": { "exact": 1.0, "symbol": 1.2, "bm25": 0.8, "semantic": 1.0, "vector": 0.6 }
     },
     "impact": { "defaultDepth": 2, "maxDepth": 4, "maxNodes": 200 },
     "diagnostics": { "enabled": true, "timeoutMs": 8000 },
-    "providers": { "semantic": "null" }
+    "providers": { "semantic": "null" },
+    "embedding": { "provider": "hashed", "dimensions": 256 },
+    "analogy": { "enabled": true, "limit": 5 },
+    "cochange": { "enabled": true, "maxCommits": 500, "minCount": 2, "timeoutMs": 5000 },
+    "summaries": { "enabled": true, "maxItems": 5 },
+    "graph": { "enabled": true, "store": "json" }
   },
   "memoryV2": {
     "enabled": true,

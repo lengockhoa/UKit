@@ -174,11 +174,17 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         bm25: { k1: 1.2, b: 0.75 },
         merge: 'rrf',
         rrfK: 60,
-        weights: { exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0 },
+        weights: { exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0, vector: 0.6 },
       },
       impact: { defaultDepth: 2, maxDepth: 4, maxNodes: 200 },
       diagnostics: { enabled: true, timeoutMs: 8000 },
       providers: { semantic: 'null' },
+      // C30 additive blocks (SPEC §10 — TASK-222 single owner).
+      embedding: { provider: 'hashed', dimensions: 256 },
+      analogy: { enabled: true, limit: 5 },
+      cochange: { enabled: true, maxCommits: 500, minCount: 2, timeoutMs: 5000 },
+      summaries: { enabled: true, maxItems: 5 },
+      graph: { enabled: true, store: 'json' },
     },
     memoryV2: {
       enabled: true,
@@ -433,7 +439,7 @@ export function validateRuntimeConfig(config) {
       if (!isPlainObject(codeIntel.retriever.weights)) {
         errors.push('codeIntel.retriever.weights must be an object.');
       } else {
-        for (const lane of ['exact', 'symbol', 'bm25', 'semantic']) {
+        for (const lane of ['exact', 'symbol', 'bm25', 'semantic', 'vector']) {
           if (typeof codeIntel.retriever.weights[lane] !== 'number' || Number.isNaN(codeIntel.retriever.weights[lane])) {
             errors.push(`codeIntel.retriever.weights.${lane} must be a number.`);
           }
@@ -457,6 +463,48 @@ export function validateRuntimeConfig(config) {
       errors.push('codeIntel.providers must be an object.');
     } else {
       pushNonEmptyStringError(errors, codeIntel.providers.semantic, 'codeIntel.providers.semantic');
+    }
+    // C30 additive blocks (SPEC §10 — TASK-222).
+    if (!isPlainObject(codeIntel.embedding)) {
+      errors.push('codeIntel.embedding must be an object.');
+    } else {
+      const VALID_EMBEDDING_PROVIDERS = new Set(['hashed', 'auto', 'null']);
+      if (!VALID_EMBEDDING_PROVIDERS.has(codeIntel.embedding.provider)) {
+        errors.push(`codeIntel.embedding.provider must be one of: ${[...VALID_EMBEDDING_PROVIDERS].join(', ')}.`);
+      }
+      const dimensions = codeIntel.embedding.dimensions;
+      if (typeof dimensions !== 'number' || !Number.isInteger(dimensions) || dimensions <= 0 || dimensions > 4096) {
+        errors.push('codeIntel.embedding.dimensions must be a positive integer <= 4096.');
+      }
+    }
+    if (!isPlainObject(codeIntel.analogy)) {
+      errors.push('codeIntel.analogy must be an object.');
+    } else {
+      pushBooleanError(errors, codeIntel.analogy.enabled, 'codeIntel.analogy.enabled');
+      pushPositiveNumberError(errors, codeIntel.analogy.limit, 'codeIntel.analogy.limit');
+    }
+    if (!isPlainObject(codeIntel.cochange)) {
+      errors.push('codeIntel.cochange must be an object.');
+    } else {
+      pushBooleanError(errors, codeIntel.cochange.enabled, 'codeIntel.cochange.enabled');
+      pushPositiveNumberError(errors, codeIntel.cochange.maxCommits, 'codeIntel.cochange.maxCommits');
+      pushPositiveNumberError(errors, codeIntel.cochange.minCount, 'codeIntel.cochange.minCount');
+      pushPositiveNumberError(errors, codeIntel.cochange.timeoutMs, 'codeIntel.cochange.timeoutMs');
+    }
+    if (!isPlainObject(codeIntel.summaries)) {
+      errors.push('codeIntel.summaries must be an object.');
+    } else {
+      pushBooleanError(errors, codeIntel.summaries.enabled, 'codeIntel.summaries.enabled');
+      pushPositiveNumberError(errors, codeIntel.summaries.maxItems, 'codeIntel.summaries.maxItems');
+    }
+    if (!isPlainObject(codeIntel.graph)) {
+      errors.push('codeIntel.graph must be an object.');
+    } else {
+      pushBooleanError(errors, codeIntel.graph.enabled, 'codeIntel.graph.enabled');
+      const VALID_GRAPH_STORES = new Set(['json', 'scip', 'pdg', 'lsp', 'null']);
+      if (!VALID_GRAPH_STORES.has(codeIntel.graph.store)) {
+        errors.push(`codeIntel.graph.store must be one of: ${[...VALID_GRAPH_STORES].join(', ')}.`);
+      }
     }
   }
 
