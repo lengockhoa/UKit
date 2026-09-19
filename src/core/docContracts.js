@@ -397,6 +397,118 @@ async function checkBudgets(rootDir, registry) {
   return makeCheck(id, label, 'error', { passed: true });
 }
 
+// ---- dead-docs helpers (DOC-303; exported for TASK-216 archive-suggestions) ----
+
+// Exclusions per FR-006: release/changelog-style root docs, anything under an
+// `archive/` dir, node_modules, and dot-dirs/dot-files are never orphans.
+const DEAD_DOC_EXCLUDED_BASENAMES = new Set(['CHANGELOG.md', 'README.md']);
+function deadDocExcluded(rel) {
+  const segments = rel.split('/');
+  if (segments.some((s) => s === 'node_modules' || s === 'archive' || s.startsWith('.'))) {
+    return true;
+  }
+  return DEAD_DOC_EXCLUDED_BASENAMES.has(segments[segments.length - 1]);
+}
+
+/**
+ * Repo-relative `.md` files in dead-doc scope (FR-005): root `*.md`, `docs/**`,
+ * and any registered dir entry — minus FR-006 exclusions. Never throws.
+ * Returns Promise<string[]> sorted.
+ */
+export async function collectScannableDocs(rootDir, registry) {
+  const files = new Set();
+  // root *.md (non-recursive)
+  try {
+    for (const name of await fs.readdir(rootDir)) {
+      if (!name.endsWith('.md')) continue;
+      const st = await fs.stat(path.join(rootDir, name)).catch(() => null);
+      if (st && st.isFile()) files.add(name);
+    }
+  } catch {
+    /* unreadable root — nothing scannable */
+  }
+  // docs/** (registered dir entries are already inside docs/, but an entry may
+  // point elsewhere — e.g. a project-local doc dir — so add them explicitly).
+  const dirs = new Set(['docs']);
+  for (const e of registry.entries || []) {
+    if (typeof e.path === 'string' && e.path.endsWith('/')) dirs.add(e.path.slice(0, -1));
+  }
+  for (const dirRel of dirs) {
+    for (const f of await walkFiles(rootDir, dirRel, (n) => n.endsWith('.md'))) {
+      files.add(f);
+    }
+  }
+  return [...files].filter((rel) => !deadDocExcluded(rel)).sort();
+}
+
+/**
+ * Inbound markdown-link index over `mdFiles`: Map<relPath, Set<referrerRelPath>>.
+ * A link `[..](target)` counts when it resolves to another scanned file —
+ * resolved relative to the referrer's dir first, then relative to repo root
+ * (docs commonly write `docs/x.md` from root). Self-links do not count.
+ * Never throws; every scanned file gets an entry (empty set = no inbound).
+ */
+export async function computeInboundLinkIndex(rootDir, mdFiles) {
+  const index = new Map(mdFiles.map((rel) => [rel, new Set()]));
+  const scanned = new Set(mdFiles);
+  for (const rel of mdFiles) {
+    const content = await readText(path.join(rootDir, rel));
+    if (content === null) continue;
+    for (const line of content.split('\n')) {
+      MD_LINK_RE.lastIndex = 0;
+      let m;
+      while ((m = MD_LINK_RE.exec(line)) !== null) {
+        const target = m[2].split('#')[0];
+        if (!target || /^(https?:|mailto:|tel:)/i.test(target)) continue;
+        if (target.startsWith('/') || target.startsWith('<') || target.startsWith('#')) continue;
+        const candidates = [
+          path.normalize(path.join(path.dirname(rel), target)),
+          path.normalize(target),
+        ];
+        for (const resolved of candidates) {
+          const norm = resolved.split(path.sep).join('/');
+          if (norm !== rel && scanned.has(norm)) index.get(norm).add(rel);
+        }
+      }
+    }
+  }
+  return index;
+}
+
+// True when `rel` is a registry entry path (file entry, or inside a dir entry)
+// or is referenced as some entry's `source_of_truth` target.
+function registryCovers(registry, rel) {
+  for (const e of registry.entries || []) {
+    if (typeof e.path === 'string') {
+      if (e.path === rel) return true;
+      if (e.path.endsWith('/') && rel.startsWith(e.path)) return true;
+    }
+    if (typeof e.source_of_truth === 'string') {
+      if (e.source_of_truth === rel) return true;
+      if (e.source_of_truth.endsWith('/') && rel.startsWith(e.source_of_truth)) return true;
+    }
+  }
+  return false;
+}
+
+async function checkDeadDocs(rootDir, registry) {
+  const id = 'dead-docs';
+  const label = 'docs in scope are registered, referenced, or inbound-linked (orphans advisory)';
+  const mdFiles = await collectScannableDocs(rootDir, registry);
+  const inbound = await computeInboundLinkIndex(rootDir, mdFiles);
+  const dead = mdFiles.filter(
+    (rel) => !registryCovers(registry, rel) && (inbound.get(rel)?.size ?? 0) === 0,
+  );
+  if (dead.length > 0) {
+    return makeCheck(id, label, 'warning', {
+      passed: true, // advisory only — never blocks, never counts as an error
+      detail: dead.slice(0, 10).join('; ') + (dead.length > 10 ? ` (+${dead.length - 10} more)` : ''),
+      remedy: 'register the doc in manifests/documentation.yaml, link it from a canonical doc, or archive/remove it',
+    });
+  }
+  return makeCheck(id, label, 'warning', { passed: true });
+}
+
 async function checkRegistry(rootDir, registry, fileExists) {
   const id = 'registry';
   const label = 'manifests/documentation.yaml schema + disk cross-checks';
@@ -486,6 +598,7 @@ export async function runDocContractChecks({ rootDir, scope = 'repo' } = {}) {
       ['render-vars', 'no unresolved {{var}} placeholders'],
       ['commands', 'referenced command files exist'],
       ['budgets', 'registry line budgets obeyed'],
+      ['dead-docs', 'docs in scope are registered, referenced, or inbound-linked'],
     ]) {
       checks.push(skippedCheck(id, label, `${REGISTRY_PATH} absent — no registry scope`));
     }
@@ -534,6 +647,7 @@ export async function runDocContractChecks({ rootDir, scope = 'repo' } = {}) {
   checks.push(await checkRenderVars(root, registry));
   checks.push(await checkCommands(root, registry));
   checks.push(await checkBudgets(root, registry));
+  checks.push(await checkDeadDocs(root, registry));
   checks.push(await checkTemplates(root));
 
   return summarize(checks);

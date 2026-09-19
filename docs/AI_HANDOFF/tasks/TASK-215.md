@@ -1,6 +1,6 @@
 # TASK-215 — Dead-doc detection check (DOC-303)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -77,3 +77,33 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: (none — direct execution)
+- RED_OUTPUT: `9 failed | 9 passed` — `TypeError: collectScannableDocs is not a function`; `TypeError: Cannot read properties of undefined (reading 'passed')` (dead-docs check absent); report-contract id list missing `dead-docs`.
+
+### Work done
+
+- Added `dead-docs` check (severity `warning`, advisory `passed:true` + detail) to `src/core/docContracts.js`, wired into `runDocContractChecks` after `budgets`, before `templates`; also added to the no-registry skipped list.
+- Exported `collectScannableDocs(rootDir, registry) → Promise<string[]>` (root `*.md` + `docs/**` + registered dir entries, minus exclusions) and `computeInboundLinkIndex(rootDir, mdFiles) → Promise<Map<relPath, Set<referrer>>>` for TASK-216.
+- Exclusions per FR-006: `CHANGELOG.md`, `README.md`, any `archive/` segment, `node_modules`, dot-dirs/dot-files.
+- Dead = not a registry `entry.path` (file or inside dir entry), not any `source_of_truth` target, zero inbound links. Detail lists ≤10 + `(+N more)`.
+- Tests: new describe block `docContracts — dead-docs check (DOC-303 / FR-005..006)` — 7 tests covering all 5 required cases + live-repo orphan-free + helper exports; updated report-contract id list to 8 checks.
+
+### Verification output
+
+- `vitest run tests/consistency/docContracts.test.js` → `1 failed | 17 passed (18)`. The single failure (`happy path on the real repo` → registry check) is pre-existing: baseline `git stash` run failed identically (10/11) — worktree lacks gitignored generated files (CLAUDE.md, AGENTS.md, .omp/, .codex/, .ukit/, docs/WORKLOG_ARCHIVE.md). No regression introduced.
+- `node bin/ukit doctor --docs` → dead-docs line present: `✓ docs in scope are registered, referenced, or inbound-linked (orphans advisory) (warning)`; registry error is the same pre-existing worktree artifact.
+- `vitest run tests/consistency/` → failing-file list identical before/after change (verified via stash diff: `IDENTICAL FAILURES — no regression`).
+
+### Files changed
+
+- `src/core/docContracts.js`
+- `tests/consistency/docContracts.test.js`
+
+### Deviations
+
+- None vs spec. Note: dead-doc warnings are reported via `passed:true` + `severity:'warning'` + `detail` (same advisory pattern as `budgets` warnings), so `summary.errors` is untouched; a check-level `passed:false` warning would break the existing happy-path contract.

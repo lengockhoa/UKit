@@ -4,7 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { runDocContractChecks } from '../../src/core/docContracts.js';
+import {
+  runDocContractChecks,
+  collectScannableDocs,
+  computeInboundLinkIndex,
+} from '../../src/core/docContracts.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -65,7 +69,7 @@ describe('docContracts — report contract (SPEC §8)', () => {
       }),
     );
     expect(result.checks.map((c) => c.id).sort()).toEqual(
-      ['budgets', 'commands', 'links', 'registry', 'render-vars', 'stale-version', 'templates'].sort(),
+      ['budgets', 'commands', 'dead-docs', 'links', 'registry', 'render-vars', 'stale-version', 'templates'].sort(),
     );
     for (const c of result.checks) {
       expect(['error', 'warning']).toContain(c.severity);
@@ -173,6 +177,124 @@ describe('docContracts — budgets check', () => {
     // by design — 'passed' is the violation signal
     expect(budgets.passed).toBe(true);
     expect(budgets.detail ?? '').not.toMatch(/templates\/instructions\/core\.md/);
+  });
+});
+
+describe('docContracts — dead-docs check (DOC-303 / FR-005..006)', () => {
+  it('registered + inbound-linked docs pass; unregistered unlinked doc is flagged', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/A.md', '# A\nSee [b](B.md).\n');
+    writeFile(dir, 'docs/B.md', '# B\n');
+    writeFile(dir, 'docs/ORPHAN.md', '# Orphan\n');
+    writeRegistry(dir, [{ ...BASE_ENTRY, path: 'docs/A.md', source_of_truth: 'docs/A.md' }]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const dead = byId(result, 'dead-docs');
+    expect(dead.severity).toBe('warning');
+    expect(dead.passed).toBe(true); // advisory only — findings live in detail
+    expect(dead.detail).toMatch(/docs\/ORPHAN\.md/);
+    expect(dead.detail).not.toMatch(/docs\/B\.md/);
+    expect(dead.detail).not.toMatch(/docs\/A\.md/);
+    expect(result.summary.errors).toBe(0);
+  });
+
+  it('empty scope (registry + one registered file only) passes clean', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/ONE.md', '# One\n');
+    writeRegistry(dir, [BASE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const dead = byId(result, 'dead-docs');
+    expect(dead.passed).toBe(true);
+    expect(dead.skipped).toBeUndefined();
+    expect(dead.detail ?? '').not.toMatch(/ONE\.md/);
+  });
+
+  it('dir-type entry coverage and source_of_truth targets are never flagged', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/ONE.md', '# One\n');
+    writeFile(dir, 'docs/x/INNER.md', '# Inner — covered by dir entry, no inbound links\n');
+    writeFile(dir, 'docs/SOT.md', '# Truth — unlinked but is a source_of_truth target\n');
+    writeRegistry(dir, [
+      BASE_ENTRY,
+      {
+        id: 'dir-entry',
+        path: 'docs/x/',
+        class: 'canonical',
+        audience: ['agent'],
+        owner: 'product',
+        source_of_truth: 'docs/SOT.md',
+        merge_strategy: 'none',
+        load_policy: 'on-demand',
+        validation: ['manual'],
+        archive_policy: 'never',
+      },
+    ]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const dead = byId(result, 'dead-docs');
+    expect(dead.passed).toBe(true);
+    expect(dead.detail ?? '').not.toMatch(/INNER\.md/);
+    expect(dead.detail ?? '').not.toMatch(/SOT\.md/);
+  });
+
+  it('exclusions honored: CHANGELOG.md, README.md, archive/ docs never flagged', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/ONE.md', '# One\n');
+    writeFile(dir, 'CHANGELOG.md', '# Changelog\n');
+    writeFile(dir, 'README.md', '# Readme\n');
+    writeFile(dir, 'docs/AI_HANDOFF/archive/cycle-1/X.md', '# Archived\n');
+    writeRegistry(dir, [BASE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const dead = byId(result, 'dead-docs');
+    expect(dead.passed).toBe(true);
+    const detail = dead.detail ?? '';
+    expect(detail).not.toMatch(/CHANGELOG\.md/);
+    expect(detail).not.toMatch(/README\.md/);
+    expect(detail).not.toMatch(/cycle-1\/X\.md/);
+  });
+
+  it('>10 dead docs truncate detail with "(+N more)"', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/ONE.md', '# One\n');
+    for (let i = 0; i < 12; i++) {
+      writeFile(dir, `docs/ORPHAN_${String(i).padStart(2, '0')}.md`, `# Orphan ${i}\n`);
+    }
+    writeRegistry(dir, [BASE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const dead = byId(result, 'dead-docs');
+    expect(dead.passed).toBe(true);
+    expect(dead.detail).toMatch(/\(\+2 more\)/);
+    expect(dead.detail).toMatch(/docs\/ORPHAN_00\.md/);
+    expect(dead.detail).not.toMatch(/ORPHAN_11\.md/);
+  });
+
+  it('live repo: dead-docs reports no orphan under docs/ or root *.md', async () => {
+    const result = await runDocContractChecks({ rootDir: root });
+    const dead = byId(result, 'dead-docs');
+    expect(dead.passed).toBe(true);
+    expect(dead.detail ?? '', 'live repo orphans').not.toMatch(/\.md/);
+  });
+
+  it('exported helpers: collectScannableDocs + computeInboundLinkIndex', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/A.md', '# A\nSee [b](B.md).\n');
+    writeFile(dir, 'docs/B.md', '# B\n');
+    writeFile(dir, 'docs/ORPHAN.md', '# Orphan\n');
+    writeRegistry(dir, [{ ...BASE_ENTRY, path: 'docs/A.md', source_of_truth: 'docs/A.md' }]);
+    const registry = (await import('yaml')).parse(
+      fs.readFileSync(path.join(dir, 'manifests/documentation.yaml'), 'utf8'),
+    );
+
+    const docs = await collectScannableDocs(dir, registry);
+    expect(docs).toEqual(expect.arrayContaining(['docs/A.md', 'docs/B.md', 'docs/ORPHAN.md']));
+
+    const index = await computeInboundLinkIndex(dir, docs);
+    expect(index instanceof Map).toBe(true);
+    expect([...(index.get('docs/B.md') || [])]).toContain('docs/A.md');
+    expect(index.get('docs/ORPHAN.md')?.size ?? 0).toBe(0);
   });
 });
 
