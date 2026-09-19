@@ -1,102 +1,79 @@
-# PLAN — C26: Memory v2 + Code Intelligence Plane (P0 foundation)
+# PLAN — C27: Code Intelligence Plane — P1 depth (CI-201..206)
 
 ## §1 Intent
 
-Modernize `ukit`'s memory and add a Code Intelligence Plane per the advisor research doc — reduce token spend, raise result quality. This cycle lands the **P0 foundation slice** only; CI-2xx/CI-3xx are queued in `INDEX.md` for future cycles.
-
-Locked user decisions (from P1):
-
-1. Build the FULL roadmap as tasks — no task/cycle cap; future cycles queue in `INDEX.md`.
-2. Old memory: **upgrade in-place + migration** — replace internals of `src/core/memory/` with the 4-type model (`project_rule | derived_fact | episode | procedure`), keep `.ukit/storage/memory/` + all `ukit memory *` subcommands compatible, ship a migration for old-format records.
-3. LSP/semantic layer: **contract-only** this cycle — provider interfaces, zero new runtime deps.
-4. License rule: no GitNexus (PolyForm Noncommercial) or Serena (GPL) code copying — adapter/interface design only.
+Execute queued group **CI-201..206** from `INDEX.md` (P1 — Code Intel depth). User instruction (2026-09-19): "tiếp tục chạy hết full toàn bộ các cycle" — run all remaining queued cycles autonomously. No new questions; C26 locked decisions apply verbatim (no new runtime deps, LSP/tree-sitter contract-only, license rule).
 
 ## §2 Scope
 
-In scope (11 tasks, 3 waves):
+In scope (6 tasks, 3 waves):
 
-- Memory v2: record schema, JSON store, old→new migration, legacy facade (CLI compat), retrieval/`getContextInjection` upgrade, `ukit memory v2` ops.
-- Code Intelligence Plane foundation: Context Packet v1 contract, Task Router v1 (rule-based, incl. `none`), freshness identity (`HEAD+overlay+config`, L0 guard), provider contracts + index-backed SyntaxProvider, manifest scanner, hybrid retriever v1, Context Compiler (`peek→expand→read`, L0–L5, budgets).
-- CLI surface: `ukit code peek|search|context|impact`, `ukit index status|doctor`.
-- Benchmark/gold-task harness skeleton (`scripts/bench/`).
-- Config: namespaced `codeIntel.*` + `memoryV2.*` in runtime config defaults + shipped template.
+- CI-201 semantic provider real impl (dep-light, optional `typescript` import, degrade-safe)
+- CI-202 RRF hybrid rerank across retriever lanes
+- CI-203 impact/trace depth (2-hop+, import+call edges) via new `impact.js`
+- CI-204 incremental overlay + per-branch snapshot isolation in freshness
+- CI-205 post-edit invalidation hooks (`invalidation.js`, dirty-set)
+- CI-206 post-edit diagnostics feed into packet `next_actions` + CLI wiring (`code.js`)
 
-Out of scope this cycle: real LSP/tree-sitter, embeddings, RRF rerank, graph lanes, co-change mining, SCIP/PDG, MCP adapter, procedural fingerprints (→ CI-2xx/CI-3xx).
+Out of scope (stays queued): CI-301..305 (embeddings, analogy, co-change, summaries, SCIP/PDG), DOC-2xx/3xx.
 
 ## §3 Approach
 
-- **Where code lives**: plane code under `src/core/codeintel/` (new dir), memory v2 alongside `src/core/memory/`, CLI under `src/cli/commands/`. All runtime-only — nothing new ships via `templates/` except config defaults.
-- **Store choice: JSON, not SQLite.** Package ships one dep (`yaml`); `better-sqlite3` adds a native build to every `ukit install`, `node:sqlite` needs Node ≥22.5 vs our `>=20` engines. Single atomic `records.json` (tmp+rename via `fileOps.writeJson`) preserves the dep-free contract; full-text search is approximated by the existing tokenizer. Revisit at CI-3xx.
-- **In-place upgrade**: `store.js` keeps every exported signature and becomes a facade over `storeV2.js` once migration lands; `retrieval.js` ranks v2 records but keeps `getContextInjection`'s `## Previous Context` output shape + prompt-cache keys (`memory-recall-v1` family stays valid).
-- **Migration**: lazy via `ensureMigrated` inside `storeV2`'s read path (every consumer — retrieval, facade, CLI — triggers it on first read) + explicit (`ukit memory v2 migrate [--dry-run]`), idempotent via marker file, backup to `v1-backup-<ts>/` first, legacy files left untouched for read-compat. Mapping per SPEC §4.
-- **Extending, not forking, the index**: freshness layer wraps existing `buildIndex.js`/`isIndexStale` artifacts in `.cache/index/`; `IndexFileSyntaxProvider` reads `symbols.json` via `queryIndex.getFileOutline` — zero new parsers.
-- **Atomic snapshot publish**: reuse `buildCodeIndex`'s already-atomic artifact writes; freshness.json written after artifacts.
-- **ukit-update safety**: `runtimeConfig.mergeObjects` deep-merge means new `codeIntel`/`memoryV2` keys are purely additive; installed projects without them get defaults from `buildDefaultRuntimeConfig`.
+- New code in `src/core/codeintel/` (semanticProvider, impact, invalidation, diagnostics); modifications to retriever/freshness/compiler/packet/code.js kept additive.
+- **Zero new deps enforced**: semantic provider uses dynamic `import()` with injectable loader for tests; absence of `typescript` → `available()===false`, callers fall back to syntax lane. It implements the **existing** SemanticProvider contract (`capabilities()`/`resolve()`) — not new `references()`/`definition()` methods (planner correction vs first SPEC draft).
+- RRF default-on but weight-configurable; `merge:'concat'` escape hatch preserved for determinism tests (bit-for-bit C26 anchor order).
+- Freshness incremental path reuses `snapshot.overlayEntries` for proven-unchanged paths; dirty set (`dirty.json` contract, CI-205) ∪ git porcelain ∪ manifest diff decide what to re-stat. Non-git without an active dirty set still stats all manifest paths live — C26 R4.5 invariant (live `fs.stat`, never stored mtimes) preserved.
+- File-conflict discipline: `code.js`/`compiler.js`/`packet.js`/`runtimeConfig.js`/template config owned solely by CI-206 (wave 2); `retriever.js` solely CI-202 (wave 1); `freshness.js` solely CI-204 (wave 0). All earlier-wave code reads new `codeIntel.*` keys defensively with in-code defaults — only CI-206 edits `runtimeConfig.js`.
+- Same-wave coupling: CI-204↔CI-205 share only the `dirty.json` on-disk contract (no module imports); CI-203 duplicates the ~10-line specifier resolver instead of importing from same-wave `retriever.js`.
 
-Dependency waves (no two same-wave tasks share a Target File):
+## §4 Test Plan (TDD)
 
-- **Wave 0** (independent foundations): TASK-001 records.js, TASK-003 packet.js, TASK-005 providers.js, TASK-007 router.js.
-- **Wave 1** (depend on W0): TASK-002 storeV2+migrate (dep 001), TASK-004 freshness.js, TASK-006 retrieval upgrade (dep 001, 002 — lands after 002 within the wave), TASK-008 manifest+retriever (dep 003,005).
-- **Wave 2** (integration/CLI): TASK-009 store facade+migration CLI (dep 002), TASK-010 compiler (dep 003,004,007,008), TASK-011 CLI+bench skeleton (dep 009,010).
+Per-task test files:
 
-## §4 Test Plan
+| Task | Test file | Coverage |
+|---|---|---|
+| CI-201 | `tests/core/semanticProvider.test.js` | degrade path (no ts), injected-loader happy path, contract conformance vs `providers.js` |
+| CI-202 | `tests/core/retrieverRrf.test.js` | RRF merge order, weight effect, missing-lane skip (edge), single-lane equivalence (edge) |
+| CI-203 | `tests/core/impact.test.js` | 2-hop dependents, depth cap truncation, direction=dependencies, empty-seed (edge), cycle-safe BFS (edge) |
+| CI-204 | `tests/core/freshnessIncremental.test.js` | incremental==full identity on clean tree, dirty-path restat, branch isolation (two branch keys), detached HEAD (edge) |
+| CI-205 | `tests/core/invalidation.test.js` | notifyEdit persists dirty set, drainDirty clears, concurrent notify merges (edge), missing file (edge) |
+| CI-206 | `tests/core/diagnostics.test.js` | syntax error → next_actions diagnostic, dirty → stale action, clean run → no diagnostic entries, timeout bound (edge), non-js/json file skipped (edge) |
 
-Per-task cases live in each task file; suite-level coverage:
-
-- **Happy paths**: create/validate/persist v2 record; migrate a populated legacy memory dir (user+project+session+patternCandidates); `getContextInjection` returns `## Previous Context` over migrated records; router maps "fix typo in README" → `none`, "TypeError in store.js" → `impact`; compiler emits valid Context Packet within budget; `ukit code peek` prints outline.
-- **Edge cases (≥2 per task, different classes)**: corrupt `records.json` line → skipped + counted; migration re-run → no-op; empty memory → injection `''`; non-git dir → `headSha:'nogit'`; budget 0 → packet `omitted` records reason; router `none` mode → empty evidence (never fabricated); missing index artifacts → retriever returns `[]`, packet notes `omitted`.
-- **Regression**: `tests/core/memoryRetrieval.test.js`, `tests/core/patternCandidates.test.js`, `tests/core/sessionArchiveBound.test.js`, `tests/cli/memoryCommand.test.js`, `tests/cli/indexTools.test.js` must stay green — CLI-compat is the contract.
+Wave boundaries: full `yarn test` per wave (regression net). Targeted `yarn vitest run <file>` per task RED/GREEN.
 
 ## §5 Verification Commands
 
-```bash
-yarn test                                          # full suite (vitest)
-yarn test tests/core tests/cli tests/index         # touched-area sweep
-yarn test tests/core/memoryV2.test.js tests/core/memoryMigration.test.js tests/core/contextPacket.test.js tests/core/taskRouter.test.js tests/core/freshness.test.js tests/core/codeintel.test.js tests/cli/codeCommand.test.js tests/scripts/benchSkeleton.test.js
-node ./bin/ukit memory list                        # manual CLI smoke
-node ./bin/ukit index status && node ./bin/ukit code peek src/cli/index.js
-node scripts/bench/runGold.mjs                     # gold-task harness
-```
+- Per task: `./node_modules/.bin/vitest run tests/core/<taskTest>.test.js`
+- Wave boundary: `yarn test`
+- Surface check: `node bin/ukit.js code impact --depth 3 src/cli/index.js` and `node bin/ukit.js code context "router" --diagnostics` smoke-run at cycle end.
 
-## §6 Acceptance
+## §6 Acceptance Criteria
 
-- [ ] All 11 task files reach `done` (tests pass + reviewer verdict per task).
-- [ ] Every `ukit memory` legacy subcommand produces compatible output post-migration.
-- [ ] `ukit code` + `ukit index status|doctor` work on this repo and on a no-git, no-index fixture dir (degrade, never crash).
-- [ ] Context Packet v1 validates against SPEC §5 schema in tests.
-- [ ] Zero new runtime dependencies (`package.json` `dependencies` unchanged).
-- [ ] `yarn test` green; no unrelated files touched.
-- [ ] `INDEX.md` carries CI-2xx/CI-3xx queued groups; `ACTIVE.md` updated per phase.
+- All 6 tasks `done` with Executor Report + Reviewer Verdict per task file.
+- Full suite green at every wave boundary and at cycle close.
+- `ukit code impact --depth N` and diagnostics-fed `next_actions` demonstrably work.
+- No new entries in `package.json` dependencies.
+- INDEX.md updated; C27 archived to `archive/cycle-27/`; WORKLOG entry.
+
+## §7 Task split
+
+- **Wave 0** (independent): CI-201 `semanticProvider.js`, CI-204 `freshness.js`, CI-205 `invalidation.js`
+- **Wave 1**: CI-202 `retriever.js` (dep: none — RRF is internal), CI-203 `impact.js` (dep: index artifacts; reads retriever lane outputs only via index)
+- **Wave 2**: CI-206 `diagnostics.js` + `compiler.js` + `packet.js` + `code.js` + `runtimeConfig.js` + template config (dep: CI-203 impact depth, CI-205 dirty set, CI-202 merged lanes)
+
+## Plan Review Log
+
+- 2026-09-19 planner self-audit: file-conflict check clean (no same-wave shared target files); CI-203 kept out of `retriever.js` to preserve wave-1 parallelism with CI-202.
+- 2026-09-19 planner round 2 (vs code): draft SPEC used `references()/definition()` — does not match existing SemanticProvider contract (`capabilities()`/`resolve()`); corrected to SPEC §2. `packet.js` added to CI-206 targets (object `next_actions` render). `runtimeConfig.js` edits consolidated into CI-206. `notifyEdit` packet-cache claim dropped (no packet cache exists). Compiler uses non-destructive `readDirty`, not `drainDirty`.
 
 ---
 
 ## Planner Report
 
 - PLANNER_MODEL: claude-opus-4-6
-- Date: 2026-09-19 · Cycle: C26 · Base: main
-- Tasks created: TASK-001..TASK-011 (waves W0/W1/W2 above)
-- Spec: `docs/AI_HANDOFF/SPEC.md` · Queued future groups: CI-201..206, CI-301..305 in `INDEX.md`
-- Notes: store = JSON (dep-free, SPEC §3); semantic/LSP = contract-only per locked decision 3.
+- Date: 2026-09-19 · Cycle: C27 · Base: main
+- Tasks created: TASK-201..TASK-206 (waves W0/W1/W2 above)
+- Spec: `docs/AI_HANDOFF/SPEC.md` (15 sections, verified against current `src/core/codeintel/*` sources)
+- Queued future groups: CI-301..305, DOC-201..206, DOC-301..305 in `INDEX.md` (untouched)
+- Notes: zero new runtime deps; semantic provider conforms to C26 contract; C26 non-git live-stat freshness invariant preserved via dirty-set-gated incremental path.
 - PLAN_REVIEW: Approved by claude-opus-4-6
-
-## Plan Review Log
-
-### Round 1 — 2026-09-19
-REVIEWER_MODEL: claude-opus-4-6
-VERDICT: Issues Found
-FINDINGS:
-  critical: none
-  important: Lazy-migration trigger gap — SPEC §4 requires migration to fire on first `getContextInjection`, but TASK-006 switches `retrieval.js` to read `storeV2.queryRecords` directly while the `needsMigration→runMigration` hook only lands in TASK-009's `store.js` facade. If `getContextInjection` bypasses `store.js`, the injection path never triggers migration. Fix: route injection reads through the facade, or add the `needsMigration` call to TASK-006 scope.
-  minor: TASK-006 declares a dependency on same-wave TASK-002 (task file calls it "soft"; PLAN §3 wave list shows only dep 001) — harmless but wave semantics inconsistent. Also `ukit memory v2 migrate --dry-run` (SPEC §11) has no test case in TASK-009.
-FIXES APPLIED (2026-09-19):
-  important → lazy `needsMigration→runMigration` hook moved into `storeV2.ensureMigrated` (read path) per SPEC §3/§4; TASK-002/006/009 updated to match.
-  minor → TASK-006 Dependencies now formally lists TASK-002 (same-wave, lands after 002); PLAN §3 + INDEX.md wave lists updated.
-  minor → `runMigration({dryRun?})` added to SPEC §4/TASK-002; `v2 migrate --dry-run` test case added to TASK-009 (#5).
-
-### Round 2 — 2026-09-19
-REVIEWER_MODEL: claude-opus-4-6
-VERDICT: Approved
-FINDINGS:
-  critical: none
-  important: none
-  minor: TASK-006 Interfaces line attributes `listMemoryItems` compat behavior to retrieval.js — it is actually a store.js facade export (TASK-009); doc nit only, no plan impact.

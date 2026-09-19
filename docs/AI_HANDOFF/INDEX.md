@@ -7,43 +7,38 @@ ready | in_progress | done | changes_requested | critical_block | approved | app
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
-Cycle: C26 (planning_done) — last completed: C25 (see `archive/cycle-25/`)
+Cycle: C27 (planned) — last completed: C26 (see `archive/cycle-26/`)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Memory v2 record schema (records.js) | P0 | S | done | - | - | tasks/TASK-001.md |
-| TASK-002 | Memory v2 store + migration (storeV2.js, migrate.js, runtimePaths) | P0 | L | done | - | - | tasks/TASK-002.md |
-| TASK-003 | Context Packet v1 contract (packet.js) | P0 | S | done | - | - | tasks/TASK-003.md |
-| TASK-004 | Freshness identity layer (freshness.js) | P0 | M | done | - | - | tasks/TASK-004.md |
-| TASK-005 | Provider contracts + index-backed SyntaxProvider (providers.js) | P0 | M | done | - | - | tasks/TASK-005.md |
-| TASK-006 | Memory v2 retrieval + injection upgrade (retrieval.js) | P0 | M | done | - | - | tasks/TASK-006.md |
-| TASK-007 | Task Router v1 + config defaults (router.js, runtimeConfig) | P0 | M | done | - | - | tasks/TASK-007.md |
-| TASK-008 | Manifest scanner + hybrid retriever v1 (manifest.js, retriever.js) | P0 | M | done | - | - | tasks/TASK-008.md |
-| TASK-009 | Legacy store facade + `ukit memory v2` CLI (store.js, commands/memory.js) | P0 | M | done | - | - | tasks/TASK-009.md |
-| TASK-010 | Context Compiler v1: peek→expand→read (compiler.js) | P0 | L | done | - | - | tasks/TASK-010.md |
-| TASK-011 | CLI `ukit code` + `ukit index status|doctor` + bench skeleton | P0 | L | done | - | - | tasks/TASK-011.md |
+| TASK-201 | Semantic provider real impl (semanticProvider.js, dep-light degrade) | P1 | M | ready | - | - | tasks/TASK-201.md |
+| TASK-202 | RRF hybrid rerank across retriever lanes (retriever.js) | P1 | M | ready | - | - | tasks/TASK-202.md |
+| TASK-203 | Impact/trace depth 2-hop+ (impact.js) | P1 | M | ready | - | - | tasks/TASK-203.md |
+| TASK-204 | Incremental overlay + per-branch snapshot (freshness.js) | P1 | M | ready | - | - | tasks/TASK-204.md |
+| TASK-205 | Post-edit invalidation hooks (invalidation.js) | P1 | S | ready | - | - | tasks/TASK-205.md |
+| TASK-206 | Diagnostics → next_actions + CLI wiring (diagnostics.js, compiler.js, code.js) | P1 | M | ready | - | - | tasks/TASK-206.md |
 
-Dependency waves (no two same-wave tasks share a Target File):
+Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 
-- Wave 0: TASK-001, TASK-003, TASK-004, TASK-005, TASK-007
-- Wave 1: TASK-002 (dep 001), TASK-006 (dep 001, 002 — lands after 002 within wave), TASK-008 (dep 003, 005)
-- Wave 2: TASK-009 (dep 002, 006), TASK-010 (dep 003, 004, 007, 008), TASK-011 (dep 009, 010)
+- Wave 0: TASK-201 (`semanticProvider.js`), TASK-204 (`freshness.js`), TASK-205 (`invalidation.js`) — 204↔205 share only the `dirty.json` on-disk contract, no module imports
+- Wave 1: TASK-202 (`retriever.js`), TASK-203 (`impact.js` — does NOT import retriever.js)
+- Wave 2: TASK-206 (`diagnostics.js`, `compiler.js`, `packet.js`, `code.js`, `runtimeConfig.js`, template config — sole owner; dep 202, 203, 205)
 
 ## Queued future cycles (per roadmap §9 — next cycle starts here)
 
 | ID group | Items | Depends on |
 |---|---|---|
-| CI-201..206 (P1 — Code Intel depth) | CI-201 semantic provider real impl (LSP adapter over contract, still dep-light); CI-202 RRF hybrid rerank across retriever lanes; CI-203 impact/trace depth (2-hop+, call-graph edges); CI-204 incremental overlay + per-branch snapshot isolation in freshness layer; CI-205 stale hooks (post-edit memory/index invalidation triggers); CI-206 post-edit diagnostics feed into packet `next_actions` | C26 TASK-004/005/008/010 (contracts + retriever + compiler) |
-| CI-301..305 (P2/P3 — Code Intel scale) | CI-301 embeddings/vector lane (optional dep strategy decided then); CI-302 procedural fingerprints + analogy real lane; CI-303 co-change mining from git history; CI-304 file/symbol summaries (L3+ detail); CI-305 SCIP/PDG or multi-repo graph (revisit SQLite decision) | CI-2xx + two stable release cycles; benchmark corpus growth from `scripts/bench/` |
+| CI-301..305 (P2/P3 — Code Intel scale) | CI-301 embeddings/vector lane (optional dep strategy decided then); CI-302 procedural fingerprints + analogy real lane; CI-303 co-change mining from git history; CI-304 file/symbol summaries (L3+ detail); CI-305 SCIP/PDG or multi-repo graph (revisit SQLite decision) | C27 + two stable release cycles; benchmark corpus growth from `scripts/bench/` |
 | DOC-201..206 (P2) | routing context-layer metadata, host capability matrix, doc contract validator, doctor/release integration, bug-doc consolidation, PROMPT_CACHING split | DOC-101/102 (C25, done) |
 | DOC-301..305 (P3) | benchmark scorecard, path-scoped rules, dead-doc detection, archive suggestions, budget revisit | DOC-2xx + two release cycles |
 
-## Carried follow-ups from C25 reviews (P3, non-blocking — fold into DOC-2xx planning)
+## Carried follow-ups from C25/C26 reviews (P3, non-blocking — fold into DOC-2xx planning)
 
 - `templates/instructions/core.md` is 210 lines vs the §9.2 ≤160 warning-only target — revisit at DOC-3xx budget revisit.
 - `ruleCoverageReport` (tests/consistency/helpers/semanticParity.js) silently skips absent rendered targets — consider fail-closed on missing files.
 - `instructionRender.test.js` has a hardcoded PROMPT_CACHING floor; UKIT_INTERNALS has no pointer from `.omp/RULES.md` (intentional — marker-free budget).
 - `docArchiveLinks.test.js:64` has an unreachable `liveAlias` branch (cosmetic).
-- Executor Report template should require the EXECUTOR_TOOL/MODEL/SUBAGENT/RED_OUTPUT header explicitly — TASK-007 needed a re-review after late amendment.
+- Executor Report template should require the EXECUTOR_TOOL/MODEL/SUBAGENT/RED_OUTPUT header explicitly.
+- C26 deferred: v1 `records.json`-existence migration trigger fragility; `runProjectHygiene` v2 branch; `--budget 0` handling.
 
-Updated: 2026-09-19 (C26 planned — 11 tasks ready, 3 waves; CI-2xx/CI-3xx queued)
+Updated: 2026-09-19 (C27 planned — 6 task files created, status `ready`, 3 waves; CI-3xx/DOC-2xx/3xx queued)

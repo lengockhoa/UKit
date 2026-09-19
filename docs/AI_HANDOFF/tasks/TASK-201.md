@@ -1,0 +1,83 @@
+# TASK-201 — Semantic provider real impl (semanticProvider.js)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §2, §10, §15
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+- Wave: `0`
+
+## Goal
+
+Implement `TypeScriptSemanticProvider` against the existing SemanticProvider contract — dynamic `import('typescript')` via injectable loader, graceful degrade to `resolve()→null` when the package is absent. Zero new runtime deps.
+
+## Target Files
+
+- `src/core/codeintel/semanticProvider.js` — NEW: `TypeScriptSemanticProvider` + `createSemanticProvider` factory per SPEC §2.
+- `tests/core/semanticProvider.test.js` — NEW: tests below.
+
+**Do NOT modify `providers.js`** — the contract already exists; `NullSemanticProvider` is reused, not duplicated. Do NOT touch `runtimeConfig.js` — read `config.codeIntel.providers.semantic` defensively (`?? 'null'`).
+
+## Progress
+
+(none yet)
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit | happy path: `loader` stub returns fake ts module → `available()` true, `capabilities()` reports defs+refs, `resolve('sym',{file})` returns `createEdge`-shaped edges (`provider:'typescript-semantic'`, `kind:'def'|'ref'`, `confidence:1`) | edge[] non-empty, contract-conformant | injected loader stub returning minimal ts facade |
+| 2 | edge (unavailable) | `loader` rejects (`import('typescript')` absent) → `available()` false, `resolve()` → `null`, `capabilities()` all-false; **no throw** | null/false degrade | loader stub = `() => Promise.reject(new Error('Cannot find module'))` |
+| 3 | edge (config gating) | `createSemanticProvider({config:{codeIntel:{providers:{semantic:'null'}}}})` returns `NullSemanticProvider` instance (name `'null'`), not the TS provider | provider.name === 'null' | config object literal |
+| 4 | edge (malformed ctx) | `resolve(null, undefined)` and `resolve('x', {})` with unavailable provider → `null`, never throws | null | no fixture needed |
+| 5 | unit | probe caching: loader called at most once across `available()` + `resolve()` calls (probe memoized) | loader call count === 1 | counting loader stub |
+
+## Test Files
+
+- `tests/core/semanticProvider.test.js`
+
+## Verification Commands
+
+```bash
+yarn test tests/core/semanticProvider.test.js
+yarn test tests/context/detectProviders.test.js    # regression: providers.js contract untouched
+```
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS.
+- [ ] `package.json` `dependencies` unchanged (zero new deps).
+- [ ] `providers.js` unmodified; edges emitted via existing `createEdge`.
+- [ ] Never throws on absent typescript / bad loader / malformed ctx.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none) — self-contained; consumes existing `providers.js` exports only.
+
+## Interfaces
+
+- Consumes: `createEdge`, `NullSemanticProvider` (`src/core/codeintel/providers.js`); `INDEX_ARTIFACTS`, `getArtifactPath` (`src/index/paths.js`) for the bounded file set.
+- Produces:
+  ```js
+  class TypeScriptSemanticProvider { name='typescript-semantic'; constructor({projectRoot, loader}); available(); capabilities(); resolve(symbol, ctx) }
+  createSemanticProvider({ projectRoot?, config?, loader? }) → TypeScriptSemanticProvider | NullSemanticProvider
+  ```
+  Consumed by TASK-202 (semantic lane, `resolve` for `kind:'ref'` enrichment) and future LSP adapters.
+
+---
+
+## Discussion
+
+(chưa có comment)
+
+## Executor Report
+
+(pending)
+
+## Reviewer Verdict
+
+(pending)
