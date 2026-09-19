@@ -242,7 +242,10 @@ async function main() {
     // BUG-C23-03: exit-2 blocks must pair the stderr reason with a stdout §8
     // emission — stderr reaches the model, not reliably the user
     // (precedent: context-hardcap-gate.sh, handoff-model-guard.sh).
-    emitSystemMessage(`[ukit-safe-patch] ${message}`);
+    // --json mode: the verdict JSON already written above IS the structured
+    // announcement (status+message fields); a second raw line would corrupt
+    // the machine-parseable stdout contract.
+    if (!json) emitSystemMessage(`[ukit-safe-patch] ${message}`);
     process.exit(2);
   }
 }
