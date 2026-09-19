@@ -70,6 +70,35 @@ async function appendAudit(event, payload) {
   await fsp.appendFile(auditPath, JSON.stringify({ ts: nowUtc, event, ...payload }) + "\n");
 }
 
+// BUG-C23-12: permission-audit.log was append-only (auto-allow-bash + this hook both
+// append; only an explicit reset ever truncated it). Bound: this prune pass rewrites
+// the log keeping only lines with ts >= cutoff (same TTL window as rule pruning, so
+// the audit trail for every retained rule survives). Unparseable/missing-ts lines are
+// dropped; a missing or unreadable log is a no-op.
+async function pruneAuditLog() {
+  let raw;
+  try {
+    raw = await fsp.readFile(auditPath, "utf8");
+  } catch {
+    return;
+  }
+  const kept = raw
+    .split("\n")
+    .filter((line) => {
+      if (!line.trim()) return false;
+      let ts = NaN;
+      try {
+        ts = Date.parse(JSON.parse(line)?.ts || "");
+      } catch {
+        ts = NaN;
+      }
+      return Number.isFinite(ts) && ts >= cutoff;
+    });
+  const tempPath = `${auditPath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  await fsp.writeFile(tempPath, kept.length ? kept.join("\n") + "\n" : "");
+  await fsp.rename(tempPath, auditPath);
+}
+
 // Same lock point as auto-allow-bash.sh (<usage>.lock): the two hooks serialize their
 // settings/usage rewrites against each other and against parallel invocations. Atomic
 // writes because Claude Code re-reads settings.local.json — a torn write would drop the
@@ -148,6 +177,10 @@ async function withLock(lockPath, fn) {
 }
 
 withLock(`${usagePath}.lock`, async () => {
+  // Rotate the audit log inside the same lock as the rule prune: both are
+  // read-modify-write passes on files these two hooks share.
+  await pruneAuditLog();
+
   const settings = await readJson(settingsPath);
   const usage = await readJson(usagePath);
   if (!settings || !usage) return;
