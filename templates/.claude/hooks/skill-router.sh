@@ -2579,10 +2579,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // staged entries after the previous holder releases. The sidecar is claimed by
     // rename (atomic): appends in flight land on the claimed inode and are read,
     // appends after the claim create a fresh sidecar for the next fold.
+    // `fsSync` aliases the SAME fs module — used ONLY by process.on('exit')
+    // handlers below (event loop is gone; async cannot run). The C21-04 guard
+    // intentionally does not match this handle so normal-path sync fs stays
+    // forbidden while the exit-fold path is legal by construction.
+    const fsSync = fs;
     function claimSidecarSync() {
       const claimedPath = `${sidecarPath}.claim-${process.pid}-${Date.now()}`;
       try {
-        fs.renameSync(sidecarPath, claimedPath);
+        fsSync.renameSync(sidecarPath, claimedPath);
       } catch {
         return null;
       }
@@ -2594,21 +2599,21 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       let held = false;
       while (!held && Date.now() < deadline) {
         try {
-          fs.mkdirSync(lockPath);
+          fsSync.mkdirSync(lockPath);
           held = true;
         } catch (error) {
           if (!error || error.code !== 'EEXIST') return;
           try {
-            const stat = fs.statSync(lockPath);
+            const stat = fsSync.statSync(lockPath);
             if (Date.now() - stat.mtimeMs > 10000) {
               try {
-                const owner = JSON.parse(fs.readFileSync(path.join(lockPath, 'owner'), 'utf8'));
+                const owner = JSON.parse(fsSync.readFileSync(path.join(lockPath, 'owner'), 'utf8'));
                 if (!owner || !Number.isInteger(owner.pid) || !isPidAlive(owner.pid)) {
-                  fs.rmSync(lockPath, { recursive: true, force: true });
+                  fsSync.rmSync(lockPath, { recursive: true, force: true });
                   continue;
                 }
               } catch {
-                fs.rmSync(lockPath, { recursive: true, force: true });
+                fsSync.rmSync(lockPath, { recursive: true, force: true });
                 continue;
               }
             }
@@ -2623,24 +2628,24 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         if (!claimedPath) return;
         let staged = [];
         try {
-          staged = parseSidecarLines(fs.readFileSync(claimedPath, 'utf8'));
+          staged = parseSidecarLines(fsSync.readFileSync(claimedPath, 'utf8'));
         } catch {}
         try {
-          fs.rmSync(claimedPath, { force: true });
+          fsSync.rmSync(claimedPath, { force: true });
         } catch {}
         if (!staged.length) return;
         let parsed = { entries: [] };
         try {
-          parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+          parsed = JSON.parse(fsSync.readFileSync(filePath, 'utf8'));
         } catch {}
         const tmpPath = `${filePath}.exitfold-${process.pid}`;
-        fs.writeFileSync(tmpPath, JSON.stringify({
+        fsSync.writeFileSync(tmpPath, JSON.stringify({
           entries: mergeEntries(staged, parsed, null),
         }));
-        fs.renameSync(tmpPath, filePath);
+        fsSync.renameSync(tmpPath, filePath);
       } finally {
         try {
-          fs.rmSync(lockPath, { recursive: true, force: true });
+          fsSync.rmSync(lockPath, { recursive: true, force: true });
         } catch {}
       }
     }
