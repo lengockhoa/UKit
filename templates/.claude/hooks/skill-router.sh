@@ -2456,12 +2456,17 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       : null;
   }
 
-  async function withStateLock(lockPath, fn) {
+  async function withStateLock(lockPath, fn, { onUnlocked } = {}) {
     // Advisory bookkeeping: liveness over strictness — if the lock cannot be acquired
-    // within maxWaitMs the merge runs unlocked (pre-lock behaviour) rather than hanging
-    // or dropping the entry.
+    // within maxWaitMs the merge cannot run safely, so callers that must never lose
+    // data pass `onUnlocked` (an atomic append-only fallback) instead of running an
+    // unlocked read-modify-write (BUG-C23-15: the old unlocked merge was the exact
+    // lost-update race the lock exists to prevent — under I/O contention it silently
+    // dropped entries).
     const staleMs = 10000;
-    const maxWaitMs = 5000;
+    // Cap the wait below the hook self-deadline: a wait that outlives the deadline
+    // dies by process.exit before the sidecar fallback can ever stage the entry.
+    const maxWaitMs = Math.min(5000, Math.max(500, HOOK_DEADLINE_MS - 500));
     const startedAt = Date.now();
     const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
     let held = false;
@@ -2499,6 +2504,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
       }
     }
+    if (!held && onUnlocked) return onUnlocked('lock-wait-expired');
     try {
       return await fn();
     } finally {
@@ -2518,7 +2524,154 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       return;
     }
 
-    await withStateLock(`${filePath}.lock`, async () => {
+    // BUG-C23-15: the entry is STAGED to an append-only sidecar before the lock is
+    // attempted (small appendFile is atomic — no read-modify-write, so no lost
+    // updates even under full contention). Every lock holder folds all staged
+    // entries into route-audit.json inside its merge; the hook's self-deadline can
+    // kill a process mid-lock-wait, so a synchronous last-chance fold is also armed
+    // on process exit — whichever process exits last folds every staged entry. The
+    // audit entry can never be silently dropped; the unlocked path announces
+    // itself instead of silently losing data.
+    const sidecarPath = `${filePath}.unlocked.jsonl`;
+    const lockPath = `${filePath}.lock`;
+
+    function entryDedupeKey(item) {
+      return stableMachineDigest({
+        requestKey: item?.requestKey || null,
+        executionMode: item?.executionMode || null,
+        nextActionType: item?.nextActionType || null,
+        nextMilestone: item?.nextMilestone || null,
+        repeatCount: item?.repeatCount || null,
+        rescueMode: item?.rescueMode || null,
+      });
+    }
+
+    function parseSidecarLines(raw) {
+      const recovered = [];
+      for (const line of String(raw || '').split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const item = JSON.parse(line);
+          if (item && typeof item === 'object') recovered.push(item);
+        } catch {}
+      }
+      return recovered;
+    }
+
+    function mergeEntries(staged, parsed, newEntry) {
+      const dedupeKey = newEntry ? entryDedupeKey(newEntry) : null;
+      const merged = [];
+      const seen = new Set();
+      for (const item of [newEntry, ...staged, ...(Array.isArray(parsed?.entries) ? parsed.entries : [])]) {
+        if (!item || typeof item !== 'object') continue;
+        const key = entryDedupeKey(item);
+        if (dedupeKey && key === dedupeKey && item !== newEntry) continue;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+      return merged.slice(0, 40);
+    }
+
+    // Synchronous last-chance fold for the self-deadline kill path: process.on('exit')
+    // handlers run before exit without the event loop, so sync fs is legal here.
+    // Bounded spin-retry on the mkdir lock so the LAST exiting process still folds
+    // staged entries after the previous holder releases. The sidecar is claimed by
+    // rename (atomic): appends in flight land on the claimed inode and are read,
+    // appends after the claim create a fresh sidecar for the next fold.
+    function claimSidecarSync() {
+      const claimedPath = `${sidecarPath}.claim-${process.pid}-${Date.now()}`;
+      try {
+        fs.renameSync(sidecarPath, claimedPath);
+      } catch {
+        return null;
+      }
+      return claimedPath;
+    }
+
+    function foldSidecarSync() {
+      const deadline = Date.now() + 300;
+      let held = false;
+      while (!held && Date.now() < deadline) {
+        try {
+          fs.mkdirSync(lockPath);
+          held = true;
+        } catch (error) {
+          if (!error || error.code !== 'EEXIST') return;
+          try {
+            const stat = fs.statSync(lockPath);
+            if (Date.now() - stat.mtimeMs > 10000) {
+              try {
+                const owner = JSON.parse(fs.readFileSync(path.join(lockPath, 'owner'), 'utf8'));
+                if (!owner || !Number.isInteger(owner.pid) || !isPidAlive(owner.pid)) {
+                  fs.rmSync(lockPath, { recursive: true, force: true });
+                  continue;
+                }
+              } catch {
+                fs.rmSync(lockPath, { recursive: true, force: true });
+                continue;
+              }
+            }
+          } catch {}
+          const until = Date.now() + 5;
+          while (Date.now() < until) { /* spin */ }
+        }
+      }
+      if (!held) return;
+      try {
+        const claimedPath = claimSidecarSync();
+        if (!claimedPath) return;
+        let staged = [];
+        try {
+          staged = parseSidecarLines(fs.readFileSync(claimedPath, 'utf8'));
+        } catch {}
+        try {
+          fs.rmSync(claimedPath, { force: true });
+        } catch {}
+        if (!staged.length) return;
+        let parsed = { entries: [] };
+        try {
+          parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        } catch {}
+        const tmpPath = `${filePath}.exitfold-${process.pid}`;
+        fs.writeFileSync(tmpPath, JSON.stringify({
+          entries: mergeEntries(staged, parsed, null),
+        }));
+        fs.renameSync(tmpPath, filePath);
+      } finally {
+        try {
+          fs.rmSync(lockPath, { recursive: true, force: true });
+        } catch {}
+      }
+    }
+
+    try {
+      await fsp.appendFile(sidecarPath, `${JSON.stringify(entry)}\n`);
+    } catch {}
+    if (!appendRouteAuditEntry._exitFoldArmed) {
+      appendRouteAuditEntry._exitFoldArmed = true;
+      process.on('exit', foldSidecarSync);
+    }
+
+    await withStateLock(lockPath, async () => {
+      // Claim staged lines atomically inside the lock: rename detaches the inode,
+      // so lines appended during the fold land in a fresh sidecar for the next pass
+      // instead of being deleted unread.
+      const claimedPath = `${sidecarPath}.claim-${process.pid}-${Date.now()}`;
+      let claimed = false;
+      try {
+        await fsp.rename(sidecarPath, claimedPath);
+        claimed = true;
+      } catch {}
+      const sidecarEntries = claimed
+        ? parseSidecarLines(await fsp.readFile(claimedPath, 'utf8').catch(() => ''))
+        : [];
+      if (claimed) {
+        try {
+          await fsp.rm(claimedPath, { force: true });
+        } catch {}
+      }
+
       let parsed = { entries: [] };
       if (await pathExists(filePath)) {
         try {
@@ -2528,30 +2681,18 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         }
       }
 
-      const entries = Array.isArray(parsed?.entries) ? parsed.entries : [];
-      const dedupeKey = stableMachineDigest({
-        requestKey: entry.requestKey,
-        executionMode: entry.executionMode,
-        nextActionType: entry.nextActionType,
-        nextMilestone: entry.nextMilestone,
-        repeatCount: entry.repeatCount,
-        rescueMode: entry.rescueMode,
-      });
-      const filtered = entries.filter((item) => {
-        const itemKey = stableMachineDigest({
-          requestKey: item?.requestKey || null,
-          executionMode: item?.executionMode || null,
-          nextActionType: item?.nextActionType || null,
-          nextMilestone: item?.nextMilestone || null,
-          repeatCount: item?.repeatCount || null,
-          rescueMode: item?.rescueMode || null,
-        });
-        return itemKey !== dedupeKey;
-      });
-
       await writeJsonFileAtomic(filePath, JSON.stringify({
-        entries: [entry, ...filtered].slice(0, 40),
+        entries: mergeEntries(sidecarEntries, parsed, entry),
       }));
+    }, {
+      onUnlocked: async (reason) => {
+        // Already staged above — the next locked merge or the exit fold picks it up.
+        try {
+          process.stdout.write(`${JSON.stringify({
+            systemMessage: `UKit skill-router: route-audit lock ${reason} — this audit entry was staged to the append-only sidecar and will be folded into route-audit.json.`,
+          })}\n`);
+        } catch {}
+      },
     });
   }
 
@@ -3090,6 +3231,13 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 })().catch((error) => {
   const detail = error?.message || String(error);
   process.stderr.write(`[ukit-skill-router] ${detail}\n`);
+  // BUG-C23-07: a crashed router abandons configured routing work — announce the
+  // degrade (SPEC §8(ii)); fail-open posture kept (exit 0).
+  try {
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: `UKit skill-router crashed (${detail.slice(0, 200)}) — routing advice skipped this turn; the session continues unrouted.`,
+    })}\n`);
+  } catch {}
   process.exit(0);
 });
 NODE
