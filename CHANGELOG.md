@@ -2,6 +2,41 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.6 - 2026-09-19
+
+Documentation-hardening release — first slice of the
+DOCUMENTATION_IMPROVEMENT_ROADMAP (cycle C24, DOC-001..006). No runtime
+behavior changes: new manifest, new test lanes, doc cleanup, and a shipped
+registry the remaining roadmap items build on.
+
+- **DOC-001 — documentation ownership/source registry**: new
+  `manifests/documentation.yaml` classifies every active/template/adapter
+  documentation surface (owner, source_of_truth, merge_strategy, budget);
+  `tests/consistency/docRegistry.test.js` enforces schema, coverage,
+  manifest-skip consistency, and `error`-level budgets.
+- **DOC-002 — cross-agent benchmark corpus**: spec + fixtures at
+  `tests/fixtures/doc-benchmark/` (corpus index, 4 host files, 9+ task files);
+  `tests/benchmarks/docBenchmarkCorpus.test.js` validates structure and
+  registry cross-references. Host execution deferred — every host recorded
+  `untested` (roadmap-permitted).
+- **DOC-003 — artifact reference-integrity checks**:
+  `tests/integration/artifactReferenceIntegrity.test.js` fails when a shipped
+  instruction/skill doc references an internal command/file that does not
+  resolve into the `npm pack` artifact (or the declared runtime-generated
+  allowlist); wired into `yarn test:artifact`.
+- **DOC-004 — owner-file preservation lifecycle tests**:
+  `tests/integration/ownerPreservation.test.js` proves install/update/uninstall
+  preserve exact bytes and symlink posture of every registry
+  `merge_strategy: skip` file, including BOM/CRLF and absent-seed cases.
+- **DOC-005 — STATUS.md live snapshot**: `docs/STATUS.md` shrunk to a ≤150-line
+  live snapshot; historical body preserved verbatim at
+  `docs/archive/status/STATUS-2026-09-19.md` with two-way links; registry
+  budget for STATUS.md flipped to `error`.
+- **DOC-006 — adapter stale-version cleanup**: zero stale `vX.Y.Z` literals on
+  adapter doc surfaces (`templates/.codex/README.md`, `.codex/README.md`,
+  `templates/ukit/README.md`, `.ukit/README.md`); Codex-specific mechanics
+  retained; `tests/consistency/staleVersionProse.test.js` enforces.
+
 ## 2.6.5 - 2026-09-19
 
 Stability release — third full audit pass on the 2.6.4 base (cycle C23). 15

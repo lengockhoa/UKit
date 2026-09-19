@@ -2,6 +2,22 @@
 
 Track session-level execution details.
 
+## 2026-09-19 — cycle C24: documentation roadmap first slice (DOC-001..006) → 2.6.6
+
+- **Scope.** First slice of DOCUMENTATION_IMPROVEMENT_ROADMAP (TASK-001..007,
+  handoff-fullstack): doc ownership registry (`manifests/documentation.yaml` +
+  schema test), benchmark corpus spec+fixtures, artifact reference-integrity
+  test wired into `test:artifact`, owner-file preservation lifecycle tests,
+  STATUS.md live snapshot + verbatim archive, adapter stale-version cleanup.
+- **Release.** `package.json` → 2.6.6; CHANGELOG `## 2.6.6 - 2026-09-19`
+  enumerates DOC-001..006. `npm publish` + `.ukit/storage/config.json` bump run
+  by the orchestrator from the main tree after copy-back (worktree has no
+  `.ukit` runtime — split recorded in TASK-007 report).
+- **Worktree fixes.** `ukit install` inside the worktree wiped the Release
+  Policy mirror in root CLAUDE.md/AGENTS.md → restored; registry entry
+  `docs/WORKLOG_ARCHIVE.md` created (gitignored); `packageArtifact.test.js`
+  size ceiling raised once to measured 6,528,239 + ~1% headroom (C24 wave).
+
 ## 2026-09-19 — cycle-22 re-audit: 25 hang/freeze/silent-idle fixes → 2.6.4
 
 - **Second audit pass (handoff-fullstack C22).** 4 audit lanes on the 2.6.3 base
@@ -575,42 +591,3 @@ CHANGELOG entry; đồng bộ literal version trong `tests/core/packageVersion.t
 - **Release metadata.** `package.json` moved 2.3.17 → 2.3.18 and `tests/core/packageVersion.test.js` now pins 2.3.18. CHANGELOG entry added above 2.3.17 with file references and bug-focused bullets.
 - **Verification.** Version pin and the two wave-1 targeted suites are green; `yarn release:verify` is the closing gate for this metadata-only release record. Artifact ceilings remain unchanged.
 - **Status.** C13 debug threads are cleared. Next candidates are new bounded bug investigations; no enhancement work is introduced by this release record.
-
-## 2026-09-12 (C12, post-2.3.16) — long-task decomposition + anti-hang resilience
-
-- **Cycle C12 shipped** (handoff-fullstack, plan 4191495 → push aed1842): TASK-014 task-budget
-  validator (`needs_breakdown` as data: target-files ≤3, test-cases ≤8, verification-minutes ≤10,
-  CLI twin for user installs + planner wiring), TASK-015 executor milestone protocol (`## Progress`
-  entries, `- Size: S|M|L`, staleness boundary 2×milestoneIntervalMin, byte-identical
-  claude/omp template+agent pairs), TASK-016 wall-clock watchdog hook (budgets S 8/15, M 15/30,
-  L 25/45, `handoff.taskBudgets.hardPolicy: "split"` auto-splits + continues on hard overrun;
-  3s self-kill, fail-open exit 0; Stop may block once per split, PostToolUse advisory-only).
-- **Second gitignore trap found and fixed at the root.** The unanchored `.claude/` in
-  `templates/.gitignore` (a per-directory ignore for the templates/ subtree) silently hid NEW
-  files under `templates/.claude/**` — it ate the TASK-014 CLI twin, which `git worktree remove
-  --force` then destroyed. Root `.gitignore` was anchored in 7b1a854; `templates/.gitignore`
-  runtime-dir lines removed with an explanatory NOTE in 0fc8169 and the twin recreated from the
-  committed src. No `git add -f` needed anymore for new template files.
-- **Review rounds.** TASK-015 approved-with-minor (2 spec-faithful calibration notes). TASK-014
-  and TASK-016 changes-requested, both auto-fixed in one round (9cf86b7): fixture boundary now
-  genuinely totals 10.0 minutes + `validateTaskFile(null)` guard; `describeSoft(r, r.id)` call
-  sites fixed (was rendering "undefined"), new `describeHardAdvisory` for PostToolUse hard-phase,
-  async `fsp.access` replaces sync `existsSync`, 64KB stdin cap. Verification: watchdog 16/16,
-  validator 14/14 + ship 4/4, milestone 4/4, configDocsSync+settingsHookCoverage 71/71; all
-  active mirrors byte-identical; `.ukit/storage/config.json` gained `handoff.taskBudgets` +
-  `handoff.milestoneIntervalMin` by merge (live toggles preserved).
-- **Release record (2.3.17, same day).** User said "lên release hết cho tôi" — released
-  immediately after the cycle: `package.json` 2.3.16 → 2.3.17; `packageVersion.test.js` moved
-  to 2.3.17; CHANGELOG `## 2.3.17 - 2026-09-12` section; STATUS active-work block. Two
-  release-gate fixes along the way: the omp bridge `HOOK_EVENT_MAP`/`ADVISORY_SCRIPTS` +
-  TASK-004 classification table gained `task-watchdog.sh` (case-1 parity with the new
-  settings.json wiring), and the blind `cp` that synced `.claude/settings.json` had to be
-  redone as a proper **render** (`{{compact.autoCompactWindow}}` → 350000 via
-  `renderTemplateString` + `loadShippedCompactBudget` — the mirror contract test caught it);
-  packed/unpacked ceilings raised to 1,890,000/5,940,000 per the file's own raise-once
-  convention. `yarn release:verify` exit 0.
-
-- **Post-cycle watchdog sweep (2026-09-18).** Stale session-cron tick fired after
-  close; re-verified `RUN.md Phase: done`, clean tree, npm parity 2.6.4.
-  Hardcap-gate await patch confirmed 3/3 (installed + template), reinject 2/2.
-  All watchdog jobs disarmed; no resume needed — cycle stays closed.
