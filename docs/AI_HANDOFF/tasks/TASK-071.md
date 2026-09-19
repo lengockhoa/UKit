@@ -68,3 +68,9 @@ grep -n "compact-threshold\|buildCompact\|readCompact\|writeCompact\|syncCompact
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code · EXECUTOR_MODEL: swe-2-medium · EXECUTOR_SUBAGENT: feature-implementer
+- Status: PASS
+- Note: 7 confirmed rows (A01 stderr-only crash + `exit $?` passthrough in compress-output/reinject-context/post-edit-verify; A02 C22-15 deadline emission drop — buffered stdout write + same-tick exit(0); A03 safe-patch exit-2 stderr-only in stale-spec-check/post-edit-verify; A04 silent deadline exit in 4 .mjs + handoff-resume; A05 hardcap-gate fail-open catch stderr-only; A06 LA-05 re-trial — shell spawn unbounded, coordinator deadline defeasible by realpathSync park; A07 silent catch in skill-router/vision-router/task-watchdog) + 1 suspect (A08). All seeds resolved; cleared: async-export census, LA-06, LA-07, crash-streak file, deadline-inside-await ordering, emission reachability (except A02), hook-input staging, registration table.
