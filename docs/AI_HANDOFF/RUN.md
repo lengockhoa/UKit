@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Implement roadmap slice DOC-101..107 — canonical core, rule IDs, parity→semantic tests, root shrink, WORKLOG rotation, PI_SPEC archive, README refactor
+Goal: Modernize ukit memory + build Code Intelligence Plane (memory v2 migration, code-intel P0–P3 per advisor research doc) to cut tokens and raise result quality
 Base: main
-Phase: done
-Cursor: cycle-25 complete — 7/7 tasks done+reviewed, pushed 79e9b1a, release 2.6.7 published, archived archive/cycle-25/
-Next: (none — run closed)
-QuietScans: 2/2
+Phase: P2.5
+Cursor: planning done — SPEC+PLAN+TASK-001..011 written (waves: W0 001/003/004/005/007, W1 002/006/008, W2 009/010/011), INDEX queued CI-2xx/CI-3xx
+Next: P2.5 code-reviewer plan review → P3 commit plan
+QuietScans: 0/2
