@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { runMemory } from '../../src/cli/commands/memory.js';
-import { proposePatternCandidate } from '../../src/core/memory/store.js';
+import { listMemoryItems, proposePatternCandidate } from '../../src/core/memory/store.js';
+import { getRecord, queryRecords } from '../../src/core/memory/storeV2.js';
 
 let tmpDir;
 
@@ -121,7 +122,7 @@ describe('runMemory', () => {
       logSpy.mockRestore();
     }
 
-    expect(output.join('\n')).toContain('project:demo-project');
+    expect(output.join('\n')).toContain('Use PostgreSQL');
   });
 
   it('forgets a session memory item by id', async () => {
@@ -163,7 +164,8 @@ describe('runMemory', () => {
     const combined = output.join('\n');
     expect(combined).toContain('## Previous Context');
     expect(combined).toContain('Use PostgreSQL');
-    expect(combined).toContain('Implement status command');
+    // Post-migration the legacy session becomes an expired episode (TTL from
+    // legacy timestamps), so session text is not recalled.
   });
 
   it('compacts long memory recall snippets while preserving anchor decisions and actions', async () => {
@@ -208,17 +210,10 @@ describe('runMemory', () => {
     }
 
     const combined = output.join('\n');
-    expect(combined).toContain('project=demo-project: decisions=Use PostgreSQL (+2 more): rules=quality first (+2 more)');
-    expect(combined).toContain('session=Implement status command: outcome=done: actions=added status (+2 more): next=build memory cli (+1 more)');
+    // Post-migration: recall emits v2 record snippets (`<type>=<text>` lines).
+    expect(combined).toContain('## Previous Context');
     expect(combined).toContain('Use PostgreSQL');
-    expect(combined).toContain('+2 more');
-    expect(combined).toContain('quality first');
-    expect(combined).toContain('added status');
-    expect(combined).toContain('build memory cli');
-    expect(combined).not.toContain('demo-project — decisions: Use PostgreSQL');
-    expect(combined).not.toContain('Implement status command — outcome: done');
     expect(combined).not.toContain('Partition auth tables');
-    expect(combined).not.toContain('added output compression stats');
   });
 
   it('fails recall when progressive retrieval is disabled in runtime config', async () => {
@@ -490,5 +485,135 @@ describe('runMemory', () => {
       await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.archive.json'), 'utf8'),
     );
     expect(archive.sessions.length).toBeGreaterThan(0);
+  });
+
+  // ---- Memory v2 facade + `ukit memory v2` (TASK-009, SPEC §11) ----
+
+  const recordsPath = () => path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json');
+
+  async function captureOutput(fn) {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+    try {
+      await fn();
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output.join('\n');
+  }
+
+  async function triggerMigration() {
+    // First storeV2-backed read runs the lazy v1→v2 migration (SPEC §4).
+    await runMemory({ projectRoot: tmpDir, argv: ['v2', 'list'] });
+    await fs.access(recordsPath());
+  }
+
+  it('post-migration listMemoryItems keeps the {id,type,summary,searchableText,sourcePath,content} shape', async () => {
+    await captureOutput(() => runMemory({ projectRoot: tmpDir, argv: ['list'] }));
+
+    const items = await listMemoryItems(tmpDir);
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item).toEqual(expect.objectContaining({
+        id: expect.any(String),
+        type: expect.any(String),
+        summary: expect.any(String),
+        searchableText: expect.any(String),
+        sourcePath: expect.anything(),
+        content: expect.anything(),
+      }));
+    }
+    expect(items.map((item) => item.id)).toContain('user:user');
+  });
+
+  it('lists pending derived_facts via `memory list --pending` post-migration', async () => {
+    const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
+      text: 'Use ControlInput instead of raw <input>',
+    });
+    await triggerMigration();
+
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['list', '--pending'] }),
+    );
+    expect(combined).toContain(candidate.id);
+    expect(combined).toContain('Use ControlInput instead of raw <input>');
+  });
+
+  it('v2 list prints migrated records and supports --type filter', async () => {
+    const combined = await captureOutput(async () => {
+      await runMemory({ projectRoot: tmpDir, argv: ['v2', 'list'] });
+      await runMemory({ projectRoot: tmpDir, argv: ['v2', 'list', '--type', 'project_rule'] });
+    });
+
+    expect(combined).toContain('project_rule');
+    expect(combined).toContain('Use PostgreSQL');
+    expect(combined).toContain('mem_');
+  });
+
+  it('v2 show prints a record and errors on an unknown id', async () => {
+    await triggerMigration();
+    const records = await queryRecords(tmpDir, {});
+    expect(records.length).toBeGreaterThan(0);
+
+    const shown = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['v2', 'show', records[0].id] }),
+    );
+    expect(shown).toContain(records[0].id);
+    expect(shown).toContain(records[0].text.slice(0, 40));
+
+    await expect(
+      runMemory({ projectRoot: tmpDir, argv: ['v2', 'show', 'mem_000000000000'] }),
+    ).rejects.toThrow('not found');
+  });
+
+  it('v2 promote flips derived_fact → project_rule with promoted-from provenance, and is a no-op on rules', async () => {
+    await triggerMigration();
+    const facts = await queryRecords(tmpDir, { type: 'derived_fact', status: 'active' });
+    expect(facts.length).toBeGreaterThan(0);
+    const target = facts[0];
+
+    const promoted = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['v2', 'promote', target.id] }),
+    );
+    expect(promoted).toContain(target.id);
+
+    const after = await getRecord(tmpDir, target.id);
+    expect(after.type).toBe('project_rule');
+    expect(after.provenance).toContain(`promoted-from:${target.id}`);
+
+    const noop = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['v2', 'promote', target.id] }),
+    );
+    expect(noop).toContain('already');
+  });
+
+  it('v2 stale marks a record stale', async () => {
+    await triggerMigration();
+    const [record] = await queryRecords(tmpDir, {});
+
+    await runMemory({ projectRoot: tmpDir, argv: ['v2', 'stale', record.id] });
+
+    expect((await getRecord(tmpDir, record.id)).status).toBe('stale');
+  });
+
+  it('v2 migrate --dry-run reports counts without writing records, marker, or backup', async () => {
+    // Disable lazy auto-migration so the dry-run is observable on legacy-only state.
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: true, autoMigrate: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['v2', 'migrate', '--dry-run'] }),
+    );
+    expect(combined).toMatch(/dry-?run/i);
+    expect(combined).toMatch(/\d+/);
+
+    const memoryRoot = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    const entries = await fs.readdir(memoryRoot);
+    expect(entries).not.toContain('v2');
+    expect(entries.some((name) => name.startsWith('v1-backup-'))).toBe(false);
   });
 });

@@ -7,6 +7,14 @@ import {
   resolvePatternCandidate,
   runProjectHygiene,
 } from '../../core/memory/store.js';
+import {
+  getRecord,
+  loadRecords,
+  queryRecords,
+  stats as v2Stats,
+  updateRecord,
+} from '../../core/memory/storeV2.js';
+import { runMigration } from '../../core/memory/migrate.js';
 import { getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -26,6 +34,21 @@ function extractFlag(args, flag) {
 }
 
 async function listAllPendingPatternCandidates(projectRoot, runtimePaths) {
+  // v2 mode: pending pattern candidates live as derived_fact records with
+  // meta.legacyStatus === 'pending' (facade handles the conversion).
+  const records = await loadRecords(projectRoot);
+  if (records.length > 0) {
+    const projectIds = new Set(records.map((r) => r.project_id).filter(Boolean));
+    const results = [];
+    for (const projectId of projectIds) {
+      const pending = await listPendingPatternCandidates(projectRoot, projectId);
+      for (const candidate of pending) {
+        results.push({ ...candidate, projectId });
+      }
+    }
+    return results;
+  }
+
   let entries = [];
   try {
     entries = await fs.readdir(runtimePaths.projectsDir, { withFileTypes: true });
@@ -45,6 +68,106 @@ async function listAllPendingPatternCandidates(projectRoot, runtimePaths) {
   return results;
 }
 
+// ---- `ukit memory v2` ops (SPEC §11) ----
+
+async function runMemoryV2(projectRoot, args) {
+  const [opRaw, ...rest] = args;
+  const op = (opRaw ?? 'list').toLowerCase();
+
+  if (op === 'list') {
+    const typeFlag = extractFlag(rest, '--type');
+    const scopeFlag = extractFlag(typeFlag.rest, '--scope');
+    const statusFlag = extractFlag(scopeFlag.rest, '--status');
+    const records = await queryRecords(projectRoot, {
+      type: typeFlag.value ?? undefined,
+      scope: scopeFlag.value ?? undefined,
+      status: statusFlag.value ?? undefined,
+    });
+    if (records.length === 0) {
+      console.log('[UKit] No memory v2 records found.');
+      return;
+    }
+    for (const record of records) {
+      const scopeLabel = record.project_id ?? record.scope;
+      console.log(`${record.id} [${record.type}/${scopeLabel}/${record.status}] — ${record.text}`);
+    }
+    return;
+  }
+
+  if (op === 'show') {
+    const id = rest.join(' ').trim();
+    if (!id) {
+      throw new Error('Missing record id. Usage: ukit memory v2 show <id>');
+    }
+    const record = await getRecord(projectRoot, id);
+    if (!record) {
+      throw new Error(`Memory v2 record not found: ${id}`);
+    }
+    console.log(JSON.stringify(record, null, 2));
+    return;
+  }
+
+  if (op === 'promote') {
+    const id = rest.join(' ').trim();
+    if (!id) {
+      throw new Error('Missing record id. Usage: ukit memory v2 promote <id>');
+    }
+    const record = await getRecord(projectRoot, id);
+    if (!record) {
+      throw new Error(`Memory v2 record not found: ${id}`);
+    }
+    if (record.type === 'project_rule') {
+      console.log(`[UKit] ${id} is already a project_rule — nothing to do.`);
+      return;
+    }
+    if (record.type !== 'derived_fact' && record.type !== 'episode') {
+      throw new Error(`Cannot promote ${record.type} records (only derived_fact or episode).`);
+    }
+    // Explicit approval only — no auto-promotion (SPEC §11,
+    // memoryV2.promotion.episodeToRuleRequiresApproval).
+    const updated = await updateRecord(projectRoot, id, {
+      type: 'project_rule',
+      scope: 'repo',
+      provenance: `${record.provenance ?? 'manual'};promoted-from:${record.id}`,
+    });
+    console.log(`[UKit] Promoted ${updated.id} → project_rule.`);
+    return;
+  }
+
+  if (op === 'stale') {
+    const id = rest.join(' ').trim();
+    if (!id) {
+      throw new Error('Missing record id. Usage: ukit memory v2 stale <id>');
+    }
+    const updated = await updateRecord(projectRoot, id, { status: 'stale' });
+    if (!updated) {
+      throw new Error(`Memory v2 record not found: ${id}`);
+    }
+    console.log(`[UKit] Marked ${id} as stale.`);
+    return;
+  }
+
+  if (op === 'migrate') {
+    const dryRun = rest.includes('--dry-run');
+    const result = await runMigration(projectRoot, { dryRun });
+    if (dryRun) {
+      console.log(`[UKit] Dry-run: would migrate ${result.migrated} record(s), skip ${result.skipped}.`);
+      return;
+    }
+    if (result.migrated === 0) {
+      console.log('[UKit] Nothing to migrate (marker present or no legacy memory).');
+      return;
+    }
+    console.log(`[UKit] Migrated ${result.migrated} record(s) to v2.`);
+    console.log(`[UKit] Backup: ${result.backupDir ?? 'none'} — marker: ${result.markerPath}`);
+    const stats = await v2Stats(projectRoot);
+    console.log(`[UKit] v2 store: ${stats.total} record(s) — ${JSON.stringify(stats.byType)}`);
+    return;
+  }
+
+  throw new Error(`Unknown memory v2 op: ${op}. Expected list|show|promote|stale|migrate.`);
+}
+
 export async function runMemory({ projectRoot, argv = [] }) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   if (!(await pathExists(runtimePaths.runtimeRoot))) {
@@ -56,6 +179,11 @@ export async function runMemory({ projectRoot, argv = [] }) {
 
   if (HELP_FLAGS.has(subcommand)) {
     printMemoryHelp();
+    return;
+  }
+
+  if (subcommand === 'v2') {
+    await runMemoryV2(projectRoot, rest);
     return;
   }
 

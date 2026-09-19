@@ -38,6 +38,14 @@ beforeEach(async () => {
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'sessions'), { recursive: true });
 
+  // Pin autoMigrate off: with it on, the store facade migrates the v1 fixtures
+  // mid-test and races the mocked loadV2Records seam. memoryV2 stays enabled so
+  // the "v2 records" describe can still exercise the v2 path via an explicit
+  // records.json fixture.
+  await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), JSON.stringify({
+    memoryV2: { autoMigrate: false },
+  }, null, 2));
+
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
     preferences: { response_style: 'concise' },
     rules: ['quality first'],

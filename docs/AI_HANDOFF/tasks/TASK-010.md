@@ -1,8 +1,8 @@
 # TASK-010 — Context Compiler v1: peek→expand→read (compiler.js)
 
-- Status: `ready`
+- Status: `implemented`
 - Size: `L`
-- Owner: `-`
+- Owner: `executor (handoff/task-010)`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5–§8
@@ -64,3 +64,15 @@ yarn test tests/core/codeintel.test.js tests/core/contextPacket.test.js tests/co
 ## Discussion
 
 (chưa có comment)
+
+---
+
+## Executor Report — 2026-09-19
+
+- **Implemented**: `src/core/codeintel/compiler.js` — `compileContext(projectRoot, task, {mode?, budget?, depth?, read?, filesHinted?}) → packet`. Pipeline: `routeTask` (mode forceable via `opts.mode`/`task.flags.mode`) → `guardLevel` L0 freshness guard → `retrieve` (impact mode adds reverse-import edges) → budget-fitted selection → `validatePacket` safety net.
+- **Ladder**: `peek` → L0 outline evidence only (no excerpts, anchors/relations withheld); `targeted`/`explore` → L1 + anchors + relations; `impact` → L2 + impact edges; `deep_flow`/`analogy` routed but record `omitted:{what:'graph evidence',why:'provider unavailable'}`. `read` excerpts emitted when routed `depth>=2` or `read:true` (≤40 lines / ≤4000 chars per file).
+- **Budget**: token estimate = ⌈JSON bytes/4⌉ over evidence+anchors+relations; drops recorded `why:'budget'`; `budget.used` never exceeds `requested`. `mode:'none'` (or budget 0) → empty evidence, `omitted` `why:'mode-none'`, still valid.
+- **Freshness**: stale snapshot → `freshness.stale:true` + `next_actions` entry `ukit index refresh — snapshot stale (repair level Lx)`.
+- **TDD**: tests written red first (import of missing compiler.js failed), then implemented to green. All 6 required test cases added to `tests/core/codeintel.test.js` (14→20 tests).
+- **Verification**: `vitest run tests/core/codeintel.test.js tests/core/contextPacket.test.js tests/core/taskRouter.test.js tests/core/freshness.test.js` → 4 files, 37 tests, all pass.
+- **Note**: worktree vitest must be invoked as `./node_modules/.bin/vitest run --root <worktree>`; bare `yarn vitest` resolves to the main tree root.

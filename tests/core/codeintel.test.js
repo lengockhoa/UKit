@@ -6,6 +6,8 @@ import os from 'node:os';
 import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
 import { scanManifest } from '../../src/core/codeintel/manifest.js';
 import { retrieve } from '../../src/core/codeintel/retriever.js';
+import { compileContext } from '../../src/core/codeintel/compiler.js';
+import { validatePacket } from '../../src/core/codeintel/packet.js';
 import {
   registerProvider,
   listProviders,
@@ -258,5 +260,112 @@ describe('retrieve', () => {
     expect(edge.provider).toBeTruthy();
     expect(edge.evidence).toBeTruthy();
     expect('snapshot' in edge).toBe(true);
+  });
+});
+
+async function writeFreshnessSnapshot(rootDir, snapshot) {
+  const indexDir = path.join(rootDir, '.cache', 'index');
+  await fs.mkdir(indexDir, { recursive: true });
+  await fs.writeFile(path.join(indexDir, 'freshness.json'), JSON.stringify(snapshot, null, 2));
+}
+
+async function seedCompilerFixture(rootDir) {
+  await fs.mkdir(path.join(rootDir, 'src', 'alpha'), { recursive: true });
+  await fs.writeFile(path.join(rootDir, 'src', 'alpha.js'), 'export function alphaFn() { return 1; }\n');
+  await fs.writeFile(path.join(rootDir, 'src', 'beta.js'), 'export const beta = 2;\n');
+  await fs.writeFile(path.join(rootDir, 'src', 'gamma.js'), 'export const gamma = 3;\n');
+  const alphaFiles = ['src/alpha.js'];
+  for (const name of ['one', 'two', 'three', 'four', 'five']) {
+    const rel = `src/alpha/${name}.js`;
+    await fs.writeFile(path.join(rootDir, 'src', 'alpha', `${name}.js`), `export const ${name} = 0;\n`);
+    alphaFiles.push(rel);
+  }
+  await writeIndexArtifact(rootDir, 'files.json', {
+    items: [
+      ...alphaFiles.map((filePath) => ({ filePath, ext: '.js', mtimeMs: 1, size: 10 })),
+      { filePath: 'src/beta.js', ext: '.js', mtimeMs: 1, size: 10 },
+      { filePath: 'src/gamma.js', ext: '.js', mtimeMs: 1, size: 10 },
+    ],
+  });
+  await writeIndexArtifact(rootDir, 'symbols.json', {
+    items: [{ filePath: 'src/alpha.js', name: 'alphaFn', type: 'function', line: 1 }],
+  });
+}
+
+describe('compileContext', () => {
+  it('explore prompt emits a valid packet with task_type explore and budget.used <= requested', async () => {
+    await seedCompilerFixture(tmpDir);
+
+    const packet = await compileContext(tmpDir, 'where is alphaFn?');
+    expect(packet.task_type).toBe('explore');
+    const validation = validatePacket(packet);
+    expect(validation.errors).toEqual([]);
+    expect(validation.ok).toBe(true);
+    expect(packet.budget.used).toBeLessThanOrEqual(packet.budget.requested);
+  });
+
+  it("mode 'none' returns empty evidence, records mode-none in omitted, still valid", async () => {
+    await seedCompilerFixture(tmpDir);
+
+    const packet = await compileContext(tmpDir, 'fix typo', { mode: 'none' });
+    expect(packet.task_type).toBe('none');
+    expect(packet.evidence).toEqual([]);
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([expect.objectContaining({ why: 'mode-none' })]),
+    );
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('budget:100 forces drops — omitted entries carry why:budget and used<=100', async () => {
+    await seedCompilerFixture(tmpDir);
+
+    const packet = await compileContext(tmpDir, 'where is alpha?', { budget: 100 });
+    expect(packet.budget.requested).toBe(100);
+    expect(packet.budget.used).toBeLessThanOrEqual(100);
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([expect.objectContaining({ why: 'budget' })]),
+    );
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('stale freshness marks packet stale and suggests `ukit index refresh`', async () => {
+    await seedCompilerFixture(tmpDir);
+    await writeFreshnessSnapshot(tmpDir, {
+      identity: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+      headSha: 'oldsha',
+      overlayHash: 'oldoverlay',
+      configHash: 'oldconfig',
+    });
+
+    const packet = await compileContext(tmpDir, 'where is alpha?');
+    expect(packet.freshness.stale).toBe(true);
+    expect(packet.next_actions.join(' ')).toContain('ukit index refresh');
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('peek depth emits L0 outline evidence only — no excerpts', async () => {
+    await seedCompilerFixture(tmpDir);
+
+    const packet = await compileContext(tmpDir, 'src/alpha.js', { mode: 'peek' });
+    expect(packet.task_type).toBe('peek');
+    expect(packet.evidence.length).toBeGreaterThan(0);
+    for (const item of packet.evidence) {
+      expect(item.level).toBe('L0');
+      expect(item.excerpt).toBeUndefined();
+    }
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it("deep_flow/analogy without graph or embedding lanes → omitted 'provider unavailable'", async () => {
+    await seedCompilerFixture(tmpDir);
+
+    for (const mode of ['deep_flow', 'analogy']) {
+      const packet = await compileContext(tmpDir, 'refactor the pipeline', { mode });
+      expect(packet.task_type).toBe(mode);
+      expect(packet.omitted).toEqual(
+        expect.arrayContaining([expect.objectContaining({ why: 'provider unavailable' })]),
+      );
+      expect(validatePacket(packet).ok).toBe(true);
+    }
   });
 });

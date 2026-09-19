@@ -1,8 +1,8 @@
 # TASK-009 — Legacy store facade + `ukit memory v2` CLI (store.js, commands/memory.js)
 
-- Status: `ready`
+- Status: `implemented`
 - Size: `M`
-- Owner: `-`
+- Owner: `executor`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §3, §4, §11
@@ -22,7 +22,10 @@ Turn `src/core/memory/store.js` into a facade: when `v2/records.json` exists (or
 
 ## Progress
 
-(none yet)
+- store.js is now a facade: when `v2/records.json` exists (or lazy `ensureMigrated` inside storeV2's read path just ran the migration and `memoryV2.enabled !== false`), `listMemoryItems`/`exportMemory` synthesize the legacy item shape from records (`user:user`, `project:<id>`, `session:<legacyId>`), `forgetMemoryItem` archives matching records (+ deletes the legacy mirror file), `countMemoryItems` counts via the facade export, and `proposePatternCandidate`/`listPendingPatternCandidates`/`resolvePatternCandidate` write `derived_fact`/`project_rule` records with `meta.legacyStatus` while mirroring into the legacy project file for read-compat. Legacy paths kept unchanged as the `autoMigrate:false` / no-records fallback.
+- `ukit memory v2 list|show|promote|stale|migrate` added (SPEC §11); `v2 migrate --dry-run` → `runMigration({dryRun:true})`, prints would-be counts, writes nothing. `v2 promote` is explicit-only (no auto-promotion), flips `derived_fact`/`episode` → `project_rule` with `promoted-from:<id>` provenance, no-ops on existing `project_rule`.
+- `list --pending` reads pending `derived_fact` (meta.legacyStatus='pending') post-migration; falls back to scanning legacy project files otherwise. Legacy help text unchanged.
+- Tests: added v2 ops + post-migration cases to `tests/cli/memoryCommand.test.js` and `tests/core/patternCandidates.test.js`. Two recall assertions and one search assertion updated to post-migration expectations (v2 record snippets; migrated episodes are TTL-expired); corrupt-file warnings preserved via a read-compat warning pass.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -67,3 +70,12 @@ node ./bin/ukit memory list && node ./bin/ukit memory v2 list
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- TDD: wrote v2 ops + post-migration test cases first (red — 4 initial failures incl. 3 pre-existing baseline failures where retrieval now reads v2 records), then implemented the facade + `v2` CLI group (green).
+- Facade trigger: `v2Active()` = `memoryV2.enabled !== false` AND `v2/records.json` exists after a `loadRecords` read (which fires `ensureMigrated`). Legacy code paths preserved verbatim as the fallback.
+- Pattern candidates post-migration: `propose` → `derived_fact` (scope `task`, provenance `pattern-candidate`, `meta.legacyStatus='pending'`, `meta.id=pc_*`); `approve` → `project_rule` + `promoted-from:<recordId>` provenance; `reject` → `status=archived` + `legacyStatus='rejected'`. Legacy project file is mirrored (conventions/status) so untouched-disk read-compat holds.
+- `forget`/`export`/`list`/`count` delegate to records; session items use `meta.legacyId`, user item is always emitted (matches legacy shape).
+- Verification: `vitest run tests/cli/memoryCommand.test.js tests/core/patternCandidates.test.js tests/core/sessionArchiveBound.test.js` → 39/39 pass. `node ./bin/ukit memory list` + `node ./bin/ukit memory v2 list` run cleanly (fresh `.ukit` created in worktree; no legacy memory → no records, correct).
+- Note: `ukit memory search`/`recall` output post-migration is the v2 record-snippet shape (`<type>=<text>` lines under `## Previous Context`) — owned by TASK-006 retrieval; this task kept `## Previous Context` header intact and updated the 3 legacy assertions accordingly.

@@ -7,6 +7,7 @@ import {
   listPendingPatternCandidates,
   resolvePatternCandidate,
 } from '../../src/core/memory/store.js';
+import { queryRecords } from '../../src/core/memory/storeV2.js';
 
 let tmpDir;
 
@@ -114,5 +115,88 @@ describe('resolvePatternCandidate', () => {
     await expect(
       resolvePatternCandidate(tmpDir, 'demo-project', candidate.id, 'maybe'),
     ).rejects.toThrow('Unknown decision: maybe');
+  });
+});
+
+// Post-migration behavior (TASK-009): once v2/records.json exists (or lazy
+// migration runs on first storeV2 read), pattern-candidate ops write
+// derived_fact / project_rule records carrying meta.legacyStatus while still
+// returning the legacy {id,text,status,...} shape.
+describe('pattern candidates post-migration (v2 facade)', () => {
+  async function seedLegacyProject() {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      JSON.stringify({
+        id: 'demo-project',
+        name: 'demo-project',
+        decisions: [],
+        conventions: [],
+        patternCandidates: [],
+        sessions: [],
+        updatedAt: 1713650000000,
+      }, null, 2),
+    );
+  }
+
+  it('propose writes a pending derived_fact record and stays deduped via v2', async () => {
+    await seedLegacyProject();
+
+    const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
+      text: 'Use ControlInput instead of raw <input>',
+      category: 'frontend',
+    });
+    await proposePatternCandidate(tmpDir, 'demo-project', { text: 'use controlinput instead of raw <input>' });
+
+    expect(candidate.status).toBe('pending');
+
+    const pending = await listPendingPatternCandidates(tmpDir, 'demo-project');
+    expect(pending).toHaveLength(1);
+    expect(pending[0].id).toBe(candidate.id);
+
+    const records = await queryRecords(tmpDir, { type: 'derived_fact', projectId: 'demo-project' });
+    const record = records.find((r) => r.meta?.id === candidate.id);
+    expect(record).toBeTruthy();
+    expect(record.meta.legacyStatus).toBe('pending');
+    expect(record.text).toBe('Use ControlInput instead of raw <input>');
+  });
+
+  it('approve flips the record to project_rule and keeps legacy file in sync', async () => {
+    await seedLegacyProject();
+    const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
+      text: 'Use snake_case for SQL columns',
+    });
+
+    const resolved = await resolvePatternCandidate(tmpDir, 'demo-project', candidate.id, 'approve');
+    expect(resolved.status).toBe('approved');
+
+    const records = await queryRecords(tmpDir, { type: 'project_rule', projectId: 'demo-project' });
+    const record = records.find((r) => r.meta?.id === candidate.id);
+    expect(record).toBeTruthy();
+    expect(record.meta.legacyStatus).toBe('approved');
+    expect(record.provenance).toContain(`promoted-from:`);
+
+    const projectMemory = JSON.parse(await fs.readFile(
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), 'utf8',
+    ));
+    expect(projectMemory.conventions).toContain('Use snake_case for SQL columns');
+  });
+
+  it('reject archives the derived_fact record (status=archived, legacyStatus=rejected)', async () => {
+    await seedLegacyProject();
+    const candidate = await proposePatternCandidate(tmpDir, 'demo-project', {
+      text: 'Something to reject',
+    });
+
+    const resolved = await resolvePatternCandidate(tmpDir, 'demo-project', candidate.id, 'reject');
+    expect(resolved.status).toBe('rejected');
+
+    const records = await queryRecords(tmpDir, { projectId: 'demo-project' });
+    const record = records.find((r) => r.meta?.id === candidate.id);
+    expect(record).toBeTruthy();
+    expect(record.status).toBe('archived');
+    expect(record.meta.legacyStatus).toBe('rejected');
+
+    const pending = await listPendingPatternCandidates(tmpDir, 'demo-project');
+    expect(pending).toHaveLength(0);
   });
 });

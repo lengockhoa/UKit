@@ -2,6 +2,6 @@ Command: handoff-fullstack
 Goal: Modernize ukit memory + build Code Intelligence Plane (memory v2 migration, code-intel P0–P3 per advisor research doc) to cut tokens and raise result quality
 Base: main
 Phase: I3
-Cursor: plan committed f45eab2; wave 0 batch 1 starting (TASK-001, TASK-003)
-Next: run wave 0 batches (001/003 → 004/005 → 007), then wave 1 (002/006/008), wave 2 (009/010/011)
+Cursor: wave 1 committed 75ac775; wave 2 batch 1 starting (TASK-009, TASK-010)
+Next: wave 2 batch 1 (009/010) → batch 2 (011); then I4, Phase 4 review, Phase F
 QuietScans: 0/2
