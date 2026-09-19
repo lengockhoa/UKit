@@ -10,6 +10,11 @@ import {
   renderInstructionsFromDisk,
   checkRenderedInstructions,
 } from '../../src/render/instructionRenderer.js';
+import {
+  loadInstructionRules,
+  ruleCoverageReport,
+  forbiddenContentViolations,
+} from './helpers/semanticParity.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(repoRoot, p);
@@ -114,5 +119,89 @@ describe('instructionRenderer — repo/template boundary', () => {
       const markerRe = new RegExp(`<!--\\s*RULES?:[^>]*\\b${id}\\b[^>]*-->`);
       expect(markerRe.test(claude), `rendered templates/CLAUDE.md lost marker ${id}`).toBe(true);
     }
+  });
+});
+
+// FR-009 (SPEC §11): semantic checks must fail for the INTENDED reason on
+// synthetic mutations — assert on report/error content, never just "throws".
+describe('instructionRenderer — semantic-check mutations fail for the intended reason (FR-009)', () => {
+  it('deleting a critical marker → coverage report names that ID missing for that target', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
+    const rules = loadInstructionRules(repoRoot);
+
+    const mutated = new Map(rendered);
+    const agents = mutated.get('templates/AGENTS.md');
+    expect(agents).toContain('<!-- RULE: EXEC-01 -->');
+    mutated.set('templates/AGENTS.md', agents.replace('<!-- RULE: EXEC-01 -->\n', ''));
+
+    const report = ruleCoverageReport(rules, mutated);
+    expect(report.missing).toContainEqual({ target: 'templates/AGENTS.md', id: 'EXEC-01' });
+    // intended reason only — no collateral missing/duplicate elsewhere
+    expect(report.missing).toHaveLength(1);
+    expect(report.duplicate).toEqual([]);
+  });
+
+  it('duplicating a marker → coverage report names that ID duplicate with its count', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
+    const rules = loadInstructionRules(repoRoot);
+
+    const mutated = new Map(rendered);
+    const agents = mutated.get('templates/AGENTS.md');
+    expect(agents).toContain('<!-- RULE: IDX-02 -->');
+    mutated.set('templates/AGENTS.md', `${agents}\n<!-- RULE: IDX-02 -->\n`);
+
+    const report = ruleCoverageReport(rules, mutated);
+    expect(report.duplicate).toContainEqual({
+      target: 'templates/AGENTS.md',
+      id: 'IDX-02',
+      count: 2,
+    });
+    expect(report.duplicate).toHaveLength(1);
+    expect(report.missing).toEqual([]);
+  });
+
+  it('dropping a section reference from the layout → renderAll throws naming the dropped heading', () => {
+    const layout = YAML.parse(read('templates/instructions/layout.yaml'));
+    const sourceTexts = {
+      core: read('templates/instructions/core.md'),
+      'overlay:claude': read('templates/instructions/overlays/claude.md'),
+      'overlay:agents': read('templates/instructions/overlays/agents.md'),
+      'overlay:omp-rules': read('templates/instructions/overlays/omp-rules.md'),
+      'overlay:repo': read('templates/instructions/overlays/repo.md'),
+    };
+
+    // mutation: remove the reference from EVERY output so the heading is truly
+    // referenced by zero outputs (dropping it from one output only would leave
+    // the other four referencing it).
+    let removed = 0;
+    for (const spec of layout.outputs) {
+      const idx = spec.sections.findIndex((s) => s.heading === 'Compact Instructions');
+      if (idx >= 0) {
+        spec.sections.splice(idx, 1);
+        removed += 1;
+      }
+    }
+    expect(removed).toBeGreaterThan(0);
+
+    expect(() => renderAll(layout, sourceTexts, {})).toThrow(
+      /## section 'Compact Instructions' referenced by zero outputs/,
+    );
+  });
+
+  it('Release Policy inserted into a template output → forbidden-content check fails on that target', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
+
+    const mutated = new Map(
+      [...rendered.entries()].filter(([target]) => target.startsWith('templates/')),
+    );
+    mutated.set(
+      'templates/AGENTS.md',
+      `${mutated.get('templates/AGENTS.md')}\n## Release Policy (mandatory — never replace)\n`,
+    );
+
+    const violations = forbiddenContentViolations(mutated, ['Release Policy']);
+    expect(violations).toEqual([
+      { target: 'templates/AGENTS.md', needle: 'Release Policy' },
+    ]);
   });
 });

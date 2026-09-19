@@ -73,3 +73,71 @@ grep -c "byte-identical\|CLAUDE_ONLY\|AGENTS_ONLY" tests/consistency/contextDocs
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_MODEL: `claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)`
+
+### Environment notes
+
+- Worktree had NO `node_modules` → symlinked `node_modules -> ../../node_modules`.
+- Gitignored files absent in worktree were copied/generated from the main checkout, as TASK-005 did:
+  - `templates/instructions/overlays/agents.md` + `claude.md` — **these are ignored by `templates/.gitignore` rules `AGENTS.md`/`CLAUDE.md` (lines 57-58) which match at any depth**, so TASK-005's committed overlay sources never reached this branch. Copied from main. Out-of-scope gap (templates/** excluded from TASK-006) — flagged for the reviewer: the gitignore patterns need `templates/AGENTS.md`-style root-anchoring or a `!overlays/` negation in a follow-up task.
+  - `.ukit/`, `.claude/`, `.codex/` copied from main (needed by `ompContextLayer.test.js` reading `.ukit/storage/config.json`).
+  - Root `CLAUDE.md`/`AGENTS.md` generated via `node scripts/docs/render-instructions.mjs --write`.
+
+### TDD — RED (step 1, actual failing output)
+
+New `contextDocsParity.test.js` run before the generated outputs existed (worktree pre-state: root `CLAUDE.md`/`AGENTS.md` absent, overlay sources absent). First run — 9 failed, 8 passed:
+
+```
+ FAIL  tests/consistency/contextDocsParity.test.js > rendered instruction artifacts match the committed files (FR-008a) > checkRenderedInstructions reports zero drift against disk
+Error: ENOENT: no such file or directory, open '.../task-006/templates/instructions/overlays/claude.md'
+  ❯ Module.renderInstructionsFromDisk src/render/instructionRenderer.js:198:28
+ FAIL  ... > repo-only content never leaks into template outputs (FR-008d) > Release Policy is absent ...
+Error: ENOENT ... overlays/claude.md
+ FAIL  ... > marker placement stays inside <!-- RULE… --> comments
+Error: ENOENT ... overlays/claude.md
+ Test Files  1 failed (1)
+      Tests  9 failed | 8 passed (17)
+```
+
+After restoring sources, two further RED iterations on my own new assertions (then fixed):
+- `no rule ID appears outside a marker comment` → `AssertionError: expected 0 to be greater than 0` (sanity check ran against marker-free `templates/.omp/RULES.md`; scoped to marker-bearing targets).
+- `dropping a section reference → renderAll throws` → threw `'output CLAUDE.md: unresolved template variable {{ukit.version}}'` instead (heading still referenced by 4 other outputs; mutation now removes it from EVERY output spec, giving the intended `## section 'Compact Instructions' referenced by zero outputs` error).
+
+### GREEN (step 2)
+
+```
+ ✓ tests/consistency/contextDocsParity.test.js (17 tests) 62ms
+ ✓ tests/consistency/instructionRender.test.js (12 tests) 66ms
+ Test Files  2 passed (2)
+      Tests  29 passed (29)
+```
+
+### §Verification Commands — full output
+
+1. `yarn test tests/consistency/contextDocsParity.test.js tests/consistency/instructionRender.test.js`
+   → 2 files passed, 29 tests passed (output above).
+2. `yarn test tests/consistency/instructionRules.test.js tests/consistency/ompContextLayer.test.js tests/consistency/staleVersionProse.test.js`
+   ```
+   ✓ tests/consistency/ompContextLayer.test.js (16 tests)
+   ✓ tests/consistency/instructionRules.test.js (8 tests)
+   ✓ tests/consistency/staleVersionProse.test.js (9 tests)
+   Test Files  3 passed (3) — Tests 33 passed (33)
+   ```
+   (First attempt failed 2 tests with `ENOENT .ukit/storage/config.json` until `.ukit/` was copied — env-only, not a code failure.)
+3. `node scripts/docs/render-instructions.mjs --check` → no output, `CHECK_EXIT=0`.
+4. `grep -c "byte-identical\|CLAUDE_ONLY\|AGENTS_ONLY" tests/consistency/contextDocsParity.test.js || true` → `0` (exit 1).
+
+### Files changed
+
+- `tests/consistency/contextDocsParity.test.js` — rewritten per FR-008: drift check, per-artifact rule-marker coverage, overlay heading-set allowlists (`{Session Start — OpenCode, Project Owner Instructions — Codex and OpenCode}` / `{}`), forbidden `Release Policy` check on template outputs, marker-comment placement check; kept version-interpolation, manifest `variables` parity, and owner-instructions verbatim describes.
+- `tests/consistency/instructionRender.test.js` — appended FR-009 mutation describe (4 tests, each asserting report/error content).
+- `tests/consistency/helpers/semanticParity.js` — NEW shared helpers (`markerCounts`, `ruleCoverageReport`, `loadInstructionRules`, `overlayHeadingSet`, `forbiddenContentViolations`) so the parity suite and the mutation suite share one report shape. Added under `tests/` (allowed — task is tests-only).
+
+### Deviations / notes
+
+- Shared helper file added (one extra file vs the listed targets) to avoid duplicating coverage logic between the two test files; both are test-side files, scope preserved.
+- `templates/.omp/RULES.md` carries one `<!-- RULES: CORE-01 CORE-02 -->` marker despite the manifest comment calling it marker-free; coverage checks only `marker_in` artifacts, so this is tolerated (noted for reviewer).
+- Milestone commit `b59e8d4` on `handoff/task-006` — not pushed.

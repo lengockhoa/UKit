@@ -3,6 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  renderInstructionsFromDisk,
+  checkRenderedInstructions,
+} from '../../src/render/instructionRenderer.js';
+import {
+  loadInstructionRules,
+  markerCounts,
+  overlayHeadingSet,
+  ruleCoverageReport,
+  forbiddenContentViolations,
+} from './helpers/semanticParity.js';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
@@ -13,95 +25,126 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 // "3-Tier Model Routing" block, so omp was never told the tier table existed and defaulted to one
 // model. It also still said "UKit v1.5.1" while CLAUDE.md said v2.2.1.
 //
-// Five section PAIRS had also been renamed apart (Core Rule/Core UKit Rule, Fast Classification/
-// Fast Task Classification, ...), which is what let the drift hide: once the headings differ, no
-// diff lines up and the gap is invisible. Hence this compares by heading NAME, not by position.
-//
-// Rule enforced here: every `## ` section must exist in BOTH files with byte-identical bodies,
-// unless it is listed below with a reason for being harness-specific.
+// DOC-103 (SPEC FR-008): the old per-section byte-equality loop and its per-host
+// allowlist objects are superseded by generated-output checks. Both files are now rendered from
+// templates/instructions/ sources by scripts/docs/render-instructions.mjs, so "same instruction
+// set" is proven by (a) rendered == disk, (b) every manifest rule marker delivered exactly once,
+// and (c) host-only sections defined exactly by the overlay sources — not by comparing two forks.
 
-const CLAUDE_ONLY = {
-  // Empty on purpose. Anything Claude Code needs, omp/Codex/OpenCode need too — the harnesses
-  // differ in how they LAUNCH things, not in the rules they follow. If you are about to add an
-  // entry here, prefer phrasing the section so it covers every harness instead.
-};
+describe('rendered instruction artifacts match the committed files (FR-008a)', () => {
+  it('checkRenderedInstructions reports zero drift against disk', async () => {
+    const drift = await checkRenderedInstructions({ repoRoot: root });
+    expect(drift).toEqual([]);
+  });
 
-const AGENTS_ONLY = {
-  'Session Start — OpenCode':
-    'OpenCode reads AGENTS.md at session start but does NOT auto-load .claude/skills/, so it ' +
-    'needs an explicit read-the-SKILL.md routine. Claude Code and omp both discover skills ' +
-    'natively and would only be slowed down by it.',
-  'Project Owner Instructions — Codex and OpenCode':
-    'Claude gets the project-owner instructions through a runtime hook, and omp gets them ' +
-    'through its runtime hook too. Codex and OpenCode have no verified runtime include ' +
-    'channel, so they need an in-file pointer. Copying the section to CLAUDE.md would create ' +
-    'an unnecessary correctness dependency on a doc Claude never needs to re-read.',
-};
+  it('renders all five contract targets', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
+    expect([...rendered.keys()].sort()).toEqual(
+      [
+        'AGENTS.md',
+        'CLAUDE.md',
+        'templates/.omp/RULES.md',
+        'templates/AGENTS.md',
+        'templates/CLAUDE.md',
+      ].sort(),
+    );
+  });
+});
 
-/** Split a doc into `## `-level sections. `###` subsections stay inside their parent. */
-function sections(text) {
-  const out = new Map();
-  // Deliberately not a global-regex split: a fenced code block containing "## " would corrupt
-  // the boundaries. These two docs have no such fence today, and the line-walk stays correct
-  // if one is ever added at a `###` level.
-  let name = null;
-  let buf = [];
-  for (const line of text.split('\n')) {
-    const m = /^## (?!#)(.+)$/.exec(line);
-    if (m) {
-      if (name !== null) out.set(name, buf.join('\n').trim());
-      name = m[1].trim();
-      buf = [];
-    } else if (name !== null) {
-      buf.push(line);
+describe('every marker_in-applicable rule ID is delivered exactly once per artifact (FR-008b)', () => {
+  it('coverage map has zero missing and zero duplicate rule markers', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
+    const rules = loadInstructionRules(root);
+    const report = ruleCoverageReport(rules, rendered);
+    expect(report.missing, 'rule IDs absent from a marker_in artifact').toEqual([]);
+    expect(report.duplicate, 'rule IDs emitted more than once in an artifact').toEqual([]);
+  });
+
+  it('every critical rule actually carries a marker somewhere', async () => {
+    // A critical rule with an empty marker_in would silently escape the coverage net.
+    const rules = loadInstructionRules(root);
+    for (const rule of rules.filter((r) => r.kind === 'critical')) {
+      expect(
+        (rule.marker_in || []).length,
+        `critical rule ${rule.id} declares no marker_in artifacts`,
+      ).toBeGreaterThan(0);
     }
-  }
-  if (name !== null) out.set(name, buf.join('\n').trim());
-  return out;
-}
+  });
+});
 
-describe('CLAUDE.md and AGENTS.md stay one instruction set across harnesses', () => {
-  const claude = sections(read('templates/CLAUDE.md'));
-  const agents = sections(read('templates/AGENTS.md'));
+describe('overlay sources exactly define the host-only sections (FR-008c)', () => {
+  const AGENTS_OVERLAY_SECTIONS = [
+    'Session Start — OpenCode',
+    'Project Owner Instructions — Codex and OpenCode',
+  ];
 
-  it('parses both docs into sections', () => {
-    expect(claude.size).toBeGreaterThan(10);
-    expect(agents.size).toBeGreaterThan(10);
+  it('agents overlay heading set matches the expected AGENTS-only allowlist', () => {
+    // The overlay source is the allowlist now — asserting its heading set keeps
+    // an accidental third section from silently widening the AGENTS-only surface.
+    expect(overlayHeadingSet(root, 'agents')).toEqual(AGENTS_OVERLAY_SECTIONS);
   });
 
-  it('neither doc has a section the other lacks without a stated reason', () => {
-    const onlyClaude = [...claude.keys()].filter((k) => !agents.has(k) && !(k in CLAUDE_ONLY));
-    const onlyAgents = [...agents.keys()].filter((k) => !claude.has(k) && !(k in AGENTS_ONLY));
-
-    expect(onlyClaude, 'sections in CLAUDE.md but not AGENTS.md').toEqual([]);
-    expect(onlyAgents, 'sections in AGENTS.md but not CLAUDE.md').toEqual([]);
+  it('claude overlay declares no sections — CLAUDE.md has no host-only surface', () => {
+    expect(overlayHeadingSet(root, 'claude')).toEqual([]);
   });
 
-  it('every allowlisted harness-only section actually exists', () => {
-    // Otherwise a stale allowlist entry silently excuses nothing while looking like it does.
-    for (const name of Object.keys(CLAUDE_ONLY)) {
-      expect(claude.has(name), `CLAUDE_ONLY lists "${name}" but CLAUDE.md has no such section`).toBe(
-        true,
+  it('rendered AGENTS carries the overlay sections; rendered CLAUDE does not', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
+    const agents = rendered.get('templates/AGENTS.md');
+    const claude = rendered.get('templates/CLAUDE.md');
+    for (const heading of AGENTS_OVERLAY_SECTIONS) {
+      expect(agents, `rendered AGENTS.md lost overlay section "${heading}"`).toContain(
+        `## ${heading}`,
+      );
+      expect(claude, `rendered CLAUDE.md gained AGENTS-only section "${heading}"`).not.toContain(
+        `## ${heading}`,
       );
     }
-    for (const name of Object.keys(AGENTS_ONLY)) {
-      expect(agents.has(name), `AGENTS_ONLY lists "${name}" but AGENTS.md has no such section`).toBe(
-        true,
-      );
+  });
+
+  it('root AGENTS.md carries the same overlay sections as the template output', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
+    const agents = rendered.get('AGENTS.md');
+    for (const heading of AGENTS_OVERLAY_SECTIONS) {
+      expect(agents).toContain(`## ${heading}`);
     }
   });
+});
 
-  const shared = [...claude.keys()].filter((k) => agents.has(k));
-
-  it('finds shared sections to compare', () => {
-    expect(shared.length).toBeGreaterThan(10);
+describe('repo-only content never leaks into template outputs (FR-008d)', () => {
+  it('Release Policy is absent from all rendered template outputs', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
+    const templateOutputs = new Map(
+      [...rendered.entries()].filter(([target]) => target.startsWith('templates/')),
+    );
+    const violations = forbiddenContentViolations(templateOutputs, ['Release Policy']);
+    expect(violations).toEqual([]);
   });
+});
 
-  for (const name of shared) {
-    it(`"${name}" is byte-identical in both docs`, () => {
-      expect(agents.get(name)).toBe(claude.get(name));
-    });
-  }
+describe('marker placement stays inside <!-- RULE… --> comments', () => {
+  it('no rule ID appears in template outputs outside a marker comment', async () => {
+    // Markers are comment-only per SPEC §7.1; a rule ID typed into prose would
+    // satisfy a naive substring check while delivering no marker.
+    const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
+    const rules = loadInstructionRules(root);
+    const markerTargets = [...new Set(rules.flatMap((r) => r.marker_in || []))];
+    for (const target of markerTargets) {
+      const content = rendered.get(target);
+      expect(content, `rendered output missing marker-bearing target ${target}`).toBeTruthy();
+      const withoutMarkers = content.replace(/<!--\s*RULES?:[^>]*-->/g, '');
+      for (const rule of rules) {
+        if (!(rule.marker_in || []).includes(target)) continue;
+        expect(
+          withoutMarkers.includes(`RULE: ${rule.id}`) ||
+            withoutMarkers.includes(`RULES: ${rule.id}`),
+          `${target} mentions marker ${rule.id} outside a comment`,
+        ).toBe(false);
+      }
+      // sanity: the marker-bearing artifact actually carries markers
+      expect(markerCounts(content).size).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('context docs never hardcode the UKit version', () => {
