@@ -205,3 +205,89 @@ describe('instructionRenderer — semantic-check mutations fail for the intended
     ]);
   });
 });
+
+// DOC-104 (SPEC §9.2, FR-010/011/012): post-shrink budgets + extraction
+// guarantees. Critical rule fidelity is asserted against the RENDERED
+// artifacts, not just committed bytes, so a future core edit that drops an
+// anchor fails here even if --check is bypassed.
+describe('DOC-104 shrink — budgets, anchors, extraction', () => {
+  const markerFiles = [
+    'templates/CLAUDE.md',
+    'templates/AGENTS.md',
+    'CLAUDE.md',
+    'AGENTS.md',
+  ];
+
+  it('rendered contract line budgets met', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
+    const lines = (t) => rendered.get(t).split('\n').length - 1; // trailing \n
+    expect(lines('templates/CLAUDE.md')).toBeLessThanOrEqual(216);
+    expect(lines('templates/AGENTS.md')).toBeLessThanOrEqual(229);
+    const rules = rendered.get('templates/.omp/RULES.md');
+    expect(lines('templates/.omp/RULES.md')).toBeLessThan(80);
+    // marker-free by SPEC §7.1 policy
+    expect(rules).not.toMatch(/<!--\s*RULES?:/);
+  });
+
+  it('every critical rule keeps marker AND anchor in rendered output', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
+    const manifest = YAML.parse(read('manifests/instructionRules.yaml'));
+    for (const rule of manifest.rules) {
+      if (rule.kind !== 'critical') continue;
+      for (const target of rule.marker_in) {
+        expect(markerFiles, `marker_in target ${target} must be a marker file`).toContain(target);
+        const text = rendered.get(target);
+        expect(text, `${target} missing from rendered map`).toBeTruthy();
+        const markerRe = new RegExp(`<!--\\s*RULES?:[^>]*\\b${rule.id}\\b[^>]*-->`, 'g');
+        const hits = text.match(markerRe) || [];
+        expect(hits, `${target} marker count for ${rule.id}`).toHaveLength(1);
+        expect(text, `${target} lost anchor for ${rule.id}`).toContain(rule.anchor);
+      }
+    }
+  });
+
+  it('moved detail exists in shipped docs, not dropped', async () => {
+    const internalsPath = 'templates/docs/UKIT_INTERNALS.md';
+    expect(fs.existsSync(abs(internalsPath)), 'UKIT_INTERNALS.md must ship').toBe(true);
+    const internals = read(internalsPath);
+    expect(internals).toContain('# UKIT Internal Orchestration');
+    for (const needle of ['unic-lite', 'ukit-small-task-maintainer', '3-Tier', 'Post-Edit']) {
+      expect(internals, `UKIT_INTERNALS.md missing ${needle}`).toContain(needle);
+    }
+    expect(read('templates/docs/AI_HANDOFF/RULES.md')).toContain('RUN.md');
+    // PROMPT_CACHING.md unchanged-or-grew vs its pre-shrink tracked size floor
+    expect(read('templates/docs/PROMPT_CACHING.md').split('\n').length).toBeGreaterThanOrEqual(120);
+  });
+
+  it('Release Policy still absent from templates, present in roots', async () => {
+    const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
+    for (const t of markerFiles) {
+      const has = rendered.get(t).includes('Release Policy');
+      expect(has, `${t} Release Policy boundary flipped`).toBe(!t.startsWith('templates/'));
+    }
+  });
+
+  it('post-shrink render still byte-stable', async () => {
+    const first = await renderInstructionsFromDisk({ repoRoot, write: false });
+    const second = await renderInstructionsFromDisk({ repoRoot, write: false });
+    for (const [target, content] of first) {
+      expect(second.get(target)).toBe(content);
+      expect(read(target), `${target} drifted`).toBe(content);
+    }
+  });
+
+  it('docs-ukit-internals manifest item valid', () => {
+    const platform = YAML.parse(read('manifests/platform.full.yaml'));
+    const items = platform.items || platform.files || [];
+    const item = items.find((i) => i.id === 'docs-ukit-internals');
+    expect(item, 'platform.full.yaml missing docs-ukit-internals').toBeTruthy();
+    expect(item.sourceTemplate).toBe('docs/UKIT_INTERNALS.md');
+    expect(item.targetPath).toBe('docs/UKIT_INTERNALS.md');
+    expect(item.enabledByDefault).toBe(true);
+    expect(item.packs).toContain('core');
+    const registry = YAML.parse(read('manifests/documentation.yaml'));
+    const entry = registry.entries.find((e) => e.id === 'tpl-docs-ukit-internals');
+    expect(entry, 'documentation.yaml missing tpl-docs-ukit-internals').toBeTruthy();
+    expect(entry.path).toBe('templates/docs/UKIT_INTERNALS.md');
+  });
+});

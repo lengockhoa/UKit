@@ -54,8 +54,8 @@ Thumbs.db
 # templates/.claude/ukit/index/task-budget-validator.mjs). The root .gitignore
 # already carries the anchored /.claude/ /.codex/ /.omp/ /.ukit/ exclusions.
 opencode.json
-AGENTS.md
-CLAUDE.md
+/AGENTS.md
+/CLAUDE.md
 docs/STATUS.md
 docs/TASKS.md
 .codex/settings.local.json

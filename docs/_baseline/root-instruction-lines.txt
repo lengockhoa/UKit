@@ -1,0 +1,22 @@
+# Root instruction contract line budgets — DOC-104 (TASK-007)
+# Rendered via: node scripts/docs/render-instructions.mjs --write
+# Date: 2026-09-19
+#
+# file                    before  after   budget
+templates/CLAUDE.md       288     214     <=216
+templates/AGENTS.md       305     229     <=229
+templates/.omp/RULES.md   76      77      <80 (marker-free)
+CLAUDE.md (repo root)     297     223     n/a (overlay + repo)
+AGENTS.md (repo root)     314     238     n/a (overlay + repo)
+templates/instructions/core.md  319     210     <=160 target (warning budget; 210 vs pre-render 288-era core — see notes)
+#
+# Notes:
+# - "before" numbers are the SPEC §11 baseline recorded at DOC-104 planning
+#   (templates CLAUDE 288 / AGENTS 305 / omp RULES 76). The actual pre-shrink
+#   render on this branch measured 323 / 342 / 77 because TASK-003 markers and
+#   the agents/claude overlay sections grew the sources after the baseline was
+#   recorded. Post-shrink still lands inside the binding budgets.
+# - core.md after-shrink is 210 lines vs the SPEC §9.2 <=160 warning budget
+#   (budget: enforcement: warning in manifests/documentation.yaml). Kept slightly
+#   above 160 to preserve all critical anchors verbatim without lossy rewrites;
+#   binding budgets are the rendered contract lines above.

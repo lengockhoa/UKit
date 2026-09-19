@@ -246,6 +246,21 @@ items:
     packs:
       - core
 
+  # Shipped internal-orchestration detail (tier tables, subagent policy, sidecar review,
+  # small-task maintainer, helper/runtime/budget/status detail, DuraOne). Extracted from
+  # templates/instructions/core.md in DOC-104; `overwrite_with_backup` so `ukit update`
+  # refreshes it alongside the root contracts that point at it.
+  - id: docs-ukit-internals
+    type: config
+    sourceTemplate: docs/UKIT_INTERNALS.md
+    targetPath: docs/UKIT_INTERNALS.md
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: core-skill-delivery
     type: skill
     sourceTemplate: .claude/skills/delivery/SKILL.md
