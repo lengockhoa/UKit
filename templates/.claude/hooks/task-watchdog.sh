@@ -151,18 +151,37 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       stdio: ['pipe', 'pipe', 'inherit'],
     });
     let delegatedOutput = '';
+    // BUG-C23-07: spawn-error / killed-empty-output paths abandoned the delegated
+    // stop evaluation silently — announce a degrade (SPEC §8(ii)) when the child
+    // fails or is force-killed with nothing to say. Fail-open posture kept.
+    let killedByDeadline = false;
+    const emitDelegateDegrade = (reason) => {
+      try {
+        process.stdout.write(`${JSON.stringify({
+          systemMessage: `UKit task-watchdog: delegated stop evaluation ${reason} — this stop passed without coordinator review.`,
+        })}\n`);
+      } catch {}
+    };
+    // Fire marginally BEFORE the process self-deadline so the close handler still
+    // has a tick to emit the degrade after the kill lands.
     const killTimer = setTimeout(() => {
+      killedByDeadline = true;
       try { child.kill('SIGKILL'); } catch {}
-    }, HOOK_DEADLINE_MS);
+    }, Math.max(100, HOOK_DEADLINE_MS - 250));
     if (typeof killTimer.unref === 'function') killTimer.unref();
     child.stdout.on('data', (chunk) => { delegatedOutput += chunk; });
     child.stdin.on('error', () => {}); // a stub coordinator that never reads stdin must not crash us
-    child.on('error', () => {
+    child.on('error', (spawnErr) => {
+      emitDelegateDegrade(`failed to spawn (${String(spawnErr?.message ?? spawnErr).slice(0, 150)})`);
       try { process.exit(0); } catch {}
     });
     child.on('close', () => {
       try {
-        if (delegatedOutput.trim()) process.stdout.write(delegatedOutput);
+        if (delegatedOutput.trim()) {
+          process.stdout.write(delegatedOutput);
+        } else if (killedByDeadline) {
+          emitDelegateDegrade(`exceeded its ${HOOK_DEADLINE_MS}ms deadline and was killed`);
+        }
       } catch {}
       process.exit(0);
     });
@@ -228,8 +247,14 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     } catch {}
   }
   process.exit(0);
-})().catch(() => {
-  // Fail-open: never let an exception kill the hook.
+})().catch((err) => {
+  // Fail-open: never let an exception kill the hook — but BUG-C23-07: a crashed
+  // watchdog abandons configured budget evaluation, so announce it (SPEC §8(ii)).
+  try {
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: `UKit task-watchdog crashed (${String(err?.message ?? err).slice(0, 200)}) — task budget evaluation skipped this pass.`,
+    })}\n`);
+  } catch {}
   try {
     process.exit(0);
   } catch {}

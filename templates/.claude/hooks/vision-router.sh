@@ -305,6 +305,13 @@ async function readTextSafe(filePath) {
       // anything) plus the failure reason. Never the whole payload.
       const head = typeof out === 'string' && out ? `; output head: ${out.slice(0, 200)}` : '';
       process.stderr.write(`vision-router: extractor call skipped (${err?.message ?? err})${head}\n`);
+      // BUG-C23-07: a failed extractor call abandons the configured vision hint —
+      // announce the degrade (SPEC §8(ii)); fail-open posture kept.
+      try {
+        process.stdout.write(`${JSON.stringify({
+          systemMessage: `UKit vision-router: image extractor call failed (${String(err?.message ?? err).slice(0, 150)}) — vision routing hint skipped this turn.`,
+        })}\n`);
+      } catch {}
     }
   } catch {
     // Missing extractor is a normal fail-open condition.
@@ -457,6 +464,13 @@ async function readTextSafe(filePath) {
   process.exit(0);
 })().catch((err) => {
   process.stderr.write(`vision-router: unexpected error (${err?.message ?? err})\n`);
+  // BUG-C23-07: a crashed vision router abandons configured advisory work —
+  // announce the degrade (SPEC §8(ii)); fail-open posture kept.
+  try {
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: `UKit vision-router crashed (${String(err?.message ?? err).slice(0, 200)}) — vision routing hint skipped this turn.`,
+    })}\n`);
+  } catch {}
   process.exit(0);
 });
 NODE
