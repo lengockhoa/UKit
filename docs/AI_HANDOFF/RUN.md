@@ -2,6 +2,6 @@ Command: handoff-fullstack
 Goal: Re-audit all of UKit on the 2.6.4 patch — debug and fix every system-hang/freeze/silent-idle defect incl. silently-blocking hooks (must announce), ≥10 bugs with concrete root causes, precise fixes, ship new patch with fewest bugs possible.
 Base: main
 Phase: I3
-Cursor: wave-3 — 077+078 merged (13/15 rows fixed; A 5/5, B 8/8 incl. C23-08 stall-breaker); 079 lane-C running (C23-11,14; bin/ukit + src/core edits in flight); 080 cancelled_superseded
-Next: collect 079 → merge → TASK-081 regression gate (yarn test + liveness + release-core + artifact + §8 sweep + parity + async re-census + C22 re-verify) → TASK-082 release 2.6.5
+Cursor: wave-3+gate done — 077/078/079 merged, 080 superseded, TASK-081 PASS (15/15 verified, 2360/2360 green, 3 fallout repairs)
+Next: R-phase reviews (code-reviewer per task, ≠ executor, ≤2 rounds) → TASK-082 release 2.6.5 (docs sync + bump + release:verify + npm publish + parity) → Phase F archive
 QuietScans: 0/2
