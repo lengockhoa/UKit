@@ -142,7 +142,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — force sweep throw; assert bounded degrade emission (and silence below rate limit).
 
 ### BUG-C23-11 · `memory/projects/<id>.archive.json` append-only, unbounded
-- Status: confirmed
+- Status: fixed
+- Fix: `memory.maxArchivedSessions` config (default 50, validated positive number) caps archive at write time in `appendSessionArchive`; oldest evicted via `slice(-cap)`.
+- Test: `tests/core/sessionArchiveBound.test.js`
 - Severity: low
 - Lane: C
 - Source: new (lane-B storage census; file ownership → lane C)
