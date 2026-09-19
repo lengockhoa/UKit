@@ -1,0 +1,78 @@
+# TASK-212 — PROMPT_CACHING shipped/internal split (DOC-206)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §7
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §FR-011, FR-012
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Split `docs/PROMPT_CACHING.md` (378 lines): keep canonical ruleset + adoption matrix + pointer; move vendor evidence sections verbatim to `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md`; replace the hardcoded `>=120` template floor in `instructionRender.test.js` with a registry-derived budget check. Shipped `templates/docs/PROMPT_CACHING.md` is untouched.
+
+## Target Files
+
+- `docs/PROMPT_CACHING.md` — remove `## Anthropic|OpenAI|DeepSeek|GLM|MiniMax|Non-items` sections (lines ~59-253); keep header/provenance, Overview, Evidence labels (summary ok), Unified ruleset (CTX-01..10 + application note + SHOULD + never-do + history boundary + correctness-over-prefix), Runtime tool-call policy, Adoption matrix; add pointer paragraph to the research file; target ≤230 lines
+- `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md` — NEW: title + provenance line ("extracted from docs/PROMPT_CACHING.md, DOC-206, 2026-09-19") + moved vendor sections verbatim + Sources + non-items note
+- `tests/consistency/instructionRender.test.js` — replace hardcoded `>=120` floor (line ~259) with a check that reads `templates/docs/PROMPT_CACHING.md` budget from `manifests/documentation.yaml` if declared, else keeps an explicit named constant with a comment linking the registry entry
+
+## Progress
+
+<!-- append milestone entries per handoff.milestoneIntervalMin -->
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | `docs/PROMPT_CACHING.md` retains all `CTX-0`..`CTX-10` rows + once-per-epoch note + pointer to `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md` | `releaseDocs.test.js` string assertions pass; pointer exists | real file |
+| 2 | happy | research file contains all 5 vendor headings + `checked 2026-09-13` labels | headings present; ≤378+10 lines | real file |
+| 3 | edge (no orphan claims) | canonical file no longer carries vendor URLs (anthropic/openai/deepseek/z.ai/minimax) | zero matches for vendor domains in canonical file | grep |
+| 4 | edge (budget) | `instructionRender.test.js` floor derives from registry or named constant — no bare magic number | test still guards `templates/docs/PROMPT_CACHING.md` size | modified test |
+
+## Test Files
+
+- `tests/consistency/instructionRender.test.js` — modified
+- `tests/core/releaseDocs.test.js` — existing regression net (no edit expected; must stay green)
+- `tests/consistency/docContracts.test.js` — owned by TASK-209 (wave 0); its `links` check covers the new cross-file pointer at the wave-1 boundary (no edit here)
+
+## Verification Commands
+
+```bash
+./node_modules/.bin/vitest run tests/core/releaseDocs.test.js tests/consistency/instructionRender.test.js tests/integration/artifactReferenceIntegrity.test.js tests/consistency/docRegistry.test.js
+wc -l docs/PROMPT_CACHING.md docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md
+grep -nE "anthropic|openai|deepseek|z\.ai|minimax" docs/PROMPT_CACHING.md; echo "exit=$?"
+```
+
+## Acceptance Criteria
+
+- [ ] `docs/PROMPT_CACHING.md` ≤230 lines, CTX ruleset + adoption matrix + application note + pointer intact.
+- [ ] Vendor evidence byte-preserved under `docs/research/` with back-pointer.
+- [ ] `templates/docs/PROMPT_CACHING.md` unchanged (shipped content stays concise).
+- [ ] No hardcoded magic-number floor in instructionRender.test.js.
+- [ ] All §Test Cases PASS; releaseDocs + artifactReferenceIntegrity green.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- Soft: TASK-207 (same wave) adds the registry entry for `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md` — covered at wave boundary by `docRegistry.test.js`.
+
+## Interfaces
+
+- Consumes: `(none)` at runtime.
+- Produces: `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md` (registry entry `docs-research-prompt-caching-evidence` added by TASK-207; `docs/research/` dir entry already covers it — file-level entry for ownership clarity).
+
+---
+
+## Discussion
+
+(chưa có comment)
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+-->

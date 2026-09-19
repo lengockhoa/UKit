@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: Run all queued cycles — C27 = CI-201..206 (Code Intel P1 depth), then CI-3xx/DOC groups per INDEX.md queue
+Goal: Run all queued cycles — C27 done (CI-201..206); C28 = DOC-201..206 (docs quality); then DOC-3xx; CI-3xx gated on 2 release cycles
 Base: main
-Phase: review
-Cursor: cycle 27 all 3 waves committed (0cb993e, e0f10ba, ffeeac3) — 6/6 tasks pending_review, full suite 2601/2601 green; R4 reviewer agent running
-Next: when reviewer returns, apply auto-fix round if changes_requested, else docs sync → archive cycle-27 → next queued cycle (CI-3xx or DOC-2xx)
+Phase: create-tasks-done
+Cursor: C28 SPEC.md + PLAN.md + tasks TASK-207..212 written; INDEX.md updated to C28 with 3 waves
+Next: Phase 3 — implement wave 0 (TASK-209 doc contract validator, TASK-211 bug-doc consolidation) in parallel
