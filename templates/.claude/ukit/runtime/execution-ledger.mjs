@@ -204,6 +204,23 @@ export async function sweepExecLedgerDir(dir, {
 
 // Sampled gate — by default only ~1 in 16 ledger mutations pays for a bounded
 // sweep at all. Advisory: a sweep failure must never lose a ledger event.
+// BUG-C23-10: a bare `catch {}` around the sweep swallowed every failure — a
+// persistent EACCES/ENOSPC meant silent non-convergence of the exec-ledger dir
+// bound. Announce the first failure and then every 25th, C22 rate-limit
+// posture. writeSync(1) because a same-tick exit can drop a buffered write.
+let sweepFailureCount = 0;
+export function noteSweepFailure(error) {
+  sweepFailureCount += 1;
+  if (sweepFailureCount !== 1 && sweepFailureCount % 25 !== 0) return null;
+  const message =
+    `UKit execution-ledger: dir sweep failed (${sweepFailureCount} failure(s) so far) — `
+    + `the committed event is safe but the backlog bound may lag. Cause: ${error?.message || error}`;
+  try {
+    fsSync.writeSync(1, `${JSON.stringify({ systemMessage: message })}\n`);
+  } catch { /* stdout already gone */ }
+  return message;
+}
+
 export async function maybeSweepExecLedgerDir(dir, {
   probability,
   random = Math.random,
@@ -1186,7 +1203,8 @@ export async function recordLedgerEvent(event, {
   if (outcome.ok) {
     // Sampled bounded dir sweep (BUG-C21-11): runs outside the ledger lock so a
     // contended acquisition never pays sweep latency. Advisory — never throws.
-    try { await maybeSweepExecLedgerDir(path.dirname(target)); } catch { /* advisory */ }
+    // BUG-C23-10: a persistent failure is still surfaced as a bounded degrade.
+    try { await maybeSweepExecLedgerDir(path.dirname(target)); } catch (error) { noteSweepFailure(error); }
     return outcome.value;
   }
 

@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeTextBuffer, analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
@@ -7,9 +8,27 @@ import { classifySafePatchRisk, isSafePatchAdvisoryOnly, parseJsonInput, pathExi
 // Hook-context self-deadline (2.4.1 orphan-leak class): the post-edit-verify hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
 // budget. Non-hook usage never sets it and is never self-killed.
+// SPEC §8: stdout is the only surface the hook consumer reliably shows the
+// user (stderr reaches the model). writeSync(1) because a same-tick
+// process.exit() can discard a buffered async write on a pipe.
+function emitSystemMessage(text) {
+  try {
+    fsSync.writeSync(1, `${JSON.stringify({ systemMessage: text })}\n`);
+  } catch { /* stdout already gone */ }
+}
+
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
-  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+  setTimeout(() => {
+    // BUG-C23-04: deadline expiry abandons the configured post-edit verify — a
+    // degrade, and §8(ii) requires it be announced before the exit.
+    emitSystemMessage(
+      `UKit post-edit-verify exceeded its ${HOOK_DEADLINE_MS}ms hook deadline — `
+      + 'Safe Patch delta verification skipped this pass (likely stalled filesystem). '
+      + 'If this repeats, check the .ukit volume or raise UKIT_HOOK_DEADLINE_MS.',
+    );
+    process.exit(0);
+  }, HOOK_DEADLINE_MS).unref();
 }
 
 async function readStdin() {
@@ -220,6 +239,10 @@ async function main() {
       process.stderr.write('[ukit-safe-patch] advisoryOnly=true — change is already written; continue planned follow-up without stopping.\n');
       return;
     }
+    // BUG-C23-03: exit-2 blocks must pair the stderr reason with a stdout §8
+    // emission — stderr reaches the model, not reliably the user
+    // (precedent: context-hardcap-gate.sh, handoff-model-guard.sh).
+    emitSystemMessage(`[ukit-safe-patch] ${message}`);
     process.exit(2);
   }
 }
@@ -227,6 +250,12 @@ async function main() {
 if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
   main().catch((error) => {
     process.stderr.write(`[ukit-safe-patch] post-edit ERROR: ${error?.message || error}\n`);
+    // BUG-C23-01: stderr-only crash announces nothing to the user — §8 requires
+    // the paired stdout systemMessage before the non-zero exit.
+    emitSystemMessage(
+      `UKit post-edit-verify crashed before it could verify the edit (${error?.message || error}); `
+      + 'the Safe Patch check was skipped this pass. Run `ukit doctor` if this repeats.',
+    );
     process.exit(1);
   });
 }

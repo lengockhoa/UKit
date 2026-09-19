@@ -21,7 +21,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 ## Confirmed rows
 
 ### BUG-C23-01 · stderr-only crash + shell `exit $?` passthrough → silent non-zero hook failure
-- Status: confirmed
+- Status: fixed
+- Fix commit: 616eb74
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-01 (3 crash-path assertions)
 - Severity: medium
 - Lane: B
 - Source: C22-suspect LA-08 (promoted; merged lane-A A01 + lane-B B4 crash component — same mechanism)
@@ -33,7 +35,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — invoke each module with a forced internal failure; assert stdout carries `systemMessage` JSON and RC≠0.
 
 ### BUG-C23-02 · compact-threshold runCli deadline emission lost — `stdout.write` + `process.exit(0)` same tick
-- Status: confirmed
+- Status: fixed
+- Fix commit: 938dc04
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-02
 - Severity: medium
 - Lane: B
 - Source: new (post-C22 regression surface — emission added by C22-15)
@@ -45,7 +49,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — pipe stdout, force deadline expiry, assert the JSON line is delivered before exit.
 
 ### BUG-C23-03 · safe-patch blocking gates write exit-2 reason to stderr only
-- Status: confirmed
+- Status: fixed
+- Fix commit: ef001fc
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-03 (stale-spec + post-edit-verify exit-2)
 - Severity: medium
 - Lane: B
 - Source: new
@@ -57,7 +63,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/` or `tests/liveness/` — trigger a stale-spec/verify-refuse block; assert stdout JSON carries the user-visible reason.
 
 ### BUG-C23-04 · silent `exit 0` deadline-expiry in four called .mjs modules + handoff-resume — configured work abandoned with no degrade notice
-- Status: confirmed
+- Status: fixed
+- Fix commit: 616eb74, ef001fc, c28ee8d
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-04 (5 files incl. handoff-resume.sh)
 - Severity: medium
 - Lane: B
 - Source: new (merged lane-A A04 + lane-B B4 deadline component — same mechanism, overlapping files)
@@ -109,7 +117,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-07: per-hook forced error path (vision extractor failure / skill-router crash / watchdog runtime crash / killed delegate) → stdout `systemMessage` + exit 0.
 
 ### BUG-C23-08 · handoff stall-breaker streak erased every Stop — wedged RUN.md blocks forever (cycle lockout headline)
-- Status: confirmed
+- Status: fixed
+- Fix commit: d3ad7d5
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-08
 - Severity: high
 - Lane: B
 - Source: new (lane-B LB-01; lane-E re-verified with live state + repro)
@@ -121,7 +131,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — N coordinator invocations against a stuck cursor; assert count increments and releases at cap with a loud release.
 
 ### BUG-C23-09 · `buildCompactThresholds` double capacity read on hardcap hot path
-- Status: confirmed
+- Status: fixed
+- Fix commit: 938dc04
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-09 (one-shot FIFO, single read)
 - Severity: medium
 - Lane: B
 - Source: new (SPEC §1 seed; merged lane-B B2 + lane-C C1 — same mechanism/same file)
@@ -133,7 +145,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — spy on `readContextCapacityRecord`; assert single call per `buildCompactThresholds`, incl. `negotiated=null` path.
 
 ### BUG-C23-10 · sweep failures swallowed silently — tee/exec-ledger/hook-latency non-convergence invisible
-- Status: confirmed
+- Status: fixed
+- Fix commit: c28ee8d
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-10 (rate-limited degrade ×3 modules)
 - Severity: medium
 - Lane: B
 - Source: new (SPEC §1 seed + two same-class siblings)
@@ -167,7 +181,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-12: seeded old+new+garbage lines → prune keeps only in-window entries.
 
 ### BUG-C23-13 · unguarded `main()` at module bottom runs on `import()` — silent exit-0 kills importers
-- Status: confirmed (latent — no shipped importer yet)
+- Status: fixed (latent — no shipped importer yet)
+- Fix commit: 616eb74
+- Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-13 (import() inert + direct run)
 - Severity: medium
 - Lane: B
 - Source: new (lane-B LB-09; lane-E re-verified by execution)

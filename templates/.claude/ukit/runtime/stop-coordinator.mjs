@@ -561,7 +561,11 @@ async function alreadyCoordinatedThisStop({ projectRoot, sessionKey, now, dedupe
         return true;
       }
       await fs.mkdir(path.dirname(statePath), { recursive: true });
-      await fs.writeFile(statePath, `${JSON.stringify({ lastStop: { key: sessionKey, ts: now } }, null, 1)}\n`, 'utf8');
+      // BUG-C23-08: spread `current` — a bare { lastStop } write erased the
+      // `handoff` stall-streak slot written by bumpHandoffStallCount, which ran
+      // AFTER this dedupe write each invocation → count always read 1 and the
+      // FR-004 liveness breaker could never fire.
+      await fs.writeFile(statePath, `${JSON.stringify({ ...current, lastStop: { key: sessionKey, ts: now } }, null, 1)}\n`, 'utf8');
       return false;
     });
     return outcome.ok ? outcome.value === true : false;
