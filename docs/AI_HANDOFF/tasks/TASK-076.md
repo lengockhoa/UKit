@@ -67,3 +67,10 @@ git status --porcelain                          # only the register appears
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code · EXECUTOR_MODEL: swe-2-medium · EXECUTOR_SUBAGENT: feature-implementer
+- Status: PASS · Note: Register `docs/AI_HANDOFF/BUGS-2.6.5.md` written — **15 confirmed NEW rows** (gate ≥10 PASS, no second-round needed). Per-lane: A=5 (C23-05,06,07,12,15), B=8 (C23-01,02,03,04,08,09,10,13), C=2 (C23-11,14), D=0 → recommend `cancelled_superseded` for TASK-080. Dedupe merges: A01+B4(crash)→C23-01, A04+B4(deadline)→C23-04, B2+C1→C23-09. Cross-lane grant: `handoff-resume.sh`→lane B (C23-04); `stop-coordinator.mjs` wholly lane B with C23-06 scoped shell-side; E1 reassigned lane A (C23-15). Lane-E: 25/25 C22 holds summarized; 4 suspects recorded. Edit protocol + write sets + collision notes in register header/tail.
+
+---
