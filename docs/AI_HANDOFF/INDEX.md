@@ -19,9 +19,9 @@ Cycle: C23 · Target release: 2.6.5 · Base: main @ 2.6.4 · Spec: `docs/AI_HAND
 | TASK-076 | Consolidate BUGS-2.6.5.md + ≥10 NEW confirmed gate | high | M | ready | - | - | tasks/TASK-076.md |
 | TASK-077 | Lane-A fixes (hooks/staging/announce) | high | L | implemented | claude-code | - | tasks/TASK-077.md |
 | TASK-078 | Lane-B fixes (runtime/storage + async-boundary) | high | L | implemented | claude-code | - | tasks/TASK-078.md |
-| TASK-079 | Lane-C fixes (CLI/core/scripts) | high | L | ready | - | - | tasks/TASK-079.md |
+| TASK-079 | Lane-C fixes (CLI/core/scripts) | high | L | implemented | claude-code | - | tasks/TASK-079.md |
 | TASK-080 | Lane-D fixes (wiring/manifest/handoff-state) | high | M | cancelled_superseded | - | - | tasks/TASK-080.md |
-| TASK-081 | Regression gate: suite + §8 sweep + parity + async re-census + residual re-verify | high | M | ready | - | - | tasks/TASK-081.md |
+| TASK-081 | Regression gate: suite + §8 sweep + parity + async re-census + residual re-verify | high | M | implemented | claude-code | - | tasks/TASK-081.md |
 | TASK-082 | Docs sync + atomic 2.6.5 release (publish pre-approved) | high | M | ready | - | - | tasks/TASK-082.md |
 
 Updated: 2026-09-19 (C23 planning complete — ready for executor)

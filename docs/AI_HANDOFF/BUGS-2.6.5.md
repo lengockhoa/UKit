@@ -21,7 +21,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 ## Confirmed rows
 
 ### BUG-C23-01 · stderr-only crash + shell `exit $?` passthrough → silent non-zero hook failure
-- Status: fixed
+- Status: verified
 - Fix commit: 616eb74
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-01 (3 crash-path assertions)
 - Severity: medium
@@ -35,7 +35,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — invoke each module with a forced internal failure; assert stdout carries `systemMessage` JSON and RC≠0.
 
 ### BUG-C23-02 · compact-threshold runCli deadline emission lost — `stdout.write` + `process.exit(0)` same tick
-- Status: fixed
+- Status: verified
 - Fix commit: 938dc04
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-02
 - Severity: medium
@@ -49,7 +49,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — pipe stdout, force deadline expiry, assert the JSON line is delivered before exit.
 
 ### BUG-C23-03 · safe-patch blocking gates write exit-2 reason to stderr only
-- Status: fixed
+- Status: verified
 - Fix commit: ef001fc
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-03 (stale-spec + post-edit-verify exit-2)
 - Severity: medium
@@ -63,7 +63,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/` or `tests/liveness/` — trigger a stale-spec/verify-refuse block; assert stdout JSON carries the user-visible reason.
 
 ### BUG-C23-04 · silent `exit 0` deadline-expiry in four called .mjs modules + handoff-resume — configured work abandoned with no degrade notice
-- Status: fixed
+- Status: verified
 - Fix commit: 616eb74, ef001fc, c28ee8d
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-04 (5 files incl. handoff-resume.sh)
 - Severity: medium
@@ -78,7 +78,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` + one `tests/hooks/` assertion for handoff-resume (lane A documents the assertion; per §6 `tests/hooks/**` is lane A's — handoff-resume test may live in `tests/liveness/` to keep write sets disjoint, decided at fix time and recorded here: **assign to lane B under `tests/liveness/`**).
 
 ### BUG-C23-05 · context-hardcap-gate internal-error catch fails OPEN with stderr-only notice — fail-closed gate self-disables silently
-- Status: fixed
+- Status: verified
 - Fix commit: 4c4c84a
 - Severity: medium
 - Lane: A
@@ -91,7 +91,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-05: injecting an internal error (throwing compact-threshold runtime) → exit 0 + stdout `systemMessage`.
 
 ### BUG-C23-06 · completion-gate shell spawn of stop-coordinator unbounded — internal deadline defeasible by sync-fs park
-- Status: fixed
+- Status: verified
 - Fix commit: 120e369
 - Severity: medium
 - Lane: A
@@ -104,7 +104,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-06: never-exiting coordinator → bounded release (<8s) + crash-streak file + `decision:block` announce.
 
 ### BUG-C23-07 · silent error/degrade exits in advisory hooks — skill-router, vision-router, task-watchdog crash paths
-- Status: fixed
+- Status: verified
 - Fix commit: 5da4afc (+ 81bfa74 — skill-router catch ships in the C23-15 commit, same file)
 - Severity: low
 - Lane: A
@@ -117,7 +117,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-07: per-hook forced error path (vision extractor failure / skill-router crash / watchdog runtime crash / killed delegate) → stdout `systemMessage` + exit 0.
 
 ### BUG-C23-08 · handoff stall-breaker streak erased every Stop — wedged RUN.md blocks forever (cycle lockout headline)
-- Status: fixed
+- Status: verified
 - Fix commit: d3ad7d5
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-08
 - Severity: high
@@ -131,7 +131,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — N coordinator invocations against a stuck cursor; assert count increments and releases at cap with a loud release.
 
 ### BUG-C23-09 · `buildCompactThresholds` double capacity read on hardcap hot path
-- Status: fixed
+- Status: verified
 - Fix commit: 938dc04
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-09 (one-shot FIFO, single read)
 - Severity: medium
@@ -145,7 +145,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — spy on `readContextCapacityRecord`; assert single call per `buildCompactThresholds`, incl. `negotiated=null` path.
 
 ### BUG-C23-10 · sweep failures swallowed silently — tee/exec-ledger/hook-latency non-convergence invisible
-- Status: fixed
+- Status: verified
 - Fix commit: c28ee8d
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-10 (rate-limited degrade ×3 modules)
 - Severity: medium
@@ -159,7 +159,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — force sweep throw; assert bounded degrade emission (and silence below rate limit).
 
 ### BUG-C23-11 · `memory/projects/<id>.archive.json` append-only, unbounded
-- Status: fixed
+- Status: verified
 - Fix: `memory.maxArchivedSessions` config (default 50, validated positive number) caps archive at write time in `appendSessionArchive`; oldest evicted via `slice(-cap)`.
 - Test: `tests/core/sessionArchiveBound.test.js`
 - Severity: low
@@ -172,7 +172,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/core/` — exceed cap; assert archive bounded and oldest evicted.
 
 ### BUG-C23-12 · `permission-audit.log` append-only, no rotation
-- Status: fixed
+- Status: verified
 - Fix commit: 886170b
 - Severity: low
 - Lane: A
@@ -183,7 +183,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-12: seeded old+new+garbage lines → prune keeps only in-window entries.
 
 ### BUG-C23-13 · unguarded `main()` at module bottom runs on `import()` — silent exit-0 kills importers
-- Status: fixed (latent — no shipped importer yet)
+- Status: verified (latent — no shipped importer yet)
 - Fix commit: 616eb74
 - Regression test: tests/liveness/c23LaneBFixes.test.js › BUG-C23-13 (import() inert + direct run)
 - Severity: medium
@@ -197,7 +197,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — `import()` the module in-process; assert `main()` does NOT run; direct CLI invocation still runs.
 
 ### BUG-C23-14 · no overall deadline on `runCli` — wedged fs/prompt stalls the CLI silently forever
-- Status: fixed
+- Status: verified
 - Fix: unref'd wall-clock watchdog in `bin/ukit` `main()` (`UKIT_CLI_DEADLINE_MS`, default 120000ms) — on expiry prints `[UKit] timed out after Nms — likely wedged filesystem; retry` and `process.exit(1)`; cleared on normal completion.
 - Test: `tests/cli/cliDeadline.test.js`
 - Severity: low
@@ -211,7 +211,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/cli/` — inject a never-resolving fs read; assert bounded exit + message.
 
 ### BUG-C23-15 · route-audit lock fail-open merge silently drops entries under contention
-- Status: fixed
+- Status: verified
 - Fix commit: 81bfa74
 - Severity: low-medium
 - Lane: A

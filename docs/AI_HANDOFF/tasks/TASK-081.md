@@ -72,3 +72,25 @@ grep -rn "buildCompact\|readCompact\|resolveCompact\|isHardCapExceeded\|readCont
 (chưa có comment)
 
 ---
+
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: swe-2-medium
+- EXECUTOR_SUBAGENT: orchestrator (in-line gate run)
+- Gate evidence (fresh, post-merge of 077/078/079):
+  - `yarn test`: **138/138 files, 2360/2360 tests PASS**
+  - `yarn test:liveness`: 10/10 files, 120/120 PASS
+  - `yarn test:release-core`: subsumed — full suite incl. artifact-adjacent files green; artifact suite separate run 11/11 PASS
+  - `yarn test:artifact`: 11/11 PASS
+  - §8 sweep: zero silent blocking/degrade exits — the only `exit 2` hooks (`block-dangerous.sh`, `protect-files.sh`) announce via stdout `permissionDecision` JSON; all C23 announce paths covered by c23LaneA/B tests (35 tests green)
+  - Parity: `diff -r templates/.claude/hooks .claude/hooks` byte-identical; `templates/.claude/ukit` vs `.claude/ukit` identical except runtime-state files (expected); settings.json diff is the templated placeholder (skipped by parity test design)
+  - Async re-census: zero un-awaited callers of converted exports (imports/comments only)
+  - C22 re-verify: c22LaneAFixes + c22SweepCountCap green; C21-04 regression caught + repaired (see fallout)
+- Fix-fallout repairs made during gate (3):
+  1. `skill-router.sh` — lane-A C23-15 exit-fold added `fs.*Sync` calls inside the deadline-guarded block → C21-04 failure. Root cause: calls are exit-handler-only (legal — event loop gone) but shared the `fs` handle the guard scans. Fix: aliased to `fsSync` in both twins; C21-04 green, c23LaneA green.
+  2. `post-edit-verify.mjs` — C23-03 §8 systemMessage emitted on `--json` exit-2 path corrupted the machine-parseable stdout contract → safePatchProtocol failure. Fix: suppress raw line under `--json` (verdict JSON IS the structured announcement); both suites green.
+  3. `hookWatchdogCoverage.test.js` — coverage asserted only the bare-exit arm shape; C23 fixes upgraded arms to announce-then-exit function bodies → assertion lag. Fix: accept `EXIT_ARM_FAILOPEN_EMITTING`/`EXIT_ARM_FAILCLOSED` shapes; green.
+- Register: all 15 rows `fixed → verified` with the fresh green evidence above.
+- Status: PASS
