@@ -2,6 +2,24 @@
 
 Track session-level execution details.
 
+## 2026-09-19 — cycle C25: canonical instructions slice (DOC-101..107) → 2.6.7
+
+- **Scope.** Second roadmap slice via handoff-fullstack (TASK-001..007, waves
+  W1×4 → W2 → W3 → W4): rule-ID manifest + markers (48 IDs), deterministic
+  core/overlay renderer (`templates/instructions/` + `yarn docs:render` /
+  `docs:render:check`), parity→semantic test migration with mutation tests,
+  root-contract shrink ≥25% (CLAUDE 288→214, AGENTS 305→229, markers+anchors
+  intact; internals extracted to shipped `templates/docs/UKIT_INTERNALS.md`),
+  WORKLOG rotation ≤500 + MEMORY ≤200, PROJECT_IMPORTANT_SPEC archived to
+  `docs/archive/specs/`, user-first README (115 lines).
+- **Review.** Independent reviewer per task (unic-smart vs unic-code executor):
+  6 approved / 1 approved_minor after TASK-001 fix round (rotated archive
+  entries recovered from git + regression test) and TASK-007 report-metadata
+  amendment. All fixes committed on main.
+- **Release.** `package.json` → 2.6.7; CHANGELOG `## 2.6.7 - 2026-09-19`;
+  rendered roots carry `v2.6.7` (templates keep `{{ukit.version}}` for
+  install-time interpolation); `npm publish` same cycle per Release Policy.
+
 ## 2026-09-19 — cycle C24: documentation roadmap first slice (DOC-001..006) → 2.6.6
 
 - **Scope.** First slice of DOCUMENTATION_IMPROVEMENT_ROADMAP (TASK-001..007,

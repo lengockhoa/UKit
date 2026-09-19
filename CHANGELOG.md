@@ -2,6 +2,43 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.7 - 2026-09-19
+
+Canonical-instructions release — second roadmap slice (cycle C25,
+DOC-101..107). Root instruction files are now generated from a single
+canonical source; shipped contracts shrink ~25%; no runtime behavior
+changes to install/update/uninstall flows.
+
+- **DOC-102 — deterministic core/overlay renderer**: new
+  `templates/instructions/` sources (`core.md` + host overlays +
+  `layout.yaml`) rendered by `src/render/instructionRenderer.js` into
+  `templates/CLAUDE.md`, `templates/AGENTS.md`, `templates/.omp/RULES.md`
+  (plus repo roots). `yarn docs:render` regenerates; `yarn docs:render:check`
+  fails CI on drift. Byte-stable, duplicate-heading and unreferenced-section
+  errors enforced.
+- **DOC-101 — rule IDs + markers**: `manifests/instructionRules.yaml`
+  declares 48 rule IDs (kind/anchor/marker_in); `<!-- RULE: ID -->` markers
+  embedded in the 4 marker-bearing artifacts; `instructionRules.test.js`
+  validates schema, marker coverage, and anchor presence.
+- **DOC-103 — parity → semantic tests**: `contextDocsParity.test.js`
+  rewritten to generated-artifact checks (drift, rule coverage, overlay
+  heading allowlists, Release Policy boundary) + mutation tests that fail
+  on dropped/duplicate critical rules; shared helpers in
+  `tests/consistency/helpers/semanticParity.js`.
+- **DOC-104 — root contract shrink ≥25%**: `templates/CLAUDE.md` 288→214
+  lines, `templates/AGENTS.md` 305→229 (all critical rule markers + anchors
+  preserved). Internal-orchestration detail moved to new shipped doc
+  `templates/docs/UKIT_INTERNALS.md` (manifest item `docs-ukit-internals`);
+  baselines recorded in `docs/_baseline/root-instruction-lines.txt`.
+- **DOC-105 — WORKLOG rotation + MEMORY cleanup**: live worklog ≤500 lines,
+  rotated entries preserved in `docs/WORKLOG_ARCHIVE.md` (regression-tested);
+  MEMORY.md trimmed to durable protocol/decisions/constraints (≤200).
+- **DOC-106 — PROJECT_IMPORTANT_SPEC archived**: shrunk to a decision
+  record; full body at `docs/archive/specs/PROJECT_IMPORTANT_SPEC.md`;
+  `docArchiveLinks.test.js` guards link integrity.
+- **DOC-107 — user-first README**: rewritten around `ukit install` +
+  natural-language flow (115 lines); maintainer detail moved to linked docs.
+
 ## 2.6.6 - 2026-09-19
 
 Documentation-hardening release — first slice of the
