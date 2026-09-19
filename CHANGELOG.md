@@ -2,6 +2,32 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.8 - 2026-09-19
+
+Code Intelligence Plane + memory v2 release — cycles C26–C29
+(TASK-001..011, CI-201..206, DOC-201..206, DOC-301..305).
+
+- Memory v2: 4-type record model (`project_rule|derived_fact|episode|procedure`),
+  atomic `records.json` store, backup-first idempotent migration from v1,
+  `ukit memory v2` ops; legacy `.ukit/storage/memory/` layout and all
+  `ukit memory *` subcommands stay compatible.
+- Code Intelligence Plane: `compileContext` → Context Packet v1 with
+  peek→expand→read levels and token budgets; Task Router v1; freshness
+  identity (`HEAD + overlay + config`) with incremental dirty-gated reuse
+  and per-branch snapshots; hybrid retriever (exact + symbol + BM25 + RRF
+  rerank); `impact.js` multi-hop impact sets; post-edit `invalidation.js`
+  dirty-set and `diagnostics.js` feeding packet `next_actions`;
+  `TypeScriptSemanticProvider` (optional `typescript` import — no new deps,
+  degrade-safe).
+- CLI: `ukit code peek|search|context|impact` (`--depth`, `--diagnostics`),
+  `ukit index status|doctor`, `ukit doctor --docs` (doc-contract checks).
+- Docs governance: `docContracts.js` validator (links/stale-version/
+  render-vars/commands/budgets/registry/templates/dead-docs/archive-suggestions),
+  `context_layers` + `docs=` route segment, host capability matrix, BUG docs
+  consolidated into `docs/BUG_INDEX.md`, PROMPT_CACHING canonical/vendor split,
+  `templates/instructions/core.md` 210→157 lines.
+- Benchmarks: `scripts/bench/runGold.mjs` scorecard + `--json` export.
+
 ## 2.6.7 - 2026-09-19
 
 Canonical-instructions release — second roadmap slice (cycle C25,
