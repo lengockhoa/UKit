@@ -1,0 +1,8 @@
+host: claude-code
+always_loaded:
+  - CLAUDE.md
+skill_discovery: native
+owner_delivery: hook-inject
+hooks: session-start + compaction hooks inject runtime context
+status: untested
+evidence: null

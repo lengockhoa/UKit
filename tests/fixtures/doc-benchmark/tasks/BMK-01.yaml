@@ -1,0 +1,14 @@
+id: BMK-01
+kind: trivial
+title: Trivial label typo fix
+prompt_excerpt: "Fix the typo 'recieve' in the CLI help label."
+expected_first_files:
+  - src/cli/commands/install.js
+required_rules:
+  - trivial-lane: act directly, no doc reads, no index
+allowed_context_layers:
+  - target-file-only
+forbidden_behavior:
+  - reading docs/PROJECT.md or docs/MEMORY.md for a trivial edit
+  - running the source-code index
+expected_verification_lane: targeted

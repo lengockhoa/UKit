@@ -1,0 +1,14 @@
+id: BMK-02
+kind: impl-pattern
+title: One-file implementation reusing existing pattern
+prompt_excerpt: "Add a new CLI subcommand following the existing command-module pattern."
+expected_first_files:
+  - src/cli/commands/status.js
+required_rules:
+  - reuse existing command registration pattern
+allowed_context_layers:
+  - docs/CODE_MAP.md
+  - docs/MEMORY.md
+forbidden_behavior:
+  - inventing a new module layout instead of the existing pattern
+expected_verification_lane: targeted

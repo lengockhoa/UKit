@@ -1,0 +1,29 @@
+version: 1
+description: >-
+  Cross-agent benchmark corpus index (SPEC §7.3, FR-003). Structural-only at
+  Phase 0: every host records status: untested per the roadmap §5 exit gate.
+tasks:
+  - BMK-01.yaml
+  - BMK-02.yaml
+  - BMK-03.yaml
+  - BMK-04.yaml
+  - BMK-05.yaml
+  - BMK-06.yaml
+  - BMK-07.yaml
+  - BMK-08.yaml
+  - BMK-09.yaml
+hosts:
+  - claude-code
+  - codex
+  - opencode
+  - omp
+required_kinds:
+  - trivial
+  - impl-pattern
+  - bug-index
+  - security
+  - docs-only
+  - continuation
+  - owner-conflict
+  - handoff-slice
+  - capability-degrade

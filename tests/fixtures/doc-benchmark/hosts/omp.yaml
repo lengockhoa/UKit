@@ -1,0 +1,9 @@
+host: omp
+always_loaded:
+  - .omp/AGENTS.md
+  - .omp/RULES.md
+skill_discovery: native
+owner_delivery: hook-inject
+hooks: native task agents/hooks; root AGENTS.md import
+status: untested
+evidence: null

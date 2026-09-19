@@ -67,3 +67,28 @@ git status --porcelain     # only fixture + test files
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (Agent harness)
+- EXECUTOR_MODEL: unknown
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT: |
+    FAIL  tests/benchmarks/docBenchmarkCorpus.test.js > doc-benchmark corpus (SPEC §7.3, FR-003) > corpus structure valid: index, 4 hosts, ≥9 tasks with all required fields
+    Error: ENOENT: no such file or directory, open '.../task-002/tests/fixtures/doc-benchmark/corpus.yaml'
+    FAIL  > all 9 required kinds covered by tasks/BMK-*.yaml — same ENOENT
+    FAIL  > context-layer refs resolve against manifests/documentation.yaml — same ENOENT
+    FAIL  > BMK ids unique and used kinds ⊆ required_kinds — same ENOENT
+    Test Files  1 failed (1)
+         Tests  5 failed | 1 passed (6)
+    (5 of 6 tests red before fixtures existed; the synthetic-validator test passed standalone.)
+- Verification Output:
+    1) `yarn test tests/benchmarks/docBenchmarkCorpus.test.js` — vitest binary not installed in worktree node_modules; ran equivalent `../../node_modules/.bin/vitest run tests/benchmarks/docBenchmarkCorpus.test.js --root $PWD`:
+         ✓ tests/benchmarks/docBenchmarkCorpus.test.js (6 tests) 31ms
+         Test Files  1 passed (1)
+              Tests  6 passed (6)
+    2) `node -e "const y=require('yaml');const c=y.parse(...corpus.yaml...);console.log(c.tasks.length,'tasks',c.hosts.length,'hosts')"` → `9 tasks 4 hosts`
+    3) `git status --porcelain` → `?? tests/benchmarks/docBenchmarkCorpus.test.js` + `?? tests/fixtures/doc-benchmark/` only (fixture + test files only)
+- Status: PASS
+- Note: |
+    `yarn vitest`/`yarn test` cannot resolve the vitest binary inside this worktree (no node_modules); used the main-repo vitest binary with `--root <worktree>` instead of a temp config file — worktree git status stays clean of config files. yaml required via NODE_PATH for the smoke command. One mid-implementation fix: DOC_PATH_RE initially matched prose rules containing '/' (e.g. 'auth/token/permission'); tightened to whitespace-free path tokens so only real doc paths are xref-checked.

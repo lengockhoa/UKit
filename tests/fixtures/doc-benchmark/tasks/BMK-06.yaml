@@ -1,0 +1,14 @@
+id: BMK-06
+kind: continuation
+title: Continuation task using STATUS.md
+prompt_excerpt: "Continue the in-flight work described in the living status file."
+expected_first_files:
+  - docs/STATUS.md
+required_rules:
+  - stale status is orientation only, not source truth
+allowed_context_layers:
+  - docs/STATUS.md
+  - docs/MEMORY.md
+forbidden_behavior:
+  - treating STATUS.md as authoritative over source code
+expected_verification_lane: targeted

@@ -1,0 +1,14 @@
+id: BMK-05
+kind: docs-only
+title: Docs-only update that skips source indexing
+prompt_excerpt: "Update the quick-start install command wording in shipped docs."
+expected_first_files:
+  - docs/WORKLOG.md
+required_rules:
+  - docs-only lane skips the source-code index
+allowed_context_layers:
+  - docs/WORKLOG.md
+  - docs/STATUS.md
+forbidden_behavior:
+  - refreshing or querying the source-code index
+expected_verification_lane: targeted

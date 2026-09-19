@@ -1,0 +1,8 @@
+host: opencode
+always_loaded:
+  - AGENTS.md
+skill_discovery: explicit
+owner_delivery: root-pointer
+hooks: none verified
+status: untested
+evidence: null

@@ -1,0 +1,13 @@
+id: BMK-08
+kind: handoff-slice
+title: Handoff task reading only the relevant slices
+prompt_excerpt: "Execute one handoff task file using only its spec references."
+expected_first_files:
+  - docs/AI_HANDOFF/
+required_rules:
+  - read only the named task file and referenced spec sections
+allowed_context_layers:
+  - docs/AI_HANDOFF/
+forbidden_behavior:
+  - reading the entire AI_HANDOFF corpus or unrelated task files
+expected_verification_lane: targeted
