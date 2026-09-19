@@ -77,8 +77,7 @@ UKit v1.1.0 must remain production-usable across these four coding agents:
 
 - Claude Code
 - Codex
-- Antigravity
-- OpenCode
+- Oh My Pi (omp)
 
 That means:
 - core logic should stay agent-agnostic where possible
