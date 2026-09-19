@@ -1,6 +1,6 @@
 # TASK-080 — Lane-D fixes: wiring/manifest/handoff-state bugs
 
-- Status: `ready`
+- Status: `cancelled_superseded` (lane D assigned 0 rows by TASK-076 merge gate — all residual findings reassigned to lanes A–C; superseded per SPEC §14)
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -71,3 +71,13 @@ git diff --name-only        # isolation check vs register rows
 (chưa có comment)
 
 ---
+
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: swe-2-medium
+- EXECUTOR_SUBAGENT: orchestrator (in-line bookkeeping)
+- Evidence: `docs/AI_HANDOFF/BUGS-2.6.5.md` contains zero `Lane: D` rows (register: A=5, B=8, C=2). TASK-076 assigned lane-D candidates to owner lanes instead.
+- Verification Output: `grep -c "Lane: D" BUGS-2.6.5.md` → 0 row assignments.
+- Status: PASS (no work required — cancelled_superseded)
