@@ -1,6 +1,6 @@
 # TASK-205 — Post-edit invalidation hooks (invalidation.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -78,7 +78,45 @@ yarn test tests/core/invalidation.test.js
 
 ## Executor Report
 
-(pending)
+- EXECUTOR_TOOL: Claude Code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution, worktree `.worktrees/task-205`, branch `handoff/task-205`)
+
+### RED_OUTPUT (first run, before implementation)
+
+```
+FAIL  tests/core/invalidation.test.js [ tests/core/invalidation.test.js ]
+Error: Failed to load url ../../src/core/codeintel/invalidation.js ... Does the file exist?
+Test Files  1 failed (1)
+     Tests  no tests
+```
+
+### GREEN_OUTPUT (final run)
+
+```
+✓ tests/core/invalidation.test.js (9 tests) 34ms
+Test Files  1 passed (1)
+     Tests  9 passed (9)
+```
+
+### Verification Commands run
+
+```
+/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/.bin/vitest run tests/core/invalidation.test.js
+→ 9/9 passed
+vitest run tests/core/codeintel.test.js tests/core/contextPacket.test.js (adjacent regression)
+→ 24/24 passed
+```
+
+### Files changed
+
+- `src/core/codeintel/invalidation.js` (NEW) — `getDirtyPath`, `notifyEdit`, `readDirty`, `drainDirty`, `DIRTY_SCHEMA_VERSION`, `DIRTY_MAX_PATHS` (5000). Atomic tmp+rename via `fileOps.writeJson`; merge under `withFileLock` + read-merge-write retry (max 3) fallback; posix normalization, drops absolute/`..` paths; saturation flag; never throws on missing/corrupt.
+- `tests/core/invalidation.test.js` (NEW) — all 6 required test cases (9 tests).
+
+### Deviations
+
+- Packet-cache invalidation omitted: confirmed `compiler.js` has no packet cache (per planner note); no no-op exported since task file allows omit.
+- Concurrency hardening: used `withFileLock` (existing `fileOps`) around the merge so `Promise.all(notifyEdit,notifyEdit)` loses no updates; unlocked merge kept only as retry fallback.
 
 ## Reviewer Verdict
 

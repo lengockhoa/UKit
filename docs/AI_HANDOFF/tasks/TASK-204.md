@@ -1,6 +1,6 @@
 # TASK-204 — Incremental overlay + per-branch snapshot (freshness.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -79,7 +79,37 @@ yarn test tests/core/codeintel.test.js tests/cli/indexTools.test.js   # consumer
 
 ## Executor Report
 
-(pending)
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+
+### TDD cycle
+
+- RED_OUTPUT (first run, 6 failed / 4 passed — missing `getBranchKey`, per-branch paths, `overlayEntries`):
+  ```
+  × non-git live-stat invariant > no dirty.json → full live stat … expected false to be true
+  × legacy read-compat > … expected true to be false
+  Test Files 1 failed | Tests 6 failed | 4 passed (10)
+  ```
+- GREEN + verification (fresh runs):
+  ```
+  ✓ tests/core/freshness.test.js (6 tests)
+  ✓ tests/core/freshnessIncremental.test.js (10 tests)
+  Tests 16 passed (16)
+  ✓ tests/cli/indexTools.test.js (15 tests)
+  ✓ tests/core/codeintel.test.js (20 tests)
+  Tests 35 passed (35)
+  ```
+
+### Files changed
+
+- `src/core/codeintel/freshness.js` — MODIFIED additively: `getBranchKey` (sanitized branch | `detached-<head8>` | `nogit`); `getSnapshotPath(rootDir,{branch})` → `freshness-<key>.json`; `readSnapshot` resolves branch file then legacy `freshness.json`; `writeSnapshot` writes branch file + legacy `freshness.json` alias; `computeIdentity(rootDir,{incremental})` gains `branch` + `overlayEntries`; `computeOverlayHash` accepts additive `{incremental, snapshot}` opts, still returns hex string. Non-git incremental reuses stored `overlayEntries` only when `dirty.json` exists and is not saturated; all changed/dirty/added paths still use **live `fs.stat`** — stored `files.json` mtimes never read (C26 invariant). Git mode unions porcelain ∪ `dirty.json` paths.
+
+### Deviations / notes
+
+- Pre-existing bug found: `getArtifactPath(rootDir,'files')` returned `.cache/index/files` (no extension) — the non-git manifest path was dead code. Fixed via `INDEX_ARTIFACTS.files` mapping; non-git overlay now actually reads `files.json` as intended.
+- Excluded `.cache/` paths from overlay (git + dirty union): writing `freshness*.json`/`dirty.json` must not self-invalidate the overlay.
+- `writeSnapshot` writes the legacy `freshness.json` alias in addition to the branch file (required to keep C26 `freshness.test.js` green, which reads `freshness.json` directly).
 
 ## Reviewer Verdict
 

@@ -1,6 +1,6 @@
 # TASK-201 — Semantic provider real impl (semanticProvider.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -76,7 +76,40 @@ yarn test tests/context/detectProviders.test.js    # regression: providers.js co
 
 ## Executor Report
 
-(pending)
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+
+### TDD evidence
+
+RED_OUTPUT (before implementation):
+
+```
+FAIL  tests/core/semanticProvider.test.js [ tests/core/semanticProvider.test.js ]
+Error: Failed to load url ../../src/core/codeintel/semanticProvider.js ... Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+
+GREEN_OUTPUT (after implementation, fresh run of Verification Commands):
+
+```
+✓ tests/context/detectProviders.test.js (1 test) 1ms
+✓ tests/core/semanticProvider.test.js (6 tests) 8ms
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+```
+
+Note: `yarn test` resolves to vitest; executed via the main-repo vitest binary
+(`/Volumes/.../UKit/node_modules/.bin/vitest run`) with cwd = worktree, since
+node_modules is not installed in the worktree.
+
+### Files changed
+
+- `src/core/codeintel/semanticProvider.js` (NEW) — `TypeScriptSemanticProvider` (probe-memoized injectable `loader`, graceful degrade to `resolve()→null` / all-false capabilities, edges via existing `createEdge` with `provider:'typescript-semantic'`, `kind:'def'|'ref'`, `confidence:1`, `evidence:'typescript-ls'`) + `createSemanticProvider` factory returning `NullSemanticProvider` for `semantic` other than `'typescript'`/`'auto'`.
+- `tests/core/semanticProvider.test.js` (NEW) — 6 tests covering all 5 required cases (happy path, degrade, config gating both ways, malformed ctx, probe memoization).
+- `docs/AI_HANDOFF/INDEX.md` — TASK-201 row → `pending_review`.
+- `providers.js`, `runtimeConfig.js`, `package.json` dependencies: untouched.
 
 ## Reviewer Verdict
 

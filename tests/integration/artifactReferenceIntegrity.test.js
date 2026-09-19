@@ -61,6 +61,7 @@ const ALLOWLIST = {
 
   // Placeholder / worked-example paths inside shipped templates
   'docs/AI_HANDOFF/tasks/TASK-xxx.md': 'placeholder task filename used in handoff docs prose',
+  'docs/AI_HANDOFF/tasks/TASK-001.md': 'placeholder first-task filename in handoff-create/handoff-fullstack prose — cycle-specific, never shipped',
   'docs/AI_HANDOFF/archive/cycle-NNN.md': 'placeholder archive filename used in handoff-clear docs prose',
   'tests/auth/login.test.js': 'illustrative example test path in AI_HANDOFF/RULES.md',
   'tests/core/x.test.js': 'placeholder test path in AI_HANDOFF task _TEMPLATE.md',
