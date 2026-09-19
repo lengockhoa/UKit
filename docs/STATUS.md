@@ -15,6 +15,17 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
+**2026-09-19 — cycle-25 handoff run CLOSED: canonical-instructions slice
+(DOC-101..DOC-107) shipped as 2.6.7** (npm parity verified, pushed to main,
+7/7 tasks done + reviewed, state cleared — repo idle/clean). Delivered: rule-ID
+manifest `manifests/instructionRules.yaml` (48 IDs + markers), deterministic
+core/overlay renderer (`templates/instructions/` + `yarn docs:render`/`:check`),
+parity→semantic+mutation tests, root-contract shrink ≥25% (CLAUDE 288→214,
+AGENTS 305→229) with internals extracted to shipped `templates/docs/UKIT_INTERNALS.md`,
+WORKLOG/MEMORY rotation, PI_SPEC archive, user-first README.
+Archive: `docs/AI_HANDOFF/archive/cycle-25/`. Next queued: DOC-201..206 (P2)
+per `docs/AI_HANDOFF/INDEX.md` + carried P3 follow-ups listed there.
+
 **2026-09-19 — cycle-24 handoff run CLOSED: documentation roadmap first slice
 (DOC-001..DOC-006) shipped as 2.6.6** (npm parity verified, pushed to main).
 Delivered: doc registry `manifests/documentation.yaml` (56 entries), benchmark
