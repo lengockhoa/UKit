@@ -11,17 +11,37 @@ async function readPackageVersion(packageRoot) {
   return packageJson.version;
 }
 
-async function main() {
-  const currentFile = fileURLToPath(import.meta.url);
-  const packageRoot = path.resolve(path.dirname(currentFile), '..');
-  const packageVersion = await readPackageVersion(packageRoot);
+const DEFAULT_CLI_DEADLINE_MS = 120_000;
 
-  await runCli({
-    argv: process.argv.slice(2),
-    packageRoot,
-    projectRoot: process.cwd(),
-    packageVersion,
-  });
+function resolveCliDeadlineMs() {
+  const raw = Number(process.env.UKIT_CLI_DEADLINE_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_CLI_DEADLINE_MS;
+}
+
+async function main() {
+  // Overall wall-clock watchdog: individual fs/readline awaits inside runCli are
+  // unbounded, so a wedged .ukit/external mount would park the CLI forever.
+  const deadlineMs = resolveCliDeadlineMs();
+  const watchdog = setTimeout(() => {
+    console.error(`[UKit] timed out after ${deadlineMs}ms — likely wedged filesystem; retry`);
+    process.exit(1);
+  }, deadlineMs);
+  watchdog.unref();
+
+  try {
+    const currentFile = fileURLToPath(import.meta.url);
+    const packageRoot = path.resolve(path.dirname(currentFile), '..');
+    const packageVersion = await readPackageVersion(packageRoot);
+
+    await runCli({
+      argv: process.argv.slice(2),
+      packageRoot,
+      projectRoot: process.cwd(),
+      packageVersion,
+    });
+  } finally {
+    clearTimeout(watchdog);
+  }
 }
 
 main().catch((error) => {

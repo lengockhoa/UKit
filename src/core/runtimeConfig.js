@@ -164,6 +164,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxInjectionTokens: 1000,
       archiveAfterDays: 30,
       maxSessions: 20,
+      maxArchivedSessions: 50,
       redactSecrets: true,
     },
     validation: {
@@ -362,6 +363,7 @@ export function validateRuntimeConfig(config) {
     pushPositiveNumberError(errors, config.memory.maxInjectionTokens, 'memory.maxInjectionTokens');
     pushPositiveNumberError(errors, config.memory.archiveAfterDays, 'memory.archiveAfterDays');
     pushPositiveNumberError(errors, config.memory.maxSessions, 'memory.maxSessions');
+    pushPositiveNumberError(errors, config.memory.maxArchivedSessions, 'memory.maxArchivedSessions');
     pushBooleanError(errors, config.memory.redactSecrets, 'memory.redactSecrets');
   }
 

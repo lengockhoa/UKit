@@ -207,15 +207,20 @@ async function readProjectMemoryForId(runtimePaths, projectId) {
   return { filePath, memory };
 }
 
-async function appendSessionArchive(runtimePaths, projectId, archivedSessions) {
+const DEFAULT_MAX_ARCHIVED_SESSIONS = 50;
+
+async function appendSessionArchive(runtimePaths, projectId, archivedSessions, maxArchivedSessions) {
   if (!archivedSessions || archivedSessions.length === 0) {
     return;
   }
 
+  const cap = Number.isFinite(maxArchivedSessions) && maxArchivedSessions > 0
+    ? Math.floor(maxArchivedSessions)
+    : DEFAULT_MAX_ARCHIVED_SESSIONS;
   const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
   const existing = (await readMemoryJson(archivePath)) ?? { sessions: [] };
   const sessions = Array.isArray(existing.sessions) ? existing.sessions : [];
-  await writeJson(archivePath, { sessions: [...sessions, ...archivedSessions] });
+  await writeJson(archivePath, { sessions: [...sessions, ...archivedSessions].slice(-cap) });
 }
 
 async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory) {
@@ -228,7 +233,7 @@ async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projec
   };
 
   const { projectMemory: hygienicMemory, archivedSessions } = runHygiene(memory, hygieneConfig);
-  await appendSessionArchive(runtimePaths, projectId, archivedSessions);
+  await appendSessionArchive(runtimePaths, projectId, archivedSessions, memoryConfig.maxArchivedSessions);
   await writeJson(filePath, hygienicMemory);
   return hygienicMemory;
 }

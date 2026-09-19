@@ -159,7 +159,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — force sweep throw; assert bounded degrade emission (and silence below rate limit).
 
 ### BUG-C23-11 · `memory/projects/<id>.archive.json` append-only, unbounded
-- Status: confirmed
+- Status: fixed
+- Fix: `memory.maxArchivedSessions` config (default 50, validated positive number) caps archive at write time in `appendSessionArchive`; oldest evicted via `slice(-cap)`.
+- Test: `tests/core/sessionArchiveBound.test.js`
 - Severity: low
 - Lane: C
 - Source: new (lane-B storage census; file ownership → lane C)
@@ -195,7 +197,9 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` — `import()` the module in-process; assert `main()` does NOT run; direct CLI invocation still runs.
 
 ### BUG-C23-14 · no overall deadline on `runCli` — wedged fs/prompt stalls the CLI silently forever
-- Status: confirmed
+- Status: fixed
+- Fix: unref'd wall-clock watchdog in `bin/ukit` `main()` (`UKIT_CLI_DEADLINE_MS`, default 120000ms) — on expiry prints `[UKit] timed out after Nms — likely wedged filesystem; retry` and `process.exit(1)`; cleared on normal completion.
+- Test: `tests/cli/cliDeadline.test.js`
 - Severity: low
 - Lane: C
 - Source: new
