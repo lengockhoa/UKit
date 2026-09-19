@@ -15,13 +15,14 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
-**2026-09-19 — cycle-24 handoff run in flight: documentation roadmap first slice
-(DOC-001..DOC-006) + release 2.6.6.** Cursor: `docs/AI_HANDOFF/RUN.md`, Phase I3.
-Done: TASK-001 (doc registry `manifests/documentation.yaml`), TASK-003 (artifact
-reference-integrity), TASK-002 (benchmark corpus, 9 BMK), TASK-004 (owner-file
-preservation; `.gitignore` → managed-block policy after fix round 1).
-In flight: TASK-005 (this STATUS split + `enforcement: error`), TASK-006.
-Remaining: TASK-007, wave-boundary full suite, docs sync, release 2.6.6.
+**2026-09-19 — cycle-24 handoff run CLOSED: documentation roadmap first slice
+(DOC-001..DOC-006) shipped as 2.6.6** (npm parity verified, pushed to main).
+Delivered: doc registry `manifests/documentation.yaml` (56 entries), benchmark
+corpus `tests/fixtures/doc-benchmark/` (9 BMK kinds × 4 hosts), artifact
+reference-integrity wired into `test:artifact`, owner-file preservation tests
+(`.gitignore` → managed-block policy), this STATUS split (live ≤150 lines,
+history in `docs/archive/status/`), version-neutral adapter READMEs.
+Archive: `docs/AI_HANDOFF/archive/cycle-24/`. Run cursor `Phase: done`.
 
 **2026-09-19 — cycle-22 re-audit: 25 fixes → 2.6.4 shipped.** Second full-repo
 audit (handoff-fullstack C22, 4 audit lanes) on the 2.6.3 base confirmed 25
