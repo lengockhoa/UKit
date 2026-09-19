@@ -1,6 +1,6 @@
 # TASK-202 — RRF hybrid rerank across retriever lanes (retriever.js)
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -110,4 +110,22 @@ vitest run tests/core/codeintel.test.js tests/cli/codeCommand.test.js tests/cont
 
 ## Reviewer Verdict
 
-(pending)
+- REVIEWER_MODEL: claude (API reviewer agent — distinct model from EXECUTOR_MODEL claude-sonnet-4-6)
+- Verdict: `approved`
+
+### Findings
+
+- RRF merge conforms to SPEC §3: `Σ w/(k+rank)`, k from `codeIntel.retriever.rrfK` (default 60), per-lane weights defensive (`?? DEFAULT_WEIGHTS`), tie-break `filePath.localeCompare`. Verified in `rrfMerge`.
+- `merge:'concat'` parity checked against C26 source (`git show 9136840:src/core/codeintel/retriever.js`): C26 order exact→symbol→bm25 with first-wins dedupe; new `concatMerge` iterates same LANE_ORDER and appends semantic last (absent by default → bit-for-bit C26). Regression contract holds.
+- Missing lanes never fatal: symbols.json absent → `omitted:{what:'symbol-lane'}`; semantic lane null/absent → `omitted:{what:'semantic-lane', why}`; return shape `{anchors,evidence,relations,omitted}` unchanged; 1-hop impact relations preserved verbatim.
+- BM25 lane pool widened to `max(limit,100)` — correct fix for deep-ranked hits contributing RRF weight; output still capped at `effectiveLimit`.
+- Nit (non-blocking): semantic lane reduces `edge.to` via `split(':')[0]` — fine for posix rel paths and macOS abs paths; would mis-parse Windows `C:` prefixes (not a target platform path shape for index relPaths).
+- `runtimeConfig.js` untouched as required; in-code defaults match SPEC §10 exactly.
+
+### Verification output (re-run fresh by reviewer)
+
+```
+$ yarn test tests/core/retrieverRrf.test.js tests/core/codeintel.test.js tests/cli/codeCommand.test.js tests/context/detectProviders.test.js
+✓ retrieverRrf (6) ✓ codeintel (20) ✓ codeCommand (10) ✓ detectProviders (1)
+Test Files 4 passed (4) | Tests 37 passed (37)
+```

@@ -1,6 +1,6 @@
 # TASK-204 — Incremental overlay + per-branch snapshot (freshness.js)
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -113,4 +113,22 @@ yarn test tests/core/codeintel.test.js tests/cli/indexTools.test.js   # consumer
 
 ## Reviewer Verdict
 
-(pending)
+- REVIEWER_MODEL: claude (API reviewer agent — distinct model from EXECUTOR_MODEL claude-sonnet-4-6)
+- Verdict: `approved`
+
+### Findings
+
+- Non-git invariant preserved and verified: incremental reuse of `snapshot.overlayEntries` only when `incremental===true` AND dirty tracking active (dirty.json exists, not saturated) AND a stored entry exists — all changed/dirty/added paths stat live via `fs.stat`; `files.json` `mtimeMs` never read (SPEC §12, C26 R4.5).
+- Per-branch isolation correct: `getBranchKey` → sanitized branch | `detached-<head8>` | `nogit`; `getSnapshotPath` → `freshness-<key>.json`; `readSnapshot` resolves branch file then legacy `freshness.json` (C26 read-compat → forces one full pass, never throws); `writeSnapshot` dual-writes branch file + legacy alias (keeps C26 `freshness.test.js` green — verified).
+- Pre-existing bug fix confirmed real: C26 `overlayHashManifest` read `getArtifactPath(rootDir,'files')` = `.cache/index/files` (no extension — dead code path); now uses `INDEX_ARTIFACTS.files` = `files.json`. Correct fix within task scope.
+- `.cache/` exclusion from overlay union prevents dirty/snapshot writes self-invalidating the overlay — sound.
+- Git mode: porcelain is the diff (dirty.json unioned defensively); stored overlayEntries intentionally not reused (git already proves the change set). Spawn timeout 3s preserved, `runGit` never throws. `computeIdentity`/`computeOverlayHash` signatures additive (`{incremental, snapshot}` opts); `indexTools.js` callers unchanged-compatible.
+- Nit (non-blocking): `getSnapshotPath(rootDir,{branch})` does not sanitize an explicitly passed `branch` (e.g. `'feat/x'` would nest `freshness-feat/x.json`); all internal callers pass the sanitized `getBranchKey` value.
+
+### Verification output (re-run fresh by reviewer)
+
+```
+$ yarn test tests/core/freshnessIncremental.test.js tests/core/freshness.test.js tests/core/codeintel.test.js tests/cli/indexTools.test.js
+✓ freshnessIncremental (10) ✓ freshness (6) ✓ codeintel (20) ✓ indexTools (15)
+Tests 51 passed (51)
+```

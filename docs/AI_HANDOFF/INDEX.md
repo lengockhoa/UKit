@@ -11,12 +11,12 @@ Cycle: C27 (planned) — last completed: C26 (see `archive/cycle-26/`)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-201 | Semantic provider real impl (semanticProvider.js, dep-light degrade) | P1 | M | pending_review | - | - | tasks/TASK-201.md |
-| TASK-202 | RRF hybrid rerank across retriever lanes (retriever.js) | P1 | M | pending_review | - | - | tasks/TASK-202.md |
-| TASK-203 | Impact/trace depth 2-hop+ (impact.js) | P1 | M | pending_review | - | - | tasks/TASK-203.md |
-| TASK-204 | Incremental overlay + per-branch snapshot (freshness.js) | P1 | M | pending_review | - | - | tasks/TASK-204.md |
-| TASK-205 | Post-edit invalidation hooks (invalidation.js) | P1 | S | pending_review | - | - | tasks/TASK-205.md |
-| TASK-206 | Diagnostics → next_actions + CLI wiring (diagnostics.js, compiler.js, code.js) | P1 | M | pending_review | - | - | tasks/TASK-206.md |
+| TASK-201 | Semantic provider real impl (semanticProvider.js, dep-light degrade) | P1 | M | done | - | claude-reviewer | tasks/TASK-201.md |
+| TASK-202 | RRF hybrid rerank across retriever lanes (retriever.js) | P1 | M | done | - | claude-reviewer | tasks/TASK-202.md |
+| TASK-203 | Impact/trace depth 2-hop+ (impact.js) | P1 | M | done | - | claude-reviewer | tasks/TASK-203.md |
+| TASK-204 | Incremental overlay + per-branch snapshot (freshness.js) | P1 | M | done | - | claude-reviewer | tasks/TASK-204.md |
+| TASK-205 | Post-edit invalidation hooks (invalidation.js) | P1 | S | done | - | claude-reviewer | tasks/TASK-205.md |
+| TASK-206 | Diagnostics → next_actions + CLI wiring (diagnostics.js, compiler.js, code.js) | P1 | M | done | - | claude-reviewer | tasks/TASK-206.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 

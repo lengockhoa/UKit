@@ -1,6 +1,6 @@
 # TASK-203 — Impact/trace depth 2-hop+ (impact.js)
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -117,4 +117,21 @@ Test Files  1 passed (1) | Tests  20 passed (20)
 
 ## Reviewer Verdict
 
-(pending)
+- REVIEWER_MODEL: claude (API reviewer agent — distinct model from EXECUTOR_MODEL claude-sonnet-4-6)
+- Verdict: `approved_minor`
+
+### Findings
+
+- Minor: `depthClamped` computed at line ~100 but never read — dead variable; either use it for `truncated` bookkeeping or remove.
+- Minor: in `direction:'both'` a node reached via the fwd side at a smaller |hop| overwrites the rev-side node entry (`nodes.set`), dropping dependents' `via` provenance; only equal-hop merges accumulate `via`. Edge-case, spec-silent.
+- Minor: returned `nodes` preserve BFS discovery order per side rather than a strict hop sort — in `both` mode hops interleave (rev positives then fwd negatives). Spec says "ranked impacted set"; BFS order is a reasonable ranking but not strictly hop-sorted.
+- Confirmed correct: cycle safety via `(file|side)` visited set; reverse adjacency stores normalized `{from: impacted, to: dependent}` edges so `via` provenance reads seed→impacted (executor's mid-run fix verified); call edges forward-only per SPEC §4; `truncated` set on maxNodes drop and depth-clamp frontier check; `omitted` reasons `empty-seeds`/`seeds-unmatched`/`index-missing` never throw; local `resolveRelativeSpecifier` copy — no `retriever.js` import (grep-verified).
+
+### Verification output (re-run fresh by reviewer)
+
+```
+$ yarn test tests/core/impact.test.js tests/core/codeintel.test.js
+✓ tests/core/impact.test.js (9 tests)
+✓ tests/core/codeintel.test.js (20 tests)
+Tests 29 passed (29)
+```

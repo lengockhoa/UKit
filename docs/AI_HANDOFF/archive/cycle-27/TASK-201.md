@@ -1,6 +1,6 @@
 # TASK-201 — Semantic provider real impl (semanticProvider.js)
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -113,4 +113,21 @@ node_modules is not installed in the worktree.
 
 ## Reviewer Verdict
 
-(pending)
+- REVIEWER_MODEL: claude (API reviewer agent — distinct model from EXECUTOR_MODEL claude-sonnet-4-6)
+- Verdict: `approved`
+
+### Findings
+
+- (none blocking) Implementation conforms to SPEC §2: probe memoized via single `_probe` promise (loader called at most once — test 5 verified), `resolve→edge[]|null`, `capabilities()` reflects last probe, all degrade paths never throw.
+- `createSemanticProvider` returns `TypeScriptSemanticProvider` for `'typescript'`/`'auto'` without pre-probing — `'auto'` probe is deferred to `available()`/`resolve()`; consistent with "probe once, cache" contract. Acceptable interpretation.
+- `resolve` returns `[]` (not `null`) when the bounded file set is empty — contract allows `edge[]`; the retriever lane maps both correctly.
+- Notes: `package.json` dependencies untouched; `providers.js` unmodified; edges emitted via existing `createEdge` with `provider:'typescript-semantic'`, `kind:'def'|'ref'`, `confidence:1`, `evidence:'typescript-ls'`; `occurrencesOf` caps candidate positions at 50 (bounded).
+
+### Verification output (re-run fresh by reviewer, cwd=main repo @ffeeac3)
+
+```
+$ yarn test tests/core/semanticProvider.test.js tests/context/detectProviders.test.js
+✓ tests/context/detectProviders.test.js (1 test)
+✓ tests/core/semanticProvider.test.js (6 tests)
+Test Files 2 passed (2) | Tests 7 passed (7)
+```

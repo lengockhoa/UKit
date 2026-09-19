@@ -1,6 +1,6 @@
 # TASK-206 — Diagnostics → next_actions + CLI wiring
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -140,4 +140,24 @@ Deviations:
 
 ## Reviewer Verdict
 
-(pending)
+- REVIEWER_MODEL: claude (API reviewer agent — distinct model from EXECUTOR_MODEL claude-sonnet-4-6)
+- Verdict: `approved_minor`
+
+### Findings
+
+- Minor (spec-ambiguity, flagged): with `--depth` absent, impact mode now defaults to `codeIntel.impact.defaultDepth`=2 → multi-hop `impactSet` lane replaces the C26 1-hop lane. SPEC §8 mandates `depth` default = `defaultDepth`, but the task AC says "`--depth` absent = C26 behavior" — internally contradictory; executor followed SPEC §8/§9 ("behaves as today (routed depth)"). Output is a superset of the C26 1-hop result so the practical impact is benign, but the AC line is not literally satisfied.
+- Minor: multi-hop edges mapped with hardcoded `evidence:'imports.json'` even for `kind:'call'` edges sourced from `calls.json` — provenance label imprecise (cosmetic; `provider:'index-file'` still correct).
+- Minor: `runDiagnostics` `parseCheckLine` takes stderr's first non-empty line as `message` — per SPEC §7 literal contract, though `node --check` stderr's first line is typically the file path, so messages may read as paths rather than the error text.
+- Confirmed correct: mixed string/object `next_actions` stays `validatePacket`-clean (array-only requirement verified); `packetToText` renders `- [kind] file(s) — msg` with `why` fallback for `{kind:'stale'}`; `readDirty` non-destructive; `{kind:'stale', files≤10, why:'dirty-since-index'}` + `{kind:'diagnostic'}` ≤10 entries; `--diagnostics`/`--depth` flags extracted order-independently and filtered from task text; help text updated; `compileContext` seeds `impactSet` from `result.anchors` paths per SPEC §8 literal (`anchorPaths`); config defaults + validation landed in `runtimeConfig.js` AND `templates/ukit/storage/config.json` identical to SPEC §10; validation operates on merged defaults so legacy configs lacking new keys produce no false errors (verified `inspectRuntimeConfig` → `buildDefaultRuntimeConfig` merge); `package.json` deps unchanged.
+
+### Verification output (re-run fresh by reviewer)
+
+```
+$ yarn test tests/core/diagnostics.test.js tests/core/contextPacket.test.js tests/cli/codeCommand.test.js tests/core/runtimeConfig.test.js
+✓ diagnostics (8) ✓ contextPacket (5) ✓ codeCommand (10) ✓ runtimeConfig (20)
+Tests 43 passed (43)
+$ yarn test tests/core/codeintel.test.js tests/core/freshness.test.js   (regressions)
+✓ 26 passed
+$ node ./bin/ukit code impact --depth 2 src/cli/index.js   → valid packet text, multi-hop relations, no crash
+$ node ./bin/ukit code context "fix bug" --diagnostics     → valid packet; dirty.json absent → no object entries (correct degrade)
+```

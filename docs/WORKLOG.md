@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-19 — C27 handoff-fullstack: Code Intelligence Plane P1 depth (CI-201..206)
+
+- Shipped 6 tasks across 3 waves (reviewer: 4 approved, 2 approved_minor, zero changes_requested): `semanticProvider.js` (TypeScriptSemanticProvider via optional dynamic `import('typescript')`, degrade-safe, injectable loader — zero new deps), RRF hybrid rerank in `retriever.js` (k=60, `merge:'rrf'` default + `'concat'` escape = bit-for-bit C26 order, lane weights from `codeIntel.retriever.weights`), `impact.js` (BFS over import/call edges, depth default 2 cap 4, dependents/dependencies/both, ranked nodes + edge provenance), `freshness.js` incremental overlay (dirty-gated stored-entry reuse; live `fs.stat` invariant preserved) + per-branch `freshness-<branch>.json` snapshots, `invalidation.js` (`notifyEdit`/`readDirty`/`drainDirty` atomic file-lock merge over `.cache/index/dirty.json`), `diagnostics.js` + compiler `next_actions` (`{kind:'diagnostic'|'stale'}`) + CLI `ukit code impact --depth N` / `code context --diagnostics`.
+- Fixed en route: pre-existing `getArtifactPath('files')` dead-code bug in freshness (non-git manifest never loaded); artifact-ref allowlist for `TASK-001.md` placeholder refs in shipped command docs.
+- Verification: full suite 2601/2601 green at each wave boundary; CLI smokes clean; `package.json` deps unchanged.
+- Queued next: CI-301..305 (P2/P3 scale), DOC-201..206, DOC-301..305 — INDEX.md.
+
 ## 2026-09-19 — C26 handoff-fullstack: memory v2 + Code Intelligence Plane
 
 - Shipped 11 tasks across 3 waves (all PASS, reviewed APPROVED-WITH-MINOR + R4.5 fixes applied): memory v2 record schema/store/migration (`src/core/memory/{records,storeV2,storeV2Loader,migrate}.js`), legacy store facade + `ukit memory v2 list|show|promote|stale|migrate`, retrieval/injection v2 upgrade, code-intel plane (`src/core/codeintel/{packet,freshness,providers,router,manifest,retriever,compiler}.js`), CLI `ukit code peek|search|context|impact` + `ukit index status|doctor`, gold-task bench (`scripts/bench/runGold.mjs` — 5/5 PASS), config namespaces `codeIntel.*`/`memoryV2.*`.

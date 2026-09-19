@@ -1,6 +1,6 @@
 # TASK-205 — Post-edit invalidation hooks (invalidation.js)
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -120,4 +120,23 @@ vitest run tests/core/codeintel.test.js tests/core/contextPacket.test.js (adjace
 
 ## Reviewer Verdict
 
-(pending)
+- REVIEWER_MODEL: claude (API reviewer agent — distinct model from EXECUTOR_MODEL claude-sonnet-4-6)
+- Verdict: `approved`
+
+### Findings
+
+- Contract conforms to SPEC §6: `getDirtyPath`/`notifyEdit`/`readDirty`/`drainDirty` signatures exact; file shape `{schemaVersion:1, paths[], saturated, updatedAt}`; saturation cap 5000 via exported `DIRTY_MAX_PATHS`; sorted deduped union merges.
+- Atomic writes via `fileOps.writeJson` (→ `writeFileAtomic`, tmp+rename verified in fileOps.js); merge hardened with `withFileLock` — concurrent `Promise.all` notifyEdit calls cannot lose updates; unlocked read-merge-write kept as fallback. On exhausted retries returns current state — never-throw contract honored at the boundary.
+- Path hygiene verified in `normalizeDirtyPath`: strips `./`, rejects absolute (posix + `C:`), rejects `..` segments, posix-normalizes.
+- Missing/corrupt file → `[]` never throws (`readJsonIfExists` + try/catch); `drainDirty` clears by writing empty set then returns drained paths.
+- Nit (non-blocking): the retry loop runs an unlocked merge inside each locked-attempt failure, so attempts alternate lock→unlock rather than pure lock retries — convoluted but correct; `lastError` is captured then `void`-ed (kept for debugging only).
+
+### Verification output (re-run fresh by reviewer)
+
+```
+$ yarn test tests/core/invalidation.test.js
+✓ tests/core/invalidation.test.js (9 tests)
+Tests 9 passed (9)
+$ yarn test tests/core/codeintel.test.js tests/core/contextPacket.test.js   (adjacent regression)
+✓ 25 passed
+```
