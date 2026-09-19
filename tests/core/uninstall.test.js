@@ -699,7 +699,7 @@ describe('symlinked parent directories (P0: delete-through-symlink data loss)', 
 });
 
 // TASK-045 — PROJECT_IMPORTANT.md uninstall preservation contract
-// (docs/PROJECT_IMPORTANT_SPEC.md §15). The source is NEVER deleted/renamed/
+// (docs/archive/specs/PROJECT_IMPORTANT_SPEC.md §15). The source is NEVER deleted/renamed/
 // chmodded/rewritten/tracked/followed; a regular source gets a byte-identical
 // raw backup at project root BEFORE any destructive step.
 describe('uninstallUkit — PROJECT_IMPORTANT.md preservation (TASK-045)', () => {

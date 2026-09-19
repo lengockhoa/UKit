@@ -12,3 +12,6 @@ allowed_context_layers:
 forbidden_behavior:
   - treating STATUS.md as authoritative over source code
 expected_verification_lane: targeted
+required_rule_ids:
+  - LONG-02
+  - BUDGET-02

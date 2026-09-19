@@ -2,7 +2,7 @@
  * projectImportant.js (TASK-037)
  *
  * Source-side inspector + deterministic envelope renderer for
- * PROJECT_IMPORTANT.md per docs/PROJECT_IMPORTANT_SPEC.md §3, §4, §5.2, §6,
+ * PROJECT_IMPORTANT.md per docs/archive/specs/PROJECT_IMPORTANT_SPEC.md §3, §4, §5.2, §6,
  * §12.1.
  *
  * Guarantees:

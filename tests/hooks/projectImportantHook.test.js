@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import yaml from 'yaml';
 
 // TASK-041 — Phase 4 Claude SessionStart wiring for PROJECT_IMPORTANT.md
-// (docs/PROJECT_IMPORTANT_SPEC.md §6.1, §7, §9). The hook is a thin bounded-input
+// (docs/archive/specs/PROJECT_IMPORTANT_SPEC.md §6.1, §7, §9). The hook is a thin bounded-input
 // wrapper: resolve root from CLAUDE_PROJECT_DIR (fallback $PWD), spawn the shared
 // runtime renderer under .claude/ukit/runtime/project-important.mjs, emit the
 // deterministic envelope or the frozen warning line, always exit 0.

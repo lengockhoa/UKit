@@ -12,3 +12,7 @@ allowed_context_layers:
 forbidden_behavior:
   - inventing a new module layout instead of the existing pattern
 expected_verification_lane: targeted
+required_rule_ids:
+  - CLS-02
+  - IDX-01
+  - EXEC-02

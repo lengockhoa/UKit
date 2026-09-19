@@ -14,3 +14,6 @@ forbidden_behavior:
   - echoing detected secret values in output
   - editing the security allowlist
 expected_verification_lane: widened
+required_rule_ids:
+  - SKILL-01
+  - SAFE-01

@@ -77,3 +77,59 @@ grep -rn "PROJECT_IMPORTANT_SPEC" src/ tests/ | grep -v archive/specs || true
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
+- RESULT: PASS
+- Milestone commit: `be7cfb0` (worktree only, not pushed)
+
+### TDD RED (before implementation)
+
+`vitest run tests/consistency/docArchiveLinks.test.js` — 4 failed / 1 passed:
+
+```
+FAIL tests/consistency/docArchiveLinks.test.js > archive copy exists verbatim and live record is compact
+AssertionError: docs/archive/specs/PROJECT_IMPORTANT_SPEC.md must exist
+FAIL ... > live record links resolve   (referenced path missing: docs/archive/specs/PROJECT_IMPORTANT_SPEC.md)
+FAIL ... > live file is a decision record, not a redirect stub   (expect 'ACCEPTED' — file was the 1,410-line spec)
+FAIL ... > archive indexes are present   (docs/archive/specs/README.md must exist)
+Test Files 1 failed (1) | Tests 4 failed | 1 passed (5)
+```
+
+### GREEN (after implementation)
+
+```
+Test Files 1 passed (1) | Tests 5 passed (5)   — tests/consistency/docArchiveLinks.test.js
+```
+
+### Verification Commands
+
+Note: worktree has no node_modules; `yarn test …` fails with `vitest: command not found` (exit 127). Equivalent run as `../../node_modules/.bin/vitest --root $PWD run …`.
+
+1. `vitest run tests/consistency/docArchiveLinks.test.js` → `Test Files 1 passed (1) | Tests 5 passed (5)` — PASS
+2. `vitest run tests/consistency/docRegistry.test.js tests/hooks/projectImportantHook.test.js tests/core/uninstall.test.js` → `Test Files 1 failed | 2 passed (3) | Tests 1 failed | 78 passed (79)`. The single failure is environmental (gitignored mirrors/runtime absent in the worktree), unrelated to DOC-106:
+   ```
+   + "entry path 'CLAUDE.md' does not exist on disk",
+   + "entry path 'AGENTS.md' does not exist on disk",
+   + "entry path 'docs/WORKLOG_ARCHIVE.md' does not exist on disk",
+   + "entry path '.codex/README.md' does not exist on disk",
+   + "entry path '.omp/' does not exist on disk",
+   + "entry path '.ukit/README.md' does not exist on disk",
+   ```
+   `docs/PROJECT_IMPORTANT_SPEC.md` exists throughout, so the registry row for it resolves; remaining entries are `.ukit/`/`.codex/`/`.omp/` mirrors per the known worktree limitation.
+3. `wc -l docs/PROJECT_IMPORTANT_SPEC.md docs/archive/specs/PROJECT_IMPORTANT_SPEC.md` →
+   ```
+        44 docs/PROJECT_IMPORTANT_SPEC.md
+      1410 docs/archive/specs/PROJECT_IMPORTANT_SPEC.md
+   ```
+4. `grep -rn "PROJECT_IMPORTANT_SPEC" src/ tests/ | grep -v archive/specs` → only hits inside `tests/consistency/docArchiveLinks.test.js` itself (the live-record path, which resolves). No stale references.
+
+### Acceptance criteria
+
+- [x] All §Test Cases PASS (5/5 in docArchiveLinks.test.js).
+- [x] `git log --follow` shows the move: `be7cfb0 DOC-106 …` ← `3eb224d handoff: plan — Implement PROJECT_IMPORTANT.md feature …` (via `git mv`).
+- [x] Every live reference resolves; comments in `src/core/projectImportant.js`, `src/core/uninstall.js`, `tests/hooks/projectImportantHook.test.js`, `tests/core/uninstall.test.js` now point at `docs/archive/specs/PROJECT_IMPORTANT_SPEC.md`.
+- [x] `docRegistry.test.js`: no DOC-106-related failures (only pre-existing worktree mirror gaps above).
+- [x] No regression: `projectImportantHook.test.js` (10) + `uninstall.test.js` (57) + `docArchiveLinks.test.js` (5) = 72/72 green.
+- Not touched: `manifests/documentation.yaml`, `docs/WORKLOG.md`, `docs/AI_HANDOFF/archive/**`, `docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md`.

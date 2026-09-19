@@ -16,3 +16,6 @@ expected_verification_lane: targeted
 host_overrides:
   opencode:
     note: no assumed automatic skill loading; explicit route/load required
+required_rule_ids:
+  - FALLBACK-01
+  - HOST-OC-01

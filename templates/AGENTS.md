@@ -1,6 +1,7 @@
 # AGENTS.md — {{project.name}}
 
 ## Core Rule
+<!-- RULES: CORE-01 CORE-02 -->
 
 - Human-facing UKit workflow should collapse to one remembered command: `ukit install`.
 - After install, default to natural-language work inside **Claude Code / Codex / OpenCode / omp**.
@@ -9,24 +10,32 @@
 
 ## Fast Classification
 
+<!-- RULE: CLS-01 -->
 - **Trivial** — typo, label, small rename, spacing, toggle flag, obvious config change.
   - Act directly. No doc reads. No planning. No index. No agents.
+<!-- RULE: CLS-02 -->
 - **Simple** — 1-2 files, clear scope, existing pattern.
   - Handle directly. Pull only the smallest useful context via resolver or targeted read.
+<!-- RULE: CLS-03 -->
 - **Non-trivial / Risky** — auth, security, migration, uninstall, shared runtime, race/flaky, data-loss.
   - Read deeper, verify harder, and avoid shortcuts.
   - Use index-first loop, then skill activation, then targeted verification.
 
 ## Execution Contract (mandatory)
 
+<!-- RULE: EXEC-01 -->
 - For explicit implement/apply/fix requests, **continue until the actual edit is made** or a real blocker is found.
 - Do NOT stop after a read-only inspection step (Read/Grep/Glob/search).
+<!-- RULE: EXEC-03 -->
 - If routed state says `pull-indexed-context`, treat it as internal continuation — after the bounded read, **continue to edit/verify in the same turn** when safe.
 - If routed state shows `continuation required` or a stuck-lane rescue mode, finish the named milestone before widening reads or repeating analysis.
+<!-- RULE: EXEC-02 -->
 - **Do NOT say "done", "applied", or "fixed" after Read/Grep/analysis alone.** Completion wording requires concrete Edit/Write evidence in the current turn, and verification when the scope is risky.
+<!-- RULE: EXEC-04 -->
 - **Every stop says why — no silent idle.** When a turn ends because only the user can act (login, approval, protected-file edit), open the reply with one line naming the exact action: `WAITING ON YOU: <command/action>`, and schedule a one-shot wakeup (~20-30 min) when the harness provides one so the session re-checks and auto-continues once the user has acted. An ended turn cannot observe external/auth changes by itself, so without that line (and the wakeup) the idle session looks identical to a stall. Any error — failed command, hook, test, publish — is reported verbatim in the same turn, never silently retried past the user.
 
 ## Long-Run Continuity
+<!-- RULES: LONG-01 LONG-02 -->
 
 Mirrors what UKit hooks inject at runtime on Claude Code and omp; on harnesses without hooks (Codex, OpenCode) this section is the only carrier — keep it in sync with `.claude/hooks/context-window-guard.sh`.
 
@@ -38,6 +47,7 @@ Mirrors what UKit hooks inject at runtime on Claude Code and omp; on harnesses w
 
 For any task that needs code context:
 
+<!-- RULE: IDX-01 -->
 1. Check if index is fresh (`.cache/index/` artifacts). If stale or missing, refresh:
    - `node .claude/ukit/index/refresh-index.mjs`
    - fallback: `node .claude/ukit/index/build-index.mjs`
@@ -45,10 +55,12 @@ For any task that needs code context:
    - `node .claude/ukit/index/query-index.mjs "<error|symbol|path>"`
 3. For bug signatures:
    - `node .claude/ukit/index/triage.mjs "<error signature>"`
+<!-- RULE: IDX-02 -->
 4. Open only the **top 1-3 suspect files first**, then widen if needed.
    `query-index` and `resolve-context` print an `outline:` block (`line: signature`) for the
    top suspects. Use it to jump straight to the relevant region with
    `Read(file, offset=<line>)` instead of reading the whole file.
+<!-- RULE: IDX-03 -->
    The outline locates code; it does not describe behaviour. **Any code you are about to
    change must still be read.**
 5. For analog/reuse patterns, check if `resolve-context` returns related existing patterns.
@@ -58,9 +70,12 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 ## Automatic Skill Activation (mandatory)
 
 - End users should not need to know skill names.
+<!-- RULE: SKILL-01 -->
 - On every non-trivial task — and again after the first relevant tool calls — inspect installed project-local skills and **auto-activate the matching skill immediately**.
 - Match from both prompt wording and tool/file evidence.
+<!-- RULE: SKILL-02 -->
 - Use the smallest effective set, usually 1-2 skills.
+<!-- RULE: SKILL-03 -->
 - If evidence becomes more specific than the original prompt, upgrade the active skill choice immediately.
 - If docs work is detected, read `.claude/skills/docs-quality/SKILL.md` when present.
 - Prefer routed context and routed verification over ad-hoc broad reading.
@@ -80,11 +95,14 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 
 ## Internal Helper Policy
 
+<!-- RULE: HELP-01 -->
 - Prefer `node .claude/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>]` when routing is complex or ambiguous.
 - Prefer `node .claude/ukit/index/resolve-context.mjs ...` for indexed related-file context.
 - Prefer `node .claude/ukit/index/verify-context.mjs ...` for concrete verification lanes.
+<!-- RULE: HELP-02 -->
 - **Do not ask normal contributors to run internal helper commands**; run them yourself or tell them to rerun `ukit install`.
 - Do not ask normal contributors to memorize `ukit doctor`, `ukit diff`, `ukit uninstall`, or `ukit index ...` unless they explicitly need maintainer/debug help.
+<!-- RULE: FALLBACK-01 -->
 - If the workspace needs a refresh, prefer telling them to rerun `ukit install`.
 
 ## Skill Quality (maintainer-only)
@@ -107,6 +125,7 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 - For Codex Desktop long sessions, UKit can use soft auto-compact handoffs. Default `compact.codexContext.compactTarget=150` means about 150 compact handoff lines (120-150 preferred, hard max 170), not 150 tokens.
 
 ## Prompt Caching
+<!-- RULES: CTX-01 CTX-02 CTX-03 CTX-04 CTX-05 CTX-06 CTX-07 CTX-08 CTX-09 CTX-10 -->
 
 - Deterministic, stable context lets a provider reuse a prompt prefix — and it is worth doing even when no caching is guaranteed.
 - Full ruleset: `docs/PROMPT_CACHING.md` (read on demand; it is not loaded into every session).
@@ -117,28 +136,36 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 ## Safe Patch Protocol
 
 - Safe Patch is internal orchestration: normal users still only need `ukit install` and natural language.
+<!-- RULE: SAFE-02 -->
 - For risky/shared/large edits, prefer unique current-file anchors over line numbers or stale pasted blocks.
+<!-- RULE: SAFE-03 -->
 - Do not silently merge stale specs: if `old_string` is missing or ambiguous, re-read current source and ask whether to apply as-is, adapt, or skip.
+<!-- RULE: SAFE-01 -->
 - Preserve UTF-8 BOM/no-BOM and LF/CRLF for existing multilingual/user-authored files.
 - Use `node .claude/ukit/index/safe-patch.mjs` internally when normal Edit/Write may normalize bytes or when anchor-based matching is needed.
 
 ## Handoff Quality Gate — OPT-IN
+<!-- RULE: HAND-01 -->
 
 CHỈ kích hoạt khi task đi qua `docs/AI_HANDOFF/` (user nói "execute task TASK-xxx" hoặc target là `docs/AI_HANDOFF/tasks/*.md`). Daily prompt → KHÔNG đụng, flow cũ giữ nguyên.
 
 Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+Plan → Create Tasks → Implement+Test → Review+Test) + state machine + comment thread + self-report model. Config: `.ukit/storage/config.json` → `handoff.*`.
 
 ## Context + Verification Budget
+<!-- RULE: BUDGET-01 -->
 
 - **Trivial**: no docs, and no index query unless the file target is unclear.
 - **Simple**: `docs/MEMORY.md` only, plus resolver-selected files/tests.
 - **Non-trivial**: `docs/MEMORY.md` + `docs/PROJECT.md` + `docs/CODE_MAP.md`.
+<!-- RULE: BUDGET-02 -->
 - `docs/STATUS.md`: use for open-ended status/continue prompts or meaningful continuation context; stale status is orientation only.
 - `docs/TASKS.md`: use only for queued-task prompts or when status points at queued work; safely clean exact duplicates/completed overflow by default without deleting unfinished human-authored tasks.
+<!-- RULE: BUDGET-03 -->
 - `docs/WORKLOG.md`: only recent relevant entries. Follow the Budget Rules at the top of the file; archive oldest entries to `docs/WORKLOG_ARCHIVE.md` when over limits.
 - Follow routed verification policy: targeted first, widen only when risk/shared scope justifies it, ask before blanket broad runs.
 
 ## Living Status Workflow
+<!-- RULE: STATUS-01 -->
 
 - `docs/STATUS.md` captures compact current state, active work, debug threads, blockers, verification, and next candidates.
 - It is not source truth and must not replace source/index-first investigation.
@@ -148,6 +175,7 @@ Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+P
 - `docs/TASKS.md` is a local AI task queue: prefer `Ready for AI` when asked to pick queued work, and clean duplicates/prune `Done Recently` safely when reading/updating it.
 
 ## Small-Task Maintainer (internal)
+<!-- RULE: SUBAG-02 -->
 
 - UKit may route low-risk internal decisions to the `ukit-small-task-maintainer` subagent using `subagents.smallTaskModel` (default `unic-lite`).
 - Use it for safe/reversible UKit chores: dọn `docs/TASKS.md`, queued-task classification, fast-vs-slow/safe-vs-risky lane decisions, skill-routing/step-budget hints, agent context-budget decisions, compact/summary decisions, docs/status summarization, auto-triage, queue maintenance, and small workspace cleanup.
@@ -165,6 +193,7 @@ Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+P
 - This is internal orchestration — end users never invoke it directly; `ukit install` plus natural language remains the whole surface. No new commands.
 
 ## Selective Subagent Policy (internal only)
+<!-- RULE: SUBAG-01 -->
 
 - Keep direct execution as the default for trivial/simple work.
 - Delegate only when it meaningfully shrinks context or enables useful parallel progress.
@@ -177,6 +206,7 @@ Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+P
 - Do not ask end users to name agents or remember agent commands.
 
 ## Adaptive Autonomy
+<!-- RULE: AUTO-01 -->
 
 - `autonomy.level` in `.ukit/storage/config.json` controls how much UKit acts without asking first: `conservative` (ask more), `balanced` (default), `free-run` (auto-run more), `vibecode` (run one prompt to a finished result; the completion gate stops only on completion evidence, a genuine blocker, or a dangerous-command decision).
 - End users should not need to change this; maintainers may tune it per-project.
@@ -201,6 +231,7 @@ UKit routes tasks to one of three model tiers based on task complexity:
 | `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` | code |
 | `review-release` | smart |
 
+<!-- RULE: TIER-01 -->
 ### How a tier is actually bound
 
 The main session model never changes mid-turn. A tier only takes effect when work is handed to
@@ -217,6 +248,7 @@ behave as if it only had one model — the tier table above has no effect on its
 
 ### Escalation rule
 
+<!-- RULE: TIER-02 -->
 When the same file or symbol fails `debugLoopThreshold` (default: 2) times in one session, UKit routes the next attempt one tier higher (capped at `smart`). Config: `orchestration.escalation` in `.ukit/storage/config.json`.
 
 This is internal orchestration — end users do not need to know about tiers, thresholds, or escalation. The AI handles routing transparently.
@@ -231,6 +263,7 @@ This is internal orchestration — end users do not need to know about tiers, th
 
 ## Session Start — OpenCode
 
+<!-- RULE: HOST-OC-01 -->
 At the start of every OpenCode session, before working on the first task:
 1. Check `.claude/ukit/skill-router-state.json` — if `line` has route hints matching the current task, reuse them instead of re-routing from scratch.
 2. Note which skills are installed by scanning `.claude/skills/` (directory listing only); read the full SKILL.md only when a task triggers it.
@@ -245,6 +278,7 @@ When running in Codex or OpenCode, read and follow the root
 project-owner instruction source. Do not copy its contents into this file.
 If it is missing or unreadable, state that limitation and continue with the
 remaining project instructions.
+<!-- RULES: OWN-01 HOST-OWN-01 -->
 
 ## Skills
 
@@ -271,6 +305,7 @@ remaining project instructions.
 - Use `{{runtime.packageManager}}`.
 
 ## DuraOne Skill — Conditional Activation
+<!-- RULE: DURA-01 -->
 
 DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skills/duraone/SKILL.md` tồn tại.
 
@@ -291,6 +326,7 @@ DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skil
 
 
 ## Handoff Fullstack Rules
+<!-- RULE: HAND-02 -->
 
 - `docs/AI_HANDOFF/RUN.md` là run cursor có thẩm quyền; `Phase:` ≠ `done`/`blocked` nghĩa là run còn sống — Stop gate sẽ từ chối stop và trả về `Next:` step.
 - Recap/checkpoint không bao giờ là completion — chỉ `HANDOFF FULLSTACK COMPLETE` (sau khi `Phase: done`) hoặc `HANDOFF FULLSTACK BLOCKED` (sau khi `Phase: blocked`) mới kết thúc run.

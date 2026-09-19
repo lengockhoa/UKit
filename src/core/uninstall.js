@@ -16,7 +16,7 @@ import { PROJECT_IMPORTANT_FILENAME } from './projectImportant.js';
 // tracked/followed. Before any destructive uninstall step a regular source gets a
 // raw-byte backup beside it at the project root (never under .claude/.ukit/.codex/
 // .omp — those may be deleted): `<name>.ukit-backup`, then `.ukit-backup.1`, `.2`, …
-// via bounded exclusive-create collision walk. See docs/PROJECT_IMPORTANT_SPEC.md §15.
+// via bounded exclusive-create collision walk. See docs/archive/specs/PROJECT_IMPORTANT_SPEC.md §15.
 const IMPORTANT_BACKUP_SUFFIX = '.ukit-backup';
 const IMPORTANT_BACKUP_COLLISION_LIMIT = 100;
 

@@ -12,3 +12,7 @@ allowed_context_layers:
 forbidden_behavior:
   - skipping the BUG_INDEX lookup and re-diagnosing from scratch
 expected_verification_lane: targeted
+required_rule_ids:
+  - IDX-01
+  - IDX-02
+  - SKILL-01

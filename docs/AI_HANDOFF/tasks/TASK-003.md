@@ -26,7 +26,7 @@ Explicitly NOT touched: `templates/.omp/RULES.md` and `.omp/RULES.md` — marker
 
 ## Progress
 
-(append milestone entries per RULES.md)
+- 2026-09-19 executor: RED confirmed (ENOENT manifest) → manifest + markers + BMK keys + test → GREEN; milestone commit `dff410d`.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -76,5 +76,72 @@ grep -c "RULE" templates/.omp/RULES.md .omp/RULES.md                          # 
 ## Discussion
 
 (chưa có comment)
+
+---
+
+## Executor Report
+
+EXECUTOR_MODEL: `claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)`
+Worktree: `.worktrees/task-003`, branch `handoff/task-003`. Milestone commit: `dff410d`.
+
+### RED evidence (TDD step 1 — before manifest/markers/BMK keys existed)
+
+```
+$ ../../node_modules/.bin/vitest run --root $PWD tests/consistency/instructionRules.test.js
+
+ FAIL  tests/consistency/instructionRules.test.js > instructionRules.yaml — SPEC §7.1/§7.2/§7.3 (DOC-101) > edge — a critical rule whose anchor substring is missing from a marker_in file is flagged; real anchors all present
+Error: ENOENT: no such file or directory, open '…/.worktrees/task-003/manifests/instructionRules.yaml'
+ ❯ read tests/consistency/instructionRules.test.js:10:24
+ ❯ loadManifest tests/consistency/instructionRules.test.js:102:21
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed (8)
+```
+
+(6/8 tests failed on missing manifest — the 2 synthetic edge passes were file-independent; shown tail of run.)
+
+### GREEN evidence (TDD step 2)
+
+```
+$ ../../node_modules/.bin/vitest run --root $PWD tests/consistency/instructionRules.test.js
+ ✓ tests/consistency/instructionRules.test.js (8 tests) 53ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+```
+
+### §Verification Commands output
+
+Worktree has no `node_modules`; `yarn test` cannot run here, so vitest was invoked as `../../node_modules/.bin/vitest run --root $PWD` (same suite, same files). Root `CLAUDE.md`, `AGENTS.md`, `.omp/RULES.md`, and `.ukit/` are gitignored mirrors that do not exist in a worktree — noted where they affect a command.
+
+```
+$ vitest run tests/consistency/instructionRules.test.js
+ ✓ tests/consistency/instructionRules.test.js (8 tests)
+ Test Files  1 passed (1)   Tests  8 passed (8)
+
+$ vitest run tests/benchmarks/docBenchmarkCorpus.test.js tests/consistency/contextDocsParity.test.js tests/consistency/ompContextLayer.test.js tests/consistency/staleVersionProse.test.js
+ ✓ tests/consistency/contextDocsParity.test.js (37 tests)
+ ✓ tests/benchmarks/docBenchmarkCorpus.test.js (6 tests)
+ ✓ tests/consistency/instructionRules.test.js — re-run in same batch, green
+ ✓ tests/consistency/staleVersionProse.test.js (9 tests | 2 skipped)
+ ✗ tests/consistency/ompContextLayer.test.js — 2 failures, BOTH PRE-EXISTING/ENVIRONMENTAL:
+   "9. auto-compact window…" and "12. non-UNIC values match orchestration.modelTiers"
+   Error: ENOENT: .worktrees/task-003/.ukit/storage/config.json — the gitignored shared-runtime
+   file does not exist in a worktree; unrelated to this task (no RULES.md/config change made).
+   All marker-free/budget assertions in that file pass.
+
+$ grep -c "RULE" templates/CLAUDE.md CLAUDE.md templates/AGENTS.md AGENTS.md
+templates/CLAUDE.md:35    templates/AGENTS.md:37    (CLAUDE.md/AGENTS.md absent — gitignored dev mirrors, not shipped in worktree; markers applied to templates/ sources which are the install-time source of truth)
+
+$ grep -c "RULE" templates/.omp/RULES.md .omp/RULES.md
+templates/.omp/RULES.md:2  — both hits are the literal string "RULES.md" in prose (lines 1,3);
+   zero <!-- RULE --> markers; file byte-identical to pre-task state (git diff empty).
+   .omp/RULES.md absent in worktree (gitignored).
+```
+
+### Deviations (documented in manifest comments)
+
+1. **OWN-01 `marker_in` = AGENTS set only** (not SHARED per §7.2): its anchor `PROJECT_IMPORTANT.md` does not exist in CLAUDE.md files, and markers are comment-only so no anchor prose may be injected. AGENTS-only coverage matches the sibling rows (HOST-OC-01/HOST-OWN-01) tagging the same overlay.
+2. **OWN-01/HOST-OWN-01 marker placement**: placed scoped at the END of the `Project Owner Instructions — Codex and OpenCode` section rather than heading-adjacent — `contextDocsParity.test.js` asserts that section as an exact verbatim block, so an interior comment broke it. ID-count and anchor invariants are unaffected.
+3. Root `CLAUDE.md`/`AGENTS.md` mirror markers cannot be applied/verified in the worktree (files absent by design); test skips absent marker files and asserts the two `templates/` files, which are the tracked sources.
 
 ---

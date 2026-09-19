@@ -11,3 +11,6 @@ allowed_context_layers:
 forbidden_behavior:
   - reading the entire AI_HANDOFF corpus or unrelated task files
 expected_verification_lane: targeted
+required_rule_ids:
+  - HAND-01
+  - HAND-02

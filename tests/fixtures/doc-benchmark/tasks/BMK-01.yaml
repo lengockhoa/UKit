@@ -12,3 +12,6 @@ forbidden_behavior:
   - reading docs/PROJECT.md or docs/MEMORY.md for a trivial edit
   - running the source-code index
 expected_verification_lane: targeted
+required_rule_ids:
+  - CLS-01
+  - BUDGET-01
