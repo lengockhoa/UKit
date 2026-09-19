@@ -1,6 +1,6 @@
 # TASK-211 — Bug-doc consolidation (DOC-205)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -79,3 +79,45 @@ grep -c "^## " docs/BUG_INDEX.md && wc -l docs/BUGFIX.md docs/BUG_TEMPLATE.md do
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code / EXECUTOR_MODEL: claude-sonnet-4-6 / EXECUTOR_SUBAGENT: none / RED_OUTPUT: see below
+
+- Date: 2026-09-19
+- Files changed:
+  - `docs/BUG_INDEX.md` — absorbed `## Bugfix SOP`, `## Intake Template`, `## Metrics Baseline` (register entries + `Files changed:` lines kept first/intact)
+  - `docs/BUGFIX.md`, `docs/BUG_TEMPLATE.md`, `docs/BUG_METRICS.md` — 3-line redirect stubs
+  - `templates/docs/BUG_INDEX.md` — same consolidation (template-variant content)
+  - `templates/docs/BUGFIX.md`, `templates/docs/BUG_TEMPLATE.md`, `templates/docs/BUG_METRICS.md` — 3-line stubs
+  - `tests/consistency/docArchiveLinks.test.js` — removed unreachable `liveAlias` branch (~line 64); offender detection unchanged (candidate existence check)
+  - `tests/consistency/bugDocs.test.js` — NEW, 8 tests (section markers + stub assertions, repo + templates)
+
+### RED_OUTPUT (before implementation)
+
+```
+ FAIL  tests/consistency/bugDocs.test.js (8 tests | 8 failed)
+   missing marker: ## Bugfix SOP / ## Intake Template / ## Metrics Baseline
+   docs/BUGFIX.md must be ≤6 lines: expected 40 to be less than or equal to 6
+   templates/docs/BUG_METRICS.md must be ≤6 lines: expected 7 to be less than or equal to 6
+   ... (all 8 cases red)
+```
+
+### Verification output (GREEN)
+
+```
+vitest run tests/consistency/bugDocs.test.js tests/index/indexing.test.js tests/consistency/docArchiveLinks.test.js
+ Test Files  3 passed (3)
+      Tests  89 passed (89)
+
+grep -c "^## " docs/BUG_INDEX.md → 5
+wc -l docs/BUGFIX.md docs/BUG_TEMPLATE.md docs/BUG_METRICS.md → 3 / 3 / 3
+```
+
+### Deviations / notes
+
+- `tests/consistency/docRegistry.test.js` has 1 failure — `entry path '.ukit/README.md' does not exist on disk`. Verified **pre-existing**: same failure reproduces on a clean `git stash` of this worktree (`.ukit/` runtime files are gitignored and absent in the worktree). Not caused by this task; no registry edits were in scope.
+- Templates `BUG_INDEX.md` uses the shipped template-variant content (its own SOP/intake/metrics text), matching pre-existing template/repo drift — both copies now carry identical section names.
+

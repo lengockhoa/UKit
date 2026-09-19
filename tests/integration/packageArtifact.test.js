@@ -354,7 +354,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   plane + memory v2 runtime grew unpacked to 6,694,952 (99,952 over
     //   6,595,000). Raise only the unpacked ceiling once to measured delta plus
     //   ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_762_000);
+    // + C27/C28 code-intel P1 + docs wave (TASK-201..212): semantic provider,
+    //   RRF retriever, impact/invalidation/diagnostics modules, docContracts +
+    //   consolidated bug docs took unpacked to 6,762,913 (913 over 6,762,000).
+    //   Raised once to measured delta plus ~0.6% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_800_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

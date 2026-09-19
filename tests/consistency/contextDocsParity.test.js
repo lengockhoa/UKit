@@ -58,6 +58,36 @@ describe('every marker_in-applicable rule ID is delivered exactly once per artif
     const report = ruleCoverageReport(rules, rendered);
     expect(report.missing, 'rule IDs absent from a marker_in artifact').toEqual([]);
     expect(report.duplicate, 'rule IDs emitted more than once in an artifact').toEqual([]);
+    // DOC-203: a marker_in target absent from the render map must surface, not skip silently.
+    expect(report.missingTargets, 'marker_in targets with no rendered content').toEqual([]);
+  });
+
+  it('fail-closed: a marker_in target absent from contentsByTarget lands in missingTargets', () => {
+    // Synthetic: rule declares marker_in 'templates/GONE.md' but the render map lacks it.
+    // Pre-DOC-203 this silently skipped; now it must report the absent target while
+    // missing/duplicate keep their existing shape and semantics.
+    const rules = [
+      { id: 'TST-01', kind: 'critical', marker_in: ['templates/GONE.md'] },
+      { id: 'TST-02', kind: 'critical', marker_in: ['templates/HERE.md'] },
+    ];
+    const contents = new Map([
+      ['templates/HERE.md', '<!-- RULE: TST-02 -->\nbody\n'],
+    ]);
+    const report = ruleCoverageReport(rules, contents);
+    expect(report.missingTargets).toEqual(['templates/GONE.md']);
+    expect(report.missing).toEqual([]);
+    expect(report.duplicate).toEqual([]);
+  });
+
+  it('fail-closed is additive: present targets keep identical missing/duplicate behavior', () => {
+    const rules = [
+      { id: 'TST-01', kind: 'critical', marker_in: ['templates/GONE.md', 'templates/HERE.md'] },
+      { id: 'TST-02', kind: 'critical', marker_in: ['templates/HERE.md'] },
+    ];
+    const contents = new Map([['templates/HERE.md', '<!-- RULE: TST-02 -->\n']]);
+    const report = ruleCoverageReport(rules, contents);
+    expect(report.missingTargets).toEqual(['templates/GONE.md']);
+    expect(report.missing).toEqual([{ target: 'templates/HERE.md', id: 'TST-01' }]);
   });
 
   it('every critical rule actually carries a marker somewhere', async () => {

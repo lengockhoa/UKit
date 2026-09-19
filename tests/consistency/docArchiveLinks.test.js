@@ -61,8 +61,7 @@ describe('DOC-106 — PROJECT_IMPORTANT_SPEC.md archive + live decision record',
       for (const m of text.match(/[\w\-./]*PROJECT_IMPORTANT_SPEC\.md/g) || []) {
         // Bare filename or docs/… path → resolve relative to docs/ as authors intend.
         const candidate = m.includes('/') ? m : `docs/${m}`;
-        const liveAlias = candidate === 'docs/PROJECT_IMPORTANT_SPEC.md';
-        if (!fs.existsSync(abs(candidate)) && !liveAlias) {
+        if (!fs.existsSync(abs(candidate))) {
           offenders.push(`${file}: ${m}`);
         }
       }

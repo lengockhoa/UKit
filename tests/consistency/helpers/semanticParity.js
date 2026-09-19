@@ -35,10 +35,16 @@ export function ruleCoverageReport(rules, contentsByTarget) {
   const get = (t) => (contentsByTarget instanceof Map ? contentsByTarget.get(t) : contentsByTarget[t]);
   const missing = [];
   const duplicate = [];
+  // DOC-203: a marker_in target absent from the contents map is a coverage
+  // hole, not a silent skip — it surfaces in `missingTargets` (fail-closed).
+  const missingTargets = [];
   const targets = [...new Set(rules.flatMap((r) => r.marker_in || []))];
   for (const target of targets) {
     const content = get(target);
-    if (typeof content !== 'string') continue;
+    if (typeof content !== 'string') {
+      missingTargets.push(target);
+      continue;
+    }
     const counts = markerCounts(content);
     for (const rule of rules) {
       if (!(rule.marker_in || []).includes(target)) continue;
@@ -47,7 +53,7 @@ export function ruleCoverageReport(rules, contentsByTarget) {
       else if (n > 1) duplicate.push({ target, id: rule.id, count: n });
     }
   }
-  return { missing, duplicate };
+  return { missing, duplicate, missingTargets };
 }
 
 /** → parsed manifests/instructionRules.yaml `rules` array. */

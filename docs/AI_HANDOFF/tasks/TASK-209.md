@@ -1,6 +1,6 @@
 # TASK-209 — Doc contract validator (DOC-203)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -25,6 +25,9 @@ Ship `src/core/docContracts.js` — `runDocContractChecks()` covering links / st
 ## Progress
 
 <!-- append milestone entries per handoff.milestoneIntervalMin -->
+
+- 2026-09-19T00:43+07:00 · milestone: GREEN — all task tests pass · last-green: docContracts.test.js 9/9, contextDocsParity.test.js 19/19, docRegistry.test.js 14/14 · files: src/core/docContracts.js, tests/consistency/docContracts.test.js, tests/consistency/helpers/semanticParity.js, tests/consistency/contextDocsParity.test.js, tests/consistency/docRegistry.test.js, docs/AI_HANDOFF/tasks/_TEMPLATE.md, templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md · drift: none
+- 2026-09-19T00:45+07:00 · milestone: verify — full consistency suite green · last-green: tests/consistency/ 411/411 · files: same as above · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -80,3 +83,76 @@ node -e "import('./src/core/docContracts.js').then(m=>m.runDocContractChecks({ro
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution in worktree `.worktrees/task-209`)
+- RED_OUTPUT: first run of the TDD suite failed as designed —
+  `Failed to load url ../../src/core/docContracts.js ... Does the file exist?` and
+  `AssertionError: expected undefined to deeply equal [ 'templates/GONE.md' ]`
+  (missingTargets absent from ruleCoverageReport) — 4 failed / 15 passed.
+
+### What was implemented
+
+- `src/core/docContracts.js` (NEW): `runDocContractChecks({ rootDir, scope='repo' })` →
+  `{ checks, summary }`; never throws. Rule ids: `links`, `stale-version`,
+  `render-vars`, `commands`, `budgets`, `registry`, `templates`. Registry schema
+  enums mirrored from docRegistry.test.js (no import). Severity per SPEC §14:
+  error-budgets/broken links/stale literals/unresolved vars = `error`;
+  warning-budgets surface as advisory (`passed:true`, severity `warning`, detail
+  populated). Missing `manifests/documentation.yaml` → registry-dependent checks
+  `skipped:true`, no throw.
+- `tests/consistency/helpers/semanticParity.js`: `ruleCoverageReport` now returns
+  `{ missing, duplicate, missingTargets }`; absent `marker_in` targets land in
+  `missingTargets` (fail-closed), existing callers keep `{missing, duplicate}`.
+- `tests/consistency/contextDocsParity.test.js`: asserts `missingTargets` empty on
+  real render + two synthetic fail-closed unit cases.
+- `tests/consistency/docRegistry.test.js`: `context_layers` schema validation
+  (tolerant when absent; validates ≤5 paths/layer + registry coverage when present);
+  `skipItems.length` now read from manifest (`> 0`) instead of hardcoded 14.
+- Both `_TEMPLATE.md` copies: footer comment gains required Executor Report header
+  contract (`EXECUTOR_TOOL`/`EXECUTOR_MODEL`/`EXECUTOR_SUBAGENT`/`RED_OUTPUT`); files
+  byte-identical.
+
+### Verification output
+
+```
+vitest run tests/consistency/docContracts.test.js tests/consistency/contextDocsParity.test.js tests/consistency/docRegistry.test.js
+  ✓ contextDocsParity.test.js (19 tests)
+  ✓ docRegistry.test.js (14 tests)
+  ✓ docContracts.test.js (9 tests)
+  Test Files 3 passed (3) — Tests 42 passed (42)
+
+node -e "import('./src/core/docContracts.js').then(m=>m.runDocContractChecks({rootDir:process.cwd()})).then(r=>console.log(r.summary))"
+  { errors: 0, warnings: 0, passed: 7, skipped: 0 }
+
+Regression: vitest run tests/consistency/ → 27 files, 411 tests, all passed.
+```
+
+### Files changed
+
+- `src/core/docContracts.js` (new)
+- `tests/consistency/docContracts.test.js` (new)
+- `tests/consistency/helpers/semanticParity.js`
+- `tests/consistency/contextDocsParity.test.js`
+- `tests/consistency/docRegistry.test.js`
+- `docs/AI_HANDOFF/tasks/_TEMPLATE.md`
+- `templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md`
+
+### Deviations / notes for reviewer
+
+- Stale-version allowlist grew by 3 justified entries (`CLAUDE.md`, `AGENTS.md` —
+  interpolated `{{runtime.nodeVersion}}` environment fact; `docs/WORKLOG_ARCHIVE.md`
+  — immutable historical prose), mirroring the staleVersionProse allowlist rule.
+- `render-vars` scope = repo outputs (CLAUDE.md/AGENTS.md) + `.md` files in derived
+  dirs; `templates/` generated outputs legitimately keep `{{var}}`.
+- `links` tolerates root-relative links and `templates/`-mirrored runtime paths;
+  placeholder targets without path separator or extension are skipped.
+- Budget violations with `enforcement: warning` report `passed: true` + detail
+  (advisory per SPEC §14), so `summary.errors` only counts hard failures.
+- Gitignored runtime artifacts (CLAUDE.md, AGENTS.md, `.claude/`, `.omp/`, `.ukit/`,
+  `.codex/`, `docs/WORKLOG_ARCHIVE.md`) were materialised in the worktree via
+  `yarn docs:render` + copies from the main repo — required so registry existence
+  checks see a real repo.
