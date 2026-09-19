@@ -2,6 +2,32 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.9 - 2026-09-19
+
+Code Intelligence scale release — cycle C30 (CI-301..305, TASK-218..222).
+
+- Vector lane: dep-free `vectorProvider.js` (FNV-1a feature-hashed embeddings,
+  L2-normalized, cosine-ranked; injectable loader seam for real embeddings,
+  degrade to hashed/null); wired as RRF lane w=0.6 between bm25 and semantic.
+- Analogy lane: `analogy.js` fingerprints memory `procedure` records + index
+  symbols/files; `analogy` compile mode ranks by Jaccard, hits land in
+  packet.memory + L2 evidence.
+- Co-change mining: `cochange.js` mines `git log --name-only` (spawnSync,
+  bounded, core.quotePath=false) into `cochange.json`; impact sets gain a
+  provenance-preserving co-change lane (kind:'cochange', confidence=count/10).
+- L3 summaries: `summaries.js` extractive docblock/symbol summaries for
+  deep_flow+analogy packets; `packetToText` renders `summary:` lines.
+- Graph store: `graph.js` `codegraph.json` JsonGraphStore (imports+calls+
+  cochange → nodes/edges, content-gated atomic write), contract-only
+  scip/pdg/lsp stubs via `createGraphProvider`.
+- Derived artifacts wired into `ukit index build|refresh`, stale-refresh,
+  install, and index scripts via `buildDerivedIndexArtifacts` (config-gated,
+  never fatal, outside the core build's atomic-rename contract).
+- Config: `codeIntel.{embedding,analogy,cochange,summaries,graph}` +
+  `retriever.weights.vector` validated in runtimeConfig with template parity;
+  `enabled:false` honored for analogy/graph lanes.
+- Verification: full suite 2720/2720 green; unpacked ceiling 6.9MB.
+
 ## 2.6.8 - 2026-09-19
 
 Code Intelligence Plane + memory v2 release — cycles C26–C29
