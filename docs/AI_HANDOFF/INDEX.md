@@ -11,11 +11,11 @@ Cycle: C29 (planned) — last completed: C28 (see `archive/cycle-28/`)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-213 | Bench scorecard | P3 | M | pending_review | - | - | tasks/TASK-213.md |
-| TASK-214 | Path-scoped rules | P3 | M | pending_review | - | - | tasks/TASK-214.md |
-| TASK-215 | Dead-doc detection (docContracts dead-docs check) | P3 | M | pending_review | - | - | tasks/TASK-215.md |
-| TASK-216 | Archive suggestions (docContracts archive-suggestions check) | P3 | S | pending_review | - | - | tasks/TASK-216.md |
-| TASK-217 | Budget revisit (core.md ≤158 + registry budgets) | P3 | M | pending_review | - | - | tasks/TASK-217.md |
+| TASK-213 | Bench scorecard | P3 | M | done | - | - | tasks/TASK-213.md |
+| TASK-214 | Path-scoped rules | P3 | M | done | - | - | tasks/TASK-214.md |
+| TASK-215 | Dead-doc detection (docContracts dead-docs check) | P3 | M | done | - | - | tasks/TASK-215.md |
+| TASK-216 | Archive suggestions (docContracts archive-suggestions check) | P3 | S | done | - | - | tasks/TASK-216.md |
+| TASK-217 | Budget revisit (core.md ≤158 + registry budgets) | P3 | M | done | - | - | tasks/TASK-217.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 

@@ -106,3 +106,23 @@ check (src/core/docContracts.js).
   - First verification run showed `contextDocsParity.test.js` failing with drift `['CLAUDE.md','AGENTS.md']` — reproduced on clean tree (git stash): root CLAUDE.md/AGENTS.md are gitignored dev mirrors absent in a fresh worktree. Resolved by running `node scripts/docs/render-instructions.mjs --write` in the worktree (regenerated all 5 outputs); `git status` shows zero tracked rendered-file diffs, so no unrelated change was introduced.
   - `yarn test` not run inside worktree (no node_modules in worktree); vitest invoked via main-repo binary per task instructions.
 - Milestones: RED test authored → RED confirmed (3 failures) → matcher + schema + manifest seeded → verification green (32/32).
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: claude-opus-4 — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 285cbb6
+
+### Verification (fresh re-runs on main)
+
+- `yarn test tests/consistency/instructionRules.test.js tests/consistency/contextDocsParity.test.js` → 32/32 PASS.
+- Full `yarn test tests/consistency/` → 446/446 PASS (regression net).
+- Manifest diff verified: `paths` schema doc comment present; `paths: [docs/AI_HANDOFF/**]` seeded on HAND-01 + HAND-02 only; real manifest validates clean.
+
+### Findings
+
+- FR-003 conformant: `validateRules` rejects non-array/empty list, empty/non-string items, `..`, leading `/`, backslash — each problem message names the rule id (test at instructionRules.test.js:282).
+- FR-004 conformant: `matchPathScope`/`rulesForPath` exported from `semanticParity.js`; local glob engine with `**` any-depth incl. zero, `*` single-segment, `?` one char; rules without `paths` never returned; `ruleCoverageReport` untouched (marker coverage semantics unchanged).
+- Glob engine review: `**` mid-pattern (`a/**/b`), leading (`**/x`), trailing (`a/**`), bare `**` all handled correctly; special chars escaped before glob-char expansion; `a/**` does not match bare `a` (standard glob semantics).
+- Minor (non-blocking): `matchPathScope` returns `false` (not throw) on non-string args — lenient but consistent with pure-helper contract.
+- No new deps; no unrelated changes (executor's worktree render note verified: zero tracked rendered diffs attributable to this task).

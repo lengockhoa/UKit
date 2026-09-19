@@ -116,3 +116,24 @@ totals: passRate: 100.0% | modeAccuracy: 100.0% | anchorPrecision: 5.4% | anchor
 - `tests/scripts/benchSkeleton.test.js`
 - `docs/AI_HANDOFF/tasks/TASK-213.md` (status + this report)
 - `docs/AI_HANDOFF/INDEX.md` (row → pending_review)
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: claude-opus-4 — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 285cbb6
+
+### Verification (fresh re-runs on main)
+
+- `yarn test tests/scripts/benchSkeleton.test.js` → 10/10 PASS.
+- `yarn test tests/scripts/` → 18/18 PASS (AC regression net).
+- `node scripts/bench/runGold.mjs --json .cache/bench/scorecard.json` → table + `totals:` line + pretty JSON written; shape verified: `{generatedAt, results[5], summary{total,passed,passRate,modeAccuracy,anchorPrecision,anchorRecall,meanBudgetUsedPct}}`.
+- Failure path re-run directly (unpiped): `--json /nonexistent-dir/x.json` → `[bench] ENOENT ...` + exit 1 — contract per FR-002.
+- Bare-invocation contract preserved: `scorecard:` line format unchanged; exit 0 only when all cases pass.
+
+### Findings
+
+- FR-001/002 conformant: `summarizeResults` exported, pure, JSDoc'd; pooled precision = hits/found, recall = hits/expected; empty-anchor cases excluded from denominators (spec-consistent "pick: excluded"); `anchorHits`/`anchorMisses`/`expectedAnchors` added to per-case result.
+- Minor (non-blocking): `passRate` returns `0` on empty results while the other aggregates return `null` — asymmetric but matches the declared JSDoc shape and the task's "zeros/nulls" allowance.
+- Minor (non-blocking): `--json` as the last arg with no value silently no-ops rather than erroring — acceptable CLI leniency, consistent with existing `--corpus`/`--project` handling.
+- No new deps; no unrelated changes.

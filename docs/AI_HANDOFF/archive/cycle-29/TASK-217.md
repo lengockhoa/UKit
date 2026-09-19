@@ -115,3 +115,27 @@ $ vitest run instructionRender instructionRules contextDocsParity docRegistry do
 
 - Worktree lacked gitignored runtime files (`.codex/`, `.omp/`, `.ukit/`, `docs/WORKLOG_ARCHIVE.md`) that the `registry` check requires; copied from main repo (untracked, `.gitignore`d — not committed). docRegistry/docContracts happy-path then pass.
 - Assertion detail fix: `budgets` check keeps `severity: 'error'` even when clean — test asserts `passed` + detail content instead.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: claude-opus-4 — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 285cbb6
+
+### Verification (fresh re-runs on main)
+
+- `wc -l templates/instructions/core.md` → **157** ≤158 ✓.
+- `yarn docs:render:check` → exit 0, zero drift.
+- Full TASK-217 suite: `instructionRender` + `instructionRules` + `contextDocsParity` + `docRegistry` + `docContracts` + `staleVersionProse` → **98/98 PASS** (6 files).
+- Load-bearing strings verified present verbatim in `core.md` + all 4 rendered outputs (grep counts = 1 each): `.claude/skills/docs-quality/SKILL.md` (installPipeline assertion string), `treat it as an internal continuation`, `node .claude/ukit/index/route-task.mjs`, `.ukit/storage/cache/output-history.json`.
+- `templates/.omp/RULES.md` unchanged — correct: layout.yaml gives it overlay-only sections (no `from: core`), so core.md shrink cannot affect it.
+- `docs/AI_HANDOFF/tasks/_TEMPLATE.md` vs `templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md` → identical copies.
+
+### Findings
+
+- FR-009 conformant: all `##` sections referenced by `layout.yaml` still present (render tests green); every `<!-- RULE -->`/`<!-- RULES -->` marker exactly once; every critical anchor verbatim (instructionRules suite green). Diff reviewed line-by-line vs `91b0ecc:templates/instructions/core.md` — compression is prose-level (bullet densification, blank-line removal, triggers table → 3 lines); no semantic clause dropped. EXEC-03 merge of `pull-indexed-context` + `continuation required` retains the contract ("treat it as an internal continuation step, not a stopping point").
+- FR-010 conformant: budget audit complete — CODE_MAP 250→120, MEMORY 200→110, PROJECT_IMPORTANT_SPEC +60 (new budget), STATUS/WORKLOG/core kept; every entry has a `notes` justification line; `budgets` check green on live repo.
+- Rendered outputs regenerated via `yarn docs:render` (not hand-edited): templates/CLAUDE.md, templates/AGENTS.md + gitignored root CLAUDE.md/AGENTS.md consistent; no drift.
+- Minor (non-blocking): CODE_MAP/MEMORY budgets were below the strict ">3× actual" revision trigger (2.7×, 2.4×) but still got revised — harmless tightening, justified in notes; FR-010 sets a mandatory-revision floor, not a prohibition.
+- `tests/integration/packageArtifact.test.js` packed ceiling 2,120,000→2,150,000 — necessary consequence of docContracts.js growth this wave; measured-delta + ~1.4% headroom per established convention.
+- No new deps; no unrelated changes.

@@ -95,3 +95,24 @@ check (src/core/docContracts.js).
 
 - `vitest run tests/consistency/docContracts.test.js` → `Tests 1 failed | 23 passed (24)`. All 6 new archive-suggestions tests PASS. The 1 failure is `happy path on the real repo → zero errors`: pre-existing on base commit (verified via `git stash` — base also fails 1/18) because the worktree lacks untracked runtime files (`CLAUDE.md`, `AGENTS.md`, `docs/WORKLOG_ARCHIVE.md`, `.codex/`, `.omp/`, `.ukit/`). Not a regression from this change.
 - `node bin/ukit doctor --docs` → prints `✓ registered canonical/owner docs scored for archive candidacy (advisory) (warning)`; exit code 0; the only `✗` is the same pre-existing registry disk-check noise from absent untracked files.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: claude-opus-4 — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 285cbb6
+
+### Verification (fresh re-runs on main)
+
+- `yarn test tests/consistency/docContracts.test.js` → 24/24 PASS, including all 6 new `archive-suggestions` cases (3-signal suggestion + named signals; 1-signal rejection; injected-`now` 180d boundary; archive/derived/runtime/generated class exclusion; 12-candidate ranking + `(+2 more)` truncation).
+- `node bin/ukit doctor --docs` → `archive-suggestions` advisory line present, `passed`, severity warning; doc-contract summary `9 passed, 0 errors`; doctor exit-1 is the pre-existing `ACTIVE.md` runtime-file check (verified on base 91b0ecc), unrelated.
+- Reuse contract verified: `checkArchiveSuggestions` consumes TASK-215's `collectScannableDocs`/`computeInboundLinkIndex` — no duplicate scanner.
+
+### Findings
+
+- FR-007 conformant: file entries with `class ∈ {canonical, owner}` scored on `unreferenced` (zero inbound via shared index), `over-budget` (lines > `budget.max_lines` when declared), `stale` (`mtimeMs < now − 180d`); ≥2 signals → candidate; ranked by signal count desc; top-10 + `(+N more)`; signals named per doc.
+- FR-008 conformant: `runDocContractChecks({rootDir, scope, now?})` — `now` accepts ms epoch or `Date`, defaults to `Date.now()`; absent-`now` behavior unchanged; `ARCHIVE_STALE_DAYS = 180` exported constant.
+- Check ordering correct: appended after `dead-docs`, before `templates`; also added to the no-registry skipped list.
+- Minor (non-blocking): line counting uses `content.split('\n').length` (trailing newline counts +1 vs `wc -l`) — same convention as the existing `budgets` check, so consistent.
+- Minor (non-blocking): re-scans docs/rebuilds the inbound index after `dead-docs` already did — sequential advisory cost only; no correctness issue.
+- No new deps; no unrelated changes.

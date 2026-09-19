@@ -107,3 +107,24 @@ check (src/core/docContracts.js).
 ### Deviations
 
 - None vs spec. Note: dead-doc warnings are reported via `passed:true` + `severity:'warning'` + `detail` (same advisory pattern as `budgets` warnings), so `summary.errors` is untouched; a check-level `passed:false` warning would break the existing happy-path contract.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: claude-opus-4 — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 285cbb6
+
+### Verification (fresh re-runs on main)
+
+- `yarn test tests/consistency/docContracts.test.js` → 24/24 PASS on main (executor's 1 worktree failure was an env artifact of missing gitignored runtime files, as reported).
+- `node bin/ukit doctor --docs` → `dead-docs` advisory line present: `docs in scope are registered, referenced, or inbound-linked (orphans advisory) (warning)`; doc-contract summary `9 passed, 0 errors`. The separate `✗ docs/AI_HANDOFF/` runtime-file failure (`ACTIVE.md` absent) confirmed pre-existing on base commit 91b0ecc — unrelated to this change.
+- `collectScannableDocs` + `computeInboundLinkIndex` exports verified in source (TASK-216 contract met).
+
+### Findings
+
+- FR-005 conformant: scope = root `*.md` + `docs/**` + registered dir entries; dead = not registry entry.path (file or inside dir entry), not any `source_of_truth` target, zero inbound links; ≤10 detail + `(+N more)`; `passed:true` + `severity:'warning'` — never an error, `summary.errors` untouched (correct advisory pattern).
+- FR-006 conformant: `CHANGELOG.md`/`README.md` basenames, `archive/` segment, `node_modules`, dot-dirs/dot-files excluded.
+- Link index resolves referrer-relative then repo-root-relative — matches docs linking conventions; self-links excluded; external/anchor links skipped.
+- Minor (non-blocking): `source_of_truth` pointing to a dir without trailing `/` won't cover contained files — registry convention uses trailing `/`, and live registry is consistent.
+- Minor (non-blocking): `walkFiles` per-dir is sequential and the link index is rebuilt again in `archive-suggestions` — O(files) re-scan, acceptable for advisory checks.
+- No new deps; no unrelated changes.

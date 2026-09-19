@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-19 — C29 handoff-fullstack: docs quality P3 (DOC-301..305)
+
+- Shipped 5 tasks across 2 waves (reviewer: all approved): `scripts/bench/runGold.mjs` scorecard (pooled precision/recall totals + `--json <path>` export — the baseline gate for CI-3xx); path-scoped rules (`manifests/instructionRules.yaml` `paths` globs + `matchPathScope`/`rulesForPath` local matcher, no deps); `docContracts.js` gains `dead-docs` (orphan docs: no inbound refs + not registry-covered) and `archive-suggestions` (≥2-signal staleness scoring, injectable `now`) checks — both warning-severity advisory, surfaced automatically by `ukit doctor --docs`; `templates/instructions/core.md` shrunk 210→157 lines (≤158 budget) with all `##` sections, RULE markers, and load-bearing strings preserved (verified via installPipeline asserts); registry budgets recalibrated with notes.
+- Resolved carried follow-up: `core.md` 210-vs-160 overage (deferred from C28) now closed by shrink.
+- Verification: full suite 2664/2664 green; packed/unpacked ceilings bumped once each with measured deltas.
+- Remaining queued: CI-301..305 only (gated on 2 stable release cycles post-C27) — INDEX.md.
+
 ## 2026-09-19 — C28 handoff-fullstack: docs quality P2 (DOC-201..206)
 
 - Shipped 6 tasks across 3 waves (reviewer: 5 approved, 1 approved_minor): `context_layers` in `manifests/documentation.yaml` + `docs=[...]` segment in route summary (`taskRouting.js` + byte-synced `route-task.mjs` template/live mirrors); `manifests/hostCapabilities.yaml` + `docs/HOST_CAPABILITY_MATRIX.md` (tested cells evidence-gated on real `tests/` files); NEW `src/core/docContracts.js` `runDocContractChecks` (links/stale-version/render-vars/commands/budgets/registry/template-header, never-throws, error|warning severity) + `ruleCoverageReport` fail-closed `missingTargets`; `ukit doctor --docs` + `Doc contracts` step in `verify-release.mjs`; BUG docs consolidated into `docs/BUG_INDEX.md` (SOP/intake/metrics sections, 3 stub files, hotspot parser shape preserved); `docs/PROMPT_CACHING.md` split — canonical 190 lines, vendor evidence → `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md`; `_TEMPLATE.md` Executor Report header contract.
