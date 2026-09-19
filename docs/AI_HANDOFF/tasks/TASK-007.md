@@ -163,3 +163,36 @@ Date: 2026-09-19 · Target: main tree, commit `5d620c6`
 2. Re-request review; reviewer will then re-run all Verification Commands fresh before verdict.
 
 REVIEWER_MODEL: `claude-opus (unic-smart — reviewer role; deployment ID not introspectable in this harness)`. Model-check vs EXECUTOR_MODEL: **UNKNOWN → REFUSED**.
+
+---
+
+## Reviewer Verdict — Round 2
+
+Date: 2026-09-19 · Target: main tree, merged commit `5d620c6` (worktree milestone `6036f81`)
+
+**VERDICT: approved** — model-check passed (executor `claude-sonnet`/unic-code ≠ reviewer `claude-opus`/unic-smart); all Verification Commands re-run fresh and green; diff inspected, code-review skill applied.
+
+### Fresh verification output (re-run by reviewer, main tree @ `abafb63`)
+
+| Command | Result |
+|---|---|
+| `yarn test tests/consistency/instructionRender.test.js contextDocsParity.test.js instructionRules.test.js` | 3 files, **43 tests pass** (18/17/8) |
+| `yarn docs:render` + `node scripts/docs/render-instructions.mjs --check` | WROTE 5 outputs; `--check` **exit 0**; second render → `git diff`/`status` clean (byte-stable) |
+| `wc -l templates/CLAUDE.md AGENTS.md .omp/RULES.md instructions/core.md` | **214 / 229 / 77 / 210** — binding budgets met (≤216/≤229/<80); omp RULES marker-free (`<!-- RULE` count = 0) |
+| `yarn test docRegistry.test.js staleVersionProse.test.js ompContextLayer.test.js` | 3 files, **37 tests pass** (12/9/16) |
+| `yarn test:artifact` | 2 files, **17 tests pass** — packed-artifact install incl. `docs/UKIT_INTERNALS.md` refs resolve |
+| `grep -rn "3-Tier Model Routing\|Fast Classification\|Execution Contract\|Index-First Loop" tests/ src/ scripts/` | 2 hits, both assert **kept** sections (ompContextLayer `Execution Contract`; parity comment) — no stale assertions |
+
+### Findings
+
+- **Correctness — PASS.** All 30 `kind: critical` rules keep marker (exactly 1) + anchor in every `marker_in` rendered artifact, asserted against the rendered map (not disk bytes). All §9.2 core section headings survive in stub form; every compressed stub carries a `Detail: docs/UKIT_INTERNALS.md` pointer — extraction is discoverable, not silent.
+- **`UKIT_INTERNALS.md` complete.** Header `# UKIT Internal Orchestration` + pointer sentence per spec; covers long-run continuity, helper commands, runtime/cache paths, budget/status detail, small-task maintainer, sidecar review, subagent policy, 3-Tier tables + vision lane, DuraOne.
+- **Manifest shape correct.** `docs-ukit-internals` mirrors `docs-bugfix` (`type: config`, `enabledByDefault`, `packs: [core]`); `mergeStrategy: overwrite_with_backup` is the right deviation from `docs-bugfix`'s `skip` — this file must refresh on `ukit update` alongside the contracts pointing at it. `requires: []` is correct (standalone doc). `tpl-docs-ukit-internals` registry entry matches FR-012 fields.
+- **Positive fix beyond scope (verified, not rubber-stamped):** `templates/instructions/overlays/agents.md` + `claude.md` were untracked/ignored on main — a clean checkout could not reproduce rendered output. Anchored `.gitignore` (`/AGENTS.md`, `/CLAUDE.md`) and committed both sources; all 6 instruction sources now tracked.
+- **[P3] core.md = 210 vs SPEC §9.2 ≤160.** `budget` enforcement for this entry is `warning` in `documentation.yaml`; binding budgets (rendered 214/229) are met. Executor's justification (verbatim critical anchors + installPipeline contract-prose strings) holds — confirmed those strings are asserted by other tests. Documented in baseline file. No action.
+- **[P3] `PROMPT_CACHING.md` unchanged-or-grew asserted via hardcoded 120-line floor** rather than a recorded pre-shrink size; slightly brittle but matches available evidence (file unchanged). No action.
+- **[P3] `templates/.omp/RULES.md` carries no `UKIT_INTERNALS.md` pointer.** Consistent with its marker-free minimal-contract role; omp agents needing detail still get pointed via root contracts. Cosmetic only.
+
+No P0/P1/P2 findings. Round-1 blocker (missing `EXECUTOR_MODEL`) is cured: header now declares tool/model/subagent + RED_OUTPUT summary and references merged commit `5d620c6`.
+
+REVIEWER_MODEL: `claude-opus (unic-smart — reviewer role; deployment ID not introspectable in this harness)`. Model-check vs EXECUTOR_MODEL `claude-sonnet (unic-code)`: **different → ok**.
