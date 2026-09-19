@@ -186,6 +186,16 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+  - id: docs-project-description
+    path: docs/PROJECT_DESCRIPTION.md
+    class: canonical
+    audience: [agent, maintainer]
+    owner: product
+    source_of_truth: docs/PROJECT_DESCRIPTION.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
   - id: docs-project-important-spec
     path: docs/PROJECT_IMPORTANT_SPEC.md
     class: canonical
