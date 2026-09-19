@@ -1,5 +1,6 @@
 import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { fileURLToPath } from 'node:url';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import {
   classifySafePatchRisk,
@@ -16,9 +17,27 @@ import {
 // Hook-context self-deadline (2.4.1 orphan-leak class): the stale-spec-guard hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
 // budget. Non-hook usage never sets it and is never self-killed.
+// SPEC §8: stdout is the only surface the hook consumer reliably shows the
+// user (stderr reaches the model). writeSync(1) because a same-tick
+// process.exit() can discard a buffered async write on a pipe.
+function emitSystemMessage(text) {
+  try {
+    fsSync.writeSync(1, `${JSON.stringify({ systemMessage: text })}\n`);
+  } catch { /* stdout already gone */ }
+}
+
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
-  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+  setTimeout(() => {
+    // BUG-C23-04: deadline expiry abandons the configured stale-spec check — a
+    // degrade, and §8(ii) requires it be announced before the exit.
+    emitSystemMessage(
+      `UKit stale-spec-check exceeded its ${HOOK_DEADLINE_MS}ms hook deadline — `
+      + 'Safe Patch spec verification skipped this pass (likely stalled filesystem). '
+      + 'If this repeats, check the .ukit volume or raise UKIT_HOOK_DEADLINE_MS.',
+    );
+    process.exit(0);
+  }, HOOK_DEADLINE_MS).unref();
 }
 
 function getToolName(payload = {}) {
@@ -198,6 +217,10 @@ async function main() {
       process.stderr.write('[ukit-safe-patch] advisoryOnly=true — continue with corrected old_string; do not stop and ask the user.\n');
       return;
     }
+    // BUG-C23-03: exit-2 blocks must pair the stderr reason with a stdout §8
+    // emission — stderr reaches the model, not reliably the user
+    // (precedent: context-hardcap-gate.sh, handoff-model-guard.sh).
+    emitSystemMessage(`[ukit-safe-patch] ${message}`);
     process.exit(2);
   }
 }
@@ -205,6 +228,11 @@ async function main() {
 if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
   main().catch((error) => {
     process.stderr.write(`[ukit-safe-patch] ERROR: ${error?.message || error}\n`);
+    // Same stderr-only crash class as BUG-C23-01 — pair the §8 stdout emission.
+    emitSystemMessage(
+      `UKit stale-spec-check crashed before it could verify the edit (${error?.message || error}); `
+      + 'the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.',
+    );
     process.exit(1);
   });
 }
