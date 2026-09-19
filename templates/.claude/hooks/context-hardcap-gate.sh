@@ -402,7 +402,14 @@ async function readRunCursor() {
 })().catch((err) => {
   // A logic error here fails OPEN: this is a backstop on top of advisory nudges,
   // not a correctness gate — a broken gate must not brick every session.
+  // BUG-C23-05: fail-open still needs a user-visible signal — stderr alone leaves a
+  // persistent internal error looking exactly like a clean pass (SPEC §8(ii)).
   process.stderr.write(`context-hardcap-gate: internal error, failing open: ${err?.message ?? err}\n`);
+  try {
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: `UKit context hard-cap gate: internal error (${String(err?.message ?? err).slice(0, 200)}) — the gate failed open and did NOT enforce the hard cap this call; run: ukit install to repair.`,
+    })}\n`);
+  } catch {}
   process.exit(0);
 });
 NODE
