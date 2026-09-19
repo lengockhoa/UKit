@@ -78,8 +78,27 @@ if [ ! -f "$SCRIPT" ]; then
   exit 0
 fi
 
-OUTPUT=$(printf '%s' "$INPUT" | UKIT_HARNESS=claude-code UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT" --evaluate-stop)
+# BUG-C23-06: bound the coordinator spawn. The coordinator's own unref'd deadline
+# cannot fire while its event loop is parked in sync fs on a stalled mount, so the
+# shell used to wait until the host's 8s SIGKILL — a silent release window for a
+# fail-closed gate. Run the spawn in the background with a background killer at
+# (coordinator deadline + margin); a forced kill lands on the existing crash-streak
+# path (non-zero STATUS) so the outcome is announced, never silently released.
+__ukit_coord_out="$(mktemp "${TMPDIR:-/tmp}/ukit-coord-out.XXXXXX")"
+printf '%s' "$INPUT" | UKIT_HARNESS=claude-code UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT" --evaluate-stop > "$__ukit_coord_out" 2>/dev/null &
+__ukit_coord_pid=$!
+__ukit_coord_ms="${UKIT_HOOK_DEADLINE_MS:-3000}"
+case "$__ukit_coord_ms" in ''|*[!0-9]*) __ukit_coord_ms=3000 ;; esac
+__ukit_coord_ms=$((__ukit_coord_ms + 1500))
+printf -v __ukit_coord_s '%d.%03d' $((__ukit_coord_ms / 1000)) $((__ukit_coord_ms % 1000))
+( sleep "$__ukit_coord_s" 2>/dev/null; kill -9 "$__ukit_coord_pid" 2>/dev/null ) <&- >/dev/null 2>&1 &
+__ukit_killer_pid=$!
+wait "$__ukit_coord_pid" 2>/dev/null
 STATUS=$?
+kill "$__ukit_killer_pid" 2>/dev/null
+wait "$__ukit_killer_pid" 2>/dev/null
+OUTPUT="$(cat "$__ukit_coord_out" 2>/dev/null)"
+rm -f "$__ukit_coord_out"
 
 if [ "$STATUS" -ne 0 ]; then
   # BUG-C22-05: a PERSISTENT coordinator crash must not block every Stop forever.
