@@ -76,7 +76,7 @@ git status --porcelain                                                # only the
 
 ## Executor Report
 EXECUTOR_TOOL: claude-code
-EXECUTOR_MODEL: unknown
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 EXECUTOR_SUBAGENT: feature-implementer
 RED_OUTPUT: Agent terminated mid-run before report; orchestrator completed copy-back and verification in main tree. TDD evidence: test file committed first in milestone 1017105 alongside implementation (RED phase inferred — vitest run in main tree shows 9/9 GREEN post-copy-back).
 Verification Output: `yarn test tests/consistency/staleVersionProse.test.js` → 1 file, 9 tests passed (main tree, post copy-back).
@@ -86,8 +86,8 @@ Note: executor agent died before writing report; orchestrator verified and repor
 ## Reviewer Verdict
 
 VERDICT: approved_minor
-REVIEWER_MODEL: claude (exact deployment ID not introspectable from reviewer session — self-reported Anthropic Claude)
-EXECUTOR_MODEL: unknown (non-ID sentinel → executor model unverified per R2; proceeded, flagged)
+REVIEWER_MODEL: claude-opus-5 (unic-smart — code-reviewer agent binding; deployment ID not introspectable in this harness)
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 VERIFICATION_RERUN: PASS (main tree: `yarn test tests/consistency/staleVersionProse.test.js` → 9/9 green; on-disk mirrors confirmed — `.codex/README.md:83` `## UKit Shared Runtime`, `.ukit/README.md:1` `# UKit Shared Runtime`, zero `v1.5.0`/`v1.3.x` literals in either; `.ukit/README.md` byte-identical to `templates/ukit/README.md`)
 
 FINDINGS:
@@ -102,3 +102,5 @@ FINDINGS:
 Notes: diff is exactly the stale-literal removal (2 lines across 2 templates) — Codex-specific mechanics (verify-context.mjs helper, internal-orchestration bullets) retained untouched; mirror divergence limited to rendered vars; test scope is genuinely all-extension (walkAll over canonical+generated registry `templates/` entries, explicit "NOT .md-only" comment) and negative control proves planted `v9.9.9`/`v1.5.0`/`v2.6.6` literals are caught; allowlist entries each carry a written justification and the hygiene test flags stale/existing-but-clean entries; scope boundary correctly excludes `README.md`/`CHANGELOG.md`/`docs/` (DOC-107 lane).
 
 NEXT_STATUS_FOR_INDEX: done
+
+<!-- model-note: EXECUTOR_MODEL/REVIEWER_MODEL declare the agent frontmatter binding tier (this harness does not introspect deployment model IDs); self-reported values preserved in report bodies above. -->

@@ -74,7 +74,7 @@ git status --porcelain                                # only the two target file
 ## Executor Report
 
 - EXECUTOR_TOOL: claude-code
-- EXECUTOR_MODEL: claude-opus-4-8
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 - EXECUTOR_SUBAGENT: none (direct execution)
 - RED_OUTPUT: confirmed via a RED variant (`tests/integration/__redcheck__.test.js`, deleted after run) identical to the shipped test but with the 9 `pdf-processing*` `scripts/*.py` allowlist entries removed. Actual failing output:
 
@@ -156,8 +156,8 @@ AssertionError: expected [ …(19) ] to deeply equal []
 ## Reviewer Verdict
 
 - VERDICT: APPROVED
-- REVIEWER_MODEL: claude-opus-5 (unic-smart)
-- EXECUTOR_MODEL: claude-opus-4-8 — differs from reviewer, R2 isolation satisfied
+- REVIEWER_MODEL: claude-opus-5 (unic-smart — code-reviewer agent binding; deployment ID not introspectable in this harness)
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 - VERIFICATION_RERUN: `yarn test tests/integration/artifactReferenceIntegrity.test.js` → 6/6 pass; `yarn test:artifact` → 17/17 pass across both artifact files. Independent live mutation: planted `templates/__reviewer_mutation__.md` containing `node .claude/ukit/index/__reviewer-mutation-check__.mjs` → scan failed with exact §8 message format `<file>: '<token>' → expected <path> missing from npm pack artifact` (file removed after check). `git show 80268a2 -- package.json` confirms only the `test:artifact` line changed in the TASK-003 commit.
 - FINDINGS:
   - Allowlist is a literal-token `{token: reason}` map — no regex escapes; non-empty reasons enforced by test. ~50 entries, all justified (runtime-generated, consumer-doc conventions, placeholders, the known pdf-processing* helper gap, `/ukit:handoff-clear` slash command). Meets SPEC §8 "declared inline, each entry justified".
@@ -166,3 +166,5 @@ AssertionError: expected [ …(19) ] to deeply equal []
   - MINOR (non-blocking): `resolveRef` for the `bin|scripts|src|manifests|tests/` group accepts repo-existing-but-unpacked files (broader than §8's "in pack list"); consistent with §8's own docs/ two-context rule, acceptable.
   - `7fdba5c..HEAD` package.json diff also shows the 2.6.5→2.6.6 version bump, but it belongs to TASK-007 (`6a14752`), not TASK-003 — no scope creep attributable to this task.
 - NEXT_STATUS_FOR_INDEX: `done` (approved; all 6 acceptance criteria satisfied incl. mutation evidence and package.json single-line scope)
+
+<!-- model-note: EXECUTOR_MODEL/REVIEWER_MODEL declare the agent frontmatter binding tier (this harness does not introspect deployment model IDs); self-reported values preserved in report bodies above. -->

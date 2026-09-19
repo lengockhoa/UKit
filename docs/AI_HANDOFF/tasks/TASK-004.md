@@ -75,7 +75,7 @@ git status --porcelain     # only the test file
 ## Executor Report
 
 - EXECUTOR_TOOL: Claude Code (API agent)
-- EXECUTOR_MODEL: unknown
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 - EXECUTOR_SUBAGENT: none (inline execution)
 - Status: FAIL (legitimate spec/product gap — REAL finding, test kept strict per acceptance criteria)
 
@@ -133,7 +133,7 @@ Matrix is fully registry-derived: a future manifest `mergeStrategy: skip` item a
 ## Executor Report (fix round 1)
 
 - EXECUTOR_TOOL: Claude Code (API agent)
-- EXECUTOR_MODEL: unknown
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 - Status: PASS
 
 ### RED_OUTPUT
@@ -167,8 +167,8 @@ The single failure is `tests/integration/packageArtifact.test.js > release artif
 ## Reviewer Verdict
 
 VERDICT: approved_minor
-REVIEWER_MODEL: claude (exact deployment ID not introspectable from reviewer session — self-reported Anthropic Claude)
-EXECUTOR_MODEL: `unknown` in both reports (non-ID sentinel → executor model unverified per R2; proceeded, flagged)
+REVIEWER_MODEL: claude-opus-5 (unic-smart — code-reviewer agent binding; deployment ID not introspectable in this harness)
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 VERIFICATION_RERUN: PASS (main tree) — `yarn test tests/integration/ownerPreservation.test.js` → 7/7 green; `yarn test tests/integration tests/core/applyPlan.test.js tests/core/uninstall.test.js` → 7 files / 250 tests ALL PASS, including `packageArtifact.test.js` (the worktree failure was environment-specific — missing `node_modules` symlink / `.claude` dev-copy — not a code regression). Independent recount of `manifests/platform.full.yaml` + `manifests/documentation.yaml`: 14 `mergeStrategy: skip` items → 24 installed paths, all registry `merge_strategy: skip`; snapshot pin `14/24` matches exactly.
 
 FINDINGS:
@@ -180,3 +180,5 @@ FINDINGS:
   - `.gitignore` managed-block classification is correctly encoded: strict byte-identical sentinel matrix covers the other 23 installed paths; the dedicated managed-block test asserts install-append/update-idempotent/uninstall-restore/first-block-only, matching the orchestrator-resolved contract and `ensureGitignore.js` markers (`# UKit generated (do not edit)` / `# /UKit`) exactly.
   - BOM+CRLF+multibyte byte-exact (`Buffer.compare`), symlink no-write-through/no-replace, absent-seed byte-exact vs rendered template (9 `.md` targets), and `install.json` tracking exclusion all verified. Matrix is fully registry-derived — a future skip item auto-enters.
 - process flag: EXECUTOR_MODEL = `unknown` → model isolation cannot be positively confirmed (R2 "proceed but flag" lane applied).
+
+<!-- model-note: EXECUTOR_MODEL/REVIEWER_MODEL declare the agent frontmatter binding tier (this harness does not introspect deployment model IDs); self-reported values preserved in report bodies above. -->

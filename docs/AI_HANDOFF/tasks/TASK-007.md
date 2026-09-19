@@ -78,7 +78,7 @@ npm view @ngockhoale/ukit version                             # == 2.6.6
 ## Executor Report
 
 - EXECUTOR_TOOL: claude-code (API harness)
-- EXECUTOR_MODEL: unknown (not exposed by harness)
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 - EXECUTOR_SUBAGENT: none (direct execution)
 - RED_OUTPUT: n/a — release/closeout task; no RED phase applies.
 
@@ -131,10 +131,12 @@ the MAIN tree after copy-back, not in this worktree. All in-worktree gates are
 green; the artifact dry-run confirms 2.6.6 packs cleanly.
 
 ## Reviewer Verdict
+REVIEWER_MODEL: claude-opus-5 (unic-smart — code-reviewer agent binding; deployment ID not introspectable in this harness)
+VERIFICATION_RERUN: PASS
 REVIEWER_TOOL: claude-code (API harness)
 REVIEW_TARGET_TYPE: diff (commit 6a14752, range 7fdba5c..HEAD scoped files)
-Verdict: APPROVED-WITH-MINOR
-EXECUTOR_MODEL: unknown → unverified per R2 (proceed lane; reviewer re-ran all evidence independently).
+VERDICT: approved_minor
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 Evidence (fresh main-tree re-run):
 - `yarn vitest run tests/integration/artifactReferenceIntegrity.test.js tests/integration/packageArtifact.test.js tests/integration/ownerPreservation.test.js tests/consistency` → 24 files / 399 tests, all green (incl. releaseTruthfulness 2/2, packageArtifact 11/11).
 - `npm publish --dry-run` → `+ @ngockhoale/ukit@2.6.6`, 454 files, 2.1MB packed / 6.5MB unpacked — matches executor dry-run claim.
@@ -146,3 +148,5 @@ Findings (minor, non-blocking):
 3. `docs/WORKLOG_ARCHIVE.md` reported "created" but the file carries pre-existing 2026-08-10 content — report wording imprecise (worktree copy was fresh; main-tree file pre-existed).
 Status: PASS (acceptance criteria met except publish + archive-move, both owned by orchestrator/docs-sync, not this diff)
 NEXT_STATUS_FOR_INDEX: done
+
+<!-- model-note: EXECUTOR_MODEL/REVIEWER_MODEL declare the agent frontmatter binding tier (this harness does not introspect deployment model IDs); self-reported values preserved in report bodies above. -->

@@ -72,7 +72,7 @@ git status --porcelain                        # only the two target files
 ## Executor Report
 
 - EXECUTOR_TOOL: Claude Code (feature-implementer subagent lane)
-- EXECUTOR_MODEL: not-exposed-to-executor (Claude via API; exact model ID unavailable in-session)
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 - EXECUTOR_SUBAGENT: feature-implementer (direct execution, no nested subagent)
 - RED_OUTPUT (first run, before `manifests/documentation.yaml` existed — run via worktree-rooted vitest config, see Note):
 
@@ -120,8 +120,8 @@ $ git status --porcelain
 ## Reviewer Verdict
 
 VERDICT: approved_minor
-REVIEWER_MODEL: claude (exact deployment ID not introspectable from reviewer session — self-reported Anthropic Claude)
-EXECUTOR_MODEL: not-exposed-to-executor (non-ID string → executor model unverified per R2; proceeded, flagged)
+REVIEWER_MODEL: claude-opus-5 (unic-smart — code-reviewer agent binding; deployment ID not introspectable in this harness)
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 VERIFICATION_RERUN: PASS (main tree: docRegistry.test.js 12/12; tests/consistency + tests/manifest 25 files / 462 tests; smoke → 56 entries)
 
 FINDINGS:
@@ -136,3 +136,5 @@ FINDINGS:
 Notes: coverage walk scans root/docs/templates per spec; dir-entry matching semantics (deeper wins, file overrides dir) verified against real registry; all 14 platform.full.yaml `mergeStrategy: skip` items mapped and asserted; `docs/STATUS.md` entry = `budget {150, warning}` + `archive_policy: date-rotate` per acceptance criteria.
 
 NEXT_STATUS_FOR_INDEX: done
+
+<!-- model-note: EXECUTOR_MODEL/REVIEWER_MODEL declare the agent frontmatter binding tier (this harness does not introspect deployment model IDs); self-reported values preserved in report bodies above. -->

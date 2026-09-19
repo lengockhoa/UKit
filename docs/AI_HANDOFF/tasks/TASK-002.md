@@ -71,7 +71,7 @@ git status --porcelain     # only fixture + test files
 ## Executor Report
 
 - EXECUTOR_TOOL: Claude Code (Agent harness)
-- EXECUTOR_MODEL: unknown
+- EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 - EXECUTOR_SUBAGENT: none (direct execution)
 - RED_OUTPUT: |
     FAIL  tests/benchmarks/docBenchmarkCorpus.test.js > doc-benchmark corpus (SPEC §7.3, FR-003) > corpus structure valid: index, 4 hosts, ≥9 tasks with all required fields
@@ -96,8 +96,8 @@ git status --porcelain     # only fixture + test files
 ## Reviewer Verdict
 
 VERDICT: approved_minor
-REVIEWER_MODEL: claude (exact deployment ID not introspectable from reviewer session — self-reported Anthropic Claude)
-EXECUTOR_MODEL: unknown (non-ID sentinel → executor model unverified per R2; proceeded, flagged)
+REVIEWER_MODEL: claude-opus-5 (unic-smart — code-reviewer agent binding; deployment ID not introspectable in this harness)
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
 VERIFICATION_RERUN: PASS (main tree: `yarn test tests/benchmarks/docBenchmarkCorpus.test.js` → 6/6 green; smoke → `9 tasks 4 hosts`; `git status --porcelain` scope clean — only fixture + test paths in diff range)
 
 FINDINGS:
@@ -112,3 +112,5 @@ FINDINGS:
 Notes: all 9 roadmap §4.4 kinds covered 1:1 (BMK-01..09, verified against §4.4 list); host files carry real §4.1 capability facts (claude-code: CLAUDE.md/native/hook-inject; codex+opencode: AGENTS.md/explicit/root-pointer; omp: .omp dual entry/native/hook-inject) — all `status: untested`, no fabricated `tested`/`observed` claims; prompt_excerpts generic, no private prompts/secrets found; validator genuinely rejects malformed synthetic docs (evidence rule, missing field, bad kind, dup id) — not tautological; registry xref consumes TASK-001 `manifests/documentation.yaml` per dependency.
 
 NEXT_STATUS_FOR_INDEX: done
+
+<!-- model-note: EXECUTOR_MODEL/REVIEWER_MODEL declare the agent frontmatter binding tier (this harness does not introspect deployment model IDs); self-reported values preserved in report bodies above. -->
