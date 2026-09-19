@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Execute the DOCUMENTATION_IMPROVEMENT_ROADMAP first slice (DOC-001..DOC-006): doc ownership registry, benchmark corpus, package reference-integrity checks, owner-file preservation tests, STATUS.md live snapshot, Codex drift cleanup.
+Goal: Implement roadmap slice DOC-101..107 — canonical core, rule IDs, parity→semantic tests, root shrink, WORKLOG rotation, PI_SPEC archive, README refactor
 Base: main
-Phase: done
-Cursor: cycle C24 complete — 7/7 tasks done, released 2.6.6 (npm parity verified), pushed to main, archived to archive/cycle-24/
-Next: none — run closed
-QuietScans: 2/2
+Phase: P2.5
+Cursor: P2 done — SPEC.md + PLAN.md + TASK-001..007 written, INDEX/ACTIVE updated, 7 tasks ready
+Next: code-reviewer plan review (round 1) of SPEC.md + PLAN.md
+QuietScans: 0/2

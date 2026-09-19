@@ -1,0 +1,74 @@
+# TASK-001 — DOC-105: rotate WORKLOG.md and remove stale handoff from MEMORY.md
+
+- Status: `ready`
+- Size: `S`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 (wave 1)
+- Spec references: `docs/AI_HANDOFF/SPEC.md` FR-013, FR-014, FR-017, §10 (worklog edge cases), §11 (liveStateDocs row)
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Rotate the oldest complete dated entries out of `docs/WORKLOG.md` per its own in-file policy (moved, never copied, overlap-checked), and strip stale session/milestone material from `docs/MEMORY.md` while preserving every durable decision.
+
+## Target Files
+
+- `docs/WORKLOG.md` — remove oldest complete dated entries until file ≤500 lines; keep header + Budget rules paragraph.
+- `docs/WORKLOG_ARCHIVE.md` — create if absent (header `# Worklog Archive`); prepend moved entries newest-first matching live file order.
+- `docs/MEMORY.md` — delete `## Session Handoff` section entirely; delete `## Completed Milestones` section, replaced by ONE line under a kept heading or a new `## Release History` line: `Release history lives in CHANGELOG.md and docs/archive/releases/.` Preserve `## Protocol`, all `## Architecture Decisions`, `## Active Constraints`, `## Known Bugs & Root Causes`, `## Open Risks` byte-for-byte.
+- `tests/consistency/liveStateDocs.test.js` — NEW; cases below.
+
+## Progress
+
+(append milestone entries per RULES.md)
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | `WORKLOG.md is within the 600-line budget` | `wc` ≤600 after rotation (target ≤500) | rotated file on disk |
+| 2 | edge — disjointness | `no entry title exists in both WORKLOG.md and WORKLOG_ARCHIVE.md` | every `^## 20` dated heading title greps to exactly 1 file | both files on disk; archive may be newly created |
+| 3 | edge — missing archive | `WORKLOG_ARCHIVE.md exists with archive header` | file exists, starts with `# Worklog Archive`, contains ≥1 moved title | archive created by rotation (previously gitignored-absent is a valid pre-state — handle) |
+| 4 | happy | `MEMORY.md has no stale session handoff and required headings present` | no `## Session Handoff` heading; `## Protocol`, `## Architecture Decisions`, `## Active Constraints`, `## Known Bugs & Root Causes`, `## Open Risks` all present; ≤200 lines | cleaned file on disk |
+| 5 | edge — durable preservation | `MEMORY.md retains durable decisions verbatim` | count of `Decision:` bullets unchanged vs pre-edit (record baseline in test as minimum bound: ≥20 `- [` dated decision lines) and specific known decisions still present: `PROJECT_IMPORTANT.md ownership contract`, `fail-closed`, `deadline` | cleaned file on disk |
+
+## Test Files
+
+- `tests/consistency/liveStateDocs.test.js` — all cases above.
+
+## Verification Commands
+
+```bash
+yarn test tests/consistency/liveStateDocs.test.js
+yarn test tests/consistency/docRegistry.test.js tests/benchmarks/docBenchmarkCorpus.test.js
+wc -l docs/WORKLOG.md docs/MEMORY.md docs/WORKLOG_ARCHIVE.md
+grep -c "^## " docs/WORKLOG.md docs/MEMORY.md
+```
+
+## Acceptance Criteria
+
+- [ ] All §Test Cases PASS (TDD: write test first, RED on un-rotated state is acceptable only if it fails for the intended reason — e.g., disjointness passes trivially pre-rotation, so RED evidence comes from running against a synthetic over-budget fixture or noting which assertions pin the post-state).
+- [ ] `docs/WORKLOG.md` ≤600 lines (target ≤500); Budget-rules paragraph still present.
+- [ ] Every moved title: `grep -Fc "<title>" docs/WORKLOG_ARCHIVE.md` = 1 and `grep -Fc "<title>" docs/WORKLOG.md` = 0.
+- [ ] `docs/MEMORY.md` ≤200 lines; zero loss of `Decision:`/constraint/bug content.
+- [ ] No edit to `manifests/documentation.yaml` (wave-1 registry edits are batched into TASK-002), no edit to `docs/STATUS.md`, `docs/archive/**` (except none needed), `docs/WORKLOG.md` archive README (TASK-004 owns `docs/archive/README.md`).
+- [ ] No regression in related suites.
+
+## Dependencies
+
+- (none) — DOC-001 done in C24.
+
+## Interfaces
+
+- Consumes: `manifests/documentation.yaml` entries `docs-worklog` (budget `{max_lines: 600, enforcement: warning}`) and `docs-memory` (`{max_lines: 200}`) — read-only.
+- Produces: `tests/consistency/liveStateDocs.test.js` — file path other tasks' suites tolerate; no exported API.
+
+---
+
+## Discussion
+
+(chưa có comment)
+
+---
