@@ -7,38 +7,28 @@ ready | in_progress | done | changes_requested | critical_block | approved | app
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
-Cycle: C29 (planned) — last completed: C28 (see `archive/cycle-28/`)
+Cycle: C30 (planned) — last completed: C29 (see `archive/cycle-29/`)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-213 | Bench scorecard | P3 | M | done | - | - | tasks/TASK-213.md |
-| TASK-214 | Path-scoped rules | P3 | M | done | - | - | tasks/TASK-214.md |
-| TASK-215 | Dead-doc detection (docContracts dead-docs check) | P3 | M | done | - | - | tasks/TASK-215.md |
-| TASK-216 | Archive suggestions (docContracts archive-suggestions check) | P3 | S | done | - | - | tasks/TASK-216.md |
-| TASK-217 | Budget revisit (core.md ≤158 + registry budgets) | P3 | M | done | - | - | tasks/TASK-217.md |
+| TASK-218 | Dep-free embedding/vector lane (CI-301) | P2 | M | ready | - | - | tasks/TASK-218.md |
+| TASK-219 | Procedural fingerprints + analogy lane (CI-302) | P2 | M | ready | - | - | tasks/TASK-219.md |
+| TASK-220 | Co-change mining from git history (CI-303) | P2 | M | ready | - | - | tasks/TASK-220.md |
+| TASK-221 | File/symbol summaries, L3 detail (CI-304) | P3 | M | ready | - | - | tasks/TASK-221.md |
+| TASK-222 | Graph contract + JSON store + C30 config batch (CI-305) | P3 | L | ready | - | - | tasks/TASK-222.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 
-- Wave 0: TASK-213 (`scripts/bench/runGold.mjs`, `tests/scripts/benchSkeleton.test.js`), TASK-214 (`manifests/instructionRules.yaml`, `tests/consistency/instructionRules.test.js`, `tests/consistency/helpers/semanticParity.js`), TASK-217 (`templates/instructions/core.md`, `manifests/documentation.yaml`, rendered outputs via `yarn docs:render`) — disjoint file sets
-- Wave 1: TASK-215 then TASK-216 — sequential, not parallel: both own `src/core/docContracts.js` + `tests/consistency/docContracts.test.js`; TASK-216 declares `Dependencies: TASK-215` and consumes its exported `collectScannableDocs`/`computeInboundLinkIndex` helpers
+- Wave 0: TASK-218 (`vectorProvider.js`, `retriever.js`, `tests/core/vectorProvider.test.js`, `tests/core/retrieverRrf.test.js`), TASK-219 (`analogy.js`, `compiler.js`, `tests/core/analogy.test.js`, `tests/core/codeintel.test.js`), TASK-220 (`cochange.js`, `impact.js`, `src/index/paths.js` cochange key, `tests/core/cochange.test.js`, `tests/core/impact.test.js`) — disjoint file sets
+- Wave 1: TASK-221 (`summaries.js`, `compiler.js` L3, `packet.js`, `tests/core/summaries.test.js`, `tests/core/codeintel.test.js`, `tests/core/contextPacket.test.js`) then TASK-222 (`graph.js`, `src/index/paths.js` codegraph key, `runtimeConfig.js`, `templates/ukit/storage/config.json`, `tests/core/graphStore.test.js`, `runtimeConfig*` tests) — sequential via shared files? No: 221 vs 222 are disjoint (221: compiler/packet/summaries; 222: paths/runtimeConfig/graph) → wave 1 may run both; hard deps: 221 after 219 (`compiler.js`), 222 after 220 (`paths.js`)
 
-## Queued future cycles (per roadmap §9 — next cycle starts here)
+## Queued future cycles
 
-| ID group | Items | Depends on |
-|---|---|---|
-| CI-301..305 (P2/P3 — Code Intel scale) | CI-301 embeddings/vector lane (optional dep strategy decided then); CI-302 procedural fingerprints + analogy real lane; CI-303 co-change mining from git history; CI-304 file/symbol summaries (L3+ detail); CI-305 SCIP/PDG or multi-repo graph (revisit SQLite decision) | C27 + two stable release cycles; benchmark corpus growth from `scripts/bench/` (TASK-213 scorecard is the baseline gate) |
+(none — CI-301..305 was the last queued group)
 
-## Carried follow-ups from C25/C26 reviews (P3, non-blocking)
+## Carried follow-ups (P3, non-blocking, not C30)
 
-Folded into C28/C29:
-- `ruleCoverageReport` silent-skip → TASK-209 (shipped C28)
-- `docArchiveLinks.test.js` unreachable `liveAlias` branch → TASK-211 (shipped C28)
-- Executor Report header requirement → TASK-209 (shipped C28)
-- `instructionRender.test.js` hardcoded PROMPT_CACHING floor → TASK-212 (shipped C28)
-- `templates/instructions/core.md` 210 vs 160 overage → **TASK-217 this cycle** (resolve by shrinking, per C28 SPEC §14 deferral)
-
-Still open (not C29):
 - UKIT_INTERNALS has no pointer from `.omp/RULES.md` (intentional — marker-free budget)
 - C26 deferred: v1 `records.json`-existence migration trigger fragility; `runProjectHygiene` v2 branch; `--budget 0` handling
 
-Updated: 2026-09-19 (C29 planned — 5 task files created, status `ready`, wave 0: {213,214,217}, wave 1: {215→216 sequential}; CI-3xx stays queued)
+Updated: 2026-09-19 (C30 planned — 5 task files created, status `ready`, wave 0: {218,219,220}, wave 1: {221,222}; queued groups now empty)
