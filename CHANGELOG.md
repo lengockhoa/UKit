@@ -2,6 +2,44 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.5 - 2026-09-19
+
+Stability release — third full audit pass on the 2.6.4 base (cycle C23). 15
+confirmed hang / freeze / silent-idle / silent-hook defects fixed with root
+causes (full register: `docs/AI_HANDOFF/BUGS-2.6.5.md`). Headline: the
+cycle-lockout mechanism observed live — stall-breaker streak erased on every
+Stop (BUG-C23-08) — is fixed, plus every blocking/degrading hook exit now
+announces on stdout per the §8 contract.
+
+- **Handoff stall-breaker streak erased every Stop (BUG-C23-08)**: the
+  stop-coordinator dedupe write dropped the `handoff` streak slot, so a wedged
+  RUN.md blocked forever; the merge now preserves the slot.
+- **Silent non-zero hook failures (BUG-C23-01, -03, -07)**: stderr-only crash
+  reasons in `output-compression`/`reinject-context`/`post-edit-verify`/
+  `stale-spec-check` + safe-patch exit-2 blocks + skill-router/vision-router/
+  task-watchdog crash paths now emit a stdout `systemMessage` before exit —
+  stderr reaches the model, not reliably the user.
+- **Lost/silent deadline emissions (BUG-C23-02, -04)**: compact-threshold's
+  same-tick `stdout.write` + `process.exit(0)` discarded the announce on pipes
+  (now `writeSync(1)`); deadline-expiry `exit 0` in four called `.mjs` modules
+  and `handoff-resume.sh` now announces the abandoned work.
+- **Fail-open/crash-posture defects (BUG-C23-05, -06)**: context-hardcap-gate's
+  internal-error catch now announces its fail-open degrade on stdout;
+  completion-gate's stop-coordinator spawn is deadline-bounded with forced
+  kill routed to the crash-streak path.
+- **Silent data loss + hot-path waste (BUG-C23-09, -10, -13, -15)**:
+  compact-threshold double capacity read collapsed to one; sweep failures
+  announce (bounded) instead of `.catch(() => {})` swallow; unguarded `main()`
+  no longer runs on `import()`; route-audit merges stage to an append-only
+  sidecar with a locked + exit fold instead of silently dropping entries.
+- **Unbounded growth + unbounded stalls (BUG-C23-11, -12, -14)**: memory
+  project archives capped; `permission-audit.log` rotates inside the prune
+  pass; `bin/ukit` runCli got an overall deadline watchdog.
+
+Regression gate: 138 files / 2360 tests green, liveness 120/120, §8 sweep
+clean, template↔installed parity byte-identical, async-caller census clean,
+all 25 C22 verdicts re-confirmed.
+
 ## 2.6.4 - 2026-09-19
 
 Stability release — second full audit pass on the 2.6.3 base (cycle C22). 25
