@@ -129,3 +129,20 @@ Note: per orchestrator scope split — `npm publish`, `.ukit/storage/config.json
 main-tree bump, `release:verify --post-publish`, and `npm view` parity run from
 the MAIN tree after copy-back, not in this worktree. All in-worktree gates are
 green; the artifact dry-run confirms 2.6.6 packs cleanly.
+
+## Reviewer Verdict
+REVIEWER_TOOL: claude-code (API harness)
+REVIEW_TARGET_TYPE: diff (commit 6a14752, range 7fdba5c..HEAD scoped files)
+Verdict: APPROVED-WITH-MINOR
+EXECUTOR_MODEL: unknown → unverified per R2 (proceed lane; reviewer re-ran all evidence independently).
+Evidence (fresh main-tree re-run):
+- `yarn vitest run tests/integration/artifactReferenceIntegrity.test.js tests/integration/packageArtifact.test.js tests/integration/ownerPreservation.test.js tests/consistency` → 24 files / 399 tests, all green (incl. releaseTruthfulness 2/2, packageArtifact 11/11).
+- `npm publish --dry-run` → `+ @ngockhoale/ukit@2.6.6`, 454 files, 2.1MB packed / 6.5MB unpacked — matches executor dry-run claim.
+- `package.json` = 2.6.6; `.ukit/storage/config.json` = 2.6.6; CHANGELOG `## 2.6.6 - 2026-09-19` enumerates DOC-001..006 with truthful per-item summaries cross-checked against the diff (manifest, corpus fixtures, both new test lanes, STATUS archive, adapter READMEs).
+- Ceiling raise verified legitimate, not a mask: measured 2,050,447 packed / 6,528,239 unpacked documented inline, raised once to +~1% headroom per the file's own convention; growth source (605-line `manifests/documentation.yaml` + adapter READMEs) is real diff content.
+Findings (minor, non-blocking):
+1. **WORKLOG Budget Rules violated in shipped tree**: C12 block deleted from `docs/WORKLOG.md` but absent from `docs/WORKLOG_ARCHIVE.md` (archive mtime 08:55 predates the rotation; `grep -Fc` for entry title = 0/0, not the claimed 1/0). Likely a worktree→main copy-back gap on the gitignored archive rather than a false claim — but the rule ("moved, never copied") is unmet in the final tree. Recoverable verbatim from commit 7fdba5c. Fix: append the block to the archive during docs sync.
+2. **Release not yet on npm**: `npm view` = 2.6.5; real `npm publish` + `--post-publish` deferred to orchestrator per the recorded scope split. Release Policy requires publish before the cycle counts as done — flagged as pending, not a diff defect.
+3. `docs/WORKLOG_ARCHIVE.md` reported "created" but the file carries pre-existing 2026-08-10 content — report wording imprecise (worktree copy was fresh; main-tree file pre-existed).
+Status: PASS (acceptance criteria met except publish + archive-move, both owned by orchestrator/docs-sync, not this diff)
+NEXT_STATUS_FOR_INDEX: done

@@ -31,13 +31,13 @@ crash-streak breaker, §8 announcements on missing-script/deadline-expiry silent
 exits, self-deadlines for compact-threshold CLI / verify-release /
 parallel-agents, `withFileLock` stat-error busy-spin bounded (both twins),
 vision receipt lifecycle fixed both directions. Register:
-`docs/AI_HANDOFF/BUGS-2.6.4.md`.
+`docs/AI_HANDOFF/archive/cycle-22/BUGS-2.6.4.md`.
 
 **2026-09-18 — cycle-21 stability release 2.6.2.** Full-repo audit confirmed 17
 hang/silent-idle/silent-hook bugs — all fixed and reviewed. Headline: every hook
 announces on degraded/stalled input per §8; sync fs removed from
 deadline-guarded node blocks; all registered hook timeouts cover
-stage+deadline+margin. Register: `docs/AI_HANDOFF/BUGS-2.6.2.md`.
+stage+deadline+margin. Register: `docs/AI_HANDOFF/archive/cycle-21/BUGS-2.6.2.md`.
 
 ## Next candidates
 
@@ -46,11 +46,11 @@ stage+deadline+margin. Register: `docs/AI_HANDOFF/BUGS-2.6.2.md`.
    in the same cycle).
 2. **Pilot benchmark (PT-06/PT-09 + fixtures)** — still gated on a user-approved
    spending cap; no billable model call until then. Queue:
-   `docs/AI_HANDOFF/PROPOSAL-C18-benchmark-fixtures.md`.
+   `docs/AI_HANDOFF/archive/PROPOSAL-C18-benchmark-fixtures.md`.
 3. **Runtime lifecycle (PT-07/PT-08)** — deferred unless the pilot returns
    GO-LIFECYCLE-EXPERIMENT or real drift evidence appears.
 4. **Context-runtime layer (C17 queue)** —
-   `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md`; revisit only when UNIC
+   `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md`; revisit only when UNIC
    publishes a cache/usage/billing contract.
 
 ## Notes

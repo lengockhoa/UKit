@@ -163,3 +163,20 @@ None — no new failing output. `yarn test tests/integration/ownerPreservation.t
 The single failure is `tests/integration/packageArtifact.test.js > release artifact smoke` — `expected 6528253 to be less than 6520000` — **PRE-EXISTING** (verified in round 1 with the test file stashed; identical failure, unrelated to TASK-004). All other 249 tests pass. Worktree prerequisites reproduced per round-1 note: `.claude/` dev-copy mirror copied in (gitignored, required by `sensitiveDataGuard`) and `node_modules` symlinked to the main repo's (required by `packageArtifact`'s packed-artifact dep resolution).
 
 `git status --porcelain`: only `tests/integration/ownerPreservation.test.js` + this task file modified. Lint/typecheck: N/A (no scripts).
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude (exact deployment ID not introspectable from reviewer session — self-reported Anthropic Claude)
+EXECUTOR_MODEL: `unknown` in both reports (non-ID sentinel → executor model unverified per R2; proceeded, flagged)
+VERIFICATION_RERUN: PASS (main tree) — `yarn test tests/integration/ownerPreservation.test.js` → 7/7 green; `yarn test tests/integration tests/core/applyPlan.test.js tests/core/uninstall.test.js` → 7 files / 250 tests ALL PASS, including `packageArtifact.test.js` (the worktree failure was environment-specific — missing `node_modules` symlink / `.claude` dev-copy — not a code regression). Independent recount of `manifests/platform.full.yaml` + `manifests/documentation.yaml`: 14 `mergeStrategy: skip` items → 24 installed paths, all registry `merge_strategy: skip`; snapshot pin `14/24` matches exactly.
+
+FINDINGS:
+- critical: none
+- important: none
+- minor:
+  - `stripManagedBlock` test helper uses `lines.indexOf(MARKER_END)` (first end), while production `locateBlock` in `src/core/ensureGitignore.js:89` deliberately consumes the LAST end marker within the next-start bound to absorb stray/duplicate end markers. Divergence is helper-only and contract assertions still hold; a fixture with duplicate end markers would compare differently than production removal. Not blocking.
+  - Unterminated-block edge (start marker with no end marker before EOF/next start — production `locateBlock` treats it as a bounded block) is not covered by the managed-block test; current coverage asserts the 4 documented contract properties (append, idempotent, restore, first-block-only) which all pass.
+  - `.gitignore` managed-block classification is correctly encoded: strict byte-identical sentinel matrix covers the other 23 installed paths; the dedicated managed-block test asserts install-append/update-idempotent/uninstall-restore/first-block-only, matching the orchestrator-resolved contract and `ensureGitignore.js` markers (`# UKit generated (do not edit)` / `# /UKit`) exactly.
+  - BOM+CRLF+multibyte byte-exact (`Buffer.compare`), symlink no-write-through/no-replace, absent-seed byte-exact vs rendered template (9 `.md` targets), and `install.json` tracking exclusion all verified. Matrix is fully registry-derived — a future skip item auto-enters.
+- process flag: EXECUTOR_MODEL = `unknown` → model isolation cannot be positively confirmed (R2 "proceed but flag" lane applied).

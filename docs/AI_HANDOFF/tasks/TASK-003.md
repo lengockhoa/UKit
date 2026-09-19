@@ -152,3 +152,17 @@ AssertionError: expected [ …(19) ] to deeply equal []
 
 - Status: PASS
 - Note: extractor implements SPEC §8 patterns exactly (`.claude` ext-filtered, `.codex` skills/ukit/agents symlink map, `.omp` ext-filtered, `.ukit`→`ukit/` map, repo-path groups requiring a file ext or trailing `/`, `docs/*.md` two-context, `ukit <cmd>`); command set = `src/cli/commands/*.js` minus `{indexArgs,indexTools}` plus dispatched extras `{index,build,help,version}` per src/cli/index.js. Allowlist is a const `{token: reason}` map (50 entries, all literal tokens, no regex) covering runtime-generated paths, consumer-project doc conventions, placeholders, the pre-existing pdf-processing* helper gap (roadmap §6.1 class), and the `/ukit:handoff-clear` slash command. Empty-reason allowlist entries are rejected by a test.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: claude-opus-5 (unic-smart)
+- EXECUTOR_MODEL: claude-opus-4-8 — differs from reviewer, R2 isolation satisfied
+- VERIFICATION_RERUN: `yarn test tests/integration/artifactReferenceIntegrity.test.js` → 6/6 pass; `yarn test:artifact` → 17/17 pass across both artifact files. Independent live mutation: planted `templates/__reviewer_mutation__.md` containing `node .claude/ukit/index/__reviewer-mutation-check__.mjs` → scan failed with exact §8 message format `<file>: '<token>' → expected <path> missing from npm pack artifact` (file removed after check). `git show 80268a2 -- package.json` confirms only the `test:artifact` line changed in the TASK-003 commit.
+- FINDINGS:
+  - Allowlist is a literal-token `{token: reason}` map — no regex escapes; non-empty reasons enforced by test. ~50 entries, all justified (runtime-generated, consumer-doc conventions, placeholders, the known pdf-processing* helper gap, `/ukit:handoff-clear` slash command). Meets SPEC §8 "declared inline, each entry justified".
+  - Command set verified: `index`, `build`, `help`, `version` are dispatched in `src/cli/index.js` (lines 47-77), not `commands/*.js` files — the EXTRA_DISPATCHED_COMMANDS extension over spec basenames is correct.
+  - MINOR (non-blocking): Executor Report cites milestone commit `0118c07`; actual task commit is `80268a2` — stale hash, report-only.
+  - MINOR (non-blocking): `resolveRef` for the `bin|scripts|src|manifests|tests/` group accepts repo-existing-but-unpacked files (broader than §8's "in pack list"); consistent with §8's own docs/ two-context rule, acceptable.
+  - `7fdba5c..HEAD` package.json diff also shows the 2.6.5→2.6.6 version bump, but it belongs to TASK-007 (`6a14752`), not TASK-003 — no scope creep attributable to this task.
+- NEXT_STATUS_FOR_INDEX: `done` (approved; all 6 acceptance criteria satisfied incl. mutation evidence and package.json single-line scope)

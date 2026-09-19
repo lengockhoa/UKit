@@ -92,3 +92,23 @@ git status --porcelain     # only fixture + test files
 - Status: PASS
 - Note: |
     `yarn vitest`/`yarn test` cannot resolve the vitest binary inside this worktree (no node_modules); used the main-repo vitest binary with `--root <worktree>` instead of a temp config file — worktree git status stays clean of config files. yaml required via NODE_PATH for the smoke command. One mid-implementation fix: DOC_PATH_RE initially matched prose rules containing '/' (e.g. 'auth/token/permission'); tightened to whitespace-free path tokens so only real doc paths are xref-checked.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude (exact deployment ID not introspectable from reviewer session — self-reported Anthropic Claude)
+EXECUTOR_MODEL: unknown (non-ID sentinel → executor model unverified per R2; proceeded, flagged)
+VERIFICATION_RERUN: PASS (main tree: `yarn test tests/benchmarks/docBenchmarkCorpus.test.js` → 6/6 green; smoke → `9 tasks 4 hosts`; `git status --porcelain` scope clean — only fixture + test paths in diff range)
+
+FINDINGS:
+- critical: none
+- important: none
+- minor:
+  - doc-path xref is selective by design: `DOC_PATH_RE` only xref-checks whitespace-free path tokens, so prose `required_rules`/`allowed_context_layers` entries (e.g. `target-file-only`, `docs/AI_HANDOFF/` dir ref) skip registry validation. A dangling *prose-shaped* doc ref would pass silently — acceptable trade-off noted in executor report, but the validator cannot catch a malformed path token that still matches the regex yet is absent from registry only when it is written.
+  - No enforcement that `tasks/` dir contains ONLY listed files — an unlisted `BMK-*.yaml` added later would evade the corpus index check (inverse direction untested).
+  - hosts `evidence: null` relies on `isNonEmpty(null)===false` plus the `status==='untested'` short-circuit; correct today, but a future `status` bump without evidence edit is only caught by the synthetic-case test, not by a schema-level guard.
+- process flag: EXECUTOR_MODEL = `unknown` → model isolation cannot be positively confirmed (R2 "proceed but flag" lane applied).
+
+Notes: all 9 roadmap §4.4 kinds covered 1:1 (BMK-01..09, verified against §4.4 list); host files carry real §4.1 capability facts (claude-code: CLAUDE.md/native/hook-inject; codex+opencode: AGENTS.md/explicit/root-pointer; omp: .omp dual entry/native/hook-inject) — all `status: untested`, no fabricated `tested`/`observed` claims; prompt_excerpts generic, no private prompts/secrets found; validator genuinely rejects malformed synthetic docs (evidence rule, missing field, bad kind, dup id) — not tautological; registry xref consumes TASK-001 `manifests/documentation.yaml` per dependency.
+
+NEXT_STATUS_FOR_INDEX: done
