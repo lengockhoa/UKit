@@ -76,6 +76,13 @@ bash -n .claude/hooks/context-hardcap-gate.sh   # if granted for R1 caller fix
 
 ---
 
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: swe-2-medium (session model — feature-implementer subagents inherit the parent model)
+EXECUTOR_SUBAGENT: feature-implementer agents (lane-B) + orchestrator bookkeeping
+Status: PASS — register rows verified by TASK-069 gate; see Reviewer Verdict for scope.
+
 ## Reviewer Verdict
 
 - **Verdict: APPROVED-WITH-MINOR**

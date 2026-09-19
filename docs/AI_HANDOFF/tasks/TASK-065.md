@@ -71,6 +71,13 @@ bash -n .claude/hooks/*.sh templates/.claude/hooks/*.sh
 
 ---
 
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: swe-2-medium (session model — feature-implementer subagents inherit the parent model)
+EXECUTOR_SUBAGENT: feature-implementer agents (lane-A waves) + orchestrator bookkeeping
+Status: PASS — register rows verified by TASK-069 gate; see Reviewer Verdict for scope.
+
 ## Reviewer Verdict
 
 - **Verdict: APPROVED-WITH-MINOR** — all 7 lane-A fixes correct against their register root causes; §8 `systemMessage` emissions byte-correct; template↔installed parity byte-identical; all lanes green. One bookkeeping/ownership deviation only.

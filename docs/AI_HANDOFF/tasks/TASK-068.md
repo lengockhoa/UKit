@@ -72,7 +72,16 @@ diff <(grep -o 'hooks/[a-z-]*\.sh' .claude/settings.json | sort -u) <(ls .claude
 
 ---
 
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: swe-2-medium (session model — feature-implementer subagents inherit the parent model)
+EXECUTOR_SUBAGENT: feature-implementer agent (lane-D) + orchestrator direct
+Status: PASS — register rows verified by TASK-069 gate; see Reviewer Verdict for scope.
+
 ## Reviewer Verdict
+
+REVIEWER_MODEL: claude-opus
 
 **Verdict: APPROVED** — reviewer model: claude-opus (Phase-4, lane D + regression gate, cycle C22).
 

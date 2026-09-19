@@ -67,7 +67,16 @@ yarn test tests/liveness/classifyHang.test.js   # if touched
 (chưa có comment)
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: swe-2-medium (session model — feature-implementer subagents inherit the parent model)
+EXECUTOR_SUBAGENT: feature-implementer agent (lane-C) + orchestrator bookkeeping
+Status: PASS — register rows verified by TASK-069 gate; see Reviewer Verdict for scope.
+
 ## Reviewer Verdict
+
+REVIEWER_MODEL: claude-opus
 
 - **Verdict: APPROVED-WITH-MINOR** — all 4 lane-C rows verified (`Status: verified` confirmed in `docs/AI_HANDOFF/BUGS-2.6.4.md`).
 - Reviewer model: Claude Opus 4.x (unic-smart tier, Phase-4 reviewer). Date: 2026-09-19.

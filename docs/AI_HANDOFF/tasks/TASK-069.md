@@ -70,7 +70,16 @@ diff -r templates/.claude/hooks .claude/hooks --exclude='*.md'   # parity spot-c
 
 ---
 
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: swe-2-medium (session model — feature-implementer subagents inherit the parent model)
+EXECUTOR_SUBAGENT: orchestrator direct (regression gate)
+Status: PASS — register rows verified by TASK-069 gate; see Reviewer Verdict for scope.
+
 ## Reviewer Verdict
+
+REVIEWER_MODEL: claude-opus
 
 **Verdict: APPROVED** — reviewer model: claude-opus (Phase-4, regression gate, cycle C22).
 
