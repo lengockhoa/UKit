@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   buildCompactMachineKey,
   buildRuntimePaths,
@@ -22,9 +24,27 @@ import {
 // Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
 // budget. Non-hook usage never sets it and is never self-killed.
+// SPEC §8 degrade channel: stdout is the only surface the hook consumer reliably
+// shows the user; stderr is model-facing. writeSync(1) because a same-tick
+// process.exit() can discard a buffered async write on a pipe.
+function emitSystemMessage(text) {
+  try {
+    fsSync.writeSync(1, `${JSON.stringify({ systemMessage: text })}\n`);
+  } catch { /* stdout already gone */ }
+}
+
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
-  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+  setTimeout(() => {
+    // BUG-C23-04: deadline expiry abandons the configured context reinjection —
+    // a degrade, and §8(ii) requires it be announced before the exit.
+    emitSystemMessage(
+      `UKit reinject-context exceeded its ${HOOK_DEADLINE_MS}ms hook deadline — `
+      + 'post-compaction context reinjection skipped this pass (likely stalled filesystem). '
+      + 'If this repeats, check the .ukit volume or raise UKIT_HOOK_DEADLINE_MS.',
+    );
+    process.exit(0);
+  }, HOOK_DEADLINE_MS).unref();
 }
 
 const STATE_TTL_MS = 30 * 60 * 1000;
@@ -1047,7 +1067,19 @@ async function buildPreviousContextLines(projectRoot, state, config) {
   return [`- Previous context: ${rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | ')}`];
 }
 
-main().catch((error) => {
-  console.error('[UKit] Failed to build compact reinject context:', error?.message || String(error));
-  process.exitCode = 1;
-});
+// BUG-C23-13: only run main() on direct CLI invocation — an unguarded bottom
+// call executes on ANY import(), reading the importer's stdin and exiting its
+// process. Guard shape matches compact-threshold.mjs.
+const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : null;
+if (invokedPath && pathToFileURL(invokedPath).href === import.meta.url) {
+  main().catch((error) => {
+    console.error('[UKit] Failed to build compact reinject context:', error?.message || String(error));
+    // BUG-C23-01: stderr alone is invisible to the hook consumer — the §8
+    // announce contract requires a stdout systemMessage on the crash path too.
+    emitSystemMessage(
+      'UKit reinject-context failed before it could rebuild the compact context block; '
+      + 'the session continues without reinjected context this pass. Run `ukit doctor` if this repeats.',
+    );
+    process.exitCode = 1;
+  });
+}
