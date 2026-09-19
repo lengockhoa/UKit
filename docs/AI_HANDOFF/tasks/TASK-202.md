@@ -1,6 +1,6 @@
 # TASK-202 — RRF hybrid rerank across retriever lanes (retriever.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -73,7 +73,40 @@ yarn test tests/context/detectProviders.test.js                        # provide
 
 ## Executor Report
 
-(pending)
+- EXECUTOR_TOOL: Claude Code (API)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+
+### Files changed
+
+- `src/core/codeintel/retriever.js` — MODIFIED: lanes now produce ranked `{path, why, extra}` lists (`exactLane`, `symbolLane`, `bm25Lane`, `semanticLane`); merged via `rrfMerge` (k=`codeIntel.retriever.rrfK`, default 60) or `concatMerge` (C26 order escape hatch). New options `merge`/`weights`; config read defensively (no runtimeConfig.js touch, per task). Missing lanes → `omitted` (`symbol-lane`/`semantic-lane`), never fatal.
+- `tests/core/retrieverRrf.test.js` — NEW: 6 tests (RRF order, weight flip, missing symbols.json, single-lane identity, concat C26 parity, localeCompare tie-break).
+
+### TDD evidence
+
+RED_OUTPUT (first run, before implementation):
+```
+FAIL tests/core/retrieverRrf.test.js > rrf: file bm25#1 + symbol#3 outranks file exact#1-only-ish
+FAIL tests/core/retrieverRrf.test.js > missing symbols.json → symbol lane skipped ... ArrayContaining [{what:"symbol-lane"}] vs []
+FAIL tests/core/retrieverRrf.test.js > merge:'concat' reproduces C26 ordering → rrf equals concat (old impl)
+Tests 4 failed | 2 passed (6)
+```
+Mid-run: weight-flip test exposed bm25 lane capped at limit=20 dropping deep-ranked files → widened lane pool to `max(limit,100)` (deep ranks still earn RRF weight).
+
+GREEN + verification (fresh runs, cwd=worktree, main-repo vitest binary):
+```
+vitest run tests/core/retrieverRrf.test.js
+  ✓ tests/core/retrieverRrf.test.js (6 tests)
+vitest run tests/core/codeintel.test.js tests/cli/codeCommand.test.js tests/context/detectProviders.test.js
+  ✓ detectProviders (1) ✓ codeCommand (8) ✓ codeintel (20) — 29 passed
+```
+
+### Deviations
+
+- `runtimeConfig.js` untouched per task file (TASK-206 owns); in-code defaults `merge:'rrf'`, `rrfK:60`, `weights {exact:1.0, symbol:1.2, bm25:0.8, semantic:1.0}`.
+- Semantic lane resolves via `getSemanticProvider()` → `createSemanticProvider` fallback; absent/null provider → `omitted: {what:'semantic-lane'}`.
+- BM25 lane kept at wider pool (≥100 entries) so rank-30+ hits still contribute to RRF; output still capped at `limit`.
+- `'concat'` merge order: exact → symbol → bm25 → semantic (semantic appended last; absent by default → bit-for-bit C26).
 
 ## Reviewer Verdict
 

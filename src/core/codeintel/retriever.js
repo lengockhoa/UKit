@@ -1,18 +1,22 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION } from '../../index/paths.js';
+import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, normalizeRelative } from '../../index/paths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
-import { createEdge, IndexFileSyntaxProvider } from './providers.js';
+import { createEdge, getSemanticProvider, IndexFileSyntaxProvider } from './providers.js';
+import { createSemanticProvider } from './semanticProvider.js';
 
-// Hybrid Retriever v1 (SPEC §1, §8, §11) — three lanes over existing index
-// artifacts, 1-hop relations only, every edge carrying
-// confidence+provider+evidence+snapshot. Selective by contract: a lane that
-// finds nothing contributes nothing and the reason lands in `omitted` —
-// the retriever never fabricates anchors.
+// Hybrid Retriever (SPEC §3): each lane produces a ranked list of file paths,
+// then lanes merge via Reciprocal Rank Fusion (k=60, per-lane weights from
+// codeIntel.retriever.weights). merge:'concat' preserves the exact C26
+// sequential ordering as an escape hatch. A missing/failing lane is skipped
+// and the reason lands in `omitted` — never fatal, never fabricated anchors.
 
 const DEFAULT_LIMIT = 20;
 const DEFAULT_BM25 = { k1: 1.2, b: 0.75 };
+const DEFAULT_RRF_K = 60;
+const DEFAULT_WEIGHTS = { exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0 };
+const LANE_ORDER = ['exact', 'symbol', 'bm25', 'semantic'];
 
 async function readArtifact(rootDir, name) {
   try {
@@ -36,11 +40,23 @@ function tokenize(text) {
 
 function retrieverDefaults(config) {
   const retriever = config?.codeIntel?.retriever;
+  const configWeights = retriever?.weights;
+  const weight = (lane) => (
+    typeof configWeights?.[lane] === 'number' ? configWeights[lane] : DEFAULT_WEIGHTS[lane]
+  );
   return {
     limit: typeof retriever?.limit === 'number' ? retriever.limit : DEFAULT_LIMIT,
+    merge: retriever?.merge === 'concat' ? 'concat' : 'rrf',
+    rrfK: typeof retriever?.rrfK === 'number' && retriever.rrfK > 0 ? retriever.rrfK : DEFAULT_RRF_K,
     bm25: {
       k1: typeof retriever?.bm25?.k1 === 'number' ? retriever.bm25.k1 : DEFAULT_BM25.k1,
       b: typeof retriever?.bm25?.b === 'number' ? retriever.bm25.b : DEFAULT_BM25.b,
+    },
+    weights: {
+      exact: weight('exact'),
+      symbol: weight('symbol'),
+      bm25: weight('bm25'),
+      semantic: weight('semantic'),
     },
   };
 }
@@ -80,15 +96,146 @@ function makeEvidence({ path: filePath, why, excerpt }) {
   return item;
 }
 
+// Lane helpers produce ranked, deduped lists of { path, why, extra }.
+const laneEntry = (filePath, why, extra = {}) => ({ path: filePath, why, extra });
+
+function exactLane(fileItems, normalizedQuery, queryBase) {
+  const lane = [];
+  const seen = new Set();
+  for (const item of fileItems) {
+    if (!item?.filePath || seen.has(item.filePath)) continue;
+    const base = path.posix.basename(item.filePath).toLowerCase();
+    if (item.filePath === normalizedQuery || base === queryBase || base === normalizedQuery.toLowerCase()) {
+      seen.add(item.filePath);
+      lane.push(laneEntry(item.filePath, `exact-path match for "${normalizedQuery}"`));
+    }
+  }
+  return lane;
+}
+
+function symbolLane(symbolItems, normalizedQuery, fileSet) {
+  const lane = [];
+  const seen = new Set();
+  for (const sym of symbolItems) {
+    if (!sym?.name || !sym?.filePath || seen.has(sym.filePath)) continue;
+    if (sym.name === normalizedQuery || sym.name.toLowerCase() === normalizedQuery.toLowerCase()) {
+      if (fileSet.size === 0 || fileSet.has(sym.filePath)) {
+        seen.add(sym.filePath);
+        lane.push(laneEntry(
+          sym.filePath,
+          `symbol "${sym.name}" defined here`,
+          { symbol: sym.name, line: sym.line },
+        ));
+      }
+    }
+  }
+  return lane;
+}
+
+function bm25Lane(fileItems, symbolItems, queryTokens, bm25) {
+  if (queryTokens.length === 0) return null;
+  const docs = new Map();
+  for (const item of fileItems) {
+    if (!item?.filePath) continue;
+    docs.set(item.filePath, tokenize(item.filePath));
+  }
+  for (const sym of symbolItems) {
+    if (!sym?.filePath) continue;
+    const doc = docs.get(sym.filePath) ?? [];
+    doc.push(...tokenize(sym.name));
+    docs.set(sym.filePath, doc);
+  }
+  const avgLen = [...docs.values()].reduce((sum, d) => sum + d.length, 0) / (docs.size || 1);
+  return [...docs.entries()]
+    .map(([filePath, docTokens]) => ({
+      filePath,
+      score: bm25Score(queryTokens, docTokens, avgLen, bm25),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
+    .map((entry) => laneEntry(entry.filePath, `bm25 match (score ${entry.score.toFixed(2)})`));
+}
+
+// Semantic lane (SPEC §2/§3): registered provider wins, else
+// createSemanticProvider honors config.codeIntel.providers.semantic. Edges'
+// `to` carries "file:line" — reduce to a ranked file list.
+async function semanticLane(rootDir, normalizedQuery, config, fileSet, snapshotId) {
+  const provider = getSemanticProvider()?.name === 'null'
+    ? createSemanticProvider({ projectRoot: rootDir, config })
+    : getSemanticProvider();
+  if (!provider || provider.name === 'null' || typeof provider.resolve !== 'function') {
+    return { lane: null, why: 'unavailable' };
+  }
+  let edges;
+  try {
+    edges = await provider.resolve(normalizedQuery, { mode: 'both', snapshot: snapshotId });
+  } catch {
+    return { lane: null, why: 'provider-error' };
+  }
+  if (edges === null || edges === undefined) {
+    return { lane: null, why: 'unavailable' };
+  }
+  if (!Array.isArray(edges) || edges.length === 0) {
+    return { lane: [], why: 'no-match' };
+  }
+  const lane = [];
+  const seen = new Set();
+  for (const edge of edges) {
+    const target = typeof edge?.to === 'string' ? edge.to.split(':')[0] : null;
+    if (!target) continue;
+    const rel = path.isAbsolute(target) ? normalizeRelative(rootDir, target) : target;
+    if (seen.has(rel)) continue;
+    if (fileSet.size > 0 && !fileSet.has(rel)) continue;
+    seen.add(rel);
+    lane.push(laneEntry(rel, `semantic ${edge.kind ?? 'match'} for "${normalizedQuery}"`));
+  }
+  return { lane, why: lane.length === 0 ? 'no-match' : null };
+}
+
+function rrfMerge(lanes, weights, rrfK) {
+  const scores = new Map();
+  const meta = new Map();
+  for (const laneName of LANE_ORDER) {
+    const lane = lanes.get(laneName);
+    if (!lane) continue;
+    const w = weights[laneName] ?? 0;
+    lane.forEach((entry, index) => {
+      scores.set(entry.path, (scores.get(entry.path) ?? 0) + w / (rrfK + index + 1));
+      if (!meta.has(entry.path)) meta.set(entry.path, entry);
+    });
+  }
+  return [...scores.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([filePath]) => meta.get(filePath));
+}
+
+function concatMerge(lanes) {
+  const merged = [];
+  const seen = new Set();
+  for (const laneName of LANE_ORDER) {
+    const lane = lanes.get(laneName);
+    if (!lane) continue;
+    for (const entry of lane) {
+      if (seen.has(entry.path)) continue;
+      seen.add(entry.path);
+      merged.push(entry);
+    }
+  }
+  return merged;
+}
+
 /**
- * retrieve(projectRoot, query, { mode, limit, snapshot }) →
+ * retrieve(projectRoot, query, { mode, limit, snapshot, merge, weights }) →
  *   { anchors, evidence, relations, omitted }
  *
  * modes: 'search' (default) | 'impact' (adds 1-hop reverse-import edges).
+ * merge: 'rrf' (default) | 'concat' (exact C26 sequential ordering).
+ * weights: per-lane RRF weight overrides; defaults come from
+ *   codeIntel.retriever.weights (in-code defaults when config is absent).
  * Never throws on a missing/partial index — returns empty lanes with reasons
  * in `omitted`.
  */
-export async function retrieve(projectRoot, query, { mode = 'search', limit, snapshot } = {}) {
+export async function retrieve(projectRoot, query, { mode = 'search', limit, snapshot, merge, weights } = {}) {
   const rootDir = path.resolve(projectRoot ?? process.cwd());
   const omitted = [];
 
@@ -100,6 +247,13 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
   }
   const defaults = retrieverDefaults(config);
   const effectiveLimit = typeof limit === 'number' && limit > 0 ? limit : defaults.limit;
+  const effectiveMerge = merge === 'concat' || merge === 'rrf' ? merge : defaults.merge;
+  const effectiveWeights = { ...defaults.weights };
+  if (weights && typeof weights === 'object') {
+    for (const laneName of LANE_ORDER) {
+      if (typeof weights[laneName] === 'number') effectiveWeights[laneName] = weights[laneName];
+    }
+  }
 
   const [filesArtifact, symbolsArtifact, importsArtifact, metaArtifact] = await Promise.all([
     readArtifact(rootDir, INDEX_ARTIFACTS.files),
@@ -122,43 +276,24 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
   const queryTokens = tokenize(normalizedQuery);
   const queryBase = path.posix.basename(normalizedQuery).toLowerCase();
 
-  const anchors = [];
-  const evidence = [];
-  const anchorPaths = new Set();
-
-  const addAnchor = (filePath, why, extra = {}) => {
-    if (anchorPaths.has(filePath)) return;
-    anchorPaths.add(filePath);
-    anchors.push({ path: filePath, ...extra });
-    evidence.push(makeEvidence({ path: filePath, why }));
-  };
+  const lanes = new Map();
 
   // Lane 1 — exact path / basename match.
-  for (const item of fileItems) {
-    if (!item?.filePath) continue;
-    const base = path.posix.basename(item.filePath).toLowerCase();
-    if (item.filePath === normalizedQuery || base === queryBase || base === normalizedQuery.toLowerCase()) {
-      addAnchor(item.filePath, `exact-path match for "${normalizedQuery}"`);
-    }
-  }
+  const exact = exactLane(fileItems, normalizedQuery, queryBase);
+  if (exact.length > 0) lanes.set('exact', exact);
 
   // Lane 2 — symbol-name match via the syntax provider (index-file fallback).
   const provider = new IndexFileSyntaxProvider({ rootDir });
-  const symbolFiles = new Set();
-  for (const sym of symbolItems) {
-    if (!sym?.name || !sym?.filePath) continue;
-    if (sym.name === normalizedQuery || sym.name.toLowerCase() === normalizedQuery.toLowerCase()) {
-      symbolFiles.add(sym.filePath);
-      if (fileSet.size === 0 || fileSet.has(sym.filePath)) {
-        addAnchor(sym.filePath, `symbol "${sym.name}" defined here`, { symbol: sym.name, line: sym.line });
-      }
-    }
+  if (!symbolsArtifact) {
+    omitted.push({ what: 'symbol-lane', why: 'index-missing' });
   }
-  // Enrich anchors with provider symbols when the lane matched.
-  for (const filePath of symbolFiles) {
+  const symbol = symbolLane(symbolItems, normalizedQuery, fileSet);
+  if (symbol.length > 0) lanes.set('symbol', symbol);
+  // Enrich anchors with provider symbols when the lane matched (best-effort).
+  for (const entry of symbol) {
     try {
-      if (provider.supports(filePath)) {
-        await provider.symbols(filePath);
+      if (provider.supports(entry.path)) {
+        await provider.symbols(entry.path);
       }
     } catch {
       // Provider enrichment is best-effort; anchors already stand.
@@ -166,33 +301,37 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
   }
 
   // Lane 3 — BM25-lite over file/symbol tokens.
-  if (queryTokens.length > 0) {
-    const docs = new Map();
-    for (const item of fileItems) {
-      if (!item?.filePath) continue;
-      docs.set(item.filePath, tokenize(item.filePath));
+  const bm25 = bm25Lane(fileItems, symbolItems, queryTokens, defaults.bm25);
+  if (bm25 === null) {
+    if (exact.length === 0 && symbol.length === 0) {
+      omitted.push({ what: 'bm25-lane', why: 'empty-query-tokens' });
     }
-    for (const sym of symbolItems) {
-      if (!sym?.filePath) continue;
-      const doc = docs.get(sym.filePath) ?? [];
-      doc.push(...tokenize(sym.name));
-      docs.set(sym.filePath, doc);
-    }
-    const avgLen = [...docs.values()].reduce((sum, d) => sum + d.length, 0) / (docs.size || 1);
-    const scored = [...docs.entries()]
-      .map(([filePath, docTokens]) => ({
-        filePath,
-        score: bm25Score(queryTokens, docTokens, avgLen, defaults.bm25),
-      }))
-      .filter((entry) => entry.score > 0)
-      .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath));
+  } else if (bm25.length > 0) {
+    // Lane pool is wider than the output limit so deep-ranked bm25 hits still
+    // get an RRF rank instead of silently dropping out of the merge.
+    lanes.set('bm25', bm25.slice(0, Math.max(effectiveLimit, 100)));
+  }
 
-    for (const entry of scored) {
-      if (anchorPaths.size >= effectiveLimit) break;
-      addAnchor(entry.filePath, `bm25 match (score ${entry.score.toFixed(2)})`);
-    }
-  } else if (anchors.length === 0) {
-    omitted.push({ what: 'bm25-lane', why: 'empty-query-tokens' });
+  // Lane 4 — semantic provider (defensive; absent → skipped, never fatal).
+  const semantic = await semanticLane(rootDir, normalizedQuery, config, fileSet, snapshotId);
+  if (semantic.lane === null) {
+    omitted.push({ what: 'semantic-lane', why: semantic.why });
+  } else if (semantic.lane.length > 0) {
+    lanes.set('semantic', semantic.lane);
+  } else {
+    omitted.push({ what: 'semantic-lane', why: semantic.why });
+  }
+
+  const merged = effectiveMerge === 'concat'
+    ? concatMerge(lanes)
+    : rrfMerge(lanes, effectiveWeights, defaults.rrfK);
+
+  const anchors = [];
+  const evidence = [];
+  for (const entry of merged) {
+    if (anchors.length >= effectiveLimit) break;
+    anchors.push({ path: entry.path, ...entry.extra });
+    evidence.push(makeEvidence({ path: entry.path, why: entry.why }));
   }
 
   if (anchors.length === 0) {
@@ -229,5 +368,5 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
     }
   }
 
-  return { anchors: anchors.slice(0, effectiveLimit), evidence, relations, omitted };
+  return { anchors, evidence, relations, omitted };
 }

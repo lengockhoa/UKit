@@ -1,6 +1,6 @@
 # TASK-203 — Impact/trace depth 2-hop+ (impact.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -78,7 +78,42 @@ yarn test tests/core/codeintel.test.js   # regression: existing impact-mode rela
 
 ## Executor Report
 
-(pending)
+- EXECUTOR_TOOL: Claude Code (API)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Date: 2026-09-19 | Worktree: `.worktrees/task-203` (branch `handoff/task-203`)
+
+### Files changed
+
+- `src/core/codeintel/impact.js` — NEW: `impactSet()` BFS over `imports.json` + `calls.json`; local `resolveRelativeSpecifier` copy per SPEC §4 (no `retriever.js` import); defensive `codeIntel.impact.*` config reads (defaults `defaultDepth:2, maxDepth:4, maxNodes:200`); dependents/dependencies/both directions with signed hops; per-side visited set (`file|side`) for cycle safety; `truncated` on hop-clamp or `maxNodes` drops; `omitted` reasons `empty-seeds` / `seeds-unmatched` / `index-missing`.
+- `tests/core/impact.test.js` — NEW: 9 tests covering all 7 required cases + `both` direction + maxDepth/maxNodes clamps.
+
+### RED_OUTPUT (excerpt)
+
+```
+FAIL tests/core/impact.test.js
+Error: Failed to load url ../../src/core/codeintel/impact.js ... Does the file exist?
+Test Files  1 failed (1) | Tests  no tests
+```
+
+(First GREEN run also caught a real bug: reverse-side BFS walked `edge.to` instead of the flipped edge — fixed by storing normalized `{from: impacted-source, to: dependent}` edges in the reverse adjacency.)
+
+### Verification output
+
+```
+$ vitest run tests/core/impact.test.js
+✓ tests/core/impact.test.js (9 tests) 16ms
+Test Files  1 passed (1) | Tests  9 passed (9)
+
+$ vitest run tests/core/codeintel.test.js   # regression
+✓ tests/core/codeintel.test.js (20 tests) 316ms
+Test Files  1 passed (1) | Tests  20 passed (20)
+```
+
+### Deviations
+
+- `hop` is signed in `both` mode (dependents positive, dependencies negative) per SPEC §4; single-direction modes report positive hops.
+- `omitted.why` values used: `empty-seeds`, `seeds-unmatched`, `index-missing` (spec mandates `index-missing`; other two named per §Test Cases "omitted reason").
 
 ## Reviewer Verdict
 
