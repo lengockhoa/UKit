@@ -69,3 +69,11 @@ grep -rn "stopGateMaxCrashStreaks\|chainExecTimeoutMs\|UKIT_HOOK_CHILD_BUDGET\|c
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: swe-2-medium
+- EXECUTOR_SUBAGENT: feature-implementer
+- Status: PASS
+- Note: 12 rows audited — 0 confirmed bugs, 9 cleared (LD-05 install-ownership boundary, LD-06 omp streak-breaker parity verified at ukit-bridge.js:827-905, stopGateMaxCrashStreaks=3 template/installed/docs, chainExecTimeoutMs single-source 12000/52000, RUN.md Phase census = exactly 4 consumers, all registered timeouts > internal budgets post-C22-22/23/24, no duplicate-matcher registrations, no config defaults drift, manifest coverage complete), 2 informational. No C22 wiring fix regressed. Audit: docs/AI_HANDOFF/audit/lane-d-wiring.md.

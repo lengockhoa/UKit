@@ -21,6 +21,16 @@ Audit `bin/ukit`, `src/**`, and `scripts/**` for hang/idle/silent-block defects 
 
 ## Progress
 
+- 2026-09-18 executor: audit complete — `docs/AI_HANDOFF/audit/lane-c-cli.md`. Async-caller census: 0 un-awaited (status.js:146, retrieval.js:384 awaited; mirror internal calls awaited). Spawn census: 0 unbounded (update.js timeouts+kill, buildIndex runGit budget, verify-release/parallel-agents watchdogs hold). Confirmed: C23-C1 double capacity read in runtime compact-threshold.mjs:491-492→478; C23-C2 no overall runCli deadline (low). Cleared: install partial-apply converges, backups pruner engages bounded, doctor/uninstall/repairBrokenHooks clean, no watch long-runners, C22-17/19/20/21 hold.
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: swe-2-medium
+- EXECUTOR_SUBAGENT: feature-implementer
+- Status: PASS
+- Note: 2 confirmed (C23-C1 medium → lane B file; C23-C2 low → lane C), rest cleared/holds; commit 837dee3.
+
 ## Test Cases (REQUIRED — evidence procedures, not TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
