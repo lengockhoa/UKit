@@ -68,3 +68,49 @@ git diff --name-only        # isolation check vs register rows
 (chưa có comment)
 
 ---
+
+---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: swe-2-medium
+- EXECUTOR_SUBAGENT: feature-implementer
+- Worktree: `.worktrees/task-079` · branch `handoff/task-079`
+- Rows owned: BUG-C23-11, BUG-C23-14 (2/2 fixed)
+- Installed-twin check: `bin/ukit`, `src/core/memory/store.js`, `src/core/runtimeConfig.js` are npm-package sources — no `templates/.claude/**` or installed `.claude/**` twin exists (verified by grep); no twin sync needed.
+
+### RED_OUTPUT — BUG-C23-11
+```
+ FAIL  tests/core/sessionArchiveBound.test.js > caps the archive at maxArchivedSessions and evicts the oldest entries
+AssertionError: expected 6 to be less than or equal to 5
+ FAIL  tests/core/sessionArchiveBound.test.js > stays bounded across many hygiene runs
+AssertionError: expected 18 to be less than or equal to 5
+```
+
+### RED_OUTPUT — BUG-C23-14
+```
+ FAIL  tests/cli/cliDeadline.test.js > exits bounded with a message when the filesystem wedges
+AssertionError: expected true to be false // Object.is equality
+  (spawned `bin/ukit status` still running after 15s against wedged config read — killed)
+```
+
+### Fix summary
+- BUG-C23-11: `memory.maxArchivedSessions` config key (default 50, validated `pushPositiveNumberError`) threaded into `appendSessionArchive`; archive written as `[...sessions, ...archived].slice(-cap)` — oldest evicted.
+- BUG-C23-14: unref'd `setTimeout` watchdog in `bin/ukit` `main()` (`UKIT_CLI_DEADLINE_MS`, default 120000); on expiry prints `[UKit] timed out after Nms — likely wedged filesystem; retry` + `process.exit(1)`; `clearTimeout` in `finally`.
+
+### Verification Output
+```
+vitest run tests/core/sessionArchiveBound.test.js tests/cli/cliDeadline.test.js → 4/4 pass
+vitest run tests/core tests/cli tests/index tests/context tests/scripts → 62 files, 903/903 pass
+node --check src/core/memory/store.js bin/ukit → clean
+git diff --name-only → bin/ukit, docs/AI_HANDOFF/BUGS-2.6.5.md, src/core/memory/store.js,
+  src/core/runtimeConfig.js, tests/cli/cliDeadline.test.js, tests/core/sessionArchiveBound.test.js
+  (all within Target Files + register Surface paths — isolation holds)
+```
+
+### Commits
+- `c2ccff8` handoff(c23): lane-C BUG-C23-11 session archive cap
+- `ba3f2c5` handoff(c23): lane-C BUG-C23-14 runCli deadline watchdog
+
+### Status: PASS
