@@ -80,7 +80,7 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 - If verification is needed, prefer `node .codex/ukit/index/verify-context.mjs ...`.
 - **Treat helper commands as internal orchestration.** Run them yourself when needed; never ask end users to run them.
 
-## UKit v1.5.0 Shared Runtime
+## UKit Shared Runtime
 
 - Shared runtime state lives in `.ukit/storage/`.
 - Treat `.ukit/storage/config.json` as the source of compact, token-pipeline, router, memory, validation, and Safe Patch guardrail toggles.

@@ -258,8 +258,8 @@ entries:
     load_policy: continuation-only
     validation: [manual]
     archive_policy: date-rotate
-    budget: { max_lines: 150, enforcement: warning }
-    notes: enforcement flips to error at TASK-005
+    budget: { max_lines: 150, enforcement: error }
+    notes: enforcement flipped to error by TASK-005 (2026-09-19)
   - id: docs-worklog
     path: docs/WORKLOG.md
     class: runtime

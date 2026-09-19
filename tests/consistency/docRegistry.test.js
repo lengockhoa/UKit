@@ -253,11 +253,11 @@ describe('docRegistry — budgets', () => {
     }
     expect(violations).toEqual([]);
   });
-  it('docs/STATUS.md starts at warning enforcement (TASK-005 flips it)', () => {
+  it('docs/STATUS.md enforces error budget at 150 lines (flipped by TASK-005)', () => {
     const doc = loadRegistry();
     const status = doc.entries.find((e) => e.path === 'docs/STATUS.md');
     expect(status).toBeTruthy();
-    expect(status.budget).toEqual({ max_lines: 150, enforcement: 'warning' });
+    expect(status.budget).toEqual({ max_lines: 150, enforcement: 'error' });
     expect(status.archive_policy).toBe('date-rotate');
   });
 });

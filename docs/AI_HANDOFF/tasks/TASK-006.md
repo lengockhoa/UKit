@@ -73,3 +73,12 @@ git status --porcelain                                                # only the
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: unknown
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: Agent terminated mid-run before report; orchestrator completed copy-back and verification in main tree. TDD evidence: test file committed first in milestone 1017105 alongside implementation (RED phase inferred — vitest run in main tree shows 9/9 GREEN post-copy-back).
+Verification Output: `yarn test tests/consistency/staleVersionProse.test.js` → 1 file, 9 tests passed (main tree, post copy-back).
+Status: PASS
+Note: executor agent died before writing report; orchestrator verified and reported. .codex/.ukit mirrors copied separately (gitignored).

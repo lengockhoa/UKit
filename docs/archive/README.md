@@ -10,6 +10,10 @@ agents, or the index-first loop — it is kept for git-searchable history.
   distilled into `docs/PROMPT_CACHING.md`; the C17 residue queue lives in
   `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md`; the bugfix PRD is
   fully implemented).
+- `status/` — dated snapshots of `docs/STATUS.md` historical bodies
+  (`STATUS-<date>.md`). The live `docs/STATUS.md` is a ≤150-line current-state
+  snapshot; whenever it rotates, the removed body lands here verbatim (moved,
+  not summarized). First rotation: `STATUS-2026-09-19.md` (TASK-005).
 - Historical `docs/plans/` and `docs/research/` files stay in place — they are
   date-stamped records, not clutter. Cycle artifacts live in
   `docs/AI_HANDOFF/archive/`.
