@@ -611,3 +611,8 @@ CHANGELOG entry; đồng bộ literal version trong `tests/core/packageVersion.t
   `.ukit/` / `.omp/` mirror files produce the same ENOENT noise in `yarn test:release-core`
   that wave 1 saw. Main tree passes 1457/1457; worktree-level failures are all the known
   mirror-absence set, none touch TASK-013 behavior.
+
+- **Post-cycle watchdog sweep (2026-09-18).** Stale session-cron tick fired after
+  close; re-verified `RUN.md Phase: done`, clean tree, npm parity 2.6.4.
+  Hardcap-gate await patch confirmed 3/3 (installed + template), reinject 2/2.
+  All watchdog jobs disarmed; no resume needed — cycle stays closed.
