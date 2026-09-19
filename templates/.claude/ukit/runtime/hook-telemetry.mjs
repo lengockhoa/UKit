@@ -200,6 +200,22 @@ export function maybeSweepTelemetryDir(dir, {
   return { sampled: true, ...sweepTelemetryDir(dir, options) };
 }
 
+// BUG-C23-10: a bare `catch {}` around the sweep swallowed every failure — a
+// persistent EACCES/ENOSPC meant silent non-convergence of the dir bound.
+// Announce the first failure and then every 25th, C22 rate-limit posture.
+let sweepFailureCount = 0;
+export function noteSweepFailure(error) {
+  sweepFailureCount += 1;
+  if (sweepFailureCount !== 1 && sweepFailureCount % 25 !== 0) return null;
+  const message =
+    `UKit hook-telemetry: latency dir sweep failed (${sweepFailureCount} failure(s) so far) — `
+    + `the appended row is safe but the backlog bound may lag. Cause: ${error?.message || error}`;
+  try {
+    fs.writeSync(1, `${JSON.stringify({ systemMessage: message })}\n`);
+  } catch { /* stdout already gone */ }
+  return message;
+}
+
 export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
   try {
     if (!row || typeof row !== 'object') return false;
@@ -211,7 +227,7 @@ export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
     fs.appendFileSync(filePath, line, 'utf8');
     // Sampled bounded dir sweep (BUG-C21-10): advisory — a sweep failure must
     // never alter the row this call just appended.
-    try { maybeSweepTelemetryDir(dir); } catch { /* advisory */ }
+    try { maybeSweepTelemetryDir(dir); } catch (error) { noteSweepFailure(error); }
     return true;
   } catch {
     // Advisory: an unwritable or corrupt telemetry target must never alter a

@@ -87,7 +87,20 @@ const { pathToFileURL } = require('url');
 // Every read below is async on purpose: sync I/O would block the loop and this timer
 // could never fire. Keep it that way.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
-setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+setTimeout(() => {
+  // BUG-C23-04: deadline expiry abandons the configured resume hint — a
+  // degrade, and SPEC §8(ii) requires it be announced on stdout before the
+  // fail-open exit. fs.writeSync(1) because a same-tick exit can drop a
+  // buffered async write on a pipe.
+  try {
+    fs.writeSync(1, JSON.stringify({
+      systemMessage: 'UKit handoff-resume exceeded its ' + HOOK_DEADLINE_MS + 'ms deadline — '
+        + 'the resume check was skipped this session start (likely stalled filesystem). '
+        + 'If a handoff run was in flight, resume it via /ukit:handoff-fullstack.',
+    }) + '\n');
+  } catch {}
+  process.exit(0);
+}, HOOK_DEADLINE_MS).unref();
 
 const projectRoot = process.env.PROJECT_ROOT;
 const runPath = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md');

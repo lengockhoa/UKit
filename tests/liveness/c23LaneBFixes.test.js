@@ -229,22 +229,26 @@ describe('BUG-C23-04 silent deadline exits must emit §8 systemMessage', () => {
     const handoffDir = path.join(root, 'docs', 'AI_HANDOFF');
     fs.mkdirSync(handoffDir, { recursive: true });
     makeFifo(path.join(handoffDir, 'RUN.md')); // readFile parks forever
-    // A parked fs read keeps the node process alive even after its deadline
-    // fires (threadpool), so assert the emission, then reap the child.
-    const { code, stdout } = await new Promise((resolve) => {
+    // A parked fs read keeps the node child alive even after its deadline
+    // fires (threadpool) — killing bash leaves node holding the pipe open, so
+    // resolve on a timer with whatever stdout was collected.
+    const stdout = await new Promise((resolve) => {
       const child = spawn('bash', [path.join(hooksDir, 'handoff-resume.sh')], {
         stdio: ['pipe', 'pipe', 'pipe'],
+        detached: true,
         env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '300' },
       });
       let stdout = '';
       child.stdout.on('data', (d) => { stdout += d.toString('utf8'); });
       child.stdin.end('{"source":"startup"}');
-      setTimeout(() => { child.kill('SIGKILL'); }, 5_000);
-      child.on('close', (code) => resolve({ code, stdout }));
+      setTimeout(() => {
+        try { process.kill(-child.pid, 'SIGKILL'); } catch { /* group gone */ }
+        resolve(stdout);
+      }, 5_000);
+      child.on('error', () => resolve(stdout));
     });
     const messages = parseStdoutJson(stdout);
     expect(messages.some((m) => typeof m.systemMessage === 'string')).toBe(true);
-    void code;
   }, 12_000);
 });
 
