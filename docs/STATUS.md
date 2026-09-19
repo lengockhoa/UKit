@@ -41,9 +41,11 @@ stage+deadline+margin. Register: `docs/AI_HANDOFF/archive/cycle-21/BUGS-2.6.2.md
 
 ## Next candidates
 
-1. Finish the C24 handoff run per `docs/AI_HANDOFF/RUN.md` `Next:` — remaining
-   waves, docs sync, cycle archive, then release 2.6.6 (Release Policy: publish
-   in the same cycle).
+1. Cycle C24 complete — DOCUMENTATION_IMPROVEMENT_ROADMAP first slice
+   (DOC-001..006) shipped as 2.6.6 (npm parity verified). Next slice queued in
+   `docs/AI_HANDOFF/INDEX.md`: DOC-101..107 (canonical core, rule IDs,
+   parity→semantic tests, root shrink ≥25%, WORKLOG rotation, PI_SPEC archive,
+   README refactor).
 2. **Pilot benchmark (PT-06/PT-09 + fixtures)** — still gated on a user-approved
    spending cap; no billable model call until then. Queue:
    `docs/AI_HANDOFF/archive/PROPOSAL-C18-benchmark-fixtures.md`.
