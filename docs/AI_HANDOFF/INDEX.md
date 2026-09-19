@@ -14,8 +14,8 @@ Cycle: C30 (planned) — last completed: C29 (see `archive/cycle-29/`)
 | TASK-218 | Dep-free embedding/vector lane (CI-301) | P2 | M | pending_review | feature-implementer | - | tasks/TASK-218.md |
 | TASK-219 | Procedural fingerprints + analogy lane (CI-302) | P2 | M | in_progress | - | - | tasks/TASK-219.md |
 | TASK-220 | Co-change mining from git history (CI-303) | P2 | M | in_progress | - | - | tasks/TASK-220.md |
-| TASK-221 | File/symbol summaries, L3 detail (CI-304) | P3 | M | ready | - | - | tasks/TASK-221.md |
-| TASK-222 | Graph contract + JSON store + C30 config batch (CI-305) | P3 | L | ready | - | - | tasks/TASK-222.md |
+| TASK-221 | File/symbol summaries, L3 detail (CI-304) | P3 | M | in_progress | - | - | tasks/TASK-221.md |
+| TASK-222 | Graph contract + JSON store + C30 config batch (CI-305) | P3 | L | in_progress | - | - | tasks/TASK-222.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 
