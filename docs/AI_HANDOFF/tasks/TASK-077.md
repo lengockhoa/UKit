@@ -70,3 +70,33 @@ git diff --name-only        # isolation check vs register rows
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code · EXECUTOR_MODEL: swe-2-medium · EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (tests/hooks/c23LaneAFixes.test.js vs pre-fix hooks, `git stash` of fix hunks):
+```
+ FAIL  BUG-C23-05 hardcap ... stdout was: : expected null not to be null   (stderr-only fail-open)
+ FAIL  BUG-C23-06 completion-gate ... never-exiting coordinator parked past deadline (no bounded release/streak)
+ FAIL  BUG-C23-07 vision-router / skill-router / task-watchdog error paths — stdout was: : expected null not to be null
+ FAIL  BUG-C23-12 audit rotation — SyntaxError on "not-json-garbage" line still present (no prune)
+ FAIL  BUG-C23-15 sidecar stage — expected false to be true (no sidecar, no announced degrade)
+ Test Files  1 failed (1) | Tests  8 failed (8)
+```
+
+Verification Output (post-fix, both twins byte-identical):
+```
+ ✓ tests/hooks/c23LaneAFixes.test.js (8 tests) — all pass
+ ✓ tests/hooks/skillRouterHook.test.js — all functional tests pass
+ ✓ tests/hooks/stateConcurrencySweep.test.js — 16/16 route-audit entries kept under contention (was 13-15 pre-fix)
+ bash -n on all 6 touched hooks: OK
+ Installed twins /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/hooks/* synced byte-identical (cmp -s)
+```
+
+Design notes:
+- C23-15: entry is staged to an append-only sidecar BEFORE the lock attempt; every lock holder folds staged lines (claim-by-rename, atomic); a synchronous last-chance fold on process.on('exit') covers the self-deadline kill path. Lock wait capped to HOOK_DEADLINE_MS-500 so the fallback is reachable before the deadline fires.
+- C23-07 task-watchdog delegate kill now fires at HOOK_DEADLINE_MS-250 so the close handler has a tick to emit the degrade.
+- Known pre-existing noise in this worktree: template/live mirror-parity tests fail ENOENT because `.claude/` is gitignored and absent from worktrees (unrelated to the fixes; main-repo twins were synced byte-identical).
+
+Status: PASS
