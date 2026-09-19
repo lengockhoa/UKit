@@ -90,7 +90,7 @@ export async function mineCoChanges(projectRoot, { maxCommits = 500, timeoutMs =
   // Fetch cap+1 so we can detect truncation when history runs deeper.
   const log = runGit(
     rootDir,
-    ['log', '--name-only', '--format=sha:%H', '-n', String(cap + 1)],
+    ['-c', 'core.quotePath=false', 'log', '--name-only', '--format=sha:%H', '-n', String(cap + 1)],
     timeout,
   );
   if (log === null) return null;

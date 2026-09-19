@@ -25,6 +25,7 @@ vi.mock('../../src/index/buildIndex.js', () => ({
     symbolCount: 8,
     indexDir: '/proj/.cache/index',
   }),
+  buildDerivedIndexArtifacts: vi.fn().mockResolvedValue({ cochange: null, codegraph: null }),
 }));
 
 vi.mock('../../src/index/gitHooks.js', () => ({

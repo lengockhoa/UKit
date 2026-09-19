@@ -1,5 +1,6 @@
 import {
   buildCodeIndex,
+  buildDerivedIndexArtifacts,
   isIndexStale,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
@@ -42,6 +43,9 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
 
   if (subcommand === 'build' || subcommand === 'refresh') {
     const summary = await buildCodeIndex({ rootDir: projectRoot });
+    // Derived artifacts (CI-303/CI-305): cochange.json + codegraph.json.
+    // Best-effort, config-gated, never fatal.
+    await buildDerivedIndexArtifacts(projectRoot);
     const label = subcommand === 'build' ? 'build' : 'refresh';
     console.log(`[UKit] Index ${label} completed.`);
     console.log(`[UKit] files=${summary.fileCount}, symbols=${summary.symbolCount}, imports=${summary.importCount}`);
@@ -389,6 +393,7 @@ async function refreshIndexIfStale(rootDir) {
   }
 
   await buildCodeIndex({ rootDir });
+  await buildDerivedIndexArtifacts(rootDir);
 
   if (lastRefreshMs !== null) {
     console.log(`[UKit] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);

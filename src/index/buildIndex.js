@@ -1156,6 +1156,35 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   };
 }
 
+// Derived artifacts (CI-303/CI-305): git-history co-change mining and the
+// merged code-graph store. Exported for the index CLI/install callers to run
+// after buildCodeIndex — intentionally NOT inside buildCodeIndex so the core
+// build's read/write discipline (atomic renames, no secondary artifact reads
+// on fresh builds) stays untouched. Optional, config-gated, never fatal: a
+// failure leaves the artifact absent and readers degrade to omitted/empty.
+export async function buildDerivedIndexArtifacts(absoluteRoot) {
+  const built = { cochange: null, codegraph: null };
+  try {
+    const { loadRuntimeConfig } = await import('../core/runtimeConfig.js');
+    const config = await loadRuntimeConfig(absoluteRoot);
+    const codeIntel = config?.codeIntel ?? {};
+    if (codeIntel.cochange?.enabled !== false) {
+      const { mineCoChanges } = await import('../core/codeintel/cochange.js');
+      built.cochange = await mineCoChanges(absoluteRoot, {
+        maxCommits: codeIntel.cochange?.maxCommits,
+        timeoutMs: codeIntel.cochange?.timeoutMs,
+      });
+    }
+    if (codeIntel.graph?.enabled !== false) {
+      const { buildGraphArtifact } = await import('../core/codeintel/graph.js');
+      built.codegraph = await buildGraphArtifact(absoluteRoot);
+    }
+  } catch {
+    // Derivation is best-effort; core artifacts already landed.
+  }
+  return built;
+}
+
 async function collectFiles(scanRoots, discovery = null) {
   const budget = discovery ?? createDiscoveryBudget({});
   const result = [];

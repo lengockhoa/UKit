@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { getSyntaxProvider } from './providers.js';
+import { resolveProjectRelativePath } from '../fileOps.js';
 
 // Deterministic extractive summaries (SPEC §7/§8, CI-304) — the L3 detail tier.
 // No model calls, no clock/random, no new deps. File reads are bounded to the
@@ -17,7 +18,8 @@ const DECL_RE = /^\s*(?:export\s+default\s+|export\s+)?(?:async\s+)?(?:function\
 
 async function readHead(rootDir, relPath) {
   try {
-    const abs = path.join(rootDir, relPath);
+    const abs = resolveProjectRelativePath(rootDir, relPath);
+    if (!abs) return null;
     const content = await fs.readFile(abs, 'utf8');
     return { content, lines: content.split('\n').slice(0, MAX_READ_LINES), bytes: Buffer.byteLength(content, 'utf8') };
   } catch {
@@ -94,8 +96,7 @@ function docblockFirstSentence(lines, endIndex = lines.length) {
   return (m ? m[0] : text).trim();
 }
 
-// Truncate on a word boundary — never mid-word. Appends '…' only if a cut
-// happened and the ellipsis still fits the budget.
+// Truncate on a word boundary — never mid-word.
 function truncateWords(text, maxChars) {
   if (text.length <= maxChars) return text;
   const slice = text.slice(0, maxChars);

@@ -2,7 +2,7 @@ import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { formatRepairReport } from '../../core/repairBrokenHooks.js';
 import { formatGatewayResilienceReport } from '../../core/gatewayResilienceEnv.js';
-import { buildCodeIndex } from '../../index/buildIndex.js';
+import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
 import { pathExists, readJsonIfExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
@@ -323,6 +323,7 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   let indexSummary;
   try {
     indexSummary = await buildCodeIndex({ rootDir: projectRoot });
+    await buildDerivedIndexArtifacts(projectRoot);
   } catch (error) {
     console.log('[UKit] Install files synced, but source index build failed.');
     console.log('[UKit] Fix the repo state, then rerun `ukit install` so the AI can index source code first.');

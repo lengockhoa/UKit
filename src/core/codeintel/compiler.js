@@ -224,10 +224,10 @@ export async function compileContext(projectRoot, task, options = {}) {
           from: edge.from,
           to: edge.to,
           kind: edge.kind ?? 'import',
-          confidence: 1,
-          provider: 'index-file',
-          evidence: 'imports.json',
-          snapshot: typeof identity.identity === 'string' ? identity.identity : null,
+          confidence: typeof edge.confidence === 'number' ? edge.confidence : 1,
+          provider: edge.provider ?? 'index-file',
+          evidence: edge.evidence ?? 'imports.json',
+          snapshot: edge.snapshot ?? (typeof identity.identity === 'string' ? identity.identity : null),
         })),
       };
       for (const entry of impact.omitted ?? []) packet.omitted.push(entry);
@@ -243,7 +243,7 @@ export async function compileContext(projectRoot, task, options = {}) {
   // records + index symbols/files, ranks by Jaccard. Procedure hits land in
   // `packet.memory` + L2 memory evidence; code hits become anchors + L2 index
   // evidence. Read-only, degrades into `omitted` — never throws.
-  if (mode === 'analogy') {
+  if (mode === 'analogy' && config?.codeIntel?.analogy?.enabled !== false) {
     try {
       const analogyLimit = typeof config?.codeIntel?.analogy?.limit === 'number'
         ? config.codeIntel.analogy.limit

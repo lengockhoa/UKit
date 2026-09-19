@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import path from 'node:path';
 
-import { buildCodeIndex } from '../../src/index/buildIndex.js';
+import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../src/index/buildIndex.js';
 
 const args = process.argv.slice(2);
 const rootArg = readFlagValue(args, '--root');
 const rootDir = rootArg ? path.resolve(rootArg) : process.cwd();
 
 const summary = await buildCodeIndex({ rootDir });
+await buildDerivedIndexArtifacts(rootDir);
 
 console.log('[index:build] completed');
 console.log(`root: ${rootDir}`);

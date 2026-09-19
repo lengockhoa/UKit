@@ -6,6 +6,7 @@ import {
 } from '../../src/index/queryIndex.js';
 import {
   buildCodeIndex,
+  buildDerivedIndexArtifacts,
   isIndexStale,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
 } from '../../src/index/buildIndex.js';
@@ -28,6 +29,7 @@ if (!query) {
   const stale = await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
   if (stale) {
     await buildCodeIndex({ rootDir });
+    await buildDerivedIndexArtifacts(rootDir);
   }
 
   const limit = Number.parseInt(flags.get('--limit') ?? '5', 10);

@@ -59,10 +59,11 @@ function resolveRelativeSpecifier(fromFile, specifier, fileSet) {
 export async function buildGraphArtifact(projectRoot) {
   const rootDir = path.resolve(projectRoot ?? process.cwd());
 
-  const [importsArtifact, callsArtifact, cochangeArtifact] = await Promise.all([
+  const [importsArtifact, callsArtifact, cochangeArtifact, filesArtifact] = await Promise.all([
     readArtifact(rootDir, INDEX_ARTIFACTS.imports, INDEX_SCHEMA_VERSION),
     readArtifact(rootDir, INDEX_ARTIFACTS.calls, INDEX_SCHEMA_VERSION),
     readArtifact(rootDir, INDEX_ARTIFACTS.cochange, COCHANGE_SCHEMA_VERSION),
+    readArtifact(rootDir, INDEX_ARTIFACTS.files, INDEX_SCHEMA_VERSION),
   ]);
 
   if (!importsArtifact && !callsArtifact && !cochangeArtifact) {
@@ -70,6 +71,9 @@ export async function buildGraphArtifact(projectRoot) {
   }
 
   const fileSet = new Set();
+  for (const file of filesArtifact?.items ?? []) {
+    if (file?.filePath) fileSet.add(file.filePath);
+  }
   for (const imp of importsArtifact?.items ?? []) {
     if (imp?.from) fileSet.add(imp.from);
   }
@@ -169,7 +173,20 @@ export async function buildGraphArtifact(projectRoot) {
     edges: [...edges.values()],
   };
 
-  await writeJson(getArtifactPath(rootDir, INDEX_ARTIFACTS.codegraph), artifact);
+  try {
+    // Content-gated write: unchanged graph (ignoring generatedAt) must not
+    // bump the artifact mtime — refresh's "no rewrite when nothing changed"
+    // guarantee covers derived artifacts too.
+    const graphPath = getArtifactPath(rootDir, INDEX_ARTIFACTS.codegraph);
+    const existing = await readJsonIfExists(graphPath);
+    const strip = ({ generatedAt, ...rest }) => rest;
+    if (!existing || JSON.stringify(strip(existing)) !== JSON.stringify(strip(artifact))) {
+      await writeJson(graphPath, artifact);
+    }
+  } catch {
+    // Artifact-write failure (read-only .cache, EACCES) is non-fatal — the
+    // in-memory artifact is still returned for the caller/summary.
+  }
   return artifact;
 }
 
@@ -219,9 +236,9 @@ export class JsonGraphStore {
    */
   async query(q) {
     const artifact = await this._load();
-    if (!artifact || typeof q !== 'string' || q === '') return null;
-    const nodeId = typeof q === 'object' ? q?.path ?? q?.id ?? null : q;
-    if (!nodeId) return null;
+    if (!artifact) return null;
+    const nodeId = typeof q === 'object' && q !== null ? q.path ?? q.id ?? null : q;
+    if (typeof nodeId !== 'string' || nodeId === '') return null;
     const exists = artifact.nodes.some((node) => node?.id === nodeId);
     if (!exists) return null;
     return artifact.edges.filter((edge) => edge?.from === nodeId);
@@ -260,6 +277,9 @@ export class NullGraphProvider {
  * 'scip' | 'pdg' | 'lsp' | 'null' → NullGraphProvider (contract-only seam).
  */
 export function createGraphProvider({ projectRoot, config } = {}) {
+  if (config?.codeIntel?.graph?.enabled === false) {
+    return new NullGraphProvider('disabled');
+  }
   const store = config?.codeIntel?.graph?.store;
   if (store === undefined || store === 'json') {
     return new JsonGraphStore(projectRoot);
