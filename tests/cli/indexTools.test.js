@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveContext } from '../../src/index/resolveContext.js';
 import { deriveVerificationPlan } from '../../src/index/verificationPlan.js';
 import { queryCodeIndex, getFileOutline } from '../../src/index/queryIndex.js';
@@ -546,6 +546,98 @@ describe('runIndexTools', () => {
       expect(output).toContain('summary: task=simple | targets=src/pages/AdminHome.js');
       expect(output).not.toContain('policy=auto-run-targeted');
       expect(output).not.toContain('next: yarn test tests/pages/AdminHome.test.js');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+});
+
+describe('runIndexTools status / doctor', () => {
+  let fsMod;
+  let pathMod;
+  let osMod;
+  let tmpRoot;
+
+  async function seedArtifact(name, payload) {
+    const indexDir = pathMod.join(tmpRoot, '.cache', 'index');
+    await fsMod.mkdir(indexDir, { recursive: true });
+    await fsMod.writeFile(pathMod.join(indexDir, name), JSON.stringify(payload));
+  }
+
+  async function seedHealthyIndex() {
+    const { INDEX_SCHEMA_VERSION } = await import('../../src/index/paths.js');
+    await seedArtifact('meta.json', { schemaVersion: INDEX_SCHEMA_VERSION, items: [] });
+    await seedArtifact('files.json', { schemaVersion: INDEX_SCHEMA_VERSION, items: [] });
+    await seedArtifact('symbols.json', { schemaVersion: INDEX_SCHEMA_VERSION, items: [] });
+    const { computeIdentity, writeSnapshot } = await import('../../src/core/codeintel/freshness.js');
+    const identity = await computeIdentity(tmpRoot);
+    await writeSnapshot(tmpRoot, { ...identity, capturedAt: 'test' });
+  }
+
+  beforeEach(async () => {
+    fsMod = await import('node:fs/promises');
+    pathMod = await import('node:path');
+    osMod = await import('node:os');
+    tmpRoot = await fsMod.mkdtemp(pathMod.join(osMod.tmpdir(), 'ukit-index-status-'));
+    process.exitCode = undefined;
+  });
+
+  afterEach(async () => {
+    await fsMod.rm(tmpRoot, { recursive: true, force: true });
+    process.exitCode = undefined;
+  });
+
+  it('status prints identity/headSha/stale on an empty project', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await runIndexTools({ projectRoot: tmpRoot, argv: ['status'] });
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('identity:');
+      expect(output).toContain('headSha: nogit');
+      expect(output).toContain('snapshot: none');
+      expect(output).toContain('stale: yes');
+      expect(output).toContain('artifacts: none');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('status prints artifact ages and stale: no on a fresh index', async () => {
+    await seedHealthyIndex();
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await runIndexTools({ projectRoot: tmpRoot, argv: ['status'] });
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('stale: no');
+      expect(output).toContain('meta.json');
+      expect(output).toContain('files.json');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('doctor exits non-zero when no snapshot exists (L2 recommended)', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await runIndexTools({ projectRoot: tmpRoot, argv: ['doctor'] });
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('recommendedLevel: L2');
+      expect(process.exitCode).toBe(1);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it('doctor exits 0 on a fresh, schema-clean index', async () => {
+    await seedHealthyIndex();
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await runIndexTools({ projectRoot: tmpRoot, argv: ['doctor'] });
+      const output = logSpy.mock.calls.map((call) => call.join(' ')).join('\n');
+      expect(output).toContain('recommendedLevel: L0');
+      expect(output).toContain('schema: ok');
+      expect(output).toContain('Index healthy');
+      expect(process.exitCode).toBeUndefined();
     } finally {
       logSpy.mockRestore();
     }

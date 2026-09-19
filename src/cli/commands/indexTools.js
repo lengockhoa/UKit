@@ -10,6 +10,9 @@ import { deriveTaskRoute } from '../../index/taskRouting.js';
 import { queryCodeIndex, getFileOutline } from '../../index/queryIndex.js';
 import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
+import fs from 'node:fs/promises';
+import { INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, getArtifactPath } from '../../index/paths.js';
+import { computeIdentity, readSnapshot, guardLevel } from '../../core/codeintel/freshness.js';
 import {
   parseIndexArgs,
   CONTEXT_FLAG_DEFINITIONS,
@@ -221,6 +224,64 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     return;
   }
 
+  if (subcommand === 'status') {
+    // L0 freshness identity report (SPEC §7) — never refreshes, never throws.
+    const identity = await computeIdentity(projectRoot);
+    const snapshot = await readSnapshot(projectRoot);
+    const stale = !snapshot || snapshot.identity !== identity.identity;
+
+    console.log('[UKit] Index status:');
+    console.log(`identity: ${identity.identity}`);
+    console.log(`headSha: ${identity.headSha}`);
+    console.log(`overlayHash: ${identity.overlayHash}`);
+    console.log(`configHash: ${identity.configHash}`);
+    console.log(`snapshot: ${snapshot ? snapshot.identity : 'none'}`);
+    console.log(`stale: ${stale ? 'yes' : 'no'}`);
+
+    const artifacts = await collectArtifactAges(projectRoot);
+    if (artifacts.length === 0) {
+      console.log('artifacts: none (index not built)');
+    } else {
+      console.log('artifacts:');
+      for (const item of artifacts) {
+        console.log(`  ${item.name}: ${item.age}`);
+      }
+    }
+    return;
+  }
+
+  if (subcommand === 'doctor') {
+    // Freshness guard + artifact schema checks (SPEC §7). Exit non-zero when
+    // the recommended repair level is L2 or higher.
+    const guard = await guardLevel(projectRoot, { maxLevel: 'L4' });
+    const problems = [];
+
+    console.log('[UKit] Index doctor:');
+    console.log(`identity: ${guard.identity.identity}`);
+    console.log(`headSha: ${guard.identity.headSha}`);
+    console.log(`snapshot: ${guard.snapshot ? guard.snapshot.identity : 'none'}`);
+    console.log(`stale: ${guard.stale ? 'yes' : 'no'}`);
+    console.log(`recommendedLevel: ${guard.recommendedLevel}`);
+
+    const schemaIssues = await checkArtifactSchemas(projectRoot);
+    for (const issue of schemaIssues) {
+      problems.push(issue);
+      console.log(`problem: ${issue}`);
+    }
+    if (schemaIssues.length === 0) {
+      console.log('schema: ok');
+    }
+
+    const needsRepair = ['L2', 'L3', 'L4'].includes(guard.recommendedLevel) || problems.length > 0;
+    if (needsRepair) {
+      console.log('[UKit] Index needs repair. Run "ukit index build".');
+      process.exitCode = 1;
+    } else {
+      console.log('[UKit] Index healthy.');
+    }
+    return;
+  }
+
   if (subcommand === 'hooks') {
     const action = (rest[0] ?? 'install').toLowerCase();
     if (action === 'help' || action === '--help' || action === '-h') {
@@ -250,7 +311,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
 
 export function printIndexHelp() {
   console.log('UKit Index Commands');
-  console.log('Usage: ukit index <build|refresh|query|triage|context|verify|route> [args]');
+  console.log('Usage: ukit index <build|refresh|query|triage|context|verify|route|status|doctor> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  build                 Build codebase index cache');
@@ -260,6 +321,8 @@ export function printIndexHelp() {
   console.log('  context "<intent>"    Suggest minimal file context with reasons');
   console.log('  verify "<intent>"     Suggest verification lane from indexed context');
   console.log('  route "<prompt>"      Suggest skill + context + verification next step');
+  console.log('  status                Show freshness identity, snapshot, artifact ages');
+  console.log('  doctor                Freshness guard + artifact schema checks');
   console.log('  hooks [install|remove]  Manage git-hook auto-refresh');
   console.log('');
   console.log('Aliases:');
@@ -273,6 +336,44 @@ function printIndexHooksHelp() {
   console.log('Examples:');
   console.log('  ukit index hooks install');
   console.log('  ukit index hooks remove');
+}
+
+async function collectArtifactAges(rootDir) {
+  const entries = [];
+  for (const [key, fileName] of Object.entries(INDEX_ARTIFACTS)) {
+    try {
+      const stat = await fs.stat(getArtifactPath(rootDir, fileName));
+      const ageMs = Date.now() - stat.mtimeMs;
+      const ageMinutes = Math.max(0, Math.round(ageMs / 60000));
+      entries.push({ name: fileName, age: `${ageMinutes}m old` });
+    } catch {
+      // missing artifact — not listed
+    }
+  }
+  return entries;
+}
+
+async function checkArtifactSchemas(rootDir) {
+  const issues = [];
+  const required = ['meta', 'files', 'symbols'];
+  for (const key of required) {
+    const fileName = INDEX_ARTIFACTS[key];
+    let parsed;
+    try {
+      const raw = await fs.readFile(getArtifactPath(rootDir, fileName), 'utf8');
+      parsed = JSON.parse(raw);
+    } catch {
+      issues.push(`${fileName}: missing or unreadable`);
+      continue;
+    }
+    if (parsed?.schemaVersion !== INDEX_SCHEMA_VERSION) {
+      issues.push(`${fileName}: schemaVersion ${parsed?.schemaVersion ?? 'none'} != ${INDEX_SCHEMA_VERSION}`);
+    }
+    if (key !== 'meta' && !Array.isArray(parsed?.items)) {
+      issues.push(`${fileName}: items is not an array`);
+    }
+  }
+  return issues;
 }
 
 async function refreshIndexIfStale(rootDir) {

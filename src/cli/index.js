@@ -6,6 +6,7 @@ import { runIndexTools } from './commands/indexTools.js';
 import { runStatus } from './commands/status.js';
 import { runMemory } from './commands/memory.js';
 import { runUpdate } from './commands/update.js';
+import { runCode } from './commands/code.js';
 
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
@@ -49,6 +50,11 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'code') {
+    await runCode({ projectRoot, argv: commandArgv });
+    return;
+  }
+
   if (command === 'status') {
     await runStatus({ projectRoot, argv: commandArgv });
     return;
@@ -89,6 +95,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  doctor             Validate manifest, stack, docs, and UKit state');
     console.log('  uninstall          Remove all UKit-managed assets');
     console.log('  index              Codebase index tools (build/query/triage)');
+    console.log('  code               Context compiler surface (peek/search/context/impact)');
     console.log('  status             Show UKit runtime status');
     console.log('  memory             Inspect shared UKit memory');
     console.log('  update             Upgrade the global UKit CLI to the latest version');

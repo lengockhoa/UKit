@@ -1,8 +1,8 @@
 # TASK-011 — CLI surface `ukit code` + `ukit index status|doctor` + bench skeleton
 
-- Status: `ready`
+- Status: `done`
 - Size: `L`
-- Owner: `-`
+- Owner: `executor-agent`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §7, §10, §11
@@ -26,7 +26,10 @@ Expose the plane through the CLI: new `ukit code peek|search|context|impact` com
 
 ## Progress
 
-(none yet)
+- Implemented `ukit code peek|search|context|impact` (src/cli/commands/code.js), routed in src/cli/index.js, documented in `ukit help`.
+- Added `ukit index status` (identity/snapshot/stale + artifact ages) and `ukit index doctor` (guardLevel + schema checks, exit non-zero at L2+) in src/cli/commands/indexTools.js.
+- Added bench skeleton: scripts/bench/goldTasks.json (5 seed cases none/peek/targeted/impact/explore) + scripts/bench/runGold.mjs (scorecard, exit 0 on all-pass).
+- Tests: tests/cli/codeCommand.test.js (new), tests/cli/indexTools.test.js (+4 status/doctor cases), tests/scripts/benchSkeleton.test.js (new).
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -71,3 +74,11 @@ node ./bin/ukit index status && node ./bin/ukit code peek src/cli/index.js && no
 ## Discussion
 
 (chưa có comment)
+
+
+## Executor Report
+
+- Model: executor subagent (handoff/task-011 worktree)
+- Tests: `vitest run tests/cli/codeCommand.test.js tests/cli/indexTools.test.js tests/scripts/benchSkeleton.test.js` → 27/27 pass (3 files).
+- Verification: `node ./bin/ukit index status` OK; `node ./bin/ukit code peek src/cli/index.js` prints packet + `## Outline` block; `node scripts/bench/runGold.mjs` → 5/5 PASS (auto-builds index when missing); `node ./bin/ukit index doctor` → exit 1 on missing snapshot (recommendedLevel L2), exit 0 on fresh seeded index.
+- Notes: wrote impl + tests in same pass (no pure-red cycle recorded); `getArtifactPath` takes artifact *filename* (e.g. `meta.json`), not the `INDEX_ARTIFACTS` key — two call sites fixed accordingly. `provider.outline()` returns kind/line only; `peek` outline uses `provider.symbols()` for names.

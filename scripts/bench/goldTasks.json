@@ -1,0 +1,38 @@
+[
+  {
+    "id": "gold-001-trivial-none",
+    "prompt": "fix typo in the header label",
+    "expectedMode": "none",
+    "expectedAnchors": [],
+    "maxTokens": 500
+  },
+  {
+    "id": "gold-002-peek",
+    "prompt": "peek src/cli/index.js",
+    "flags": { "mode": "peek" },
+    "expectedMode": "peek",
+    "expectedAnchors": ["src/cli/index.js"],
+    "maxTokens": 500
+  },
+  {
+    "id": "gold-003-targeted",
+    "prompt": "update src/cli/index.js to add a code command entry",
+    "expectedMode": "targeted",
+    "expectedAnchors": ["src/cli/index.js"],
+    "maxTokens": 2000
+  },
+  {
+    "id": "gold-004-impact",
+    "prompt": "build fails with TypeError in src/index/buildIndex.js",
+    "expectedMode": "impact",
+    "expectedAnchors": ["src/index/buildIndex.js"],
+    "maxTokens": 3000
+  },
+  {
+    "id": "gold-005-explore",
+    "prompt": "where is index freshness handled",
+    "expectedMode": "explore",
+    "expectedAnchors": [],
+    "maxTokens": 4000
+  }
+]
