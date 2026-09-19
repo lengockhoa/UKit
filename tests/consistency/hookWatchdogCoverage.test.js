@@ -144,8 +144,15 @@ function scanHooksDir(dir, label) {
       for (const scriptPath of hookScriptPaths(source)) {
         expect(fs.existsSync(scriptPath), `${entry}: wrapped script missing: ${scriptPath}`).toBe(true);
         const scriptSource = fs.readFileSync(scriptPath, 'utf8');
+        // BUG-C23 fallout repair: deadline arms that ANNOUNCE the degrade before
+        // exit (function-body shape, C23 §8 posture) satisfy the same watchdog
+        // requirement as the bare-exit shape — accept either.
+        const armed = SCRIPT_ARM.test(scriptSource)
+          && (EXIT_ARM.test(scriptSource)
+            || EXIT_ARM_FAILOPEN_EMITTING.test(scriptSource)
+            || EXIT_ARM_FAILCLOSED.test(scriptSource));
         expect(
-          SCRIPT_ARM.test(scriptSource) && EXIT_ARM.test(scriptSource),
+          armed,
           `${path.relative(PACKAGE_ROOT, scriptPath)}: wrapped runtime script must arm the env-gated watchdog`,
         ).toBe(true);
       }
