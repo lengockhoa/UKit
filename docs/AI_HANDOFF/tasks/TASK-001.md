@@ -111,3 +111,23 @@ Fresh verification output (re-run by reviewer on main @ 84157a0):
 - [P2 fixed] Added regression test `rotation moved — never dropped — DOC-105 entries into the archive` asserting the 4 rotated titles exist in `WORKLOG_ARCHIVE.md` — a silent-drop now fails the suite.
 - [P3 fixed] Rotated one more complete entry (`## 2026-09-13 — gateway Secret Guard…`) to archive: live WORKLOG now 482 lines ≤500 target.
 - Verify: `yarn test tests/consistency/liveStateDocs.test.js` → 7/7 pass; `wc -l` → 482 / 1639.
+
+---
+## Reviewer Verdict — Round 2
+REVIEWER_MODEL: unic-smart (claude-opus tier — `handoff.reviewer.model` binding in `.ukit/storage/config.json`; deployment ID not introspectable in this harness). Model-check: DIFFERS from EXECUTOR_MODEL (claude-sonnet / unic-code) → proceed.
+Verdict: `approved`
+
+Findings:
+- [P1 — RESOLVED] All 4 rotated titles (`(C16, 2.3.21)`, `(C15, 2.3.20)`, `(C14, 2.3.19)`, `(C13, 2.3.18)`) grep exactly 1× in `docs/WORKLOG_ARCHIVE.md`, 0× in live `docs/WORKLOG.md`. Recovered block (`archive` lines 24-113) diffed byte-identical against `git show 84157a0^:docs/WORKLOG.md` lines 504-593. Newest-first ordering correct: new Secret Guard entry at line 4, then C16→C13.
+- [P2 — RESOLVED] New regression test `rotation moved — never dropped — DOC-105 entries into the archive` (tests/consistency/liveStateDocs.test.js:48) asserts all 4 markers exist in the archive — a silent drop now fails the suite.
+- [P3 — RESOLVED] `docs/WORKLOG.md` now 482 lines ≤500 spec target; the Secret Guard entry heading exists only in archive (line 4); its mention at live line 480 is a dated bullet inside a different retained entry, not a duplicate heading.
+- [P3 — noted, non-blocking] Round-1 report-wording nit ("50 dated bullets" vs actual 37) unchanged — executor-report inaccuracy only, no source impact.
+
+Fresh verification output (re-run by reviewer on main @ 7f526a0):
+- `yarn test tests/consistency/liveStateDocs.test.js` → 7/7 passed (was 6/6; +1 regression test).
+- `wc -l docs/WORKLOG.md docs/WORKLOG_ARCHIVE.md` → 482 / 1639.
+- `grep -Fc "<title>" docs/WORKLOG_ARCHIVE.md` for all 4 titles → 1 / 1 / 1 / 1; same grep on live → 0 / 0 / 0 / 0.
+- `grep -c "^## " docs/WORKLOG.md docs/MEMORY.md` → 20 / 6.
+- `diff` of recovered archive block vs `git show 84157a0^:docs/WORKLOG.md` (lines 504-593) → identical.
+- Git state: fix commit `7f526a0` present; archive edits on disk only (gitignored — by design); no commits made by reviewer.
+Status: PASS — all Round-1 findings resolved with verification evidence.

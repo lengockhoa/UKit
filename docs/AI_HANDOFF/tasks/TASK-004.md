@@ -1,9 +1,9 @@
 # TASK-004 — DOC-106: archive completed PROJECT_IMPORTANT_SPEC.md
 
-- Status: `ready`
+- Status: `approved`
 - Size: `S`
 - Owner: `-`
-- Reviewer: `-`
+- Reviewer: `claude-opus (unic-smart)`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 (wave 1)
 - Spec references: `docs/AI_HANDOFF/SPEC.md` FR-015, FR-017, §10 (PI_SPEC edge case), §11 (docArchiveLinks row)
 - Supersedes: `(none)`
@@ -133,3 +133,44 @@ Note: worktree has no node_modules; `yarn test …` fails with `vitest: command 
 - [x] `docRegistry.test.js`: no DOC-106-related failures (only pre-existing worktree mirror gaps above).
 - [x] No regression: `projectImportantHook.test.js` (10) + `uninstall.test.js` (57) + `docArchiveLinks.test.js` (5) = 72/72 green.
 - Not touched: `manifests/documentation.yaml`, `docs/WORKLOG.md`, `docs/AI_HANDOFF/archive/**`, `docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md`.
+
+---
+
+## Reviewer Verdict
+
+- REVIEWER_TOOL: claude-code
+- REVIEWER_MODEL: claude-opus (unic-smart — reviewer-role binding per `handoff.reviewer.model`; deployment ID not introspectable in this harness). Model-check: DIFFERS from EXECUTOR_MODEL (claude-sonnet / unic-code) → proceed.
+- Verdict: `approved`
+
+### Fresh verification output (re-run on main tree, HEAD 7f526a0 — post-merge)
+
+```
+$ yarn test tests/consistency/docArchiveLinks.test.js
+✓ tests/consistency/docArchiveLinks.test.js (5 tests)
+Test Files 1 passed (1) — Tests 5 passed (5)
+
+$ yarn test tests/consistency/docRegistry.test.js tests/hooks/projectImportantHook.test.js tests/core/uninstall.test.js
+✓ tests/core/uninstall.test.js (57)  ✓ tests/consistency/docRegistry.test.js (12)  ✓ tests/hooks/projectImportantHook.test.js (10)
+Test Files 3 passed (3) — Tests 79 passed (79)
+(executor's docRegistry failure confirmed worktree-environmental; fully green on main — no missing mirror entries)
+
+$ wc -l docs/PROJECT_IMPORTANT_SPEC.md docs/archive/specs/PROJECT_IMPORTANT_SPEC.md
+  44 docs/PROJECT_IMPORTANT_SPEC.md
+1410 docs/archive/specs/PROJECT_IMPORTANT_SPEC.md
+
+$ grep -rn "PROJECT_IMPORTANT_SPEC" src/ tests/ | grep -v archive/specs
+→ only hits inside tests/consistency/docArchiveLinks.test.js itself (live-record path resolves). No stale references.
+```
+
+### Independent spot-checks (beyond Verification Commands)
+
+- Byte-verbatim move confirmed: `git show 9e56be5^:docs/PROJECT_IMPORTANT_SPEC.md | cmp - docs/archive/specs/PROJECT_IMPORTANT_SPEC.md` → identical; first 3 bytes `23 20 53` (no UTF-8 BOM); 0 CR bytes (LF-only preserved).
+- `git log --follow -- docs/archive/specs/PROJECT_IMPORTANT_SPEC.md` → `9e56be5` ← `3eb224d` — rename history intact.
+- Live record (44 lines) contains `Status: ACCEPTED`, 5 decision bullets, archive link, and links to `src/core/projectImportant.js`, `src/core/uninstall.js`, `src/cli/commands/install.js`, `.claude/hooks/`, `.claude/ukit/runtime/project-important.mjs`, and the 3 test files — all resolve on disk.
+- Comment-pointer edits in `src/core/projectImportant.js`, `src/core/uninstall.js`, `tests/hooks/projectImportantHook.test.js`, `tests/core/uninstall.test.js` all point at `docs/archive/specs/PROJECT_IMPORTANT_SPEC.md` (comment-only, no logic touched).
+- Scope respected: `manifests/documentation.yaml`, `docs/WORKLOG.md`, `docs/AI_HANDOFF/archive/**`, `docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md` untouched by TASK-004's portion of the commit.
+
+### Findings
+
+- P3 (cosmetic, no fix required): `tests/consistency/docArchiveLinks.test.js:64` — the `liveAlias` exemption is unreachable for correctness today (`docs/PROJECT_IMPORTANT_SPEC.md` exists, so `existsSync` already passes); if the live record were ever deleted, this branch would mask the dangling ref. Mitigated by test 1's explicit `fs.existsSync(LIVE)`-equivalent check, so no action needed.
+- No P0/P1/P2 findings. Diff matches spec exactly; tests genuinely assert the acceptance criteria (not tautologies).

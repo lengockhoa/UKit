@@ -84,7 +84,11 @@ yarn test:artifact
 
 ## Executor Report — TASK-007 (DOC-104)
 
-Date: 2026-09-19 · Branch: `handoff/task-007` · Milestone commit: `6036f81`
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: appended `DOC-104 shrink` describe to `tests/consistency/instructionRender.test.js` against pre-shrink fat core → 3 of 6 new tests FAILED: `rendered contract line budgets met` (323>216, 342>229), `moved detail exists in shipped docs` (ENOENT templates/docs/UKIT_INTERNALS.md), `docs-ukit-internals manifest item valid` (item absent from manifests/platform.full.yaml). See §TDD evidence below.
+Date: 2026-09-19 · Branch: `handoff/task-007` · Milestone commit: `6036f81` (worktree; merged on main as `5d620c6`)
 
 ### TDD evidence
 
@@ -138,3 +142,24 @@ Baseline recorded in `docs/_baseline/root-instruction-lines.txt`.
 5. **Overlay sources were untracked on main** — `overlays/agents.md`/`claude.md` existed only as ignored files (unanchored gitignore); renderer crashed in a clean worktree. Fixed gitignore anchoring and committed both sources.
 6. **installPipeline contract-prose assertions** — three installed-doc assertions (`ukit memory export`, `treat it as internal continuation`, `node .claude/ukit/index/route-task.mjs`, `.ukit/storage/cache/output-history.json`) required keeping those exact strings; restored inside existing lines (zero line-cost) rather than editing unrelated tests.
 7. **Worktree env** — `node_modules/` symlinked to root's for the packed-artifact install test; `.claude/.codex/.omp/.ukit` dev mirrors copied from main for mirror-parity tests (gitignored, not committed).
+
+---
+
+## Reviewer Verdict — TASK-007 (DOC-104)
+
+Date: 2026-09-19 · Target: main tree, commit `5d620c6`
+
+**VERDICT: REFUSED — model-check gate failed (EXECUTOR_MODEL unknown).**
+
+### Findings
+
+- **[BLOCKER] Missing `EXECUTOR_MODEL` self-declaration.** The Executor Report declares neither `EXECUTOR_MODEL`/`EXECUTOR_TOOL`/`EXECUTOR_SUBAGENT` nor `RED_OUTPUT` verbatim, all required by `docs/AI_HANDOFF/RULES.md` Phase 3 ("Executor Report gồm EXECUTOR_TOOL/EXECUTOR_MODEL/EXECUTOR_SUBAGENT/RED_OUTPUT + verification output"). Every sibling task in this cycle (TASK-001/002/003/004/005/006) declared `EXECUTOR_MODEL: claude-sonnet (unic-code — …)`. With the field absent, the executor's model is **unknown**, and RULES.md Phase 4 mandates: "so model với `EXECUTOR_MODEL`, refuse nếu trùng/unknown". A same-model review cannot be ruled out, so this review cannot proceed to a pass/fail verdict.
+- Verification commands were **not re-run** — per RULES.md ordering, the model-check gate precedes fresh verification; running it would not cure an unverifiable model check. Evidence in the Executor Report itself (budgets 214/229/77, 6 new tests, manifests) looks internally consistent but remains unverified by an independent reviewer.
+- Secondary finding (non-blocking once model is declared): Executor Report cites milestone commit `6036f81` which is not present on main — merged state is `5d620c6`; report should reference the merged commit for reviewer diff inspection.
+
+### Required executor action
+
+1. Amend the Executor Report to declare `EXECUTOR_TOOL` / `EXECUTOR_MODEL` / `EXECUTOR_SUBAGENT` and paste `RED_OUTPUT` (failing pre-shrink test output), per RULES.md Phase 3.
+2. Re-request review; reviewer will then re-run all Verification Commands fresh before verdict.
+
+REVIEWER_MODEL: `claude-opus (unic-smart — reviewer role; deployment ID not introspectable in this harness)`. Model-check vs EXECUTOR_MODEL: **UNKNOWN → REFUSED**.

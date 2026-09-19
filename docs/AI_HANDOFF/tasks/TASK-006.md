@@ -1,9 +1,9 @@
 # TASK-006 — DOC-103: migrate parity tests to semantic/generated checks
 
-- Status: `ready`
+- Status: `approved_minor`
 - Size: `M`
 - Owner: `-`
-- Reviewer: `-`
+- Reviewer: `unic-smart (reviewer)`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 (wave 3)
 - Spec references: `docs/AI_HANDOFF/SPEC.md` FR-008, FR-009, §11 (semantic parity + mutations rows)
 - Supersedes: `(none)`
@@ -141,3 +141,39 @@ After restoring sources, two further RED iterations on my own new assertions (th
 - Shared helper file added (one extra file vs the listed targets) to avoid duplicating coverage logic between the two test files; both are test-side files, scope preserved.
 - `templates/.omp/RULES.md` carries one `<!-- RULES: CORE-01 CORE-02 -->` marker despite the manifest comment calling it marker-free; coverage checks only `marker_in` artifacts, so this is tolerated (noted for reviewer).
 - Milestone commit `b59e8d4` on `handoff/task-006` — not pushed.
+
+---
+
+## Reviewer Verdict
+
+VERDICT: `approved_minor`
+
+REVIEWER_MODEL: `claude-opus (unic-smart — reviewer-role binding per handoff.reviewer.model / code-reviewer tier; deployment ID not introspectable in this harness)`. Model-check: DIFFERS from EXECUTOR_MODEL (claude-sonnet / unic-code) → proceed.
+
+### Findings
+
+- **LOW — `ruleCoverageReport` silently skips absent targets** (`helpers/semanticParity.js:40-41`): if a `marker_in` target is missing from the rendered map, `get(target)` is non-string → `continue` → no `missing` entries, so dropping an output from `layout.yaml` would pass coverage silently. Mitigated today by FR-008a's exact-five-targets assertion and the drift check, so the net holds — but the helper alone is not self-sufficient. Suggest a follow-up emitting `{target, id}` missing rows (or a `missingTarget` field) when content is absent.
+- **LOW — marker-placement check narrower than its name** (`contextDocsParity.test.js:126-147`): it detects `RULE(S): <id>` text surviving outside comments (broken/unclosed markers) but not a bare rule ID typed into prose. Acceptable — a bare ID is not a false marker — but the describe name overstates coverage.
+- **INFO — TASK-007 additions in `instructionRender.test.js` (`DOC-104` describe)** are post-TASK-006 merged state, reviewed as such, not counted against this task. All green.
+- **INFO — scope preserved**: commit 261b36a touches only `tests/**` + the task file; no `templates/**`, `src/**`, `manifests/**`, `docs/**` changes. Shared helper under `tests/consistency/helpers/` is within tests-only scope.
+- **INFO — executor's worktree note** (`templates/.gitignore` patterns `AGENTS.md`/`CLAUDE.md` matching `templates/instructions/overlays/` at any depth) is a real repo hygiene gap worth a follow-up task; does not affect main-tree correctness since the overlay sources are committed on main.
+
+### Acceptance criteria re-checked
+
+- Old byte-identity machinery gone: `grep -c "byte-identical\|CLAUDE_ONLY\|AGENTS_ONLY"` → `0`. PASS
+- Kept describes present and green (version interpolation, variables parity, owner-instructions verbatim §SPEC_SECTION). PASS
+- Mutation tests assert report/error content, not just throws: missing `{target,id}`, duplicate `{target,id,count}`, `referenced by zero outputs` naming the dropped heading, `{target, needle}` violation. PASS
+- `render-instructions.mjs --check` exit 0. PASS
+
+### Fresh verification output (reviewer re-run, main tree @ 7f526a0)
+
+```
+1. yarn test tests/consistency/contextDocsParity.test.js tests/consistency/instructionRender.test.js
+   ✓ contextDocsParity.test.js (17 tests)  ✓ instructionRender.test.js (18 tests)
+   Test Files 2 passed — Tests 35 passed (35)   [18 = 12 + TASK-007's 6 DOC-104 tests]
+2. yarn test tests/consistency/instructionRules.test.js tests/consistency/ompContextLayer.test.js tests/consistency/staleVersionProse.test.js
+   Test Files 3 passed — Tests 33 passed (33)
+3. node scripts/docs/render-instructions.mjs --check → CHECK_EXIT=0
+4. grep -c "byte-identical\|CLAUDE_ONLY\|AGENTS_ONLY" tests/consistency/contextDocsParity.test.js → 0 (exit 1)
+```
+

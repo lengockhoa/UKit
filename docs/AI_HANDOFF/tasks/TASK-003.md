@@ -1,9 +1,9 @@
 # TASK-003 — DOC-101: assign rule IDs to critical root behavior + benchmark mapping
 
-- Status: `ready`
+- Status: `approved`
 - Size: `M`
 - Owner: `-`
-- Reviewer: `-`
+- Reviewer: `claude-opus (unic-smart)`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 (wave 1)
 - Spec references: `docs/AI_HANDOFF/SPEC.md` FR-001, FR-002, FR-003, §7.1 (schema), §7.2 (rule catalog), §7.3 (BMK mapping), §11 (instructionRules row)
 - Supersedes: `(none)`
@@ -145,3 +145,53 @@ templates/.omp/RULES.md:2  — both hits are the literal string "RULES.md" in pr
 3. Root `CLAUDE.md`/`AGENTS.md` mirror markers cannot be applied/verified in the worktree (files absent by design); test skips absent marker files and asserts the two `templates/` files, which are the tracked sources.
 
 ---
+
+## Reviewer Verdict
+
+- REVIEWER_TOOL: claude-code
+- REVIEWER_MODEL: claude-opus (unic-smart — `.claude/agents/code-reviewer.md` binding; differs from EXECUTOR_MODEL claude-sonnet/unic-code → model check PASS)
+- Verdict: `approved`
+
+### Fresh verification output (re-run on main tree, HEAD 7f526a0 — post-merge)
+
+```
+$ yarn test tests/consistency/instructionRules.test.js
+✓ tests/consistency/instructionRules.test.js (8 tests) — 8 passed (8)
+
+$ yarn test tests/benchmarks/docBenchmarkCorpus.test.js tests/consistency/contextDocsParity.test.js tests/consistency/ompContextLayer.test.js tests/consistency/staleVersionProse.test.js
+✓ tests/consistency/ompContextLayer.test.js (16 tests)
+✓ tests/benchmarks/docBenchmarkCorpus.test.js (6 tests)
+✓ tests/consistency/contextDocsParity.test.js (17 tests)
+✓ tests/consistency/staleVersionProse.test.js (9 tests)
+Test Files 4 passed (4) — Tests 48 passed (48)
+(executor's 2 ompContextLayer ENOENTs confirmed worktree-environmental; green on main)
+
+$ grep -c "RULE" templates/CLAUDE.md CLAUDE.md templates/AGENTS.md AGENTS.md
+templates/CLAUDE.md:30  CLAUDE.md:30  templates/AGENTS.md:32  AGENTS.md:32
+(counts include 2 prose "RULES.md" lines; actual <!-- RULE --> markers: 28/28 and 30/30 — perfect parity)
+
+$ grep -c "RULE" templates/.omp/RULES.md .omp/RULES.md
+templates/.omp/RULES.md:2  .omp/RULES.md:2   (both hits = literal "RULES.md" prose)
+$ grep -c "<!-- RULE" templates/.omp/RULES.md .omp/RULES.md → 0/0 — marker-free confirmed;
+  commit 9e56be5 did not touch either RULES.md file (byte-identical to pre-task state)
+```
+
+### Independent checks (reviewer-added)
+
+- Catalog = exactly the 48 IDs enumerated in SPEC §7.2 (38 rows incl. CTX-01..10 expansion); zero duplicates, zero additions, zero drops.
+- All 9 BMK `required_rule_ids` match SPEC §7.3 verbatim (BMK-02's `DONE…→ EXEC-02` resolved to EXEC-02).
+- Marker parity: `diff templates/CLAUDE.md CLAUDE.md` and `diff templates/AGENTS.md AGENTS.md` differ ONLY in `{{ }}` substitutions + repo-only Release Policy overlay — markers at identical positions.
+- OWN-01 deviation verified legitimate: anchor `PROJECT_IMPORTANT.md` appears 0 times in both CLAUDE.md files and 1× in both AGENTS.md files; comment-only markers cannot inject anchors, so AGENTS-set `marker_in` is the only schema-consistent option. Documented in manifest header.
+- RED evidence consistent: test reads `manifests/instructionRules.yaml` at load → ENOENT failure mode matches pasted output.
+- Marker placement: section-level `<!-- RULES: … -->` and scoped `<!-- RULE: … -->` present in both templates; OWN-01/HOST-OWN-01 placed at section end per documented contextDocsParity constraint (parity test green at 17 tests).
+
+### Findings
+
+No P0–P2 issues. Non-blocking notes:
+
+- **P3 — task-spec nit**: the verification command `grep -c "RULE" templates/.omp/RULES.md .omp/RULES.md` can never print the stated `0/0` because `RULE` substring-matches `RULES.md` in prose (prints 2/2). Intent (zero `<!-- RULE -->` markers) is satisfied; the command itself is ambiguous.
+- **P3 — markers live only in rendered outputs**: `templates/*.md` carry the generated banner; a `yarn docs:render` before TASK-005 lands markers into `templates/instructions/` sources would strip them. Not silent — `instructionRules.test.js` fails immediately on marker loss — and TASK-005 is the declared carrier (Interfaces section).
+- **P3 — validator skips absent marker files**: `loadMarkerFileTexts` only checks files present on disk, so gitignored root mirrors get no marker/anchor assertions in fresh clones/CI. Documented design choice; template files (the tracked sources) are always asserted.
+- **P3 — anchor check is file-wide** (`text.includes`), not scoped to the marked section — matches SPEC §7.1 semantics ("literal substring that must survive in every marker_in file"); region-scoped coverage is TASK-006's semantic-parity lane.
+
+Status: PASS — eligible for `done`.

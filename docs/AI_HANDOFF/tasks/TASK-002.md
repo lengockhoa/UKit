@@ -110,3 +110,50 @@ $ grep -n "ukit install" README.md | head -3
 ```
 Status: PASS
 Note: worktree has no node_modules/gitignored mirrors — vitest run via `../../node_modules/.bin/vitest --root $PWD`; docRegistry's on-disk checks for gitignored files (CLAUDE.md, AGENTS.md, .codex/README.md, .omp/, .ukit/README.md, docs/WORKLOG_ARCHIVE.md) were verified by copying those ignored files in from the main checkout (same commit content) — registry itself validated clean. README = 115 lines, zero vX.Y.Z literals, install at line 16, all .md links resolve.
+
+---
+
+## Reviewer Verdict
+
+- REVIEWER_TOOL: claude-code
+- REVIEWER_MODEL: claude-opus (unic-smart — `.claude/agents/code-reviewer.md` binding; differs from EXECUTOR_MODEL claude-sonnet → model check PASS)
+- Verdict: `approved`
+
+### Fresh verification output (re-run on main tree, commit 84157a0)
+
+```
+$ yarn test tests/consistency/rootReadme.test.js
+✓ tests/consistency/rootReadme.test.js (5 tests) — 5 passed (5)
+
+$ yarn test tests/consistency/docRegistry.test.js tests/consistency/staleVersionProse.test.js
+✓ tests/consistency/docRegistry.test.js (12 tests)
+✓ tests/consistency/staleVersionProse.test.js (9 tests)
+Test Files 2 passed (2) — Tests 21 passed (21)
+
+$ wc -l README.md docs/CONTEXT_BUDGET.md
+     115 README.md
+      33 docs/CONTEXT_BUDGET.md
+     148 total
+
+$ grep -n "ukit install" README.md | head -3
+16:   ukit install
+19:The same `ukit install` command handles both first-time setup and refreshes. ...
+23:For normal team usage, `ukit install` is the only UKit command anyone should need to remember:
+
+Extra checks (reviewer-added):
+- liveStateDocs.test.js (added in same wave commit): 6 passed (6)
+- grep -cE 'v[0-9]+\.[0-9]+\.[0-9]+' README.md → 0
+- verbatim-move check: old README `## Retuning The Context Budget` body vs docs/CONTEXT_BUDGET.md → diff empty except one trailing blank line → VERBATIM MATCH
+- README heading order matches SPEC §9.3 outline exactly: Install → After install → What ukit install creates → PROJECT_IMPORTANT.md → Shared runtime → Supported tools → Maintainer docs → Development
+- registry: all 3 planned edits verified in place (root-readme validation+notes; docs-context-budget new entry with all spec'd fields; docs-project-important-spec archive_policy=replace-with-snapshot + DOC-106 note); docs/archive/specs/PROJECT_IMPORTANT_SPEC.md exists, so the note is factually correct
+- out-of-scope files: docs/PROJECT_IMPORTANT_SPEC.md + docs/archive/** untouched in 84157a0; docs/WORKLOG.md + docs/MEMORY.md touched but owned by TASK-001 in the same declared wave commit — consistent
+```
+
+### Findings
+
+None. No P0–P3 issues found. Notes (non-blocking, informational):
+
+- Sections removed without relocation ("Installer Behavior", "Working Style After Install", "Upstream Skill Alignment") are not in the SPEC §9.3 outline — removal is per spec, and equivalent maintainer guidance lives in `CLAUDE.md` / linked docs. Not a defect.
+- The `.md` link-resolution test only covers `.md` targets and skips `http(s)`/`mailto:`; currently the README has exactly 3 relative `.md` links and all resolve. Adequate for this doc's current shape.
+
+Status: PASS — eligible for `done`.

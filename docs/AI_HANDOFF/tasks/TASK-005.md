@@ -176,3 +176,57 @@ Additional checks performed:
 
 - `551623b` TASK-005: DOC-102 deterministic core/overlay renderer — sources + renderer + CLI + wave-2 registry
 - `29bd797` TASK-005: force-add overlay sources shadowed by templates/.gitignore unanchored rules
+
+---
+
+## Reviewer Verdict
+
+REVIEWER_MODEL: `claude-opus (unic-smart — code-reviewer agent binding; differs from EXECUTOR_MODEL claude-sonnet/unic-code)` — model check PASS.
+Reviewed commit: `0307c9c` on main (not a worktree). Tree state includes later waves (TASK-006/007 merged); verification re-run fresh against current disk.
+
+VERDICT: **approved**
+
+### Findings
+
+No Important/Critical findings. The renderer is correct, byte-exact (drift-check green), strict per FR-006 (unreferenced sections, duplicate headings, leftover vars all throw naming the offender), and the CLI contract (`--write`/`--check`/unknown-flag exit codes) matches spec. Registry entries (a)–(d) applied exactly as specified.
+
+- **P3** — `instructionRenderer.js` exports a sixth symbol (`PREAMBLE_KEY`) beyond the task's "exports exactly" five functions. Harmless (no consumer depends on its absence) but technically wider than the declared surface.
+- **P3** — `templates/.gitignore` unanchored basename rules (`AGENTS.md`/`CLAUDE.md`) still shadow `templates/instructions/overlays/{agents,claude}.md`; the files are force-added and tracked, but future new overlays under that dir would be silently ignored. Executor flagged this; a follow-up should anchor the rules (e.g. `/AGENTS.md`).
+- **P3** — Source `__preamble__` blocks are exempt from the FR-006 zero-reference check: an orphan preamble in a source no output references is silently dropped rather than flagged. Matches documented SPEC §8.1 semantics; noting as a strictness asymmetry.
+- **P3** — `SECTION_HEADING_RE` on CRLF sources would emit LF heading lines over CRLF bodies. All current sources are LF; only matters if a CRLF source is ever added (Safe Patch territory).
+- **Accepted deviations** — `repo-vars.yaml` `\x31` escape (documented in-file; avoids staleVersionProse raw scan), heading-level `{{ukit.version}}`/`{{project.name}}` literals resolved only on `resolve_vars:true` outputs (verified: templates keep literals, root files resolve), `{{codegraphSection}}` literal trailer in template outputs (byte-identical to pre-render tail).
+
+### Fresh verification output (re-run this turn)
+
+`yarn test tests/consistency/instructionRender.test.js`:
+```
+ ✓ tests/consistency/instructionRender.test.js (18 tests) 104ms
+ Test Files  1 passed (1)   Tests  18 passed (18)
+```
+(18 tests — file grew under TASK-006 mutation cases; all green.)
+
+`yarn docs:render && git diff --stat && node scripts/docs/render-instructions.mjs --check`:
+```
+WROTE templates/CLAUDE.md (214 lines)
+WROTE templates/AGENTS.md (229 lines)
+WROTE templates/.omp/RULES.md (77 lines)
+WROTE CLAUDE.md (223 lines)
+WROTE AGENTS.md (238 lines)
+# git diff --stat: only pre-existing unrelated task-file edits; zero diff on all 5 rendered outputs
+check-exit: 0
+```
+
+`yarn test` on the five consistency files:
+```
+ ✓ ompContextLayer (16)  ✓ contextDocsParity (17)  ✓ docRegistry (12)
+ ✓ instructionRules (8)  ✓ staleVersionProse (9)
+ Test Files  5 passed (5)   Tests  62 passed (62)
+```
+
+`git diff <5 rendered targets> | grep -c "^[+-]"` → `0` (committed render is the current truth; byte-stable repeat render confirmed by test case 2 and by the zero-diff `--write` above).
+
+Reviewer-added probes beyond the listed commands:
+- Appended a line to `templates/CLAUDE.md` → `--check` printed `DRIFT templates/CLAUDE.md`, exit 1; restored → exit 0.
+- `--bogus` → usage + `unknown flag: --bogus`, exit 2.
+- `git ls-files templates/instructions/overlays/` → all four overlays tracked.
+- Rendered `templates/.omp/RULES.md` = 77 lines incl. banner (<80 budget), preamble verbatim between banner and `## 1.`, `## Release Policy` in root outputs only — all consistent with test cases 6–8.
