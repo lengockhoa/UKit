@@ -70,7 +70,8 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/liveness/` + one `tests/hooks/` assertion for handoff-resume (lane A documents the assertion; per §6 `tests/hooks/**` is lane A's — handoff-resume test may live in `tests/liveness/` to keep write sets disjoint, decided at fix time and recorded here: **assign to lane B under `tests/liveness/`**).
 
 ### BUG-C23-05 · context-hardcap-gate internal-error catch fails OPEN with stderr-only notice — fail-closed gate self-disables silently
-- Status: confirmed
+- Status: fixed
+- Fix commit: 4c4c84a
 - Severity: medium
 - Lane: A
 - Source: new
@@ -79,10 +80,11 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Root cause: gate is documented fail-closed; its catch-all fails open (reasonable liveness) but announces only on stderr. Every other degrade path in the same file emits stdout `systemMessage` (:93-100, :192-196); the catch path was missed → persistent internal error = permanently disabled cap gate, no in-session signal.
 - Evidence: file:line; the file's own comment (:368-371) documents why stdout is required.
 - Fix spec: add stdout `systemMessage` degrade in the catch before `exit 0` (same shape as :93-100). Fail-open posture preserved.
-- Regression test: `tests/hooks/` — inject an internal error; assert exit 0 + stdout `systemMessage`.
+- Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-05: injecting an internal error (throwing compact-threshold runtime) → exit 0 + stdout `systemMessage`.
 
 ### BUG-C23-06 · completion-gate shell spawn of stop-coordinator unbounded — internal deadline defeasible by sync-fs park
-- Status: confirmed
+- Status: fixed
+- Fix commit: 120e369
 - Severity: medium
 - Lane: A
 - Source: C22-suspect LA-05 (promoted)
@@ -91,10 +93,11 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Root cause: the coordinator's self-deadline (`stop-coordinator.mjs:159-160`, unref'd) cannot fire while the event loop is parked in synchronous fs on a stalled mount — `fsSync.realpathSync` still runs in `isDirectRun()` (stop-coordinator.mjs:684-690) at module evaluation on every direct invocation. The C22 suspect's mechanism is still live.
 - Evidence: completion-gate.sh:81 verbatim; stop-coordinator.mjs:684-690; lane-E amendment (§6 of lane-e file): a SIGKILLed spawn still appends to the crash-streak at :92-96, so loud release arrives after ≤MAX_STREAK host-kills (~24s silence) — severity stays medium.
 - Fix spec (shell-side only — `stop-coordinator.mjs` is wholly lane-B's this wave): bound the spawn in `completion-gate.sh` with the same watchdog pattern used elsewhere in the file/hook family (background killer + `wait`, or `timeout`-equivalent inside node) ≤ coordinator deadline + margin, emitting the existing crash-streak path on forced kill. No lane-B file change.
-- Regression test: `tests/hooks/` — fake a never-exiting coordinator; assert bounded release + streak increment + announced outcome.
+- Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-06: never-exiting coordinator → bounded release (<8s) + crash-streak file + `decision:block` announce.
 
 ### BUG-C23-07 · silent error/degrade exits in advisory hooks — skill-router, vision-router, task-watchdog crash paths
-- Status: confirmed
+- Status: fixed
+- Fix commit: 5da4afc (+ 81bfa74 — skill-router catch ships in the C23-15 commit, same file)
 - Severity: low
 - Lane: A
 - Source: new
@@ -103,7 +106,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Root cause: same §8(ii) class as C23-04 — error paths abandoning configured advisory work must emit `systemMessage`; these hooks were built fail-open with no degrade emission.
 - Evidence: file:line citations (lane-A exit-path sweep §3).
 - Fix spec: add stdout `systemMessage` degrade on each enumerated error path; keep exit 0 fail-open posture; keep legal-silent event/matcher early-exits silent.
-- Regression test: `tests/hooks/` — per-hook forced error path; assert stdout `systemMessage` + exit 0.
+- Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-07: per-hook forced error path (vision extractor failure / skill-router crash / watchdog runtime crash / killed delegate) → stdout `systemMessage` + exit 0.
 
 ### BUG-C23-08 · handoff stall-breaker streak erased every Stop — wedged RUN.md blocks forever (cycle lockout headline)
 - Status: confirmed
@@ -153,14 +156,15 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/core/` — exceed cap; assert archive bounded and oldest evicted.
 
 ### BUG-C23-12 · `permission-audit.log` append-only, no rotation
-- Status: confirmed
+- Status: fixed
+- Fix commit: 886170b
 - Severity: low
 - Lane: A
 - Source: new (lane-B census; hook-file ownership → lane A)
 - Surface: `.claude/hooks/auto-allow-bash.sh:192` + `.claude/hooks/auto-prune-bash.sh:70` (`appendFile` JSONL; `reset-auto-permissions.mjs` deletes only on explicit reset)
 - Symptom: unbounded-growth (low churn — live 4KB — but no bound exists, FR-006)
 - Fix spec: prune lines older than TTL during the existing `auto-prune-bash` pass (it already computes `cutoff`); document bound.
-- Regression test: `tests/hooks/` — seed old+new lines; assert prune keeps only in-window entries.
+- Regression test: `tests/hooks/c23LaneAFixes.test.js` — BUG-C23-12: seeded old+new+garbage lines → prune keeps only in-window entries.
 
 ### BUG-C23-13 · unguarded `main()` at module bottom runs on `import()` — silent exit-0 kills importers
 - Status: confirmed (latent — no shipped importer yet)
@@ -187,7 +191,8 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Regression test: `tests/cli/` — inject a never-resolving fs read; assert bounded exit + message.
 
 ### BUG-C23-15 · route-audit lock fail-open merge silently drops entries under contention
-- Status: confirmed
+- Status: fixed
+- Fix commit: 81bfa74
 - Severity: low-medium
 - Lane: A
 - Source: new (lane-E E1 — reassigned per file ownership `.claude/hooks/skill-router.sh`)
@@ -196,7 +201,7 @@ Collision resolution notes: `stop-coordinator.mjs` serves C23-06 (lane-A surface
 - Root cause: on `maxWaitMs=5000` expiry the lock falls through to `return await fn()` UNLOCKED (`:2491-2504`) — the exact lost-update read-modify-write race the lock exists to prevent (comment :2440-2441: 16 concurrent invocations keep only 13/16), contradicting the fail-open comment's own claim (:2461-2463) that it avoids "dropping the entry". No announce, no retry.
 - Evidence: **failing test** — `tests/hooks/stateConcurrencySweep.test.js` in lane-E's regression run (1090/1091): merges kept 15/16 and 14/16 distinct requestKeys under I/O contention.
 - Fix spec (advisory): on lock-wait expiry either retry the merge on a bounded second pass, or append via an atomic append-only sidecar merged on read; emit a bounded degrade/telemetry note when an unlocked merge runs — never silently lose the entry.
-- Regression test: `tests/hooks/stateConcurrencySweep.test.js` (exists — currently RED, goes GREEN).
+- Regression test: `tests/hooks/stateConcurrencySweep.test.js` (existing — now GREEN: 16/16 entries kept incl. exit-fold of staged lines) + `tests/hooks/c23LaneAFixes.test.js` BUG-C23-15: held lock → sidecar stage + announced degrade → next pass folds into route-audit.json.
 
 ## Suspects (below proof bar — MUST NOT be fixed)
 
