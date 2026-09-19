@@ -480,24 +480,3 @@ CHANGELOG entry; đồng bộ literal version trong `tests/core/packageVersion.t
 - **Also this session.** `docs/GATEWAY.md` §6 recorded the UNIC Secret Guard false-positive
   class (see previous entry); BAGuide verified current at 2.3.21 (docs/PROMPT_CACHING.md +
   both Prompt Caching sections installed).
-
-## 2026-09-13 — gateway Secret Guard false-positive class recorded in docs/GATEWAY.md §6 (docs-only)
-
-- **What happened.** The UNIC gateway's pre-forward Secret Guard blocked whole Claude Code
-  requests under `high-entropy-string` / `credential-assignment`. The guard's own
-  `matched value` diagnostic proved the matches were ordinary repo paths —
-  `templates/docs/PROMPT_CACHING` (the `temp...NG(len=29)` report) and
-  `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime` — not credentials; no rotation needed,
-  nothing reached the provider. Retries re-sent the same context and re-tripped the rule;
-  identical context later passed unchanged (verdict not deterministic).
-- **What changed.** `docs/GATEWAY.md` gains §6 "Secret scanning must not false-positive on
-  ordinary request content": path-shaped strings exempt from entropy rules, fail-visible
-  matches (keep the `matched value` echo), honored allowlist, deterministic verdicts — all
-  requirements on the gateway operator; UKit adds no client knob by design and
-  `ukit doctor --gateway` deliberately does not probe §6 (probing would require sending a
-  secret-shaped payload through the gateway). `docs/STATUS.md` Active work updated.
-- **Scope note.** `docs/` is absent from package.json `files` (verified via
-  `npm pack --dry-run` grep) → repo-local change, no version bump, no publish; 2.3.21 stays
-  the shipped latest. Remedy for a blocked session: reword/mask the flagged path or ask the
-  gateway operator to allowlist it.
-

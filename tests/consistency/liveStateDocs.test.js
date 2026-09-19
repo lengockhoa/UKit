@@ -44,6 +44,20 @@ describe('WORKLOG rotation (DOC-105)', () => {
     expect(t.startsWith('# Worklog Archive')).toBe(true);
     expect(titles(t).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('rotation moved — never dropped — DOC-105 entries into the archive', () => {
+    // Regression for C25 review finding: rotated entries must exist in the archive,
+    // not vanish from both files. These titles were rotated by DOC-105 (TASK-001).
+    const arch = fs.existsSync(abs(ARCHIVE)) ? read(ARCHIVE) : '';
+    for (const marker of [
+      '(C16, 2.3.21)',
+      '(C15, 2.3.20)',
+      '(C14, 2.3.19)',
+      '(C13, 2.3.18)',
+    ]) {
+      expect(arch, `rotated title missing from archive: ${marker}`).toContain(marker);
+    }
+  });
 });
 
 describe('MEMORY.md cleanup (DOC-105)', () => {
