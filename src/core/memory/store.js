@@ -75,6 +75,8 @@ function summarizeSessionText(text) {
 }
 
 function recordsToMemoryItems(records, runtimePaths) {
+  // list/export keep legacy semantics — all non-archived records stay visible
+  // (TTL-expired episodes included; recall applies isRecordUsable on top).
   const usable = records.filter((record) => record.status !== 'archived');
 
   // ---- user item (always emitted, like the legacy path) ----

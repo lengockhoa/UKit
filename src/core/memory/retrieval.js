@@ -209,9 +209,19 @@ function scoreRecord(record, queryTokens) {
   return typeWeight * matched * Math.max(0.1, record.confidence ?? 1) + recencyBonus;
 }
 
+// Legacy scope names ('user'|'project'|'session') map onto v2 scope/type:
+// 'project' ↔ scope 'repo'/'task', 'session' ↔ type 'episode'.
+const LEGACY_SCOPE_MATCH = {
+  user: (record) => record.scope === 'user',
+  project: (record) => record.scope === 'repo' || record.scope === 'task',
+  session: (record) => record.type === 'episode' || record.scope === 'session',
+};
+
 function recordWithinScope(record, scope, projectId) {
-  if (scope !== 'all' && record.scope !== scope && record.type !== scope) {
-    return false;
+  if (scope !== 'all') {
+    const matcher = LEGACY_SCOPE_MATCH[scope];
+    const matches = matcher ? matcher(record) : (record.scope === scope || record.type === scope);
+    if (!matches) return false;
   }
   if (projectId && record.project_id && record.project_id !== projectId) {
     return false;
@@ -302,7 +312,17 @@ function findRelatedItemIds(targetItem, allItems) {
 export async function expand(id, { projectRoot } = {}) {
   const records = await queryV2Records(projectRoot);
   if (records.length > 0) {
-    const target = records.find((record) => record.id === id);
+    // Resolve legacy item ids too: 'session:<legacyId>' → episode with
+    // meta.legacyId, 'project:<projectId>' → records of that project.
+    const colonIdx = String(id).indexOf(':');
+    const legacyKind = colonIdx > 0 ? String(id).slice(0, colonIdx) : null;
+    const legacyId = colonIdx > 0 ? String(id).slice(colonIdx + 1) : id;
+    const target = records.find((record) => record.id === id)
+      ?? (legacyKind === 'session'
+        ? records.find((record) => record.type === 'episode' && record.meta?.legacyId === legacyId)
+        : legacyKind === 'project'
+          ? records.find((record) => record.project_id === legacyId)
+          : null);
     if (!target) {
       return { id, fullContent: '', relatedItems: [] };
     }

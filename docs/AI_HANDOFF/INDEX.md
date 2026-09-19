@@ -11,17 +11,17 @@ Cycle: C26 (planning_done) — last completed: C25 (see `archive/cycle-25/`)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Memory v2 record schema (records.js) | P0 | S | ready | - | - | tasks/TASK-001.md |
-| TASK-002 | Memory v2 store + migration (storeV2.js, migrate.js, runtimePaths) | P0 | L | ready | - | - | tasks/TASK-002.md |
-| TASK-003 | Context Packet v1 contract (packet.js) | P0 | S | ready | - | - | tasks/TASK-003.md |
-| TASK-004 | Freshness identity layer (freshness.js) | P0 | M | ready | - | - | tasks/TASK-004.md |
-| TASK-005 | Provider contracts + index-backed SyntaxProvider (providers.js) | P0 | M | ready | - | - | tasks/TASK-005.md |
-| TASK-006 | Memory v2 retrieval + injection upgrade (retrieval.js) | P0 | M | ready | - | - | tasks/TASK-006.md |
-| TASK-007 | Task Router v1 + config defaults (router.js, runtimeConfig) | P0 | M | ready | - | - | tasks/TASK-007.md |
-| TASK-008 | Manifest scanner + hybrid retriever v1 (manifest.js, retriever.js) | P0 | M | ready | - | - | tasks/TASK-008.md |
-| TASK-009 | Legacy store facade + `ukit memory v2` CLI (store.js, commands/memory.js) | P0 | M | ready | - | - | tasks/TASK-009.md |
-| TASK-010 | Context Compiler v1: peek→expand→read (compiler.js) | P0 | L | ready | - | - | tasks/TASK-010.md |
-| TASK-011 | CLI `ukit code` + `ukit index status|doctor` + bench skeleton | P0 | L | ready | - | - | tasks/TASK-011.md |
+| TASK-001 | Memory v2 record schema (records.js) | P0 | S | pending_review | - | - | tasks/TASK-001.md |
+| TASK-002 | Memory v2 store + migration (storeV2.js, migrate.js, runtimePaths) | P0 | L | pending_review | - | - | tasks/TASK-002.md |
+| TASK-003 | Context Packet v1 contract (packet.js) | P0 | S | pending_review | - | - | tasks/TASK-003.md |
+| TASK-004 | Freshness identity layer (freshness.js) | P0 | M | pending_review | - | - | tasks/TASK-004.md |
+| TASK-005 | Provider contracts + index-backed SyntaxProvider (providers.js) | P0 | M | pending_review | - | - | tasks/TASK-005.md |
+| TASK-006 | Memory v2 retrieval + injection upgrade (retrieval.js) | P0 | M | pending_review | - | - | tasks/TASK-006.md |
+| TASK-007 | Task Router v1 + config defaults (router.js, runtimeConfig) | P0 | M | pending_review | - | - | tasks/TASK-007.md |
+| TASK-008 | Manifest scanner + hybrid retriever v1 (manifest.js, retriever.js) | P0 | M | pending_review | - | - | tasks/TASK-008.md |
+| TASK-009 | Legacy store facade + `ukit memory v2` CLI (store.js, commands/memory.js) | P0 | M | pending_review | - | - | tasks/TASK-009.md |
+| TASK-010 | Context Compiler v1: peek→expand→read (compiler.js) | P0 | L | pending_review | - | - | tasks/TASK-010.md |
+| TASK-011 | CLI `ukit code` + `ukit index status|doctor` + bench skeleton | P0 | L | pending_review | - | - | tasks/TASK-011.md |
 
 Dependency waves (no two same-wave tasks share a Target File):
 

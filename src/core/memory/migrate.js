@@ -64,6 +64,8 @@ function fingerprint(type, text) {
   return crypto.createHash('sha1').update(`v1:${type}:${normalized}`).digest('hex');
 }
 
+const skippedCounter = { count: 0 };
+
 function makeRecord({ type, scope, text, confidence, provenance, projectId = null, validUntil = null, createdAt = null, meta = {}, status = null }) {
   try {
     const record = createRecord({
@@ -82,6 +84,7 @@ function makeRecord({ type, scope, text, confidence, provenance, projectId = nul
     if (status) record.status = status;
     return record;
   } catch {
+    skippedCounter.count += 1;
     return null;
   }
 }
@@ -282,9 +285,11 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
   const sources = await collectLegacySources(paths);
   if (!hasLegacyContent(sources)) return empty;
 
+  skippedCounter.count = 0;
   const records = await buildRecords(projectRoot, paths, sources);
+  const skipped = skippedCounter.count;
   if (dryRun) {
-    return { migrated: records.length, skipped: 0, markerPath, backupDir: null };
+    return { migrated: records.length, skipped, markerPath, backupDir: null };
   }
 
   // Backup-first: copy legacy memory dir (excluding v2 + prior backups) before writing.
@@ -306,6 +311,7 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
 
   const counts = {
     total: records.length,
+    skipped,
     byType: records.reduce((acc, r) => ({ ...acc, [r.type]: (acc[r.type] ?? 0) + 1 }), {}),
   };
   await writeJson(markerPath, {
@@ -314,5 +320,5 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
     backupDir,
   });
 
-  return { migrated: records.length, skipped: 0, markerPath, backupDir };
+  return { migrated: records.length, skipped, markerPath, backupDir };
 }

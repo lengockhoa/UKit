@@ -115,6 +115,7 @@ const PATCHABLE_FIELDS = ['type', 'scope', 'text', 'provenance', 'confidence',
  * updateRecord(projectRoot, id, patch) → record | null
  */
 export async function updateRecord(projectRoot, id, patch = {}) {
+  await ensureMigrated(projectRoot);
   const { records } = await readStore(projectRoot);
   const index = records.findIndex((r) => r.id === id);
   if (index === -1) return null;
@@ -138,6 +139,7 @@ export async function updateRecord(projectRoot, id, patch = {}) {
  * getRecord(projectRoot, id) → record | null
  */
 export async function getRecord(projectRoot, id) {
+  await ensureMigrated(projectRoot);
   const { records } = await readStore(projectRoot);
   return records.find((r) => r.id === id) ?? null;
 }

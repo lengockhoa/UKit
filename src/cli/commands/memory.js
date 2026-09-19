@@ -36,7 +36,16 @@ function extractFlag(args, flag) {
 async function listAllPendingPatternCandidates(projectRoot, runtimePaths) {
   // v2 mode: pending pattern candidates live as derived_fact records with
   // meta.legacyStatus === 'pending' (facade handles the conversion).
-  const records = await loadRecords(projectRoot);
+  // Respect memoryV2.enabled — without this check loadRecords would run the
+  // lazy v1→v2 migration even when the whole v2 lane is disabled.
+  let v2Enabled = true;
+  try {
+    const { config } = await inspectRuntimeConfig(projectRoot);
+    if (config?.memoryV2?.enabled === false) v2Enabled = false;
+  } catch {
+    // unreadable config → default enabled
+  }
+  const records = v2Enabled ? await loadRecords(projectRoot) : [];
   if (records.length > 0) {
     const projectIds = new Set(records.map((r) => r.project_id).filter(Boolean));
     const results = [];

@@ -73,17 +73,26 @@ async function overlayHashGit(rootDir, statusOutput) {
   return sha1(entries.join('\n'));
 }
 
-// Non-git fallback: hash manifest mtimes for index-covered files (files.json),
-// capped at NON_GIT_MANIFEST_CAP entries.
+// Non-git fallback: hash LIVE mtimes for index-covered files (files.json),
+// capped at NON_GIT_MANIFEST_CAP entries. Stored mtimeMs from files.json is
+// stale by definition — only live fs.stat detects post-index edits.
 async function overlayHashManifest(rootDir) {
   try {
     const raw = await fs.readFile(getArtifactPath(rootDir, 'files'), 'utf8');
     const manifest = JSON.parse(raw);
     const items = Array.isArray(manifest?.items) ? manifest.items : [];
-    const entries = items
-      .slice(0, NON_GIT_MANIFEST_CAP)
-      .map((item) => `${item.filePath}:${item.mtimeMs}:${item.size}`)
-      .sort();
+    const entries = [];
+    for (const item of items.slice(0, NON_GIT_MANIFEST_CAP)) {
+      const rel = typeof item?.filePath === 'string' ? item.filePath : null;
+      if (!rel) continue;
+      try {
+        const stat = await fs.stat(path.join(rootDir, rel));
+        entries.push(`${rel}:${stat.mtimeMs}:${stat.size}`);
+      } catch {
+        entries.push(`${rel}:deleted:0`);
+      }
+    }
+    entries.sort();
     return sha1(entries.join('\n'));
   } catch {
     return sha1('');
