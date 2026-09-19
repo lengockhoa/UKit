@@ -69,7 +69,7 @@ describe('docContracts — report contract (SPEC §8)', () => {
       }),
     );
     expect(result.checks.map((c) => c.id).sort()).toEqual(
-      ['budgets', 'commands', 'dead-docs', 'links', 'registry', 'render-vars', 'stale-version', 'templates'].sort(),
+      ['archive-suggestions', 'budgets', 'commands', 'dead-docs', 'links', 'registry', 'render-vars', 'stale-version', 'templates'].sort(),
     );
     for (const c of result.checks) {
       expect(['error', 'warning']).toContain(c.severity);
@@ -295,6 +295,138 @@ describe('docContracts — dead-docs check (DOC-303 / FR-005..006)', () => {
     expect(index instanceof Map).toBe(true);
     expect([...(index.get('docs/B.md') || [])]).toContain('docs/A.md');
     expect(index.get('docs/ORPHAN.md')?.size ?? 0).toBe(0);
+  });
+});
+
+describe('docContracts — archive-suggestions check (DOC-304 / FR-007..008)', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const NOW = Date.parse('2026-09-19T00:00:00Z');
+
+  function setMtime(rootDir, rel, msEpoch) {
+    const d = new Date(msEpoch);
+    fs.utimesSync(path.join(rootDir, rel), d, d);
+  }
+
+  const STALE_ENTRY = {
+    ...BASE_ENTRY,
+    id: 'old-doc',
+    path: 'docs/OLD.md',
+    source_of_truth: 'docs/OLD.md',
+    budget: '{ max_lines: 10, enforcement: warning }',
+  };
+
+  it('3-signal doc (unreferenced + over-budget + stale) is suggested with named signals', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/OLD.md', Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n'));
+    setMtime(dir, 'docs/OLD.md', NOW - 200 * DAY_MS);
+    writeRegistry(dir, [STALE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir, now: NOW });
+    const check = byId(result, 'archive-suggestions');
+    expect(check.severity).toBe('warning');
+    expect(check.passed).toBe(true); // advisory only
+    expect(check.detail).toMatch(/docs\/OLD\.md/);
+    expect(check.detail).toMatch(/unreferenced/);
+    expect(check.detail).toMatch(/over-budget/);
+    expect(check.detail).toMatch(/stale/);
+    expect(result.summary.errors).toBe(0);
+  });
+
+  it('doc with only 1 signal (stale only) is NOT suggested', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/A.md', '# A\nSee [one](ONE.md).\n');
+    writeFile(dir, 'docs/ONE.md', '# One\n');
+    setMtime(dir, 'docs/ONE.md', NOW - 200 * DAY_MS);
+    writeRegistry(dir, [
+      { ...BASE_ENTRY, id: 'a-doc', path: 'docs/A.md', source_of_truth: 'docs/A.md' },
+      BASE_ENTRY, // docs/ONE.md — linked + within budget, stale only
+    ]);
+
+    const result = await runDocContractChecks({ rootDir: dir, now: NOW });
+    const check = byId(result, 'archive-suggestions');
+    expect(check.passed).toBe(true);
+    expect(check.detail ?? '').not.toMatch(/ONE\.md/);
+  });
+
+  it('injected now boundary: mtime exactly at 180d is not stale, 180d+1s is', async () => {
+    const mk = async (mtimeOffsetMs) => {
+      const dir = makeTmpDir();
+      // over-budget + unreferenced always; staleness is the swing signal
+      writeFile(dir, 'docs/OLD.md', Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n'));
+      setMtime(dir, 'docs/OLD.md', NOW - 180 * DAY_MS + mtimeOffsetMs);
+      writeRegistry(dir, [STALE_ENTRY]);
+      return runDocContractChecks({ rootDir: dir, now: NOW });
+    };
+    const atBoundary = await mk(0); // exactly 180d old → not stale → 2 signals anyway
+    const detail = byId(atBoundary, 'archive-suggestions').detail ?? '';
+    expect(detail).toMatch(/docs\/OLD\.md/);
+    expect(detail).not.toMatch(/stale/);
+
+    const justOver = await mk(-1000); // 180d + 1s → stale → 3 signals
+    expect(byId(justOver, 'archive-suggestions').detail).toMatch(/stale/);
+  });
+
+  it('now omitted → Date.now() used, run does not throw', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/ONE.md', '# One\n');
+    writeRegistry(dir, [BASE_ENTRY]);
+    const result = await runDocContractChecks({ rootDir: dir });
+    const check = byId(result, 'archive-suggestions');
+    expect(check).toBeDefined();
+    expect(check.severity).toBe('warning');
+  });
+
+  it('archive/derived/runtime/generated classes are never suggested', async () => {
+    const dir = makeTmpDir();
+    for (const cls of ['archive', 'derived', 'runtime', 'generated']) {
+      const rel = `docs/${cls.toUpperCase()}.md`;
+      writeFile(dir, rel, Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n'));
+      setMtime(dir, rel, NOW - 400 * DAY_MS);
+    }
+    writeRegistry(dir, [
+      ...['archive', 'derived', 'runtime', 'generated'].map((cls) => ({
+        ...BASE_ENTRY,
+        id: `${cls}-doc`,
+        path: `docs/${cls.toUpperCase()}.md`,
+        class: cls,
+        source_of_truth: `docs/${cls.toUpperCase()}.md`,
+        budget: '{ max_lines: 10, enforcement: warning }',
+      })),
+    ]);
+
+    const result = await runDocContractChecks({ rootDir: dir, now: NOW });
+    const check = byId(result, 'archive-suggestions');
+    expect(check.passed).toBe(true);
+    expect(check.detail ?? '').not.toMatch(/ARCHIVE\.md|DERIVED\.md|RUNTIME\.md|GENERATED\.md/);
+  });
+
+  it('>10 candidates ranked by signal count desc, detail truncated with "(+N more)"', async () => {
+    const dir = makeTmpDir();
+    const entries = [];
+    for (let i = 0; i < 12; i++) {
+      const rel = `docs/CAND_${String(i).padStart(2, '0')}.md`;
+      writeFile(dir, rel, Array.from({ length: 50 }, (_, j) => `line ${j}`).join('\n'));
+      // first 3 get a stale mtime (3 signals); rest get 2 signals
+      setMtime(dir, rel, i < 3 ? NOW - 300 * DAY_MS : NOW - 10 * DAY_MS);
+      entries.push({
+        ...BASE_ENTRY,
+        id: `cand-${i}`,
+        path: rel,
+        source_of_truth: rel,
+        budget: '{ max_lines: 10, enforcement: warning }',
+      });
+    }
+    writeRegistry(dir, entries);
+
+    const result = await runDocContractChecks({ rootDir: dir, now: NOW });
+    const check = byId(result, 'archive-suggestions');
+    expect(check.passed).toBe(true);
+    expect(check.detail).toMatch(/\(\+2 more\)/);
+    // 3-signal docs rank first
+    const firstEntry = check.detail.split(';')[0];
+    expect(firstEntry).toMatch(/CAND_0[012]\.md/);
+    expect(firstEntry).toMatch(/stale/);
+    expect(check.detail).not.toMatch(/CAND_11\.md/);
   });
 });
 

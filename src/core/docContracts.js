@@ -23,6 +23,8 @@ const VERSION_LITERAL_RE = /v\d+\.\d+\.\d+/g;
 const RENDER_VAR_RE = /\{\{[\s\S]*?\}\}/g;
 const COMMAND_REF_RE = /\.claude\/commands\/ukit\/([A-Za-z0-9._-]+\.md)/g;
 const EXECUTOR_FIELDS = ['EXECUTOR_TOOL', 'EXECUTOR_MODEL', 'EXECUTOR_SUBAGENT', 'RED_OUTPUT'];
+// DOC-304: a registered doc untouched for this many days counts as `stale`.
+export const ARCHIVE_STALE_DAYS = 180;
 
 // Registry schema enums — mirrored from tests/consistency/docRegistry.test.js
 // (TASK-209 interface: mirror, do not import, to avoid a test→src cycle).
@@ -509,6 +511,53 @@ async function checkDeadDocs(rootDir, registry) {
   return makeCheck(id, label, 'warning', { passed: true });
 }
 
+// ---- archive-suggestions (DOC-304 / FR-007..008) ----
+
+// Registered file entries whose class is canonical or owner get scored on
+// staleness signals; ≥2 signals ranks them as archive candidates (advisory).
+async function checkArchiveSuggestions(rootDir, registry, nowMs) {
+  const id = 'archive-suggestions';
+  const label = 'registered canonical/owner docs scored for archive candidacy (advisory)';
+  const mdFiles = await collectScannableDocs(rootDir, registry);
+  const inbound = await computeInboundLinkIndex(rootDir, mdFiles);
+  const staleCutoffMs = nowMs - ARCHIVE_STALE_DAYS * 24 * 60 * 60 * 1000;
+  const candidates = [];
+  for (const e of registry.entries || []) {
+    if (!['canonical', 'owner'].includes(e.class)) continue;
+    if (typeof e.path !== 'string' || e.path.endsWith('/') || !e.path.endsWith('.md')) continue;
+    const abs = path.join(rootDir, e.path);
+    const content = await readText(abs);
+    if (content === null) continue;
+    const signals = [];
+    if ((inbound.get(e.path)?.size ?? 0) === 0) signals.push('unreferenced');
+    if (e.budget && Number.isInteger(e.budget.max_lines)) {
+      const lines = content.split('\n').length;
+      if (lines > e.budget.max_lines) signals.push('over-budget');
+    }
+    let st = null;
+    try {
+      st = await fs.stat(abs);
+    } catch {
+      /* unreadable — mtime signal skipped */
+    }
+    if (st && st.mtimeMs < staleCutoffMs) signals.push('stale');
+    if (signals.length >= 2) candidates.push({ path: e.path, signals });
+  }
+  candidates.sort((a, b) => b.signals.length - a.signals.length);
+  if (candidates.length > 0) {
+    const detail = candidates
+      .slice(0, 10)
+      .map((c) => `${c.path} [${c.signals.join(', ')}]`)
+      .join('; ');
+    return makeCheck(id, label, 'warning', {
+      passed: true, // advisory only — nothing is moved, never blocks
+      detail: detail + (candidates.length > 10 ? ` (+${candidates.length - 10} more)` : ''),
+      remedy: 'advisory only — consider archiving the listed docs under their archive_policy',
+    });
+  }
+  return makeCheck(id, label, 'warning', { passed: true });
+}
+
 async function checkRegistry(rootDir, registry, fileExists) {
   const id = 'registry';
   const label = 'manifests/documentation.yaml schema + disk cross-checks';
@@ -569,9 +618,11 @@ async function checkTemplates(rootDir) {
  * Run all v1 doc-contract rules against rootDir. Never throws.
  * `scope` is reserved ('repo' is the only mode today).
  */
-export async function runDocContractChecks({ rootDir, scope = 'repo' } = {}) {
+export async function runDocContractChecks({ rootDir, scope = 'repo', now } = {}) {
   const checks = [];
   const root = typeof rootDir === 'string' && rootDir.length > 0 ? rootDir : process.cwd();
+  // FR-008: injectable clock (ms epoch or Date) for deterministic staleness.
+  const nowMs = now instanceof Date ? now.getTime() : typeof now === 'number' ? now : Date.now();
 
   const registryRaw = await readText(path.join(root, REGISTRY_PATH));
   let registry = null;
@@ -599,6 +650,7 @@ export async function runDocContractChecks({ rootDir, scope = 'repo' } = {}) {
       ['commands', 'referenced command files exist'],
       ['budgets', 'registry line budgets obeyed'],
       ['dead-docs', 'docs in scope are registered, referenced, or inbound-linked'],
+      ['archive-suggestions', 'registered canonical/owner docs scored for archive candidacy'],
     ]) {
       checks.push(skippedCheck(id, label, `${REGISTRY_PATH} absent — no registry scope`));
     }
@@ -648,6 +700,7 @@ export async function runDocContractChecks({ rootDir, scope = 'repo' } = {}) {
   checks.push(await checkCommands(root, registry));
   checks.push(await checkBudgets(root, registry));
   checks.push(await checkDeadDocs(root, registry));
+  checks.push(await checkArchiveSuggestions(root, registry, nowMs));
   checks.push(await checkTemplates(root));
 
   return summarize(checks);

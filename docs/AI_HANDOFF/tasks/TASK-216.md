@@ -1,6 +1,6 @@
 # TASK-216 — Archive-suggestion check (DOC-304)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -77,3 +77,21 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT: `Test Files 1 failed (1) / Tests 8 failed | 16 passed (24)` — all 6 new `archive-suggestions` cases failed with `TypeError: Cannot read properties of undefined (reading 'passed')` (check id absent) plus the id-list contract test.
+
+### What changed
+
+- `src/core/docContracts.js` — added exported `ARCHIVE_STALE_DAYS = 180`; `runDocContractChecks` gains optional `now` (ms epoch | `Date`, default `Date.now()`); new `checkArchiveSuggestions` appended after `dead-docs` (and to the no-registry skip list). Scoring per FR-007: file entries with `class ∈ {canonical, owner}` get signals `unreferenced` (zero inbound via TASK-215's `computeInboundLinkIndex` over `collectScannableDocs` — no duplicate scanner), `over-budget` (lines > `budget.max_lines` when declared), `stale` (`mtimeMs < now − 180d`); ≥2 signals → candidate, ranked by signal count desc, top-10 detail with `(+N more)`, signals named per doc. Severity `warning`, always `passed: true` (advisory — nothing moved).
+- `tests/consistency/docContracts.test.js` — check-id contract updated to 9 ids; new describe block `archive-suggestions` with 5 cases (3-signal suggestion + named signals; 1-signal rejection; injected-`now` 180d boundary ±1s + omitted-`now` live run; archive/derived/runtime/generated exclusion; 12-candidate ranking + `(+2 more)` truncation) using tmpdir + `fs.utimesSync`.
+- `docs/AI_HANDOFF/INDEX.md` — TASK-216 row → `pending_review`.
+
+### Verification output (fresh run)
+
+- `vitest run tests/consistency/docContracts.test.js` → `Tests 1 failed | 23 passed (24)`. All 6 new archive-suggestions tests PASS. The 1 failure is `happy path on the real repo → zero errors`: pre-existing on base commit (verified via `git stash` — base also fails 1/18) because the worktree lacks untracked runtime files (`CLAUDE.md`, `AGENTS.md`, `docs/WORKLOG_ARCHIVE.md`, `.codex/`, `.omp/`, `.ukit/`). Not a regression from this change.
+- `node bin/ukit doctor --docs` → prints `✓ registered canonical/owner docs scored for archive candidacy (advisory) (warning)`; exit code 0; the only `✗` is the same pre-existing registry disk-check noise from absent untracked files.

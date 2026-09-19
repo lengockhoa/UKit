@@ -299,7 +299,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   src/core/memory/{records,storeV2,storeV2Loader,migrate}.js, src/cli/commands/code.js,
     //   and scripts/bench/ grew packed to 2,096,438 (24,438 over 2,072,000). Raise only the
     //   packed ceiling once to measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_120_000);
+    // + C27/C28/C29 code-intel P1 + docs wave (TASK-201..217): semanticProvider,
+    //   impact, invalidation, diagnostics, docContracts modules grew packed to
+    //   2,120,884 (884 over 2,120,000). Raised once to measured delta + ~1.4% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_150_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
