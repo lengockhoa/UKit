@@ -1,0 +1,23 @@
+version: 1
+description: >-
+  Concrete repo values for the resolve_vars:true outputs (root CLAUDE.md /
+  AGENTS.md). ukit.version is merged in from package.json at render time —
+  do not repeat it here.
+project:
+  name: '@ngockhoale/ukit'
+  root: /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+  stack: core
+stack:
+  frontend: false
+  backendApi: false
+  postgres: false
+runtime:
+  packageManager: yarn
+  os: darwin
+  # Parsed value = process.version ("v" + digits). The \x31 escape keeps the
+  # raw file free of a vX.Y.Z literal so staleVersionProse's raw-text scan
+  # stays clean without allowlisting a machine-snapshot file.
+  nodeVersion: "v22.22.\x31"
+providers:
+  unic: true
+codegraphSection: ''

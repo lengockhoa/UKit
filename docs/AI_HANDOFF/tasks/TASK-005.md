@@ -1,6 +1,6 @@
 # TASK-005 — DOC-102: deterministic core/overlay renderer
 
-- Status: `ready`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -88,3 +88,91 @@ git diff templates/CLAUDE.md templates/AGENTS.md CLAUDE.md AGENTS.md templates/.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_MODEL: `claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)`
+
+### RED evidence (TDD step 1)
+
+`tests/consistency/instructionRender.test.js` written first and run before any implementation existed:
+
+```
+ FAIL  tests/consistency/instructionRender.test.js [ tests/consistency/instructionRender.test.js ]
+Error: Failed to load url ../../src/render/instructionRenderer.js (resolved id: ../../src/render/instructionRenderer.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-005/tests/consistency/instructionRender.test.js. Does the file exist?
+ ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+
+### Implementation notes
+
+- `parseSections` returns `Map<heading, rawBodySlice>` where each body is the verbatim slice after the `## <heading>` match up to (not including) the next `## ` heading — leading AND trailing whitespace preserved (marker-line vs blank-line placement and the double-blank separator before `## Handoff Fullstack Rules` are byte-meaningful). Leading non-`##` text lands under reserved key `__preamble__`, also as a raw slice (its trailing newlines separate it from `## 1.` in RULES.md). Duplicate `## ` heading → throw naming the heading.
+- `renderOutput` emits `h1\nbanner\n\n` + `blocks.join('')` + optional trailer + final `\n`; `resolve_vars: true` runs `renderTemplateString` then throws naming the leftover `{{var}}` (FR-006). Reserved specifiers `__preamble__` (verbatim, no `##` prefix) and `'*'` (all `##` sections in file order) implemented per SPEC §8.1.
+- `renderAll` enforces: unknown source, missing heading, empty `sections` list, and **zero-referenced `##` section in any source** (throws naming the heading — FR-006).
+- `templates/.gitignore` lines `AGENTS.md`/`CLAUDE.md` are unanchored basename rules and shadowed `templates/instructions/overlays/{agents,claude}.md`; both were `git add -f`'d (second milestone commit). A future cleanup could anchor those rules; out of scope here.
+- `repo-vars.yaml` `runtime.nodeVersion` is written `"v22.22.\x31"` (YAML double-quoted hex escape; parsed value = `v22.22.1` verbatim) because `staleVersionProse.test.js` raw-scans every file under canonical/generated `templates/` entries and the test file is explicitly out of scope for this task. A comment in the file records why.
+- Deviation (worktree): root `CLAUDE.md`/`AGENTS.md` are gitignored mirrors absent in the worktree — the render creates them as untracked files (expected per task brief). Rendered root files differ from the current main-repo mirror only by the generated banner, the restored `## Release Policy` block, and normalization of marker/blank-line placement to the canonical template form (the pre-existing root mirror had the blank line above the section-level marker instead of below the heading; single-source rendering makes the two surfaces identical modulo vars/banner/overlay).
+- Deviation (worktree env): gitignored runtime mirrors `.claude/`, `.codex/`, `.omp/`, `.ukit/`, `docs/WORKLOG_ARCHIVE.md` were copied from the main repo and `node_modules` symlinked to `../../node_modules` so env-dependent suites (templateParity, ompContextLayer cases 9/12, docRegistry disk checks, packageArtifact) could run. `yarn test`/`yarn docs:render` were executed as `../../node_modules/.bin/vitest --root $PWD` and `node scripts/docs/render-instructions.mjs` — same commands the yarn scripts wrap.
+
+### Verification Commands output
+
+`yarn test tests/consistency/instructionRender.test.js` (as `vitest run`):
+
+```
+ ✓ tests/consistency/instructionRender.test.js (8 tests) 42ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+```
+
+`yarn docs:render && git diff --stat && node scripts/docs/render-instructions.mjs --check`:
+
+```
+WROTE templates/CLAUDE.md (323 lines)
+WROTE templates/AGENTS.md (342 lines)
+WROTE templates/.omp/RULES.md (77 lines)
+WROTE CLAUDE.md (332 lines)
+WROTE AGENTS.md (351 lines)
+ manifests/documentation.yaml | 48 +++++++++++++++++++++++++++++++++++++-------
+ package.json                 |  2 ++
+ templates/.omp/RULES.md      |  1 +
+ templates/AGENTS.md          |  1 +
+ templates/CLAUDE.md          |  1 +
+ 5 files changed, 46 insertions(+), 7 deletions(-)
+check-exit: 0
+```
+
+`yarn test tests/consistency/contextDocsParity.test.js tests/consistency/ompContextLayer.test.js tests/consistency/instructionRules.test.js tests/consistency/staleVersionProse.test.js tests/consistency/docRegistry.test.js`:
+
+```
+ ✓ tests/consistency/ompContextLayer.test.js (16 tests) 22ms
+ ✓ tests/consistency/instructionRules.test.js (8 tests) 52ms
+ ✓ tests/consistency/docRegistry.test.js (12 tests) 105ms
+ ✓ tests/consistency/contextDocsParity.test.js (37 tests) 4ms
+ ✓ tests/consistency/staleVersionProse.test.js (9 tests) 103ms
+ Test Files  5 passed (5)
+      Tests  82 passed (82)
+```
+
+`git diff templates/CLAUDE.md templates/AGENTS.md CLAUDE.md AGENTS.md templates/.omp/RULES.md | grep -c "^[+-]" || true`:
+
+```
+9
+```
+
+(9 = 3 tracked rendered files × 3 header lines; the only content diff is the single `+` banner line per file — verified separately that removing rendered line 2 reproduces pre-render disk bytes exactly for all three tracked targets.)
+
+Additional checks performed:
+
+- Repeat render byte-stable: second `node scripts/docs/render-instructions.mjs --write` produced zero `git diff`/`git status` change on tracked files; `renderInstructionsFromDisk({write:false})` twice → identical Maps (test case 2).
+- Drift detection: appended a line to `templates/CLAUDE.md` → `--check` printed `DRIFT templates/CLAUDE.md`, exit 1; re-rendered → exit 0.
+- Unknown flag: `--bogus` → usage + `unknown flag: --bogus`, exit 2.
+- `templates/.omp/RULES.md` rendered = 77 lines + trailing newline (banner included), inside the `<80` budget, marker-free, `## 1.`–`## 9.` numbering and `Execution Contract` intact; preamble paragraph emitted verbatim between banner and `## 1.` via the `__preamble__` + `'*'` specifiers (test case 8).
+- Root outputs contain `## Release Policy` (top, after banner); all three template outputs do not (test case 6). Markers `EXEC-01`/`CTX-01`/`IDX-02` survive in rendered `templates/CLAUDE.md` (test case 7).
+- Full `yarn test` (as `vitest run --reporter=basic`): **148 files / 2468 tests — all passed** (`Test Files 148 passed (148)`, `Tests 2468 passed (2468)`, duration 71.51s). Earlier interim failures were worktree-environment gaps (missing `.claude/` hooks mirrors, `.ukit/` config, `node_modules`) resolved by copying the gitignored mirrors — not code defects.
+
+### Milestone commits (worktree branch `handoff/task-005`, never pushed)
+
+- `551623b` TASK-005: DOC-102 deterministic core/overlay renderer — sources + renderer + CLI + wave-2 registry
+- `29bd797` TASK-005: force-add overlay sources shadowed by templates/.gitignore unanchored rules

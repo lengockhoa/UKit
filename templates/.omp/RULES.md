@@ -1,4 +1,5 @@
 # .omp/RULES.md — sticky always-apply rules
+<!-- generated: templates/instructions/ — edit sources, then yarn docs:render -->
 
 omp re-attaches this file near every turn from its native location (`.omp/RULES.md` only, never a
 copy elsewhere). It carries the always-apply subset of root `AGENTS.md` that must survive even when

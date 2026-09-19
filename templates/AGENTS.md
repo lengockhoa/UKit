@@ -1,4 +1,5 @@
 # AGENTS.md — {{project.name}}
+<!-- generated: templates/instructions/ — edit sources, then yarn docs:render -->
 
 ## Core Rule
 <!-- RULES: CORE-01 CORE-02 -->
