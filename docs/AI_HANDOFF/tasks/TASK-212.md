@@ -118,3 +118,24 @@ grep -nE "anthropic|openai|deepseek|z\.ai|minimax" docs/PROMPT_CACHING.md → ex
 - Test case 3 pattern includes vendor *names*, not just domains — pointer paragraph written without any vendor names to keep canonical at zero matches.
 - Worktree was missing gitignored install artifacts (`CLAUDE.md`, `AGENTS.md`, `.ukit/README.md`, `.codex/README.md`, `.omp/`, `docs/WORKLOG_ARCHIVE.md`) required by render/registry tests; regenerated/copied from main repo. All are gitignored — no tracked pollution.
 - `templates/docs/PROMPT_CACHING.md` untouched. No commits made.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: kimi-k2.5 (Moonshot AI) — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 879dc94
+
+### Verification (fresh re-runs on main)
+
+- `vitest run tests/core/releaseDocs.test.js tests/consistency/instructionRender.test.js tests/integration/artifactReferenceIntegrity.test.js tests/consistency/docRegistry.test.js` → 46/46 PASS.
+- `wc -l`: `docs/PROMPT_CACHING.md` 190 (≤230 ✓), `docs/research/PROMPT_CACHING_VENDOR_EVIDENCE.md` 203.
+- `grep -nE "anthropic|openai|deepseek|z\.ai|minimax" docs/PROMPT_CACHING.md` → 0 matches (canonical carries no vendor names/URLs; pointer paragraph written vendor-name-free).
+- `releaseDocs.test.js` asserted strings verified in canonical file: `renders stable deterministic bytes intended to preserve cacheable prefixes` present (1×), `epoch`/`mandate` regexes pass, no-overclaim loop green.
+- `instructionRender.test.js` floor now registry-derived (`budget.min_lines` → tpl-docs-dir fallback → named constant `TPL_PROMPT_CACHING_MIN_LINES_FALLBACK` with registry-link comment) — no bare magic number (FR-012 ✓).
+- `templates/docs/PROMPT_CACHING.md` untouched (`git diff` shows no change).
+
+### Findings
+
+- Vendor evidence moved verbatim to research file with provenance/back-pointer header; all 5 vendor sections + Non-items + Sources present.
+- Canonical retains: provenance, Overview, evidence labels, CTX-01..10, application note, SHOULD, never-do, history boundary, correctness-over-prefix, runtime tool-call policy, adoption matrix — FR-011 complete.
+- Registry entry for the research file landed via TASK-207 batching (verified in documentation.yaml; docRegistry coverage test green).

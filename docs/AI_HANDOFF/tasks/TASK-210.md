@@ -124,3 +124,23 @@ node bin/ukit doctor --docs   (exit=1 — pre-existing non-doc failures only)
 - **Worktree env seeding (untracked artifacts):** the worktree lacked gitignored files that the real-repo `docContracts` test requires (`CLAUDE.md`, `AGENTS.md`, `docs/WORKLOG_ARCHIVE.md`, `.codex/README.md`, `.omp/`, `.ukit/README.md`). Fixed by `yarn docs:render` (regenerates CLAUDE/AGENTS + mirrors) plus minimal seeding of the missing runtime artifacts. Nothing committed.
 - `doctor --docs` exit=1 in the worktree comes from pre-existing install-state checks (`project-important` wiring, `docs/AI_HANDOFF`), not the doc-contract block — block reports `0 errors`. A warning-severity check prints `(warning)` and is advisory-only per spec.
 - Skip-advisory wording uses `—` separator before "skipped" so it does not collide with the `Doc contract checks:` block header.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: kimi-k2.5 (Moonshot AI) — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 879dc94
+
+### Verification (fresh re-runs on main)
+
+- `vitest run tests/cli/doctorCommand.test.js tests/consistency/docContracts.test.js` → 38/38 PASS (4 new --docs cases present).
+- `node bin/ukit doctor --docs` (live, maintainer repo) → `[UKit] Doc contract checks:` block, 7 per-check `✓` lines, `summary: 7 passed, 0 errors, 0 warnings, 0 skipped`; warning check prints `(warning)` + remedy, advisory only.
+- `scripts/release/verify-release.mjs` line 49: `label: 'Doc contracts'` step present before core suite; `docs/RELEASE_CHECKLIST.md` mentions the step (FR-008 ✓).
+- Manifest-absent branch prints skip advisory without touching exitCode (verified in code: `docContractErrors` only set inside the manifest-exists branch; test case 2 green).
+
+### Findings
+
+- `--docs` correctly added to KNOWN_FLAGS + help; `--bogus` rejection unchanged.
+- Error path feeds the existing `process.exitCode = 1` tail — no bespoke exit handling. Correct per FR-007.
+- Worktree env-seeding deviations are untracked/gitignored artifacts — nothing committed; confirmed `git status` clean on main.
+- Minor note (non-blocking): warning check prints `✓ … (warning)` — `passed:true` by design per SPEC §14 advisory semantics; summary counts it as passed, not warning, in `summary.warnings`. Acceptable; consistent with docContracts contract.

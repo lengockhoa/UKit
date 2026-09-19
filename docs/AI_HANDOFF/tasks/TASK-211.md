@@ -121,3 +121,22 @@ wc -l docs/BUGFIX.md docs/BUG_TEMPLATE.md docs/BUG_METRICS.md → 3 / 3 / 3
 - `tests/consistency/docRegistry.test.js` has 1 failure — `entry path '.ukit/README.md' does not exist on disk`. Verified **pre-existing**: same failure reproduces on a clean `git stash` of this worktree (`.ukit/` runtime files are gitignored and absent in the worktree). Not caused by this task; no registry edits were in scope.
 - Templates `BUG_INDEX.md` uses the shipped template-variant content (its own SOP/intake/metrics text), matching pre-existing template/repo drift — both copies now carry identical section names.
 
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: kimi-k2.5 (Moonshot AI) — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 879dc94
+
+### Verification (fresh re-runs on main)
+
+- `vitest run tests/consistency/bugDocs.test.js tests/index/indexing.test.js tests/consistency/docArchiveLinks.test.js` → 89/89 PASS on merged main (executor's docRegistry worktree failure was env-seeding, confirmed resolved).
+- `grep -c "^## " docs/BUG_INDEX.md` → 5 sections: Entry format, Seed samples, Bugfix SOP, Intake Template, Metrics Baseline. Register entries first; `Files changed:` lines intact at lines 10/22/30 — hotspot parser shape preserved (indexing.test.js 76/76 green).
+- `wc -l` stubs: 3/3/3 lines in both `docs/` and `templates/docs/` (≤6 ✓); stubs point to BUG_INDEX.md (FR-009 wording ✓).
+- `docArchiveLinks.test.js` liveAlias dead branch removed; 5/5 tests pass — offender detection unchanged.
+
+### Findings
+
+- Template `BUG_INDEX.md` legitimately uses shipped-variant content (pre-existing repo↔template drift, documented); section names identical — consistent with FR-009.
+- No registry edits needed (all four files keep existing entries) — matches task spec.
+- Consolidation is verbatim-ish as FR-009 permits; no content loss detected (SOP decision tree, intake fields, metrics schema all present).

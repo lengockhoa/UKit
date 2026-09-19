@@ -156,3 +156,23 @@ Regression: vitest run tests/consistency/ → 27 files, 411 tests, all passed.
   `.codex/`, `docs/WORKLOG_ARCHIVE.md`) were materialised in the worktree via
   `yarn docs:render` + copies from the main repo — required so registry existence
   checks see a real repo.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: kimi-k2.5 (Moonshot AI) — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 879dc94
+
+### Verification (fresh re-runs on main)
+
+- `vitest run tests/consistency/docContracts.test.js tests/consistency/contextDocsParity.test.js tests/consistency/docRegistry.test.js` → 42/42 PASS.
+- `node -e "import('./src/core/docContracts.js')...runDocContractChecks({rootDir:process.cwd()})"` equivalent exercised via `ukit doctor --docs` live run → `summary: 7 passed, 0 errors, 0 warnings, 0 skipped`; warning-enforcement budget (core.md 211>160) correctly advisory-only (deferred to DOC-305 per PLAN).
+- `runDocContractChecks` implements all 7 FR-005 rule ids (links, stale-version, render-vars, commands, budgets, registry, templates); signature `{checks, summary:{errors,warnings,passed,skipped}}` matches SPEC §8 exactly; never-throws contract covered by fixture tests (missing manifest → skipped, no throw).
+- Imports restricted to `yaml` (already a runtime dep, ^2.9.0) + node stdlib — zero new deps.
+- `ruleCoverageReport` returns `{missing, duplicate, missingTargets}`; back-compat confirmed (existing callers green); both `_TEMPLATE.md` copies declare the 4-field header and are byte-identical.
+
+### Findings
+
+- Fail-closed `missingTargets` correctly lands absent `marker_in` targets (synthetic cases in contextDocsParity cover both directions).
+- Stale-version allowlist +3 entries (`CLAUDE.md`, `AGENTS.md`, `docs/WORKLOG_ARCHIVE.md`) is a documented, reasonable deviation — env-interpolated/immutable files, consistent with staleVersionProse precedent.
+- Enum mirroring (no import from test file) avoids test→src cycle as specified in Interfaces. Clean implementation.

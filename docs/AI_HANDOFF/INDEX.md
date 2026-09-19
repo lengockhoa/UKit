@@ -11,12 +11,12 @@ Cycle: C28 (planned) — last completed: C27 (see `archive/cycle-27/`)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-207 | Routing context-layer metadata (documentation.yaml context_layers + `docs=` route segment) | P2 | M | pending_review | - | - | tasks/TASK-207.md |
-| TASK-208 | Host capability matrix with evidence states (hostCapabilities.yaml + HOST_CAPABILITY_MATRIX.md) | P2 | S | pending_review | - | - | tasks/TASK-208.md |
-| TASK-209 | Doc contract validator (docContracts.js + ruleCoverageReport fail-closed + template header contract) | P2 | L | pending_review | - | - | tasks/TASK-209.md |
-| TASK-210 | Doctor/release integration (`ukit doctor --docs` + verify-release doc step) | P2 | M | pending_review | - | - | tasks/TASK-210.md |
-| TASK-211 | Bug-doc consolidation (BUGFIX/BUG_TEMPLATE/BUG_METRICS → BUG_INDEX.md + stubs) | P2 | M | pending_review | - | - | tasks/TASK-211.md |
-| TASK-212 | PROMPT_CACHING split (vendor evidence → docs/research/) | P2 | M | pending_review | - | - | tasks/TASK-212.md |
+| TASK-207 | Routing context-layer metadata (documentation.yaml context_layers + `docs=` route segment) | P2 | M | done | - | - | tasks/TASK-207.md |
+| TASK-208 | Host capability matrix with evidence states (hostCapabilities.yaml + HOST_CAPABILITY_MATRIX.md) | P2 | S | done | - | - | tasks/TASK-208.md |
+| TASK-209 | Doc contract validator (docContracts.js + ruleCoverageReport fail-closed + template header contract) | P2 | L | done | - | - | tasks/TASK-209.md |
+| TASK-210 | Doctor/release integration (`ukit doctor --docs` + verify-release doc step) | P2 | M | done | - | - | tasks/TASK-210.md |
+| TASK-211 | Bug-doc consolidation (BUGFIX/BUG_TEMPLATE/BUG_METRICS → BUG_INDEX.md + stubs) | P2 | M | done | - | - | tasks/TASK-211.md |
+| TASK-212 | PROMPT_CACHING split (vendor evidence → docs/research/) | P2 | M | done | - | - | tasks/TASK-212.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 

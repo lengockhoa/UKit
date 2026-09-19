@@ -89,3 +89,21 @@ Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
   - `tests/consistency/hostCapabilityMatrix.test.js` (NEW — 6 cases per §Test Cases incl. fixture-driven edges)
 - Deviations: `observed` cells carry a `note` field (validator also accepts `evidence` string) since SPEC schema shows `evidence?` optional; doc table cell states match manifest cell-for-cell.
 - No commits made.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: kimi-k2.5 (Moonshot AI) — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved`
+- Date: 2026-09-19 | Reviewed on main @ 879dc94
+
+### Verification (fresh re-runs on main)
+
+- `vitest run tests/consistency/hostCapabilityMatrix.test.js tests/consistency/docRegistry.test.js` → 6/6 + 14/14 PASS on merged main (executor's two worktree-only failures were env-seeding artifacts; registry coverage resolved by TASK-207 batching as planned).
+- All 11 `tested` evidence paths verified on disk: installPipeline, mappingFingerprint, skillRouterHook, reinjectContextHook, stopCoordinator, artifactReferenceIntegrity, instructionRender, repairBrokenHooks, ompAgentParity, ompHookBridge (+ ompCommandParity cited in a note) — all exist.
+- `docs/HOST_CAPABILITY_MATRIX.md` ≤80 lines, table parses cell-for-cell equal to manifest (enforced by test 2, green).
+
+### Findings
+
+- Schema matches FR-003 exactly: version 1, 4 hosts × 9 capabilities, states ∈ {tested, observed, unknown}; `tested` requires `tests/**` evidence path (existence-enforced), `observed` requires note/evidence string. `unknown` cells legitimately have none.
+- Conservative claim discipline: e.g. opencode/omp `context-files` marked `observed` rather than `tested` where coverage is indirect — no bare claims.
+- No unrelated changes; no registry edit needed (batched into TASK-207 per SPEC §15, correct).

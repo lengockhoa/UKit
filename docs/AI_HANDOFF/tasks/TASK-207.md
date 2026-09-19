@@ -121,3 +121,23 @@ diff -q templates/.claude/ukit/index/route-task.mjs .claude/ukit/index/route-tas
 - `formatDisplayRouteSummary` gained a `docs` segment pass-through (required by acceptance: `docs=` must appear in printed summary line).
 - Placeholder files for 208/212 targets noted above — required for `docRegistry.test.js` to pass in this isolated worktree (per PLAN, files land same wave).
 
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: kimi-k2.5 (Moonshot AI) — different model than executor (claude-sonnet-4-6)
+- Verdict: `approved_minor`
+- Date: 2026-09-19 | Reviewed on main @ 879dc94
+
+### Verification (fresh re-runs on main, not executor report)
+
+- `vitest run tests/index/taskRouting.test.js tests/consistency/docRegistry.test.js` → 82/82 PASS (in combined run of 116).
+- `node .claude/ukit/index/route-task.mjs "refactor the parser" | grep docs=` → `summary: task=simple | docs=[MEMORY.md] | policy=recommend-only` ✓
+- `diff -q templates/.claude/ukit/index/route-task.mjs .claude/ukit/index/route-task.mjs` → byte-identical ✓
+- `context_layers` block in `manifests/documentation.yaml` validates (task_types trivial/simple/non-trivial; intents open-ended/handoff; `queued-task` omitted per SPEC §14 — declared rationale comment present at line 722).
+- Zero new runtime deps (package.json untouched).
+
+### Findings (minor — no change required)
+
+1. Code constant `CONTEXT_LAYER_DOCS` carries two keys not in the declared YAML: `taskTypes['shared-simple']` and `intents['open-ended-status']`. Executor documented `shared-simple` in Deviations (matches deriveContextMode's FULL lane); `open-ended-status` is undocumented but consistent with intentMode variants. Acceptable — YAML stays SPEC-exact, code mirrors runtime lanes. If DOC-3xx adds registry↔code sync enforcement, these keys must be whitelisted.
+2. `docs=` segment placed after `targets` per FR-002; bounded to 4 basenames; `contextDocs` field exposed on routeSummary (line 344). Display pass-through in `route-task.mjs` `formatDisplayRouteSummary` confirmed working (see grep above).
+3. `tests/integration/packageArtifact.test.js` ceiling bump 6,762,000 → 6,800,000 attributed to C27+C28 growth; justified with measured delta + headroom comment — acceptable release-mechanics change.
