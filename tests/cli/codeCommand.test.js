@@ -162,3 +162,54 @@ describe('runCode help / unknown', () => {
     }
   });
 });
+
+describe('runCode impact --depth / context --diagnostics (TASK-206)', () => {
+  it('impact --depth 3 forwards depth → multi-hop dependent edges via impactSet', async () => {
+    await seedIndex(tmpDir);
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    // chain: consumer.js imports cli/index.js; top.js imports consumer.js
+    await fs.writeFile(
+      path.join(indexDir, 'imports.json'),
+      JSON.stringify({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        items: [
+          { from: 'src/consumer.js', to: './cli/index.js', kind: 'import' },
+          { from: 'src/top.js', to: './consumer.js', kind: 'import' },
+        ],
+      }),
+    );
+    const log = captureLog();
+    try {
+      await runCode({ projectRoot: tmpDir, argv: ['impact', 'src/cli/index.js', '--depth', '3', '--json'] });
+      const packet = JSON.parse(log.output());
+      expect(validatePacket(packet).ok).toBe(true);
+      const targets = packet.relations.map((r) => r.to);
+      // depth>1 reaches the transitive dependent src/top.js
+      expect(targets).toContain('src/top.js');
+      expect(targets).toContain('src/consumer.js');
+    } finally {
+      log.restore();
+    }
+  });
+
+  it('context --diagnostics emits object next_actions for dirty broken files', async () => {
+    await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src', 'broken.js'), 'function (\n');
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.mkdir(indexDir, { recursive: true });
+    await fs.writeFile(
+      path.join(indexDir, 'dirty.json'),
+      JSON.stringify({ schemaVersion: 1, paths: ['src/broken.js'], saturated: false, updatedAt: '2026-01-01T00:00:00Z' }),
+    );
+    const log = captureLog();
+    try {
+      await runCode({ projectRoot: tmpDir, argv: ['context', 'fix bug', '--diagnostics', '--json'] });
+      const packet = JSON.parse(log.output());
+      expect(validatePacket(packet).ok).toBe(true);
+      expect(packet.next_actions.some((n) => n && n.kind === 'stale')).toBe(true);
+      expect(packet.next_actions.some((n) => n && n.kind === 'diagnostic' && n.file === 'src/broken.js')).toBe(true);
+    } finally {
+      log.restore();
+    }
+  });
+});

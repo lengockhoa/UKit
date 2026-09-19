@@ -168,8 +168,16 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         deep_flow: 6000,
         analogy: 4000,
       },
-      freshness: { guardLevel: 'L0', autoRefresh: false },
-      retriever: { limit: 20, bm25: { k1: 1.2, b: 0.75 } },
+      freshness: { guardLevel: 'L0', autoRefresh: false, incremental: true },
+      retriever: {
+        limit: 20,
+        bm25: { k1: 1.2, b: 0.75 },
+        merge: 'rrf',
+        rrfK: 60,
+        weights: { exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0 },
+      },
+      impact: { defaultDepth: 2, maxDepth: 4, maxNodes: 200 },
+      diagnostics: { enabled: true, timeoutMs: 8000 },
       providers: { semantic: 'null' },
     },
     memoryV2: {
@@ -405,6 +413,7 @@ export function validateRuntimeConfig(config) {
         errors.push(`codeIntel.freshness.guardLevel must be one of: ${[...VALID_GUARD_LEVELS].join(', ')}.`);
       }
       pushBooleanError(errors, codeIntel.freshness.autoRefresh, 'codeIntel.freshness.autoRefresh');
+      pushBooleanError(errors, codeIntel.freshness.incremental, 'codeIntel.freshness.incremental');
     }
     if (!isPlainObject(codeIntel.retriever)) {
       errors.push('codeIntel.retriever must be an object.');
@@ -416,6 +425,33 @@ export function validateRuntimeConfig(config) {
         pushPositiveNumberError(errors, codeIntel.retriever.bm25.k1, 'codeIntel.retriever.bm25.k1');
         pushPositiveNumberError(errors, codeIntel.retriever.bm25.b, 'codeIntel.retriever.bm25.b');
       }
+      const VALID_RETRIEVER_MERGES = new Set(['rrf', 'concat']);
+      if (!VALID_RETRIEVER_MERGES.has(codeIntel.retriever.merge)) {
+        errors.push(`codeIntel.retriever.merge must be one of: ${[...VALID_RETRIEVER_MERGES].join(', ')}.`);
+      }
+      pushPositiveNumberError(errors, codeIntel.retriever.rrfK, 'codeIntel.retriever.rrfK');
+      if (!isPlainObject(codeIntel.retriever.weights)) {
+        errors.push('codeIntel.retriever.weights must be an object.');
+      } else {
+        for (const lane of ['exact', 'symbol', 'bm25', 'semantic']) {
+          if (typeof codeIntel.retriever.weights[lane] !== 'number' || Number.isNaN(codeIntel.retriever.weights[lane])) {
+            errors.push(`codeIntel.retriever.weights.${lane} must be a number.`);
+          }
+        }
+      }
+    }
+    if (!isPlainObject(codeIntel.impact)) {
+      errors.push('codeIntel.impact must be an object.');
+    } else {
+      pushPositiveNumberError(errors, codeIntel.impact.defaultDepth, 'codeIntel.impact.defaultDepth');
+      pushPositiveNumberError(errors, codeIntel.impact.maxDepth, 'codeIntel.impact.maxDepth');
+      pushPositiveNumberError(errors, codeIntel.impact.maxNodes, 'codeIntel.impact.maxNodes');
+    }
+    if (!isPlainObject(codeIntel.diagnostics)) {
+      errors.push('codeIntel.diagnostics must be an object.');
+    } else {
+      pushBooleanError(errors, codeIntel.diagnostics.enabled, 'codeIntel.diagnostics.enabled');
+      pushPositiveNumberError(errors, codeIntel.diagnostics.timeoutMs, 'codeIntel.diagnostics.timeoutMs');
     }
     if (!isPlainObject(codeIntel.providers)) {
       errors.push('codeIntel.providers must be an object.');

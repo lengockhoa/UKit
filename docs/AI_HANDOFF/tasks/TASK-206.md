@@ -1,6 +1,6 @@
 # TASK-206 — Diagnostics → next_actions + CLI wiring
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -96,7 +96,47 @@ node ./bin/ukit code context "fix bug" --diagnostics                   # smoke
 
 ## Executor Report
 
-(pending)
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+
+RED_OUTPUT (excerpt, before implementation):
+```
+FAIL tests/core/diagnostics.test.js [ module not found: ../../src/core/codeintel/diagnostics.js ]
+FAIL tests/cli/codeCommand.test.js > impact --depth 3 ... multi-hop dependent edges
+FAIL tests/cli/codeCommand.test.js > context --diagnostics ... object next_actions
+FAIL tests/core/contextPacket.test.js > packetToText object next_actions
+FAIL tests/core/runtimeConfig.test.js > codeIntel SPEC §10 (merge/rrfK/impact/diagnostics defaults + validation)
+Test Files 4 failed | Tests 7 failed, 28 passed
+```
+
+GREEN / verification (fresh run, worktree root):
+```
+vitest run tests/core/diagnostics.test.js tests/core/contextPacket.test.js \
+  tests/cli/codeCommand.test.js tests/core/runtimeConfig.test.js \
+  tests/core/codeintel.test.js tests/core/freshness.test.js \
+  tests/core/invalidation.test.js tests/core/impact.test.js tests/core/retrieverRrf.test.js
+→ Test Files 9 passed (9) | Tests 93 passed (93)
+node ./bin/ukit code impact --depth 2 src/cli/index.js   → valid packet text, no crash
+node ./bin/ukit code context "fix bug" --diagnostics    → valid packet; dirty.json absent → no object entries (correct degrade)
+```
+
+Files changed:
+- `src/core/codeintel/diagnostics.js` (NEW — `runDiagnostics`, `_spawn` test seam)
+- `src/core/codeintel/compiler.js` (depth→impactSet in impact mode; diagnostics lane → object `next_actions`)
+- `src/core/codeintel/packet.js` (`packetToText` renders object next_actions `- [kind] file(s) — msg`)
+- `src/cli/commands/code.js` (`--depth N` on impact, `--diagnostics` on context, help text)
+- `src/core/runtimeConfig.js` (`codeIntel.retriever.{merge,rrfK,weights}`, `impact.*`, `diagnostics.*`, `freshness.incremental` defaults + validation)
+- `templates/ukit/storage/config.json` (same codeIntel keys)
+- `tests/core/diagnostics.test.js` (NEW — cases 1–6)
+- `tests/core/contextPacket.test.js` (case 7 appended)
+- `tests/cli/codeCommand.test.js` (case 8 appended)
+- `tests/core/runtimeConfig.test.js` (case 9 appended + freshness default updated for `incremental`)
+
+Deviations:
+- `depth` default comes from `codeIntel.impact.defaultDepth` (2); `--depth` absent ⇒ routed default (per SPEC §8) rather than C26 1-hop. Multi-hop lane uses retriever in `search` mode to avoid duplicate 1-hop edges.
+- `runDiagnostics` accepts `_spawn` injection seam so timeout test is deterministic (real `node --check` on a trivial file finishes in <1ms).
+- Case 9 landed in `tests/core/runtimeConfig.test.js` (nearest existing config-validation file).
 
 ## Reviewer Verdict
 

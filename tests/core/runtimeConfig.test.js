@@ -292,7 +292,7 @@ describe('codeIntel / memoryV2 defaults (SPEC §9)', () => {
       deep_flow: 6000,
       analogy: 4000,
     });
-    expect(config.codeIntel.freshness).toEqual({ guardLevel: 'L0', autoRefresh: false });
+    expect(config.codeIntel.freshness).toEqual({ guardLevel: 'L0', autoRefresh: false, incremental: true });
     expect(config.codeIntel.retriever.limit).toBe(20);
     expect(config.codeIntel.retriever.bm25).toEqual({ k1: 1.2, b: 0.75 });
     expect(config.codeIntel.providers).toEqual({ semantic: 'null' });
@@ -362,5 +362,48 @@ describe('codeIntel / memoryV2 defaults (SPEC §9)', () => {
     expect(validation.errors).toContain('memoryV2.episodeTtlDays must be a positive number.');
     expect(validation.errors).toContain('memoryV2.promotion.episodeToRuleRequiresApproval must be boolean.');
     expect(validation.errors).toContain('memoryV2.recall.maxRecords must be a positive number.');
+  });
+});
+
+describe('codeIntel SPEC §10 config blocks (TASK-206)', () => {
+  it('ships retriever merge/rrfK/weights + impact + diagnostics defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.codeIntel.retriever.merge).toBe('rrf');
+    expect(config.codeIntel.retriever.rrfK).toBe(60);
+    expect(config.codeIntel.retriever.weights).toEqual({ exact: 1.0, symbol: 1.2, bm25: 0.8, semantic: 1.0 });
+    expect(config.codeIntel.impact).toEqual({ defaultDepth: 2, maxDepth: 4, maxNodes: 200 });
+    expect(config.codeIntel.diagnostics).toEqual({ enabled: true, timeoutMs: 8000 });
+    expect(config.codeIntel.freshness.incremental).toBe(true);
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('rejects codeIntel.retriever.merge bogus via inspectRuntimeConfig', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ codeIntel: { retriever: { merge: 'bogus' } } }),
+    );
+
+    const inspection = await inspectRuntimeConfig(tmpDir);
+
+    expect(inspection.valid).toBe(false);
+    expect(inspection.errors.some((e) => e.startsWith('codeIntel.retriever.merge must be one of'))).toBe(true);
+  });
+
+  it('rejects non-positive impact depth and diagnostics timeoutMs', () => {
+    const config = buildDefaultRuntimeConfig({
+      codeIntel: {
+        impact: { defaultDepth: 0 },
+        diagnostics: { timeoutMs: -1 },
+        freshness: { incremental: 'yes' },
+      },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('codeIntel.impact.defaultDepth must be a positive number.');
+    expect(validation.errors).toContain('codeIntel.diagnostics.timeoutMs must be a positive number.');
+    expect(validation.errors).toContain('codeIntel.freshness.incremental must be boolean.');
   });
 });

@@ -16,7 +16,7 @@ Cycle: C27 (planned) — last completed: C26 (see `archive/cycle-26/`)
 | TASK-203 | Impact/trace depth 2-hop+ (impact.js) | P1 | M | pending_review | - | - | tasks/TASK-203.md |
 | TASK-204 | Incremental overlay + per-branch snapshot (freshness.js) | P1 | M | pending_review | - | - | tasks/TASK-204.md |
 | TASK-205 | Post-edit invalidation hooks (invalidation.js) | P1 | S | pending_review | - | - | tasks/TASK-205.md |
-| TASK-206 | Diagnostics → next_actions + CLI wiring (diagnostics.js, compiler.js, code.js) | P1 | M | ready | - | - | tasks/TASK-206.md |
+| TASK-206 | Diagnostics → next_actions + CLI wiring (diagnostics.js, compiler.js, code.js) | P1 | M | pending_review | - | - | tasks/TASK-206.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
 

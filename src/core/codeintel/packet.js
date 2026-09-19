@@ -131,7 +131,15 @@ export function packetToText(packet) {
 
   lines.push('');
   lines.push('## Next Actions');
-  for (const n of packet.next_actions ?? []) lines.push(`- ${n}`);
+  for (const n of packet.next_actions ?? []) {
+    if (n && typeof n === 'object') {
+      // Object form (SPEC §8): - [<kind>] <file(s)> — <message>
+      const target = Array.isArray(n.files) ? n.files.join(', ') : (n.file ?? '');
+      lines.push(`- [${n.kind ?? 'action'}] ${target} — ${n.message ?? n.why ?? ''}`);
+    } else {
+      lines.push(`- ${n}`);
+    }
+  }
   if ((packet.next_actions ?? []).length === 0) lines.push('(none)');
 
   return lines.join('\n');

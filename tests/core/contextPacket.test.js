@@ -63,3 +63,20 @@ describe('Context Packet v1', () => {
     expect(packetToText(packet)).toBe(text);
   });
 });
+
+describe('packetToText object next_actions (TASK-206)', () => {
+  it('renders object next_actions as - [<kind>] <file(s)> — <message>, strings unchanged', () => {
+    const packet = createPacket({ repo: '/r', snapshot: 'abc', taskType: 'targeted', budget: { requested: 100 } });
+    packet.next_actions.push('ukit index refresh — snapshot stale');
+    packet.next_actions.push({ kind: 'diagnostic', file: 'src/broken.js', message: 'SyntaxError: bad', severity: 'error' });
+    packet.next_actions.push({ kind: 'stale', files: ['src/a.js', 'src/b.js'], why: 'dirty-since-index' });
+
+    const text = packetToText(packet);
+    expect(text).toContain('## Next Actions');
+    expect(text).toContain('- ukit index refresh — snapshot stale');
+    expect(text).toContain('- [diagnostic] src/broken.js — SyntaxError: bad');
+    expect(text).toContain('- [stale] src/a.js, src/b.js — dirty-since-index');
+    // mixed next_actions still validate
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+});

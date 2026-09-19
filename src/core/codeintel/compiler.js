@@ -5,6 +5,10 @@ import { createPacket, addEvidence, validatePacket } from './packet.js';
 import { guardLevel } from './freshness.js';
 import { routeTask } from './router.js';
 import { retrieve } from './retriever.js';
+import { impactSet } from './impact.js';
+import { readDirty } from './invalidation.js';
+import { runDiagnostics } from './diagnostics.js';
+import { createEdge } from './providers.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 
 // Context Compiler v1 (SPEC §5–§8) — the peek→expand→read detail ladder.
@@ -95,12 +99,16 @@ function normalizeTask(task) {
 }
 
 /**
- * compileContext(projectRoot, task, { mode?, budget?, depth?, read?, filesHinted? })
+ * compileContext(projectRoot, task, { mode?, budget?, depth?, read?, filesHinted?, diagnostics? })
  *   → packet (Context Packet v1, always validatePacket-clean)
  *
  * `task` is a prompt string or `{ prompt, hasError?, filesHinted?, flags? }`.
  * `mode` forces the router mode (same as `task.flags.mode`).
  * `budget` overrides the routed token budget. `read:true` forces L2 excerpts.
+ * `depth` (>1, impact mode only) routes relations through multi-hop `impactSet`;
+ * `diagnostics` (default config.codeIntel.diagnostics.enabled) appends object
+ * `next_actions` — `{kind:'stale'}` for the dirty set + `{kind:'diagnostic'}`
+ * per `runDiagnostics` result.
  */
 export async function compileContext(projectRoot, task, options = {}) {
   const rootDir = path.resolve(projectRoot ?? process.cwd());
@@ -173,10 +181,21 @@ export async function compileContext(projectRoot, task, options = {}) {
     : (input.prompt ?? '');
   const retrieveMode = mode === 'impact' ? 'impact' : 'search';
 
+  // Impact-mode hop depth: explicit opt > config default. depth > 1 switches
+  // relations to the multi-hop impactSet lane; depth 1 keeps the C26 1-hop lane.
+  const impactDefaults = config?.codeIntel?.impact ?? {};
+  const configuredDepth = typeof impactDefaults.defaultDepth === 'number' ? impactDefaults.defaultDepth : 2;
+  const depth = typeof opts.depth === 'number' && Number.isFinite(opts.depth) && opts.depth > 0
+    ? opts.depth
+    : configuredDepth;
+  const multiHopImpact = mode === 'impact' && depth > 1;
+
   let result = { anchors: [], evidence: [], relations: [], omitted: [] };
   try {
     result = await retrieve(rootDir, query, {
-      mode: retrieveMode,
+      // Multi-hop lane handles relations itself — retriever stays in 'search'
+      // mode so its 1-hop edges do not duplicate impactSet output.
+      mode: multiHopImpact ? 'search' : retrieveMode,
       snapshot: typeof identity.identity === 'string' ? identity.identity : null,
     });
   } catch {
@@ -185,6 +204,33 @@ export async function compileContext(projectRoot, task, options = {}) {
 
   for (const entry of result.omitted ?? []) {
     packet.omitted.push(entry);
+  }
+
+  // Multi-hop impact relations (SPEC §8): BFS over imports/calls artifacts at
+  // the requested depth, mapped to the canonical createEdge shape.
+  if (multiHopImpact) {
+    try {
+      const seeds = (result.anchors ?? []).map((a) => a?.path).filter(Boolean);
+      const impact = await impactSet(rootDir, seeds, { depth, direction: 'dependents' });
+      result = {
+        ...result,
+        relations: impact.edges.map((edge) => createEdge({
+          from: edge.from,
+          to: edge.to,
+          kind: edge.kind ?? 'import',
+          confidence: 1,
+          provider: 'index-file',
+          evidence: 'imports.json',
+          snapshot: typeof identity.identity === 'string' ? identity.identity : null,
+        })),
+      };
+      for (const entry of impact.omitted ?? []) packet.omitted.push(entry);
+      if (impact.truncated) {
+        packet.omitted.push({ what: 'impact-nodes', why: 'truncated' });
+      }
+    } catch {
+      packet.omitted.push({ what: 'impact-lane', why: 'impact-error' });
+    }
   }
 
   // L0 peek emits outline-level evidence only: same paths, no excerpts.
@@ -230,6 +276,35 @@ export async function compileContext(projectRoot, task, options = {}) {
   packet.relations = fitted.relations;
   packet.omitted.push(...dropped);
   packet.budget.used = fitted.used;
+
+  // Diagnostics lane (SPEC §8): non-destructive dirty-set read → stale entry +
+  // cheap per-file checks → diagnostic entries. Mixed string/object
+  // next_actions is contract-legal (validatePacket only requires an array).
+  const diagnosticsEnabled = typeof opts.diagnostics === 'boolean'
+    ? opts.diagnostics
+    : config?.codeIntel?.diagnostics?.enabled === true;
+  if (diagnosticsEnabled) {
+    try {
+      const dirty = await readDirty(rootDir);
+      if (dirty.length > 0) {
+        packet.next_actions.push({ kind: 'stale', files: dirty.slice(0, 10), why: 'dirty-since-index' });
+        const timeoutMs = typeof config?.codeIntel?.diagnostics?.timeoutMs === 'number'
+          ? config.codeIntel.diagnostics.timeoutMs
+          : 8000;
+        const diags = await runDiagnostics(rootDir, dirty, { timeoutMs });
+        for (const d of diags.slice(0, 10)) {
+          packet.next_actions.push({
+            kind: 'diagnostic',
+            file: d.file,
+            message: d.message,
+            severity: d.severity,
+          });
+        }
+      }
+    } catch {
+      packet.omitted.push({ what: 'diagnostics', why: 'diagnostics-error' });
+    }
+  }
 
   const validation = validatePacket(packet);
   if (!validation.ok) {

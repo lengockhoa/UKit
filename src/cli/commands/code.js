@@ -128,33 +128,38 @@ export async function runCode({ projectRoot, argv = [] }) {
 
   if (subcommand === 'context') {
     const { value: mode, rest: afterMode } = extractFlag(withoutJson, '--mode');
-    const { value: budgetArg, rest: args } = extractFlag(afterMode, '--budget');
+    const { value: budgetArg, rest: afterBudget } = extractFlag(afterMode, '--budget');
     const budget = budgetArg !== null ? parsePositiveInt(budgetArg, null) : undefined;
+    const diagnostics = hasFlag(afterBudget, '--diagnostics');
+    const args = afterBudget.filter((arg) => arg !== '--diagnostics');
     const task = args.join(' ').trim();
     if (!task) {
-      console.error('[UKit] Missing task. Usage: ukit code context "<task>" [--mode m] [--budget n] [--json]');
+      console.error('[UKit] Missing task. Usage: ukit code context "<task>" [--mode m] [--budget n] [--diagnostics] [--json]');
       process.exitCode = 1;
       return;
     }
     const packet = await compileContext(projectRoot, task, {
       mode: mode ?? undefined,
       budget: budget ?? undefined,
+      diagnostics: diagnostics || undefined,
     });
     printPacket(packet, { json });
     return;
   }
 
   // subcommand === 'impact'
-  const target = withoutJson[0];
+  const { value: depthArg, rest: impactArgs } = extractFlag(withoutJson, '--depth');
+  const depth = depthArg !== null ? parsePositiveInt(depthArg, null) : undefined;
+  const target = impactArgs[0];
   if (!target) {
-    console.error('[UKit] Missing target. Usage: ukit code impact <path|symbol> [--json]');
+    console.error('[UKit] Missing target. Usage: ukit code impact <path|symbol> [--depth N] [--json]');
     process.exitCode = 1;
     return;
   }
   const packet = await compileContext(projectRoot, {
     prompt: target,
     filesHinted: target.includes('/') || /\.[a-z0-9]+$/i.test(target) ? [target] : [],
-  }, { mode: 'impact' });
+  }, { mode: 'impact', depth: depth ?? undefined });
   printPacket(packet, { json });
 }
 
@@ -165,11 +170,13 @@ export function printCodeHelp() {
   console.log('Subcommands:');
   console.log('  peek <path> [--lines a-b]   L0 outline-only packet + file outline');
   console.log('  search "<query>" [--limit n]  Routed retrieval packet over the index');
-  console.log('  context "<task>" [--mode m] [--budget n]  Compiled context packet for a task');
-  console.log('  impact <path|symbol>        L2 packet with 1-hop reverse-import edges');
+  console.log('  context "<task>" [--mode m] [--budget n] [--diagnostics]  Compiled context packet for a task');
+  console.log('  impact <path|symbol> [--depth N]  L2 packet with multi-hop reverse-import edges');
   console.log('');
   console.log('Options:');
   console.log('  --json              Print raw Context Packet JSON (default: text render)');
   console.log('  --mode <m>          Force router mode: none|peek|targeted|explore|impact|deep_flow|analogy');
   console.log('  --budget <n>        Override routed token budget');
+  console.log('  --depth <N>         Impact-mode hop depth (clamped 1..codeIntel.impact.maxDepth)');
+  console.log('  --diagnostics       Include post-edit diagnostics in next_actions');
 }
