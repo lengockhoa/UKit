@@ -114,3 +114,21 @@ git diff --name-only → bin/ukit, docs/AI_HANDOFF/BUGS-2.6.5.md, src/core/memor
 - `ba3f2c5` handoff(c23): lane-C BUG-C23-14 runCli deadline watchdog
 
 ### Status: PASS
+
+## Reviewer Report
+
+- REVIEWER_TOOL: claude-code
+- REVIEWER_MODEL: swe-2-medium
+- REVIEW_TARGET_TYPE: diff (`2235d4e..e4d6e5e`)
+- VERDICT: APPROVED-WITH-MINOR
+
+### Findings
+1. `src/core/memory/store.js:217-219` — minor: fractional `maxArchivedSessions` in (0,1) floors to 0; `slice(-0)` returns the whole array → cap silently disabled. Only reachable with a pathological config (validator only requires >0); suggest `Math.max(1, Math.floor(v))`.
+2. `bin/ukit:24-29` — minor: 120s wall-clock covers every command; `ukit index refresh`/`ukit install` on a very large repo or slow disk could exceed it legitimately and die with a misleading "wedged filesystem" hint. Spec-mandated default and `UKIT_CLI_DEADLINE_MS` overrides, so acceptable — worth documenting.
+3. `bin/ukit:26` — note: `process.exit(1)` inside the timer can orphan an in-flight async-spawned child (no tree-kill); sync `spawnSync` paths (`update.js` npm install) block the loop so the timer can't fire there — consistent with spec.
+
+### Correctness confirmed
+- BUG-C23-11: cap-at-write in `appendSessionArchive` + `slice(-cap)` evicts oldest, keeps newest — matches root cause/fix spec; `memory.maxArchivedSessions` defaulted (50) + `pushPositiveNumberError` validated; sole caller `store.js:236` passes `memoryConfig.maxArchivedSessions`.
+- BUG-C23-14: unref'd watchdog, exact spec message, `process.exit(1)`, `clearTimeout` in `finally`, env override — matches fix spec; covers `readPackageVersion` too.
+- Tests prove the rows: wedge stub produces real bounded exit-1 + message; archive test asserts bound + oldest-evicted + newest-retained via real `runProjectHygiene`. Normal-completion case guards the watchdog.
+- No `templates/`/`.claude/` twin for the touched sources (verified); register rows updated to `fixed` with test names; diff confined to listed files.

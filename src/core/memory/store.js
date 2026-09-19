@@ -214,8 +214,10 @@ async function appendSessionArchive(runtimePaths, projectId, archivedSessions, m
     return;
   }
 
+  // Math.max(1, …): a fractional cap in (0,1) would floor to 0 and `slice(-0)`
+  // silently disables the bound — exactly the unbounded-growth class this caps.
   const cap = Number.isFinite(maxArchivedSessions) && maxArchivedSessions > 0
-    ? Math.floor(maxArchivedSessions)
+    ? Math.max(1, Math.floor(maxArchivedSessions))
     : DEFAULT_MAX_ARCHIVED_SESSIONS;
   const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
   const existing = (await readMemoryJson(archivePath)) ?? { sessions: [] };

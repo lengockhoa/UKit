@@ -94,3 +94,16 @@ grep -rn "buildCompact\|readCompact\|resolveCompact\|isHardCapExceeded\|readCont
   3. `hookWatchdogCoverage.test.js` — coverage asserted only the bare-exit arm shape; C23 fixes upgraded arms to announce-then-exit function bodies → assertion lag. Fix: accept `EXIT_ARM_FAILOPEN_EMITTING`/`EXIT_ARM_FAILCLOSED` shapes; green.
 - Register: all 15 rows `fixed → verified` with the fresh green evidence above.
 - Status: PASS
+
+## Reviewer Report
+
+- REVIEWER_TOOL: claude-code
+- REVIEWER_MODEL: swe-2-medium
+- VERDICT: APPROVED-WITH-MINOR
+- Re-ran fast subset: `c23LaneAFixes` + `c23LaneBFixes` + `cliDeadline` + `sessionArchiveBound` → 4 files, 31/31 PASS (fresh run, 17.4s).
+- Register: all 15 rows `Status: verified` (C23-13 correctly annotated latent); zero `fixed`-left, zero skipped/deferred rows.
+- Fallout repair 1 (a1b922c, fsSync alias): REAL — all `fsSync.*` calls confined to `foldSidecarSync`/`claimSidecarSync`, reachable only via `process.on('exit')`; normal path stays on `fsp.*`, C21-04 guard intact. Comment documents intent.
+- Fallout repair 2 (efca101, post-edit-verify --json): REAL — verdict JSON (status+message) is written to stdout BEFORE the guarded `emitSystemMessage`; `!json` hook mode still emits §8 + exit 2.
+- stale-spec parity guard (6d05fe2): same honest pattern — verdict JSON precedes guard; hook-mode §8 preserved.
+- Fallout repair 3 (89ce5a8, watchdog coverage): NOT vacuous — still requires `SCRIPT_ARM && (EXIT_ARM | FAILOPEN_EMITTING | FAILCLOSED)`; accepts announced arms, matching C23 §8 posture.
+- MINOR: C23-11/C23-14 rows use inline `Fix:`/`Test:` fields instead of `Fix commit:`/`Regression test:` — cosmetic format drift only.
