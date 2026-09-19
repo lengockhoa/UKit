@@ -1,4 +1,12 @@
 # Worklog
+## 2026-09-19 — C26 handoff-fullstack: memory v2 + Code Intelligence Plane
+
+- Shipped 11 tasks across 3 waves (all PASS, reviewed APPROVED-WITH-MINOR + R4.5 fixes applied): memory v2 record schema/store/migration (`src/core/memory/{records,storeV2,storeV2Loader,migrate}.js`), legacy store facade + `ukit memory v2 list|show|promote|stale|migrate`, retrieval/injection v2 upgrade, code-intel plane (`src/core/codeintel/{packet,freshness,providers,router,manifest,retriever,compiler}.js`), CLI `ukit code peek|search|context|impact` + `ukit index status|doctor`, gold-task bench (`scripts/bench/runGold.mjs` — 5/5 PASS), config namespaces `codeIntel.*`/`memoryV2.*`.
+- Migration is backup-first + idempotent (marker `v2/migrated-from-v1.json`, `v1-backup-<ts>/`); lazy `ensureMigrated` in all storeV2 read ops; legacy files never mutated.
+- Fixes during review: live-mtime overlay hash (non-git freshness), memoryV2.enabled gate on pending-candidate scan, `skipped` count in migration, legacy id (`session:<id>`)/scope mapping in retrieval expand/search.
+- Verification: full suite 2547/2547 green; `docs/PROJECT_DESCRIPTION.md` added + registered in manifests/documentation.yaml; packed/unpacked artifact ceilings raised once with measured headroom.
+- Queued for later cycles: CI-201..206 (P1 depth lanes), CI-301..305 (P2/P3), DOC-2xx/3xx — see docs/AI_HANDOFF/INDEX.md.
+
 ## 2026-09-19 — repository architecture description and Git-tracked baseline
 
 - Added `docs/PROJECT_DESCRIPTION.md`: source-grounded description for customer/AI Advisor covering installer flow, manifest, adapters, skills, agents, hooks, runtime, index, memory, tests, release, current C26 state, gaps, and Git refresh protocol.

@@ -1,6 +1,6 @@
 # TASK-004 — Freshness identity layer (freshness.js)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

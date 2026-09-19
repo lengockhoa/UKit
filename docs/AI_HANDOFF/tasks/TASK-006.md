@@ -1,6 +1,6 @@
 # TASK-006 — Memory v2 retrieval + injection upgrade (retrieval.js)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

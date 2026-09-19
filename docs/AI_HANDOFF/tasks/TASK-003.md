@@ -1,6 +1,6 @@
 # TASK-003 — Context Packet v1 contract (packet.js)
 
-- Status: `ready`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

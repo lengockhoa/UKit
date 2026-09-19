@@ -1,6 +1,6 @@
 # TASK-005 — Provider contracts + index-backed SyntaxProvider (providers.js)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

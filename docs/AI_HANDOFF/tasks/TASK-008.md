@@ -1,6 +1,6 @@
 # TASK-008 — Manifest scanner + hybrid retriever v1 (manifest.js, retriever.js)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

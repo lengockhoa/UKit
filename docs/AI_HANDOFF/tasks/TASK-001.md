@@ -1,6 +1,6 @@
 # TASK-001 — Memory v2 record schema (records.js)
 
-- Status: `ready`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

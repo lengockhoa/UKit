@@ -1,6 +1,6 @@
 # TASK-007 — Task Router v1 + config defaults (router.js, runtimeConfig)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

@@ -1,6 +1,6 @@
 # TASK-002 — Memory v2 store + migration (storeV2.js, migrate.js, runtimePaths)
 
-- Status: `ready`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
