@@ -22,10 +22,11 @@ import {
   inspectProjectImportant,
   inspectProjectImportantWiring,
 } from '../../core/projectImportant.js';
+import { runDocContractChecks } from '../../core/docContracts.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
-const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway']);
-const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway';
+const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs']);
+const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs';
 
 export function printDoctorHelp() {
   console.log('Usage: ukit doctor [options]');
@@ -36,6 +37,7 @@ export function printDoctorHelp() {
   console.log('  --help, -h      Show this help message');
   console.log('  --skills        Also print a skill word-count/budget report');
   console.log('  --gateway       Live gateway probe (streaming + non-streaming); advisory only');
+  console.log('  --docs          Run doc-contract checks (manifests/documentation.yaml projects only)');
 }
 
 export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir = os.homedir() }) {
@@ -366,6 +368,36 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     }
   }
 
+  // FR-007: doc-contract checks (DOC-203 validator) — only when the project root
+  // carries manifests/documentation.yaml (doc-governed maintainer repo). Downstream
+  // projects get a skip advisory; error-severity failures block via exitCode 1,
+  // warnings are advisory only.
+  let docContractErrors = false;
+  if (argv.includes('--docs')) {
+    const docManifestPath = path.join(projectRoot, 'manifests', 'documentation.yaml');
+    if (!(await pathExists(docManifestPath))) {
+      console.log('');
+      console.log('[UKit] Doc contract checks — not a doc-governed project — skipped (no manifests/documentation.yaml).');
+    } else {
+      const report = await runDocContractChecks({ rootDir: projectRoot });
+      console.log('');
+      console.log('[UKit] Doc contract checks:');
+      for (const check of report.checks) {
+        const mark = check.skipped ? '-' : ok(check.passed);
+        const severity = check.severity === 'warning' ? ' (warning)' : '';
+        console.log(`[UKit]   ${mark}  ${check.label}${severity}`);
+        if (check.detail) console.log(`[UKit]      detail: ${check.detail}`);
+        if (check.remedy && (!check.passed || check.severity === 'warning')) {
+          console.log(`[UKit]      remedy: ${check.remedy}`);
+        }
+      }
+      console.log(
+        `[UKit]   summary: ${report.summary.passed} passed, ${report.summary.errors} errors, ${report.summary.warnings} warnings, ${report.summary.skipped} skipped`,
+      );
+      docContractErrors = report.summary.errors > 0;
+    }
+  }
+
   const allPassed = Object.values(checks).every(Boolean);
   const failedProjectChecks = projectChecks.filter(
     (check) => check.applicable !== false && !check.passed,
@@ -381,7 +413,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     }
   }
 
-  if (!allPassed || blockingFailures.length > 0) {
+  if (!allPassed || blockingFailures.length > 0 || docContractErrors) {
     console.log('[UKit] Some checks failed.');
     if (!allPassed && blockingFailures.length === 0) {
       console.log('[UKit] Re-run `ukit install` to repair install-managed files.');

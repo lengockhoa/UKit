@@ -46,6 +46,12 @@ const steps = [
     env: process.env,
   },
   {
+    label: 'Doc contracts',
+    command: 'yarn',
+    args: ['vitest', 'run', 'tests/consistency/docContracts.test.js'],
+    env: process.env,
+  },
+  {
     label: 'Core test suite',
     command: 'yarn',
     args: ['test:release-core'],

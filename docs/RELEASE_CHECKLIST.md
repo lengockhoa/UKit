@@ -38,7 +38,7 @@ yarn release:verify
 ```
 
 This executes the same checks below in sequence and stops on first failure.
-It runs the packed-artifact smoke, then the core Vitest suite without rerunning that same artifact test, then a local `npm pack --dry-run --json` packaging check.
+It runs the packed-artifact smoke, then a `Doc contracts` step validating `manifests/documentation.yaml` via `tests/consistency/docContracts.test.js`, then the core Vitest suite without rerunning that same artifact test, then a local `npm pack --dry-run --json` packaging check.
 That keeps release verification faster without dropping coverage and avoids touching npmjs during the normal release-ready lane.
 
 ### Core automated suite

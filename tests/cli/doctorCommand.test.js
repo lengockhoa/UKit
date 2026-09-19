@@ -531,4 +531,77 @@ describe('runDoctor', () => {
       expect(combined).not.toMatch(/OpenCode fallback.*✗/);
     });
   });
+
+  // TASK-210 — `ukit doctor --docs` wires runDocContractChecks (FR-007).
+  describe('--docs doc-contract checks', () => {
+    async function runAndCapture() {
+      const output = [];
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+      try {
+        await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--docs'] });
+      } finally {
+        logSpy.mockRestore();
+      }
+      return output.join('\n');
+    }
+
+    async function seedDocManifest({ projectDoc = '# project\n' } = {}) {
+      await fs.mkdir(path.join(tmpDir, 'manifests'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, 'manifests', 'documentation.yaml'),
+        [
+          'version: 1',
+          'generated: false',
+          'entries:',
+          '  - id: docs-project',
+          '    path: docs/PROJECT.md',
+          '    class: canonical',
+          '    audience: [agent]',
+          '    owner: product',
+          '    source_of_truth: docs/PROJECT.md',
+          '    merge_strategy: none',
+          '    load_policy: always',
+          '    validation: [none]',
+          '    archive_policy: never',
+          '',
+        ].join('\n'),
+      );
+      await fs.writeFile(path.join(tmpDir, 'docs', 'PROJECT.md'), projectDoc);
+    }
+
+    it('prints the doc-contract block and passes on a valid fixture', async () => {
+      await seedRuntime();
+      await seedDocManifest();
+      const combined = await runAndCapture();
+      expect(combined).toContain('Doc contract checks:');
+      expect(combined).toContain('All checks passed.');
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('prints a skip advisory when no manifests/documentation.yaml exists', async () => {
+      await seedRuntime();
+      const combined = await runAndCapture();
+      expect(combined).toContain('not a doc-governed project — skipped');
+      expect(combined).not.toContain('Doc contract checks:');
+      expect(combined).toContain('All checks passed.');
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('error-severity failure sets process.exitCode = 1 and prints a remedy', async () => {
+      await seedRuntime();
+      await seedDocManifest({ projectDoc: '# project\nsee [missing](docs/NOPE.md)\n' });
+      const combined = await runAndCapture();
+      expect(combined).toContain('Doc contract checks:');
+      expect(combined).toContain('NOPE.md');
+      expect(combined).toMatch(/remedy/i);
+      expect(process.exitCode).toBe(1);
+    });
+
+    it('still rejects unknown flags alongside --docs', async () => {
+      await seedRuntime();
+      await expect(
+        runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--docs', '--bogus'] }),
+      ).rejects.toThrow('Unknown option: --bogus');
+    });
+  });
 });
