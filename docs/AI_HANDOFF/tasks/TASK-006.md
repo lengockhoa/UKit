@@ -63,3 +63,30 @@ yarn test tests/core/memoryRetrieval.test.js tests/core/memoryV2.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+ FAIL  tests/core/memoryRetrieval.test.js > memory retrieval v2 records > ranks a matching project_rule above an episode sharing the same token
+AssertionError: expected 0 to be greater than 0
+ FAIL  tests/core/memoryRetrieval.test.js > memory retrieval v2 records > excludes stale, archived, contradicted and expired records from search and injection
+AssertionError: expected [] to include 'mem_1e5b80961149'
+ FAIL  tests/core/memoryRetrieval.test.js > memory retrieval v2 records > keeps the ## Previous Context header and honors maxTokens with v2 records
+AssertionError: expected false to be true // Object.is equality
+ Test Files  1 failed (1)
+      Tests  3 failed | 14 passed (17)
+```
+Verification Output:
+```
+$ vitest run tests/core/memoryRetrieval.test.js tests/core/memoryV2.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-006
+ ✓ tests/core/memoryV2.test.js (5 tests) 3ms
+ ✓ tests/core/memoryRetrieval.test.js (17 tests) 53ms
+ Test Files  2 passed (2)
+      Tests  22 passed (22)
+```
+Status: PASS
+Note: storeV2.js not yet in this worktree (TASK-002 parallel). Added `src/core/memory/storeV2Loader.js` (defensive lazy bridge to `storeV2.queryRecords`; returns [] on missing module → legacy fallback). Tests mock the loader against a `records.json` fixture; the real store's `ensureMigrated` auto-migration is untouched (no explicit migration call in retrieval.js). Weight table project_rule×7/derived_fact×5/procedure×5/episode×3 + confidence + created_at recency; stale/contradicted/archived/expired excluded via `isRecordUsable`; `## Previous Context` header, pressure plan, prompt-cache key family preserved.

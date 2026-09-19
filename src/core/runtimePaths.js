@@ -4,6 +4,7 @@ export function buildRuntimePaths(projectRoot) {
   const runtimeRoot = path.join(projectRoot, '.ukit');
   const storageRoot = path.join(runtimeRoot, 'storage');
   const memoryRoot = path.join(storageRoot, 'memory');
+  const memoryV2Dir = path.join(memoryRoot, 'v2');
   const cacheRoot = path.join(storageRoot, 'cache');
 
   return {
@@ -11,6 +12,8 @@ export function buildRuntimePaths(projectRoot) {
     storageRoot,
     cacheRoot,
     memoryRoot,
+    memoryV2Dir,
+    memoryV2RecordsPath: path.join(memoryV2Dir, 'records.json'),
     teeCacheDir: path.join(cacheRoot, 'tee'),
     configPath: path.join(storageRoot, 'config.json'),
     promptCachePath: path.join(cacheRoot, 'prompt-cache.json'),

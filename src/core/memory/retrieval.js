@@ -6,6 +6,9 @@ import {
   writePromptCacheEntry,
 } from '../token/index.js';
 import { listMemoryItems } from './store.js';
+import { isRecordUsable } from './records.js';
+import { loadV2Records } from './storeV2Loader.js';
+import { loadRuntimeConfig } from '../runtimeConfig.js';
 
 const STOPWORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
@@ -83,6 +86,7 @@ function getTimestamp(item) {
   return item.content?.updatedAt
     ?? item.content?.endedAt
     ?? item.content?.startedAt
+    ?? item.created_at
     ?? 0;
 }
 
@@ -158,7 +162,96 @@ function buildSearchResult(item, relevanceScore) {
   };
 }
 
+// ---- Memory v2 records path (SPEC §2–§3) ----
+
+const RECORD_TYPE_WEIGHTS = Object.freeze({
+  project_rule: 7,
+  derived_fact: 5,
+  procedure: 5,
+  episode: 3,
+});
+
+// Lazy import: storeV2.js is owned by TASK-002; missing module or a disabled
+// memoryV2 config falls back to the legacy items path. queryRecords itself
+// triggers ensureMigrated on the real store — no explicit migration here.
+async function queryV2Records(projectRoot) {
+  try {
+    const config = await loadRuntimeConfig(projectRoot);
+    if (config?.memoryV2?.enabled === false) {
+      return [];
+    }
+  } catch {
+    // unreadable config → default enabled, keep going
+  }
+  return loadV2Records(projectRoot, {});
+}
+
+function scoreRecord(record, queryTokens) {
+  const typeWeight = RECORD_TYPE_WEIGHTS[record.type] ?? 1;
+  if (queryTokens.length === 0) {
+    return typeWeight * Math.max(0.1, record.confidence ?? 1);
+  }
+
+  const recordTokens = new Set(tokenize(`${record.text ?? ''} ${record.provenance ?? ''}`));
+  let matched = 0;
+  for (const token of queryTokens) {
+    if (recordTokens.has(token)) {
+      matched += 1;
+    }
+  }
+  if (matched === 0) {
+    return 0;
+  }
+
+  const recencyBonus = record.created_at > 0
+    ? Math.min(1, record.created_at / Date.now())
+    : 0;
+  return typeWeight * matched * Math.max(0.1, record.confidence ?? 1) + recencyBonus;
+}
+
+function recordWithinScope(record, scope, projectId) {
+  if (scope !== 'all' && record.scope !== scope && record.type !== scope) {
+    return false;
+  }
+  if (projectId && record.project_id && record.project_id !== projectId) {
+    return false;
+  }
+  return true;
+}
+
+function buildRecordSearchResult(record, relevanceScore) {
+  return {
+    id: record.id,
+    summary: record.text,
+    relevanceScore,
+    source: record.type,
+    timestamp: record.created_at ?? 0,
+    sourcePath: null,
+  };
+}
+
+function searchRecords(records, query, scope, limit, projectId) {
+  const queryTokens = tokenize(query);
+  return records
+    .filter((record) => isRecordUsable(record))
+    .filter((record) => recordWithinScope(record, scope, projectId))
+    .map((record) => ({ record, score: scoreRecord(record, queryTokens) }))
+    .filter((entry) => entry.score > 0)
+    .sort((left, right) => (
+      right.score - left.score
+      || (right.record.created_at ?? 0) - (left.record.created_at ?? 0)
+      || String(right.record.text ?? '').localeCompare(String(left.record.text ?? ''))
+    ))
+    .slice(0, limit)
+    .map((entry) => buildRecordSearchResult(entry.record, entry.score));
+}
+
 export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId } = {}) {
+  const records = await queryV2Records(projectRoot);
+  if (records.length > 0) {
+    return searchRecords(records, query, scope, limit, projectId);
+  }
+
   const items = await listMemoryItems(projectRoot);
   const queryTokens = tokenize(query);
 
@@ -207,6 +300,23 @@ function findRelatedItemIds(targetItem, allItems) {
 }
 
 export async function expand(id, { projectRoot } = {}) {
+  const records = await queryV2Records(projectRoot);
+  if (records.length > 0) {
+    const target = records.find((record) => record.id === id);
+    if (!target) {
+      return { id, fullContent: '', relatedItems: [] };
+    }
+    return {
+      id: target.id,
+      fullContent: JSON.stringify(target, null, 2),
+      relatedItems: records
+        .filter((record) => record.id !== target.id)
+        .filter((record) => record.type === target.type || record.project_id === target.project_id)
+        .map((record) => record.id)
+        .slice(0, 5),
+    };
+  }
+
   const items = await listMemoryItems(projectRoot);
   const target = items.find((item) => item.id === id);
   if (!target) {
@@ -257,6 +367,15 @@ function buildInjectionSnippet(item) {
   }
 
   return `user-rules=${(content.rules ?? []).slice(0, 3).join('; ') || 'n/a'}`;
+}
+
+function includeUserMemoryOrRecord(includeUserMemory, record) {
+  return includeUserMemory || record.scope !== 'user';
+}
+
+function buildRecordSnippet(record) {
+  const text = String(record.text ?? '').trim();
+  return `${record.type}=${text.length > 160 ? `${text.slice(0, 157)}...` : text}`;
 }
 
 function normalizePressurePhase(phase) {
@@ -380,7 +499,8 @@ export async function getContextInjection(
     inputCompression = true,
   } = {},
 ) {
-  const items = await listMemoryItems(projectRoot);
+  const records = await queryV2Records(projectRoot);
+  const items = records.length > 0 ? [] : await listMemoryItems(projectRoot);
   const pressureState = await readCompactPressureState(projectRoot);
   const recallPlan = resolveRecallPressurePlan({
     maxTokens,
@@ -388,14 +508,20 @@ export async function getContextInjection(
     pressureState,
   });
   const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId });
-  const selectedItems = selectContextItems({
-    items,
-    rankedItems,
-    projectId,
-    limit: recallPlan.limit,
-    includeUserMemory: recallPlan.includeUserMemory,
-    allowProjectFallback: !String(currentTask ?? '').trim(),
-  });
+  const selectedItems = records.length > 0
+    ? dedupeItemsById(rankedItems
+        .map((entry) => records.find((record) => record.id === entry.id))
+        .filter(Boolean)
+        .filter((record) => includeUserMemoryOrRecord(recallPlan.includeUserMemory, record)))
+        .slice(0, Math.max(1, recallPlan.limit))
+    : selectContextItems({
+        items,
+        rankedItems,
+        projectId,
+        limit: recallPlan.limit,
+        includeUserMemory: recallPlan.includeUserMemory,
+        allowProjectFallback: !String(currentTask ?? '').trim(),
+      });
 
   if (selectedItems.length === 0) {
     return '';
@@ -418,8 +544,12 @@ export async function getContextInjection(
     }
   }
 
-  const rawBodyLines = selectedItems.map((item) => `- [${item.type}] ${buildDetailedInjectionSnippet(item)}`);
-  const bodyLines = selectedItems.map((item) => `- ${buildInjectionSnippet(item)}`);
+  const rawBodyLines = records.length > 0
+    ? selectedItems.map((record) => `- [${record.type}] ${buildRecordSnippet(record)}`)
+    : selectedItems.map((item) => `- [${item.type}] ${buildDetailedInjectionSnippet(item)}`);
+  const bodyLines = records.length > 0
+    ? selectedItems.map((record) => `- ${buildRecordSnippet(record)}`)
+    : selectedItems.map((item) => `- ${buildInjectionSnippet(item)}`);
   const rawLines = ['## Previous Context', ...rawBodyLines];
   const rawText = rawLines.join('\n');
   const conciseText = ['## Previous Context', ...bodyLines].join('\n');

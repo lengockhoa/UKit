@@ -2,7 +2,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+
+// TASK-002's real storeV2.js lands in another worktree; retrieval consumes it
+// via storeV2Loader.loadV2Records — mock that seam against a fixture file at
+// .ukit/storage/memory/v2/records.json. Auto-migration side effects live in
+// the real store (ensureMigrated inside queryRecords) — the stub never migrates.
+vi.mock('../../src/core/memory/storeV2Loader.js', () => ({
+  loadV2Records: async (projectRoot, { type, scope, status, projectId } = {}) => {
+    const filePath = path.join(projectRoot, '.ukit', 'storage', 'memory', 'v2', 'records.json');
+    let doc;
+    try {
+      doc = JSON.parse(await fs.readFile(filePath, 'utf8'));
+    } catch {
+      return [];
+    }
+    const records = Array.isArray(doc?.records) ? doc.records : [];
+    return records.filter((record) => (
+      (!type || record.type === type)
+      && (!scope || record.scope === scope)
+      && (!status || record.status === status)
+      && (!projectId || record.project_id === projectId)
+    ));
+  },
+}));
+
 import { search, expand, getContextInjection } from '../../src/core/memory/retrieval.js';
+import { createRecord } from '../../src/core/memory/records.js';
 import { forgetMemoryItem } from '../../src/core/memory/store.js';
 import { detectConflict, runHygiene } from '../../src/core/memory/hygiene.js';
 
@@ -313,5 +338,130 @@ describe('memory hygiene', () => {
     expect(result.projectMemory.sessions.map((item) => item.id)).toEqual(['new-session']);
     expect(result.projectMemory.architecture).toContain('[REDACTED]');
     expect(result.projectMemory.decisions.find((item) => item.id === 'db-old')?.supersededBy).toBe('db-new');
+  });
+});
+
+async function writeV2Records(root, records) {
+  const dir = path.join(root, '.ukit', 'storage', 'memory', 'v2');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(
+    path.join(dir, 'records.json'),
+    JSON.stringify({ schemaVersion: 2, records }, null, 2),
+  );
+}
+
+describe('memory retrieval v2 records', () => {
+  it('ranks a matching project_rule above an episode sharing the same token', async () => {
+    const rule = createRecord({
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'Always run lintfix before committing',
+      createdBy: 'test',
+    });
+    const episode = createRecord({
+      type: 'episode',
+      scope: 'session',
+      text: 'Touched lintfix config once',
+      createdBy: 'test',
+    });
+    await writeV2Records(tmpDir, [rule, episode]);
+
+    const results = await search('lintfix', 'all', 5, { projectRoot: tmpDir });
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(results[0]?.id).toBe(rule.id);
+    expect(results[0]?.relevanceScore).toBeGreaterThan(0);
+    expect(results[0]?.source).toBe('project_rule');
+  });
+
+  it('excludes stale, archived, contradicted and expired records from search and injection', async () => {
+    const usable = createRecord({
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'Use yarn for every install',
+      createdBy: 'test',
+    });
+    const now = Date.now();
+    const nonUsable = [
+      { status: 'stale', valid_until: null },
+      { status: 'archived', valid_until: null },
+      { status: 'contradicted', valid_until: null },
+      { status: 'active', valid_until: now - 1000 },
+    ].map((patch) => ({
+      ...createRecord({
+        type: 'project_rule',
+        scope: 'repo',
+        text: 'Use yarn for every install',
+        createdBy: 'test',
+      }),
+      ...patch,
+    }));
+    await writeV2Records(tmpDir, [usable, ...nonUsable]);
+
+    const results = await search('yarn install', 'all', 10, { projectRoot: tmpDir });
+    const resultIds = results.map((item) => item.id);
+
+    expect(resultIds).toContain(usable.id);
+    for (const record of nonUsable) {
+      expect(resultIds).not.toContain(record.id);
+    }
+
+    const injection = await getContextInjection('yarn install workflow', null, {
+      projectRoot: tmpDir,
+      maxTokens: 300,
+      limit: 8,
+    });
+    for (const record of nonUsable) {
+      expect(injection).not.toContain(record.id);
+    }
+    expect(injection).toContain('## Previous Context');
+  });
+
+  it('falls back to the legacy path when the v2 store is empty and autoMigrate is off', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ memoryV2: { enabled: true, autoMigrate: false } }, null, 2),
+    );
+
+    const results = await search('postgresql auth', 'all', 5, { projectRoot: tmpDir });
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.map((item) => item.id)).toContain('project:demo-project');
+
+    const injection = await getContextInjection('PostgreSQL auth', 'demo-project', {
+      projectRoot: tmpDir,
+      maxTokens: 200,
+    });
+    expect(injection).toContain('## Previous Context');
+    expect(injection).toContain('Demo Project');
+  });
+
+  it('keeps the ## Previous Context header and honors maxTokens with v2 records', async () => {
+    const records = [
+      createRecord({
+        type: 'project_rule',
+        scope: 'repo',
+        text: 'Prefer atomic writes for state files',
+        createdBy: 'test',
+      }),
+      createRecord({
+        type: 'episode',
+        scope: 'session',
+        text: 'Refactored state file writes to tmp+rename for durability',
+        createdBy: 'test',
+      }),
+    ];
+    await writeV2Records(tmpDir, records);
+
+    const injection = await getContextInjection('atomic state writes', null, {
+      projectRoot: tmpDir,
+      maxTokens: 200,
+      limit: 4,
+    });
+
+    expect(injection.startsWith('## Previous Context')).toBe(true);
+    expect(injection).toContain('atomic writes');
+    // ~4 chars/token upper bound gives a generous bounded-length check
+    expect(injection.length).toBeLessThanOrEqual(200 * 8);
   });
 });

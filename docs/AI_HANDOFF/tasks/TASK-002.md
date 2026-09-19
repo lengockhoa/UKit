@@ -70,3 +70,29 @@ yarn test tests/core/memoryV2.test.js tests/core/memoryMigration.test.js tests/c
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+$ vitest run tests/core/memoryV2.test.js tests/core/memoryMigration.test.js
+ FAIL  tests/core/memoryMigration.test.js [ tests/core/memoryMigration.test.js ]
+Error: Failed to load url ../../src/core/memory/migrate.js (resolved id: ../../src/core/memory/migrate.js) in tests/core/memoryMigration.test.js. Does the file exist?
+ FAIL  tests/core/memoryV2.test.js [ tests/core/memoryV2.test.js ]
+Error: Failed to load url ../../src/core/memory/storeV2.js (resolved id: ../../src/core/memory/storeV2.js) in tests/core/memoryV2.test.js. Does the file exist?
+ Test Files  2 failed (2)
+      Tests  no tests
+```
+Verification Output:
+```
+$ vitest run tests/core/memoryV2.test.js tests/core/memoryMigration.test.js tests/core/runtimeConfig.test.js
+ ✓ tests/core/memoryV2.test.js (10 tests) 28ms
+ ✓ tests/core/runtimeConfig.test.js (17 tests) 34ms
+ ✓ tests/core/memoryMigration.test.js (7 tests) 39ms
+ Test Files  3 passed (3)
+      Tests  34 passed (34)
+```
+Status: PASS
+Note: techStack[] maps to one derived_fact per entry (spec: string/array → per-item records), so fixture total = 13; saveRecords drops unrecoverable entries at write time so read-side invalidSkipped counts only on-disk corruption. Milestone commit on branch handoff/task-002: "milestone: memory v2 store + migration".
