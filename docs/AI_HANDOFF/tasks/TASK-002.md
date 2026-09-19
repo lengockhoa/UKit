@@ -72,3 +72,41 @@ grep -n "ukit install" README.md | head -3
 (chưa có comment)
 
 ---
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT:
+```
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+× README.md carries zero vX.Y.Z literals — matched v1.3.1 literals in pre-rewrite README
+× install path is prominent — expected (npm install -g before first `ukit install` within line ≤60) failed on old layout
+× docs/CONTEXT_BUDGET.md exists with the moved section and README links it — file did not exist
+× maintainer internals are linked, not duplicated — README contained `tokenThreshold`/`CLAUDE_CODE_AUTO_COMPACT_WINDOW`/`UKit v`
+(tests/consistency/rootReadme.test.js:57:25 — vitest v2.1.9, run via ../../node_modules/.bin/vitest --root $PWD)
+```
+Verification Output:
+```
+$ ../../node_modules/.bin/vitest run tests/consistency/rootReadme.test.js --root $PWD   # = yarn test tests/consistency/rootReadme.test.js (worktree has no node_modules)
+✓ tests/consistency/rootReadme.test.js (5 tests) 2ms
+ Test Files  1 passed (1) — Tests 5 passed (5)
+
+$ ../../node_modules/.bin/vitest run tests/consistency/docRegistry.test.js tests/consistency/staleVersionProse.test.js --root $PWD
+✓ tests/consistency/docRegistry.test.js (12 tests) 98ms
+✓ tests/consistency/staleVersionProse.test.js (9 tests) 107ms
+ Test Files  2 passed (2) — Tests 21 passed (21)
+
+$ wc -l README.md docs/CONTEXT_BUDGET.md
+     115 README.md
+      33 docs/CONTEXT_BUDGET.md
+     148 total
+
+$ grep -n "ukit install" README.md | head -3
+16:   ukit install
+19:The same `ukit install` command handles both first-time setup and refreshes. ...
+23:For normal team usage, `ukit install` is the only UKit command anyone should need to remember:
+```
+Status: PASS
+Note: worktree has no node_modules/gitignored mirrors — vitest run via `../../node_modules/.bin/vitest --root $PWD`; docRegistry's on-disk checks for gitignored files (CLAUDE.md, AGENTS.md, .codex/README.md, .omp/, .ukit/README.md, docs/WORKLOG_ARCHIVE.md) were verified by copying those ignored files in from the main checkout (same commit content) — registry itself validated clean. README = 115 lines, zero vX.Y.Z literals, install at line 16, all .md links resolve.

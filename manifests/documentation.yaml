@@ -35,9 +35,9 @@ entries:
     source_of_truth: README.md
     merge_strategy: none
     load_policy: on-demand
-    validation: [manual]
+    validation: [manual, test:tests/consistency/rootReadme.test.js]
     archive_policy: never
-    notes: v1.3.1 prose — DOC-107 queued
+    notes: user-first refactor shipped DOC-107 (2026-09-19)
   - id: root-quick-start
     path: QUICK_START.md
     class: canonical
@@ -195,7 +195,19 @@ entries:
     merge_strategy: none
     load_policy: on-demand
     validation: [manual]
+    archive_policy: replace-with-snapshot
+    notes: archived DOC-106 → docs/archive/specs/; live file is compact decision record
+  - id: docs-context-budget
+    path: docs/CONTEXT_BUDGET.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/CONTEXT_BUDGET.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
     archive_policy: never
+    notes: moved from README.md DOC-107
   - id: docs-prompt-caching
     path: docs/PROMPT_CACHING.md
     class: canonical

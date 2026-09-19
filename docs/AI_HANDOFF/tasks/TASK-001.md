@@ -72,3 +72,16 @@ grep -c "^## " docs/WORKLOG.md docs/MEMORY.md
 (chưa có comment)
 
 ---
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet (unic-code — feature-implementer agent binding; deployment ID not introspectable in this harness)
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: tests/consistency/liveStateDocs.test.js (6 tests | 3 failed) — FAIL "WORKLOG_ARCHIVE.md exists with archive header and moved titles" (archive file missing); FAIL "has no stale session handoff and required headings present" (found `## Session Handoff`/`## Completed Milestones`); FAIL "retains durable decisions verbatim" (assertion string initially lacked backticks — test corrected to match verbatim text `` `PROJECT_IMPORTANT.md` ownership contract ``, re-run showed same RED until cleanup). Budget test passed pre-rotation (593 ≤ 600) and disjointness passed trivially — expected per task §Acceptance Criteria.
+Verification Output:
+- `vitest run tests/consistency/liveStateDocs.test.js` → 1 file passed, 6/6 tests passed.
+- `vitest run tests/consistency/docRegistry.test.js tests/benchmarks/docBenchmarkCorpus.test.js` → docBenchmarkCorpus 6/6 pass; docRegistry 11/12 pass — 1 failure is environmental only: worktree lacks gitignored/generated mirrors (CLAUDE.md, AGENTS.md, .codex/, .omp/, .ukit/). Same suite run in main repo (where mirrors exist): 12/12 passed.
+- `wc -l docs/WORKLOG.md docs/MEMORY.md docs/WORKLOG_ARCHIVE.md` → 503 / 82 / 92.
+- `grep -c "^## " docs/WORKLOG.md docs/MEMORY.md` → 21 / 6.
+- Overlap check: each of the 4 moved titles greps exactly 1× in archive, 0× in live file.
+Status: PASS
+Note: WORKLOG_ARCHIVE.md is gitignored per in-file Budget policy (machine-local); created on disk but not committed — by design. Rotated 4 oldest complete entries (2026-09-12/13, lines 504-593) → live file 503 lines. MEMORY.md: Session Handoff + Completed Milestones removed, replaced by `## Release History` line; all durable Decision/constraint/bug content preserved (50 dated bullets intact).

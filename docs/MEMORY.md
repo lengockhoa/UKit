@@ -76,23 +76,7 @@
 
 (None currently tracked.)
 
-## Session Handoff
 
-- Last worked on: v2.0.1 — patch shipped fixing the 2 Pattern Learning CLI gaps found during v2.0.0's signoff pass (Task 17 of the Superpowers Upgrade plan).
-- Next step: publish `@ngockhoale/ukit@2.0.1` with OTP.
+## Release History
 
-## Completed Milestones
-
-- [2026-08-10] v2.0.1: Patch fixing 2 Project Pattern Learning CLI gaps found during v2.0.0 signoff — `approve`/`reject` now accept `--project <id>` (matches `list --pending`'s cross-project scan; previously current-project-only with no override); `ukit memory list` now shows a conventions count (previously approved conventions were invisible in the summary). See `docs/archive/releases/RELEASE_2_0_1.md` and `docs/archive/releases/RELEASE_2_0_0_SIGNOFF.md`. Verified: 812/812 tests, release:verify passed.
-- [2026-08-10] v2.0.0: Superpowers Upgrade — `skill-quality` maintainer skill + `audit-skill.mjs`; sharper `executing-plans` (Preflight/Blocker Classifier) and `handoff-planner` (Scope Explosion/Right-Sizing); `code-reviewer` REVIEW_TARGET_TYPE branching; `ukit doctor --skills` word-count budget report; Project Pattern Learning (`ukit memory list --pending`/`approve`/`reject`, project-local, human-approval-required) + `project-learning` skill; `runHygiene()` wired into live memory flow; skill word count trimmed 31,227 → 25,900 (17%) via companion-file extraction + dedup, no behavior removed. See `docs/archive/releases/RELEASE_2_0_0.md`. Verified: 810/810 tests, release:verify passed.
-- [2026-05-28] v1.5.3: Handoff folder restructure (ACTIVE/INDEX/PLAN/RULES/HISTORY/tasks/archive), per-task isolation, checkHandoffBudget(), token budget rules, $(pwd) bugfix. Verified: 707/707 tests, release:verify passed.
-- [2026-05-28] v1.5.2: Handoff standardization — intentMode:handoff, hasHandoffSignal(), Safe Patch advisory for handoff, route mirrors synced. Verified: 707/707 tests, release:verify passed.
-- [2026-05-11] v1.4.4: Fresh-install git-noise fix. Verified: release:verify passed, registry smoke passed.
-- [2026-05-10] v1.4.3: Execute-first routing + route-audit patch. Verified: 700/700 tests, release:verify passed.
-- [2026-05-05] v1.2.2: Config tuning, Vietnamese help, Codex budget. v1.2.1: TASKS.md queue, small-task subagent.
-- [2026-04-25] v1.1.7: Impact-confidence routing for shared changes. v1.1.6: Hidden `.ukit/` runtime.
-- [2026-04-23] v1.1.5: `@ngockhoale/ukit` npm scope. v1.1.4: Recovery-safe output compaction.
-- [2026-04-22] v1.1.3: Vietnamese normalization + latency hardening. v1.1.8: Living-status workflow.
-- [2026-04-17] v1.0.1: Uninstall/reinstall hardening, dry-run safety, baseUrl imports, skip-strategy ownership.
-- [2026-04-16] v1.0.0: Public release — 1.5MB tarball, 309 files, 449 tests. Release verify helper added.
-- [2026-04-15] v0.x: Index build optimization, auto-routing, helper caches, route/hook compacting, DuraOne, Docker skill.
+Release history lives in CHANGELOG.md and docs/archive/releases/.
