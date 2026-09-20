@@ -15,7 +15,14 @@ modelRoles:
   vision: unic-vision
 
 tools:
-  approvalMode: write
+  # TASK-006: `approvalMode` is DELIBERATELY absent here — the end user's
+  # global/runtime approvalMode wins after install (a project-level key would
+  # override it). When the user set nothing, omp's schema default `yolo`
+  # applies (verified against the installed binary: an absent key resolves to
+  # `yolo`, not a prompting floor), so unconfigured installs run prompt-free —
+  # that is a deliberate residual risk. Regardless of mode, the bash.patterns
+  # deny set below, the `tools.approval` overrides, and the TASK-004
+  # hook-bridge deny chain still gate dangerous ops. Do NOT re-add the key.
   approval:
     bash: allow
     # TASK-001: `eval` was `prompt` and fired under every approvalMode because

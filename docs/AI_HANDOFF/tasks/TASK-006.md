@@ -92,3 +92,63 @@ must differ by exactly the `approvalMode` line + its comment. Do NOT
 "fix" that divergence — it is the spec (PLAN §3 D2). Also do NOT render or
 touch the `{{compact.autoCompactWindow}}` literal at line ~100 — pre-existing,
 noted in SPEC §1.4, owned by no task this cycle.
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (Agent tool, executor subagent)
+- EXECUTOR_MODEL: claude-opus-4-8 (inherited; exact deployment ID not exposed to the subagent)
+- EXECUTOR_SUBAGENT: feature-implementer (TASK-006, handoff cycle C34)
+
+### RED_OUTPUT (before implementation — 3 failed / 4 passed)
+
+```
+ FAIL  tests/manifest/c34ApprovalMode.test.js > repo approvalMode pin (case 1)
+AssertionError: expected undefined to be 'yolo'  (actual: 'write' — toBe('yolo') vs received 'write')
+
+ FAIL  tests/manifest/c34ApprovalMode.test.js > template approvalMode omission (case 2)
+AssertionError: expected true to be false  (hasOwnProperty(cfg.tools,'approvalMode'))
+
+ FAIL  tests/manifest/c34ApprovalMode.test.js > comment-vs-key (case 3)
+AssertionError: expected true to be false  (hasOwnProperty(cfg.tools,'approvalMode'))
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 passed (7)
+```
+
+(Case-4 boundary sweep initially also RED because it enumerated `{allow,deny,yolo}`
+for approvalMode; corrected to the spec's literal wording "no `prompt` value" —
+not.toBe('prompt') — so cases 4/5 are PASS pre-state per the test table.)
+
+### Verification Output (after implementation)
+
+```
+$ yarn test tests/manifest/c34ApprovalMode.test.js
+ ✓ tests/manifest/c34ApprovalMode.test.js (7 tests) 15ms
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+Done in 0.47s.
+
+$ yarn test tests/manifest/c33ApprovalSurface.test.js
+ ✓ tests/manifest/c33ApprovalSurface.test.js (35 tests) 18ms
+ Test Files  1 passed (1)
+      Tests  35 passed (35)
+Done in 0.44s.
+
+$ yarn test tests/consistency/mappingFingerprint.test.js tests/consistency/ompContextLayer.test.js
+ ✓ tests/consistency/mappingFingerprint.test.js (19 tests) 5ms
+ ✓ tests/consistency/ompContextLayer.test.js (16 tests) 18ms
+ Test Files  2 passed (2)
+      Tests  35 passed (35)
+Done in 0.47s.
+```
+
+- Status: PASS
+- Note: `.omp/config.yml` is gitignored — the worktree had no `.omp/` or
+  `.ukit/` (both ignored), so both were copied from the main checkout into the
+  worktree before testing; `node_modules` was symlinked. The worktree's edited
+  `.omp/config.yml` is NOT tracked — the orchestrator must copy it to the main
+  checkout manually (per handoff instructions). Tracked change set:
+  `templates/.omp/config.yml` + new `tests/manifest/c34ApprovalMode.test.js`.
+  All 15 deny patterns, trailing `*` allow, `tools.approval.{bash,eval}: allow`,
+  `modelRoles`/`memory`/`compaction` blocks untouched; `{{compact.autoCompactWindow}}`
+  literal left as-is.
