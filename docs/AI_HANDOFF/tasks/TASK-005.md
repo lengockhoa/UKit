@@ -95,3 +95,15 @@ row even if the verdict is `host-side-can't-fix`.
 <!--
 Executor Report / Reviewer Verdict appended below.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code (Bash harness)
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: audit task — no new-behavior RED. Post-fix verification found a REGRESSION instead: `yarn test tests/manifest/c33ApprovalSurface.test.js` → 27 failed / 7 passed ("AssertionError: expected 'ask' to be 'allow'") because wave-2 commit 405cc64b had reverted TASK-001/002's template + bridge + test changes; restored via `git checkout a00f0c44 -- templates/.omp/config.yml templates/.omp/hooks/pre/ukit-bridge.js templates/adapter-presets/opencode/opencode.template.json tests/hooks/ompHookBridge.test.js`.
+Verification Output:
+- `yarn test tests/consistency/c33FreezeAudit.test.js` → Test Files 1 passed (1); Tests 6 passed (6). All 6 contract checks green (surface coverage, verdict labels, fixed-row TASK citations, needs_breakdown follow-ups, bypassPermissions deny row, hook-vs-host split).
+- `yarn test:release-core` → Test Files 4 failed / 180 passed (184); Tests 4 failed / 2869 passed (2873). The 4 remaining failures are pre-existing environment state identical on the main repo baseline (verified by running the same files there): tests/core/packageVersion.test.js (live .ukit/storage/config.json still 2.6.9 vs package 2.6.11), tests/core/autoCompactWindow.test.js (installed settings.json carries unrendered `{{compact.autoCompactWindow}}`), tests/integration/installPipeline.test.js ("installs shared route/output reuse guidance for the OpenCode adapter" — also fails on main), tests/consistency/docContracts.test.js (render-vars on the stale live mirror). The worktree shipped no `.claude/`/`.omp/`/`.ukit/` live mirrors (gitignored); they were provisioned from templates + main repo to reach baseline parity — 65 initial failures → 4 baseline failures.
+- Post-fix evidence for the required deny row: `yarn test tests/hooks/blockDangerous.test.js` → 25/25 pass incl. "cut INSIDE the command string -> deny, not ask"; `yarn test tests/hooks/contextHardcapGate.test.js tests/hooks/sensitiveDataGuard.test.js` → 96/96 pass; `yarn test tests/hooks/ompHookBridge.test.js tests/manifest/c33ApprovalSurface.test.js` → 98/98 + 34/34 after restore.
+Status: PASS
+Note: Delivered docs/AI_REPORT/AI_FREEZE_AUDIT.md — 30+ surface rows, verdicts fixed/healthy-verified/host-side-can't-fix, zero needs_breakdown. Report §7 documents the wave-2 accidental revert of TASK-001/002 (found by this audit's verification step, restored in-worktree); orchestrator should confirm the revert is undone on the integration branch. Live-mirror dirs (.claude, .omp, .codex, .ukit) are gitignored so they are not part of the commit; the 4 residual release-core failures equal the main-repo baseline exactly.
