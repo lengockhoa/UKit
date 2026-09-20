@@ -23,7 +23,7 @@ core/overlay renderer (`templates/instructions/` + `yarn docs:render`/`:check`),
 parity→semantic+mutation tests, root-contract shrink ≥25% (CLAUDE 288→214,
 AGENTS 305→229) with internals extracted to shipped `templates/docs/UKIT_INTERNALS.md`,
 WORKLOG/MEMORY rotation, PI_SPEC archive, user-first README.
-Archive: `docs/AI_HANDOFF/archive/cycle-25/`. Next queued: DOC-201..206 (P2)
+Archive: pruned — see `docs/AI_HANDOFF/HISTORY.md` row 025. Next queued: DOC-201..206 (P2)
 per `docs/AI_HANDOFF/INDEX.md` + carried P3 follow-ups listed there.
 
 **2026-09-19 — cycle-24 handoff run CLOSED: documentation roadmap first slice
@@ -33,7 +33,7 @@ corpus `tests/fixtures/doc-benchmark/` (9 BMK kinds × 4 hosts), artifact
 reference-integrity wired into `test:artifact`, owner-file preservation tests
 (`.gitignore` → managed-block policy), this STATUS split (live ≤150 lines,
 history in `docs/archive/status/`), version-neutral adapter READMEs.
-Archive: `docs/AI_HANDOFF/archive/cycle-24/`. Run cursor `Phase: done`.
+Archive: pruned — see `docs/AI_HANDOFF/HISTORY.md` row 024.
 
 **2026-09-19 — cycle-22 re-audit: 25 fixes → 2.6.4 shipped.** Second full-repo
 audit (handoff-fullstack C22, 4 audit lanes) on the 2.6.3 base confirmed 25
@@ -43,13 +43,13 @@ crash-streak breaker, §8 announcements on missing-script/deadline-expiry silent
 exits, self-deadlines for compact-threshold CLI / verify-release /
 parallel-agents, `withFileLock` stat-error busy-spin bounded (both twins),
 vision receipt lifecycle fixed both directions. Register:
-`docs/AI_HANDOFF/archive/cycle-22/BUGS-2.6.4.md`.
+`docs/AI_HANDOFF/HISTORY.md` row 022 (archive pruned).
 
 **2026-09-18 — cycle-21 stability release 2.6.2.** Full-repo audit confirmed 17
 hang/silent-idle/silent-hook bugs — all fixed and reviewed. Headline: every hook
 announces on degraded/stalled input per §8; sync fs removed from
 deadline-guarded node blocks; all registered hook timeouts cover
-stage+deadline+margin. Register: `docs/AI_HANDOFF/archive/cycle-21/BUGS-2.6.2.md`.
+stage+deadline+margin. Register: `docs/AI_HANDOFF/HISTORY.md` row 021 (archive pruned).
 
 ## Next candidates
 

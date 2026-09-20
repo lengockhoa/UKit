@@ -2,6 +2,47 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.11 - 2026-09-20
+
+Self-improvement roadmap phases 2–4 — cycle C32 (TASK-227..232).
+
+- Feedback capture: `src/diagnostics/feedbackEvents.js` + shared
+  `ledgerFiles.js` ledger helper record labeled wrong-route /
+  manual-correction events; new `ukit feedback` CLI.
+- Telemetry emitters: `skillIds` in route-audit entries
+  (`route-task.mjs`); retriever lane stats appended to
+  `.ukit/storage/cache/retriever-lanes.jsonl` (`retriever.js`).
+- Metrics surfaces: `skillAccuracy.js` + `laneStats.js` collectors;
+  `ukit metrics` gains `feedback`, `skills`, `retriever-lanes`, and
+  `learning` sections (lazy-import, degrade to `n/a`).
+- Memory promotion lanes: `ukit memory learn` mines failure-patterns into
+  pending `ukit memory propose` candidates (`src/learning/patternProposals.js`);
+  `ukit memory promote` writes approved project_rule/procedure records to
+  MEMORY.md `## ukit-learned`; `ukit memory episode` writes a session-episode
+  record (`--session`/`UKIT_SESSION_ID`/latest-ledger resolution) plus
+  SessionEnd hook `session-episode.sh`.
+- Tuning loop: `learning.*` config namespace (validated in runtimeConfig,
+  template parity) + `src/learning/tuning.js` advisory lane-weight/threshold
+  suggestions.
+- Verification: per-task suites green on rerun; `.claude`↔`templates/.claude`
+  parity diff-clean. 6/6 tasks approved, 0 fix rounds.
+
+## 2.6.10 - 2026-09-20
+
+Self-improvement roadmap phase 1 — cycle C31 (HK-401, SI-101..103).
+
+- Hook contract fix: centralized `ukit_emit_permission_decision` in
+  hook-input.sh (keyed on `UKIT_HOOK_CHAIN_RUNNER`); bypassPermissions probe
+  replaced with locked fallback deny + exit 0 — dead `ask` path closed.
+- Router v2-memory lane: `listMemoryItems` reads memory records.json;
+  `record` branch added to buildMemorySegments.
+- Outcome join: `routeOutcomes.js` joins route-audit × exec-ledger on
+  requestKey; new `ukit metrics` command surfaces route accuracy.
+- Failure mining: `failurePatterns.js` mines exec-ledger into
+  failure-patterns.json (advisory, never-throws).
+- Self-improvement surface audit + roadmap spec:
+  `docs/research/2026-09-20_self-improvement-surface-audit.md`.
+
 ## 2.6.9 - 2026-09-19
 
 Code Intelligence scale release — cycle C30 (CI-301..305, TASK-218..222).

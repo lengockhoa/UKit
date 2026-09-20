@@ -171,18 +171,18 @@ do not ship this cycle.
 | §4.1 P2 / H01 stable-context (deterministic render, no clock/random IDs, stable ordering) | **ADOPT** | High-controllability, valuable even with zero UNIC telemetry |
 | §10.1 short tool-call policy | **ADOPT** | Shipped as condensed guidance only; A/B required before any default change |
 | §20 DoD (research part) | **ADAPT** | Folded into this doc's acceptance, not a standalone runtime gate |
-| §5 architecture, §7 contract/config, §8 UNIC adapter | **DEFER** | Track B/C runtime the HOST harness owns; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
-| §11 usage accounting (UsageRecord, cost engine, cache-hit rate) | **DEFER** | Needs a UNIC usage contract/rate card that does not exist; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
-| §9.4 compaction threshold retuning | **DEFER** | UKit already ships compact plumbing; roadmap itself forbids retuning without measured data; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
-| §12 benchmark runner + microbench/task suites | **DEFER** | Comparative benchmark runtime; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
+| §5 architecture, §7 contract/config, §8 UNIC adapter | **DEFER** | Track B/C runtime the HOST harness owns; queued in `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md` |
+| §11 usage accounting (UsageRecord, cost engine, cache-hit rate) | **DEFER** | Needs a UNIC usage contract/rate card that does not exist; queued in `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md` |
+| §9.4 compaction threshold retuning | **DEFER** | UKit already ships compact plumbing; roadmap itself forbids retuning without measured data; queued in `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md` |
+| §12 benchmark runner + microbench/task suites | **DEFER** | Comparative benchmark runtime; queued in `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md` |
 | §17.1 new CLI commands (`ukit context audit/lint/diff/explain`, `ukit benchmark …`) | **REJECT** | UKit policy: no new commands — `ukit install` plus natural language is the whole surface |
 | §1.2 response cache | **REJECT** | Distinct freshness/correctness problem; roadmap excludes it from MVP |
 | §8.5 / ADR-10 model routing | **REJECT** | UNIC owns routing; UKit must not compete with or pin it |
 | §4.1 H05 (full-skill loading noise) | **NO-OP (already built)** | skill-router already loads task-scoped skills only — loading every skill is not a UKit behavior to fix |
-| §9.1–9.3 workload-specific cache policies | **DEFER** | needs measured usage/billing data — same evidence gate as §9.4; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
-| §16 rollout, fallback, operations | **DEFER** | runtime rollout surface rides the deferred Track B/C layer; queued in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` |
+| §9.1–9.3 workload-specific cache policies | **DEFER** | needs measured usage/billing data — same evidence gate as §9.4; queued in `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md` |
+| §16 rollout, fallback, operations | **DEFER** | runtime rollout surface rides the deferred Track B/C layer; queued in `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md` |
 
-Deferred rows are collected in `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime.md` so the next cycle
+Deferred rows are collected in `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md` so the next cycle
 can pick them up without re-litigating; they are queued, not silently dropped. Meta roadmap
 sections are process material, not deliverables: §13 (delivery phasing — superseded by this
 cycle's PLAN/waves), §21–§23 (master/phase prompts and the day-1 schedule — consumed at planning),
