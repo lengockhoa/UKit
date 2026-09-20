@@ -128,3 +128,22 @@ Test Files  1 passed (1)  ·  Tests  139 passed (139)
 
 - Status: PASS
 - Note: One test-authoring fix during GREEN — `warnSpy.mockRestore()` clears call history, so warn calls are captured into an array before restore. Canonical steer message is the single source from `src/core/opencodeSteer.js` and is emitted verbatim on all three surfaces (status line, doctor WARN row, console.warn in install + inspectProjectImportantWiring). No code path writes/merges/prunes `opencode.json`; prune allowlist unchanged so obsolete-path pruning cannot delete it.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: claude-opus-4-6
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN:
+  command: yarn test tests/core/opencodeSteer.test.js; yarn test tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js tests/cli/install-prune.test.js; yarn test tests/integration/installPipeline.test.js
+  result: 198 pass / 0 fail (4 + 55 + 139)
+TEST_PLAN_COVERAGE: all-followed — cases 1-5 implemented incl. both edge cases; RED_OUTPUT contains real failing-test output.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - src/core/projectImportant.js:432 — `console.warn` inside `inspectProjectImportantWiring` duplicates the steer emission on `ukit status`/`ukit doctor` (status also prints `opencodeSteer` line at status.js:241; doctor adds WARN row at doctor.js:211). Message prints twice per command — cosmetic only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Clean detect-only design; no write/merge/prune path for opencode.json remains; canonical message is single-sourced and identical on all three surfaces.
