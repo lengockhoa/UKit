@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const AUDIT = path.join(ROOT, 'scripts', 'perf', 'audit-perf.mjs');
-const FINDINGS_FILE = path.join(ROOT, 'docs', 'AI_REPORT', 'perf-findings.json');
+const FINDINGS_FILE = path.join(ROOT, 'scripts', 'perf', 'perf-findings.json');
 
 function loadFindings(file = FINDINGS_FILE) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));

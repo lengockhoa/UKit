@@ -3,7 +3,7 @@
  * audit-perf.mjs — TASK-233 (SPEC §2 FR-001) performance audit generator.
  *
  * Measures every SPEC §2 area from four independent sources and writes
- * `docs/AI_REPORT/perf-findings.json` (machine-readable, consumed by TASK-234,
+ * `scripts/perf/perf-findings.json` (machine-readable, consumed by TASK-234,
  * TASK-235 and TASK-236) plus `docs/AI_REPORT/perf-measure.md` (raw appendix).
  * Running this again with the same arguments IS the "measure it the same way
  * both times" requirement from SPEC §5 — TASK-236 re-runs it for before/after.
@@ -735,7 +735,7 @@ function renderMeasureDoc(context) {
   lines.push('```bash');
   lines.push('node scripts/perf/audit-perf.mjs \\');
   lines.push(`  --telemetry-dir "${telemetry.dir || path.join(root, '.ukit', 'storage', 'cache', 'hook-latency')}" \\`);
-  lines.push(`  --out "${root}/docs/AI_REPORT/perf-findings.json"`);
+  lines.push(`  --out "${root}/scripts/perf/perf-findings.json"`);
   lines.push('node --test tests/handoff/c33/perfFindings.test.js');
   lines.push('```');
   lines.push('');
