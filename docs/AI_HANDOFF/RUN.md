@@ -2,6 +2,6 @@ Command: handoff-fullstack
 Goal: OMP Fully Autonomous/Unattended Mode — approvalMode yolo, no prompt policies, allow/deny safety guard, completion loop, migration + doctor + tests.
 Base: main
 Phase: I3
-Cursor: plan approved+committed (18fe8602); W1 batch1 TASK-008/009 running in worktrees
-Next: collect batch-1 reports → copy back → W1 batch2 TASK-012/013
+Cursor: wave 1 done (008/009/012/013 all PASS, committed — peer commit 2537f3bf swept batch-2 files in, content verified)
+Next: wave 2 — TASK-010 (migration) + TASK-011 (doctor) worktrees
 QuietScans: 0/2
