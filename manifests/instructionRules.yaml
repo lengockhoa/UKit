@@ -113,6 +113,42 @@ rules:
       keep using legitimate parallel calls.
     marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: 'one tool call per assistant message'
+  - id: UNATTENDED-01
+    title: Unattended mode runs the completion loop without a human
+    kind: critical
+    statement: >-
+      Under orchestration.permissionMode: unattended there is no human in the
+      loop — the loop is UNDERSTAND → PLAN → IMPLEMENT → VERIFY → FIX →
+      REVERIFY → COMPLETE, and a turn ends only on COMPLETE evidence, a real
+      external blocker, or a deny decision.
+    marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'no human in the loop'
+  - id: UNATTENDED-02
+    title: Bounded attempts and recovery strategies in unattended mode
+    kind: supporting
+    statement: >-
+      maxAttemptsPerFailure: 5 per failing verification and
+      maxRecoveryStrategies: 3 distinct fix strategies before reassessing —
+      do not loop one strategy.
+    marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+  - id: UNATTENDED-03
+    title: BLOCKED only on true external blockers
+    kind: critical
+    statement: >-
+      Test failures, lint errors, review findings, and ambiguity are NOT
+      blockers — they feed FIX; BLOCKED is reserved for missing credentials,
+      dead services, and unreachable network/API.
+    marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'NOT blockers'
+  - id: UNATTENDED-04
+    title: A deny becomes the next safer alternative, never a question
+    kind: critical
+    statement: >-
+      A deny (hook/gate/permission) never becomes a question — pick the next
+      safer alternative that satisfies the intent and record the substitution;
+      never emit "do you want me to…".
+    marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'next safer alternative'
   - id: LONG-01
     title: LAND one thing, DEFER the rest, DELEGATE broad work
     kind: supporting

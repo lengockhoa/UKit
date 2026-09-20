@@ -26,9 +26,7 @@ outputs:
       - { from: core, heading: Handoff Quality Gate — OPT-IN }
       - { from: core, heading: Context + Verification Budget }
       - { from: core, heading: Living Status Workflow }
-      - { from: core, heading: Small-Task Maintainer (internal) }
-      - { from: core, heading: Post-Edit Sidecar Review (internal) }
-      - { from: core, heading: Selective Subagent Policy (internal only) }
+      - { from: core, heading: Subagent Lanes (internal) }
       - { from: core, heading: Adaptive Autonomy }
       - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
@@ -60,9 +58,7 @@ outputs:
       - { from: core, heading: Handoff Quality Gate — OPT-IN }
       - { from: core, heading: Context + Verification Budget }
       - { from: core, heading: Living Status Workflow }
-      - { from: core, heading: Small-Task Maintainer (internal) }
-      - { from: core, heading: Post-Edit Sidecar Review (internal) }
-      - { from: core, heading: Selective Subagent Policy (internal only) }
+      - { from: core, heading: Subagent Lanes (internal) }
       - { from: core, heading: Adaptive Autonomy }
       - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
@@ -104,9 +100,7 @@ outputs:
       - { from: core, heading: Handoff Quality Gate — OPT-IN }
       - { from: core, heading: Context + Verification Budget }
       - { from: core, heading: Living Status Workflow }
-      - { from: core, heading: Small-Task Maintainer (internal) }
-      - { from: core, heading: Post-Edit Sidecar Review (internal) }
-      - { from: core, heading: Selective Subagent Policy (internal only) }
+      - { from: core, heading: Subagent Lanes (internal) }
       - { from: core, heading: Adaptive Autonomy }
       - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
@@ -139,9 +133,7 @@ outputs:
       - { from: core, heading: Handoff Quality Gate — OPT-IN }
       - { from: core, heading: Context + Verification Budget }
       - { from: core, heading: Living Status Workflow }
-      - { from: core, heading: Small-Task Maintainer (internal) }
-      - { from: core, heading: Post-Edit Sidecar Review (internal) }
-      - { from: core, heading: Selective Subagent Policy (internal only) }
+      - { from: core, heading: Subagent Lanes (internal) }
       - { from: core, heading: Adaptive Autonomy }
       - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }

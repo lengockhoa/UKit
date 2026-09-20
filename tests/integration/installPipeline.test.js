@@ -882,14 +882,17 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
       .flatMap((entry) => entry.hooks || [])
       .map((hook) => hook.command || '');
 
-    const guardIndex = bashPreToolHookCommands.findIndex((command) => command.includes('verification-guard.sh'));
-    const routerIndex = bashPreToolHookCommands.findIndex((command) => command.includes('skill-router.sh'));
-    const dangerousIndex = bashPreToolHookCommands.findIndex((command) => command.includes('block-dangerous.sh'));
+    // TASK-234: each matcher group is consolidated into one hook-chain-runner
+    // command that lists its scripts in execution order — assert ordering on
+    // the joined command sequence (script position), not array position.
+    const bashChain = bashPreToolHookCommands.join(' ');
+    const guardIndex = bashChain.indexOf('verification-guard.sh');
+    const dangerousIndex = bashChain.indexOf('block-dangerous.sh');
 
     // BUG-C21-16: shipped-but-never-registered was a silent dead gate; it is an
     // advisory PreToolUse Bash hook, so it belongs in this chain after the gates.
     expect(guardIndex).toBeGreaterThanOrEqual(0);
-    expect(routerIndex).toBe(-1);
+    expect(bashPreToolHookCommands.some((command) => command.includes('skill-router.sh'))).toBe(false);
     expect(dangerousIndex).toBeGreaterThanOrEqual(0);
     expect(dangerousIndex).toBeLessThan(guardIndex);
   });
@@ -925,10 +928,13 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
       .flatMap((entry) => entry.hooks || [])
       .map((hook) => hook.command || '');
 
-    const protectIndex = editWriteHookCommands.findIndex((command) => command.includes('protect-files.sh'));
-    const staleIndex = editWriteHookCommands.findIndex((command) => command.includes('stale-spec-guard.sh'));
-    const backupIndex = editWriteHookCommands.findIndex((command) => command.includes('pre-edit-backup.sh'));
-    const routerIndex = editWriteHookCommands.findIndex((command) => command.includes('skill-router.sh'));
+    // TASK-234: consolidated chain-runner command lists scripts in execution
+    // order — assert script ordering inside the joined command sequence.
+    const editWriteChain = editWriteHookCommands.join(' ');
+    const protectIndex = editWriteChain.indexOf('protect-files.sh');
+    const staleIndex = editWriteChain.indexOf('stale-spec-guard.sh');
+    const backupIndex = editWriteChain.indexOf('pre-edit-backup.sh');
+    const routerIndex = editWriteChain.indexOf('skill-router.sh');
 
     expect(protectIndex).toBeGreaterThanOrEqual(0);
     expect(staleIndex).toBeGreaterThan(protectIndex);

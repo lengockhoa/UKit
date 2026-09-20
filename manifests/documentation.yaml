@@ -542,6 +542,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: dir sourceTemplate docs/AI_HANDOFF → dir path ending '/'
+  - id: docs-ukit-internals
+    path: docs/UKIT_INTERNALS.md
+    class: canonical
+    audience: [agent, maintainer]
+    owner: product
+    source_of_truth: docs/UKIT_INTERNALS.md
+    merge_strategy: none
+    load_policy: task-routed
+    validation: [manual]
+    archive_policy: never
+    notes: installed copy of templates/docs/UKIT_INTERNALS.md (merge_strategy overwrite_with_backup on install); internal-orchestration detail extracted from core.md (DOC-104)
   - id: tpl-docs-ukit-internals
     path: templates/docs/UKIT_INTERNALS.md
     class: canonical
