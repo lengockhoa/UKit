@@ -191,3 +191,24 @@ NEXT: reviewer (must differ from unic/unic-code); then TASK-236 re-measures befo
   number — the real-session p95 is 61ms with zero rows >=1s.
 ```
 
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: unic/unic-smart (matches handoff.reviewer.model=unic-smart)
+EXECUTOR_MODEL: unic/unic-code
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/projectImportantFastPath.test.js
+  result: 3 pass / 0 fail
+  scoped regression: settingsTimeoutBudget 6/6 ; hookWatchdogCoverage 36/36 ; cmp .claude/hooks/project-important.sh templates/.claude/hooks/project-important.sh → IN SYNC (executor issue 5 resolved post-landing)
+TEST_PLAN_COVERAGE: partial — cases 1/3/4 fully implemented (case 4 folded into case 1 as byte-compare vs a direct renderer run: acceptable equivalence); case 2 covers content-change but not its "touch" (mtime-bump-only) half
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - tests/hooks/projectImportantFastPath.test.js:104-118 — case 2 mutates content only; add a same-bytes `touch` assertion to pin the metadata half of the fingerprint (key includes mtime, so touch-only must invalidate by construction).
+    - templates/.claude/hooks/project-important.sh:135 — `printf '%s\n%s' key OUTPUT` drops trailing newlines of OUTPUT; byte-parity holds for current single-\n-terminated envelopes (test 1 + bench prove it) but would silently diverge if the renderer ever emits trailing blank lines — cache with `printf '%s' "$key"$'\n'"$OUTPUT"` or document the invariant.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Invalidation is exact — fingerprint = stat metadata (mtime:size:inode) + cksum; GNU→BSD stat order claim verified live on this Mac (GNU -c fails, BSD -f parses); missing/empty/key-only/mismatched cache all fall through to a cold render; cache write recomputes the key after rendering so a racing edit cannot publish stale bytes. Held-stdin root cause (producer holds pipe, not renderer cost) is well-evidenced and the pre-staging exit genuinely removes that stall.

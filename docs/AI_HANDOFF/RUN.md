@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: omp still shows approval prompts under bypass/yolo because repo .omp/config.yml pins approvalMode: write which overrides user-level setting — fix so auto-approve works (decision: yolo here + template omits the key so user choice wins).
+Goal: OMP Fully Autonomous/Unattended Mode — approvalMode yolo, no prompt policies, allow/deny safety guard, completion loop, migration + doctor + tests.
 Base: main
-Phase: done
-Cursor: C34 COMPLETE — TASK-006/007 shipped, reviewed (both approved), pushed (67d51447), WORKLOG updated, artifacts archived to archive/cycle-34/. Lane-B rows remain the peer session's.
-Next: none for C34.
-QuietScans: 2/2
+Phase: P2.5
+Cursor: P2 done — 8 tasks TASK-008..015 in 4 waves; SPEC+PLAN+INDEX+ACTIVE written
+Next: code-reviewer independent plan review (REVIEW_TARGET_TYPE=plan)
+QuietScans: 0/2

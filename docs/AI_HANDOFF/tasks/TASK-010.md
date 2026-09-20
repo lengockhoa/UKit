@@ -1,0 +1,102 @@
+# TASK-010 — preserving omp config migration (mergeOmpConfig + diffPlan wiring)
+
+- Status: `ready`
+- Size: `L`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 D4
+- Spec references: `docs/AI_HANDOFF/SPEC.md` FR-006, §5.2, §6, §7
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Give `ukit install`/`ukit update` a semantic migration for `.omp/config.yml`:
+detect legacy approval surfaces (`approvalMode: write`/`always-ask`,
+`eval: prompt`, any `prompt` policy), write the new unattended map, and
+preserve user-owned sections — modelRoles, extra top-level keys, extra
+bash.patterns — idempotently, with the existing `.bak` backup doing the
+"snapshot old config" half.
+
+## Target Files
+
+- `src/core/ompConfigMerge.js` — NEW: `mergeOmpConfig(existingText,
+  renderedText) → { text, report }` per SPEC §7
+- `src/core/diffPlan.js` — in `resolveFileAction`: for `targetPath` ending
+  `.omp/config.yml` with string contents, run the merge; `action` compares
+  merged text vs existing; attach `entry.migrationReport`
+- `src/core/runInstallPipeline.js` or `src/core/applyPlan.js` — print the
+  one-line migration report when `report.migrated` (SPEC §7 step 9)
+- `tests/core/ompConfigMerge.test.js` — NEW
+
+## Progress
+
+<!-- executor appends milestone entries here per the fixed format -->
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (regression) | legacy file (`approvalMode: write`, `eval: prompt`) → merged text parses to the FR-003 map; `report.legacyApprovalMode === 'write'`; `strippedPromptApprovals` contains `eval` | RED now | fixture YAML string |
+| 2 | edge — idempotent | `mergeOmpConfig(mergeOmpConfig(x,r).text, r).text === mergeOmpConfig(x,r).text`; diffPlan `resolveFileAction`-level second pass = `unchanged` | RED now | migrated fixture |
+| 3 | edge — preserve user sections | existing with custom `modelRoles.smart: my-model`, extra top-level `customKey`, extra `bash.patterns` entry → all three survive in merged text; report lists them | RED now | fixture YAML string |
+| 4 | edge — prompt coercion | user `bash.patterns` entry with `approval: prompt` → emitted as `deny`, recorded in `coercedPromptPatterns`; user `tools.approval.<custom>: prompt` → dropped, recorded in `strippedPromptApprovals` | RED now | fixture YAML string |
+| 5 | edge — unparseable | `yaml.parse`-failing existing → `{text: renderedText, report.parseError}` non-null; no throw | RED now | bad YAML string |
+| 6 | unit | already-new file (post-TASK-009 live config) vs rendered template → `action: 'unchanged'`, `report.migrated: false` | RED/GREEN depending on wiring order | post-009 file state |
+
+## Test Files
+
+- `tests/core/ompConfigMerge.test.js` — all 6 cases (fixture strings inline;
+  one case may read the repo files for case 6).
+
+## Verification Commands
+
+```bash
+yarn test tests/core/ompConfigMerge.test.js
+yarn test tests/core/diffPlan.test.js tests/core/applyPlan.test.js tests/core/buildPlan.test.js tests/cli/installCommand.test.js
+```
+
+## Acceptance Criteria
+
+- [ ] `mergeOmpConfig` implements every rule in SPEC §7 (tools wins,
+  modelRoles block-splice, patterns union+dedupe+prompt→deny, extra keys
+  appended under the preserved marker comment, parseError fallback).
+- [ ] Merged output re-parses as YAML for every fixture; comments in the
+  rendered template survive; preserved regions carry the
+  `# Preserved by UKit unattended migration (C35):` marker.
+- [ ] diffPlan wiring fires only for `.omp/config.yml` string entries; other
+  `overwrite_with_backup` paths untouched.
+- [ ] Install path prints the migration report line when `migrated`.
+- [ ] All 6 cases PASS fresh; diffPlan/applyPlan/install suites stay green.
+- [ ] Reviewer verdict approved / approved_minor.
+
+## Dependencies
+
+- TASK-009 (rendered target = the FR-003 map; merge tests assert against it)
+
+## Interfaces
+
+- Consumes: the TASK-009 canonical approval map (assertion target);
+  `yaml` package (already a dep); existing `entry` shape from
+  `resolveFileAction` (`{targetPath, renderedContent, mergeStrategy}`).
+- Produces: `mergeOmpConfig(existingText: string, renderedText: string) →
+  { text: string, report: MigrationReport }` where `MigrationReport` =
+  SPEC §5.2 shape; `entry.migrationReport` on diffPlan results;
+  `[UKit] .omp/config.yml: migrated approval surface (...)` log line.
+
+---
+
+## Discussion
+
+### 2026-09-20 · planner · unic-smart
+
+@executor — keep the merge surgical: operate on the rendered template TEXT
+(splices preserve its comments), not a full YAML round-trip (stringify
+would drop every comment — the file's comments are load-bearing docs).
+modelRoles is a flat scalar map — block-splice by locating `^modelRoles:`
+through the next top-level key in both texts. Extra top-level keys may be
+re-serialized via `yaml.stringify` under the preserved marker. The `.bak`
+backup is already handled by `applyPlan.js` overwrite_with_backup — do NOT
+add a second backup mechanism.
+
+---

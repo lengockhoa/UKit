@@ -1,212 +1,172 @@
-# PLAN — C34: omp approval prompts persist under user bypass/yolo
+# PLAN — C35: OMP Fully Autonomous / Unattended Mode
 
 ## 1. Intent
 
-User report (verbatim): "Khi xài omp, tôi bị hỏi nhiều lắm kiểu này nè. Có cách
-nào set auto approve không. Tôi đã set bypass omp rồi nhé, mà vẫn hiện ra" —
-omp approval prompts keep firing despite the user's global/runtime bypass.
+User-mandated feature (condensed spec, full text in the originating request):
+implement **OMP Fully Autonomous / Unattended Mode** — a product-level
+`orchestration.permissionMode: "unattended"` in `.ukit/storage/config.json`
+(source of truth, reserved values `interactive | safe-auto | unattended`,
+only `unattended` shipped) that renders a fully autonomous omp surface:
+`tools.approvalMode: yolo` + `tools.approval.*: allow` for
+bash/eval/task/read/grep/write/edit/lsp/browser/computer, **zero `prompt`
+policies anywhere**, with the bash deny set + hook-bridge deny chain as the
+safety guard, an unattended completion loop shipped as agent guidance, a
+preserving migration for old configs, doctor checks, tests, and a release.
 
-P0 answer (recorded verbatim, the single ask window for this pipeline):
-**"yolo here + template yields"** — set `approvalMode: yolo` in THIS repo's
-installed `.omp/config.yml`; in `templates/.omp/config.yml` REMOVE the
-`approvalMode` key entirely so the end user's own global/runtime approvalMode
-wins after `ukit install`. Template comment must document: omission = user
-choice wins; **review-verified correction** — an absent `approvalMode` resolves
-to omp's schema default `yolo` (not a prompting floor), so unconfigured
-installs also run prompt-free, gated only by the `bash.patterns` deny set,
-`tools.approval` overrides, and the bridge deny chain.
-
-*Premise note (Round-1 review): the P0 answer assumed "omission falls back to a
-safe/prompting omp default". Verified against the installed binary the real
-fallback is `yolo`. Design unchanged — omission is still the only mechanism
-that lets user choice win (keeping `write` would reproduce this exact bug for
-yolo users) — but the residual risk (fresh installs auto-approve everything
-but the deny set) is recorded in SPEC §1.3/FR-004 and flagged here for user
-re-confirmation at the cycle report.*
-
-Intent: eliminate the last omp-side interactive-prompt surface for this repo
-(the project-pinned `approvalMode: write` that overrides user bypass), without
-weakening any deny chain, and without forcing yolo on end users of the
-template.
+P0 note: this cycle runs inside `/ukit:handoff-fullstack` — the single ask
+window was consumed at plan time by the user-supplied spec itself (it fixes
+all contested points: supersession of the C34 decision, eval residual-risk
+handling, opencode deferral). No open questions.
 
 ## 2. Scope
 
 In:
-- `.omp/config.yml` — `tools.approvalMode: write` → `yolo` + explanatory comment.
-- `templates/.omp/config.yml` — remove `approvalMode` key + explanatory comment.
-- `tests/manifest/c34ApprovalMode.test.js` — new test file (FR-003).
-- `docs/AI_REPORT/AI_FREEZE_AUDIT.md` — refresh stale `.omp/config.yml` row,
-  add C34 residual-surface row (FR-004).
-- `tests/consistency/c33FreezeAudit.test.js` — widen fixed-row citation regex
-  to accept C34 task ids (FR-005).
+- `templates/ukit/storage/config.json` + `.ukit/storage/config.json` —
+  `orchestration.permissionMode: "unattended"` (+ `_help` entry).
+- `src/core/runtimeConfig.js` — default + `VALID_PERMISSION_MODES` validation.
+- `templates/.omp/config.yml` + `.omp/config.yml` — full unattended approval
+  map (live file still carries the pre-C34 `write`/`prompt` shape — this
+  cycle lands it directly on the new map).
+- `tests/manifest/c34ApprovalMode.test.js` — rewrite (reversed expectation);
+  `tests/manifest/c35UnattendedMap.test.js` — new.
+- `src/core/ompConfigMerge.js` (new) + `src/core/diffPlan.js` wiring +
+  install report — preserving, idempotent migration.
+- `src/core/unattendedDoctor.js` (new) + `src/cli/commands/doctor.js` —
+  unattended checks section.
+- `templates/instructions/core.md` — `## Unattended Completion Loop` +
+  `yarn docs:render` regen of `CLAUDE.md`/`AGENTS.md`.
+- `templates/.claude/hooks/block-dangerous.sh` — realpath containment for
+  the safe-cleanup allowlist.
+- `docs/AI_REPORT/AI_FREEZE_AUDIT.md`, `CHANGELOG.md`, `docs/WORKLOG.md`.
+- `package.json` version bump + `npm publish`.
 
 Out (explicit):
-- opencode `bash."*":"ask"` flip — needs deny-set expansion decision (new P0
-  question); recorded as `needs_breakdown` follow-up row in the audit.
-- Unrendered `{{compact.autoCompactWindow}}` literal in the live config —
-  pre-existing; audit notes it, no fix this cycle.
-- Install `overwrite_with_backup` semantics, hook scripts, bridge code — all
-  verified non-prompting (SPEC §1.2).
+- opencode `bash."*":"ask"` / `agent.plan` `ask` flip — needs deny-set
+  expansion decision (audit row only, same deferral as C34).
+- `interactive`/`safe-auto` conditional rendering — reserved values only.
+- Eval sandboxing beyond the text-level deny chain — roadmap note only.
+- `templates/.omp/hooks/pre/ukit-bridge.js` edits — eval→Bash mapping
+  already correct.
+- `.claude/settings.json` `ask` entries — intentional human gates.
+- Lane-B files/rows (TASK-233..236 — peer-owned).
 
 ## 3. Approach
 
-- **D1 — repo pin, template omission.** The installed file is maintainer-local:
-  pin `yolo` so this repo stops prompting immediately. The template must NOT
-  ship a mode at all: any key there overrides the end user's global/runtime
-  choice (omp precedence defaults < global < project < runtime). Omission is
-  the only mechanism that lets user choice win — and its floor is permissive:
-  review-verified against the installed binary, an absent `approvalMode`
-  resolves to schema default `yolo`, so unconfigured installs get zero prompts
-  (gated only by the deny set + bridge). Recorded as accepted residual risk,
-  not a "safe default".
-- **D2 — divergence is deliberate, and temporary.** Live and template configs
-  will differ by exactly one key. That is the chosen design, not drift: the
-  next `ukit update` inside this repo will overwrite `.omp/config.yml`
-  (managedPath, `overwrite_with_backup`) and drop the pin — acceptable per P0
-  (user's runtime/global yolo then governs; re-pinning is one line). The live
-  file's comment must say this so a future maintainer isn't surprised.
-- **D3 — safety posture unchanged.** `bash.patterns` 15-deny + trailing allow,
-  `tools.approval.{bash,eval}: allow`, and the bridge `ask`→block conversion
-  are untouched. Under yolo, `deny` still blocks; `ask` from chain scripts
-  still becomes a reasoned block (bridge has no native ask) — it never becomes
-  an interactive prompt. Verified at `ukit-bridge.js:296-308`.
-- **D4 — tests encode the new invariant asymmetrically.** Repo = `yolo`;
-  template = key absent. `c33ApprovalSurface.test.js` stays green untouched
-  (it asserts eval≠prompt + deny set + opencode allowlist — none of which
-  change); the new `c34ApprovalMode.test.js` owns the approvalMode assertions
-  plus a "no `prompt` value anywhere in either file" sweep.
-- **D5 — audit truthfulness.** `AI_FREEZE_AUDIT.md`'s existing `.omp/config.yml`
-  row claims the `write` fallthrough is the deliberate posture — now stale;
-  update it in place and add one C34 row covering: approvalMode fixed
-  (`fixed (TASK-006)`), residual surfaces enumerated with verdicts, opencode
-  catch-all flagged `needs_breakdown` follow-up. The freeze-audit test's
-  citation regex (`/TASK-00[1-4]/`) widens to `/TASK-\d+/` — the contract is
-  traceability, not those four ids.
+- **D1 — supersession recorded, not hidden.** C34 chose *template omits
+  `approvalMode` so user global/runtime wins*. C35 reverses it: unattended
+  is now an **explicit declared product mode**, so the template pins `yolo`
+  — an end user who wants prompting overrides it at global/runtime level,
+  but the shipped product behavior is "no prompts". The rewritten template
+  comment must say this (and name the product source of truth
+  `orchestration.permissionMode`), not just show the key. The audit row
+  (FR-010) records the reversal and its rationale.
+- **D2 — static pin, no render variable.** `permissionMode` is declared in
+  the config template and mirrored literally into `templates/.omp/config.yml`
+  — no `{{orchestration.permissionMode}}` indirection (only `unattended`
+  exists; conditional maps land with `interactive`/`safe-auto` later). This
+  keeps `buildVariables.js` untouched and the omp file self-describing.
+- **D3 — safety posture is layered, unchanged in kind.** `bash.patterns`
+  15-deny + trailing allow stays byte-identical; `tools.approval.*` overrides
+  are honored in every mode so `deny` still blocks under `yolo`; the
+  eval→Bash bridge mapping keeps eval inside the same deny chain.
+  **Residual eval risk (recorded, accepted):** `eval: allow` is mandated;
+  eval can spawn subprocesses whose payloads contain no literal dangerous
+  text (`os.remove`, `shutil.rmtree`) and therefore bypass the text-level
+  deny chain. Fallback per spec §6.3: document "dangerously autonomous,
+  user-chosen" in the template comment + audit row + a roadmap note for an
+  eval sandbox. Do NOT return to `eval: prompt` — under unattended a prompt
+  dead-ends.
+- **D4 — migration merges, doesn't clobber.** `.omp/config.yml` is
+  `overwrite_with_backup`; backup is already free (`.bak`). The new part is
+  `mergeOmpConfig` in diffPlan: rendered template wins the approval surface,
+  user-owned content survives — `modelRoles` (file comment documents
+  maintainer edits), extra top-level keys, extra `bash.patterns`. Legacy
+  `prompt` values are stripped (`tools.approval.*` dropped; user
+  `bash.patterns` prompt→deny — protective intent kept, unattended stall
+  removed). Idempotent: a migrated file diffs `unchanged` next run.
+  Unparseable existing file → plain overwrite + `parseError` report.
+- **D5 — canonical path, hook layer.** `bash.patterns` cannot express
+  realpath containment, so the safe-cleanup check lives where it already is:
+  `block-dangerous.sh`. Name-allowlist hit now requires
+  `realpath(target)` inside `realpath(projectRoot)`; escapes downgrade to
+  generic verdict (defer), never allow. `realpath` absent → fail closed.
+- **D6 — completion loop is guidance, not config.** The state machine ships
+  as a RULE-marked section in `templates/instructions/core.md` (renders into
+  CLAUDE.md/AGENTS.md/.omp instructions); doctor detects it via the section
+  header — no new config keys beyond `permissionMode`.
+- **D7 — doctor follows the existing pattern.** New `inspectUnattendedMode`
+  core module returns check objects shaped like `projectChecks`; doctor.js
+  prints a dedicated section and reuses the `blockingFailures`
+  remediation-class logic (install-repairable/owner-action → exit 1;
+  advisory → never).
+- **D8 — TDD ownership.** Each task carries its own tests (no cross-task
+  test handoff): TASK-009 owns the c34 rewrite + new c35 manifest file,
+  TASK-010 owns merge tests, TASK-011 owns doctor tests, etc. Same-wave
+  tasks share zero target files.
 
 ## 4. Test Plan (TDD)
 
-New file `tests/manifest/c34ApprovalMode.test.js`:
-
 | # | Type | Test | Expected |
 |---|------|------|----------|
-| 1 | happy | `.omp/config.yml` pins `tools.approvalMode === 'yolo'` (unconditional — the file is repo-committed) | PASS after edit; RED before (currently `write`) |
-| 2 | happy | parsed template `tools` object has NO `approvalMode` own-key | PASS after edit; RED before |
-| 3 | edge | neither file contains any `prompt`-valued approval entry (parsed `tools.approval.*`, `bash.patterns[*].approval`, `tools.approvalMode`) | PASS — guards against reintroducing the prompt class |
-| 4 | edge/boundary | `approvalMode` survives in the template ONLY as comment prose: parsed `tools` lacks the key AND the raw file still contains the token `approvalMode` (the FR-002 mandated comment naming the real `yolo` default) — catches both silent key re-add and missing documentation | PASS |
-| 5 | regression | all 15 deny patterns + trailing `*` allow unchanged in both files (reuse OMP_DENY_PATTERNS set) | PASS — no safety shrink |
+| 1 | regression | `templates/.omp/config.yml` parsed `tools.approvalMode === 'yolo'` (was: absent) | RED before, GREEN after |
+| 2 | happy | both omp files carry all 10 `tools.approval.*: allow` | RED before |
+| 3 | happy | `orchestration.permissionMode === 'unattended'` in template + repo config.json; invalid value → `validateRuntimeConfig` error; absent tolerated | RED before |
+| 4 | edge | zero `prompt` anywhere: `tools.approvalMode`, `tools.approval.*`, `bash.patterns[*].approval` in both files; presets scan records `ask` but never `prompt` | GREEN after |
+| 5 | regression | 15 deny patterns + trailing `*` allow byte-identical both files | PASS |
+| 6 | happy | `mergeOmpConfig(legacy write/prompt file)` → new map, `strippedPromptApprovals` lists `eval`, `legacyApprovalMode === 'write'` | RED before |
+| 7 | edge/idempotent | migrated output re-merged = identical; diffPlan returns `unchanged` on second pass | RED before |
+| 8 | edge | merge preserves custom `modelRoles`, extra top-level key, extra `bash.patterns`; coerces user `prompt` pattern → `deny`; unparseable → rendered + `parseError` | RED before |
+| 9 | happy | doctor fixture with correct config → all unattended checks pass; `eval: prompt` → policy + zero-prompt checks fail; invalid permissionMode → owner-action fail; doctor prints `Unattended-mode checks:` section | RED before |
+| 10 | happy | `rm -rf dist` in project → allowed; `dist` symlink→outside → blocked/generic verdict; `realpath` missing → fail closed | RED before |
+| 11 | happy | core.md has `## Unattended Completion Loop` + UNATTENDED-01..04 markers; rendered CLAUDE.md/AGENTS.md contain it | RED before |
 
-Existing suites that must stay green: `tests/manifest/c33ApprovalSurface.test.js`
-(35 assertions — iterated live+template, untouched semantics),
-`tests/consistency/c33FreezeAudit.test.js` (after regex widen),
-`tests/hooks/ompHookBridge.test.js` (ask→block behavior),
-`tests/consistency/mappingFingerprint.test.js` + `ompContextLayer.test.js`
-(read template config — modelRoles block untouched).
+Must-stay-green: `c33ApprovalSurface.test.js`, `ompHookBridge.test.js`,
+`mappingFingerprint.test.js`, `ompContextLayer.test.js`,
+`runtimeConfig*.test.js`, `blockDangerous.test.js` existing cases,
+`doctorCommand.test.js` existing cases, `autoCompactWindow.test.js`.
 
 ## 5. Verification Commands
 
 ```bash
-yarn test tests/manifest/c34ApprovalMode.test.js
-yarn test tests/manifest/c33ApprovalSurface.test.js
-yarn test tests/consistency/c33FreezeAudit.test.js
-yarn test tests/hooks/ompHookBridge.test.js
-yarn test tests/consistency/mappingFingerprint.test.js tests/consistency/ompContextLayer.test.js
-# wave-boundary regression net per RULES.md: full yarn test at cycle end
+yarn test tests/manifest/c34ApprovalMode.test.js tests/manifest/c35UnattendedMap.test.js tests/manifest/c35CompletionLoop.test.js
+yarn test tests/manifest/c33ApprovalSurface.test.js tests/hooks/ompHookBridge.test.js
+yarn test tests/core/ompConfigMerge.test.js tests/core/unattendedDoctor.test.js tests/cli/doctorCommand.test.js tests/core/runtimeConfig.test.js
+yarn test tests/hooks/blockDangerous.test.js tests/consistency/mappingFingerprint.test.js tests/consistency/ompContextLayer.test.js
+yarn docs:render:check
+# wave-boundary regression net per RULES.md:
 yarn test
+# release task additionally:
+npm publish --dry-run && npm view @ngockhoale/ukit version
 ```
 
 ## 6. Acceptance
 
-- `.omp/config.yml`: `approvalMode: yolo` with comment covering precedence win,
-  deny-chain survival, and the update-overwrite caveat.
-- `templates/.omp/config.yml`: no `approvalMode` key; comment covers
-  omission-rationale (user choice wins; absent key = omp schema default
-  `yolo`, so unconfigured installs are prompt-free — residual risk stated;
-  deny chain intact).
-- New test green; all listed existing tests green; no deny-set diff.
-- Audit doc: stale row corrected, C34 row added, all verdicts in ALLOWED
-  labels, `fixed` rows cite real task ids under the widened regex.
-- INDEX shows C34 tasks reaching `done`; lane-B rows untouched.
+- `orchestration.permissionMode: "unattended"` in template + repo
+  config.json; runtime validation accepts the 3 reserved values, rejects
+  others, tolerates absence.
+- Both omp config files: `approvalMode: yolo` + full 10-tool `allow` map +
+  supersession comment citing verified omp version; zero `prompt`; deny set
+  unchanged.
+- `mergeOmpConfig` + diffPlan wiring: legacy configs migrate preserving
+  modelRoles/user keys/user patterns, strip `prompt`, stay idempotent,
+  back up via `.bak`, never clobber unparseable files.
+- `ukit doctor` prints the unattended section with correct
+  pass/fail/remediation classes.
+- `## Unattended Completion Loop` shipped in core.md and rendered into
+  repo CLAUDE.md/AGENTS.md.
+- block-dangerous.sh: realpath containment on allowlisted `rm` targets,
+  fail-closed without realpath.
+- Audit row records the C34→C35 reversal, residual surfaces (incl. eval
+  residual risk + roadmap note), deferred opencode `"ask"` flip; CHANGELOG
+  + WORKLOG updated.
+- Version bumped; `npm publish` done; `npm view` version == package.json.
+- All listed tests green; full `yarn test` green at cycle end; Lane-B
+  INDEX rows untouched.
 
 ## Plan Review Log
 
-### Round 1 — Issues Found (independent plan review, 2026-09-20)
-
-1. **Blocking — the "safe floor" claim is false.** Verified against the
-   installed omp binary (`/Users/lenk/.local/bin/omp`): the settings schema
-   declares `"tools.approvalMode": { values: [always-ask, write, yolo],
-   default: "yolo" }` and the resolver returns `AGi(s) ? s : "yolo"` — i.e.,
-   **when the key is absent, omp's own default is `yolo`, the most permissive
-   mode** (only an entirely absent settings object yields `always-ask`, not a
-   real-world case). PLAN §1/§3-D1 and SPEC §0/§1.3/FR-002 all claim "omp's own
-   default remains the safe floor" — wrong. Consequence: for an end user with
-   NO global/runtime approvalMode, template omission silently upgrades the
-   install from `write` to effective `yolo`; the only remaining gates are the
-   `bash.patterns` deny set, `deny`/`prompt` user policies, and the bridge
-   (verified: `tools.approval` overrides "are honored in every approval mode",
-   so deny still blocks and prompt entries would still prompt). Omission is
-   still the only mechanism that lets user choice win — keeping `write` would
-   reproduce this same bug for yolo users — so the design can stand, BUT:
-   (a) the shipped template comment + FR-002 + SPEC §0 must state the true
-   behavior ("absent → user global/runtime wins; if unset, omp default `yolo`
-   applies, gated only by the deny set"), not "safe floor"; (b) the residual
-   risk (fresh installs auto-approve everything but the 15 deny patterns)
-   should be recorded explicitly in the FR-004 audit row and likely needs a
-   one-line user re-confirmation, since the P0 decision was premised on a safe
-   fallback.
-2. **Test-table row 4 self-contradicts.** Its title asserts "raw template text
-   has no `approvalMode` token at all" but the decided behavior is parsed-YAML
-   key absence — and FR-002's mandated explanatory comment will itself contain
-   the token `approvalMode`, so the title's version fails by construction.
-   Reword the row (e.g. "parsed template `tools` has no `approvalMode` key;
-   comments may name it") so the executor doesn't implement the title.
-3. **Minor consistency nit:** FR-003(a) hedges live-file assertion with
-   "(when present)" while PLAN test #1 asserts unconditionally — pick one
-   (the file is repo-committed, so unconditional is fine).
-4. Verified OK: root cause (`approvalMode: write` at both config :18),
-   bridge ask→block conversion (`ukit-bridge.js:296-308`), regex at
-   `c33FreezeAudit.test.js:83` `/TASK-00[1-4]/`, all cited test files exist,
-   opencode/claude/codex surfaces enumerated with sound deferrals, wave
-   dependency 006→007 correct, no deny-set shrink.
-
-#### Planner resolution (2026-09-20)
-
-1. "Safe floor" claim removed everywhere: SPEC §0/§1.3/FR-002, PLAN §1/§3-D1,
-   §6, TASK-006 acceptance + test table now state the verified truth — absent
-   `approvalMode` ⇒ schema default `yolo`; unconfigured installs run
-   prompt-free gated only by the deny set + bridge. Residual risk recorded
-   explicitly in SPEC §1.3, FR-004 (audit-row Notes requirement), and a
-   premise note in PLAN §1 flagging it for user re-confirmation at cycle end.
-   Design unchanged (omission is still the only way user choice wins).
-2. Test-table row 4 rewritten to the consistent assertion: parsed `tools`
-   lacks the key AND raw template retains the `approvalMode` token inside the
-   mandated comment — same change applied in TASK-006 §Test Cases.
-3. FR-003(a) and PLAN test #1 now both assert the live file unconditionally
-   (repo-committed); the existsSync-guard edge case was dropped from
-   TASK-006's table since the file cannot be absent here.
-
-### Round 2 — Approved (independent plan review, 2026-09-20)
-
-All Round-1 findings verified resolved; no new inconsistencies introduced.
-
-1. "Safe floor" claim fully corrected and consistent across SPEC §0/§1.3/
-   FR-002/FR-004, PLAN §1 (incl. premise note)/§3-D1/§6, TASK-006 acceptance +
-   test table, TASK-007 acceptance: absent `approvalMode` ⇒ schema default
-   `yolo`; residual risk (unconfigured installs auto-approve all but the 15
-   deny patterns + bridge chain) explicitly recorded in SPEC §1.3, FR-004
-   Notes requirement, TASK-007 acceptance, and flagged for user
-   re-confirmation at cycle report (PLAN §1).
-2. Test-table row 4 no longer self-contradicts — PLAN §4 row 4 and TASK-006
-   row 3 both assert parsed-key absence AND raw-token presence in the
-   mandated comment; catches both silent re-add and missing docs.
-3. FR-003(a) consistent — unconditional live-file assertion in FR-003(a),
-   PLAN test #1, TASK-006 row 1; "(when present)" hedge gone.
-4. Full checklist re-run: Completeness (FR-001..005 mapped to TASK-006/007,
-   scope in/out explicit), Consistency (regex widen `/TASK-\d+/` uniform;
-   deny-set preservation asserted in both files; wave 006→007 sound),
-   Clarity (executor-facing wording unambiguous), Scope/YAGNI (opencode flip
-   and `{{compact.*}}` literal correctly deferred), spec quality OK. Minor
-   non-blocking nit: PLAN §4 orders rows 3/4 opposite to TASK-006 rows 3/4 —
-   same assertions, ordering only.
+(pending — independent plan review runs after task creation per
+RULES.md Phase 2 gate)
 
 ## Planner Report
 
@@ -214,3 +174,11 @@ PLANNER_MODEL: unic-smart — reported under the UNIC gateway alias per
 `.omp/config.yml` modelRoles (stable provider-neutral name; hidden backend ID
 not exposed to the agent). Authored by the main-session orchestrator lane
 acting as handoff-planner.
+
+### Round 1
+- **Verdict: Approved** (independent plan review, spec+plan only; cheap repo verification of §1.1 claims — all confirmed).
+- Completeness: FR-001..011 cover the feature end-to-end; task split maps 1:1 to FRs; waves disjoint (verified file ownership). Requirements are testable; §6 gives explicit invariants (enum validation, zero-prompt by construction, re-parse, idempotency).
+- Consistency: live `.omp/config.yml` confirmed old shape (`approvalMode: write`, `eval: prompt`); template confirmed 15-deny + `*` allow and no `approvalMode` key; `overwrite_with_backup` `.bak` path exists in applyPlan.js:137; `resolveFileAction` (diffPlan.js:102) is the correct wiring point; `yaml` dep present; docContracts allowlist requires the VERIFIED-omp-version comment — FR-003(c) covers it; opencode `ask` catch-alls confirmed, correctly deferred.
+- Non-blocking notes: (a) §7 step 6/§8 wording — appended preserved keys + comment markers are by-construction idempotent only because output is rebuilt from rendered text each pass; executor should encode that explicitly in the merge test. (b) `strippedPromptApprovals` for canonical keys hit by a legacy `prompt` value is implicit (dropped by "rendered wins") — executor should still record them in the report for observability. (c) `realpath -m` on macOS falls back to plain `realpath` — §10's fallback already mandates this; realpath absence must fail closed per spec. (d) Doctor check 2 treats absent `approvalMode` as fail — consistent with the whole-file `approvalMode === 'yolo'` test, no ambiguity for fresh installs.
+- Scope/YAGNI: no scope creep; `interactive`/`safe-auto` correctly reserved-not-implemented; eval residual risk recorded not over-engineered; Lane-B untouched.
+PLAN_REVIEW: Approved by claude-opus (independent plan review, C35 Round 1)

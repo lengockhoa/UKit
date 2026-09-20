@@ -40,4 +40,25 @@ Cycle: C34 — omp approval prompts persist under user bypass/yolo (approvalMode
 C34 waves: W1 = TASK-006 · W2 = TASK-007 (dep: TASK-006 — audit cites its
 files/tests as evidence).
 
-Updated: 2026-09-20 (C34 created: TASK-006/007 ready; lane-A C33 archived; lane-B untouched)
+Cycle: C35 — OMP Fully Autonomous / Unattended Mode (permissionMode=yolo surface,
+zero prompt policies, preserving migration, doctor checks, completion loop, release)
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-008 | permissionMode source of truth + runtime validation | high | M | ready | - | - | tasks/TASK-008.md |
+| TASK-009 | omp unattended approval map + manifest tests | high | M | ready | - | - | tasks/TASK-009.md |
+| TASK-010 | preserving omp config migration (merge + diffPlan) | high | L | ready | - | - | tasks/TASK-010.md |
+| TASK-011 | doctor unattended-mode checks | high | M | ready | - | - | tasks/TASK-011.md |
+| TASK-012 | Unattended Completion Loop guidance in core.md | med | S | ready | - | - | tasks/TASK-012.md |
+| TASK-013 | canonical-path containment for rm allowlist | med | M | ready | - | - | tasks/TASK-013.md |
+| TASK-014 | C35 audit row + CHANGELOG + WORKLOG | med | S | ready | - | - | tasks/TASK-014.md |
+| TASK-015 | version bump + npm publish | high | S | ready | - | - | tasks/TASK-015.md |
+
+C35 waves: W1 = TASK-008, 009, 012, 013 (disjoint target files) ·
+W2 = TASK-010 (dep 009), TASK-011 (dep 009) · W3 = TASK-014 (dep all impl) ·
+W4 = TASK-015 (dep all + review). Same-wave file overlap: none —
+008=config.json/runtimeConfig, 009=omp yml+manifest tests, 012=core.md+render,
+013=block-dangerous.sh+hook tests.
+
+Updated: 2026-09-20 (C35 created: TASK-008..015 ready; C33/C34 rows are archive
+candidates for Phase F; lane-B TASK-233..236 untouched — peer-owned)
