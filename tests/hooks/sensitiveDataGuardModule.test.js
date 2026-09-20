@@ -1,0 +1,345 @@
+// TASK-002 (C40): sensitive-data-guard.mjs — dual-mode port of the .sh hook.
+// Verdict parity is byte-for-byte: runHook(ctx) and the CLI mode must produce the
+// same stdout/stderr/exit code the .sh wrapper produces today on a shared corpus.
+// The shared salvage helper ukit/runtime/hook-field-salvage.mjs ports
+// ukit_salvage_tool_field semantics (recover a provably-complete string field from
+// truncated payload text; anything else is unrecoverable -> fail-closed).
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const HOOK_SH = path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh');
+const HOOK_MJS = path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs');
+const SALVAGE_MJS = path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs');
+const SCANNER_MODULE = path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs');
+const LIVE_HOOK_MJS = path.join(REPO_ROOT, '.claude', 'hooks', 'sensitive-data-guard.mjs');
+const LIVE_HOOK_SH = path.join(REPO_ROOT, '.claude', 'hooks', 'sensitive-data-guard.sh');
+const LIVE_SALVAGE_MJS = path.join(REPO_ROOT, '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs');
+
+let tempRoot;
+
+function makeProjectRoot({ config } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-secgate-mod-'));
+  if (config !== undefined) {
+    fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.ukit', 'storage', 'config.json'), JSON.stringify(config));
+  }
+  return root;
+}
+
+function runSh(payload, { projectRoot } = {}) {
+  const env = { ...process.env };
+  if (projectRoot) env.CLAUDE_PROJECT_DIR = projectRoot;
+  try {
+    const stdout = execFileSync(HOOK_SH, [], {
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env,
+    });
+    return { status: 0, stdout, stderr: '' };
+  } catch (error) {
+    return {
+      status: Number(error.status ?? error.code ?? 1),
+      stdout: error.stdout?.toString?.() ?? '',
+      stderr: error.stderr?.toString?.() ?? '',
+    };
+  }
+}
+
+function runCli(payload, { projectRoot, extraEnv = {} } = {}) {
+  const inputFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-secgate-in-')), 'in.json');
+  fs.writeFileSync(inputFile, JSON.stringify(payload));
+  const env = {
+    ...process.env,
+    INPUT_FILE: inputFile,
+    PROJECT_ROOT: projectRoot || '',
+    SCRIPT_PATH: SCANNER_MODULE,
+    UKIT_HOOK_DEADLINE_MS: '3000',
+    ...extraEnv,
+  };
+  const result = spawnSync('node', [HOOK_MJS], { encoding: 'utf8', env, timeout: 30000 });
+  return {
+    status: result.status,
+    stdout: result.stdout || '',
+    stderr: result.stderr || '',
+  };
+}
+
+async function runModule(payload, { projectRoot, payloadText, env = {}, deadlineMs = 3000 } = {}) {
+  const mod = await import(pathToFileURL(HOOK_MJS).href);
+  return mod.runHook({
+    payload,
+    payloadText: payloadText !== undefined ? payloadText : JSON.stringify(payload),
+    projectRoot: projectRoot || tempRoot,
+    env: { SCRIPT_PATH: SCANNER_MODULE, ...env },
+    deadlineMs,
+    signal: new AbortController().signal,
+  });
+}
+
+const promptPayload = (prompt) => ({ hook_event_name: 'UserPromptSubmit', prompt });
+const readPayload = (file_path) => ({
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Read',
+  tool_input: { file_path },
+});
+const grepPayload = (pathValue, pattern) => ({
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Grep',
+  tool_input: { path: pathValue, pattern },
+});
+const bashPayload = (command) => ({
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Bash',
+  tool_input: { command },
+});
+
+const FAKE_OPENAI_KEY = 'sk-proj-abcdefghijklmnopqrstuvwx';
+const FAKE_AWS_KEY = 'AKIAIOSFODNN7EXAMPLE';
+const FAKE_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N65M';
+
+beforeEach(() => {
+  tempRoot = makeProjectRoot({ config: {} });
+});
+
+afterEach(() => {
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
+// ---------------------------------------------------------------------------
+// Case 1: detection parity — runHook verdicts are byte-identical to the .sh on
+// the same corpus (stdout, stderr, exit code).
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.mjs — runHook parity with .sh (shared corpus)', () => {
+  const corpus = [
+    ['prompt OpenAI key', promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`)],
+    ['prompt AWS key', promptPayload(`configure aws with ${FAKE_AWS_KEY}`)],
+    ['prompt JWT', promptPayload(`jwt ${FAKE_JWT}`)],
+    ['clean prompt', promptPayload('fix the login bug in src/auth/login.py')],
+    ['Read .env', readPayload('/secrets/.env')],
+    ['Read benign file', readPayload('/repo/src/index.js')],
+    ['Grep secret dir', grepPayload('/home/u/.aws/credentials', 'aws_secret')],
+    ['Bash cat .env', bashPayload('cat .env')],
+    ['Bash inline creds', bashPayload('curl -u admin:hunter2 https://example.com')],
+    ['Bash URL creds', bashPayload('curl https://user:pass@example.com/x')],
+    ['Bash bare env', bashPayload('env')],
+    ['Bash benign', bashPayload('ls -la')],
+    ['unknown event', { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: {} }],
+  ];
+
+  it('produces byte-identical verdicts (code, stdout, stderr) for every corpus entry', async () => {
+    for (const [name, payload] of corpus) {
+      const sh = runSh(payload, { projectRoot: tempRoot });
+      const r = await runModule(payload, { projectRoot: tempRoot });
+      expect(r.code, `${name}: code`).toBe(sh.status);
+      expect(r.stdout, `${name}: stdout`).toBe(sh.stdout);
+      expect(r.stderr, `${name}: stderr`).toBe(sh.stderr);
+    }
+  });
+
+  it('exports the SPEC §8 contract surface', async () => {
+    const mod = await import(pathToFileURL(HOOK_MJS).href);
+    expect(mod.hookFailClosed).toBe(true);
+    expect(typeof mod.runHook).toBe('function');
+    expect(typeof mod.isDirectRun).toBe('function');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Case 2: clean payload -> code 0, empty stdout/stderr.
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.mjs — clean payload', () => {
+  it('returns code 0 with empty stdout/stderr for a benign prompt', async () => {
+    const r = await runModule(promptPayload('please review src/app.js for bugs'), { projectRoot: tempRoot });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toBe('');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Case 3: salvage — truncated payloadText with a provably-complete scanned field
+// gets the real scan verdict; an incomplete field is refused fail-closed.
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.mjs — truncated payload salvage via salvageField', () => {
+  it('complete salvaged tool_input.command (cat .env) -> real scan blocks', async () => {
+    const truncated =
+      '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat .env"},"pad":"' +
+      'p'.repeat(4096);
+    const r = await runModule(null, { projectRoot: tempRoot, payloadText: truncated });
+    expect(r.code).toBe(2);
+    expect(r.stderr).toMatch(/BLOCKED \(sensitive data\)/);
+    expect(r.stderr).toMatch(/cat reads dotenv\/secret env file|\.env/);
+  });
+
+  it('incomplete scanned field -> fail-closed refusal (§8 truncated/stalled message)', async () => {
+    const truncated =
+      '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat .e';
+    const r = await runModule(null, { projectRoot: tempRoot, payloadText: truncated });
+    expect(r.code).toBe(2);
+    const msg = JSON.parse(r.stdout.trim());
+    expect(msg.systemMessage).toMatch(/truncated or stalled during stdin staging/);
+    expect(r.stderr).toMatch(/truncated\/stalled payload; scanned field unrecoverable/);
+  });
+
+  it('unrecoverable hook_event_name -> fail-closed refusal', async () => {
+    const truncated = '{"hook_event_name":"PreToolU';
+    const r = await runModule(null, { projectRoot: tempRoot, payloadText: truncated });
+    expect(r.code).toBe(2);
+    expect(r.stdout).toContain('never scanned');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Case 4: crash / timeout -> fail-closed refusal (BUG-C21-03 parity, no silent pass)
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.mjs — fail-closed on crash and deadline', () => {
+  it('an internal crash returns the crashed-gate refusal (code 2)', async () => {
+    const evil = { hook_event_name: 'PreToolUse', tool_name: 'Read' };
+    Object.defineProperty(evil, 'toJSON', {
+      value() {
+        throw new Error('injected crash');
+      },
+    });
+    const r = await runModule(evil, { projectRoot: tempRoot, payloadText: '' });
+    expect(r.code).toBe(2);
+    const msg = JSON.parse(r.stdout.trim());
+    expect(msg.systemMessage).toMatch(/crashed before finishing its scan/);
+    expect(r.stderr).toMatch(/fail-closed/);
+  });
+
+  it('a wedged scan past deadlineMs returns the timed-out refusal (code 2)', async () => {
+    const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-secgate-wedge-'));
+    const wedged = path.join(stage, 'wedged-scanner.mjs');
+    fs.writeFileSync(
+      wedged,
+      'setInterval(() => {}, 60000);\nawait new Promise(() => {});\nexport function scanText() { return { labels: [] }; }\n',
+    );
+    try {
+      const r = await runModule(promptPayload('a perfectly normal prompt'), {
+        projectRoot: tempRoot,
+        env: { SCRIPT_PATH: wedged },
+        deadlineMs: 150,
+      });
+      expect(r.code).toBe(2);
+      const msg = JSON.parse(r.stdout.trim());
+      expect(msg.systemMessage).toMatch(/timed out before finishing its scan/);
+      expect(r.stderr).toMatch(/scan timed out/);
+    } finally {
+      fs.rmSync(stage, { recursive: true, force: true });
+    }
+  });
+
+  it('missing scanner module -> scanner-unavailable refusal (code 2)', async () => {
+    const r = await runModule(promptPayload(`key=${FAKE_OPENAI_KEY}`), {
+      projectRoot: tempRoot,
+      env: { SCRIPT_PATH: path.join(tempRoot, 'does-not-exist.mjs') },
+    });
+    expect(r.code).toBe(2);
+    expect(r.stderr).toMatch(/scanner module/);
+    expect(JSON.parse(r.stdout.trim()).systemMessage).toMatch(/fail-closed/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Case 5: direct CLI mode — node sensitive-data-guard.mjs reproduces the heredoc
+// contract byte-for-byte (INPUT_FILE/PROJECT_ROOT/SCRIPT_PATH/UKIT_SALVAGE_* env).
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.mjs — direct CLI mode', () => {
+  it('matches the .sh verdict bytes on detection and pass', () => {
+    for (const payload of [
+      promptPayload(`help me fix this call: key=${FAKE_OPENAI_KEY}`),
+      bashPayload('cat .env'),
+      promptPayload('a perfectly normal prompt'),
+      bashPayload('ls -la'),
+    ]) {
+      const sh = runSh(payload, { projectRoot: tempRoot });
+      const cli = runCli(payload, { projectRoot: tempRoot });
+      expect(cli.status, `status for ${JSON.stringify(payload).slice(0, 80)}`).toBe(sh.status);
+      expect(cli.stdout).toBe(sh.stdout);
+      expect(cli.stderr).toBe(sh.stderr);
+    }
+  });
+
+  it('honors the UKIT_SALVAGE_* env contract like the heredoc did', () => {
+    // Salvaged fields reconstruct the payload: cat .env -> detection block.
+    const inputFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-secgate-in-')), 'in.json');
+    fs.writeFileSync(inputFile, '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat .e');
+    const cli = spawnSync('node', [HOOK_MJS], {
+      encoding: 'utf8',
+      timeout: 30000,
+      env: {
+        ...process.env,
+        INPUT_FILE: inputFile,
+        PROJECT_ROOT: tempRoot,
+        SCRIPT_PATH: SCANNER_MODULE,
+        UKIT_HOOK_DEADLINE_MS: '3000',
+        UKIT_SALVAGE_ACTIVE: '1',
+        UKIT_SALVAGED_EVENT: 'PreToolUse',
+        UKIT_SALVAGED_TOOL_NAME: 'Bash',
+        UKIT_SALVAGED_FIELD_NAME: 'command',
+        UKIT_SALVAGED_FIELD_VALUE: 'cat .env',
+      },
+    });
+    expect(cli.status).toBe(2);
+    expect(cli.stderr).toMatch(/BLOCKED \(sensitive data\)/);
+  });
+
+  it('keeps the dev mirrors byte-identical to the templates', () => {
+    expect(fs.readFileSync(LIVE_HOOK_MJS, 'utf8')).toBe(fs.readFileSync(HOOK_MJS, 'utf8'));
+    expect(fs.readFileSync(LIVE_SALVAGE_MJS, 'utf8')).toBe(fs.readFileSync(SALVAGE_MJS, 'utf8'));
+    expect(fs.readFileSync(LIVE_HOOK_SH, 'utf8')).toBe(fs.readFileSync(HOOK_SH, 'utf8'));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Case 6: salvageField unit matrix — complete string, escaped quotes, missing
+// field, truncated mid-string, closed quote without boundary proof.
+// ---------------------------------------------------------------------------
+describe('hook-field-salvage.mjs — salvageField unit matrix', () => {
+  async function salvage(text, dotPath) {
+    const mod = await import(pathToFileURL(SALVAGE_MJS).href);
+    return mod.salvageField(text, dotPath);
+  }
+
+  it('recovers a complete string field followed by a boundary', async () => {
+    const r = await salvage('{"tool_input":{"command":"cat .env"},"pad":"ppp', 'tool_input.command');
+    expect(r).toEqual({ complete: true, value: 'cat .env' });
+  });
+
+  it('decodes escaped quotes and newlines inside the value', async () => {
+    const r = await salvage('{"prompt":"say \\"hi\\"\\nbye"},', 'prompt');
+    expect(r).toEqual({ complete: true, value: 'say "hi"\nbye' });
+  });
+
+  it('returns incomplete when the field is missing', async () => {
+    const r = await salvage('{"tool_input":{"other":"x"},"pad":"p', 'tool_input.command');
+    expect(r.complete).toBe(false);
+    expect(r.value).toBeNull();
+  });
+
+  it('returns incomplete when the value string is cut mid-string', async () => {
+    const r = await salvage('{"tool_input":{"command":"cat .e', 'tool_input.command');
+    expect(r.complete).toBe(false);
+  });
+
+  it('returns incomplete when the closing quote has no boundary proof', async () => {
+    const r = await salvage('{"command":"cat .env"', 'command');
+    expect(r.complete).toBe(false);
+  });
+
+  it('returns incomplete for non-string leaf values', async () => {
+    const r = await salvage('{"command":123,"x":"y"', 'command');
+    expect(r.complete).toBe(false);
+  });
+
+  it('recovers a leaf inside an unclosed parent object', async () => {
+    const r = await salvage('{"tool_input":{"command":"cat .env","x":"y","z":"w"', 'tool_input.command');
+    expect(r).toEqual({ complete: true, value: 'cat .env' });
+  });
+});

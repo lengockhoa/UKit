@@ -1156,6 +1156,21 @@ items:
     packs:
       - core
 
+  # TASK-002 (C40): dual-mode module the thin .sh wrapper delegates to and the
+  # chain runner loads in-proc. Requires ukit-runtime-scripts for the scanner
+  # AND hook-field-salvage.mjs (both ship via that directory item).
+  - id: hook-sensitive-data-guard-module
+    type: hook
+    sourceTemplate: .claude/hooks/sensitive-data-guard.mjs
+    targetPath: .claude/hooks/sensitive-data-guard.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-handoff-model-guard
     type: hook
     sourceTemplate: .claude/hooks/handoff-model-guard.sh

@@ -1,0 +1,119 @@
+// hook-field-salvage.mjs — recover a JSON string field from truncated payload
+// text. Shared helper (SPEC C40 §FR-007): ports ukit_salvage_tool_field from
+// hook-input.sh so in-proc module steps (sensitive-data-guard.mjs now,
+// block-dangerous.mjs in TASK-003) can salvage a decision-relevant field without
+// spawning the bash salvage path.
+//
+// Contract:
+//   salvageField(text, dotPath) -> { complete: boolean, value: string|null }
+//     complete:true  — the field's string value was fully present: its closing
+//                      quote AND a following `,`/`}` boundary appear before the
+//                      cut; `value` is the JSON-decoded string.
+//     complete:false — unrecoverable: missing key, non-string leaf, cut inside
+//                      the string, EOF right after the quote, malformed prefix.
+//                      `value` is null. Callers map this to fail-closed — a
+//                      partial field is never scanned (a truncated dangerous
+//                      shape could parse benign = fail-open).
+// Single string fields only — this is a salvage step, not a JSON repairer.
+
+const isWs = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
+const skipWs = (s, i) => {
+  while (i < s.length && isWs(s[i])) i += 1;
+  return i;
+};
+
+// End index of the string literal starting at `start` (which must be `"`), or -1
+// when the string is cut before its closing quote.
+const scanStringEnd = (s, start) => {
+  for (let i = start + 1; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '\\') {
+      i += 1;
+      continue;
+    }
+    if (c === '"') return i;
+  }
+  return -1;
+};
+
+// Closing brace matching the `{` at `open` (string-aware), or -1 if unclosed.
+const matchBrace = (s, open) => {
+  let depth = 0;
+  for (let i = open; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '"') {
+      const end = scanStringEnd(s, i);
+      if (end === -1) return -1;
+      i = end;
+      continue;
+    }
+    if (c === '{') depth += 1;
+    else if (c === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+};
+
+// Find `"key"` used as an object key inside region [lo, hi); returns the index
+// of its `:` or -1. A bare `"key"` inside a string value cannot produce this
+// shape (its quotes are escaped), and non-key uses lack the `:` — both are
+// skipped by scanning forward.
+const findKey = (s, key, lo, hi) => {
+  const needle = `"${key}"`;
+  let pos = s.indexOf(needle, lo);
+  while (pos !== -1 && pos < hi) {
+    const colon = skipWs(s, pos + needle.length);
+    if (colon < hi && colon < s.length && s[colon] === ':') {
+      const prev = pos - 1;
+      const pc = prev >= 0 ? s[prev] : '';
+      if (prev < 0 || pc === '{' || pc === ',' || isWs(pc)) return colon;
+    }
+    pos = s.indexOf(needle, pos + 1);
+  }
+  return -1;
+};
+
+const INCOMPLETE = { complete: false, value: null };
+
+export function salvageField(text, dotPath) {
+  const data = typeof text === 'string' ? text : '';
+  const dotted = String(dotPath || '')
+    .split('.')
+    .filter(Boolean);
+  if (!data || data[0] !== '{' || dotted.length === 0 || dotted.length > 4) return INCOMPLETE;
+
+  let regionLo = 0;
+  let regionHi = data.length;
+  for (let k = 0; k < dotted.length; k += 1) {
+    const colon = findKey(data, dotted[k], regionLo, regionHi);
+    if (colon === -1) return INCOMPLETE;
+    const vstart = skipWs(data, colon + 1);
+    if (vstart >= data.length) return INCOMPLETE;
+    const last = k === dotted.length - 1;
+    const c = data[vstart];
+    if (!last) {
+      if (c !== '{') return INCOMPLETE;
+      const close = matchBrace(data, vstart);
+      // An unclosed parent object still bounds the search to what arrived; the
+      // leaf's own boundary proof below decides completeness.
+      regionLo = vstart + 1;
+      regionHi = close === -1 ? data.length : close;
+      continue;
+    }
+    if (c !== '"') return INCOMPLETE; // string fields only
+    const end = scanStringEnd(data, vstart);
+    if (end === -1) return INCOMPLETE; // cut inside the value — never trust a partial field
+    const after = skipWs(data, end + 1);
+    if (after >= data.length) return INCOMPLETE; // closed quote but no boundary proof — err closed
+    const boundary = data[after];
+    if (boundary !== ',' && boundary !== '}') return INCOMPLETE;
+    try {
+      return { complete: true, value: JSON.parse(data.slice(vstart, end + 1)) };
+    } catch {
+      return INCOMPLETE;
+    }
+  }
+  return INCOMPLETE;
+}

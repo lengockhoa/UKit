@@ -56,7 +56,15 @@ function stageHookTree(hookName, { extraRuntime = {} } = {}) {
   fs.mkdirSync(hooksDir, { recursive: true });
   fs.mkdirSync(runtimeDir, { recursive: true });
   fs.copyFileSync(path.join(TEMPLATE_HOOKS, hookName), path.join(hooksDir, hookName));
-  for (const helper of ['hook-input.sh', 'hook-telemetry.sh']) {
+  // TASK-002 (C40): thin .sh wrappers delegate to a same-basename .mjs module —
+  // stage it (and the shared salvage helper) when present so staged trees run
+  // the real delegation path instead of a missing-file node crash.
+  const mjsCompanion = hookName.replace(/\.sh$/, '.mjs');
+  const mjsSrc = path.join(TEMPLATE_HOOKS, mjsCompanion);
+  if (mjsCompanion !== hookName && fs.existsSync(mjsSrc)) {
+    fs.copyFileSync(mjsSrc, path.join(hooksDir, mjsCompanion));
+  }
+  for (const helper of ['hook-input.sh', 'hook-telemetry.sh', 'hook-field-salvage.mjs']) {
     const src = path.join(TEMPLATE_RUNTIME, helper);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(runtimeDir, helper));
   }

@@ -2,13 +2,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 // TASK-016: children run through the process-tree runner instead of bare
 // spawnSync — a timed-out child is TERM→KILLed as a whole POSIX process group,
 // so a bash wrapper can no longer orphan the Node grandchildren it spawned.
 import { runHookProcess } from './hook-process.mjs';
 // TASK-019: chain rows and direct-hook rows share one versioned schema and one
 // append API (hook-telemetry.mjs) — including safeName for session files.
-import { appendTelemetryRow, TELEMETRY_VERSION } from './hook-telemetry.mjs';
+import { appendTelemetryRow, recordHookTiming, TELEMETRY_VERSION } from './hook-telemetry.mjs';
 // TASK-018 review fix round 1: the chain budget is resolved by ONE shared module
 // so the runner's inner deadline and the bridge's outer pi.exec timeout can never
 // disagree. Kept as a per-run resolution (not module constants) so an operator's
@@ -26,6 +27,12 @@ const FAIL_CLOSED_SCRIPTS = new Set([
   'handoff-model-guard.sh',
   'context-hardcap-gate.sh',
   'block-dangerous.sh',
+  // TASK-001 (SPEC §FR-002): in-proc module steps join the fail-closed registry.
+  // The runner's static set is authoritative for .mjs steps — an import that
+  // never finishes cannot declare `hookFailClosed`. Basenames only; the `:N`
+  // suffix is stripped before lookup by the same parser used for .sh args.
+  'sensitive-data-guard.mjs',
+  'block-dangerous.mjs',
 ]);
 
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
@@ -110,6 +117,60 @@ function parseScriptArg(arg) {
   return { scriptPath: match[1], timeoutMs: Math.round(seconds * 1000) };
 }
 
+// TASK-001 (SPEC §FR-001, §8): a chain arg ending in `.mjs` is an IN-PROC step —
+// `await import()` + `mod.runHook(ctx)` instead of a spawned child. The result
+// is shaped like a hook-process result so `chainFailureKind` and the results[]
+// entry stay identical: throw → failureKind 'error'; deadline → 'deadline' →
+// 'timeout'. The deadline is enforced by Promise.race + AbortSignal; the
+// rejection race keeps running in the background (in-proc code cannot be
+// SIGKILLed) but its late return value is discarded.
+async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, env, deadlineMs }) {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve({ failureKind: 'deadline' });
+    }, Math.max(1, deadlineMs));
+  });
+  const invoke = (async () => {
+    // FR-001: module-level self-deadlines that call process.exit must never arm
+    // inside the runner — scrub the env var before the import executes module
+    // top-level code AND from the ctx.env the step inspects. The deadline is
+    // passed explicitly via ctx.deadlineMs/ctx.signal.
+    const scrubbed = 'UKIT_HOOK_DEADLINE_MS' in process.env
+      ? process.env.UKIT_HOOK_DEADLINE_MS : undefined;
+    delete process.env.UKIT_HOOK_DEADLINE_MS;
+    try {
+      const mod = await import(pathToFileURL(scriptPath).href);
+      const childEnv = { ...env };
+      delete childEnv.UKIT_HOOK_DEADLINE_MS;
+      const out = await mod.runHook({
+        payload,
+        payloadText,
+        projectRoot,
+        env: childEnv,
+        deadlineMs,
+        signal: controller.signal,
+      });
+      return {
+        code: Number.isFinite(out?.code) ? out.code : 1,
+        stdout: typeof out?.stdout === 'string' ? out.stdout : '',
+        stderr: typeof out?.stderr === 'string' ? out.stderr : '',
+      };
+    } finally {
+      if (scrubbed !== undefined) process.env.UKIT_HOOK_DEADLINE_MS = scrubbed;
+    }
+  })();
+  try {
+    return await Promise.race([invoke, timeout]);
+  } catch (error) {
+    return { failureKind: 'error', stderr: error?.message || String(error) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
   const parsedArgs = scriptArgs.map(parseScriptArg);
   const scriptPaths = parsedArgs.map((a) => a.scriptPath);
@@ -176,28 +237,47 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
     }
 
     const childStartedAt = Date.now();
-    const result = await runHookProcess({
-      command: scriptPath,
-      deadlineMs: Math.min(childBudgetsMs[scriptIndex], remainingMs),
-      args: [],
-      input: payloadText,
-      maxBuffer: MAX_BUFFER_BYTES,
-      cwd: projectRoot,
-      // TASK-223 (HK-401): mark chain-spawned children so their structured
-      // permission decisions keep the omp contract (stdout parsed on exit 2).
-      // Direct Claude Code invocations carry no marker and exit 0 instead —
-      // a non-zero exit there discards stdout, killing the decision JSON.
-      env: {
-        ...process.env,
-        CLAUDE_PROJECT_DIR: projectRoot,
-        // TASK-234: the marker selects the omp structured-decision contract
-        // (ask + exit 2). Under --emit-verdict the runner replays the direct
-        // Claude contract (deny + exit 0), so children must NOT see it.
-        ...(chainMarker ? { UKIT_HOOK_CHAIN_RUNNER: '1' } : {}),
-      },
-    });
+    const stepEnv = {
+      ...process.env,
+      CLAUDE_PROJECT_DIR: projectRoot,
+      // TASK-234: the marker selects the omp structured-decision contract
+      // (ask + exit 2). Under --emit-verdict the runner replays the direct
+      // Claude contract (deny + exit 0), so children must NOT see it.
+      ...(chainMarker ? { UKIT_HOOK_CHAIN_RUNNER: '1' } : {}),
+    };
+    const stepDeadlineMs = Math.min(childBudgetsMs[scriptIndex], remainingMs);
+    // TASK-001: `.mjs` args run in-proc via runHook(ctx); `.sh` stays a child
+    // process. Both paths share deadline/budget, results[] shape, and break
+    // conditions.
+    const result = scriptPath.endsWith('.mjs')
+      ? await runModuleStep({
+          scriptPath,
+          payload,
+          payloadText,
+          projectRoot,
+          env: stepEnv,
+          deadlineMs: stepDeadlineMs,
+        })
+      : await runHookProcess({
+          command: scriptPath,
+          deadlineMs: stepDeadlineMs,
+          args: [],
+          input: payloadText,
+          maxBuffer: MAX_BUFFER_BYTES,
+          cwd: projectRoot,
+          // TASK-223 (HK-401): mark chain-spawned children so their structured
+          // permission decisions keep the omp contract (stdout parsed on
+          // exit 2). Direct Claude Code invocations carry no marker and exit 0
+          // instead — a non-zero exit there discards stdout, killing the
+          // decision JSON.
+          env: stepEnv,
+        });
     const failureKind = chainFailureKind(result);
-    const code = Number.isFinite(result.code) ? result.code : 1;
+    // FR-001: on infra failure (error/timeout — no module verdict) the result
+    // code is 2 when the step is fail-closed, else 1.
+    const code = Number.isFinite(result.code)
+      ? result.code
+      : (FAIL_CLOSED_SCRIPTS.has(scriptName) ? 2 : 1);
     // `killed` keeps its old meaning for the bridge: the child was stopped before
     // a natural exit. The DISTINCT cause lives in failureKind — an overflowing
     // child is no longer reported as a generic kill or a timeout.
@@ -217,6 +297,22 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
       killed,
       elapsedMs: Date.now() - childStartedAt,
     });
+
+    // TASK-001 (FR-003): `.sh` children write their own hook-latency row via
+    // hook-telemetry.sh --finish; in-proc `.mjs` steps cannot — the runner
+    // emits the equivalent row per module step (hook = basename incl. `.mjs`).
+    if (scriptPath.endsWith('.mjs')) {
+      recordHookTiming({
+        projectRoot,
+        sessionId: payload?.session_id,
+        event: payload?.hook_event_name || null,
+        tool: payload?.tool_name || null,
+        toolUseId: payload?.tool_use_id || null,
+        hook: scriptName,
+        elapsedMs: Date.now() - childStartedAt,
+        outcome: failureKind,
+      });
+    }
 
     if (code === 2 || killed || (code !== 0 && FAIL_CLOSED_SCRIPTS.has(scriptName))) {
       break;

@@ -70,3 +70,29 @@ yarn test tests/hooks/hookChainConsolidation.test.js tests/hooks/chainTimeoutSuf
     with `sensitive-data-guard.mjs`, `block-dangerous.mjs` — REQUIRED in this task
     (TASK-001 is the sole writer of `hook-chain-runner.mjs`; TASK-005 only swaps args
     in settings/bridge and asserts the set entries exist).
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code (Agent tool, worktree isolation)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (sole owner lane — direct execution)
+- RED_OUTPUT: `yarn test tests/hooks/hookChainModuleSteps.test.js` → 6 failed / 6 (runner treated `.mjs` args as child processes: code 1, failureKind 'error'; no telemetry row; sensitive-data-guard.mjs not fail-closed so mid-chain break exited 0). Tail:
+  ```
+  FAIL tests/hooks/hookChainModuleSteps.test.js > parses :N on .mjs args and appends a per-step telemetry row
+  AssertionError: expected 1 to be +0
+  Test Files  1 failed (1) | Tests  6 failed (6)
+  ```
+- Verification Output:
+  ```
+  $ vitest run tests/hooks/hookChainModuleSteps.test.js
+   ✓ tests/hooks/hookChainModuleSteps.test.js (6 tests) 2250ms
+  Test Files  1 passed (1) | Tests  6 passed (6)
+
+  $ vitest run tests/hooks/hookChainConsolidation.test.js tests/hooks/chainTimeoutSuffixes.test.js
+   ✓ tests/hooks/chainTimeoutSuffixes.test.js (5 tests)
+   ✓ tests/hooks/hookChainConsolidation.test.js (11 tests)
+  Test Files  2 passed (2) | Tests  16 passed (16)
+  ```
+  `cmp` templates ↔ `.claude/` mirror → identical (MIRROR-IDENTICAL).
+- Status: PASS
+- Note: `.mjs[:N]` steps run in-proc via `import()` + `runHook(ctx)` (ctx = {payload, payloadText, projectRoot, env, deadlineMs, signal}); throw → 'error', race/AbortSignal deadline → 'timeout' + killed; infra-failure code 2 iff fail-closed else 1; `UKIT_HOOK_DEADLINE_MS` scrubbed from process.env + ctx.env around import; FAIL_CLOSED_SCRIPTS += `sensitive-data-guard.mjs`, `block-dangerous.mjs`; per-step `recordHookTiming` row emitted (hook = `<name>.mjs`).

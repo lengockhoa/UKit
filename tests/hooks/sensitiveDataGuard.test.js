@@ -398,17 +398,23 @@ describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromp
 // manifest requires ordering, and dev-mirror byte parity.
 describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', () => {
   const HOOK_SRC = fs.readFileSync(HOOK, 'utf8');
+  // TASK-002 (C40): the scan logic moved to the dual-mode module; pins now read
+  // the .mjs — the .sh is staging + env + delegation only.
+  const MODULE_SRC = fs.readFileSync(
+    path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
+    'utf8',
+  );
 
   it('carries no independent copy of the token regexes (single implementation)', () => {
-    expect(HOOK_SRC).toContain('sensitive-value-scanner.mjs');
-    expect(HOOK_SRC).not.toContain('TOKEN_PATTERNS');
-    expect(HOOK_SRC).not.toContain('sk-(?:proj-');
-    expect(HOOK_SRC).not.toContain('AKIA|ASIA');
-    expect(HOOK_SRC).not.toContain('github_pat_');
-    expect(HOOK_SRC).not.toContain('PRIVATE KEY-----');
-    expect(HOOK_SRC).toMatch(/\bscanText\b/);
-    expect(HOOK_SRC).toMatch(/\bisSensitiveDataGateEnabled\b/);
-    expect(HOOK_SRC).toMatch(/\bloadSensitiveAllowlist\b/);
+    expect(MODULE_SRC).toContain('sensitive-value-scanner.mjs');
+    expect(MODULE_SRC).not.toContain('TOKEN_PATTERNS');
+    expect(MODULE_SRC).not.toContain('sk-(?:proj-');
+    expect(MODULE_SRC).not.toContain('AKIA|ASIA');
+    expect(MODULE_SRC).not.toContain('github_pat_');
+    expect(MODULE_SRC).not.toContain('PRIVATE KEY-----');
+    expect(MODULE_SRC).toMatch(/\bscanText\b/);
+    expect(MODULE_SRC).toMatch(/\bisSensitiveDataGateEnabled\b/);
+    expect(MODULE_SRC).toMatch(/\bloadSensitiveAllowlist\b/);
   });
 
   it('yields verdicts identical to sensitive-value-scanner.mjs on a per-pattern corpus', async () => {
@@ -438,9 +444,22 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     // Stage the hook where its ../ukit/runtime/ sibling does not exist.
     const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-guard-noscan-'));
     const hooksDir = path.join(stage, 'hooks');
+    const runtimeDir = path.join(stage, 'ukit', 'runtime');
     fs.mkdirSync(hooksDir, { recursive: true });
+    fs.mkdirSync(runtimeDir, { recursive: true });
     const stagedHook = path.join(hooksDir, 'sensitive-data-guard.sh');
     fs.copyFileSync(HOOK, stagedHook);
+    // TASK-002: the wrapper delegates to the .mjs module beside it; stage the
+    // module + the salvage helper it imports so the fail-closed lane tested is
+    // the real delegation, not a missing-file node crash.
+    fs.copyFileSync(
+      path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
+      path.join(hooksDir, 'sensitive-data-guard.mjs'),
+    );
+    fs.copyFileSync(
+      path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs'),
+      path.join(runtimeDir, 'hook-field-salvage.mjs'),
+    );
     fs.chmodSync(stagedHook, 0o755);
     try {
       for (const text of [`key=${FAKE_OPENAI_KEY}`, 'a perfectly normal prompt']) {
@@ -468,6 +487,14 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     fs.mkdirSync(path.join(stage, 'ukit', 'runtime'), { recursive: true });
     const stagedHook = path.join(stage, 'hooks', 'sensitive-data-guard.sh');
     fs.copyFileSync(HOOK, stagedHook);
+    fs.copyFileSync(
+      path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
+      path.join(stage, 'hooks', 'sensitive-data-guard.mjs'),
+    );
+    fs.copyFileSync(
+      path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs'),
+      path.join(stage, 'ukit', 'runtime', 'hook-field-salvage.mjs'),
+    );
     fs.chmodSync(stagedHook, 0o755);
     fs.writeFileSync(
       path.join(stage, 'ukit', 'runtime', 'sensitive-value-scanner.mjs'),
@@ -497,7 +524,9 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
   });
 
   it('arms the scanner lane: node spawn passes UKIT_HOOK_DEADLINE_MS and the wrapped module carries SCRIPT_ARM + EXIT_ARM', () => {
-    expect(HOOK_SRC).toMatch(/UKIT_HOOK_DEADLINE_MS=\S+(\s+\w+=\S+)*\s+node\s*<<'NODE'/);
+    // TASK-002 (C40): the .sh is now a thin wrapper — staging + salvage env +
+    // `node sensitive-data-guard.mjs` (the scan lives in the dual-mode module).
+    expect(HOOK_SRC).toMatch(/UKIT_HOOK_DEADLINE_MS=\S+(\s+\w+=\S+)*\s+node\s+"\$HOOK_DIR\/sensitive-data-guard\.mjs"/);
     const decl = /SCRIPT_PATH="\$HOOK_DIR\/\.\.\/(ukit\/[\w./-]+\.mjs)"/.exec(HOOK_SRC);
     expect(decl, 'hook must declare SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/sensitive-value-scanner.mjs"').not.toBeNull();
     const resolved = path.join(REPO_ROOT, 'templates', '.claude', decl[1]);
