@@ -34,6 +34,8 @@
 - `src/manifest/loadManifest.js`   — parses platform.full.yaml
 - `src/manifest/selectItems.js`    — filters items by pack + enabledByDefault
 - `src/render/renderTemplate.js`   — variable substitution
+- `src/core/ompConfigMerge.js`     — migrates `.omp/config.yml` to template approval surface (yolo + allow map), preserves user modelRoles/keys/deny patterns, strips legacy `prompt`, idempotent + `.bak` backup
+- `src/core/unattendedDoctor.js`   — unattended-mode doctor checks (permissionMode, approval map, prompt residuals, bash deny set)
 - `src/index/buildIndex.js`        — scans repo + writes index artifacts under `.cache/index`
 - `src/index/languageTools.js`     — shared Unicode-aware normalization + Vietnamese alias expansion for query/routing
 - `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
