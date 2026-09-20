@@ -11,10 +11,10 @@ Cycle: C31 — Project-Learning / Self-Improvement phase 1 (SI-101..103 + HK-401
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-223 | PreToolUse "ask" decision dead under Claude Code (HK-401) | P2 | M | ready | - | - | tasks/TASK-223.md |
-| TASK-224 | Router v2-memory lane: listMemoryItems reads records.json (SI-101) | P2 | M | ready | - | - | tasks/TASK-224.md |
-| TASK-225 | Route-outcome join + `ukit metrics` roll-up (SI-102a/c) | P2 | M | ready | - | - | tasks/TASK-225.md |
-| TASK-226 | Failure-pattern mining over exec-ledger receipts (SI-102b) | P3 | M | ready | - | - | tasks/TASK-226.md |
+| TASK-223 | PreToolUse "ask" decision dead under Claude Code (HK-401) | P2 | M | pending_review | - | - | tasks/TASK-223.md |
+| TASK-224 | Router v2-memory lane: listMemoryItems reads records.json (SI-101) | P2 | M | pending_review | - | - | tasks/TASK-224.md |
+| TASK-225 | Route-outcome join + `ukit metrics` roll-up (SI-102a/c) | P2 | M | pending_review | - | - | tasks/TASK-225.md |
+| TASK-226 | Failure-pattern mining over exec-ledger receipts (SI-102b) | P3 | M | pending_review | - | - | tasks/TASK-226.md |
 
 Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-20; maxParallelAgents=2):
 

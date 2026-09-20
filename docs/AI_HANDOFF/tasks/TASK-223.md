@@ -208,3 +208,45 @@ Status: PASS
 
 Note: worktree .claude/.omp trees are gitignored runtime artifacts — staged from the main repo so installed-copy parity could be verified and committed only templates/+tests. sensitive-data-guard needed no changes (no permissionDecision emits). One unrelated concurrency flake observed (stateConcurrencySweep) — passes standalone; flagged for reviewer. Milestone commit fa85fea on handoff/task-223.
 
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: claude-sonnet-4-5 (main-session reviewer; distinct from executor)
+EXECUTOR_MODEL: claude-opus-4-1
+VERIFICATION_RERUN (main working tree, 2026-09-20):
+- `yarn test tests/hooks/` — 33 files, 694 tests, ALL PASS (stateConcurrencySweep self-healed on internal retry; no flake observed in this run).
+- `yarn test tests/consistency/cliAndMirrorSafety.test.js tests/integration/packageArtifact.test.js` — 2 files, 15 tests, ALL PASS.
+- `diff -q` live vs templates: hook-input.sh, hook-chain-runner.mjs, block-dangerous.sh, protect-files.sh, context-hardcap-gate.sh — all IDENTICAL.
+- Spot check: `.claude/settings.json` invokes hooks directly (marker unset → exit 0 contract); only `ukit-bridge.js` spawns `hook-chain-runner.mjs` (marker set → exit 2 contract). Discriminator is correctly scoped — no leak path where direct Claude Code would inherit the marker.
+
+FINDINGS:
+- critical: none.
+- important: none blocking — see minor #4 for the shipped-template nuance.
+- minor:
+  1. `protect-files.sh` protected-match path: unconditional detailed `echo BLOCKED >&2` plus the helper's own `BLOCKED:` line → two stderr lines when helper exists (cosmetic only).
+  2. Three parallel emit implementations now exist (helper + inline fallbacks in `emit_dangerous_decision` / protect-files) — justified for pre-install trees but a drift risk; any future shape change must touch all three.
+  3. `permissionDecisionReason`/`$REASON` are interpolated into JSON unescaped — all current call sites pass static strings (verified, and raw command/path are deliberately never echoed), but the helper is a generic API; a future dynamic caller could emit malformed JSON. Consider documenting the constraint or adding escaping later.
+  4. Direct-host `deny` is unconditional: the bypassPermissions probe verdict is specific to this repo, yet templates ship globally. In an install without bypassPermissions, `ask`+exit 0 would reach a human; `deny` stays fail-closed but removes the inline-approval path. Spec step 4 explicitly locked this, so it is compliant — flagged as a design trade-off to revisit if installs without bypassPermissions report reduced UX.
+  5. Spec asked the probe verdict be recorded in Progress; it lives in the Executor Report instead (doc placement only).
+  6. Secondary-noise hooks (stale-spec-guard / skill-router exit-1 pre-checks) and the sensitive-data-guard UserPromptSubmit discard channel are not addressed — acknowledged in spec as same fix family / advisory, not in the required fix plan; executor confirmed sensitive-data-guard has no permissionDecision emit sites (verified: all refusals are systemMessage + exit 2).
+
+NEXT_STATUS_FOR_INDEX: `reviewed` (approved-with-minor; eligible for done once INDEX/RUN state machine accepts reviewer verdict).
+
+## Reviewer Verdict (round 2 — smart-tier remediation)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-4-5
+EXECUTOR_MODEL: claude-opus-4-1
+VERIFICATION_RERUN: PASS — `yarn test tests/hooks/` 33 files / 694 tests all green (48.5s, no flake this run); `diff -q` live vs templates identical for hook-input.sh and hook-chain-runner.mjs (also block-dangerous/protect-files/context-hardcap-gate per diff parity).
+
+FINDINGS:
+- critical: none.
+- important: none.
+- minor:
+  1. Confirmed all Round-1 minors (1-6) still accurate — helper-reachable fallback blocks correctly dead-code after `exit`, duplicated stderr BLOCKED line on helper path is cosmetic, unescaped `$REASON` JSON interpolation safe at all current static call sites.
+  2. New: `UKIT_HOOK_CHAIN_RUNNER` is trusted verbatim from the inherited env — if a user's shell exported it globally, direct Claude Code invocations would wrongly take the exit-2 leg. Extremely unlikely; could be hardened later by having the runner pass a nonce instead of `1`.
+  3. New: spec required the probe verdict recorded in Progress; it lives in the Executor Report — placement-only nit, verdict itself is recorded and acted on correctly (`deny`+exit 0 fallback applied).
+  4. Diff re-skim (d070783..acf3885): emit-site inventory is complete — all four spec'd sites migrated, omp bridge contract preserved (exit 2 only inside chain), no stray permissionDecision emitters remain; test matrix covers both harness legs including bridge translation.
+
+NEXT_STATUS_FOR_INDEX: `reviewed` (approved-minor; eligible for done per INDEX/RUN state machine)

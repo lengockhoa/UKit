@@ -184,3 +184,65 @@ Note: two caveats for reviewer — (1) `yarn test` cannot reach `tests/handoff/*
 branch was also added to `buildMemorySegments` (text weight 3, recordType
 weight 1) — required for records to score >0 in `scoreMemoryItem`, otherwise the
 v2 items could never rank into `previous-context`.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: claude (main-session reviewer; distinct from executor)
+EXECUTOR_MODEL: claude-haiku-4-5-20251001
+VERIFICATION_RERUN: all green in main working tree —
+  `node --test tests/handoff/cycle31/route-memory-v2.test.mjs` → 7/7 pass;
+  `yarn test tests/index/skillRouterLiveness.test.js tests/index/taskRouting.test.js tests/index/indexCoreParity.test.js` → 97/97 pass;
+  `yarn test tests/consistency/cliAndMirrorSafety.test.js` → 4/4 pass;
+  `diff -q .claude/ukit/index/route-task.mjs templates/.claude/ukit/index/route-task.mjs` → clean (byte-identical).
+FINDINGS:
+- Correctness: `listMemoryV2RecordItems` matches SPEC §3/§8 — status 'active' only, `valid_until == null || > now` (mirrors validator semantics in `src/core/memory/records.js` where `<= now` is expired), pool capped at 20 newest by `created_at` before scoring. Missing/malformed store → `[]` via existing `readJson` null fallback; never throws.
+- `buildMemorySegments` record branch (text w3, recordType w1) is a justified addition beyond the literal task notes — without it records score 0 and could never rank; consistent with existing segment patterns.
+- `buildPreviousContextSnapshot` record filter (`projectId == null || === projectId`) matches spec; repo-global records (null project_id) correctly surface in all projects.
+- Fingerprint bump `route-memory-v1`→`route-memory-v2` correctly invalidates stale cache entries.
+- Minor (non-blocking): records missing `id` yield `record:undefined`; non-'active' statuses like 'stale'/'contradicted' are excluded — both acceptable since writers validate records upstream and SPEC restricts the lane to active records.
+- Minor (non-blocking): `scope` (repo/branch/task/session/user) is not filtered — a session-scoped record with matching/null project_id still surfaces; consistent with task spec (only project_id filter prescribed) but worth noting for future tightening.
+NEXT_STATUS_FOR_INDEX: done
+
+## Executor Report (tier remediation — code-tier verification)
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT: n/a — remediation verification of existing implementation; no defect found. Independent code review of `acf3885` confirms: `listMemoryV2RecordItems` enforces status='active' + `valid_until == null || > now` + 20-newest cap; `record` branches in `buildMemorySegments` (w3 text / w1 recordType) and `buildPreviousContextSnapshot` project filter match spec; fingerprint bumped to `route-memory-v2`; mirror byte-identical.
+
+Verification Output:
+
+```
+$ diff -q .claude/ukit/index/route-task.mjs templates/.claude/ukit/index/route-task.mjs
+(no output — byte-identical, exit 0)
+
+$ node --test tests/handoff/cycle31/route-memory-v2.test.mjs
+1..7
+# tests 7
+# pass 7
+# fail 0
+# duration_ms 282.874292
+
+$ yarn test tests/index/skillRouterLiveness.test.js tests/index/taskRouting.test.js tests/index/indexCoreParity.test.js tests/consistency/cliAndMirrorSafety.test.js
+ Test Files  4 passed (4)
+      Tests  101 passed (101)
+   Duration  3.40s
+```
+
+Status: PASS
+
+Note: code-tier co-ownership of TASK-224 implementation; original lite-tier report superseded for tier-contract purposes.
+
+## Reviewer Verdict (round 2 — smart-tier remediation)
+
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-4-5
+EXECUTOR_MODEL: claude-sonnet-4-5
+VERIFICATION_RERUN: PASS — node --test route-memory-v2 7/7; skillRouterLiveness 11/11; diff -q mirror clean (exit 0)
+FINDINGS:
+- critical: none
+- important: none
+- minor: (1) `record:undefined` id when record lacks `id` — acceptable, writers validate upstream; (2) `scope` not filtered — session-scoped records can surface if project_id matches/null; consistent with task spec; (3) `valid_until > now` boundary mirrors validator semantics — confirmed consistent.
+NEXT_STATUS_FOR_INDEX: done

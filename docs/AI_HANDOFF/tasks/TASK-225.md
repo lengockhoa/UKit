@@ -157,3 +157,23 @@ $ node bin/ukit metrics --json
 
 Status: PASS
 Note: no live route-audit/exec-ledger data in this worktree's storage — live smoke exercised the empty-state path only. `writeFail` defined as `writeAttempted && !writeSucceeded`; unmatched counts deduplicated by requestKey.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: claude-opus-4-8 (API reviewer session — distinct from executor agent run)
+EXECUTOR_MODEL: claude-opus-4-8
+
+VERIFICATION_RERUN:
+- `yarn test tests/cli/metricsCommand.test.js tests/core/routeOutcomes.test.js` → 2 files, 9 tests PASS.
+- `yarn test tests/cli/statusCommand.test.js tests/cli/memoryCommand.test.js tests/cli/index.test.js` → 3 files, 55 tests PASS (no dispatch regression).
+- `node bin/ukit metrics` → exit 0; live telemetry exercised (ledgers 39, audit 40, joined 4, coverage 10.3%, per-mode table populated).
+- `node bin/ukit metrics --json` → exit 0; valid JSON with routeOutcomes/failurePatterns/memory keys (failurePatterns live via TASK-226 module).
+
+FINDINGS:
+- Correctness: requestKey join, deduped unmatched counts, joinCoverage guard (`Math.max(1, …)`), `writeFail = writeAttempted && !writeSucceeded`, stalled (`repeatCount>=2 && !writeSucceeded`), `(unclassified)` bucketing, ledger excludes (`gate-crash-counter.json`, `*.journal*`/`*.quarantine*`) and mtime-bounded `limitLedgers` all match spec.
+- Edge cases: malformed ledger JSON skipped (test covers), missing dirs return zeroed result, collector never throws (outer catch), unknown flag → exit 1 + usage.
+- CLI dispatch: `metrics` added in a consistent slot before `update`; help line added; read-only — no routing/memory/gate behavior change.
+- Minor (non-blocking): (1) unused `import path` in metrics.js; (2) `joinCoverage` denominator is deduped requestKey count (39) while `auditRowsScanned` is raw rows (40) — spec-consistent but worth noting; (3) per-ledger `find()` is O(n·m), bounded by limitLedgers=500 so fine; (4) redundant `.catch` around already-non-throwing `collectRouteOutcomes` — harmless belt-and-suspenders; (5) byTaskType omitted from human table (JSON carries it) — acceptable per spec scope.
+
+NEXT_STATUS_FOR_INDEX: done

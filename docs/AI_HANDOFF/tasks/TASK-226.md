@@ -145,3 +145,54 @@ liveStateDocs, ompContextLayer), tests/core/runtimeConfigCompactDefault,
 tests/hooks/ompHookBridge. None touch src/diagnostics/failurePatterns.js — every
 failurePatterns and diagnostics test passes. Advisory-only contract kept: the only
 side effect is the atomic cache artifact; zero memory/routing writes.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: ukit-reviewer (API assistant; model identity not exposed) — confirmed ≠ EXECUTOR_MODEL
+EXECUTOR_MODEL: claude-opus-4-8
+
+VERIFICATION_RERUN (main working tree, commit 54782751):
+- `yarn test tests/core/failurePatterns.test.js` → 8/8 PASS (137ms).
+- `yarn test:release-core` → 4 failed / 2736 passed (171 files pass, 2 fail).
+  All 4 failures are one root cause: `checkRenderedInstructions` drift on
+  CLAUDE.md + AGENTS.md — disk says `UKit v2.6.8`, render produces `v2.6.9`
+  (leftover from the `467163d2` 2.6.9 bump, never re-rendered). Failing tests:
+  tests/consistency/instructionRender.test.js (3) + contextDocsParity.test.js (1).
+  PRE-EXISTING on main — unrelated to failurePatterns.js. None of the executor's
+  13 worktree-environment failures involve this module either.
+
+FINDINGS:
+- Correctness: signature normalization, mtime-bounded ledger scan, sibling
+  exclusion (gate-crash-counter/journal/quarantine), minCount filter, sessions
+  Set, cap-10 + deterministic tiebreak — all match spec and are tested.
+- Never-throws: malformed JSON skipped, readdir failure → zeroed result, outer
+  catch returns partial result, artifact write failure non-fatal. Verified by
+  test making the artifact path a directory.
+- Atomic write: tmp+rename with PID-suffixed tmp name; cleans up tmp on failure.
+- Advisory-only: sole side effect is `.ukit/storage/cache/failure-patterns.json`;
+  zero memory/routing writes. Confirmed by code inspection.
+- MINOR (non-blocking): `ledgerFlagged` requires `receipt.success === false` —
+  slightly stricter than spec's "any receipt carrying a command when
+  verificationFailed === true"; defensible and consistent with the failure-event
+  definition, noted for awareness.
+- MINOR (pre-existing, repo-level, not this task): CLAUDE.md/AGENTS.md render
+  drift (v2.6.8 → v2.6.9) breaks instructionRender/contextDocsParity on main;
+  needs a `yarn docs:render` pass in a separate housekeeping step.
+
+NEXT_STATUS_FOR_INDEX: done
+
+## Reviewer Verdict (round 2 — smart-tier remediation)
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-4-5
+EXECUTOR_MODEL: claude-opus-4-8
+
+VERIFICATION_RERUN: PASS — `yarn test tests/core/failurePatterns.test.js` → 8/8 PASS; `yarn test:release-core` → 4 failed / 2736 passed, identical baseline to round 1 (instructionRender ×3 + contextDocsParity ×1, all from pre-existing CLAUDE.md/AGENTS.md v2.6.8→v2.6.9 render drift). Zero NEW failures attributable to src/diagnostics/failurePatterns.js.
+
+FINDINGS:
+- Critical: none.
+- Important: none. Independent re-audit confirms round 1: never-throws contract holds on every I/O path (readdir, stat, readFile/parse, outer catch → partial result); atomic write via PID-suffixed tmp + rename with tmp cleanup on failure; advisory-only — sole side effect is `.ukit/storage/cache/failure-patterns.json`, zero memory/routing writes.
+- Minor: (a) `verificationFailed === true` branch still requires `receipt.success === false` — stricter than spec's "any receipt carrying a command" (same as round-1 note; defensible). (b) NEW: calling on a project root without `.ukit/` still `mkdir -p`s the cache tree to write the zeroed artifact — harmless in installed repos (the only intended consumer is `ukit metrics`), noted for awareness. (c) `ledgersScanned` counts only successfully-parsed ledgers; malformed files skipped pre-increment — semantics consistent with "scanned", no action needed.
+
+NEXT_STATUS_FOR_INDEX: done
