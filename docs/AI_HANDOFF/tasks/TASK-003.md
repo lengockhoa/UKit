@@ -139,5 +139,5 @@ All 29 failing files are the known worktree environmental class: they read gitig
 ## Reviewer Verdict (tier-qualified)
 VERDICT: approved_minor
 REVIEWER_MODEL: unic-smart (code-reviewer agent tier; harness backend differs)
-EXECUTOR_MODEL: <see Executor Report>
+EXECUTOR_MODEL: claude-sonnet-4-5
 NOTE: verdict above stands; REVIEWER_MODEL recorded as the agent-tier binding (`@slow` → unic-smart) per handoff-model-guard convention.
