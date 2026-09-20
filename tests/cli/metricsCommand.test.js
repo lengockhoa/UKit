@@ -40,4 +40,41 @@ describe('ukit metrics', () => {
       execFileAsync('node', [binPath, 'metrics', '--bogus'], { cwd: tmpDir }),
     ).rejects.toMatchObject({ code: 1 });
   });
+
+  it('prints skills/retriever-lanes/feedback sections from telemetry fixtures', async () => {
+    const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+    const ledgerDir = path.join(cacheDir, 'exec-ledger');
+    await fs.mkdir(ledgerDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, 'route-audit.json'), JSON.stringify({
+      entries: [{ ts: 1, requestKey: 'route-v3:k1', skillIds: ['x'], executionMode: 'local-fix' }],
+    }));
+    await fs.writeFile(path.join(ledgerDir, 'l1.json'),
+      JSON.stringify({ requestKey: 'route-v3:k1', writeSucceeded: true }));
+    await fs.writeFile(path.join(cacheDir, 'retriever-lanes.jsonl'),
+      JSON.stringify({ ts: 1, query: 'ab'.repeat(32), mode: 'route', lanes: { exact: { hits: 1, weightUsed: 1 } }, mergedPaths: ['a.js'], merge: 'rrf' }) + '\n');
+    await fs.writeFile(path.join(cacheDir, 'feedback-manual.jsonl'),
+      JSON.stringify({ ts: 1, text: 'wrong lane' }) + '\n');
+
+    const { stdout } = await execFileAsync('node', [binPath, 'metrics'], { cwd: tmpDir });
+    expect(stdout).toMatch(/feedback/i);
+    expect(stdout).toMatch(/skills/i);
+    expect(stdout).toMatch(/retriever-lanes/i);
+    expect(stdout).toMatch(/user-correction/);
+    expect(stdout).toMatch(/\bx\b/);
+
+    const { stdout: jsonOut } = await execFileAsync('node', [binPath, 'metrics', '--json'], { cwd: tmpDir });
+    const parsed = JSON.parse(jsonOut);
+    expect(parsed).toHaveProperty('feedback');
+    expect(parsed).toHaveProperty('skillAccuracy');
+    expect(parsed).toHaveProperty('laneStats');
+    expect(parsed.skillAccuracy.skills.x.triggers).toBe(1);
+    expect(parsed.laneStats.lanes.exact.retrievals).toBe(1);
+  });
+
+  it('degrades to n/a lines and exit 0 when artifacts are absent', async () => {
+    const { stdout } = await execFileAsync('node', [binPath, 'metrics'], { cwd: tmpDir });
+    expect(stdout).toMatch(/feedback/i);
+    expect(stdout).toMatch(/skills/i);
+    expect(stdout).toMatch(/retriever-lanes/i);
+  });
 });

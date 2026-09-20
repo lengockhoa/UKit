@@ -51,6 +51,16 @@ async function collectFailurePatterns(projectRoot) {
   }
 }
 
+async function lazyCollect(modulePath, exportName, projectRoot) {
+  try {
+    const mod = await import(modulePath);
+    if (typeof mod?.[exportName] !== 'function') return null;
+    return await mod[exportName](projectRoot);
+  } catch {
+    return null;
+  }
+}
+
 function printRouteOutcomes(routeOutcomes) {
   console.log('route-outcomes');
   console.log(`  ledgers: ${routeOutcomes.ledgersScanned}  audit rows: ${routeOutcomes.auditRowsScanned}  joined: ${routeOutcomes.joined}  coverage: ${(routeOutcomes.joinCoverage * 100).toFixed(1)}%  unmatched audit: ${routeOutcomes.unmatchedAudit}  unmatched ledger: ${routeOutcomes.unmatchedLedger}`);
@@ -85,6 +95,64 @@ function printMemory(memory) {
   console.log(`memory: v2 records=${memory.total}${statusPairs ? `  (${statusPairs})` : ''}`);
 }
 
+function printFeedback(feedback) {
+  console.log('feedback');
+  if (!feedback) {
+    console.log('  n/a');
+    return;
+  }
+  const kinds = Object.entries(feedback.byKind ?? {})
+    .map(([kind, count]) => `${kind}=${count}`).join('  ');
+  console.log(`  ${kinds || '(none)'}`);
+  const events = Array.isArray(feedback.events) ? feedback.events.slice(0, 5) : [];
+  for (const event of events) {
+    console.log(`  ${event.kind}: ${event.detail ?? ''}`);
+  }
+}
+
+function printSkills(skillAccuracy) {
+  console.log('skills');
+  if (!skillAccuracy) {
+    console.log('  n/a');
+    return;
+  }
+  const skills = Object.entries(skillAccuracy.skills ?? {});
+  if (skills.length === 0) {
+    console.log('  (none)');
+  } else {
+    console.log('  skill\ttriggers\tjoined\taccuracy');
+    for (const [id, bucket] of skills) {
+      const accuracy = bucket.accuracy === null ? 'n/a' : bucket.accuracy.toFixed(2);
+      console.log(`  ${id}\t${bucket.triggers}\t${bucket.joined}\t${accuracy}`);
+    }
+  }
+  const low = Array.isArray(skillAccuracy.lowAccuracy) ? skillAccuracy.lowAccuracy : [];
+  if (low.length > 0) {
+    console.log(`  lowAccuracy: ${low.map((e) => `${e.id}=${e.accuracy.toFixed(2)}`).join('  ')}`);
+  }
+}
+
+function printLaneStats(laneStats) {
+  console.log('retriever-lanes');
+  if (!laneStats) {
+    console.log('  n/a');
+    return;
+  }
+  if (laneStats.empty) {
+    console.log('  (no retriever-lanes.jsonl data)');
+    return;
+  }
+  const lanes = Object.entries(laneStats.lanes ?? {});
+  if (lanes.length === 0) {
+    console.log('  (none)');
+    return;
+  }
+  console.log('  lane\tretrievals\ttotalHits\texclusive\tavgWeight\tcontribution');
+  for (const [lane, bucket] of lanes) {
+    console.log(`  ${lane}\t${bucket.retrievals}\t${bucket.totalHits}\t${bucket.exclusive}\t${bucket.avgWeight.toFixed(2)}\t${bucket.contribution.toFixed(2)}`);
+  }
+}
+
 export async function runMetrics({ projectRoot, argv = [] }) {
   if (argv.some((flag) => HELP_FLAGS.has(flag))) {
     printUsage();
@@ -111,8 +179,11 @@ export async function runMetrics({ projectRoot, argv = [] }) {
   }));
   const failurePatterns = await collectFailurePatterns(projectRoot);
   const memory = await collectMemorySummary(projectRoot);
+  const feedback = await lazyCollect('../../diagnostics/feedbackEvents.js', 'collectFeedbackEvents', projectRoot);
+  const skillAccuracy = await lazyCollect('../../diagnostics/skillAccuracy.js', 'collectSkillAccuracy', projectRoot);
+  const laneStats = await lazyCollect('../../diagnostics/laneStats.js', 'collectLaneStats', projectRoot);
 
-  const rollup = { routeOutcomes, failurePatterns, memory };
+  const rollup = { routeOutcomes, failurePatterns, memory, feedback, skillAccuracy, laneStats };
 
   if (argv.includes('--json')) {
     console.log(JSON.stringify(rollup, null, 2));
@@ -122,6 +193,12 @@ export async function runMetrics({ projectRoot, argv = [] }) {
   printRouteOutcomes(routeOutcomes);
   console.log('');
   printFailurePatterns(failurePatterns);
+  console.log('');
+  printFeedback(feedback);
+  console.log('');
+  printSkills(skillAccuracy);
+  console.log('');
+  printLaneStats(laneStats);
   console.log('');
   printMemory(memory);
 }

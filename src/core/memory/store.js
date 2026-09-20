@@ -540,7 +540,8 @@ async function proposePatternCandidateV2(projectRoot, projectId, candidate) {
     .filter((record) => record.provenance === 'pattern-candidate'
       || String(record.provenance ?? '').includes('pattern-candidate'))
     .find((record) => record.meta?.legacyStatus === 'pending'
-      && normalizePatternText(record.text) === normalizedText);
+      && (normalizePatternText(record.text) === normalizedText
+        || (candidate?.signature && record.meta?.signature === candidate.signature)));
   if (existing) {
     return patternCandidateFromRecord(existing);
   }
@@ -553,6 +554,7 @@ async function proposePatternCandidateV2(projectRoot, projectId, candidate) {
     detectedAt: Date.now(),
     status: 'pending',
   };
+  if (candidate?.signature) entry.signature = candidate.signature;
 
   await v2.addRecord(projectRoot, {
     type: 'derived_fact',
@@ -626,7 +628,9 @@ export async function proposePatternCandidate(projectRoot, projectId, candidate)
 
   const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
   const existingPending = patternCandidates.find(
-    (entry) => entry.status === 'pending' && normalizePatternText(entry.text) === normalizedText,
+    (entry) => entry.status === 'pending'
+      && (normalizePatternText(entry.text) === normalizedText
+        || (candidate?.signature && entry.signature === candidate.signature)),
   );
   if (existingPending) {
     return existingPending;
@@ -640,6 +644,7 @@ export async function proposePatternCandidate(projectRoot, projectId, candidate)
     detectedAt: Date.now(),
     status: 'pending',
   };
+  if (candidate?.signature) entry.signature = candidate.signature;
 
   memory.patternCandidates = [...patternCandidates, entry];
   await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);

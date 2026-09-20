@@ -75,3 +75,74 @@ node bin/ukit metrics   # smoke on repo's live .ukit/storage
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+
+### RED_OUTPUT
+
+```
+ FAIL  tests/cli/metricsCommand.test.js > ukit metrics > prints skills/retriever-lanes/feedback sections from telemetry fixtures
+AssertionError: expected 'route-outcomes\n  ledgers: 0  audit r…' to match /feedback/i
+
+ FAIL  tests/cli/metricsCommand.test.js > ukit metrics > degrades to n/a lines and exit 0 when artifacts are absent
+AssertionError: expected 'route-outcomes\n  ledgers: 0  audit r…' to match /feedback/i
+
+ Test Files  3 failed (3)
+      Tests  2 failed | 3 passed (5)
+```
+
+### GREEN_OUTPUT
+
+```
+ ✓ tests/core/laneStats.test.js (3 tests)
+ ✓ tests/core/skillAccuracy.test.js (6 tests)
+ ✓ tests/cli/metricsCommand.test.js (5 tests)
+
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+```
+
+### Verification Output
+
+`yarn test tests/core/skillAccuracy.test.js tests/core/laneStats.test.js tests/cli/metricsCommand.test.js` (run inside `.worktrees/task-229`):
+
+```
+ ✓ tests/core/laneStats.test.js (3 tests) 6ms
+ ✓ tests/core/skillAccuracy.test.js (6 tests) 14ms
+ ✓ tests/cli/metricsCommand.test.js (5 tests) 367ms
+
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+ Done in 1.03s.
+```
+
+`node bin/ukit metrics` (inside `.worktrees/task-229`, fresh `.ukit/storage`):
+
+```
+route-outcomes
+  ledgers: 0  audit rows: 0  joined: 0  coverage: 0.0%  unmatched audit: 0  unmatched ledger: 0
+  mode	routes	joined	writeOk	writeFail	verifyAttempted	verifyOk	verifyFail	rescue	stalled
+  (no route-audit data)
+
+failure-patterns
+  (none)
+
+feedback
+  rescue=0  re-route=0  repeat-stall=0  user-correction=0
+
+skills
+  (none)
+
+retriever-lanes
+  (no retriever-lanes.jsonl data)
+
+memory: v2 records=0
+EXIT=0
+```
+
+- Status: PASS
+- Note: `ukit metrics` smoke also run against the main repo's live `.ukit/storage` (39 ledgers, 40 audit rows) — sections render, exit 0. Artifact `.ukit/storage/learning/skill-accuracy.json` written tmp+rename; `lowAccuracy` populated per spec (triggers≥2 & accuracy<0.5). Milestone commit `a265f3b7` inside worktree.

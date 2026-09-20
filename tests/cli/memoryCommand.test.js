@@ -598,6 +598,72 @@ describe('runMemory', () => {
     expect((await getRecord(tmpDir, record.id)).status).toBe('stale');
   });
 
+  // ---- `ukit memory learn` (TASK-230, SPEC §6 FR-204) ----
+
+  const patternsArtifactPath = () => path.join(tmpDir, '.ukit', 'storage', 'cache', 'failure-patterns.json');
+
+  async function writePatternsArtifact() {
+    await fs.writeFile(patternsArtifactPath(), JSON.stringify({
+      generatedAt: '2026-09-20T00:00:00.000Z',
+      ledgersScanned: 5,
+      ledgersWithFailures: 2,
+      patterns: [
+        { signature: 'yarn test', count: 4, sessions: 3, commands: ['yarn test'], files: ['src/a.js'] },
+        { signature: 'yarn lint', count: 2, sessions: 2, commands: ['yarn lint'], files: [] },
+      ],
+    }, null, 2));
+  }
+
+  it('memory learn dry-run prints a preview table and writes no candidate records', async () => {
+    await writePatternsArtifact();
+
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['learn'] }),
+    );
+
+    expect(combined).toContain('yarn test');
+    expect(combined).toMatch(/dry-?run|preview|proposed/i);
+    // Dry-run may lazily migrate v1→v2 on read, but must write NO pending
+    // candidates for the learned signatures.
+    const records = await queryRecords(tmpDir, {});
+    expect(records.find((r) => r.meta?.signature === 'yarn test')).toBeUndefined();
+    expect(records.find((r) => r.meta?.signature === 'yarn lint')).toBeUndefined();
+    expect(records.find((r) => r.provenance === 'pattern-candidate')).toBeUndefined();
+    expect(combined).toContain('yarn lint');
+    expect(combined).toMatch(/skipped/i);
+  });
+
+  it('memory learn --apply writes pending derived_fact records with meta.legacyStatus pending + meta.signature', async () => {
+    await writePatternsArtifact();
+
+    await captureOutput(() => runMemory({ projectRoot: tmpDir, argv: ['learn', '--apply'] }));
+
+    const records = await queryRecords(tmpDir, { type: 'derived_fact' });
+    const candidate = records.find((r) => r.meta?.signature === 'yarn test');
+    expect(candidate).toBeDefined();
+    expect(candidate.meta.legacyStatus).toBe('pending');
+    expect(candidate.text).toBe(
+      'Verification pattern "yarn test" failed 4× across 3 sessions — check src/a.js before retrying.',
+    );
+    // below-threshold pattern must not be written
+    expect(records.find((r) => r.meta?.signature === 'yarn lint')).toBeUndefined();
+  });
+
+  it('memory learn --apply is idempotent — second run reports duplicates, records unchanged', async () => {
+    await writePatternsArtifact();
+
+    await captureOutput(() => runMemory({ projectRoot: tmpDir, argv: ['learn', '--apply'] }));
+    const first = await fs.readFile(recordsPath(), 'utf8');
+
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, argv: ['learn', '--apply'] }),
+    );
+    const second = await fs.readFile(recordsPath(), 'utf8');
+
+    expect(combined).toContain('duplicate');
+    expect(second).toBe(first);
+  });
+
   it('v2 migrate --dry-run reports counts without writing records, marker, or backup', async () => {
     // Disable lazy auto-migration so the dry-run is observable on legacy-only state.
     const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');

@@ -242,6 +242,53 @@ export async function runMemory({ projectRoot, argv = [] }) {
     return;
   }
 
+  if (subcommand === 'learn') {
+    const applyFlag = rest.includes('--apply');
+    const knownFlags = new Set(['--apply']);
+    const minFlag = extractFlag(rest, '--min');
+    const projectFlag = extractFlag(minFlag.rest, '--project');
+    for (const arg of projectFlag.rest) {
+      if (arg.startsWith('--') && !knownFlags.has(arg)) {
+        throw new Error(`Unknown flag for memory learn: ${arg}`);
+      }
+    }
+    const minCount = minFlag.value != null ? Number(minFlag.value) : undefined;
+    if (minFlag.value != null && (!Number.isFinite(minCount) || minCount < 1)) {
+      throw new Error(`Invalid --min value: ${minFlag.value}`);
+    }
+    const projectId = projectFlag.value ?? (await detectProjectContext(projectRoot)).project.name;
+
+    const { proposeFromPatterns } = await import('../../learning/patternProposals.js');
+    const result = await proposeFromPatterns(projectRoot, projectId, {
+      minCount,
+      dryRun: !applyFlag,
+    });
+    if (result.error) {
+      console.log(`[UKit] memory learn: ${result.error}`);
+    }
+
+    if (!applyFlag) {
+      console.log(`[UKit] memory learn (dry-run) — ${result.patternsScanned} pattern(s) scanned, ${result.eligible} eligible.`);
+      for (const entry of result.proposed) {
+        console.log(`  [${entry.status}] ${entry.signature} — ${entry.text}`);
+      }
+      console.log('[UKit] Run `ukit memory learn --apply` to write pending candidates.');
+      return;
+    }
+
+    const proposed = result.proposed.filter((p) => p.status === 'proposed').length;
+    const duplicates = result.proposed.filter((p) => p.status === 'duplicate').length;
+    const skipped = result.proposed.filter((p) => p.status === 'skipped').length;
+    for (const entry of result.proposed) {
+      console.log(`  [${entry.status}] ${entry.signature} — ${entry.text}`);
+    }
+    console.log(`[UKit] memory learn: proposed ${proposed}, duplicate ${duplicates}, skipped ${skipped} for project ${projectId}.`);
+    if (proposed > 0) {
+      console.log('[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.');
+    }
+    return;
+  }
+
   if (subcommand === 'approve' || subcommand === 'reject') {
     const projectFlagIndex = rest.indexOf('--project');
     const explicitProjectId = projectFlagIndex >= 0 ? rest[projectFlagIndex + 1] : null;
@@ -353,7 +400,7 @@ export async function runMemory({ projectRoot, argv = [] }) {
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|recall|forget|export|propose|approve|reject|hygiene> [args]');
+  console.log('Usage: ukit memory <list|search|recall|forget|export|propose|approve|reject|learn|hygiene> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
@@ -365,5 +412,6 @@ export function printMemoryHelp() {
   console.log('  propose "<text>" [--category <name>] [--project <id>]  Propose a project convention for human approval');
   console.log('  approve <id> [--project <id>]  Approve a pending pattern candidate into project conventions');
   console.log('  reject <id> [--project <id>]   Reject a pending pattern candidate');
+  console.log('  learn [--apply] [--min <n>] [--project <id>]  Propose pending candidates from mined failure patterns (dry-run by default)');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
 }

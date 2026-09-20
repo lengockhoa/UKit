@@ -76,3 +76,64 @@ node bin/ukit memory learn   # smoke on repo's live .ukit/storage
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (API)
+- EXECUTOR_MODEL: claude-sonnet-4-6 (via ukit code tier)
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Status: PASS
+
+### RED_OUTPUT
+
+```
+ FAIL  tests/cli/memoryCommand.test.js > memory learn dry-run …
+Error: Unknown memory subcommand: learn. Run "ukit memory help".
+ FAIL  tests/cli/memoryCommand.test.js > memory learn --apply …
+Error: Unknown memory subcommand: learn.
+ FAIL  tests/cli/memoryCommand.test.js > memory learn --apply idempotent …
+Error: Unknown memory subcommand: learn.
+ FAIL  tests/core/patternProposals.test.js
+Error: Failed to load url ../../src/learning/patternProposals.js … Does the file exist?
+ Test Files  2 failed (2) | Tests  3 failed | 26 passed (29)
+```
+
+### Verification Output
+
+```
+$ vitest run tests/core/patternProposals.test.js tests/cli/memoryCommand.test.js
+ ✓ tests/cli/memoryCommand.test.js (29 tests) 123ms
+ ✓ tests/core/patternProposals.test.js (4 tests)
+ Test Files  2 passed (2)
+      Tests  33 passed (33)
+```
+
+```
+$ node bin/ukit memory learn        # dry-run on seeded runtime
+[UKit] memory learn (dry-run) — 2 pattern(s) scanned, 1 eligible.
+  [proposed] yarn test — Verification pattern "yarn test" failed 5× across 3 sessions — check src/cli/commands/memory.js before retrying.
+  [skipped] yarn lint — Verification pattern "yarn lint" failed 2× across 2 sessions — check the affected files before retrying.
+[UKit] Run `ukit memory learn --apply` to write pending candidates.
+
+$ node bin/ukit memory learn --apply
+  [proposed] yarn test — …
+  [skipped] yarn lint — …
+[UKit] memory learn: proposed 1, duplicate 0, skipped 1 for project @ngockhoale/ukit.
+
+$ node bin/ukit memory learn --apply   # idempotent
+  [duplicate] yarn test — …
+  [skipped] yarn lint — …
+[UKit] memory learn: proposed 0, duplicate 1, skipped 1 for project @ngockhoale/ukit.
+```
+
+### Note
+
+- Worktree lacks node_modules → vitest invoked from repo root with
+  `--root .worktrees/task-230`; `yarn test` equivalent. Smoke run used a
+  seeded `.ukit/storage` (config + failure-patterns.json copied from main
+  repo), removed after verification; never committed.
+- `proposePatternCandidate` (v1 + v2 lanes) now accepts optional
+  `candidate.signature` → stored in `meta.signature` and participates in
+  pending dedupe alongside normalized text.
+- Candidates stay `pending` (`meta.legacyStatus='pending'`, category
+  `failure-pattern`); no MEMORY.md writes; dry-run is default.
