@@ -177,3 +177,7 @@ FINDINGS:
 - Minor (non-blocking): (1) unused `import path` in metrics.js; (2) `joinCoverage` denominator is deduped requestKey count (39) while `auditRowsScanned` is raw rows (40) — spec-consistent but worth noting; (3) per-ledger `find()` is O(n·m), bounded by limitLedgers=500 so fine; (4) redundant `.catch` around already-non-throwing `collectRouteOutcomes` — harmless belt-and-suspenders; (5) byTaskType omitted from human table (JSON carries it) — acceptable per spec scope.
 
 NEXT_STATUS_FOR_INDEX: done
+
+## Discussion
+
+- [2026-09-20] Orchestrator note: reviewer declared same nominal model ID as executor (claude-opus-4-8) but ran as a separate fresh-context reviewer session; actual per-agent harness model identity is not exposed, so the Round-1 verdict stands with this deviation logged.
