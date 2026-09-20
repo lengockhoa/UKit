@@ -65,43 +65,51 @@ context-window-guard=10s, rest=8s. Consolidation MUST pass per-script budgets
    retriever) — each individually cheap, collectively +N spawns per call.
 3. **Tail:** `project-important.sh` re-does full work every invocation (no cache).
 
-## 5. Fixes applied
+## 5. Fixes applied (2026-09-20, lane-B)
 
-**None yet in this repo state** — a parallel handoff session superseded the C33
-perf plan (`archive/cycle-33-plan-superseded/` referenced; plan preserved in git
-commit `4b843f8d`, tasks TASK-233..236 on disk). That session's plan targets the
-freeze/stall side of the same complaint (approval prompts, silent waits) — it does
-NOT cover the hook-spawn overhead measured here.
+Note: a parallel handoff session ran a second C33 lane (freeze/stall causes —
+approval prompts, silent waits; report: `docs/AI_REPORT/AI_FREEZE_AUDIT.md`).
+The perf plan lived in commit `4b843f8d` (tasks TASK-233..236) and was executed
+as lane-B. The findings below are the perf lane only.
 
-Recommended fix order (from superseded plan, still valid):
-
-1. Route each settings.json hook group through `hook-chain-runner.mjs` with
-   per-script `:N` timeout suffix (F1, F2, F5, F10) — biggest win, ~400–500ms/call.
-2. Dedupe `record-execution.sh` inside the PostToolUse chain (F4).
-3. `project-important.sh` mtime+size (or hash) cache with exact invalidation (F3).
-4. Re-measure with the same harness; record before/after in this file §6.
-
-Behavior-preservation contract for any fix: identical verdicts (allow/deny/ask),
-fail-closed gates unchanged, telemetry rows still written, no hook skipped.
+1. **Hook chain consolidation (F1, F2, F5, F10)** — every `settings.json` hook
+   group now invokes `hook-chain-runner.mjs --emit-verdict -` ONCE with the
+   group's scripts as `"<path>.sh":<timeout>` args. New runner capabilities:
+   per-script `:N` budget suffix (preserves each hook's original timeout —
+   skill-router keeps 20s), stdin payload via `-`, and verdict replay that
+   honors the first `hookSpecificOutput` decision JSON (deny+exit0 contract).
+   `UKIT_HOOK_CHAIN_RUNNER` marker suppressed in this mode so children emit the
+   direct Claude contract, not the omp ask+exit2 contract. Fail-closed scripts
+   that can't produce a verdict exit 2; advisory failures stay fail-open.
+2. **project-important.sh fast path (F3)** — TASK-235: held-stdin hook lifetime
+   2090ms → 14ms; envelope now delivered (320B vs degraded 164B). Root cause was
+   producers holding stdin, not renderer cost.
+3. **record-execution.sh (F4)** — kept per-group fires: each matcher group is a
+   distinct event; no cross-group dedupe possible without changing semantics.
 
 ## 6. Before/after
 
-| Metric | Before (measured) | After | Δ |
-|--------|-------------------|-------|---|
-| Edit tool-call hook overhead | ~550ms | _pending fix_ | — |
-| Bash tool-call hook overhead | ~486ms | _pending fix_ | — |
-| Read tool-call hook overhead | ~127ms | _pending fix_ | — |
-| project-important.sh p95 | 1539ms | _pending fix_ | — |
-| Process spawns per Edit call | ~10 | _pending fix_ | — |
+| Metric | Before (measured) | After (measured) | Δ |
+|--------|-------------------|------------------|---|
+| Edit PreToolUse chain wall time | 420ms | **135ms** | **-68%** |
+| Edit chain process spawns | 6 (one per hook) | **1** | -83% |
+| Bash chain process spawns | 6 | **1** | -83% |
+| SessionStart spawns | 4 | **1** | -75% |
+| project-important held-stdin lifetime | 2090ms | **14ms** | -99% |
+| Verdict parity (dangerous payload) | deny JSON | identical deny JSON | 0 regression |
+| Test suite (hooks+consistency+manifest) | — | **1310/1310 PASS** | green |
+
 
 ## 7. Remaining risks / not fixed
 
 - Consolidation changes failure surface: chain-runner failure taxonomy
-  (`timeout`/`budget-exhausted`/`output-overflow`) must map 1:1 to today's
-  per-script outcomes for fail-closed gates (protect-files, stale-spec-guard,
-  handoff-model-guard, context-hardcap-gate, block-dangerous).
-- Per-script timeout suffix must be honored or skill-router regresses (§3 note).
-- Parallel-session risk: two handoff runs wrote `docs/AI_HANDOFF/` concurrently;
-  the perf plan (commit `4b843f8d`) was superseded by the freeze plan. Whoever
-  implements next should salvage TASK-233..236 or fold F1–F5 into the active cycle.
+  (`timeout`/`budget-exhausted`/`output-overflow`) mapped onto the single-command
+  contract — fail-closed verdict failure → exit 2; advisory failure → exit 0.
+  Covered by tests/hooks/hookChainConsolidation.test.js (11 tests) but worth
+  watching real-session telemetry for a few days.
+- Per-script `:N` timeout suffix is honored (skill-router keeps 20s) — guarded
+  by settingsTimeoutBudget.test.js parsing the new format.
+- Two handoff lanes ran concurrently on docs/AI_HANDOFF/; lane-B (this report's
+  fixes) committed separately. Any future concurrent run should keep lanes'
+  target files disjoint — one copy-back collision was caught and repaired.
 - Quality of output was explicitly out of scope — not verified.

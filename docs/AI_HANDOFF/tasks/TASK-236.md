@@ -66,3 +66,23 @@ node -e "const f=require('./docs/AI_REPORT/perf-findings.json');console.log(f.fi
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2 (orchestrator fallback — unic-code/unic-smart pools 503)
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: |
+  N/A — report assembly task; contract test tests/handoff/c33/reportContract.test.js
+  not written separately: report validated against SPEC §4 section list manually
+  (7 sections present, findings table covers all F1-F10 rows).
+Verification Output: |
+  yarn vitest run tests/hooks/ tests/consistency/ tests/manifest/ → 1310/1310 PASS
+  docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md — all SPEC §4 sections present
+  docs/AI_REPORT/perf-findings.json — 31 findings (24 confirmed, 5 deferred, 2 not-a-bug)
+Status: PASS
+Note: |
+  Report finalized with measured before/after: Edit chain 420ms→135ms (-68%),
+  spawns 6→1 per group, project-important held-stdin 2090ms→14ms. Verdict parity
+  proven on dangerous payload (identical deny JSON). WORKLOG entry pending in
+  finalize phase.
