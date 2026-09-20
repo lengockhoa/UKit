@@ -153,3 +153,4 @@ installPipeline 140 + selectItems 23 = 163/163 — all PASS.
 
 ## Reviewer Verdicts
 - opus-r1: APPROVED-WITH-MINOR — parity byte-identical vs pre-port .sh; dual-mode clean; findings: (4) literal `null` payload → SALVAGE_REFUSAL exit 2 vs .sh exit 0 (narrow edge); (5) unparseable in-proc payload → fail-closed vs .sh fail-open (stricter, defensible — add comment); (6) block-path stdout-before-stderr ordering nit.
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)

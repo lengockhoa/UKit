@@ -82,3 +82,5 @@ npm publish --dry-run   # pre-verification only; orchestrator runs real publish
 
 ## Reviewer Verdicts
 - opus-r1: APPROVED-WITH-MINOR — mapping + version verified, no premature publish claims; findings: (1) stray docs/AI_REPORT/archive/.gitkeep — REMOVED in R4.5; (2) CHANGELOG said TASK-001..006 — corrected to ..007.
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)

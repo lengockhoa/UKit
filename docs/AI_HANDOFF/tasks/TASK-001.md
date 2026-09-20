@@ -99,3 +99,4 @@ yarn test tests/hooks/hookChainConsolidation.test.js tests/hooks/chainTimeoutSuf
 
 ## Reviewer Verdicts
 - opus-r1: APPROVED-WITH-MINOR — findings: (1) AbortSignal advisory-only vs .sh SIGKILL (inherent; doc); (2) UKIT_HOOK_DEADLINE_MS restore can fire mid-next-import when aborted — skip restore on aborted; (3) code-fallback gives killed fail-closed .sh code:2 → --emit-verdict loses '<failureKind>' stderr diagnostic; (4) missing runHook → TypeError lacks script name; (5) non-conforming return → code:1 + fail-closed denies correctly; (6) telemetry parity verified; (7) block-dangerous in FAIL_CLOSED before manifest item (shipped wave 2).
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)

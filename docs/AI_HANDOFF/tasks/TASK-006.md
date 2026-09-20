@@ -73,3 +73,5 @@ yarn test tests/hooks/hookChainBudget.test.js tests/hooks/chainTimeoutSuffixes.t
 
 ## Reviewer Verdicts
 - opus-r1: APPROVED-WITH-MINOR — margin math verified on real settings, mutations non-vacuous, INTERNALS claims confirmed; findings: (1) SCRIPT_ARG_RE only sees quoted hooks/ paths — future unquoted step skipped; (2) MIRROR_MAP hardcoded — no key-set equality vs HOOK_EVENT_MAP; (3) groupArgs single-hook-entry assumption; (4) installed settings read unconditionally — fails on fresh clone pre-install; (5) fractional :N suffix under-counted.
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)

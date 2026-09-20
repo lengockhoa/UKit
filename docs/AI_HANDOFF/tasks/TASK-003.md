@@ -120,3 +120,4 @@ yarn test tests/hooks/blockDangerousModule.test.js tests/hooks/blockDangerous.te
 
 ## Reviewer Verdicts
 - opus-r1: APPROVED-WITH-MINOR — verdict parity vs pre-port .sh confirmed; findings: (1) manifest `hook-block-dangerous-module` missing `requires: ukit-runtime-scripts` though module imports hook-field-salvage — ordered/minimal install could ship crash-denying module (FIX); (2) runHook Promise.race dead code (evaluate sync) — harmless, misleading; (3) parity test compares new wrapper not pre-port bash — noted.
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)

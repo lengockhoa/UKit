@@ -135,3 +135,4 @@ yarn test (full suite)
 
 ## Reviewer Verdicts
 - opus-r1: APPROVED-WITH-MINOR — all swaps correct, suffixes preserved, never-fail-open holds; findings: (5) bridge comments still say 'only block-dangerous.sh stays closed' — cosmetic; (6) test title 'killed block-dangerous.sh' stubs .mjs — stale name.
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)
