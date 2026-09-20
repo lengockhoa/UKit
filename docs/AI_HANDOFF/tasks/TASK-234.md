@@ -163,3 +163,21 @@ ompHookBridge 99/99, sensitiveDataGuard 57/57, contextHardcapGate 33/33,
 hookWatchdogCoverage 5/5, templateParity 2/2 — all green. Verdict parity
 re-verified: dangerous payload → identical deny JSON, exit 0.
 Status: PASS (re-review pending)
+
+## Reviewer Verdict (round 2 — re-review after auto-fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: unic-smart
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/hookChainConsolidation.test.js tests/consistency/settingsTimeoutBudget.test.js tests/hooks/ompHookBridge.test.js
+  result: 116 pass / 0 fail (fresh run, this review)
+TEST_PLAN_COVERAGE: partial — §4 cases 2/3 implemented and green; case 1 spawn-count-1 covered at settings level, per-script telemetry-row assertion only indirect (one aggregated row with scripts[] via hookTelemetry schema tests); case 4 old-vs-new recorded-fixture matrix still ABSENT — parity remains manual-only (proven twice) plus real-hook proxy coverage in permissionDecisionEmit.test.mjs.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/hooks/hookChainConsolidation.test.js — §4 case 4 parity-matrix test still missing; add a follow-up test recording old-path fixtures vs --emit-verdict output so parity is not manual-only.
+    - tests/hooks/hookChainConsolidation.test.js — §4 case 1 lacks an explicit assertion that a consolidated run emits the telemetry row with per-script entries (scripts[] populated).
+NOTES: All five round-1 fixes independently re-verified beyond the executor's claims: (C1) live concat — ctx.sh "MANDATE:…" + silent-ish router → both lines reach stdout under --emit-verdict; first-decision-wins intact (`last = decisionResult ?? results[last]`, decision stdout never dropped). (C2) live — slow_advisory.sh:1 killed before block-dangerous.sh → exit 2 in 1031ms with stderr "broke before fail-closed gate(s) ran: block-dangerous.sh"; pure-advisory kill still fails open (exit 0), matching old path. (C3) live — stalled stdin (open pipe, no EOF) + protect-files.sh:8 → deny JSON at 2027ms, exit 0 (deny+exit0 Claude contract), vs prior 18s SIGKILL fail-open. (I1) allDeclared → inner = Σdeclared (no count×12s floor); settings scan: all 11 groups outer = Σdeclared+10 (PostToolUse Edit|Write 24<34, PreToolUse Edit 63<73). (I2) ceiling floor = max(env, base, EXPLICIT declared only) — fallback-filled sums cannot raise it, ompHookBridge TASK-018 bound green (99/99). Installed .claude hooks deep-equal rendered template; runner mirror byte-identical. Residual debt is the two coverage minors only — non-blocking.
+NEXT_STATUS_FOR_INDEX: approved_minor
