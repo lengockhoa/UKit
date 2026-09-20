@@ -55,11 +55,11 @@ describe('full tools.approval map (case 3)', () => {
 });
 
 describe('adapter-presets zero-prompt scan (case 5)', () => {
-  it('no *.template.json permission value is `prompt`; `ask` counted as info', () => {
+  it('no *.template.json/*.local.json permission value is `prompt`; `ask` counted as info', () => {
     let files = 0;
     let askCount = 0;
     for (const file of walk(PRESETS_DIR)) {
-      if (!file.endsWith('.template.json')) continue;
+      if (!file.endsWith('.template.json') && !file.endsWith('.local.json')) continue;
       files += 1;
       const values = collectLeafStrings(JSON.parse(readFileSync(file, 'utf8')));
       for (const value of values) {

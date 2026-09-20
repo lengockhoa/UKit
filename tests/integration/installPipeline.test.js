@@ -785,7 +785,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(claudeMd).toContain('Do not ask normal contributors to run internal helper commands');
     expect(codexReadme).toContain('Treat helper commands as internal orchestration');
     expect(claudeMd).toContain('treat it as an internal continuation step, not a stopping point');
-    expect(agentsMd).toContain('treat it as internal continuation');
+    expect(agentsMd).toContain('treat it as an internal continuation step');
     expect(codexReadme).toContain('treat it as internal continuation');
     expect(codexReadme).toContain('.ukit/storage/config.json');
     expect(codexReadme).toContain('ukit status');
@@ -2720,7 +2720,6 @@ export async function getIndexArtifactGeneratedAt() {
     expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.maxSidecarWaitMs).toBe(0);
     expect(codexSettings.skillRouter.smallTaskModel.decisionPolicy.decisions).toContain('step-budget-enough');
     expect(codexSettings.skillRouter.smallTaskModel.agentContext.preserveClaudePreCompact).toBe(true);
-    expect(codexSettings.skillRouter.smallTaskModel.agentContext.preserveOpenCodeCompaction).toBe(true);
     expect(codexSettings.skillRouter.smallTaskModel.codexContext.budgetTokens).toBe(100000);
     expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTarget).toBe(150);
     expect(codexSettings.skillRouter.smallTaskModel.codexContext.compactTargetUnit).toBe('lines');
@@ -3152,7 +3151,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(sharedState.fingerprint).toBe(computeStructuredRouteFingerprint(sharedState));
   });
 
-  it('keeps OpenCode route state distinct from shared Claude route state while reusing canonical helper lanes', async () => {
+  it('keeps Codex route state distinct from shared Claude route state while reusing canonical helper lanes', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -3208,21 +3207,21 @@ export async function getIndexArtifactGeneratedAt() {
         '--target',
         'src/core/fileOps.js',
         '--adapter',
-        'opencode',
+        'codex',
       ],
       { cwd: tmpDir },
     );
-    const opencodeState = JSON.parse(
+    const codexState = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
     );
 
     expect(stdout).toContain('[ukit:route]');
     expect(stdout).toContain('skills: debugging-toolkit');
-    expect(opencodeState.routingContext.adapter).toBe('opencode');
+    expect(codexState.routingContext.adapter).toBe('codex');
     expect(claudeState.routingContext.adapter).toBe('claude');
-    expect(opencodeState.requestKey).not.toBe(claudeState.requestKey);
-    expect(opencodeState.fingerprint).not.toBe(claudeState.fingerprint);
-    expect(opencodeState.fingerprint).toBe(computeStructuredRouteFingerprint(opencodeState));
+    expect(codexState.requestKey).not.toBe(claudeState.requestKey);
+    expect(codexState.fingerprint).not.toBe(claudeState.fingerprint);
+    expect(codexState.fingerprint).toBe(computeStructuredRouteFingerprint(codexState));
   });
 
   it('runs the installed Codex-native route-task helper with native helper lanes', async () => {
@@ -6912,7 +6911,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(await fileExists(path.join(tmpDir, '.opencode'))).toBe(false);
   });
 
-  it('installs shared route/output reuse guidance for the OpenCode adapter', async () => {
+  it('installs shared route/output reuse guidance for the Codex adapter', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -6920,13 +6919,16 @@ export async function getIndexArtifactGeneratedAt() {
     });
 
     const agentsDoc = await fs.readFile(path.join(tmpDir, 'AGENTS.md'), 'utf8');
+    const codexReadme = await fs.readFile(path.join(tmpDir, '.codex', 'README.md'), 'utf8');
 
     expect(agentsDoc).toContain('.claude/ukit/skill-router-state.json');
     expect(agentsDoc).toContain('node .claude/ukit/index/route-task.mjs');
     expect(agentsDoc).toContain('.ukit/storage/cache/output-history.json');
     expect(agentsDoc).toContain('recent-output');
-    expect(agentsDoc).toContain('opencode.json');
-    expect(agentsDoc).toContain('never ask end users to run them');
+    expect(agentsDoc).toContain('Do not ask normal contributors to run internal helper commands');
+    expect(codexReadme).toContain('node .codex/ukit/index/route-task.mjs');
+    expect(codexReadme).toContain('recent-output');
+    expect(codexReadme).toContain('never ask end users to run them');
   });
 
   it('multi-tool adapters are idempotent on second run', async () => {
