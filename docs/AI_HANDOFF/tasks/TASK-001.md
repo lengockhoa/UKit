@@ -101,3 +101,21 @@ Verification Output:
   omp probe (omp/18.2.6, `omp config list`): tools.approval record ships `"eval":"allow"` in its own defaults — `allow` is an accepted value and the least-prompting one; `omp config get tools.approval.eval` errors "Unknown setting" because approval is a record key, not a leaf.
 Status: PASS
 Note: Applied identical edits to installed copies (main repo .omp/config.yml + opencode.json — both gitignored, not committed). Updated tests/consistency/ompContextLayer.test.js test 4 accepted-value set to include 'allow' (stale contract, probe above). Added manifests/documentation.yaml dir entry for docs/AI_REPORT/ (pre-existing orphan .md blocked docRegistry coverage/dead-docs; file committed with milestone). Copied gitignored live mirrors (CLAUDE.md, AGENTS.md, .claude/, .omp/, .ukit/, .codex/, opencode.json, docs/WORKLOG_ARCHIVE.md) into the worktree so mirror-parity tests could resolve — none committed (all gitignored).
+
+## Reviewer Report (Round 1)
+
+REVIEWER_MODEL: claude-opus-4-x (reviewer ≠ executor sonnet-4-5 — holds)
+VERDICT: **approved_minor**
+
+Verification evidence (independent re-run on main @ d7e6fe4e):
+- `templates/.omp/config.yml:26` — `eval: allow` with load-bearing comment explaining eval stays gated by the bridge Bash chain; `approvalMode: write` retained. Installed `.omp/config.yml` byte-identical to template (diff clean).
+- `templates/adapter-presets/opencode/opencode.template.json` — allowlist extended, never shrunk: `git add/checkout/switch/restore/mv`, `mv`, `node *`, `npx *`, `npm test[*]`, `{{runtime.packageManager}}` test/lint/typecheck/build all `allow`; `git commit[*]`/`git push[*]` ask→allow per spec. Deny set intact: `git clean[*]`, `git reset[*]`, `rm *`, `doom_loop`. Installed `opencode.json` byte-identical to template (placeholders unrendered — same as before, parity preserved).
+- `.omp/config.yml` deny patterns all survive (lines 39-74): rm -rf variants, `git push --force*`, `git push -f *`, `git reset --hard*`, `git clean -fd*`, `git checkout .*`, `git restore .*`, mkfs, fork-bomb, dd, plus coarse `rm -rf *` deny before catch-all allow.
+- `yarn test tests/manifest/c33ApprovalSurface.test.js` → 35/35 PASS (this reviewer's run).
+- Wave-2 revert (405cc64b) confirmed fully undone: `git diff a00f0c44 HEAD` on all five restored files is empty — 25a2b62e restoration verified byte-identical.
+
+Minor findings (non-blocking — both are spec-sanctioned trade-offs, not executor error):
+1. `git push *` → `allow` removes the opencode-layer prompt for `git push --force`/`-f`. The spec justified this via deny coverage in `.omp/config.yml` + the hook chain, but those layers only exist on omp/Claude-Code hosts — a bare opencode host auto-allows force-push (was `ask`). Recommend a follow-up adding `git push --force*`/`git push -f *` deny keys to the opencode template (parity with `git clean`/`git reset` deny entries already there).
+2. Same shape for `git checkout *`/`git restore *` → `allow`: `git checkout .`/`git restore .` are denied in `.omp/config.yml` (lines 55-58) but now auto-allowed at the opencode permission layer. Recommend deny entries for the dot forms in a follow-up.
+
+No acceptance criterion failed; the widen-don't-shrink mandate and zero-removed-deny rule are both honored.

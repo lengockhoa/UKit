@@ -107,3 +107,16 @@ Verification Output:
 - Post-fix evidence for the required deny row: `yarn test tests/hooks/blockDangerous.test.js` → 25/25 pass incl. "cut INSIDE the command string -> deny, not ask"; `yarn test tests/hooks/contextHardcapGate.test.js tests/hooks/sensitiveDataGuard.test.js` → 96/96 pass; `yarn test tests/hooks/ompHookBridge.test.js tests/manifest/c33ApprovalSurface.test.js` → 98/98 + 34/34 after restore.
 Status: PASS
 Note: Delivered docs/AI_REPORT/AI_FREEZE_AUDIT.md — 30+ surface rows, verdicts fixed/healthy-verified/host-side-can't-fix, zero needs_breakdown. Report §7 documents the wave-2 accidental revert of TASK-001/002 (found by this audit's verification step, restored in-worktree); orchestrator should confirm the revert is undone on the integration branch. Live-mirror dirs (.claude, .omp, .codex, .ukit) are gitignored so they are not part of the commit; the 4 residual release-core failures equal the main-repo baseline exactly.
+
+## Reviewer Report (Round 1)
+
+REVIEWER_MODEL: claude-opus-4-x (reviewer ≠ executor sonnet-4-5 — holds)
+VERDICT: **approved**
+
+Verification evidence (independent re-run on main @ d7e6fe4e):
+- `docs/AI_REPORT/AI_FREEZE_AUDIT.md` — every required surface row is present with a verdict + evidence pointer: completion-gate.sh, stop-coordinator.mjs, execution-ledger.mjs (cap-release visibility explicitly confirmed, §1); all PreToolUse gates incl. the mandatory bypassPermissions deny row (§2, row 3 — cites block-dangerous.sh:20,32, protect-files.sh:20,30, context-hardcap-gate.sh:48,57 + test names; reviewer independently verified those deny sites exist in source); auto-allow-bash lock-skip, verification-guard, stale-spec-guard, handoff-model-guard, skill-router (20s timeout), task-watchdog, vision-router, context-window-guard; all six session hooks; omp bridge ask + transport paths; `.omp/config.yml` + `opencode.json` post-TASK-001; tool-call-serialization bug and silent-API-wait as `host-side-can't-fix` with named TASK-004 guidance surfaces; Symptom-1 residual explicit verdict row per planner requirement.
+- Spot-checked cited evidence against source: `MAX_CONTINUATIONS = 6` in execution-ledger.mjs, deny sites in the three gates, bridge lines 294-308/636-642 — all accurate.
+- `fixed` rows cite the fixing TASK-00x (traceability ✓); verdict labels restricted to the four allowed values; §6 explicitly records zero `needs_breakdown` rows; §7 documents the wave-2 revert and confirms restoration (reviewer verified restored files byte-identical to a00f0c44).
+- `yarn test tests/consistency/c33FreezeAudit.test.js` → 6/6 PASS on this reviewer's run.
+
+The audit's §7 finding (wave-2 silent revert of wave-1 work) is itself strong evidence the audit was genuinely verified rather than written from planner notes — the revert would have shipped undetected otherwise. No findings.

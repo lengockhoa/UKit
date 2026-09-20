@@ -125,3 +125,19 @@ RED_OUTPUT: 17 failures across 5 files before implementation, e.g. `expected 127
 Verification Output: `yarn test tests/hooks/hookInputBounds.test.js tests/hooks/blockDangerous.test.js tests/hooks/protectFiles.test.js tests/hooks/sensitiveDataGuard.test.js tests/hooks/contextHardcapGate.test.js tests/hooks/permissionDecisionEmit.test.mjs` → Test Files 6 passed (6); Tests 172 passed (172). All TASK-003 salvage cases green.
 Status: PASS
 Note: salvage contract = exit 0 with decoded value only when the field's closing quote AND a following `,`/`}` boundary precede the cut; exit 3 otherwise. Gates map non-complete salvage to `deny` (never `ask`); sensitive-data-guard keeps its exit-2 + systemMessage refusal shape (fail-closed on both hosts). Its staging policy changed refuse→truncate so a cut payload can be salvaged; a SIGKILLed `head -c` stages zero bytes, so stall-only paths deterministically refuse (documented in tests). permissionDecisionEmit cases 5a/5b/5c updated to expect `deny` on degraded paths per review R1-1. Installed ↔ template parity verified byte-identical for all touched files.
+
+## Reviewer Report (Round 1)
+
+REVIEWER_MODEL: claude-opus-4-x (reviewer ≠ executor sonnet-4-5 — holds)
+VERDICT: **approved**
+
+Verification evidence (independent re-run on main @ d7e6fe4e):
+- `templates/.claude/ukit/runtime/hook-input.sh:189-288` — `ukit_salvage_tool_field` implements a bounded prefix parse: `UKIT_SALVAGE_BUDGET_MS` (default 3000) hard timeout via `setTimeout(...).unref()`; completeness requires closing quote AND following `,`/`}` boundary before the cut (`:274-279`); cut-inside-string, closed-quote-no-boundary, malformed prefix, missing key, non-string value all → exit 3. Contract documented in header (:180-188) matching the Interfaces spec.
+- All four gates wire salvage on the degraded path and map failure to `deny`, never `ask`: block-dangerous.sh:28-33 (`tool_input.command`), protect-files.sh:26-31 (`tool_input.file_path`), context-hardcap-gate.sh:53-57 (`tool_name`), sensitive-data-guard.sh:61-88 (`hook_event_name` + channel field → exit-2 refusal, its established fail-closed shape).
+- Staging-infra-failure paths also emit `deny` (block-dangerous.sh:20, protect-files.sh:20, context-hardcap-gate.sh:48) — the only remaining `ask` emissions are behind `UKIT_HOOK_CHAIN_RUNNER` (omp chain), where `ask` is a real verdict, not an auto-approve hole. bypassPermissions residual fail-open is closed.
+- No unbounded reads: file already capped ≤2MiB by staging; node budget bounded.
+- Regression check: `truncate` is the uniform staging policy across all 16+ `ukit_stage_hook_input` call sites — sensitive-data-guard's refuse→truncate change aligns it, and stall-only paths still deterministically refuse (a KILLed reader stages zero bytes → degraded → deny). Verified by test.
+- Installed `.claude/` copies byte-identical to templates for all five touched files (diff clean).
+- `yarn test tests/hooks/hookInputBounds.test.js tests/hooks/blockDangerous.test.js tests/hooks/protectFiles.test.js tests/hooks/sensitiveDataGuard.test.js tests/hooks/contextHardcapGate.test.js tests/hooks/permissionDecisionEmit.test.mjs` → 172/172 PASS on this reviewer's run, incl. "cut INSIDE the command string -> deny, not ask", "complete salvaged dangerous command -> deny", "complete salvaged benign command -> normal verdict".
+
+Minor note (non-blocking): `findKey` (hook-input.sh:240-253) scans region-wide rather than strictly top-level, so a nested `"command"` key at a deeper depth could theoretically be picked; for the actual PreToolUse schema the boundary proof errs to exit 3 → deny, so the failure direction is still closed. Single-field-per-hook discipline respected — no general JSON repairer was built.

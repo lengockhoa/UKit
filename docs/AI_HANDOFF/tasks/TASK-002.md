@@ -100,3 +100,19 @@ Verification Output:
   yarn test tests/hooks/permissionDecisionEmit.test.mjs tests/hooks/hookInputBounds.test.js → Test Files 2 passed (2), Tests 35 passed (35)
 Status: PASS
 Note: deny/infra paths unchanged; ask reason enriched with recovery hint + display:true note emitted in runScriptChain; live bridge copied for parity.
+
+## Reviewer Report (Round 1)
+
+REVIEWER_MODEL: claude-opus-4-x (reviewer ≠ executor sonnet-4-6 — holds)
+VERDICT: **approved**
+
+Verification evidence (independent re-run on main @ d7e6fe4e):
+- `templates/.omp/hooks/pre/ukit-bridge.js:296-311` — ask path now appends `[UKit ask→block …]` suffix naming both cause classes (oversized/truncated payload → shrink/re-send; gate decision → decide explicitly) and the recovery action, preserving the original gate reason as prefix.
+- `templates/.omp/hooks/pre/ukit-bridge.js:638-643` — `runScriptChain` emits `sendContext(pi, [...], 'nextTurn', { display: true })` with the full reason before returning `{block:false, ask:true}` — the block is user-visible, distinguishable from a stall.
+- deny path (`:313-315`) and infra/transport paths (`:318-331`, `:611-625`) untouched — behavior-identical confirmed by diff.
+- Installed `.omp/hooks/pre/ukit-bridge.js` byte-identical to template (diff clean).
+- `yarn test tests/hooks/ompHookBridge.test.js` → 98/98 PASS on this reviewer's run — including the two tests flagged as known-baseline failures (lane-B settings.json edits); they pass now, so even the baseline noise is gone.
+- `yarn test tests/hooks/permissionDecisionEmit.test.mjs tests/hooks/hookInputBounds.test.js` → all pass (run under TASK-003 verification, same suite).
+- Wave-2 revert restored byte-identical (empty diff vs a00f0c44).
+
+All four test cases in §Test Cases are covered by the new `TASK-002: ask verdict is user-visible and recoverable` describe block (recovery hint, display:true note, deny unchanged, exit-2-without-JSON regression). No findings.
