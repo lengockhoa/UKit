@@ -1,4 +1,10 @@
 # Worklog
+## 2026-09-20 — C33 lane-B handoff-fullstack: UKit perf review + speed fixes (TASK-233..236)
+- Perf audit (TASK-233): 31 findings in `docs/AI_REPORT/perf-findings.json` — 24 confirmed, 5 deferred, 2 not-a-bug. Root cause: every `settings.json` hook row = one `bash <script>` spawn + node boot; N hooks → N×(bash+node) ≈36ms shared floor each.
+- Hook chain consolidation (TASK-234): all `settings.json` hook groups now invoke `hook-chain-runner.mjs --emit-verdict -` once per group with `"<path>.sh":<timeout>` args. New runner capabilities: per-script `:N` budget suffix (skill-router keeps 20s), stdin via `-`, verdict replay honoring first `hookSpecificOutput` deny JSON. Edit chain 420ms→135ms (-68%), spawns 6→1 per group.
+- project-important fast path (TASK-235): held-stdin hook lifetime 2090ms→14ms; envelope 320B vs degraded 164B. Root cause was producers holding stdin, not renderer cost (0/69 ≥1s telemetry rows were real sessions).
+- Report (TASK-236): `docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md` — 7 sections, before/after measured, deferred findings + reproduction fixtures. Reviewer (unic-smart) round 1: changes_requested → auto-fix round applied (full-suite claim corrected, deferred findings listed, p95 caveat, telemetry count reconciled, F4 verdict fixed, packageArtifact caps raised, mirror re-sync, parity test fixed to compare rendered template).
+
 ## 2026-09-20 — C34 handoff-fullstack: omp approvalMode override blocks user yolo (TASK-006, TASK-007)
 
 - Root cause: repo `.omp/config.yml` pinned `tools.approvalMode: write`; omp precedence defaults < global < project < runtime meant the project key overrode the user's global/runtime bypass/yolo — every write/edit tool call and every compound bash command still prompted (evidence: STATUS-2026-09-19:1040).

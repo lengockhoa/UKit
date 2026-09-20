@@ -30,6 +30,7 @@ outputs:
       - { from: core, heading: Post-Edit Sidecar Review (internal) }
       - { from: core, heading: Selective Subagent Policy (internal only) }
       - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
       - { from: core, heading: Skills }
       - { from: core, heading: Project Snapshot }
@@ -63,6 +64,7 @@ outputs:
       - { from: core, heading: Post-Edit Sidecar Review (internal) }
       - { from: core, heading: Selective Subagent Policy (internal only) }
       - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
       - { from: 'overlay:agents', heading: Session Start — OpenCode }
       - { from: 'overlay:agents', heading: Project Owner Instructions — Codex and OpenCode }
@@ -106,6 +108,7 @@ outputs:
       - { from: core, heading: Post-Edit Sidecar Review (internal) }
       - { from: core, heading: Selective Subagent Policy (internal only) }
       - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
       - { from: core, heading: Skills }
       - { from: core, heading: Project Snapshot }
@@ -140,6 +143,7 @@ outputs:
       - { from: core, heading: Post-Edit Sidecar Review (internal) }
       - { from: core, heading: Selective Subagent Policy (internal only) }
       - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
       - { from: 'overlay:agents', heading: Session Start — OpenCode }
       - { from: 'overlay:agents', heading: Project Owner Instructions — Codex and OpenCode }

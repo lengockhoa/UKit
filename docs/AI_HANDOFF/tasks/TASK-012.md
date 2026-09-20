@@ -74,6 +74,65 @@ yarn test tests/render/ 2>/dev/null || true
 
 ---
 
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-opus-4-8
+- EXECUTOR_SUBAGENT: (none — direct execution)
+- Status: PASS
+- Note: layout.yaml needed the new section added to all 4 core-consuming
+  outputs (FR-006: every source section must be referenced by ≥1 output).
+  Root `CLAUDE.md`/`AGENTS.md` are gitignored generated files — rendered
+  locally for tests but not committed; tracked renders
+  (`templates/CLAUDE.md`, `templates/AGENTS.md`, `templates/.omp/RULES.md`)
+  committed. Render diff contained only the new section — no regen noise.
+
+### RED_OUTPUT
+
+```
+ FAIL  tests/manifest/c35CompletionLoop.test.js > rendered CLAUDE.md and AGENTS.md contain the section header
+Error: ENOENT: no such file or directory, open '.../CLAUDE.md'
+
+ FAIL  ... > section text includes the retry caps, state machine, and deny rule
+AssertionError: section header missing: expected -1 to be greater than or equal to 0
+
+ FAIL  ... > section sits between ## Adaptive Autonomy and ## 3-Tier Model Routing
+AssertionError: expected -1 to be greater than 10472
+
+(also: core.md contains the section header — toContain fail)
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+```
+
+### Verification Output
+
+```
+$ yarn docs:render
+$ node scripts/docs/render-instructions.mjs --write
+WROTE templates/CLAUDE.md (188 lines)
+WROTE templates/AGENTS.md (203 lines)
+WROTE templates/.omp/RULES.md (77 lines)
+WROTE CLAUDE.md (197 lines)
+WROTE AGENTS.md (212 lines)
+Done in 0.20s.
+
+$ yarn docs:render:check
+$ node scripts/docs/render-instructions.mjs --check
+Done in 0.17s.   (no DRIFT lines — clean)
+
+$ yarn test tests/manifest/c35CompletionLoop.test.js
+ ✓ tests/manifest/c35CompletionLoop.test.js (4 tests) 2ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+Done in 0.42s.
+
+$ yarn test tests/render/
+ ✓ tests/render/renderTemplate.test.js (13 tests) 2ms
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+Done in 0.47s.
+```
+
 ## Discussion
 
 ### 2026-09-20 · planner · unic-smart

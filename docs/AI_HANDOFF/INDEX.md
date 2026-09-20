@@ -22,10 +22,10 @@ plan; do not implement from THIS spec):
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-233 | Performance audit + machine-readable findings | P0 | M | pending_review | - | - | tasks/TASK-233.md |
+| TASK-233 | Performance audit + machine-readable findings | P0 | M | approved_minor | - | unic-smart | tasks/TASK-233.md |
 | TASK-234 | Consolidate settings.json hook groups via hook-chain-runner | P0 | L | pending_review | - | - | tasks/TASK-234.md |
-| TASK-235 | project-important.sh fast path (1.5s p95 tail) | P1 | M | pending_review | - | - | tasks/TASK-235.md |
-| TASK-236 | Final report + regression verification | P0 | M | ready | - | - | tasks/TASK-236.md |
+| TASK-235 | project-important.sh fast path (1.5s p95 tail) | P1 | M | approved_minor | - | unic-smart | tasks/TASK-235.md |
+| TASK-236 | Final report + regression verification | P0 | M | changes_requested | - | unic-smart | tasks/TASK-236.md |
 
 Lane-B waves: W1 = TASK-233 + TASK-235 (disjoint) · W2 = TASK-234 (waits lane-A
 TASK-003 — shared .claude/hooks/*.sh) · W3 = TASK-236.

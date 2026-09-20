@@ -96,3 +96,69 @@ targets that don't exist yet still need containment — that's why `-m` is
 preferred.
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (omp/ukit session)
+- EXECUTOR_MODEL: claude-opus-4-8
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Status: PASS
+
+### RED_OUTPUT (before implementation)
+
+```
+ FAIL  tests/hooks/blockDangerous.test.js > block-dangerous.sh > blocks rm -rf dist where dist is a symlink escaping the project root
+   → expected '' to match /outside safe cleanup targets/
+ FAIL  tests/hooks/blockDangerous.test.js > block-dangerous.sh > blocks an allowlisted name containing a .. segment (rm -rf dist/../outside-name)
+   → expected '' to match /outside safe cleanup targets/
+ FAIL  tests/hooks/blockDangerous.test.js > block-dangerous.sh > fails closed on an allowlisted target when realpath is unavailable
+   → expected '' to match /outside safe cleanup targets/
+ Test Files  1 failed (1) | Tests 4 failed | 26 passed (30)
+```
+
+(The 4th failing line at RED was my own over-strict assertion — `rm -rf /etc/x`
+is caught by the `rm -rf /` dangerous-pattern list first, so it emits "Dangerous
+command pattern" not "Unsafe delete target"; assertion corrected to /BLOCKED/
+before GREEN. The three real containment holes were RED as expected.)
+
+### Verification Output
+
+`yarn test tests/hooks/blockDangerous.test.js`:
+
+```
+ ✓ tests/hooks/blockDangerous.test.js (30 tests) 8652ms
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+ Done in 9.12s.
+```
+
+`yarn test tests/hooks/ompHookBridge.test.js tests/hooks/permissionDecisionEmit.test.mjs tests/hooks/protectFiles.test.js`:
+
+```
+ ✓ tests/hooks/ompHookBridge.test.js · ✓ tests/hooks/permissionDecisionEmit.test.mjs · ✓ tests/hooks/protectFiles.test.js (8 tests)
+ Test Files  3 passed (3)
+      Tests  121 passed (121)
+ Done in 7.36s.
+```
+
+### Implementation notes
+
+- `templates/.claude/hooks/block-dangerous.sh`: added `ukit_canonical_path()`
+  (GNU `realpath -m` first; ONE documented fallback — resolve deepest existing
+  ancestor with stock `realpath` and append the lexical remainder, for macOS
+  where `-m` is unsupported; missing `realpath` → empty → fail closed) and a
+  containment gate inside the per-target loop: `*..*` targets and any resolved
+  path outside `realpath(${CLAUDE_PROJECT_DIR:-$PWD})` set `seg_all_safe=0`
+  (generic verdict — defer/deny, never allow). Bash syntax unchanged from file
+  conventions.
+- eval→Bash bridge coverage VERIFIED + strengthened (no bridge edit):
+  `TOOL_NAME_MAP` (`templates/.omp/hooks/pre/ukit-bridge.js:63-77`) maps
+  `eval: 'Bash'`; new test in `ompHookBridge.test.js` asserts a `toolName:
+  'eval'` call runs `HOOK_EVENT_MAP.tool_call.Bash` and short-circuits on a
+  `block-dangerous.sh` ask verdict.
+- Live copies: `.claude/hooks/block-dangerous.sh` and
+  `.omp/hooks/pre/ukit-bridge.js` are gitignored installed files. They do NOT
+  exist inside this worktree — mirrored the bridge into the worktree to satisfy
+  the live/template parity test, and synced the main checkout's live
+  `block-dangerous.sh` via file copy (untracked; no commit outside worktree).
+- Milestone commit: `342bb14f` on `handoff/task-013`.

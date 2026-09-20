@@ -187,6 +187,37 @@ SAFE_ONE_TARGET_REGEX='^(\./)?(dist|build|coverage|\.next|\.nuxt|\.turbo|tmp|tem
 UNSAFE_ONE_TARGET_REGEX='^(/.*|~|~/.*|\.\.|\.\./.*|\.)$'
 RM_WORD_REGEX=$'(^|[;&|[:space:]"\x27])rm([[:space:]"\x27]|$)'
 
+# TASK-013 / SPEC §10: canonical-path containment for the name allowlist. A
+# target that passes SAFE_ONE_TARGET_REGEX must ALSO resolve inside
+# realpath(projectRoot) — a `dist` symlinked outside the project (or a `..`
+# segment) downgrades the segment to the generic verdict, never allow.
+#
+# ukit_canonical_path mirrors GNU `realpath -m` semantics portably:
+#   1. `realpath -m` (GNU/coreutils) when supported;
+#   2. ONE documented fallback — stock macOS `realpath` cannot resolve
+#      nonexistent paths, so resolve the deepest existing ancestor and append
+#      the lexical remainder (equivalent for containment);
+#   3. `realpath` itself absent → empty output → fail closed (unresolved-
+#      generic), never silently allow.
+ukit_canonical_path() {
+  __u_p="$1"
+  __u_out=$(realpath -m -- "$__u_p" 2>/dev/null) && [ -n "$__u_out" ] && { printf '%s' "$__u_out"; return 0; }
+  __u_rest=""
+  while [ -n "$__u_p" ] && [ "$__u_p" != "/" ] && [ ! -e "$__u_p" ] && [ ! -L "$__u_p" ]; do
+    __u_rest="/${__u_p##*/}${__u_rest}"
+    __u_p="${__u_p%/*}"
+  done
+  [ -z "$__u_p" ] && __u_p="/"
+  __u_out=$(realpath -- "$__u_p" 2>/dev/null) || return 1
+  printf '%s%s' "$__u_out" "$__u_rest"
+}
+
+# Project-root canonical prefix, resolved once before the segment loop. Targets
+# are interpreted relative to the project root (the host's rm cwd), not the
+# hook's own cwd. An unresolvable root fails closed: no allowlist target can
+# prove containment against an unknown root.
+UKIT_PROJECT_ROOT_CANON=$(ukit_canonical_path "${CLAUDE_PROJECT_DIR:-$PWD}")
+
 RM_VERDICT_UNSAFE=0
 RM_VERDICT_GENERIC=0
 RM_DIRECT_SEEN=0
@@ -220,7 +251,24 @@ while IFS= read -r segment; do
       seg_any_unsafe=1
       seg_all_safe=0
     elif printf '%s' "$target" | grep -qE "$SAFE_ONE_TARGET_REGEX"; then
-      :
+      # Containment gate (TASK-013): the allowlisted NAME is not enough — the
+      # canonical target must live inside the canonical project root. `..`
+      # segments and unresolvable/missing realpath fail closed to generic.
+      case "$target" in
+        *..*) seg_all_safe=0 ;;
+        *)
+          case "$target" in /*) __t_abs="$target" ;; *) __t_abs="$UKIT_PROJECT_ROOT_CANON/$target" ;; esac
+          __t_canon=$(ukit_canonical_path "$__t_abs")
+          if [ -z "$UKIT_PROJECT_ROOT_CANON" ] || [ -z "$__t_canon" ]; then
+            seg_all_safe=0
+          else
+            case "$__t_canon" in
+              "$UKIT_PROJECT_ROOT_CANON"/*) : ;;
+              *) seg_all_safe=0 ;;
+            esac
+          fi
+          ;;
+      esac
     else
       seg_all_safe=0
     fi

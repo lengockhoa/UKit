@@ -6,6 +6,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { renderTemplateString } from '../../src/render/renderTemplate.js';
+import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const RUNNER = path.join(ROOT, 'templates/.claude/ukit/runtime/hook-chain-runner.mjs');
@@ -125,9 +127,14 @@ describe('settings.json consolidation', () => {
     expect(cmd).toContain('protect-files.sh":8');
   });
 
-  it('installed .claude/settings.json is byte-identical to the template', () => {
+  it('installed .claude/settings.json matches the rendered template', () => {
+    // The template carries a {{compact.autoCompactWindow}} placeholder; install
+    // renders it. Compare installed bytes against the rendered template, not
+    // the raw template (raw comparison can never pass).
     const installed = fs.readFileSync(path.join(ROOT, '.claude/settings.json'), 'utf8');
-    const template = fs.readFileSync(SETTINGS, 'utf8');
-    expect(installed).toBe(template);
+    const rendered = renderTemplateString(fs.readFileSync(SETTINGS, 'utf8'), {
+      compact: { autoCompactWindow: String(loadShippedCompactBudget().autoCompactWindow) },
+    });
+    expect(installed).toBe(rendered);
   });
 });

@@ -302,7 +302,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C27/C28/C29 code-intel P1 + docs wave (TASK-201..217): semanticProvider,
     //   impact, invalidation, diagnostics, docContracts modules grew packed to
     //   2,120,884 (884 over 2,120,000). Raised once to measured delta + ~1.4% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_150_000);
+    // + C33 freeze+perf wave (TASK-001..005, TASK-233..236): omp bridge ask→block
+    //   surfacing, hook-input salvage, chain-runner --emit-verdict + :N budgets,
+    //   and project-important fast path grew packed to 2,179,954 (29,954 over
+    //   2,150,000). scripts/perf/ excluded via .npmignore (dev tooling). Raise
+    //   only the packed ceiling once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_200_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -364,7 +369,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C30 code-intel scale wave (TASK-218..222): vectorProvider, analogy,
     //   cochange modules + tests took unpacked to 6,808,652 (8,652 over
     //   6,800,000). Raised once to measured delta plus ~1.3% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(6_900_000);
+    // + C33 freeze+perf wave (TASK-001..005, TASK-233..236): omp bridge ask→block
+    //   surfacing, hook-input salvage, chain-runner --emit-verdict + :N budgets,
+    //   project-important fast path + tests took unpacked to 6,986,412 (86,412
+    //   over 6,900,000). Raise only the unpacked ceiling once with ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_060_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

@@ -9,9 +9,9 @@ const HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'block-dan
 
 // TASK-223: decisions now exit 0 on the direct host, so stderr must be captured
 // on the success path too — execFileSync only exposes stderr on a thrown error.
-function runHook(command, { env = process.env } = {}) {
+function runHook(command, { env = process.env, cwd } = {}) {
   const input = JSON.stringify({ tool_input: { command } });
-  const result = spawnSync('bash', [HOOK], { input, encoding: 'utf8', env });
+  const result = spawnSync('bash', [HOOK], { input, encoding: 'utf8', env, cwd });
   return {
     status: Number(result.status ?? 1),
     stdout: result.stdout ?? '',
@@ -143,6 +143,109 @@ describe('block-dangerous.sh', () => {
   it('still allows a compound command whose rm segments are all allowlisted', () => {
     const result = runHook('rm -rf node_modules && rm -r -f ./dist');
     expect(result.status).toBe(0);
+  });
+
+  // ---------------------------------------------------------------------------
+  // TASK-013: canonical-path containment for the safe-cleanup allowlist. A
+  // name-allowlisted target (`dist`, `build`, …) must ALSO resolve — via
+  // realpath — inside realpath(projectRoot); symlinked or parent-escaping
+  // targets downgrade the segment to the generic verdict (defer/deny), never
+  // allow. Missing realpath fails closed.
+  // ---------------------------------------------------------------------------
+
+  function makeProjectFixture() {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-proj-'));
+    return { project, env: { ...process.env, CLAUDE_PROJECT_DIR: project } };
+  }
+
+  it('allows rm -rf dist where dist is a real directory inside the project', () => {
+    const { project, env } = makeProjectFixture();
+    try {
+      fs.mkdirSync(path.join(project, 'dist'));
+      const result = runHook('rm -rf dist', { env, cwd: project });
+      expect(result.status).toBe(0);
+      expect(result.stdout.trim()).toBe('');
+      expect(result.stderr).not.toMatch(/BLOCKED/);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('blocks rm -rf dist where dist is a symlink escaping the project root', () => {
+    const { project, env } = makeProjectFixture();
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-outside-'));
+    try {
+      fs.symlinkSync(outside, path.join(project, 'dist'));
+      const result = runHook('rm -rf dist', { env, cwd: project });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toMatch(/outside safe cleanup targets/);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('blocks an allowlisted name containing a .. segment (rm -rf dist/../outside-name)', () => {
+    const { project, env } = makeProjectFixture();
+    try {
+      fs.mkdirSync(path.join(project, 'dist'));
+      fs.mkdirSync(path.join(project, 'outside-name'));
+      const result = runHook('rm -rf dist/../outside-name', { env, cwd: project });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toMatch(/outside safe cleanup targets/);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed on an allowlisted target when realpath is unavailable', () => {
+    const { project, env } = makeProjectFixture();
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-norealpath-'));
+    try {
+      // Minimal PATH with every tool the hook needs EXCEPT realpath: the
+      // allowlist target cannot be resolved and must defer, never allow.
+      const tools = [
+        'bash', 'dirname', 'pwd', 'mktemp', 'head', 'sleep', 'wc', 'tr',
+        'rm', 'cat', 'jq', 'node', 'sed', 'awk', 'xargs', 'basename', 'grep',
+      ];
+      const searchDirs = ['/bin', '/usr/bin', '/usr/local/bin', path.dirname(process.execPath), ...process.env.PATH.split(':')];
+      for (const tool of tools) {
+        const src = tool === 'node'
+          ? process.execPath
+          : searchDirs.map((dir) => path.join(dir, tool)).find((candidate) => fs.existsSync(candidate));
+        if (!src) continue;
+        try { fs.symlinkSync(src, path.join(bin, tool)); } catch { /* already linked */ }
+      }
+      expect(fs.existsSync(path.join(bin, 'realpath'))).toBe(false);
+      const result = runHook('rm -rf dist', {
+        env: { ...env, PATH: bin },
+        cwd: project,
+      });
+      expect(result.status).toBe(0);
+      expect(result.stderr).toMatch(/outside safe cleanup targets/);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+      fs.rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps existing deny verdicts and requires every rm target to be contained', () => {
+    const { project, env } = makeProjectFixture();
+    try {
+      const root = runHook('rm -rf /', { env, cwd: project });
+      expect(root.stderr).toMatch(/BLOCKED/);
+      const home = runHook('rm -rf ~', { env, cwd: project });
+      expect(home.stderr).toMatch(/BLOCKED/);
+      const abs = runHook('rm -rf /etc/x', { env, cwd: project });
+      expect(abs.stderr).toMatch(/BLOCKED/);
+      // node_modules is allowlisted+contained, pkg/ is not — mixed verdict blocks.
+      fs.mkdirSync(path.join(project, 'node_modules'));
+      fs.mkdirSync(path.join(project, 'pkg'));
+      const mixed = runHook('rm -rf node_modules pkg/', { env, cwd: project });
+      expect(mixed.stderr).toMatch(/outside safe cleanup targets/);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('still blocks dangerous commands when jq is unavailable (stock macOS)', () => {

@@ -122,6 +122,25 @@ Khi Handoff mode: đọc `docs/AI_HANDOFF/RULES.md` để biết 4 phase (Idea+P
 <!-- RULE: AUTO-01 -->
 - `autonomy.level` in `.ukit/storage/config.json` controls how much UKit acts without asking: `conservative` (ask more), `balanced` (default), `free-run` (auto-run more), `vibecode` (one prompt to a finished result; the gate stops only on completion evidence, a genuine blocker, or a dangerous-command decision). End users should not need to change it.
 
+## Unattended Completion Loop
+<!-- RULE: UNATTENDED-01 -->
+- Under `orchestration.permissionMode: unattended` there is no human in the
+  loop — the loop is UNDERSTAND → PLAN → IMPLEMENT → VERIFY → FIX → REVERIFY
+  → COMPLETE. A turn ends only on COMPLETE evidence, a real external blocker,
+  or a deny decision.
+<!-- RULE: UNATTENDED-02 -->
+- `maxAttemptsPerFailure: 5` per failing verification, `maxRecoveryStrategies:
+  3` distinct fix strategies before reassessing — retry the same edit, fix the
+  cause differently, then reduce scope/approach; do not loop one strategy.
+<!-- RULE: UNATTENDED-03 -->
+- BLOCKED only on true external blockers: missing credentials, dead service,
+  unreachable network/API. Test failures, lint errors, review findings, and
+  ambiguity are NOT blockers — they feed FIX.
+<!-- RULE: UNATTENDED-04 -->
+- A deny (hook/gate/permission) never becomes a question: pick the next safer
+  alternative that satisfies the intent and record the substitution. Never
+  emit "do you want me to…" — decide and proceed.
+
 ## 3-Tier Model Routing
 <!-- RULES: TIER-01 TIER-02 -->
 **Internal orchestration only — end users still just use natural language. No new commands.**

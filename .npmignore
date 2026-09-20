@@ -8,6 +8,9 @@
 .DS_Store
 Thumbs.db
 
+# Dev-only perf audit tooling (TASK-233) — repo tooling, not shipped runtime.
+scripts/perf/
+
 # Explicitly keep release-critical template sources that npm/git ignore rules
 # can otherwise drop from the packed artifact.
 !templates/CLAUDE.md

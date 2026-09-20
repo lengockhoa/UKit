@@ -305,6 +305,37 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     expect(resultAst).toEqual(resultEdit);
   });
 
+  // TASK-013 / SPEC FR-009: eval payloads must run the SAME Bash chain — including
+  // block-dangerous.sh — so the canonical-path allowlist containment applies to
+  // eval too. (TOOL_NAME_MAP: eval -> Bash.)
+  it('an eval tool_call runs the Bash chain and a block-dangerous.sh verdict still asks', async () => {
+    const reason = 'UKit requires your decision before an irreversible command.';
+    const stub = {
+      'block-dangerous.sh': {
+        code: 2,
+        stdout: JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: 'PreToolUse',
+            permissionDecision: 'ask',
+            permissionDecisionReason: reason,
+          },
+        }),
+      },
+    };
+    const { pi, calls } = makeFakePi(stub);
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'eval', toolCallId: 'call-eval', input: { command: 'rm -rf dist' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.toolName).toBe('Bash');
+    expect(calls).toEqual(
+      HOOK_EVENT_MAP.tool_call.Bash.slice(0, HOOK_EVENT_MAP.tool_call.Bash.indexOf('block-dangerous.sh') + 1),
+    );
+    expect(result.ask).toBe(true);
+    expect(result.reason).toContain(reason);
+  });
+
   it('an unmapped tool with mutation-shaped input runs the Edit guard chain instead of freezing the run', async () => {
     const { pi } = makeFakePi();
     const result = await runToolCall(
