@@ -145,3 +145,17 @@ $ yarn test tests/core/runtimeConfig.test.js tests/cli/updateCommand.test.js
   bridge also trips the pre-existing install-repairable `omp bridge session_start`
   project-rule check. No live `.omp/`/`.ukit/` edits needed — installed state already
   satisfies the pass baseline.
+
+## Reviewer Verdict
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: swe-2-medium
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: PASS — `yarn test tests/core/unattendedDoctor.test.js tests/cli/doctorCommand.test.js` 38/38 green; `yarn test tests/core/runtimeConfig.test.js tests/cli/updateCommand.test.js` 45/45 green; `node ./bin/ukit doctor` end-to-end prints `[UKit] Unattended-mode checks:` with all 7 checks passing (approvalMode sourced via live `omp config get`), exit 0.
+- FINDINGS:
+  - All 7 SPEC §8 checks implemented with matching labels, logic, and remediation classes; return shape matches §5.3; blocking semantics (install-repairable + owner-action → exit 1, advisory never) verified by both unit and CLI tests.
+  - MINOR: check 2 only invokes `omp config get` when `.omp/config.yml` exists — SPEC §8 says try the binary first unconditionally. With no override file the check is `applicable:false`, so an omp-reported non-yolo value would be silently skipped. Harmless in practice (no project override means nothing to repair) but a slight spec deviation.
+  - MINOR: check 4 `detail` overwrite — when `.omp/config.yml` is absent, the intended `detail: '.omp/config.yml absent'` is overwritten by `detail: 'N prompt policy(ies)'` (spread order bug); `applicable:false` is still set correctly. Cosmetic only.
+  - Edge cases verified: missing `.omp/config.yml` → omp-dependent checks `applicable:false`; missing omp binary → YAML fallback exercised hermetically (`ompPath: '/nonexistent/...'`); invalid `permissionMode` enum → owner-action; missing bridge → advisory degraded guard; missing deny pattern → advisory partial guard.
+  - Regression risk: low — `runDoctor` gained only an optional `ompPath` param (default `'omp'` unchanged); blockingFailures union is additive; all 32 pre-existing doctorCommand tests stay green.
+- NEXT_STATUS_FOR_INDEX: `done`

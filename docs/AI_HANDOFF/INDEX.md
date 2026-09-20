@@ -45,14 +45,14 @@ zero prompt policies, preserving migration, doctor checks, completion loop, rele
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-008 | permissionMode source of truth + runtime validation | high | M | pending_review | - | - | tasks/TASK-008.md |
-| TASK-009 | omp unattended approval map + manifest tests | high | M | pending_review | - | - | tasks/TASK-009.md |
-| TASK-010 | preserving omp config migration (merge + diffPlan) | high | L | pending_review | - | - | tasks/TASK-010.md |
-| TASK-011 | doctor unattended-mode checks | high | M | pending_review | - | - | tasks/TASK-011.md |
-| TASK-012 | Unattended Completion Loop guidance in core.md | med | S | pending_review | - | - | tasks/TASK-012.md |
-| TASK-013 | canonical-path containment for rm allowlist | med | M | pending_review | - | - | tasks/TASK-013.md |
-| TASK-014 | C35 audit row + CHANGELOG + WORKLOG | med | S | pending_review | - | - | tasks/TASK-014.md |
-| TASK-015 | version bump + npm publish | high | S | pending_review | - | - | tasks/TASK-015.md |
+| TASK-008 | permissionMode source of truth + runtime validation | high | M | done | - | - | tasks/TASK-008.md |
+| TASK-009 | omp unattended approval map + manifest tests | high | M | done | - | - | tasks/TASK-009.md |
+| TASK-010 | preserving omp config migration (merge + diffPlan) | high | L | done | - | - | tasks/TASK-010.md |
+| TASK-011 | doctor unattended-mode checks | high | M | done | - | - | tasks/TASK-011.md |
+| TASK-012 | Unattended Completion Loop guidance in core.md | med | S | done | - | - | tasks/TASK-012.md |
+| TASK-013 | canonical-path containment for rm allowlist | med | M | done | - | - | tasks/TASK-013.md |
+| TASK-014 | C35 audit row + CHANGELOG + WORKLOG | med | S | done | - | - | tasks/TASK-014.md |
+| TASK-015 | version bump + npm publish | high | S | done | - | - | tasks/TASK-015.md |
 
 C35 waves: W1 = TASK-008, 009, 012, 013 (disjoint target files) ·
 W2 = TASK-010 (dep 009), TASK-011 (dep 009) · W3 = TASK-014 (dep all impl) ·

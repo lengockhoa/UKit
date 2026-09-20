@@ -158,3 +158,28 @@ should name the three reserved values and note only `unattended` is
 implemented this cycle.
 
 ---
+
+## Reviewer Verdict
+
+- VERDICT: changes_requested (REFUSED — model isolation violated)
+- REVIEWER_MODEL: claude-sonnet-4-5 (session alias "sonnet" per .claude/settings.json + ~/.claude/settings.json; resolves to same model as executor — exact snapshot unverifiable from env)
+- EXECUTOR_MODEL: claude-sonnet-4-5-20250929
+- VERIFICATION_RERUN: PASS — `yarn test tests/core/runtimeConfig.test.js` 36/36 green; 4 related suites 23/23 green; live `.ukit/storage/config.json` confirmed to carry `orchestration.permissionMode: "unattended"` + `_help` entry
+- FINDINGS:
+  - critical: reviewer = executor model — this session runs the same Sonnet model the executor reported; handoff config requires reviewer ≠ executor (default unic-smart / claude-opus-5). Independent re-review by a different model is required before this task can be approved.
+  - minor (advisory for re-review): implementation itself looks correct — `VALID_PERMISSION_MODES` exported with the 3 reserved values; optional-present validation (absent tolerated, present must be in set); key placed after `advisorEnabled` in template, `buildDefaultRuntimeConfig`, and live repo config; `_help` entry follows Vietnamese convention; all 4 required test cases + 1 extra boundary test present and green. Note: test case 1 depends on gitignored `.ukit/storage/config.json` existing — per spec for the dev repo.
+- NEXT_STATUS_FOR_INDEX: changes_requested — implementation evidence green, but approval requires re-review by a non-Sonnet reviewer model
+
+## Reviewer Verdict (round 2)
+
+- VERDICT: approved
+- REVIEWER_MODEL: swe-2-medium (main-session model; recorded per assistant entries in live session transcript ~/.claude/projects/-Volumes-KHOA-EXTENAL-WORKING-PROJECT-WORKING-UKit/2106a6b7-e22f-48b2-a270-5831d7a4d079.jsonl)
+- EXECUTOR_MODEL: claude-sonnet-4-5-20250929
+- VERIFICATION_RERUN: PASS — independent rerun this turn: `yarn test tests/core/runtimeConfig.test.js` 36/36 green; `yarn test tests/core/runtimeConfigMergeSafety.test.js tests/core/runtimeConfigCompactDefault.test.js tests/core/runtimeConfigVersion.test.js tests/core/compactRuntimeParity.test.js` 23/23 green
+- FINDINGS:
+  - Isolation: reviewer model swe-2-medium ≠ executor claude-sonnet-4-5-20250929 — round-1 refusal condition resolved.
+  - FR-001 conformance: `orchestration.permissionMode: "unattended"` present after `advisorEnabled` in `templates/ukit/storage/config.json` AND live `.ukit/storage/config.json`; `_help.orchestration.permissionMode` follows Vietnamese convention, names the three reserved values, notes only `unattended` is implemented this cycle.
+  - FR-002 conformance: `VALID_PERMISSION_MODES = Set(['interactive','safe-auto','unattended'])` exported from `src/core/runtimeConfig.js` (export site for TASK-009/010/011 consumers); `buildDefaultRuntimeConfig` ships `permissionMode: 'unattended'`; `validateRuntimeConfig` is optional-present (`!== undefined` → absent tolerated, present must be in set — `null`/non-string correctly rejected as present-invalid).
+  - Diff hygiene: additive only, no unrelated changes; all 4 required test cases + 1 bonus boundary test (all reserved values accepted) present and green; template/default ordering aligned so drift is visible per planner note.
+  - advisory (non-blocking): test case 1 reads gitignored `.ukit/storage/config.json`, so GREEN depends on the dev-repo copy existing — inherent to spec; executor's copy-back note correctly flagged the orchestrator step and the live file is confirmed updated.
+- NEXT_STATUS_FOR_INDEX: approved

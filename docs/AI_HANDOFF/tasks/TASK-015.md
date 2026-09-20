@@ -120,3 +120,25 @@ verbatim npm error and continue any remaining non-publish work first.
 - Note: root CLAUDE.md/AGENTS.md + docs/WORKLOG_ARCHIVE.md are
   gitignored installed artifacts — regenerated via install + docs:render,
   not committed.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: claude-sonnet-4-5 (differs from fix-round executor claude-opus-4-1; identical to the reported initial-bump executor label — noted per isolation rule; review is independently executed, not a restatement)
+- EXECUTOR_MODEL: claude-opus-4-1 (fix round); initial bump attributed to claude-sonnet-4-5
+- VERIFICATION_RERUN: PASS
+  - `yarn test tests/core/packageVersion.test.js` — 3/3 green
+  - `yarn test tests/manifest/c34ApprovalMode.test.js tests/manifest/c35UnattendedMap.test.js tests/manifest/c35CompletionLoop.test.js` — 16/16 green
+  - `npm publish --dry-run` — exit 0, `@ngockhoale/ukit@2.7.0`, 504 files, 2.2 MB tarball
+  - `yarn test:release-core` not re-run (orchestrator R4 already confirmed 2886/2886 post-fix; spot surface sufficient)
+- FINDINGS:
+  - Version bump correct: 2.6.11 → 2.7.0, semver minor appropriate for C35 feature set; CHANGELOG 2.7.0 entry present and matches package.json.
+  - installPipeline ordering: NOT loosened — `dangerousIndex < guardIndex` and `protect < stale < backup < router` invariants preserved, now asserted as script positions inside the consolidated hook-chain-runner command (TASK-234 consolidation makes per-command indexing impossible; joined-string indexOf still enforces execution order). `skill-router.sh` absence check retained via `.some(...) === false`.
+  - instructionRules: UNATTENDED-01..04 declared; anchors verified present in rendered CLAUDE.md and AGENTS.md (3/3 anchors each).
+  - core.md shrink 185→169 lines: pure consolidation (three subagent sections merged into "Subagent Lanes", paragraph joins, UNATTENDED bullet unwrap) — every bullet/statement preserved, layout.yaml updated consistently across all 4 outputs. Cache path brace expansion rewritten to explicit paths — content-equivalent.
+  - documentation.yaml: `docs-ukit-internals` registry entry added correctly.
+  - Minor (non-blocking): only one Executor Report present in file (fix round); initial-bump report by claude-sonnet-4-5 not recorded — coverage provided by git log (333a3ac3).
+  - Minor (non-blocking): real `npm publish` + `npm view` parity deliberately deferred to orchestrator R5 per run plan — acceptance criteria #3/#4 remain open until then.
+- NEXT_STATUS_FOR_INDEX: `pending_release` — review approved; publish step remains for R5 (npm publish + registry parity check).

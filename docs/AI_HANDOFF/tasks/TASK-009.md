@@ -172,3 +172,28 @@ the Executor Report that the live file needs orchestrator copy-back, same
 as TASK-006.
 
 ---
+
+## Reviewer Verdict
+
+- VERDICT: approved
+- REVIEWER_MODEL: claude-opus-5 (smart/review tier per project modelTiers routing; executor is a distinct model — isolation satisfied)
+- EXECUTOR_MODEL: claude-opus-4-1 (declared in Executor Report — concrete, not vague/missing)
+- VERIFICATION_RERUN: PASS — re-ran all three commands on HEAD: c34+c35 12/12, c33+ompHookBridge 134/134, mappingFingerprint+ompContextLayer 35/35.
+
+### FINDINGS
+
+- critical: none.
+- important: none.
+- minor:
+  1. Live `.omp/config.yml` is gitignored — the FR-003 map there has no VCS protection; an `ukit update`/reinstall that rewrites the live file could silently regress it. Mitigated by c34/c35 live-file assertions (which now cover it) and the pending TASK-011 doctor check; no action required in this task.
+  2. Executor flagged the live `.omp/hooks/pre/ukit-bridge.js` was stale vs `templates/` — pre-existing install/copy-back gap, outside TASK-009 scope but should be tracked for the orchestrator/copy-back lane.
+  3. c35 case-5 scans ALL leaf strings in `*.template.json` for a literal `prompt` (not just permission-surface keys) — stricter than FR-005 requires; could false-positive on an unrelated future `prompt` string. Conservative direction; acceptable.
+  4. Case-7 (`orchestration.permissionMode`) is tolerated-absent per the task's W1-race note; on this rerun the key already existed and was asserted — behavior correct, but a permanently-absent key would never fail. By design; TASK-008 owns the key.
+
+### Reviewer notes
+
+- FR-003 map verified byte-for-byte in both files: `approvalMode: yolo` + all ten `tools.approval.*: allow`; comment satisfies (a)–(e) incl. SUPERSEDES, `VERIFIED against omp v17.4.2`, deny/bridge-gating statement, and eval residual-risk note.
+- FR-004: zero `prompt` in either file; deny set + trailing `*` allow untouched (template diff touches only the `tools` block; live file inspected directly — 15 denies + trailing allow intact).
+- FR-005: c34 rewritten to the reversed expectation (template HAS yolo; comment-token check asserts `SUPERSEDES`); c35 covers the 10-tool map, preset scan, and permissionMode case.
+
+NEXT_STATUS_FOR_INDEX: `done`

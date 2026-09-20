@@ -99,3 +99,21 @@ not "C34 was wrong".
   - `yarn docs:render:check` — exit 0 after `yarn docs:render` regeneration (initial run reported DRIFT on CLAUDE.md/AGENTS.md; a `--write` pass produced byte-identical content and the check is now green)
 - Status: PASS
 - Note: Added §8 C35 row set (permissionMode+approval surface fixed TASK-008/009; migration TASK-010; doctor TASK-011; completion loop TASK-012; canonical-path TASK-013; eval residual risk + opencode `"ask"` deferral as needs_breakdown follow-up rows); marked the two stale C34 rows superseded (omission was correct for its premise, superseded by declared product mode); updated §6 needs_breakdown list; CHANGELOG 2.6.12 entry; WORKLOG C35 entry. Worktree needed `yarn install` before vitest was available.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: exact model ID not exposed to the model in this harness (Claude, via API)
+- EXECUTOR_MODEL: exact model ID not exposed to the model in this harness (Claude, via API) — **executor model unverified — human confirm**
+- VERIFICATION_RERUN:
+  - `yarn test tests/consistency/c33FreezeAudit.test.js` — PASS (6/6, vitest, 120ms)
+  - `yarn docs:render:check` — PASS (exit 0)
+- FINDINGS:
+  - [flag] Executor model unverified — human confirm (harness does not expose model ID to the model; per isolation rules the review proceeded).
+  - [minor] §8 evidence column cites two wrong paths: `templates/.ukit/storage/config.template.json` — actual file is `templates/ukit/storage/config.json` (verified: `permissionMode: "unattended"` at :96, `VALID_PERMISSION_MODES` = interactive/safe-auto/unattended in `src/core/runtimeConfig.js:17`, absent tolerated at :401-405); and `tests/consistency/c35CompletionLoop.test.js` — actual file is `tests/manifest/c35CompletionLoop.test.js`. Files exist and claims are true; only the cited paths are stale.
+  - [minor] WORKLOG + executor note say "CHANGELOG 2.6.12 entry" — accurate at commit `88d6947a`; TASK-015's version bump renamed the section to `2.7.0`, matching `package.json` 2.7.0. Entry content verified against shipped surface.
+  - [verified] All substantive claims confirmed: ten `tools.approval.*: allow` keys (bash/eval/task/read/grep/write/edit/lsp/browser/computer) + `approvalMode: yolo` at templates/.omp/config.yml:37-48; `mergeOmpConfig` wired at src/core/diffPlan.js:124; `src/core/unattendedDoctor.js` + doctorCommand test present; `## Unattended Completion Loop` in templates/instructions/core.md:118; realpath containment + fail-closed fallback at block-dangerous.sh:190-200; opencode `bash."*":"ask"` still ask in opencode.template.json; §6 needs_breakdown list updated (2 rows).
+  - [verified] Reversal wording correct: both §4 stale rows carry "SUPERSEDED" with the required "correct for its premise (user-choice-wins) → superseded by declared product mode" framing — not "C34 was wrong". Eval residual honestly recorded as "dangerously autonomous, user-chosen" + eval-sandbox roadmap follow-up; opencode deferral re-recorded as needs_breakdown with the deny-set-expansion precondition.
+- NEXT_STATUS_FOR_INDEX: `reviewed` (approved_minor) — eligible for lane close; optional trivial fix: correct the two §8 evidence paths.

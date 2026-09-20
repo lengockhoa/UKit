@@ -162,3 +162,52 @@ before GREEN. The three real containment holes were RED as expected.)
   the live/template parity test, and synced the main checkout's live
   `block-dangerous.sh` via file copy (untracked; no commit outside worktree).
 - Milestone commit: `342bb14f` on `handoff/task-013`.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: claude-sonnet-4-5
+- EXECUTOR_MODEL: claude-opus-4-8
+- VERIFICATION_RERUN: PASS — `yarn test tests/hooks/blockDangerous.test.js` 30/30 green; `yarn test tests/hooks/ompHookBridge.test.js` 99/99 green (rerun independently 2026-09-20).
+
+### FINDINGS
+
+1. Implementation matches SPEC §10: containment gate sits inside the
+   per-target loop after `SAFE_ONE_TARGET_REGEX`, `*..*` fails closed,
+   missing `realpath` yields empty canon → `seg_all_safe=0` (generic
+   verdict, never allow). `realpath -m` probed first; single documented
+   fallback (deepest-existing-ancestor + lexical remainder) is
+   containment-equivalent — a nonexistent tail cannot hide a symlink.
+   On this host `/bin/realpath` is BSD (no `-m`, accepts `--`), so the
+   fallback path is what actually ran — and passed.
+2. Manual bypass probes executed on a live fixture: force-delete of a
+   real `dist` dir inside the project → allow; same command where the
+   allowlisted name is a symlink escaping the root → deny; allowlisted
+   name plus a non-allowlisted sibling target → generic deny; `./`-prefix
+   and trailing-slash variants → allow; compound `;`/`&&` splitting
+   intact; root/home/absolute deny chain unchanged. The `"$ROOT"/*`
+   prefix match correctly rejects sibling-prefix paths (no `/projX`
+   hole) and the bare root itself.
+3. eval→Bash bridge claim verified: `TOOL_NAME_MAP` in
+   `templates/.omp/hooks/pre/ukit-bridge.js` maps `eval: 'Bash'`; new
+   test asserts eval runs the Bash hook chain and short-circuits on a
+   block-dangerous ask. No bridge edit — correct per spec.
+4. IMPORTANT (residual, pre-existing — not a regression; recommend a
+   follow-up task): cwd-change bypass. A `cd /outside` segment followed
+   by a force-delete of an allowlisted name SILENT-ALLOWs, because
+   containment is evaluated against the project root while the `cd`
+   segment retargets the actual delete. The segment parser models the
+   rm working directory as the project root; SPEC §10 inherits that
+   assumption. The symlink hole this task was scoped to close IS
+   closed; the cwd vector predates it.
+5. MINOR: on BSD realpath builds that reject `--` (or hosts with no
+   realpath at all), every allowlisted cleanup downgrades to a human
+   decision — fail-closed per spec, noted as a usability cost. The
+   `/*` absolute-target branch in the gate is unreachable (the SAFE
+   regex never matches a leading `/`) — harmless dead code.
+6. MINOR: TOCTOU inherent to check-then-delete hooks (symlink swapped
+   between realpath check and rm exec) remains — out of scope.
+
+- NEXT_STATUS_FOR_INDEX: approved_minor

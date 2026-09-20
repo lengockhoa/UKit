@@ -148,3 +148,25 @@ Done in 0.58s.
   approval map; `prompt` values dropped into `strippedPromptApprovals`. Worktree
   lacks `.omp/config.yml`/`.ukit/` (gitignored) — tests used temp-dir fixtures
   as planned. No live-file edits required.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: unknown (not sonnet — exact harness ID unavailable to reviewer)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: PASS
+  - `yarn test tests/core/ompConfigMerge.test.js` → 6/6 pass
+  - `yarn test tests/core/diffPlan.test.js tests/core/applyPlan.test.js tests/core/buildPlan.test.js tests/cli/installCommand.test.js` → 50/50 pass
+  - `yarn test tests/integration/installPipeline.test.js` → 138/138 pass
+- REVIEW_NOTES:
+  - SPEC §7 rules 1–9 all implemented: rendered `tools` wins, custom `approval.<k>` preserved for allow/deny and `prompt` dropped into `strippedPromptApprovals`; modelRoles block-splice; patterns union deduped by `match` with prompt→deny coercion; extra top-level keys re-emitted under the `# Preserved by UKit unattended migration (C35):` marker; parseError fallback returns rendered text; diffPlan attaches `migrationReport` and pipeline prints the one-line report.
+  - Idempotency verified empirically beyond the shipped tests: merge output is rebuilt from `renderedText` each pass, so a 2nd/3rd `ukit update` produces byte-identical output with zero duplication of preserved patterns/keys (verified with a fixture containing custom modelRoles, custom approval key, extra pattern, and extra top-level key).
+  - Backup: no second mechanism added — `mergeStrategy: overwrite_with_backup` preserved on the entry so applyPlan's existing `.bak` flow still snapshots the old file.
+- FINDINGS (minor, non-blocking):
+  1. `extractScalarMapSpan` stops at any column-0 line, so a col-0 comment inside an existing `modelRoles:` block would truncate the splice and silently drop trailing entries while `preservedModelRoles: true` is still reported. Rare formatting; low risk.
+  2. `report.migrated` = `text !== existingText`, so a pure template-version drift (no actual approval migration) also prints `migrated approval surface (prompt→removed: 0, preserved: 0)` — slightly misleading log wording; cosmetic.
+  3. The merge branch in `resolveFileAction` runs before the `mergeStrategy === 'skip'` check; if `.omp/config.yml` were ever downgraded to `skip` (no current code path does this — `isDocsTarget` only covers `docs/`), it would update instead of skipping. Latent only.
+  4. Log format differs from SPEC §7.9 example (`preserved: N` count vs `modelRoles+N keys+N patterns`) — cosmetic.
+- NEXT_STATUS_FOR_INDEX: `done`

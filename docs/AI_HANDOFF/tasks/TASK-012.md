@@ -144,3 +144,17 @@ report it in the Executor Report so the reviewer can distinguish regen
 noise from your change.
 
 ---
+
+## Reviewer Verdict
+
+- VERDICT: approved
+- REVIEWER_MODEL: claude-sonnet-4-5 (session alias: sonnet — not opus-4-8, isolation OK)
+- EXECUTOR_MODEL: claude-opus-4-8
+- VERIFICATION_RERUN: PASS — `yarn test tests/manifest/c35CompletionLoop.test.js` 4/4; `yarn test tests/consistency/{instructionRules,instructionRender,docContracts}.test.js` 56/56; `yarn docs:render:check` clean (byte-stable, no DRIFT).
+- FINDINGS:
+  - Section text in `templates/instructions/core.md:116-124` matches SPEC §9 verbatim modulo line-wrap (unwrapped bullets consistent with file style); all 4 RULE markers present; placement between `## Adaptive Autonomy` and `## 3-Tier Model Routing` confirmed in core.md + all 4 core-consuming layout outputs.
+  - `manifests/instructionRules.yaml` declares UNATTENDED-01..04 with correct kind/marker_in/anchors; marker consistency suite green.
+  - `.omp/RULES.md` correctly unchanged — that output consumes `overlay:omp-rules` only, not core; omp surface gets the section via AGENTS.md.
+  - Later fix-round changes reviewed together: 3 internal sections consolidated into `## Subagent Lanes (internal)` (SUBAG-01/02 markers and bullets preserved — content-neutral shrink); brace-expansion rewrite in Shared Runtime bullet is semantic-preserving.
+  - Minor (non-blocking): test case 2 reads gitignored root `CLAUDE.md`/`AGENTS.md` — ENOENT on a fresh clone before `yarn docs:render`; consistent with existing `marker_in` convention, render-first workflow assumed.
+- NEXT_STATUS_FOR_INDEX: `approved`
