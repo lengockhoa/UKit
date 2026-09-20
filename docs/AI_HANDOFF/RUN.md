@@ -1,8 +1,6 @@
 Command: handoff-fullstack
-Goal: Adopt omp native 3-tier model layers (smol/default/slow) for ukit model routing incl. fullstack agents; fallback = default.
+Goal: Fully remove opencode support from ukit (adapter preset, generated opencode.json, docs) and make detection steer users to delete it instead of reinstalling.
 Base: main
-Phase: done
-QuietScans: 2/2
-Next: (none — cycle complete)
-Result: 5/5 tasks done (4 approved, 1 approved_minor, 0 fix rounds); suite 2937/2937 green; published @ngockhoale/ukit@2.7.1 (npm latest = 2.7.1 = package.json).
-Archive: docs/AI_HANDOFF/archive/cycle-36/
+Phase: implement
+Cursor: P2 done — SPEC.md + PLAN.md written, TASK-001..004 created (all ready), INDEX/ACTIVE updated
+Next: handoff-implement wave 1 — execute TASK-001 (core removal)
