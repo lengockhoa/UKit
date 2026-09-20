@@ -11,6 +11,25 @@ if [ ! -f "$SETTINGS_LOCAL" ] || [ ! -f "$USAGE_FILE" ]; then
   exit 0
 fi
 
+# O1 (TASK-009): armed AFTER the missing-state short-circuit above, so the
+# nothing-to-prune path stays as free as it is today and only real work is measured.
+# This hook stages no stdin (SPEC §14), so it owns its own EXIT trap: the trap
+# returns the status it captured and the always-exit-0 posture is unchanged.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
+if [ "${UKIT_TEL_ARMED:-}" = "1" ]; then
+  ukit_hook_telemetry_arm
+  __ukit_tel_finish() {
+    local __ukit_tel_rc=$?
+    if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
+      UKIT_TEL_RC="$__ukit_tel_rc" UKIT_TEL_EVENT="SessionStart" ukit_hook_telemetry_finish
+    fi
+    return "$__ukit_tel_rc"
+  }
+  trap __ukit_tel_finish EXIT
+fi
+
 NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 node -e '

@@ -24,6 +24,25 @@ if [ ! -f "$PRESSURE_FILE" ]; then
   exit 0
 fi
 
+# O1 (TASK-009): armed AFTER the no-pressure-file short-circuit above, so the common
+# "nothing to reset" start stays unmeasured while real resets get timed. This hook
+# stages no stdin (SPEC §14), so it owns its EXIT trap; the trap restores the captured
+# status and the always-exit-0 posture below is unchanged.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
+if [ "${UKIT_TEL_ARMED:-}" = "1" ]; then
+  ukit_hook_telemetry_arm
+  __ukit_tel_finish() {
+    local __ukit_tel_rc=$?
+    if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
+      UKIT_TEL_RC="$__ukit_tel_rc" UKIT_TEL_EVENT="SessionStart" ukit_hook_telemetry_finish
+    fi
+    return "$__ukit_tel_rc"
+  }
+  trap __ukit_tel_finish EXIT
+fi
+
 # The lock directory lives beside the state file; its parent exists because the file does.
 node -e '
 // Deadline must exceed the bounded lock wait in this block (maxWaitMs = 5000) so the

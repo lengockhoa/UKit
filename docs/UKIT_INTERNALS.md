@@ -282,6 +282,28 @@ Internals: `src/core/permissionPolicy.js` compiles the semantic policy (preceden
   `sensitive-data-guard.mjs`, `block-dangerous.mjs`, `record-execution.mjs`
   (`hookFailClosed = false`; uses `setLedgerMessageEmitter` on
   `execution-ledger.mjs` for the `noteSweepFailure` systemMessage).
+- **Failure taxonomy + `--emit-verdict` mapping.** Every `results[]` entry carries a
+  `failureKind` from one closed set — `ok` (child exited 0), `exit-code` (child exited
+  non-zero on its own), `output-overflow` (capture exceeded the 2 MiB maxBuffer and the
+  tree was culled), `timeout` (the runner killed the child at its deadline), `signal`
+  (the child died from a signal the runner did not send), `error` (the child never
+  spawned), `budget-exhausted` (the script never ran — the chain total budget was spent
+  first). The `--emit-verdict` contract maps them onto one exit code: `ok`/`exit-code 0`
+  and any non-fail-closed failure → exit 0 (fail OPEN); a real `exit-code 2` block, or
+  ANY failure on a fail-closed gate (`output-overflow`, `timeout`, `signal`, `error`,
+  `budget-exhausted`) → exit 2 (fail CLOSED). An overflowed capture is dropped whole
+  before it can be replayed, so a truncated stream can never masquerade as a verdict.
+  `tests/hooks/hookChainFailureSurface.test.js` pins these surfaces.
+- **stderr is a diagnostic channel, not verdict payload.** Under `--emit-verdict` the
+  runner drops the stderr of every non-verdict script: stdout is the verdict and Claude
+  Code parses it as ONE JSON document, so interleaving arbitrary hook diagnostics there
+  would break the contract (and leak whatever a hook happened to log). This is a
+  deliberate decision, not an open gap — stderr is replayed only where it carries the
+  verdict itself: the decision owner's stderr, the last executed script's stderr (block,
+  fail-closed-infra, and pass paths), and the runner's own synthesized diagnostics (the
+  unrun-gate line, `... could not produce a verdict (<failureKind>)`, the empty-chain
+  line). To surface diagnostics from an earlier step, have the step that owns the
+  verdict include them.
 - The same test also guards the settings↔bridge mirror: `HOOK_EVENT_MAP` in
   `templates/.omp/hooks/pre/ukit-bridge.js` must equal the settings chain args 1:1
   per event/matcher.

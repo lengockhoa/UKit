@@ -97,3 +97,116 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+EXECUTOR_TOOL: omp/vibe
+EXECUTOR_MODEL: unic/unic-code
+EXECUTOR_SUBAGENT: impl-007
+RED_OUTPUT: |
+  FAIL  tests/cli/hookChainDoctor.test.js > inspectHookChainHealth — fail-closed gate escalation (O6) > escalates when a failure outcome lands on a scripts[] entry flagged failClosed
+  AssertionError: expected '2 chain row(s) scanned — fail-closed …' to match /protect-files\.sh/
+   ❯ tests/cli/hookChainDoctor.test.js:139:27
+  FAIL  tests/cli/hookChainDoctor.test.js > inspectHookChainHealth — fail-closed gate escalation (O6) > escalates on budgetExhausted alone, with no per-script failureKind present
+  AssertionError: expected undefined to be 1 // Object.is equality
+   ❯ tests/cli/hookChainDoctor.test.js:185:49
+  FAIL  tests/cli/hookChainDoctor.test.js > inspectHookChainHealth — fail-closed gate escalation (O6) > returns a result object when a row has a missing or malformed scripts[]
+   ❯ tests/cli/hookChainDoctor.test.js:225:27
+  Test Files  1 failed | 1 passed (2)
+       Tests  3 failed | 11 passed (14)   (doctor suite: 11 tests at RED)
+  EXIT 1
+  (tests/hooks/chainTelemetryRowShape.test.js passed at RED: TASK-001 already emits the
+  consolidated shape + additive failClosed, so case 5 is a pin, not new behaviour — its value
+  is preventing a future regression, which is what the task asks for.)
+
+Verification Output: |
+  === VC1: yarn test tests/cli/hookChainDoctor.test.js tests/hooks/chainTelemetryRowShape.test.js ===
+  $ vitest run tests/cli/hookChainDoctor.test.js tests/hooks/chainTelemetryRowShape.test.js
+   ✓ tests/cli/hookChainDoctor.test.js (13 tests) 49ms
+   ✓ tests/hooks/chainTelemetryRowShape.test.js (3 tests) 1527ms
+   Test Files  2 passed (2)
+        Tests  16 passed (16)
+    Duration  1.65s
+
+  === VC2: node ./bin/ukit doctor ===
+  doctor_exit=1
+  [UKit] Hook-chain checks:
+  [UKit]   ✓  hook-chain health (info)
+  [UKit]      detail: no telemetry — no hook-chain-runner rows in .ukit/storage/cache/hook-latency/ (unknown, not failure)
+  yaml_warnings=0  (grep -c 'Keys with collection values')
+
+  Exit code 1 is PRE-EXISTING in this fresh worktree, NOT caused by this change: the tree
+  lacks install-managed files (.codex/README.md, .codex/settings.json, .ukit/README.md,
+  .ukit/storage/config.json) so unrelated checks fail. Proven by stashing only
+  src/core/hookChainDoctor.js and re-running doctor on identical telemetry:
+  baseline_exit=1, with_escalation_exit=1, and diff of the two outputs is empty.
+
+  === E2E escalation smoke (real doctor surface, escalated row seeded) ===
+  [UKit] Hook-chain checks:
+  [UKit]   ✗  hook-chain health (warning)
+  [UKit]      detail: 1 chain row(s) scanned — fail-closed outcomes: timeout=1: escalated: fail-closed gate(s) failed: protect-files.sh
+  [UKit]      remedy: Inspect recent rows in .ukit/storage/cache/hook-latency/ for the failing scriptName/failureKind and fix or widen the gate budget. A fail-closed gate actually failed (protect-files.sh) — that is a real budget or path problem, not a slow advisory hook; widen the failing gate's budget or fix that step.
+  Exit code unchanged vs baseline — escalation stayed advisory, as required.
+
+  === Regression net (acceptance criterion 4) ===
+  $ yarn test tests/hooks/hookTelemetry.test.js tests/liveness/laneBBounds.test.js \
+      tests/liveness/classifyHang.test.js tests/hooks/hookChainModuleSteps.test.js \
+      tests/hooks/hookChainConsolidation.test.js tests/hooks/chainWiringModuleSteps.test.js \
+      tests/hooks/chainTimeoutSuffixes.test.js
+   Test Files  7 passed (7)
+        Tests  111 passed (111)
+    Duration  9.31s
+
+Status: PASS
+Note: |
+  O4 AUDIT CONCLUSION (acceptance criterion 3). SPEC §5 FR-010 names four consumers; all four
+  were audited against the consolidated row shape and the additive failClosed:
+
+  1. src/core/hookChainDoctor.js (consumer, CHANGED here) — iterates scripts[] for the first
+     time in this task. Reads go through Array.isArray(row.scripts) plus a per-entry
+     typeof-object guard, so a v1 row without failClosed (or without scripts[] at all) is
+     skipped, never thrown on. NO gate list imported or copied — verified:
+     grep -n 'FAIL_CLOSED|protect-files|stale-spec|handoff-model|context-hardcap|block-dangerous|sensitive-data' src/core/hookChainDoctor.js -> no matches.
+  2. scripts/perf/audit-perf.mjs (UNCHANGED) — reads row.scripts via Array.isArray at :312
+     and :990 and touches only child.scriptName / child.elapsedMs; it never enumerates entry
+     keys, so failClosed is inert for it. COMPATIBLE.
+  3. tests/hooks/hookTelemetry.test.js (UNCHANGED) — asserts CORE_KEYS with
+     expect.arrayContaining(...) for direct and chain rows (:308, :328); exact-key equality
+     applies only to buildTimingRow output, never to a raw chain row. COMPATIBLE.
+  4. tests/liveness/laneBBounds.test.js (UNCHANGED) — touches hook-latency rows only through
+     sweepTelemetryDir/maybeSweepTelemetryDir (file count/age bounds); it reads no row fields.
+     COMPATIBLE.
+
+  Also checked beyond the FR-010 list: src/diagnostics/classifyHang.js reads only row.outcome
+  (KILL_OUTCOMES membership) and needs no coordinated change, as SPEC §7 states.
+  tests/hooks/hookChainModuleSteps.test.js reads only row.hook/outcome/hookEvent/toolName/
+  toolUseId. Neither is affected.
+
+  DESIGN NOTE on the gate list: SPEC §FR-012 and the Discussion both permit deriving a local
+  copy "the same way the runner does", with a comment. I did NOT — a local copy is still a
+  second copy of a security-relevant registry, and failClosed is strictly better evidence: it
+  is the runner's own verdict on the path it actually gated (post-suffix-strip, per step),
+  which a name list re-derived in src/ could only approximate. Reads are purely flag-driven.
+
+  BEHAVIOURAL DETAIL for the reviewer (documented in the source comments): escalation evidence
+  is read only off rows whose outcome is in FAILURE_OUTCOMES. A failClosed:true entry on an
+  all-ok row does NOT escalate (case 3b), and a gate that ran fine beside a failing advisory
+  does NOT escalate (case 4) — in both the row is still a failure, it just keeps the
+  pre-change wording verbatim. The budget signal fires when budgetExhausted === true OR
+  outcome === 'budget-exhausted', the outcome arm covering a producer that sets the outcome
+  but not the flag. A failing budget-exhausted row short-circuits the per-script scan, matching
+  SPEC §FR-012's rule that such a row escalates on its own outcome.
+
+  7th and 8th cases added beyond the task's 6 (rationales below).
+
+  7th (both signals on one row): one runner row can carry BOTH proofs at
+  once — the runner records an unrun gate as an entry with failureKind 'budget-exhausted', so
+  a gate failure and budget exhaustion coexist). An early draft used `continue` after the
+  budget branch, which silently dropped the gate name; the test pins that both signals are
+  reported on one row.
+
+  8th (case 3b, all-ok row carrying a gate): a clean chain row whose scripts[] shows
+  failClosed:true entries must stay passed/info — the gate ran and passed, so the check must
+  not reach the escalation branch at all. This is the direct counterweight to the 1st case.
+
+  Reuse note: the base remedy moved to a module constant (BASE_REMEDY) so the escalated form
+  always leads with it — the telemetry pointer is never lost when escalation fires.

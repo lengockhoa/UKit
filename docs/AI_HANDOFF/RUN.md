@@ -2,6 +2,6 @@ Command: handoff-fullstack
 Goal: Fix all findings in docs/AI_REPORT (B1-B3 bugs, C5/C7/C8 correctness, O1-O6 observability) then archive the reports.
 Base: main
 Phase: I3
-Cursor: wave 1 done — TASK-001/002/003/005/006/008 all PASS, copied back, committed
-Next: wave 2 — TASK-004, TASK-007, TASK-009 implementers
+Cursor: wave 2 done — TASK-004/007/009 PASS, copied back, committed
+Next: wave 3 — TASK-010 implementer
 QuietScans: 0/2

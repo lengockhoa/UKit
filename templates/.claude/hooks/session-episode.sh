@@ -37,6 +37,26 @@ if [ "$__ukit_ep_gate" != "1" ]; then
 fi
 unset __ukit_ep_gate
 
+# O1 (TASK-009): armed only past the gate above, so a gate-off SessionEnd stays a pure
+# fast exit. This hook stages no stdin (SPEC §14) and owns its EXIT trap; the trap
+# returns the captured status, so the always-exit-0 contract is unchanged. The row is
+# not session-attributed: the staged payload is reaped below before this trap runs, and
+# re-deriving the id in shell would mean another spawn on the teardown path.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
+if [ "${UKIT_TEL_ARMED:-}" = "1" ]; then
+  ukit_hook_telemetry_arm
+  __ukit_tel_finish() {
+    local __ukit_tel_rc=$?
+    if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
+      UKIT_TEL_RC="$__ukit_tel_rc" UKIT_TEL_EVENT="SessionEnd" ukit_hook_telemetry_finish
+    fi
+    return "$__ukit_tel_rc"
+  }
+  trap __ukit_tel_finish EXIT
+fi
+
 # Bounded stdin read (existing hook style): cap +1 byte in background so a
 # producer that never closes the pipe cannot park the session teardown.
 UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-episode-in.XXXXXX")" || exit 0

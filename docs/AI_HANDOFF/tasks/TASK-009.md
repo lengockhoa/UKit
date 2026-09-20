@@ -102,3 +102,107 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp (Orca) / EXECUTOR_MODEL: unic/unic-code / EXECUTOR_SUBAGENT: task (impl-009) / RED_OUTPUT: `Test Files 1 failed (1)` · `Tests 3 failed | 2 passed (5)` — `AssertionError: reinject-context.sh rows: []: expected [] to have a length of 1 but got +0`, `AssertionError: reinject-context.sh wrote no row with the runtime present: expected [] to have a length of 1 but got +0`, `AssertionError: expected [] to have a length of 1 but got +0`
+
+**Status: DONE**
+
+### What changed
+
+Each of the four non-staging hooks now self-arms telemetry instead of relying on
+`hook-input.sh`'s shared cleanup path (which they deliberately never source, SPEC §14):
+
+```bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
+if [ "${UKIT_TEL_ARMED:-}" = "1" ]; then
+  ukit_hook_telemetry_arm
+  __ukit_tel_finish() {
+    local __ukit_tel_rc=$?
+    if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
+      UKIT_TEL_RC="$__ukit_tel_rc" UKIT_TEL_EVENT="<Event>" ukit_hook_telemetry_finish
+    fi
+    return "$__ukit_tel_rc"
+  }
+  trap __ukit_tel_finish EXIT
+fi
+```
+
+`reinject-context.sh` reuses its existing `HOOK_DIR` rather than adding `SCRIPT_DIR`;
+the other three add `SCRIPT_DIR`. Events: `PreCompact`, `SessionStart`,
+`SessionStart`, `SessionEnd`. Every arm block sits **after** its gate short-circuit,
+so gate-off runs stay unmeasured and keep their fast path.
+
+### Files
+
+- `templates/.claude/hooks/reinject-context.sh` (+ mirror)
+- `templates/.claude/hooks/auto-prune-bash.sh` (+ mirror)
+- `templates/.claude/hooks/reset-compact-pressure.sh` (+ mirror)
+- `templates/.claude/hooks/session-episode.sh` (+ mirror)
+- `tests/hooks/hookTelemetryWiring.test.js` (new, 5 cases)
+- `.claude/hooks/{reinject-context,auto-prune-bash,reset-compact-pressure,session-episode}.sh` (byte-identical mirrors, mode 0755)
+
+### Verification — RED → GREEN on the shipping artifact
+
+RED (wiring stashed, final test file):
+
+```
+Test Files 1 failed (1)
+Tests 3 failed | 2 passed (5)
+```
+
+GREEN:
+
+```
+$ yarn test tests/hooks/hookTelemetryWiring.test.js
+✓ tests/hooks/hookTelemetryWiring.test.js (5 tests) 3694ms
+Test Files 1 passed (1)
+Tests 5 passed (5)
+```
+
+Telemetry engine + parity: `yarn test tests/hooks/hookTelemetryWiring.test.js
+tests/hooks/hookTelemetry.test.js tests/consistency/templateParity.test.js` →
+`Test Files 3 passed (3)` · `Tests 27 passed (27)`.
+
+Regression list (`sessionEpisode`, `sessionEpisodeHook`, `reinjectContextHook`,
+`autoPermissionHooks`, `c22LaneAFixes`, `sessionPressureState`, `chainSessionEnd`,
+`promptAssemblyDeterminism`, `chainTimeoutSuffixes`,
+`consistency/hookWatchdogCoverage`, `manifest/settingsHookCoverage`) →
+`Test Files 11 passed (11)` · `Tests 132 passed (132)`.
+
+Mirror parity: all 23 `templates/.claude/hooks/*.sh` are `cmp`-identical to
+`.claude/hooks/*.sh` at mode `0755`. The only `diff -rq` entry is
+`session-start.md`, which `templateParity.test.js:28-31` explicitly exempts as an
+install-rendered `{{ … }}` file.
+
+### Acceptance criteria
+
+- [x] All 5 test cases pass with fresh output above.
+- [x] Every hook keeps its exit posture; `reinject-context.sh`'s `exit $?` still
+  reaches the host unchanged. The trap captures `$?` first and `return`s it, so
+  `exit 3` + trap → outer rc 3 (verified directly).
+- [x] No extra node spawn beyond the existing bounded `--finish` child. The start
+  reference is a `mktemp` marker's mtime; no session-extraction subprocess was added.
+- [x] Template and installed copies byte-identical.
+- [x] No regression in `sessionEpisode` / `reinjectContextHook` (both in the 132-pass run).
+
+### Notes
+
+- Rows land in `unknown.jsonl`: these hooks have no staged payload to read a session
+  envelope from, so `UKIT_TEL_EVENT` supplies the event and the session stays unset.
+  `session-episode.sh`'s trap runs after the staged payload is reaped, so re-deriving
+  the id in shell would mean another spawn on the teardown path — deliberately not done.
+- `UKIT_TEL_HOOK` derives itself from `basename "${BASH_SOURCE[1]:-$0}"`
+  (`hook-telemetry.sh:24`); sourcing from inside the `if` block still yields the
+  hook's own basename (verified empirically).
+- `UKIT_TEL_EVENT` is passed as a per-call prefix, not exported, because
+  `ukit_hook_telemetry_finish` does not forward it in the `node` env list
+  (`hook-telemetry.sh:87-93`).
+- One test-helper concession: `session-episode.sh`'s TASK-002 watchdog makes bash
+  print a `Terminated: <pid>` job-control notice on **every** run, armed or not,
+  embedding the fixture path and a per-run PID. `normalizeStderr()` drops those
+  lines before case 3 compares stderr; it is host noise, not a regression
+  (measured present in 8/8 armed and 8/8 unarmed runs).

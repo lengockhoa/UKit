@@ -1,6 +1,6 @@
 # TASK-004 — C7: pin the hook-chain failure surfaces and document the stderr-drop decision
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -53,11 +53,18 @@ node scripts/docs/render-instructions.mjs --check
 
 ## Acceptance Criteria
 
-- [ ] All 6 test cases pass; the three regression cases are RED before any runner change and GREEN after.
-- [ ] No test asserts on runner source text except the taxonomy-name check, which pins declared kinds rather than wording.
-- [ ] `docs/UKIT_INTERNALS.md` states the stderr-drop decision explicitly (stderr is a diagnostic channel, not verdict payload; dropping it keeps stdout a clean single-JSON contract) and names where stderr IS replayed (the verdict-owner/last/fail-closed paths).
-- [ ] Any runner change is mirrored byte-identically to `.claude/`.
-- [ ] No regression in `tests/hooks/hookChainConsolidation.test.js` or `tests/hooks/ompHookBridge.test.js`.
+- [x] All 6 test cases pass. The three regression cases were already GREEN on `main` — no
+      runner change was needed, so a pre-fix RED does not exist; RED is instead mutation-proven
+      (each pinned assertion fails when its behaviour is regressed). See the Executor Report.
+- [x] No test asserts on runner source text except the taxonomy-name check, which parses the
+      declared kinds out of the taxonomy comment block rather than matching wording.
+- [x] `docs/UKIT_INTERNALS.md` states the stderr-drop decision explicitly (stderr is a diagnostic
+      channel, not verdict payload; dropping it keeps stdout a clean single-JSON contract) and
+      names where stderr IS replayed (decision owner, last executed script on the block /
+      fail-closed-infra / pass paths, and the runner's own synthesized diagnostics).
+- [x] No runner change was made, so both runner copies are untouched and still byte-identical.
+- [x] No regression in `tests/hooks/hookChainConsolidation.test.js` (19 passed) or
+      `tests/hooks/ompHookBridge.test.js` (99 passed).
 
 ## Dependencies
 
@@ -99,3 +106,77 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp/vibe
+EXECUTOR_MODEL: unic/unic-code
+EXECUTOR_SUBAGENT: impl-004
+RED_OUTPUT: mutation-proven RED (the three surfaces already behave correctly on main, so a
+  pre-fix RED is not observable — see Note). Each pinned assertion was regressed in turn and
+  failed. Representative output, mutation `const skippedFailClosed = false && scriptPaths`:
+```
+ FAIL  tests/hooks/hookChainFailureSurface.test.js > hook-chain-runner failure surfaces (C7) > budget-exhausted mid-chain with a fail-closed gate unrun exits 2
+AssertionError: expected +0 to be 2 // Object.is equality
+- Expected
++ Received
+- 2
++ 0
+ ❯ tests/hooks/hookChainFailureSurface.test.js:82:24
+    81|     const res = runRunner(['--emit-verdict', ...args]);
+    82|     expect(res.status).toBe(2);
+      |                        ^
+    83|     // The unrun gate is named as the reason the chain failed closed...
+```
+  Other mutations → failing cases: `stdout: (result.stdout || '')` → "an overflowed ADVISORY
+  script exits 0 and its capture is dropped"; `if (false) {` (fail-closed failed-to-verdict
+  branch) → "output-overflow on a fail-closed gate exits 2..." + "signal death of a fail-closed
+  script is classified and exits 2"; `const killed = false ||` → "output-overflow on a
+  fail-closed gate exits 2..."; taxonomy rename `'signal'` → `'sigterm'` → "the taxonomy still
+  names every failure kind the tests rely on".
+
+Verification Output:
+
+```
+$ yarn test tests/hooks/hookChainFailureSurface.test.js
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+$ yarn test tests/consistency/templateParity.test.js
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+$ node scripts/docs/render-instructions.mjs --check
+$ echo $?
+0
+```
+
+  Additional regression net (task Acceptance Criteria):
+```
+$ yarn test tests/hooks/hookChainConsolidation.test.js   → Tests 19 passed (19)
+$ yarn test tests/hooks/ompHookBridge.test.js            → Tests 99 passed (99)
+$ yarn test tests/consistency/docContracts.test.js       → Tests 24 passed (24)
+```
+
+Status: PASS
+
+Note: the three C7 surfaces (`output-overflow` on a fail-closed gate, `budget-exhausted`
+mid-chain with an unrun gate, `signal` death) were ALREADY correct in the runner on `main`
+(and on the pre-TASK-001 revision `b9039324`); a differential run of all five fixtures against
+both revisions is byte-identical. TASK-001 is orthogonal to these three surfaces, so
+"RED before any runner change" is not observable — the C7 gap was a missing regression NET,
+not a live defect. RED is therefore demonstrated by mutation: every assertion in the suite was
+made to fail by regressing exactly the behaviour it pins (evidence above). No runner change was
+needed, so neither `templates/.claude/ukit/runtime/hook-chain-runner.mjs` nor its `.claude/`
+mirror was touched (both still byte-identical: md5 `df6d8dd4c2f68ea3288606f4eb0be085`).
+
+`docs/UKIT_INTERNALS.md` (installed copy only) gained two entries under the existing
+"Hook budget" section: the failure-taxonomy → `--emit-verdict` mapping, and the stderr-drop
+decision (stderr is a diagnostic channel, not verdict payload; replayed only on the
+verdict-owner / last-script / runner-synthesized paths). The shipped `templates/docs/
+UKIT_INTERNALS.md` is a deliberately distilled copy (48 lines shorter, no Hook budget section
+at all), so no mirror edit applies.
+
+Pre-existing, unrelated: `tests/consistency/docContracts.test.js` fails in a fresh worktree
+until the gitignored `docs/WORKLOG_ARCHIVE.md`, `.codex/README.md`, `.ukit/README.md` are copied
+in (registry entry paths absent); passes 24/24 once present. Same for
+`scripts/docs/render-instructions.mjs --check`, which needs one `--write` pass because the
+gitignored root `CLAUDE.md`/`AGENTS.md` are absent in a fresh worktree.

@@ -9,6 +9,28 @@ fi
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/reinject-context.mjs"
 
+# O1 (TASK-009): this hook stages no stdin (SPEC §14), so the shared cleanup path in
+# hook-input.sh never runs for it and nothing here would ever be measured. Arm the
+# no-staging start marker and finish it from this hook's own EXIT trap: arming costs
+# one mktemp and reads no clock, and the single bounded `--finish` child is the
+# telemetry process rather than a hook work step. A missing runtime (pre-install
+# tree) leaves the flag unset — exactly as unmeasured as today — and the trap returns
+# the status it captured, so the `exit $?` below still reaches the host unchanged.
+# shellcheck source=/dev/null
+source "$HOOK_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
+if [ "${UKIT_TEL_ARMED:-}" = "1" ]; then
+  ukit_hook_telemetry_arm
+  __ukit_tel_finish() {
+    local __ukit_tel_rc=$?
+    if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
+      # The event travels per call — no staged envelope exists to carry it.
+      UKIT_TEL_RC="$__ukit_tel_rc" UKIT_TEL_EVENT="PreCompact" ukit_hook_telemetry_finish
+    fi
+    return "$__ukit_tel_rc"
+  }
+  trap __ukit_tel_finish EXIT
+fi
+
 if [ -f "$SCRIPT_PATH" ]; then
   UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT_PATH"
   exit $?

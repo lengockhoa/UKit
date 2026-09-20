@@ -26,6 +26,10 @@ const FAILURE_OUTCOMES = new Set([
   'signal',
 ]);
 
+// The pre-O6 remedy, kept verbatim: a failure with no gate evidence must read
+// exactly as it did before escalation existed (SPEC §FR-012).
+const BASE_REMEDY = 'Inspect recent rows in .ukit/storage/cache/hook-latency/ for the failing scriptName/failureKind and fix or widen the gate budget.';
+
 function telemetryDirFor(projectRoot) {
   return path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-latency');
 }
@@ -80,6 +84,13 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
 
   const counts = { rowsScanned: 0, filesScanned: files.length, ok: 0 };
   let rowsLeft = MAX_ROWS;
+  // O6 (SPEC §FR-012): a failure that landed on a fail-closed gate is a
+  // different signal from a generic timeout — it means a real budget is too
+  // tight (or a gate broke), not that "something was slow". These are the two
+  // evidence shapes that prove it, collected in the same pass that counts
+  // outcomes so no second read of the rows is needed.
+  const gateFailures = new Set();
+  let budgetExhaustedChains = 0;
 
   for (const file of files) {
     if (rowsLeft <= 0) break;
@@ -102,6 +113,34 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
       counts.rowsScanned += 1;
       const outcome = typeof row.outcome === 'string' && row.outcome.length > 0 ? row.outcome : 'ok';
       counts[outcome] = (counts[outcome] ?? 0) + 1;
+
+      // Escalation evidence is only ever read off a FAILING row — a gate that
+      // ran fine is not evidence of anything, and SPEC §FR-012 scopes the
+      // budget signal to a non-ok row ("a non-ok row ... escalates only when
+      // its own outcome is budget-exhausted").
+      if (!FAILURE_OUTCOMES.has(outcome)) continue;
+      // A row that exhausted the chain budget never ran its later steps; that is
+      // the tight-budget signal whether or not any per-script detail survived
+      // into `scripts[]`. Recorded alongside the per-script scan below, never
+      // instead of it: one row can carry both a failed gate AND exhaustion
+      // (a gate step is added with failureKind 'budget-exhausted' when the
+      // budget ran out before it), and dropping either would lose signal.
+      if (row.budgetExhausted === true || outcome === 'budget-exhausted') {
+        budgetExhaustedChains += 1;
+      }
+      // Each failing entry names the step that failed. `failClosed` is the
+      // runner's OWN verdict on which paths it gated — the doctor reads that
+      // flag and never re-derives the gate list: a second copy of a
+      // security-relevant registry is a drift hazard, and only the runner knows
+      // which paths it treated as gates. Malformed entries are skipped, never
+      // fatal (a liveness/doctor check must not throw on hostile telemetry).
+      if (!Array.isArray(row.scripts)) continue;
+      for (const entry of row.scripts) {
+        if (!entry || typeof entry !== 'object') continue;
+        if (entry.failClosed !== true) continue;
+        if (typeof entry.failureKind !== 'string' || entry.failureKind === 'ok') continue;
+        gateFailures.add(typeof entry.scriptName === 'string' ? entry.scriptName : 'unknown');
+      }
     }
   }
 
@@ -136,14 +175,38 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
   }
 
   const breakdown = failureKinds.map((kind) => `${kind}=${counts[kind]}`).join(', ');
+  const baseDetail = `${counts.rowsScanned} chain row(s) scanned — fail-closed outcomes: ${breakdown}`;
+
+  // O6 (SPEC §FR-012): escalate only when a failure actually landed ON a gate —
+  // a gate that merely ran is not evidence. The escalation is purely additive:
+  // `baseDetail`/`BASE_REMEDY` stay the leading clause so the no-escalation
+  // branch is still byte-identical to the pre-O6 output, and a warning still
+  // never blocks (severity/remediationClass are unchanged), so doctor's exit
+  // code is unaffected. This is a richer signal, not a new alert channel (§14).
+  const gateList = [...gateFailures].sort();
+  const escalations = [];
+  const advices = [];
+  if (gateList.length > 0) {
+    escalations.push(`fail-closed gate(s) failed: ${gateList.join(', ')}`);
+    advices.push(
+      `A fail-closed gate actually failed (${gateList.join(', ')}) — that is a real budget or path problem, not a slow advisory hook; widen the failing gate's budget or fix that step.`,
+    );
+  }
+  if (budgetExhaustedChains > 0) {
+    escalations.push(`${budgetExhaustedChains} chain row(s) exhausted the total budget`);
+    advices.push(
+      `The chain total budget was exhausted before every step ran (${budgetExhaustedChains} row(s)) — raise it (UKIT_HOOK_CHAIN_BASE_MS or the per-script ":N" suffix) so the later steps, including any gate, still run.`,
+    );
+  }
+
   return {
     label,
     passed: false,
     failed: true,
     severity: 'warning',
     remediationClass: 'advisory',
-    detail: `${counts.rowsScanned} chain row(s) scanned — fail-closed outcomes: ${breakdown}`,
-    remedy: 'Inspect recent rows in .ukit/storage/cache/hook-latency/ for the failing scriptName/failureKind and fix or widen the gate budget.',
+    detail: escalations.length > 0 ? `${baseDetail}; escalated: ${escalations.join('; ')}` : baseDetail,
+    remedy: [BASE_REMEDY, ...advices].join(' '),
     counts,
   };
 }
