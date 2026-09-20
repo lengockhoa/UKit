@@ -55,11 +55,10 @@ function ompSurface() {
 // new surface deny also fails — additions must update EXPECTED_SURFACE_GAPS
 // deliberately, which is the "no-freeze" review trigger.
 const EXPECTED_SURFACE_GAPS = Object.freeze({
-  claude: [
-    'git-push-force-short', 'git-clean-fd', 'git-checkout-dot', 'git-restore-dot',
-    'rm-rf-dot', 'rm-rf-any', 'dd-raw-device', 'write-raw-device', 'mkfs', 'fork-bomb',
-  ],
-  omp: ['git-push-force-with-lease'],
+  // R4.5 (C38 review): all claude/omp gaps closed — canonical deny set is now
+  // fully expressed on both enforced surfaces.
+  claude: [],
+  omp: [],
   codex: CANONICAL_DENY.map((e) => e.id), // report-only host, no permission block
 });
 

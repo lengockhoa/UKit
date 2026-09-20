@@ -36,18 +36,26 @@
       "Bash(git worktree:*)",
       "Bash(jq:*)"
     ],
-    "ask": [
-      "Bash(gh pr create:*)",
-      "Bash(gh pr comment:*)",
-      "Bash(gh issue comment:*)"
-    ],
     "deny": [
       "Bash(git reset --hard:*)",
       "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
       "Bash(git push --force-with-lease:*)",
+      "Bash(git clean -fd:*)",
+      "Bash(git checkout .:*)",
+      "Bash(git restore .:*)",
       "Bash(rm -rf /:*)",
       "Bash(rm -rf ~:*)",
-      "Bash(rm -rf ..:*)"
+      "Bash(rm -rf ..:*)",
+      "Bash(rm -rf .:*)",
+      "Bash(rm -rf:*)",
+      "Bash(dd if=/dev/:*)",
+      "Bash(*> /dev/sda:*)",
+      "Bash(mkfs:*)",
+      "Bash(:(){ :|:& };::*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr comment:*)",
+      "Bash(gh issue comment:*)"
     ]
   },
   "hooks": {

@@ -78,6 +78,8 @@ bash:
       approval: deny
     - match: "git push --force*"
       approval: deny
+    - match: "git push --force-with-lease*"
+      approval: deny
     - match: "git push -f *"
       approval: deny
     - match: "git reset --hard*"

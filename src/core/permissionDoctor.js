@@ -197,8 +197,12 @@ export async function inspectPermissions({ projectRoot, ompPath = 'omp' }) {
   const anySurface = PERMISSION_HOSTS.some((h) => hosts[h].present);
   const totalPrompts = PERMISSION_HOSTS.reduce((n, h) => n + (hosts[h].promptCount ?? 0), 0);
   const promptsFail = declared === 'unattended' && totalPrompts > 0;
-  const denyMissingAll = PERMISSION_HOSTS.flatMap((h) =>
-    (hosts[h].denyMissing ?? []).map((entry) => `${h}:${entry}`));
+  // Report-only hosts (codex) have no permission surface by design — counting
+  // their canonical deny set as "missing" would make deny-loss FAIL permanent
+  // with an impossible remedy. Only enforced surfaces feed deny-loss.
+  const denyMissingAll = PERMISSION_HOSTS
+    .filter((h) => hosts[h].enforcement === 'enforced')
+    .flatMap((h) => (hosts[h].denyMissing ?? []).map((entry) => `${h}:${entry}`));
   const evalMismatch = PERMISSION_HOSTS.some((h) =>
     (hosts[h].warnings ?? []).includes('unsafe-eval-mismatch'));
   const driftWarnings = PERMISSION_HOSTS.flatMap((h) =>
