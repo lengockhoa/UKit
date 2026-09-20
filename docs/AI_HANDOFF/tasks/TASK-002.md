@@ -86,3 +86,17 @@ reduces spurious asks at the source.
 <!--
 Executor Report / Reviewer Verdict appended below.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code (API harness)
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT:
+  × an ask verdict carries an actionable recovery instruction — AssertionError: expected 'UKit requires your decision before an…' to match /recovery/i
+  × an ask verdict emits a display:true context note — AssertionError: expected 0 to be greater than 0
+  (plus parity test ENOENT: worktree lacked ignored .omp/hooks/pre/ukit-bridge.js — created from template)
+Verification Output:
+  yarn test tests/hooks/ompHookBridge.test.js → Test Files 1 passed (1), Tests 98 passed (98)
+  yarn test tests/hooks/permissionDecisionEmit.test.mjs tests/hooks/hookInputBounds.test.js → Test Files 2 passed (2), Tests 35 passed (35)
+Status: PASS
+Note: deny/infra paths unchanged; ask reason enriched with recovery hint + display:true note emitted in runScriptChain; live bridge copied for parity.

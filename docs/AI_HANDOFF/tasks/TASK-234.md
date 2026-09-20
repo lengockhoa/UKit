@@ -62,12 +62,13 @@ yarn test
 ## Interfaces
 
 - Consumes: `hook-chain-runner.mjs` argv contract `<payload|@file> <script...>`; findings from `docs/AI_REPORT/perf-findings.json`.
-- Produces: consolidated settings.json hook commands; before/after spawn+timing numbers appended to `docs/AI_REPORT/perf-measure.md` (TASK-233's file — append-only, different wave, no conflict).
+- Produces: consolidated settings.json hook commands; before/after spawn+timing numbers recorded in this task's own Executor Report (TASK-236 re-measures for the report).
 
 ---
 
-- Produces: consolidated settings.json hook commands; before/after spawn+timing numbers recorded in this task's own Executor Report (TASK-236 re-measures for the report).
+## Discussion
 
-(chưa có comment)
+### 2026-09-20 · planner · orchestrator (user directive)
+User constraint (verbatim): "chỉ tối ưu nếu nó dư thừa và làm nhiều việc chồng chéo nhau gây lãng phí" — consolidation may ONLY remove process-spawn overhead and duplicate fires. Every hook still runs, in the same order, with the same verdicts, timeouts, and telemetry. Do NOT skip, merge, or weaken any gate's logic; do NOT reduce per-script timeout headroom (skill-router keeps 20s via `:N` suffix).
 
 ---

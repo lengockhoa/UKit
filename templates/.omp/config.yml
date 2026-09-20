@@ -18,7 +18,12 @@ tools:
   approvalMode: write
   approval:
     bash: allow
-    eval: prompt
+    # TASK-001: `eval` was `prompt` and fired under every approvalMode because
+    # bash.patterns below never covers the eval tool. `allow` is safe here: the
+    # TASK-004 hook bridge still maps `eval` -> `Bash`, so every eval call is
+    # gated by the same block-dangerous chain as a bash command — `allow` only
+    # removes the redundant interactive prompt, not the deny checks.
+    eval: allow
 
 bash:
   # Translated from templates/.claude/hooks/block-dangerous.sh's DANGEROUS_PATTERNS array.
@@ -27,8 +32,9 @@ bash:
   # catches it. `allow` only ever matches an ENTIRE, non-compound command, so the trailing "*"
   # allow is NOT a universal escape hatch: any compound command (`&&`, `;`, `|`) not itself caught
   # by a `deny`/`prompt` entry falls through to `tools.approvalMode` instead of being auto-allowed.
-  # `bash.patterns` does not cover the `eval` tool at all — that is why `tools.approval.eval` above
-  # is `prompt`, and why TASK-004's bridge separately maps `eval` -> `Bash`.
+  # `bash.patterns` does not cover the `eval` tool at all — that is why TASK-004's bridge
+  # separately maps `eval` -> `Bash`, and why `tools.approval.eval: allow` above does NOT
+  # weaken eval safety: eval stays gated by the bridge's Bash chain (TASK-001).
   patterns:
     - match: "rm -rf /*"
       approval: deny

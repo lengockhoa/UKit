@@ -1,7 +1,7 @@
 Command: handoff-fullstack
 Goal: Lane A — find and fix all causes of AI "standing still" mid-task (stalls, unwanted approve/confirm prompts in YOLO, silent API waits); Lane B (parallel session, committed 4b843f8d) — UKit perf review + speed fixes. INDEX.md carries both lanes.
 Base: main
-Phase: P3
-Cursor: P2.5 plan review Round 2 = Approved (R1 findings fixed: deny-on-unrecoverable, complete-field salvage, conditional one-call guidance)
-Next: P3 commit plan → I1 setup → I3 lane-A wave 1 (TASK-001..004, disjoint files)
+Phase: I3
+Cursor: plan committed 59147564; wave 1 batch 1 spawned — TASK-001 (approval surface) + TASK-002 (omp bridge ask dead-end) in worktrees
+Next: collect batch-1 reports → 3c copy-back → batch 2 (TASK-003+004) → wave 2 TASK-005
 QuietScans: 0/2

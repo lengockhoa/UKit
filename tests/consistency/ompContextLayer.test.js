@@ -99,7 +99,10 @@ describe('omp context layer', () => {
   it('4. eval has an explicit approval entry', () => {
     const config = parseConfig();
     expect(config.tools?.approval?.eval).toBeTruthy();
-    expect(['prompt', 'deny']).toContain(config.tools.approval.eval);
+    // TASK-001 probe (omp 18.2.6): `omp config list` ships tools.approval.eval:"allow"
+    // in its own default record — `allow` is an accepted value and the least-prompting
+    // one. eval stays gated by the TASK-004 bridge's Bash chain.
+    expect(['allow', 'prompt', 'deny']).toContain(config.tools.approval.eval);
   });
 
   it('5. every deny pattern precedes the catch-all allow', () => {

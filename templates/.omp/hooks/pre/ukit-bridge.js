@@ -294,10 +294,18 @@ function translateExecResult(scriptName, execResult) {
   if (code === 2) {
     const structured = parseStructuredDecision(stdout);
     if (structured?.permissionDecision === 'ask') {
+      const askBase = structured.reason || stderr || `${scriptName} requires a human decision`;
+      // omp has no native `ask` — hook() converts this to a block. A bare
+      // "defers to a human" reason dead-ended under YOLO, so the reason must
+      // name the cause class + the recovery action and the chain must surface
+      // a display:true note (done in runScriptChain) so a deliberate block is
+      // distinguishable from a stall.
       return {
         block: false,
         ask: true,
-        reason: structured.reason || stderr || `${scriptName} requires a human decision`,
+        reason: `${askBase} [UKit ask→block: omp has no native "ask", so this gate decision was surfaced as a block. `
+          + 'Recovery: if the cause was an oversized or truncated payload, shrink the payload or re-send it; '
+          + 'if the gate is asking for a decision, decide explicitly — answer the question and re-send the call.]',
         stdout,
         stderr,
       };
@@ -628,6 +636,9 @@ export async function runScriptChain(
       return { block: true, reason: verdict.reason, context, invoked };
     }
     if (verdict.ask) {
+      // The block must be user-visible, not just model-visible — a deliberate
+      // ask→block has to be distinguishable from a silent stall.
+      sendContext(pi, [`[UKit] Gate asks for a human decision — the call was blocked: ${verdict.reason}`], 'nextTurn', { display: true });
       return { block: false, ask: true, reason: verdict.reason, context, invoked };
     }
   }

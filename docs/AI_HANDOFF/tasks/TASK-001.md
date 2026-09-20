@@ -89,3 +89,15 @@ the probe output in Executor Report and pick the least-prompting accepted value.
 <!--
 Executor Report / Reviewer Verdict appended below.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: tests/manifest/c33ApprovalSurface.test.js — 31 failed / 3 passed before changes. All 4 case groups red: "omp approval.eval ... does not set eval: prompt" (expected 'allow', received 'prompt'), and all 15 routine commands resolved 'ask' instead of 'allow' in both the opencode template keyspace and the rendered keyspace ("AssertionError: expected 'ask' to be 'allow'").
+Verification Output:
+  yarn test tests/manifest/c33ApprovalSurface.test.js → Test Files 1 passed (1) · Tests 35 passed (35)
+  yarn test tests/manifest tests/consistency → Test Files 34 passed (34) · Tests 570 passed (570)
+  omp probe (omp/18.2.6, `omp config list`): tools.approval record ships `"eval":"allow"` in its own defaults — `allow` is an accepted value and the least-prompting one; `omp config get tools.approval.eval` errors "Unknown setting" because approval is a record key, not a leaf.
+Status: PASS
+Note: Applied identical edits to installed copies (main repo .omp/config.yml + opencode.json — both gitignored, not committed). Updated tests/consistency/ompContextLayer.test.js test 4 accepted-value set to include 'allow' (stale contract, probe above). Added manifests/documentation.yaml dir entry for docs/AI_REPORT/ (pre-existing orphan .md blocked docRegistry coverage/dead-docs; file committed with milestone). Copied gitignored live mirrors (CLAUDE.md, AGENTS.md, .claude/, .omp/, .ukit/, .codex/, opencode.json, docs/WORKLOG_ARCHIVE.md) into the worktree so mirror-parity tests could resolve — none committed (all gitignored).

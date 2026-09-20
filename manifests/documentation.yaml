@@ -319,6 +319,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: handoff run cursor index; declared in context_layers.intents.handoff (DOC-201)
+  - id: docs-ai-report
+    path: docs/AI_REPORT/
+    class: runtime
+    audience: [agent, maintainer]
+    owner: runtime
+    source_of_truth: docs/AI_REPORT/
+    merge_strategy: none
+    load_policy: task-routed
+    validation: [manual]
+    archive_policy: never
+    notes: dir entry — covers all files beneath (handoff lane reports, perf findings)
   - id: docs-archive
     path: docs/archive/
     class: archive
