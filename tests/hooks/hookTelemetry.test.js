@@ -62,6 +62,7 @@ const benignReadPayload = (session) => ({
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('hook-telemetry.mjs — shared versioned append API', () => {
@@ -108,6 +109,9 @@ describe('hook-telemetry.mjs — shared versioned append API', () => {
   });
 
   it('rotation keeps the file bounded, prunes oldest rows, and never sweeps the directory', async () => {
+    // The append hot path never sweeps — pin sweep probability to 0 so the
+    // sampled sweep (default ~1/16) can't make this assertion flaky.
+    vi.stubEnv('UKIT_TELEMETRY_SWEEP_PROBABILITY', '0');
     const telemetry = await import(`${TELEMETRY_MJS}`);
     const root = makeRoot();
     const maxBytes = 1024;
