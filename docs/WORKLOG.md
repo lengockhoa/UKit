@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-20 — C35 handoff-fullstack: OMP fully autonomous / unattended mode (TASK-008..014)
+
+- Product knob (TASK-008): `orchestration.permissionMode: "unattended"` declared in the config template + validated (`interactive`/`safe-auto` reserved). omp surface (TASK-009): `templates/.omp/config.yml` pins `approvalMode: yolo` + all ten `tools.approval.*: allow`; comment documents the C34→C35 supersession — omission was correct for user-choice-wins, now wrong for a declared product mode.
+- Migration (TASK-010): `mergeOmpConfig` + diffPlan — template wins the approval surface, user `modelRoles`/keys/`bash.patterns` preserved, legacy `prompt` stripped, idempotent, `.bak` backup, unparseable → overwrite + `parseError`. Doctor (TASK-011): `src/core/unattendedDoctor.js` section checks permissionMode/map/prompt-residual/deny-set. Completion loop (TASK-012): `## Unattended Completion Loop` (UNATTENDED-01..04) in core.md, rendered to CLAUDE/AGENTS.md. Canonical path (TASK-013): block-dangerous.sh requires realpath containment on allowlisted `rm` targets, fail-closed without realpath.
+- Audit + docs (TASK-014): `AI_FREEZE_AUDIT.md` §8 C35 rows (reversal rationale, eval residual risk "dangerously autonomous, user-chosen" + eval-sandbox roadmap note, opencode `"ask"` deferral re-recorded); stale C34 rows marked superseded; CHANGELOG 2.6.12 entry.
+- Residuals: eval subprocess payloads bypass the text-level deny chain (accepted, roadmap eval-sandbox); opencode `bash."*":"ask"` flip still needs deny-set expansion (user P0).
+
 ## 2026-09-20 — C33 lane-B handoff-fullstack: UKit perf review + speed fixes (TASK-233..236)
 - Perf audit (TASK-233): 31 findings in `docs/AI_REPORT/perf-findings.json` — 24 confirmed, 5 deferred, 2 not-a-bug. Root cause: every `settings.json` hook row = one `bash <script>` spawn + node boot; N hooks → N×(bash+node) ≈36ms shared floor each.
 - Hook chain consolidation (TASK-234): all `settings.json` hook groups now invoke `hook-chain-runner.mjs --emit-verdict -` once per group with `"<path>.sh":<timeout>` args. New runner capabilities: per-script `:N` budget suffix (skill-router keeps 20s), stdin via `-`, verdict replay honoring first `hookSpecificOutput` deny JSON. Edit chain 420ms→135ms (-68%), spawns 6→1 per group.

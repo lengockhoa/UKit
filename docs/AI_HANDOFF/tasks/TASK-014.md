@@ -87,3 +87,15 @@ and is superseded because unattended is now a *declared product mode* —
 not "C34 was wrong".
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (UKit handoff executor)
+- EXECUTOR_MODEL: exact model ID not exposed to the model in this harness (Claude, via API)
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT: n/a — docs task (the consistency suite is the executable check; it passed 6/6 before and after the C35 rows, since the contracts are additive)
+- Verification Output:
+  - `yarn test tests/consistency/c33FreezeAudit.test.js` — 6/6 pass (vitest run, Test Files 1 passed, Tests 6 passed, 109ms)
+  - `yarn docs:render:check` — exit 0 after `yarn docs:render` regeneration (initial run reported DRIFT on CLAUDE.md/AGENTS.md; a `--write` pass produced byte-identical content and the check is now green)
+- Status: PASS
+- Note: Added §8 C35 row set (permissionMode+approval surface fixed TASK-008/009; migration TASK-010; doctor TASK-011; completion loop TASK-012; canonical-path TASK-013; eval residual risk + opencode `"ask"` deferral as needs_breakdown follow-up rows); marked the two stale C34 rows superseded (omission was correct for its premise, superseded by declared product mode); updated §6 needs_breakdown list; CHANGELOG 2.6.12 entry; WORKLOG C35 entry. Worktree needed `yarn install` before vitest was available.

@@ -60,8 +60,8 @@ verdicts with evidence.
 |---|---|---|---|
 | omp bridge `ask`→block dead-end | fixed (TASK-002) | omp has no native `ask`; the chain now appends cause class + recovery action to the reason and surfaces a `display:true` user-visible note (templates/.omp/hooks/pre/ukit-bridge.js :294-308, :636-642). Test: `tests/hooks/ompHookBridge.test.js` (74 added lines, wave-1 commit a00f0c44). | A deliberate block is now distinguishable from a stall. |
 | omp bridge transport bounds | healthy-verified | Chain exec bounded by `chainExecTimeoutMs(scripts.length)` (:528); probe spawn `timeout: 2000` (:462); exec timeout exceeds the runner's inner budget so the inner deadline always wins (:328). | No unbounded spawn. |
-| `.omp/config.yml` approval surface | fixed (TASK-001) | `tools.approval.eval: prompt` → `allow` — safe because the bridge maps `eval` → `Bash` so the block-dangerous chain still gates it (:18-24, comment :30-31); deny patterns kept. | C34 (TASK-006) removed the `approvalMode: write` fallthrough this row cited: repo live `.omp/config.yml` now pins `approvalMode: yolo`; the template omits the key so the end user's global/runtime mode wins (schema default `yolo` when unset). |
-| `.omp/config.yml` approvalMode posture (C34) | fixed (TASK-006) | Repo `.omp/config.yml` sets `tools.approvalMode: yolo` (:25); `templates/.omp/config.yml` has NO `approvalMode` key — TASK-006 comment block documents the omission. Test evidence: `tests/manifest/c34ApprovalMode.test.js` (pin + omission + no-prompt sweep + deny-set preservation). | **Review-verified residual risk:** template omission yields effective `yolo` for end users with NO global/runtime approvalMode (schema default is `yolo`, verified against the installed binary) — fresh installs auto-approve everything but the 15 deny patterns + the bridge deny chain. Observation only: live `.omp/config.yml` still contains the unrendered literal `{{compact.autoCompactWindow}}` (:107) — no fix this cycle. |
+| `.omp/config.yml` approval surface | fixed (TASK-001) | `tools.approval.eval: prompt` → `allow` — safe because the bridge maps `eval` → `Bash` so the block-dangerous chain still gates it (:18-24, comment :30-31); deny patterns kept. | C34 (TASK-006) removed the `approvalMode: write` fallthrough this row cited: repo live `.omp/config.yml` now pins `approvalMode: yolo`. SUPERSEDED in C35: the template no longer omits the key — it pins `approvalMode: yolo` (TASK-009); see §8. |
+| `.omp/config.yml` approvalMode posture (C34) | fixed (TASK-006) | Repo `.omp/config.yml` sets `tools.approvalMode: yolo` (:25). SUPERSEDED by C35 (§8): `templates/.omp/config.yml` previously had NO `approvalMode` key — that omission decision was correct for its premise (user-choice-wins) and is superseded now that unattended is a declared product mode; the template now pins `approvalMode: yolo` (TASK-009). C34 test evidence: `tests/manifest/c34ApprovalMode.test.js`. | Historical residual risk note: omission yielded effective `yolo` for end users with NO global/runtime approvalMode. The C35 pin makes the posture explicit rather than schema-defaulted. Observation only: live `.omp/config.yml` still contains the unrendered literal `{{compact.autoCompactWindow}}` (:107) — no fix this cycle. |
 | omp bridge `ask`→block under `yolo` (C34 re-verified) | healthy-verified | omp has no native `ask`; the bridge converts a chain `ask` into a block whose reason names the cause class + recovery action, and surfaces a `display:true` note (templates/.omp/hooks/pre/ukit-bridge.js:296-308, :636-642). Under `approvalMode: yolo` a block cannot be silently approved. Test: `tests/hooks/ompHookBridge.test.js`. | A deliberate gate decision stays distinguishable from a stall even at `yolo`. |
 | claude `gh *` ask entries | healthy-verified | `Bash(gh pr create:*)`, `Bash(gh pr comment:*)`, `Bash(gh issue comment:*)` remain `ask` in templates/.claude/settings.json:40-42 — intentional human gates before publishing to GitHub. | By design; not a stall surface. |
 | opencode `bash."*": "ask"` catch-all | needs_breakdown | Still `ask` for unlisted commands in templates/adapter-presets/opencode/opencode.template.json. Flipping to `allow` requires a deny-set expansion decision first — the current deny set is thin (only `git clean`, `git reset`, `rm *`; force-push, `dd`, `mkfs`, dot-checkout etc. are not covered) — new P0 question for the user. | Follow-up: "opencode `bash."*":"ask"` → `allow` requires deny-set expansion (force-push, dd, mkfs, dot-checkout etc.) before it is safe — needs user decision." |
@@ -78,7 +78,12 @@ verdicts with evidence.
 
 ## 6. `needs_breakdown` rows
 
-None. Every surface was verified in source or carries a host-side verdict with a
+- opencode `bash."*": "ask"` catch-all (§4) — follow-up named; C35 §8
+  re-records the same deferral.
+- eval residual risk under `eval: allow` (§8) — roadmap eval-sandbox
+  follow-up named.
+
+All other surfaces were verified in source or carry a host-side verdict with a
 named covering guidance surface.
 
 ## 7. Audit finding — accidental revert of TASK-001/002 (RESOLVED in worktree)
@@ -95,6 +100,25 @@ caught it: 27 failures, `expected 'ask' to be 'allow'`. Restored via
 34/34 + 98/98. **Follow-up for the orchestrator:** the revert means the merged
 branch never actually contained the TASK-001/002 fix — the §4 `fixed` verdicts
 above stand only with this restoration included.
+
+## 8. C35 — Unattended mode (declared product mode) rows
+
+Cycle C35 (TASK-008..014) ships `orchestration.permissionMode: "unattended"`
+as a first-class product knob and renders the omp approval surface from it.
+The C34 template-omission decision was *correct for its premise* (the end
+user's approval choice wins); it is superseded — not "wrong" — because
+unattended is now a *declared product mode*, so an interactive global config
+can no longer silently downgrade a shipped install to prompting.
+
+| Surface | Verdict | Evidence | Notes |
+|---|---|---|---|
+| `orchestration.permissionMode` source of truth + omp approval surface | fixed (TASK-008/TASK-009) | `orchestration.permissionMode: "unattended"` added to template config (`templates/.ukit/storage/config.template.json` orchestration block; `VALID_PERMISSION_MODES` = interactive/safe-auto/unattended, absent tolerated for pre-C35 configs); `templates/.omp/config.yml` now pins `tools.approvalMode: yolo` + all ten `tools.approval.*: allow` (:18-45), comment block documents the C34→C35 supersession + names the config key as product source of truth. Tests: `tests/manifest/c35UnattendedMap.test.js`. | Approval surface is a static pin (no render variable — PLAN D2); conditional maps reserved for `interactive`/`safe-auto` later. |
+| `.omp/config.yml` migration (unattended merge) | fixed (TASK-010) | `mergeOmpConfig` in `src/core/ompConfigMerge.js` wired into diffPlan: rendered template wins the approval surface, user-owned `modelRoles`/extra keys/`bash.patterns` survive; legacy `prompt` values stripped (`tools.approval.*` dropped, user `bash.patterns` prompt→deny recorded in `coercedPromptPatterns`); idempotent; `.bak` backup; unparseable existing file → plain `overwrite_with_backup` + `parseError`, never clobbers. Tests: `tests/core/ompConfigMerge.test.js`. | `# Preserved by UKit unattended migration (C35):` comment marks carried user content. |
+| `ukit doctor` unattended checks | fixed (TASK-011) | `src/core/unattendedDoctor.js` + doctor.js section: `permissionMode` declared (absent → pass `unattended (default)`, invalid → fail), omp config map rendered, no residual `prompt` policies, deny set intact. Tests: `tests/core/unattendedDoctor.test.js`, `tests/cli/doctorCommand.test.js`. | Owner-action remediation class on failures. |
+| Unattended completion loop guidance | fixed (TASK-012) | `## Unattended Completion Loop` (UNATTENDED-01..04) shipped in `templates/instructions/core.md` and rendered into repo CLAUDE.md/AGENTS.md via `yarn docs:render`: no human in loop; turn ends only on COMPLETE evidence, real external blocker, or deny; maxAttemptsPerFailure 5 / maxRecoveryStrategies 3; deny → next safer alternative, never a question. Test: `tests/consistency/c35CompletionLoop.test.js`. | Removes the stop-to-ask posture under unattended. |
+| `block-dangerous.sh` canonical-path safe cleanup | fixed (TASK-013) | Name-allowlisted `rm` targets now require realpath containment inside `realpath(projectRoot)` — a symlinked-out `dist` or `..` traversal no longer passes the name check; `ukit_canonical_path` resolves via `realpath -m`, one documented macOS fallback, absent realpath → fail closed (templates/.claude/hooks/block-dangerous.sh :192-200). | `bash.patterns` cannot express realpath containment — the check lives in the hook layer (PLAN D5). |
+| eval residual risk under `eval: allow` | needs_breakdown | `eval: allow` is mandated (a `prompt` dead-ends with no human); eval can spawn subprocesses whose payloads carry no literal dangerous text (`os.remove`, `shutil.rmtree`) and bypass the text-level deny chain. Recorded as **"dangerously autonomous, user-chosen"** in the template comment (templates/.omp/config.yml :33-35) per SPEC §6.3 / PLAN D3. | Follow-up: roadmap **eval-sandbox** note — subprocess isolation beyond the text-level deny chain is a future cycle; out of scope in C35. Do NOT return to `eval: prompt`. |
+| opencode `bash."*": "ask"` catch-all — C35 deferral | needs_breakdown | Still `ask` for unlisted commands in `templates/adapter-presets/opencode/opencode.template.json`; SPEC §4 explicitly does NOT flip it — same posture as C34. | Follow-up: flip to `allow` requires deny-set expansion first (force-push, `dd`, `mkfs`, dot-checkout etc.) — user P0 decision, re-recorded from C34. |
 
 ## Verification evidence (this audit)
 

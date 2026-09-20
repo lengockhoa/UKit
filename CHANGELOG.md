@@ -2,6 +2,35 @@
 
 All notable changes to UKit are documented here.
 
+## 2.6.12 - 2026-09-20
+
+OMP fully autonomous / unattended mode — cycle C35 (TASK-008..014).
+
+- Product knob: `orchestration.permissionMode: "unattended"` declared in
+  `.ukit/storage/config.json` (template + validation; `interactive`/`safe-auto`
+  reserved for later cycles).
+- omp approval surface: `templates/.omp/config.yml` pins
+  `tools.approvalMode: yolo` + all ten `tools.approval.*: allow` — the C34
+  key-omission decision is superseded now that unattended is a declared
+  product mode (interactive global configs can no longer downgrade shipped
+  installs to prompting).
+- Migration: `mergeOmpConfig` + diffPlan wiring — installed `.omp/config.yml`
+  upgrades preserve user `modelRoles`/keys/`bash.patterns`, strip legacy
+  `prompt` policies, stay idempotent, and never clobber unparseable files.
+- `ukit doctor`: new unattended section verifies `permissionMode`, the
+  rendered approval map, zero residual `prompt` policies, and the deny set.
+- Unattended completion loop: `## Unattended Completion Loop` guidance in
+  core.md (rendered to CLAUDE.md/AGENTS.md) — turns end only on completion
+  evidence, a real external blocker, or a deny; denies route to the next
+  safer alternative instead of a question.
+- `block-dangerous.sh`: name-allowlisted `rm` targets now require realpath
+  containment inside the project root (symlink-out / `..` traversal closed;
+  fail closed without realpath).
+- Residuals recorded in `docs/AI_REPORT/AI_FREEZE_AUDIT.md` §8: eval stays
+  `allow` ("dangerously autonomous, user-chosen" — eval-sandbox roadmap
+  note); opencode `bash."*": "ask"` flip deferred pending deny-set
+  expansion.
+
 ## 2.6.11 - 2026-09-20
 
 Self-improvement roadmap phases 2–4 — cycle C32 (TASK-227..232).
