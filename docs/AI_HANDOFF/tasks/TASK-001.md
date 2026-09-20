@@ -1,6 +1,6 @@
 # TASK-001 — Narrow generic `rm -rf` static deny to hard-deny set (both surfaces + canonical)
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `claude-opus-4-6 (unic-smart)` — planned
@@ -158,3 +158,41 @@ yarn test tests/manifest/c38NoFreezeMatrix.test.js tests/core/ompConfigMerge.tes
 - Worktree required live-artifact seeding: `.omp/config.yml` and `.omp/hooks/pre/ukit-bridge.js` are gitignored render artifacts absent in a fresh worktree; seeded from the main checkout, then `.omp/config.yml` edited to match the new template (exactly what a post-change `ukit install` render produces).
 - Coverage not weakened: every non-allowlisted `rm -rf <dir>` still gated by the fail-closed hook (deny direct / ask→block via bridge); hook tests prove `rm -rf random-dir` still blocks.
 - No change to eval approval, protected-file guards, or hook verdict logic.
+
+## Reviewer Verdict
+
+- Verdict: **approved**
+- Reviewer: claude-opus-4-6 (unic-smart) — P4 review, cycle-41
+- Date: 2026-09-20
+
+### Findings
+
+1. **No destructive pattern lost.** `CANONICAL_DENY` retains all 15 non-catch-all
+   entries: `git-reset-hard`, `git-push-force`(+`-f` short, `with-lease`),
+   `git-clean-fd`, `git-checkout-dot`, `git-restore-dot`, `rm-rf-root`,
+   `rm-rf-home`, `rm-rf-parent`, `rm-rf-dot`, `dd-raw-device`,
+   `write-raw-device`, `mkfs`, `fork-bomb`. Rendered surfaces match: omp
+   `bash.patterns` keeps 14 deny entries incl. all four hard rm denies; claude
+   `permissions.deny` drops only `Bash(rm -rf:*)`. Nothing else removed.
+2. **Fail-closed hook is intact and is real authority for generic rm.**
+   `block-dangerous.mjs` `evaluate()` → `emitDangerous(REASON_GENERIC_RM)` for
+   non-allowlisted `rm -rf <dir>` (incl. `rm -rf random-dir`, `rm -rf .foo`,
+   `rm -rf ..x`), emitting `deny` direct / `ask` under
+   `UKIT_HOOK_CHAIN_RUNNER` (omp bridge then blocks). TIMEOUT_REFUSAL /
+   CRASH_REFUSAL / salvage refusal all return blocking verdicts — no fail-open
+   path. Containment gate (canonical path inside project root) prevents
+   allowlist escape; `rm -rf dist`/`node_modules` pass only via that check.
+3. **Compound segment semantics verified in tests** (c41 case 4): safe
+   `&& rm -rf dist` ungated, `&& rm -rf ~` still denied at surface AND hook.
+4. **Re-verified this review:** `yarn vitest run
+   tests/manifest/c41RmDenyScope.test.js tests/core/ompConfigMerge.test.js
+   tests/core/permissionPolicy.test.js
+   tests/manifest/c38ApprovalInvariants.test.js` → 50/50 PASS;
+   `tests/hooks/blockDangerous*.test.js + ompHookBridge` → 241/241 PASS.
+
+### Minor observations (non-blocking)
+
+- `rm -rf ~*` (omp) is a glob — `rm -rf ~user` also denies; stricter than
+  before but only tighter, not a loss.
+- `.omp/config.yml` live artifact was mirrored but is gitignored — correct;
+  real installs re-render from template.

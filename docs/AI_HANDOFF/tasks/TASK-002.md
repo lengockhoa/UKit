@@ -1,6 +1,6 @@
 # TASK-002 — ompConfigMerge: coerce preserved `prompt` bash.patterns → `allow` (not `deny`)
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `claude-opus-4-6 (unic-smart)` — planned
@@ -143,3 +143,39 @@ Note: `tests/manifest/c35CompletionLoop.test.js` requires repo-root
 `CLAUDE.md`/`AGENTS.md`; both are gitignored+untracked so they don't exist in
 a fresh worktree checkout — copied from the main repo dir for verification
 only (not committed).
+
+## Reviewer Verdict
+
+- Verdict: **approved**
+- Reviewer: claude-opus-4-6 (unic-smart) — P4 review, cycle-41
+- Date: 2026-09-20
+
+### Findings
+
+1. **Only `prompt` is coerced.** `src/core/ompConfigMerge.js` ~line 147: the
+   `if (approval === 'prompt')` branch sets `allow` (was `deny`) and still
+   records `pattern.match` in `report.coercedPromptPatterns`. Preserved
+   `deny`/`allow` entries pass through untouched — `cycle41-4` asserts
+   `git push *` stays `deny` alongside a coerced `docker *`. Deny precedence
+   intact.
+2. **No promotion of dangerous patterns.** Worst case: a preserved
+   `prompt` on e.g. `rm -rf *` coerces to `allow`, but per the template's own
+   match semantics an `allow` only matches an ENTIRE non-compound command —
+   it never masks a `deny` on a segment. Canonical deny entries still gate
+   hard targets, and the fail-closed block-dangerous hook still scans every
+   Bash call on both hosts, so coercion cannot open a destructive path —
+   it only removes false bricks (verified `cycle41-2`: `*`-prompt merges to
+   `allow`, no `*` deny appears).
+3. **Rationale sound:** under rendered yolo an `allow` pattern is
+   behavior-identical to the trailing `*` allow for routine commands —
+   prompt→deny added only silent blocks, never safety.
+4. **Re-verified this review:** `yarn vitest run
+   tests/core/ompConfigMerge.test.js` → 18/18 PASS; combined batch with
+   c41RmDenyScope/permissionPolicy/c38ApprovalInvariants → 50/50 PASS.
+
+### Minor observations (non-blocking)
+
+- `cycle41-2`'s comment "only the canonical `rm -rf *` deny survives"
+  describes the small `RENDERED` fixture's deny, not the real post-TASK-001
+  rendered surface (which has no `rm -rf *`). Slightly stale wording; the
+  assertion itself (no `*` deny) is correct. Cosmetic only.
