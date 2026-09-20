@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { inspectUnattendedMode } from '../../src/core/unattendedDoctor.js';
+import { inspectPermissions } from '../../src/core/permissionDoctor.js';
 
 // Hermetic: force the YAML-fallback path regardless of a host `omp` binary.
 const MISSING_OMP = '/nonexistent/omp-binary-for-tests';
@@ -21,7 +22,7 @@ const CANONICAL_OMP_CONFIG = `tools:
   approvalMode: yolo
   approval:
     bash: allow
-    eval: allow
+    eval: deny
     task: allow
     read: allow
     grep: allow
@@ -43,6 +44,8 @@ bash:
     - match: "git push --force*"
       approval: deny
     - match: "git push -f *"
+      approval: deny
+    - match: "git push --force-with-lease*"
       approval: deny
     - match: "git reset --hard*"
       approval: deny
@@ -102,12 +105,12 @@ describe('inspectUnattendedMode', () => {
     await seedHealthyFixture();
     await fs.writeFile(
       path.join(tmpDir, '.omp', 'config.yml'),
-      CANONICAL_OMP_CONFIG.replace('    eval: allow', '    eval: prompt'),
+      CANONICAL_OMP_CONFIG.replace('    eval: deny', '    eval: prompt'),
     );
 
     const report = await inspectUnattendedMode({ projectRoot: tmpDir, ompPath: MISSING_OMP });
 
-    const evalCheck = checkByLabel(report, "eval/bash policy 'allow'");
+    const evalCheck = checkByLabel(report, 'eval/bash policy matches compiled posture');
     expect(evalCheck.passed).toBe(false);
     expect(evalCheck.remediationClass).toBe('install-repairable');
 
@@ -175,5 +178,101 @@ describe('inspectUnattendedMode', () => {
     const override = checkByLabel(report, 'project override active');
     expect(override.applicable).toBe(false);
     expect(override.remediationClass).toBe('advisory');
+  });
+});
+
+// TASK-006 / SPEC §5 FR-006 — unified permission report across claude/omp/codex.
+describe('inspectPermissions', () => {
+  it('clean fixture → zero failures, declared+effective mode reported', async () => {
+    await seedHealthyFixture();
+    const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+
+    expect(report.declared).toBe('unattended');
+    expect(report.effective).toBe('unattended');
+    expect(report.failures).toEqual([]);
+    expect(report.hosts.omp.present).toBe(true);
+    const failed = report.checks.filter((c) => c.applicable !== false && !c.passed);
+    expect(failed).toEqual([]);
+  });
+
+  it('omp approval prompt seeded → unattended-prompt FAIL with named check', async () => {
+    await seedHealthyFixture();
+    await fs.writeFile(
+      path.join(tmpDir, '.omp', 'config.yml'),
+      CANONICAL_OMP_CONFIG.replace('    task: allow', '    task: prompt'),
+    );
+
+    const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+    const promptCheck = checkByLabel(report, 'no prompts reachable under unattended mode');
+    expect(promptCheck.passed).toBe(false);
+    expect(report.failures).toContain('unattended-prompt');
+  });
+
+  it('canonical deny entry removed → deny-loss FAIL', async () => {
+    await seedHealthyFixture();
+    await fs.writeFile(
+      path.join(tmpDir, '.omp', 'config.yml'),
+      CANONICAL_OMP_CONFIG.replace('    - match: "mkfs.*"\n      approval: deny\n', ''),
+    );
+
+    const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+    const denyCheck = checkByLabel(report, 'deny coverage vs canonical set');
+    expect(denyCheck.passed).toBe(false);
+    expect(report.failures).toContain('deny-loss');
+    expect(report.hosts.omp.denyMissing).toContain('mkfs.*');
+  });
+
+  it('eval allow + knob false → unsafe-eval-mismatch FAIL', async () => {
+    await seedHealthyFixture();
+    await fs.writeFile(
+      path.join(tmpDir, '.omp', 'config.yml'),
+      CANONICAL_OMP_CONFIG.replace('    eval: deny', '    eval: allow'),
+    );
+
+    const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+    const evalCheck = checkByLabel(report, 'eval posture matches allowUnsafeEval');
+    expect(evalCheck.passed).toBe(false);
+    expect(report.failures).toContain('unsafe-eval-mismatch');
+  });
+
+  it('unrendered {{ token in a rendered artifact → unrendered-token FAIL', async () => {
+    await seedHealthyFixture();
+    await fs.writeFile(
+      path.join(tmpDir, '.omp', 'config.yml'),
+      `${CANONICAL_OMP_CONFIG}\ncompaction:\n  thresholdTokens: {{compact.autoCompactWindow}}\n`,
+    );
+
+    const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+    const tokenCheck = checkByLabel(report, 'no unresolved {{token}} in rendered artifacts');
+    expect(tokenCheck.passed).toBe(false);
+    expect(report.failures).toContain('unrendered-token');
+    expect(report.unresolvedTokens.length).toBeGreaterThan(0);
+  });
+
+  it('non-omp install → omp checks SKIP not FAIL', async () => {
+    await seedHealthyFixture();
+    await fs.rm(path.join(tmpDir, '.omp'), { recursive: true, force: true });
+
+    const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+    expect(report.failures).toEqual([]);
+    expect(report.hosts.omp.present).toBe(false);
+    const promptCheck = checkByLabel(report, 'no prompts reachable under unattended mode');
+    expect(promptCheck.applicable).toBe(false);
+  });
+
+  it('interactive mode → reachable prompts are INFO not FAIL', async () => {
+    await seedHealthyFixture();
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.orchestration.permissionMode = 'interactive';
+    await fs.writeFile(configPath, JSON.stringify(config));
+    await fs.writeFile(
+      path.join(tmpDir, '.omp', 'config.yml'),
+      CANONICAL_OMP_CONFIG.replace('    task: allow', '    task: prompt'),
+    );
+
+    const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+    expect(report.failures).not.toContain('unattended-prompt');
+    expect(report.hosts.omp.promptCount).toBeGreaterThan(0);
   });
 });

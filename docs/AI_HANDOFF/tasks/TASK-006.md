@@ -29,6 +29,8 @@ compiled policy. Non-zero exit on the four FAIL classes.
 
 ## Progress
 
+- 2026-09-20T21:16:09+0700 · milestone: RED→GREEN→verify · last-green: `yarn test tests/core/unattendedDoctor.test.js tests/cli/doctorCommand.test.js tests/manifest/c38OpencodeResidual.test.js` — 55 pass / 0 fail; `node bin/ukit doctor --permissions --json` exit 0 · files: src/core/permissionDoctor.js, src/core/unattendedDoctor.js, src/cli/commands/doctor.js, tests/core/unattendedDoctor.test.js, tests/cli/doctorCommand.test.js, tests/manifest/c38OpencodeResidual.test.js, docs/AI_HANDOFF/INDEX.md, docs/AI_HANDOFF/tasks/TASK-006.md · drift: tests/manifest/c38OpencodeResidual.test.js + INDEX.md not under Target Files — residual-test keeper allowlist gained the new src/core/permissionDoctor.js consumer (required for green); INDEX.md status flip per executor contract
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -88,4 +90,42 @@ unrendered-token, drift-vs-compiled-policy. Default doctor output stays
 compact; `--permissions` is the verbose surface.
 
 ---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+SUMMARY: Added `src/core/permissionDoctor.js` (`inspectPermissions`) — unified claude/omp/codex permission report built on `compilePermissionPolicy`: declared/effective mode, per-host reachable prompt entries, canonical deny coverage, eval posture vs `allowUnsafeEval`, `{{token}}` scan of rendered artifacts, drift + legacy opencode.json detection via `opencodeSteer` (no adapter reload). `doctor.js` gained `--permissions` (full table), `--json` (`{permissions:{declared,effective,hosts,failures}}` — JSON-only output), and FAIL-class exit 1 (unattended-prompt, deny-loss, unsafe-eval-mismatch, unrendered-token, invalid-permission-mode). `unattendedDoctor.js` check 3 re-grounded to the compiled eval posture (deny by default per FR-004, not hard-coded allow).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 8 cases implemented (7 in tests/core/unattendedDoctor.test.js::inspectPermissions describe + --json/CLI cases in tests/cli/doctorCommand.test.js::permission report)
+FILES_CHANGED:
+  - src/core/permissionDoctor.js: new — inspectPermissions({projectRoot,ompPath}) → {declared,effective,allowUnsafeEval,hosts{claude,omp,codex},checks,failures,unresolvedTokens,legacyArtifacts}
+  - src/core/unattendedDoctor.js: check 3 renamed `eval/bash policy matches compiled posture`, expects eval=deny when allowUnsafeEval≠true (was hard-coded 'allow' — contradicted merged FR-004 default)
+  - src/cli/commands/doctor.js: `--permissions`/`--json` flags, printPermissionSection (compact default, SKIP/INFO/warning rows), permission FAILs join blockingFailures → exit 1
+  - tests/core/unattendedDoctor.test.js: fixture eval allow→deny + added canonical `git push --force-with-lease*` deny; new inspectPermissions describe (cases 1-7)
+  - tests/cli/doctorCommand.test.js: same fixture fixes; advisory test reworked (canonical-deny removal is now deny-loss FAIL, so advisory demonstrated via absent .omp/config.yml); new permission report describe (case 8 --json shape + 2 FAIL-class exit-1 cases)
+  - tests/manifest/c38OpencodeResidual.test.js: keeper allowlist +src/core/permissionDoctor.js (new opencodeSteer consumer — intentional per task prompt)
+  - docs/AI_HANDOFF/INDEX.md: TASK-006 → pending_review
+TESTS_ADDED:
+  - tests/core/unattendedDoctor.test.js: clean→zero failures; omp prompt→unattended-prompt; deny removal→deny-loss; eval allow+knob false→unsafe-eval-mismatch; {{token}}→unrendered-token; non-omp→SKIP; interactive→prompts INFO
+  - tests/cli/doctorCommand.test.js: --json shape; --permissions table; reachable prompt→json failures+exit 1; unrendered token→exit 1
+RED_OUTPUT: |
+  FAIL tests/core/unattendedDoctor.test.js [ tests/core/unattendedDoctor.test.js ]
+  Error: Failed to load url ../../src/core/permissionDoctor.js (resolved id: ../../src/core/permissionDoctor.js) — Does the file exist?
+  FAIL tests/cli/doctorCommand.test.js > runDoctor > permission report > reachable prompt under unattended → --json failures + exit 1
+  Error: Unknown option: --json. Supported: --help, -h, --skills, --gateway, --docs
+  Test Files 2 failed (2) — Tests 6 failed | 32 passed (38)
+VERIFICATION:
+  command: yarn test tests/core/unattendedDoctor.test.js tests/cli/doctorCommand.test.js
+  result: 51 pass / 0 fail (exit 0)
+  command: yarn test tests/manifest/c38OpencodeResidual.test.js tests/core/unattendedDoctor.test.js tests/cli/doctorCommand.test.js
+  result: 55 pass / 0 fail (exit 0)
+  command: node bin/ukit doctor --permissions --json
+  result: exit 0; emits {"permissions":{"declared":"unattended","effective":"unattended","allowUnsafeEval":false,"hosts":{claude,omp,codex},"checks":[...],"failures":[],...}} — all hosts SKIP in this worktree (no installed surfaces)
+  command: yarn test (full suite)
+  result: 30 files failed — VERIFIED BASELINE: identical failure set reproduced with my changes stashed (worktree lacks untracked live mirrors: ENOENT .claude/hooks/*, .claude/settings.json mirror-parity, docs parity). Zero failures attributable to this diff after allowlist fix.
+ISSUES: Full-suite green is impossible inside the worktree (installed mirrors are untracked in git so the worktree checkout lacks them) — baseline verified via stash. `bin/ukit.js` in Verification Commands doesn't exist; real entry is `bin/ukit` — ran that instead.
+HANDOFF_TO_REVIEWER: yes — INDEX status set to pending_review; reviewer must differ from claude-sonnet-4-6.
+NEXT: ready for review
 

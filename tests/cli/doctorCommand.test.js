@@ -104,7 +104,7 @@ const UNATTENDED_OMP_CONFIG = `tools:
   approvalMode: yolo
   approval:
     bash: allow
-    eval: allow
+    eval: deny
 bash:
   patterns:
     - match: "rm -rf /*"
@@ -118,6 +118,8 @@ bash:
     - match: "git push --force*"
       approval: deny
     - match: "git push -f *"
+      approval: deny
+    - match: "git push --force-with-lease*"
       approval: deny
     - match: "git reset --hard*"
       approval: deny
@@ -266,15 +268,11 @@ describe('runDoctor', () => {
 
   it('an advisory unattended failure (degraded guard) does not drive exitCode', async () => {
     await seedRuntime();
-    // Missing deny patterns → guard 'partial' (advisory). Bridge stays wired so the
-    // pre-existing omp session_start project check still passes.
+    // Absent .omp/config.yml → 'project override active' + 'safety guard' fail
+    // advisory-only, and the omp permission checks SKIP. Deny patterns can't be
+    // used here — a lost canonical deny is a real FAIL class now, not advisory.
     await seedUnattendedFixture();
-    const ompConfigPath = path.join(tmpDir, '.omp', 'config.yml');
-    const ompConfig = await fs.readFile(ompConfigPath, 'utf8');
-    await fs.writeFile(
-      ompConfigPath,
-      ompConfig.replace('    - match: "rm -rf /*"\n      approval: deny\n', ''),
-    );
+    await fs.rm(path.join(tmpDir, '.omp', 'config.yml'));
 
     const combined = await captureDoctor();
     expect(combined).toContain('[UKit] Unattended-mode checks:');
@@ -287,7 +285,60 @@ describe('runDoctor', () => {
 
     await expect(
       runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--skill'] }),
-    ).rejects.toThrow('Unknown option: --skill. Supported: --help, -h, --skills, --gateway');
+    ).rejects.toThrow('Unknown option: --skill');
+  });
+
+  // TASK-006 / SPEC FR-006 — unified permission report (--permissions/--json).
+  describe('permission report', () => {
+    it('--json emits {permissions:{declared,effective,hosts,failures}} and exits 0 clean', async () => {
+      await seedRuntime();
+      await seedUnattendedFixture();
+      const combined = await captureDoctor(['--json']);
+      const parsed = JSON.parse(combined.slice(combined.indexOf('{')));
+      expect(parsed.permissions.declared).toBe('unattended');
+      expect(parsed.permissions.effective).toBe('unattended');
+      expect(parsed.permissions.hosts).toHaveProperty('claude');
+      expect(parsed.permissions.hosts).toHaveProperty('omp');
+      expect(parsed.permissions.hosts).toHaveProperty('codex');
+      expect(parsed.permissions.failures).toEqual([]);
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('--permissions prints the full host table section', async () => {
+      await seedRuntime();
+      await seedUnattendedFixture();
+      const combined = await captureDoctor(['--permissions']);
+      expect(combined).toContain('Permission report:');
+      expect(combined).toContain('declared: unattended');
+      expect(combined).toContain('omp');
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('reachable prompt under unattended → --json failures + exit 1', async () => {
+      await seedRuntime();
+      await seedUnattendedFixture();
+      const ompConfigPath = path.join(tmpDir, '.omp', 'config.yml');
+      const text = await fs.readFile(ompConfigPath, 'utf8');
+      await fs.writeFile(ompConfigPath, text.replace('    bash: allow', '    bash: prompt'));
+
+      const combined = await captureDoctor(['--json']);
+      const parsed = JSON.parse(combined.slice(combined.indexOf('{')));
+      expect(parsed.permissions.failures).toContain('unattended-prompt');
+      expect(process.exitCode).toBe(1);
+    });
+
+    it('unrendered {{ token in rendered artifact → FAIL + exit 1', async () => {
+      await seedRuntime();
+      await seedUnattendedFixture();
+      const ompConfigPath = path.join(tmpDir, '.omp', 'config.yml');
+      const text = await fs.readFile(ompConfigPath, 'utf8');
+      await fs.writeFile(ompConfigPath, `${text}\ncompaction:\n  thresholdTokens: {{compact.autoCompactWindow}}\n`);
+
+      const combined = await captureDoctor(['--json']);
+      const parsed = JSON.parse(combined.slice(combined.indexOf('{')));
+      expect(parsed.permissions.failures).toContain('unrendered-token');
+      expect(process.exitCode).toBe(1);
+    });
   });
 
   it('rejects unknown flag --gatway (input validation, near-miss of --gateway)', async () => {

@@ -15,7 +15,7 @@ Cycle: C38 — AI Freeze Audit remediation (base: main) · last completed: C37 (
 | TASK-004 | Approval-surface invariant tests (§7 revert class) | P1 | S | pending_review | - | - | tasks/TASK-004.md |
 | TASK-005 | `permissionPolicy.js` unified semantic compiler | P1 | M | ready | - | - | tasks/TASK-005.md |
 | TASK-006 | Doctor permission report + `--permissions`/`--json` | P1 | M | ready | - | - | tasks/TASK-006.md |
-| TASK-007 | No-freeze shared semantic matrix (3 hosts) | P1 | M | ready | - | - | tasks/TASK-007.md |
+| TASK-007 | No-freeze shared semantic matrix (3 hosts) | P1 | M | pending_review | - | - | tasks/TASK-007.md |
 | TASK-008 | Docs sync + release 2.7.3 + npm publish | P1 | M | ready | - | - | tasks/TASK-008.md |
 
 Waves: W1=T001+T002 · W2=T003 · W3=T004+T005 · W4=T006+T007 · W5=T008

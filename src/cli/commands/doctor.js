@@ -24,11 +24,12 @@ import {
 } from '../../core/projectImportant.js';
 import { runDocContractChecks } from '../../core/docContracts.js';
 import { inspectUnattendedMode } from '../../core/unattendedDoctor.js';
+import { inspectPermissions } from '../../core/permissionDoctor.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencodeSteer.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
-const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs']);
-const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs';
+const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs', '--permissions', '--json']);
+const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs, --permissions, --json';
 
 export function printDoctorHelp() {
   console.log('Usage: ukit doctor [options]');
@@ -40,6 +41,30 @@ export function printDoctorHelp() {
   console.log('  --skills        Also print a skill word-count/budget report');
   console.log('  --gateway       Live gateway probe (streaming + non-streaming); advisory only');
   console.log('  --docs          Run doc-contract checks (manifests/documentation.yaml projects only)');
+  console.log('  --permissions   Print the full per-host permission report table');
+  console.log('  --json          Emit the permission report as JSON ({permissions:{...}})');
+}
+
+function printPermissionSection(permissionReport, { verbose }) {
+  console.log('[UKit] Permission report:');
+  console.log(`[UKit]   declared: ${permissionReport.declared} → effective: ${permissionReport.effective} (allowUnsafeEval=${permissionReport.allowUnsafeEval})`);
+  for (const [host, info] of Object.entries(permissionReport.hosts)) {
+    if (!info.present) {
+      if (verbose) console.log(`[UKit]   ${host}: SKIP (no UKit-managed surface)`);
+      continue;
+    }
+    console.log(`[UKit]   ${host}: ${info.enforcement} | prompts=${info.promptCount} | deny=${info.denyCount} (missing ${info.denyMissing.length}) | eval=${info.evalSurface ?? info.evalPosture ?? 'n/a'}`);
+  }
+  for (const check of permissionReport.checks) {
+    if (check.applicable === false) {
+      if (verbose) console.log(`[UKit]   -  ${check.label} (skip: ${check.detail ?? 'not applicable'})`);
+      continue;
+    }
+    const sev = check.severity === 'warning' ? ' (warning)' : check.severity === 'info' ? ' (info)' : '';
+    console.log(`[UKit]   ${check.passed ? '✓' : '✗'}  ${check.label}${sev}`);
+    if (check.detail) console.log(`[UKit]      detail: ${check.detail}`);
+    if (!check.passed && check.remedy) console.log(`[UKit]      remedy: ${check.remedy}`);
+  }
 }
 
 export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir = os.homedir(), ompPath = 'omp' }) {
@@ -50,6 +75,15 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
 
   if (argv.some((flag) => DOCTOR_HELP_FLAGS.has(flag))) {
     printDoctorHelp();
+    return;
+  }
+
+  // TASK-006 / FR-006 — `--json` is a machine surface: emit ONLY the permission
+  // report object, exit 1 when any FAIL class fires.
+  if (argv.includes('--json')) {
+    const permissionReport = await inspectPermissions({ projectRoot, ompPath });
+    console.log(JSON.stringify({ permissions: permissionReport }, null, 2));
+    if (permissionReport.failures.length > 0) process.exitCode = 1;
     return;
   }
 
@@ -277,6 +311,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     }
   }
 
+  // TASK-006 / FR-006 — unified permission report. Compact section by default,
+  // full per-host table under --permissions. FAIL classes block the exit code.
+  const permissionReport = await inspectPermissions({ projectRoot, ompPath });
+  printPermissionSection(permissionReport, { verbose: argv.includes('--permissions') });
+
   if (runtimeConfigInspection.errors.length > 0) {
     console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);
   }
@@ -428,7 +467,10 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   const failedUnattendedChecks = unattended.checks.filter(
     (check) => check.applicable !== false && !check.passed,
   );
-  const allFailedChecks = [...failedProjectChecks, ...failedUnattendedChecks];
+  const failedPermissionChecks = permissionReport.checks.filter(
+    (check) => check.applicable !== false && !check.passed && check.severity !== 'info' && check.severity !== 'warning',
+  );
+  const allFailedChecks = [...failedProjectChecks, ...failedUnattendedChecks, ...failedPermissionChecks];
   const blockingFailures = allFailedChecks.filter(
     (check) => check.remediationClass === 'install-repairable' || check.remediationClass === 'owner-action',
   );

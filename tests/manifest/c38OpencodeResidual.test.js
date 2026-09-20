@@ -31,6 +31,9 @@ const KEEPER_ALLOWLIST = new Set([
   'src/core/status.js',
   'src/core/projectImportant.js',
   'src/core/runInstallPipeline.js',
+  // FR-006 — permission report reuses findOpencodeArtifacts/opencodeSteerMessage
+  // to surface the legacy opencode.json artifact without reloading an adapter.
+  'src/core/permissionDoctor.js',
   'src/cli/commands/doctor.js',
   // legacy value normalization (stale config 'opencode' entries warn + strip)
   'src/core/runtimeConfig.js',

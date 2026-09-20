@@ -70,6 +70,8 @@ export async function inspectUnattendedMode({ projectRoot, ompPath = 'omp' }) {
   const permissionModeValid = permissionModeRaw === undefined
     || VALID_PERMISSION_MODES.has(permissionModeRaw);
   const permissionMode = permissionModeRaw === undefined ? 'unattended' : permissionModeRaw;
+  const allowUnsafeEval = runtimeConfig?.orchestration?.allowUnsafeEval === true;
+  const expectedEval = allowUnsafeEval ? 'allow' : 'deny';
 
   const omp = await readOmpConfig(projectRoot);
   const tools = omp.parsed?.tools ?? {};
@@ -163,14 +165,16 @@ export async function inspectUnattendedMode({ projectRoot, ompPath = 'omp' }) {
         'Run ukit install to pin tools.approvalMode: yolo in .omp/config.yml.',
         { detail: `value: ${effectiveApprovalMode} (source: ${approvalSource})` },
       ),
-    // 3 — eval/bash policy allow
+    // 3 — eval/bash policy vs compiled posture (FR-004/FR-006): bash stays
+    // allow; eval matches the allowUnsafeEval knob (deny by default — fail
+    // closed), never prompt.
     check(
-      "eval/bash policy 'allow'",
-      omp.exists && approvalMap.eval === 'allow' && approvalMap.bash === 'allow',
+      'eval/bash policy matches compiled posture',
+      omp.exists && approvalMap.bash === 'allow' && approvalMap.eval === expectedEval,
       'install-repairable',
-      'Run ukit install to restore tools.approval.eval/bash: allow.',
+      `Run ukit install to restore tools.approval.bash: allow and tools.approval.eval: ${expectedEval}.`,
       omp.exists
-        ? {}
+        ? { detail: `eval expected ${expectedEval} (allowUnsafeEval=${allowUnsafeEval}), got ${approvalMap.eval ?? 'absent'}` }
         : { applicable: false, detail: '.omp/config.yml absent' },
     ),
     // 4 — zero prompt policies
