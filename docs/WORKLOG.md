@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-20 — C32 handoff-fullstack: self-improvement roadmap phases 2–4 (TASK-227..232)
+
+- Shipped 6 tasks, 3 waves (all approved/approved_minor, 0 fix rounds): TASK-227 feedback capture — `src/diagnostics/ledgerFiles.js` shared ledger helper + `feedbackEvents.js` collector (labeled wrong-route/manual-correction events) + `ukit feedback` CLI; TASK-228 telemetry emitters — `skillIds` in route-audit entries + retriever lane JSONL (`.ukit/storage/cache/retriever-lanes.jsonl`); TASK-229 `skillAccuracy.js` + `laneStats.js` collectors + `ukit metrics` `feedback`/`skills`/`retriever-lanes` sections (lazy-import n/a degrade); TASK-230 `ukit memory learn` — failure-pattern → pending `ukit memory propose` candidates (src/learning/patternProposals.js); TASK-231 `ukit memory promote` (approved project_rule/procedure → MEMORY.md `## ukit-learned`, `created_by='migration'` filter) + `ukit memory episode` (ledger → episode record, `--session`/`UKIT_SESSION_ID`/latest resolution) + SessionEnd hook `session-episode.sh`; TASK-232 `learning.*` config namespace + `src/learning/tuning.js` advisory suggestions + `ukit metrics` `learning` section.
+- Tier remediation: TASK-228's first reviewer self-declared code-tier → smart-tier (opus) round-2 verdict appended, supersedes.
+- Verification: all per-task suites green on rerun (21/21, 16/16, 44/44, 49/49+34/34 parity, 45/45); `.claude`↔`templates/.claude` parity diff-clean.
+- Released 2.6.11 to npm.
+
 ## 2026-09-20 — C31 handoff-fullstack: self-improvement roadmap + phase-1 (HK-401, SI-101..103)
 
 - Derived the self-improvement spec in-repo (consultant file docs/UKIT_PROJECT_LEARNING_SELF_IMPROVEMENT_ROADMAP_SPEC.md absent — user chose derive): `docs/research/2026-09-20_self-improvement-surface-audit.md` + `docs/AI_HANDOFF/SPEC.md` roadmap (phases 2-4 documented, out of scope this cycle).
