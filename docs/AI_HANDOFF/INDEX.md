@@ -9,7 +9,7 @@ Cycle: C37 — Remove OpenCode support entirely; detection steers to removal (ba
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Core removal: adapters/selectItems/manifest/runtimeConfig/CLI help | P1 | M | pending_review | - | - | tasks/TASK-001.md |
+| TASK-001 | Core removal: adapters/selectItems/manifest/runtimeConfig/CLI help | P1 | M | approved | - | claude-opus-4-8 | tasks/TASK-001.md |
 | TASK-002 | Detection-steer: opencodeSteer + status/doctor/install rewiring | P1 | M | pending_review | - | - | tasks/TASK-002.md |
 | TASK-003 | Templates+docs+fixtures sweep + live resync | P1 | M | pending_review | - | - | tasks/TASK-003.md |
 | TASK-004 | Final test sweep + release 2.7.2 + npm publish | P1 | M | pending_review | - | - | tasks/TASK-004.md |

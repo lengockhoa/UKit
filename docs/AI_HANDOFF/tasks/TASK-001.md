@@ -140,3 +140,26 @@ Acceptance grep `grep -n "opencode\|multi-opencode-config" src/cli/adapters.js s
 - `uninstall.js` still removes `opencode.json` (:178,:263 kept); no adapter-registry references to the deleted key.
 
 Note: `tests/cli/install-prune.test.js` keeps `optionalToolKeys: ['codex','opencode']` as a raw-key fixture for prune coverage (outside §Verification Commands; unaffected — `pruneDeselectedAdapters` takes raw keys, not parsed tokens).
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: claude-opus-4-8 (unic-smart per handoff.reviewer.model)
+EXECUTOR_MODEL: claude-sonnet-4-5
+VERIFICATION_RERUN:
+  command: yarn test tests/cli/adapters.test.js tests/cli/index.test.js
+  result: 30 pass / 0 fail
+  command: yarn test tests/manifest/selectItems.test.js tests/manifest/c37OpencodeRemoval.test.js
+  result: 27 pass / 0 fail
+  command: yarn test tests/core/runtimeConfig.test.js tests/core/runtimeConfigCompactDefault.test.js tests/core/uninstall.test.js
+  result: 102 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 5/5 cases implemented incl. 2 edge cases (case 2 `--tools=opencode` warn+ignore, case 4 stale config strip+warn); RED_OUTPUT contains real assertion failures; all tests carry real `expect` assertions.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Residual `opencode` refs in src/ are the steer lane (TASK-002's opencodeSteer.js), ensureGitignore (plan-declared out-of-scope, kept), and uninstall.js opencode.json removal (required keep) — all intentional. Literal zero-hit acceptance grep is unachievable due to mandated warn paths; executor documented this correctly. No lint/typecheck script exists in package.json, so the step-0 gate is N/A.
