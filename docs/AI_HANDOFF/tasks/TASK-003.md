@@ -95,3 +95,42 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT:
+  Guard proven RED on mutated fixtures (same assertion path as the real guard):
+  ```
+  MISMATCHES: [
+    'PreToolUse/Edit|Write: skill-router.sh has :12 expected :20',
+    'Stop/-: completion-gate.sh has :null expected :8'
+  ]
+  ```
+  Vitest case-4 assertions (`collectMismatches` on mutated copies) confirm the
+  guard rejects both drift shapes; real template + installed settings produce
+  zero mismatches.
+- Status: done
+- Verification Output:
+  ```
+  $ yarn test tests/hooks/chainTimeoutSuffixes.test.js
+   ✓ tests/hooks/chainTimeoutSuffixes.test.js (5 tests) 2ms
+   Test Files  1 passed (1)
+        Tests  5 passed (5)
+
+  $ yarn test tests/hooks/hookChainConsolidation.test.js
+   Test Files  1 passed (1)
+        Tests  11 passed (11)
+
+  $ yarn test tests/hooks/
+   Test Files  39 passed (39)
+        Tests  764 passed (764)
+  ```
+- Note: first full-suite run showed one transient failure in
+  promptAssemblyDeterminism.test.js (distinctKeys/prompts.length) — passed in
+  isolation and on full-suite re-run; pre-existing flake, unrelated to this
+  task (this change adds one new test file, touches nothing else). Authoritative
+  map lives in tests/hooks/chainTimeoutSuffixes.test.js SCRIPT_TIMEOUTS —
+  update deliberately if a future cycle changes a script timeout.

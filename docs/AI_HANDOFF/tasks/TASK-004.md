@@ -1,6 +1,6 @@
 # TASK-004 — `ukit doctor` hook-chain health check (failure-taxonomy observability)
 
-- Status: `ready`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
+- Status: `pending_review`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
 - Size: `M`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
 - Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
@@ -105,3 +105,53 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT:
+  ```
+  FAIL tests/cli/hookChainDoctor.test.js
+  Error: Failed to load url ../../src/core/hookChainDoctor.js (resolved id: ../../src/core/hookChainDoctor.js) in tests/cli/hookChainDoctor.test.js. Does the file exist?
+   Test Files  1 failed (1)
+        Tests  no tests
+  ```
+  (suite-level RED — module under test did not exist yet)
+- Verification Output:
+  ```
+  $ yarn test tests/cli/hookChainDoctor.test.js
+   ✓ tests/cli/hookChainDoctor.test.js (5 tests) 44ms
+   Test Files  1 passed (1)
+        Tests  5 passed (5)
+
+  $ yarn test tests/cli/doctorCommand.test.js   # stays green
+   ✓ tests/cli/doctorCommand.test.js (38 tests) 582ms
+   Test Files  1 passed (1)
+        Tests  38 passed (38)
+
+  $ node bin/ukit doctor
+  [UKit] Hook-chain checks:
+  [UKit]   ✓  hook-chain health (info)
+  [UKit]      detail: no telemetry — no hook-chain-runner rows in .ukit/storage/cache/hook-latency/ (unknown, not failure)
+  ```
+  Live warning path verified by seeding a `outcome:"timeout"` row:
+  ```
+  [UKit]   ✗  hook-chain health (warning)
+  [UKit]      detail: 2 chain row(s) scanned — fail-closed outcomes: timeout=1
+  [UKit]      remedy: Inspect recent rows in .ukit/storage/cache/hook-latency/ ...
+  ```
+  `node bin/ukit doctor` exit code remained 0 under the warning (advisory confirmed).
+- Status: done — awaiting review
+- Note:
+  - New `src/core/hookChainDoctor.js` exports `inspectHookChainHealth({ projectRoot })`
+    returning `{ label, passed, severity, detail, remedy, counts }` per Interfaces.
+  - Bounded scan per planner discussion: only `.jsonl` files with mtime inside
+    the last 24h, newest 32 files, ≤512KB tail-read per file, ≤5000 chain rows
+    total. Malformed lines skipped, never fatal; non-chain hooks filtered out.
+  - Convention: mirrors permissionDoctor — `severity:'warning'` +
+    `remediationClass:'advisory'` so doctor prints ✗ + (warning) + remedy but
+    the check never enters the blocking set (exit code untouched).
+  - `doctor.js` renders a dedicated `[UKit] Hook-chain checks:` section after
+    the permission report.

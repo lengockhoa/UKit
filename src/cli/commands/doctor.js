@@ -25,6 +25,7 @@ import {
 import { runDocContractChecks } from '../../core/docContracts.js';
 import { inspectUnattendedMode } from '../../core/unattendedDoctor.js';
 import { inspectPermissions } from '../../core/permissionDoctor.js';
+import { inspectHookChainHealth } from '../../core/hookChainDoctor.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencodeSteer.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
@@ -315,6 +316,19 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   // full per-host table under --permissions. FAIL classes block the exit code.
   const permissionReport = await inspectPermissions({ projectRoot, ompPath });
   printPermissionSection(permissionReport, { verbose: argv.includes('--permissions') });
+
+  // TASK-004 / FR-005 — hook-chain failure-taxonomy watch. Advisory only:
+  // warnings render as ✗ + (warning) but never enter the blocking set below.
+  const hookChainHealth = await inspectHookChainHealth({ projectRoot });
+  console.log('[UKit] Hook-chain checks:');
+  {
+    const sev = hookChainHealth.severity === 'warning' ? ' (warning)' : hookChainHealth.severity === 'info' ? ' (info)' : '';
+    console.log(`[UKit]   ${ok(hookChainHealth.passed)}  ${hookChainHealth.label}${sev}`);
+    if (hookChainHealth.detail) console.log(`[UKit]      detail: ${hookChainHealth.detail}`);
+    if (hookChainHealth.remedy && (!hookChainHealth.passed || hookChainHealth.severity === 'warning')) {
+      console.log(`[UKit]      remedy: ${hookChainHealth.remedy}`);
+    }
+  }
 
   if (runtimeConfigInspection.errors.length > 0) {
     console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);
