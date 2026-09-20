@@ -1,0 +1,75 @@
+# TASK-003 — block-dangerous.mjs port
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3, §7
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §FR-006, §8
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Port `block-dangerous.sh` (~89ms p50, heaviest single hook — P4) into
+`block-dangerous.mjs` dual-mode module (`runHook` + `isDirectRun()` CLI): identical
+command extraction, quoted-span scrub, pattern table, salvage path, and deny verdict
+bytes. `.sh` becomes a thin wrapper — unified strategy with TASK-002/004: `.mjs` is the
+single source of truth (SPEC §14), eliminating deny-path drift.
+
+## Target Files
+
+- `templates/.claude/hooks/block-dangerous.mjs` — NEW (ported logic, both modes)
+- `templates/.claude/hooks/block-dangerous.sh` — rewrite to thin wrapper
+  (staging + env + `node block-dangerous.mjs`)
+- `.claude/hooks/block-dangerous.mjs`, `.claude/hooks/block-dangerous.sh` —
+  byte-identical mirrors
+- `tests/hooks/blockDangerousModule.test.js` — NEW
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit | every DANGEROUS_PATTERNS entry blocks: `rm -rf /`, `git push -f`, `git reset --hard`, `dd if=/dev/…`, fork bomb, `mkfs.`… | `code:2` + stderr byte-identical to .sh output | command corpus driven through `.sh` (spawn) and `.mjs` (runHook) |
+| 2 | edge | safe-text scrub: `grep "rm -rf /" file.sh`, `echo "rm -rf ~"` → pass; `echo "rm -rf /" \| bash` → block | code 0 / code 2 parity | quoted + piped fixtures |
+| 3 | edge | empty/missing `tool_input.command`, malformed payload | code 0 pass (nothing to scan) | `{}`, no-command payloads |
+| 4 | regression | salvage path: truncated payload + `UKIT_SALVAGED_COMMAND` env → scan runs on salvaged command and blocks | identical verdict to .sh salvage path | truncated JSON + salvage env |
+| 5 | regression | verdict parity: diff `.sh` stderr/exit vs `.mjs` returned stderr/code on full corpus | zero diffs | generated corpus incl. benign commands |
+| 6 | unit | direct CLI mode via thin `.sh` wrapper: existing `blockDangerous.test.js` suite green unchanged | spawn `.sh` wrapper → same verdicts | existing suite |
+
+## Test Files
+
+- `tests/hooks/blockDangerousModule.test.js` (new)
+- `tests/hooks/blockDangerous.test.js` (existing — must stay green; exercises the thin
+  `.sh` wrapper → `.mjs` CLI path)
+
+## Verification Commands
+
+```bash
+yarn test tests/hooks/blockDangerousModule.test.js tests/hooks/blockDangerous.test.js
+```
+
+## Acceptance Criteria
+
+- [ ] All Test Cases PASS (RED first).
+- [ ] Pattern table + scrub semantics byte-identical (copy verbatim from `.sh`).
+- [ ] `export const hookFailClosed = true`; `runHook` honors `ctx.deadlineMs`/`signal`.
+- [ ] `.sh` thin wrapper keeps env contract (`INPUT_FILE`, `UKIT_HOOK_DEADLINE_MS`,
+  `UKIT_SALVAGED_COMMAND`, telemetry) identical to pre-port behavior.
+- [ ] `.claude/` mirror byte-identical.
+- [ ] Reviewer verdict APPROVED or APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-001 (runHook contract — pinned in SPEC §8, code may proceed in parallel)
+- TASK-002 (`hook-field-salvage.mjs` → `salvageField(text,'tool_input.command')` —
+  pinned in SPEC §8; if unavailable at exec time, inline equivalent pending its landing)
+
+## Interfaces
+
+- Consumes: SPEC §8 `runHook` ctx; `salvageField` from TASK-002's helper.
+- Produces: `templates/.claude/hooks/block-dangerous.mjs` → `runHook(ctx)`,
+  `hookFailClosed = true`, `isDirectRun()` CLI mode; `block-dangerous.sh` thin wrapper.
+  Consumed by TASK-005 chain wiring.
