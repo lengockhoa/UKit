@@ -30,4 +30,14 @@ plan; do not implement from THIS spec):
 Lane-B waves: W1 = TASK-233 + TASK-235 (disjoint) · W2 = TASK-234 (waits lane-A
 TASK-003 — shared .claude/hooks/*.sh) · W3 = TASK-236.
 
-Updated: 2026-09-20 (lane-A: R1 all approved/approved_minor → R5; lane-B: TASK-234 → pending_review)
+Cycle: C34 — omp approval prompts persist under user bypass/yolo (approvalMode pin)
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-006 | omp approvalMode: repo=yolo, template omits key | high | S | ready | - | - | tasks/TASK-006.md |
+| TASK-007 | C34 audit rows + freeze-audit regex widen | med | S | ready | - | - | tasks/TASK-007.md |
+
+C34 waves: W1 = TASK-006 · W2 = TASK-007 (dep: TASK-006 — audit cites its
+files/tests as evidence).
+
+Updated: 2026-09-20 (C34 created: TASK-006/007 ready; lane-A C33 archived; lane-B untouched)

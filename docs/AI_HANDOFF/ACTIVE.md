@@ -1,11 +1,11 @@
 # Active Handoff Cycle
 
-- Cycle: `C33`
+- Cycle: `C34`
 - Date: `2026-09-20`
 - Base: `main`
-- Goal: Fix all causes of AI freezing mid-task — stalls needing repeated "tiếp tục", omp approve/confirm prompts under YOLO, silent API waits — across hooks, omp bridge, and permission surfaces; add user-facing waiting/error reporting; audit every failure surface.
+- Goal: Stop omp approval prompts under user bypass/yolo — pin `approvalMode: yolo` in installed `.omp/config.yml`, omit the key from `templates/.omp/config.yml` so end-user global/runtime wins, lock the invariant with tests, and record residual prompt-surface audit rows.
 - Spec: `docs/AI_HANDOFF/SPEC.md`
-- Tasks: `5` (W1: TASK-001..004 parallel, no shared files · W2: TASK-005 audit, deps all)
+- Tasks: `2` (W1: TASK-006 configs+test · W2: TASK-007 audit rows, dep TASK-006)
 - Status: `planning_done` — ready for executor
 - Updated: `2026-09-20`
 - Updated by: `handoff-planner (orchestrator lane)`

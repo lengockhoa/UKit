@@ -1,175 +1,216 @@
-# PLAN — C33: AI freezes mid-task (stalls, YOLO prompts, silent API waits)
+# PLAN — C34: omp approval prompts persist under user bypass/yolo
 
 ## 1. Intent
 
-User reports the AI "đứng im" mid-task across three surfaces: (a) Claude Code
-stops mid-task needing repeated "tiếp tục", (b) omp prompts approve/confirm
-despite YOLO/auto-bypass, (c) API waits are silent with no user-facing status.
-Success = every failure surface audited with a verdict, the confirmed defects
-fixed without weakening fail-closed posture, and shipped guidance that makes
-waits/errors visible and harness-agnostic.
+User report (verbatim): "Khi xài omp, tôi bị hỏi nhiều lắm kiểu này nè. Có cách
+nào set auto approve không. Tôi đã set bypass omp rồi nhé, mà vẫn hiện ra" —
+omp approval prompts keep firing despite the user's global/runtime bypass.
+
+P0 answer (recorded verbatim, the single ask window for this pipeline):
+**"yolo here + template yields"** — set `approvalMode: yolo` in THIS repo's
+installed `.omp/config.yml`; in `templates/.omp/config.yml` REMOVE the
+`approvalMode` key entirely so the end user's own global/runtime approvalMode
+wins after `ukit install`. Template comment must document: omission = user
+choice wins; **review-verified correction** — an absent `approvalMode` resolves
+to omp's schema default `yolo` (not a prompting floor), so unconfigured
+installs also run prompt-free, gated only by the `bash.patterns` deny set,
+`tools.approval` overrides, and the bridge deny chain.
+
+*Premise note (Round-1 review): the P0 answer assumed "omission falls back to a
+safe/prompting omp default". Verified against the installed binary the real
+fallback is `yolo`. Design unchanged — omission is still the only mechanism
+that lets user choice win (keeping `write` would reproduce this exact bug for
+yolo users) — but the residual risk (fresh installs auto-approve everything
+but the deny set) is recorded in SPEC §1.3/FR-004 and flagged here for user
+re-confirmation at the cycle report.*
+
+Intent: eliminate the last omp-side interactive-prompt surface for this repo
+(the project-pinned `approvalMode: write` that overrides user bypass), without
+weakening any deny chain, and without forcing yolo on end users of the
+template.
 
 ## 2. Scope
 
-In scope (verified evidence in SPEC §1):
-- omp bridge `ask`→`block` dead-end (`.omp/hooks/pre/ukit-bridge.js` + template).
-- `.omp/config.yml` approval surface (`approvalMode`, `approval.eval`) + template.
-- `opencode.json` bash ask catch-all + `adapter-presets` template.
-- Truncated-payload `ask` policy: salvage-parse in `hook-input.sh` + the four
-  gated hooks (block-dangerous, protect-files, sensitive-data-guard,
-  context-hardcap-gate) — installed + template copies.
-- Guidance additions in `templates/CLAUDE.md` + `templates/AGENTS.md`
-  (wait-announce, error-verbatim, one-tool-call-per-message).
-- Full failure-surface audit → `docs/AI_REPORT/AI_FREEZE_AUDIT.md`.
+In:
+- `.omp/config.yml` — `tools.approvalMode: write` → `yolo` + explanatory comment.
+- `templates/.omp/config.yml` — remove `approvalMode` key + explanatory comment.
+- `tests/manifest/c34ApprovalMode.test.js` — new test file (FR-003).
+- `docs/AI_REPORT/AI_FREEZE_AUDIT.md` — refresh stale `.omp/config.yml` row,
+  add C34 residual-surface row (FR-004).
+- `tests/consistency/c33FreezeAudit.test.js` — widen fixed-row citation regex
+  to accept C34 task ids (FR-005).
 
-Out of scope: host harness internals (concatenation bug root fix), omp/opencode
-approval-engine internals, gate semantic changes, npm release mechanics.
+Out (explicit):
+- opencode `bash."*":"ask"` flip — needs deny-set expansion decision (new P0
+  question); recorded as `needs_breakdown` follow-up row in the audit.
+- Unrendered `{{compact.autoCompactWindow}}` literal in the live config —
+  pre-existing; audit notes it, no fix this cycle.
+- Install `overwrite_with_backup` semantics, hook scripts, bridge code — all
+  verified non-prompting (SPEC §1.2).
 
 ## 3. Approach
 
-Evidence-first already done at plan time (SPEC §1 lists per-file verified
-causes; stop/ledger machinery verified healthy — documented so the audit does
-not re-churn it). Fixes land in four independent fix tasks plus one audit lane:
+- **D1 — repo pin, template omission.** The installed file is maintainer-local:
+  pin `yolo` so this repo stops prompting immediately. The template must NOT
+  ship a mode at all: any key there overrides the end user's global/runtime
+  choice (omp precedence defaults < global < project < runtime). Omission is
+  the only mechanism that lets user choice win — and its floor is permissive:
+  review-verified against the installed binary, an absent `approvalMode`
+  resolves to schema default `yolo`, so unconfigured installs get zero prompts
+  (gated only by the deny set + bridge). Recorded as accepted residual risk,
+  not a "safe default".
+- **D2 — divergence is deliberate, and temporary.** Live and template configs
+  will differ by exactly one key. That is the chosen design, not drift: the
+  next `ukit update` inside this repo will overwrite `.omp/config.yml`
+  (managedPath, `overwrite_with_backup`) and drop the pin — acceptable per P0
+  (user's runtime/global yolo then governs; re-pinning is one line). The live
+  file's comment must say this so a future maintainer isn't surprised.
+- **D3 — safety posture unchanged.** `bash.patterns` 15-deny + trailing allow,
+  `tools.approval.{bash,eval}: allow`, and the bridge `ask`→block conversion
+  are untouched. Under yolo, `deny` still blocks; `ask` from chain scripts
+  still becomes a reasoned block (bridge has no native ask) — it never becomes
+  an interactive prompt. Verified at `ukit-bridge.js:296-308`.
+- **D4 — tests encode the new invariant asymmetrically.** Repo = `yolo`;
+  template = key absent. `c33ApprovalSurface.test.js` stays green untouched
+  (it asserts eval≠prompt + deny set + opencode allowlist — none of which
+  change); the new `c34ApprovalMode.test.js` owns the approvalMode assertions
+  plus a "no `prompt` value anywhere in either file" sweep.
+- **D5 — audit truthfulness.** `AI_FREEZE_AUDIT.md`'s existing `.omp/config.yml`
+  row claims the `write` fallthrough is the deliberate posture — now stale;
+  update it in place and add one C34 row covering: approvalMode fixed
+  (`fixed (TASK-006)`), residual surfaces enumerated with verdicts, opencode
+  catch-all flagged `needs_breakdown` follow-up. The freeze-audit test's
+  citation regex (`/TASK-00[1-4]/`) widens to `/TASK-\d+/` — the contract is
+  traceability, not those four ids.
 
-1. TASK-001 — approval surfaces (omp config + opencode template): drop
-   `eval: prompt` to a YOLO-compatible setting, widen the routine-command
-   allowlist, keep every deny rule. Pure config; smallest blast radius.
-2. TASK-002 — omp bridge ask handling: make `ask` verdicts surface as a loud,
-   actionable, user-visible outcome instead of a dead-end block; add a
-   recovery hint ("re-send the command" / "payload too large") to the reason.
-3. TASK-003 — truncated-payload salvage: `hook-input.sh` gains a bounded prefix
-   salvage helper; the four gated hooks salvage `tool_name`/`tool_input` and
-   run normal verdicts ONLY on complete field values (a partially-recovered
-   `command`/`file_path` never reaches a verdict — a truncated dangerous string
-   could parse benign → fail-open). DECISION (review R1-1): unrecoverable or
-   incomplete decision field → `deny`, not `ask` — under Claude Code
-   `bypassPermissions` an `ask` auto-approves (SPEC §1.1), so `deny` is the
-   only verdict both hosts treat as closed. This fixes BOTH the omp freeze
-   AND the Claude-side under-verification hole; under omp the deny surfaces
-   visibly per TASK-002's actionable-reason contract.
-4. TASK-004 — guidance: waiting/error/one-tool-call rules in shipped templates.
-5. TASK-005 — audit report covering ALL surfaces (hooks, ledger, bridge,
-   permission configs, harness bug) with per-surface verdicts; runs last,
-   consumes verdicts from TASK-001..004.
+## 4. Test Plan (TDD)
 
-Alternatives rejected: removing `ask` posture entirely (breaks fail-closed);
-disabling hooks (user wants surfaces fixed, not bypassed); retry-loops inside
-hooks (host owns API retry; hooks can't observe it).
+New file `tests/manifest/c34ApprovalMode.test.js`:
 
-## 4. Test Plan
+| # | Type | Test | Expected |
+|---|------|------|----------|
+| 1 | happy | `.omp/config.yml` pins `tools.approvalMode === 'yolo'` (unconditional — the file is repo-committed) | PASS after edit; RED before (currently `write`) |
+| 2 | happy | parsed template `tools` object has NO `approvalMode` own-key | PASS after edit; RED before |
+| 3 | edge | neither file contains any `prompt`-valued approval entry (parsed `tools.approval.*`, `bash.patterns[*].approval`, `tools.approvalMode`) | PASS — guards against reintroducing the prompt class |
+| 4 | edge/boundary | `approvalMode` survives in the template ONLY as comment prose: parsed `tools` lacks the key AND the raw file still contains the token `approvalMode` (the FR-002 mandated comment naming the real `yolo` default) — catches both silent key re-add and missing documentation | PASS |
+| 5 | regression | all 15 deny patterns + trailing `*` allow unchanged in both files (reuse OMP_DENY_PATTERNS set) | PASS — no safety shrink |
 
-- Happy path: truncated-but-salvageable payload → gate runs normal verdict;
-  normal payload paths unchanged (`yarn test` green).
-- Edge 1 (unrecoverable): payload truncated inside `tool_input.command` →
-  `deny` (fail-closed on BOTH hosts — `ask` would auto-approve under
-  `bypassPermissions`); omp surfaces it visibly per TASK-002. A partial
-  `command`/`file_path` value must never reach a verdict.
-- Edge 2 (boundary): payload exactly at 2MB cap / staged-pre-EOF-stall flag →
-  salvage attempted, verdict consistent with COMPLETE recoverable fields only
-  (partial values → deny path per Edge 1).
-- Edge 3 (concurrency/dedup): parallel Stop invocations and chain asks keep
-  single-decision semantics (existing stopCoordinator tests must stay green).
-- Regression: truncated-dangerous command that IS salvageable → deny still
-  emitted (security posture check, not just liveness).
-- Full `yarn test` at wave boundary = regression net per RULES.md.
+Existing suites that must stay green: `tests/manifest/c33ApprovalSurface.test.js`
+(35 assertions — iterated live+template, untouched semantics),
+`tests/consistency/c33FreezeAudit.test.js` (after regex widen),
+`tests/hooks/ompHookBridge.test.js` (ask→block behavior),
+`tests/consistency/mappingFingerprint.test.js` + `ompContextLayer.test.js`
+(read template config — modelRoles block untouched).
 
 ## 5. Verification Commands
 
 ```bash
-yarn test tests/hooks/permissionDecisionEmit.test.mjs tests/hooks/ompHookBridge.test.js \
-  tests/hooks/blockDangerous.test.js tests/hooks/protectFiles.test.js \
-  tests/hooks/sensitiveDataGuard.test.js tests/hooks/contextHardcapGate.test.js \
-  tests/hooks/hookInputBounds.test.js
-yarn test   # wave boundary
-# manual: staged-payload fixture replay per gate (scripts in test files)
+yarn test tests/manifest/c34ApprovalMode.test.js
+yarn test tests/manifest/c33ApprovalSurface.test.js
+yarn test tests/consistency/c33FreezeAudit.test.js
+yarn test tests/hooks/ompHookBridge.test.js
+yarn test tests/consistency/mappingFingerprint.test.js tests/consistency/ompContextLayer.test.js
+# wave-boundary regression net per RULES.md: full yarn test at cycle end
+yarn test
 ```
 
 ## 6. Acceptance
 
-- [ ] omp `ask` verdicts no longer dead-end: visible + actionable, YOLO-safe.
-- [ ] `.omp/config.yml` + `opencode.json`(+template) prompt surface reduced to
-      documented-safe set; all deny rules intact.
-- [ ] Salvage-parse: complete-field truncated payloads get real gate verdicts;
-      unrecoverable/incomplete → `deny` on fail-closed gates (never `ask` —
-      `bypassPermissions` would auto-approve it); no fail-open on
-      block-dangerous; partial `command`/`file_path` never reaches a verdict.
-- [ ] Guidance shipped in templates (wait/error rules + conditional one-call
-      workaround present).
-- [ ] `docs/AI_REPORT/AI_FREEZE_AUDIT.md` lists every surface + verdict.
-- [ ] `yarn test` green; template/installed parity tests pass.
-- [ ] Reviewer (model ≠ executor) approves each task.
+- `.omp/config.yml`: `approvalMode: yolo` with comment covering precedence win,
+  deny-chain survival, and the update-overwrite caveat.
+- `templates/.omp/config.yml`: no `approvalMode` key; comment covers
+  omission-rationale (user choice wins; absent key = omp schema default
+  `yolo`, so unconfigured installs are prompt-free — residual risk stated;
+  deny chain intact).
+- New test green; all listed existing tests green; no deny-set diff.
+- Audit doc: stale row corrected, C34 row added, all verdicts in ALLOWED
+  labels, `fixed` rows cite real task ids under the widened regex.
+- INDEX shows C34 tasks reaching `done`; lane-B rows untouched.
 
 ## Plan Review Log
 
-### Round 1 — 2026-09-20 · unic/unic-smart (P25PlanReview)
-Status: Issues Found
+### Round 1 — Issues Found (independent plan review, 2026-09-20)
 
-COMPLETENESS:
-  - none — problem, measured evidence, audit scope, fix contract (FR-002/FR-003), report contract (FR-004), verification (FR-005) and out-of-scope all present; acceptance criteria are measurable; test plan carries happy path + 3 edges + regression.
-CONSISTENCY:
-  - SPEC §1.2 says Edit|Write PreToolUse "(7 hooks)" but lists 6 names, and both templates/.claude/settings.json:63-97 and .claude/settings.json:68-97 contain exactly 6 — correct the count so report baseline spawn counts are computed from the real chain.
-  - PLAN §2 "7–10 process spawns per Edit/Bash call" vs measured reality: Edit 6+3=9, Bash 6+2=8 — report should use 8–9 so before/after deltas are honest.
-CLARITY:
-  - BLOCKING: settings.json sets per-script timeouts (skill-router 20s at templates/.claude/settings.json:86 and .claude/settings.json:86; auto-allow-bash 15s; stale-spec-guard 11s; vision-router/compress-output/auto-prune-bash/reset-compact-pressure 12s; context-window-guard 10s) while hook-chain-runner.mjs enforces ONE per-child budget (fallback 12000ms, templates/.claude/ukit/runtime/hook-chain-budget.mjs:32). Consolidation therefore silently shortens those scripts' deadlines — a wedged skill-router would be killed at 12s instead of 20s (real risk here: repo runs off /Volumes, and BUG-C21-04/BUG-C22-25 document stalled-mount kills of fail-closed hooks). FR-002's "extend the runner minimally" example names only matcher semantics; per-script timeout→child-budget mapping must be stated explicitly (per-script child budgets derived from settings.json, or a documented env override), and the FR-005 parity matrix must include a script whose settings timeout exceeds the 12s child fallback. Without this, the fix contract "verdicts identical / no hook silently skipped" is not verifiable.
-SCOPE:
-  - none — audit → fixes → report decomposition covers the problem; SessionStart chains not consolidated by FR-002 remain reachable through audit fixTask (SPEC §2.6), so no silent gap; same-wave file sets of FR-002 and FR-003 are disjoint at plan level.
-YAGNI:
-  - none — rejected alternatives (remove hooks, parallel gates, language rewrite) are soundly argued; no speculative abstraction.
+1. **Blocking — the "safe floor" claim is false.** Verified against the
+   installed omp binary (`/Users/lenk/.local/bin/omp`): the settings schema
+   declares `"tools.approvalMode": { values: [always-ask, write, yolo],
+   default: "yolo" }` and the resolver returns `AGi(s) ? s : "yolo"` — i.e.,
+   **when the key is absent, omp's own default is `yolo`, the most permissive
+   mode** (only an entirely absent settings object yields `always-ask`, not a
+   real-world case). PLAN §1/§3-D1 and SPEC §0/§1.3/FR-002 all claim "omp's own
+   default remains the safe floor" — wrong. Consequence: for an end user with
+   NO global/runtime approvalMode, template omission silently upgrades the
+   install from `write` to effective `yolo`; the only remaining gates are the
+   `bash.patterns` deny set, `deny`/`prompt` user policies, and the bridge
+   (verified: `tools.approval` overrides "are honored in every approval mode",
+   so deny still blocks and prompt entries would still prompt). Omission is
+   still the only mechanism that lets user choice win — keeping `write` would
+   reproduce this same bug for yolo users — so the design can stand, BUT:
+   (a) the shipped template comment + FR-002 + SPEC §0 must state the true
+   behavior ("absent → user global/runtime wins; if unset, omp default `yolo`
+   applies, gated only by the deny set"), not "safe floor"; (b) the residual
+   risk (fresh installs auto-approve everything but the 15 deny patterns)
+   should be recorded explicitly in the FR-004 audit row and likely needs a
+   one-line user re-confirmation, since the P0 decision was premised on a safe
+   fallback.
+2. **Test-table row 4 self-contradicts.** Its title asserts "raw template text
+   has no `approvalMode` token at all" but the decided behavior is parsed-YAML
+   key absence — and FR-002's mandated explanatory comment will itself contain
+   the token `approvalMode`, so the title's version fails by construction.
+   Reword the row (e.g. "parsed template `tools` has no `approvalMode` key;
+   comments may name it") so the executor doesn't implement the title.
+3. **Minor consistency nit:** FR-003(a) hedges live-file assertion with
+   "(when present)" while PLAN test #1 asserts unconditionally — pick one
+   (the file is repo-committed, so unconditional is fine).
+4. Verified OK: root cause (`approvalMode: write` at both config :18),
+   bridge ask→block conversion (`ukit-bridge.js:296-308`), regex at
+   `c33FreezeAudit.test.js:83` `/TASK-00[1-4]/`, all cited test files exist,
+   opencode/claude/codex surfaces enumerated with sound deferrals, wave
+   dependency 006→007 correct, no deny-set shrink.
 
-NOTES: One blocking clarity issue (timeout mapping); the two consistency items are evidence hygiene for the report's baseline numbers. Amending FR-002 wording suffices for re-review — no code change required.
+#### Planner resolution (2026-09-20)
 
-### Round 1 — 2026-09-20 · independent reviewer (lane-A freeze spec/plan)
-VERDICT: Issues Found
+1. "Safe floor" claim removed everywhere: SPEC §0/§1.3/FR-002, PLAN §1/§3-D1,
+   §6, TASK-006 acceptance + test table now state the verified truth — absent
+   `approvalMode` ⇒ schema default `yolo`; unconfigured installs run
+   prompt-free gated only by the deny set + bridge. Residual risk recorded
+   explicitly in SPEC §1.3, FR-004 (audit-row Notes requirement), and a
+   premise note in PLAN §1 flagging it for user re-confirmation at cycle end.
+   Design unchanged (omission is still the only way user choice wins).
+2. Test-table row 4 rewritten to the consistent assertion: parsed `tools`
+   lacks the key AND raw template retains the `approvalMode` token inside the
+   mandated comment — same change applied in TASK-006 §Test Cases.
+3. FR-003(a) and PLAN test #1 now both assert the live file unconditionally
+   (repo-committed); the existsSync-guard edge case was dropped from
+   TASK-006's table since the file cannot be absent here.
 
-COMPLETENESS:
-  - All SPEC FRs map to tasks (TASK-001→FR-002, 002→FR-001, 003→FR-003, 004→FR-004, 005→FR-005); FR-006 carried by test/parity acceptance. Confirmed root causes in SPEC §1 match the planned fixes; §1.5 healthy-verified stop/ledger machinery is correctly excluded from fix scope and deferred to the audit.
-CONSISTENCY:
-  - BLOCKING: PLAN §3 TASK-003 claims salvage "fixes BOTH the omp freeze and the Claude-Code under-verification hole" — not true for the unrecoverable case. Under bypassPermissions `ask` is AUTO-APPROVED (SPEC §1.1), so truncated-and-unrecoverable payloads still skip block-dangerous/protect-files on the Claude side — i.e. the residual fail-open sits exactly in the YOLO/bypass environment the user reported. Either emit `deny` for unrecoverable input on fail-closed gates (the only verdict both hosts treat as closed) or explicitly document the residual hole + acceptance in TASK-005's audit; SPEC FR-003's "unverifiable → still human decision" does not hold under bypass.
-  - PLAN §3 says "three independent lanes plus one audit lane" but lists four fix tasks — wording only.
-CLARITY:
-  - Salvage contract must define "recoverable" as the field value being COMPLETE (closing quote/delimiter staged before truncation); a prefix parse must never run a gate verdict on a partially-recovered `command`/`file_path` — a truncated dangerous string can parse benign → fail-open. Edge 1 implies this; make it explicit in TASK-003/FR-003.
-  - TASK-001 "drop eval: prompt to a YOLO-compatible setting" and "widen the routine-command allowlist" name no target value or command set; Acceptance's "documented-safe set" has no referent — name the set or cite the doc.
-SCOPE:
-  - TASK-004 ships "one tool call per assistant message" unconditionally to every installed project — a workaround for ONE observed harness bug (SPEC §1.6). On healthy hosts it needlessly serializes legitimate parallel calls and contradicts batching guidance. Scope it conditionally (e.g. "if malformed/concatenated tool-input errors appear, issue calls one at a time") or label it a known-workaround; as written it is over-broad though not unsafe.
-YAGNI:
-  - none — rejected alternatives are soundly argued; no speculative abstraction.
+### Round 2 — Approved (independent plan review, 2026-09-20)
 
-NOTES: 1 blocking item (residual Claude-side fail-open vs the "fixes BOTH" claim — minimum fix is documenting it in audit + acceptance); salvage-completeness rule and TASK-004 scoping need wording tightened before implementation.
+All Round-1 findings verified resolved; no new inconsistencies introduced.
 
-### Round 2 — 2026-09-20 · independent reviewer (lane-A freeze spec/plan, final)
-VERDICT: Approved
-
-VERIFY R1-1 (unrecoverable → `deny`, not `ask`): PASS — SPEC FR-003 + SPEC §3
-constraint + PLAN §3 TASK-003 DECISION + Test Plan Edge 1 + Acceptance all
-specify `deny` for unrecoverable/incomplete decision fields; the
-bypassPermissions auto-approve hole (SPEC §1.1) is closed on both hosts, and
-under omp the deny surfaces visibly via TASK-002's actionable-reason contract.
-VERIFY R1-2 (recoverable = complete field value only): PASS — explicit in SPEC
-FR-003 and PLAN §3/Edge 2; a partial `command`/`file_path` never reaches a
-verdict (fail-open via benign-parsing truncated dangerous string prevented).
-VERIFY R1-3 (one-call-per-message conditional): PASS — SPEC FR-004 scopes the
-workaround to observed malformed/concatenated tool-input errors or
-known-affected harnesses; Acceptance requires the conditional form;
-healthy-host parallel calls preserved.
-VERIFY R1-4 (minors): PASS — "four independent fix tasks plus one audit lane"
-wording corrected.
-
-STANDARD PASS — Completeness: every FR maps to a task and measurable
-acceptance. Consistency: deny contract uniform across SPEC FR-003/§3 and PLAN
-§3/§4/§6. Clarity: salvage contract + verdict semantics unambiguous. Scope:
-fix tasks bounded to verified surfaces; audit-only deferrals explicit.
-YAGNI: no speculative work; rejected alternatives soundly argued.
-
-RESIDUAL (non-blocking): TASK-001's "documented-safe set" is still unnamed in
-PLAN; the referent is derivable from SPEC §1.2/§1.3 (eval prompt, compound
-fall-through, enumerated routine dev commands) — implementer should cite the
-chosen set in the task report.
+1. "Safe floor" claim fully corrected and consistent across SPEC §0/§1.3/
+   FR-002/FR-004, PLAN §1 (incl. premise note)/§3-D1/§6, TASK-006 acceptance +
+   test table, TASK-007 acceptance: absent `approvalMode` ⇒ schema default
+   `yolo`; residual risk (unconfigured installs auto-approve all but the 15
+   deny patterns + bridge chain) explicitly recorded in SPEC §1.3, FR-004
+   Notes requirement, TASK-007 acceptance, and flagged for user
+   re-confirmation at cycle report (PLAN §1).
+2. Test-table row 4 no longer self-contradicts — PLAN §4 row 4 and TASK-006
+   row 3 both assert parsed-key absence AND raw-token presence in the
+   mandated comment; catches both silent re-add and missing docs.
+3. FR-003(a) consistent — unconditional live-file assertion in FR-003(a),
+   PLAN test #1, TASK-006 row 1; "(when present)" hedge gone.
+4. Full checklist re-run: Completeness (FR-001..005 mapped to TASK-006/007,
+   scope in/out explicit), Consistency (regex widen `/TASK-\d+/` uniform;
+   deny-set preservation asserted in both files; wave 006→007 sound),
+   Clarity (executor-facing wording unambiguous), Scope/YAGNI (opencode flip
+   and `{{compact.*}}` literal correctly deferred), spec quality OK. Minor
+   non-blocking nit: PLAN §4 orders rows 3/4 opposite to TASK-006 rows 3/4 —
+   same assertions, ordering only.
 
 ## Planner Report
 
 PLANNER_MODEL: unic-smart — reported under the UNIC gateway alias per
 `.omp/config.yml` modelRoles (stable provider-neutral name; hidden backend ID
 not exposed to the agent). Authored by the main-session orchestrator lane
-acting as handoff-planner: this harness exposes no Agent/Task spawn tool, and a
-prior cycle used the same orchestrator-fallback convention.
-PLAN_REVIEW: Approved by claude (independent round-2 reviewer)
+acting as handoff-planner.
