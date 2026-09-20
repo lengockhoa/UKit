@@ -11,7 +11,9 @@ Deferred hook findings + residual risks — cycle C39 (TASK-001..005).
   `learning.episodes.autoWrite === true`; gate off / missing / corrupt
   config or absent node exits 0 immediately without touching stdin
   (~2084ms → ~14–40ms). The gate-on staged-read + `ukit memory episode`
-  flow is unchanged.
+  flow is unchanged. The gate probe itself is armed with an unref'd
+  `UKIT_HOOK_DEADLINE_MS` deadline (default 2s → exit 0, gate-off safe
+  default) so a wedged probe can never re-create the stall it prevents.
 - SessionEnd residual spawn cost (`chain-sessionend-all`) resolved: the
   background watchdog subshell in `session-episode.sh` inherited the
   child's stdout/stderr pipes, blocking captured-stdio callers ~2s after

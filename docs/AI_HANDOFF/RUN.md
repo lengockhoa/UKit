@@ -1,6 +1,6 @@
 Command: handoff-fullstack
-Goal: Handle remaining bugs in docs/AI_REPORT/2026-09-20-AI_REVIEW_BUGS_REPORT.md (deferred findings + residual risks), test, verify, then archive the report file.
+Goal: Handle remaining bugs in docs/AI_HANDOFF/archive/cycle-39/2026-09-20-AI_REVIEW_BUGS_REPORT.md (deferred findings + residual risks), test, verify, then archive the report file.
 Base: main
-Phase: I3 — W1 batch1 done (T001 gate-first fast path, T002 watchdog detach 2050ms→40ms; commit 38dda2ee); batch2 running T003+T004
-Cursor: watchdog armed (96239b51); report read — most F-findings already fixed in lane-B (commit 4b843f8d, TASK-233..236); remaining scope = deferred findings (SessionEnd residual spawns, 4 unmeasured hooks) + residual risks (budget-suffix honoring, failure-taxonomy watch)
-Next: collect T003+T004 → copy-back → wave commit → W2 T005 → I4 → reviews
+Phase: R4.5 — reviews done: T001 approved, T002/T003/T004 approved_minor, T005 changes_requested (RUN goal repoint — fixed this edit)
+Cursor: all 5 tasks implemented (commits 38dda2ee e1f233da 20fb4647); watchdog armed (96239b51)
+Next: re-review T005 → full yarn test → INDEX done → R5 push + npm publish 2.7.4 → Phase F archive

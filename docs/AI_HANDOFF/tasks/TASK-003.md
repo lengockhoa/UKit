@@ -1,9 +1,9 @@
 # TASK-003 — Regression guard: every chained script's `:N` suffix honors its original timeout
 
-- Status: `ready`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
+- Status: `approved_minor`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
 - Size: `S`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
-- Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
+- Reviewer: `claude (code-reviewer)`    <!-- model name reviewer dùng, set ở Phase 4 -->
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §FR-004
 - Supersedes: `(none)`  <!-- hoặc TASK-xxx — recovery task (-R<n>) thay thế một record kẹt -->
@@ -134,3 +134,15 @@ check (src/core/docContracts.js).
   task (this change adds one new test file, touches nothing else). Authoritative
   map lives in tests/hooks/chainTimeoutSuffixes.test.js SCRIPT_TIMEOUTS —
   update deliberately if a future cycle changes a script timeout.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: reviewer reran `yarn test tests/hooks/chainTimeoutSuffixes.test.js` (5/5 pass) and independently re-extracted every `"x.sh":N` arg from BOTH `templates/.claude/settings.json` and installed `.claude/settings.json` with a separate script — all 11 groups, zero mismatches, no unquoted `.sh` args exist. Map cross-checked against pre-consolidation git state (`git show 821e5ab6~1:templates/.claude/settings.json`): skill-router=20, auto-allow-bash=15, stale-spec-guard=11, four 12s, context-window-guard=10, rest=8 — SCRIPT_TIMEOUTS + DEFAULT_TIMEOUT=8 match exactly; the map is a deliberate source of truth, not hand-duplicated from the strings it asserts.
+- FINDINGS:
+  - Mutation-proof confirmed: case 4 routes mutated fixtures through the same `collectMismatches` path — rejects skill-router :20→:12 AND a dropped suffix (:null). The guard demonstrably guards.
+  - Outer-timeout invariant (case 3) holds on real data: worst group PreToolUse/Edit|Write outer=73 ≥ declared sum=63.
+  - MINOR (non-blocking): (a) Vacuous-pass hole — tests 1–2 only inspect extracted args; a group whose command drops ALL script args (`--emit-verdict -` with nothing after), or writes the suffix inside the quotes (`"x.sh:12"`), extracts zero args and passes silently. The sibling consolidation test asserts the runner is invoked but never that ≥1 script arg exists. Cheap hardening: `expect(extractScriptArgs(group).length).toBeGreaterThan(0)` per group. (b) Unknown-script default — a new script added at `:8` passes without a deliberate map update (only non-8 suffixes trip); matches the "all others=8" contract but a "script must be in the map" assertion would make drift fully loud.
+- NEXT_STATUS_FOR_INDEX: `approved_minor`

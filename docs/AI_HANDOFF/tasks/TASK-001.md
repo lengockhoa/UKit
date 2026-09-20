@@ -176,3 +176,16 @@ Post-fix held-stdin gate-off elapsed: ~2084ms → **<500ms** (test measures hook
 
 - Status: PASS
 - Note: all 4 §Test Cases green; no `tests/hooks/` regression; WORKLOG updated; docs/CHANGELOG not user-facing beyond hook behaviour (advisory SessionEnd hook — no doc contract change needed).
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: reviewer reran `yarn test tests/hooks/sessionEpisodeHook.test.js tests/hooks/chainSessionEnd.test.js` (8/8 pass) + `sessionEpisode.test.js` + `hookInputBounds.test.js` (38 pass); `diff` confirms installed `.claude/hooks/session-episode.sh` byte-identical to template.
+- FINDINGS:
+  - Gate-first ordering is correct and preserves the SPEC §7b/TASK-231 contract: gate off/missing/corrupt config/absent node → `exit 0` before stdin is touched; gate on → unchanged staged-read + dedupe-on-ledgerKey `ukit memory episode` flow. ALWAYS-exit-0 holds on every path (command-substitution fallback `|| __ukit_ep_gate="0"`, `|| true` on the second node step, final `exit 0`).
+  - Gate probe cannot stall on normal failure modes: node ENOENT or non-zero → gate=0 → exit 0 fast. Malformed stdin never reached gate-off; gate-on, inner node reads the staged file defensively.
+  - Tests 1–2 are genuine RED (verified mechanism: pre-fix staged read burned the 2s watchdog under held stdin; recorded RED_OUTPUT 2084/2075ms matches). Test 4 pins the gate-on contract including UKIT_SESSION_ID propagation.
+  - MINOR (non-blocking): (a) the T005 `UKIT_HOOK_DEADLINE_MS` setTimeout in the gate probe is cosmetic — `fs.readFileSync` is synchronous and cannot be preempted; harmless dead weight. (b) A `node` shim that hangs without executing would block the `$(...)` unboundedly — pre-existing risk shared by the old tail node call, not a regression. (c) Corrupt-config test (case 3) passes pre-fix too — weak RED, acceptable as edge coverage.
+- NEXT_STATUS_FOR_INDEX: `approved`

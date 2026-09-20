@@ -170,3 +170,16 @@ real 0.04 ×9   →  median ≈ 40ms (pre-trim median ≈ 2050ms)
   present) — under the ≤150ms accept bar; finding `chain-sessionend-all`
   is closed by trim-with-parity (telemetry + `:8` + fail-open + settings
   parity all preserved and test-pinned).
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: reviewer reran `chainSessionEnd.test.js` (4/4, median 26.1ms n=10) + `hookChainConsolidation.test.js` green + `sessionEpisode.test.js` green; settings files confirmed unchanged — parity/contract tests are satisfiable as-is, trim confined to the hook script.
+- FINDINGS:
+  - Root cause verified independently: `hook-process.mjs` spawns children with `stdio: pipe` and settles on `close`, which waits for every inherited writer; the `( sleep 2; kill … ) &` watchdog subshell inherited the child's stdout/stderr, adding ~2s to every SessionEnd chain run. The `>/dev/null 2>&1 &` detach is the correct minimal fix.
+  - Detach semantics are safe: `kill "$UKIT_HEAD_PID"` signal delivery is unchanged (only the subshell's fds are redirected); an orphaned `sleep 2` left after `kill "$UKIT_WATCH_PID"` now holds no captured pipes, so the earlier stall class cannot re-form. Watchdog bound, `:8` budget, per-script telemetry, and fail-open posture all preserved.
+  - MINOR (test quality, non-blocking): §Test Cases #4 specified running "the real settings SessionEnd command"; the implemented residual test times the runner against `/nonexistent/session-episode.sh:8`, measuring only the runner+node floor. It would NOT have failed pre-fix — the watchdog-detach regression has no automated pin; only the manual `/usr/bin/time` loop (2050→40ms, recorded in report) captured it. Recommend a follow-up test running the real `session-episode.sh` (gate ON) under the runner to lock the fix.
+  - Remaining contract tests (single runner call, `session-episode.sh:8`, timeout ≥8, installed/rendered parity, fail-open on absent script) correctly pin the unchanged wiring.
+- NEXT_STATUS_FOR_INDEX: `approved_minor`

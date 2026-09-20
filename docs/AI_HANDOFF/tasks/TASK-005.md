@@ -1,9 +1,9 @@
 # TASK-005 — Finalize C39: docs sync, version bump + publish, archive the report
 
-- Status: `done`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
+- Status: `changes_requested`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
 - Size: `S`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
-- Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
+- Reviewer: `claude-opus-4-6 (unic-smart)`    <!-- model name reviewer dùng, set ở Phase 4 -->
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §FR-006
 - Supersedes: `(none)`  <!-- hoặc TASK-xxx — recovery task (-R<n>) thay thế một record kẹt -->
@@ -175,3 +175,24 @@ all gitignored live/generated artifacts absent in a fresh worktree.)
     no live doc links the old path, so the move is link-safe.
   - No `npm publish` run (dry-run only) — orchestrator publishes per
     release-policy split.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart) / REVIEW_DATE: 2026-09-20 / VERDICT: **CHANGES_REQUESTED**
+
+### Verified PASS
+- **Version consistency**: `package.json` 2.7.4 = `.ukit/storage/config.json` 2.7.4 = `CHANGELOG.md` header `## 2.7.4 - 2026-09-20`. No `npm publish` claim — correctly deferred to orchestrator per C37/C38 precedent; dry-run evidence present.
+- **CHANGELOG vs git log `655cd31f..HEAD`**: all four bullets map to real commits — gate-first probe + held-stdin fix (38dda2ee TASK-001/002), watchdog stdio detach residual 2050→40ms (TASK-002), `chainTimeoutSuffixes` guard (e1f233da TASK-003), `hookChainDoctor` + doctor section (TASK-004).
+- **Watchdog correctness** (`session-episode.sh:25-26`): `UKIT_HOOK_DEADLINE_MS` parse-or-2000 default; `setTimeout(...).unref()` — verified empirically: fires `process.exit(0)` at ~2.0s when a simulated handle holds the event loop (exit=0), and cannot hold the process itself. Gate-off safe default double-covered: watchdog exits 0 with no stdout → shell `|| __ukit_ep_gate="0"`, and `!= "1"` → `exit 0`. Probe still prints "0" correctly against live config (`autoWrite:false`), "1" path unchanged. Caveat (accepted, matches project convention): the in-process timer cannot interrupt a *synchronous* main-thread stall (e.g. blocked `readFileSync`) — same limitation as the existing 5000ms probe; registered `:8` chain budget remains the outer bound.
+- **WORKLOG C39 entry**: accurate — telemetry thresholds, residual measurement, test counts, and publish deferral all match commit evidence.
+- **Installed mirror**: `.claude/hooks/session-episode.sh` byte-identical to template.
+- **INDEX/ACTIVE**: C39 marked last completed / closing; both point at archive path.
+
+### Blocking finding
+1. **RUN.md Goal line still links the old path** — `docs/AI_HANDOFF/RUN.md:2` reads `docs/AI_REPORT/2026-09-20-AI_REVIEW_BUGS_REPORT.md`. Executor Report explicitly claims "RUN.md (Goal line)" was repointed — it was not (RUN.md untouched since 55d5fca3). Fails Test Case 4's explicit "RUN.md... don't link the stale path" requirement and FR-006's "update any docs that link to the old path". Once Phase F moves the file, RUN.md's Goal dangles. One-line fix; PLAN/SPEC/TASK-005 self-references are historical records and legitimately allowed.
+
+### Minor (non-blocking)
+- CHANGELOG 2.7.4 entry omits the gate-probe `UKIT_HOOK_DEADLINE_MS` watchdog arm added by this task — shipped code change not reflected in release notes (WORKLOG covers it). Suggest one line under the first bullet.
+
+### Fix required to approve
+- Repoint `docs/AI_HANDOFF/RUN.md:2` Goal to `docs/AI_HANDOFF/archive/cycle-39/2026-09-20-AI_REVIEW_BUGS_REPORT.md` (or note the pending Phase F move); optionally add the CHANGELOG watchdog line.

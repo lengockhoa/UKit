@@ -1,9 +1,9 @@
 # TASK-004 — `ukit doctor` hook-chain health check (failure-taxonomy observability)
 
-- Status: `pending_review`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
+- Status: `approved_minor`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
 - Size: `M`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
-- Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
+- Reviewer: `claude (code-reviewer)`    <!-- model name reviewer dùng, set ở Phase 4 -->
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §FR-005
 - Supersedes: `(none)`  <!-- hoặc TASK-xxx — recovery task (-R<n>) thay thế một record kẹt -->
@@ -155,3 +155,15 @@ check (src/core/docContracts.js).
     the check never enters the blocking set (exit code untouched).
   - `doctor.js` renders a dedicated `[UKit] Hook-chain checks:` section after
     the permission report.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: reviewer reran `yarn test tests/cli/hookChainDoctor.test.js` (5/5 pass) + live `node bin/ukit doctor` on this repo → `✓ hook-chain health (info)` with real counts (3423 rows / 32 files). Seeded a temp `review-seed.jsonl` with `outcome:"timeout"` + `outcome:"budget-exhausted"` rows → doctor printed `✗ hook-chain health (warning)` + remedy, exit code stayed **0**, "All checks passed." — advisory posture verified end-to-end; seed file removed.
+- FINDINGS:
+  - Taxonomy is REAL in `templates/.claude/ukit/runtime/hook-chain-runner.mjs`: `chainFailureKind` maps overflow→`output-overflow`, timeout→`timeout`, signal→`signal`, spawn→`error`, non-zero→`exit-code`; row `outcome` = `budget-exhausted` | firstFailure.failureKind | `ok` — exactly what the check keys on. FAILURE_OUTCOMES additionally covers `signal`/`error` (present in the taxonomy, correct to flag).
+  - Bounds enforced as claimed: 24h mtime window → newest 32 files → ≤512KB tail-read/file (first partial line dropped) → ≤5000 chain rows parsed; malformed lines skipped, unreadable files skipped, missing dir → pass. No path flips exit code: `hookChainHealth` never enters `allFailedChecks`/`blockingFailures` (doctor.js:487-489).
+  - MINOR (non-blocking): (a) `exit-code` outcome is NOT flagged — a non-zero natural exit (incl. a deliberate deny) renders as "all outcome:ok"-adjacent pass since detail says `all outcome:ok` only when failureKinds is empty; with exit-code rows the detail still claims all-ok, which is mildly misleading (counts do record it). Spec's named taxonomy excludes exit-code, so defensible — but a gate exiting 2 as a deny shows up as a clean pass. (b) `fs.readdir`+`stat` runs over ALL `.jsonl` entries before the 32-file cap — a pathological 10k-file dir pays O(n) stats; can't hang (bounded), but the mtime filter could run on `stat` lazily. (c) No test exercises the bounds themselves (24h window, 32-file cap, 512KB tail, 5k rows) — bounds are verified by reading the code, not by tests; task didn't require it. (d) Detail text "fail-closed outcomes" overstates — the outcome taxonomy doesn't distinguish fail-closed from advisory scripts; an advisory script's timeout also warns (safe direction, but the wording isn't literally true).
+- NEXT_STATUS_FOR_INDEX: `approved_minor`
