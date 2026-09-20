@@ -270,6 +270,18 @@ Internals: `src/core/permissionPolicy.js` compiles the semantic policy (preceden
   Each new `.sh` step costs a fresh spawn (~30–100ms on the hot path); `.mjs` steps run
   in-proc in the runner with identical `:N` semantics. Keep the `.sh` thin wrapper
   only when a direct/debug invocation path is needed.
+- **Module-step contract:** a `"<path>.mjs[:N]"` arg is imported in-proc and must
+  export `runHook(ctx) -> {code, stdout, stderr}`; `ctx` =
+  `{payload, payloadText, projectRoot, env, deadlineMs, signal}`. A throw reports
+  `error`; a `deadlineMs`/`signal` breach reports `timeout` + `killed`. Export
+  `hookFailClosed = true` to join the fail-closed registry (infra failure → exit 2,
+  else 1) — the name-based `FAIL_CLOSED_SCRIPTS` list covers
+  `sensitive-data-guard.mjs` + `block-dangerous.mjs`. `isDirectRun()` gates a CLI
+  mode so the same file stays directly invocable; `UKIT_HOOK_DEADLINE_MS` is
+  scrubbed from `process.env`/`ctx.env` around import. Shipped modules:
+  `sensitive-data-guard.mjs`, `block-dangerous.mjs`, `record-execution.mjs`
+  (`hookFailClosed = false`; uses `setLedgerMessageEmitter` on
+  `execution-ledger.mjs` for the `noteSweepFailure` systemMessage).
 - The same test also guards the settings↔bridge mirror: `HOOK_EVENT_MAP` in
   `templates/.omp/hooks/pre/ukit-bridge.js` must equal the settings chain args 1:1
   per event/matcher.

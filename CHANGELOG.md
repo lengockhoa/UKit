@@ -2,6 +2,44 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.5 - 2026-09-20
+
+Hook performance work — cycle C40 (TASK-001..006): `.mjs` module steps,
+fail-closed registry, and a hook budget guard.
+
+- `hook-chain-runner` supports `"<path>.mjs[:N]"` module steps: the arg is
+  imported in-proc and its `runHook(ctx)` is invoked with
+  `{payload, payloadText, projectRoot, env, deadlineMs, signal}` — no child
+  process spawn on the hot path. A throw reports `error`, a
+  `deadlineMs`/`AbortSignal` breach reports `timeout` + `killed`; infra
+  failures exit 2 when the step is fail-closed, else 1. Every step appends a
+  `recordHookTiming` telemetry row under its `<name>.mjs` hook name, and
+  `UKIT_HOOK_DEADLINE_MS` is scrubbed from `process.env`/`ctx.env` around the
+  import so a stale host deadline cannot leak into module steps.
+- Fail-closed registry extended: `sensitive-data-guard.mjs` and
+  `block-dangerous.mjs` join `FAIL_CLOSED_SCRIPTS`, so module-step verdicts
+  keep the same fail-closed posture as the `.sh` wrappers they replaced.
+- `sensitive-data-guard`, `block-dangerous`, and `record-execution` ported to
+  dual-mode modules: each `.mjs` exports `runHook(ctx)` for chain execution
+  plus an `isDirectRun()` CLI path for standalone/debug invocation;
+  `hookFailClosed` is exported per module (`true` for the two gates, `false`
+  for the telemetry sink). The `.sh` files remain as thin wrappers — staging,
+  salvage glue (`UKIT_SALVAGED_*` env), telemetry, then a single
+  `node <module>.mjs` call — with byte-identical verdicts verified against the
+  pre-port implementations. `record-execution.mjs` also exposes
+  `setLedgerMessageEmitter` on `execution-ledger.mjs` so in-proc runs route
+  the `noteSweepFailure` systemMessage through the emitter instead of fd 1.
+- Settings + bridge wiring: `settings.json` chains and the omp bridge
+  `HOOK_EVENT_MAP` now point at the `.mjs` steps; the bridge's
+  `TIMEOUT_STAYS_CLOSED` / payload-stays-closed checks cover
+  `block-dangerous.mjs` so verdicts stay identical after the swap.
+- Hook budget guard: `tests/hooks/hookChainBudget.test.js` enforces ≤8 chain
+  steps per group, requires a `:N` suffix on every `.sh|mjs` arg, and pins
+  outer `timeout` ≥ Σ(:N) + 10s — adding or removing a hook without updating
+  the outer fails loudly. The same suite asserts the settings↔bridge mirror
+  1:1 for every event/matcher lane. The contract is documented under
+  `UKIT_INTERNALS.md → Hook budget`.
+
 ## 2.7.4 - 2026-09-20
 
 Deferred hook findings + residual risks — cycle C39 (TASK-001..005).
