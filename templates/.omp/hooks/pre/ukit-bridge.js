@@ -32,7 +32,7 @@ import { resolveChainExecTimeoutMs } from '../../../.claude/ukit/runtime/hook-ch
 
 export const HOOK_EVENT_MAP = {
   tool_call: {
-    'Read|Grep|Glob': ['sensitive-data-guard.sh'],
+    'Read|Grep|Glob': ['sensitive-data-guard.mjs'],
     'Edit|Write': [
       'protect-files.sh',
       'stale-spec-guard.sh',
@@ -43,19 +43,19 @@ export const HOOK_EVENT_MAP = {
     ],
     Bash: [
       'auto-allow-bash.sh',
-      'block-dangerous.sh',
-      'sensitive-data-guard.sh',
+      'block-dangerous.mjs',
+      'sensitive-data-guard.mjs',
       'handoff-model-guard.sh',
       'context-hardcap-gate.sh',
       'verification-guard.sh',
     ],
   },
   tool_result: {
-    'Read|Grep|Glob': ['record-execution.sh'],
-    'Edit|Write': ['post-edit-verify.sh', 'record-execution.sh', 'task-watchdog.sh'],
-    Bash: ['compress-output.sh', 'record-execution.sh'],
+    'Read|Grep|Glob': ['record-execution.mjs'],
+    'Edit|Write': ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh'],
+    Bash: ['compress-output.sh', 'record-execution.mjs'],
   },
-  before_agent_start: ['sensitive-data-guard.sh', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
+  before_agent_start: ['sensitive-data-guard.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
   'session.compacting': ['reinject-context.sh'],
   session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh'],
 };
@@ -99,12 +99,18 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
   'context-hardcap-gate.sh',
   'block-dangerous.sh',
   'sensitive-data-guard.sh',
+  // TASK-005 (SPEC §FR-008): the three ported hooks now run as in-proc .mjs
+  // module steps; the .sh names stay registered for the thin-wrapper fallback.
+  'block-dangerous.mjs',
+  'sensitive-data-guard.mjs',
 ]);
 
 export const ADVISORY_SCRIPTS = new Set([
   'skill-router.sh',
   'verification-guard.sh',
   'record-execution.sh',
+  // TASK-005: record-execution now runs as an .mjs module step (advisory).
+  'record-execution.mjs',
   'auto-allow-bash.sh',
   'pre-edit-backup.sh',
   'vision-router.sh',
@@ -130,7 +136,9 @@ function classifyFailure(scriptName) {
 // must not create. One deliberate exception: block-dangerous.sh is the gate the user
 // explicitly required to never fail open (destructive-command protection), so a Bash chain
 // whose dangerous-command check timed out stays blocked with the honest reason.
-const TIMEOUT_STAYS_CLOSED = new Set(['block-dangerous.sh']);
+// TASK-005: block-dangerous runs as an .mjs module step now — both names stay
+// closed (the .sh thin wrapper is still invocable as a fallback path).
+const TIMEOUT_STAYS_CLOSED = new Set(['block-dangerous.sh', 'block-dangerous.mjs']);
 
 // TASK-018: the hook-chain-runner's failure taxonomy. Infrastructure outcomes
 // (overflow / timeout / signal / budget-exhausted) produced NO verdict, so their
@@ -594,7 +602,7 @@ export async function runScriptChain(
     // stay closed; everything else fails open loudly. Neither reason carries any
     // payload content — only the classification and byte count.
     const payloadStaysClosed = payloadProbe !== null
-      && (failClosedOnTransportError || scripts.includes('block-dangerous.sh'));
+      && (failClosedOnTransportError || scripts.includes('block-dangerous.sh') || scripts.includes('block-dangerous.mjs'));
     if (payloadStaysClosed) {
       const integrityReason = `UKit hook payload transport failed: the staged payload file was `
         + `${payloadProbe === 'missing' ? 'removed' : 'truncated'} before the chain could read it `

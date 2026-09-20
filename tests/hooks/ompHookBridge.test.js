@@ -31,7 +31,7 @@ function extractScriptNames(command) {
   // TASK-234: a consolidated chain-runner command embeds every script as
   // `"<path>.sh":<seconds>` args — collect all of them, not just the first.
   const names = [];
-  const re = /hooks\/([A-Za-z0-9._-]+\.sh)/g;
+  const re = /hooks\/([A-Za-z0-9._-]+\.(?:sh|mjs))/g;
   let m;
   while ((m = re.exec(String(command))) !== null) names.push(m[1]);
   return names;
@@ -177,7 +177,7 @@ describe('case 3: exit 2 blocks and surfaces stderr as reason', () => {
     const scripts = HOOK_EVENT_MAP.tool_call.Bash;
     const reason = 'UKit requires your decision before an irreversible command.';
     const { pi } = makeFakePi({
-      'block-dangerous.sh': {
+      'block-dangerous.mjs': {
         code: 2,
         stdout: JSON.stringify({
           hookSpecificOutput: {
@@ -208,7 +208,7 @@ describe('case 3: exit 2 blocks and surfaces stderr as reason', () => {
 describe('TASK-002: ask verdict is user-visible and recoverable', () => {
   const askReason = 'UKit requires your decision before an irreversible command.';
   const askStub = () => ({
-    'block-dangerous.sh': {
+    'block-dangerous.mjs': {
       code: 2,
       stdout: JSON.stringify({
         hookSpecificOutput: {
@@ -247,7 +247,7 @@ describe('TASK-002: ask verdict is user-visible and recoverable', () => {
 
   it('a deny verdict still blocks WITHOUT a display note (path unchanged)', async () => {
     const { pi, messages } = makeFakePi({
-      'block-dangerous.sh': {
+      'block-dangerous.mjs': {
         code: 2,
         stdout: JSON.stringify({
           hookSpecificOutput: {
@@ -267,7 +267,7 @@ describe('TASK-002: ask verdict is user-visible and recoverable', () => {
 
   it('exit-2-without-JSON still blocks with the stderr reason (regression)', async () => {
     const { pi } = makeFakePi({
-      'block-dangerous.sh': { code: 2, stderr: 'BLOCKED: raw stderr verdict' },
+      'block-dangerous.mjs': { code: 2, stderr: 'BLOCKED: raw stderr verdict' },
     });
     const result = await runScriptChain(pi, HOOK_EVENT_MAP.tool_call.Bash, bashPayload, { projectRoot: '/proj' });
     expect(result.block).toBe(true);
@@ -311,7 +311,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
   it('an eval tool_call runs the Bash chain and a block-dangerous.sh verdict still asks', async () => {
     const reason = 'UKit requires your decision before an irreversible command.';
     const stub = {
-      'block-dangerous.sh': {
+      'block-dangerous.mjs': {
         code: 2,
         stdout: JSON.stringify({
           hookSpecificOutput: {
@@ -330,7 +330,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     );
     expect(result.toolName).toBe('Bash');
     expect(calls).toEqual(
-      HOOK_EVENT_MAP.tool_call.Bash.slice(0, HOOK_EVENT_MAP.tool_call.Bash.indexOf('block-dangerous.sh') + 1),
+      HOOK_EVENT_MAP.tool_call.Bash.slice(0, HOOK_EVENT_MAP.tool_call.Bash.indexOf('block-dangerous.mjs') + 1),
     );
     expect(result.ask).toBe(true);
     expect(result.reason).toContain(reason);
@@ -596,7 +596,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
 
   it('keeps a killed block-dangerous.sh verdict closed — destructive-command protection never fails open', async () => {
     const { pi } = makeFakePi({
-      'block-dangerous.sh': { code: 0, killed: true },
+      'block-dangerous.mjs': { code: 0, killed: true },
     });
     const result = await runToolCall(
       pi,
@@ -1012,6 +1012,10 @@ describe('classification tables', () => {
       'context-hardcap-gate.sh',
       'block-dangerous.sh',
       'sensitive-data-guard.sh',
+      // TASK-005: the two ported gates run as .mjs module steps; .sh names stay
+      // registered for the thin-wrapper fallback path.
+      'block-dangerous.mjs',
+      'sensitive-data-guard.mjs',
     ];
     const expectedAdvisory = [
       'skill-router.sh',
@@ -1028,6 +1032,8 @@ describe('classification tables', () => {
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
       'record-execution.sh',
+      // TASK-005: record-execution now runs as an .mjs module step (advisory).
+      'record-execution.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
       'verification-guard.sh',
     ];
@@ -2105,7 +2111,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     const scripts = HOOK_EVENT_MAP.tool_call.Bash;
     const stub = {
       'auto-allow-bash.sh': { code: 0, failureKind: 'ok' },
-      'block-dangerous.sh': { code: 1, killed: true, failureKind: 'budget-exhausted' },
+      'block-dangerous.mjs': { code: 1, killed: true, failureKind: 'budget-exhausted' },
     };
     const { pi } = makeFakePi(stub);
     const result = await runScriptChain(pi, scripts, {
@@ -2116,7 +2122,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
       cwd: '/proj',
     }, { projectRoot: '/proj' });
     expect(result.block).toBe(true);
-    expect(result.reason).toContain('block-dangerous.sh');
+    expect(result.reason).toContain('block-dangerous.mjs');
   });
 });
 

@@ -78,3 +78,57 @@ yarn test   # full suite — wave boundary
   (TASK-002/003/004); runner module-step support (TASK-001).
 - Produces: final settings.json + bridge shape consumed by TASK-006's guard test
   (group step lists, `:N` values, outer timeouts — unchanged except basenames).
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code (Bash/Edit/Write tools)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Status: PASS
+
+### RED_OUTPUT (pre-swap, chainWiringModuleSteps.test.js)
+
+```
+ FAIL  settings.json .mjs arg swaps (template + installed)
+   installed PreToolUse/Read|Grep|Glob: expected [ [ 'sensitive-data-guard.sh', 8 ] ]
+     to deeply equal [ [ 'sensitive-data-guard.mjs', 8 ] ]
+ FAIL  registries cover the .mjs names
+   FAIL_CLOSED missing sensitive-data-guard.mjs: expected false to be true
+ FAIL  bridge HOOK_EVENT_MAP mirrors settings 1:1
+   expected [ 'sensitive-data-guard.sh' ] to deeply equal settings .mjs list
+ Test Files  1 failed | 1 passed (2)   Tests  3 failed | 11 passed (14)
+```
+
+### Verification Output
+
+```
+yarn test tests/hooks/chainWiringModuleSteps.test.js tests/hooks/hookChainConsolidation.test.js \
+  tests/hooks/chainTimeoutSuffixes.test.js tests/hooks/ompHookBridge.test.js \
+  tests/hooks/chainSessionEnd.test.js tests/hooks/blockDangerous.test.js \
+  tests/hooks/sensitiveDataGuard.test.js
+ → Test Files 7 passed (7) | Tests 215 passed (215)
+
+yarn test (full suite)
+ → Test Files 7 failed | 202 passed (209) | Tests 11 failed | 3141 passed (3152)
+   10 of 11 failures are PRE-EXISTING on main (verified via `git stash` rerun):
+   configDocsSync (Release Policy mirror absent on main), contextDocsParity,
+   docContracts, docRegistry, instructionRender ×3, liveStateDocs ×2
+   (WORKLOG_ARCHIVE.md missing on main). 1 failure was caused by this task —
+   installPipeline BUG-C21-16 expected `block-dangerous.sh` in the Bash chain —
+   fixed in the same commit (indexOf('block-dangerous.mjs')); now green (140/140).
+```
+
+### Note
+
+- `.claude/settings.json` + `.omp/hooks/pre/ukit-bridge.js` mirrors updated on
+  disk (byte-identical to templates; verified by test + `diff -q`) — they are
+  gitignored, so the commit carries only tracked files (per worktree rule).
+- Runner `FAIL_CLOSED_SCRIPTS` already covers both `.mjs` gate names (TASK-001)
+  — verified, no runner edits.
+- Bridge semantic checks updated alongside the spec'd registry adds:
+  `TIMEOUT_STAYS_CLOSED` += `block-dangerous.mjs`; payload-stays-closed check
+  covers `block-dangerous.mjs` — required for identical verdicts post-swap.
+- `chainWiringModuleSteps.test.js` parity case: pre-swap `.sh` chain vs
+  post-swap `.mjs` chain on a sk- secret payload → identical exit 2, stdout,
+  stderr bytes via real `--emit-verdict` runner.
+- Commit: fe90aac8 on handoff/task-005 (worktree only; never pushed).

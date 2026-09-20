@@ -28,7 +28,12 @@ const SCRIPT_TIMEOUTS = {
 };
 const DEFAULT_TIMEOUT = 8; // all other scripts keep their original 8s
 
-const SCRIPT_ARG_RE = /"([^"]*\.sh)"(?::(\d+))?/g;
+// TASK-005 (SPEC §FR-008): chain args may name `.sh` children or `.mjs` in-proc
+// module steps — both must carry a `:N` suffix. The same-commit arg swap relies
+// on this regex so suffix-less args of EITHER kind still trip the guard.
+// Scoped to `hooks/` paths so the runner arg itself (`hook-chain-runner.mjs`,
+// which legitimately carries no :N) is never mistaken for a chain step.
+const SCRIPT_ARG_RE = /"([^"]*hooks\/[^"]*\.(?:sh|mjs))"(?::(\d+))?/g;
 
 function loadRenderedTemplateSettings() {
   return JSON.parse(renderTemplateString(fs.readFileSync(SETTINGS_TEMPLATE, 'utf8'), {
@@ -115,6 +120,28 @@ describe('chainTimeoutSuffixes — every :N suffix honors its original timeout',
       dropped.hooks.Stop[0].hooks[0].command.replace('completion-gate.sh":8', 'completion-gate.sh"');
     expect(collectMismatches(dropped)).toEqual([
       expect.stringContaining('completion-gate.sh has :null expected :8'),
+    ]);
+  });
+
+  it('SCRIPT_ARG_RE accepts .mjs:N args and still rejects suffix-less .mjs args', () => {
+    // TASK-005: `.mjs` module-step args must carry the same :N contract as `.sh`.
+    const fixture = JSON.parse(JSON.stringify(settings));
+    fixture.hooks.PreToolUse.find((g) => g.matcher === 'Read|Grep|Glob').hooks[0].command =
+      'node runner - "/x/hooks/sensitive-data-guard.mjs":8';
+    expect(collectMismatches(fixture)).toEqual([]);
+
+    const bareMjs = JSON.parse(JSON.stringify(settings));
+    bareMjs.hooks.PreToolUse.find((g) => g.matcher === 'Read|Grep|Glob').hooks[0].command =
+      'node runner - "/x/hooks/sensitive-data-guard.mjs"';
+    expect(collectMismatches(bareMjs)).toEqual([
+      expect.stringContaining('sensitive-data-guard.mjs has :null expected :8'),
+    ]);
+
+    const wrongMjs = JSON.parse(JSON.stringify(settings));
+    wrongMjs.hooks.PreToolUse.find((g) => g.matcher === 'Read|Grep|Glob').hooks[0].command =
+      'node runner - "/x/hooks/sensitive-data-guard.mjs":5';
+    expect(collectMismatches(wrongMjs)).toEqual([
+      expect.stringContaining('sensitive-data-guard.mjs has :5 expected :8'),
     ]);
   });
 

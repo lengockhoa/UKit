@@ -888,7 +888,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     // the joined command sequence (script position), not array position.
     const bashChain = bashPreToolHookCommands.join(' ');
     const guardIndex = bashChain.indexOf('verification-guard.sh');
-    const dangerousIndex = bashChain.indexOf('block-dangerous.sh');
+    // TASK-005: block-dangerous now runs as an .mjs module step in the chain.
+    const dangerousIndex = bashChain.indexOf('block-dangerous.mjs');
 
     // BUG-C21-16: shipped-but-never-registered was a silent dead gate; it is an
     // advisory PreToolUse Bash hook, so it belongs in this chain after the gates.
