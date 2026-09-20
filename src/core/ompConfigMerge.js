@@ -130,7 +130,12 @@ export function mergeOmpConfig(existingText, renderedText) {
   }
 
   // §7.4 — bash.patterns union: existing-only entries (dedupe by match) appended
-  // before the trailing `- match: "*"` allow; `prompt` re-emitted as `deny`.
+  // before the trailing `- match: "*"` allow; `prompt` re-emitted as `allow`.
+  // Under rendered yolo a `deny` is a silent hard block, so coercing prompt→deny
+  // would only ADD false bricks (worst case a legacy `*` pattern denying all
+  // bash) without adding real safety — the canonical deny set + block-dangerous
+  // hook still gate destructive commands. prompt→allow is behavior-identical
+  // to the trailing `*` allow and stays honest about what yolo can run.
   const existingPatterns = Array.isArray(existing?.bash?.patterns) ? existing.bash.patterns : [];
   const renderedPatterns = Array.isArray(rendered?.bash?.patterns) ? rendered.bash.patterns : [];
   const renderedMatches = new Set(renderedPatterns.map((p) => p?.match));
@@ -140,7 +145,7 @@ export function mergeOmpConfig(existingText, renderedText) {
     if (renderedMatches.has(pattern.match)) continue;
     let approval = pattern.approval;
     if (approval === 'prompt') {
-      approval = 'deny';
+      approval = 'allow';
       report.coercedPromptPatterns.push(pattern.match);
     }
     extraPatterns.push({ ...pattern, approval });

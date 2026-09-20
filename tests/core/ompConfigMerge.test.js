@@ -218,12 +218,12 @@ describe('mergeOmpConfig', () => {
     expect(text).toContain('# Preserved by UKit unattended migration (C35):');
   });
 
-  it('case 4: prompt coercion — pattern prompt→deny, custom approval prompt dropped', () => {
+  it('case 4: prompt coercion — pattern prompt→allow (cycle-41), custom approval prompt dropped', () => {
     const { text, report } = mergeOmpConfig(PROMPT_FIXTURE, RENDERED);
     const parsed = YAML.parse(text);
     const docker = parsed.bash.patterns.find((p) => p.match === 'docker *');
     expect(docker).toBeDefined();
-    expect(docker.approval).toBe('deny');
+    expect(docker.approval).toBe('allow');
     expect(parsed.tools.approval.myCustomTool).toBeUndefined();
     expect(report.coercedPromptPatterns).toContain('docker *');
     expect(report.strippedPromptApprovals).toContain('myCustomTool');
@@ -360,5 +360,79 @@ compaction:
     });
     expect(results[0].action).toBe('unchanged');
     expect(results[0].migrationReport?.migrated).toBeFalsy();
+  });
+
+  // cycle-41 TASK-002 — preserved legacy `prompt` bash.patterns coerce to
+  // `allow`, not `deny`: under rendered yolo a deny is a silent hard block, so
+  // a legacy broad pattern (worst case `*`) becomes a global brick after
+  // `ukit update`. Preserved `deny`/`allow` entries still pass through.
+  it('cycle41-1: preserved {match: "docker *", approval: "prompt"} merges to allow + recorded in report', () => {
+    const { text, report } = mergeOmpConfig(PROMPT_FIXTURE, RENDERED);
+    const parsed = YAML.parse(text);
+    const docker = parsed.bash.patterns.find((p) => p.match === 'docker *');
+    expect(docker).toBeDefined();
+    expect(docker.approval).toBe('allow');
+    expect(report.coercedPromptPatterns).toContain('docker *');
+  });
+
+  it('cycle41-2: preserved {match: "*", approval: "prompt"} never becomes a global deny', () => {
+    const wildcardPrompt = `tools:
+  approval:
+    bash: allow
+
+bash:
+  patterns:
+    - match: "*"
+      approval: prompt
+`;
+    const { text, report } = mergeOmpConfig(wildcardPrompt, RENDERED);
+    const parsed = YAML.parse(text);
+    const denied = parsed.bash.patterns.filter((p) => p.approval === 'deny');
+    // only the canonical `rm -rf *` deny survives — never a `*` deny
+    expect(denied.map((p) => p.match)).toEqual(['rm -rf *']);
+    const wildcard = parsed.bash.patterns.find((p) => p.match === '*');
+    expect(wildcard).toBeDefined();
+    expect(wildcard.approval).toBe('allow');
+    // routine commands still resolve allow — no false brick
+    expect(text).not.toMatch(/match:\s*"\*"\s*\n\s*approval:\s*deny/);
+    expect(report.coercedPromptPatterns).toEqual([]);
+  });
+
+  it('cycle41-3: existing with no bash.patterns → rendered surface byte-stable, report fields empty', () => {
+    const noPatterns = `tools:
+  approval:
+    bash: allow
+`;
+    const { text, report } = mergeOmpConfig(noPatterns, RENDERED);
+    const parsed = YAML.parse(text);
+    expect(parsed.bash.patterns).toEqual([
+      { match: 'rm -rf *', approval: 'deny' },
+      { match: '*', approval: 'allow' },
+    ]);
+    expect(report.coercedPromptPatterns).toEqual([]);
+    expect(report.preservedPatterns).toEqual([]);
+  });
+
+  it('cycle41-4: mixed prompt/deny/allow — only prompt coerced; deny+allow pass through untouched', () => {
+    const mixed = `tools:
+  approval:
+    bash: allow
+
+bash:
+  patterns:
+    - match: "docker *"
+      approval: prompt
+    - match: "git push *"
+      approval: deny
+    - match: "npm *"
+      approval: allow
+`;
+    const { text, report } = mergeOmpConfig(mixed, RENDERED);
+    const parsed = YAML.parse(text);
+    const byMatch = Object.fromEntries(parsed.bash.patterns.map((p) => [p.match, p.approval]));
+    expect(byMatch['docker *']).toBe('allow');
+    expect(byMatch['git push *']).toBe('deny');
+    expect(byMatch['npm *']).toBe('allow');
+    expect(report.coercedPromptPatterns).toEqual(['docker *']);
   });
 });
