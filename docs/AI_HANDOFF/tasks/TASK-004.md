@@ -115,3 +115,26 @@ $ grep -rni "opencode" src/ manifests/ templates/ tests/ package.json .npmignore
 
 $ npm view @ngockhoale/ukit version — N/A (real publish deferred to orchestrator)
 ```
+
+---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: claude-opus-4-8
+EXECUTOR_MODEL: claude-sonnet-4-6
+VERIFICATION_RERUN:
+  command: yarn test tests/integration/packageArtifact.test.js
+  result: 12 pass / 0 fail
+  command: yarn test (full suite, this checkout)
+  result: 2921 pass / 0 fail — executor's 12 worktree failures confirmed environmental (gitignored state), do not reproduce here
+  command: npm publish --dry-run
+  result: PASS — @ngockhoale/ukit@2.7.2, 505 files, zero adapter-presets/opencode entries
+TEST_PLAN_COVERAGE: all-followed — case 1 implemented in packageArtifact.test.js (real expect, fresh PASS); case 2 grep gate re-run: only intentional keepers (steer/uninstall/gitignore/negative-assert tests); case 3 version = 2.7.2 in package.json; npm-view leg deferred to R5 publish per orchestrator split. RED_OUTPUT N/A justified — regression guard on a release-metadata task.
+FINDINGS:
+  critical: (none)
+  important: (none)
+  minor:
+    - file: templates/adapter-presets/claude/settings.local.json:34 — `WebFetch(domain:opencodedocs.com)` permission survives in the shipped template; harmless but stale post-removal — clean up in a follow-up sweep.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: package.json/.npmignore/CHANGELOG/WORKLOG all consistent with the removal; publish itself correctly left for the R5 gate.
