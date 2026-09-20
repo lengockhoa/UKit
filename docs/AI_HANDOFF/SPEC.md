@@ -1,251 +1,231 @@
-# SPEC — C30: Code Intelligence Plane — scale slice (CI-301..305)
+# SPEC — C31: Project-Learning / Self-Improvement — phase-1 slice (SI-101..103 + HK-401)
 
-Goal: execute the last queued group from `docs/AI_HANDOFF/INDEX.md` — a dep-free
-embeddings/vector lane, a real analogy lane over procedural fingerprints,
-git co-change mining, deterministic file/symbol summaries (L3 detail), and the
-multi-repo/graph contract with a JSON store. Zero new runtime deps.
+Goal: ship the first, lowest-risk increment of a ukit self-improvement loop —
+read the telemetry the system already emits (route-audit + exec-ledger),
+join decisions to outcomes, surface a `ukit metrics` roll-up, mine recurring
+verification-failure signatures, and close the router→memory-v2 gap so approved
+project conventions can actually influence routing. Plus the queued hook fix
+HK-401 (TASK-223).
 
-## 0. Locked decisions (carried from C26/C27, re-confirmed 2026-09-19)
+## 0. Locked decisions (confirmed 2026-09-20)
 
-1. **No new runtime dependencies** — the embedding lane is a dep-free hashing
-   vectorizer (feature hashing + cosine); real embeddings plug in later through
-   an injectable `loader` (dynamic `import()`, graceful degrade) exactly like
-   `semanticProvider.js` — never a required dep.
-2. **LSP/tree-sitter/SCIP/PDG stay contract-only** — CI-305 ships the
-   `GraphProvider` contract + a JSON-file store over existing index artifacts;
-   `scip`/`pdg`/`lsp` store settings resolve to a null provider, not an impl.
-3. License rule stands — no GitNexus/Serena code copying.
-4. SQLite decision revisited → **rejected for C30**: a single JSON artifact
-   (`codegraph.json`) matches the existing `.cache/index/` artifact pattern,
-   `fileOps.writeJson` atomic writes, and schema-version guards. Revisit only if
-   a measured benchmark shows JSON load dominating (`scripts/bench/`).
-5. Co-change mining uses the established `spawnSync('git', …, {timeout})`
-   pattern from `freshness.js:runGit` — never throws, `nogit` degrades.
+1. **Spec was derived, not received.** The consultant spec
+   `docs/UKIT_PROJECT_LEARNING_SELF_IMPROVEMENT_ROADMAP_SPEC.md` does not exist.
+   This document is the in-repo substitute, built from
+   `docs/research/2026-09-20_self-improvement-surface-audit.md` + direct source
+   reads (route-task.mjs, execution-ledger.mjs, src/core/memory/*, cli index).
+   Record provenance as "derived"; never pretend the external file was read.
+2. **Advisory over behavioral.** Phase 1 adds measurement + read paths only.
+   Nothing in this cycle changes routing decisions, gate outcomes, memory
+   writes, or user-visible defaults. Self-referential system → conservative.
+3. **No new runtime dependencies.** All new code is plain ESM Node (fs/path),
+   matching `classifyHang.js` precedent (evidence-only, never throws).
+4. **route-task.mjs is standalone.** Shipped mirrors
+   (`.claude/ukit/index/route-task.mjs` + `templates/.claude/ukit/index/route-task.mjs`)
+   cannot import `src/`; the v2 lane is implemented inline in the standalone
+   file and copied byte-identical to the mirror (existing convention).
+5. **Memory approval stays human-only.** v2 `records.json` gains no new writer
+   this cycle; failure-pattern output is printed/written to a cache artifact,
+   not auto-promoted into memory or MEMORY.md.
 
-## 1. Module layout (all paths relative to repo root)
+## 1. Roadmap (derived; phases beyond 1 are documented, NOT this cycle's scope)
+
+| Phase | Theme | Candidate items (from audit §7) | Status |
+|---|---|---|---|
+| 1 | Close the observability loop | Route-outcome join + `ukit metrics`; router v2-memory lane; failure-pattern mining | **C31 scope** |
+| 2 | Feedback capture | Labeled wrong-route events (user correction / re-route / rescue); skill trigger-accuracy roll-up; per-lane retriever contribution stats | future |
+| 3 | Promotion lanes | Repeated failure signatures → pending pattern candidates (`ukit memory propose`); approved `project_rule`/`procedure` records → MEMORY.md entries; episode auto-write at session end | future |
+| 4 | Tuning loop | Retriever lane-weight tuning from measured outcomes; contract/escalation threshold tuning; `learning.*` config namespace | future |
+
+## 2. Module layout (all paths relative to repo root)
 
 | File | Purpose | Status |
 |---|---|---|
-| `src/core/codeintel/vectorProvider.js` | `hashVectorize`, `cosineSimilarity`, `HashedEmbeddingProvider`, `NullEmbeddingProvider`, `createEmbeddingProvider` (§2). | NEW |
-| `src/core/codeintel/retriever.js` | Fifth lane `vector` in `LANE_ORDER` between `bm25` and `semantic`; weight default 0.6 (§3). | MODIFIED |
-| `src/core/codeintel/analogy.js` | `fingerprintText`/`fingerprintFile`/`fingerprintRecord`, `findAnalogies` over memory `procedure` records + symbol fingerprints (§4). | NEW |
-| `src/core/codeintel/compiler.js` | `analogy` mode → real lane (drop from `UNAVAILABLE_LANES`); `deep_flow` + `read`/depth≥3 → L3 `summary` evidence (§5, §8). | MODIFIED (two tasks, different waves) |
-| `src/core/codeintel/cochange.js` | `mineCoChanges` (bounded `git log --name-only`), `readCoChanges`, `coChangeEdges` (§6). | NEW |
-| `src/core/codeintel/impact.js` | Union `kind:'cochange'` edges into `impactSet` output when enabled (§6). | MODIFIED |
-| `src/core/codeintel/summaries.js` | `summarizeFile`/`summarizeSymbol` — deterministic extractive summaries (§7). | NEW |
-| `src/core/codeintel/graph.js` | `GraphProvider` contract, `JsonGraphStore`, `buildGraphArtifact`, `createGraphProvider`, `NullGraphProvider` (§9). | NEW |
-| `src/core/codeintel/packet.js` | `packetToText` renders `evidence[].summary` when present (§8). | MODIFIED |
-| `src/index/paths.js` | Add `cochange: 'cochange.json'` + `codegraph: 'codegraph.json'` to `INDEX_ARTIFACTS` (§6, §9 — two tasks, different waves). | MODIFIED |
-| `src/core/runtimeConfig.js` + `templates/ukit/storage/config.json` | Additive `codeIntel.*` defaults + validation for ALL C30 keys, single owner TASK-222 (§10). | MODIFIED |
+| `.claude/ukit/index/route-task.mjs` + `templates/.claude/ukit/index/route-task.mjs` | `listMemoryItems` v2 lane + `record` snippet branch + fingerprint bump (§3) | MODIFIED (identical) |
+| `src/diagnostics/routeOutcomes.js` | `collectRouteOutcomes(projectRoot)` — join route-audit ↔ exec-ledger (§4) | NEW |
+| `src/diagnostics/failurePatterns.js` | `mineFailurePatterns(projectRoot)` — recurring verification-failure signatures (§5) | NEW |
+| `src/cli/commands/metrics.js` | `runMetrics({projectRoot, argv})` — human + `--json` roll-up (§6) | NEW |
+| `src/cli/index.js` | `metrics` command dispatch + help line (§6) | MODIFIED |
+| `.ukit/storage/cache/failure-patterns.json` | Last mining result artifact (§5) | NEW (runtime artifact) |
+| Hook files per TASK-223 | HK-401 ask/deny emit contract (§7) | MODIFIED (task file owns spec) |
 
-`router.js`, `manifest.js`, `providers.js`, `freshness.js`, `invalidation.js`,
-`diagnostics.js`, `src/cli/commands/code.js` are **not touched** this cycle —
-the `analogy` route and `impact --depth` surface already exist.
+## 3. FR-001 — Router v2 memory lane (TASK-224, SI-101)
 
-## 2. Dep-free embedding lane (`vectorProvider.js`) — CI-301
+`listMemoryItems` (~route-task.mjs:3962, both copies) currently reads only
+`.ukit/storage/memory/{user.json,projects/,sessions/}` — v1 dirs that are
+empty in every real install. Extend it to also read
+`.ukit/storage/memory/v2/records.json`:
 
-```js
-export function hashVectorize(text, { dimensions = 256 } = {})
-// → number[] L2-normalized; feature hashing (FNV-1a 32-bit) over
-//   word tokens + word-boundary trigrams; deterministic, dep-free.
-export function cosineSimilarity(a, b) // → number in [-1, 1]; 0 on dim mismatch/empty
-export class HashedEmbeddingProvider {
-  name = 'hashed-vector';
-  constructor({ projectRoot, dimensions } = {})
-  async available()            // → true always (no deps to probe)
-  capabilities()               // → { embeddings: true, similarity: true }
-  async embed(text)            // → number[]
-  async resolve(query, ctx)    // ctx { limit?=20, snapshot? }
-                             // → edge[] createEdge shape, kind:'vector',
-                             //   to '<file>:0', confidence = cosine score,
-                             //   provider:'hashed-vector', evidence:'hash-vectorizer'
-}
-export class NullEmbeddingProvider { name='null'; resolve()→null; capabilities all-false }
-export function createEmbeddingProvider({ projectRoot, config, loader } = {})
-// config.codeIntel.embedding.provider:
-//   'hashed' (default) → HashedEmbeddingProvider
-//   'auto'   → loader() module exposing embed(); on ANY failure degrade to
-//              HashedEmbeddingProvider (never throw, never require a dep)
-//   'null'   → NullEmbeddingProvider
-```
+- Read `records.json` defensively (`{schemaVersion:2, records:[]}`); missing/
+  malformed/throwing → `[]`, never fails the route (existing error-swallowing
+  discipline at the call site).
+- Keep records where `status === 'active'` and (`valid_until == null` or
+  `valid_until > Date.now()`); scope filter applied later in
+  `buildPreviousContextSnapshot`: record counts for the project when
+  `scope === 'repo'` or `record.project_id === projectId` (null/absent
+  `project_id` treated as repo-wide).
+- Map each qualifying record to an item `{id: 'record:'+record.id,
+  type: 'record', content: {recordType: record.type, text: record.text,
+  projectId: record.project_id, updatedAt: record.created_at}}` so existing
+  `scoreMemoryItem`/`getMemoryTimestamp`/`buildMemorySegments` keep working.
+- Add a `type === 'record'` branch to `buildPreviousContextSnippet`:
+  `[<recordType>] <text truncated to ~120 chars>`.
+- Bump fingerprint key `'route-memory-v1'` → `'route-memory-v2'` (selectedIds
+  shape changes; stale fingerprints must not collide).
+- Cap: at most 20 v2 records enter the candidate pool (sorted by `created_at`
+  desc) so a large store can't blow the snippet budget.
+- Mirror parity: after editing the working copy, copy it byte-identical to
+  `templates/.claude/ukit/index/route-task.mjs` (or apply the identical patch);
+  parity/consistency tests enforce this.
 
-`resolve` corpus: `files.json` paths + `symbols.json` names, same doc text the
-BM25 lane uses (`tokenize(filePath)` + symbol names) — no file reads, so the
-lane is fast and index-bound. Empty index → `[]`; index missing → `null`.
+## 4. FR-002 — Route-outcome join (TASK-225, SI-102)
 
-## 3. Retriever vector lane (`retriever.js`) — CI-301
-
-- `LANE_ORDER` becomes `['exact', 'symbol', 'bm25', 'vector', 'semantic']`;
-  `DEFAULT_WEIGHTS.vector = 0.6`; `retrieverDefaults` reads
-  `codeIntel.retriever.weights.vector` defensively (config key lands in TASK-222).
-- `vectorLane(rootDir, normalizedQuery, config, fileSet, snapshot)`: mirrors
-  `semanticLane` — provider from `createEmbeddingProvider`; absent/`null` →
-  `{lane:null, why:'unavailable'}` into `omitted`; edges reduce to ranked file
-  list deduped against `fileSet`.
-- `merge:'concat'` ordering and RRF math unchanged; a skipped lane contributes
-  nothing. Never throws.
-
-## 4. Analogy lane (`analogy.js`) — CI-302
+New `src/diagnostics/routeOutcomes.js`:
 
 ```js
-export function fingerprintText(text)
-// → string[] sorted-unique normalized features: lowercase [a-z0-9_$.-] tokens
-//   length≥3 minus stopwords (reuse retrieval.js STOPWORDS approach — small
-//   local list, do NOT import retrieval.js) + path-shape tokens (dir basename).
-export function fingerprintRecord(record)   // → string[] | null (non-procedure → null)
-export function fingerprintFile({ filePath, symbols }) // → string[]
-export async function findAnalogies(projectRoot, query, { limit = 5 } = {})
-// → { analogies: [{ kind:'procedure'|'code', ref, path?, score, matched: string[] }],
-//     omitted: [{what,why}] }
+export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } = {})
+// → {
+//   generatedAt, ledgersScanned, auditRowsScanned, joined, unmatchedAudit,
+//   unmatchedLedger,
+//   byMode: { <executionMode>: { routes, joined, writeOk, writeFail,
+//            verifyAttempted, verifyOk, verifyFail, rescue, stalled } },
+//   byTaskType: { ... same shape keyed by taskType },
+//   joinCoverage: joined / max(1, auditRowsScanned)
+// }
 ```
 
-- Procedure side: `loadV2Records(projectRoot, { type:'procedure' })` via
-  `storeV2Loader.js` (lazy-imported inside try/catch — memory disabled/missing →
-  lane degrades, never throws). `isRecordUsable` filter.
-- Code side: `symbols.json` + `files.json` artifacts (schema-guarded read,
-  same pattern as retriever `readArtifact`).
-- Scoring: Jaccard over fingerprint sets; `score>0` rows only; `matched` lists
-  the shared features (≤8). Ties → `ref` localeCompare. `limit` clamped ≥1.
+- Reads `.ukit/storage/cache/route-audit.json` (`entries[]`, newest-first
+  array) and every `*.json` in `.ukit/storage/cache/exec-ledger/`
+  (bounded: `limitLedgers` newest by mtime; skip `gate-crash-counter.json`,
+  `*.journal*`, `*.quarantine*` — non-ledger siblings).
+- Join key: `ledger.requestKey === auditEntry.requestKey`. Both sides stamp
+  `requestKey` (`route-v3:*`); promptKey/promptFingerprint formats differ and
+  are NOT a join key — unmatched rows are reported as coverage, not hidden.
+- Outcome per joined row: `writeOk = ledger.writeSucceeded`,
+  `verifyOk = ledger.verificationSucceeded`,
+  `verifyFail = ledger.verificationFailed`,
+  `rescue = auditEntry.rescueMode != null`,
+  `stalled = (auditEntry.repeatCount ?? 0) >= 2 && !ledger.writeSucceeded`.
+- Missing mode/taskType → bucket `'(unclassified)'`.
+- Never throws: unreadable/malformed inputs → zeroed result with
+  `error: <msg>` field; empty dirs → `ledgersScanned: 0` result.
 
-## 5. Compiler analogy wiring (`compiler.js`) — CI-302
+## 5. FR-003 — Failure-pattern mining (TASK-226, SI-103)
 
-- `analogy` removed from `UNAVAILABLE_LANES`; when `mode==='analogy'`:
-  `findAnalogies(rootDir, query, {limit: config.codeIntel.analogy.limit ?? 5})`.
-  - `kind:'procedure'` → evidence `{level:'L2', source:'memory', why:'analogy: <ref> (score s)', path?}` + `packet.memory` entries `{id: ref, score}`.
-  - `kind:'code'` → anchors `{path}` + evidence `{level:'L2', source:'index', why:'analogy …'}`.
-  - Empty/`omitted` results → `packet.omitted.push({what:'analogy-lane', why})`.
-- `deep_flow` stays in `UNAVAILABLE_LANES` this wave (removed by TASK-221).
-
-## 6. Co-change mining (`cochange.js` + `impact.js` + `paths.js`) — CI-303
+New `src/diagnostics/failurePatterns.js`:
 
 ```js
-export const COCHANGE_SCHEMA_VERSION = 1;
-export async function mineCoChanges(projectRoot, { maxCommits = 500, timeoutMs = 5000 } = {})
-// → artifact { schemaVersion, generatedAt, headSha,
-//              pairs: [{a,b,count,lastSha}] sorted a|b asc,
-//              fileCounts: {file: n}, truncated: bool } | null (non-git/git error)
-// Writes getArtifactPath(root,'cochange') via fileOps.writeJson when non-null.
-export async function readCoChanges(projectRoot) // → artifact | null (schema-guarded)
-export async function coChangeEdges(projectRoot, seeds, { minCount = 2 } = {})
-// → edge[] {from:seed,to:peer,kind:'cochange',confidence:min(1,count/10),
-//            provider:'git-cochange',evidence:'cochange.json',snapshot:headSha}
+export async function mineFailurePatterns(projectRoot,
+  { limitLedgers = 500, minCount = 2 } = {})
+// → {
+//   generatedAt, ledgersScanned, ledgersWithFailures,
+//   patterns: [ { signature, count, sessions: <distinct sessionIds>,
+//                 commands: [<up to 3 examples>], files: [<up to 3>] } ]
+// }
 ```
 
-- Mining: `spawnSync('git', ['log','--name-only','--format=sha:%H','-n',maxCommits])`
-  with the freshness `runGit` discipline (timeout, maxBuffer, null on failure).
-  Per-commit file sets >50 files are skipped (merge/squash noise). Pair counts
-  accumulate on sorted `a|b` keys.
-- `paths.js`: `INDEX_ARTIFACTS` gains `cochange: 'cochange.json'`.
-- `impact.js`: when `config.codeIntel.cochange.enabled !== false` (in-code
-  default true until TASK-222) and direction is `dependents`/`both`, seeds'
-  co-change neighbors (count ≥ minCount, config `minCount ?? 2`) are appended to
-  `edges` and their peers to `nodes` at `hop:0` labelled `via:[]` — reported as
-  context, not as graph hops. Artifact missing → `omitted:{what:'cochange-lane',
-  why:'index-missing'}`; never fatal.
+- Scans the same exec-ledger dir (same bound + sibling exclusions as §4).
+- A failure event = a receipt with `success === false` and
+  `kind === 'verify'`/verification-ish kinds, or `verificationFailed === true`
+  on a ledger with `receipts[].command` present. Signature =
+  normalized command head (first two whitespace tokens, lowercased, paths/
+  numbers collapsed to `<arg>`) — deterministic, no fuzz.
+- Group by signature; keep `count >= minCount`; sort by count desc, cap 10.
+- Sessions = distinct `ledger.sessionId` contributing to the signature —
+  a signature seen only in one session is still reported (count ranks it).
+- Writes `.ukit/storage/cache/failure-patterns.json` (atomic write pattern:
+  tmp + rename) as the last-result artifact; write failure is non-fatal.
+- Advisory only: result is printed and persisted; nothing auto-proposes to
+  memory in phase 1 (phase 3 lane per §1).
 
-## 7. Summaries (`summaries.js`) — CI-304
+## 6. FR-004 — `ukit metrics` command (TASK-225, SI-102)
 
-```js
-export async function summarizeFile(rootDir, relPath, { maxSymbols = 8, maxChars = 240 } = {})
-// → { path, summary, symbolCount, bytes } | null
-// Extractive, deterministic: leading docblock/JSDoc first sentence +
-//   top exported symbol names (from symbols.json via IndexFileSyntaxProvider)
-//   + import-specifier dirnames (≤3). Truncated at maxChars on word boundary.
-export async function summarizeSymbol(rootDir, relPath, symbolName, { maxChars = 160 } = {})
-// → { path, symbol, summary } | null — docblock above decl + signature line.
-```
+New `src/cli/commands/metrics.js` + dispatch in `src/cli/index.js`:
 
-No model calls, no deps; file read bounded (first 200 lines).
+- `ukit metrics` → human-readable roll-up:
+  - Route outcome section (from §4): per-mode join rate, write/verify success,
+    rescue/stalled counts; plus overall `joinCoverage`.
+  - Failure-pattern section: lazily `await import('../diagnostics/failurePatterns.js')`;
+    if module/function absent (landed mid-flight) print `failure-patterns: n/a`
+    — same degrade contract as `storeV2Loader.js`.
+  - Memory section: v2 record count by status (read records.json directly,
+    defensive) — one line.
+- `ukit metrics --json` → machine JSON of the full roll-up object.
+- `ukit metrics --help` → usage. Unknown flags → error exit 1.
+- Never exits non-zero on missing telemetry; empty state prints zeroed tables.
 
-## 8. Compiler L3 + packet (`compiler.js`, `packet.js`) — CI-304
+## 7. FR-005 — HK-401 ask-decision contract (TASK-223)
 
-- `deep_flow` removed from `UNAVAILABLE_LANES`; DEPTH_LEVEL `deep_flow:'L3'`,
-  `analogy:'L3'` (L3 = new depth tier: L2 + `summary` field on evidence).
-- When `level==='L3'` and `config.codeIntel.summaries.enabled !== false`:
-  attach `item.summary = (await summarizeFile(rootDir, item.path))?.summary`
-  to the top `codeIntel.summaries.maxItems ?? 5` evidence items that have a path.
-- `packet.js`: `packetToText` prints `  summary: <e.summary>` under evidence
-  lines that carry it. `validateEvidenceItem` unchanged (summary optional).
-- `addEvidence` already spreads the item — no shape change needed.
+Spec lives in `docs/AI_HANDOFF/tasks/TASK-223.md` (root cause verified
+2026-09-19; fix plan steps 1-6 there are authoritative). Summary: emit
+`permissionDecision:"ask"` JSON on stdout must exit `0` under direct Claude
+Code invocation (marker `UKIT_HOOK_CHAIN_RUNNER` unset) and keep `exit 2`
+under the omp chain (marker set); all emit sites migrate to a centralized
+`ukit_emit_permission_decision` helper in `hook-input.sh`; mirrors under
+`templates/.claude/` updated identically.
 
-## 9. Graph contract + JSON store (`graph.js` + `paths.js`) — CI-305
+## 8. Join keys + data schemas (contract for all tasks)
 
-```js
-export const GRAPH_SCHEMA_VERSION = 1;
-// GraphProvider contract (SCIP/PDG seam, contract-only per locked decision 2):
-//   .name → string
-//   .capabilities() → { nodes:bool, edges:bool, queries:bool }
-//   .nodes()      → Promise<[{ id, kind:'file'|'symbol', path? }]>
-//   .edgesFrom(id)→ Promise<edge[]>   (createEdge shape)
-//   .query(q)     → Promise<edge[] | null>
-export class JsonGraphStore { /* implements contract over codegraph.json */ }
-export class NullGraphProvider { name='null'; all-false caps; query()→null }
-export async function buildGraphArtifact(projectRoot)
-// merges imports.json + calls.json (+ cochange.json if present) into
-// codegraph.json { schemaVersion, generatedAt, nodes:[{id,kind,path?}], edges }
-export function createGraphProvider({ projectRoot, config } = {})
-// codeIntel.graph.store: 'json' (default) → JsonGraphStore;
-//   'scip'|'pdg'|'lsp' → NullGraphProvider (contract-only); 'null' → Null
-```
+- `route-audit.json` entry: `{ts, source, requestKey, adapter,
+  promptFingerprint, targetFile, taskType, executionMode, competingMode,
+  competingScoreGap, candidateModes[{mode,score}], nextActionType,
+  nextMilestone, repeatCount, rescueMode, wideningBlocked}`.
+- exec-ledger file `<sessionKey>.json`: `{version, sessionKey, sessionId,
+  harness, requestKey, promptKey, routeFingerprint, sourceSucceeded,
+  sourceFiles[], writeAttempted, writeSucceeded, verificationAttempted,
+  verificationSucceeded, verificationFailed, receipts[{ts, kind, success,
+  toolName, toolUseId, file|command}]}`.
+- v2 record: `{id: 'mem_[0-9a-f]{12}', type:
+  'project_rule|derived_fact|episode|procedure', scope:
+  'repo|branch|task|session|user', text, provenance?, source_fingerprint?,
+  confidence 0..1, created_by, created_at, valid_until?, status:
+  'active|stale|contradicted|archived', project_id?, meta{}}`.
 
-- `paths.js`: `INDEX_ARTIFACTS` gains `codegraph: 'codegraph.json'`.
-- No retriever/compiler wiring this cycle — the store is the seam; consumers
-  come later. `ukit code` CLI untouched.
+## 9. Non-goals (this cycle)
 
-## 10. Config additions (additive only — all in TASK-222)
+- No routing-behavior changes from metrics (no auto-tuning, no weight edits).
+- No memory writes / auto-promotion / auto-episode.
+- No changes to `retriever.js` lane weights or `orchestration.contracts`.
+- No new `learning.*` config keys (phase 4 decides the namespace).
+- No changes to `ukit memory` subcommands or `skill:audit`.
 
-```jsonc
-codeIntel.embedding:  { provider: 'hashed', dimensions: 256 }
-codeIntel.retriever.weights.vector: 0.6
-codeIntel.analogy:    { enabled: true, limit: 5 }
-codeIntel.cochange:   { enabled: true, maxCommits: 500, minCount: 2, timeoutMs: 5000 }
-codeIntel.summaries:  { enabled: true, maxItems: 5 }
-codeIntel.graph:      { enabled: true, store: 'json' }
-```
+## 10. Interfaces between tasks
 
-`runtimeConfig.js` validation: `embedding.provider ∈ hashed|auto|null`,
-`dimensions` positive int ≤4096, `graph.store ∈ json|scip|pdg|lsp|null`,
-booleans/positive numbers per existing helpers. `templates/ukit/storage/config.json`
-ships the same keys. All earlier tasks read config defensively with in-code
-defaults so waves are green independently.
+- TASK-225 produces `collectRouteOutcomes` (§4) and the `metrics` dispatch;
+  TASK-226 produces `mineFailurePatterns` (§5) consumed by metrics via lazy
+  import — the interface is the function signature + return shape above.
+- TASK-224 produces no consumable for other tasks (pure runtime-lane change).
+- TASK-223 produces no consumable; independent.
 
-## 11. Wave / file-conflict map
+## 11. Risks
 
-- Wave 0: TASK-218 (`vectorProvider.js`, `retriever.js`, `tests/core/vectorProvider.test.js`, `tests/core/retrieverRrf.test.js`); TASK-219 (`analogy.js`, `compiler.js`, `tests/core/analogy.test.js`, `tests/core/codeintel.test.js`); TASK-220 (`cochange.js`, `impact.js`, `src/index/paths.js`, `tests/core/cochange.test.js`, `tests/core/impact.test.js`) — disjoint.
-- Wave 1: TASK-221 (`summaries.js`, `compiler.js`, `packet.js`, `tests/core/summaries.test.js`, `tests/core/codeintel.test.js`, `tests/core/contextPacket.test.js`); TASK-222 (`graph.js`, `src/index/paths.js`, `runtimeConfig.js`, `templates/ukit/storage/config.json`, `tests/core/graphStore.test.js`, `tests/core/runtimeConfig.test.js`, `tests/consistency/runtimeConfigParity.test.js`) — disjoint.
-- Sequential deps: 221 after 219 (`compiler.js`); 222 after 220 (`paths.js`) and logically last (config batch for lanes).
+- **requestKey re-keying** (router re-keys per tool call) → low join coverage
+  is expected; report it, don't force a weaker key. Phase 2 can add a
+  stable request identity if coverage proves too low to be useful.
+- **Mirror drift** on route-task.mjs → must copy byte-identical; enforced by
+  `tests/consistency/cliAndMirrorSafety.test.js` + packageArtifact tests.
+- **Telemetry dirs absent** on fresh installs → all collectors return zeroed
+  results; `ukit metrics` must still exit 0.
+- **Self-reference**: mining runs over this repo's own ledgers; results are
+  advisory and must not feed routing in-cycle (§0.2).
 
-## 12. Invariants preserved (must not regress)
+## 12. File-layout/test convention
 
-- `retrieve`/`compileContext`/`impactSet` never throw; missing artifacts → `omitted` reasons, never fabricated anchors.
-- `merge:'concat'` preserves exact C26/C27 ordering for existing lanes.
-- Packet validation: every emitted packet stays `validatePacket`-clean.
-- No new `dependencies` in `package.json`; `typescript`/embeddings only via injectable loader.
-- Evidence `source` stays within `index|file|git|memory` enum; co-change edges use `kind:'cochange'` (relation kinds are free-form).
+- `src/diagnostics/*.test` → `tests/core/` (classifyHang precedent:
+  `tests/core/diagnostics.test.js`).
+- `src/cli/commands/metrics.js` → `tests/cli/metricsCommand.test.js`
+  (memoryCommand/statusCommand precedent).
+- route-task lane → `tests/handoff/cycle31/route-memory-v2.test.mjs`
+  (spawn/import the standalone `.mjs`; cycleN convention).
 
-## 13. Non-goals (stay out)
+## 13. Verification strategy
 
-- No real embedding model, no ONNX/tokenizer deps, no network calls.
-- No SCIP/PDG/LSP implementation — contract + null provider only.
-- No SQLite; no new CLI subcommands; no changes to `router.js` mode rules.
-- No memory-write path (analogy lane is read-only over records).
+Per-task TDD RED→GREEN per RULES; per-task narrowed vitest selection +
+wave-boundary full `yarn test`. `ukit metrics` additionally smoke-verified
+against this repo's live `.ukit/storage/` (real audit+ledger data exists).
 
-## 14. Test strategy
+## 14. Rollback
 
-Per-task TDD (see PLAN §4 + task files). Bench: `scripts/bench/runGold.mjs`
-scorecard stays the baseline gate — gold corpus may gain analogy-mode cases in
-TASK-219's test file, not the corpus (corpus change is out of scope).
-Wave-boundary full `yarn test` is the regression net.
-
-## 15. Failure-mode / degrade matrix
-
-| Lane | Failure | Behavior |
-|---|---|---|
-| vector | no index | `{lane:null, why:'unavailable'}` → omitted |
-| vector | loader throw on 'auto' | degrade to HashedEmbeddingProvider |
-| analogy | memoryV2 disabled/empty | `omitted:{what:'analogy-lane',why:'memory-unavailable'}` |
-| analogy | no procedure records, symbols only | code analogies still returned |
-| cochange | non-git repo | `mineCoChanges→null`; impactSet omits lane |
-| cochange | artifact missing | `omitted:{what:'cochange-lane',why:'index-missing'}` |
-| summaries | unreadable file / no symbols | `summarizeFile→null`; evidence keeps L2 text |
-| graph | store='scip'/'pdg'/'lsp' | NullGraphProvider, caps all-false |
+All new files are additive; reverting a wave = `git revert` the wave commit.
+TASK-224's lane is backward-compatible (v1 dirs still read; empty v2 store →
+identical output to today modulo fingerprint key).

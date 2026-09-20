@@ -1,6 +1,7 @@
 Command: handoff-fullstack
-Goal: Run all queued cycles — C27 (CI-2xx), C28 (DOC-2xx), C29 (DOC-3xx), C30 (CI-301..305) all done
+Goal: Derive a project-learning/self-improvement roadmap spec from the ukit codebase (consultant spec missing), then plan + implement phase-1 optimizations; fold queued TASK-223 into the cycle.
 Base: main
-Phase: done
-Cursor: C30 complete — TASK-218..222 done, R4 review APPROVED-WITH-FINDINGS (findings 1-3 landed), archived to cycle-30/, released 2.6.9
-Next: none — queue empty
+Phase: P2.5
+Cursor: P2 done — C31 planned: TASK-223 (HK-401 ask-contract), TASK-224 (router v2-memory), TASK-225 (ukit metrics), TASK-226 (failure mining); waves W0{223,224} W1{225,226}
+Next: P2.5 — code-reviewer reviews PLAN.md+SPEC.md (REVIEW_TARGET_TYPE=plan)
+QuietScans: 0/2

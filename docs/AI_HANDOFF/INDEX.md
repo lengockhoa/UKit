@@ -7,28 +7,28 @@ ready | in_progress | done | changes_requested | critical_block | approved | app
 Owner = tool đang giữ task: claude-code | kilo-code | codex | opencode | -
 -->
 
-Cycle: none — last completed: C30 (see `archive/cycle-30/`; released 2.6.9) (see `archive/cycle-29/`)
+Cycle: C31 — Project-Learning / Self-Improvement phase 1 (SI-101..103 + HK-401) — spec derived in-repo (consultant spec absent); last completed: C30 (`archive/cycle-30/`; released 2.6.9)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-218 | Dep-free embedding/vector lane (CI-301) | P2 | M | done | code-reviewer | code-reviewer | tasks/TASK-218.md |
-| TASK-219 | Procedural fingerprints + analogy lane (CI-302) | P2 | M | done | code-reviewer | code-reviewer | tasks/TASK-219.md |
-| TASK-220 | Co-change mining from git history (CI-303) | P2 | M | done | code-reviewer | code-reviewer | tasks/TASK-220.md |
-| TASK-221 | File/symbol summaries, L3 detail (CI-304) | P3 | M | done | code-reviewer | code-reviewer | tasks/TASK-221.md |
-| TASK-222 | Graph contract + JSON store + C30 config batch (CI-305) | P3 | L | done | code-reviewer | code-reviewer | tasks/TASK-222.md |
+| TASK-223 | PreToolUse "ask" decision dead under Claude Code (HK-401) | P2 | M | ready | - | - | tasks/TASK-223.md |
+| TASK-224 | Router v2-memory lane: listMemoryItems reads records.json (SI-101) | P2 | M | ready | - | - | tasks/TASK-224.md |
+| TASK-225 | Route-outcome join + `ukit metrics` roll-up (SI-102a/c) | P2 | M | ready | - | - | tasks/TASK-225.md |
+| TASK-226 | Failure-pattern mining over exec-ledger receipts (SI-102b) | P3 | M | ready | - | - | tasks/TASK-226.md |
 
-Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-19):
+Dependency waves (no two same-wave tasks share a Target File — verified vs sources 2026-09-20; maxParallelAgents=2):
 
-- Wave 0: TASK-218 (`vectorProvider.js`, `retriever.js`, `tests/core/vectorProvider.test.js`, `tests/core/retrieverRrf.test.js`), TASK-219 (`analogy.js`, `compiler.js`, `tests/core/analogy.test.js`, `tests/core/codeintel.test.js`), TASK-220 (`cochange.js`, `impact.js`, `src/index/paths.js` cochange key, `tests/core/cochange.test.js`, `tests/core/impact.test.js`) — disjoint file sets
-- Wave 1: TASK-221 (`summaries.js`, `compiler.js` L3, `packet.js`, `tests/core/summaries.test.js`, `tests/core/codeintel.test.js`, `tests/core/contextPacket.test.js`) then TASK-222 (`graph.js`, `src/index/paths.js` codegraph key, `runtimeConfig.js`, `templates/ukit/storage/config.json`, `tests/core/graphStore.test.js`, `runtimeConfig*` tests) — sequential via shared files? No: 221 vs 222 are disjoint (221: compiler/packet/summaries; 222: paths/runtimeConfig/graph) → wave 1 may run both; hard deps: 221 after 219 (`compiler.js`), 222 after 220 (`paths.js`)
+- Wave 0: TASK-223 (`.claude/ukit/runtime/hook-input.sh`, `hook-chain-runner.mjs`, `.claude/hooks/{block-dangerous,protect-files,context-hardcap-gate,sensitive-data-guard}.sh` + `templates/` mirrors, `tests/hooks/`), TASK-224 (`.claude/ukit/index/route-task.mjs`, `templates/.claude/ukit/index/route-task.mjs`, `tests/handoff/cycle31/route-memory-v2.test.mjs`) — disjoint file sets
+- Wave 1: TASK-225 (`src/diagnostics/routeOutcomes.js`, `src/cli/commands/metrics.js`, `src/cli/index.js`, `tests/core/routeOutcomes.test.js`, `tests/cli/metricsCommand.test.js`), TASK-226 (`src/diagnostics/failurePatterns.js`, `tests/core/failurePatterns.test.js`) — disjoint; metrics→failurePatterns edge is interface-only (lazy import + degrade, SPEC §6)
 
 ## Queued future cycles
 
-(none — CI-301..305 was the last queued group)
+- (none — HK-401 folded into C31 as TASK-223)
 
-## Carried follow-ups (P3, non-blocking, not C30)
+## Carried follow-ups (P3, non-blocking, not C31)
 
 - UKIT_INTERNALS has no pointer from `.omp/RULES.md` (intentional — marker-free budget)
 - C26 deferred: v1 `records.json`-existence migration trigger fragility; `runProjectHygiene` v2 branch; `--budget 0` handling
+- Self-improvement roadmap phases 2-4 (SPEC §1): feedback labeling, skill effectiveness, memory promotion lanes, weight/tier tuning
 
-Updated: 2026-09-19 (C30 planned — 5 task files created, status `ready`, wave 0: {218,219,220}, wave 1: {221,222}; queued groups now empty)
+Updated: 2026-09-20 (C31 planned — 4 task files, all `ready`; wave 0: {223,224}, wave 1: {225,226}; spec derived from audit + sources, consultant spec absent)
