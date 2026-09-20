@@ -1,6 +1,7 @@
 Command: handoff-fullstack
 Goal: Adopt omp native 3-tier model layers (smol/default/slow) for ukit model routing incl. fullstack agents; fallback = default.
 Base: main
-Phase: R2
-Cursor: all 5 tasks PASS + copied back; main suite 2937/2937 green; live .omp/.ukit/.claude resynced; version 2.7.1
-Next: R2-R4 code-reviewer per task, batches of 2 (T1+T2, T3+T4, T5)
+Phase: F
+Cursor: docs sync done (CHANGELOG/WORKLOG/STATUS in T5; CODE_MAP unchanged — no new modules); archive cycle-36 staged, C33 folded to HISTORY
+Next: quiet scan 2/2 + npm version re-check + finalize commit + Phase done
+QuietScans: 1/2
