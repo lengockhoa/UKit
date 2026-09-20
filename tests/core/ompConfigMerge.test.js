@@ -275,6 +275,76 @@ describe('mergeOmpConfig', () => {
     expect(report.addedModelRoleKeys).toEqual([]);
   });
 
+  // TASK-002 / FR-002 — `{{compact.autoCompactWindow}}` shipped literal: root cause
+  // is renderTemplateString emitting unknown tokens verbatim into renderedContent;
+  // when existing carries the same literal, merged === existing → 'unchanged' →
+  // the literal persists forever and nothing reports it. The merge must (a) heal a
+  // stale literal once the variable resolves, and (b) report every token that
+  // survives into merged output via report.unresolvedTokens.
+  it('case 11 (TASK-002): repairs known-var literal in existing; unresolvedTokens empty once resolved', () => {
+    const staleExisting = `modelRoles:
+  lite: unic-lite
+  code: unic-code
+  smart: unic-smart
+  vision: unic-vision
+
+tools:
+  approvalMode: yolo
+  approval:
+    bash: allow
+
+compaction:
+  thresholdTokens: {{compact.autoCompactWindow}}
+`;
+    const { text, report } = mergeOmpConfig(staleExisting, RENDERED);
+    expect(text).toContain('thresholdTokens: 350000');
+    expect(text).not.toContain('{{compact.autoCompactWindow}}');
+    expect(text).not.toContain('{{');
+    expect(report.unresolvedTokens).toBeDefined();
+    expect(report.unresolvedTokens).not.toContain('compact.autoCompactWindow');
+    expect(report.unresolvedTokens).toEqual([]);
+  });
+
+  it('case 12 (TASK-002): unknown token reported, never fabricated', () => {
+    const renderedWithUnknown = RENDERED.replace(
+      'thresholdTokens: 350000',
+      'thresholdTokens: {{bogus.key}}',
+    );
+    const existing = `compaction:\n  thresholdTokens: {{bogus.key}}\n`;
+    const { text, report } = mergeOmpConfig(existing, renderedWithUnknown);
+    // value is never invented — the literal survives into output...
+    expect(text).toContain('{{bogus.key}}');
+    // ...but it is REPORTED so install can warn instead of staying silent.
+    expect(report.unresolvedTokens).toContain('bogus.key');
+  });
+
+  it('case 13 (TASK-002): unrendered renderedContent vs identical literal existing reports the token (root-cause lane)', () => {
+    // The persistence mechanism: a version whose variables lacked
+    // compact.autoCompactWindow rendered the literal verbatim; an existing file
+    // carrying the same literal then merges to 'unchanged' — silent forever.
+    // The merge cannot invent the value, but must surface the token.
+    const unrenderedRendered = RENDERED.replace(
+      'thresholdTokens: 350000',
+      'thresholdTokens: {{compact.autoCompactWindow}}',
+    );
+    const staleExisting = `compaction:\n  thresholdTokens: {{compact.autoCompactWindow}}\n`;
+    const { text, report } = mergeOmpConfig(staleExisting, unrenderedRendered);
+    expect(report.unresolvedTokens).toContain('compact.autoCompactWindow');
+    expect(text).toContain('{{compact.autoCompactWindow}}');
+  });
+
+  it('case 14 (TASK-002): parseError path still scans renderedText for unresolved tokens', () => {
+    const bad = 'tools:\n  approval: [unclosed\n  ::bad';
+    const renderedWithUnknown = RENDERED.replace(
+      'thresholdTokens: 350000',
+      'thresholdTokens: {{bogus.key}}',
+    );
+    const { text, report } = mergeOmpConfig(bad, renderedWithUnknown);
+    expect(report.parseError).not.toBeNull();
+    expect(text).toBe(renderedWithUnknown);
+    expect(report.unresolvedTokens).toContain('bogus.key');
+  });
+
   it('case 6: already-new file vs rendered → unchanged, migrated false', async () => {
     // post-TASK-009 live config: byte-identical to rendered template output
     const targetPath = path.join(tmpDir, '.omp', 'config.yml');

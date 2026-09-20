@@ -23,8 +23,23 @@ function emptyReport() {
     addedModelRoleKeys: [],
     preservedTopLevelKeys: [],
     preservedPatterns: [],
+    // TASK-002 / FR-002 — every `{{token}}` left in the merged output. A token
+    // survives when renderTemplateString could not resolve it (unknown variable)
+    // or when it was spliced in verbatim from the existing file. The merge never
+    // fabricates a value; it reports the token so install can warn.
+    unresolvedTokens: [],
     parseError: null,
   };
+}
+
+const UNRESOLVED_TOKEN_PATTERN = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+
+function recordUnresolvedTokens(text, report) {
+  for (const match of text.matchAll(UNRESOLVED_TOKEN_PATTERN)) {
+    if (!report.unresolvedTokens.includes(match[1])) {
+      report.unresolvedTokens.push(match[1]);
+    }
+  }
 }
 
 // Extract a top-level scalar map's value span: the `key:` line plus following
@@ -72,10 +87,12 @@ export function mergeOmpConfig(existingText, renderedText) {
     existing = YAML.parse(existingText);
   } catch (error) {
     report.parseError = error?.message ?? String(error);
+    recordUnresolvedTokens(renderedText, report);
     return { text: renderedText, report };
   }
   if (!isPlainObject(existing)) {
     report.parseError = 'existing .omp/config.yml did not parse to a mapping';
+    recordUnresolvedTokens(renderedText, report);
     return { text: renderedText, report };
   }
 
@@ -86,6 +103,7 @@ export function mergeOmpConfig(existingText, renderedText) {
     // A broken template is not a migration problem — surface it as parseError so
     // the caller falls back to plain overwrite rather than crashing install.
     report.parseError = `rendered template failed to parse: ${error?.message ?? error}`;
+    recordUnresolvedTokens(renderedText, report);
     return { text: renderedText, report };
   }
 
@@ -242,6 +260,7 @@ export function mergeOmpConfig(existingText, renderedText) {
   }
 
   const text = lines.join('\n');
+  recordUnresolvedTokens(text, report);
   // "migrated" = the merge changed anything relative to what is on disk —
   // includes the approval-surface rewrite itself (legacy approvalMode, prompt
   // values) even when no user region needed splicing.

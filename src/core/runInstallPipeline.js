@@ -331,6 +331,15 @@ export async function runInstallPipeline({
       console.log(`[UKit] .omp/config.yml: migrated approval surface (prompt→removed: ${removed}, preserved: ${preserved})`);
     }
 
+    // TASK-002 / FR-002: any `{{token}}` that survived into merged .omp/config.yml
+    // output means the render lane lacked the variable — warn instead of silently
+    // persisting the literal (the original autoCompactWindow bug mechanism).
+    for (const entry of diffResults) {
+      const tokens = entry?.migrationReport?.unresolvedTokens;
+      if (!tokens || tokens.length === 0) continue;
+      console.warn(`[UKit] Warning: .omp/config.yml contains unresolved template tokens: ${tokens.join(', ')} — report this to UKit maintainers; no value was fabricated.`);
+    }
+
     // BUG-C22-19: bound the .bak accumulation — every overwrite_with_backup write
     // adds one and nothing removed them. Advisory: a prune failure must never
     // fail the install.
