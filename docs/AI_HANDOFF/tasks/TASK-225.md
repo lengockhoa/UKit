@@ -108,3 +108,52 @@ node bin/ukit metrics && node bin/ukit metrics --json   # live smoke (real telem
 Executor Report: append below this divider. Header must include
 EXECUTOR_TOOL / EXECUTOR_MODEL / EXECUTOR_SUBAGENT / RED_OUTPUT (FR-013).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-8
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+FAIL tests/core/routeOutcomes.test.js — Cannot find module '../../src/diagnostics/routeOutcomes.js'
+FAIL tests/cli/metricsCommand.test.js > ukit metrics > exits 0 and prints zeroed table on an empty repo
+Error: Command failed: node bin/ukit metrics
+[UKit] Unknown command: metrics. Run ukit help for usage.
+FAIL tests/cli/metricsCommand.test.js > ukit metrics > --json output parses
+Error: Command failed: node bin/ukit metrics --json
+[UKit] Unknown command: metrics. Run ukit help for usage.
+Test Files 2 failed | Tests 2 failed, 1 passed (3)
+```
+
+Verification Output:
+```
+$ yarn test tests/core/routeOutcomes.test.js tests/cli/metricsCommand.test.js
+ ✓ tests/core/routeOutcomes.test.js (6 tests) 31ms
+ ✓ tests/cli/metricsCommand.test.js (3 tests) 314ms
+ Test Files 2 passed (2) | Tests 9 passed (9)
+
+$ yarn test tests/cli/statusCommand.test.js tests/cli/memoryCommand.test.js tests/cli/index.test.js
+ ✓ tests/cli/statusCommand.test.js  ✓ tests/cli/memoryCommand.test.js (26)  ✓ tests/cli/index.test.js
+ Test Files 3 passed (3) | Tests 55 passed (55)
+
+$ node bin/ukit metrics
+route-outcomes
+  ledgers: 0  audit rows: 0  joined: 0  coverage: 0.0%  unmatched audit: 0  unmatched ledger: 0
+  mode	routes	joined	writeOk	writeFail	verifyAttempted	verifyOk	verifyFail	rescue	stalled
+  (no route-audit data)
+
+failure-patterns
+  n/a
+
+memory: v2 records=0
+(exit 0)
+
+$ node bin/ukit metrics --json
+{"routeOutcomes": {...zeroed...}, "failurePatterns": null, "memory": {"total":0,"byStatus":{}}}
+(exit 0)
+```
+
+Status: PASS
+Note: no live route-audit/exec-ledger data in this worktree's storage — live smoke exercised the empty-state path only. `writeFail` defined as `writeAttempted && !writeSucceeded`; unmatched counts deduplicated by requestKey.

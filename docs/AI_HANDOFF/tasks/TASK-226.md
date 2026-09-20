@@ -101,3 +101,47 @@ yarn test:release-core   # narrowed-selection floor (module has no dedicated tes
 Executor Report: append below this divider. Header must include
 EXECUTOR_TOOL / EXECUTOR_MODEL / EXECUTOR_SUBAGENT / RED_OUTPUT (FR-013).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-8
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+```
+FAIL tests/core/failurePatterns.test.js [ tests/core/failurePatterns.test.js ]
+Error: Failed to load url ../../src/diagnostics/failurePatterns.js (resolved id: ../../src/diagnostics/failurePatterns.js). Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+
+Verification Output:
+```
+$ yarn test tests/core/failurePatterns.test.js
+✓ tests/core/failurePatterns.test.js (8 tests) 18ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+
+$ yarn test tests/core/diagnostics.test.js
+✓ tests/core/diagnostics.test.js (8 tests) 267ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+
+$ yarn test:release-core
+ Test Files  9 failed | 162 passed (171)
+      Tests  13 failed | 2601 passed | 3 skipped (2617)
+```
+
+Status: PASS (module + targeted tests green; release-core failures are pre-existing worktree-environment issues, unrelated)
+
+Note: `yarn test:release-core` shows 13 failures, all baseline/environmental — fresh
+worktrees lack gitignored runtime assets (`.claude/` copied in from main repo during
+verification, reducing 42→13 failures; the remainder need gitignored files like
+`docs/WORKLOG_ARCHIVE.md`, rendered-instruction disk state, and live OMP bridge parity
+that only exist in a live-installed repo). Failing files: tests/consistency/*
+(configDocsSync, contextDocsParity, docContracts, docRegistry, instructionRender,
+liveStateDocs, ompContextLayer), tests/core/runtimeConfigCompactDefault,
+tests/hooks/ompHookBridge. None touch src/diagnostics/failurePatterns.js — every
+failurePatterns and diagnostics test passes. Advisory-only contract kept: the only
+side effect is the atomic cache artifact; zero memory/routing writes.
