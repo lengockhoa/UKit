@@ -2,6 +2,44 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.3 - 2026-09-20
+
+AI freeze audit remediation — cycle C38 (TASK-001..007).
+
+- OpenCode residual sweep: `rg -i opencode` inventory classified into
+  keepers vs residuals; residual surfaces removed or steer-only, with a
+  zero-residual manifest test guarding regressions.
+- Unresolved-template-token repair: `mergeOmpConfig` + `diffPlan` detect
+  literal `{{token}}` left in rendered artifacts, repair known tokens,
+  report unknown ones via `unresolvedTokens` (never fabricate); install
+  prints a repair line like the C35 migration line.
+- `orchestration.allowUnsafeEval` (default `false`, optional-present):
+  only an explicit `true` renders `tools.approval.eval: allow` in
+  `.omp/config.yml` via the `omp.evalApproval` render variable; every
+  other state renders `deny` — fail-closed, never prompt. Migrations
+  never enable it; absence keeps the safe default.
+- `src/core/permissionPolicy.js` — pure semantic compiler
+  `compilePermissionPolicy({ permissionMode, allowUnsafeEval, host,
+  surfaces? })`: canonical deny set + precedence tiers
+  (hard-deny > protected-guard > host-deny > explicit-allow >
+  mode-fallback), models `interactive`/`safe-auto`/`unattended` across
+  claude/omp/codex, throws `UKIT_EPOLICY` on unknown mode. Render,
+  doctor, and the matrix share it as single source of truth.
+- `ukit doctor --permissions [--json]`: `src/core/permissionDoctor.js`
+  compiles the policy against live surfaces and reports FAIL classes
+  (unattended-prompt, deny-loss, unsafe-eval-mismatch,
+  unrendered-token) with exit 1; reachable prompts under
+  interactive/safe-auto report as INFO, absent host surfaces SKIP;
+  compact section in the default doctor run, full table under the flag.
+- No-freeze matrix (`tests/manifest/c38NoFreezeMatrix.test.js`):
+  safe→allow, destructive→deny+recovery, unknown-in-unattended never
+  asks, truncated payloads fail closed, merge idempotent, zero `{{`
+  residuals.
+- Docs: `docs/UKIT_INTERNALS.md` gains a Permission Modes + Unsafe Eval
+  section — unattended ≠ all-destructive-allowed; a deny routes the
+  agent to the next safer alternative, and the host-internal-wait
+  guidance is unchanged.
+
 ## 2.7.2 - 2026-09-20
 
 OpenCode adapter removal — cycle C37 (TASK-001..004).

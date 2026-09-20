@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-20 — C38 handoff-fullstack: AI freeze audit remediation (TASK-001..008)
+
+- Wave 1 (TASK-001/002): opencode residual inventory + sweep (keeper allowlist vs residuals→fail) and unresolved-`{{token}}` detection/repair in `mergeOmpConfig` + `diffPlan` (`unresolvedTokens` report field; unknown tokens reported, never fabricated).
+- Wave 2 (TASK-003): `orchestration.allowUnsafeEval` knob — default false, optional-present, validated boolean; only explicit `true` renders `tools.approval.eval: allow` via `omp.evalApproval`, everything else renders `deny` (fail-closed, never prompt); migrations never enable it.
+- Wave 3 (TASK-004/005): approval invariants (no `prompt`/`ask` reachable, canonical deny coverage, approvalMode pinned — semantic assertions not byte-diff) + `src/core/permissionPolicy.js` pure compiler (`compilePermissionPolicy`, precedence tiers hard-deny > protected-guard > host-deny > explicit-allow > mode-fallback, three modes × three hosts, `UKIT_EPOLICY` on unknown mode).
+- Wave 4 (TASK-006/007): `src/core/permissionDoctor.js` — `ukit doctor --permissions [--json]` with FAIL classes (unattended-prompt, deny-loss, unsafe-eval-mismatch, unrendered-token), INFO for reachable prompts under interactive/safe-auto, SKIP for absent surfaces; `c38NoFreezeMatrix` locks safe→allow / destructive→deny+recovery / unknown-in-unattended-never-asks / truncated-fail-closed.
+- Release (TASK-008): `package.json` 2.7.2→2.7.3, CHANGELOG 2.7.3 entry, CODE_MAP entries for `permissionPolicy.js`/`permissionDoctor.js`, UKIT_INTERNALS Permission Modes + Unsafe Eval section; `npm publish --dry-run` verified — real publish deferred to orchestrator post-merge.
 ## 2026-09-20 — C37 handoff-fullstack: OpenCode adapter removal (TASK-001..004)
 
 - Removal sweep: adapter registry key/aliases, `templates/adapter-presets/opencode/`, host-capability entry, doc-benchmark `opencode.yaml` + BMK-09, manifest wiring, `--tools` help, root `opencode.json`, plus docs surfaces (PROJECT.md/CODE_MAP/etc.) cleaned across TASK-001..003.

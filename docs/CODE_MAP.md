@@ -36,6 +36,8 @@
 - `src/render/renderTemplate.js`   — variable substitution
 - `src/core/ompConfigMerge.js`     — migrates `.omp/config.yml` to template approval surface (yolo + allow map), preserves user modelRoles/keys/deny patterns, strips legacy `prompt`, idempotent + `.bak` backup
 - `src/core/unattendedDoctor.js`   — unattended-mode doctor checks (permissionMode, approval map, prompt residuals, bash deny set)
+- `src/core/permissionPolicy.js`   — pure semantic permission compiler (`compilePermissionPolicy`): canonical deny set + precedence tiers (hard-deny > protected-guard > host-deny > explicit-allow > mode-fallback) across interactive/safe-auto/unattended × claude/omp/codex; `UKIT_EPOLICY` on unknown mode; single source of truth for render/doctor/matrix (C38)
+- `src/core/permissionDoctor.js`   — unified `ukit doctor --permissions [--json]` report: compiles policy vs live surfaces; FAIL classes unattended-prompt / deny-loss / unsafe-eval-mismatch / unrendered-token → exit 1; INFO prompts under interactive/safe-auto, SKIP absent hosts (C38)
 - `src/index/buildIndex.js`        — scans repo + writes index artifacts under `.cache/index`
 - `src/index/languageTools.js`     — shared Unicode-aware normalization + Vietnamese alias expansion for query/routing
 - `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
