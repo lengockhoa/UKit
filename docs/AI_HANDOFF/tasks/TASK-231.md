@@ -155,3 +155,14 @@ tests/hooks/sessionEpisode.test.js — suite failed to run: HOOK file templates/
 ```
 
 - Note: `.claude/` is gitignored in the worktree; canonical hook + settings changes were made in `templates/.claude/` and copied to the untracked `.claude/` mirror (byte-identical, SessionEnd blocks verified equal). Smoke runs exit 0 with empty v2 store (all repo records are `created_by: 'migration'` → correctly excluded from promote). `.ukit/storage/config.json` copied from main repo to satisfy `runMemory`'s runtime-root check for smoke.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: claude-opus-4-8 (unic-smart tier)
+- EXECUTOR_MODEL: claude-sonnet-4-6 (unic-code tier)
+- VERIFICATION_RERUN: PASS — memoryCommand+sessionEpisode 49/49, templateParity+settingsHookCoverage 34/34, both `--dry-run` smokes exit 0; `diff -q` confirms byte-identical `.claude/` ↔ `templates/.claude/` hook + settings mirrors.
+- FINDINGS: §7a verified — `created_by !== 'migration'` + `meta.legacyStatus !== 'pending'` filter correct (migrate.js stamps literal `'migration'`), marker block regeneration + EOF-append + outside-`mem:<id>` skip + tmp+rename all match spec; idempotent. §7b verified — resolution order `--session` → `UKIT_SESSION_ID` → most-recent mtime via `listLedgerFiles`; `safeSegment` duplicated correctly vs `execution-ledger.mjs:62`; dedupe on `meta.ledgerKey`; `createdBy:'episode-hook'`, `scope:'session'`, `valid_until` via `episodeTtlDays` (default 90); `memoryV2.enabled === false` skip honored; `addRecord`→`createRecord` field mapping verified against `records.js`. Hook: gated on `learning?.episodes?.autoWrite === true` defensively, bounded stdin read, deadline, PATH probe, always `exit 0`, no decision JSON, exports `UKIT_SESSION_ID` — matches contract. Manifest `hook-session-episode` shape matches existing `hook-*` items. Minor (non-blocking): PATH probe accepts nonzero `ukit --version` exit as "on PATH" — harmless since `episode` is self-gated and exit-0; dedupe keys on `meta.ledgerKey` regardless of record type (unlikely collision). Spec deviation accepted: `project_id == null` records also promote (global records apply to detected project) — reasonable reading of "for the detected project".
+- NEXT_STATUS_FOR_INDEX: `done`

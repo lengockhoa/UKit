@@ -1,6 +1,6 @@
 # TASK-227 — Feedback events collector + `ukit feedback` command
 
-- Status: `ready`
+- Status: `approved_minor`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -104,3 +104,23 @@ yarn test tests/core/feedbackEvents.test.js tests/core/failurePatterns.test.js t
   ```
 - Status: PASS
 - Note: `isLedgerFilename`/`listLedgerFiles`/`LEDGER_DIR_REL` extracted to `src/diagnostics/ledgerFiles.js`; failurePatterns.js now imports them (observable behavior unchanged — existing suite green). Artifact at `.ukit/storage/learning/feedback-events.json` via tmp+rename; collector never throws, `error` field on failure; `learning?.feedback?.enabled !== false` gate read defensively. `ukit feedback` appends `{ts,text,targetFile?,sessionId?}` (sessionId from `UKIT_SESSION_ID` env only), `--list` delegates to collector, missing text/unknown flag → usage on stderr + exit 1; help line added to `src/cli/index.js`.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: claude-opus-4-5
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: PASS — `yarn test tests/core/feedbackEvents.test.js tests/core/failurePatterns.test.js tests/cli/feedbackCommand.test.js` → 21/21 green, fresh run 2026-09-20.
+
+### Findings
+
+- (minor) `src/diagnostics/ledgerFiles.js:46` — extraction is not strictly byte-identical: `slice(0, Math.max(0, limit))` makes `listLedgerFiles(dir, undefined)` return `[]` where the original returned all entries (`slice(0, undefined)`). Both call sites always pass a numeric `limitLedgers` default (500), so no observable regression; latent API-semantics change only.
+- (minor) `src/cli/commands/feedback.js:39` — `--list` delegates to `collectFeedbackEvents`, which writes `.ukit/storage/learning/feedback-events.json` as a side effect; SPEC §3c "Never writes when `--list`" reads as referring to the manual jsonl (and the test asserts only that), but the artifact write is a documented-side-effect ambiguity worth noting, not blocking.
+- (minor) `src/diagnostics/feedbackEvents.js:117-119` — when `learning.feedback.enabled === false` the collector returns early without writing the artifact; consistent with the gate's intent but leaves a stale artifact on disk if previously written.
+- Confirmed correct: audit-entry field names match `buildRouteAuditEntry` (route-task.mjs:3778) — `ts`, `requestKey`, `promptFingerprint`, `targetFile`, `taskType`, `executionMode`, `repeatCount`, `rescueMode`, `wideningBlocked`; audit is newest-first (`[entry, ...filtered]`) so the consecutive-pair re-route logic (`later=i`, `prev=i+1`, `wideningBlocked` check on `later`) matches SPEC §3b; `writeSucceeded===true` join matches existing `routeOutcomes.js:84` semantics; unmatched audit → stall stands; never-throws contract + `error` field + tmp+rename + cap-200 + byKind-before-cap all held; manual line schema `{ts,text,targetFile?,sessionId?}` with `sessionId` from `UKIT_SESSION_ID` only; help line + dispatch in `src/cli/index.js`; failurePatterns suite unchanged-green.
+
+### Next
+
+- NEXT_STATUS_FOR_INDEX: `approved_minor` (allows `done` per RULES Phase 4)

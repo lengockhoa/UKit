@@ -143,3 +143,19 @@ memory: v2 records=0
 - `computeTuningSuggestions` (`src/learning/tuning.js`) never throws; suggestions advisory only — `applied:[]` always; artifact `.ukit/storage/learning/suggestions.json` written tmp+rename.
 - `ukit metrics` prints a `learning` section (pending count + targets; `n/a` degrade when artifact absent).
 - Milestone commit on `handoff/task-232`: `milestone: TASK-232 learning.* config + tuning suggestions + metrics section`.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: claude-opus-4-5 (generic alias: unic-smart) — differs from executor
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: PASS — 45/45 tests (runtimeConfig 31, learningTuning 7, metricsCommand 7); `node bin/ukit metrics` prints `learning n/a` degrade on live storage.
+- FINDINGS:
+  1. Correct vs SPEC §8: defaults block + optional-present validation (runs post-merge, so partial `learning` sub-objects stay valid via defaults fill — verified `inspectRuntimeConfig` merges before validating); `applyMode` restricted to `manual|off`; artifact written tmp+rename; `applied` always `[]`; never throws; no writer touches weights/thresholds.
+  2. Minor: `metrics` reads `suggestions.json` directly rather than lazy-importing `computeTuningSuggestions` — defensible (metrics shouldn't recompute/write), still `n/a`-degrades; acceptable.
+  3. Minor: `skillAccuracy` artifact read only to emit a `skipped` marker — SPEC lists it as input but defines no rule for it; acceptable.
+  4. Nit: `tuningEnabled` declared `async` without awaits; escalation evidence uses `repeatStalls` count vs SPEC's `repeatCount p90` wording — cosmetic.
+  5. Task file listed `docs/UKIT_INTERNALS.md` (root) but only `templates/docs/UKIT_INTERNALS.md` exists in repo — correct file updated; `_help` entries in Vietnamese match style (extra `applyMode` entry beyond spec minimum, in-style).
+- NEXT_STATUS_FOR_INDEX: `done` (acceptance criteria met; advisory-only contract holds; regression risk low — additive config + new module + degrade-safe metrics section).

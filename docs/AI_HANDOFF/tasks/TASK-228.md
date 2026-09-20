@@ -135,3 +135,40 @@ Parity check: `cmp templates/.claude/ukit/index/route-task.mjs .claude/ukit/inde
 Status: PASS
 
 Note: `skillIds` added to `buildRouteAuditEntry` (additive, excluded from dedupeKey); retriever telemetry emitted only when `merged.length > 0` via sync fire-and-forget `emitRetrieverLaneTelemetry` (sha256 query, per-lane hits/weightUsed/omitted/paths, 256 KiB cap → newest ~2000 lines). Worktree `.claude/` is gitignored — mirror copied byte-identical per task instructions. `yarn install` was needed once inside the fresh worktree for vitest.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: claude-sonnet-4-5
+- EXECUTOR_MODEL: claude-opus-4-8 (API coding assistant)
+- VERIFICATION_RERUN: PASS
+  - `node --test tests/handoff/cycle32/route-audit-skillids.test.mjs` → 3/3 pass
+  - `yarn test tests/index/retrieverTelemetry.test.js tests/consistency/cliAndMirrorSafety.test.js` → 7/7 pass
+  - `diff -q .claude/ukit/index/route-task.mjs templates/.claude/ukit/index/route-task.mjs` → identical
+
+### FINDINGS
+
+- minor — `src/core/codeintel/retriever.js:282`: per-lane stat adds `paths` (up to 100 entries/lane) not in SPEC §4b schema `{hits, weightUsed, omitted?}`. Additive and tolerated by consumer `src/diagnostics/laneStats.js`, but inflates JSONL size; acceptable.
+- minor — `src/core/codeintel/retriever.js:440-449`: telemetry emits before impact-mode `relations` are computed, so `impact-lane` omissions are never recorded. Schema has no impact lane field; per SPEC "after merge" placement — acceptable.
+- minor — `src/core/codeintel/retriever.js:277`: `weightUsed` reports RRF weight even when `merge:'concat'` (weights unused). Cosmetic; downstream stats should key on `merge`.
+
+No critical or important findings. `skillIds` correctly excluded from `requestKey`/`fingerprint` inputs (test case 3 confirms); query persisted as sha256-only; telemetry is fire-and-forget with all errors swallowed; emits only when `merged.length > 0`, skipped on early no-index return; byte parity verified.
+
+- NEXT_STATUS_FOR_INDEX: `approved_minor`
+
+---
+
+## Reviewer Verdict (round 2)
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: claude-opus-4-6 (unic-smart)
+- EXECUTOR_MODEL: claude-opus-4-8
+- VERIFICATION_RERUN: PASS
+  - `node --test tests/handoff/cycle32/route-audit-skillids.test.mjs` → 3/3 pass
+  - `yarn test tests/index/retrieverTelemetry.test.js tests/consistency/cliAndMirrorSafety.test.js` → 7/7 pass
+  - `diff -q templates/.claude/ukit/index/route-task.mjs .claude/ukit/index/route-task.mjs` → identical (PARITY-OK)
+- FINDINGS: minor — confirmed round-1: (a) per-lane `paths` array (≤100) is additive beyond SPEC §4b schema `{hits,weightUsed,omitted?}` — tolerated by `laneStats.js`, inflates JSONL size; (b) emit site is post-merge but pre-impact-relations, so `impact-lane` omissions are never recorded — consistent with SPEC "after merge" placement; (c) `weightUsed` reports RRF weight even under `merge:'concat'` — cosmetic, consumers should key on `merge`. No critical/important: `skillIds` matches §4a verbatim and is excluded from dedupeKey/fingerprint (test 3); query persisted as sha256-only; sync fire-and-forget swallows all errors; skipped on empty merge and early no-index return; 256 KiB → ~2000-line cap implemented; `retrieve()` output unchanged; byte parity verified.
+- NEXT_STATUS_FOR_INDEX: approved_minor
+- NOTE: supersedes round-1 off-tier (code-tier) verdict — review requires unic-smart per model-tier contract; findings independently re-derived and concur.

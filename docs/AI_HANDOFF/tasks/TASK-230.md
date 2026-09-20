@@ -137,3 +137,14 @@ $ node bin/ukit memory learn --apply   # idempotent
   pending dedupe alongside normalized text.
 - Candidates stay `pending` (`meta.legacyStatus='pending'`, category
   `failure-pattern`); no MEMORY.md writes; dry-run is default.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: claude-opus-4-5 (≠ executor claude-sonnet-4-6)
+- EXECUTOR_MODEL: claude-sonnet-4-6 (via ukit code tier)
+- VERIFICATION_RERUN: PASS — `yarn test tests/core/patternProposals.test.js tests/cli/memoryCommand.test.js` → 44/44 green (count grew vs executor's 33 because TASK-231's promote/episode tests now share memoryCommand.test.js; all pass, no regression). `node bin/ukit memory learn` smoke → 0 patterns scanned, 0 eligible, graceful empty-artifact degrade, no writes.
+- FINDINGS: Spec-conformant: template matches §6a verbatim; eligibility count≥minCount && sessions≥2; dedupe vs pending candidates + active records via normalized text AND meta.signature; never-throws contract honored (artifact absent → lazy re-mine → empty); dry-run default, `--apply` writes via proposePatternCandidate; candidates stay `pending` (meta.legacyStatus). store.js signature dedupe + meta.signature write-through verified in both v1/v2 lanes. CLI: `--min` validation, `--project` reuse, unknown-flag rejection, help lines — all per §6b. Minor (non-blocking): (1) signature dedupe suppresses re-proposal even after a prior candidate was rejected/archived — re-surfacing a persistent failure then requires `memory propose` manually; spec ambiguity "existing pending records w/ same signature" is read more broadly here but is safe/conservative; (2) per-signature write failure marks entry `skipped` but only the last error survives into `result.error` — acceptable for a single-error contract.
+- NEXT_STATUS_FOR_INDEX: `done`
