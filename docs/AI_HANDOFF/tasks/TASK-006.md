@@ -152,3 +152,16 @@ Done in 0.47s.
   All 15 deny patterns, trailing `*` allow, `tools.approval.{bash,eval}: allow`,
   `modelRoles`/`memory`/`compaction` blocks untouched; `{{compact.autoCompactWindow}}`
   literal left as-is.
+
+## Reviewer Report (Round 1)
+
+- REVIEWER_MODEL: claude-sonnet (code-reviewer, cycle C34) — reviewer≠executor holds.
+- Verdict: **approved**
+
+Evidence (re-verified this round, not trusting executor log):
+- `.omp/config.yml:25` — `approvalMode: yolo` present in live (gitignored) file; comment at lines 17-24 covers (a) project-key-overrides-global precedence, (b) deny patterns + TASK-004 bridge deny chain still gate, (c) `ukit update` drops the pin → re-pin or set global/runtime yolo. All 3 mandated points present.
+- `templates/.omp/config.yml` (commit e91f6e3c) — `approvalMode` key removed; comment lines 18-24 states deliberate omission, user global/runtime wins, **omp schema default `yolo` applies when unset** + "deliberate residual risk" wording, and deny/`tools.approval`/bridge gating regardless of mode. Points (a)(b)(c) all satisfied.
+- `tools.approval.{bash: allow, eval: allow}` intact in both files; 15 deny patterns + trailing `*` allow verified by test case 5 (both files).
+- `tests/manifest/c34ApprovalMode.test.js` — non-tautological: case 1 asserts parsed value `toBe('yolo')`; case 2 uses `hasOwnProperty` on parsed YAML (key absence, not comment); case 3 asserts key absent AND raw text retains `approvalMode` token (catches both silent re-add and doc loss); case 4 sweeps both files for non-{allow,deny} values; case 5 pins all 15 denies + `*` allow in both files.
+- Independent re-run: `yarn test c34ApprovalMode + c33ApprovalSurface` → 7 + 35 = 42 passed, 0 failed.
+- No blocking findings; no unrelated changes (`{{compact.autoCompactWindow}}` literal untouched as instructed).

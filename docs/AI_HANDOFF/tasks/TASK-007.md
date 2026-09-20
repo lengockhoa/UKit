@@ -143,3 +143,34 @@ $ yarn test tests/hooks/ompHookBridge.test.js
 
 - Status: PASS
 - Note: worktree needed `node_modules` symlink + `.omp/` copy from main checkout (both gitignored); TDD order was doc-rows-first → RED on the stale regex → widen regex → GREEN.
+
+## Reviewer Report (Round 1)
+
+- REVIEWER_MODEL: claude-opus (code-reviewer; reviewer≠executor — executor was claude-sonnet-4-5)
+- Verdict: **approved**
+- Commit reviewed: `5841bb2f` (wave-2)
+
+### Evidence (verified independently, not just executor's pasted output)
+
+- `.omp/config.yml:25` — `approvalMode: yolo` pinned with TASK-006 comment block (:18-24). ✓
+- `templates/.omp/config.yml` — no `approvalMode` key; TASK-006 comment block (:18-25) documents deliberate omission + schema default `yolo` verified against installed binary. ✓
+- `{{compact.autoCompactWindow}}` unrendered literal confirmed at `.omp/config.yml:107` — audit row records it as observation-only. ✓
+- `templates/.omp/config.yml:46-115` — exactly **15** `approval: deny` pattern entries (plus 1 trailing `allow`) — audit's "15 deny patterns" claim is exact, not approximate. ✓
+- `templates/.omp/hooks/pre/ukit-bridge.js:296-308` — ask→block conversion with cause-class + recovery-action reason, `display:true` note cited at :636-642. ✓
+- `templates/.claude/settings.json:40-42` — `gh pr create:*`, `gh pr comment:*`, `gh issue comment:*` remain `ask`. ✓
+- `templates/adapter-presets/opencode/opencode.template.json` — `bash."*":"ask"` catch-all present; bash deny set is exactly `git clean`, `git clean *`, `git reset`, `git reset *`, `rm *` — "thin deny set" claim accurate; `agent.plan.permission` = `{edit:"ask", bash:"ask"}`. ✓
+- Regex widen `tests/consistency/c33FreezeAudit.test.js:82` `/TASK-00[1-4]/` → `/TASK-\d+/` — still requires literal `TASK-` + ≥1 digit; cannot match empty/garbage ids. Only line changed in the file; other 5 assertions untouched. ✓
+- Old `.omp/config.yml` row edited in place (Notes cell now cites C34 removal of the `approvalMode: write` fallthrough) — no pre-existing surface row dropped; 5 C34 rows appended in the omp-surface table. ✓
+
+### Re-run (reviewer)
+
+```
+$ yarn test tests/consistency/c33FreezeAudit.test.js
+ ✓ tests/consistency/c33FreezeAudit.test.js (6 tests)
+ Test Files  1 passed (1)   Tests  6 passed (6)
+```
+
+### Findings
+
+- No blocking findings. All 6 acceptance criteria met: stale `approvalMode: write` claim corrected, C34 `fixed (TASK-006)` row cites `c34ApprovalMode.test.js` + residual risk, `needs_breakdown` row carries explicit deny-set-expansion follow-up wording per planner's Discussion note, `{{compact.autoCompactWindow}}` recorded as observation-only.
+- Non-blocking note: `approved` (not `approved_minor`) — doc + regex change are minimal, truthful, and contract-test-clean.
