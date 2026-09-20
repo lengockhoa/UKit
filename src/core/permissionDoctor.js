@@ -17,10 +17,11 @@ import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js'
 // doctor section and `--json`.
 //
 // FAIL classes (each → named failing check + report.failures entry + exit 1):
-//   unattended-prompt      prompt/ask reachable while permissionMode=unattended
-//   deny-loss              canonical deny entry missing from a host surface
-//   unsafe-eval-mismatch   surface eval approval ≠ compiled evalPosture
-//   unrendered-token       literal {{token}} left in a rendered artifact
+//   unattended-prompt            prompt/ask reachable while permissionMode=unattended
+//   omp-approval-mode-not-pinned omp approvalMode ≠ 'yolo' under unattended
+//   deny-loss                    canonical deny entry missing from a host surface
+//   unsafe-eval-mismatch         surface eval approval ≠ compiled evalPosture
+//   unrendered-token             literal {{token}} left in a rendered artifact
 // INFO: reachable prompts under interactive/safe-auto. SKIP: absent host surface.
 
 const UNRESOLVED_TOKEN_PATTERN = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
@@ -210,7 +211,32 @@ export async function inspectPermissions({ projectRoot, ompPath = 'omp' }) {
       .filter((w) => w !== 'unsafe-eval-mismatch' && w !== 'prompt-reachable-under-unattended')
       .map((w) => `${h}:${w}`));
 
+  // TASK-003 / cycle-41 — C34/C35 blind spot: literal prompt/ask counting never
+  // sees `approvalMode: write` or a missing pin, yet unattended still needs the
+  // yolo pin (C35 decided; here we only detect drift, never re-litigate it).
+  const pinApplicable = omp.exists && declared === 'unattended';
+  const pinFail = pinApplicable && ompTools.approvalMode !== 'yolo';
+
+  // Preserved-pattern audit — omp bash.patterns deny/allow entries outside the
+  // canonical set (post-TASK-001 shape) are merges carrying legacy/custom
+  // rules; visible as advisory, never a FAIL.
+  const canonicalOmpMatches = new Set(
+    CANONICAL_DENY.map((c) => c.omp).filter((m) => typeof m === 'string'),
+  );
+  const preservedPatternMatches = bashPatterns
+    .filter(
+      (e) =>
+        e &&
+        (e.approval === 'deny' || e.approval === 'allow') &&
+        typeof e.match === 'string' &&
+        !canonicalOmpMatches.has(e.match) &&
+        // the template's own trailing catch-all allow is rendered, not preserved
+        !(e.match === '*' && e.approval === 'allow'),
+    )
+    .map((e) => e.match);
+
   if (promptsFail) failures.push('unattended-prompt');
+  if (pinFail) failures.push('omp-approval-mode-not-pinned');
   if (denyMissingAll.length > 0) failures.push('deny-loss');
   if (evalMismatch) failures.push('unsafe-eval-mismatch');
   if (unresolvedTokens.length > 0) failures.push('unrendered-token');
@@ -246,6 +272,35 @@ export async function inspectPermissions({ projectRoot, ompPath = 'omp' }) {
         detail: anySurface
           ? `${totalPrompts} reachable prompt/ask entr(ies)${declared === 'unattended' ? '' : ` (mode ${declared} allows prompts)`}`
           : 'no host permission surfaces installed',
+      },
+    ),
+    check(
+      'omp approvalMode pinned under unattended',
+      !pinFail,
+      'install-repairable',
+      'Run ukit install to re-pin approvalMode to yolo.',
+      {
+        ...(pinApplicable ? {} : { applicable: false }),
+        detail: !omp.exists
+          ? '.omp/config.yml absent'
+          : declared !== 'unattended'
+            ? `mode ${declared} allows prompts — pin not required`
+            : `tools.approvalMode=${ompTools.approvalMode ?? 'absent'} (required: yolo)`,
+      },
+    ),
+    check(
+      'preserved omp bash.patterns audit',
+      true,
+      'advisory',
+      'Review preserved entries; drop them or rerun ukit install after pruning the source config.',
+      {
+        ...(omp.exists ? {} : { applicable: false }),
+        ...(preservedPatternMatches.length > 0 ? { severity: 'warning' } : {}),
+        detail: !omp.exists
+          ? '.omp/config.yml absent'
+          : preservedPatternMatches.length === 0
+            ? 'no non-canonical bash.patterns entries preserved'
+            : `non-canonical preserved entries: ${preservedPatternMatches.join(', ')}`,
       },
     ),
     check(
