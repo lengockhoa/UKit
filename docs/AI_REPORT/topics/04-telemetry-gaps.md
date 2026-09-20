@@ -32,7 +32,7 @@ tục nên số rows đổi theo thời gian (30,065 → 34,629 → 37,994 trong
 
 - `templates/.claude/ukit/runtime/hook-telemetry.mjs` + `.sh` — append API
 - `templates/.claude/hooks/{reinject-context,auto-prune-bash,reset-compact-pressure,session-episode}.sh` — 4 hooks thiếu telemetry
-- `docs/AI_REPORT/audit-perf.mjs` — consumer hiện tại
+- `scripts/perf/audit-perf.mjs` — consumer hiện tại
 - `.ukit/storage/cache/hook-latency/` — data dir
 
 ## Evidence
