@@ -67,13 +67,16 @@ describe('hook-chain-runner :N per-script timeout suffix', () => {
 });
 
 describe('hook-chain-runner --emit-verdict mode', () => {
-  it('replays the last executed script stdout verbatim and exits 0', () => {
+  it('replays every script stdout in order and exits 0', () => {
+    // Context stdout is replayed, not dropped: SessionStart/UserPromptSubmit
+    // hooks emit plain-text context (mandate, routing guidance) that must reach
+    // the transcript. Non-decision stdout concatenates in script order.
     const dir = tmpDir();
     const a = writeScript(dir, 'a.sh', 'echo first');
     const b = writeScript(dir, 'b.sh', 'echo second-verdict');
     const res = runRunner(['--emit-verdict', '{}', a, b]);
     expect(res.status).toBe(0);
-    expect(res.stdout).toBe('second-verdict\n');
+    expect(res.stdout).toBe('first\nsecond-verdict\n');
   });
 
   it('exit-2 child propagates stderr and exit code 2', () => {
@@ -127,14 +130,16 @@ describe('settings.json consolidation', () => {
     expect(cmd).toContain('protect-files.sh":8');
   });
 
-  it('installed .claude/settings.json matches the rendered template', () => {
+  it('installed .claude/settings.json hooks match the rendered template', () => {
     // The template carries a {{compact.autoCompactWindow}} placeholder; install
-    // renders it. Compare installed bytes against the rendered template, not
-    // the raw template (raw comparison can never pass).
-    const installed = fs.readFileSync(path.join(ROOT, '.claude/settings.json'), 'utf8');
-    const rendered = renderTemplateString(fs.readFileSync(SETTINGS, 'utf8'), {
+    // renders it. Install ALSO injects gateway-resilience env keys
+    // (gatewayResilienceEnv.js) when ANTHROPIC_BASE_URL is set, so whole-file
+    // byte-identity can never hold — compare the hooks section, which is the
+    // consolidation contract this task owns.
+    const installed = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude/settings.json'), 'utf8'));
+    const rendered = JSON.parse(renderTemplateString(fs.readFileSync(SETTINGS, 'utf8'), {
       compact: { autoCompactWindow: String(loadShippedCompactBudget().autoCompactWindow) },
-    });
-    expect(installed).toBe(rendered);
+    }));
+    expect(installed.hooks).toEqual(rendered.hooks);
   });
 });

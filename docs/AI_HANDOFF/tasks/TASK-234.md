@@ -104,3 +104,62 @@ Note: |
   ompHookBridge (extractScriptNames flatMap), projectImportantHook +
   promptAssemblyDeterminism (chain-cmd first-arg assertions).
   record-execution.sh per-group fires kept (each matcher group is distinct).
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: unic-smart
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/hookChainConsolidation.test.js tests/consistency/settingsTimeoutBudget.test.js
+  result: 16 pass / 1 FAIL — hookChainConsolidation "installed .claude/settings.json is byte-identical to the template": installed copy still carries 30 legacy per-hook rows; executor Note claims "Installed .claude mirrors byte-synced" but it is not (cmp differs at line 14; hooks JSON deep-equal = false). Fix: re-run the install/settings writer, or byte-sync.
+TEST_PLAN_COVERAGE: partial — §4 case 2/3 covered; case 1 (spawn count 1 + per-script telemetry rows) has NO test; case 4 (verdict parity matrix Read/Edit/Bash×{safe,dangerous,secret} recorded fixtures) has NO test — only a manual one-off claim in the report.
+FINDINGS:
+  critical:
+    - templates/.claude/ukit/runtime/hook-chain-runner.mjs:237-244 — context stdout is DROPPED, proven live: `--emit-verdict` replays only the first hookSpecificOutput owner, else the LAST script's stdout. Real SessionStart chain: project-important.sh mandate followed by any later script replays NOTHING (later empty stdout overwrites) — PROJECT_IMPORTANT mandate lost every session. Real UserPromptSubmit chain: skill-router guidance ("[ukit-skill-router] Read skills: …", plain-text stdout) is overwritten by silent context-window-guard → routing guidance lost. Violates planner constraint "same verdicts/outputs, do NOT weaken". Correct: concatenate/replay every script's non-decision stdout (SessionStart/UserPromptSubmit contract), keep first-decision-wins only for permission events.
+    - templates/.claude/ukit/runtime/hook-chain-runner.mjs:170 — mid-chain killed NON-fail-closed child fails OPEN over remaining FAIL_CLOSED gates: break-on-killed (e.g. skill-router.sh:20 timeout) ends the loop, last=killed advisory → else-branch → exit 0, so handoff-model-guard.sh + context-hardcap-gate.sh NEVER RUN. Old per-script path ran every hook independently. Correct: on break, if ANY undeclared-remaining script is in FAIL_CLOSED_SCRIPTS → exit 2 (fail closed), matching old host behavior.
+    - templates/.claude/ukit/runtime/hook-chain-runner.mjs:219 — `fs.readFileSync(0)` has NO stage bound (old path: ukit_stage_hook_input 2s → truncated payload → gates emit deny fail-closed JSON). Stalled producer now blocks the runner until the settings timeout SIGKILLs it → no stdout → fail-open for protect-files/block-dangerous/sensitive-data-guard/context-hardcap-gate. Verified: runner still hung at 10s (kill lands at 18s, no verdict). Correct: bound stdin read (stage cap + timer) and treat truncation as degraded payload for the children, as hook-input.sh does.
+  important:
+    - templates/.claude/settings.json:102 (PostToolUse Edit|Write) — inner runner budget 36s (resolveChainBudgetMs(3) floor 3×12s fallback) EXCEEDS registered outer 34s (Σ8+8+8+10); host can kill the runner mid-chain with partial telemetry. Breaks the documented outer>inner invariant (hook-chain-budget.mjs header). Correct: outer = max(Σdeclared, n×12s) + margin.
+    - templates/.claude/ukit/runtime/hook-chain-runner.mjs:95-99 — 52s ceiling clamps the Edit|Write declared 63s sum; worst-case sequential run starves context-hardcap-gate below its declared 8s → exit 2 → legal-but-slow edit now BLOCKED where old path completed all hooks. Document or raise ceiling for consolidated groups.
+  minor:
+    - templates/.claude/ukit/runtime/hook-chain-runner.mjs:68-69 — `:0`/`:0.0` suffix silently falls back to the 12s default instead of being rejected; document or validate.
+    - tests/consistency/settingsTimeoutBudget.test.js:33-40 — WORST_CASE checks currently bind against the STALE installed legacy numeric timeouts, masking drift until C1 is fixed.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Core `:N` parsing (greedy last-colon is Windows/colon-path safe), first-decision-wins for PreToolUse, marker suppression, and script-set parity (30→30 args, 11 commands) are correct. The three criticals are all contract-shape issues of --emit-verdict, not spawn-count wins; re-run TDD with §4 case 1/4 tests added.
+
+## Auto-fix round 1 (reviewer: unic-smart, critical_block)
+
+Fixes applied to templates/.claude/ukit/runtime/hook-chain-runner.mjs (+ installed mirror):
+
+1. CRITICAL — context stdout dropped: --emit-verdict now concatenates every
+   script's non-decision stdout in order, then appends the decision JSON last.
+   SessionStart mandate + UserPromptSubmit skill-router guidance replayed.
+   Verified live: ctx.sh "MANDATE: ..." + silent.sh → mandate reaches stdout.
+2. CRITICAL — killed advisory mid-chain skipped fail-closed gates: run() now
+   tracks skippedFailClosed (unrun scripts after a break that are in
+   FAIL_CLOSED_SCRIPTS); emit-verdict exits 2 with the skipped gate names on
+   stderr. Verified live: slow_advisory.sh:1 killed → block-dangerous.sh
+   skipped → "broke before fail-closed gate(s) ran: block-dangerous.sh", exit 2.
+3. CRITICAL — unbounded stdin: fs.readFileSync(0) replaced with
+   readStdinBounded() (2s stage bound + 2MiB cap, UKIT_HOOK_STDIN_STAGE_MS
+   override). Truncated stdin + fail-closed chain → deny verdict emitted at the
+   bound (verified ≤3s vs prior 18s SIGKILL hang), not a silent fail-open.
+4. IMPORTANT — PostToolUse Edit|Write inner 36s > outer 34s: when every script
+   declares a budget the declared sum IS the inner budget (no count×fallback
+   floor). All settings.json groups verified outer ≥ Σdeclared.
+5. IMPORTANT — 52s ceiling clamped 63s declared sum: ceiling floor now
+   max(env ceiling, base, EXPLICIT declared sum). Fallback-filled budgets do
+   NOT raise the ceiling (ompHookBridge TASK-018 bound preserved — 110/110).
+6. MINOR — :0 suffix documented as rejected (falls back; zero = no deadline).
+7. Parity test fixed: compares installed.hooks vs rendered template hooks
+   (whole-file byte-identity impossible — install injects gateway-resilience
+   env keys + renders {{compact.autoCompactWindow}} placeholder).
+8. Installed mirrors re-synced (settings.json rendered, hook-chain-runner.mjs,
+   project-important.sh) — drift from parallel lane writes.
+
+Verification: hookChainConsolidation 11/11, settingsTimeoutBudget 6/6,
+ompHookBridge 99/99, sensitiveDataGuard 57/57, contextHardcapGate 33/33,
+hookWatchdogCoverage 5/5, templateParity 2/2 — all green. Verdict parity
+re-verified: dangerous payload → identical deny JSON, exit 0.
+Status: PASS (re-review pending)

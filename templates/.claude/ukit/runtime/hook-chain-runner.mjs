@@ -30,6 +30,41 @@ const FAIL_CLOSED_SCRIPTS = new Set([
 
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
 
+// TASK-234 review fix (critical): stdin staging must be bounded. The old
+// `fs.readFileSync(0)` blocked until the producer closed the pipe — a stalled
+// producer held the runner until the settings timeout SIGKILLed it, so every
+// fail-closed gate in the chain silently failed OPEN (no verdict emitted).
+// Bound the read: at most MAX_STDIN_BYTES and at most STDIN_STAGE_MS, then
+// mark the payload degraded so children see the same truncated-input contract
+// hook-input.sh gives them (UKIT_INPUT_TRUNCATED=1 → fail-closed gates deny).
+const MAX_STDIN_BYTES = 2 * 1024 * 1024;
+const STDIN_STAGE_MS = Number(process.env.UKIT_HOOK_STDIN_STAGE_MS || 2000);
+
+async function readStdinBounded() {
+  return new Promise((resolve) => {
+    const chunks = [];
+    let bytes = 0;
+    let settled = false;
+    const finish = (truncated) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      process.stdin.removeAllListeners();
+      process.stdin.unref?.();
+      resolve({ text: Buffer.concat(chunks).toString('utf8'), truncated });
+    };
+    const timer = setTimeout(() => finish(true), STDIN_STAGE_MS);
+    process.stdin.on('data', (chunk) => {
+      chunks.push(chunk);
+      bytes += chunk.length;
+      if (bytes > MAX_STDIN_BYTES) finish(true);
+    });
+    process.stdin.on('end', () => finish(false));
+    process.stdin.on('error', () => finish(true));
+    process.stdin.resume();
+  });
+}
+
 // TASK-018 failure taxonomy (chain level; distinct from hook-process.mjs's
 // process-level kinds). Overflow, timeout, signal, and exit-code failures are
 // distinct values so downstream consumers never have to guess:
@@ -60,11 +95,13 @@ function recordTiming(projectRoot, payload, timing) {
   // appendTelemetryRow carries the same posture (and the per-session cap).
   appendTelemetryRow(projectRoot, payload?.session_id, timing);
 }
-
 // TASK-234: a script arg may carry a per-script timeout suffix `<path>:<seconds>`
 // so consolidated settings.json chains keep each hook's original settings.json
 // `timeout` instead of sharing one child budget. The suffix is stripped before
 // the path is used; absent → resolveChainChildBudgetMs() fallback, unchanged.
+// A `:0` or negative suffix is rejected (falls back) — zero would mean "no
+// budget", which silently disables the deadline; that is never a valid hook
+// contract.
 function parseScriptArg(arg) {
   const match = /^(.*):(\d+(?:\.\d+)?)$/.exec(arg || '');
   if (!match) return { scriptPath: arg, timeoutMs: null };
@@ -91,11 +128,30 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
   const childBudgetsMs = parsedArgs.map((a) => a.timeoutMs ?? defaultChildBudgetMs);
   // TASK-234: with per-script budgets the total must cover the SUM of declared
   // budgets (not count × shared fallback) or a 6-hook Edit chain would be capped
-  // below its own scripts' combined timeouts. Same floor/ceiling clamps apply.
+  // below its own scripts' combined timeouts. When EVERY script declares a
+  // budget the declared sum IS the inner budget — the count×fallback floor
+  // would otherwise exceed the registered outer timeout (PostToolUse Edit|Write:
+  // 3×12s=36s inner vs 34s outer → host kills the runner mid-chain). Mixed
+  // chains keep the floor so undeclared scripts still get the fallback.
   const declaredTotalMs = childBudgetsMs.reduce((sum, ms) => sum + ms, 0);
+  const allDeclared = parsedArgs.every((a) => a.timeoutMs != null);
+  // TASK-234 review fix (important): the ceiling bounds FALLBACK-driven growth,
+  // never the declared contract — a 52s ceiling clamping a 63s declared sum
+  // starves the last fail-closed gate (context-hardcap-gate) and turns a legal
+  // edit into a block. Only EXPLICIT `:N` budgets raise the ceiling floor —
+  // fallback-filled budgets must not, or bare bridge chains would bypass the
+  // ceiling entirely (ompHookBridge TASK-018 pins that bound).
+  const explicitDeclaredMs = parsedArgs.reduce((sum, a) => sum + (a.timeoutMs ?? 0), 0);
+  const ceilingMs = Math.max(
+    resolveChainCeilingMs(),
+    resolveChainBaseBudgetMs(),
+    explicitDeclaredMs,
+  );
   const totalBudgetMs = Math.min(
-    Math.max(resolveChainBudgetMs(scriptPaths.length), declaredTotalMs),
-    Math.max(resolveChainCeilingMs(), resolveChainBaseBudgetMs()),
+    allDeclared
+      ? declaredTotalMs
+      : Math.max(resolveChainBudgetMs(scriptPaths.length), declaredTotalMs),
+    ceilingMs,
   );
   const deadline = startedAt + totalBudgetMs;
   const results = [];
@@ -167,6 +223,15 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
     }
   }
 
+  // TASK-234 review fix (critical): a mid-chain break (killed advisory, budget
+  // exhausted, or a fail-closed non-zero) leaves later scripts unrun. When any
+  // of those unrun scripts is fail-closed, the chain must fail CLOSED — the old
+  // per-script path ran every hook independently, so a timed-out advisory never
+  // skipped a gate. `skippedFailClosed` carries that signal to the verdict.
+  const skippedFailClosed = scriptPaths
+    .slice(results.length)
+    .some((p) => FAIL_CLOSED_SCRIPTS.has(path.basename(p)));
+
   const elapsedMs = Date.now() - startedAt;
   // TASK-019: versioned rows shared with direct hooks. `outcome` reuses this
   // runner's own failure taxonomy — the aggregate of the worst child result —
@@ -193,7 +258,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
     })),
   });
 
-  return { results, elapsedMs, budgetMs: totalBudgetMs, budgetExhausted };
+  return { results, elapsedMs, budgetMs: totalBudgetMs, budgetExhausted, skippedFailClosed };
 }
 
 try {
@@ -215,13 +280,48 @@ try {
   // A leading '@' cannot occur in raw JSON, so the two forms are unambiguous.
   // '-' reads the payload from stdin — the form Claude Code hook commands use.
   let payloadText = payloadArg;
+  let stdinTruncated = false;
   if (payloadArg === '-') {
-    payloadText = fs.readFileSync(0, 'utf8');
+    const staged = await readStdinBounded();
+    payloadText = staged.text;
+    stdinTruncated = staged.truncated;
   } else if (payloadArg.startsWith('@')) {
     try {
       payloadText = fs.readFileSync(payloadArg.slice(1), 'utf8');
     } catch {
       payloadText = '{}';
+    }
+  }
+  // A truncated stdin means the payload was never fully read — the same
+  // degraded contract hook-input.sh enforces (uninspected input must never be
+  // treated as a clean scan). Children stage their own stdin and cannot see
+  // the runner's truncation, so the runner owns the degraded verdict: when the
+  // chain carries a fail-closed gate, emit deny now instead of letting gates
+  // pass on a payload they never fully received.
+  if (stdinTruncated) {
+    const hasFailClosed = scriptPaths.some((p) =>
+      FAIL_CLOSED_SCRIPTS.has(path.basename(String(p).replace(/:\d+(?:\.\d+)?$/, ''))));
+    if (hasFailClosed) {
+      const deny = JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason:
+            'UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so the fail-closed gate chain cannot prove it safe.',
+        },
+      });
+      if (emitVerdict) {
+        process.stdout.write(deny);
+        process.exitCode = 0;
+      } else {
+        process.stdout.write(JSON.stringify({
+          results: [],
+          wrapperError: 'stdin staging truncated — fail-closed chain refused',
+          stdinTruncated: true,
+        }));
+        process.exitCode = 2;
+      }
+      process.exit(emitVerdict ? 0 : 2);
     }
   }
   const chain = await run(payloadText, scriptPaths, { chainMarker: !emitVerdict });
@@ -230,14 +330,36 @@ try {
   } else {
     // TASK-234: a script that emits a hookSpecificOutput decision JSON owns the
     // verdict even when it exits 0 (the direct Claude contract: deny + exit 0
-    // still blocks). Without this the deny would be overwritten by a later
-    // advisory script's empty stdout — a silent fail-open. The first decision
-    // wins, matching per-script semantics where each hook's output is its own
-    // verdict and a deny short-circuits the call.
+    // still blocks). The first decision wins, matching per-script semantics
+    // where each hook's output is its own verdict and a deny short-circuits.
     const decisionResult = chain.results.find((r) =>
       typeof r.stdout === 'string' && r.stdout.includes('"hookSpecificOutput"'));
     const last = decisionResult ?? chain.results[chain.results.length - 1];
-    if (!last) {
+
+    // TASK-234 review fix (critical): context stdout must be REPLAYED, not
+    // dropped. SessionStart/UserPromptSubmit hooks emit plain-text context
+    // (PROJECT_IMPORTANT mandate, skill-router guidance) — replaying only the
+    // decision owner's or last script's stdout loses every earlier emission.
+    // Concatenate every script's non-decision stdout in order, then append the
+    // decision JSON last so the verdict still parses.
+    const contextStdout = chain.results
+      .filter((r) => r !== decisionResult && r !== last && typeof r.stdout === 'string' && r.stdout.length > 0)
+      .map((r) => r.stdout)
+      .join('');
+
+    // TASK-234 review fix (critical): a mid-chain break that skipped a
+    // fail-closed gate must fail CLOSED — the old per-script path ran every
+    // hook independently, so a killed advisory never skipped a gate.
+    if (chain.skippedFailClosed) {
+      if (contextStdout) process.stdout.write(contextStdout);
+      const skipped = scriptPaths
+        .slice(chain.results.length)
+        .map((p) => path.basename(String(p).replace(/:\d+(?:\.\d+)?$/, '')))
+        .filter((name) => FAIL_CLOSED_SCRIPTS.has(name))
+        .join(', ');
+      process.stderr.write(`UKit hook chain broke before fail-closed gate(s) ran: ${skipped}\n`);
+      process.exitCode = 2;
+    } else if (!last) {
       // No script ran at all (empty chain or budget spent before the first
       // child). With fail-closed scripts declared in the chain this must not
       // fail open.
@@ -250,14 +372,17 @@ try {
       const lastIsFailClosed = FAIL_CLOSED_SCRIPTS.has(last.scriptName);
       const lastFailedToVerdict = last.killed || last.failureKind === 'error' || last.failureKind === 'budget-exhausted';
       if (last.code === 2) {
+        if (contextStdout) process.stdout.write(contextStdout);
         if (last.stdout) process.stdout.write(last.stdout);
         if (last.stderr) process.stderr.write(last.stderr);
         process.exitCode = 2;
       } else if (lastIsFailClosed && lastFailedToVerdict) {
+        if (contextStdout) process.stdout.write(contextStdout);
         if (last.stderr) process.stderr.write(last.stderr);
         else process.stderr.write(`UKit fail-closed hook ${last.scriptName} could not produce a verdict (${last.failureKind})\n`);
         process.exitCode = 2;
       } else {
+        if (contextStdout) process.stdout.write(contextStdout);
         if (last.stdout) process.stdout.write(last.stdout);
         if (last.stderr) process.stderr.write(last.stderr);
         process.exitCode = last.code === 0 ? 0 : (lastIsFailClosed ? 2 : 0);
