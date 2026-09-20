@@ -27,3 +27,8 @@
 | 030 | 2026-09-19 | Code intelligence scale (CI-301..305): vectorProvider, analogy, cochange, summaries, codegraph + retriever vector lane + derived-artifact wiring; 5 tasks done; shipped 2.6.9 (see archive/cycle-30/) |
 | 031 | 2026-09-20 | Self-improvement roadmap phase 1: HK-401 ask-contract fix, router v2-memory lane, routeOutcomes join + `ukit metrics`, failurePatterns mining; 4 tasks done; shipped 2.6.10 (see archive/cycle-31/) |
 | 032 | 2026-09-20 | Self-improvement roadmap phases 2–4: feedback events + `ukit feedback`, skillIds/lane telemetry, skillAccuracy+laneStats+metrics sections, `ukit memory learn|promote|episode` + SessionEnd hook, `learning.*` config + tuning suggestions; 6 tasks done (0 fix rounds); shipped 2.6.11 (see archive/cycle-32/) |
+| 033 | 2026-09-20 | (see WORKLOG/WORKLOG archives — record folded during C34-C36 burst) |
+| 034 | 2026-09-20 | omp approval prompts persist under user bypass/yolo — unattended approvalMode contract (archive folded into HISTORY, recoverable from git history) |
+| 035 | 2026-09-20 | OMP fully autonomous / unattended mode: approvalMode pinning + c35UnattendedMap tests; shipped 2.7.0 (see archive/cycle-35/) |
+| 036 | 2026-09-20 | omp native 3-layer roles (smol/default/slow) mapped to ukit tiers, compat aliases lite/code/smart, `orchestration.modelTiers[].ompRole`, per-key modelRoles union merge; shipped 2.7.1 (see archive/cycle-36/) |
+| 037 | 2026-09-20 | OpenCode support fully removed: adapter/manifest/CLI dropped, stale user configs normalize, `opencodeSteer.js` detection steers delete-not-reinstall across status/doctor/install/projectImportant, templates+docs+fixtures swept; 4 tasks done (2 approved, 2 approved_minor); shipped 2.7.2 (see archive/cycle-37/) |

@@ -48,6 +48,7 @@
 - `src/bug/triageBug.js`           — maps bug signature to fast/deep lane + suspects + test hint
 - `src/core/skillProfile.js`       — word-count budget check for `templates/.claude/skills/*/SKILL.md` (backs `ukit doctor --skills`)
 - `src/core/projectImportant.js`   — PROJECT_IMPORTANT.md inspector + deterministic envelope renderer (6,000-code-point limit, strict UTF-8 decode, O_NOFOLLOW/O_NONBLOCK open); installed mirror `templates/.claude/ukit/runtime/project-important.mjs` is parity-locked by tests/consistency/
+- `src/core/opencodeSteer.js`      — legacy `opencode.json` detection + steer-to-delete message (warn-only, never writes/reinstalls); consumed by status, doctor, install pipeline, projectImportant (C37)
 - `src/core/sensitiveValueScanner.js` — high-confidence secret scan (returns labels only, never values) gating mandate injection; installed mirror `sensitive-value-scanner.mjs`
 - `src/core/gatewayProbe.js` + `src/core/gatewayResilienceEnv.js` — gateway health probe + managed env posture (fail-fast stream + non-streaming fallback)
 - `src/diagnostics/classifyHang.js` — evidence-only hang classifier backing `tests/liveness/`
