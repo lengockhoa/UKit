@@ -2,5 +2,5 @@ Command: handoff-fullstack
 Goal: AI Freeze Audit remediation — integration-integrity regression tests, OpenCode residual verification, unsafe-eval opt-in, unified permission policy + doctor for claude/omp/codex, no-freeze matrix.
 Base: main
 Phase: I3
-Cursor: wave 1 done (T001 opencode residuals=0, T002 {{token}} pipeline fixed + live .omp/config.yml healed); wave-1 commit 2999723c
-Next: wave 2 — TASK-003 (allowUnsafeEval knob + omp eval render gating)
+Cursor: wave 2 done (T003 allowUnsafeEval=false → eval:deny live-verified); commit e95e4b31; W3 running T004+T005
+Next: collect W3 → copy-back → wave commit → W4 (T006+T007)

@@ -307,7 +307,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   and project-important fast path grew packed to 2,179,954 (29,954 over
     //   2,150,000). scripts/perf/ excluded via .npmignore (dev tooling). Raise
     //   only the packed ceiling once to measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_200_000);
+    // + C38 TASK-005: src/core/permissionPolicy.js (semantic permission compiler)
+    //   grew packed to 2,200,879 (879 over 2,200,000). Raise only the packed
+    //   ceiling once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_225_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -373,7 +376,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   surfacing, hook-input salvage, chain-runner --emit-verdict + :N budgets,
     //   project-important fast path + tests took unpacked to 6,986,412 (86,412
     //   over 6,900,000). Raise only the unpacked ceiling once with ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_060_000);
+    // + C38 TASK-005: permissionPolicy module + tests took unpacked to
+    //   7,061,390 (1,390 over 7,060,000). Raise only the unpacked ceiling once
+    //   with ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_135_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
