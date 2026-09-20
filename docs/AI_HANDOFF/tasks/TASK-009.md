@@ -206,3 +206,17 @@ install-rendered `{{ … }}` file.
   embedding the fixture path and a per-run PID. `normalizeStderr()` drops those
   lines before case 3 compares stderr; it is host noise, not a regression
   (measured present in 8/8 armed and 8/8 unarmed runs).
+
+---
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: unic/unic-lite
+EXECUTOR_MODEL: unic/unic-code
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: templates/.claude/hooks/session-episode.sh:41 — comment says "stages no stdin", but the hook performs its own bounded stdin read (lines 60-75); the accurate claim is "never sources hook-input.sh staging", which is what the telemetry rationale rests on. Wording only, behavior correct.
+NEXT_STATUS_FOR_INDEX: done

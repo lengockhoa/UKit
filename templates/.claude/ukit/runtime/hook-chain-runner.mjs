@@ -217,7 +217,7 @@ async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, en
   }
 }
 
-async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortCircuit = false } = {}) {
+async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortCircuit = false, stdinStageMs = null } = {}) {
   const parsedArgs = scriptArgs.map(parseScriptArg);
   const scriptPaths = parsedArgs.map((a) => a.scriptPath);
   const payload = JSON.parse(payloadText || '{}');
@@ -405,6 +405,18 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     toolName: payload?.tool_name || null,
     toolUseId: payload?.tool_use_id || null,
     elapsedMs,
+    // O3 (SPEC §FR-009): the row's wall time split into the stdin stage — the
+    // bounded read this process waits on while the producer writes — and the
+    // chain's own execution. A producer holding the pipe open is then
+    // attributable instead of looking like a slow hook (the reported artifact:
+    // project-important.sh p95 = 1539ms with no row doing real work ≥ 1s).
+    // Clamped to `elapsedMs` because the split describes the row it sits on
+    // (the two are measured from different origins). Absent — not 0 and not
+    // null — when this invocation never read stdin, so a v1 reader sees the
+    // row it always saw.
+    ...(stdinStageMs === null
+      ? {}
+      : { stdinStageMs: Math.min(Math.max(0, Math.round(stdinStageMs)), elapsedMs) }),
     budgetMs: totalBudgetMs,
     budgetExhausted,
     scripts: results.map(({ scriptName, code, killed, failureKind, elapsedMs: scriptElapsedMs }) => ({
@@ -445,8 +457,14 @@ try {
   // '-' reads the payload from stdin — the form Claude Code hook commands use.
   let payloadText = payloadArg;
   let stdinTruncated = false;
+  // O3: the stage window is measured HERE, around the bounded read, and not
+  // inside run() — run() starts after the payload is already in hand, and a
+  // truncated read exits before run() is ever called.
+  let stdinStageMs = null;
   if (payloadArg === '-') {
+    const stageStartedAt = Date.now();
     const staged = await readStdinBounded();
+    stdinStageMs = Date.now() - stageStartedAt;
     payloadText = staged.text;
     stdinTruncated = staged.truncated;
   } else if (payloadArg.startsWith('@')) {
@@ -492,6 +510,7 @@ try {
     // B1: only the --emit-verdict contract short-circuits on a decision; the
     // omp bridge parses the JSON envelope and needs every step's context stdout.
     decisionShortCircuit: emitVerdict,
+    stdinStageMs,
   });
   if (!emitVerdict) {
     process.stdout.write(JSON.stringify(chain));

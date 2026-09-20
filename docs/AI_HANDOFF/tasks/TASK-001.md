@@ -202,3 +202,16 @@ The mirror `.claude/ukit/runtime/hook-chain-runner.mjs` was NOT committed: `.cla
 gitignored in this repo, so the mirror file is updated on disk (byte-identical, asserted
 by `templateParity.test.js`) but has nothing to commit. TASK-005 owns the scoped sync
 tool that makes this reproducible.
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: unic/unic-lite
+EXECUTOR_MODEL: unic/unic-code
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: templates/.claude/ukit/runtime/hook-chain-runner.mjs:507-508 — emit-time `decisionResult` loose first-match can be shadowed by an earlier non-fail-closed hook that prints marker text and exits non-zero, dropping a later clean decision from stdout (pre-existing semantics, not introduced by this diff; no shipped hook triggers it; hardening: `chain.results.find(emitsPermissionDecision) ?? chain.results.find(loose)`). Also noted (no action): shared `failClosedName` stripper additionally closes a pre-diff hole where a `:-1` suffix escaped fail-closed identity checks.
+NEXT_STATUS_FOR_INDEX: done
+RERUN Evidence: `yarn test tests/hooks/hookChainConsolidation.test.js tests/consistency/templateParity.test.js` on main after copy-back — Test Files 2 passed (2), Tests 22 passed (22). Killed-mid-write negative control verified in committed code: strict predicate (`!killed && code===0 && failureKind==='ok'` + marker) rejects the truncated capture and the chain fails closed (exit 2, gate named) per tests/hooks/hookChainConsolidation.test.js:147-157.

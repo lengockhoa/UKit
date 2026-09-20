@@ -321,6 +321,62 @@ function nestedScriptStats(rows) {
   return out;
 }
 
+/**
+ * O3 (SPEC §FR-009): the exec-vs-stage split. A hook's wall time is two
+ * different things added together — time it spent waiting for the producer to
+ * finish writing stdin, and time it spent working — and only the second is the
+ * hook's cost. Rows carry the stage half as `stdinStageMs` (chain rows) or
+ * `stageMs` (direct rows); the exec half is derived from the row's own
+ * `elapsedMs`, and both halves come from ONE row so they always sum to it.
+ *
+ * Null-safe by construction: a row carrying neither field is skipped entirely
+ * rather than counted as a zero stage, and a bucket with no usable numbers
+ * summarises to nulls (`summarise` filters non-finite values), so a tree whose
+ * dataset predates the fields renders as "not measured", never as 0ms.
+ */
+function stageSplit(rows) {
+  const buckets = new Map();
+  const allStage = [];
+  const allExec = [];
+  for (const row of rows) {
+    const chainStage = row.stdinStageMs;
+    const directStage = row.stageMs;
+    const hasChain = typeof chainStage === 'number' && Number.isFinite(chainStage);
+    const hasDirect = typeof directStage === 'number' && Number.isFinite(directStage);
+    if (!hasChain && !hasDirect) continue;
+    const stage = hasChain ? chainStage : directStage;
+    const key = row.hook || '(unattributed)';
+    if (!buckets.has(key)) {
+      buckets.set(key, { field: hasChain ? 'stdinStageMs' : 'stageMs', stage: [], exec: [] });
+    }
+    const bucket = buckets.get(key);
+    bucket.stage.push(stage);
+    allStage.push(stage);
+    if (typeof row.elapsedMs === 'number' && Number.isFinite(row.elapsedMs)) {
+      const exec = Math.max(0, row.elapsedMs - stage);
+      bucket.exec.push(exec);
+      allExec.push(exec);
+    }
+  }
+  const hooks = new Map();
+  for (const [hook, bucket] of buckets) {
+    hooks.set(hook, {
+      field: bucket.field,
+      stage: summarise(bucket.stage),
+      exec: summarise(bucket.exec),
+      // The rows belong to `hooks`, but `measured` counts the whole dataset so a
+      // reader can tell a fully-split snapshot from a partially-migrated one.
+      measured: bucket.stage.length,
+    });
+  }
+  return {
+    hooks,
+    measured: allStage.length,
+    stage: summarise(allStage),
+    exec: summarise(allExec),
+  };
+}
+
 // --- source 2: settings.json structure -------------------------------------
 
 function loadSettings(root, override) {
@@ -548,7 +604,7 @@ function buildFindings(context) {
   const {
     telemetry, telemetryDetail, groups, floor, telemetryFinish, hookBench,
     routerBench, perHook, records, events, multiplicity, nested, additions, spawns,
-    appendBench, root,
+    appendBench, root, split, telemetryRows,
   } = context;
 
   const findings = [];
@@ -795,7 +851,57 @@ function buildFindings(context) {
     }));
   }
 
-  // 10. Registered hooks with no rows at all — evidenced absence, not a guess.
+  // 10. O3: the exec-vs-stage split. The reported number here is the EXEC half
+  // — the hook's own cost — because the stage half is the producer's, and
+  // treating wait-on-stdin as a hook defect is exactly the misreading O3 names.
+  // Both halves are stated so the tail can be attributed rather than debated.
+  if (split.measured > 0) {
+    const stageText = split.stage.p50 === null
+      ? 'n/a'
+      : `${split.stage.p50}ms p50 / ${split.stage.p95}ms p95`;
+    const execText = split.exec.p50 === null
+      ? 'n/a'
+      : `${split.exec.p50}ms p50 / ${split.exec.p95}ms p95`;
+    const top = [...split.hooks.entries()]
+      .sort((a, b) => (b[1].stage.total || 0) - (a[1].stage.total || 0))
+      .slice(0, 5)
+      .map(([hook, entry]) => `${hook} (${entry.field}: stage ${entry.stage.p50}ms p50, exec ${entry.exec.p50}ms p50, n=${entry.measured})`)
+      .join(', ');
+    const execHotspot = split.exec.p50 !== null && split.exec.p50 > HOTSPOT_P50_MS;
+    findings.push(finding({
+      id: 'stdin-stage-vs-exec-split',
+      area: 'stdin stage vs execution split (O3 — the wall-time tail attributed)',
+      evidence: measuredEvidence,
+      evidenceDetail: `${telemetryDetail}; ${split.measured} of ${telemetryRows} rows carry the split (a row the producer's stdin held open carries the stage half; a row measured before this field existed carries neither and is excluded, not counted as 0ms). Across those rows, stage ${stageText} vs exec ${execText}; the exec half is the hook's own cost. Per hook: ${top}`,
+      p50ms: split.exec.p50,
+      p95ms: split.exec.p95,
+      totalMs: split.exec.total,
+      invocations: split.measured,
+      rootCause: execHotspot
+        ? `once the stdin stage is attributed to the producer, the remaining execution p50 of ${split.exec.p50}ms is still above the ${HOTSPOT_P50_MS}ms hotspot bar, so the tail is NOT fully explained by stdin staging and the hook's own work needs TASK-234's consolidation`
+        : `the tail artifact is a measurement artifact, not hook work: the wall time a hook reports is the stdin stage plus its execution, and only the execution half is the hook's cost. Attributing the stage half to the producer is what makes project-important.sh's reported p95 tail interpretable instead of looking like a slow script`,
+      fixTask: execHotspot ? 'TASK-234' : null,
+      status: execHotspot ? 'confirmed' : 'not-a-bug',
+    }));
+  } else {
+    // Rows predating the fields are the expected state on an unmigrated tree —
+    // reported as an evidenced absence, never as a 0ms stage.
+    findings.push(finding({
+      id: 'stdin-stage-vs-exec-split',
+      area: 'stdin stage vs execution split (O3 — the wall-time tail attributed)',
+      evidence: 'unavailable',
+      evidenceDetail: `${telemetryDetail}; no row carries \`stdinStageMs\` or \`stageMs\`, so the exec-vs-stage split is unmeasured on this tree. Old rows keep aggregating exactly as before — the fields are additive and optional, so their absence is reported rather than guessed at as 0ms.`,
+      p50ms: null,
+      p95ms: null,
+      totalMs: null,
+      invocations: 0,
+      rootCause: 'the split needs rows written after the fields shipped; a dataset predating them yields no numbers at all (null, not zero), which is the null-safe posture the audit reports here',
+      fixTask: null,
+      status: 'deferred',
+    }));
+  }
+
+  // 11. Registered hooks with no rows at all — evidenced absence, not a guess.
   const settingsScripts = [...new Set(groups.flatMap((group) => group.scripts.map((script) => script.script)))];
   for (const script of settingsScripts) {
     if (perHook.has(script)) continue;
@@ -824,7 +930,7 @@ function renderMeasureDoc(context) {
     generatedAt, root, telemetry, telemetryDetail, perHook, records, events,
     multiplicity, nested, groups, floor, telemetryFinish, hookBench, routerBench,
     additions, findings, settingsFile, iterations, hooksResolvedFrom,
-    telemetryRows, telemetryFiles, appendBench,
+    telemetryRows, telemetryFiles, appendBench, split,
   } = context;
   const lines = [];
   lines.push('# perf-measure.md — raw measurement notes (TASK-233)');
@@ -901,7 +1007,25 @@ function renderMeasureDoc(context) {
     lines.push(`| \`${hook}\` | ${stats.n} | ${stats.p50 ?? 'n/a'} | ${stats.p95 ?? 'n/a'} | ${stats.max ?? 'n/a'} | ${stats.total ?? 'n/a'} |`);
   }
   lines.push('');
-  lines.push('## 7. Per tool / per event cost (chain-runner total where present, else direct sum)');
+  lines.push('## 7. Stdin stage vs execution split (O3 — the wall-time tail attributed)');
+  lines.push('');
+  lines.push('A row\'s `elapsedMs` is the stdin stage plus the hook\'s own execution. `stageMs`');
+  lines.push('(direct rows) and `stdinStageMs` (chain rows) are the first half — the producer\'s');
+  lines.push('time, not the hook\'s — and `exec` below is the remainder, derived from the SAME');
+  lines.push('row so the two halves always sum to it. A row carrying neither field predates the');
+  lines.push('split or never staged stdin: it is excluded, never counted as a 0ms stage.');
+  lines.push('');
+  lines.push(`- rows with the split: ${split.measured} of ${telemetryRows}`);
+  lines.push(`- overall: stage ${split.stage.p50 ?? 'n/a'}ms p50 / ${split.stage.p95 ?? 'n/a'}ms p95, exec ${split.exec.p50 ?? 'n/a'}ms p50 / ${split.exec.p95 ?? 'n/a'}ms p95`);
+  lines.push('');
+  lines.push('| hook | field | n | stage p50 | stage p95 | exec p50 | exec p95 |');
+  lines.push('|---|---|---|---|---|---|---|');
+  for (const [hook, entry] of [...split.hooks.entries()].sort((a, b) => (b[1].stage.total || 0) - (a[1].stage.total || 0))) {
+    lines.push(`| \`${hook}\` | \`${entry.field}\` | ${entry.measured} | ${entry.stage.p50 ?? 'n/a'} | ${entry.stage.p95 ?? 'n/a'} | ${entry.exec.p50 ?? 'n/a'} | ${entry.exec.p95 ?? 'n/a'} |`);
+  }
+  if (!split.hooks.size) lines.push('| _(no row carries the split on this tree)_ | | | | | | |');
+  lines.push('');
+  lines.push('## 8. Per tool / per event cost (chain-runner total where present, else direct sum)');
   lines.push('');
   lines.push('| scope | calls | cost p50 | cost p95 | hook rows/call p50 | direct / chain-runner calls |');
   lines.push('|---|---|---|---|---|---|');
@@ -916,7 +1040,7 @@ function renderMeasureDoc(context) {
     lines.push(`| event ${event} (clustered, gap ≤ ${CLUSTER_GAP_MS}ms) | ${entry.calls} | ${entry.cost.p50 ?? 'n/a'} | ${entry.cost.p95 ?? 'n/a'} | ${entry.hookRows.p50 ?? 'n/a'} | ${entry.byPath.direct} / ${entry.byPath.chainRunner} |`);
   }
   lines.push('');
-  lines.push('## 8. Hook multiplicity proof (repeat-fire check)');
+  lines.push('## 9. Hook multiplicity proof (repeat-fire check)');
   lines.push('');
   lines.push('| hook | max fires in one tool call | calls observed | fire-count distribution |');
   lines.push('|---|---|---|---|');
@@ -924,7 +1048,7 @@ function renderMeasureDoc(context) {
     lines.push(`| \`${hook}\` | ${entry.maxPerCall} | ${entry.calls} | ${JSON.stringify(entry.distribution)} |`);
   }
   lines.push('');
-  lines.push('## 9. hook-chain-runner nested per-script (already-consolidated omp path)');
+  lines.push('## 10. hook-chain-runner nested per-script (already-consolidated omp path)');
   lines.push('');
   lines.push('| script | n | p50 | p95 | max |');
   lines.push('|---|---|---|---|---|');
@@ -932,7 +1056,7 @@ function renderMeasureDoc(context) {
     lines.push(`| \`${name}\` | ${stats.n} | ${stats.p50} | ${stats.p95} | ${stats.max} |`);
   }
   lines.push('');
-  lines.push('## 10. settings.json groups (spawn budget per call)');
+  lines.push('## 11. settings.json groups (spawn budget per call)');
   lines.push('');
   lines.push('| event | matcher | hooks | registered timeouts | spawns/call |');
   lines.push('|---|---|---|---|---|');
@@ -940,7 +1064,7 @@ function renderMeasureDoc(context) {
     lines.push(`| ${group.event} | ${group.matcher || '(all)'} | ${group.scripts.map((script) => script.script).join(', ')} | ${group.scripts.map((script) => `${script.timeout}s`).join(', ')} | ${group.scripts.length * PROCESSES_PER_HOOK_ROW} |`);
   }
   lines.push('');
-  lines.push('## 11. Recent hot-path additions (`git log --diff-filter=A`)');
+  lines.push('## 12. Recent hot-path additions (`git log --diff-filter=A`)');
   lines.push('');
   lines.push('| commit | date | subject | files added |');
   lines.push('|---|---|---|---|');
@@ -949,7 +1073,7 @@ function renderMeasureDoc(context) {
   }
   if (!additions.length) lines.push('| _(none in window)_ | | | |');
   lines.push('');
-  lines.push('## 12. Findings emitted');
+  lines.push('## 13. Findings emitted');
   lines.push('');
   lines.push('| id | evidence | p50 | p95 | status | fixTask |');
   lines.push('|---|---|---|---|---|---|');
@@ -978,6 +1102,7 @@ async function main() {
   const events = eventAggregates(records);
   const multiplicity = hookMultiplicity(records);
   const nested = nestedScriptStats(telemetry.rows);
+  const split = stageSplit(telemetry.rows);
 
   const { floor, telemetryFinish } = benchmarkFloor(root, options.benchIterations);
   const { results: hookBench, dir: hooksResolvedFrom } = benchmarkHooks(root, groups, options.benchIterations);
@@ -1006,7 +1131,7 @@ async function main() {
   const context = {
     telemetry, telemetryDetail, groups, floor, telemetryFinish, hookBench, routerBench,
     root,
-    perHook, records, events, multiplicity, nested, additions, settingsFile,
+    perHook, records, events, multiplicity, nested, additions, settingsFile, split,
     iterations: options.benchIterations,
     sinceDays: options.sinceDays,
     telemetryRows, telemetryFiles, appendBench,

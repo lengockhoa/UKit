@@ -19,7 +19,7 @@ Spec: `docs/AI_HANDOFF/SPEC.md` · Plan: `docs/AI_HANDOFF/PLAN.md`
 | TASK-007 | O4+O6: telemetry consumer audit + doctor fail-closed escalation | P2 | M | pending_review | - | - | `tasks/TASK-007.md` |
 | TASK-008 | O1: no-staging telemetry arm path (engine half) | P2 | M | pending_review | - | - | `tasks/TASK-008.md` |
 | TASK-009 | O1: wire telemetry into the four unmeasured hooks | P2 | M | pending_review | - | - | `tasks/TASK-009.md` |
-| TASK-010 | O3: split stdin-stage time from execution time in telemetry rows | P2 | M | ready | - | - | `tasks/TASK-010.md` |
+| TASK-010 | O3: split stdin-stage time from execution time in telemetry rows | P2 | M | pending_review | - | - | `tasks/TASK-010.md` |
 | TASK-011 | Archive the three remediated AI_REPORT files | P2 | S | ready | - | - | `tasks/TASK-011.md` |
 
 ## Wave plan

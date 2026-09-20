@@ -205,3 +205,17 @@ still editing those files in the main tree; not touched from this worktree.
 - Scope guards from the Discussion were respected: no `ukit sync` subcommand, no
   `src/cli/index.js` change, and `settings.json` is never required to be byte-identical.
 - `.tmp-probe/` was removed; `git status` in the worktree is clean at `9518eeb2`.
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: unic/unic-lite
+EXECUTOR_MODEL: unic/unic-code
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: scripts/install/sync-installed-mirror.mjs:61 — private `readPackageVersion` duplicates the `bin/ukit` helper (dedup candidate, not blocking); scripts/install/sync-installed-mirror.mjs:162 — comment claims "Same variable set as runInstallPipeline" but omits `withCodegraph`; verified harmless today because no `.claude/**`/`.omp/**` plan target consumes `{{codegraphSection}}` (only the docs-render `templates/instructions/layout.yaml` does), but the comment overstates exact parity.
+NEXT_STATUS_FOR_INDEX: done
+
+Review notes: re-ran both verification commands on main (`yarn test` consistency suites 7/7; `--check` clean, exit 0, 238 scoped targets) plus `tests/integration/installPipeline.test.js` 140/140. Diff reviewed in full: skip-mergeStrategy exclusion present on both drift and apply paths; mirror-only walk correctly scoped to managed directory roots of selected non-link items with the full plan-target set as the managed whitelist; idempotency proven by test 2's recheck and the live-tree --check; render comes solely from buildInstallPlan/buildTemplateVariables — no second renderer; the settings.json section parity delegates to the existing `settingsJsonIgnoresGatewayEnvDiff` carve-out rather than reimplementing it. Unknown flags exit 2; repeated `--check` accepted. Test suite asserts observable contract (exit codes, stdout, file bytes) via the real pipeline fixture — no implementation pinning.

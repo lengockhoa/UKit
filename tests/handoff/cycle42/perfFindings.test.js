@@ -145,3 +145,130 @@ test('append overhead is measured in-process and reported as its own area', () =
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+/**
+ * TASK-010 (O3, SPEC §FR-009) — cases 3 and 5 of that task's test matrix.
+ *
+ * The split adds two OPTIONAL fields to the v1 row: `stdinStageMs` on chain rows
+ * and `stageMs` on direct rows. Both halves of the contract are pinned here
+ * against the real audit: rows carrying the split are rendered with the exec
+ * half derived from the SAME row, and rows predating it keep aggregating to
+ * exactly the same numbers without ever rendering an absent field as
+ * `NaN`/`undefined` or as a fabricated 0ms stage.
+ */
+function splitRow(hook, elapsedMs, stageMs) {
+  return { ...telemetryRow(hook, elapsedMs), stageMs };
+}
+
+function chainRow(scriptName, elapsedMs, stdinStageMs) {
+  return {
+    ...telemetryRow('hook-chain-runner', elapsedMs),
+    stdinStageMs,
+    scripts: [{ scriptName, code: 0, killed: false, failureKind: 'ok', elapsedMs }],
+  };
+}
+
+/** The per-hook telemetry table (`## 6`) as `hook → rendered row`. */
+function perHookTable(markdown) {
+  const start = markdown.indexOf('## 6. Per-hook telemetry');
+  assert.ok(start >= 0, 'perf-measure.md must keep its per-hook telemetry section');
+  const table = new Map();
+  for (const line of markdown.slice(start).split('\n').slice(3)) {
+    if (!line.startsWith('|')) break;
+    table.set(line.slice(1, line.indexOf('|', 1)).trim().replace(/`/g, ''), line);
+  }
+  return table;
+}
+
+test('a split-carrying dataset renders the exec-vs-stage split and never a NaN or undefined', () => {
+  const root = makeRoot();
+  try {
+    seedTelemetry(root, {
+      's1.jsonl': [
+        // Chain rows measure the stage around the runner's bounded stdin read.
+        JSON.stringify(chainRow('guard.sh', 400, 250)),
+        JSON.stringify(chainRow('guard.sh', 900, 700)),
+        // Direct rows measure it as the arm marker → staged payload window.
+        JSON.stringify(splitRow('protect-files.sh', 120, 20)),
+        JSON.stringify(splitRow('protect-files.sh', 300, 275)),
+      ],
+    });
+    const { report, outFile } = runAudit(root);
+
+    const split = report.findings.find((finding) => finding.id === 'stdin-stage-vs-exec-split');
+    assert.ok(split, 'the split must be reported as its own finding');
+    assert.equal(split.evidence, 'telemetry', 'the split is measured from rows, not estimated');
+    assert.equal(split.invocations, 4, 'every row carrying either field must be counted');
+    // The exec half — the hook's own cost — is the row's `elapsedMs` minus its stage.
+    assert.equal(split.p50ms, 150, 'stages 250/700/20/275 leave exec 150/200/100/25');
+    assert.equal(split.totalMs, 475, 'the four exec halves must sum to the row totals minus stages');
+
+    const markdown = fs.readFileSync(path.join(path.dirname(outFile), 'perf-measure.md'), 'utf8');
+    assert.match(markdown, /## 7\. Stdin stage vs execution split/);
+    assert.match(markdown, /rows with the split: 4 of 4/);
+
+    // The point of the null-safe posture: an unmeasurable half is never
+    // serialized as a JS non-value a reader would have to parse around.
+    for (const [label, text] of [['findings JSON', JSON.stringify(report)], ['perf-measure.md', markdown]]) {
+      assert.ok(!/\bNaN\b/.test(text), `${label} must never contain NaN`);
+      assert.ok(!/\bundefined\b/.test(text), `${label} must never contain undefined`);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a dataset predating the fields aggregates unchanged and reports the split as unmeasured', () => {
+  const root = makeRoot();
+  try {
+    // Identical `elapsedMs` on both sides: the ONLY difference is whether the
+    // additive stage fields are present, so any movement below is the new fields
+    // leaking into v1 aggregation.
+    seedTelemetry(root, {
+      's1.jsonl': [
+        JSON.stringify(telemetryRow('protect-files.sh', 120)),
+        JSON.stringify(telemetryRow('protect-files.sh', 300)),
+        // A chain row on both sides, so the per-hook buckets stay identical;
+        // `undefined` is dropped by JSON.stringify, i.e. no stage field at all.
+        JSON.stringify(chainRow('guard.sh', 40)),
+      ],
+    });
+    const before = runAudit(root);
+    const beforeTable = perHookTable(fs.readFileSync(path.join(path.dirname(before.outFile), 'perf-measure.md'), 'utf8'));
+    const oldSplit = before.report.findings.find((finding) => finding.id === 'stdin-stage-vs-exec-split');
+
+    assert.equal(before.report.telemetryRows, 3, 'row count must be unaffected by the new fields');
+    assert.equal(oldSplit.status, 'deferred');
+    assert.equal(oldSplit.p50ms, null, 'an unmeasured split is null, never a fabricated 0ms');
+    assert.equal(oldSplit.invocations, 0);
+
+    // The same three rows, now each carrying a stage half that must NOT alter the
+    // v1 aggregate they already contributed to.
+    seedTelemetry(root, {
+      's1.jsonl': [
+        JSON.stringify(splitRow('protect-files.sh', 120, 20)),
+        JSON.stringify(splitRow('protect-files.sh', 300, 275)),
+        JSON.stringify(chainRow('guard.sh', 40, 35)),
+      ],
+    });
+    const after = runAudit(root);
+    const afterTable = perHookTable(fs.readFileSync(path.join(path.dirname(after.outFile), 'perf-measure.md'), 'utf8'));
+    assert.equal(after.report.telemetryRows, before.report.telemetryRows, 'counts must not move');
+    assert.deepEqual(
+      afterTable.get('protect-files.sh'),
+      beforeTable.get('protect-files.sh'),
+      'per-hook stats are computed from elapsedMs alone and must be byte-identical',
+    );
+    assert.deepEqual(
+      [...afterTable.keys()].sort(),
+      [...beforeTable.keys()].sort(),
+      'the new fields must not add or remove per-hook buckets',
+    );
+
+    const markdown = fs.readFileSync(path.join(path.dirname(after.outFile), 'perf-measure.md'), 'utf8');
+    assert.match(markdown, /rows with the split: 3 of 3/, 'the same rows are now measured');
+    assert.ok(!/\bundefined\b/.test(markdown), 'perf-measure.md must never contain undefined');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

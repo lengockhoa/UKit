@@ -69,7 +69,13 @@ function normalizeElapsedMs(value) {
 // Allowlist builder — the ONLY place row fields are chosen. `elapsedMs` may be
 // null when the caller genuinely could not measure it (e.g. the hook exited
 // before its stdin envelope was staged); unknown stays unknown, never zero.
+//
+// O3 (SPEC §FR-009): `stageMs` splits that elapsed window into the part the hook
+// spent waiting on stdin staging and the part it spent executing. It is OPTIONAL
+// — omitted entirely when unmeasurable — so a v1 reader's key set is unchanged
+// for a row that has no stage data, and `TELEMETRY_VERSION` stays 1.
 export function buildTimingRow(entry = {}) {
+  const stageMs = normalizeElapsedMs(entry.stageMs);
   return {
     v: TELEMETRY_VERSION,
     ts: Number.isFinite(entry.ts) ? entry.ts : Date.now(),
@@ -79,6 +85,7 @@ export function buildTimingRow(entry = {}) {
     hook: shortString(entry.hook, 128),
     elapsedMs: normalizeElapsedMs(entry.elapsedMs),
     outcome: shortString(entry.outcome, 32) || 'ok',
+    ...(stageMs === null ? {} : { stageMs }),
   };
 }
 
@@ -242,13 +249,14 @@ export function recordHookTiming({
   tool,
   hook,
   elapsedMs,
+  stageMs,
   outcome,
   toolUseId,
   ts,
   projectRoot,
   maxBytes,
 } = {}) {
-  const row = buildTimingRow({ ts, event, tool, toolUseId, hook, elapsedMs, outcome });
+  const row = buildTimingRow({ ts, event, tool, toolUseId, hook, elapsedMs, outcome, stageMs });
   const root = projectRoot || process.env.CLAUDE_PROJECT_DIR || process.cwd();
   return appendTelemetryRow(root, sessionId, row, { maxBytes });
 }
@@ -338,24 +346,51 @@ function explicitStartMs(raw) {
 // arm marker's mtime (the shell could not express sub-second precision on this
 // host), then the staged payload's mtime. None present stays null — an armed
 // hook that lost its marker must not be reported as a zero-millisecond hook.
-function resolveStartMs() {
+//
+// O3 (SPEC §FR-009) needs the two ends SEPARATELY, not just their difference:
+// when the payload's own mtime is the start, `elapsedMs` already begins where
+// staging ended, so `source` is what tells the stage split that no window is
+// left to measure.
+function resolveStartRef() {
   const explicit = explicitStartMs(process.env.UKIT_TEL_START_MS);
-  if (explicit !== null) return explicit;
+  if (explicit !== null) return { startMs: explicit, source: 'explicit' };
   const marker = process.env.UKIT_TEL_START_FILE || '';
   if (marker) {
     try {
-      return fs.statSync(marker).mtimeMs;
+      return { startMs: fs.statSync(marker).mtimeMs, source: 'marker' };
     } catch {
       // Marker already reaped — fall through to the staged payload.
     }
   }
   const inputFile = process.env.UKIT_INPUT_FILE || '';
-  if (!inputFile) return null;
+  if (!inputFile) return { startMs: null, source: null };
   try {
-    return fs.statSync(inputFile).mtimeMs;
+    return { startMs: fs.statSync(inputFile).mtimeMs, source: 'payload' };
   } catch {
-    return null; // envelope never staged (refuse path) — unknown, not zero
+    return { startMs: null, source: null }; // never staged (refuse path) — unknown, not zero
   }
+}
+
+// O3 (SPEC §FR-009): the stage window = the staged payload's mtime minus the arm
+// start, and only the two ARM sources qualify. A hook that deliberately skips
+// stdin staging (gate-first fast paths, SPEC §14) has no payload at all, and an
+// unarmed hook's start IS the payload mtime — reporting a stage from either
+// would invent a window that never existed, so unmeasurable stays ABSENT.
+// Clamped to the row's own elapsed window: the split attributes time inside that
+// whole, it never exceeds it.
+function resolveStageMs(startRef, elapsedMs) {
+  if (startRef.source !== 'explicit' && startRef.source !== 'marker') return null;
+  const inputFile = process.env.UKIT_INPUT_FILE || '';
+  if (!inputFile) return null;
+  let stagedAt;
+  try {
+    stagedAt = fs.statSync(inputFile).mtimeMs;
+  } catch {
+    return null;
+  }
+  const raw = stagedAt - startRef.startMs;
+  if (!Number.isFinite(raw) || raw < 0) return null;
+  return Math.min(raw, normalizeElapsedMs(elapsedMs) ?? raw);
 }
 
 function finishMain() {
@@ -364,7 +399,10 @@ function finishMain() {
     // not the telemetry process startup.
     const spawnOverheadMs = process.uptime() * 1000;
     const inputFile = process.env.UKIT_INPUT_FILE || '';
-    const startMs = resolveStartMs();
+    const startRef = resolveStartRef();
+    const elapsedMs = startRef.startMs === null
+      ? null
+      : Date.now() - startRef.startMs - spawnOverheadMs;
     const envelope = inputFile ? readEnvelope(inputFile) : {};
     const rc = Number.parseInt(process.env.UKIT_TEL_RC ?? '', 10);
     // The wrapper resolves PROJECT_ROOT before arming; fall back to the hook
@@ -376,7 +414,8 @@ function finishMain() {
       tool: envelope.tool_name,
       toolUseId: envelope.tool_use_id,
       hook: process.env.UKIT_TEL_HOOK,
-      elapsedMs: startMs === null ? null : Date.now() - startMs - spawnOverheadMs,
+      elapsedMs,
+      stageMs: resolveStageMs(startRef, elapsedMs),
       // Direct rows reuse the chain taxonomy (TASK-018): a non-zero exit is a
       // verdict ('exit-code'), not a guess. Timeout/overflow kills bypass the
       // EXIT trap, so those kinds stay chain-runner-reported.

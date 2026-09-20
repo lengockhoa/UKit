@@ -263,3 +263,133 @@ suffix stripping is TASK-234's consolidation work, not this task's; it is report
 because the refreshed `perf-findings.json` carries it. The tracked snapshot was regenerated
 rather than left stale, since its `generatedAt` is what every consumer reads to tell one
 measurement from another.
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: omp/vibe
+EXECUTOR_MODEL: unic/unic-code
+EXECUTOR_SUBAGENT: impl-006
+RED_OUTPUT: the reviewer's regression, reproduced before the fix. `hooksResolvedFrom` was
+dropped from `main()`'s `context` literal while `renderMeasureDoc` still destructured it
+(`audit-perf.mjs:826`) and printed the `NOT FOUND` fallback (`:850`) — so the committed pair
+disagreed: `perf-findings.json` `sources.hooksDir` was populated, `perf-measure.md:21` said
+`NOT FOUND`. New case 4 in `tests/handoff/cycle42/perfFindings.test.js` pins both lines and
+failed against the unfixed source:
+```
+$ node --test tests/handoff/cycle42/perfFindings.test.js
+# Subtest: the markdown appendix names the same hooks dir as the JSON report
+not ok 4 - the markdown appendix names the same hooks dir as the JSON report
+  location: 'tests/handoff/cycle42/perfFindings.test.js:157:1'
+  error: 'perf-measure.md must name the resolved hooks dir, not the NOT FOUND fallback'
+  code: 'ERR_ASSERTION'
+  operator: '=='
+  stack: TestContext.<anonymous> (tests/handoff/cycle42/perfFindings.test.js:168:12)
+1..4
+# tests 4
+# pass 3
+# fail 1
+exit 1
+```
+The first assertion in the case (`report.sources.hooksDir` equals the fixture's
+`templates/.claude/hooks`) passed both before and after the fix — which is the point: the
+failure is the disagreement between the two artefacts, not a wrong constant.
+
+The fix is the one line the reviewer named — `hooksResolvedFrom` re-added to the `context`
+object at `audit-perf.mjs:1014`, next to `spawns`, where the rest of `main()`'s
+`benchmarkHooks`-derived state already lives.
+
+Verification Output: all four §Verification Commands plus the c33 regression and the
+reviewer's own evidence check, run inside `.worktrees/task-006-f1`:
+```
+$ node --test tests/handoff/cycle42/perfFindings.test.js
+# Subtest: report provenance carries generatedAt, telemetryRows and telemetryFiles
+ok 1 - report provenance carries generatedAt, telemetryRows and telemetryFiles
+# Subtest: an absent telemetry dir degrades to zero counts without crashing
+ok 2 - an absent telemetry dir degrades to zero counts without crashing
+# Subtest: append overhead is measured in-process and reported as its own area
+ok 3 - append overhead is measured in-process and reported as its own area
+# Subtest: the markdown appendix names the same hooks dir as the JSON report
+ok 4 - the markdown appendix names the same hooks dir as the JSON report
+1..4
+# tests 4
+# pass 4
+# fail 0
+exit 0
+
+$ node --test tests/handoff/cycle42/diffPerfFindings.test.js
+# Subtest: the diff reports per-finding status deltas between two snapshots
+ok 1 - the diff reports per-finding status deltas between two snapshots
+# Subtest: a finding present in only one snapshot is reported as added or removed
+ok 2 - a finding present in only one snapshot is reported as added or removed
+1..2
+# tests 2
+# pass 2
+# fail 0
+exit 0
+
+$ node scripts/perf/audit-perf.mjs --bench-iterations 2
+26 findings → scripts/perf/perf-findings.json (generatedAt 2026-09-20T22:28:26.770Z,
+telemetry absent, settings found, 11 groups, 0 hooks benchmarked)
+exit 0
+
+$ node scripts/perf/audit-perf.mjs \
+    --telemetry-dir /Volumes/.../UKit/.ukit/storage/cache/hook-latency \
+    --bench-iterations 10 --out scripts/perf/perf-findings.json
+36 findings → scripts/perf/perf-findings.json (generatedAt 2026-09-20T22:28:27.542Z,
+telemetry 60971 rows / 116 files, settings found, 11 groups, 0 hooks benchmarked)
+exit 0
+
+$ node scripts/perf/diff-perf-findings.mjs scripts/perf/perf-findings.json \
+    scripts/perf/perf-findings.json
+# perf-findings diff
+a: scripts/perf/perf-findings.json — generatedAt 2026-09-20T22:28:27.542Z, telemetryRows 60971 / telemetryFiles 116
+b: scripts/perf/perf-findings.json — generatedAt 2026-09-20T22:28:27.542Z, telemetryRows 60971 / telemetryFiles 116
+
+0 deltas: 0 added, 0 removed, 0 changed
+exit 0
+
+$ node --test tests/handoff/c33/perfFindings.test.js
+# Subtest: findings JSON schema valid
+ok 1 - findings JSON schema valid
+# Subtest: telemetry absent still yields measurable findings and never invents numbers
+ok 2 - telemetry absent still yields measurable findings and never invents numbers
+# Subtest: every >50ms p50 hotspot has a root cause and a fix task or a deferred reason
+ok 3 - every >50ms p50 hotspot has a root cause and a fix task or a deferred reason
+1..3
+# tests 3
+# pass 3
+# fail 0
+exit 0
+```
+
+The committed pair now agrees — the reviewer's evidence, re-run against the regenerated
+artefacts:
+```
+perf-findings.json sources.hooksDir:
+  /Volumes/.../.worktrees/task-006-f1/templates/.claude/hooks
+perf-measure.md 'hooks resolved from':
+  hooks resolved from: `/Volumes/.../.worktrees/task-006-f1/templates/.claude/hooks`
+```
+Isolation is unchanged from the original round: the real dataset still holds **0** rows
+matching `audit-append-bench` / `audit-bench.sh`, and the worktree leaves **0** files under
+its own `.ukit/`.
+
+Status: PASS
+Note: the snapshot was regenerated in this round, which is why `perf-measure.md` and
+`perf-findings.json` show a newer `generatedAt` (2026-09-20T22:28:27.542Z) and a larger
+dataset (60971 rows / 116 files) than the first round — expected, since telemetry is live.
+Unlike round 1, this worktree is branched from `main` at `e3b33c46`, where the wave-1
+copy-back of TASK-006 had already landed, so the delta here is exactly the regression fix:
+one line in `audit-perf.mjs`, the new case 4, and the regenerated `perf-findings.json` /
+`perf-measure.md` pair (both tracked at that base) whose hooks-dir lines now agree.
+
+## Reviewer Verdict (fix round 1)
+VERDICT: approved
+REVIEWER_MODEL: unic/unic-lite
+EXECUTOR_MODEL: unic/unic-code
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none — the reported defect is fixed and re-verified independently: `hooksResolvedFrom` is back in the `context` literal (scripts/perf/audit-perf.mjs:1014); a fresh `audit-perf.mjs --bench-iterations 2` run now emits the real resolved dir in BOTH artifacts (md `- hooks resolved from: \`templates/.claude/hooks\`` == JSON `sources.hooksDir`), and the committed pair regenerated under task-006-f1 agrees (`perf-measure.md:21` == `perf-findings.json:13`). New case 4 ("the markdown appendix names the same hooks dir as the JSON report") pins exactly this contract via a resolvable `hookScript` fixture and asserts observable output, not implementation. cycle42 suites 4/4 + 2/2; c33 regression 3/3; self-diff exit 0 with 0 deltas; benchmark isolation re-checked (0 audit-bench/append-bench rows in the live dataset after the reruns).
+  minor: scripts/perf/diff-perf-findings.mjs:64 | carried over from round 1 (unchanged, unreachable with current generators): `metricDrift` strict `!==` would flag perpetual drift on a `NaN`; note only.
+NEXT_STATUS_FOR_INDEX: done
