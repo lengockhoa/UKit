@@ -221,3 +221,20 @@ otherwise route to the specialist.
   - `.claude/skills/duraone/references/sql.md`
   - `.claude/skills/duraone/references/workflow.md`
 - Khi không active: dùng generic coding standards + project-specific patterns từ index.
+
+## Learning loop — detail
+
+Phase-4 telemetry → advisory tuning loop (FR-206, TASK-232).
+
+- **Config namespace `learning.*`** (optional-present; absent → defaults merge + valid):
+  - `learning.feedback.enabled` (default `true`) — gates `collectFeedbackEvents`.
+  - `learning.feedback.maxEvents` (default `200`) — cap on labeled feedback events.
+  - `learning.proposals.minCount` / `learning.proposals.minSessions` (defaults `3`/`2`) — pattern-proposal thresholds.
+  - `learning.episodes.autoWrite` (default `false`) — gates the SessionEnd episode hook.
+  - `learning.tuning.enabled` / `learning.tuning.applyMode` (defaults `true`/`'manual'`; `'off'` disables computation).
+- **Artifacts** (all under `.ukit/storage/`, written tmp+rename):
+  - `learning/feedback-events.json` — labeled wrong-route events (`rescue`, `re-route`, `repeat-stall`, `user-correction`).
+  - `learning/skill-accuracy.json` — per-skill trigger/join/accuracy roll-up.
+  - `learning/suggestions.json` — result of `computeTuningSuggestions(projectRoot)` (`src/learning/tuning.js`).
+  - `cache/retriever-lanes.jsonl` — per-query lane hit/weight telemetry consumed by `collectLaneStats`.
+- **Advisory-only contract**: `suggestions` carry `{target, current, suggested, evidence}`; `applied` is always `[]`. `applyMode` is restricted to `manual|off` — **no writer ever mutates `codeIntel.retriever.weights` or `orchestration.escalation.debugLoopThreshold`**. Rules: lane weight ±0.1 step (clamped `[0.1, 2.0]`) when events ≥ 50 with a >0.5 dominant lane and a <0.02 starved lane; `debugLoopThreshold − 1` (min 1) when repeat-stall events ≥ 10. `ukit metrics` prints a `learning` section (pending count + targets; `n/a` when the artifact is absent).

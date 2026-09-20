@@ -1,0 +1,84 @@
+#!/bin/bash
+# session-episode.sh — SessionEnd hook: append a session episode to memory v2.
+#
+# Contract (SPEC §7b, TASK-231):
+#   * ALWAYS exits 0 — a session must never be blocked from ending.
+#   * No decision JSON — UKIT_HOOK_CHAIN_RUNNER-safe.
+#   * Runs `ukit memory episode` ONLY when
+#     .ukit/storage/config.json → learning.episodes.autoWrite === true
+#     (read defensively — the namespace may not exist yet) AND `ukit` resolves
+#     on PATH. Episode writes dedupe on meta.ledgerKey, so double-invocation is
+#     harmless.
+#   * Exports UKIT_SESSION_ID from the stdin payload's session_id so the CLI
+#     resolves the same exec-ledger file the session wrote.
+
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
+CONFIG_FILE="$PROJECT_ROOT/.ukit/storage/config.json"
+
+# Bounded stdin read (existing hook style): cap +1 byte in background so a
+# producer that never closes the pipe cannot park the session teardown.
+UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-episode-in.XXXXXX")" || exit 0
+if [ -e /dev/fd/0 ]; then
+  exec 8<&0
+  head -c 65537 <&8 > "$UKIT_INPUT_FILE" 2>/dev/null &
+  UKIT_HEAD_PID=$!
+  # UKIT_HOOK_STAGE_MS:-2000 — bounded wait for the staged payload.
+  ( sleep 2; kill "$UKIT_HEAD_PID" 2>/dev/null ) &
+  UKIT_WATCH_PID=$!
+  wait "$UKIT_HEAD_PID" 2>/dev/null
+  kill "$UKIT_WATCH_PID" 2>/dev/null
+fi
+
+# Gate + session extraction in one bounded node step; all failures → exit 0.
+# UKIT_HOOK_DEADLINE_MS:-5000 — keeps the registered 8s timeout comfortably
+# above stage (2s) + deadline (5s) + margin (1s).
+node -e '
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 5000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+
+const fs = require("fs");
+const { spawnSync } = require("child_process");
+
+const inputFile = process.argv[1];
+const configPath = process.argv[2];
+const projectRoot = process.argv[3];
+
+function readJson(filePath) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+let payload = {};
+try {
+  const raw = fs.readFileSync(inputFile, "utf8");
+  payload = JSON.parse(raw || "{}") || {};
+} catch {}
+
+const config = readJson(configPath) || {};
+if (config?.learning?.episodes?.autoWrite !== true) process.exit(0);
+
+const probe = spawnSync("ukit", ["--version"], {
+  shell: true, stdio: "ignore", timeout: 2000,
+});
+if (probe.error || probe.status === null || probe.status === undefined) process.exit(0);
+
+const sessionId = typeof payload.session_id === "string" && payload.session_id.trim()
+  ? payload.session_id.trim()
+  : null;
+
+spawnSync("ukit", ["memory", "episode"], {
+  shell: true,
+  stdio: "ignore",
+  timeout: 4000,
+  cwd: projectRoot,
+  env: sessionId
+    ? { ...process.env, UKIT_SESSION_ID: sessionId }
+    : process.env,
+});
+' "$UKIT_INPUT_FILE" "$CONFIG_FILE" "$PROJECT_ROOT" 2>/dev/null || true
+
+rm -f "$UKIT_INPUT_FILE" 2>/dev/null || true
+exit 0

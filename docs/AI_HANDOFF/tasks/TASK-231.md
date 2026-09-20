@@ -89,3 +89,69 @@ node bin/ukit memory episode --dry-run   # smoke
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (Bash/Edit/Write tools, direct execution)
+- EXECUTOR_MODEL: claude-sonnet-4-6 (unic-code tier)
+- EXECUTOR_SUBAGENT: none — direct execution
+- Status: PASS
+
+### RED_OUTPUT (before implementation)
+
+```
+ FAIL  tests/cli/memoryCommand.test.js > memory episode > prints nothing-to-record when no ledger exists for the resolved session
+Error: Unknown memory subcommand: episode. Run "ukit memory help".
+ ❯ Module.runMemory src/cli/commands/memory.js:398:9
+ FAIL  tests/cli/memoryCommand.test.js > memory episode > resolves session by --session flag, then UKIT_SESSION_ID, then most-recent ledger
+Error: Unknown memory subcommand: episode. Run "ukit memory help".
+(same shape for all 6 promote tests: Unknown memory subcommand: promote)
+tests/hooks/sessionEpisode.test.js — suite failed to run: HOOK file templates/.claude/hooks/session-episode.sh did not exist (spawnSync ENOENT)
+ Test Files  2 failed (2)
+      Tests  11 failed | 29 passed (40)
+```
+
+### Verification Output
+
+`yarn test tests/cli/memoryCommand.test.js tests/hooks/sessionEpisode.test.js`:
+
+```
+ ✓ tests/cli/memoryCommand.test.js (40 tests) 155ms
+ ✓ tests/hooks/sessionEpisode.test.js (9 tests) 14159ms
+   ✓ session-episode hook gate > exits 0 without invoking ukit when learning.episodes.autoWrite is absent
+   ✓ session-episode hook gate > exits 0 without invoking ukit when autoWrite is false
+   ✓ session-episode hook gate > exits 0 without invoking ukit when config.json is missing entirely
+   ✓ session-episode hook gate > exits 0 on malformed stdin and config without throwing
+   ✓ session-episode hook gate > invokes `ukit memory episode` and exports UKIT_SESSION_ID when autoWrite is true
+   ✓ session-episode hook gate > still exits 0 when ukit is not on PATH
+   ✓ session-episode hook gate > never emits decision JSON
+ Test Files  2 passed (2)
+      Tests  49 passed (49)
+```
+
+`yarn test tests/consistency/templateParity.test.js tests/manifest/settingsHookCoverage.test.js`:
+
+```
+ ✓ tests/consistency/templateParity.test.js (2 tests)
+ ✓ tests/manifest/settingsHookCoverage.test.js (32 tests)
+ Test Files  2 passed (2)
+      Tests  34 passed (34)
+```
+
+`node bin/ukit memory promote --dry-run` (smoke):
+
+```
+[UKit] memory promote (dry-run) — rendered block:
+<!-- ukit-learned:start -->
+## ukit-learned
+<!-- ukit-learned:end -->
+[UKit] promoted: 0 records → docs/MEMORY.md (dry-run)   # exit 0
+```
+
+`node bin/ukit memory episode --dry-run` (smoke):
+
+```
+[UKit] episode: nothing to record   # exit 0
+```
+
+- Note: `.claude/` is gitignored in the worktree; canonical hook + settings changes were made in `templates/.claude/` and copied to the untracked `.claude/` mirror (byte-identical, SessionEnd blocks verified equal). Smoke runs exit 0 with empty v2 store (all repo records are `created_by: 'migration'` → correctly excluded from promote). `.ukit/storage/config.json` copied from main repo to satisfy `runMemory`'s runtime-root check for smoke.

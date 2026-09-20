@@ -683,3 +683,305 @@ describe('runMemory', () => {
     expect(entries.some((name) => name.startsWith('v1-backup-'))).toBe(false);
   });
 });
+
+// ---- `ukit memory promote` + `ukit memory episode` (TASK-231, SPEC §7) ----
+
+describe('memory promote', () => {
+  const memoryMdPath = () => path.join(tmpDir, 'docs', 'MEMORY.md');
+
+  async function capture(fn) {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+    try {
+      await fn();
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output.join('\n');
+  }
+
+  function rawRecord(overrides = {}) {
+    return {
+      id: overrides.id ?? `mem_${Math.random().toString(16).slice(2, 14).padEnd(12, 'a')}`,
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'Use service layer for DB access',
+      provenance: 'human-approval',
+      source_fingerprint: null,
+      confidence: 0.9,
+      created_by: 'human-approval',
+      created_at: 1713650000000,
+      valid_until: null,
+      status: 'active',
+      project_id: 'demo-project',
+      meta: {},
+      ...overrides,
+    };
+  }
+
+  async function seedV2(records) {
+    const v2Dir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(v2Dir, { recursive: true });
+    await fs.writeFile(path.join(v2Dir, 'records.json'), JSON.stringify({
+      schemaVersion: 2,
+      records,
+    }, null, 2));
+  }
+
+  it('inserts a marker-bounded ukit-learned block at EOF when markers are absent', async () => {
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(memoryMdPath(), '# Project Memory\n\n## Protocol\n\n- durable only\n');
+    const rule = rawRecord({ id: 'mem_aaaaaaaaaaaa', text: 'Rule A' });
+    const proc = rawRecord({ id: 'mem_bbbbbbbbbbbb', type: 'procedure', text: 'Proc B' });
+    await seedV2([rule, proc]);
+
+    const combined = await capture(() => runMemory({ projectRoot: tmpDir, argv: ['promote'] }));
+    expect(combined).toMatch(/promoted: 2 records/);
+
+    const content = await fs.readFile(memoryMdPath(), 'utf8');
+    expect(content).toContain('<!-- ukit-learned:start -->');
+    expect(content).toContain('<!-- ukit-learned:end -->');
+    expect(content).toContain('## ukit-learned');
+    expect(content).toContain('- [project_rule] Rule A  <!-- mem:mem_aaaaaaaaaaaa -->');
+    expect(content).toContain('- [procedure] Proc B  <!-- mem:mem_bbbbbbbbbbbb -->');
+    expect(content).toContain('- durable only');
+    // block appended at EOF
+    expect(content.trimEnd().endsWith('<!-- ukit-learned:end -->')).toBe(true);
+  });
+
+  it('regenerates inside existing markers without touching outside prose', async () => {
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(memoryMdPath(), [
+      '# Memory',
+      '',
+      '<!-- ukit-learned:start -->',
+      '## ukit-learned',
+      '- stale line that must be replaced',
+      '<!-- ukit-learned:end -->',
+      '',
+      'Tail prose stays.',
+      '',
+    ].join('\n'));
+    await seedV2([rawRecord({ id: 'mem_cccccccccccc', text: 'Fresh rule' })]);
+
+    await capture(() => runMemory({ projectRoot: tmpDir, argv: ['promote'] }));
+
+    const content = await fs.readFile(memoryMdPath(), 'utf8');
+    expect(content).toContain('- [project_rule] Fresh rule  <!-- mem:mem_cccccccccccc -->');
+    expect(content).not.toContain('stale line');
+    expect(content.startsWith('# Memory')).toBe(true);
+    expect(content).toContain('Tail prose stays.');
+  });
+
+  it('is idempotent — two runs produce identical file bytes', async () => {
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(memoryMdPath(), '# Memory\n');
+    await seedV2([rawRecord({ id: 'mem_dddddddddddd', text: 'Stable rule' })]);
+
+    await capture(() => runMemory({ projectRoot: tmpDir, argv: ['promote'] }));
+    const first = await fs.readFile(memoryMdPath(), 'utf8');
+    await capture(() => runMemory({ projectRoot: tmpDir, argv: ['promote'] }));
+    const second = await fs.readFile(memoryMdPath(), 'utf8');
+    expect(second).toBe(first);
+  });
+
+  it('creates docs/MEMORY.md containing only the block when missing', async () => {
+    await seedV2([rawRecord({ id: 'mem_eeeeeeeeeeee', text: 'Lonely rule' })]);
+
+    await capture(() => runMemory({ projectRoot: tmpDir, argv: ['promote'] }));
+
+    const content = await fs.readFile(memoryMdPath(), 'utf8');
+    expect(content).toContain('<!-- ukit-learned:start -->');
+    expect(content).toContain('- [project_rule] Lonely rule  <!-- mem:mem_eeeeeeeeeeee -->');
+    expect(content).toContain('<!-- ukit-learned:end -->');
+  });
+
+  it('skips records whose mem:<id> already appears outside the block, excludes migrated + pending', async () => {
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(memoryMdPath(), [
+      '# Memory',
+      '',
+      '- manual bullet  <!-- mem:mem_ffffffffffff -->',
+      '',
+    ].join('\n'));
+    await seedV2([
+      rawRecord({ id: 'mem_ffffffffffff', text: 'Already promoted manually' }),
+      rawRecord({ id: 'mem_111111111111', text: 'Migrated v1 rule', created_by: 'migration', meta: { legacyStatus: 'approved' } }),
+      rawRecord({ id: 'mem_222222222222', type: 'derived_fact', text: 'Pending candidate', created_by: 'learn', meta: { legacyStatus: 'pending' } }),
+      rawRecord({ id: 'mem_333333333333', text: 'Real approved rule', created_by: 'approval' }),
+    ]);
+
+    const combined = await capture(() => runMemory({ projectRoot: tmpDir, argv: ['promote'] }));
+    expect(combined).toMatch(/promoted: 1 records/);
+
+    const content = await fs.readFile(memoryMdPath(), 'utf8');
+    expect(content).toContain('- manual bullet  <!-- mem:mem_ffffffffffff -->');
+    expect(content).not.toContain('mem_111111111111');
+    expect(content).not.toContain('mem_222222222222');
+    expect(content).toContain('- [project_rule] Real approved rule  <!-- mem:mem_333333333333 -->');
+  });
+
+  it('--dry-run prints the rendered block without writing', async () => {
+    await fs.mkdir(path.join(tmpDir, 'docs'), { recursive: true });
+    await fs.writeFile(memoryMdPath(), '# Memory\n');
+    await seedV2([rawRecord({ id: 'mem_444444444444', text: 'Dry rule' })]);
+
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, argv: ['promote', '--dry-run'] }),
+    );
+    expect(combined).toMatch(/dry-?run/i);
+    expect(combined).toContain('mem_444444444444');
+    const content = await fs.readFile(memoryMdPath(), 'utf8');
+    expect(content).not.toContain('ukit-learned');
+  });
+});
+
+describe('memory episode', () => {
+  const ledgerDir = () => path.join(tmpDir, '.ukit', 'storage', 'cache', 'exec-ledger');
+
+  async function capture(fn) {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+    try {
+      await fn();
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output.join('\n');
+  }
+
+  async function seedEmptyV2() {
+    const v2Dir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(v2Dir, { recursive: true });
+    await fs.writeFile(path.join(v2Dir, 'records.json'), JSON.stringify({
+      schemaVersion: 2,
+      records: [],
+    }, null, 2));
+  }
+
+  async function writeLedger(name, ledger, mtime = null) {
+    await fs.mkdir(ledgerDir(), { recursive: true });
+    const filePath = path.join(ledgerDir(), `${name}.json`);
+    await fs.writeFile(filePath, JSON.stringify(ledger, null, 2));
+    if (mtime) await fs.utimes(filePath, mtime, mtime);
+    return filePath;
+  }
+
+  function ledgerFixture(overrides = {}) {
+    return {
+      version: 1,
+      sessionKey: 'sess-a',
+      sessionId: 'sess-a',
+      writeSucceeded: true,
+      writeAttempted: true,
+      verificationAttempted: true,
+      verificationSucceeded: true,
+      receipts: [{ ts: 1, kind: 'write', success: true, command: 'yarn test src/x.js' }],
+      ...overrides,
+    };
+  }
+
+  it('writes one session-scope episode record with meta.ledgerKey and valid_until', async () => {
+    await seedEmptyV2();
+    await writeLedger('sess-a', ledgerFixture());
+
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, argv: ['episode'] }),
+    );
+    expect(combined).toMatch(/episode/i);
+
+    const episodes = await queryRecords(tmpDir, { type: 'episode' });
+    expect(episodes.length).toBe(1);
+    const ep = episodes[0];
+    expect(ep.scope).toBe('session');
+    expect(ep.created_by).toBe('episode-hook');
+    expect(ep.meta.ledgerKey).toBe('sess-a.json');
+    expect(ep.meta.sessionId).toBe('sess-a');
+    expect(typeof ep.valid_until).toBe('number');
+    expect(ep.valid_until).toBeGreaterThan(Date.now());
+    expect(ep.text).toContain('Session sess-a');
+    expect(ep.text).toContain('writeOk');
+    expect(ep.text).toContain('verify=ok');
+    expect(ep.text).toContain('1 receipts');
+    expect(ep.text).toContain('yarn test');
+  });
+
+  it('dedupes on meta.ledgerKey — second run reports already recorded and writes nothing', async () => {
+    await seedEmptyV2();
+    await writeLedger('sess-a', ledgerFixture());
+    await capture(() => runMemory({ projectRoot: tmpDir, argv: ['episode'] }));
+
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, argv: ['episode'] }),
+    );
+    expect(combined).toMatch(/already recorded/i);
+
+    const episodes = await queryRecords(tmpDir, { type: 'episode' });
+    expect(episodes.length).toBe(1);
+  });
+
+  it('prints a skip message and exits cleanly when memoryV2 is disabled', async () => {
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: false, autoMigrate: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+    await seedEmptyV2();
+    await writeLedger('sess-a', ledgerFixture());
+
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, argv: ['episode'] }),
+    );
+    expect(combined).toMatch(/skipped/i);
+    const episodes = await queryRecords(tmpDir, { type: 'episode' });
+    expect(episodes.length).toBe(0);
+  });
+
+  it('prints nothing-to-record when no ledger exists for the resolved session', async () => {
+    await seedEmptyV2();
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, argv: ['episode'] }),
+    );
+    expect(combined).toMatch(/nothing to record/i);
+  });
+
+  it('resolves session by --session flag, then UKIT_SESSION_ID, then most-recent ledger', async () => {
+    await seedEmptyV2();
+    const older = new Date('2026-09-19T00:00:00Z');
+    const newer = new Date('2026-09-20T00:00:00Z');
+    await writeLedger('sess-old', ledgerFixture({ sessionKey: 'sess-old', sessionId: 'sess-old' }), older);
+    await writeLedger('sess-new', ledgerFixture({ sessionKey: 'sess-new', sessionId: 'sess-new' }), newer);
+
+    // explicit flag wins over mtime order
+    const byFlag = await capture(
+      () => runMemory({ projectRoot: tmpDir, argv: ['episode', '--session', 'sess-old'] }),
+    );
+    let episodes = await queryRecords(tmpDir, { type: 'episode' });
+    expect(episodes[0].meta.sessionId).toBe('sess-old');
+    expect(byFlag).toContain('sess-old');
+
+    // env var resolves next
+    process.env.UKIT_SESSION_ID = 'sess-new';
+    try {
+      await capture(() => runMemory({ projectRoot: tmpDir, argv: ['episode'] }));
+    } finally {
+      delete process.env.UKIT_SESSION_ID;
+    }
+    episodes = await queryRecords(tmpDir, { type: 'episode' });
+    expect(episodes.some((e) => e.meta.sessionId === 'sess-new')).toBe(true);
+
+    // fallback picks most-recently-modified ledger
+    const { readFileSync } = await import('node:fs');
+    const doc = JSON.parse(readFileSync(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), 'utf8'));
+    doc.records = doc.records.filter((r) => r.type !== 'episode');
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), JSON.stringify(doc, null, 2));
+
+    await capture(() => runMemory({ projectRoot: tmpDir, argv: ['episode'] }));
+    episodes = await queryRecords(tmpDir, { type: 'episode' });
+    expect(episodes.length).toBe(1);
+    expect(episodes[0].meta.sessionId).toBe('sess-new');
+  });
+});

@@ -209,6 +209,68 @@ describe('runtime config', () => {
 });
 
 
+describe('learning.* namespace (TASK-232)', () => {
+  // case 1
+  it('merges full learning defaults when config omits the section', () => {
+    const config = buildDefaultRuntimeConfig({});
+
+    expect(config.learning).toEqual({
+      feedback: { enabled: true, maxEvents: 200 },
+      proposals: { minCount: 3, minSessions: 2 },
+      episodes: { autoWrite: false },
+      tuning: { enabled: true, applyMode: 'manual' },
+    });
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  // case 2
+  it('treats an absent learning section as valid (old configs)', () => {
+    const config = buildDefaultRuntimeConfig();
+    delete config.learning;
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(true);
+    expect(validation.errors.filter((e) => e.startsWith('learning'))).toEqual([]);
+  });
+
+  // case 3
+  it('rejects non-object learning and malformed nested keys', () => {
+    const scalar = buildDefaultRuntimeConfig({ learning: 'x' });
+    const scalarValidation = validateRuntimeConfig(scalar);
+    expect(scalarValidation.valid).toBe(false);
+    expect(scalarValidation.errors).toContain('learning must be an object.');
+
+    const config = buildDefaultRuntimeConfig({
+      learning: {
+        feedback: { enabled: 'yes', maxEvents: 0 },
+        proposals: { minCount: 0, minSessions: -1 },
+        episodes: { autoWrite: 'yes' },
+        tuning: { enabled: 'yes', applyMode: 'auto' },
+      },
+    });
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('learning.feedback.enabled must be boolean.');
+    expect(validation.errors).toContain('learning.feedback.maxEvents must be a positive number.');
+    expect(validation.errors).toContain('learning.proposals.minCount must be a positive number.');
+    expect(validation.errors).toContain('learning.proposals.minSessions must be a positive number.');
+    expect(validation.errors).toContain('learning.episodes.autoWrite must be boolean.');
+    expect(validation.errors).toContain('learning.tuning.enabled must be boolean.');
+    expect(
+      validation.errors.some((e) => e.startsWith('learning.tuning.applyMode must be one of')),
+    ).toBe(true);
+  });
+
+  it('accepts applyMode manual and off only', () => {
+    for (const applyMode of ['manual', 'off']) {
+      const config = buildDefaultRuntimeConfig({ learning: { tuning: { applyMode } } });
+      expect(validateRuntimeConfig(config).valid).toBe(true);
+    }
+  });
+});
+
 describe('loadRuntimeConfig diagnostics', () => {
   it('warns and falls back to defaults for corrupt config JSON', async () => {
     await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), '{ invalid json');

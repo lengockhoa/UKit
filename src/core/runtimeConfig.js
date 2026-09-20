@@ -209,6 +209,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxRetries: 1,
       confidenceThreshold: 50,
     },
+    // Phase-4 learning loop (SPEC §8a). Advisory only — applyMode 'manual'
+    // means suggestions are computed + persisted, never auto-applied.
+    learning: {
+      feedback: { enabled: true, maxEvents: 200 },
+      proposals: { minCount: 3, minSessions: 2 },
+      episodes: { autoWrite: false },
+      tuning: { enabled: true, applyMode: 'manual' },
+    },
     safePatch: {
       enabled: true,
       strictSharedRisk: true,
@@ -562,6 +570,51 @@ export function validateRuntimeConfig(config) {
     pushPositiveNumberError(errors, config.safePatch.deltaMaxChangedLines, 'safePatch.deltaMaxChangedLines');
     pushPositiveNumberError(errors, config.safePatch.deltaMaxHunks, 'safePatch.deltaMaxHunks');
     pushPositiveNumberError(errors, config.safePatch.deltaMaxDiffCells, 'safePatch.deltaMaxDiffCells');
+  }
+
+  // learning is optional-present: absent → valid (old configs); present but
+  // not an object → error. Per-key checks apply only when the sub-object
+  // exists, so partial learning blocks stay valid via defaults merge.
+  if (config.learning !== undefined) {
+    if (!isPlainObject(config.learning)) {
+      errors.push('learning must be an object.');
+    } else {
+      const learning = config.learning;
+      if (learning.feedback !== undefined) {
+        if (!isPlainObject(learning.feedback)) {
+          errors.push('learning.feedback must be an object.');
+        } else {
+          pushBooleanError(errors, learning.feedback.enabled, 'learning.feedback.enabled');
+          pushPositiveNumberError(errors, learning.feedback.maxEvents, 'learning.feedback.maxEvents');
+        }
+      }
+      if (learning.proposals !== undefined) {
+        if (!isPlainObject(learning.proposals)) {
+          errors.push('learning.proposals must be an object.');
+        } else {
+          pushPositiveNumberError(errors, learning.proposals.minCount, 'learning.proposals.minCount');
+          pushPositiveNumberError(errors, learning.proposals.minSessions, 'learning.proposals.minSessions');
+        }
+      }
+      if (learning.episodes !== undefined) {
+        if (!isPlainObject(learning.episodes)) {
+          errors.push('learning.episodes must be an object.');
+        } else {
+          pushBooleanError(errors, learning.episodes.autoWrite, 'learning.episodes.autoWrite');
+        }
+      }
+      if (learning.tuning !== undefined) {
+        if (!isPlainObject(learning.tuning)) {
+          errors.push('learning.tuning must be an object.');
+        } else {
+          pushBooleanError(errors, learning.tuning.enabled, 'learning.tuning.enabled');
+          const VALID_APPLY_MODES = new Set(['manual', 'off']);
+          if (!VALID_APPLY_MODES.has(learning.tuning.applyMode)) {
+            errors.push(`learning.tuning.applyMode must be one of: ${[...VALID_APPLY_MODES].join(', ')}.`);
+          }
+        }
+      }
+    }
   }
 
   if (!isPlainObject(config.subagents)) {

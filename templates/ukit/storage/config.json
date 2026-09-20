@@ -225,6 +225,12 @@
     "maxRetries": 1,
     "confidenceThreshold": 50
   },
+  "learning": {
+    "feedback": { "enabled": true, "maxEvents": 200 },
+    "proposals": { "minCount": 3, "minSessions": 2 },
+    "episodes": { "autoWrite": false },
+    "tuning": { "enabled": true, "applyMode": "manual" }
+  },
   "safePatch": {
     "enabled": true,
     "strictSharedRisk": true,
@@ -454,6 +460,18 @@
         "mac_dinh": true,
         "y_nghia": "Planner phải hoàn thành PLAN.md §4 (Test Plan) trước khi task chuyển ready. Tắt sẽ làm UKit cho phép skip TDD — kéo theo executor dễ làm sót.",
         "khuyen_nghi": "Giữ true."
+      },
+      "tu_ghi_episode_ket_thuc_session": {
+        "field": "learning.episodes.autoWrite",
+        "mac_dinh": false,
+        "y_nghia": "Nếu true, hook SessionEnd tự ghi episode vào memory v2 khi kết thúc session (cần `ukit` có trên PATH). Mặc định tắt để tránh ghi memory khi user chưa muốn.",
+        "khi_nao_bat": "Chỉ bật khi anh muốn UKit tự lưu episode mỗi session; dữ liệu vẫn nằm local trong .ukit/storage."
+      },
+      "tat_goi_y_tuning": {
+        "field": "learning.tuning.applyMode",
+        "mac_dinh": "manual",
+        "y_nghia": "manual = UKit chỉ tính và lưu gợi ý tuning vào .ukit/storage/learning/suggestions.json, KHÔNG bao giờ tự sửa weights/threshold. off = tắt luôn việc tính gợi ý.",
+        "khuyen_nghi": "Giữ manual. Không có chế độ auto-apply — mọi thay đổi weights/threshold đều do người dùng tự sửa."
       }
     },
     "version": "Phiên bản config runtime đi kèm package UKit.",

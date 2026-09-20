@@ -8,6 +8,7 @@ import {
   runProjectHygiene,
 } from '../../core/memory/store.js';
 import {
+  addRecord,
   getRecord,
   loadRecords,
   queryRecords,
@@ -20,7 +21,9 @@ import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
+import { listLedgerFiles, LEDGER_DIR_REL } from '../../diagnostics/ledgerFiles.js';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 
@@ -175,6 +178,192 @@ async function runMemoryV2(projectRoot, args) {
   }
 
   throw new Error(`Unknown memory v2 op: ${op}. Expected list|show|promote|stale|migrate.`);
+}
+
+// ---- `ukit memory promote` — MEMORY.md `## ukit-learned` lane (SPEC §7a) ----
+
+const LEARNED_START = '<!-- ukit-learned:start -->';
+const LEARNED_END = '<!-- ukit-learned:end -->';
+const MEM_REF_RE = /<!--\s*mem:(mem_[0-9a-f]{12})\s*-->/g;
+
+// Approved promotable records: active project_rule/procedure belonging to the
+// project, not bulk-migrated v1 leftovers (created_by 'migration'), and not
+// still-pending candidates (meta.legacyStatus 'pending').
+async function collectPromotableRecords(projectRoot, projectId) {
+  const records = await loadRecords(projectRoot);
+  return records.filter((r) =>
+    (r.type === 'project_rule' || r.type === 'procedure')
+    && r.status === 'active'
+    && r.created_by !== 'migration'
+    && r.meta?.legacyStatus !== 'pending'
+    && (r.project_id == null || r.project_id === projectId));
+}
+
+function renderLearnedBlock(records) {
+  const lines = [LEARNED_START, '## ukit-learned'];
+  for (const r of records) {
+    lines.push(`- [${r.type}] ${r.text}  <!-- mem:${r.id} -->`);
+  }
+  lines.push(LEARNED_END);
+  return lines.join('\n');
+}
+
+// Ids already referenced in mem:<id> comments OUTSIDE the managed block are
+// user-promoted manually — promote must not duplicate them inside the block.
+function externallyReferencedIds(content) {
+  const withoutBlock = content.replace(
+    new RegExp(`${escapeRe(LEARNED_START)}[\\s\\S]*?${escapeRe(LEARNED_END)}`, 'g'),
+    '',
+  );
+  const ids = new Set();
+  for (const m of withoutBlock.matchAll(MEM_REF_RE)) ids.add(m[1]);
+  return ids;
+}
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function writeTextAtomic(filePath, text) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
+  await fs.writeFile(tmp, text);
+  await fs.rename(tmp, filePath);
+}
+
+async function runMemoryPromote(projectRoot, args) {
+  const dryRun = args.includes('--dry-run');
+  const projectId = (await detectProjectContext(projectRoot)).project.name;
+  const memoryMdPath = path.join(projectRoot, 'docs', 'MEMORY.md');
+
+  let existing = '';
+  try {
+    existing = await fs.readFile(memoryMdPath, 'utf8');
+  } catch {
+    existing = '';
+  }
+
+  const outsideIds = externallyReferencedIds(existing);
+  const promotable = (await collectPromotableRecords(projectRoot, projectId))
+    .filter((r) => !outsideIds.has(r.id));
+
+  const block = renderLearnedBlock(promotable);
+
+  if (dryRun) {
+    console.log('[UKit] memory promote (dry-run) — rendered block:');
+    console.log(block);
+    console.log(`[UKit] promoted: ${promotable.length} records → docs/MEMORY.md (dry-run)`);
+    return;
+  }
+
+  let next;
+  const startIdx = existing.indexOf(LEARNED_START);
+  const endIdx = existing.indexOf(LEARNED_END);
+  if (startIdx >= 0 && endIdx > startIdx) {
+    next = `${existing.slice(0, startIdx)}${block}${existing.slice(endIdx + LEARNED_END.length)}`;
+  } else if (existing.length > 0) {
+    next = `${existing.replace(/\s*$/, '')}\n\n${block}\n`;
+  } else {
+    next = `${block}\n`;
+  }
+
+  await writeTextAtomic(memoryMdPath, next);
+  console.log(`[UKit] promoted: ${promotable.length} records → docs/MEMORY.md`);
+}
+
+// ---- `ukit memory episode` — session episode from exec-ledger (SPEC §7b) ----
+
+// Mirrors execution-ledger.mjs safeSegment — src/ cannot import the runtime
+// module, so the segment rule is duplicated deliberately.
+function safeSegment(value) {
+  return String(value || 'default')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 96) || 'default';
+}
+
+async function readJsonIfExists(filePath) {
+  try {
+    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+// Resolution order: --session <id> → UKIT_SESSION_ID env → most-recent ledger.
+async function resolveLedger(projectRoot, sessionFlag) {
+  const dir = path.join(projectRoot, LEDGER_DIR_REL);
+  const candidate = sessionFlag ?? process.env.UKIT_SESSION_ID;
+  if (candidate) {
+    const file = `${safeSegment(candidate)}.json`;
+    const ledger = await readJsonIfExists(path.join(dir, file));
+    return ledger ? { ledger, ledgerKey: file } : { ledger: null, ledgerKey: file };
+  }
+  const [name] = await listLedgerFiles(dir, 1);
+  if (!name) return { ledger: null, ledgerKey: null };
+  const ledger = await readJsonIfExists(path.join(dir, name));
+  return ledger ? { ledger, ledgerKey: name } : { ledger: null, ledgerKey: name };
+}
+
+function episodeText(ledger, sessionId) {
+  const write = ledger.writeSucceeded === true ? 'writeOk' : 'writeFail';
+  const verify = ledger.verificationAttempted !== true
+    ? 'not-run'
+    : ledger.verificationSucceeded === true ? 'ok' : 'fail';
+  const receipts = Array.isArray(ledger.receipts) ? ledger.receipts : [];
+  const lastCommand = receipts.length > 0
+    ? String(receipts[receipts.length - 1].command ?? '').split('\n')[0].trim() || 'n/a'
+    : 'n/a';
+  const text = `Session ${sessionId}: ${write}, verify=${verify}, `
+    + `${receipts.length} receipts, last command ${lastCommand}`;
+  return text.slice(0, 300);
+}
+
+async function runMemoryEpisode(projectRoot, args) {
+  const dryRun = args.includes('--dry-run');
+  const sessionFlag = extractFlag(args, '--session').value;
+
+  const { config } = await inspectRuntimeConfig(projectRoot);
+  if (config?.memoryV2?.enabled === false) {
+    console.log('[UKit] episode: skipped (memoryV2 disabled)');
+    return;
+  }
+
+  const { ledger, ledgerKey } = await resolveLedger(projectRoot, sessionFlag);
+  if (!ledger) {
+    console.log('[UKit] episode: nothing to record');
+    return;
+  }
+
+  const sessionId = ledger.sessionId ?? ledger.sessionKey
+    ?? (ledgerKey ? ledgerKey.replace(/\.json$/, '') : 'unknown');
+  const text = episodeText(ledger, sessionId);
+
+  if (dryRun) {
+    console.log(`[UKit] episode (dry-run): ${text}`);
+    return;
+  }
+
+  const existing = await loadRecords(projectRoot);
+  if (existing.some((r) => r.meta?.ledgerKey === ledgerKey)) {
+    console.log('[UKit] episode: already recorded');
+    return;
+  }
+
+  const ttlDays = Number(config?.memoryV2?.episodeTtlDays) || 90;
+  const projectId = (await detectProjectContext(projectRoot)).project.name;
+  const record = await addRecord(projectRoot, {
+    type: 'episode',
+    scope: 'session',
+    text,
+    provenance: 'exec-ledger',
+    confidence: 0.6,
+    createdBy: 'episode-hook',
+    projectId,
+    validUntil: Date.now() + ttlDays * 24 * 60 * 60 * 1000,
+    meta: { sessionId, ledgerKey },
+  });
+  console.log(`[UKit] episode: recorded ${record.id} for session ${sessionId}`);
 }
 
 export async function runMemory({ projectRoot, argv = [] }) {
@@ -374,6 +563,16 @@ export async function runMemory({ projectRoot, argv = [] }) {
     return;
   }
 
+  if (subcommand === 'promote') {
+    await runMemoryPromote(projectRoot, rest);
+    return;
+  }
+
+  if (subcommand === 'episode') {
+    await runMemoryEpisode(projectRoot, rest);
+    return;
+  }
+
   if (subcommand === 'forget') {
     const memoryId = rest.join(' ').trim();
     if (!memoryId) {
@@ -400,7 +599,7 @@ export async function runMemory({ projectRoot, argv = [] }) {
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|recall|forget|export|propose|approve|reject|learn|hygiene> [args]');
+  console.log('Usage: ukit memory <list|search|recall|forget|export|propose|approve|reject|learn|promote|episode|hygiene> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
@@ -413,5 +612,7 @@ export function printMemoryHelp() {
   console.log('  approve <id> [--project <id>]  Approve a pending pattern candidate into project conventions');
   console.log('  reject <id> [--project <id>]   Reject a pending pattern candidate');
   console.log('  learn [--apply] [--min <n>] [--project <id>]  Propose pending candidates from mined failure patterns (dry-run by default)');
+  console.log('  promote [--dry-run]   Render approved rules/procedures into the ## ukit-learned block in docs/MEMORY.md');
+  console.log('  episode [--dry-run] [--session <id>]  Write a session episode record from the exec-ledger');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
 }

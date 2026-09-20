@@ -1325,6 +1325,17 @@ items:
     packs:
       - core
 
+  - id: hook-session-episode
+    type: hook
+    sourceTemplate: .claude/hooks/session-episode.sh
+    targetPath: .claude/hooks/session-episode.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-anchor-search-script
     type: config
     sourceTemplate: .claude/ukit/index/anchor-search.mjs

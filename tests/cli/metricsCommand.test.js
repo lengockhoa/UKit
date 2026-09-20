@@ -76,5 +76,38 @@ describe('ukit metrics', () => {
     expect(stdout).toMatch(/feedback/i);
     expect(stdout).toMatch(/skills/i);
     expect(stdout).toMatch(/retriever-lanes/i);
+    expect(stdout).toMatch(/learning/i);
+  });
+
+  // TASK-232 case 7
+  it('prints a learning section with pending suggestion count and targets', async () => {
+    const learningDir = path.join(tmpDir, '.ukit', 'storage', 'learning');
+    await fs.mkdir(learningDir, { recursive: true });
+    await fs.writeFile(path.join(learningDir, 'suggestions.json'), JSON.stringify({
+      generatedAt: new Date().toISOString(),
+      applied: [],
+      suggestions: [
+        { target: 'codeIntel.retriever.weights.vector', current: 0.6, suggested: 0.5, evidence: {} },
+        { target: 'orchestration.escalation.debugLoopThreshold', current: 2, suggested: 1, evidence: {} },
+      ],
+      skipped: [],
+    }));
+
+    const { stdout } = await execFileAsync('node', [binPath, 'metrics'], { cwd: tmpDir });
+    expect(stdout).toMatch(/learning/i);
+    expect(stdout).toMatch(/pending=2|pending: 2|2 pending/);
+    expect(stdout).toMatch(/codeIntel\.retriever\.weights\.vector/);
+    expect(stdout).toMatch(/orchestration\.escalation\.debugLoopThreshold/);
+
+    const { stdout: jsonOut } = await execFileAsync('node', [binPath, 'metrics', '--json'], { cwd: tmpDir });
+    const parsed = JSON.parse(jsonOut);
+    expect(parsed).toHaveProperty('learning');
+    expect(parsed.learning.pending).toBe(2);
+  });
+
+  it('prints learning n/a when the suggestions artifact is absent', async () => {
+    const { stdout } = await execFileAsync('node', [binPath, 'metrics'], { cwd: tmpDir });
+    const learningBlock = stdout.split(/learning/i)[1] ?? '';
+    expect(learningBlock).toMatch(/n\/a/);
   });
 });

@@ -78,3 +78,68 @@ node bin/ukit metrics   # smoke on repo's live .ukit/storage
 (chưa có comment)
 
 ---
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code
+- EXECUTOR_MODEL: claude-sonnet-4-6 (generic alias: unic-code)
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Status: PASS
+
+### RED_OUTPUT (before implementation)
+
+```
+ FAIL  tests/core/learningTuning.test.js [ module not found: src/learning/tuning.js ]
+ FAIL  tests/cli/metricsCommand.test.js > ukit metrics > degrades to n/a lines and exit 0 when artifacts are absent
+ FAIL  tests/cli/metricsCommand.test.js > ukit metrics > prints a learning section with pending suggestion count and targets
+ FAIL  tests/cli/metricsCommand.test.js > ukit metrics > prints learning n/a when the suggestions artifact is absent
+ FAIL  tests/core/runtimeConfig.test.js > learning.* namespace (TASK-232) > merges full learning defaults when config omits the section
+   AssertionError: expected undefined to deeply equal { feedback:{enabled:true,maxEvents:200}, proposals:{minCount:3,minSessions:2}, episodes:{autoWrite:false}, tuning:{enabled:true,applyMode:'manual'} }
+ FAIL  tests/core/runtimeConfig.test.js > learning.* namespace (TASK-232) > rejects non-object learning and malformed nested keys
+   AssertionError: expected true to be false
+ Test Files  3 failed (3)
+      Tests  5 failed | 33 passed (38)
+```
+
+### Verification Output (after implementation)
+
+```
+$ yarn test tests/core/runtimeConfig.test.js tests/core/learningTuning.test.js tests/cli/metricsCommand.test.js
+$ vitest run tests/core/runtimeConfig.test.js tests/core/learningTuning.test.js tests/cli/metricsCommand.test.js
+ ✓ tests/core/learningTuning.test.js (7 tests) 28ms
+ ✓ tests/core/runtimeConfig.test.js (31 tests) 34ms
+ ✓ tests/cli/metricsCommand.test.js (7 tests) 606ms
+ Test Files  3 passed (3)
+      Tests  45 passed (45)
+```
+
+```
+$ node bin/ukit metrics
+route-outcomes
+  ledgers: 0  audit rows: 0  joined: 0  coverage: 0.0%  unmatched audit: 0  unmatched ledger: 0
+  mode	routes	joined	writeOk	writeFail	verifyAttempted	verifyOk	verifyFail	rescue	stalled
+  (no route-audit data)
+
+failure-patterns
+  (none)
+
+feedback
+  rescue=0  re-route=0  repeat-stall=0  user-correction=0
+
+skills
+  (none)
+
+retriever-lanes
+  (no retriever-lanes.jsonl data)
+
+learning
+  n/a
+
+memory: v2 records=0
+```
+
+### Note
+
+- `learning` defaults live in `buildDefaultRuntimeConfig`; validation is optional-present (absent → valid; present-and-not-object → error). `learning.tuning.applyMode` restricted to `manual|off`.
+- `computeTuningSuggestions` (`src/learning/tuning.js`) never throws; suggestions advisory only — `applied:[]` always; artifact `.ukit/storage/learning/suggestions.json` written tmp+rename.
+- `ukit metrics` prints a `learning` section (pending count + targets; `n/a` degrade when artifact absent).
+- Milestone commit on `handoff/task-232`: `milestone: TASK-232 learning.* config + tuning suggestions + metrics section`.

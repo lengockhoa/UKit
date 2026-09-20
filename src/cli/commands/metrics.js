@@ -132,6 +132,34 @@ function printSkills(skillAccuracy) {
   }
 }
 
+async function collectLearningSuggestions(projectRoot) {
+  try {
+    const raw = await fs.readFile(
+      path.join(projectRoot, '.ukit', 'storage', 'learning', 'suggestions.json'), 'utf8');
+    const doc = JSON.parse(raw);
+    const suggestions = Array.isArray(doc?.suggestions) ? doc.suggestions : [];
+    return {
+      pending: suggestions.length,
+      targets: suggestions.map((s) => s?.target).filter(Boolean),
+      generatedAt: doc?.generatedAt ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function printLearning(learning) {
+  console.log('learning');
+  if (!learning) {
+    console.log('  n/a');
+    return;
+  }
+  console.log(`  pending=${learning.pending}${learning.generatedAt ? `  generatedAt=${learning.generatedAt}` : ''}`);
+  for (const target of learning.targets.slice(0, 10)) {
+    console.log(`  - ${target}`);
+  }
+}
+
 function printLaneStats(laneStats) {
   console.log('retriever-lanes');
   if (!laneStats) {
@@ -182,8 +210,9 @@ export async function runMetrics({ projectRoot, argv = [] }) {
   const feedback = await lazyCollect('../../diagnostics/feedbackEvents.js', 'collectFeedbackEvents', projectRoot);
   const skillAccuracy = await lazyCollect('../../diagnostics/skillAccuracy.js', 'collectSkillAccuracy', projectRoot);
   const laneStats = await lazyCollect('../../diagnostics/laneStats.js', 'collectLaneStats', projectRoot);
+  const learning = await collectLearningSuggestions(projectRoot);
 
-  const rollup = { routeOutcomes, failurePatterns, memory, feedback, skillAccuracy, laneStats };
+  const rollup = { routeOutcomes, failurePatterns, memory, feedback, skillAccuracy, laneStats, learning };
 
   if (argv.includes('--json')) {
     console.log(JSON.stringify(rollup, null, 2));
@@ -199,6 +228,8 @@ export async function runMetrics({ projectRoot, argv = [] }) {
   printSkills(skillAccuracy);
   console.log('');
   printLaneStats(laneStats);
+  console.log('');
+  printLearning(learning);
   console.log('');
   printMemory(memory);
 }
