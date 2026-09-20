@@ -2,6 +2,32 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.6 - 2026-09-20
+
+Permission posture work — cycle C41 (TASK-001..004): omp prompts aligned to
+Claude Code — routine commands auto-allow, gates kept only for destructive
+operations.
+
+- `rm -rf *` static catch-all removed from `templates/.omp/config.yml`
+  `bash.patterns`, `templates/.claude/settings.json`, and
+  `permissionPolicy.CANONICAL_DENY` (16→15). The `block-dangerous` hook remains
+  the authority for generic `rm -rf <dir>` (fail-closed), so coverage for
+  real destructive targets is unchanged while routine/safe cleanup paths no
+  longer hit the static deny on both hosts.
+- `ompConfigMerge` now coerces preserved legacy `prompt`/`ask` bash.patterns
+  to `allow` instead of `deny` — under rendered `yolo` a broad preserved
+  pattern (worst case `*`) could globally brick bash. Preserved `deny` still
+  passes through; canonical deny + the hook still gate destructive commands.
+- `permissionDoctor` new FAIL check `omp-approval-mode-not-pinned`: under
+  `orchestration.permissionMode: unattended`, fires when omp `approvalMode`
+  is missing or not `yolo`; plus an advisory audit of preserved bash.patterns.
+  `applicable:false` when `.omp/config.yml` is absent or mode ≠ unattended.
+- `sensitive-data-guard` added to `CANONICAL_PROTECTED` (no precedence
+  change); new `tests/manifest/c41OmpPosture.test.js` asserts routine
+  commands are not prompted, all destructive classes stay denied, and
+  enumerates the full prompt-producing gate inventory (stale-spec-guard,
+  sensitive-data-guard, bridge, FAIL_CLOSED).
+
 ## 2.7.5 - 2026-09-20
 
 Hook performance work — cycle C40 (TASK-001..007): `.mjs` module steps,

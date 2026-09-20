@@ -4,7 +4,7 @@ Status: `planned` — Cycle C40
 
 ## 1. Intent / Goal
 
-Fix all remaining items in `docs/AI_REPORT/2026-09-20-PERFORMANCE.md` (P3 record-execution
+Fix all remaining items in `docs/AI_REPORT/archive/2026-09-20-PERFORMANCE.md` (P3 record-execution
 cost, P4 heaviest-hook spawn cost, P5 hook-proliferation budget, P6 outer-timeout
 invariant), with full test + review, then archive the report into `archive/cycle-40/`.
 Core mechanism: `.mjs` in-proc module steps in `hook-chain-runner.mjs` (SPEC §FR-001).

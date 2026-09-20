@@ -138,7 +138,7 @@ docs/AI_HANDOFF/tasks/TASK-005.md:18:`docs/AI_REPORT/2026-09-20-AI_REVIEW_BUGS_R
 → Only historical planning records (PLAN/SPEC/this task's own spec text) —
   allowed per Test Case 4. Live docs repointed to the archive path:
   RUN.md (Goal line), ACTIVE.md (Goal line), INDEX.md (Updated line), and
-  docs/AI_REPORT/2026-09-20-PERFORMANCE.md (source citation). The report file
+  docs/AI_REPORT/archive/2026-09-20-PERFORMANCE.md (source citation). The report file
   itself stays at docs/AI_REPORT/ until the orchestrator's Phase F move;
   Test Case 3's `test -f` pair passes once that move lands.
 

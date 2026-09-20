@@ -12,7 +12,7 @@
 ## Goal
 
 Close the cycle's user-facing surface: docs/CHANGELOG/version bump reflecting the hook
-performance work, and ensure `docs/AI_REPORT/2026-09-20-PERFORMANCE.md` is staged for
+  performance work, and ensure `docs/AI_REPORT/archive/2026-09-20-PERFORMANCE.md` is staged for
 archive into `docs/AI_HANDOFF/archive/cycle-40/` (Phase F creates the dir — this task
 writes the archive note + confirms every report item is closed).
 

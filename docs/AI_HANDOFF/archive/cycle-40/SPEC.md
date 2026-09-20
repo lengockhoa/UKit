@@ -1,6 +1,6 @@
 # SPEC — C40: PERFORMANCE residual fix (P3, P4, P5, P6)
 
-Source: `docs/AI_REPORT/2026-09-20-PERFORMANCE.md` (P1/P2/P6-partial already fixed in C39).
+Source: `docs/AI_REPORT/archive/2026-09-20-PERFORMANCE.md` (P1/P2/P6-partial already fixed in C39).
 Mandatory constraints (report §Constraints): every hook still runs, same order, same verdicts,
 same timeouts, same telemetry; fail-closed gates never fail-open; per-script `:N` honored.
 

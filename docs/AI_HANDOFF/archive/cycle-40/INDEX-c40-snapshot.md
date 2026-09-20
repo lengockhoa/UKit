@@ -5,7 +5,7 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | done | changes_requested | critical_block | approved | approved_minor | blocked | done
 -->
 
-Cycle: C40 — PERFORMANCE residual fix (docs/AI_REPORT/2026-09-20-PERFORMANCE.md)
+Cycle: C40 — PERFORMANCE residual fix (docs/AI_REPORT/archive/2026-09-20-PERFORMANCE.md)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|

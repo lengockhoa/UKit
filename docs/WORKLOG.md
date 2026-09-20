@@ -1,4 +1,14 @@
 # Worklog
+## 2026-09-20 — C41 handoff-fullstack: omp permission posture → Claude parity (TASK-001..004)
+
+- Root cause (planner finding): approval surface was already `yolo`+allow (C34/C35); remaining over-gating was (a) `rm -rf *` static catch-all outranking the hook's safe-cleanup allowlist on both hosts, (b) `ompConfigMerge` coercing preserved `prompt` patterns to `deny` (broad `*` could brick bash), (c) doctor never checked the `approvalMode` pin itself.
+- TASK-001: `rm -rf *` catch-all removed from `templates/.omp/config.yml`, `templates/.claude/settings.json`, `CANONICAL_DENY` (16→15); `block-dangerous.mjs` hook stays authority for generic `rm -rf <dir>` (fail-closed). New `tests/manifest/c41RmDenyScope.test.js` 12/12; stale expectations updated in c33/c34/c38 matrix + `blockDangerousModule` corpus.
+- TASK-002: `ompConfigMerge` coerces preserved `prompt`/`ask` bash.patterns → `allow` (was `deny`); preserved `deny` untouched. `tests/core/ompConfigMerge.test.js` 18/18.
+- TASK-003: `permissionDoctor` FAIL `omp-approval-mode-not-pinned` under unattended + advisory preserved-pattern audit; `applicable:false` when `.omp/config.yml` absent/non-unattended. New `tests/core/permissionDoctor.test.js` 7/7.
+- TASK-004: `tests/manifest/c41OmpPosture.test.js` (59 tests) — routine commands asserted NOT prompted vs rendered template + real `runHook`; 16 destructive cmds still denied; gate inventory covers stale-spec-guard (Edit|Write), sensitive-data-guard (now in `CANONICAL_PROTECTED`), bridge, FAIL_CLOSED.
+- Reviews: opus P4 — all four approved first round (verdicts appended, statuses `done`); P2.5 plan review approved round 1.
+- Verification: C41 suites 105/105; hooks 241/241; installed-overlay drift fixed via `ukit install` re-run (autoCompactWindow green); release-core + publish at finalize.
+- Release: `package.json` 2.7.5→2.7.6 + CHANGELOG; `npm publish` same cycle per Release Policy.
 ## 2026-09-20 — C40 handoff-fullstack: hook module steps + budget guard (TASK-001..007)
 
 - Foundation (TASK-001): `hook-chain-runner` learned `.mjs[:N]` module steps — imported in-proc, `runHook(ctx)` invoked with `{payload, payloadText, projectRoot, env, deadlineMs, signal}`; throw→`error`, deadline/abort→`timeout`+`killed`, infra exit 2 iff fail-closed; per-step `recordHookTiming` row under the `.mjs` name; `UKIT_HOOK_DEADLINE_MS` scrubbed around import. `FAIL_CLOSED_SCRIPTS` += `sensitive-data-guard.mjs`, `block-dangerous.mjs`. New `tests/hooks/hookChainModuleSteps.test.js` (6 tests).

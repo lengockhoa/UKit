@@ -73,7 +73,7 @@ context-window-guard=10s, rest=8s. Consolidation MUST pass per-script budgets
 ## 5. Fixes applied (2026-09-20, lane-B)
 
 Note: a parallel handoff session ran a second C33 lane (freeze/stall causes —
-approval prompts, silent waits; report: `docs/AI_REPORT/2026-09-20-AI_FREEZE_AUDIT.md`).
+approval prompts, silent waits; report: `docs/AI_REPORT/archive/2026-09-20-AI_FREEZE_AUDIT.md`).
 The perf plan lived in commit `4b843f8d` (tasks TASK-233..236) and was executed
 as lane-B. The findings below are the perf lane only.
 

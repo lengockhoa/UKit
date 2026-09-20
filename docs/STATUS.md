@@ -15,6 +15,17 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
+**2026-09-20 — cycle-41 handoff run (omp permission parity) shipped as 2.7.6.**
+Root cause of over-prompting on omp: `rm -rf *` static catch-all outranking the
+hook's safe-cleanup allowlist + `ompConfigMerge` coercing preserved `prompt`
+patterns to `deny` + doctor never checking the `approvalMode` pin. Fixes:
+static `rm -rf *` removed (CANONICAL_DENY 16→15, `block-dangerous` hook stays
+fail-closed authority for generic `rm -rf <dir>`), preserved `prompt`→`allow`,
+doctor FAIL `omp-approval-mode-not-pinned` under unattended, plus
+`tests/manifest/c41OmpPosture.test.js` gate-inventory (59 tests: routine not
+prompted, 16 destructive cmds denied). 4/4 tasks done, all approved first
+round; archived `archive/cycle-41/`; `npm publish` ran same cycle.
+
 **2026-09-20 — cycle-40 handoff run (hook performance) finalized as 2.7.5
 release candidate.** `hook-chain-runner` runs `.mjs[:N]` module steps in-proc
 (`runHook(ctx)`, per-step telemetry, deadline/abort→timeout); the three hot
@@ -24,8 +35,8 @@ preserved; `settings.json` + omp bridge wired to the `.mjs` steps; hook budget
 guard enforces ≤8 steps/group and outer ≥ Σ:N+10s
 (`UKIT_INTERNALS.md → Hook budget`). `npm publish` is orchestrator-run at
 post-merge per Release Policy — version on npm must equal `package.json`.
-Report `docs/AI_REPORT/2026-09-20-PERFORMANCE.md` → `archive/cycle-40/` at
-Phase F; item mapping in `docs/AI_HANDOFF/archive-note.md`.
+Report `docs/AI_REPORT/2026-09-20-PERFORMANCE.md` → `docs/AI_REPORT/archive/` at
+Phase F; item mapping in `docs/AI_HANDOFF/archive/cycle-40/archive-note.md`.
 
 **2026-09-19 — cycle-25 handoff run CLOSED: canonical-instructions slice
 (DOC-101..DOC-107) shipped as 2.6.7** (npm parity verified, pushed to main,

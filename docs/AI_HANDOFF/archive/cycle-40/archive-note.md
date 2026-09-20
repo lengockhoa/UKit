@@ -1,8 +1,8 @@
 # Archive Note — cycle-40 (PERFORMANCE report closure)
 
-Report: `docs/AI_REPORT/2026-09-20-PERFORMANCE.md`
-Archive target: `docs/AI_HANDOFF/archive/cycle-40/` (created at Phase F — move
-the report file there; this note stays in `docs/AI_HANDOFF/`).
+Report: `docs/AI_REPORT/archive/2026-09-20-PERFORMANCE.md`
+(archived at Phase F — moved from `docs/AI_REPORT/` into
+`docs/AI_REPORT/archive/`; this note stays in `docs/AI_HANDOFF/archive/cycle-40/`).
 
 ## Report item → task mapping
 
