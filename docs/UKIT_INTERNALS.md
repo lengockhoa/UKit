@@ -252,3 +252,24 @@ C38 unified permission model. `orchestration.permissionMode` (optional-present; 
 `orchestration.allowUnsafeEval` (default `false`, optional-present boolean, migration never enables): only an explicit `true` renders `tools.approval.eval: allow` in `.omp/config.yml` via the `omp.evalApproval` render variable; every other state renders `deny` — fail-closed, never `prompt`. Residual risk stays documented: eval can carry subprocess payloads (`os.remove`, `shutil.rmtree`) that text-level `bash.patterns` denies cannot see.
 
 Internals: `src/core/permissionPolicy.js` compiles the semantic policy (precedence hard-deny > protected-guard > host-deny > explicit-allow > mode-fallback; `UKIT_EPOLICY` on unknown mode). `src/core/permissionDoctor.js` backs `ukit doctor --permissions [--json]` — FAIL classes `unattended-prompt`, `deny-loss`, `unsafe-eval-mismatch`, `unrendered-token` exit 1; JSON shape `{ permissions: { declared, effective, hosts, checks, failures } }`. Template render, doctor, and the no-freeze matrix consume the same compiler so surfaces cannot drift.
+
+## Hook budget
+
+- **Cap: 8 chain steps per hook group** (current max is 6). Any new step must also
+  carry a `:N` suffix with N > 0 — the runner never falls back to an implicit budget
+  for a declared chain.
+- **Outer timeout = Σ(:N) + 10s minimum.** `settings.json` `timeout` is host-enforced
+  and cannot be derived at runtime, so the margin is enforced by
+  `tests/hooks/hookChainBudget.test.js` — forgetting to bump the outer fails loudly.
+  Every shipped group currently sits at exactly +10s.
+- **Why env knobs can't violate the invariant:** `UKIT_HOOK_*_MS` only affect fallback
+  budgets for args that lack `:N`. On all-declared chains the inner budget is Σ:N by
+  construction, so inner ≤ outer − 10s holds regardless of env (the omp bridge shares
+  the `hook-chain-budget.mjs` resolver).
+- **Convention: hot-path hooks ship as `.mjs` module steps, not new `.sh` processes.**
+  Each new `.sh` step costs a fresh spawn (~30–100ms on the hot path); `.mjs` steps run
+  in-proc in the runner with identical `:N` semantics. Keep the `.sh` thin wrapper
+  only when a direct/debug invocation path is needed.
+- The same test also guards the settings↔bridge mirror: `HOOK_EVENT_MAP` in
+  `templates/.omp/hooks/pre/ukit-bridge.js` must equal the settings chain args 1:1
+  per event/matcher.

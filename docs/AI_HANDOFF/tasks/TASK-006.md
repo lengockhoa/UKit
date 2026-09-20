@@ -62,3 +62,11 @@ yarn test tests/hooks/hookChainBudget.test.js tests/hooks/chainTimeoutSuffixes.t
   `templates/.omp/hooks/pre/ukit-bridge.js`; `renderTemplateString` +
   `loadShippedCompactBudget` (same pattern as `chainTimeoutSuffixes.test.js`).
 - Produces: guard enforcing the contract TASK-005 wired — prevents silent future drift.
+
+## Executor Report
+
+- **PASS** — commit `a29562cc` on `handoff/task-006`.
+- Files changed: `tests/hooks/hookChainBudget.test.js` (new, 6 tests), `docs/UKIT_INTERNALS.md` (+ "Hook budget" section).
+- Guard structure: `collectMismatches(settings)` enforces ≤8 steps/group, every `.sh|mjs` arg carries `:N > 0`, outer ≥ Σ:N + 10s; reused for mutation fixtures (shrunk outer, 9th step, dropped `.mjs` suffix). Bridge mirror asserts `HOOK_EVENT_MAP` == settings chain args 1:1 for all 9 event/matcher lanes incl. `session.compacting` + `session_start`.
+- Tests: 6/6 new PASS; verification suite 130/130 PASS (`hookChainBudget` + `chainTimeoutSuffixes` + `chainWiringModuleSteps` + `hookChainConsolidation` + `ompHookBridge`).
+- Note: worktree lacked gitignored `.claude/` + `.omp/` installed copies; copied from main repo for the installed-settings tests (not committed).
