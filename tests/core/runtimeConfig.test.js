@@ -41,7 +41,6 @@ describe('runtime config', () => {
     expect(config.subagents.keepMainModelFor).toContain('release');
     expect(config.subagents.keepMainModelFor).toContain('deep-reasoning');
     expect(config.compact.agentContext.targets.claude.preserveExistingHooks).toBe(true);
-    expect(config.compact.agentContext.targets.opencode.preserveExistingCompaction).toBe(true);
     expect(config.compact.agentContext.targets.codex.compactTarget).toBe(150);
     expect(config.compact.agentContext.targets.omp).toEqual({
       autoCompact: true,
@@ -308,18 +307,48 @@ describe('omp adapter — runtime config (TASK-007)', () => {
   });
 
   // case 9
-  it('registers omp as the fourth compact.agentContext target without disturbing the other three', () => {
+  it('registers omp alongside claude/codex compact.agentContext targets; opencode is gone', () => {
     const { targets } = buildDefaultRuntimeConfig().compact.agentContext;
 
-    expect(Object.keys(targets).sort()).toEqual(['claude', 'codex', 'omp', 'opencode']);
+    expect(Object.keys(targets).sort()).toEqual(['claude', 'codex', 'omp']);
     expect(targets.omp).toEqual({
       autoCompact: true,
       mode: 'precompact-reinject',
       preserveExistingHooks: true,
     });
     expect(targets.claude.preserveExistingHooks).toBe(true);
-    expect(targets.opencode.preserveExistingCompaction).toBe(true);
     expect(targets.codex.compactTarget).toBe(150);
+  });
+
+  it('strips legacy opencode entries from validated agent lists with a warning', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        agents: ['claude', 'opencode'],
+        compact: { agentContext: { targets: { opencode: { autoCompact: true } } } },
+      }),
+    );
+
+    const inspection = await inspectRuntimeConfig(tmpDir);
+    expect(inspection.valid).toBe(true);
+    expect(inspection.errors).toEqual([]);
+    expect(inspection.config.agents).toEqual(['claude']);
+    expect(inspection.config.compact.agentContext.targets.opencode).toBeUndefined();
+    expect(warnSpy).toHaveBeenCalled();
+    expect(warnSpy.mock.calls.flat().join(' ')).toMatch(/opencode/i);
+  });
+
+  it('legacy scalar agent opencode warns and falls back instead of hard-failing', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ agent: 'opencode' }),
+    );
+
+    const config = await loadRuntimeConfig(tmpDir);
+    expect(config.agent).not.toBe('opencode');
+    expect(warnSpy).toHaveBeenCalled();
   });
 
   // case 10: omp exposes real pre-compaction hook events, so it must NOT be modelled as

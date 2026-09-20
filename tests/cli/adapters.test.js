@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   TOOLS_FLAG_HELP,
+  ADAPTER_BY_KEY,
   resolveOptionalToolKeys,
   formatSelectedTools,
   toSelectedAdapterItemIds,
@@ -8,25 +9,35 @@ import {
 import { OPTIONAL_ADAPTER_ITEM_IDS } from '../../src/manifest/selectItems.js';
 
 describe('optional adapter parsing', () => {
-  it('includes opencode in help text and default selection', () => {
-    expect(TOOLS_FLAG_HELP).toContain('opencode');
-    expect(resolveOptionalToolKeys(null)).toContain('opencode');
-    expect(resolveOptionalToolKeys('all')).toContain('opencode');
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it('supports selecting OpenCode explicitly', () => {
-    expect(resolveOptionalToolKeys('claude,opencode')).toEqual(['opencode']);
-    expect(formatSelectedTools(['opencode'])).toContain('OpenCode');
+  it('has no opencode key or alias in the registry', () => {
+    expect(ADAPTER_BY_KEY.get('opencode')).toBeUndefined();
+    expect(TOOLS_FLAG_HELP).not.toContain('opencode');
+    expect(resolveOptionalToolKeys(null)).not.toContain('opencode');
+    expect(resolveOptionalToolKeys('all')).not.toContain('opencode');
   });
 
-  it('TOOLS_FLAG_HELP and default selection drop antigravity', () => {
-    expect(TOOLS_FLAG_HELP).toBe('all|none|claude,codex,opencode,omp');
-    expect(resolveOptionalToolKeys(null)).toEqual(['codex', 'opencode', 'omp']);
-    expect(resolveOptionalToolKeys('all')).toEqual(['codex', 'opencode', 'omp']);
+  it('--tools=opencode warns on stderr and is ignored (exit 0, no throw)', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(resolveOptionalToolKeys('opencode')).toEqual([]);
+    expect(resolveOptionalToolKeys('claude,opencode')).toEqual([]);
+    expect(resolveOptionalToolKeys('codex,opencode')).toEqual(['codex']);
+    expect(resolveOptionalToolKeys('open-code')).toEqual([]);
+    expect(warnSpy).toHaveBeenCalled();
+    expect(warnSpy.mock.calls.flat().join(' ')).toMatch(/opencode/i);
   });
 
-  it('formatSelectedTools no longer offers Antigravity', () => {
-    expect(formatSelectedTools(['codex', 'opencode'])).toBe('Claude Code, OpenAI Codex, OpenCode');
+  it('TOOLS_FLAG_HELP and default selection drop antigravity and opencode', () => {
+    expect(TOOLS_FLAG_HELP).toBe('all|none|claude,codex,omp');
+    expect(resolveOptionalToolKeys(null)).toEqual(['codex', 'omp']);
+    expect(resolveOptionalToolKeys('all')).toEqual(['codex', 'omp']);
+  });
+
+  it('formatSelectedTools no longer offers Antigravity or OpenCode', () => {
+    expect(formatSelectedTools(['codex'])).toBe('Claude Code, OpenAI Codex');
   });
 
   it('--tools=antigravity throws a removal-specific error', () => {
@@ -42,13 +53,14 @@ describe('optional adapter parsing', () => {
     expect(error.message).not.toContain("Unknown tool 'antigravity'");
   });
 
-  it('OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* id', () => {
+  it('OPTIONAL_ADAPTER_ITEM_IDS has no multi-antigravity-* or multi-opencode-* id', () => {
     expect([...OPTIONAL_ADAPTER_ITEM_IDS].filter((id) => id.includes('antigravity'))).toEqual([]);
+    expect([...OPTIONAL_ADAPTER_ITEM_IDS].filter((id) => id.includes('opencode'))).toEqual([]);
   });
 
   it('omp is selectable and in the default set', () => {
-    expect(TOOLS_FLAG_HELP).toBe('all|none|claude,codex,opencode,omp');
-    expect(resolveOptionalToolKeys(null)).toEqual(['codex', 'opencode', 'omp']);
+    expect(TOOLS_FLAG_HELP).toBe('all|none|claude,codex,omp');
+    expect(resolveOptionalToolKeys(null)).toEqual(['codex', 'omp']);
     expect(resolveOptionalToolKeys('claude,omp')).toEqual(['omp']);
     expect(formatSelectedTools(['omp'])).toContain('Oh My Pi');
   });

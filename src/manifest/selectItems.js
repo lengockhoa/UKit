@@ -5,7 +5,6 @@ export const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
   'multi-codex-settings-json',
   'multi-codex-settings-local',
   'multi-codex-agents-link',
-  'multi-opencode-config',
   'multi-omp-agents-md',
   'multi-omp-rules',
   'multi-omp-config',

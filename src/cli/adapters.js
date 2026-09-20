@@ -20,16 +20,6 @@ export const OPTIONAL_ADAPTERS = [
     ],
   },
   {
-    key: 'opencode',
-    label: 'OpenCode',
-    itemIds: [
-      'multi-opencode-config',
-    ],
-    managedPaths: [
-      'opencode.json',
-    ],
-  },
-  {
     key: 'omp',
     label: 'Oh My Pi (omp)',
     itemIds: [
@@ -75,13 +65,11 @@ export const TOOL_ALIASES = new Map([
   ['claude-code', 'claude'],
   ['codex', 'codex'],
   ['openai-codex', 'codex'],
-  ['opencode', 'opencode'],
-  ['open-code', 'opencode'],
   ['omp', 'omp'],
   ['oh-my-pi', 'omp'],
 ]);
 
-export const TOOLS_FLAG_HELP = 'all|none|claude,codex,opencode,omp';
+export const TOOLS_FLAG_HELP = 'all|none|claude,codex,omp';
 
 export function parseToolsArg(argv = []) {
   let toolsArg = null;
@@ -135,6 +123,15 @@ export function resolveOptionalToolKeys(toolsArg) {
       throw new Error(
         `Antigravity has been removed as a UKit adapter. Allowed: ${TOOLS_FLAG_HELP}`,
       );
+    }
+
+    // legacy: 'opencode'/'open-code' were adapters until the OpenCode lane was removed.
+    // Warn + ignore so `--tools=opencode` still exits 0 instead of hard-failing.
+    if (normalizedToken === 'opencode' || normalizedToken === 'open-code') {
+      console.warn(
+        `[UKit] '${token}' was removed as a UKit adapter — ignoring. Allowed: ${TOOLS_FLAG_HELP}`,
+      );
+      continue;
     }
 
     const normalizedTool = TOOL_ALIASES.get(normalizedToken) ?? null;

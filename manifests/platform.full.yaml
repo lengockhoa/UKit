@@ -124,8 +124,8 @@ items:
       - docs-project
       - docs-memory
     mergeStrategy: overwrite_with_backup
-    # Same set as root-claude-md: AGENTS.md is the same body with a different H1 plus one
-    # OpenCode-only section, so it interpolates the same variables. Kept in sync by
+    # Same set as root-claude-md: AGENTS.md is the same body with a different H1, so it
+    # interpolates the same variables. Kept in sync by
     # tests/consistency/contextDocsParity.test.js.
     variables:
       - project.name
@@ -1805,17 +1805,3 @@ items:
     packs:
       - core
 
-  # --- OpenCode ---
-
-  - id: multi-opencode-config
-    type: config
-    sourceTemplate: adapter-presets/opencode/opencode.template.json
-    targetPath: opencode.json
-    requires: []
-    mergeStrategy: overwrite_with_backup
-    variables:
-      - project.name
-      - runtime.packageManager
-    enabledByDefault: true
-    packs:
-      - core

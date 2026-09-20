@@ -3,4 +3,4 @@ Goal: Fully remove opencode support from ukit (adapter preset, generated opencod
 Base: main
 Phase: implement
 Cursor: P2 done — SPEC.md + PLAN.md written, TASK-001..004 created (all ready), INDEX/ACTIVE updated
-Next: handoff-implement wave 1 — execute TASK-001 (core removal)
+Next: wave 1 — TASK-001 executor

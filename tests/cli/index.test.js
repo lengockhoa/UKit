@@ -164,7 +164,7 @@ describe('runCli — command routing', () => {
     const combined = output.join('\n');
     expect(combined).toContain('remember only `ukit install`');
     expect(combined).toContain('fill the docs baseline once');
-    expect(combined).toContain('Values: claude, codex, opencode');
+    expect(combined).toContain('Values: claude, codex, omp');
     expect(combined).toContain('Advanced / maintainer commands:');
     expect(combined).toContain('status             Show UKit runtime status');
     expect(combined).toContain('memory             Inspect shared UKit memory');

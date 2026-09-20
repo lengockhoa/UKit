@@ -80,18 +80,13 @@ describe('omp compact target — two-copy sync (TASK-007)', () => {
   });
 
   // The sibling blocks must not be restyled while adding omp.
-  it('leaves the claude/opencode/codex _help blocks untouched', async () => {
+  it('leaves the claude/codex _help blocks untouched', async () => {
     const help = readConfig(TEMPLATE_PATH)._help.compact.agentContext.targets;
 
     expect(help.claude).toEqual({
       autoCompact: 'Giữ compact lane của Claude bật.',
       mode: 'precompact-reinject nghĩa là Claude được bơm context quan trọng trước/sau compact.',
       preserveExistingHooks: 'Nên giữ true để không gỡ PreCompact/reinject của Claude.',
-    });
-    expect(help.opencode).toEqual({
-      autoCompact: 'Giữ compact lane của OpenCode bật.',
-      mode: 'native-auto-prune nghĩa là OpenCode dùng compaction.auto/prune native.',
-      preserveExistingCompaction: 'Nên giữ true để không gỡ compact native của OpenCode.',
     });
     expect(Object.keys(help.codex).sort()).toEqual([
       'autoCompact',

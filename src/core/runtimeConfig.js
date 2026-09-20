@@ -9,8 +9,10 @@ const require = createRequire(import.meta.url);
 const { version: PACKAGE_VERSION } = require('../../package.json');
 
 // legacy: 'antigravity' stays valid — Antigravity adapter removed in v2.2.0, but an existing
-// config.json naming it must not become invalid.
-const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'opencode', 'omp']);
+// config.json naming it must not become invalid. 'opencode' is NOT kept valid here: the
+// OpenCode lane was removed this cycle, so stale 'opencode' values are normalized away
+// (strip + console.warn) in normalizeLegacyOpencodeEntries instead of hard-failing.
+const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'omp']);
 
 // Reserved permission modes for orchestration.permissionMode (single source of truth).
 // 'unattended' is the only mode implemented this cycle; interactive/safe-auto are reserved.
@@ -90,7 +92,6 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
         mustNotBlockMainTask: true,
         targets: {
           claude: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true },
-          opencode: { autoCompact: true, mode: 'native-auto-prune', preserveExistingCompaction: true },
           // 'precompact-reinject' like claude, NOT codex's 'soft-handoff': omp exposes real
           // pre-compaction hook events, so there is nothing to work around with a state file.
           omp: { autoCompact: true, mode: 'precompact-reinject', preserveExistingHooks: true },
@@ -653,6 +654,37 @@ export function validateRuntimeConfig(config) {
   };
 }
 
+// OpenCode was removed as an adapter this cycle. Stale 'opencode' values inside
+// validated agent lists/keys are stripped with a steer warning — never a hard-fail —
+// so an old config.json still loads instead of falling back to defaults.
+function normalizeLegacyOpencodeEntries(config) {
+  const warned = { value: false };
+  const warnOnce = () => {
+    if (!warned.value) {
+      console.warn(`[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.`);
+      warned.value = true;
+    }
+  };
+
+  if (isPlainObject(config) && config.agent === 'opencode') {
+    warnOnce();
+    config.agent = 'claude-code';
+  }
+
+  if (isPlainObject(config) && Array.isArray(config.agents) && config.agents.includes('opencode')) {
+    warnOnce();
+    config.agents = config.agents.filter((agent) => agent !== 'opencode');
+  }
+
+  const targets = config?.compact?.agentContext?.targets;
+  if (isPlainObject(targets) && 'opencode' in targets) {
+    warnOnce();
+    delete targets.opencode;
+  }
+
+  return config;
+}
+
 export async function inspectRuntimeConfig(projectRoot) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   let exists = false;
@@ -670,7 +702,7 @@ export async function inspectRuntimeConfig(projectRoot) {
     }
   }
 
-  const config = buildDefaultRuntimeConfig(rawConfig ?? {});
+  const config = normalizeLegacyOpencodeEntries(buildDefaultRuntimeConfig(rawConfig ?? {}));
   const validation = validateRuntimeConfig(config);
   const errors = [
     ...(parseError ? [`config.json parse error: ${parseError}`] : []),
