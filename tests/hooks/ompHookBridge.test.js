@@ -27,19 +27,24 @@ const templateSettingsPath = path.join(repoRoot, 'templates', '.claude', 'settin
 
 // --- fixtures / helpers -----------------------------------------------------
 
-function extractScriptName(command) {
-  const match = String(command).match(/hooks\/([A-Za-z0-9._-]+\.sh)/);
-  return match ? match[1] : null;
+function extractScriptNames(command) {
+  // TASK-234: a consolidated chain-runner command embeds every script as
+  // `"<path>.sh":<seconds>` args — collect all of them, not just the first.
+  const names = [];
+  const re = /hooks\/([A-Za-z0-9._-]+\.sh)/g;
+  let m;
+  while ((m = re.exec(String(command))) !== null) names.push(m[1]);
+  return names;
 }
 
 function scriptsForMatcher(entries, matcher) {
   const item = (entries ?? []).find((entry) => entry.matcher === matcher);
-  return item ? item.hooks.map((h) => extractScriptName(h.command)) : [];
+  return item ? item.hooks.flatMap((h) => extractScriptNames(h.command)) : [];
 }
 
 function scriptsForNoMatcher(entries) {
   const item = (entries ?? [])[0];
-  return item ? item.hooks.map((h) => extractScriptName(h.command)) : [];
+  return item ? item.hooks.flatMap((h) => extractScriptNames(h.command)) : [];
 }
 
 /**

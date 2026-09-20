@@ -96,9 +96,13 @@ describe('project-important.sh — SessionStart mandate hook (TASK-041)', () => 
   it('hook is first in SessionStart and wired per spec §9', () => {
     const settings = JSON.parse(fs.readFileSync(TEMPLATE_SETTINGS, 'utf8'));
     const sessionStart = settings.hooks?.SessionStart?.[0]?.hooks ?? [];
-    expect(sessionStart[0]?.command).toBe('"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"');
-    expect(sessionStart[0]?.timeout).toBe(8);
-    expect(sessionStart[1]?.command).toBe('"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-prune-bash.sh"');
+    // TASK-234: SessionStart hooks run inside one chain-runner command; the
+    // mandate must still be the FIRST script arg, ahead of every producer.
+    const chainCmd = sessionStart[0]?.command ?? '';
+    expect(chainCmd).toContain('hook-chain-runner.mjs');
+    expect(chainCmd.indexOf('project-important.sh')).toBeGreaterThan(-1);
+    expect(chainCmd.indexOf('project-important.sh')).toBeLessThan(chainCmd.indexOf('auto-prune-bash.sh'));
+    expect(chainCmd).toContain('project-important.sh":8');
 
     const manifest = yaml.parse(fs.readFileSync(MANIFEST, 'utf8'));
     const item = (manifest.items ?? []).find((entry) => entry.id === 'hook-project-important');

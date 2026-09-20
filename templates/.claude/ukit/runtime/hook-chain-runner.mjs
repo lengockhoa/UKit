@@ -14,7 +14,9 @@ import { appendTelemetryRow, TELEMETRY_VERSION } from './hook-telemetry.mjs';
 // disagree. Kept as a per-run resolution (not module constants) so an operator's
 // env change is honored without a reimport.
 import {
+  resolveChainBaseBudgetMs,
   resolveChainBudgetMs,
+  resolveChainCeilingMs,
   resolveChainChildBudgetMs,
 } from './hook-chain-budget.mjs';
 
@@ -59,7 +61,21 @@ function recordTiming(projectRoot, payload, timing) {
   appendTelemetryRow(projectRoot, payload?.session_id, timing);
 }
 
-async function run(payloadText, scriptPaths) {
+// TASK-234: a script arg may carry a per-script timeout suffix `<path>:<seconds>`
+// so consolidated settings.json chains keep each hook's original settings.json
+// `timeout` instead of sharing one child budget. The suffix is stripped before
+// the path is used; absent → resolveChainChildBudgetMs() fallback, unchanged.
+function parseScriptArg(arg) {
+  const match = /^(.*):(\d+(?:\.\d+)?)$/.exec(arg || '');
+  if (!match) return { scriptPath: arg, timeoutMs: null };
+  const seconds = Number(match[2]);
+  if (!Number.isFinite(seconds) || seconds <= 0) return { scriptPath: arg, timeoutMs: null };
+  return { scriptPath: match[1], timeoutMs: Math.round(seconds * 1000) };
+}
+
+async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
+  const parsedArgs = scriptArgs.map(parseScriptArg);
+  const scriptPaths = parsedArgs.map((a) => a.scriptPath);
   const payload = JSON.parse(payloadText || '{}');
   const firstScript = scriptPaths[0] || '';
   const projectRoot = firstScript
@@ -71,13 +87,22 @@ async function run(payloadText, scriptPaths) {
   // (UserPromptSubmit now carries 4 hooks). The floor keeps short chains at 10s,
   // and TASK-018's explicit ceiling stops the per-chain growth from running away.
   // Resolved per run (not at import) so an env change takes effect immediately.
-  const childBudgetMs = resolveChainChildBudgetMs();
-  const totalBudgetMs = resolveChainBudgetMs(scriptPaths.length);
+  const defaultChildBudgetMs = resolveChainChildBudgetMs();
+  const childBudgetsMs = parsedArgs.map((a) => a.timeoutMs ?? defaultChildBudgetMs);
+  // TASK-234: with per-script budgets the total must cover the SUM of declared
+  // budgets (not count × shared fallback) or a 6-hook Edit chain would be capped
+  // below its own scripts' combined timeouts. Same floor/ceiling clamps apply.
+  const declaredTotalMs = childBudgetsMs.reduce((sum, ms) => sum + ms, 0);
+  const totalBudgetMs = Math.min(
+    Math.max(resolveChainBudgetMs(scriptPaths.length), declaredTotalMs),
+    Math.max(resolveChainCeilingMs(), resolveChainBaseBudgetMs()),
+  );
   const deadline = startedAt + totalBudgetMs;
   const results = [];
   let budgetExhausted = false;
 
-  for (const scriptPath of scriptPaths) {
+  for (let scriptIndex = 0; scriptIndex < scriptPaths.length; scriptIndex++) {
+    const scriptPath = scriptPaths[scriptIndex];
     const scriptName = path.basename(scriptPath);
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
@@ -97,9 +122,9 @@ async function run(payloadText, scriptPaths) {
     const childStartedAt = Date.now();
     const result = await runHookProcess({
       command: scriptPath,
+      deadlineMs: Math.min(childBudgetsMs[scriptIndex], remainingMs),
       args: [],
       input: payloadText,
-      deadlineMs: Math.min(childBudgetMs, remainingMs),
       maxBuffer: MAX_BUFFER_BYTES,
       cwd: projectRoot,
       // TASK-223 (HK-401): mark chain-spawned children so their structured
@@ -109,7 +134,10 @@ async function run(payloadText, scriptPaths) {
       env: {
         ...process.env,
         CLAUDE_PROJECT_DIR: projectRoot,
-        UKIT_HOOK_CHAIN_RUNNER: '1',
+        // TASK-234: the marker selects the omp structured-decision contract
+        // (ask + exit 2). Under --emit-verdict the runner replays the direct
+        // Claude contract (deny + exit 0), so children must NOT see it.
+        ...(chainMarker ? { UKIT_HOOK_CHAIN_RUNNER: '1' } : {}),
       },
     });
     const failureKind = chainFailureKind(result);
@@ -169,19 +197,73 @@ async function run(payloadText, scriptPaths) {
 }
 
 try {
-  const [, , payloadArg = '{}', ...scriptPaths] = process.argv;
+  let argv = process.argv.slice(2);
+  // TASK-234: `--emit-verdict` adapts the runner for Claude Code settings.json
+  // hooks, where the command's own stdout/exit-code IS the verdict — not the
+  // JSON aggregate the omp bridge parses. In this mode the runner replays the
+  // last executed script's stdout verbatim and maps the chain outcome onto the
+  // single-command contract: exit 0 normally; exit 2 + the child's stderr when
+  // a child blocked (code 2) or a FAIL_CLOSED script could not produce a
+  // verdict (killed/error/budget-exhausted). Non-fail-closed transport failures
+  // stay fail-open (exit 0), matching today's per-script behavior where a
+  // timed-out advisory hook never blocks the call.
+  const emitVerdict = argv[0] === '--emit-verdict';
+  if (emitVerdict) argv = argv.slice(1);
+  const [payloadArg = '{}', ...scriptPaths] = argv;
   // The bridge passes the payload as a temp file (`@path`) when it can: argv is capped
   // (~256KB per arg on macOS) and PostToolUse Bash payloads embed whole tool outputs.
   // A leading '@' cannot occur in raw JSON, so the two forms are unambiguous.
+  // '-' reads the payload from stdin — the form Claude Code hook commands use.
   let payloadText = payloadArg;
-  if (payloadArg.startsWith('@')) {
+  if (payloadArg === '-') {
+    payloadText = fs.readFileSync(0, 'utf8');
+  } else if (payloadArg.startsWith('@')) {
     try {
       payloadText = fs.readFileSync(payloadArg.slice(1), 'utf8');
     } catch {
       payloadText = '{}';
     }
   }
-  process.stdout.write(JSON.stringify(await run(payloadText, scriptPaths)));
+  const chain = await run(payloadText, scriptPaths, { chainMarker: !emitVerdict });
+  if (!emitVerdict) {
+    process.stdout.write(JSON.stringify(chain));
+  } else {
+    // TASK-234: a script that emits a hookSpecificOutput decision JSON owns the
+    // verdict even when it exits 0 (the direct Claude contract: deny + exit 0
+    // still blocks). Without this the deny would be overwritten by a later
+    // advisory script's empty stdout — a silent fail-open. The first decision
+    // wins, matching per-script semantics where each hook's output is its own
+    // verdict and a deny short-circuits the call.
+    const decisionResult = chain.results.find((r) =>
+      typeof r.stdout === 'string' && r.stdout.includes('"hookSpecificOutput"'));
+    const last = decisionResult ?? chain.results[chain.results.length - 1];
+    if (!last) {
+      // No script ran at all (empty chain or budget spent before the first
+      // child). With fail-closed scripts declared in the chain this must not
+      // fail open.
+      const hasFailClosed = scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(path.basename(String(p).replace(/:\d+(?:\.\d+)?$/, ''))));
+      if (hasFailClosed) {
+        process.stderr.write('UKit hook chain produced no verdict — fail-closed gate did not run\n');
+        process.exitCode = 2;
+      }
+    } else {
+      const lastIsFailClosed = FAIL_CLOSED_SCRIPTS.has(last.scriptName);
+      const lastFailedToVerdict = last.killed || last.failureKind === 'error' || last.failureKind === 'budget-exhausted';
+      if (last.code === 2) {
+        if (last.stdout) process.stdout.write(last.stdout);
+        if (last.stderr) process.stderr.write(last.stderr);
+        process.exitCode = 2;
+      } else if (lastIsFailClosed && lastFailedToVerdict) {
+        if (last.stderr) process.stderr.write(last.stderr);
+        else process.stderr.write(`UKit fail-closed hook ${last.scriptName} could not produce a verdict (${last.failureKind})\n`);
+        process.exitCode = 2;
+      } else {
+        if (last.stdout) process.stdout.write(last.stdout);
+        if (last.stderr) process.stderr.write(last.stderr);
+        process.exitCode = last.code === 0 ? 0 : (lastIsFailClosed ? 2 : 0);
+      }
+    }
+  }
 } catch (error) {
   process.stdout.write(JSON.stringify({
     results: [],

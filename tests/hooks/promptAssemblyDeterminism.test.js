@@ -264,13 +264,15 @@ describe('PROJECT_IMPORTANT mandate ordering + once-per-epoch (TASK-041, spec §
   it('project-important.sh is the FIRST SessionStart hook, before dynamic output', async () => {
     const settings = JSON.parse(await fs.readFile(SETTINGS_TEMPLATE, 'utf8'));
     const commands = (settings.hooks?.SessionStart?.[0]?.hooks ?? []).map((h) => h.command);
-    expect(commands[0]).toBe('"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"');
-    // The mandate must precede every dynamic SessionStart producer so the
-    // rendered block stays stable/early in the injected prefix.
-    expect(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"'))
-      .toBeLessThan(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-prune-bash.sh"'));
-    expect(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/project-important.sh"'))
-      .toBeLessThan(commands.indexOf('"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-resume.sh"'));
+    // TASK-234: SessionStart hooks run inside one chain-runner command; the
+    // mandate must still be the FIRST script arg, before every dynamic producer.
+    const chainCmd = commands[0] ?? '';
+    expect(chainCmd).toContain('hook-chain-runner.mjs');
+    expect(chainCmd.indexOf('project-important.sh')).toBeGreaterThan(-1);
+    expect(chainCmd.indexOf('project-important.sh'))
+      .toBeLessThan(chainCmd.indexOf('auto-prune-bash.sh'));
+    expect(chainCmd.indexOf('project-important.sh'))
+      .toBeLessThan(chainCmd.indexOf('handoff-resume.sh'));
     // Once per epoch: exactly one wiring entry, not repeated across hook events.
     const allHookCommands = JSON.stringify(settings.hooks ?? {});
     expect(allHookCommands.match(/project-important\.sh/g)?.length ?? 0).toBe(1);

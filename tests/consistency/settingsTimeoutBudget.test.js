@@ -29,9 +29,19 @@ function hookTimeouts(settingsPath) {
   const walk = (node) => {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (node && typeof node === 'object') {
-      if (typeof node.command === 'string' && Number.isFinite(node.timeout)) {
-        const m = node.command.match(/hooks\/([a-z0-9-]+\.sh)/);
-        if (m) out[m[1]] = node.timeout;
+      if (typeof node.command === 'string') {
+        // TASK-234: consolidated groups carry per-script timeouts as
+        // `"<path>.sh":<seconds>` suffixes inside one chain-runner command;
+        // legacy rows still carry a numeric `timeout` field. Parse both.
+        const suffixRe = /hooks\/([a-z0-9-]+\.sh)"?:(\d+)/g;
+        let sm;
+        while ((sm = suffixRe.exec(node.command)) !== null) {
+          out[sm[1]] = Number(sm[2]);
+        }
+        if (Number.isFinite(node.timeout)) {
+          const m = node.command.match(/hooks\/([a-z0-9-]+\.sh)/);
+          if (m && !(m[1] in out)) out[m[1]] = node.timeout;
+        }
       }
       Object.values(node).forEach(walk);
     }

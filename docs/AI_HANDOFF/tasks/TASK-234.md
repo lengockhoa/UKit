@@ -72,3 +72,35 @@ yarn test
 User constraint (verbatim): "chỉ tối ưu nếu nó dư thừa và làm nhiều việc chồng chéo nhau gây lãng phí" — consolidation may ONLY remove process-spawn overhead and duplicate fires. Every hook still runs, in the same order, with the same verdicts, timeouts, and telemetry. Do NOT skip, merge, or weaken any gate's logic; do NOT reduce per-script timeout headroom (skill-router keeps 20s via `:N` suffix).
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2 (orchestrator fallback — unic-code pool 503 after 10 retries; feature-implementer agent died twice on model-pool exhaustion)
+EXECUTOR_SUBAGENT: - (inline by orchestrator)
+RED_OUTPUT: |
+  9 failed | 2 passed on first run — e.g.
+  "expected 'node \"$CLAUDE_PROJECT_DIR/.claude/uki…' to contain 'skill-router.sh:20'"
+  "The \"file\" argument must be of type string. Received undefined"
+Verification Output: |
+  tests/hooks/hookChainConsolidation.test.js: 11/11 PASS
+  tests/hooks/ + tests/consistency/ + tests/manifest/: 1310/1310 PASS
+  Verdict parity (dangerous payload): old per-script path vs new chain → STDOUT IDENTICAL (deny JSON), exit 0 both
+  Timing: Edit PreToolUse chain old=420ms → new=135ms (-68%); spawns 6→1
+Status: PASS
+Note: |
+  Implementation: (a) hook-chain-runner.mjs gained `<path>:<seconds>` per-script
+  timeout suffix → per-child budget (absent → UKIT_HOOK_CHILD_BUDGET_MS fallback);
+  total budget = max(existing formula, Σ declared budgets) under same ceiling.
+  (b) `--emit-verdict` mode: replays the verdict-owning script's stdout — first
+  script emitting hookSpecificOutput JSON wins (deny+exit0 contract preserved);
+  exit 2 + stderr on child block or fail-closed verdict failure; non-fail-closed
+  transport failures stay fail-open. UKIT_HOOK_CHAIN_RUNNER marker suppressed in
+  this mode so children emit the direct Claude contract (deny+exit0), not the
+  omp contract (ask+exit2). (c) '-' payload arg reads stdin (Claude hook form).
+  (d) templates/.claude/settings.json: every group → one chain-runner command
+  with per-script :N suffixes; group timeout = Σ+10s. Installed .claude/ mirrors
+  byte-synced. Tests updated for new format: settingsTimeoutBudget (:N parser),
+  ompHookBridge (extractScriptNames flatMap), projectImportantHook +
+  promptAssemblyDeterminism (chain-cmd first-arg assertions).
+  record-execution.sh per-group fires kept (each matcher group is distinct).

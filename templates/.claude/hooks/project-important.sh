@@ -6,6 +6,58 @@
 # session. No renderer logic lives here — the shared runtime module renders.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
+SCRIPT="$PROJECT_ROOT/.claude/ukit/runtime/project-important.mjs"
+UNREADABLE_WARNING='[UKit] PROJECT_IMPORTANT.md was not injected: the file could not be read. Run `ukit doctor`.'
+PROJECT_IMPORTANT_FILE="$PROJECT_ROOT/PROJECT_IMPORTANT.md"
+PROJECT_IMPORTANT_CACHE_DIR="$PROJECT_ROOT/.ukit/storage/cache"
+PROJECT_IMPORTANT_CACHE="$PROJECT_IMPORTANT_CACHE_DIR/project-important.cache"
+
+# Cache invalidation uses both metadata and a cheap content checksum. Metadata
+# avoids reading a stable file twice in the common case, while the checksum
+# catches in-place edits that preserve size and timestamp.
+ukit_pi_fingerprint() {
+  local metadata checksum
+  # GNU coreutils first: it rejects '%m:%z:%i' outright, while BSD stat would
+  # accept the GNU format string and silently print a filesystem summary.
+  metadata="$(/usr/bin/stat -c '%Y:%s:%i' "$PROJECT_IMPORTANT_FILE" 2>/dev/null)"
+  if [ -z "$metadata" ]; then
+    metadata="$(/usr/bin/stat -f '%m:%z:%i' "$PROJECT_IMPORTANT_FILE" 2>/dev/null)"
+  fi
+  [ -n "$metadata" ] || return 1
+  checksum="$(cksum < "$PROJECT_IMPORTANT_FILE" 2>/dev/null)" || return 1
+  [ -n "$checksum" ] || return 1
+  printf '%s|%s' "$metadata" "$checksum"
+}
+
+# Resolve the runtime before consulting the cache. A stale cache must never
+# hide a missing install or renderer, while a valid hit intentionally skips
+# stdin staging: this advisory hook does not inspect its SessionStart payload,
+# and waiting on a producer that holds the pipe open is the stall this hook is
+# being fixed for (auto-prune-bash.sh, wired beside it, never reads stdin either).
+if [ ! -f "$SCRIPT" ]; then
+  printf '%s\n' "$UNREADABLE_WARNING"
+  exit 0
+fi
+
+if [ -f "$PROJECT_IMPORTANT_FILE" ] && [ -f "$PROJECT_IMPORTANT_CACHE" ]; then
+  __ukit_pi_key="$(ukit_pi_fingerprint 2>/dev/null)"
+  if [ -n "$__ukit_pi_key" ]; then
+    __ukit_pi_cache="$(cat "$PROJECT_IMPORTANT_CACHE" 2>/dev/null)"
+    # Key on the first line; the rest is the renderer's exact stdout bytes.
+    # Anything malformed (empty, key-only, wrong key) falls through to the
+    # cold path, so a corrupt cache is a re-render, never a wrong answer.
+    if [ "${__ukit_pi_cache%%$'\n'*}" = "$__ukit_pi_key" ] \
+      && [ "$__ukit_pi_cache" != "$__ukit_pi_key" ]; then
+      __ukit_pi_hit="${__ukit_pi_cache#"$__ukit_pi_key"$'\n'}"
+      if [ -n "$__ukit_pi_hit" ]; then
+        printf '%s\n' "$__ukit_pi_hit"
+        exit 0
+      fi
+    fi
+  fi
+fi
+
 # shellcheck source=/dev/null
 if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
 # Arm advisory latency telemetry when available; a missing runtime (pre-install
@@ -60,15 +112,6 @@ else
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
 
-PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-SCRIPT="$PROJECT_ROOT/.claude/ukit/runtime/project-important.mjs"
-UNREADABLE_WARNING='[UKit] PROJECT_IMPORTANT.md was not injected: the file could not be read. Run `ukit doctor`.'
-
-if [ ! -f "$SCRIPT" ]; then
-  printf '%s\n' "$UNREADABLE_WARNING"
-  exit 0
-fi
-
 # The wrapped runtime self-arms on UKIT_HOOK_DEADLINE_MS (SCRIPT_ARM/EXIT_ARM),
 # so a wedged read exits 0 inside the deadline instead of orphaning a node child.
 INPUT="$(cat "$UKIT_INPUT_FILE" 2>/dev/null)"
@@ -78,6 +121,24 @@ STATUS=$?
 if [ "$STATUS" -ne 0 ] || [ -z "$OUTPUT" ]; then
   printf '%s\n' "$UNREADABLE_WARNING"
   exit 0
+fi
+
+# Cache writes are advisory and atomic. Recompute the key after rendering so a
+# file edit racing the renderer cannot publish bytes under an old fingerprint.
+__ukit_pi_render_key=""
+if [ -f "$PROJECT_IMPORTANT_FILE" ]; then
+  __ukit_pi_render_key="$(ukit_pi_fingerprint 2>/dev/null)"
+fi
+if [ -n "$__ukit_pi_render_key" ]; then
+  if mkdir -p "$PROJECT_IMPORTANT_CACHE_DIR" 2>/dev/null; then
+    __ukit_pi_tmp="$PROJECT_IMPORTANT_CACHE.tmp.$$"
+    if printf '%s\n%s' "$__ukit_pi_render_key" "$OUTPUT" > "$__ukit_pi_tmp" 2>/dev/null \
+      && mv -f "$__ukit_pi_tmp" "$PROJECT_IMPORTANT_CACHE" 2>/dev/null; then
+      :
+    else
+      rm -f "$__ukit_pi_tmp" 2>/dev/null || true
+    fi
+  fi
 fi
 
 printf '%s\n' "$OUTPUT"
