@@ -20,7 +20,5 @@ scripts/perf/
 !templates/.codex/**
 !templates/adapter-presets/**
 
-!templates/adapter-presets/opencode/
-!templates/adapter-presets/opencode/**
 !templates/docs/STATUS.md
 !templates/docs/TASKS.md

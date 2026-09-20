@@ -2,6 +2,27 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.2 - 2026-09-20
+
+OpenCode adapter removal — cycle C37 (TASK-001..004).
+
+- Removed the OpenCode adapter lane end to end: adapter registry key +
+  aliases, `templates/adapter-presets/opencode/`, host-capability matrix
+  entry, doc-benchmark `opencode.yaml` fixture + BMK-09, manifest/manifest
+  wiring, `--tools` help listing, and root `opencode.json` dogfood file.
+- Steer-not-break detection: a leftover `opencode.json` is a user file —
+  install/status/doctor now detect it via `src/core/opencodeSteer.js` and
+  print one canonical warning advising manual removal (`rm opencode.json`);
+  the file is never written, merged, pruned, or auto-deleted.
+- Legacy tolerance: stale `agent`/`agents`/`compact.agentContext.targets`
+  values naming `opencode` are normalized away with a warning instead of
+  hard-failing; `--tools=opencode` / `--adapter opencode` warn + ignore /
+  fall back with exit 0; uninstall still removes a tracked `opencode.json`
+  on explicit user request; `opencode.json` stays in gitignore advice.
+- Packaging: `package.json` description/keywords/`files` and `.npmignore`
+  no longer reference the deleted preset; `packageArtifact.test.js` asserts
+  the tarball ships zero `adapter-presets/opencode` entries.
+
 ## 2.7.1 - 2026-09-20
 
 omp native-tier steering — cycle C36 (TASK-001..005).

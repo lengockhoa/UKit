@@ -1,7 +1,7 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "2.7.1",
-  "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex, OpenCode, and omp (Oh My Pi).",
+  "version": "2.7.2",
+  "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",
   "keywords": [
@@ -9,7 +9,6 @@
     "claude",
     "codex",
     "claude-code",
-    "opencode",
     "omp",
     "oh-my-pi",
     "skills",
@@ -37,8 +36,7 @@
     "templates/CLAUDE.md",
     "templates/AGENTS.md",
     "templates/.gitignore",
-    "manifests/",
-    "templates/adapter-presets/opencode/opencode.template.json"
+    "manifests/"
   ],
   "publishConfig": {
     "access": "public"

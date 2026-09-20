@@ -693,4 +693,17 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     ).resolves.toBeUndefined();
     await expect(fs.access(path.join(projectDir, '.antigravity'))).rejects.toThrow();
   });
+
+  // TASK-004 / SPEC §12 — the OpenCode lane is removed; the release tarball must
+  // ship zero adapter-presets/opencode entries (regression net for package.json
+  // `files` + .npmignore drift).
+  it('ships zero adapter-presets/opencode entries in the npm tarball', async () => {
+    const packedFiles = (await getPackedFiles({ dryRun: true }))[0].files.map(
+      (entry) => entry.path,
+    );
+    const opencodeEntries = packedFiles.filter((filePath) =>
+      filePath.includes('adapter-presets/opencode'),
+    );
+    expect(opencodeEntries).toEqual([]);
+  });
 });

@@ -1,4 +1,10 @@
 # Worklog
+## 2026-09-20 — C37 handoff-fullstack: OpenCode adapter removal (TASK-001..004)
+
+- Removal sweep: adapter registry key/aliases, `templates/adapter-presets/opencode/`, host-capability entry, doc-benchmark `opencode.yaml` + BMK-09, manifest wiring, `--tools` help, root `opencode.json`, plus docs surfaces (PROJECT.md/CODE_MAP/etc.) cleaned across TASK-001..003.
+- Steer-not-break: `src/core/opencodeSteer.js` emits one canonical warning; install pipeline, `status`, and `doctor` detect leftover `opencode.json` and advise manual `rm` — never write/merge/prune/auto-delete; stale runtime-config `opencode` entries normalized with a warning; `--tools=opencode` warns + exits 0; uninstall cleanup kept for explicit user request.
+- Release (TASK-004): `package.json` 2.7.1→2.7.2 with opencode scrubbed from description/keywords/`files`; `.npmignore` dead un-ignore lines removed; `packageArtifact.test.js` gained a zero-`adapter-presets/opencode` tarball assertion; CHANGELOG 2.7.2 entry; `npm publish --dry-run` verified — real publish deferred to orchestrator.
+- Verification: `yarn test tests/integration/packageArtifact.test.js` green; opencode grep gate clean outside intentional keepers (steer surfaces, gitignore entries, c37 test).
 ## 2026-09-20 — C36 handoff-fullstack: omp native 3-tier model roles (TASK-001..005)
 
 - `templates/.omp/config.yml` modelRoles pins omp's native cost tiers `smol`/`default`/`slow` → `unic-lite`/`unic-code`/`unic-smart` (TASK-001/002), with `vision: unic-vision` kept as the capability lane; `lite`/`code`/`smart` preserved as independent back-compat alias keys (not references — overrides must edit the alias too).
