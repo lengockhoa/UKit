@@ -1,75 +1,81 @@
-# Handoff Plan
+# PLAN — C33: UKit performance review + speed fixes
 
-Status: `empty`
+## 1. Intent
 
-<!--
-File này CHỈ dùng cho luồng Handoff Quality Gate.
-Daily prompt / quick fix → KHÔNG cần đụng vào đây, UKit vẫn chạy flow cũ bình thường.
-
-Chỉ kích hoạt khi user explicit đẩy việc qua handoff (ví dụ: "đưa vào handoff", "gom ý tưởng X").
-
-QUALITY GATE: mỗi task split ra phải kèm Test Plan (xem mục bên dưới).
-Không có Test Plan → task không được phép chuyển sang status `ready`.
--->
-
-## 1. Intent / Goal
-
-<!-- 1-2 câu mô tả thứ user muốn đạt. Không paste lại nguyên prompt. -->
+User reports UKit feels noticeably slower over the last ~10 days — in handoff runs
+and normal use — and demands: identify which features cause the slowdown, write
+`docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md`, and improve speed **without** hurting
+output quality. Success = report delivered with measured evidence + the top
+measured overheads fixed with behavior preserved + before/after numbers proving
+improvement.
 
 ## 2. Scope
 
-- In scope:
-- Out of scope:
-- Risk surface (file/module rủi ro share):
+In scope:
+- Per-tool-call hook overhead (PreToolUse/PostToolUse chains, 7–10 process spawns
+  per Edit/Bash call — measured ~486–550ms/call).
+- `project-important.sh` 1.5s p95 tail.
+- Audit of recent C29–C32 additions on hot paths (retriever/code-intel lanes,
+  feedback/learning hooks, skill-router, output-compression, watchdog chains).
+- `record-execution.sh` triple-fire per PostToolUse.
+
+Out of scope: quality/model changes, removing any gate/hook, omp bridge internals,
+npm release.
 
 ## 3. Approach
 
-<!-- Cách làm ngắn gọn. Reuse code có sẵn trước khi tạo mới. -->
+Evidence-first: telemetry already on disk (28k hook-latency rows) + planner's
+process-floor measurements (node ≈27ms, bash ≈10ms, shared hook floor ≈36ms;
+Read ≈127ms / Bash ≈486ms / Edit ≈550ms per call). Root cause is structural:
+every settings.json hook row spawns a fresh bash+node process, while the omp
+bridge already consolidates through `hook-chain-runner.mjs` (one node process,
+sequential children, budgets + telemetry intact).
 
-## 4. Test Plan (REQUIRED — TDD-style)
+Fixes:
+1. Consolidate each settings.json hook group through `hook-chain-runner.mjs`
+   (FR-002) — cuts ~N spawns to 1 per group. Matchers stay in settings.json.
+2. `project-important.sh` mtime/hash-keyed fast path (FR-003).
+3. Audit covers everything else; findings drive the report (FR-001/FR-004).
 
-Liệt kê test sẽ viết TRƯỚC khi code. Mỗi test phải có:
+Alternatives rejected: removing hooks (breaks security posture); parallel hook
+execution (ordering is semantically required for gates); rewriting hooks in a
+faster language (infrastructure already exists — boring reuse wins).
 
-| # | Loại | Tên test | File | Expect | Pre-state |
-|---|------|----------|------|--------|-----------|
-| 1 | unit / integration / regression / e2e | `<tên test mô tả hành vi>` | `<path/to/file.test.js>` | `<output kỳ vọng cụ thể>` | `<input/fixture>` |
+## 4. Test Plan
 
-Bắt buộc tối thiểu:
+- Happy path: consolidated chain produces identical verdicts for Read/Edit/Bash
+  fixtures; `yarn test` green.
+- Edge 1 (fail-closed): a blocking hook mid-chain still blocks; later scripts
+  still run per existing chain semantics (or match current behavior exactly).
+- Edge 2 (degrade): missing script in chain → same failure taxonomy as today
+  (`error`/`exit-code`), never a silent pass for fail-closed scripts.
+- Edge 3 (cache): project-important second run <200ms; mtime change → full run.
+- Regression: full `yarn test` at wave boundary; hook verdict parity matrix
+  (safe/dangerous/secret fixtures) old-vs-new.
 
-- **Happy path**: hành vi chính chạy đúng.
-- **Edge case**: ít nhất 1 (null/empty/boundary/concurrent…).
-- **Regression** (nếu fix bug): test fail-trước-khi-fix, pass-sau-khi-fix.
-
-Nếu task không thể test (config-only, doc-only, prototype throw-away): ghi `Test plan: N/A — lý do: <…>` và đính kèm phương án verify thủ công.
-
-## 5. Verification Commands
-
-Lệnh chính xác executor sẽ chạy:
+## 5. Verification
 
 ```bash
-# ví dụ:
-# yarn test path/to/file.test.js
-# yarn test --run
-# node scripts/smoke.mjs
+yarn test
+# verdict parity: invoke old per-script path and new chain path on fixtures, diff outputs
+# timing: node spawn-count + wall-time harness per simulated tool call, before/after
+bash .claude/hooks/project-important.sh '<payload>'   # twice: cold vs cached timing
 ```
 
-## 6. Acceptance Criteria
+## 6. Acceptance
 
-- [ ] Tất cả test ở Test Plan PASS (kèm output trong report).
-- [ ] Không có regression ở suite liên quan.
-- [ ] Reviewer (model riêng) báo `APPROVED` hoặc `APPROVED-WITH-MINOR`.
-- [ ] Docs/CHANGELOG cập nhật nếu user-facing.
+- [ ] `docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md` exists with measured evidence,
+      findings table, root causes, fixes, before/after numbers.
+- [ ] `docs/AI_REPORT/perf-findings.json` exists (machine-readable findings).
+- [ ] PreToolUse/PostToolUse groups run through hook-chain-runner; per-call spawn
+      count measurably reduced; verdict parity proven.
+- [ ] project-important.sh repeat run <200ms with exact invalidation.
+- [ ] `yarn test` green; no hook/gate removed; telemetry still written.
+- [ ] All tasks approved by reviewer (model ≠ executor).
 
-## 7. Task Split (Phase 2 — TDD-embedded, MANDATORY)
+## Planner Report
 
-Khi human approve plan, AI tạo từng `tasks/TASK-xxx.md` theo cấu trúc ở `tasks/_TEMPLATE.md`.
-
-**Mỗi TASK file BẮT BUỘC có:**
-- `## Test Cases` — bảng test (loại, tên, expected, fixture) cho slice của task. Tối thiểu happy + 1 edge + regression nếu fix bug.
-- `## Test Files` — đường dẫn cụ thể file test sẽ tạo/sửa.
-- `## Verification Commands` — lệnh executor + reviewer đều chạy fresh.
-- `## Acceptance Criteria`.
-
-Task không kèm Test Cases + Test Files cụ thể → đánh `needs_breakdown`, không cho status `ready`.
-
-Update `INDEX.md`: thêm row cho mỗi task mới với `Status: ready`, `Owner: -`.
+PLANNER_MODEL: devin/swe-2 (orchestrator fallback — unic-smart pool returned 503
+after 10 retries; handoff-planner agent completed measurements but died before
+writing files. Plan authored by orchestrator from planner's own measurements +
+telemetry evidence.)
