@@ -14,7 +14,7 @@ const CORPUS_DIR = 'tests/fixtures/doc-benchmark';
 const CORPUS_PATH = `${CORPUS_DIR}/corpus.yaml`;
 const REGISTRY_PATH = 'manifests/documentation.yaml';
 
-const EXPECTED_HOSTS = ['claude-code', 'codex', 'opencode', 'omp'];
+const EXPECTED_HOSTS = ['claude-code', 'codex', 'omp'];
 const REQUIRED_KINDS = [
   'trivial',
   'impl-pattern',
@@ -24,7 +24,6 @@ const REQUIRED_KINDS = [
   'continuation',
   'owner-conflict',
   'handoff-slice',
-  'capability-degrade',
 ];
 const HOST_STATUSES = ['tested', 'observed', 'untested'];
 const HOST_REQUIRED_FIELDS = ['host', 'always_loaded', 'skill_discovery', 'owner_delivery', 'hooks', 'status'];
@@ -96,12 +95,12 @@ function loadCorpus() {
 }
 
 describe('doc-benchmark corpus (SPEC §7.3, FR-003)', () => {
-  it('corpus structure valid: index, 4 hosts, ≥9 tasks with all required fields', () => {
+  it('corpus structure valid: index, 3 hosts, ≥8 tasks with all required fields', () => {
     const { corpus, tasks, hosts } = loadCorpus();
 
     expect(corpus.version).toBe(1);
     expect(Array.isArray(corpus.tasks)).toBe(true);
-    expect(corpus.tasks.length).toBeGreaterThanOrEqual(9);
+    expect(corpus.tasks.length).toBeGreaterThanOrEqual(8);
     for (const name of corpus.tasks) {
       expect(fs.existsSync(abs(`${CORPUS_DIR}/tasks/${name}`)), `missing task file ${name}`).toBe(true);
     }
@@ -123,7 +122,7 @@ describe('doc-benchmark corpus (SPEC §7.3, FR-003)', () => {
     }
   });
 
-  it('all 9 required kinds covered by tasks/BMK-*.yaml', () => {
+  it('all 8 required kinds covered by tasks/BMK-*.yaml', () => {
     const { corpus, tasks } = loadCorpus();
     for (const kind of REQUIRED_KINDS) {
       expect(corpus.required_kinds).toContain(kind);

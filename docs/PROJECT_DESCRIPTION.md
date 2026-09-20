@@ -9,7 +9,7 @@
 
 ## 1. Mô tả ngắn có thể gửi cho khách hàng hoặc AI Advisor
 
-**UKit là một CLI Node.js dùng để cài đặt và duy trì một AI workspace dùng chung ngay trong từng repository.** Sau một lệnh `ukit install`, project có sẵn bộ instruction, skills, agents, hooks, memory, code index, handoff workflow và cấu hình tương thích với Claude Code, OpenAI Codex, OpenCode và omp (Oh My Pi). Mục tiêu không phải xây dựng web app, API hay database; mục tiêu là biến một repository bình thường thành môi trường làm việc có quy trình cho AI: AI tự định tuyến skill theo yêu cầu, tìm đúng source/test bằng code index, bảo vệ secret và file người dùng, kiểm soát context/token, thực hiện verification, lưu memory/handoff và phối hợp nhiều agent.
+**UKit là một CLI Node.js dùng để cài đặt và duy trì một AI workspace dùng chung ngay trong từng repository.** Sau một lệnh `ukit install`, project có sẵn bộ instruction, skills, agents, hooks, memory, code index, handoff workflow và cấu hình tương thích với Claude Code, OpenAI Codex và omp (Oh My Pi). Mục tiêu không phải xây dựng web app, API hay database; mục tiêu là biến một repository bình thường thành môi trường làm việc có quy trình cho AI: AI tự định tuyến skill theo yêu cầu, tìm đúng source/test bằng code index, bảo vệ secret và file người dùng, kiểm soát context/token, thực hiện verification, lưu memory/handoff và phối hợp nhiều agent.
 
 UKit theo triết lý **one-command onboarding**: người dùng thông thường chỉ cần cài package rồi chạy `ukit install`; sau đó mô tả công việc bằng ngôn ngữ tự nhiên trong AI tool. Phần phức tạp — manifest, template rendering, adapter bridge, hook lifecycle, index freshness, compaction, safe patch, execution ledger, handoff và model-tier routing — được UKit cài và vận hành phía sau.
 
@@ -37,7 +37,7 @@ cd /path/to/project
 ukit install
 ```
 
-`ukit install` dùng cho cả cài lần đầu và refresh workspace sau khi UKit được nâng cấp. Sau khi cài, người dùng mở Claude Code, Codex, OpenCode hoặc omp và làm việc bằng natural language.
+`ukit install` dùng cho cả cài lần đầu và refresh workspace sau khi UKit được nâng cấp. Sau khi cài, người dùng mở Claude Code, Codex hoặc omp và làm việc bằng natural language.
 
 Các lệnh maintainer/debug đã có nhưng không phải đường onboarding chính:
 
@@ -74,7 +74,6 @@ project sau khi cài
   ├─ CLAUDE.md / AGENTS.md
   ├─ .claude/                     canonical Claude workspace
   ├─ .codex/                      Codex settings + links
-  ├─ opencode.json                OpenCode integration
   ├─ .omp/                        omp config/agents/bridge
   ├─ .ukit/storage/               shared mutable runtime state
   ├─ .cache/index/                generated code-index artifacts
@@ -157,13 +156,11 @@ Các merge strategy quan trọng:
 |---|---|---|---|
 | Claude Code | native settings, hooks, skills, agents, commands | `.claude/settings.json`, `.claude/hooks`, `.claude/skills`, `.claude/agents`, `CLAUDE.md` | canonical source cho hook behavior và shared assets |
 | OpenAI Codex | host settings + links sang Claude assets | `.codex/settings.json`, `.codex/skills`, `.codex/ukit`, `.codex/agents` | tái sử dụng asset, có Codex-specific README/settings |
-| OpenCode | một JSON project config | `opencode.json`, `AGENTS.md`, shared `.claude/skills` | commands `ukit-route/context/verify/triage/query/index` và handoff |
 | omp / Oh My Pi | native config/agents + Claude provider + bridge | `.omp/config.yml`, `.omp/AGENTS.md`, `.omp/RULES.md`, `.omp/agents`, `.omp/hooks/pre/ukit-bridge.js` | agent phải là file native; skills/commands không nhân đôi |
 
 ### Adapter bridge
 
 - Codex chủ yếu dùng link tới `.claude/skills`, `.claude/agents`, `.claude/ukit`.
-- OpenCode dùng preset `templates/adapter-presets/opencode/opencode.template.json`.
 - omp bridge chuẩn hóa event/tool của omp về payload kiểu Claude, gọi lại cùng `.claude/hooks`, map verdict `allow/ask/deny`, phân biệt fail-closed với advisory, bounded payload và diagnostic redaction.
 - Không có plugin marketplace hay plugin registry tổng quát. Extension points thực tế là manifest item, adapter, template, skill, agent, command và hook.
 
@@ -402,7 +399,7 @@ Tài liệu release nói 2.6.7 đã publish/parity, nhưng trong phân tích nà
 ### Đã có và đang ở baseline 2.6.7
 
 - Manifest-driven installer/update/diff/doctor/uninstall.
-- Claude Code, Codex, OpenCode, omp adapters.
+- Claude Code, Codex, omp adapters.
 - Canonical instruction renderer và rule catalog.
 - 37 skill directories, 6 agents, 6 handoff commands, 22 functional hooks.
 - Hidden `.ukit` runtime: compact, cache, memory, output, token, handoff, safe patch.
@@ -508,7 +505,7 @@ Mỗi lần cần refresh description, dùng mốc Git được lưu ở đầu 
 - `src/core/memory/store.js`, `retrieval.js`, `hygiene.js`, `records.js` — memory hiện tại và v2 foundation.
 - `templates/.claude/settings.json`, `templates/.claude/hooks/` — Claude lifecycle.
 - `templates/.omp/config.yml`, `templates/.omp/hooks/pre/ukit-bridge.js` — omp adapter.
-- `templates/.codex/settings.json`, `templates/adapter-presets/opencode/opencode.template.json` — Codex/OpenCode adapters.
+- `templates/.codex/settings.json` — Codex adapter.
 - `templates/instructions/`, `src/render/instructionRenderer.js`, `manifests/instructionRules.yaml` — canonical instruction system.
 - `.ukit/storage/config.json`, `templates/ukit/storage/config.json` — runtime policy/defaults.
 - `docs/AI_HANDOFF/RUN.md`, `INDEX.md`, `ACTIVE.md`, `PLAN.md`, `SPEC.md` — current engineering state and C26 roadmap.

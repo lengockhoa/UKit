@@ -1,6 +1,6 @@
 # UKit
 
-UKit installs a project-local AI workspace (`.claude/`, adapters, docs, and index helpers) so your team can work with Claude Code, OpenAI Codex, OpenCode, and omp (Oh My Pi) from the same repo setup.
+UKit installs a project-local AI workspace (`.claude/`, adapters, docs, and index helpers) so your team can work with Claude Code, OpenAI Codex, and omp (Oh My Pi) from the same repo setup.
 
 ## Install
 
@@ -39,7 +39,6 @@ Fill in the generated docs baseline (`docs/PROJECT.md`, `docs/MEMORY.md`, `docs/
 
 **Adapters**
 - `.codex/settings.json` + `.codex/settings.local.json` — Codex config
-- `opencode.json` — OpenCode project config with UKit-safe guardrails
 - `.omp/AGENTS.md` — thin `@../AGENTS.md` import so omp reads the shared instructions
 - `.omp/RULES.md` — sticky hard rules for omp sessions
 - `.omp/config.yml` — omp model roles, tool approval, and bash patterns
@@ -75,7 +74,6 @@ When long sessions approach the compact threshold, UKit compacts only safe-zone 
 |------|-------------|--------|--------|
 | Claude Code | `CLAUDE.md` | `.claude/skills/` (canonical) | `.claude/settings.json` |
 | OpenAI Codex | `AGENTS.md` | `.claude/skills/` (referenced) | `.codex/settings.json`, `.codex/settings.local.json`, `.codex/README.md` |
-| OpenCode | `AGENTS.md` | `.claude/skills/` (native Claude-compatible support) | `opencode.json` |
 | omp (Oh My Pi) | `.omp/AGENTS.md` (imports `AGENTS.md`) | `.claude/skills/` (read via omp's claude provider — no symlink) | `.omp/config.yml`, `.omp/RULES.md`, `.omp/README.md` |
 
 All supported tools share the same SKILL.md ecosystem so the workspace is authored once and reused everywhere.

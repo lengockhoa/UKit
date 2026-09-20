@@ -8,7 +8,7 @@ natural language. None of it adds commands or user-facing surface.
 ## Long-Run Continuity — detail
 
 The root contract carries the LAND/DEFER/DELEGATE summary. This section mirrors what UKit
-hooks inject at runtime on Claude Code and omp; on harnesses without hooks (Codex, OpenCode)
+hooks inject at runtime on Claude Code and omp; on harnesses without hooks (Codex)
 the root contract is the only carrier — keep both in sync with
 `.claude/hooks/context-window-guard.sh`.
 

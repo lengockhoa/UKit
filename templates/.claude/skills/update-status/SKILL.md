@@ -48,7 +48,7 @@ When updating meaningful state, update the header:
 ## Freshness
 
 - Last meaningful update: YYYY-MM-DD HH:mm
-- Updated by: Claude / Codex / OpenCode / human
+- Updated by: Claude / Codex / human
 - Status confidence: high / medium / low
 - Stale after: 72h
 ```

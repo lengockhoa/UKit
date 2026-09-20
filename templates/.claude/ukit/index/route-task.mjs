@@ -816,7 +816,12 @@ async function main() {
   const lastPrompt = readFlagValue(args, '--last-prompt')
     ?? previousState?.routingContext?.lastExplicitUserPromptText
     ?? '';
-  const adapter = readFlagValue(args, '--adapter') ?? inferAdapterFromInvocation(process.argv[1] || '');
+  const KNOWN_ADAPTERS = new Set(['claude', 'codex', 'antigravity']);
+  const rawAdapter = readFlagValue(args, '--adapter') ?? inferAdapterFromInvocation(process.argv[1] || '');
+  const adapter = KNOWN_ADAPTERS.has(rawAdapter) ? rawAdapter : 'claude';
+  if (rawAdapter !== adapter) {
+    console.error(`route-task: unknown --adapter "${rawAdapter}" — falling back to claude`);
+  }
   const commandNamespace = adapter === 'codex'
     ? '.codex'
     : (adapter === 'antigravity' ? '.antigravity' : '.claude');
@@ -826,7 +831,7 @@ async function main() {
     .trim();
 
   if (!promptText && !commandText && !targetFile) {
-    console.error('Usage: node .codex/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--session-id <id>] [--adapter codex|claude|antigravity|opencode]');
+    console.error('Usage: node .codex/ukit/index/route-task.mjs "<prompt>" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--session-id <id>] [--adapter codex|claude|antigravity]');
     process.exitCode = 1;
     return;
   }

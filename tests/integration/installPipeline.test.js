@@ -201,7 +201,8 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     expect(codexReadmeExists).toBe(true);
     expect(codexSettingsExists).toBe(true);
     expect(codexSettingsLocalExists).toBe(true);
-    expect(opencodeConfigExists).toBe(true);
+    // OpenCode support was removed — install must never write opencode.json.
+    expect(opencodeConfigExists).toBe(false);
     expect(runtimeConfigExists).toBe(true);
     expect(promptCacheExists).toBe(true);
     expect(compactHistoryExists).toBe(true);
@@ -6868,41 +6869,47 @@ export async function getIndexArtifactGeneratedAt() {
     }
   });
 
-  it('installs production OpenCode project config without duplicating Claude-compatible skill trees', async () => {
+  // TASK-002 / SPEC FR-004 + security rule — case 3: install detects a leftover
+  // opencode.json, warns via the canonical steer message, and never writes, merges,
+  // repairs, or deletes it. The file is the user's to remove.
+  it('leaves a pre-existing opencode.json untouched and emits the steer warning', async () => {
+    const opencodeConfigPath = path.join(tmpDir, 'opencode.json');
+    const before = '{ "legacy": true, "default_agent": "build" }\n';
+    await fs.writeFile(opencodeConfigPath, before);
+    const statBefore = await fs.stat(opencodeConfigPath);
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let warnCalls;
+    try {
+      await runInstallPipeline({
+        packageVersion: '0.1.0-test',
+        pathConfig: pathConfig(),
+        dryRun: false,
+      });
+      // Capture before restore — mockRestore clears recorded calls.
+      warnCalls = warnSpy.mock.calls.map((args) => args.join(' '));
+    } finally {
+      warnSpy.mockRestore();
+    }
+
+    expect(warnCalls.some((line) => line.includes('opencode.json detected'))).toBe(true);
+    expect(warnCalls.some((line) => line.includes('rm opencode.json'))).toBe(true);
+
+    // Content and mtime unchanged — install never opened it for writing.
+    await expect(fs.readFile(opencodeConfigPath, 'utf8')).resolves.toBe(before);
+    const statAfter = await fs.stat(opencodeConfigPath);
+    expect(statAfter.mtimeMs).toBe(statBefore.mtimeMs);
+  });
+
+  it('does not create opencode.json or .opencode/ on a fresh install', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
       dryRun: false,
     });
 
-    const opencodeConfigPath = path.join(tmpDir, 'opencode.json');
-    expect(await fileExists(opencodeConfigPath)).toBe(true);
-    expect(await fileExists(path.join(tmpDir, '.opencode', 'skills'))).toBe(false);
-
-    const config = JSON.parse(await fs.readFile(opencodeConfigPath, 'utf8'));
-    expect(config.default_agent).toBe('build');
-    expect(config.share).toBe('disabled');
-    expect(config.compaction).toEqual({ auto: true, prune: true, reserved: 10000 });
-    expect(config.agent.build.description).toContain('ukit install');
-    expect(config.agent.build.description).toContain('internal');
-    expect(config.agent.build.permission.bash['node .claude/ukit/index/*']).toBe('allow');
-    expect(config.agent.build.permission.bash['rm *']).toBe('deny');
-    expect(config.command['ukit-route'].description).toContain('Internal');
-    expect(config.command['ukit-route'].description).toContain('shared UKit route');
-    expect(config.command['ukit-route'].agent).toBe('build');
-    expect(config.command['ukit-route'].template).toContain('node .claude/ukit/index/route-task.mjs');
-    expect(config.command['ukit-route'].template).toContain('--adapter opencode');
-    expect(config.command['ukit-route'].template).toContain('.claude/ukit/skill-router-state.json');
-    expect(config.command['ukit-context'].description).toContain('Internal');
-    expect(config.command['ukit-context'].template).toContain('node .claude/ukit/index/resolve-context.mjs');
-    expect(config.command['ukit-index'].description).toContain('Internal');
-    expect(config.command['ukit-index'].template).toContain('node .claude/ukit/index/refresh-index.mjs');
-    expect(config.command['ukit-verify'].description).toContain('Internal');
-    expect(config.command['ukit-verify'].template).toContain('node .claude/ukit/index/verify-context.mjs');
-    expect(config.command['ukit-triage'].description).toContain('Internal');
-    expect(config.command['ukit-triage'].template).toContain('node .claude/ukit/index/triage.mjs');
-    expect(config.command['ukit-query'].description).toContain('Internal');
-    expect(config.command['ukit-query'].template).toContain('node .claude/ukit/index/query-index.mjs');
+    expect(await fileExists(path.join(tmpDir, 'opencode.json'))).toBe(false);
+    expect(await fileExists(path.join(tmpDir, '.opencode'))).toBe(false);
   });
 
   it('installs shared route/output reuse guidance for the OpenCode adapter', async () => {
@@ -7146,7 +7153,7 @@ export async function getIndexArtifactGeneratedAt() {
   });
 
   // case 3
-  it('a default install (no --tools) includes omp alongside codex and opencode', async () => {
+  it('a default install (no --tools) includes omp alongside codex — opencode is gone', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -7155,7 +7162,7 @@ export async function getIndexArtifactGeneratedAt() {
 
     expect(await fileExists(path.join(tmpDir, '.omp', 'config.yml'))).toBe(true);
     expect(await fileExists(path.join(tmpDir, '.codex', 'settings.json'))).toBe(true);
-    expect(await fileExists(path.join(tmpDir, 'opencode.json'))).toBe(true);
+    expect(await fileExists(path.join(tmpDir, 'opencode.json'))).toBe(false);
   });
 
   // case 4: absent by design (PLAN.md D10) -- omp's claude provider already reads

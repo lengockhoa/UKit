@@ -14,8 +14,8 @@
   LF/CRLF line endings, file mode, and symlink targets are preserved exactly; UKit never
   deletes, renames, chmods, rewrites, tracks, or follows it.
 - **Once-per-context-epoch injection** — Claude Code and omp inject the rendered envelope
-  through hooks once per context epoch (bounded to ≤6,000 code points); Codex and
-  OpenCode get a pointer via `AGENTS.md` instead of inline injection.
+  through hooks once per context epoch (bounded to ≤6,000 code points); Codex
+  gets a pointer via `AGENTS.md` instead of inline injection.
 - **Fail-closed secret gate** — when the detector flags likely secrets in the owner file,
   injection is skipped entirely and a frozen warning line is emitted instead of partial
   or best-effort content.

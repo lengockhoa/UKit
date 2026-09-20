@@ -4,7 +4,7 @@
 ## Core Rule
 <!-- RULES: CORE-01 CORE-02 -->
 - Human-facing UKit workflow collapses to one remembered command: `ukit install`.
-- After install, default to natural-language work inside **Claude Code / Codex / OpenCode / omp**.
+- After install, default to natural-language work inside **Claude Code / Codex / omp**.
 - **Quality first, then speed, then token discipline.**
 - **Never stop after read-only steps** — implement/apply/fix requests continue to Edit/Write + verification in the same turn.
 
@@ -140,25 +140,16 @@ CHỈ kích hoạt khi task đi qua `docs/AI_HANDOFF/` (user nói "execute task 
 - Contract map: `tiny-fix` → lite · `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` → code · `review-release` → smart. Escalation: same file/symbol failing `debugLoopThreshold` (default 2) times routes the next attempt one tier higher, capped at `smart`.
 - `unic-vision` is a capability lane, not a cost tier — unverified vision must never guess image contents; route images to `ukit-vision-analyst`. Harness table: `docs/UKIT_INTERNALS.md`.
 
-## Session Start — OpenCode
+## Project Owner Instructions — Codex
 
-<!-- RULE: HOST-OC-01 -->
-At the start of every OpenCode session, before working on the first task:
-1. Reuse matching route hints from `.claude/ukit/skill-router-state.json`; scan `.claude/skills/` (listing only) and read a SKILL.md only when a task triggers it.
-2. For every non-trivial task, run `/ukit-route <task summary>` for skill + context hints **before** writing code; if it names a skill, read that SKILL.md — do not skip. When `router.enabled: true` in `.ukit/storage/config.json`, prefer router output over guessing; treat it as internal continuation — continue to edit/verify, don't stop.
-
-## Project Owner Instructions — Codex and OpenCode
-
-When running in Codex or OpenCode, read and follow the root
+When running in Codex, read and follow the root
 `PROJECT_IMPORTANT.md` before doing project work. It is the canonical
 project-owner instruction source. Do not copy its contents into this file.
 If it is missing or unreadable, state that limitation and continue with the
 remaining project instructions.
-<!-- RULES: OWN-01 HOST-OWN-01 -->
+<!-- RULE: OWN-01 -->
 ## Skills
 - Canonical skills live in `.claude/skills/`; adapter mirrors may exist (`.codex/skills/` → symlink). **omp** reads `.claude/skills/` via its `claude` discovery provider.
-- **OpenCode**: reads `AGENTS.md` at session start only — it does NOT auto-load skills; the model must explicitly read the triggered SKILL.md.
-- `ukit-*` commands in `opencode.json` are internal helper entrypoints — never ask end users to run them.
 
 ## Project Snapshot
 - Project: {{project.name}} | Root: {{project.root}}

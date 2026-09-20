@@ -9,7 +9,7 @@
 
 The proposed “Minimum Effective Documentation” model is feasible for UKit and aligns with capabilities UKit already has: index-first navigation, task-scoped skills, routed context, living state, cross-agent adapters, parity tests, and source-backed verification. However, UKit should not copy a generic `AGENTS.md` recipe literally.
 
-UKit supports Claude Code, Codex, OpenCode, and omp. These hosts do not load instructions, nested files, skills, hooks, or runtime context in the same way. A 50–100-line root file is a useful target, but not a safe first-step constraint. For UKit, the correct design is:
+UKit supports Claude Code, Codex, and omp. These hosts do not load instructions, nested files, skills, hooks, or runtime context in the same way. A 50–100-line root file is a useful target, but not a safe first-step constraint. For UKit, the correct design is:
 
 > one canonical core contract → generated host adapters → task-scoped skills/docs → executable checks
 
@@ -67,7 +67,7 @@ UKit already has most of the required machinery:
 | Fast source discovery | code index, query/triage/resolve helpers | avoid static full directory trees |
 | Focused verification | verification planner and execution contracts | generate exact checks instead of generic prose |
 | Cross-session continuity | `MEMORY.md`, `STATUS.md`, `WORKLOG.md`, `.ukit/storage/memory/` | clarify roles and enforce budgets |
-| Cross-agent support | Claude/Codex/OpenCode/omp adapters | define behavior parity, not byte identity everywhere |
+| Cross-agent support | Claude/Codex/omp adapters | define behavior parity, not byte identity everywhere |
 | Drift protection | consistency and integration tests | extend tests into a documentation contract suite |
 | Owner instructions | `PROJECT_IMPORTANT.md` | keep user rules separate from UKit-generated content |
 
@@ -188,7 +188,6 @@ EXEC-01  Implement/fix requests require write evidence or an explicit blocker.
 DONE-01  Run the narrowest relevant verification before completion.
 SAFE-01  Preserve owner-authored bytes and protected files.
 CTX-01   Load task-specific detail on demand.
-HOST-OC-01 OpenCode must explicitly route/load skills for non-trivial work.
 ```
 
 Generated host files can phrase or deliver a rule differently, but tests must prove that every required shared ID appears exactly once in each applicable host artifact. This is stronger than comparing headings and more flexible than forcing identical prose.
@@ -247,7 +246,6 @@ UKit’s core must define behavior, not one vendor’s file-discovery feature. H
 |---|---|---|---|
 | Claude Code | `CLAUDE.md`, hooks | native skills/agents, hook context | generated core + Claude overlay + task routing |
 | Codex | `AGENTS.md` | shared skills/agents through `.codex` links | generated core + explicit owner pointer + link verification |
-| OpenCode | `AGENTS.md` | no assumed automatic skill loading | generated core + explicit route/load instructions in adapter config |
 | omp | `.omp/AGENTS.md` import and `.omp/RULES.md` | reads Claude skills; native task agents/hooks | root import + very small sticky safety subset + parity tests |
 
 Nested `AGENTS.md` is an optional accelerator, not the portable contract. Before UKit generates one, a host capability test must prove discovery, precedence, and scope. For hosts without verified support, the router must explicitly identify and read the scoped rule document.
@@ -274,7 +272,7 @@ Each adapter file should contain only host-specific facts. Shared workflow text 
 
 Adapter changes are complete only when package-artifact tests confirm that a clean installation receives the intended file, path, mode, links, and rendered variables.
 
-Host-specific fallback rules must be explicit. For example, Codex/OpenCode need a pointer to `PROJECT_IMPORTANT.md` because no equivalent runtime injection is verified; Claude and omp should not reread and duplicate an already injected body.
+Host-specific fallback rules must be explicit. For example, Codex needs a pointer to `PROJECT_IMPORTANT.md` because no equivalent runtime injection is verified; Claude and omp should not reread and duplicate an already injected body.
 
 ### 4.4 Cross-agent evaluation
 
@@ -302,7 +300,7 @@ Parity means equivalent decisions and completion evidence, not identical wording
 
 - An inventory of all active documentation and instruction surfaces in the UKit repo, templates, manifest, adapters, package artifact, and installed runtime.
 - A documentation ownership registry with at least: path, audience, source of truth, generated/user-owned status, merge strategy, default load policy, validation method, and archive policy.
-- A representative cross-agent task corpus and a baseline result for Claude Code, Codex, OpenCode, and omp.
+- A representative cross-agent task corpus and a baseline result for Claude Code, Codex, and omp.
 - A current duplication/drift report for versions, command examples, normative rules, host names, configuration defaults, and links.
 - Baseline context metrics for root instructions and task-specific reads.
 
@@ -356,7 +354,7 @@ Parity means equivalent decisions and completion evidence, not identical wording
 **Deliverables**
 
 - One canonical core contract.
-- Small Claude, Codex/OpenCode, and omp overlays.
+- Small Claude, Codex, and omp overlays.
 - A deterministic renderer for `templates/CLAUDE.md`, `templates/AGENTS.md`, and the appropriate omp sticky subset.
 - Semantic parity tests based on required rule IDs.
 
@@ -709,7 +707,7 @@ Recommended execution order is P0 → P1 → P2 → P3. Do not start with bulk f
 The documentation improvement program is complete when all of the following are true:
 
 - UKit has one canonical source for shared core agent behavior and deterministic generated host adapters.
-- Claude Code, Codex, OpenCode, and omp pass the critical task corpus with behaviorally equivalent results.
+- Claude Code, Codex, and omp pass the critical task corpus with behaviorally equivalent results.
 - Every active documentation surface has an explicit owner, role, source of truth, load policy, lifecycle, and verification path.
 - Always-loaded instructions contain only universal routing, safety, owner-precedence, execution, and completion contracts; detailed procedures are loaded on demand.
 - Root context is measurably smaller without lower task correctness, missed invariants, or increased false completion.

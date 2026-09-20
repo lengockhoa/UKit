@@ -27,16 +27,6 @@ hosts:
     owner-file-injection:    { state: observed,  note: 'AGENTS.md rendered for codex; parity asserted only at artifact level' }
     settings-env:            { state: tested,    evidence: tests/integration/installPipeline.test.js }
     context-files:           { state: tested,    evidence: tests/integration/installPipeline.test.js }
-  opencode:
-    skills:                  { state: observed,  note: 'reads .claude/skills via discovery; asserted indirectly by artifact tests' }
-    subagents:               { state: unknown }
-    hooks:                   { state: unknown }
-    session-start-injection: { state: unknown }
-    stop-gate:               { state: unknown }
-    slash-commands:          { state: observed,  note: 'ukit-* helper entrypoints declared in opencode.json' }
-    owner-file-injection:    { state: observed,  note: 'AGENTS.md loaded at session start; no injection test' }
-    settings-env:            { state: tested,    evidence: tests/integration/installPipeline.test.js }
-    context-files:           { state: observed,  note: 'AGENTS.md asserted by install pipeline; no opencode-specific parse test' }
   omp:
     skills:                  { state: observed,  note: 'omp reads .claude/skills via claude discovery provider' }
     subagents:               { state: tested,    evidence: tests/consistency/ompAgentParity.test.js }

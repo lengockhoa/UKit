@@ -53,11 +53,6 @@
           "mode": "precompact-reinject",
           "preserveExistingHooks": true
         },
-        "opencode": {
-          "autoCompact": true,
-          "mode": "native-auto-prune",
-          "preserveExistingCompaction": true
-        },
         "omp": {
           "autoCompact": true,
           "mode": "precompact-reinject",
@@ -509,11 +504,6 @@
             "autoCompact": "Giữ compact lane của Claude bật.",
             "mode": "precompact-reinject nghĩa là Claude được bơm context quan trọng trước/sau compact.",
             "preserveExistingHooks": "Nên giữ true để không gỡ PreCompact/reinject của Claude."
-          },
-          "opencode": {
-            "autoCompact": "Giữ compact lane của OpenCode bật.",
-            "mode": "native-auto-prune nghĩa là OpenCode dùng compaction.auto/prune native.",
-            "preserveExistingCompaction": "Nên giữ true để không gỡ compact native của OpenCode."
           },
           "omp": {
             "autoCompact": "Giữ compact lane của omp (Oh My Pi) bật.",

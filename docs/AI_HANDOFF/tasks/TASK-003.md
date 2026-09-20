@@ -101,3 +101,33 @@ ls opencode.json 2>&1 | grep -q "No such"   # root file gone
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-5
+- EXECUTOR_SUBAGENT: feature-implementer (direct execution in-worktree; no subagent spawned)
+- RED_OUTPUT:
+  ```
+  FAIL tests/consistency/contextDocsParity.test.js > checkRenderedInstructions reports zero drift against disk
+  AssertionError: expected [ 'CLAUDE.md', 'AGENTS.md' ] to deeply equal []
+  Test Files 1 failed | 4 passed (5) · Tests 1 failed | 70 passed (71)
+  ```
+  (Pre-implementation run: instruction/instructionRules/instructionRender suites additionally fail once OWN-01 marker is unreferenced — resolved by keeping the Codex-scoped owner-instructions overlay per "keep Codex-scoped fallback wording if still needed".)
+- Verification Output:
+  ```
+  yarn test tests/consistency/hostCapabilityMatrix.test.js tests/consistency/c33FreezeAudit.test.js tests/consistency/contextDocsParity.test.js
+    → Test Files 3 passed (3) · Tests 31 passed (31)
+  yarn test tests/manifest/c33ApprovalSurface.test.js tests/benchmarks/docBenchmarkCorpus.test.js
+    → Test Files 2 passed (2) · Tests 8 passed (8)
+  (plus tests/consistency/{instructionRules,instructionRender}.test.js → 71/71 green across 7 files)
+  grep -rni "opencode" templates/ manifests/ → 2 hits, both required keepers:
+    templates/.gitignore:56 (SPEC §14 keep) + WebFetch(domain:opencodedocs.com) (task: keep)
+  grep -rni "opencode" docs/ (non-goal dirs excluded) → zero hits
+  grep -ni "opencode" README.md QUICK_START.md → zero hits
+  yarn docs:render → 5 outputs written; CLAUDE.md/AGENTS.md regenerated opencode-free
+  ls opencode.json → No such file or directory (gitignored; absent in worktree — orchestrator owns live file)
+  route-task --adapter opencode → stderr warn "unknown --adapter" + claude fallback, exit 0
+  ```
+- Status: PASS
+- Note: `overlays/agents.md` kept with a rescaled `## Project Owner Instructions — Codex` section (carries OWN-01 marker+anchor required by instructionRules contract); "Session Start — OpenCode" deleted. `.ukit/storage/config.json` and root `opencode.json` are gitignored/absent in worktree — live copies belong to orchestrator resync. `tests/consistency/instructionRules.test.js` updated (catalog list + BMK count 9→8) though not in §Test Files — it hard-references deleted rules. BMK-09 was sole `capability-degrade` task → kind dropped from corpus + EXPECTED lists.

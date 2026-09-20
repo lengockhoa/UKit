@@ -37,7 +37,7 @@
 ## Delivery Profile
 
 - Primary workflow: natural-language AI tooling installed by UKit
-- Shared adapters: Claude Code, OpenAI Codex, OpenCode, omp (Oh My Pi)
+- Shared adapters: Claude Code, OpenAI Codex, omp (Oh My Pi)
 - Change policy: smallest correct change with clear verification
 
 ## Session Start Routine

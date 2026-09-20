@@ -412,22 +412,6 @@ rules:
       When the same file or symbol fails debugLoopThreshold times in one
       session, route the next attempt one tier higher, capped at smart.
     marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
-  - id: HOST-OC-01
-    title: OpenCode must explicitly read the triggered SKILL.md
-    kind: critical
-    statement: >-
-      OpenCode reads AGENTS.md at session start only and does not auto-load
-      skills; the model must explicitly read the triggered SKILL.md.
-    marker_in: [templates/AGENTS.md, AGENTS.md]
-    anchor: 'read the triggered SKILL.md'
-  - id: HOST-OWN-01
-    title: Codex/OpenCode read the root owner instructions
-    kind: critical
-    statement: >-
-      When running in Codex or OpenCode, read and follow the root
-      PROJECT_IMPORTANT.md before doing project work.
-    marker_in: [templates/AGENTS.md, AGENTS.md]
-    anchor: 'read and follow the root'
   - id: DURA-01
     title: DuraOne skill activates only when installed
     kind: supporting

@@ -150,7 +150,7 @@ describe('instructionRules.yaml — SPEC §7.1/§7.2/§7.3 (DOC-101)', () => {
     for (const required of [
       'CORE-01', 'EXEC-01', 'EXEC-02', 'IDX-01', 'SKILL-01', 'OWN-01',
       'SAFE-01', 'CTX-01', 'CTX-10', 'HAND-02', 'BUDGET-01', 'TIER-01',
-      'HOST-OC-01', 'HOST-OWN-01', 'FALLBACK-01',
+      'FALLBACK-01',
     ]) {
       expect(ids, `catalog must declare ${required}`).toContain(required);
     }
@@ -178,7 +178,7 @@ describe('instructionRules.yaml — SPEC §7.1/§7.2/§7.3 (DOC-101)', () => {
     const declared = new Set(manifest.rules.map((r) => r.id));
     const dir = 'tests/fixtures/doc-benchmark/tasks';
     const files = fs.readdirSync(abs(dir)).filter((f) => /^BMK-\d+\.yaml$/.test(f));
-    expect(files.length).toBe(9);
+    expect(files.length).toBe(8);
     for (const f of files) {
       const doc = YAML.parse(read(path.join(dir, f)));
       expect(Array.isArray(doc.required_rule_ids), `${f}: required_rule_ids must be a list`).toBe(true);

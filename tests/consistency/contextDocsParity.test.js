@@ -103,9 +103,9 @@ describe('every marker_in-applicable rule ID is delivered exactly once per artif
 });
 
 describe('overlay sources exactly define the host-only sections (FR-008c)', () => {
+  // C37: only the Codex-scoped owner-instructions section remains AGENTS-only.
   const AGENTS_OVERLAY_SECTIONS = [
-    'Session Start — OpenCode',
-    'Project Owner Instructions — Codex and OpenCode',
+    'Project Owner Instructions — Codex',
   ];
 
   it('agents overlay heading set matches the expected AGENTS-only allowlist', () => {
@@ -218,13 +218,13 @@ describe('both context docs are shipped with the same variable set', () => {
   });
 });
 
-describe('AGENTS.md Codex/OpenCode owner-instructions fallback', () => {
-  // Spec §11: Codex and OpenCode read AGENTS.md but have no runtime hook channel, so the file
-  // must carry an explicit pointer to PROJECT_IMPORTANT.md. The section is verbatim spec text.
+describe('AGENTS.md Codex owner-instructions fallback', () => {
+  // Spec §11 (C37 rescope): Codex reads AGENTS.md but has no runtime hook channel, so
+  // the file must carry an explicit pointer to PROJECT_IMPORTANT.md.
   const SPEC_SECTION = [
-    '## Project Owner Instructions — Codex and OpenCode',
+    '## Project Owner Instructions — Codex',
     '',
-    'When running in Codex or OpenCode, read and follow the root',
+    'When running in Codex, read and follow the root',
     '`PROJECT_IMPORTANT.md` before doing project work. It is the canonical',
     'project-owner instruction source. Do not copy its contents into this file.',
     'If it is missing or unreadable, state that limitation and continue with the',
@@ -235,10 +235,10 @@ describe('AGENTS.md Codex/OpenCode owner-instructions fallback', () => {
     expect(read('templates/AGENTS.md')).toContain(SPEC_SECTION);
   });
 
-  it('the section is explicitly scoped to Codex and OpenCode', () => {
-    // omp imports root AGENTS.md; without the "when running in Codex or OpenCode" scoping it
+  it('the section is explicitly scoped to Codex', () => {
+    // omp imports root AGENTS.md; without the "when running in Codex" scoping it
     // would read PROJECT_IMPORTANT.md a second time and duplicate the runtime-injected body.
-    expect(SPEC_SECTION).toMatch(/when running in Codex or OpenCode/i);
+    expect(SPEC_SECTION).toMatch(/when running in Codex/i);
     expect(SPEC_SECTION).not.toMatch(/\bomp\b/i);
   });
 

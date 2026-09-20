@@ -22,7 +22,7 @@
 UKit is a CLI (`bin/ukit`) that installs a project-local AI workspace: a YAML manifest
 (`manifests/platform.full.yaml`) declares every installable item, `buildPlan`/`applyPlan`
 render templates into the target project, and per-adapter files (`.claude/`, `.codex/`,
-`.omp/`, `opencode.json`, `AGENTS.md`) give each supported AI tool the same instructions,
+`.omp/`, `AGENTS.md`) give each supported AI tool the same instructions,
 skills, and hooks. A hidden `.ukit/` runtime holds shared state. One durable contract:
 `PROJECT_IMPORTANT.md` is seeded once at project root and then is owner property —
 `mergeStrategy: skip` keeps it out of `install.json.files`, so reinstalls never touch it
@@ -59,7 +59,7 @@ installed `project-important.sh` hook + `project-important.mjs` runtime render i
 ## Delivery Profile
 
 - Primary workflow: natural-language AI tooling installed by UKit
-- Shared adapters: Claude Code, OpenAI Codex, OpenCode, omp (Oh My Pi)
+- Shared adapters: Claude Code, OpenAI Codex, omp (Oh My Pi)
 - Change policy: smallest correct change with clear verification
 
 ## Repo AI Notes

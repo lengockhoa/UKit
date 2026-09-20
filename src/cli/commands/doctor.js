@@ -24,6 +24,7 @@ import {
 } from '../../core/projectImportant.js';
 import { runDocContractChecks } from '../../core/docContracts.js';
 import { inspectUnattendedMode } from '../../core/unattendedDoctor.js';
+import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencodeSteer.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
 const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs']);
@@ -203,13 +204,16 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       remedy: INSTALL_REPAIR,
     });
   }
-  if (piWiring.opencode.installed) {
+  // SPEC FR-007 — a leftover opencode.json is a WARN row: advisory only, never a
+  // FAIL, never auto-fixed. Removal is the user's manual action.
+  const opencodeArtifacts = findOpencodeArtifacts(projectRoot);
+  if (opencodeArtifacts.length > 0) {
     projectChecks.push({
-      label: 'OpenCode fallback present (AGENTS.md owner-instructions section)',
-      passed: piWiring.opencode.wired,
-      failed: !piWiring.opencode.wired,
-      remediationClass: 'install-repairable',
-      remedy: INSTALL_REPAIR,
+      label: opencodeSteerMessage(opencodeArtifacts),
+      passed: true,
+      severity: 'warning',
+      remediationClass: 'advisory',
+      remedy: 'Remove it manually: rm opencode.json',
     });
   }
 
@@ -252,7 +256,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   console.log('[UKit] Project rules checks:');
   for (const check of projectChecks) {
     if (check.applicable === false) continue;
-    console.log(`[UKit]   ${ok(check.passed)}  ${check.label}`);
+    const severity = check.severity === 'warning' ? ' (warning)' : '';
+    console.log(`[UKit]   ${ok(check.passed)}  ${check.label}${severity}`);
+    if (check.remedy && check.severity === 'warning') {
+      console.log(`[UKit]      remedy: ${check.remedy}`);
+    }
   }
 
   // TASK-011 / SPEC §8 (FR-007): unattended-mode checks — same remediation-class

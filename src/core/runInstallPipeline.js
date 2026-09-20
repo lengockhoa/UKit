@@ -15,6 +15,7 @@ import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
+import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -260,6 +261,15 @@ export async function runInstallPipeline({
   // files that happen to share a legacy path name (e.g. .claude/skills/delivery.md).
   const installMetaData = await readJsonIfExists(pathConfig.installMetaPath);
   const isReinstall = Boolean(installMetaData?.tool === 'ukit');
+
+  // SPEC FR-004/§security — a leftover opencode.json is a user file: detect and
+  // steer toward manual removal. Install never writes, merges, repairs, or
+  // deletes it (obsolete-path pruning excludes it; only `ukit uninstall` may
+  // remove it).
+  const opencodeArtifacts = findOpencodeArtifacts(pathConfig.projectRoot);
+  if (opencodeArtifacts.length > 0) {
+    console.warn(opencodeSteerMessage(opencodeArtifacts));
+  }
 
   if (isReinstall && !dryRun) {
     await migrateLegacyRuntimeRoot(pathConfig.projectRoot);

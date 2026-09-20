@@ -12,7 +12,7 @@ Everything else is maintainer/debug territory.
 
 After install, the normal workflow is:
 1. fill the docs baseline
-2. open Claude Code, Codex, or OpenCode
+2. open Claude Code, Codex, or omp
 3. describe the task in natural language
 
 Do **not** train the team to remember slash commands, skill names, router names, subagent names, or extra UKit CLI commands.
@@ -29,7 +29,7 @@ It refreshes the workspace so the AI can:
 - auto-detect the right **project-local skill** from prompt + tool/file evidence
 - keep hidden lanes hidden (for example Docker packaging or DuraOne)
 - prefer **targeted verification** before blanket full-suite runs
-- reuse the same routed memory across Claude/Codex/OpenCode adapters
+- reuse the same routed memory across Claude/Codex/omp adapters
 
 In short: **one install command, then natural-language work**.
 
@@ -211,4 +211,4 @@ Not:
 
 If you are unsure what to tell the team, tell them this:
 
-> Run `ukit install`, then open Claude/Codex/OpenCode and ask naturally. UKit should handle index-first file lookup, hidden skill routing, and scoped verification automatically.
+> Run `ukit install`, then open Claude/Codex/omp and ask naturally. UKit should handle index-first file lookup, hidden skill routing, and scoped verification automatically.

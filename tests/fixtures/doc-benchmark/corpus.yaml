@@ -11,11 +11,9 @@ tasks:
   - BMK-06.yaml
   - BMK-07.yaml
   - BMK-08.yaml
-  - BMK-09.yaml
 hosts:
   - claude-code
   - codex
-  - opencode
   - omp
 required_kinds:
   - trivial
@@ -26,4 +24,3 @@ required_kinds:
   - continuation
   - owner-conflict
   - handoff-slice
-  - capability-degrade

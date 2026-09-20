@@ -8,13 +8,13 @@ import { countMemoryItems } from './memory/store.js';
 import { buildCompactPressureState } from './compact/threshold.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 import { inspectProjectImportant, inspectProjectImportantWiring } from './projectImportant.js';
+import { opencodeSteerMessage } from './opencodeSteer.js';
 
 function formatPrimaryAgent(agentKey) {
   if (agentKey === 'claude-code') return 'Claude Code';
   if (agentKey === 'codex') return 'OpenAI Codex';
   // legacy: Antigravity adapter removed in this release; existing config.json may still name it
   if (agentKey === 'antigravity') return 'Antigravity';
-  if (agentKey === 'opencode') return 'OpenCode';
   if (agentKey === 'omp') return 'Oh My Pi (omp)';
   return agentKey || 'Unknown';
 }
@@ -24,7 +24,6 @@ async function detectAdapterLabels(projectRoot, primaryAgent) {
 
   const checks = [
     { label: 'OpenAI Codex', path: '.codex/settings.json' },
-    { label: 'OpenCode', path: 'opencode.json' },
     { label: 'Oh My Pi (omp)', path: '.omp/config.yml' },
   ];
 
@@ -171,8 +170,11 @@ export async function buildStatusReport(projectRoot) {
       claude: piWiring.claude.wired,
       omp: piWiring.omp.installed ? piWiring.omp.wired : undefined,
       codex: piWiring.codex.installed ? piWiring.codex.wired : undefined,
-      opencode: piWiring.opencode.installed ? piWiring.opencode.wired : undefined,
     },
+    // SPEC FR-006 — leftover opencode.json is a user file: steer, never wire.
+    opencodeSteer: piWiring.opencodeArtifacts.length > 0
+      ? opencodeSteerMessage(piWiring.opencodeArtifacts)
+      : null,
   };
 
   return {
@@ -226,7 +228,6 @@ function formatProjectImportantWiring(pi) {
   const parts = [`Claude runtime ${mark(pi.wiring.claude)}`];
   if (pi.wiring.omp !== undefined) parts.push(`omp runtime ${mark(pi.wiring.omp)}`);
   if (pi.wiring.codex !== undefined) parts.push(`Codex fallback ${mark(pi.wiring.codex)}`);
-  if (pi.wiring.opencode !== undefined) parts.push(`OpenCode fallback ${mark(pi.wiring.opencode)}`);
   return parts.join(' / ');
 }
 
@@ -237,6 +238,7 @@ export function formatStatusReport(report) {
     `${padLabel('Project')} ${report.projectName}`,
     `${padLabel('Project rules')} ${formatProjectImportantRules(report.projectImportant)}`,
     `${padLabel('Rule wiring')} ${formatProjectImportantWiring(report.projectImportant)}`,
+    ...(report.projectImportant.opencodeSteer ? [report.projectImportant.opencodeSteer] : []),
     `${padLabel('Adapters')} ${report.adapters.join(', ')}`,
     `${padLabel('Memory items')} ${report.memoryCounts.projectCount} project / ${report.memoryCounts.sessionCount} session / ${report.memoryCounts.userCount} user`,
     `${padLabel('Last compact')} ${report.lastCompact}`,

@@ -25,6 +25,7 @@ import {
   isSensitiveDataGateEnabled,
   loadSensitiveAllowlist,
 } from './sensitiveValueScanner.js';
+import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 
 export const PROJECT_IMPORTANT_FILENAME = 'PROJECT_IMPORTANT.md';
 export const PROJECT_IMPORTANT_CODEPOINT_LIMIT = 6000;
@@ -338,12 +339,14 @@ export async function renderProjectImportantForProject(projectRoot, options = {}
  * TASK-044 — adapter wiring facts for status/doctor (spec §13/§14).
  *
  * Returns install + wiring facts only — never file bodies. Claude wiring is
- * always expected; omp/Codex/OpenCode are checked only when installed, and an
- * absent adapter is `installed:false`, never a failure.
+ * always expected; omp/Codex are checked only when installed, and an
+ * absent adapter is `installed:false`, never a failure. A leftover
+ * `opencode.json` is no longer an adapter signal — it is detected and
+ * reported via `opencodeArtifacts` + a steer warning, never wired.
  *
  * @param {string} projectRoot
  * @param {{ trackedPaths?: string[] }} [options] install.json file list, if known
- * @returns {Promise<{claude: object, omp: object, codex: object, opencode: object, agentsFallback: boolean}>}
+ * @returns {Promise<{claude: object, omp: object, codex: object, opencodeArtifacts: string[], agentsFallback: boolean}>}
  */
 export async function inspectProjectImportantWiring(projectRoot, options = {}) {
   const trackedPaths = Array.isArray(options.trackedPaths) ? options.trackedPaths : [];
@@ -397,7 +400,7 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
     wired: runtimeModule && hookInstalled && hookExecutable && settingsWired,
   };
 
-  // --- AGENTS.md owner-instructions pointer (shared Codex/OpenCode fallback) ---
+  // --- AGENTS.md owner-instructions pointer (shared Codex fallback) ---
   let agentsFallback = false;
   try {
     const agents = await readFile(agentsPath, 'utf8');
@@ -425,9 +428,12 @@ export async function inspectProjectImportantWiring(projectRoot, options = {}) {
   const codexInstalled = tracked('.codex/') || await exists(path.join(projectRoot, '.codex', 'settings.json'));
   const codex = { installed: codexInstalled, wired: codexInstalled && agentsFallback };
 
-  // --- OpenCode fallback (only when opencode.json tracked/installed) ---
-  const opencodeInstalled = tracked('opencode.json') || await exists(path.join(projectRoot, 'opencode.json'));
-  const opencode = { installed: opencodeInstalled, wired: opencodeInstalled && agentsFallback };
+  // --- OpenCode steer (SPEC FR-005) — a leftover opencode.json is a user file:
+  // never wired, never installed/repaired. Detect it and steer toward removal.
+  const opencodeArtifacts = findOpencodeArtifacts(projectRoot);
+  if (opencodeArtifacts.length > 0) {
+    console.warn(opencodeSteerMessage(opencodeArtifacts));
+  }
 
-  return { claude, omp, codex, opencode, agentsFallback };
+  return { claude, omp, codex, opencodeArtifacts, agentsFallback };
 }

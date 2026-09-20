@@ -233,7 +233,6 @@
       },
       "agentContext": {
         "preserveClaudePreCompact": true,
-        "preserveOpenCodeCompaction": true,
         "codexSoftHandoff": {
           "autoCompact": true,
           "budgetTokens": 100000,

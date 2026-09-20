@@ -87,3 +87,44 @@ yarn test tests/integration/installPipeline.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6 (exact ID not exposed to executor session)
+- EXECUTOR_SUBAGENT: feature-implementer
+
+### RED_OUTPUT
+
+```
+FAIL  tests/core/opencodeSteer.test.js [ tests/core/opencodeSteer.test.js ]
+  Error: Cannot find module '../../src/core/opencodeSteer.js'
+FAIL  tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > a present opencode.json surfaces as a warning row, never a failure
+  AssertionError: expected output to contain 'opencode.json detected'
+FAIL  tests/cli/statusCommand.test.js > lists Oh My Pi (omp) only when .omp/config.yml is present
+FAIL  tests/cli/statusCommand.test.js > reports ready state and Claude wiring when install is healthy
+FAIL  tests/cli/statusCommand.test.js > marks unwired installed adapters with ✗ and omits absent adapters
+  AssertionError: expected output not to contain 'OpenCode fallback'
+FAIL  tests/cli/statusCommand.test.js > prints the opencode steer warning only when opencode.json is present
+  AssertionError: expected 'UKit v1.4.0 — Status…' to contain 'opencode.json detected'
+Test Files  3 failed | 1 passed (4)  ·  Tests  5 failed | 50 passed (55)
+```
+
+### Verification Output
+
+```
+$ yarn test tests/core/opencodeSteer.test.js
+✓ tests/core/opencodeSteer.test.js (4 tests)
+Test Files  1 passed (1)  ·  Tests  4 passed (4)
+
+$ yarn test tests/cli/statusCommand.test.js tests/cli/doctorCommand.test.js tests/cli/install-prune.test.js
+✓ tests/cli/doctorCommand.test.js (34 tests) · statusCommand + install-prune ✓
+Test Files  3 passed (3)  ·  Tests  55 passed (55)
+
+$ yarn test tests/integration/installPipeline.test.js
+✓ tests/integration/installPipeline.test.js (139 tests)
+Test Files  1 passed (1)  ·  Tests  139 passed (139)
+```
+
+- Status: PASS
+- Note: One test-authoring fix during GREEN — `warnSpy.mockRestore()` clears call history, so warn calls are captured into an array before restore. Canonical steer message is the single source from `src/core/opencodeSteer.js` and is emitted verbatim on all three surfaces (status line, doctor WARN row, console.warn in install + inspectProjectImportantWiring). No code path writes/merges/prunes `opencode.json`; prune allowlist unchanged so obsolete-path pruning cannot delete it.

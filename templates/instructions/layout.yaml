@@ -62,8 +62,7 @@ outputs:
       - { from: core, heading: Adaptive Autonomy }
       - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
-      - { from: 'overlay:agents', heading: Session Start — OpenCode }
-      - { from: 'overlay:agents', heading: Project Owner Instructions — Codex and OpenCode }
+      - { from: 'overlay:agents', heading: Project Owner Instructions — Codex }
       - { from: core, heading: Skills }
       - { from: core, heading: Project Snapshot }
       - { from: core, heading: Working Rules }
@@ -137,8 +136,7 @@ outputs:
       - { from: core, heading: Adaptive Autonomy }
       - { from: core, heading: Unattended Completion Loop }
       - { from: core, heading: 3-Tier Model Routing }
-      - { from: 'overlay:agents', heading: Session Start — OpenCode }
-      - { from: 'overlay:agents', heading: Project Owner Instructions — Codex and OpenCode }
+      - { from: 'overlay:agents', heading: Project Owner Instructions — Codex }
       - { from: core, heading: Skills }
       - { from: core, heading: Project Snapshot }
       - { from: core, heading: Working Rules }

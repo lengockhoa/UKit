@@ -9,7 +9,7 @@ const abs = (p) => path.join(root, p);
 const MANIFEST_PATH = 'manifests/hostCapabilities.yaml';
 const DOC_PATH = 'docs/HOST_CAPABILITY_MATRIX.md';
 
-const HOSTS = ['claude-code', 'codex', 'opencode', 'omp'];
+const HOSTS = ['claude-code', 'codex', 'omp'];
 const CAPABILITIES = [
   'skills',
   'subagents',
@@ -78,7 +78,7 @@ function validateManifest(doc) {
 }
 
 // Parse the doc table: rows "| <capability> | <state> | <state> | <state> | <state> |".
-// Column order must be Capability | Claude Code | Codex | OpenCode | omp.
+// Column order must be Capability | Claude Code | Codex | omp.
 function parseDocTable(docText) {
   const rows = {};
   for (const line of docText.split('\n')) {
@@ -94,7 +94,7 @@ function parseDocTable(docText) {
 }
 
 describe('host capability matrix (DOC-202 / FR-003, FR-004)', () => {
-  it('manifest parses: version 1, all 4 hosts x 9 capabilities with valid states', () => {
+  it('manifest parses: version 1, all 3 hosts x 9 capabilities with valid states', () => {
     const problems = validateManifest(loadManifest());
     expect(problems).toEqual([]);
   });

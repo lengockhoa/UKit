@@ -252,7 +252,7 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     try {
       await pruneDeselectedAdapters({
         projectRoot: tmpDir,
-        optionalToolKeys: ['codex', 'opencode'],
+        optionalToolKeys: ['codex'],
         io: yesIO(),
         createInterface: () => line,
       });
@@ -355,5 +355,35 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     } finally {
       logSpy.mockRestore();
     }
+  });
+
+  // TASK-002 / SPEC FR-009 + security rule — a pre-existing opencode.json is a user
+  // file now. Prune must never touch it, even when old install metadata tracked it;
+  // only `ukit uninstall` may remove it.
+  it('never prunes a pre-existing opencode.json, even when old metadata tracked it', async () => {
+    const opencodePath = path.join(tmpDir, 'opencode.json');
+    const before = '{ "legacy": true }\n';
+    await fs.writeFile(opencodePath, before);
+    await writeInstallMetadata([
+      { p: 'opencode.json', t: 'config' },
+      { p: '.codex/settings.json', t: 'config' },
+    ]);
+    await fs.mkdir(path.join(tmpDir, '.codex'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.codex', 'settings.json'), '{}\n');
+
+    const line = createLineMock('y');
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await pruneDeselectedAdapters({
+        projectRoot: tmpDir,
+        optionalToolKeys: ['codex', 'omp'],
+        io: yesIO(),
+        createInterface: () => line,
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    await expect(fs.readFile(opencodePath, 'utf8')).resolves.toBe(before);
   });
 });

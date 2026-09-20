@@ -139,7 +139,7 @@ describe('runStatus', () => {
     const combined = output.join('\n');
     expect(combined).toContain('UKit v1.4.0 — Status');
     expect(combined).toContain('Project:        demo-project');
-    expect(combined).toContain('Adapters:       Claude Code, OpenAI Codex, OpenCode');
+    expect(combined).toContain('Adapters:       Claude Code, OpenAI Codex');
     expect(combined).toContain('Memory items:   1 project / 1 session / 2 user');
     expect(combined).toContain('Last compact:   2026-04-21T03:00:00.000Z');
     expect(combined).toContain('Token savings:  51% avg');
@@ -200,7 +200,8 @@ describe('runStatus', () => {
 
     const combined = output.join('\n');
     expect(combined).toContain('OpenAI Codex');
-    expect(combined).toContain('OpenCode');
+    // OpenCode is no longer an adapter — its leftover file only earns a steer warning.
+    expect(combined).not.toContain('OpenCode,');
     expect(combined).not.toContain('Antigravity');
   });
 
@@ -228,7 +229,7 @@ describe('runStatus', () => {
 
     const withOmp = await runAndCapture();
     expect(withOmp).toContain('Oh My Pi (omp)');
-    expect(withOmp).toContain('Adapters:       Claude Code, OpenAI Codex, OpenCode, Oh My Pi (omp)');
+    expect(withOmp).toContain('Adapters:       Claude Code, OpenAI Codex, Oh My Pi (omp)');
   });
 
   // TASK-044 — projectImportant status block (spec §13).
@@ -240,9 +241,11 @@ describe('runStatus', () => {
       const combined = await captureStatus();
       expect(combined).toMatch(/Project rules:\s+ready \/ \d+ of 6,000 code points/);
       expect(combined).toMatch(/Rule wiring:.*Claude runtime ✓/);
-      // .codex/ + opencode.json are seeded by the fixture → their fallbacks are checked.
+      // .codex/ is seeded by the fixture → its fallback is checked.
       expect(combined).toMatch(/Rule wiring:.*Codex fallback ✓/);
-      expect(combined).toMatch(/Rule wiring:.*OpenCode fallback ✓/);
+      // opencode.json is seeded too, but OpenCode is unsupported → steer warning,
+      // never a wiring row.
+      expect(combined).not.toContain('OpenCode fallback');
       // omp is not installed → not reported, not a failure.
       expect(combined).not.toContain('omp runtime');
     });
@@ -322,8 +325,22 @@ describe('runStatus', () => {
       const combined = await captureStatus();
       expect(combined).toMatch(/Rule wiring:.*Claude runtime ✗/);
       expect(combined).toMatch(/Rule wiring:.*Codex fallback ✗/);
-      expect(combined).toMatch(/Rule wiring:.*OpenCode fallback ✗/);
+      expect(combined).not.toContain('OpenCode fallback');
       expect(combined).not.toContain('omp runtime');
+    });
+
+    // TASK-002 / SPEC FR-006 — case 4: a detected opencode.json earns the canonical
+    // steer line (single source: src/core/opencodeSteer.js); absent file stays silent.
+    it('prints the opencode steer warning only when opencode.json is present', async () => {
+      const withArtifact = await captureStatus();
+      expect(withArtifact).toContain('opencode.json detected');
+      expect(withArtifact).toContain('OpenCode is no longer supported');
+      expect(withArtifact).toContain('rm opencode.json');
+
+      await fs.rm(path.join(tmpDir, 'opencode.json'), { force: true });
+      const withoutArtifact = await captureStatus();
+      expect(withoutArtifact).not.toContain('rm opencode.json');
+      expect(withoutArtifact).not.toContain('no longer supported');
     });
 
     it('never prints body, excerpt, or secret content in status output', async () => {

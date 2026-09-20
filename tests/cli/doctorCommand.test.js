@@ -638,6 +638,32 @@ describe('runDoctor', () => {
       expect(combined).not.toMatch(/Codex fallback.*✗/);
       expect(combined).not.toMatch(/OpenCode fallback.*✗/);
     });
+
+    // TASK-002 / SPEC FR-007 — case 5: a present opencode.json is a WARN row, never
+    // a FAIL, never auto-fixed. Exit code and summary stay clean.
+    it('a present opencode.json surfaces as a warning row, never a failure', async () => {
+      await seedRuntime();
+      await fs.writeFile(path.join(tmpDir, 'opencode.json'), '{}');
+
+      const combined = await runAndCapture();
+      expect(combined).toContain('opencode.json detected');
+      expect(combined).toContain('OpenCode is no longer supported');
+      expect(combined).toContain('rm opencode.json');
+      expect(combined).toMatch(/warning/i);
+      expect(combined).toContain('All checks passed.');
+      expect(combined).not.toContain('Some checks failed');
+      expect(process.exitCode).toBeUndefined();
+
+      // Doctor never repairs it — the file is the user's to remove.
+      await expect(fs.readFile(path.join(tmpDir, 'opencode.json'), 'utf8')).resolves.toBe('{}');
+    });
+
+    it('no opencode warning row when the file is absent', async () => {
+      await seedRuntime();
+      const combined = await runAndCapture();
+      expect(combined).not.toContain('rm opencode.json');
+      expect(combined).toContain('All checks passed.');
+    });
   });
 
   // TASK-210 — `ukit doctor --docs` wires runDocContractChecks (FR-007).

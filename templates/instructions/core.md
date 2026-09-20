@@ -1,7 +1,7 @@
 ## Core Rule
 <!-- RULES: CORE-01 CORE-02 -->
 - Human-facing UKit workflow collapses to one remembered command: `ukit install`.
-- After install, default to natural-language work inside **Claude Code / Codex / OpenCode / omp**.
+- After install, default to natural-language work inside **Claude Code / Codex / omp**.
 - **Quality first, then speed, then token discipline.**
 - **Never stop after read-only steps** — implement/apply/fix requests continue to Edit/Write + verification in the same turn.
 
@@ -139,8 +139,6 @@ CHỈ kích hoạt khi task đi qua `docs/AI_HANDOFF/` (user nói "execute task 
 
 ## Skills
 - Canonical skills live in `.claude/skills/`; adapter mirrors may exist (`.codex/skills/` → symlink). **omp** reads `.claude/skills/` via its `claude` discovery provider.
-- **OpenCode**: reads `AGENTS.md` at session start only — it does NOT auto-load skills; the model must explicitly read the triggered SKILL.md.
-- `ukit-*` commands in `opencode.json` are internal helper entrypoints — never ask end users to run them.
 
 ## Project Snapshot
 - Project: {{project.name}} | Root: {{project.root}}
