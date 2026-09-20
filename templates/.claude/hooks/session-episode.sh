@@ -22,6 +22,8 @@ CONFIG_FILE="$PROJECT_ROOT/.ukit/storage/config.json"
 # project-important.sh. Missing/corrupt config or missing node resolves to 0,
 # i.e. gate off → exit 0 without touching stdin.
 __ukit_ep_gate="$(node -e '
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 2000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 const fs = require("fs");
 try {
   const config = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));

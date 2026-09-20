@@ -2,6 +2,32 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.4 - 2026-09-20
+
+Deferred hook findings + residual risks — cycle C39 (TASK-001..005).
+
+- `session-episode.sh` held-stdin stall fixed twice over: gate-first
+  ordering — a pre-staging node probe evaluates
+  `learning.episodes.autoWrite === true`; gate off / missing / corrupt
+  config or absent node exits 0 immediately without touching stdin
+  (~2084ms → ~14–40ms). The gate-on staged-read + `ukit memory episode`
+  flow is unchanged.
+- SessionEnd residual spawn cost (`chain-sessionend-all`) resolved: the
+  background watchdog subshell in `session-episode.sh` inherited the
+  child's stdout/stderr pipes, blocking captured-stdio callers ~2s after
+  script exit. Watchdog now detaches stdio (`>/dev/null 2>&1 &`) —
+  residual 2050ms → ~40ms median; telemetry, per-script `:N` budgets,
+  and fail-open posture preserved.
+- Regression guard `chainTimeoutSuffixes`: every `"<path>.sh":N` budget
+  suffix in template + installed `settings.json` is pinned against the
+  script's original standalone timeout — drift in either direction
+  (wrong N or missing suffix) fails the suite.
+- `ukit doctor` gains a `Hook-chain checks` section
+  (`src/core/hookChainDoctor.js`): bounded scan of recent
+  `hook-latency/*.jsonl` rows reports fail-closed outcomes
+  (timeout/error) as an advisory warning with remedy — never blocks,
+  exit code untouched.
+
 ## 2.7.3 - 2026-09-20
 
 AI freeze audit remediation — cycle C38 (TASK-001..007).
