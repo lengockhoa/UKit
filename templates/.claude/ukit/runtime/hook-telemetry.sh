@@ -11,12 +11,54 @@
 # payload. Finish spawns at most one bounded node process, discards all output,
 # and never changes the hook's exit status or verdict.
 #
+# O1 (TASK-008): hooks that never stage stdin (the gate-first fast paths wired
+# in TASK-009) have no payload mtime to measure from. They call
+# ukit_hook_telemetry_arm instead, which creates the same kind of start marker
+# without adding a node spawn to the hot path — and trap
+# ukit_hook_telemetry_finish on EXIT themselves.
+#
 # Missing runtime (pre-install tree) simply leaves telemetry off: wrappers
 # source this file with `|| true` and the armed flag stays unset.
 
 UKIT_TEL_ARMED=1
 UKIT_TEL_HOOK="$(basename "${BASH_SOURCE[1]:-$0}")"
 UKIT_TEL_RUNTIME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+UKIT_TEL_START_FILE=""
+UKIT_TEL_START_MS=""
+
+# Epoch milliseconds from a file's mtime, or empty when this host's stat cannot
+# express sub-second precision. GNU coreutils is probed first: it rejects the
+# BSD format string outright, while BSD stat would read a GNU format string as
+# a list of directives and print something plausible-but-wrong.
+ukit_tel_file_ms() {
+  local raw seconds frac
+  raw="$(/usr/bin/stat -c '%.3Y' "$1" 2>/dev/null)" || raw=""
+  case "$raw" in
+    ''|*[!0-9.]*) raw="$(/usr/bin/stat -f '%Fm' "$1" 2>/dev/null)" || raw="" ;;
+  esac
+  case "$raw" in
+    *.*) seconds="${raw%%.*}"; frac="${raw#*.}" ;;
+    *) seconds="$raw"; frac="" ;;
+  esac
+  # Unknown stays unknown: an unparseable mtime yields empty, never a bogus 0.
+  case "$seconds" in
+    ''|*[!0-9]*) return 0 ;;
+  esac
+  frac="${frac}000"
+  printf '%s' "$(( seconds * 1000 + 10#${frac:0:3} ))"
+}
+
+# No-staging arm path. A marker file whose mtime is the start reference costs
+# one mktemp; a `node -e` clock read would cost ~30ms to measure milliseconds.
+# Always returns 0 — an unarmed hook must behave exactly like an unmeasured one.
+ukit_hook_telemetry_arm() {
+  UKIT_TEL_START_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-tel-start.XXXXXX" 2>/dev/null)" || {
+    UKIT_TEL_START_FILE=""
+    return 0
+  }
+  UKIT_TEL_START_MS="$(ukit_tel_file_ms "$UKIT_TEL_START_FILE")"
+  return 0
+}
 
 ukit_hook_telemetry_finish() {
   # The hook's exit status arrives via UKIT_TEL_RC (ukit_cleanup_hook_input
@@ -44,6 +86,8 @@ ukit_hook_telemetry_finish() {
 
   UKIT_TEL_RC="$rc" \
   UKIT_TEL_HOOK="$UKIT_TEL_HOOK" \
+  UKIT_TEL_START_MS="${UKIT_TEL_START_MS:-}" \
+  UKIT_TEL_START_FILE="${UKIT_TEL_START_FILE:-}" \
   UKIT_INPUT_FILE="${UKIT_INPUT_FILE:-}" \
   PROJECT_ROOT="${PROJECT_ROOT:-${CLAUDE_PROJECT_DIR:-}}" \
     node "$UKIT_TEL_RUNTIME_DIR/hook-telemetry.mjs" --finish </dev/null >/dev/null 2>&1 &
@@ -56,5 +100,11 @@ ukit_hook_telemetry_finish() {
   if wait "$child" 2>/dev/null; then :; fi
   kill "$watchdog" 2>/dev/null || true
   if wait "$watchdog" 2>/dev/null; then :; fi
+  # The marker existed only to be stat'd by the child above; dropping it here
+  # keeps a long session from accumulating one temp file per hooked event.
+  if [ -n "${UKIT_TEL_START_FILE:-}" ]; then
+    rm -f "$UKIT_TEL_START_FILE" 2>/dev/null || true
+    UKIT_TEL_START_FILE=""
+  fi
   return 0
 }

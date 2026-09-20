@@ -1,6 +1,6 @@
 # TASK-001 — B1+C8: hook-chain-runner decision short-circuit and invalid `:N` suffix warning
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -25,7 +25,12 @@ for the doctor check in TASK-007 to read without re-deriving the private gate li
 
 ## Progress
 
-(no entries yet)
+- 2026-09-21 · impl-001 · unic/unic-code — RED: added the 4 §Test Cases to
+  `tests/hooks/hookChainConsolidation.test.js` (+1 negative-control case); 3 failed / 15 passed.
+- 2026-09-21 · impl-001 · unic/unic-code — GREEN: `emitsPermissionDecision` + `decisionEmitted`
+  break inside `run()`, `skippedFailClosed` exemption, `parseScriptArg` stderr warning,
+  `TIMEOUT_SUFFIX_RE`/`failClosedName` shared stripper, additive `failClosed` on `scripts[]`.
+  19/19 pass; `templateParity` 2/2; full `tests/hooks` 938 passed.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -95,3 +100,105 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp/vibe
+EXECUTOR_MODEL: unic/unic-code
+EXECUTOR_SUBAGENT: impl-001
+RED_OUTPUT: `yarn test tests/hooks/hookChainConsolidation.test.js` before any runner change —
+3 failed / 15 passed:
+```
+× hook-chain-runner decision short-circuit (B1) > deny decision with exit 0 short-circuits the chain 412ms
+  → expected true to be false // Object.is equality       (tests/hooks/hookChainConsolidation.test.js:126 — probe file WAS created)
+× hook-chain-runner invalid :N suffix warning (C8) > warns on :0 and still runs the script with the default budget
+  → expected '' to contain '[ukit] ignoring invalid timeout suffix'    (line 159)
+× hook-chain-runner invalid :N suffix warning (C8) > warns on a negative suffix (:-1) and still runs the script
+  → expected '' to contain '[ukit] ignoring invalid timeout suffix'    (line 171)
+Test Files  1 failed (1)
+     Tests  3 failed | 15 passed (18)
+```
+The C8 RED also showed the sharper symptom the report's line numbers missed: with the
+pre-fix parser `:0`/`:-1` never matched the suffix regex at all, so the literal
+`ok.sh:0` was spawned as a path → `failureKind: "error"`, `code: 1` (hook silently
+vanished from the chain) instead of "falls back to the 12s default".
+
+Verification Output: both §Verification Commands, run inside `.worktrees/task-001`:
+```
+$ yarn test tests/hooks/hookChainConsolidation.test.js
+ ✓ hook-chain-runner :N per-script timeout suffix > parses script:N and uses N*1000 as that child budget 473ms
+ ✓ hook-chain-runner :N per-script timeout suffix > honors a small :N budget by killing an over-running child 1066ms
+ ✓ hook-chain-runner :N per-script timeout suffix > keeps the env fallback when no suffix is present
+ ✓ hook-chain-runner --emit-verdict mode > replays every script stdout in order and exits 0
+ ✓ hook-chain-runner --emit-verdict mode > exit-2 child propagates stderr and exit code 2
+ ✓ hook-chain-runner --emit-verdict mode > killed fail-closed script exits 2 (fail closed), not 0 1048ms
+ ✓ hook-chain-runner --emit-verdict mode > killed non-fail-closed script exits 0 (fail open) 1064ms
+ ✓ hook-chain-runner --emit-verdict mode > missing script in chain → fail-closed for gate scripts
+ ✓ hook-chain-runner decision short-circuit (B1) > deny decision with exit 0 short-circuits the chain
+ ✓ hook-chain-runner decision short-circuit (B1) > decision emitted by the LAST script still emits cleanly
+ ✓ hook-chain-runner decision short-circuit (B1) > decision short-circuit past an unrun fail-closed gate stays exit 0
+ ✓ hook-chain-runner decision short-circuit (B1) > a killed child whose capture merely contains the marker is not a decision 1036ms
+ ✓ hook-chain-runner invalid :N suffix warning (C8) > warns on :0 and still runs the script with the default budget
+ ✓ hook-chain-runner invalid :N suffix warning (C8) > warns on a negative suffix (:-1) and still runs the script
+ ✓ hook-chain-runner invalid :N suffix warning (C8) > keeps a fractional :0.5 suffix valid and silent
+ ✓ hook-chain-runner invalid :N suffix warning (C8) > treats a non-numeric suffix as a literal path (no warning)
+ ✓ settings.json consolidation > every hook group invokes hook-chain-runner exactly once
+ ✓ settings.json consolidation > per-script :N suffixes preserve original timeouts (skill-router keeps 20)
+ ✓ settings.json consolidation > installed .claude/settings.json hooks match the rendered template
+ Test Files  1 passed (1)
+      Tests  19 passed (19)          Duration 6.30s
+Done in 6.70s.
+
+$ yarn test tests/consistency/templateParity.test.js
+ ✓ tests/consistency/templateParity.test.js (2 tests) 7ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)           Duration 110ms
+Done in 0.38s.
+```
+
+Full `tests/hooks` suite (45 files) green in the worktree: **938 passed** (937 after the
+guard test was added; the wave-boundary run of `tests/hooks tests/consistency` earlier
+reported `45 passed / 937 passed` for `tests/hooks`). `tests/consistency` in the worktree
+matches the main-tree baseline failure set exactly except for `templateParity.test.js`,
+which the baseline could not run at all because the worktree starts without the
+gitignored installed `.claude/` mirror; once the installed mirror was staged the parity
+test passes and no other consistency file changed status. Failures in both trees are
+pre-existing missing gitignored local artifacts (`CLAUDE.md`, `AGENTS.md`,
+`.ukit/storage/config.json`, `docs/WORKLOG_ARCHIVE.md`,
+`docs/AI_REPORT/2026-09-20-AI_FREEZE_AUDIT.md`) — reported, not touched.
+
+Live acceptance probes (throwaway scripts, removed):
+1. Real installed `PreToolUse|Edit|Write` chain on the protected
+   `.ukit/storage/security/allowlist.json`: `status 0`, `stdout` parses as ONE JSON
+   document whose `permissionDecision` is `deny`, and the chain telemetry row contains
+   exactly one entry — `protect-files.sh` with `failClosed: true`. Nothing after it
+   spawned.
+2. Decision-then-side-effect fixture: `stdout === decision JSON` byte-for-byte,
+   `probe file created: false`.
+3. `:0` / `:-1` → `[ukit] ignoring invalid timeout suffix "<path>:0" — using default
+   child budget` on stderr and the script runs (`code 0`, `stdout "ran"`); `:abc` → no
+   warning, `scriptName "ok.sh:abc"`; `:0.5` → no warning.
+4. Chain telemetry `scripts[]` entries now carry `failClosed` (`true` for
+   `protect-files.sh`, `false` for `skill-router.sh`) alongside the original five keys.
+
+Status: PASS
+Note: One deliberate deviation from the planner's B1 note. The note said to keep the
+`stdout.includes('"hookSpecificOutput"')` predicate verbatim "so behaviour matches the
+already-shipped `decisionResult` lookup in SPEC §14". Kept verbatim it fails open: a
+child that prints the marker and is then killed carries the marker inside a TRUNCATED
+capture, and the old predicate would treat that as a decision, exempt `skippedFailClosed`,
+and let the unrun fail-closed gates through with exit 0. The fix therefore shares one
+strict predicate (`emitsPermissionDecision`: clean exit 0 + not killed + `failureKind ok`
++ marker in capture) between the loop break and the emit-time ownership check, and keeps
+the loose marker lookup only for choosing which entry is REPORTED as the verdict owner
+(a non-zero decision emitter still routes through the pre-existing code-2/fail-closed
+paths, as SPEC §FR-001's error case requires). Negative-control: reverting the break to
+the loose predicate makes the new guard test fail (`exit 2` expected, `0` received),
+confirming the stricter predicate is the one carrying the behaviour.
+Also note the C8 scope grew from "warn instead of silently falling back" to "warn AND
+stop mangling the path": pre-fix, `:0`/`:-1` did not fall back at all — the suffix stayed
+in the path and the hook died as `failureKind: "error"`. Silent no-op was the real bug.
+The mirror `.claude/ukit/runtime/hook-chain-runner.mjs` was NOT committed: `.claude/` is
+gitignored in this repo, so the mirror file is updated on disk (byte-identical, asserted
+by `templateParity.test.js`) but has nothing to commit. TASK-005 owns the scoped sync
+tool that makes this reproducible.

@@ -112,6 +112,37 @@ yarn vitest run tests/core/over.test.js
 \`\`\`
 `;
 
+// B2 — the repo's dominant verification form is `yarn test <files>` (package.json maps
+// `test` → `vitest run`). This fixture keeps target files and test cases under threshold so
+// `verification-minutes` is the ONLY reason the verdict can flip — proving the estimator now
+// charges 0.5 min per file argument instead of the flat 1-minute fallback (25 × 0.5 = 12.5 > 10).
+const WIDE_VERIFICATION_TASK_MD = `# TASK-WIDE
+
+## Goal
+
+Charge a wide verification list honestly.
+
+## Target Files
+
+- \`src/wide.js\` (new)
+
+## Test Cases
+
+| # | Loại | Tên test | Expected |
+|---|------|----------|----------|
+| 1 | unit | a | 1 |
+
+## Test Files
+
+- \`tests/core/wide.test.js\` (new)
+
+## Verification Commands
+
+\`\`\`bash
+yarn test ${Array.from({ length: 25 }, (_, i) => `tests/core/wide-${i}.test.js`).join(' ')}
+\`\`\`
+`;
+
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-task-budget-ship-'));
 
 function cleanup() {
@@ -193,6 +224,29 @@ try {
     const reasonText = reasonLines.join('\n');
     assert.match(reasonText, /target-file-count/, 'should emit target-file-count reason');
     assert.match(reasonText, /test-case-count/, 'should emit test-case-count reason');
+  });
+
+  // 7e — a 25-file `yarn test` verification list trips the verdict on verification-minutes.
+  check('case 7e — 25-file `yarn test` list trips needs_breakdown on verification-minutes', () => {
+    const fixturePath = path.join(sandbox, 'TASK-WIDE.md');
+    fs.writeFileSync(fixturePath, WIDE_VERIFICATION_TASK_MD, 'utf8');
+
+    const result = spawnSync(process.execPath, [TEMPLATE_TWIN, fixturePath], {
+      cwd: sandbox,
+      encoding: 'utf8',
+    });
+
+    assert.equal(result.status, 0, `expected exit 0, got ${result.status}; stderr=${result.stderr || ''}`);
+    const firstLine = (result.stdout || '').split('\n')[0];
+    assert.equal(firstLine, 'VERDICT: needs_breakdown', `first stdout line should be VERDICT: needs_breakdown, got "${firstLine}"`);
+
+    const reasonLines = (result.stdout || '')
+      .split('\n')
+      .filter((line) => line.startsWith('REASON:'))
+      .join('\n');
+    assert.match(reasonLines, /verification-minutes/, 'should emit a verification-minutes reason');
+    assert.match(reasonLines, /12\.5/, 'estimated minutes should be 12.5 (25 × 0.5)');
+    assert.doesNotMatch(reasonLines, /target-file-count|test-case-count/, 'the wide list must be the only violation');
   });
 } finally {
   cleanup();

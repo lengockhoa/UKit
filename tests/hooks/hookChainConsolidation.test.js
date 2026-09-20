@@ -107,6 +107,103 @@ describe('hook-chain-runner --emit-verdict mode', () => {
   });
 });
 
+// B1 (C42, SPEC §FR-001): a child that emits a `hookSpecificOutput` permission
+// decision owns the verdict the moment it exits 0 — later scripts must never
+// spawn (their side effects leak otherwise) and stdout must stay exactly the
+// decision JSON (Claude Code validates it as the whole stdout).
+const DENY_JSON =
+  '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"protected path"}}';
+
+describe('hook-chain-runner decision short-circuit (B1)', () => {
+  it('deny decision with exit 0 short-circuits the chain', () => {
+    const dir = tmpDir();
+    const probe = path.join(dir, 'probe.txt');
+    const s1 = writeScript(dir, 'protect-files.sh', `printf '%s' '${DENY_JSON}'; exit 0`);
+    const s2 = writeScript(dir, 'pre-edit-backup.sh', `echo leaked > ${probe}`);
+    const res = runRunner(['--emit-verdict', '-', `${s1}:8`, `${s2}:8`], '{}');
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe(DENY_JSON);
+    expect(fs.existsSync(probe)).toBe(false);
+  });
+
+  it('decision emitted by the LAST script still emits cleanly', () => {
+    const dir = tmpDir();
+    const only = writeScript(dir, 'only-decision.sh', `printf '%s' '${DENY_JSON}'; exit 0`);
+    const res = runRunner(['--emit-verdict', '{}', only]);
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe(DENY_JSON);
+    expect(res.stderr).not.toContain('fail-closed');
+  });
+
+  it('decision short-circuit past an unrun fail-closed gate stays exit 0', () => {
+    const dir = tmpDir();
+    const decision = writeScript(dir, 'decision.sh', `printf '%s' '${DENY_JSON}'; exit 0`);
+    const gate = writeScript(dir, 'protect-files.sh', 'echo gate-ran >&2');
+    const res = runRunner(['--emit-verdict', '{}', decision, `${gate}:8`]);
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout)).toEqual(JSON.parse(DENY_JSON));
+    expect(res.stderr).not.toContain('gate-ran');
+    expect(res.stderr).not.toContain('broke before fail-closed gate');
+  });
+
+  it('a killed child whose capture merely contains the marker is not a decision', () => {
+    // A decision is a CLEAN exit-0 verdict. An advisory child that printed the
+    // marker and then hung carries it in a truncated capture; treating that as a
+    // decision would exempt the fail-closed gate behind it and fail OPEN.
+    const dir = tmpDir();
+    const emitter = writeScript(dir, 'skill-router.sh', `printf '%s\\n' '${DENY_JSON}'; sleep 30`);
+    const gate = writeScript(dir, 'protect-files.sh', 'exit 0');
+    const res = runRunner(['--emit-verdict', '{}', `${emitter}:1`, `${gate}:8`]);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('protect-files.sh');
+  });
+});
+
+// C8 (C42, SPEC §FR-006): an invalid `:N` suffix warns instead of falling back
+// silently — but never hard-fails, so a config typo cannot block every tool
+// call in a fail-closed chain. `:abc` is not a suffix at all and stays a path.
+describe('hook-chain-runner invalid :N suffix warning (C8)', () => {
+  it('warns on :0 and still runs the script with the default budget', () => {
+    const dir = tmpDir();
+    const ok = writeScript(dir, 'ok.sh', 'echo ran');
+    const res = runRunner(['{}', `${ok}:0`]);
+    const out = JSON.parse(res.stdout);
+    expect(res.stderr).toContain('[ukit] ignoring invalid timeout suffix');
+    expect(res.stderr).toContain(`${ok}:0`);
+    expect(out.results[0].scriptName).toBe('ok.sh');
+    expect(out.results[0].code).toBe(0);
+    expect(out.results[0].stdout).toContain('ran');
+  });
+
+  it('warns on a negative suffix (:-1) and still runs the script', () => {
+    const dir = tmpDir();
+    const ok = writeScript(dir, 'ok.sh', 'echo ran');
+    const res = runRunner(['{}', `${ok}:-1`]);
+    const out = JSON.parse(res.stdout);
+    expect(res.stderr).toContain('[ukit] ignoring invalid timeout suffix');
+    expect(out.results[0].scriptName).toBe('ok.sh');
+    expect(out.results[0].code).toBe(0);
+  });
+
+  it('keeps a fractional :0.5 suffix valid and silent', () => {
+    const dir = tmpDir();
+    const ok = writeScript(dir, 'ok.sh', 'echo ran');
+    const res = runRunner(['{}', `${ok}:0.5`]);
+    const out = JSON.parse(res.stdout);
+    expect(res.stderr).not.toContain('ignoring invalid timeout suffix');
+    expect(out.results[0].code).toBe(0);
+  });
+
+  it('treats a non-numeric suffix as a literal path (no warning)', () => {
+    const dir = tmpDir();
+    const ok = writeScript(dir, 'ok.sh', 'echo ran');
+    const res = runRunner(['{}', `${ok}:abc`]);
+    const out = JSON.parse(res.stdout);
+    expect(res.stderr).not.toContain('ignoring invalid timeout suffix');
+    expect(out.results[0].scriptName).toBe('ok.sh:abc');
+  });
+});
+
 describe('settings.json consolidation', () => {
   const settings = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
 

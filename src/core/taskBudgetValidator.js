@@ -8,8 +8,10 @@
 //   DEFAULT_CRITERIA              — frozen thresholds used by `validateTaskFile` by default.
 //   VERIFICATION_MINUTE_TABLE     — frozen literal table for `yarn test:release-core` and
 //                                   `node scripts/release/verify-release.mjs`. `yarn vitest run`
-//                                   is NOT in the table — its cost is computed dynamically
-//                                   (0.5 per file argument), see `estimateVerificationMinutes`.
+//                                   and the `yarn test` alias (`package.json`:
+//                                   `"test": "vitest run"`) are NOT in the table — their cost
+//                                   is computed dynamically (0.5 per file argument), see
+//                                   `estimateVerificationMinutes`.
 //   estimateVerificationMinutes   — sums per-command minutes over a verification list.
 //   validateTaskFile              — parses a TASK-xxx.md and returns
 //                                   `{ verdict, reasons: [{ criterion, detail }] }`.
@@ -39,8 +41,9 @@ export const VERIFICATION_MINUTE_TABLE = Object.freeze({
   'node scripts/release/verify-release.mjs': 2,
 });
 
-// Per-command minute estimate. `yarn vitest run` → 0.5 per FILE argument
-// (i.e. per non-flag token after `run`); anything else falls back to 1 flat.
+// Per-command minute estimate. `yarn vitest [run]` and the `yarn test` alias (the repo's
+// dominant verification form) → 0.5 per FILE argument (per non-flag token after the runner
+// word); anything else falls back to 1 flat.
 export function estimateVerificationMinutes(commands) {
   if (!Array.isArray(commands)) return 0;
   let total = 0;
@@ -51,8 +54,8 @@ export function estimateVerificationMinutes(commands) {
       total += VERIFICATION_MINUTE_TABLE[cmd];
       continue;
     }
-    if (/^yarn\s+vitest(\s+run)?\b/.test(cmd)) {
-      // 0.5 minutes per non-flag argument after `run` (or after `yarn vitest`).
+    if (/^yarn\s+(?:vitest(\s+run)?|test)(?=\s|$)/.test(cmd)) {
+      // 0.5 minutes per non-flag argument after the runner word (`run`, or `yarn test` itself).
       const tokens = cmd.split(/\s+/);
       const runIdx = tokens.indexOf('run');
       const tail = runIdx >= 0 ? tokens.slice(runIdx + 1) : tokens.slice(2);

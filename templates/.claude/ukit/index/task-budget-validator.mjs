@@ -27,7 +27,7 @@ const VERIFICATION_MINUTE_TABLE = Object.freeze({
   'node scripts/release/verify-release.mjs': 2,
 });
 
-function estimateVerificationMinutes(commands) {
+export function estimateVerificationMinutes(commands) {
   if (!Array.isArray(commands)) return 0;
   let total = 0;
   for (const raw of commands) {
@@ -37,7 +37,11 @@ function estimateVerificationMinutes(commands) {
       total += VERIFICATION_MINUTE_TABLE[cmd];
       continue;
     }
-    if (/^yarn\s+vitest(\s+run)?\b/.test(cmd)) {
+    // `yarn vitest [run]` plus the `yarn test` alias (package.json: `"test": "vitest run"`).
+    // The `(?=\s|$)` boundary is deliberate — `\b` would also swallow `yarn test:artifact` /
+    // `yarn test:liveness`, which are *different* scripts that must keep the 1-minute fallback.
+    if (/^yarn\s+(?:vitest(\s+run)?|test)(?=\s|$)/.test(cmd)) {
+      // 0.5 minutes per non-flag argument after the runner word (`run`, or `yarn test` itself).
       const tokens = cmd.split(/\s+/);
       const runIdx = tokens.indexOf('run');
       const tail = runIdx >= 0 ? tokens.slice(runIdx + 1) : tokens.slice(2);

@@ -97,6 +97,20 @@ function chainFailureKind(processResult) {
   }
 }
 
+// B1 (TASK-001, SPEC §FR-001): a child that emits a `hookSpecificOutput`
+// permission decision owns the verdict. `hookSpecificOutput` alone is NOT
+// enough — a child killed mid-write can carry the marker in a truncated
+// capture, and calling that a decision would exempt a genuinely-skipped gate
+// from the fail-closed verdict. A real decision is a clean exit-0 verdict.
+function emitsPermissionDecision(entry) {
+  return Boolean(entry)
+    && !entry.killed
+    && entry.code === 0
+    && entry.failureKind === 'ok'
+    && typeof entry.stdout === 'string'
+    && entry.stdout.includes('"hookSpecificOutput"');
+}
+
 function recordTiming(projectRoot, payload, timing) {
   // Timing telemetry is advisory and must never delay or block a tool call;
   // appendTelemetryRow carries the same posture (and the per-session cap).
@@ -109,12 +123,37 @@ function recordTiming(projectRoot, payload, timing) {
 // A `:0` or negative suffix is rejected (falls back) — zero would mean "no
 // budget", which silently disables the deadline; that is never a valid hook
 // contract.
+// TASK-001 (C8 / SPEC §FR-006): "rejected silently" was the bug. A `:0`/`: -1`
+// typo used to leave the suffix on the path, so the child never spawned and the
+// hook silently vanished from the chain. It now warns (never hard-fails — a
+// config typo must not block every tool call in a fail-closed chain) and runs
+// the script under the DEFAULT child budget.
+const TIMEOUT_SUFFIX_RE = /^(.*):(-?\d+(?:\.\d+)?)$/;
+
+// The ONE suffix stripper. Identity checks that need a script's declared name
+// (fail-closed lookups, skipped-gate reporting) go through it too: a `:-1` arg
+// must not look like an advisory script there while `parseScriptArg` already
+// normalized it to a gate for execution.
+function stripTimeoutSuffix(arg) {
+  const match = TIMEOUT_SUFFIX_RE.exec(String(arg ?? ''));
+  return match ? match[1] : String(arg ?? '');
+}
+
+function failClosedName(arg) {
+  return path.basename(stripTimeoutSuffix(arg));
+}
+
 function parseScriptArg(arg) {
-  const match = /^(.*):(\d+(?:\.\d+)?)$/.exec(arg || '');
-  if (!match) return { scriptPath: arg, timeoutMs: null };
-  const seconds = Number(match[2]);
-  if (!Number.isFinite(seconds) || seconds <= 0) return { scriptPath: arg, timeoutMs: null };
-  return { scriptPath: match[1], timeoutMs: Math.round(seconds * 1000) };
+  const suffix = TIMEOUT_SUFFIX_RE.exec(String(arg ?? ''));
+  if (!suffix) return { scriptPath: arg, timeoutMs: null };
+  const seconds = Number(suffix[2]);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    process.stderr.write(
+      `[ukit] ignoring invalid timeout suffix "${arg}" — using default child budget\n`,
+    );
+    return { scriptPath: suffix[1], timeoutMs: null };
+  }
+  return { scriptPath: suffix[1], timeoutMs: Math.round(seconds * 1000) };
 }
 
 // TASK-001 (SPEC §FR-001, §8): a chain arg ending in `.mjs` is an IN-PROC step —
@@ -178,7 +217,7 @@ async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, en
   }
 }
 
-async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
+async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortCircuit = false } = {}) {
   const parsedArgs = scriptArgs.map(parseScriptArg);
   const scriptPaths = parsedArgs.map((a) => a.scriptPath);
   const payload = JSON.parse(payloadText || '{}');
@@ -224,7 +263,7 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
   const deadline = startedAt + totalBudgetMs;
   const results = [];
   let budgetExhausted = false;
-
+  let decisionEmitted = false;
   for (let scriptIndex = 0; scriptIndex < scriptPaths.length; scriptIndex++) {
     const scriptPath = scriptPaths[scriptIndex];
     const scriptName = path.basename(scriptPath);
@@ -321,7 +360,20 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
       });
     }
 
-    if (code === 2 || killed || (code !== 0 && FAIL_CLOSED_SCRIPTS.has(scriptName))) {
+    // B1 (TASK-001, SPEC §FR-001): under `--emit-verdict` a child that emits a
+    // `hookSpecificOutput` permission decision owns the verdict even at exit 0
+    // (the direct Claude contract: deny + exit 0 still blocks). The chain stops
+    // HERE, before the next child spawns — filtering the decision at emit time
+    // instead would still let the next script's side effects run (e.g.
+    // pre-edit-backup.sh backing up a file whose edit was just denied) and its
+    // stdout would be concatenated in front of the decision JSON, which Claude
+    // Code rejects as invalid JSON. The predicate is shared with the emit-time
+    // lookup so a truncated capture can never count as a decision here.
+
+    if (decisionShortCircuit && emitsPermissionDecision(results[results.length - 1])) {
+      decisionEmitted = true;
+    }
+    if (decisionEmitted || code === 2 || killed || (code !== 0 && FAIL_CLOSED_SCRIPTS.has(scriptName))) {
       break;
     }
   }
@@ -331,9 +383,12 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
   // of those unrun scripts is fail-closed, the chain must fail CLOSED — the old
   // per-script path ran every hook independently, so a timed-out advisory never
   // skipped a gate. `skippedFailClosed` carries that signal to the verdict.
-  const skippedFailClosed = scriptPaths
+  // ... unless this break WAS the decision: a decision owns the verdict, so the
+  // unrun gates are not a fail-closed gap (SPEC §FR-001 — the verdict must stay
+  // exit 0 with the decision JSON).
+  const skippedFailClosed = !decisionEmitted && scriptPaths
     .slice(results.length)
-    .some((p) => FAIL_CLOSED_SCRIPTS.has(path.basename(p)));
+    .some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)));
 
   const elapsedMs = Date.now() - startedAt;
   // TASK-019: versioned rows shared with direct hooks. `outcome` reuses this
@@ -358,6 +413,12 @@ async function run(payloadText, scriptArgs, { chainMarker = true } = {}) {
       killed,
       failureKind,
       elapsedMs: scriptElapsedMs,
+      // TASK-007 (SPEC §FR-012): which steps the runner treated as gates. The
+      // doctor reads this flag instead of importing FAIL_CLOSED_SCRIPTS — the
+      // runner is the only component that knows which paths it gated, and a
+      // second copy of a security-relevant list is a drift hazard. Additive and
+      // optional: v1 readers that read the five original keys keep working.
+      failClosed: FAIL_CLOSED_SCRIPTS.has(scriptName),
     })),
   });
 
@@ -402,8 +463,7 @@ try {
   // chain carries a fail-closed gate, emit deny now instead of letting gates
   // pass on a payload they never fully received.
   if (stdinTruncated) {
-    const hasFailClosed = scriptPaths.some((p) =>
-      FAIL_CLOSED_SCRIPTS.has(path.basename(String(p).replace(/:\d+(?:\.\d+)?$/, ''))));
+    const hasFailClosed = scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)));
     if (hasFailClosed) {
       const deny = JSON.stringify({
         hookSpecificOutput: {
@@ -427,7 +487,12 @@ try {
       process.exit(emitVerdict ? 0 : 2);
     }
   }
-  const chain = await run(payloadText, scriptPaths, { chainMarker: !emitVerdict });
+  const chain = await run(payloadText, scriptPaths, {
+    chainMarker: !emitVerdict,
+    // B1: only the --emit-verdict contract short-circuits on a decision; the
+    // omp bridge parses the JSON envelope and needs every step's context stdout.
+    decisionShortCircuit: emitVerdict,
+  });
   if (!emitVerdict) {
     process.stdout.write(JSON.stringify(chain));
   } else {
@@ -435,9 +500,20 @@ try {
     // verdict even when it exits 0 (the direct Claude contract: deny + exit 0
     // still blocks). The first decision wins, matching per-script semantics
     // where each hook's output is its own verdict and a deny short-circuits.
+    // The loose lookup decides which entry is REPORTED as the verdict owner (a
+    // non-zero decision emitter stays routed through the code-2/fail-closed
+    // paths below, per SPEC §FR-001); the strict predicate decides whether that
+    // entry may claim stdout outright.
     const decisionResult = chain.results.find((r) =>
       typeof r.stdout === 'string' && r.stdout.includes('"hookSpecificOutput"'));
+    const decisionOwnsVerdict = emitsPermissionDecision(decisionResult);
     const last = decisionResult ?? chain.results[chain.results.length - 1];
+
+    // B1 (SPEC §FR-001): a clean decision owns the ENTIRE stdout — no context
+    // text before or after it. Claude Code parses stdout as one JSON document,
+    // so leading context turns a valid deny into "Hook JSON output validation
+    // failed"; the chain already stopped at the decision, so no later script's
+    // output can be concatenated in.
 
     // TASK-234 review fix (critical): context stdout must be REPLAYED, not
     // dropped. SessionStart/UserPromptSubmit hooks emit plain-text context
@@ -449,15 +525,18 @@ try {
       .filter((r) => r !== decisionResult && r !== last && typeof r.stdout === 'string' && r.stdout.length > 0)
       .map((r) => r.stdout)
       .join('');
-
-    // TASK-234 review fix (critical): a mid-chain break that skipped a
-    // fail-closed gate must fail CLOSED — the old per-script path ran every
-    // hook independently, so a killed advisory never skipped a gate.
-    if (chain.skippedFailClosed) {
+    if (decisionOwnsVerdict) {
+      process.stdout.write(decisionResult.stdout);
+      if (decisionResult.stderr) process.stderr.write(decisionResult.stderr);
+      process.exitCode = 0;
+    } else if (chain.skippedFailClosed) {
+      // TASK-234 review fix (critical): a mid-chain break that skipped a
+      // fail-closed gate must fail CLOSED — the old per-script path ran every
+      // hook independently, so a killed advisory never skipped a gate.
       if (contextStdout) process.stdout.write(contextStdout);
       const skipped = scriptPaths
         .slice(chain.results.length)
-        .map((p) => path.basename(String(p).replace(/:\d+(?:\.\d+)?$/, '')))
+        .map((p) => failClosedName(p))
         .filter((name) => FAIL_CLOSED_SCRIPTS.has(name))
         .join(', ');
       process.stderr.write(`UKit hook chain broke before fail-closed gate(s) ran: ${skipped}\n`);
@@ -466,7 +545,7 @@ try {
       // No script ran at all (empty chain or budget spent before the first
       // child). With fail-closed scripts declared in the chain this must not
       // fail open.
-      const hasFailClosed = scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(path.basename(String(p).replace(/:\d+(?:\.\d+)?$/, ''))));
+      const hasFailClosed = scriptPaths.some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)));
       if (hasFailClosed) {
         process.stderr.write('UKit hook chain produced no verdict — fail-closed gate did not run\n');
         process.exitCode = 2;

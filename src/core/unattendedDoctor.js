@@ -16,6 +16,13 @@ const INSTALL_REPAIR = 'Run ukit install';
 const OMP_CONFIG_TIMEOUT_MS = 5000;
 const COMPLETION_LOOP_HEADER = '## Unattended Completion Loop';
 
+// B3 / FR-003 — the shipped template carries `{{token}}` placeholders that `ukit install`
+// renders. `parse()` must not see them raw: `{{compact.autoCompactWindow}}` reads as a flow
+// mapping in KEY position, and the `yaml` lib then warns "Keys with collection values will be
+// stringified" on every doctor run. Same neutralization `tests/consistency/ompAgentParity.test.js`
+// already applies; deliberately generic (no key-specific case) so a new placeholder is covered.
+const TEMPLATE_PLACEHOLDER_PATTERN = /\{\{[^}]+\}\}/g;
+
 async function readOmpConfig(projectRoot) {
   const configPath = path.join(projectRoot, '.omp', 'config.yml');
   try {
@@ -51,7 +58,7 @@ function execOmpConfigGet(projectRoot, ompPath) {
 async function readTemplateDenyMatches() {
   try {
     const text = await fs.readFile(path.join(PACKAGE_ROOT, 'templates', '.omp', 'config.yml'), 'utf8');
-    const parsed = parse(text);
+    const parsed = parse(text.replace(TEMPLATE_PLACEHOLDER_PATTERN, '0'));
     const patterns = parsed?.bash?.patterns;
     if (!Array.isArray(patterns)) return [];
     return patterns

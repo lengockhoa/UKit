@@ -1,12 +1,37 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
 import { inspectUnattendedMode } from '../../src/core/unattendedDoctor.js';
 import { inspectPermissions } from '../../src/core/permissionDoctor.js';
+import { runDoctor } from '../../src/cli/commands/doctor.js';
+
+// TASK-003 / B3 (SPEC §5 FR-003) — `templates/.omp/config.yml` ships the literal
+// `{{compact.autoCompactWindow}}`. Parsed raw, the `yaml` lib reads `{{...}}` as a flow
+// mapping sitting in KEY position and Node warns "Keys with collection values will be
+// stringified" on every `ukit doctor`. The synthetic-fixture cases below redirect the
+// template read so `readTemplateDenyMatches()` can stay private, per its declared contract.
+const templateFixture = vi.hoisted(() => ({ text: null }));
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal();
+  async function readFile(filePath, ...rest) {
+    const normalized = String(filePath).replace(/\\/g, '/');
+    if (templateFixture.text !== null && normalized.endsWith('/templates/.omp/config.yml')) {
+      return templateFixture.text;
+    }
+    return actual.readFile(filePath, ...rest);
+  }
+  return { ...actual, readFile, default: { ...actual.default, readFile } };
+});
 
 // Hermetic: force the YAML-fallback path regardless of a host `omp` binary.
 const MISSING_OMP = '/nonexistent/omp-binary-for-tests';
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const TEMPLATE_OMP_CONFIG = path.join(PACKAGE_ROOT, 'templates', '.omp', 'config.yml');
+const COLLECTION_VALUES_WARNING = 'Keys with collection values';
 
 let tmpDir;
 
@@ -274,5 +299,175 @@ describe('inspectPermissions', () => {
     const report = await inspectPermissions({ projectRoot: tmpDir, ompPath: MISSING_OMP });
     expect(report.failures).not.toContain('unattended-prompt');
     expect(report.hosts.omp.promptCount).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TASK-003 / B3 — SPEC §5 FR-003 + §10.
+// `readTemplateDenyMatches()` must strip `{{...}}` placeholders before `parse()` so
+// `ukit doctor` emits no Node "Keys with collection values" warning. The strip must be
+// generic (no key-specific special case) and must not change the deny set read out of the
+// shipped template.
+// ---------------------------------------------------------------------------
+
+function yamlOmpConfig(denyPatterns) {
+  return YAML.stringify({
+    tools: { approvalMode: 'yolo', approval: { bash: 'allow', eval: 'deny' } },
+    bash: {
+      patterns: [
+        ...denyPatterns.map((match) => ({ match, approval: 'deny' })),
+        { match: '*', approval: 'allow' },
+      ],
+    },
+  });
+}
+
+// Node delivers process warnings on a later tick, so the collector drains one macrotask
+// before reading back. It records the `warning` event (counted, one per warning) and mirrors
+// stderr (asserted directly, and silenced here so the deliberate raw-parse controls below do
+// not pollute the suite's own output).
+async function captureWarnings(fn) {
+  const messages = [];
+  const stderrChunks = [];
+  const listener = (warning) => messages.push(warning.message);
+  process.on('warning', listener);
+  const writeSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+    stderrChunks.push(String(chunk));
+    return true;
+  });
+  try {
+    const value = await fn();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { value, messages, stderr: stderrChunks.join('') };
+  } finally {
+    writeSpy.mockRestore();
+    process.off('warning', listener);
+  }
+}
+
+// Counted on the `warning` event channel: one event per emitted warning, so the count is
+// exact — Node also mirrors the same text to stderr, which would double-count a union.
+function yamlWarnings({ messages }) {
+  return messages.filter((message) => message.includes(COLLECTION_VALUES_WARNING));
+}
+
+// The stderr mirror, for the one case that asserts on the user-visible channel directly.
+function stderrHasYamlWarning({ stderr }) {
+  return stderr.includes(COLLECTION_VALUES_WARNING);
+}
+
+function denyMatchesIn(text) {
+  return YAML.parse(text).bash.patterns
+    .filter((entry) => entry.approval === 'deny' && typeof entry.match === 'string')
+    .map((entry) => entry.match);
+}
+
+// Seeds a healthy project whose installed deny set is exactly `installedDenyPatterns`, then
+// reads the guard check back. `missingDenyMatches` is template-minus-installed, so the
+// reported missing count pins the template's deny set exactly.
+async function guardStateFor(installedDenyPatterns) {
+  await seedHealthyFixture();
+  await fs.writeFile(
+    path.join(tmpDir, '.omp', 'config.yml'),
+    yamlOmpConfig(installedDenyPatterns),
+  );
+  const captured = await captureWarnings(() => inspectUnattendedMode({
+    projectRoot: tmpDir,
+    ompPath: MISSING_OMP,
+  }));
+  return {
+    guard: checkByLabel(captured.value, 'safety guard enabled'),
+    yamlWarnings: yamlWarnings(captured),
+  };
+}
+
+describe('B3 — placeholder strip before the template .omp/config.yml parse', () => {
+  afterEach(() => {
+    templateFixture.text = null;
+  });
+
+  it('case 1: deny patterns still parse after the strip, equal to the pre-strip parse', async () => {
+    const templateText = await fs.readFile(TEMPLATE_OMP_CONFIG, 'utf8');
+
+    // Oracle = the pre-strip parse of the real template. Its warning is the positive control
+    // proving this collector sees exactly the warning the fix must remove.
+    const oracle = await captureWarnings(async () => denyMatchesIn(templateText));
+    expect(yamlWarnings(oracle)).toHaveLength(1);
+    const oracleDeny = oracle.value;
+    expect(oracleDeny.length).toBeGreaterThan(0);
+
+    // Both sides pin the exact set: seeding all of it satisfies the superset check, and
+    // dropping one makes exactly one pattern report as missing.
+    const complete = await guardStateFor(oracleDeny);
+    expect(complete.guard.passed).toBe(true);
+    expect(complete.guard.detail).toBe('guard state: enabled');
+    expect(complete.yamlWarnings).toEqual([]);
+
+    const dropped = await guardStateFor(oracleDeny.slice(0, -1));
+    expect(dropped.guard.passed).toBe(false);
+    expect(dropped.guard.detail).toBe('guard state: partial (1 deny pattern(s) missing)');
+  });
+
+  it('case 2: a {{placeholder}} under a brand-new key is stripped generically', async () => {
+    // `brandNewSection.newKey` has no special handling anywhere — only a generic strip can
+    // remove this token. The rest of the document must still parse.
+    templateFixture.text = [
+      'brandNewSection:',
+      '  newKey: {{x.y}}',
+      'bash:',
+      '  patterns:',
+      '    - match: "rm -rf /*"',
+      '      approval: deny',
+      '    - match: "*"',
+      '      approval: allow',
+      '',
+    ].join('\n');
+
+    const control = await captureWarnings(async () => YAML.parse(templateFixture.text));
+    expect(yamlWarnings(control)).toHaveLength(1);
+
+    await seedHealthyFixture();
+    const captured = await captureWarnings(() => inspectUnattendedMode({
+      projectRoot: tmpDir,
+      ompPath: MISSING_OMP,
+    }));
+    expect(yamlWarnings(captured)).toEqual([]);
+    expect(checkByLabel(captured.value, 'safety guard enabled').detail).toBe('guard state: enabled');
+  });
+
+  it('case 3: `ukit doctor` writes no YAML warning to stderr', async () => {
+    const captured = await captureWarnings(() => runDoctor({
+      packageRoot: PACKAGE_ROOT,
+      projectRoot: tmpDir,
+      argv: [],
+      ompPath: MISSING_OMP,
+    }));
+    process.exitCode = undefined;
+    expect(stderrHasYamlWarning(captured)).toBe(false);
+  });
+
+  it('case 4: a placeholder-free template is unchanged by the strip', async () => {
+    const placeholderFree = [
+      'tools:',
+      '  approvalMode: yolo',
+      'bash:',
+      '  patterns:',
+      '    - match: "git push --force*"',
+      '      approval: deny',
+      '    - match: "*"',
+      '      approval: allow',
+      '',
+    ].join('\n');
+
+    const directParse = denyMatchesIn(placeholderFree);
+    expect(directParse).toEqual(['git push --force*']);
+    templateFixture.text = placeholderFree;
+
+    const complete = await guardStateFor(directParse);
+    expect(complete.guard.passed).toBe(true);
+    expect(complete.yamlWarnings).toEqual([]);
+
+    const empty = await guardStateFor([]);
+    expect(empty.guard.detail).toBe('guard state: partial (1 deny pattern(s) missing)');
   });
 });

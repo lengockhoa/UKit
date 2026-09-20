@@ -7,6 +7,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 const ROOT = process.cwd();
 const RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
 const TELEMETRY_MJS = path.join(RUNTIME, 'hook-telemetry.mjs');
+const TELEMETRY_SH = path.join(RUNTIME, 'hook-telemetry.sh');
 const GUARD = path.join(ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh');
 const CHAIN_RUNNER = path.join(RUNTIME, 'hook-chain-runner.mjs');
 
@@ -326,5 +327,206 @@ describe('direct hook telemetry — sensitive-data-guard.sh', () => {
     expect(chainRow.outcome).toBe('ok');
     expect(Object.keys(chainRow)).toEqual(expect.arrayContaining(CORE_KEYS));
     expect(chainRow.v).toBe(directRow.v);
+  });
+});
+
+describe('no-staging arm path — hook-telemetry.sh + --finish env overrides (O1)', () => {
+  // Every `--finish` invocation below starts from a clean telemetry env so an
+  // ambient UKIT_TEL_* from the outer test runner can never stand in for the
+  // field under test.
+  function runFinish(root, env = {}) {
+    return spawnSync('node', [TELEMETRY_MJS, '--finish'], {
+      encoding: 'utf8',
+      timeout: 20000,
+      env: {
+        ...process.env,
+        UKIT_TEL_RC: '0',
+        UKIT_TEL_HOOK: '',
+        UKIT_TEL_SESSION_ID: '',
+        UKIT_TEL_EVENT: '',
+        UKIT_TEL_START_MS: '',
+        UKIT_TEL_START_FILE: '',
+        UKIT_INPUT_FILE: '',
+        PROJECT_ROOT: root,
+        ...env,
+      },
+    });
+  }
+
+  it('happy: --finish measures from UKIT_TEL_START_MS with no staged payload', () => {
+    const root = makeRoot();
+    const started = Date.now() - 5000;
+    const finish = runFinish(root, {
+      UKIT_TEL_HOOK: 'reinject-context.sh',
+      UKIT_TEL_SESSION_ID: 'tel-start-ms-1',
+      UKIT_TEL_EVENT: 'PreCompact',
+      UKIT_TEL_START_MS: String(started),
+    });
+    expect(finish.status).toBe(0);
+    expect(finish.stderr).toBe('');
+    const rows = readRawRows(root, 'tel-start-ms-1');
+    expect(rows).toHaveLength(1);
+    // Measured, not defaulted: the row tracks the supplied start, so it lands
+    // near the 5s that elapsed since the marker rather than at 0.
+    expect(rows[0].elapsedMs).toBeGreaterThanOrEqual(4000);
+    expect(rows[0].elapsedMs).toBeLessThan(20000);
+    expect(rows[0].hookEvent).toBe('PreCompact');
+    expect(rows[0].hook).toBe('reinject-context.sh');
+  });
+
+  it('edge: no staged input and no start marker keeps elapsedMs null (unknown, never 0)', () => {
+    const root = makeRoot();
+    const finish = runFinish(root, {
+      UKIT_TEL_HOOK: 'auto-prune-bash.sh',
+      UKIT_TEL_SESSION_ID: 'tel-no-start-1',
+      UKIT_TEL_EVENT: 'SessionStart',
+    });
+    expect(finish.status).toBe(0);
+    const rows = readRawRows(root, 'tel-no-start-1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].elapsedMs).toBeNull();
+  });
+
+  it('edge: the staged payload mtime still measures the row when no start marker exists', () => {
+    const root = makeRoot();
+    const payload = path.join(root, 'payload.json');
+    fs.writeFileSync(
+      payload,
+      JSON.stringify({ hook_event_name: 'PreToolUse', session_id: 'tel-mtime-1', tool_name: 'Read' }),
+    );
+    const staged = Date.now() - 7000;
+    fs.utimesSync(payload, staged / 1000, staged / 1000);
+    const finish = runFinish(root, { UKIT_TEL_HOOK: 'guard.sh', UKIT_INPUT_FILE: payload });
+    expect(finish.status).toBe(0);
+    const rows = readRawRows(root, 'tel-mtime-1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].elapsedMs).toBeGreaterThanOrEqual(6000);
+    expect(rows[0].elapsedMs).toBeLessThan(20000);
+  });
+
+  it('happy: UKIT_TEL_SESSION_ID/UKIT_TEL_EVENT override the payload-derived envelope', () => {
+    const root = makeRoot();
+    const payload = path.join(root, 'payload.json');
+    fs.writeFileSync(
+      payload,
+      JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        session_id: 'tel-payload-session',
+        tool_name: 'Read',
+      }),
+    );
+    const finish = runFinish(root, {
+      UKIT_TEL_HOOK: 'session-episode.sh',
+      UKIT_TEL_SESSION_ID: 'tel-env-session',
+      UKIT_TEL_EVENT: 'SessionEnd',
+      UKIT_INPUT_FILE: payload,
+    });
+    expect(finish.status).toBe(0);
+    const rows = readRawRows(root, 'tel-env-session');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].hookEvent).toBe('SessionEnd');
+    // Only the overridden fields change — the payload still fills the rest.
+    expect(rows[0].toolName).toBe('Read');
+    expect(fs.existsSync(path.join(latencyDir(root), 'tel-payload-session.jsonl'))).toBe(false);
+  });
+
+  it('edge: an unwritable telemetry dir still exits 0 and never fails the hook', () => {
+    const root = makeRoot();
+    fs.mkdirSync(path.join(root, '.ukit', 'storage', 'cache'), { recursive: true });
+    fs.writeFileSync(latencyDir(root), 'not a directory');
+    const finish = runFinish(root, {
+      UKIT_TEL_HOOK: 'reset-compact-pressure.sh',
+      UKIT_TEL_SESSION_ID: 'tel-unwritable-arm-1',
+      UKIT_TEL_START_MS: String(Date.now() - 10),
+    });
+    expect(finish.status).toBe(0);
+    expect(finish.stderr).toBe('');
+    expect(fs.readFileSync(latencyDir(root), 'utf8')).toBe('not a directory');
+  });
+
+  it('arm helper: creates a start marker whose mtime is the start reference, with no node spawn', () => {
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-arm-node-probe-'));
+    const probe = path.join(binDir, 'node-spawned');
+    fs.writeFileSync(
+      path.join(binDir, 'node'),
+      `#!/bin/sh\n: > "${probe}"\nexec "${process.execPath}" "$@"\n`,
+    );
+    fs.chmodSync(path.join(binDir, 'node'), 0o755);
+
+    const result = spawnSync(
+      'bash',
+      [
+        '-c',
+        `source "${TELEMETRY_SH}" 2>/dev/null || { echo ARM-SOURCE-FAILED; exit 3; }\n` +
+          `ukit_hook_telemetry_arm\n` +
+          `printf '%s|%s\\n' "$UKIT_TEL_START_MS" "$UKIT_TEL_START_FILE"\n`,
+      ],
+      {
+        encoding: 'utf8',
+        timeout: 20000,
+        env: { ...process.env, PATH: `${binDir}:${process.env.PATH || ''}` },
+      },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('ARM-SOURCE-FAILED');
+    // The hot path pays for a marker file, never for a node process (~30ms).
+    expect(fs.existsSync(probe)).toBe(false);
+
+    const [msRaw, marker] = result.stdout.trim().split('|');
+    expect(marker.length).toBeGreaterThan(0);
+    expect(fs.existsSync(marker)).toBe(true);
+    const ms = Number(msRaw);
+    expect(Number.isFinite(ms)).toBe(true);
+    expect(Math.abs(ms - fs.statSync(marker).mtimeMs)).toBeLessThan(50);
+    fs.rmSync(marker, { force: true });
+  });
+
+  it('edge: the marker file mtime measures the row when the shell could not derive ms', () => {
+    const root = makeRoot();
+    const marker = path.join(root, 'start-marker');
+    fs.writeFileSync(marker, '');
+    const started = Date.now() - 5000;
+    fs.utimesSync(marker, started / 1000, started / 1000);
+    const finish = runFinish(root, {
+      UKIT_TEL_HOOK: 'auto-prune-bash.sh',
+      UKIT_TEL_SESSION_ID: 'tel-marker-fallback-1',
+      UKIT_TEL_START_FILE: marker,
+    });
+    expect(finish.status).toBe(0);
+    const rows = readRawRows(root, 'tel-marker-fallback-1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].elapsedMs).toBeGreaterThanOrEqual(4000);
+    expect(rows[0].elapsedMs).toBeLessThan(20000);
+  });
+
+  it('regression: the arm marker is removed at finish so hooks never leak temp files', () => {
+    const root = makeRoot();
+    const markerPathFile = path.join(root, 'marker-path');
+    const result = spawnSync(
+      'bash',
+      [
+        '-c',
+        `source "${TELEMETRY_SH}" || exit 3\n` +
+          `ukit_hook_telemetry_arm\n` +
+          `printf '%s' "$UKIT_TEL_START_FILE" > "${markerPathFile}"\n` +
+          `ukit_hook_telemetry_finish\n`,
+      ],
+      {
+        encoding: 'utf8',
+        timeout: 20000,
+        env: {
+          ...process.env,
+          PROJECT_ROOT: root,
+          UKIT_TEL_HOOK: 'session-episode.sh',
+          UKIT_TEL_SESSION_ID: 'tel-marker-cleanup-1',
+        },
+      },
+    );
+    expect(result.status).toBe(0);
+    const marker = fs.readFileSync(markerPathFile, 'utf8');
+    expect(marker.length).toBeGreaterThan(0);
+    expect(fs.existsSync(marker)).toBe(false);
+    // Control: the marker was real work, not a no-op arm.
+    expect(readRawRows(root, 'tel-marker-cleanup-1')).toHaveLength(1);
   });
 });

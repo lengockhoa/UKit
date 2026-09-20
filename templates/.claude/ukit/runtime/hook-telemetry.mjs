@@ -256,6 +256,13 @@ export function recordHookTiming({
 // --- `--finish` CLI: one short-lived node process per direct hook exit ------
 // Invoked by ukit_hook_telemetry_finish (hook-telemetry.sh) from the shared
 // cleanup path in hook-input.sh, while the staged payload file still exists.
+//
+// O1 (TASK-008): the same CLI serves hooks that deliberately never stage stdin
+// (gate-first fast paths). Those have no payload mtime to measure from, so the
+// arm helper hands over an explicit start plus the envelope's identifying
+// fields: UKIT_TEL_START_MS (epoch ms), UKIT_TEL_SESSION_ID, UKIT_TEL_EVENT.
+// Every override is optional and falsy-safe, so the 18 staging hooks that set
+// none of them keep byte-for-byte today's behaviour.
 
 const FINISH_PARSE_LIMIT = 2 * 1024 * 1024; // all hooks except record-execution stage <= 2 MiB
 const FINISH_HEAD_BYTES = 256 * 1024; // bounded head scan for oversized payloads
@@ -318,28 +325,54 @@ function readEnvelope(inputFile) {
   }
 }
 
+// Explicit arm start. Non-finite, zero, or negative values are ignored: a
+// malformed marker must degrade to the staged-payload mtime (or to the honest
+// null), never to a bogus "0ms" measurement.
+function explicitStartMs(raw) {
+  const parsed = Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
+// Start reference, most explicit first: the arm helper's epoch-ms reading, the
+// arm marker's mtime (the shell could not express sub-second precision on this
+// host), then the staged payload's mtime. None present stays null — an armed
+// hook that lost its marker must not be reported as a zero-millisecond hook.
+function resolveStartMs() {
+  const explicit = explicitStartMs(process.env.UKIT_TEL_START_MS);
+  if (explicit !== null) return explicit;
+  const marker = process.env.UKIT_TEL_START_FILE || '';
+  if (marker) {
+    try {
+      return fs.statSync(marker).mtimeMs;
+    } catch {
+      // Marker already reaped — fall through to the staged payload.
+    }
+  }
+  const inputFile = process.env.UKIT_INPUT_FILE || '';
+  if (!inputFile) return null;
+  try {
+    return fs.statSync(inputFile).mtimeMs;
+  } catch {
+    return null; // envelope never staged (refuse path) — unknown, not zero
+  }
+}
+
 function finishMain() {
   try {
     // process.uptime() covers this spawn itself so the row measures the hook,
     // not the telemetry process startup.
     const spawnOverheadMs = process.uptime() * 1000;
     const inputFile = process.env.UKIT_INPUT_FILE || '';
-    let startMs = null;
-    if (inputFile) {
-      try {
-        startMs = fs.statSync(inputFile).mtimeMs;
-      } catch {
-        startMs = null; // envelope never staged (refuse path) — unknown, not zero
-      }
-    }
+    const startMs = resolveStartMs();
     const envelope = inputFile ? readEnvelope(inputFile) : {};
     const rc = Number.parseInt(process.env.UKIT_TEL_RC ?? '', 10);
     // The wrapper resolves PROJECT_ROOT before arming; fall back to the hook
     // env's CLAUDE_PROJECT_DIR, then cwd (same resolution as the wrappers).
     recordHookTiming({
       projectRoot: process.env.PROJECT_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined,
-      sessionId: envelope.session_id,
-      event: envelope.hook_event_name,
+      sessionId: process.env.UKIT_TEL_SESSION_ID || envelope.session_id,
+      event: process.env.UKIT_TEL_EVENT || envelope.hook_event_name,
       tool: envelope.tool_name,
       toolUseId: envelope.tool_use_id,
       hook: process.env.UKIT_TEL_HOOK,

@@ -62,4 +62,11 @@ describe('template ↔ live mirror byte parity', () => {
       path.join(ROOT, '.claude', 'ukit', 'runtime'),
     );
   });
+
+  it('.claude/ukit/index mirrors templates/.claude/ukit/index byte-for-byte', () => {
+    assertMirror(
+      path.join(ROOT, 'templates', '.claude', 'ukit', 'index'),
+      path.join(ROOT, '.claude', 'ukit', 'index'),
+    );
+  });
 });

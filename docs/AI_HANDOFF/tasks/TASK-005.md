@@ -94,3 +94,114 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: unic/unic-code / EXECUTOR_SUBAGENT: feature-implementer (impl-005) / RED_OUTPUT: `tests/consistency/installedMirrorSync.test.js (4 tests | 4 failed)` — all four on `Error: Cannot find module '.../scripts/install/sync-installed-mirror.mjs'` (`MODULE_NOT_FOUND`), the tool not yet existing
+
+### Status: DONE
+
+### Files
+
+- `scripts/install/sync-installed-mirror.mjs` — new (10140 B, mode 755).
+- `tests/consistency/installedMirrorSync.test.js` — new (cases 1-4).
+- `tests/consistency/templateParity.test.js` — third `it()` block for `.claude/ukit/index` (case 5).
+
+Commit: `9518eeb2 milestone: scoped mirror sync/check tool + ukit/index parity coverage`.
+
+### What the tool does
+
+`node scripts/install/sync-installed-mirror.mjs [--check]`, run from the project root.
+Both modes build the real install plan (`buildInstallPlan` with `buildTemplateVariables`
+fed by `detectStack`/`detectProjectContext`/`detectProviders`/`loadRuntimeConfig`, exactly
+as `runInstallPipeline` does), diff it (`diffInstallPlan`), and report mirror-only files.
+`--check` prints `DRIFT <path> (<action>)` / `MIRROR-ONLY <path>` and exits 1 on any
+finding, 0 when clean; default mode applies via `applyDiffResults` and then re-runs
+`applyGatewayResilienceEnv`. Unknown flags exit 2.
+
+Reuse is total — no second renderer and no second install path. The render step is what
+makes C5's "*raw copy → literal `{{token}}`*" failure impossible; the `diffPlan.js`
+settings carve-out is what makes section parity work.
+
+Two scope decisions carry the correctness:
+
+1. **`mergeStrategy: 'skip'` entries are excluded from both drift and apply.** They are
+   user-owned, not template-derived (`.claude/settings.local.json` is the only one on a
+   stock install). Reinstalling them would be a write the installer itself refuses.
+2. **Mirror-only detection walks only the target directories of *selected, non-link*
+   manifest items.** A blanket walk of `.claude/` reports 226 false positives, because
+   pack-gated skill libraries (`.claude/skills/frontend-vue/**` on a `core`-only project,
+   `.claude/skills/docx/**` which is `enabledByDefault: false`) exist in the mirror but
+   are intentionally outside the plan. Those directories stay covered by
+   `templateParity.test.js`. Measured on the live repo tree: 0 mirror-only findings.
+
+The tool writes only under `.claude/**` and `.omp/**`; every plan entry outside those
+prefixes is filtered out before diffing, so `src/`, `docs/` and user files are unreachable.
+
+### Test Cases
+
+| # | Test | Result |
+|---|------|--------|
+| 1 | `--check` on a clean tree exits 0 and prints no drift | pass — `ukit mirror check: clean (238 scoped targets)` |
+| 2 | apply mode restores drifted mirror files (raw text **and** an unrendered token copy), then reports clean | pass — plain file byte-equal to template; tokenized `session-start.md` restored with `{{` gone and differing from the raw template |
+| 3 | settings.json compared section-wise: managed env keys tolerated in either direction | pass — both keys present incl. a `900000` user override ⇒ clean; `CLAUDE_CODE_AUTO_COMPACT_WINDOW=999999` ⇒ drift |
+| 4 | a mirror-only file is reported, not deleted | pass — non-zero exit, `MIRROR-ONLY .claude/ukit/runtime/stray-mirror-only.mjs`; file survives apply byte-identical |
+| 5 | `.claude/ukit/index/` byte parity enforced | pass — `templateParity.test.js` 3/3 |
+
+Case 2 was extended past the task text (which only asked for "one file mutated") to cover
+C5's second failure mode explicitly: a raw `cp` of `templates/.claude/hooks/session-start.md`
+byte-matches the template but ships an unrendered `{{ project.name }}`. A byte-compare
+accepts it; this tool does not, which is the whole point of comparing rendered form.
+
+### Verification
+
+```
+$ yarn test tests/consistency/installedMirrorSync.test.js tests/consistency/templateParity.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-005
+
+ ✓ tests/consistency/templateParity.test.js (3 tests) 10ms
+ ✓ tests/consistency/installedMirrorSync.test.js (4 tests) 1231ms
+   ✓ installed mirror sync tool > restores drifted mirror files — raw text and an unrendered token copy — and then reports clean 422ms
+
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+
+$ node scripts/install/sync-installed-mirror.mjs --check
+ukit mirror check: clean (238 scoped targets)
+exit=0
+
+$ node scripts/install/sync-installed-mirror.mjs --bogus
+usage: sync-installed-mirror.mjs [--check]
+unknown flag: --bogus
+exit=2
+
+$ npx vitest run tests/integration/installPipeline.test.js
+ Test Files  1 passed (1)
+      Tests  140 passed (140)   (20.87s)
+```
+
+End-to-end proof on a real tree, not just the fixture: the worktree mirror started with
+only `.claude/commands/ukit/handoff-fullstack.md`, `--check` reported
+`237 drifted, 0 mirror-only (238 scoped targets)` exit 1, apply wrote 237 files and
+re-ran the managed-gateway step, and the recheck returned `clean (238 scoped targets)`.
+
+The recheck is the load-bearing assertion: it proves the tool is idempotent — that the
+rendered output plus the gateway-injected keys is exactly the state `--check` accepts, so
+it cannot report drift against its own writes.
+
+Run against the main repo root it reported exactly two drifted files
+(`.claude/ukit/index/task-budget-validator.mjs`, `.claude/ukit/runtime/hook-chain-runner.mjs`),
+both `test -z` on `diff` against their templates. These belong to concurrent sibling lanes
+still editing those files in the main tree; not touched from this worktree.
+
+### Notes for the reviewer
+
+- Case 5 reads the live `.claude/ukit/index` tree, so it needs a provisioned mirror. The
+  worktree had a bare `.claude/commands/` only; it was provisioned by running this tool
+  once (the 237-write apply above), which is the tool's own dogfood. Mirrors in
+  fresh worktrees will need the same before this suite passes there.
+- `scripts/install/` is new; `package.json` `files` already ships `scripts/`, so the tool
+  goes out with the package without a manifest edit.
+- Scope guards from the Discussion were respected: no `ukit sync` subcommand, no
+  `src/cli/index.js` change, and `settings.json` is never required to be byte-identical.
+- `.tmp-probe/` was removed; `git status` in the worktree is clean at `9518eeb2`.

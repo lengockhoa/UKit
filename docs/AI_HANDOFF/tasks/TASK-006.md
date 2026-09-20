@@ -1,6 +1,6 @@
 # TASK-006 — O2+O5: audit snapshot provenance and measured telemetry-append overhead
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -23,7 +23,15 @@ itself instead of leaving the observability layer's own overhead unmeasured.
 
 ## Progress
 
-(no entries yet)
+- 2026-09-21 · impl-006 · unic/unic-code — RED: added the 5 §Test Cases as
+  `tests/handoff/cycle42/{perfFindings,diffPerfFindings}.test.js`; 5 failed / 0 passed
+  (provenance `undefined !== 0`, `the append benchmark must be reported as its own area`,
+  and `Cannot find module scripts/perf/diff-perf-findings.mjs`).
+- 2026-09-21 · impl-006 · unic/unic-code — GREEN: `telemetryRows`/`telemetryFiles` at the
+  JSON top level and in `perf-measure.md`, a `telemetry-append-overhead` area measured
+  in-process against a `mkdtemp` root (`benchmarkAppend`), `benchmarkFloor` redirected at a
+  scratch root, and the new read-only `scripts/perf/diff-perf-findings.mjs`. 5/5 new cases
+  pass; c33 3/3; all four §Verification Commands exit 0.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -56,12 +64,12 @@ Vitest path).
 
 ## Acceptance Criteria
 
-- [ ] All 5 test cases pass with fresh output in the Executor Report.
-- [ ] `perf-findings.json` gains top-level `telemetryRows` and `telemetryFiles`; `generatedAt` remains.
-- [ ] The append-overhead measurement runs in-process against a temp dir and never touches the real `.ukit/storage/cache/hook-latency/` dataset.
-- [ ] `diff-perf-findings.mjs` self-diff prints no deltas and exits 0.
-- [ ] Neither tool changes hook runtime behaviour or adds a dependency.
-- [ ] `node --test tests/handoff/c33/perfFindings.test.js` still passes.
+- [x] All 5 test cases pass with fresh output in the Executor Report.
+- [x] `perf-findings.json` gains top-level `telemetryRows` and `telemetryFiles`; `generatedAt` remains.
+- [x] The append-overhead measurement runs in-process against a temp dir and never touches the real `.ukit/storage/cache/hook-latency/` dataset.
+- [x] `diff-perf-findings.mjs` self-diff prints no deltas and exits 0.
+- [x] Neither tool changes hook runtime behaviour or adds a dependency.
+- [x] `node --test tests/handoff/c33/perfFindings.test.js` still passes.
 
 ## Dependencies
 
@@ -98,3 +106,160 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp/vibe
+EXECUTOR_MODEL: unic/unic-code
+EXECUTOR_SUBAGENT: impl-006
+RED_OUTPUT: both new cycle42 suites, run against the unmodified sources (`scripts/perf/audit-perf.mjs` at HEAD, `diff-perf-findings.mjs` not yet existing) — 5 tests, 5 failed:
+```
+$ node --test tests/handoff/cycle42/perfFindings.test.js
+# Subtest: report provenance carries generatedAt, telemetryRows and telemetryFiles
+not ok 1 - report provenance carries generatedAt, telemetryRows and telemetryFiles
+    undefined !== 0            (strictEqual, tests/handoff/cycle42/perfFindings.test.js:113)
+# Subtest: an absent telemetry dir degrades to zero counts without crashing
+not ok 2 - an absent telemetry dir degrades to zero counts without crashing
+    undefined !== 0            (strictEqual, tests/handoff/cycle42/perfFindings.test.js:113)
+# Subtest: append overhead is measured in-process and reported as its own area
+not ok 3 - append overhead is measured in-process and reported as its own area
+    error: 'the append benchmark must be reported as its own area'
+    code: 'ERR_ASSERTION'      (tests/handoff/cycle42/perfFindings.test.js:133)
+1..3
+# tests 3
+# pass 0
+# fail 3
+
+$ node --test tests/handoff/cycle42/diffPerfFindings.test.js
+not ok 1 - the diff reports per-finding status deltas between two snapshots
+  code: 'ERR_TEST_FAILURE'
+  stack: execFileSync → runDiff (tests/handoff/cycle42/diffPerfFindings.test.js:52)
+         "Cannot find module .../scripts/perf/diff-perf-findings.mjs"
+not ok 2 - a finding present in only one snapshot is reported as added or removed
+  code: 'ERR_TEST_FAILURE'
+1..2
+# tests 2
+# pass 0
+# fail 2
+```
+
+Verification Output: all four §Verification Commands plus the c33 regression, run inside
+`.worktrees/task-006`:
+```
+$ node --test tests/handoff/cycle42/perfFindings.test.js
+TAP version 13
+# Subtest: report provenance carries generatedAt, telemetryRows and telemetryFiles
+ok 1 - report provenance carries generatedAt, telemetryRows and telemetryFiles
+# Subtest: an absent telemetry dir degrades to zero counts without crashing
+ok 2 - an absent telemetry dir degrades to zero counts without crashing
+# Subtest: append overhead is measured in-process and reported as its own area
+ok 3 - append overhead is measured in-process and reported as its own area
+1..3
+# tests 3
+# pass 3
+# fail 0
+exit 0
+
+$ node --test tests/handoff/cycle42/diffPerfFindings.test.js
+TAP version 13
+# Subtest: the diff reports per-finding status deltas between two snapshots
+ok 1 - the diff reports per-finding status deltas between two snapshots
+# Subtest: a finding present in only one snapshot is reported as added or removed
+ok 2 - a finding present in only one snapshot is reported as added or removed
+1..2
+# tests 2
+# pass 2
+# fail 0
+exit 0
+
+$ node scripts/perf/audit-perf.mjs --bench-iterations 2
+26 findings → scripts/perf/perf-findings.json (generatedAt 2026-09-20T20:22:12.430Z,
+telemetry absent, settings found, 11 groups, 0 hooks benchmarked)
+exit 0
+```
+That bare invocation reports `telemetry absent` because a worktree has no `.ukit/` of its
+own; the tracked snapshot is therefore refreshed against the real dataset, which is what
+the checked-in `perf-findings.json` has always recorded:
+```
+$ node scripts/perf/audit-perf.mjs \
+    --telemetry-dir /Volumes/.../UKit/.ukit/storage/cache/hook-latency \
+    --bench-iterations 10 --out scripts/perf/perf-findings.json
+36 findings → scripts/perf/perf-findings.json (generatedAt 2026-09-20T20:22:13.188Z,
+telemetry 55066 rows / 103 files, settings found, 11 groups, 0 hooks benchmarked)
+exit 0
+
+$ node scripts/perf/diff-perf-findings.mjs scripts/perf/perf-findings.json \
+    scripts/perf/perf-findings.json
+# perf-findings diff
+a: scripts/perf/perf-findings.json — generatedAt 2026-09-20T20:22:13.188Z, telemetryRows 55066 / telemetryFiles 103
+b: scripts/perf/perf-findings.json — generatedAt 2026-09-20T20:22:13.188Z, telemetryRows 55066 / telemetryFiles 103
+
+0 deltas: 0 added, 0 removed, 0 changed
+exit 0
+
+$ node --test tests/handoff/c33/perfFindings.test.js
+# Subtest: findings JSON schema valid
+ok 1 - findings JSON schema valid
+# Subtest: telemetry absent still yields measurable findings and never invents numbers
+ok 2 - telemetry absent still yields measurable findings and never invents numbers
+# Subtest: every >50ms p50 hotspot has a root cause and a fix task or a deferred reason
+ok 3 - every >50ms p50 hotspot has a root cause and a fix task or a deferred reason
+1..3
+# tests 3
+# pass 3
+# fail 0
+exit 0
+```
+
+Isolation proof (acceptance criterion 3), measured, not asserted in prose. The real dataset
+was snapshotted before and after every run (`find … | sort` → 102 files, byte count
+unchanged) and contains **0** rows matching the benchmark's markers
+(`audit-append-bench` / `audit-bench.sh`). The one file that appears in the real dataset
+during the run is live harness traffic, not the benchmark: `01a0c076-871b-…jsonl`, 87 rows,
+first `2026-09-20T20:16:28.593Z` / last `2026-09-20T20:19:31.528Z`, hooks
+`handoff-resume.sh, hook-chain-runner, sensitive-data-guard.mjs, skill-router.sh,
+vision-router.sh, context-window-guard.sh, auto-allow-bash.sh, block-dangerous.mjs,
+handoff-model-guard.sh, context-hardcap-gate.sh, verification-guard.sh, compress-output.sh,
+record-execution.mjs` — i.e. this session's own hooks. A negative control confirms the
+direction of the fix: the pre-change `audit-perf.mjs` (still in `git show HEAD:`) run against
+the same worktree root leaves two `audit-bench.sh` rows in the tree's own
+`.ukit/storage/cache/hook-latency/unknown.jsonl`, because `benchmarkFloor` passed the audited
+root as `PROJECT_ROOT` straight into the `--finish` child; after the change, auditing that
+same root leaves the tree `.ukit`-free (0 files) and `/tmp` free of `ukit-perf-*` scratch
+dirs. The append benchmark itself imports the tree's own
+`templates/.claude/ukit/runtime/hook-telemetry.mjs` and calls `appendTelemetryRow` against an
+`fs.mkdtempSync` root, so the audited dir is never a target.
+
+Snapshot provenance is now self-describing at every level: `generatedAt`, `telemetryRows`,
+`telemetryFiles` at JSON top level (and mirrored inside `sources.telemetry`, asserted equal
+by case 1), the same three in `perf-measure.md`, and the same three printed by
+`diff-perf-findings.mjs` as its two provenance lines before any delta. Case 2 pins the
+absent-dataset edge: `telemetryRows: 0` / `telemetryFiles: 0` with exit 0 and
+`telemetry absent` on stdout, never a guess. The O5 area reports its own measured cost
+in-process: `appendTelemetryRow` p50 0.043ms / p95 0.405ms over 10 iterations (0.385ms p50
+over 2 in the fixture run), recorded as `telemetry-append-overhead` with
+`evidence: 'micro-benchmark'` and `status: 'not-a-bug'` — well under the 50ms hotspot bar, so
+the observability layer is documented as *not* the dominant term rather than left unmeasured
+(had it exceeded the bar the same finding flips to `confirmed` with `fixTask: TASK-234`).
+Neither tool adds a dependency, and no hook/runtime file is touched: the diff tool is
+read-only JSON, and `benchmarkAppend` is the only addition to the audit's import graph
+besides `node:os`/`node:url`.
+
+Status: PASS
+Note: one behaviour change beyond the literal brief, taken deliberately. `benchmarkFloor`
+previously handed the *audited* root to the `--finish` child as `PROJECT_ROOT`, so running
+the audit wrote `audit-bench.sh` rows into the dataset it was measuring — two snapshots of
+the same tree could differ by the act of auditing it, which is exactly the confusion O2
+exists to remove. It now points at a `mkdtemp` scratch root and cleans it in `finally`; the
+same applies to `benchmarkAppend`. Accepted consequence, stated rather than hidden: with the
+worktree's `.claude/` and `.uit` absent, `describeGroups` reports `0 hooks benchmarked` and
+every settings-listed script lands in the `*-unmeasured` bucket (11 extra `deferred` findings
+in the refreshed snapshot). That is pre-existing parser behaviour, not a regression — the
+unchanged HEAD generator run against the same root emits the same `0 hooks benchmarked` and
+the same unmeasured ids — because `describeGroups` parses the whole command string while the
+now-shipped `settings.json` writes `"…/sensitive-data-guard.mjs":8` with a `:N` suffix. The
+installed `.claude/` mirror (where those hooks actually resolve) is gitignored, so fixing the
+suffix stripping is TASK-234's consolidation work, not this task's; it is reported here
+because the refreshed `perf-findings.json` carries it. The tracked snapshot was regenerated
+rather than left stale, since its `generatedAt` is what every consumer reads to tell one
+measurement from another.

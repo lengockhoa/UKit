@@ -17,7 +17,9 @@
  *      count per (event, matcher) pair.
  *   3. micro-benchmark — live spawn measurements: the `bash` and `node` boot
  *      floor, the advisory telemetry child, each settings row's script, and the
- *      index/router helpers invoked per prompt.
+ *      index/router helpers invoked per prompt — plus an in-process measurement
+ *      of `appendTelemetryRow` itself, so the observability layer's own I/O is
+ *      measured rather than assumed (O5).
  *   4. git-log — hot-path files added in the regression window (SPEC §2.3).
  *
  * Honesty contract: a number is emitted only when it was measured. An area with
@@ -33,9 +35,10 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, '..', '..');
@@ -56,6 +59,8 @@ const PROCESSES_PER_HOOK_ROW = 3;
 
 const HOOKS_SUBPATH = ['templates', '.claude', 'hooks'];
 const CHAIN_RUNNER_LABEL = 'hook-chain-runner';
+// The ONE append API every hook writes through — the subject of the O5 benchmark.
+const TELEMETRY_MODULE_SUBPATH = ['templates', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'];
 
 // Index/router helpers a prompt or an edit pays a cold start for (SPEC §2.5).
 const ROUTER_HELPERS = [
@@ -365,23 +370,83 @@ function benchSpawn(file, args, iterations, env) {
   return summarise(samples);
 }
 
+/**
+ * Every benchmark that exercises the telemetry writer is pointed at a throwaway
+ * project root: the audit must never add rows to the dataset it is measuring,
+ * or two snapshots of the same tree would differ by the act of auditing them
+ * (O2/O5).
+ */
+function scratchRoot(label) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), `ukit-perf-${label}-`));
+}
+
 function benchmarkFloor(root, iterations) {
   const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
   const telemetryTwin = path.join(root, 'templates', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs');
-  return {
-    floor: {
-      bash: benchSpawn('bash', ['-c', 'true'], iterations, env),
-      node: benchSpawn('node', ['-e', '0'], iterations, env),
-    },
-    telemetryFinish: fs.existsSync(telemetryTwin)
-      ? benchSpawn('node', [telemetryTwin, '--finish'], iterations, {
-        ...env,
-        UKIT_TEL_HOOK: 'audit-bench.sh',
-        UKIT_TEL_RC: '0',
-        PROJECT_ROOT: root,
-      })
-      : null,
-  };
+  const scratch = scratchRoot('floor');
+  try {
+    return {
+      floor: {
+        bash: benchSpawn('bash', ['-c', 'true'], iterations, env),
+        node: benchSpawn('node', ['-e', '0'], iterations, env),
+      },
+      telemetryFinish: fs.existsSync(telemetryTwin)
+        ? benchSpawn('node', [telemetryTwin, '--finish'], iterations, {
+          ...env,
+          UKIT_TEL_HOOK: 'audit-bench.sh',
+          UKIT_TEL_RC: '0',
+          PROJECT_ROOT: scratch,
+          CLAUDE_PROJECT_DIR: scratch,
+        })
+        : null,
+    };
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** The telemetry writer a tree ships, preferring the template (like hooksDir). */
+function telemetryModulePath(root) {
+  const candidates = [
+    path.join(root, 'templates', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'),
+    path.join(root, '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+}
+
+/**
+ * O5: cost of one telemetry row as the writer actually pays it — the same
+ * `appendTelemetryRow` the hooks call, invoked in-process against a temp project
+ * root. The function is async only because the ESM writer must be imported
+ * dynamically; the measured region is synchronous I/O, not module loading.
+ */
+async function benchmarkAppend(root, iterations) {
+  const module = telemetryModulePath(root);
+  if (!module) return { stats: null, iterations, module: null, reason: 'telemetry writer not resolvable from this root' };
+  let dir = null;
+  try {
+    dir = scratchRoot('append');
+    const { appendTelemetryRow } = await import(pathToFileURL(module).href);
+    const row = {
+      v: 1,
+      ts: Date.now(),
+      hookEvent: 'PreToolUse',
+      hook: 'audit-append-bench.sh',
+      elapsedMs: 1,
+      outcome: 'ok',
+    };
+    const samples = [];
+    for (let i = 0; i < iterations; i += 1) {
+      const start = process.hrtime.bigint();
+      appendTelemetryRow(dir, 'audit-append-bench', row);
+      samples.push(Number(process.hrtime.bigint() - start) / 1e6);
+    }
+    return { stats: summarise(samples), iterations, module, reason: null };
+  } catch (error) {
+    return { stats: null, iterations, module, reason: `append measurement failed: ${error.message}` };
+  } finally {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Resolves the directory holding the shipped hooks, preferring the template. */
@@ -479,11 +544,11 @@ function finding(entry) {
 function slug(value) {
   return String(value).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 }
-
 function buildFindings(context) {
   const {
     telemetry, telemetryDetail, groups, floor, telemetryFinish, hookBench,
     routerBench, perHook, records, events, multiplicity, nested, additions, spawns,
+    appendBench, root,
   } = context;
 
   const findings = [];
@@ -691,7 +756,46 @@ function buildFindings(context) {
     status: 'not-a-bug',
   }));
 
-  // 9. Registered hooks with no rows at all — evidenced absence, not a guess.
+  // 9. The observability layer's own cost (O5) — measured in-process, against a
+  // throwaway project root, so auditing a tree never writes into the dataset
+  // whose rows the audit is counting. Below the hotspot bar this is a documented
+  // non-issue; above it the append joins the same per-call cost reducible by
+  // TASK-234's consolidation.
+  const appendStats = appendBench.stats;
+  if (appendStats && appendStats.p50 !== null) {
+    const hotspot = appendStats.p50 > HOTSPOT_P50_MS;
+    findings.push(finding({
+      id: 'telemetry-append-overhead',
+      area: 'telemetry append overhead — appendTelemetryRow, in-process against a throwaway project root',
+      evidence: 'micro-benchmark',
+      evidenceDetail: `appendTelemetryRow over ${appendBench.iterations} iterations against a temp project root (the audited telemetry dir is never written): p50 ${appendStats.p50.toFixed(3)}ms, p95 ${appendStats.p95.toFixed(3)}ms, max ${appendStats.max.toFixed(3)}ms, total ${appendStats.total.toFixed(3)}ms; writer ${appendBench.module ? path.relative(root, appendBench.module) : 'n/a'}`,
+      p50ms: appendStats.p50,
+      p95ms: appendStats.p95,
+      totalMs: appendStats.total,
+      invocations: appendBench.iterations,
+      rootCause: hotspot
+        ? `one synchronous append costs p50 ${appendStats.p50.toFixed(3)}ms — above the ${HOTSPOT_P50_MS}ms hotspot bar — so the observability layer is paying a measurable per-hook term on the hot path`
+        : `one synchronous append costs p50 ${appendStats.p50.toFixed(3)}ms (under the ${HOTSPOT_P50_MS}ms hotspot bar): the observability layer's own I/O is bounded by a single append plus an amortized 1-in-16 sampled sweep, so it is not the hook chain's dominant term`,
+      fixTask: hotspot ? 'TASK-234' : null,
+      status: hotspot ? 'confirmed' : 'not-a-bug',
+    }));
+  } else {
+    findings.push(finding({
+      id: 'telemetry-append-overhead',
+      area: 'telemetry append overhead — appendTelemetryRow, in-process against a throwaway project root',
+      evidence: 'unavailable',
+      evidenceDetail: `${telemetryDetail}; the append benchmark needs the telemetry writer (${TELEMETRY_MODULE_SUBPATH.join('/')}) resolvable from this root — ${appendBench.reason || 'not resolvable'}, so the observability layer's own cost stays unset rather than estimated`,
+      p50ms: null,
+      p95ms: null,
+      totalMs: null,
+      invocations: 0,
+      rootCause: 'the observability layer cannot be measured on a tree that ships no telemetry writer; the absence is reported instead of a plausible-looking number',
+      fixTask: null,
+      status: 'deferred',
+    }));
+  }
+
+  // 10. Registered hooks with no rows at all — evidenced absence, not a guess.
   const settingsScripts = [...new Set(groups.flatMap((group) => group.scripts.map((script) => script.script)))];
   for (const script of settingsScripts) {
     if (perHook.has(script)) continue;
@@ -720,6 +824,7 @@ function renderMeasureDoc(context) {
     generatedAt, root, telemetry, telemetryDetail, perHook, records, events,
     multiplicity, nested, groups, floor, telemetryFinish, hookBench, routerBench,
     additions, findings, settingsFile, iterations, hooksResolvedFrom,
+    telemetryRows, telemetryFiles, appendBench,
   } = context;
   const lines = [];
   lines.push('# perf-measure.md — raw measurement notes (TASK-233)');
@@ -728,7 +833,8 @@ function renderMeasureDoc(context) {
   lines.push('');
   lines.push('Appendix source for `docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md`. Every number in');
   lines.push('`perf-findings.json` comes from one of the four sources below. TASK-236 re-runs');
-  lines.push('the identical command for the before/after table (SPEC §5).');
+  lines.push('the identical command for the before/after table (SPEC §5). Two numbers from two');
+  lines.push('different snapshots are only comparable once their provenance line agrees.');
   lines.push('');
   lines.push('## 1. Reproduce');
   lines.push('');
@@ -736,13 +842,14 @@ function renderMeasureDoc(context) {
   lines.push('node scripts/perf/audit-perf.mjs \\');
   lines.push(`  --telemetry-dir "${telemetry.dir || path.join(root, '.ukit', 'storage', 'cache', 'hook-latency')}" \\`);
   lines.push(`  --out "${root}/scripts/perf/perf-findings.json"`);
+  lines.push('node scripts/perf/diff-perf-findings.mjs <earlier-snapshot>.json scripts/perf/perf-findings.json');
   lines.push('node --test tests/handoff/c33/perfFindings.test.js');
-  lines.push('```');
   lines.push('');
   lines.push(`- root: \`${root}\``);
   lines.push(`- settings.json: \`${settingsFile || 'NOT FOUND'}\``);
   lines.push(`- hooks resolved from: \`${hooksResolvedFrom || 'NOT FOUND'}\``);
   lines.push(`- telemetry: ${telemetry.available ? `\`${telemetry.dir}\` — ${telemetry.rows.length} rows in ${telemetry.files} files${telemetry.malformed ? ` (${telemetry.malformed} malformed lines skipped)` : ''}` : 'NOT PRESENT — every telemetry-sourced finding is `evidence: "unavailable"`'}`);
+  lines.push(`- snapshot provenance: generatedAt \`${generatedAt}\`, telemetryRows: ${telemetryRows}, telemetryFiles: ${telemetryFiles} — hooks append continuously, so a report is a point-in-time view, not a stable dataset`);
   lines.push(`- benchmark iterations per subject: ${iterations}`);
   lines.push('');
   lines.push('## 2. Process floor (live spawnSync, ms)');
@@ -757,8 +864,19 @@ function renderMeasureDoc(context) {
   lines.push('');
   lines.push(`A hook row = wrapper bash + node runtime + advisory telemetry child = **${PROCESSES_PER_HOOK_ROW} processes**.`);
   lines.push('');
-  lines.push('## 3. Per-hook standalone re-run (`/bin/bash <script>` with `{}` on stdin, ms)');
+  lines.push('## 3. Telemetry append overhead (O5 — in-process `appendTelemetryRow`, ms)');
   lines.push('');
+  if (appendBench.stats) {
+    lines.push('| subject | iterations | p50 | p95 | max |');
+    lines.push('|---|---|---|---|---|');
+    lines.push(`| \`appendTelemetryRow\` → throwaway temp root | ${appendBench.iterations} | ${appendBench.stats.p50.toFixed(3)} | ${appendBench.stats.p95.toFixed(3)} | ${appendBench.stats.max.toFixed(3)} |`);
+    lines.push('');
+    lines.push(`Writer: \`${appendBench.module ? path.relative(root, appendBench.module) : 'n/a'}\`. Measured against a temp project root, so auditing a tree never adds rows to the dataset it is counting.`);
+  } else {
+    lines.push(`NOT MEASURED — ${appendBench.reason || 'the telemetry writer is not resolvable from this root'}. The observability layer's own cost stays unset rather than estimated.`);
+  }
+  lines.push('');
+  lines.push('## 4. Per-hook standalone re-run (`/bin/bash <script>` with `{}` on stdin, ms)');
   lines.push('| hook | p50 | p95 | max |');
   lines.push('|---|---|---|---|');
   for (const [name, stats] of [...hookBench.entries()].sort((a, b) => b[1].p50 - a[1].p50)) {
@@ -766,7 +884,7 @@ function renderMeasureDoc(context) {
   }
   if (!hookBench.size) lines.push('| _(no settings hook resolvable from this root)_ | | | |');
   lines.push('');
-  lines.push('## 4. Router/index helper cold start (ms)');
+  lines.push('## 5. Router/index helper cold start (ms)');
   lines.push('');
   lines.push('| helper | p50 | p95 | max |');
   lines.push('|---|---|---|---|');
@@ -775,7 +893,7 @@ function renderMeasureDoc(context) {
   }
   if (!routerBench.size) lines.push('| _(no helper resolvable from this root)_ | | | |');
   lines.push('');
-  lines.push('## 5. Per-hook telemetry (every hook with rows)');
+  lines.push('## 6. Per-hook telemetry (every hook with rows)');
   lines.push('');
   lines.push('| hook | n | p50 | p95 | max | total |');
   lines.push('|---|---|---|---|---|---|');
@@ -783,7 +901,7 @@ function renderMeasureDoc(context) {
     lines.push(`| \`${hook}\` | ${stats.n} | ${stats.p50 ?? 'n/a'} | ${stats.p95 ?? 'n/a'} | ${stats.max ?? 'n/a'} | ${stats.total ?? 'n/a'} |`);
   }
   lines.push('');
-  lines.push('## 6. Per tool / per event cost (chain-runner total where present, else direct sum)');
+  lines.push('## 7. Per tool / per event cost (chain-runner total where present, else direct sum)');
   lines.push('');
   lines.push('| scope | calls | cost p50 | cost p95 | hook rows/call p50 | direct / chain-runner calls |');
   lines.push('|---|---|---|---|---|---|');
@@ -798,7 +916,7 @@ function renderMeasureDoc(context) {
     lines.push(`| event ${event} (clustered, gap ≤ ${CLUSTER_GAP_MS}ms) | ${entry.calls} | ${entry.cost.p50 ?? 'n/a'} | ${entry.cost.p95 ?? 'n/a'} | ${entry.hookRows.p50 ?? 'n/a'} | ${entry.byPath.direct} / ${entry.byPath.chainRunner} |`);
   }
   lines.push('');
-  lines.push('## 7. Hook multiplicity proof (repeat-fire check)');
+  lines.push('## 8. Hook multiplicity proof (repeat-fire check)');
   lines.push('');
   lines.push('| hook | max fires in one tool call | calls observed | fire-count distribution |');
   lines.push('|---|---|---|---|');
@@ -806,7 +924,7 @@ function renderMeasureDoc(context) {
     lines.push(`| \`${hook}\` | ${entry.maxPerCall} | ${entry.calls} | ${JSON.stringify(entry.distribution)} |`);
   }
   lines.push('');
-  lines.push('## 8. hook-chain-runner nested per-script (already-consolidated omp path)');
+  lines.push('## 9. hook-chain-runner nested per-script (already-consolidated omp path)');
   lines.push('');
   lines.push('| script | n | p50 | p95 | max |');
   lines.push('|---|---|---|---|---|');
@@ -814,7 +932,7 @@ function renderMeasureDoc(context) {
     lines.push(`| \`${name}\` | ${stats.n} | ${stats.p50} | ${stats.p95} | ${stats.max} |`);
   }
   lines.push('');
-  lines.push('## 9. settings.json groups (spawn budget per call)');
+  lines.push('## 10. settings.json groups (spawn budget per call)');
   lines.push('');
   lines.push('| event | matcher | hooks | registered timeouts | spawns/call |');
   lines.push('|---|---|---|---|---|');
@@ -822,7 +940,7 @@ function renderMeasureDoc(context) {
     lines.push(`| ${group.event} | ${group.matcher || '(all)'} | ${group.scripts.map((script) => script.script).join(', ')} | ${group.scripts.map((script) => `${script.timeout}s`).join(', ')} | ${group.scripts.length * PROCESSES_PER_HOOK_ROW} |`);
   }
   lines.push('');
-  lines.push('## 10. Recent hot-path additions (`git log --diff-filter=A`)');
+  lines.push('## 11. Recent hot-path additions (`git log --diff-filter=A`)');
   lines.push('');
   lines.push('| commit | date | subject | files added |');
   lines.push('|---|---|---|---|');
@@ -831,7 +949,7 @@ function renderMeasureDoc(context) {
   }
   if (!additions.length) lines.push('| _(none in window)_ | | | |');
   lines.push('');
-  lines.push('## 11. Findings emitted');
+  lines.push('## 12. Findings emitted');
   lines.push('');
   lines.push('| id | evidence | p50 | p95 | status | fixTask |');
   lines.push('|---|---|---|---|---|---|');
@@ -844,7 +962,7 @@ function renderMeasureDoc(context) {
 
 // --- main ------------------------------------------------------------------
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
   const root = options.root;
   const telemetryDir = options.telemetryDir || path.join(root, '.ukit', 'storage', 'cache', 'hook-latency');
@@ -864,6 +982,7 @@ function main() {
   const { floor, telemetryFinish } = benchmarkFloor(root, options.benchIterations);
   const { results: hookBench, dir: hooksResolvedFrom } = benchmarkHooks(root, groups, options.benchIterations);
   const routerBench = benchmarkRouterHelpers(root, options.benchIterations);
+  const appendBench = await benchmarkAppend(root, options.benchIterations);
   const additions = recentHotPathAdditions(root, options.sinceDays);
   const chainScripts = (() => {
     const lengths = new Map();
@@ -874,8 +993,13 @@ function main() {
     return [...lengths.entries()].sort((a, b) => b[1] - a[1]).map(([length]) => length)[0] || 0;
   })();
 
+  // Snapshot provenance (O2): the dataset grows while it is being audited
+  // (30k → 34k rows in two hours in the finding), so a report that does not
+  // state how many rows and files it looked at cannot be compared with another.
+  const telemetryRows = telemetry.available ? telemetry.rows.length : 0;
+  const telemetryFiles = telemetry.available ? telemetry.files : 0;
   const telemetryDetail = telemetry.available
-    ? `.ukit/storage/cache/hook-latency — ${telemetry.rows.length} rows across ${telemetry.files} session files, span ${telemetry.span || 'n/a'}`
+    ? `.ukit/storage/cache/hook-latency — ${telemetryRows} rows across ${telemetryFiles} session files, span ${telemetry.span || 'n/a'}`
     : `telemetry directory not present (${telemetry.dir || 'n/a'})`;
 
   const generatedAt = new Date().toISOString();
@@ -885,17 +1009,19 @@ function main() {
     perHook, records, events, multiplicity, nested, additions, settingsFile,
     iterations: options.benchIterations,
     sinceDays: options.sinceDays,
+    telemetryRows, telemetryFiles, appendBench,
     spawns: { chainScripts },
-    hooksResolvedFrom,
   };
   const findings = buildFindings({ ...context, generatedAt });
 
   const report = {
     generatedAt,
     schema: 'ukit-perf-findings/1',
+    telemetryRows,
+    telemetryFiles,
     sources: {
       telemetry: telemetry.available
-        ? { dir: telemetryDir, rows: telemetry.rows.length, files: telemetry.files }
+        ? { dir: telemetryDir, rows: telemetryRows, files: telemetryFiles }
         : { dir: telemetryDir, available: false },
       settings: settingsFile,
       hooksDir: hooksResolvedFrom,
@@ -911,10 +1037,10 @@ function main() {
 
   process.stdout.write(
     `${findings.length} findings → ${path.relative(root, outFile)}`
-    + ` (telemetry ${telemetry.available ? `${telemetry.rows.length} rows` : 'absent'},`
+    + ` (generatedAt ${generatedAt}, telemetry ${telemetry.available ? `${telemetryRows} rows / ${telemetryFiles} files` : 'absent'},`
     + ` settings ${settingsFile ? 'found' : 'missing'},`
     + ` ${groups.length} groups, ${hookBench.size} hooks benchmarked)\n`,
   );
 }
 
-main();
+await main();

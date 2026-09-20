@@ -6,7 +6,10 @@ import {
   estimateVerificationMinutes,
   validateTaskFile,
 } from '../../src/core/taskBudgetValidator.js';
-import { validateTaskFile as validateTaskFileTwin } from '../../templates/.claude/ukit/index/task-budget-validator.mjs';
+import {
+  estimateVerificationMinutes as estimateVerificationMinutesTwin,
+  validateTaskFile as validateTaskFileTwin,
+} from '../../templates/.claude/ukit/index/task-budget-validator.mjs';
 
 // Fixture 1 — small, well-formed task. 1 target bullet, 4 test-case rows, single trivial
 // vitest run, Goal does not start with investigate.
@@ -239,6 +242,43 @@ describe('estimateVerificationMinutes (table-driven)', () => {
       'yarn test:release-core': 3,
       'node scripts/release/verify-release.mjs': 2,
     });
+  });
+});
+
+// B2 — `yarn test <files>` is the repo's dominant verification form (package.json maps
+// `test` → `vitest run`), but it used to fall into the flat 1-minute fallback, so a 25-file
+// verification list scored 1 minute instead of 12.5 and slipped past maxVerificationMinutes.
+describe('estimateVerificationMinutes — `yarn test <files>` alias (B2)', () => {
+  it('case 1 — yarn test with 5 file args costs 2.5 in source and in the shipped twin', () => {
+    const commands = ['yarn test a b c d e'];
+    expect(estimateVerificationMinutes(commands)).toBe(2.5);
+    expect(estimateVerificationMinutesTwin(commands)).toBe(2.5);
+  });
+
+  it('case 2 — yarn test with zero file args contributes 0, not the 1-minute fallback', () => {
+    expect(estimateVerificationMinutes(['yarn test'])).toBe(0);
+    expect(estimateVerificationMinutesTwin(['yarn test'])).toBe(0);
+  });
+
+  it('case 3 — unrelated runners keep their 1-minute fallback', () => {
+    // `yarn test:unit` is a *different* script, not the `test` alias — the command boundary
+    // must not swallow the `:` form into the 0.5-per-file branch.
+    for (const command of ['npm test', 'vitest', 'yarn build', 'yarn test:unit']) {
+      expect(estimateVerificationMinutes([command]), command).toBe(1);
+      expect(estimateVerificationMinutesTwin([command]), command).toBe(1);
+    }
+  });
+
+  it('case 5 — flag arguments are not counted as files', () => {
+    const commands = ['yarn test --run tests/a.test.js'];
+    expect(estimateVerificationMinutes(commands)).toBe(0.5);
+    expect(estimateVerificationMinutesTwin(commands)).toBe(0.5);
+  });
+
+  it('case 1 regression — yarn vitest run keeps 0.5 per file in source and twin', () => {
+    const commands = ['yarn vitest run a.test.js b.test.js'];
+    expect(estimateVerificationMinutes(commands)).toBe(1);
+    expect(estimateVerificationMinutesTwin(commands)).toBe(1);
   });
 });
 
