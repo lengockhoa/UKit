@@ -160,12 +160,24 @@ export function mergeOmpConfig(existingText, renderedText) {
         report.addedModelRoleKeys.push(key);
       }
     }
-    const fragment = YAML.stringify(merged, { indent: 2 })
-      .trimEnd()
-      .split('\n')
-      .map((line) => `  ${line}`);
-    lines.splice(renderedRoles.start, renderedRoles.end - renderedRoles.start, 'modelRoles:', ...fragment);
-    report.preservedModelRoles = true;
+    // Skip regeneration when existing contributed nothing the rendered block
+    // doesn't already state — identical keys and values means the rendered
+    // block (interior comments included) already IS the merged result.
+    // Regenerating here would byte-shift installs whose file matches the
+    // template and break install idempotency.
+    const renderedKeys = Object.keys(renderedMap);
+    const mergedKeys = Object.keys(merged);
+    const identicalToRendered =
+      mergedKeys.length === renderedKeys.length &&
+      mergedKeys.every((k) => k in renderedMap && merged[k] === renderedMap[k]);
+    if (!identicalToRendered) {
+      const fragment = YAML.stringify(merged, { indent: 2 })
+        .trimEnd()
+        .split('\n')
+        .map((line) => `  ${line}`);
+      lines.splice(renderedRoles.start, renderedRoles.end - renderedRoles.start, 'modelRoles:', ...fragment);
+      report.preservedModelRoles = true;
+    }
   }
 
   // §7.2 splice — append preserved allow/deny keys to the rendered

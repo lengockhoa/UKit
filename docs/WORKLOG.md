@@ -1,4 +1,12 @@
 # Worklog
+## 2026-09-20 — C36 handoff-fullstack: omp native 3-tier model roles (TASK-001..005)
+
+- `templates/.omp/config.yml` modelRoles pins omp's native cost tiers `smol`/`default`/`slow` → `unic-lite`/`unic-code`/`unic-smart` (TASK-001/002), with `vision: unic-vision` kept as the capability lane; `lite`/`code`/`smart` preserved as independent back-compat alias keys (not references — overrides must edit the alias too).
+- Agents rebound: `.omp/agents/*.md` frontmatter now uses `@smol`/`@default`/`@slow`/`@vision` so bindings follow the modelRoles map; omp-rules overlay + UKIT_INTERNALS + core.md wording updated (TASK-003/004).
+- Migration: `mergeOmpConfig` merges `modelRoles` per key — user-pinned keys preserved, newly added template keys tracked via `addedModelRoleKeys`; `orchestration.modelTiers.*.ompRole` added to the runtime config template + `runtimeConfig.js` (lite→smol, code→default, smart→slow, vision→vision).
+- Release (TASK-005): `package.json` 2.7.0→2.7.1, CHANGELOG 2.7.1 entry, `npm publish --dry-run` verified; real publish deferred to R5.
+- Verification: cycle36 omp-native-tiers 81-line suite + ompConfigMerge + ompAgentParity/ompCommandParity/ompContextLayer + config-orchestration all green; full `yarn test` green.
+
 ## 2026-09-20 — C35 handoff-fullstack: OMP fully autonomous / unattended mode (TASK-008..014)
 
 - Product knob (TASK-008): `orchestration.permissionMode: "unattended"` declared in the config template + validated (`interactive`/`safe-auto` reserved). omp surface (TASK-009): `templates/.omp/config.yml` pins `approvalMode: yolo` + all ten `tools.approval.*: allow`; comment documents the C34→C35 supersession — omission was correct for user-choice-wins, now wrong for a declared product mode.

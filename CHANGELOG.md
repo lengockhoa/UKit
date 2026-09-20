@@ -2,6 +2,27 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.1 - 2026-09-20
+
+omp native-tier steering — cycle C36 (TASK-001..005).
+
+- `templates/.omp/config.yml` modelRoles now pins omp's native cost tiers
+  `smol`/`default`/`slow` (→ `unic-lite`/`unic-code`/`unic-smart`) so omp's
+  built-in tier steering resolves UKit's gateway aliases directly; `vision`
+  stays `unic-vision` (capability lane — unic-code/unic-smart cannot read
+  images on this gateway).
+- Back-compat: `lite`/`code`/`smart` kept as independent alias keys (not
+  references) resolving to the same unic-* values — a maintainer overriding
+  a cost tier must edit the matching alias too.
+- `.omp/agents/*.md` rebound from direct unic-* names to `@smol`/`@default`/
+  `@slow`/`@vision` frontmatter so agents follow the modelRoles map.
+- Migration: `mergeOmpConfig` merges `modelRoles` per key (user-pinned keys
+  preserved, newly added template keys recorded via `addedModelRoleKeys`)
+  instead of clobbering the whole map.
+- `orchestration.modelTiers.*.ompRole` added to the runtime config template
+  + `runtimeConfig.js` so each tier declares which modelRoles key it binds
+  (lite→smol, code→default, smart→slow, vision→vision).
+
 ## 2.7.0 - 2026-09-20
 
 OMP fully autonomous / unattended mode — cycle C35 (TASK-008..014).
