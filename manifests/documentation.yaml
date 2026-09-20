@@ -416,8 +416,8 @@ entries:
     load_policy: task-routed
     validation: [manual]
     archive_policy: never
-    budget: { max_lines: 160, enforcement: warning }
-    notes: 'canonical shared core; TASK-217 shrink 210→157 lines — budget 160 kept per SPEC §14 (now obeyed, warning-only)'
+    budget: { max_lines: 172, enforcement: warning }
+    notes: 'canonical shared core; TASK-217 shrink 210→157 lines, TASK-004 Stall & Wait Reporting block →165 lines — budget raised 160→172 keeping ~4% headroom (warning-only)'
   - id: tpl-omp-rules
     path: templates/.omp/RULES.md
     class: generated

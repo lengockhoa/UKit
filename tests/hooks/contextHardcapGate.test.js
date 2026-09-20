@@ -495,6 +495,43 @@ describe('context-hardcap-gate.sh', () => {
     expect(runHook().status).toBe(2); // empty cursor file = no run, block as before
   });
 
+  // -------------------------------------------------------------------------
+  // TASK-003: truncated payload salvage of tool_name. A complete recovered tool
+  // name takes the normal verdict path; an unrecoverable one emits `deny` —
+  // never `ask` (ask auto-approves under bypassPermissions on the direct host).
+  // -------------------------------------------------------------------------
+  describe('truncated payload salvage (TASK-003)', () => {
+    const MIB = 1024 * 1024;
+    const PAD = 'p'.repeat(3 * MIB);
+    const truncatedInput = (prefix) => `${prefix},"pad":"${PAD}`;
+
+    it('complete salvaged tool_name over cap -> normal hard block', () => {
+      writeConfig();
+      setPressure(168_695);
+      const res = runHook(truncatedInput('{"tool_name":"Edit","tool_input":{"file_path":"a.js"}'));
+      expect(res.status).toBe(2);
+      expect(res.stderr).toMatch(/BLOCKED \(context hard cap\)/);
+    });
+
+    it('complete salvaged tool_name under cap -> normal allow', () => {
+      writeConfig();
+      setPressure(100_000);
+      const res = runHook(truncatedInput('{"tool_name":"Bash","tool_input":{"command":"ls"}'));
+      expect(res.status).toBe(0);
+    });
+
+    it('cut INSIDE tool_name -> structured deny, never ask', () => {
+      writeConfig();
+      setPressure(168_695);
+      const res = runHook(truncatedInput('{"tool_name":"Edi'));
+      expect(res.status).toBe(0);
+      const line = res.stdout.split('\n').find((l) => l.trim().startsWith('{'));
+      const dec = line ? JSON.parse(line) : null;
+      expect(dec?.hookSpecificOutput?.permissionDecision).toBe('deny');
+      expect(res.stderr).toMatch(/BLOCKED/);
+    });
+  });
+
   it('template and installed mirror stay byte-identical', () => {
     expect(fs.readFileSync(MIRROR, 'utf8')).toBe(fs.readFileSync(HOOK, 'utf8'));
   });

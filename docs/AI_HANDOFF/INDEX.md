@@ -22,9 +22,12 @@ plan; do not implement from THIS spec):
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-233 | Performance audit + machine-readable findings | P0 | M | ready | - | - | tasks/TASK-233.md |
+| TASK-233 | Performance audit + machine-readable findings | P0 | M | pending_review | - | - | tasks/TASK-233.md |
 | TASK-234 | Consolidate settings.json hook groups via hook-chain-runner | P0 | L | ready | - | - | tasks/TASK-234.md |
-| TASK-235 | project-important.sh fast path (1.5s p95 tail) | P1 | M | ready | - | - | tasks/TASK-235.md |
+| TASK-235 | project-important.sh fast path (1.5s p95 tail) | P1 | M | in_progress | - | - | tasks/TASK-235.md |
 | TASK-236 | Final report + regression verification | P0 | M | ready | - | - | tasks/TASK-236.md |
 
-Updated: 2026-09-20 (C33 planning_done — lane-A 5 tasks ready; lane-B plan committed by parallel session)
+Lane-B waves: W1 = TASK-233 + TASK-235 (disjoint) · W2 = TASK-234 (waits lane-A
+TASK-003 — shared .claude/hooks/*.sh) · W3 = TASK-236.
+
+Updated: 2026-09-20 (lane-B: TASK-233 PASS → pending_review; TASK-235 running)

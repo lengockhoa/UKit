@@ -68,3 +68,56 @@ describe('protect-files.sh', () => {
     expect(runHook('/project/not-node_modules/file.js').status).toBe(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// TASK-003: truncated payload salvage of tool_input.file_path. A complete
+// recovered path gets the normal verdict; an incomplete/unrecoverable one
+// emits `deny` — never `ask` (ask auto-approves under bypassPermissions).
+// ---------------------------------------------------------------------------
+describe('protect-files.sh — truncated payload salvage (TASK-003)', () => {
+  const MIB = 1024 * 1024;
+  const PAD = 'p'.repeat(3 * MIB);
+  const truncatedInput = (prefix) => `${prefix},"pad":"${PAD}`;
+
+  function runRaw(input) {
+    const result = spawnSync('bash', [HOOK], { input, encoding: 'utf8', timeout: 30000 });
+    return {
+      status: Number(result.status ?? 1),
+      stdout: result.stdout ?? '',
+      stderr: result.stderr ?? '',
+    };
+  }
+
+  function decision(result) {
+    const line = result.stdout.split('\n').find((l) => l.trim().startsWith('{'));
+    try { return JSON.parse(line); } catch { return null; }
+  }
+
+  it('complete salvaged protected path (.env) -> deny verdict', () => {
+    const input = truncatedInput(
+      '{"tool_name":"Edit","tool_input":{"file_path":"/project/.env"}',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+    expect(decision(result)?.hookSpecificOutput?.permissionDecision).toBe('deny');
+  });
+
+  it('complete salvaged benign path -> normal allow (silent exit 0)', () => {
+    const input = truncatedInput(
+      '{"tool_name":"Edit","tool_input":{"file_path":"/project/src/app.js"}',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('');
+  });
+
+  it('cut INSIDE the file_path string -> deny, not ask', () => {
+    const input = truncatedInput(
+      '{"tool_name":"Edit","tool_input":{"file_path":"/project/.en',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+    expect(decision(result)?.hookSpecificOutput?.permissionDecision).toBe('deny');
+    expect(result.stderr).toMatch(/BLOCKED/);
+  });
+});

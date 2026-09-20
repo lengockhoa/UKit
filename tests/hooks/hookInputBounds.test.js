@@ -391,9 +391,23 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     // block is indistinguishable from a stall in the UI, so the refusal must
     // carry a reason — systemMessage on stdout, BLOCKED marker on stderr,
     // and never any payload bytes.
+    // TASK-003 note: a SIGKILLed `head -c` reader can die before flushing its
+    // staged prefix, so a stall cannot guarantee salvageable bytes — the
+    // salvage step finds nothing provably complete and the guard refuses.
     expect(result.status).toBe(2);
     expect(result.stdout).toContain('"systemMessage"');
     expect(result.stdout).not.toContain('ordinary text');
+    expect(result.stderr).toContain('BLOCKED');
+  });
+
+  it('sensitive-data-guard fails CLOSED when the stalled prefix is unrecoverable', () => {
+    // Held-open producer whose prefix cuts inside the scanned field: nothing is
+    // provably complete, so the guard refuses fail-closed (exit 2 + §8
+    // systemMessage, never `ask` — bypassPermissions auto-approves ask).
+    const result = runWithHeldStdin(SENSITIVE_GUARD, '{"hook_event_name":"UserPromptSubmit","prompt":"ordinary te', 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
+    expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
+    expect(result.status).toBe(2);
+    expect(result.stdout).toContain('"systemMessage"');
     expect(result.stderr).toContain('BLOCKED');
   });
 
@@ -407,5 +421,89 @@ describe('hook-input.sh — staging is bounded even when the producer holds stdi
     // its own staging bound, not on producer EOF, and advisory means exit 0.
     expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
     expect(result.status).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TASK-003: ukit_salvage_tool_field — bounded prefix salvage for truncated
+// payloads. The helper recovers a decision-relevant field ONLY when the value's
+// closing quote AND a following `,`/`}` boundary appear before the cut. Any
+// other shape (cut inside the string, no boundary proof, malformed prefix,
+// missing key) exits 3 so callers can emit a fail-closed `deny` — never `ask`
+// (bypassPermissions auto-approves `ask` on the direct host).
+// ---------------------------------------------------------------------------
+describe('hook-input.sh — ukit_salvage_tool_field (TASK-003)', () => {
+  function salvage(fileContent, field) {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-salvage-'));
+    const payloadPath = path.join(fixture, 'payload');
+    fs.writeFileSync(payloadPath, fileContent);
+    const script = path.join(fixture, 'salvage.sh');
+    fs.writeFileSync(
+      script,
+      [
+        '#!/bin/bash',
+        `source '${HOOK_INPUT_SH}'`,
+        `ukit_salvage_tool_field '${payloadPath}' '${field}'`,
+        'rc=$?',
+        'echo', // value writes raw bytes without a trailing newline — separate it from rc=
+        'echo "rc=$rc"',
+      ].join('\n'),
+    );
+    const started = Date.now();
+    const result = spawnSync('bash', [script], {
+      encoding: 'utf8',
+      timeout: SPAWN_TIMEOUT_MS,
+      killSignal: SPAWN_KILL_SIGNAL,
+    });
+    fs.rmSync(fixture, { recursive: true, force: true });
+    const lines = String(result.stdout ?? '').split('\n');
+    const rcLine = lines.findLast((l) => /^rc=\d+$/.test(l.trim()));
+    const value = lines.slice(0, lines.indexOf(rcLine)).join('\n');
+    return {
+      rc: Number((rcLine || 'rc=1').slice(3)),
+      value,
+      elapsed: Date.now() - started,
+      stderr: result.stderr ?? '',
+    };
+  }
+
+  it('exists as a helper defined by hook-input.sh', () => {
+    const source = fs.readFileSync(HOOK_INPUT_SH, 'utf8');
+    expect(source).toMatch(/ukit_salvage_tool_field\s*\(\)/);
+  });
+
+  it('recovers a complete field value whose boundary closed before the cut', () => {
+    const r = salvage('{"tool_input":{"command":"ls -la"},"other":"pad', 'tool_input.command');
+    expect(r.rc).toBe(0);
+    expect(r.value.trim()).toBe('ls -la');
+  });
+
+  it('treats a cut INSIDE the field string as incomplete (exit 3, no value)', () => {
+    const r = salvage('{"tool_input":{"command":"rm -rf /tm', 'tool_input.command');
+    expect(r.rc).toBe(3);
+  });
+
+  it('treats a closed quote with NO boundary proof as incomplete (err to deny)', () => {
+    // EOF right after the closing quote — cannot prove the value ended.
+    const r = salvage('{"tool_input":{"command":"ls"', 'tool_input.command');
+    expect(r.rc).toBe(3);
+  });
+
+  it('returns 3 on a malformed/non-JSON prefix within the bounded budget', () => {
+    const started = Date.now();
+    const r = salvage('not-json{{{', 'tool_input.command');
+    expect(r.rc).toBe(3);
+    expect(Date.now() - started).toBeLessThan(SPAWN_TIMEOUT_MS);
+  });
+
+  it('returns 3 when the requested field is absent from the prefix', () => {
+    const r = salvage('{"tool_input":{"file_path":"/x.js"},"z":', 'tool_input.command');
+    expect(r.rc).toBe(3);
+  });
+
+  it('recovers a top-level field (tool_name) with a provable boundary', () => {
+    const r = salvage('{"tool_name":"Edit","tool_input":{"file_path":', 'tool_name');
+    expect(r.rc).toBe(0);
+    expect(r.value.trim()).toBe('Edit');
   });
 });

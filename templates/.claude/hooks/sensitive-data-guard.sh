@@ -30,9 +30,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK_DIR="$SCRIPT_DIR"
 SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/sensitive-value-scanner.mjs"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-# Bounded stdin (H01) — fail-closed overflow: an oversized payload is REFUSED
-# (silent exit 2, nothing staged, nothing echoed). The gate never truncates
-# unknown overflow and never materializes it in a shell variable.
+# Bounded stdin (H01). TASK-003: staging uses `truncate` so a cut payload can be
+# SALVAGED — when the decision-relevant field is provably complete the guard
+# runs the real scan on it; when it cannot be recovered the gate refuses
+# fail-closed (exit 2 + §8 systemMessage, never `ask`: bypassPermissions
+# auto-approves `ask` on the direct host — review R1-1).
 # shellcheck source=/dev/null
 if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
 # TASK-019: arm advisory latency telemetry; the finish row is written by the
@@ -40,7 +42,7 @@ if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
 # runtime (pre-install tree) simply leaves telemetry off.
 source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   trap ukit_cleanup_hook_input EXIT
-  ukit_stage_hook_input 2097152 refuse
+  ukit_stage_hook_input 2097152 truncate
   STAGE_RC=$?
   if [ "$STAGE_RC" -ne 0 ]; then
     # BUG-C21-02: a fail-closed refusal must never be a SILENT block — emit the
@@ -50,6 +52,40 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
     printf '%s\n' '{"systemMessage":"UKit sensitive-data gate blocked this call: the payload could not be staged within bounds (oversized or stalled stdin), so it was never scanned. Fail-closed — reduce the payload or check for a stalled producer."}'
     echo 'BLOCKED (sensitive data gate): payload could not be staged within bounds; never scanned (fail-closed).' >&2
     exit 2
+  fi
+  # TASK-003 degraded-path salvage: recover hook_event_name + the channel's
+  # scanned field (prompt for UserPromptSubmit; tool_name + the decision field
+  # for PreToolUse Read/Grep/Bash). Every salvage step must prove its field
+  # COMPLETE; any failure refuses fail-closed — a partial field is never
+  # scanned (a truncated dangerous shape could parse benign = fail-open).
+  if ukit_input_degraded; then
+    __ukit_salvage_fail() {
+      printf '%s\n' '{"systemMessage":"UKit sensitive-data gate blocked this call: the tool-call payload was truncated or stalled during stdin staging and its scanned field could not be recovered intact, so it was never scanned. Fail-closed — reduce the payload or check for a stalled producer."}'
+      echo 'BLOCKED (sensitive data gate): truncated/stalled payload; scanned field unrecoverable — refused fail-closed.' >&2
+      exit 2
+    }
+    UKIT_SALVAGED_EVENT="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" "hook_event_name")" || __ukit_salvage_fail
+    UKIT_SALVAGED_TOOL_NAME=""
+    UKIT_SALVAGED_FIELD_NAME=""
+    UKIT_SALVAGED_FIELD_VALUE=""
+    case "$UKIT_SALVAGED_EVENT" in
+      UserPromptSubmit)
+        UKIT_SALVAGED_FIELD_NAME="prompt"
+        UKIT_SALVAGED_FIELD_VALUE="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" "prompt")" || __ukit_salvage_fail
+        ;;
+      PreToolUse)
+        UKIT_SALVAGED_TOOL_NAME="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" "tool_name")" || __ukit_salvage_fail
+        case "$UKIT_SALVAGED_TOOL_NAME" in
+          Read) UKIT_SALVAGED_FIELD_NAME="file_path" ;;
+          Grep) UKIT_SALVAGED_FIELD_NAME="path" ;;
+          Bash) UKIT_SALVAGED_FIELD_NAME="command" ;;
+          *) __ukit_salvage_fail ;;
+        esac
+        UKIT_SALVAGED_FIELD_VALUE="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" "tool_input.$UKIT_SALVAGED_FIELD_NAME")" || __ukit_salvage_fail
+        ;;
+      *) __ukit_salvage_fail ;;
+    esac
+    UKIT_SALVAGE_ACTIVE=1
   fi
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
@@ -90,7 +126,7 @@ else
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
 
-INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" SCRIPT_PATH="$SCRIPT_PATH" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" SCRIPT_PATH="$SCRIPT_PATH" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" UKIT_SALVAGE_ACTIVE="${UKIT_SALVAGE_ACTIVE:-0}" UKIT_SALVAGED_EVENT="${UKIT_SALVAGED_EVENT:-}" UKIT_SALVAGED_TOOL_NAME="${UKIT_SALVAGED_TOOL_NAME:-}" UKIT_SALVAGED_FIELD_NAME="${UKIT_SALVAGED_FIELD_NAME:-}" UKIT_SALVAGED_FIELD_VALUE="${UKIT_SALVAGED_FIELD_VALUE:-}" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 // BUG-C21-03 (chosen posture: FAIL-CLOSED, parity with the staging refusal):
 // a wedged scan must never pass an uninspected payload. The deadline emits a
@@ -126,6 +162,22 @@ const payload = (() => {
     return {};
   }
 })();
+
+// TASK-003: on the degraded path the staged prefix cannot parse, so the shell
+// handed us the provably-COMPLETE salvaged fields — reconstruct just enough
+// payload for the normal channel scan below.
+if (process.env.UKIT_SALVAGE_ACTIVE === '1' && process.env.UKIT_SALVAGED_EVENT) {
+  payload.hook_event_name = process.env.UKIT_SALVAGED_EVENT;
+  if (process.env.UKIT_SALVAGED_EVENT === 'PreToolUse' && process.env.UKIT_SALVAGED_TOOL_NAME) {
+    payload.tool_name = process.env.UKIT_SALVAGED_TOOL_NAME;
+    payload.tool_input = {};
+    if (process.env.UKIT_SALVAGED_FIELD_NAME) {
+      payload.tool_input[process.env.UKIT_SALVAGED_FIELD_NAME] = process.env.UKIT_SALVAGED_FIELD_VALUE;
+    }
+  } else if (process.env.UKIT_SALVAGED_EVENT === 'UserPromptSubmit') {
+    payload.prompt = process.env.UKIT_SALVAGED_FIELD_VALUE;
+  }
+}
 
 const projectRoot = process.env.PROJECT_ROOT || process.cwd();
 

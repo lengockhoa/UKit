@@ -169,6 +169,125 @@ ukit_emit_input_degraded() {
   exit 0
 }
 
+# TASK-003 (salvage verdicts from truncated payloads): when the staged payload
+# is flagged truncated/stalled, a gated hook may still recover a DECISION-RELEVANT
+# field if that field's value is provably COMPLETE — the closing quote AND a
+# following `,`/`}` boundary must appear before the cut. Anything else (cut
+# inside the string, EOF right after the quote, malformed prefix, missing key)
+# is unrecoverable: callers map that to `deny`, never `ask` (bypassPermissions
+# auto-approves `ask` on the direct host = gates silently skipped).
+#
+# Contract:
+#   ukit_salvage_tool_field <json-file> <dotted-field>
+#     stdout: the decoded string value (single line may contain \n escapes
+#             decoded — the value itself is written raw)
+#     exit 0 — field recovered AND proven complete
+#     exit 3 — unrecoverable / incomplete / malformed / non-string value
+#   Budget: UKIT_SALVAGE_BUDGET_MS (default 3000) bounds the node process; the
+#   file is already capped by staging (≤2MiB), so no unbounded reads.
+#   Single string fields only — this is a salvage step, not a JSON repairer.
+ukit_salvage_tool_field() {
+  UKIT_SALVAGE_FILE="$1" UKIT_SALVAGE_FIELD="$2" \
+  UKIT_SALVAGE_BUDGET_MS="${UKIT_SALVAGE_BUDGET_MS:-3000}" node <<'UKIT_SALVAGE_NODE'
+const budget = Number.parseInt(process.env.UKIT_SALVAGE_BUDGET_MS || '3000', 10) || 3000;
+setTimeout(() => process.exit(3), budget).unref();
+const fs = require('fs');
+const fail = () => process.exit(3);
+let data;
+try {
+  data = fs.readFileSync(process.env.UKIT_SALVAGE_FILE || '', 'utf8');
+} catch {
+  fail();
+}
+const dotted = String(process.env.UKIT_SALVAGE_FIELD || '').split('.').filter(Boolean);
+if (!data || data[0] !== '{' || dotted.length === 0 || dotted.length > 4) fail();
+
+const isWs = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r';
+const skipWs = (s, i) => { while (i < s.length && isWs(s[i])) i += 1; return i; };
+// End index of the string literal starting at `start` (which must be `"`), or -1
+// when the string is cut before its closing quote.
+const scanStringEnd = (s, start) => {
+  for (let i = start + 1; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '\\') { i += 1; continue; }
+    if (c === '"') return i;
+  }
+  return -1;
+};
+// Closing brace matching the `{` at `open` (string-aware), or -1 if unclosed.
+const matchBrace = (s, open) => {
+  let depth = 0;
+  for (let i = open; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '"') {
+      const end = scanStringEnd(s, i);
+      if (end === -1) return -1;
+      i = end;
+      continue;
+    }
+    if (c === '{') depth += 1;
+    else if (c === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+};
+// Find `"key"` used as an object key inside region [lo, hi); returns the index
+// of its `:` or -1. A bare `"key"` inside a string value cannot produce this
+// shape (its quotes are escaped), and non-key uses lack the `:` — both are
+// skipped by scanning forward.
+const findKey = (s, key, lo, hi) => {
+  const needle = `"${key}"`;
+  let pos = s.indexOf(needle, lo);
+  while (pos !== -1 && pos < hi) {
+    const colon = skipWs(s, pos + needle.length);
+    if (colon < hi && colon < s.length && s[colon] === ':') {
+      const prev = pos - 1;
+      const pc = prev >= 0 ? s[prev] : '';
+      if (prev < 0 || pc === '{' || pc === ',' || isWs(pc)) return colon;
+    }
+    pos = s.indexOf(needle, pos + 1);
+  }
+  return -1;
+};
+
+let regionLo = 0;
+let regionHi = data.length;
+for (let k = 0; k < dotted.length; k += 1) {
+  const colon = findKey(data, dotted[k], regionLo, regionHi);
+  if (colon === -1) fail();
+  const vstart = skipWs(data, colon + 1);
+  if (vstart >= data.length) fail();
+  const last = k === dotted.length - 1;
+  const c = data[vstart];
+  if (!last) {
+    if (c !== '{') fail();
+    const close = matchBrace(data, vstart);
+    // An unclosed parent object still bounds the search to what arrived; the
+    // leaf's own boundary proof below decides completeness.
+    regionLo = vstart + 1;
+    regionHi = close === -1 ? data.length : close;
+    continue;
+  }
+  if (c !== '"') fail(); // string fields only
+  const end = scanStringEnd(data, vstart);
+  if (end === -1) fail(); // cut inside the value — never trust a partial field
+  const after = skipWs(data, end + 1);
+  if (after >= data.length) fail(); // closed quote but no boundary proof — err closed
+  const boundary = data[after];
+  if (boundary !== ',' && boundary !== '}') fail();
+  try {
+    process.stdout.write(JSON.parse(data.slice(vstart, end + 1)));
+  } catch {
+    fail();
+  }
+  process.exit(0);
+}
+fail();
+UKIT_SALVAGE_NODE
+}
+
 ukit_cleanup_hook_input() {
   # TASK-019: emit the telemetry finish marker while the staged payload file
   # still exists (its mtime is the envelope start). Strictly advisory — the

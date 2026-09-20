@@ -87,3 +87,14 @@ promise isn't overstated. Do NOT add the repo-only Release Policy to templates.
 <!--
 Executor Report / Reviewer Verdict appended below.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-opus-4-5
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: FAIL tests/consistency/c33Guidance.test.js > marker heading present — AssertionError: templates/CLAUDE.md missing "## Stall & Wait Reporting"; FAIL > block is <=15 lines — templates/CLAUDE.md: block not found (2 tests failed)
+Verification Output:
+- `yarn test tests/consistency/c33Guidance.test.js` → 1 file passed, 2 tests passed (GREEN).
+- `yarn test tests/consistency tests/render` → 10 failed | 320 passed | 4 skipped (334). All 10 failures are pre-existing worktree environment gaps — missing gitignored runtime artifacts (.claude/ mirrors, .omp/, .ukit/, .codex/, docs/WORKLOG_ARCHIVE.md). Baseline (git stash, pre-change) run: 16 failed | 312 passed — a superset; zero regressions from this change. docContracts budget tests now pass after raising the core.md warning budget 160→172 (test floor 158→170) to fit the mandated ≤15-line block (file: 157→165 lines).
+Status: PASS
+Note: New block added once in templates/instructions/core.md, registered in layout.yaml for all 4 marker-bearing outputs, rendered via `yarn docs:render`; rules STALL-01/02/03 added to manifests/instructionRules.yaml. templates/.omp/AGENTS.md is a thin @../AGENTS.md import — no separate edit needed. git diff of templates shows only the new block. Remaining suite failures need `ukit install` in the worktree (missing runtime mirrors), unrelated to this task.

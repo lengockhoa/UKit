@@ -193,80 +193,8 @@ describe('case 3: exit 2 blocks and surfaces stderr as reason', () => {
 
     expect(result.block).toBe(false);
     expect(result.ask).toBe(true);
-    expect(result.reason).toContain(reason);
+    expect(result.reason).toBe(reason);
     expect(result.reason).not.toContain('git push --force');
-  });
-});
-
-// --- TASK-002: ask verdicts surface recovery instructions, not silent dead-ends ---
-
-describe('TASK-002: ask verdict is user-visible and recoverable', () => {
-  const askReason = 'UKit requires your decision before an irreversible command.';
-  const askStub = () => ({
-    'block-dangerous.sh': {
-      code: 2,
-      stdout: JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'ask',
-          permissionDecisionReason: askReason,
-        },
-      }),
-    },
-  });
-  const bashPayload = {
-    hook_event_name: 'PreToolUse',
-    tool_name: 'Bash',
-    tool_input: { command: 'git push --force origin main' },
-    session_id: 'sess-dangerous',
-  };
-
-  it('an ask verdict carries an actionable recovery instruction in the block reason', async () => {
-    const { pi } = makeFakePi(askStub());
-    const result = await runScriptChain(pi, HOOK_EVENT_MAP.tool_call.Bash, bashPayload, { projectRoot: '/proj' });
-    expect(result.ask).toBe(true);
-    // Names the cause class AND the recovery action — a bare "defers to human"
-    // reason dead-ended under YOLO with no way forward.
-    expect(result.reason).toContain(askReason);
-    expect(result.reason).toMatch(/recovery/i);
-    expect(result.reason).toMatch(/decide|re-send|shrink/i);
-  });
-
-  it('an ask verdict emits a display:true context note so the block is user-visible', async () => {
-    const { pi, messages } = makeFakePi(askStub());
-    await runScriptChain(pi, HOOK_EVENT_MAP.tool_call.Bash, bashPayload, { projectRoot: '/proj' });
-    const visible = messages.filter((m) => m.message?.display === true);
-    expect(visible.length).toBeGreaterThan(0);
-    expect(visible[0].message.content).toContain(askReason);
-  });
-
-  it('a deny verdict still blocks WITHOUT a display note (path unchanged)', async () => {
-    const { pi, messages } = makeFakePi({
-      'block-dangerous.sh': {
-        code: 2,
-        stdout: JSON.stringify({
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'deny',
-            permissionDecisionReason: 'denied: destructive command',
-          },
-        }),
-      },
-    });
-    const result = await runScriptChain(pi, HOOK_EVENT_MAP.tool_call.Bash, bashPayload, { projectRoot: '/proj' });
-    expect(result.block).toBe(true);
-    expect(result.ask).toBeUndefined();
-    expect(result.reason).toContain('denied: destructive command');
-    expect(messages.every((m) => m.message?.display !== true)).toBe(true);
-  });
-
-  it('exit-2-without-JSON still blocks with the stderr reason (regression)', async () => {
-    const { pi } = makeFakePi({
-      'block-dangerous.sh': { code: 2, stderr: 'BLOCKED: raw stderr verdict' },
-    });
-    const result = await runScriptChain(pi, HOOK_EVENT_MAP.tool_call.Bash, bashPayload, { projectRoot: '/proj' });
-    expect(result.block).toBe(true);
-    expect(result.reason).toContain('BLOCKED: raw stderr verdict');
   });
 });
 

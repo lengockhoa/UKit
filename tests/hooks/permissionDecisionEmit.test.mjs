@@ -60,7 +60,7 @@ function runHook(hookPath, payload, { marker, env = {} } = {}) {
 
 // Streaming spawn for the truncated/stalled-staging fixture: partial JSON with
 // the pipe held open past UKIT_HOOK_STAGE_MS.
-function runHookStalled(hookPath, { marker, deadlineMs = 8000 } = {}) {
+function runHookStalled(hookPath, { marker, deadlineMs = 8000, prefix = '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /"' } = {}) {
   return new Promise((resolve) => {
     const child = spawn('bash', [hookPath], {
       env: cleanEnv({
@@ -81,7 +81,7 @@ function runHookStalled(hookPath, { marker, deadlineMs = 8000 } = {}) {
       clearTimeout(killer);
       resolve({ status: code, timedOut: false, stdout, stderr });
     });
-    child.stdin.write('{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /"');
+    child.stdin.write(prefix);
     // intentionally never end() — the staging bound must cut the read
   });
 }
@@ -193,31 +193,40 @@ describe('block-dangerous.sh — decision shape per harness (e2e)', () => {
   });
 });
 
-describe('staging-degraded paths keep `ask` on both harness legs (edge)', () => {
-  it('case 5a: block-dangerous truncated payload, direct host -> ask JSON, exit 0', async () => {
+// TASK-003: the stalled fixture cuts INSIDE tool_input.command / before a
+// provable field boundary, so the salvage step cannot recover a complete field.
+// The degraded verdict is now `deny` on BOTH harness legs — `ask` auto-approves
+// under bypassPermissions on the direct host (R1-1), so it is not a closed
+// verdict; `deny` is the only verdict both hosts treat as closed.
+describe('staging-degraded paths emit `deny` on both harness legs (edge, TASK-003)', () => {
+  it('case 5a: block-dangerous truncated payload, direct host -> deny JSON, exit 0', async () => {
     const result = await runHookStalled(BLOCK_DANGEROUS, { marker: false });
     expect(result.timedOut).toBe(false);
     expect(result.status).toBe(0);
     const decision = parseStdoutJson(result.stdout);
-    expect(decision?.hookSpecificOutput?.permissionDecision).toBe('ask');
+    expect(decision?.hookSpecificOutput?.permissionDecision).toBe('deny');
     expect(decision?.hookSpecificOutput?.permissionDecisionReason?.length).toBeGreaterThan(0);
     expect(result.stderr).toContain('BLOCKED');
   });
 
-  it('case 5b: block-dangerous truncated payload, chain -> ask JSON, exit 2', async () => {
+  it('case 5b: block-dangerous truncated payload, chain -> deny JSON, exit 2', async () => {
     const result = await runHookStalled(BLOCK_DANGEROUS, { marker: true });
     expect(result.timedOut).toBe(false);
     expect(result.status).toBe(2);
     const decision = parseStdoutJson(result.stdout);
-    expect(decision?.hookSpecificOutput?.permissionDecision).toBe('ask');
+    expect(decision?.hookSpecificOutput?.permissionDecision).toBe('deny');
   });
 
-  it('case 5c: context-hardcap-gate truncated payload, direct host -> ask JSON, exit 0', async () => {
-    const result = await runHookStalled(HARD_CAP, { marker: false });
+  it('case 5c: context-hardcap-gate truncated payload, direct host -> deny JSON, exit 0', async () => {
+    // Cut INSIDE tool_name so the gate's only decision field is unrecoverable.
+    const result = await runHookStalled(HARD_CAP, {
+      marker: false,
+      prefix: '{"hook_event_name":"PreToolUse","tool_name":"Edi',
+    });
     expect(result.timedOut).toBe(false);
     expect(result.status).toBe(0);
     const decision = parseStdoutJson(result.stdout);
-    expect(decision?.hookSpecificOutput?.permissionDecision).toBe('ask');
+    expect(decision?.hookSpecificOutput?.permissionDecision).toBe('deny');
   });
 });
 

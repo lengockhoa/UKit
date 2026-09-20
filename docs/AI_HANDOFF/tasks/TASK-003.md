@@ -116,3 +116,12 @@ Keep the salvage single-field-per-hook; do not build a general JSON repairer.
 <!--
 Executor Report / Reviewer Verdict appended below.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code (Bash harness)
+EXECUTOR_MODEL: claude-sonnet-4-5
+EXECUTOR_SUBAGENT: -
+RED_OUTPUT: 17 failures across 5 files before implementation, e.g. `expected 127 to be 3` (ukit_salvage_tool_field missing), `permissionDecision === "ask"` where `deny` required: "complete salvaged dangerous command (root force-delete) -> deny, never fail-open" FAIL, "cut INSIDE the command string -> deny, not ask" FAIL, "cut INSIDE the file_path string -> deny, not ask" FAIL, "cut INSIDE tool_name -> structured deny, never ask" FAIL, "complete salvaged benign command -> clean pass, not a refusal" FAIL.
+Verification Output: `yarn test tests/hooks/hookInputBounds.test.js tests/hooks/blockDangerous.test.js tests/hooks/protectFiles.test.js tests/hooks/sensitiveDataGuard.test.js tests/hooks/contextHardcapGate.test.js tests/hooks/permissionDecisionEmit.test.mjs` → Test Files 6 passed (6); Tests 172 passed (172). All TASK-003 salvage cases green.
+Status: PASS
+Note: salvage contract = exit 0 with decoded value only when the field's closing quote AND a following `,`/`}` boundary precede the cut; exit 3 otherwise. Gates map non-complete salvage to `deny` (never `ask`); sensitive-data-guard keeps its exit-2 + systemMessage refusal shape (fail-closed on both hosts). Its staging policy changed refuse→truncate so a cut payload can be salvaged; a SIGKILLed `head -c` stages zero bytes, so stall-only paths deterministically refuse (documented in tests). permissionDecisionEmit cases 5a/5b/5c updated to expect `deny` on degraded paths per review R1-1. Installed ↔ template parity verified byte-identical for all touched files.

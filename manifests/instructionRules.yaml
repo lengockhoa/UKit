@@ -87,6 +87,32 @@ rules:
       `WAITING ON YOU:` line and schedule a one-shot wakeup when available.
     marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: 'WAITING ON YOU'
+  - id: STALL-01
+    title: Announce waits, verbatim errors, never blame UKit
+    kind: critical
+    statement: >-
+      Long waits must be announced as they happen, any API/tool error surfaced
+      verbatim in the same turn, and network/API named as the suspect on long
+      stalls — never blaming UKit.
+    marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'never blame UKit'
+  - id: STALL-02
+    title: Stall rules extend every-stop-says-why
+    kind: supporting
+    statement: >-
+      The stall/wait reporting rules extend the existing every-stop-names-its-
+      reason contract (EXEC-04); they do not replace it.
+    marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+  - id: STALL-03
+    title: One-tool-call workaround is conditional only
+    kind: critical
+    statement: >-
+      Falling back to one tool call per assistant message is a conditional
+      workaround that fires only when malformed/concatenated tool-input errors
+      are observed or the harness version is known-affected — healthy hosts
+      keep using legitimate parallel calls.
+    marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
+    anchor: 'one tool call per assistant message'
   - id: LONG-01
     title: LAND one thing, DEFER the rest, DELEGATE broad work
     kind: supporting

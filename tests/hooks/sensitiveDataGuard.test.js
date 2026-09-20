@@ -497,7 +497,7 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
   });
 
   it('arms the scanner lane: node spawn passes UKIT_HOOK_DEADLINE_MS and the wrapped module carries SCRIPT_ARM + EXIT_ARM', () => {
-    expect(HOOK_SRC).toMatch(/UKIT_HOOK_DEADLINE_MS=\S+\s+node\s*<<'NODE'/);
+    expect(HOOK_SRC).toMatch(/UKIT_HOOK_DEADLINE_MS=\S+(\s+\w+=\S+)*\s+node\s*<<'NODE'/);
     const decl = /SCRIPT_PATH="\$HOOK_DIR\/\.\.\/(ukit\/[\w./-]+\.mjs)"/.exec(HOOK_SRC);
     expect(decl, 'hook must declare SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/sensitive-value-scanner.mjs"').not.toBeNull();
     const resolved = path.join(REPO_ROOT, 'templates', '.claude', decl[1]);
@@ -513,5 +513,94 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     const item = (manifest.items || []).find((entry) => entry.id === 'hook-sensitive-data-guard');
     expect(item, 'manifest item hook-sensitive-data-guard').toBeTruthy();
     expect(item.requires).toContain('ukit-runtime-scripts');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TASK-003: truncated payload salvage. The guard stages with `truncate` now so a
+// cut payload can be salvaged: a COMPLETE recovered scanned field gets the real
+// scan verdict; an unrecoverable one is refused fail-closed (exit 2 + §8
+// systemMessage — never `ask`, which auto-approves under bypassPermissions).
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.sh — truncated payload salvage (TASK-003)', () => {
+  const MIB = 1024 * 1024;
+  const PAD = 'p'.repeat(3 * MIB);
+  const truncatedInput = (prefix) => `${prefix},"pad":"${PAD}`;
+
+  function runRaw(input) {
+    try {
+      const stdout = execFileSync('bash', [HOOK], {
+        input,
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: { ...process.env, CLAUDE_PROJECT_DIR: tempRoot },
+        timeout: 30000,
+      });
+      return { status: 0, stdout, stderr: '' };
+    } catch (error) {
+      return {
+        status: Number(error.status ?? error.code ?? 1),
+        stdout: error.stdout?.toString?.() ?? '',
+        stderr: error.stderr?.toString?.() ?? '',
+      };
+    }
+  }
+
+  function stdoutJson(result) {
+    const line = result.stdout.split('\n').find((l) => l.trim().startsWith('{'));
+    try { return JSON.parse(line); } catch { return null; }
+  }
+
+  it('complete salvaged secret-dumping command (cat .env) -> blocked', () => {
+    const input = truncatedInput(
+      '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat .env"}',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/BLOCKED/);
+  });
+
+  it('complete salvaged benign command -> clean pass, not a refusal', () => {
+    const input = truncatedInput(
+      '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"}',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+  });
+
+  it('complete salvaged Read of a secret file -> blocked', () => {
+    const input = truncatedInput(
+      '{"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"/app/.env"}',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(2);
+  });
+
+  it('complete salvaged prompt containing a secret -> blocked', () => {
+    const input = truncatedInput(
+      `{"hook_event_name":"UserPromptSubmit","prompt":"use this key ${FAKE_OPENAI_KEY}"}`,
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(2);
+  });
+
+  it('cut INSIDE the scanned field -> fail-closed refusal, never ask', () => {
+    const input = truncatedInput(
+      '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat .en',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(2);
+    const msg = stdoutJson(result);
+    expect(typeof msg?.systemMessage).toBe('string');
+    // Never `ask`: bypassPermissions auto-approves ask; this gate stays closed.
+    expect(msg?.hookSpecificOutput?.permissionDecision).not.toBe('ask');
+  });
+
+  it('unrecoverable tool_name on a truncated PreToolUse -> fail-closed refusal', () => {
+    const input = truncatedInput(
+      '{"hook_event_name":"PreToolUse","tool_name":"Bas',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(2);
   });
 });

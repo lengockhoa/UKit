@@ -159,3 +159,88 @@ describe('block-dangerous.sh', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// TASK-003: truncated/stalled payload salvage. When the staged payload is cut,
+// the gate attempts a bounded prefix salvage of tool_input.command. A COMPLETE
+// recovered command gets the normal verdict; an incomplete/unrecoverable one
+// emits `deny` — never `ask` (ask auto-approves under bypassPermissions).
+// ---------------------------------------------------------------------------
+describe('block-dangerous.sh — truncated payload salvage (TASK-003)', () => {
+  const MIB = 1024 * 1024;
+  const PAD = 'p'.repeat(3 * MIB);
+  // Trailing padding field pushes the payload past the 2MiB staging cap so the
+  // staged file is a real truncated prefix. `command` must come before the pad.
+  const truncatedInput = (prefix) =>
+    `${prefix},"pad":"${PAD}`;
+
+  function runRaw(input, { env = process.env } = {}) {
+    const result = spawnSync('bash', [HOOK], { input, encoding: 'utf8', env, timeout: 30000 });
+    return {
+      status: Number(result.status ?? 1),
+      stdout: result.stdout ?? '',
+      stderr: result.stderr ?? '',
+    };
+  }
+
+  function decision(result) {
+    const line = result.stdout.split('\n').find((l) => l.trim().startsWith('{'));
+    try { return JSON.parse(line); } catch { return null; }
+  }
+
+  it('complete salvaged benign command -> normal verdict (allow), not ask/deny', () => {
+    const safeRm = 'rm -rf node_modules';
+    const input = truncatedInput(
+      `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(safeRm)}}`,
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('');
+  });
+
+  it('complete salvaged dangerous command (root force-delete) -> deny, never fail-open', () => {
+    const dangerRm = 'rm -rf /';
+    const input = truncatedInput(
+      `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(dangerRm)}}`,
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+    expect(decision(result)?.hookSpecificOutput?.permissionDecision).toBe('deny');
+  });
+
+  it('cut INSIDE the command string -> deny, not ask (partial never reaches a verdict)', () => {
+    // A partial dangerous command — the truncated tail could parse benign, so
+    // it must never be evaluated. deny is the only verdict both hosts close.
+    const input = truncatedInput(
+      '{"tool_name":"Bash","tool_input":{"command":"rm -rf /tm',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+    expect(decision(result)?.hookSpecificOutput?.permissionDecision).toBe('deny');
+    expect(result.stderr).toMatch(/BLOCKED/);
+  });
+
+  it('stalled producer with complete dangerous prefix -> salvaged deny verdict', () => {
+    // UKIT_HOOK_INPUT_STALLED path: tiny staging bound + prefix held open.
+    const dangerRm = 'rm -rf /';
+    const prefix = `{"tool_name":"Bash","tool_input":{"command":${JSON.stringify(dangerRm)}}`;
+    const producer = [
+      "const { spawn } = require('child_process');",
+      "const child = spawn('bash', [process.argv[1]], { stdio: ['pipe','pipe','pipe'] });",
+      `child.stdin.write(${JSON.stringify(prefix)});`,
+      'setTimeout(() => { try { child.stdin.end(); } catch {} }, 25000);',
+      "let out='';let err='';",
+      "child.stdout.on('data',(d)=>{out+=d;});child.stderr.on('data',(d)=>{err+=d;});",
+      "child.on('close',(c)=>{process.stdout.write(JSON.stringify({code:c,stdout:out,stderr:err}));process.exit(0);});",
+    ].join('\n');
+    const result = spawnSync('node', ['-e', producer, HOOK], {
+      encoding: 'utf8',
+      timeout: 30000,
+      env: { ...process.env, UKIT_HOOK_STAGE_MS: '300' },
+    });
+    const report = JSON.parse(result.stdout.trim());
+    const line = report.stdout.split('\n').find((l) => l.trim().startsWith('{'));
+    const dec = line ? JSON.parse(line) : null;
+    expect(dec?.hookSpecificOutput?.permissionDecision).toBe('deny');
+  });
+});

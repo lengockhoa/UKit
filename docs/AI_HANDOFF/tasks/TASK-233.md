@@ -63,3 +63,84 @@ node -e "const f=require('./docs/AI_REPORT/perf-findings.json');if(!f.findings?.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: other (omp / Orca-wrapped Claude harness)
+EXECUTOR_MODEL: unic/unic-code
+EXECUTOR_SUBAGENT: ExecTask233
+SUMMARY: Measured every SPEC §2 hot-path area with a reproducible audit script and emitted docs/AI_REPORT/perf-findings.json (31 findings: 24 confirmed / 5 deferred / 2 not-a-bug, 0 unexplained hotspots) plus docs/AI_REPORT/perf-measure.md as the raw appendix.
+TEST_PLAN_FOLLOWED: task §Test Cases 1-3, implemented in tests/handoff/c33/perfFindings.test.js
+FILES_CHANGED:
+  - docs/AI_REPORT/perf-findings.json: NEW — machine-readable findings consumed by TASK-234/235/236
+  - docs/AI_REPORT/perf-measure.md: NEW — raw measurement notes, four sources, reproduce command
+  - scripts/perf/audit-perf.mjs: NEW — reproducible audit generator (TASK-236 re-runs this exactly)
+  - tests/handoff/c33/perfFindings.test.js: NEW — schema, telemetry-absent, unexplained-hotspot contract
+  - docs/AI_HANDOFF/tasks/TASK-233.md: this report
+TESTS_ADDED:
+  - tests/handoff/c33/perfFindings.test.js: "findings JSON schema valid", "telemetry absent still yields measurable findings and never invents numbers", "every >50ms p50 hotspot has a root cause and a fix task or a deferred reason"
+VERIFICATION:
+  command: node --test tests/handoff/c33/perfFindings.test.js
+  result: 3 pass / 0 fail (exit 0)
+  output_excerpt: |
+    # tests 3
+    # pass 3
+    # fail 0
+    ok 1 - findings JSON schema valid
+    ok 2 - telemetry absent still yields measurable findings and never invents numbers
+    ok 3 - every >50ms p50 hotspot has a root cause and a fix task or a deferred reason
+  command: node -e "const f=require('./docs/AI_REPORT/perf-findings.json');if(!f.findings?.length)process.exit(1);console.log(f.findings.length+' findings')"
+  result: exit 0 — `31 findings`
+RED_OUTPUT: |
+  Captured before the artifact existed (tests/handoff/c33/perfFindings.test.js pre-implementation):
+  error: "ENOENT: no such file or directory, open '.worktrees/task-233/docs/AI_REPORT/perf-findings.json'"
+  # tests 3
+  # pass 0
+  # fail 3
+  Re-confirmed against the final test file by hiding the artifact — 2 of 3 fail:
+  error: "ENOENT: no such file or directory, open '.worktrees/task-233/docs/AI_REPORT/perf-findings.json'"
+  # tests 3
+  # pass 1
+  # fail 2
+  (Case 2 passes in isolation by design: it runs the audit against its own
+  telemetry-free fixture root, so it does not depend on the generated artifact.)
+ISSUES: |
+  - `yarn test tests/handoff/c33/perfFindings.test.js` cannot run this file:
+    vitest.config.js excludes `**/tests/handoff/**`, so vitest reports
+    "No test files found, exiting with code 1". This is a repository-structural
+    limitation of the task's documented command, not a failure of the tests.
+    Canonical proof is `node --test`, matching the archived tests/handoff
+    convention from TASK-224. (Note: `tests/handoff/c33/` is also excluded, so
+    TASK-236's `yarn test tests/handoff/c33/` command will hit the same wall and
+    needs the same substitution.)
+  - Packed-artifact size: `tests/integration/packageArtifact.test.js` asserts
+    packed < 2,150,000 bytes. The base worktree already fails this without any
+    TASK-233 file (2,157,585 bytes at 4b843f8d); with scripts/perf/audit-perf.mjs
+    it is 2,172,744. Pre-existing drift, not introduced here — but the audit
+    script does live in the shipped `scripts/` tree, so the wave-2 owner should
+    decide whether to exclude docs/dev tooling from the npm payload before
+    raising the ceiling.
+  - hooks registered in settings.json but with no telemetry rows are reported as
+    `evidence: "unavailable"` with null timing fields and `status: "deferred"` —
+    absence is recorded, never guessed.
+HANDOFF_TO_REVIEWER: yes — TDD contract plus a reproducible measurement harness that TASK-236 depends on.
+NEXT: ready for review
+```
+
+### Measurement method (for TASK-236 before/after parity)
+
+```bash
+node scripts/perf/audit-perf.mjs \
+  --telemetry-dir "<main-tree>/.ukit/storage/cache/hook-latency" \
+  --out "docs/AI_REPORT/perf-findings.json" \
+  --bench-iterations 10
+node --test tests/handoff/c33/perfFindings.test.js
+```
+
+The worktree has no `.ukit/` directory, so telemetry was read from the main tree
+at `/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.ukit/storage/cache/hook-latency`
+(34,629 rows across 55 session files). Re-running the generator appends its own
+benchmark rows to that shared cache, so the before/after comparison in TASK-236
+must use the same `--bench-iterations` and re-read the count after the final run.

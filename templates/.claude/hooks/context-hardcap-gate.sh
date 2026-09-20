@@ -44,10 +44,19 @@ source "$HOOK_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   if [ "$__ukit_main_stage_rc" -ne 0 ]; then
     # Infra failure during staging (mktemp/truncate): payload was never
     # inspected — announce the degrade (SPEC §8), never a silent pass.
-    ukit_emit_input_degraded failclosed "context hard-cap gate"
+    # TASK-003: `deny`, not `ask` — ask auto-approves under bypassPermissions.
+    ukit_emit_permission_decision deny "UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so context hard-cap gate cannot prove it safe."
   fi
-  # BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
-  ukit_input_degraded && ukit_emit_input_degraded failclosed "context hard-cap gate"
+  # BUG-C21-01 / TASK-003: degraded input first salvages tool_name — a COMPLETE
+  # recovered name takes the normal verdict path below; an unrecoverable one is
+  # refused with `deny` (never `ask`: bypassPermissions auto-approves ask).
+  if ukit_input_degraded; then
+    if UKIT_SALVAGED_TOOL_NAME="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" "tool_name")"; then
+      UKIT_SALVAGE_ACTIVE=1
+    else
+      ukit_emit_permission_decision deny "UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound) and the tool name could not be recovered, so context hard-cap gate cannot prove it safe."
+    fi
+  fi
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline - `cat >/dev/null` used to block forever on a producer that never
@@ -80,17 +89,18 @@ else
     # path's ukit_emit_input_degraded.
     rm -f "$UKIT_INPUT_FILE"
     UKIT_INPUT_FILE=""
-    # TASK-223: same emit shape as ukit_emit_permission_decision — exit 0 on the
-    # direct host (non-zero discards stdout there), exit 2 inside the omp chain.
-    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so context hard-cap gate cannot prove it safe. UKit defers this to a human decision."}}'
-    echo "BLOCKED: context hard-cap gate could not inspect a truncated/stalled payload; deferred to human." >&2
+    # TASK-223 + TASK-003: same emit shape as ukit_emit_permission_decision —
+    # exit 0 on the direct host (non-zero discards stdout there), exit 2 inside
+    # the omp chain. `deny`, never `ask`: bypassPermissions auto-approves ask.
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so context hard-cap gate cannot prove it safe."}}'
+    echo "BLOCKED: context hard-cap gate could not inspect a truncated/stalled payload; refused fail-closed." >&2
     if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then exit 2; fi
     exit 0
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
 
-INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" HOOK_DIR="$HOOK_DIR" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" HOOK_DIR="$HOOK_DIR" UKIT_SALVAGE_ACTIVE="${UKIT_SALVAGE_ACTIVE:-0}" UKIT_SALVAGED_TOOL_NAME="${UKIT_SALVAGED_TOOL_NAME:-}" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 // SPEC §8: a timed-out gate silently passes work it never evaluated — announce the
 // degrade (fail-open posture kept: still exit 0).
@@ -164,6 +174,14 @@ async function readRunCursor() {
       return {};
     }
   })();
+  // TASK-003: on the degraded path the staged prefix cannot parse, so the shell
+  // handed us the salvaged tool_name — reconstruct just enough payload for the
+  // gate's normal verdict.
+  if (process.env.UKIT_SALVAGE_ACTIVE === '1'
+      && typeof process.env.UKIT_SALVAGED_TOOL_NAME === 'string'
+      && process.env.UKIT_SALVAGED_TOOL_NAME) {
+    payload.tool_name = process.env.UKIT_SALVAGED_TOOL_NAME;
+  }
   const toolName = payload?.tool_name || '';
   if (!GATED_TOOLS.has(toolName)) {
     process.exit(0);

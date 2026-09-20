@@ -14,6 +14,7 @@ outputs:
       - { from: core, heading: Core Rule }
       - { from: core, heading: Fast Classification }
       - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
       - { from: core, heading: Long-Run Continuity }
       - { from: core, heading: Index-First Loop }
       - { from: core, heading: Automatic Skill Activation (mandatory) }
@@ -46,6 +47,7 @@ outputs:
       - { from: core, heading: Core Rule }
       - { from: core, heading: Fast Classification }
       - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
       - { from: core, heading: Long-Run Continuity }
       - { from: core, heading: Index-First Loop }
       - { from: core, heading: Automatic Skill Activation (mandatory) }
@@ -88,6 +90,7 @@ outputs:
       - { from: core, heading: Core Rule }
       - { from: core, heading: Fast Classification }
       - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
       - { from: core, heading: Long-Run Continuity }
       - { from: core, heading: Index-First Loop }
       - { from: core, heading: Automatic Skill Activation (mandatory) }
@@ -121,6 +124,7 @@ outputs:
       - { from: core, heading: Core Rule }
       - { from: core, heading: Fast Classification }
       - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
       - { from: core, heading: Long-Run Continuity }
       - { from: core, heading: Index-First Loop }
       - { from: core, heading: Automatic Skill Activation (mandatory) }

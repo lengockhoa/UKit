@@ -16,10 +16,22 @@ source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
   if [ "$__ukit_main_stage_rc" -ne 0 ]; then
     # Infra failure during staging (mktemp/truncate): payload was never
     # inspected — announce the degrade (SPEC §8), never a silent pass.
-    ukit_emit_input_degraded failclosed "dangerous-command gate"
+    # TASK-003: `deny`, not `ask` — ask auto-approves under bypassPermissions.
+    ukit_emit_permission_decision deny "UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so dangerous-command gate cannot prove it safe."
   fi
-# BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
-ukit_input_degraded && ukit_emit_input_degraded failclosed "dangerous-command gate"
+# BUG-C21-01 / TASK-003: a truncated/stalled staged payload used to be announced
+# as a blanket `ask` — but `ask` auto-approves under bypassPermissions (direct
+# host) = the gate silently skipped. Now the degraded path first attempts a
+# bounded salvage of tool_input.command: a COMPLETE recovered command still gets
+# the normal verdict below; an unrecoverable/incomplete one is refused with
+# `deny` (the only verdict both hosts treat as closed — review R1-1).
+if ukit_input_degraded; then
+  if UKIT_SALVAGED_COMMAND="$(ukit_salvage_tool_field "$UKIT_INPUT_FILE" "tool_input.command")"; then
+    UKIT_SALVAGE_ACTIVE=1
+  else
+    ukit_emit_permission_decision deny "UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound) and the command could not be recovered, so dangerous-command gate cannot prove it safe."
+  fi
+fi
 else
   # Runtime helper missing (pre-install tree): the SAME bounded staging,
   # inline - `cat >/dev/null` used to block forever on a producer that never
@@ -52,16 +64,22 @@ else
     # path's ukit_emit_input_degraded.
     rm -f "$UKIT_INPUT_FILE"
     UKIT_INPUT_FILE=""
-    # TASK-223: same emit shape as ukit_emit_permission_decision — under a
-    # direct host the JSON only reaches the permission pipeline on exit 0; the
-    # omp chain needs exit 2 (marker exported by hook-chain-runner.mjs).
-    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so dangerous-command gate cannot prove it safe. UKit defers this to a human decision."}}'
-    echo "BLOCKED: dangerous-command gate could not inspect a truncated/stalled payload; deferred to human." >&2
+    # TASK-223 + TASK-003: same emit shape as ukit_emit_permission_decision —
+    # under a direct host the JSON only reaches the permission pipeline on exit
+    # 0; the omp chain needs exit 2 (marker exported by hook-chain-runner.mjs).
+    # The decision is `deny`, never `ask`: bypassPermissions auto-approves ask.
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so dangerous-command gate cannot prove it safe."}}'
+    echo "BLOCKED: dangerous-command gate could not inspect a truncated/stalled payload; refused fail-closed." >&2
     if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then exit 2; fi
     exit 0
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
+if [ "${UKIT_SALVAGE_ACTIVE:-0}" = "1" ]; then
+  # TASK-003: degraded path already recovered a COMPLETE command — skip the
+  # normal extraction (the staged prefix would not parse anyway).
+  COMMAND="$UKIT_SALVAGED_COMMAND"
+else
 INPUT="$(cat "$UKIT_INPUT_FILE")"
 # jq is not installed on stock macOS. Keep jq as the low-latency normal path, but use
 # UKit's required Node runtime as a fallback so its absence cannot silently disable the gate.
@@ -80,6 +98,7 @@ process.stdin.on("end", () => {
   } catch {}
 });
 ' 2>/dev/null)
+fi
 fi
 
 if [ -z "$COMMAND" ]; then
