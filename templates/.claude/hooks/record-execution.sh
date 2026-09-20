@@ -1,8 +1,17 @@
 #!/bin/bash
 # PostToolUse hook: persist session-scoped source/write/verification receipts.
 # ADVISORY ONLY — always exit 0. A missing or failing runtime must be loud, not a silent pass.
+#
+# C40 TASK-004 (SPEC §FR-004, §14): thin wrapper — stdin staging + env, then
+# delegate to record-execution.mjs (single source of truth, shared with the
+# in-proc chain step). The .sh used to distinguish "runtime script missing"
+# from "runtime script failed"; the in-proc contract collapses both into the
+# "failed" systemMessage, so this wrapper now emits "failed" for any non-zero
+# node exit (a missing .mjs is a failed runtime too).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HOOK_DIR="$SCRIPT_DIR"
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 # shellcheck source=/dev/null
 if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
 # TASK-019: arm advisory latency telemetry; the finish row is written by the
@@ -58,19 +67,14 @@ else
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
-INPUT="$(cat "$UKIT_INPUT_FILE")"
-PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
-SCRIPT="$PROJECT_ROOT/.claude/ukit/runtime/execution-ledger.mjs"
 
-if [ ! -f "$SCRIPT" ]; then
-  printf '%s\n' '{"systemMessage":"UKit record execution: runtime script missing — run: ukit install"}'
-  exit 0
-fi
-
-OUTPUT=$(printf '%s' "$INPUT" | UKIT_HARNESS=claude-code UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT" --record)
+OUTPUT=$(INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" UKIT_HARNESS="${UKIT_HARNESS:-claude-code}" UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$HOOK_DIR/record-execution.mjs")
 STATUS=$?
 
 if [ "$STATUS" -ne 0 ]; then
+  # In-proc parity (SPEC §FR-004): the old "runtime script missing" branch is
+  # folded into "failed" — an .mjs that is absent or crashed is the same
+  # failed-runtime condition, and the module emits this exact line itself.
   printf '%s\n' '{"systemMessage":"UKit record execution: runtime script failed — run: ukit install"}'
   exit 0
 fi
@@ -78,3 +82,4 @@ fi
 if [ -n "$OUTPUT" ]; then
   printf '%s\n' "$OUTPUT"
 fi
+exit 0

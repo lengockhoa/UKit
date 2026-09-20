@@ -73,6 +73,38 @@ yarn test tests/hooks/recordExecutionModule.test.js tests/hooks/executionLedger.
 
 - Consumes: `recordExecutionReceipt({projectRoot, payload, toolName, harness, signal,
   deadlineMs})` from `ukit/runtime/execution-ledger.mjs` (existing export, line ~1223).
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code (Agent tool task dispatch)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none — direct execution in worktree `.worktrees/task-004`,
+  branch `handoff/task-004`, commit `0a167899`.
+- RED_OUTPUT: `yarn test tests/hooks/recordExecutionModule.test.js` — 12 failed /
+  2 passed (pre-implementation). Representative failures:
+  `Error: Failed to load url .../templates/.claude/hooks/record-execution.mjs
+  ... Does the file exist?` · `AssertionError: expected 'undefined' to be
+  'function'` (setLedgerMessageEmitter) · `.sh` still emitting
+  `"runtime script missing"` instead of the collapsed "failed" message ·
+  `record-execution.mjs live mirror missing`.
+- Verification Output:
+  `yarn test tests/hooks/recordExecutionModule.test.js
+  tests/hooks/executionLedger.test.js tests/hooks/executionLedgerCli.test.js
+  tests/hooks/executionLedgerConcurrency.test.js
+  tests/hooks/executionLedgerDrainCommitRace.test.js` →
+  `Test Files 5 passed (5)` · `Tests 125 passed (125)` · Duration 9.91s.
+  New file alone: 14/14 pass (receipt parity Edit/Bash/Read byte-equal minus ts;
+  malformed → silent code 0; missing/throwing ledger → exact "failed"
+  systemMessage; emitter captures noteSweepFailure + resets in finally; .sh thin
+  wrapper + INPUT_FILE CLI record; mirror byte-identity).
+- Status: PASS
+- Note: `.claude/` mirrors are gitignored (installed via `node bin/ukit install`
+  in-worktree); byte-identity is enforced by the mirror-parity test, not by
+  tracked files. Ledger path overridable via `UKIT_EXECUTION_LEDGER_PATH`
+  (mirrors `SCRIPT_PATH` precedent) for failure-fixture tests. In-proc collapse
+  of "missing"→"failed" documented in `.mjs` + `.sh` comments per AC #2.
+  `noteSweepFailure` now emits the full `{"systemMessage":…}\n` line through
+  the emitter when set; fd-1 fallback unchanged for .sh/CLI callers.
 - Produces:
   - `templates/.claude/hooks/record-execution.mjs` → `runHook(ctx)`,
     `hookFailClosed = false`, `isDirectRun()` CLI mode (`--record` compatible)

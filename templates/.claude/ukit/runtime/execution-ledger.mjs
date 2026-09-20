@@ -209,14 +209,30 @@ export async function sweepExecLedgerDir(dir, {
 // bound. Announce the first failure and then every 25th, C22 rate-limit
 // posture. writeSync(1) because a same-tick exit can drop a buffered write.
 let sweepFailureCount = 0;
+// TASK-004 (C40, SPEC §FR-004): in-proc chain steps must never write fd 1 —
+// their messages have to travel back through the step's returned stdout so the
+// runner routes them into the right channel. record-execution.mjs sets this
+// emitter for the duration of its call and resets it in `finally`; when unset,
+// the legacy writeSync(1) posture is unchanged for .sh/CLI callers.
+let ledgerMessageEmitter = null;
+export function setLedgerMessageEmitter(fn) {
+  ledgerMessageEmitter = typeof fn === 'function' ? fn : null;
+}
 export function noteSweepFailure(error) {
   sweepFailureCount += 1;
   if (sweepFailureCount !== 1 && sweepFailureCount % 25 !== 0) return null;
   const message =
     `UKit execution-ledger: dir sweep failed (${sweepFailureCount} failure(s) so far) — `
     + `the committed event is safe but the backlog bound may lag. Cause: ${error?.message || error}`;
+  const line = `${JSON.stringify({ systemMessage: message })}\n`;
+  if (ledgerMessageEmitter) {
+    try {
+      ledgerMessageEmitter(line);
+    } catch { /* an emitter failure never loses the ledger event */ }
+    return message;
+  }
   try {
-    fsSync.writeSync(1, `${JSON.stringify({ systemMessage: message })}\n`);
+    fsSync.writeSync(1, line);
   } catch { /* stdout already gone */ }
   return message;
 }

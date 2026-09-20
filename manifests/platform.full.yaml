@@ -1096,6 +1096,20 @@ items:
     packs:
       - core
 
+  # TASK-004 (C40): advisory module the thin .sh wrapper delegates to and the
+  # chain runner loads in-proc.
+  - id: hook-record-execution-module
+    type: hook
+    sourceTemplate: .claude/hooks/record-execution.mjs
+    targetPath: .claude/hooks/record-execution.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-completion-gate
     type: hook
     sourceTemplate: .claude/hooks/completion-gate.sh
@@ -1134,6 +1148,19 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.sh
     targetPath: .claude/hooks/block-dangerous.sh
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # TASK-003 (C40): fail-closed module the thin .sh wrapper delegates to and
+  # the chain runner loads in-proc.
+  - id: hook-block-dangerous-module
+    type: hook
+    sourceTemplate: .claude/hooks/block-dangerous.mjs
+    targetPath: .claude/hooks/block-dangerous.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

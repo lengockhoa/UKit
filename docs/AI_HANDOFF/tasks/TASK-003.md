@@ -73,3 +73,47 @@ yarn test tests/hooks/blockDangerousModule.test.js tests/hooks/blockDangerous.te
 - Produces: `templates/.claude/hooks/block-dangerous.mjs` → `runHook(ctx)`,
   `hookFailClosed = true`, `isDirectRun()` CLI mode; `block-dangerous.sh` thin wrapper.
   Consumed by TASK-005 chain wiring.
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Worktree: `.worktrees/task-003`, branch `handoff/task-003`
+
+### RED_OUTPUT
+
+```
+FAIL tests/hooks/blockDangerousModule.test.js (108 failed | 1 passed)
+Error: Failed to load url .../templates/.claude/hooks/block-dangerous.mjs. Does the file exist?
+```
+
+### Verification Output
+
+```
+yarn test tests/hooks/blockDangerousModule.test.js tests/hooks/blockDangerous.test.js
+ ✓ tests/hooks/blockDangerous.test.js (30 tests) 8353ms
+ ✓ tests/hooks/blockDangerousModule.test.js (109 tests)
+ Test Files  2 passed (2)
+      Tests  139 passed (139)
+```
+
+### Status: PASS
+
+### Note
+
+- `block-dangerous.mjs` is the single source of truth (SPEC §14): `runHook(ctx)`
+  chain step + `isDirectRun()` CLI; `export const hookFailClosed = true`; honors
+  `ctx.deadlineMs`/`ctx.signal` via Promise.race + abort check.
+- Byte-parity verified: full dangerous+safe corpus through the `.sh` wrapper vs
+  `runHook` in BOTH direct-host (deny+exit0) and chain-marker (ask+exit2) modes —
+  zero code/stdout/stderr diffs. Fork-bomb ERE verified literal under grep -E.
+- Salvage: env `UKIT_SALVAGE_ACTIVE`/`UKIT_SALVAGED_COMMAND` (wrapper path) AND
+  in-proc `salvageField(payloadText,'tool_input.command')` for truncated text;
+  unrecoverable → `deny` refusal bytes identical to the .sh salvage refusal.
+- One deliberate parity addition: wrapper exports `UKIT_REALPATH_MISSING=1`
+  when no system `realpath` exists so the pre-port fail-closed containment
+  semantics survive the Node-internal resolution (keeps the existing
+  "realpath unavailable" regression test green, unchanged).
+- Node crash in CLI mode → fail-closed refuse (exit 2 + §8 systemMessage),
+  matching sensitive-data-guard wrapper parity (BUG-C21-03 shape).

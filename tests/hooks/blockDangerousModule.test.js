@@ -1,0 +1,215 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+// TASK-003 (C40): block-dangerous.mjs dual-mode port. Verdict parity with the
+// .sh thin wrapper is the contract — every corpus entry must produce identical
+// code/stdout/stderr through both paths (SPEC §FR-006, §8).
+const PROJECT_ROOT = path.resolve(process.cwd());
+const HOOK_SH = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'block-dangerous.sh');
+const HOOK_MJS = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'block-dangerous.mjs');
+
+async function runModule(command, { env = {}, projectRoot = PROJECT_ROOT, payloadText } = {}) {
+  const mod = await import(pathToFileURL(HOOK_MJS).href);
+  const payload = payloadText === undefined ? { tool_name: 'Bash', tool_input: { command } } : null;
+  return mod.runHook({
+    payload: payload ?? {},
+    payloadText: payloadText ?? JSON.stringify(payload),
+    projectRoot,
+    env,
+    deadlineMs: 3000,
+    signal: new AbortController().signal,
+  });
+}
+
+function runShell(command, { env = process.env, cwd } = {}) {
+  const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
+  const result = spawnSync('bash', [HOOK_SH], { input, encoding: 'utf8', env, cwd, timeout: 30000 });
+  return {
+    code: Number(result.status ?? 1),
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+// Built dynamically so the source file never contains the literal pattern.
+const FORK_BOMB = ':(){ ' + ':|:&' + ' };:';
+
+const DANGEROUS_CORPUS = [
+  'rm -rf /',
+  'rm -rf ~',
+  'rm -rf .',
+  'rm -rf ../important',
+  'rm -r -f /x',
+  'rm --force -r /x',
+  'rm --recursive --force /x',
+  'rm -rf dist /',
+  'rm -rf build/ src/',
+  'bash -c "rm -r -f /etc/x"',
+  'rm -rf dist && rm -r -f /',
+  'git push --force origin main',
+  'git push -f origin main',
+  'git reset --hard HEAD~1',
+  'git clean -fd',
+  'git checkout .',
+  'git restore .',
+  'dd if=/dev/zero of=/dev/sda',
+  'cat x > /dev/sda',
+  'mkfs.ext4 /dev/sda1',
+  FORK_BOMB,
+  'echo "rm -rf /" | bash',
+  'printf "rm -rf /" | sh',
+];
+
+const SAFE_CORPUS = [
+  'grep -rn "rm -rf" .',
+  'echo "rm -rf /tmp/foo"',
+  'echo "git push --force"',
+  'rm -rf node_modules',
+  'rm -rf ./dist',
+  'ls -la',
+  'echo hello',
+  'git status',
+  'cat file.txt',
+  'echo "rm -rf /" | cat',
+];
+
+describe('block-dangerous.mjs — module verdicts (direct host, no chain marker)', () => {
+  it.each(DANGEROUS_CORPUS)('blocks: %s', (command) => {
+    return runModule(command).then((v) => {
+      expect(v.code).toBe(0);
+      expect(v.stdout).toContain('"permissionDecision":"deny"');
+      expect(v.stderr).toMatch(/^BLOCKED: /);
+    });
+  });
+
+  it.each(SAFE_CORPUS)('allows: %s', (command) => {
+    return runModule(command).then((v) => {
+      expect(v.code).toBe(0);
+      expect(v.stdout).toBe('');
+      expect(v.stderr).toBe('');
+    });
+  });
+});
+
+describe('block-dangerous.mjs — module verdicts (chain marker: ask + code 2)', () => {
+  const chainEnv = { UKIT_HOOK_CHAIN_RUNNER: '1' };
+  it('dangerous command -> ask JSON + code 2', async () => {
+    const v = await runModule('rm -rf /', { env: chainEnv });
+    expect(v.code).toBe(2);
+    expect(v.stdout).toContain('"permissionDecision":"ask"');
+    expect(v.stderr).toMatch(/^BLOCKED: /);
+  });
+  it('safe command -> pass', async () => {
+    const v = await runModule('echo hi', { env: chainEnv });
+    expect(v.code).toBe(0);
+    expect(v.stdout).toBe('');
+    expect(v.stderr).toBe('');
+  });
+});
+
+describe('block-dangerous.mjs — edge cases', () => {
+  it('empty/missing tool_input.command -> code 0 pass', async () => {
+    for (const payloadText of ['{}', '{"tool_input":{}}', 'not json at all', '']) {
+      const v = await runModule(undefined, { payloadText });
+      expect(v.code).toBe(0);
+      expect(v.stdout).toBe('');
+      expect(v.stderr).toBe('');
+    }
+  });
+
+  it('quoted scrub only applies to pure text tools (grep passes, pipe-to-shell blocks)', async () => {
+    const grep = await runModule('grep "rm -rf /" file.sh');
+    expect(grep.code).toBe(0);
+    expect(grep.stdout).toBe('');
+    const pipe = await runModule('echo "rm -rf /" | bash');
+    expect(pipe.stdout).toContain('"permissionDecision"');
+  });
+});
+
+describe('block-dangerous.mjs — salvage path', () => {
+  it('env-salvaged dangerous command (UKIT_SALVAGED_COMMAND) blocks deny', async () => {
+    const v = await runModule(undefined, {
+      payloadText: '{"tool_name":"Bash","tool_input":{"command":"rm -rf /',
+      env: { UKIT_SALVAGE_ACTIVE: '1', UKIT_SALVAGED_COMMAND: 'rm -rf /' },
+    });
+    expect(v.code).toBe(0);
+    expect(v.stdout).toContain('"permissionDecision":"deny"');
+  });
+
+  it('truncated payloadText with provably-complete command -> normal verdict', async () => {
+    const v = await runModule(undefined, {
+      payloadText: '{"tool_name":"Bash","tool_input":{"command":"rm -rf /"},"pad":"ppppp',
+    });
+    expect(v.code).toBe(0);
+    expect(v.stdout).toContain('"permissionDecision":"deny"');
+  });
+
+  it('truncated payloadText cut inside command -> deny refusal, never scanned partial', async () => {
+    const v = await runModule(undefined, {
+      payloadText: '{"tool_name":"Bash","tool_input":{"command":"rm -rf /tm',
+    });
+    expect(v.code).toBe(0);
+    expect(v.stdout).toContain('"permissionDecision":"deny"');
+    expect(v.stderr).toMatch(/BLOCKED/);
+  });
+
+  it('truncated payloadText under chain marker -> deny + code 2', async () => {
+    const v = await runModule(undefined, {
+      payloadText: '{"tool_name":"Bash","tool_input":{"command":"rm -rf /tm',
+      env: { UKIT_HOOK_CHAIN_RUNNER: '1' },
+    });
+    expect(v.code).toBe(2);
+    expect(v.stdout).toContain('"permissionDecision":"deny"');
+  });
+});
+
+describe('block-dangerous.mjs — verdict parity vs .sh wrapper', () => {
+  // A contained project root so the rm-allowlist containment gate resolves.
+  let project;
+  let env;
+  it('setup', () => {
+    project = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-parity-'));
+    for (const dir of ['dist', 'build', 'node_modules']) fs.mkdirSync(path.join(project, dir));
+    env = { ...process.env, CLAUDE_PROJECT_DIR: project };
+  });
+
+  it.each([...DANGEROUS_CORPUS, ...SAFE_CORPUS])('direct-host parity: %s', async (command) => {
+    const sh = runShell(command, { env, cwd: project });
+    const mjs = await runModule(command, {
+      env: { CLAUDE_PROJECT_DIR: project },
+      projectRoot: project,
+    });
+    expect({ code: mjs.code, stdout: mjs.stdout, stderr: mjs.stderr }).toEqual({
+      code: sh.code,
+      stdout: sh.stdout,
+      stderr: sh.stderr,
+    });
+  });
+
+  it.each([...DANGEROUS_CORPUS, ...SAFE_CORPUS])('chain parity: %s', async (command) => {
+    const chainEnv = { ...env, UKIT_HOOK_CHAIN_RUNNER: '1' };
+    const sh = runShell(command, { env: chainEnv, cwd: project });
+    const mjs = await runModule(command, {
+      env: { CLAUDE_PROJECT_DIR: project, UKIT_HOOK_CHAIN_RUNNER: '1' },
+      projectRoot: project,
+    });
+    expect({ code: mjs.code, stdout: mjs.stdout, stderr: mjs.stderr }).toEqual({
+      code: sh.code,
+      stdout: sh.stdout,
+      stderr: sh.stderr,
+    });
+  });
+});
+
+describe('block-dangerous.mjs — contract surface', () => {
+  it('exports hookFailClosed === true and isDirectRun function', async () => {
+    const mod = await import(pathToFileURL(HOOK_MJS).href);
+    expect(mod.hookFailClosed).toBe(true);
+    expect(typeof mod.runHook).toBe('function');
+    expect(typeof mod.isDirectRun).toBe('function');
+  });
+});
