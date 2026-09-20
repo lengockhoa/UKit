@@ -1,7 +1,7 @@
 Command: handoff-fullstack
 Goal: Derive a project-learning/self-improvement roadmap spec from the ukit codebase (consultant spec missing), then plan + implement phase-1 optimizations; fold queued TASK-223 into the cycle.
 Base: main
-Phase: R2
-Cursor: wave 1 done + committed 54782751 — all 4 tasks PASS → pending_review; worktrees/branches clean; new tests green on main
-Next: R2-R4 — spawn 2 code-reviewer agents (batch 1: TASK-223, TASK-224; then batch 2: TASK-225, TASK-226); PLAN_COMMIT=d070783, review range = git diff d070783
-QuietScans: 0/2
+Phase: F
+Cursor: R5 done — pushed b8364045; all 4 tasks approved+done; tier remediation complete (smart-tier verdicts, code-tier 224 pass); quiet scan 1 clean
+Next: F1 quiet scan 2 → F2 docs sync (WORKLOG) → F3 archive cycle-31 → F4 close
+QuietScans: 1/2

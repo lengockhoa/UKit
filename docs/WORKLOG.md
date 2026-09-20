@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-20 — C31 handoff-fullstack: self-improvement roadmap + phase-1 (HK-401, SI-101..103)
+
+- Derived the self-improvement spec in-repo (consultant file docs/UKIT_PROJECT_LEARNING_SELF_IMPROVEMENT_ROADMAP_SPEC.md absent — user chose derive): `docs/research/2026-09-20_self-improvement-surface-audit.md` + `docs/AI_HANDOFF/SPEC.md` roadmap (phases 2-4 documented, out of scope this cycle).
+- Shipped 4 tasks, 2 waves: TASK-223 fixed dead PreToolUse `ask` contract (centralized `ukit_emit_permission_decision` in hook-input.sh keyed on UKIT_HOOK_CHAIN_RUNNER; bypassPermissions probe → locked fallback deny+exit 0); TASK-224 router v2-memory lane (`listMemoryItems` reads records.json + `record` branch in buildMemorySegments); TASK-225 `ukit metrics` (routeOutcomes.js joins route-audit × exec-ledger on requestKey); TASK-226 failurePatterns.js mines exec-ledger → failure-patterns.json (advisory, never-throws).
+- Tier remediation: agents' self-declared models violated the model-tier guard → code-tier verification pass on TASK-224 (sonnet) + smart-tier review addenda on 223/224/226 (opus-4-5); all final verdicts approved/approved_minor. TASK-225 reviewer-executor same-model-ID deviation logged in task Discussion.
+- Verification: new tests green on main (metrics 3/3, routeOutcomes+failurePatterns 17/17, route-memory-v2 7/7 node --test, hooks suite 694/694); templates↔.claude parity diff-clean.
+
 ## 2026-09-19 — C30 handoff-fullstack: code intelligence scale (CI-301..305)
 
 - Shipped 5 tasks across 2 waves (reviewer: APPROVED-WITH-FINDINGS → findings 1-3 landed same cycle): NEW modules `src/core/codeintel/vectorProvider.js` (dep-free FNV-1a hashed embeddings + cosine, injectable loader seam), `analogy.js` (procedure-record fingerprints + Jaccard analogy lane), `cochange.js` (`git log` co-change mining → `cochange.json`, spawnSync discipline), `summaries.js` (extractive L3 file/symbol summaries), `graph.js` (`codegraph.json` JsonGraphStore + contract-only scip/pdg/lsp stubs); retriever gains `vector` lane (w=0.6, RRF k=60, w<=0 skip); compiler gains analogy mode + L3 summaries; impact gains co-change lane with preserved provenance; `codeIntel.{embedding,analogy,cochange,summaries,graph}` + `retriever.weights.vector` validated in runtimeConfig + template parity.
