@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-20 — C39 handoff-fullstack: deferred hook measurements + session-episode stall fix (TASK-001)
+
+- Deferred-findings closure: telemetry re-aggregation recorded — `reinject-context.sh` n=3 p50=49ms max=49ms, `auto-prune-bash.sh` n=31 p50=25ms p95=54ms max=75ms, `reset-compact-pressure.sh` n=31 p50=26ms p95=50ms max=58ms → all under the ≤100ms close threshold, marked closed — evidence recorded.
+- `session-episode.sh` real stall confirmed (n=1, 2020ms ≈ the 2s stdin-staging watchdog): producers that hold stdin open burned the full watchdog even when the `learning.episodes.autoWrite` gate was off and the payload was never inspected — same held-stdin root cause TASK-235 fixed in `project-important.sh`.
+- Fix: gate-first ordering in `templates/.claude/hooks/session-episode.sh` (+ `.claude/hooks/` mirror via `node bin/ukit install`) — a pre-staging node probe evaluates `autoWrite === true`; gate off / missing / corrupt config or absent node → `exit 0` immediately without touching stdin; gate on keeps the staged-read + `ukit memory episode` flow unchanged (SPEC §7b / TASK-231 dedupe contract preserved).
+- Held-stdin gate-off elapsed ~2084ms → <500ms (measured ~14–40ms); gate-on path verified end-to-end via stub `ukit` recording `memory episode|sess-42` argv + `UKIT_SESSION_ID`.
+- Tests: new `tests/hooks/sessionEpisodeHook.test.js` (4 cases: gate-off held-stdin fast exit, missing-config fast exit + no `ukit` spawn, corrupt config exit 0, gate-on stdin staging + UKIT_SESSION_ID propagation).
 ## 2026-09-20 — C38 handoff-fullstack: AI freeze audit remediation (TASK-001..008)
 
 - Wave 1 (TASK-001/002): opencode residual inventory + sweep (keeper allowlist vs residuals→fail) and unresolved-`{{token}}` detection/repair in `mergeOmpConfig` + `diffPlan` (`unresolvedTokens` report field; unknown tokens reported, never fabricated).

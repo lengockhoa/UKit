@@ -15,6 +15,26 @@
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 CONFIG_FILE="$PROJECT_ROOT/.ukit/storage/config.json"
 
+# Gate-first fast path (TASK-001): evaluate learning.episodes.autoWrite BEFORE
+# staging stdin. A producer that holds the pipe open would otherwise burn the
+# full stdin-staging watchdog (measured ~2020ms) even though a gate-off run
+# never inspects the payload — the same held-stdin stall TASK-235 fixed in
+# project-important.sh. Missing/corrupt config or missing node resolves to 0,
+# i.e. gate off → exit 0 without touching stdin.
+__ukit_ep_gate="$(node -e '
+const fs = require("fs");
+try {
+  const config = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+  process.stdout.write(config?.learning?.episodes?.autoWrite === true ? "1" : "0");
+} catch {
+  process.stdout.write("0");
+}
+' "$CONFIG_FILE" 2>/dev/null)" || __ukit_ep_gate="0"
+if [ "$__ukit_ep_gate" != "1" ]; then
+  exit 0
+fi
+unset __ukit_ep_gate
+
 # Bounded stdin read (existing hook style): cap +1 byte in background so a
 # producer that never closes the pipe cannot park the session teardown.
 UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-episode-in.XXXXXX")" || exit 0
@@ -23,7 +43,10 @@ if [ -e /dev/fd/0 ]; then
   head -c 65537 <&8 > "$UKIT_INPUT_FILE" 2>/dev/null &
   UKIT_HEAD_PID=$!
   # UKIT_HOOK_STAGE_MS:-2000 — bounded wait for the staged payload.
-  ( sleep 2; kill "$UKIT_HEAD_PID" 2>/dev/null ) &
+  # TASK-002: detach the watchdog's inherited stdout/stderr — otherwise a
+  # captured-stdio caller (hook-chain-runner) sees the pipe held open ~2s
+  # after the script exits, inflating the SessionEnd residual to ~2000ms.
+  ( sleep 2; kill "$UKIT_HEAD_PID" 2>/dev/null ) >/dev/null 2>&1 &
   UKIT_WATCH_PID=$!
   wait "$UKIT_HEAD_PID" 2>/dev/null
   kill "$UKIT_WATCH_PID" 2>/dev/null

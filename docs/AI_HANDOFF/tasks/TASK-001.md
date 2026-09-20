@@ -122,3 +122,57 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: direct (no subagent)
+- RED_OUTPUT (pre-fix, `yarn test tests/hooks/sessionEpisodeHook.test.js`):
+
+```
+× session-episode.sh gate-first ordering (TASK-001) > exits fast when learning.episodes.autoWrite is off while stdin is held open  2112ms
+   → expected 2084 to be less than 500
+× session-episode.sh gate-first ordering (TASK-001) > exits 0 fast when .ukit/storage/config.json is missing entirely  2099ms
+   → expected 2075 to be less than 500
+✓ exits 0 when config exists but is corrupt JSON  2015ms
+✓ stages stdin and spawns `ukit memory episode` with UKIT_SESSION_ID when gate is on  2029ms
+Test Files  1 failed (1) | Tests 2 failed | 2 passed (4)
+```
+
+### Verification Output
+
+Post-fix `yarn test tests/hooks/sessionEpisodeHook.test.js`:
+
+```
+✓ tests/hooks/sessionEpisodeHook.test.js (4 tests) 2146ms
+Test Files  1 passed (1) | Tests 4 passed (4)
+```
+
+Full regression `yarn test tests/hooks/`:
+
+```
+Test Files  37 passed (37) | Tests  755 passed (755)   Duration 64.55s
+```
+
+(Note: a first suite run raced the in-worktree `node bin/ukit install` and failed 5 parity tests on missing `.claude/` mirrors; after install completed, the re-run above is fully green.)
+
+Telemetry re-aggregation (`.ukit/storage/cache/hook-latency/*.jsonl`):
+
+```
+reinject-context.sh       n=3  p50=49   p95=49   max=49    → closed — evidence recorded (≤100ms)
+auto-prune-bash.sh        n=31 p50=25   p95=54   max=75    → closed — evidence recorded (≤100ms)
+reset-compact-pressure.sh n=31 p50=26   p95=50   max=58    → closed — evidence recorded (≤100ms)
+session-episode.sh        n=1  p50=2020 p95=2020 max=2020  → real stall, fixed (see below)
+```
+
+`node scripts/perf/audit-perf.mjs` second source: `29 findings → scripts/perf/perf-findings.json (telemetry 56 rows, settings found, 11 groups, 0 hooks benchmarked)`.
+
+Post-fix held-stdin gate-off elapsed: ~2084ms → **<500ms** (test measures hook-child lifetime with the producer holding stdin open 25s; observed pass margin well under 300ms of script work — the fast path is a single node config probe, no stdin read).
+
+### Fix summary
+
+`templates/.claude/hooks/session-episode.sh`: config gate `learning.episodes.autoWrite === true` is now evaluated BEFORE the bounded stdin stage (mirroring project-important.sh's TASK-235 fast path). Gate off / missing / corrupt config / absent node → `exit 0` immediately without touching stdin. Gate on → unchanged staged-read + `ukit memory episode` flow with `UKIT_SESSION_ID` propagation (verified by stub-`ukit` argv/env capture: `memory episode|sess-42`). ALWAYS exit 0 preserved. `.claude/hooks/session-episode.sh` installed mirror regenerated via `node bin/ukit install` — verified byte-identical to the template.
+
+- Status: PASS
+- Note: all 4 §Test Cases green; no `tests/hooks/` regression; WORKLOG updated; docs/CHANGELOG not user-facing beyond hook behaviour (advisory SessionEnd hook — no doc contract change needed).

@@ -103,3 +103,70 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: (none — direct execution, Size S)
+- RED_OUTPUT: genuine RED captured in the pre-install worktree state
+  (`.claude/settings.json` + `.claude/ukit/runtime/hook-chain-runner.mjs`
+  absent — gitignored live files missing in fresh worktree):
+  `Tests 3 failed | 1 passed (4)` — installed-parity, fail-open, and
+  residual tests all failed (ENOENT / res.status 1 vs expected 0); only the
+  template-only contract test passed. After `yarn install` + `node bin/ukit
+  install` inside the worktree: 4/4 green.
+- Note on TDD shape: this is an accept-or-trim measurement task, not new
+  behavior — the contract tests pin existing wiring, so post-install RED is
+  impossible without a regression. The trim below WAS validated red→green on
+  the residual: pre-trim `/usr/bin/time` loop showed `real 2.34/2.07/2.07/
+  2.07/2.06/2.03/2.03/2.03/2.03/2.04` (median ≈2050ms > 150ms accept bar);
+  post-trim `real 0.05/0.04×9` (median ≈40ms ≤150ms).
+
+### What was found and trimmed
+
+The ~2050ms was NOT the runner+node+spawn floor (~26ms, measured via the
+missing-script path). `session-episode.sh` spawns a background watchdog
+subshell `( sleep 2; kill $UKIT_HEAD_PID ) &` that inherited the child's
+stdout/stderr pipes. Under captured stdio (spawn `pipe` in
+`hook-process.mjs`, and any `popen`-style caller) the parent's `close` event
+waits for every inherited writer, so the chain blocked ~2s after the script
+exited — on every SessionEnd.
+
+Trim applied (keeps per-script telemetry, `:8` child budget, fail-open
+posture, and identical installed/rendered settings hooks — the settings
+files themselves are UNCHANGED):
+
+- `templates/.claude/hooks/session-episode.sh`: watchdog subshell now runs
+  `( sleep 2; kill "$UKIT_HEAD_PID" 2>/dev/null ) >/dev/null 2>&1 &` — same
+  watchdog semantics, detached stdio.
+- `.claude/hooks/session-episode.sh`: installed mirror synced (byte-identical
+  to template, verified by `diff`).
+
+### Verification Output
+
+```
+$ yarn test tests/hooks/chainSessionEnd.test.js
+SessionEnd residual median: 26.3ms (n=10, min=25.1, max=27.5)
+✓ tests/hooks/chainSessionEnd.test.js (4 tests) 291ms
+Test Files 1 passed (1) · Tests 4 passed (4)
+
+$ yarn test tests/hooks/hookChainConsolidation.test.js
+✓ tests/hooks/hookChainConsolidation.test.js (11 tests) 4222ms
+Test Files 1 passed (1) · Tests 11 passed (11)
+
+$ yarn test tests/hooks/sessionEpisode.test.js   # script touched — regression check
+✓ tests/hooks/sessionEpisode.test.js (9 tests) 927ms
+Test Files 1 passed (1) · Tests 9 passed (9)
+
+# residual-cost measurement (verbatim command from §Verification Commands),
+# post-trim:
+real 0.05
+real 0.04 ×9   →  median ≈ 40ms (pre-trim median ≈ 2050ms)
+```
+
+- Status: **PASS**
+- Residual recorded: **~40ms median** (n=10, real `session-episode.sh`
+  present) — under the ≤150ms accept bar; finding `chain-sessionend-all`
+  is closed by trim-with-parity (telemetry + `:8` + fail-open + settings
+  parity all preserved and test-pinned).
