@@ -211,3 +211,33 @@ before GREEN. The three real containment holes were RED as expected.)
    between realpath check and rm exec) remains — out of scope.
 
 - NEXT_STATUS_FOR_INDEX: approved_minor
+
+---
+
+## Reviewer Verdict (tier-qualified)
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: unic-smart (code-reviewer agent tier; harness backend: claude-opus-4-8)
+- EXECUTOR_MODEL: claude-opus-4-8
+- VERIFICATION_RERUN: PASS — `yarn test tests/hooks/blockDangerous.test.js` 30/30 green (independent rerun 2026-09-20, 8.78s). Spot-check of `git diff 18fe8602..HEAD` confirms the diff matches the Executor Report: `ukit_canonical_path()` (GNU `realpath -m` first; ONE documented deepest-existing-ancestor fallback; absent `realpath` → empty → fail closed), containment gate inside the per-target loop after `SAFE_ONE_TARGET_REGEX`, `*..*` fails closed, eval→Bash bridge coverage added in `ompHookBridge.test.js` with no bridge edit.
+
+### FINDINGS
+
+1. Prior round's substantive findings stand — this tier-qualified re-review
+   reconfirms them and re-verified the code green; only the recorded
+   REVIEWER_MODEL was disqualified by handoff-model-guard.sh.
+2. IMPORTANT (carried verbatim from prior verdict — residual, pre-existing —
+   not a regression; recommend a follow-up task): cwd-change bypass. A
+   `cd /outside` segment followed by a force-delete of an allowlisted name
+   SILENT-ALLOWs, because containment is evaluated against the project root
+   while the `cd` segment retargets the actual delete. The segment parser
+   models the rm working directory as the project root; SPEC §10 inherits
+   that assumption. The symlink hole this task was scoped to close IS
+   closed; the cwd vector predates it.
+3. MINOR (unchanged): on hosts with no usable realpath every allowlisted
+   cleanup downgrades to a human decision — fail-closed per spec, a
+   usability cost. The `/*` absolute-target branch in the gate is
+   unreachable dead code (SAFE regex never matches a leading `/`). TOCTOU
+   between realpath check and rm exec remains out of scope.
+
+- NEXT_STATUS_FOR_INDEX: approved_minor

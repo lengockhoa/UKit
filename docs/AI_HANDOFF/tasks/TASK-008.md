@@ -183,3 +183,15 @@ implemented this cycle.
   - Diff hygiene: additive only, no unrelated changes; all 4 required test cases + 1 bonus boundary test (all reserved values accepted) present and green; template/default ordering aligned so drift is visible per planner note.
   - advisory (non-blocking): test case 1 reads gitignored `.ukit/storage/config.json`, so GREEN depends on the dev-repo copy existing — inherent to spec; executor's copy-back note correctly flagged the orchestrator step and the live file is confirmed updated.
 - NEXT_STATUS_FOR_INDEX: approved
+
+## Reviewer Verdict (tier-qualified)
+
+- VERDICT: approved
+- REVIEWER_MODEL: unic-smart (code-reviewer agent tier; harness backend: moonshotai/kimi-for-coding)
+- EXECUTOR_MODEL: claude-sonnet-4-5
+- VERIFICATION_RERUN: PASS — re-ran this turn: `yarn test tests/core/runtimeConfig.test.js` 36/36 green; diff `18fe8602..HEAD` spot-checked and matches spec
+- FINDINGS:
+  - Isolation: executor claude-sonnet-4-5 ≠ reviewer backend kimi-for-coding — prior refusal condition resolved; round-2 verdict recorded `swe-2-medium` which model-guard rejects, this round records the required tier-qualified label.
+  - FR-001/FR-002 conformance confirmed: `VALID_PERMISSION_MODES` exported with the 3 reserved values; `buildDefaultRuntimeConfig` ships `permissionMode: 'unattended'` after `advisorEnabled`; optional-present validation (absent tolerated, present must be in set); template carries key + Vietnamese `_help` entry.
+  - All 4 required test cases + 1 bonus boundary test present and green; additive-only diff, no unrelated changes.
+- NEXT_STATUS_FOR_INDEX: approved

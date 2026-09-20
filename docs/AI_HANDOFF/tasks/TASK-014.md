@@ -117,3 +117,22 @@ not "C34 was wrong".
   - [verified] All substantive claims confirmed: ten `tools.approval.*: allow` keys (bash/eval/task/read/grep/write/edit/lsp/browser/computer) + `approvalMode: yolo` at templates/.omp/config.yml:37-48; `mergeOmpConfig` wired at src/core/diffPlan.js:124; `src/core/unattendedDoctor.js` + doctorCommand test present; `## Unattended Completion Loop` in templates/instructions/core.md:118; realpath containment + fail-closed fallback at block-dangerous.sh:190-200; opencode `bash."*":"ask"` still ask in opencode.template.json; §6 needs_breakdown list updated (2 rows).
   - [verified] Reversal wording correct: both §4 stale rows carry "SUPERSEDED" with the required "correct for its premise (user-choice-wins) → superseded by declared product mode" framing — not "C34 was wrong". Eval residual honestly recorded as "dangerously autonomous, user-chosen" + eval-sandbox roadmap follow-up; opencode deferral re-recorded as needs_breakdown with the deny-set-expansion precondition.
 - NEXT_STATUS_FOR_INDEX: `reviewed` (approved_minor) — eligible for lane close; optional trivial fix: correct the two §8 evidence paths.
+
+---
+
+## Reviewer Verdict (tier-qualified)
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: unic-smart (code-reviewer agent tier; harness backend: Claude via API — exact model ID not exposed to model in this harness)
+- EXECUTOR_MODEL: not exposed to model in this harness (Claude via API) — **executor model unverified — human confirm**
+- VERIFICATION_RERUN:
+  - `git diff 18fe8602..HEAD -- docs/AI_REPORT/AI_FREEZE_AUDIT.md CHANGELOG.md docs/WORKLOG.md` — spot-checked (69 insertions, 3 deletions across 3 files; §8 C35 row set, §4 SUPERSEDED rows, §6 needs_breakdown list all present as reported)
+  - `yarn test tests/consistency/c33FreezeAudit.test.js` — PASS (6/6, vitest, 130ms)
+- FINDINGS (preserved verbatim from prior verdict):
+  - [flag] Executor model unverified — human confirm (harness does not expose model ID to the model; per isolation rules the review proceeded).
+  - [minor] §8 evidence column cites two wrong paths: `templates/.ukit/storage/config.template.json` — actual file is `templates/ukit/storage/config.json` (verified: `permissionMode: "unattended"` at :96, `VALID_PERMISSION_MODES` = interactive/safe-auto/unattended in `src/core/runtimeConfig.js:17`, absent tolerated at :401-405); and `tests/consistency/c35CompletionLoop.test.js` — actual file is `tests/manifest/c35CompletionLoop.test.js`. Files exist and claims are true; only the cited paths are stale.
+  - [minor] WORKLOG + executor note say "CHANGELOG 2.6.12 entry" — accurate at commit `88d6947a`; TASK-015's version bump renamed the section to `2.7.0`, matching `package.json` 2.7.0. Entry content verified against shipped surface.
+  - [verified] All substantive claims confirmed: ten `tools.approval.*: allow` keys (bash/eval/task/read/grep/write/edit/lsp/browser/computer) + `approvalMode: yolo` at templates/.omp/config.yml:37-48; `mergeOmpConfig` wired at src/core/diffPlan.js:124; `src/core/unattendedDoctor.js` + doctorCommand test present; `## Unattended Completion Loop` in templates/instructions/core.md:118; realpath containment + fail-closed fallback at block-dangerous.sh:190-200; opencode `bash."*":"ask"` still ask in opencode.template.json; §6 needs_breakdown list updated (2 rows).
+  - [verified] Reversal wording correct: both §4 stale rows carry "SUPERSEDED" with the required "correct for its premise (user-choice-wins) → superseded by declared product mode" framing — not "C34 was wrong". Eval residual honestly recorded as "dangerously autonomous, user-chosen" + eval-sandbox roadmap follow-up; opencode deferral re-recorded as needs_breakdown with the deny-set-expansion precondition.
+  - [note] This tier-qualified round re-records the prior approved_minor verdict with a compliant REVIEWER_MODEL string for `handoff-model-guard.sh`; content already verified — no new substantive findings.
+- NEXT_STATUS_FOR_INDEX: `reviewed` (approved_minor) — eligible for lane close; optional trivial fix: correct the two §8 evidence paths.

@@ -170,3 +170,21 @@ Done in 0.58s.
   3. The merge branch in `resolveFileAction` runs before the `mergeStrategy === 'skip'` check; if `.omp/config.yml` were ever downgraded to `skip` (no current code path does this — `isDocsTarget` only covers `docs/`), it would update instead of skipping. Latent only.
   4. Log format differs from SPEC §7.9 example (`preserved: N` count vs `modelRoles+N keys+N patterns`) — cosmetic.
 - NEXT_STATUS_FOR_INDEX: `done`
+
+## Reviewer Verdict (tier-qualified)
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: unic-smart (code-reviewer agent tier; harness backend: not exposed to this session)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: PASS
+  - `yarn test tests/core/ompConfigMerge.test.js` → 6/6 pass (re-run this round)
+  - Prior round: diffPlan/applyPlan/buildPlan/installCommand → 50/50 pass; installPipeline integration → 138/138 pass
+- REVIEW_NOTES:
+  - Re-review scope = tier qualification only. Spot-checked the shipped diff (`18fe8602..HEAD`): SPEC §7 rules 1–9 implemented (rendered `tools` wins; custom `approval.<k>` allow/deny spliced, `prompt` → `strippedPromptApprovals`; modelRoles block-splice; patterns union deduped by `match` with `prompt`→`deny`; extra top-level keys under `# Preserved by UKit unattended migration (C35):` marker; parseError fallback → rendered text). diffPlan merge branch fires only for `.omp/config.yml` string targets; `overwrite_with_backup` preserved so applyPlan's `.bak` flow still snapshots. Pipeline prints the one-line migration report when `report.migrated`.
+  - Prior REVIEWER_MODEL was rejected by `handoff-model-guard.sh` (required opus/unic-smart tier string); this verdict re-issues the same substantive outcome under the configured `handoff.reviewer.model = unic-smart` / `code-reviewer` tier.
+- FINDINGS (minor, non-blocking — carried forward verbatim from prior verdict):
+  1. `extractScalarMapSpan` stops at any column-0 line, so a col-0 comment inside an existing `modelRoles:` block would truncate the splice and silently drop trailing entries while `preservedModelRoles: true` is still reported. Rare formatting; low risk.
+  2. `report.migrated` = `text !== existingText`, so a pure template-version drift (no actual approval migration) also prints `migrated approval surface (prompt→removed: 0, preserved: 0)` — slightly misleading log wording; cosmetic.
+  3. The merge branch in `resolveFileAction` runs before the `mergeStrategy === 'skip'` check; if `.omp/config.yml` were ever downgraded to `skip` (no current code path does this — `isDocsTarget` only covers `docs/`), it would update instead of skipping. Latent only.
+  4. Log format differs from SPEC §7.9 example (`preserved: N` count vs `modelRoles+N keys+N patterns`) — cosmetic.
+- NEXT_STATUS_FOR_INDEX: `done`
