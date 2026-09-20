@@ -121,3 +121,30 @@ All 10 remaining failures are environmental worktree gaps (missing gitignored li
 
 ### Note
 RULES.md per-turn budget (<80 lines) forced the maintainer note to 3 lines; contract-map rows and compat-alias mention preserved. Rendered artifacts regenerated, not hand-edited.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: approved
+- REVIEWER_MODEL: claude-opus-5 (unic-smart — matches `handoff.reviewer.model`)
+- EXECUTOR_MODEL: claude-sonnet-4-5 (differs — model-isolation contract satisfied)
+- VERIFICATION_RERUN: PASS — `yarn test tests/consistency/` → 31 files / 455 tests, all green in main checkout (executor's 10 worktree env failures do not reproduce here); `yarn test` full suite → 192 files / 2937 tests, 0 failures; role grep → zero stale hits outside allowed contexts.
+
+### FINDINGS
+
+- critical: none.
+- important: none.
+- minor:
+  1. `.claude/ukit/.ukit/backups/*.bak` snapshots still carry `@lite`/`@code`/`@smart` — machine-generated pre-update backups, correctly outside sweep scope; recorded here only so the next broad grep does not re-flag them.
+  2. `templates/.omp/RULES.md` maintainer note now instructs editing compat aliases alongside tiers (smol↔lite, default↔code, slow↔smart) — accurate per TASK-001/002 compat-alias design.
+
+### Notes
+
+- Diff verified hunk-for-hunk: `templates/.omp/RULES.md` ≡ `templates/instructions/overlays/omp-rules.md`; `templates/CLAUDE.md` ≡ `templates/AGENTS.md` ≡ `templates/instructions/core.md` (same clause); `docs/UKIT_INTERNALS.md` ≡ `templates/docs/UKIT_INTERNALS.md` — render consistency holds, regenerated artifacts not hand-edited.
+- Contract-map rows correct: `tiny-fix → @smol` · code-tier rows → `@default` · `review-release → @slow`. English tier names (lite/code/smart) correctly retained in CLAUDE/AGENTS contract-map prose — those are UKit tier names, not omp roles.
+- `ompCommandParity.test.js` case-3 role list updated in the same commit as the 4 command files — ≥2-mentions invariant never broken mid-sweep; each delegation file now mentions all 3 native roles.
+- Live mirrors confirm render propagated: `.omp/agents/*` bind `@smol`/`@default`/`@slow`/`@vision`; `.omp/RULES.md` and `.claude/commands/ukit/handoff-*.md` carry native roles. Root CLAUDE.md/AGENTS.md (gitignored) regenerated — zero stale hits.
+- Skip reasons verified legitimate: `ompAgentParity.test.js` L140 is an intentional old-role negative guard; `docs/research/` + `docs/AI_HANDOFF/` hits are historical records.
+
+NEXT_STATUS_FOR_INDEX: approved

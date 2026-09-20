@@ -123,3 +123,27 @@ Every failure is a missing gitignored/untracked live file absent in a fresh work
 - Changed files committed on branch `handoff/task-002` (commit f26b974f): `src/core/runtimeConfig.js`, `templates/ukit/storage/config.json`, `tests/handoff/cycle4/config-orchestration.test.mjs`.
 - `validateConfig` accepts the new field (runtimeConfig tests all green; no schema rejection).
 
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: approved
+- REVIEWER_MODEL: claude-opus-5 (unic-smart — matches `handoff.reviewer.model`)
+- EXECUTOR_MODEL: claude-sonnet-4-6 (differs — model-isolation contract satisfied)
+- VERIFICATION_RERUN: PASS — `node tests/handoff/cycle4/config-orchestration.test.mjs` → `config-orchestration OK`; `yarn vitest run tests/core/runtimeConfig.test.js` → 36/36 green; full `yarn test` in main checkout → 192 files / 2937 tests, 0 failures (executor's 45 worktree ENOENT failures were worktree-environmental, confirmed absent here).
+
+### FINDINGS
+
+- critical: none.
+- important: none.
+- minor:
+  1. `ompRole` is currently write-only metadata — no source consumer reads it yet. Matches task intent (canonical map for TASK-004 docs + future routing); not a defect.
+  2. Executor's worktree full-suite failures (missing gitignored live files) do not reproduce in main checkout; live `.ukit/storage/config.json` resync confirmed — all 4 tiers carry correct ompRole values (lite→smol, code→default, smart→slow, vision→vision).
+
+### Notes
+
+- Diff verified: `src/core/runtimeConfig.js` adds `ompRole` to all 4 tiers with the required binding comment; vision `note`/`fallbackModel`/`capabilityTier` untouched; template `config.json` byte-consistent (mirror deep-equal green); Test 4b adds 8 assertions (4 tiers × 2 sources). Values cross-checked against `.omp/config.yml` `modelRoles:` keys — smol/default/slow/vision are the real omp-native role names.
+- `validateConfig` accepts the new field (runtimeConfig suite green; additive key, no schema rejection).
+
+NEXT_STATUS_FOR_INDEX: approved

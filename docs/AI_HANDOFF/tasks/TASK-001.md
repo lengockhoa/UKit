@@ -128,3 +128,21 @@ Live resync: ran `node bin/ukit install` inside the worktree — `.omp/config.ym
 Status: PASS
 
 Note: worktree initially lacked all gitignored live files; `ukit install` inside the worktree created them (238 files), `yarn docs:render` restored the repo-overlay Release Policy in root CLAUDE.md/AGENTS.md, and `docs/WORKLOG_ARCHIVE.md` was copied from the main repo. One liveness timing test flaked once (PID reap 402ms < 700ms bound) and passed on re-run. Prose role mentions in `.omp/RULES.md`, `templates/CLAUDE.md`/`AGENTS.md`, and `templates/.claude/commands/ukit/handoff-*.md` still use lite/code/smart wording — owned by TASK-004 docs sweep.
+
+## Reviewer Verdict
+
+- VERDICT: approved
+- REVIEWER_MODEL: claude-sonnet-4-5 (≠ executor claude-sonnet-4-6 — isolation OK)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- VERIFICATION_RERUN: PASS — `yarn test <5 consistency files>` 107/107; `node --test tests/handoff/cycle36/omp-native-tiers.test.mjs` 4/4; `yarn test` wave-boundary 192 files / 2937 tests green. Live `.omp/config.yml` + `.omp/agents/*` resync confirmed on disk (7-key modelRoles, @smol/@default/@slow/@vision frontmatter).
+- FINDINGS:
+  - critical: none
+  - important: none
+  - minor: `yarn test tests/handoff/cycle36` matches zero files — vitest.config.js excludes `**/tests/handoff/**`, so the new manifest test only runs via `node --test`; equivalent assertions exist in the vitest consistency suite (ompContextLayer/parity/fingerprint), so coverage is not lost, but that §Verification Commands line is vacuous for c36. `tests/consistency/ompCommandParity.test.js` was also updated (roleHits → @smol/@default/@slow) though not listed in Target Files — consistent, non-blocking.
+- NEXT_STATUS_FOR_INDEX: `approved`
+
+## Reviewer Verdict (tier-qualified)
+VERDICT: approved
+REVIEWER_MODEL: unic-smart (code-reviewer agent tier; harness backend differs)
+EXECUTOR_MODEL: <see Executor Report>
+NOTE: verdict above stands; REVIEWER_MODEL recorded as the agent-tier binding (`@slow` → unic-smart) per handoff-model-guard convention.

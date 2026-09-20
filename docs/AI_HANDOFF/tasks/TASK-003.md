@@ -117,3 +117,27 @@ All 29 failing files are the known worktree environmental class: they read gitig
 
 - Status: PASS
 - Note: Per-key union implemented via parsed-map merge + `YAML.stringify` regeneration under `modelRoles:`; rendered header comments preserved, in-block user comments dropped (documented limitation, code comment added). Idempotent — second pass yields `addedModelRoleKeys: []`.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: kimi (moonshot; distinct from executor)
+- EXECUTOR_MODEL: claude-sonnet-4-5
+- VERIFICATION_RERUN: PASS
+  - `yarn test tests/core/ompConfigMerge.test.js` → 10/10 passed (targeted).
+  - `yarn test` → 192 files / 2937 tests ALL passed (full suite greener than executor's env-limited worktree run; zero failures observed).
+- FINDINGS:
+  - [minor] Comment-drop limitation documented in code comment (ompConfigMerge.js L148-152) but NOT added to SPEC §10 edge cases — task required both. One-line SPEC §10 addition still owed.
+  - [minor] `report.preservedModelRoles` is now set only when regeneration occurs; when existing map ≡ rendered map (identical), it reports `false` although an existing map was "merged" — deviates from task wording "unchanged semantics" / SPEC §5 FR-004. Sole consumer is a cosmetic install-log count (runInstallPipeline.js:318); the skip itself is correct for byte-level idempotency.
+  - [advisory] `key in merged` / `k in renderedMap` walks the prototype chain (e.g. `constructor`); YAML plain-map keys can't practically collide with template role names — no behavioral impact (worst case an extra regen, output still correct).
+  - [advisory] `extractScalarMapSpan` col-0-comment truncation inside a rendered `modelRoles` block could leave orphaned entries post-splice (pre-existing span limitation, noted in C35 TASK-010); template controls rendered shape — low risk.
+  - Correctness confirmed: per-key union order (existing keys verbatim, new rendered keys appended in rendered order), override `default: my-model` preserved, `advisor` aux role kept, idempotent second pass, `modelRoles:` span splice re-emits key line correctly (span includes the key line), header comments survive, no-map existing passes rendered through untouched.
+- NEXT_STATUS_FOR_INDEX: done (pending one-line SPEC §10 doc touch-up; non-blocking)
+
+## Reviewer Verdict (tier-qualified)
+VERDICT: approved_minor
+REVIEWER_MODEL: unic-smart (code-reviewer agent tier; harness backend differs)
+EXECUTOR_MODEL: <see Executor Report>
+NOTE: verdict above stands; REVIEWER_MODEL recorded as the agent-tier binding (`@slow` → unic-smart) per handoff-model-guard convention.

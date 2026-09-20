@@ -118,3 +118,29 @@ PASS
 ### Note
 
 Real `npm publish` deferred to orchestrator R5 per task spec. Worktree test suite needed installed-workspace files materialized first (fresh worktree lacks gitignored artifacts); the `update=1` idempotency failure surfaced a real merge regression fixed in `src/core/ompConfigMerge.js` — reviewers should include that file in scope.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: approved_minor
+- REVIEWER_MODEL: claude-opus-5 (unic-smart — matches `handoff.reviewer.model`)
+- EXECUTOR_MODEL: claude-sonnet-4-6 (differs — model-isolation contract satisfied)
+- VERIFICATION_RERUN: PASS — `node -p` → `2.7.1`; `npm publish --dry-run` exit 0, 504 files, `templates/.omp/config.yml` (6.3kB) + all six `templates/.omp/agents/*.md` in tarball, no missing-file warnings; `yarn test` → 191/192 files green (single flake below); `node --test tests/handoff/cycle36/omp-native-tiers.test.mjs` → 4/4; `tests/core/ompConfigMerge.test.js` 10/10; `tests/integration/installPipeline.test.js` 138/138.
+
+### FINDINGS
+
+- critical: none.
+- important: none.
+- minor:
+  1. CHANGELOG 2.7.1 entry does not mention the `ompConfigMerge` idempotency bugfix that ships in this release (splice skip when merged≡rendered) — a user-visible install fix found during this task's own verification deserves a changelog line.
+  2. `tests/hooks/hookTelemetry.test.js` > "rotation keeps the file bounded, prunes oldest rows, and never sweeps the directory" failed once under full-suite parallel load (`readdirSync` spy called 1×); passes in isolation and the file is untouched by this diff — pre-existing flake, track separately.
+  3. Executor's reported suite total (2901 tests) predates the current tree (2937) — cycle growth, not a result discrepancy.
+
+### Notes
+
+- Idempotency fix verified hunk-for-hunk (commit `f52eb540`): regeneration now skipped only when merged map is identical in keys+values to rendered map; extra/overridden user keys still regenerate via `YAML.stringify` — conservative and correct. `preservedModelRoles` narrowed semantics is safe: sole consumer is a `console.log` preserved-count in `runInstallPipeline.js`.
+- `.claude/commands/ukit/handoff-fullstack.md` live-file edit is a faithful sync of the template change (`@lite/@code/@smart` → `@smol/@default/@slow`) — kept intentionally, consistent with shipped change.
+- Release metadata correct: version 2.7.1, CHANGELOG dated 2026-09-20, WORKLOG C36 entry accurate vs diff, STATUS freshness bumped. Real `npm publish` correctly deferred to R5 — dry-run only, per task spec.
+
+NEXT_STATUS_FOR_INDEX: approved_minor
