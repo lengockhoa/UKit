@@ -47,6 +47,7 @@ export const CANONICAL_PROTECTED = Object.freeze([
   'release-credentials',   // npm tokens, signing keys, .env secrets
   'protected-files',       // protect-files.sh guarded paths
   'stale-spec-guard',      // spec/source drift guard on edits
+  'sensitive-data-guard',  // secret/PII scrub gate on reads, bash, prompts
 ]);
 
 const TIER_RANK = new Map(PERMISSION_PRECEDENCE.map((tier, i) => [tier, i]));
