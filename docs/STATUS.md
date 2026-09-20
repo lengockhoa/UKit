@@ -35,7 +35,7 @@ preserved; `settings.json` + omp bridge wired to the `.mjs` steps; hook budget
 guard enforces ≤8 steps/group and outer ≥ Σ:N+10s
 (`UKIT_INTERNALS.md → Hook budget`). `npm publish` is orchestrator-run at
 post-merge per Release Policy — version on npm must equal `package.json`.
-Report `docs/AI_REPORT/2026-09-20-PERFORMANCE.md` → `docs/AI_REPORT/archive/` at
+Report `docs/AI_REPORT/2026-09-20-PERFORMANCE.md` → `docs/AI_REPORT/archive/2026-09-20-PERFORMANCE.md` at
 Phase F; item mapping in `docs/AI_HANDOFF/archive/cycle-40/archive-note.md`.
 
 **2026-09-19 — cycle-25 handoff run CLOSED: canonical-instructions slice
