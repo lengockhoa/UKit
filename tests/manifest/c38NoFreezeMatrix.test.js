@@ -289,6 +289,10 @@ describe('FR-007 — mergeOmpConfig idempotent (case 5)', () => {
     expect(twice.report.parseError).toBeNull();
     expect(once.report.legacyApprovalMode).toBe('ask');
     expect(once.report.strippedPromptApprovals).toContain('bash');
+    // C38 review nit: a third template token must not flow through green —
+    // unresolvedTokens must be reported and no literal `{{` may survive.
+    expect(once.report.unresolvedTokens ?? []).toEqual([]);
+    expect(once.text).not.toMatch(/\{\{/);
   });
 });
 

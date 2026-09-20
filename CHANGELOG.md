@@ -35,6 +35,19 @@ AI freeze audit remediation — cycle C38 (TASK-001..007).
   safe→allow, destructive→deny+recovery, unknown-in-unattended never
   asks, truncated payloads fail closed, merge idempotent, zero `{{`
   residuals.
+- Canonical deny surfaces closed (R4.5 review): `templates/.claude/
+  settings.json` now denies the full canonical destructive set
+  (`git push -f`, `git clean -fd`, `git checkout .`, `git restore .`,
+  `rm -rf .`, `rm -rf`, `dd if=/dev/`, `*> /dev/sda`, `mkfs`,
+  fork-bomb) and the `gh pr create/comment` + `gh issue comment`
+  entries moved `ask`→`deny` — static surfaces can't express
+  ask-under-interactive-only, so deny is the only mode-safe posture
+  (unattended runs must never reach a prompt). `templates/.omp/
+  config.yml` gains `git push --force-with-lease*`. Report-only hosts
+  (codex) no longer count toward doctor `deny-loss`.
+- `ukit-bridge.js` (omp): `ask` verdicts now degrade to `block` with a
+  recorded cause + recovery route instead of surfacing an interactive
+  prompt under unattended mode (audit row 61).
 - Docs: `docs/UKIT_INTERNALS.md` gains a Permission Modes + Unsafe Eval
   section — unattended ≠ all-destructive-allowed; a deny routes the
   agent to the next safer alternative, and the host-internal-wait
