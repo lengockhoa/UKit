@@ -3224,6 +3224,49 @@ export async function getIndexArtifactGeneratedAt() {
     expect(codexState.fingerprint).toBe(computeStructuredRouteFingerprint(codexState));
   });
 
+  it('falls back to claude and emits a warning when unknown --adapter opencode is passed', async () => {
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+    });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: { test: 'vitest' },
+      }, null, 2),
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, 'src/core'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/fileOps.js'),
+      'export async function writeFileAtomic() { return true; }\n',
+      'utf8',
+    );
+
+    const { stdout, stderr } = await execFileAsync(
+      'node',
+      [
+        '.claude/ukit/index/route-task.mjs',
+        'Fix this writeFileAtomic EACCES bug',
+        '--target',
+        'src/core/fileOps.js',
+        '--adapter',
+        'opencode',
+      ],
+      { cwd: tmpDir },
+    );
+
+    expect(stderr).toContain('route-task: unknown --adapter "opencode" — falling back to claude');
+    expect(stdout).toContain('[ukit:route]');
+    const state = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(state.routingContext.adapter).toBe('claude');
+  });
+
   it('runs the installed Codex-native route-task helper with native helper lanes', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
