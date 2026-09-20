@@ -16,6 +16,7 @@ import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
 import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
+import { loadRuntimeConfig } from './runtimeConfig.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -279,6 +280,10 @@ export async function runInstallPipeline({
   const stackContext = await detectStack(pathConfig.projectRoot);
   const projectContext = await detectProjectContext(pathConfig.projectRoot);
   const providerContext = await detectProviders(pathConfig.projectRoot);
+  // FR-004 — feeds the omp.evalApproval render variable. Missing/invalid config
+  // degrades to defaults (allowUnsafeEval: false) inside loadRuntimeConfig, so
+  // the rendered eval approval fails closed to `deny`.
+  const runtimeConfig = await loadRuntimeConfig(pathConfig.projectRoot);
 
   const variables = buildTemplateVariables({
     projectContext,
@@ -286,6 +291,7 @@ export async function runInstallPipeline({
     packageVersion,
     providerContext,
     withCodegraph,
+    runtimeConfig,
   });
 
   const plan = await buildInstallPlan({

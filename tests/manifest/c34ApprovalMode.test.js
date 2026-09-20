@@ -62,7 +62,13 @@ describe('boundary sweep — no prompt value anywhere (case 4)', () => {
       expect(mode).not.toBe('prompt');
       expect(['allow', 'deny', 'yolo']).toContain(mode);
     }
-    for (const value of Object.values(cfg.tools?.approval ?? {})) {
+    for (const [tool, value] of Object.entries(cfg.tools?.approval ?? {})) {
+      // TASK-003 — the template's eval row carries the {{omp.evalApproval}}
+      // render token; rendered files resolve it to allow|deny.
+      if (tool === 'eval') {
+        expect(['allow', 'deny', '{{omp.evalApproval}}']).toContain(value);
+        continue;
+      }
       expect(['allow', 'deny']).toContain(value);
     }
     for (const pattern of cfg.bash?.patterns ?? []) {

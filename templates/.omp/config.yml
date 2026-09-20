@@ -36,14 +36,17 @@ tools:
   # TASK-004 hook-bridge deny chain, and this approval map still gate dangerous
   # ops — `allow` removes interactive prompts, not the deny checks.
   # Residual risk: yolo + all-allow IS dangerously autonomous and is a
-  # deliberate, user-chosen posture (unattended mode). `eval` stays `allow`
-  # (was `prompt` pre-TASK-001): bash.patterns never covers the eval tool, but
-  # the TASK-004 bridge maps `eval` -> `Bash`, so every eval call is gated by
-  # the same block-dangerous chain as a bash command.
+  # deliberate, user-chosen posture (unattended mode). `eval` renders from the
+  # `orchestration.allowUnsafeEval` knob in .ukit/storage/config.json — `allow`
+  # only on explicit user opt-in, else `deny` (never `prompt`/`ask`: a prompt
+  # dead-ends under unattended). bash.patterns never covers the eval tool —
+  # eval payloads (os.remove, shutil.rmtree, subprocess) bypass the text deny —
+  # but the TASK-004 bridge maps `eval` -> `Bash`, so an opted-in `allow` is
+  # still gated by the same block-dangerous chain as a bash command.
   approvalMode: yolo
   approval:
     bash: allow
-    eval: allow
+    eval: "{{omp.evalApproval}}"
     task: allow
     read: allow
     grep: allow
@@ -61,8 +64,9 @@ bash:
   # allow is NOT a universal escape hatch: any compound command (`&&`, `;`, `|`) not itself caught
   # by a `deny`/`prompt` entry falls through to `tools.approvalMode` instead of being auto-allowed.
   # `bash.patterns` does not cover the `eval` tool at all — that is why TASK-004's bridge
-  # separately maps `eval` -> `Bash`, and why `tools.approval.eval: allow` above does NOT
-  # weaken eval safety: eval stays gated by the bridge's Bash chain (TASK-001).
+  # separately maps `eval` -> `Bash`, and why an opted-in `tools.approval.eval: allow`
+  # (orchestration.allowUnsafeEval) does NOT weaken eval safety: eval stays gated by
+  # the bridge's Bash chain (TASK-001). Default render is `deny` (fail-closed).
   patterns:
     - match: "rm -rf /*"
       approval: deny

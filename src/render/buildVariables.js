@@ -13,11 +13,17 @@ UKit routing, memory, and skill activation remain primary. CodeGraph is the inde
 To disable: rerun \`ukit install\` without \`--with-codegraph\`.
 `;
 
-export function buildTemplateVariables({ projectContext, stackContext, packageVersion, providerContext, withCodegraph = false }) {
+export function buildTemplateVariables({ projectContext, stackContext, packageVersion, providerContext, withCodegraph = false, runtimeConfig }) {
   // Derived, never hand-written: .claude/settings.json is read by Claude Code itself and so
   // cannot consult .ukit/storage/config.json at runtime. Baking the window in here keeps
   // compact.hardCapTokens the single number that retunes both.
   const { autoCompactWindow } = loadShippedCompactBudget();
+
+  // FR-004 — fail closed: `allow` only on an explicit user opt-in
+  // (`orchestration.allowUnsafeEval === true`). Missing, unreadable, or
+  // non-boolean config all resolve `deny` — never `prompt`/`ask`, which would
+  // dead-end under unattended (SPEC §14).
+  const evalApproval = runtimeConfig?.orchestration?.allowUnsafeEval === true ? 'allow' : 'deny';
 
   return {
     compact: {
@@ -57,6 +63,9 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
     },
     user: {
       profile: 'default',
+    },
+    omp: {
+      evalApproval,
     },
     codegraphSection: withCodegraph ? CODEGRAPH_SECTION : '',
   };

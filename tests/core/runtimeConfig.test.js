@@ -101,6 +101,46 @@ describe('runtime config', () => {
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
+  it('defaults orchestration.allowUnsafeEval to false (TASK-003 FR-003)', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.orchestration.allowUnsafeEval).toBe(false);
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('rejects a non-boolean orchestration.allowUnsafeEval', () => {
+    const config = buildDefaultRuntimeConfig({
+      orchestration: { allowUnsafeEval: 'yes' },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('orchestration.allowUnsafeEval must be boolean.');
+  });
+
+  it('never auto-enables allowUnsafeEval on merge/migration paths', async () => {
+    // A pre-C38 config.json (key absent) must keep the knob false after the
+    // default-merge path — migration never invents `true`.
+    const merged = buildDefaultRuntimeConfig({
+      orchestration: { enabled: true, permissionMode: 'unattended' },
+    });
+    expect(merged.orchestration.allowUnsafeEval).toBe(false);
+
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ orchestration: { enabled: true, permissionMode: 'unattended' } }),
+    );
+    const loaded = await loadRuntimeConfig(tmpDir);
+    expect(loaded.orchestration.allowUnsafeEval).toBe(false);
+
+    // Explicit user opt-in is the ONLY way it becomes true — and it survives.
+    const optedIn = buildDefaultRuntimeConfig({
+      orchestration: { allowUnsafeEval: true },
+    });
+    expect(optedIn.orchestration.allowUnsafeEval).toBe(true);
+  });
+
   it('rejects malformed safe patch runtime config', () => {
     const config = buildDefaultRuntimeConfig({
       safePatch: {

@@ -32,7 +32,10 @@ describe('omp approval.eval (TASK-001 case 1)', () => {
     const cfg = yaml.parse(readFileSync(path, 'utf8'));
     expect(cfg.tools?.approval?.eval).toBeDefined();
     expect(cfg.tools.approval.eval).not.toBe('prompt');
-    expect(['allow', 'deny']).toContain(cfg.tools.approval.eval);
+    // TASK-003 — the template now carries the `{{omp.evalApproval}}` render
+    // token (resolves to allow|deny via orchestration.allowUnsafeEval, asserted
+    // in c38EvalGate.test.js); rendered/live values must be allow|deny.
+    expect(['allow', 'deny', '{{omp.evalApproval}}']).toContain(cfg.tools.approval.eval);
   });
 });
 

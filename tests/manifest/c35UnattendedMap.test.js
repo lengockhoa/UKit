@@ -49,6 +49,17 @@ describe('full tools.approval map (case 3)', () => {
     const cfg = loadYaml(path);
     const approval = cfg.tools?.approval ?? {};
     for (const tool of APPROVAL_TOOLS) {
+      if (tool === 'eval') {
+        // TASK-003 — eval renders from orchestration.allowUnsafeEval via the
+        // {{omp.evalApproval}} token (deny by default; c38EvalGate asserts the
+        // render contract). Template may carry the token; rendered/live files
+        // must be allow|deny.
+        expect(
+          ['allow', 'deny', '{{omp.evalApproval}}'],
+          'missing/!= allow|deny|token: tools.approval.eval',
+        ).toContain(approval[tool]);
+        continue;
+      }
       expect(approval[tool], `missing/!= allow: tools.approval.${tool}`).toBe('allow');
     }
   });

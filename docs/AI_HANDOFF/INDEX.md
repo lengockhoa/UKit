@@ -11,7 +11,7 @@ Cycle: C38 — AI Freeze Audit remediation (base: main) · last completed: C37 (
 |----|-------|----------|------|--------|-------|----------|------|
 | TASK-001 | OpenCode residual verification + stale audit rows | P1 | S | ready | - | - | tasks/TASK-001.md |
 | TASK-002 | `{{compact.autoCompactWindow}}` literal root cause + repair | P1 | M | ready | - | - | tasks/TASK-002.md |
-| TASK-003 | `allowUnsafeEval` knob + omp `eval` render gating | P1 | M | ready | - | - | tasks/TASK-003.md |
+| TASK-003 | `allowUnsafeEval` knob + omp `eval` render gating | P1 | M | pending_review | Claude:feature-implementer (claude-sonnet-4-6) | - | tasks/TASK-003.md |
 | TASK-004 | Approval-surface invariant tests (§7 revert class) | P1 | S | ready | - | - | tasks/TASK-004.md |
 | TASK-005 | `permissionPolicy.js` unified semantic compiler | P1 | M | ready | - | - | tasks/TASK-005.md |
 | TASK-006 | Doctor permission report + `--permissions`/`--json` | P1 | M | ready | - | - | tasks/TASK-006.md |

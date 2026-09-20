@@ -143,6 +143,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       orchestratorModel: 'claude-sonnet-5',
       advisorEnabled: true,
       permissionMode: 'unattended',
+      // FR-003: eval-subprocess gate for rendered omp approval (tools.approval.eval).
+      // Fail-closed: only an explicit user `true` renders `eval: allow`; absent,
+      // false, or an unreadable config all render `deny`. Migration never sets it.
+      allowUnsafeEval: false,
       contracts: buildConfigContracts(),
       modelTiers: {
         // ompRole is the .omp/config.yml modelRoles key this tier binds to.
@@ -406,6 +410,9 @@ export function validateRuntimeConfig(config) {
     if (config.orchestration.permissionMode !== undefined
       && !VALID_PERMISSION_MODES.has(config.orchestration.permissionMode)) {
       errors.push(`orchestration.permissionMode must be one of: ${[...VALID_PERMISSION_MODES].join(', ')}.`);
+    }
+    if (config.orchestration.allowUnsafeEval !== undefined) {
+      pushBooleanError(errors, config.orchestration.allowUnsafeEval, 'orchestration.allowUnsafeEval');
     }
     if (!isPlainObject(config.orchestration.contracts)) {
       errors.push('orchestration.contracts must be an object.');

@@ -36,6 +36,8 @@ level only — no subprocess sandboxing.
 
 ## Progress
 
+- 2026-09-20T20:52:00+07:00 · milestone: allowUnsafeEval knob + omp eval render gating · last-green: tests/core/runtimeConfig.test.js (41) + tests/manifest/c38EvalGate.test.js (5) + ompConfigMerge/c35UnattendedMap/c34ApprovalMode/ompContextLayer/c33ApprovalSurface all pass; live .omp/config.yml rendered `eval: "deny"` · files: src/core/runtimeConfig.js, src/render/buildVariables.js, src/core/runInstallPipeline.js, templates/.omp/config.yml, templates/ukit/storage/config.json, tests/core/runtimeConfig.test.js, tests/manifest/c38EvalGate.test.js, tests/manifest/c33ApprovalSurface.test.js, tests/manifest/c34ApprovalMode.test.js, tests/manifest/c35UnattendedMap.test.js, tests/consistency/ompContextLayer.test.js · drift: c33/c34/c35/ompContextLayer test edits — pre-existing assertions on the literal `eval: allow` row had to accept the new `{{omp.evalApproval}}` render token (template-only); semantics now asserted via c38EvalGate
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -93,3 +95,43 @@ should be updated to name the knob instead of implying unconditional allow.
 
 ---
 
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+SUMMARY: Added `orchestration.allowUnsafeEval` (optional boolean, default false, non-boolean rejected) to runtimeConfig schema + shipped template config (with residual-risk description), rendered omp `tools.approval.eval` via the `{{omp.evalApproval}}` variable — `allow` only on explicit `=== true`, else `deny` (fail-closed on missing/unreadable/corrupt config; never `prompt`/`ask`); `runInstallPipeline` now injects `loadRuntimeConfig(projectRoot)` into `buildTemplateVariables`. Verified end-to-end: `node bin/ukit install` in the worktree rendered live `.omp/config.yml` `eval: "deny"`.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 7 cases implemented (1–3 in tests/core/runtimeConfig.test.js; 4–7 in tests/manifest/c38EvalGate.test.js)
+FILES_CHANGED:
+  - src/core/runtimeConfig.js: `allowUnsafeEval: false` in buildDefaultRuntimeConfig + optional boolean validation in validateRuntimeConfig
+  - src/render/buildVariables.js: new `runtimeConfig` param + `omp.evalApproval` variable (`allow` iff `orchestration.allowUnsafeEval === true`, else `deny`)
+  - src/core/runInstallPipeline.js: `await loadRuntimeConfig(projectRoot)` passed into buildTemplateVariables (invalid config degrades to defaults → deny)
+  - templates/.omp/config.yml: `eval: "{{omp.evalApproval}}"` + comment names the knob and the eval-subprocess residual risk
+  - templates/ukit/storage/config.json: `"allowUnsafeEval": false` + description entry naming the eval-subprocess residual risk
+  - tests/core/runtimeConfig.test.js: +3 tests (default false; non-boolean rejected; migration never enables / opt-in survives)
+  - tests/manifest/c33ApprovalSurface.test.js, tests/manifest/c34ApprovalMode.test.js, tests/manifest/c35UnattendedMap.test.js, tests/consistency/ompContextLayer.test.js: template eval row now accepts the `{{omp.evalApproval}}` token (rendered values still constrained to allow|deny)
+TESTS_ADDED:
+  - tests/manifest/c38EvalGate.test.js: token declared on template eval row; deny when absent/false; allow only on true; fail-closed on corrupt/missing (never prompt/ask); policy assertion (eval bypasses bash.patterns → deny is fail-closed posture)
+RED_OUTPUT: |
+  FAIL tests/core/runtimeConfig.test.js — "defaults orchestration.allowUnsafeEval to false": expected undefined to be false (received: undefined); "rejects a non-boolean": no validation error; "never auto-enables": expected undefined to be false
+  FAIL tests/manifest/c38EvalGate.test.js — "eval for config null: expected 'allow' to be 'deny'" (template shipped literal `eval: allow`; token/comment assertions failed: `{{omp.evalApproval}}`/`allowUnsafeEval` not found)
+  Test Files 2 failed (2) | Tests 8 failed | 38 passed (46)
+VERIFICATION:
+  command: yarn test tests/core/runtimeConfig.test.js tests/manifest/c38EvalGate.test.js
+  result: 46 pass / 0 fail
+  command: yarn test tests/core/ompConfigMerge.test.js tests/manifest/c35UnattendedMap.test.js tests/manifest/c34ApprovalMode.test.js
+  result: 26 pass / 0 fail
+  command: yarn test (full suite)
+  result: 2894 pass / 10 fail — all 10 in doc-consistency lanes (configDocsSync Release-Policy mirror, instructionRender/contextDocsParity CLAUDE.md+AGENTS.md drift, docRegistry, liveStateDocs WORKLOG_ARCHIVE) and reproduced identically on the untouched base repo — pre-existing worktree/live-state artifact (gitignored live files wiped/rendered by `ukit install` seeding), not caused by this change
+  output_excerpt: |
+    ✓ tests/core/runtimeConfig.test.js (41 tests)
+    ✓ tests/manifest/c38EvalGate.test.js (5 tests)
+    ✓ tests/core/ompConfigMerge.test.js (14 tests)
+    ✓ tests/manifest/c35UnattendedMap.test.js (5 tests)
+    ✓ tests/manifest/c34ApprovalMode.test.js (7 tests)
+    .omp/config.yml (live, rendered by real install): `eval: "deny"` — fail-closed confirmed
+ISSUES: 10 pre-existing doc-consistency failures on the base repo (gitignored CLAUDE.md/AGENTS.md Release-Policy mirror + WORKLOG_ARCHIVE.md live-state); unrelated to this diff — flagged for the wave-boundary/cycle owner. Also updated 4 pre-existing tests that asserted the literal `eval: allow` template row (drift noted in Progress).
+HANDOFF_TO_REVIEWER: yes — handoff reviewer pipeline; set task to pending_review in INDEX.md
+NEXT: ready for review
