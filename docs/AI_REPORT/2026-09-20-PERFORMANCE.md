@@ -1,6 +1,6 @@
 # PERFORMANCE — nhóm lỗi tốc độ
 
-Nguồn: `docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md` + `scripts/perf/perf-findings.json`
+Nguồn: `docs/AI_REPORT/2026-09-20-AI_REVIEW_BUGS_REPORT.md` + `scripts/perf/perf-findings.json`
 (31 findings: 24 confirmed / 5 deferred / 2 not-a-bug).
 Telemetry: `.ukit/storage/cache/hook-latency/*.jsonl` (live dataset — số rows
 đổi theo thời gian: 30,065 → 34,629 → 37,994 trong cùng ngày 2026-09-20).

@@ -4,7 +4,7 @@
  *
  * Measures every SPEC §2 area from four independent sources and writes
  * `scripts/perf/perf-findings.json` (machine-readable, consumed by TASK-234,
- * TASK-235 and TASK-236) plus `docs/AI_REPORT/perf-measure.md` (raw appendix).
+ * TASK-235 and TASK-236) plus `perf-measure.md` next to it (raw appendix).
  * Running this again with the same arguments IS the "measure it the same way
  * both times" requirement from SPEC §5 — TASK-236 re-runs it for before/after.
  *
@@ -848,7 +848,7 @@ function main() {
   const options = parseArgs(process.argv.slice(2));
   const root = options.root;
   const telemetryDir = options.telemetryDir || path.join(root, '.ukit', 'storage', 'cache', 'hook-latency');
-  const outFile = options.out || path.join(root, 'docs', 'AI_REPORT', 'perf-findings.json');
+  const outFile = options.out || path.join(root, 'scripts', 'perf', 'perf-findings.json');
   const measureFile = path.join(path.dirname(outFile), 'perf-measure.md');
 
   const telemetry = loadTelemetry(telemetryDir);
