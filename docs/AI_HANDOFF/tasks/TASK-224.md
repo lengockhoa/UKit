@@ -48,6 +48,7 @@ snippets and influence routing. Mirror change byte-identical into
 ## Progress
 
 - 2026-09-20 · milestone: planned · last-green: n/a · files: (none yet) · drift: none
+- 2026-09-20 · milestone: RED → GREEN verified · last-green: node --test route-memory-v2 7/7 · files: .claude/ukit/index/route-task.mjs, templates/.claude/ukit/index/route-task.mjs, tests/handoff/cycle31/route-memory-v2.test.mjs · drift: none (diff -q clean)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -107,3 +108,79 @@ diff -q .claude/ukit/index/route-task.mjs templates/.claude/ukit/index/route-tas
 Executor Report: append below this divider. Header must include
 EXECUTOR_TOOL / EXECUTOR_MODEL / EXECUTOR_SUBAGENT / RED_OUTPUT (FR-013).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-haiku-4-5-20251001
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (pre-implementation, `node --test tests/handoff/cycle31/route-memory-v2.test.mjs`):
+```
+not ok 1 - v2 active repo-scoped record joins the pool
+not ok 2 - snippet renders [<recordType>] <text> (≤120 chars)
+ok 3 - malformed records.json is ignored — route succeeds, no throw
+ok 4 - empty v2 store is identical to a missing one (v1 path only)
+not ok 5 - 25 active records → pool capped at the 20 newest by created_at
+not ok 6 - archived, expired, and foreign-project records are excluded
+ok 7 - template mirror is byte-identical to the working copy
+# tests 7
+# pass 3
+# fail 4
+```
+
+Verification Output:
+
+```
+$ yarn test tests/handoff/cycle31/route-memory-v2.test.mjs
+$ vitest run tests/handoff/cycle31/route-memory-v2.test.mjs
+ RUN  v2.1.9
+filter:  tests/handoff/cycle31/route-memory-v2.test.mjs
+exclude:  ... **/tests/handoff/** ...
+No test files found, exiting with code 1
+(structural — vitest.config.js excludes tests/handoff/**; convention per
+cycle7/cycle12 tests is plain node:test scripts run via node --test)
+
+$ node --test tests/handoff/cycle31/route-memory-v2.test.mjs   # canonical runner for this lane
+ok 1 - v2 active repo-scoped record joins the pool
+ok 2 - snippet renders [<recordType>] <text> (≤120 chars)
+ok 3 - malformed records.json is ignored — route succeeds, no throw
+ok 4 - empty v2 store is identical to a missing one (v1 path only)
+ok 5 - 25 active records → pool capped at the 20 newest by created_at
+ok 6 - archived, expired, and foreign-project records are excluded
+ok 7 - template mirror is byte-identical to the working copy
+# tests 7
+# pass 7
+# fail 0
+
+$ yarn test tests/index/skillRouterLiveness.test.js tests/index/taskRouting.test.js tests/index/indexCoreParity.test.js
+ ✓ tests/index/skillRouterLiveness.test.js (11 tests) 2704ms
+ Test Files  3 passed (3)
+      Tests  97 passed (97)
+
+$ yarn test tests/consistency/cliAndMirrorSafety.test.js
+ ✓ tests/consistency/cliAndMirrorSafety.test.js (4 tests) 2ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+
+$ diff -q .claude/ukit/index/route-task.mjs templates/.claude/ukit/index/route-task.mjs
+(no output — byte-identical)
+
+Extra parity check (named enforcer in task notes):
+$ yarn test tests/integration/packageArtifact.test.js
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+```
+
+Status: PASS
+
+Note: two caveats for reviewer — (1) `yarn test` cannot reach `tests/handoff/**`
+(structural vitest exclusion added in 72c8817); the file follows the established
+`tests/handoff` plain-node:test convention and was verified via `node --test`
+7/7. (2) `.claude/` is gitignored in worktrees, so the "working copy" under
+`.claude/ukit/index/` was seeded by copying the template before editing, then
+`cp`-ed back to `templates/` (task-prescribed direction); byte-parity asserted by
+`diff -q` and test 7. Implementation detail beyond the listed notes: a `record`
+branch was also added to `buildMemorySegments` (text weight 3, recordType
+weight 1) — required for records to score >0 in `scoreMemoryItem`, otherwise the
+v2 items could never rank into `previous-context`.

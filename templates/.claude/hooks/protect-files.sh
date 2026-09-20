@@ -52,9 +52,12 @@ else
     # path's ukit_emit_input_degraded.
     rm -f "$UKIT_INPUT_FILE"
     UKIT_INPUT_FILE=""
+    # TASK-223: same emit shape as ukit_emit_permission_decision — exit 0 on the
+    # direct host (non-zero discards stdout there), exit 2 inside the omp chain.
     printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so protected-file gate cannot prove it safe. UKit defers this to a human decision."}}'
     echo "BLOCKED: protected-file gate could not inspect a truncated/stalled payload; deferred to human." >&2
-    exit 2
+    if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then exit 2; fi
+    exit 0
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
@@ -112,9 +115,29 @@ if [ -n "$PROTECTED_MATCH" ]; then
   # A stderr-only refusal can look like a silent stall when the host does not render
   # hook stderr. Do not expose the path/pattern on stdout: the generic explanation is
   # enough for the user and avoids leaking a potentially sensitive filename.
-  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"UKit protected-file guard blocked this edit. Ask the user to modify the protected file manually."}}'
+  # TASK-223: emit through the centralized helper — exit 0 on the direct host so the
+  # structured decision survives (non-zero discards stdout there), exit 2 in the omp
+  # chain whose bridge parses stdout only on code 2. Probe verdict (2026-09-20):
+  # under bypassPermissions an exit-0 `ask` auto-approves — dead for a protected-file
+  # refusal — so the direct host emits `deny`; the chain keeps `ask` for the human.
+  __ukit_protect_reason='UKit protected-file guard blocked this edit. Ask the user to modify the protected file manually.'
   echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$PROTECTED_MATCH'. Ask the user to modify this file manually." >&2
-  exit 2
+  if command -v ukit_emit_permission_decision >/dev/null 2>&1; then
+    if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
+      ukit_emit_permission_decision ask "$__ukit_protect_reason"
+    else
+      ukit_emit_permission_decision deny "$__ukit_protect_reason"
+    fi
+  fi
+  # Helper unavailable (pre-install tree): same decision/exit matrix inline.
+  if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
+    printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"$__ukit_protect_reason\"}}"
+    echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$PROTECTED_MATCH'. Ask the user to modify this file manually." >&2
+    exit 2
+  fi
+  printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"$__ukit_protect_reason\"}}"
+  echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$PROTECTED_MATCH'. Ask the user to modify this file manually." >&2
+  exit 0
 fi
 
 exit 0

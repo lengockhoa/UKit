@@ -52,9 +52,13 @@ else
     # path's ukit_emit_input_degraded.
     rm -f "$UKIT_INPUT_FILE"
     UKIT_INPUT_FILE=""
+    # TASK-223: same emit shape as ukit_emit_permission_decision — under a
+    # direct host the JSON only reaches the permission pipeline on exit 0; the
+    # omp chain needs exit 2 (marker exported by hook-chain-runner.mjs).
     printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so dangerous-command gate cannot prove it safe. UKit defers this to a human decision."}}'
     echo "BLOCKED: dangerous-command gate could not inspect a truncated/stalled payload; deferred to human." >&2
-    exit 2
+    if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then exit 2; fi
+    exit 0
   fi
   trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
 fi
@@ -115,15 +119,35 @@ DANGEROUS_PATTERNS=(
   "dd if=/dev/"
 )
 
-# Dangerous detections surface as a structured `ask` decision (stdout JSON) so a human
-# decides; exit 2 still refuses the call for harnesses that ignore structured output.
+# Dangerous detections surface as a structured decision (stdout JSON). TASK-223:
+# emission is centralized in ukit_emit_permission_decision — exit 0 on the direct
+# host (where a non-zero exit would discard the JSON as a bare "hook error"),
+# exit 2 inside the omp chain (whose bridge only parses stdout on code 2).
+# Probe verdict (2026-09-20, spec step 4): this repo runs
+# permissions.defaultMode=bypassPermissions, where an exit-0 `ask` auto-approves —
+# dead for refusals. So the direct host gets `deny` (a proper denied surface, still
+# fail-closed); the omp chain keeps `ask` (the host boundary prompts the human).
 # The raw command and the matched pattern are NEVER echoed — arguments and comments can
 # carry secrets, and the pattern text itself restates the dangerous command.
 emit_dangerous_decision() {
   REASON="$1"
-  printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"$REASON\"}}"
+  if command -v ukit_emit_permission_decision >/dev/null 2>&1; then
+    if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
+      ukit_emit_permission_decision ask "$REASON"
+    else
+      ukit_emit_permission_decision deny "$REASON"
+    fi
+  fi
+  # Helper unavailable (pre-install tree): keep the safe inline parity — the
+  # direct host gets deny + exit 0, the chain gets ask + exit 2.
+  if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
+    printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"$REASON\"}}"
+    echo "BLOCKED: $REASON" >&2
+    exit 2
+  fi
+  printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"$REASON\"}}"
   echo "BLOCKED: $REASON" >&2
-  exit 2
+  exit 0
 }
 
 for pattern in "${DANGEROUS_PATTERNS[@]}"; do

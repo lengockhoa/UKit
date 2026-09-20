@@ -135,12 +135,35 @@ ukit_input_degraded() {
   [ "${UKIT_INPUT_TRUNCATED:-0}" = "1" ] || [ "${UKIT_HOOK_INPUT_STALLED:-0}" = "1" ]
 }
 
+# TASK-223 (HK-401): ALL PreToolUse structured permission decisions emit through
+# this one helper. The JSON shape is harness-agnostic, but the exit code is NOT:
+#   direct Claude Code (UKIT_HOOK_CHAIN_RUNNER unset) — a non-zero exit means the
+#     harness DISCARDS stdout, so a decision JSON + exit 2 is dead text rendered
+#     as a bare "hook error" with no human-approval path. Emit the JSON and exit 0
+#     so `deny`/`ask` actually reaches the permission pipeline. Under
+#     permissions.defaultMode=bypassPermissions `ask` is auto-approved (probe
+#     verdict 2026-09-20), so refusal call sites pass `deny` directly — the host
+#     surfaces a proper "denied" instead of a hook error, still fail-closed.
+#   omp chain (UKIT_HOOK_CHAIN_RUNNER=1, exported by hook-chain-runner.mjs) — the
+#     bridge parses hookSpecificOutput ONLY when the child exits 2; exit 0
+#     short-circuits to {block:false} and would turn every gate fail-open. Emit
+#     the JSON and exit 2 exactly as before.
+# stderr still carries the BLOCKED line on every path — the model needs the
+# block reason regardless of which stdout contract the harness honors.
+ukit_emit_permission_decision() {
+  local decision="${1:-ask}" reason="${2:-UKit deferred this tool call to a human decision.}"
+  printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"${decision}\",\"permissionDecisionReason\":\"${reason}\"}}"
+  echo "BLOCKED: ${reason}" >&2
+  if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
+    exit 2
+  fi
+  exit 0
+}
+
 ukit_emit_input_degraded() {
   local posture="${1:-advisory}" hook_name="${2:-hook}"
   if [ "$posture" = "failclosed" ]; then
-    printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so ${hook_name} cannot prove it safe. UKit defers this to a human decision.\"}}"
-    echo "BLOCKED: ${hook_name} could not inspect a truncated/stalled payload; deferred to human." >&2
-    exit 2
+    ukit_emit_permission_decision ask "UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound), so ${hook_name} cannot prove it safe. UKit defers this to a human decision."
   fi
   printf '%s\n' "{\"systemMessage\":\"UKit ${hook_name}: tool-call payload was truncated or stalled during stdin staging; skipped this pass rather than act on incomplete input.\"}"
   exit 0

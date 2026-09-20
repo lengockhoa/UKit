@@ -67,7 +67,7 @@ function stageHookTree(hookName, { extraRuntime = {} } = {}) {
 }
 
 describe('BUG-C21-01: truncated/stalled staged stdin is announced, not silently passed', () => {
-  it('block-dangerous: stalled producer -> §8 ask decision + exit 2 (fail-closed)', async () => {
+  it('block-dangerous: stalled producer -> §8 ask decision + exit 0 (direct host honors stdout)', async () => {
     const result = await runHookStreaming(path.join(TEMPLATE_HOOKS, 'block-dangerous.sh'), {
       hookEnv: { UKIT_HOOK_STAGE_MS: '200' },
       write: (stdin) => {
@@ -77,7 +77,7 @@ describe('BUG-C21-01: truncated/stalled staged stdin is announced, not silently 
       },
     });
     expect(result.timedOut).toBe(false);
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0);
     const decision = parseStdoutJson(result.stdout);
     expect(decision?.hookSpecificOutput?.hookEventName).toBe('PreToolUse');
     expect(['ask', 'deny']).toContain(decision?.hookSpecificOutput?.permissionDecision);
@@ -85,7 +85,7 @@ describe('BUG-C21-01: truncated/stalled staged stdin is announced, not silently 
     expect(decision.hookSpecificOutput.permissionDecisionReason.length).toBeGreaterThan(0);
   });
 
-  it('protect-files: stalled producer -> §8 ask decision + exit 2 (fail-closed)', async () => {
+  it('protect-files: stalled producer -> §8 ask decision + exit 0 (direct host honors stdout)', async () => {
     const result = await runHookStreaming(path.join(TEMPLATE_HOOKS, 'protect-files.sh'), {
       hookEnv: { UKIT_HOOK_STAGE_MS: '200' },
       write: (stdin) => {
@@ -93,7 +93,7 @@ describe('BUG-C21-01: truncated/stalled staged stdin is announced, not silently 
       },
     });
     expect(result.timedOut).toBe(false);
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(0);
     const decision = parseStdoutJson(result.stdout);
     expect(decision?.hookSpecificOutput?.hookEventName).toBe('PreToolUse');
     expect(['ask', 'deny']).toContain(decision?.hookSpecificOutput?.permissionDecision);

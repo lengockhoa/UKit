@@ -102,7 +102,15 @@ async function run(payloadText, scriptPaths) {
       deadlineMs: Math.min(childBudgetMs, remainingMs),
       maxBuffer: MAX_BUFFER_BYTES,
       cwd: projectRoot,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: projectRoot },
+      // TASK-223 (HK-401): mark chain-spawned children so their structured
+      // permission decisions keep the omp contract (stdout parsed on exit 2).
+      // Direct Claude Code invocations carry no marker and exit 0 instead —
+      // a non-zero exit there discards stdout, killing the decision JSON.
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: projectRoot,
+        UKIT_HOOK_CHAIN_RUNNER: '1',
+      },
     });
     const failureKind = chainFailureKind(result);
     const code = Number.isFinite(result.code) ? result.code : 1;

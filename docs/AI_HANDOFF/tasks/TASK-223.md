@@ -151,3 +151,60 @@ Executor Report: append below this divider. Header must include
 EXECUTOR_TOOL / EXECUTOR_MODEL / EXECUTOR_SUBAGENT / RED_OUTPUT (FR-013).
 -->
 
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-opus-4-1
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT (first run of tests/hooks/permissionDecisionEmit.test.mjs, pre-fix):
+
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > case 1: direct emit (no marker) -> ask JSON on stdout, exit 0
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > case 1b: direct emit deny (no marker) -> deny JSON on stdout, exit 0
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > case 2: chain emit (marker set) -> ask JSON on stdout, exit 2
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > chain emit deny (marker set) -> deny JSON on stdout, exit 2
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > child hooks observe UKIT_HOOK_CHAIN_RUNNER=1
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > case 3a: direct Claude Code shape -> structured decision, exit 0
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > case 5a: block-dangerous truncated payload, direct host -> ask JSON, exit 0
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > case 5c: context-hardcap-gate truncated payload, direct host -> ask JSON, exit 0
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > protect-files.sh > direct host -> structured refusal, exit 0
+    FAIL tests/hooks/permissionDecisionEmit.test.mjs > protect-files.sh > chain -> ask JSON on stdout, exit 2
+    Representative assertion: AssertionError: expected 2 to be +0 (hooks emitted exit 2, discarding the stdout decision on the direct host; helper and chain marker did not exist)
+    Test Files 1 failed (1) — Tests 10 failed | 4 passed (14)
+
+Implementation:
+- templates/.claude/ukit/runtime/hook-input.sh: new `ukit_emit_permission_decision <ask|deny> <reason>` — JSON on stdout, exit 0 when UKIT_HOOK_CHAIN_RUNNER unset, exit 2 when set; `ukit_emit_input_degraded failclosed` delegates to it (degraded stays `ask` on both legs).
+- templates/.claude/ukit/runtime/hook-chain-runner.mjs: child env gains `UKIT_HOOK_CHAIN_RUNNER: '1'`.
+- templates/.claude/hooks/block-dangerous.sh + protect-files.sh: refusal sites emit `deny` + exit 0 on the direct host (probe verdict below), `ask` + exit 2 inside the chain; inline-fallback degraded emits use marker-conditional exit.
+- templates/.claude/hooks/context-hardcap-gate.sh: inline degraded emit marker-conditional (0 direct / 2 chain); helper path inherits the fix via ukit_emit_input_degraded.
+- sensitive-data-guard.sh: NO permissionDecision emit sites exist (all refusals are systemMessage + exit 2) — nothing to migrate; noted per "staging-degraded path only".
+- Installed mirrors: .claude/ copies updated identically (worktree .claude staged from main repo; `diff -q` parity confirmed).
+- Test updates: blockDangerous/protectFiles helpers switched execFileSync → spawnSync (stderr must be captured on the new exit-0 decision path); status assertions 2 → 0, permissionDecision 'ask' → 'deny' for direct-host refusals; c21LaneAFixes stalled-producer cases updated to exit 0.
+- ompHookBridge suite requires live `.omp/hooks/pre/ukit-bridge.js`; staged from main repo (gitignored runtime artifact, byte-identical to template).
+
+bypassPermissions PROBE VERDICT (decision gate, spec step 4): this repo runs
+`permissions.defaultMode: bypassPermissions` — under that mode an exit-0 `ask`
+is auto-approved (the prompt never reaches a human), so `ask` is dead for
+refusals. Locked fallback applied: destructive-command AND protected-file
+refusals emit `deny` + exit 0 on the direct host (proper denied surface, still
+fail-closed); `ask` is kept for staging-degraded paths and for the omp chain
+leg (exit 2, bridge translates to a real human prompt — verified via
+translateExecResult in case 4).
+
+Verification Output:
+
+1) `yarn test tests/hooks/` — 33 files, 694 tests:
+   - Run A: 693/694 pass; 1 fail = tests/hooks/stateConcurrencySweep.test.js "locked audit merge kept 15/16" — documented I/O-contention flake (its own retry log: "known fail-open merge when the hook's 5s lock wait expires under I/O contention"), unrelated to this change (skill-router audit merge).
+   - Run B (same command): stateConcurrencySweep retried internally and passed in one run earlier; final full-suite rerun: 1 failed = same stateConcurrencySweep flake; standalone rerun: 2/2 PASS. All TASK-223 suites (permissionDecisionEmit 14/14, blockDangerous 21/21, protectFiles 5/5, c21LaneAFixes 13/13, ompHookBridge 94/94, contextHardcapGate, sensitiveDataGuard, hookInputBounds) GREEN.
+
+2) `yarn test tests/consistency/cliAndMirrorSafety.test.js tests/integration/packageArtifact.test.js`:
+       Test Files  2 passed (2)
+       Tests  15 passed (15)
+
+3) `diff -q .claude/ukit/runtime/hook-input.sh templates/.claude/ukit/runtime/hook-input.sh` — identical (no output)
+4) `diff -q .claude/ukit/runtime/hook-chain-runner.mjs templates/.claude/ukit/runtime/hook-chain-runner.mjs` — identical (no output)
+
+Status: PASS
+
+Note: worktree .claude/.omp trees are gitignored runtime artifacts — staged from the main repo so installed-copy parity could be verified and committed only templates/+tests. sensitive-data-guard needed no changes (no permissionDecision emits). One unrelated concurrency flake observed (stateConcurrencySweep) — passes standalone; flagged for reviewer. Milestone commit fa85fea on handoff/task-223.
+

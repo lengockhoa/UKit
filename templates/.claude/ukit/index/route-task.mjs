@@ -3872,6 +3872,13 @@ function getMemoryTimestamp(item) {
 
 function buildMemorySegments(item) {
   const content = item.content ?? {};
+  if (item.type === 'record') {
+    return [
+      { text: content.recordType, weight: 1 },
+      { text: content.text, weight: 3 },
+    ];
+  }
+
   if (item.type === 'project') {
     return [
       { text: content.name, weight: 2 },
@@ -3964,6 +3971,7 @@ async function listMemoryItems(rootDir) {
   const userMemory = (await readJson(path.join(runtimeRoot, 'user.json'), null)) ?? { preferences: {}, rules: [] };
   const projectMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'projects'));
   const sessionMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'sessions'));
+  const recordMemories = await listMemoryV2RecordItems(runtimeRoot);
 
   return [
     {
@@ -3981,11 +3989,47 @@ async function listMemoryItems(rootDir) {
       type: 'session',
       content: item.content,
     })),
+    ...recordMemories,
   ];
+}
+
+const MEMORY_V2_RECORD_POOL_LIMIT = 20;
+
+// v2 lane (SI-101): approved records live in a single records.json document.
+// Missing/malformed store → [] (same never-throw discipline as
+// readDirectoryJsonItems). Candidates: status 'active' AND (valid_until == null
+// OR valid_until > now), capped at 20 newest by created_at.
+async function listMemoryV2RecordItems(runtimeRoot) {
+  const doc = await readJson(path.join(runtimeRoot, 'v2', 'records.json'), null);
+  const records = Array.isArray(doc?.records) ? doc.records : [];
+  const now = Date.now();
+
+  return records
+    .filter((record) => record && typeof record === 'object')
+    .filter((record) => record.status === 'active')
+    .filter((record) => record.valid_until == null || record.valid_until > now)
+    .sort((left, right) => (right.created_at ?? 0) - (left.created_at ?? 0))
+    .slice(0, MEMORY_V2_RECORD_POOL_LIMIT)
+    .map((record) => ({
+      id: `record:${record.id}`,
+      type: 'record',
+      content: {
+        recordType: record.type,
+        text: record.text,
+        projectId: record.project_id,
+        updatedAt: record.created_at,
+      },
+    }));
 }
 
 function buildPreviousContextSnippet(item) {
   const content = item.content ?? {};
+  if (item.type === 'record') {
+    const text = String(content.text ?? '').trim();
+    const truncated = text.length > 120 ? `${text.slice(0, 117)}...` : text;
+    return `[${content.recordType ?? 'record'}] ${truncated}`;
+  }
+
   if (item.type === 'project') {
     const decisions = compactPhraseList((content.decisions ?? []).map((decision) => decision.what), { limit: 1 });
     const rules = compactPhraseList(content.activeRules ?? [], { limit: 1 });
@@ -4036,11 +4080,18 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   const queryTokens = tokenize(taskQuery);
   const rankedItems = items
     .filter((item) => item.type !== 'user')
-    .filter((item) => (
-      item.type === 'project'
-        ? (item.content?.id === projectId)
-        : (item.type === 'session' ? item.content?.projectId === projectId : true)
-    ))
+    .filter((item) => {
+      if (item.type === 'project') {
+        return item.content?.id === projectId;
+      }
+      if (item.type === 'session') {
+        return item.content?.projectId === projectId;
+      }
+      if (item.type === 'record') {
+        return item.content?.projectId == null || item.content?.projectId === projectId;
+      }
+      return true;
+    })
     .map((item) => ({
       item,
       score: scoreMemoryItem(item, queryTokens),
@@ -4060,7 +4111,7 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   return {
     line: rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | '),
     selectedIds: rankedItems.map((item) => item.id),
-    fingerprint: buildCompactMachineKey('route-memory-v1', {
+    fingerprint: buildCompactMachineKey('route-memory-v2', {
       taskQuery: normalize(taskQuery),
       projectId,
       items: rankedItems.map((item) => ({
