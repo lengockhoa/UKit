@@ -2,7 +2,7 @@
 
 All notable changes to UKit are documented here.
 
-## 2.6.12 - 2026-09-20
+## 2.7.0 - 2026-09-20
 
 OMP fully autonomous / unattended mode — cycle C35 (TASK-008..014).
 
