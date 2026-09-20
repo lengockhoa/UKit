@@ -19,10 +19,9 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { listLedgerFiles, LEDGER_DIR_REL } from './ledgerFiles.js';
 
-const LEDGER_DIR_REL = path.join('.ukit', 'storage', 'cache', 'exec-ledger');
 const ARTIFACT_REL = path.join('.ukit', 'storage', 'cache', 'failure-patterns.json');
-const NON_LEDGER_FILES = new Set(['gate-crash-counter.json']);
 const MAX_PATTERNS = 10;
 const MAX_EXAMPLES = 3;
 
@@ -31,14 +30,6 @@ const VERIFY_KINDS = new Set(['verify', 'verification']);
 
 function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isLedgerFilename(name) {
-  if (typeof name !== 'string' || !name.endsWith('.json')) return false;
-  if (NON_LEDGER_FILES.has(name)) return false;
-  if (name.includes('.journal')) return false;
-  if (name.includes('.quarantine')) return false;
-  return true;
 }
 
 // First two whitespace tokens, lowercased; path-like or numeric tokens become `<arg>`.
@@ -72,30 +63,6 @@ function failureCommands(ledger) {
     }
   }
   return out;
-}
-
-async function listLedgerFiles(dir, limit) {
-  let entries;
-  try {
-    entries = await fs.readdir(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const files = [];
-  for (const entry of entries) {
-    if (!entry.isFile() || !isLedgerFilename(entry.name)) continue;
-    files.push(entry.name);
-  }
-  const withMtime = await Promise.all(files.map(async (name) => {
-    try {
-      const stat = await fs.stat(path.join(dir, name));
-      return { name, mtimeMs: stat.mtimeMs };
-    } catch {
-      return { name, mtimeMs: 0 };
-    }
-  }));
-  withMtime.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return withMtime.slice(0, limit).map((f) => f.name);
 }
 
 async function writeArtifact(filePath, result) {

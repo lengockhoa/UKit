@@ -8,6 +8,7 @@ import { runMemory } from './commands/memory.js';
 import { runUpdate } from './commands/update.js';
 import { runCode } from './commands/code.js';
 import { runMetrics } from './commands/metrics.js';
+import { runFeedback } from './commands/feedback.js';
 
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
@@ -71,6 +72,11 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'feedback') {
+    await runFeedback({ projectRoot, argv: commandArgv });
+    return;
+  }
+
   if (command === 'update') {
     await runUpdate({ packageVersion, argv: commandArgv });
     return;
@@ -105,6 +111,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  status             Show UKit runtime status');
     console.log('  memory             Inspect shared UKit memory');
     console.log('  metrics            Telemetry roll-up (route outcomes, failure patterns, memory)');
+    console.log('  feedback           Record or list wrong-route feedback labels');
     console.log('  update             Upgrade the global UKit CLI to the latest version');
     console.log('  version            Show UKit version');
     console.log('');

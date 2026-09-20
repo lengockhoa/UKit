@@ -77,3 +77,30 @@ yarn test tests/core/feedbackEvents.test.js tests/core/failurePatterns.test.js t
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (claude-api)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- RED_OUTPUT:
+  ```
+  FAIL tests/core/feedbackEvents.test.js — Failed to load url ../../src/diagnostics/feedbackEvents.js ... Does the file exist?
+  FAIL tests/cli/feedbackCommand.test.js > appends a {ts,text} line and prints "feedback recorded"
+    Error: Command failed: node bin/ukit feedback wrong route
+    [UKit] Unknown command: feedback. Run ukit help for usage.
+  FAIL ... records --target and UKIT_SESSION_ID env sessionId — Unknown command: feedback
+  FAIL ... --list prints byKind roll-up and writes nothing — Unknown command: feedback
+  FAIL ... --help prints usage — Unknown command: feedback
+  Test Files 2 failed | 1 passed (3); Tests 4 failed | 10 passed (14)
+  ```
+- Verification Output (`yarn test tests/core/feedbackEvents.test.js tests/core/failurePatterns.test.js tests/cli/feedbackCommand.test.js`):
+  ```
+  ✓ tests/core/feedbackEvents.test.js (7 tests) 20ms
+  ✓ tests/core/failurePatterns.test.js (8 tests) 25ms
+  ✓ tests/cli/feedbackCommand.test.js (6 tests) 351ms
+  Test Files 3 passed (3)
+       Tests 21 passed (21)
+  ```
+- Status: PASS
+- Note: `isLedgerFilename`/`listLedgerFiles`/`LEDGER_DIR_REL` extracted to `src/diagnostics/ledgerFiles.js`; failurePatterns.js now imports them (observable behavior unchanged — existing suite green). Artifact at `.ukit/storage/learning/feedback-events.json` via tmp+rename; collector never throws, `error` field on failure; `learning?.feedback?.enabled !== false` gate read defensively. `ukit feedback` appends `{ts,text,targetFile?,sessionId?}` (sessionId from `UKIT_SESSION_ID` env only), `--list` delegates to collector, missing text/unknown flag → usage on stderr + exit 1; help line added to `src/cli/index.js`.

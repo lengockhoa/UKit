@@ -3793,6 +3793,12 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     }),
     targetFile: route?.routingContext?.targetFile ?? null,
     taskType: routingContext.taskType ?? null,
+    // FR-202a (TASK-228): active-skill ids for phase-2 skill-accuracy roll-ups.
+    // Telemetry only — deliberately excluded from dedupeKey/fingerprint inputs.
+    skillIds: (route?.activeSkills ?? state?.activeSkills ?? [])
+      .map((s) => s?.id)
+      .filter(Boolean)
+      .slice(0, 8),
     executionMode: routeSummary.executionMode ?? null,
     competingMode: routeSummary?.approachSelector?.competingMode ?? null,
     competingScoreGap: routeSummary?.approachSelector?.competingScoreGap ?? null,
