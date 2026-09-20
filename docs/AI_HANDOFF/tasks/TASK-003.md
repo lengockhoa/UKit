@@ -1,6 +1,6 @@
 # TASK-003 — permissionDoctor: `approvalMode` pin-check under unattended + coercion audit
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `claude-code (worktree executor)`
 - Reviewer: `claude-opus-4-6 (unic-smart)` — planned
@@ -142,3 +142,47 @@ Test Files  1 passed (1) — Tests 7 passed (7)
 - `src/core/permissionDoctor.js`: new FAIL check `omp approvalMode pinned under unattended` → `failures` entry `omp-approval-mode-not-pinned`, `install-repairable`, remedy verbatim from task. `applicable:false` when `.omp/config.yml` absent or declared mode ≠ `unattended`.
 - New advisory check `preserved omp bash.patterns audit`: names omp `bash.patterns` deny/allow entries outside the live `CANONICAL_DENY` omp set (post-TASK-001 shape asserted against the export, not a hardcoded list). The template's own trailing `match: "*"` allow is rendered, not preserved — excluded so healthy installs stay silent. Severity `warning`, never a failure.
 - TASK-002 interface note: the audit is surface-level (live `.omp/config.yml` read), so it does not consume the in-memory `coercedPromptPatterns` report field directly — but coerced `prompt→deny` entries land on the surface and are correctly flagged by the match-name comparison, which is what the spec's "preserved/coerced … visible" requires.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: `claude-opus-4-6 (unic-smart)` — executor was `claude-sonnet-4-6` (different model, OK).
+- Verdict: **approved**
+- Date: 2026-09-20 (reviewed against merged main, commit `fde02d9a`)
+
+### Check logic (verification item 1)
+
+- `pinApplicable = omp.exists && declared === 'unattended'` — correct: check
+  only fires in unattended mode with a live `.omp/config.yml`; absent file and
+  `interactive`/`safe-auto` yield `applicable: false` + pass (no false
+  positive). `declared` defaults to `unattended` when the key is absent, so a
+  missing runtime config still enforces the pin — matches the strict reading.
+- `pinFail = pinApplicable && ompTools.approvalMode !== 'yolo'` — correct:
+  catches `write`, `prompt`, `ask`, and absent key alike. The pre-existing
+  `unattended-prompt` check only counted literal `prompt`/`ask`, so `write`/
+  absent genuinely slipped through before — this closes the real C34/C35
+  blind spot.
+- Template (`templates/.omp/config.yml:46`) pins `approvalMode: yolo` — no
+  false positive on current render, confirmed by the fresh green run.
+- Fixture coverage: `approvalMode: write` and absent-key cases both present
+  and asserting the FAIL class, remedy string, and remediationClass verbatim.
+- Advisory audit correctly asserts against the live `CANONICAL_DENY` export
+  (not a hardcoded list) and excludes the rendered trailing `match: "*"`
+  allow so healthy installs stay silent. Severity `warning`, never FAIL —
+  matches spec.
+
+### Minor observations (non-blocking)
+
+- The interactive-mode skip is asserted via `check.failed === false` but the
+  `applicable: false` flag itself is only asserted for the absent-file case —
+  behavior is still correct (verified in source), just a slightly thinner
+  assertion.
+- `approvalMode` match is case-sensitive (`Yolo` would FAIL) — acceptable for
+  drift detection; a lowercase-pin config would be malformed anyway.
+
+### Verification re-run (fresh, reviewer-executed)
+
+```
+yarn vitest run tests/core/permissionDoctor.test.js tests/manifest/c41OmpPosture.test.js \
+  tests/manifest/c41RmDenyScope.test.js tests/core/ompConfigMerge.test.js
+→ 4 files passed · 96/96 tests passed
+```

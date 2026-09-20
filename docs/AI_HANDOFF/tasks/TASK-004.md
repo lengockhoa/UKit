@@ -1,6 +1,6 @@
 # TASK-004 — c41OmpPosture.test.js: routine-vs-destructive posture + gate inventory audit
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `claude-opus-4-6 (unic-smart)` — planned
@@ -141,3 +141,59 @@ yarn test tests/core/unattendedDoctor.test.js tests/manifest/c38NoFreezeMatrix.t
   prompt-ingesting gate hook (Edit|Write + Bash + Read|Grep|Glob +
   UserPromptSubmit + before_agent_start). Hook behavior, surfaces, and deny
   sets are untouched; this is an inventory/doctor-level addition.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: `claude-opus-4-6 (unic-smart)` — executor was
+  `claude-sonnet-4-6` (different model, OK).
+- Verdict: **approved**
+- Date: 2026-09-20 (reviewed against merged main, commit `459026c2`)
+
+### Assertion quality (verification item 2)
+
+- Routine assertions are real, not tautological: `resolveBashPosture` resolves
+  each command against the **actually rendered** `templates/.omp/config.yml`
+  (via `renderTemplateString` + `buildTemplateVariables` + `yaml.parse`),
+  asserts `approvalMode === 'yolo'` first, then requires verdict `allow`.
+  Mode-fallback and prompt/deny hits fail the test.
+- Destructive coverage complete: all required classes present —
+  `rm -rf /`, `~`, `.`, `..`, `/*`, `~/docs`; force-push
+  (`--force`, `-f`, `--force-with-lease`); `reset --hard`; `clean -fd`;
+  `checkout .`/`restore .`; `mkfs.ext4`; `dd if=/dev/`; raw-device write;
+  fork bomb (16 commands). Every entry asserted `deny` on the surface AND
+  `"permissionDecision":"deny"` via real `runHook` calls against
+  `templates/.claude/hooks/block-dangerous.mjs` — verified each command is
+  covered by a `CANONICAL_DENY.omp` glob in source.
+- Gate inventory enumerates all prompt-producing surfaces: stale-spec-guard on
+  Edit|Write (settings chain + `HOOK_EVENT_MAP` + `FAIL_CLOSED_SCRIPTS`),
+  sensitive-data-guard on Read|Grep|Glob + Bash + UserPromptSubmit +
+  `before_agent_start` + both FAIL_CLOSED names, bridge ask→block source
+  assertions, canonical deny coverage, and `promptReachable` empty under
+  unattended.
+- Suite D asserts merge coercion against real `mergeOmpConfig` output
+  (routine→allow, destructive→deny, zero `prompt` patterns,
+  `coercedPromptPatterns` names `docker *`/`make deploy`).
+
+### permissionPolicy.js +1 line (verification item 3)
+
+- Confirmed: single string `'sensitive-data-guard'` + comment appended to the
+  frozen `CANONICAL_PROTECTED` array. `PERMISSION_PRECEDENCE` and `TIER_RANK`
+  untouched — no precedence change. Inventory-level addition only.
+
+### Minor observations (non-blocking)
+
+- `resolveBashPosture` is a test-side approximation of omp matching (segment +
+  whole-command). It's documented in-file, consistent with c41RmDenyScope
+  semantics, and the authoritative verdict is independently asserted through
+  the real hook — acceptable.
+- Bridge ask→block is a source-text assertion, not a runtime call — lighter
+  than the rest of suite E, but `ompHookBridge.test.js` covers the runtime
+  path (in the executor's 416-test green run).
+
+### Verification re-run (fresh, reviewer-executed)
+
+```
+yarn vitest run tests/core/permissionDoctor.test.js tests/manifest/c41OmpPosture.test.js \
+  tests/manifest/c41RmDenyScope.test.js tests/core/ompConfigMerge.test.js
+→ 4 files passed · 96/96 tests passed (59/59 c41OmpPosture)
+```

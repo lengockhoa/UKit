@@ -11,8 +11,8 @@ Cycle: 41 — omp permission posture parity (goal: routine auto-allow, destructi
 |----|-------|----------|------|--------|-------|----------|------|
 | TASK-001 | Narrow generic `rm -rf` static deny to hard-deny set | high | M | ready | - | claude-opus-4-6 (unic-smart) | `tasks/TASK-001.md` |
 | TASK-002 | ompConfigMerge: coerce preserved `prompt` patterns → `allow` | high | S | ready | - | claude-opus-4-6 (unic-smart) | `tasks/TASK-002.md` |
-| TASK-003 | permissionDoctor: approvalMode pin-check + coercion audit | med | M | ready | - | claude-opus-4-6 (unic-smart) | `tasks/TASK-003.md` |
-| TASK-004 | c41 posture invariant suite + prompt-source audit | med | M | ready | - | claude-opus-4-6 (unic-smart) | `tasks/TASK-004.md` |
+| TASK-003 | permissionDoctor: approvalMode pin-check + coercion audit | med | M | done | - | claude-opus-4-6 (unic-smart) | `tasks/TASK-003.md` |
+| TASK-004 | c41 posture invariant suite + prompt-source audit | med | M | done | - | claude-opus-4-6 (unic-smart) | `tasks/TASK-004.md` |
 
 Waves: wave 1 = TASK-001 + TASK-002 · wave 2 = TASK-003 + TASK-004
 
