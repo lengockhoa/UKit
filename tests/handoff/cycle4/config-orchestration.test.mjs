@@ -86,6 +86,19 @@ for (const [label, cfg] of Object.entries(configs)) {
   assert.equal(modelTiers.vision?.genericModel, 'unic-vision', `[${label}] modelTiers.vision.genericModel must be unic-vision`);
 }
 
+// Test 4b (TASK-002): each tier records its omp-native role binding (.omp/config.yml modelRoles key)
+const EXPECTED_OMP_ROLES = { lite: 'smol', code: 'default', smart: 'slow', vision: 'vision' };
+for (const [label, cfg] of Object.entries(configs)) {
+  const modelTiers = cfg.orchestration.modelTiers;
+  for (const [tier, role] of Object.entries(EXPECTED_OMP_ROLES)) {
+    assert.equal(
+      modelTiers[tier]?.ompRole,
+      role,
+      `[${label}] modelTiers.${tier}.ompRole must be "${role}"`,
+    );
+  }
+}
+
 // Test 5: vision tier carries fallback + capability flag
 for (const [label, cfg] of Object.entries(configs)) {
   const vision = cfg.orchestration.modelTiers.vision;

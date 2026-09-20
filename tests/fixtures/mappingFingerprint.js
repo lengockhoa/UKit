@@ -24,11 +24,26 @@ export const CLAUDE_AGENT_PROVIDER_HINTS = {
   'ukit-vision-analyst': 'unic-vision',
 };
 
+// Maps each Claude Code tier label to the omp native role its `.omp/agents/*` frontmatter
+// binds. omp's own tier vocabulary is smol/default/slow (+ vision capability lane); UKit's
+// lite/code/smart labels survive in `.omp/config.yml` modelRoles only as back-compat aliases.
+export const OMP_TIER_ROLES = {
+  lite: 'smol',
+  code: 'default',
+  smart: 'slow',
+  vision: 'vision',
+};
+
+// The full `.omp/config.yml` modelRoles map: native roles first, then the lite/code/smart
+// back-compat aliases resolving to the same unic-* labels.
 export const OMP_MODEL_ROLES = {
+  smol: 'unic-lite',
+  default: 'unic-code',
+  slow: 'unic-smart',
+  vision: 'unic-vision',
   lite: 'unic-lite',
   code: 'unic-code',
   smart: 'unic-smart',
-  vision: 'unic-vision',
 };
 
 export const COST_TIER_ORDER = ['lite', 'code', 'smart'];

@@ -1,7 +1,7 @@
 ---
 name: bug-debugger
 description: "Debugging specialist for reproducible errors, failing tests, and unexpected behavior. Use proactively when investigation will involve noisy logs, stack traces, or a self-contained reproduce-trace-fix-verify loop. Do not use for trivial obvious fixes or broad architecture ideation."
-model: "@code"
+model: "@default"
 tools: ["read","grep","glob","bash","edit","ast_edit"]
 ---
 

@@ -88,3 +88,43 @@ yarn test   # wave-boundary regression net
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-4-6
+EXECUTOR_SUBAGENT: feature-implementer
+
+RED_OUTPUT:
+
+```
+$ node --test tests/handoff/cycle36/omp-native-tiers.test.mjs
+# tests 4 / pass 2 / fail 2
+case 1 — template modelRoles maps native roles: modelRoles.smol undefined !== 'unic-lite'
+case 4 — ukit-small-task-maintainer must bind @smol, got @lite ('@lite' !== '@smol')
+
+$ yarn vitest run tests/consistency/ompAgentParity.test.js tests/consistency/mappingFingerprint.test.js tests/consistency/ompContextLayer.test.js tests/consistency/solutionDisciplineImplementer.test.js tests/consistency/solutionDisciplineReviewerRubric.test.js
+ Test Files  5 failed (5) / Tests  16 failed | 91 passed (107)
+ e.g. expected '@code' to be '@default'; expected '@smart' to be '@slow';
+ modelRoles key-set expected ['code','default','lite','slow','smart','smol','vision'], got ['code','lite','smart','vision']
+```
+
+Verification Output:
+
+```
+$ yarn test tests/handoff/cycle36 tests/consistency/ompAgentParity.test.js tests/consistency/mappingFingerprint.test.js tests/consistency/ompContextLayer.test.js tests/consistency/solutionDisciplineImplementer.test.js tests/consistency/solutionDisciplineReviewerRubric.test.js
+ ✓ solutionDisciplineReviewerRubric (24) ✓ ompAgentParity (31) ✓ ompContextLayer (16) ✓ mappingFingerprint (19) ✓ solutionDisciplineImplementer (17)
+ Test Files  5 passed (5) / Tests  107 passed (107)
+
+$ node --test tests/handoff/cycle36/omp-native-tiers.test.mjs
+# tests 4 / pass 4 / fail 0
+
+$ yarn test   # wave-boundary regression net
+ Test Files  192 passed (192) / Tests  2897 passed (2897) — Duration 92.75s
+```
+
+Live resync: ran `node bin/ukit install` inside the worktree — `.omp/config.yml` renders the 7-key modelRoles map (thresholdTokens: 350000) and `.omp/agents/*` carry @smol/@default/@slow/@vision.
+
+Status: PASS
+
+Note: worktree initially lacked all gitignored live files; `ukit install` inside the worktree created them (238 files), `yarn docs:render` restored the repo-overlay Release Policy in root CLAUDE.md/AGENTS.md, and `docs/WORKLOG_ARCHIVE.md` was copied from the main repo. One liveness timing test flaked once (PID reap 402ms < 700ms bound) and passed on re-run. Prose role mentions in `.omp/RULES.md`, `templates/CLAUDE.md`/`AGENTS.md`, and `templates/.claude/commands/ukit/handoff-*.md` still use lite/code/smart wording — owned by TASK-004 docs sweep.

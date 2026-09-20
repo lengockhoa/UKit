@@ -20,6 +20,7 @@ function emptyReport() {
     strippedPromptApprovals: [],
     coercedPromptPatterns: [],
     preservedModelRoles: false,
+    addedModelRoleKeys: [],
     preservedTopLevelKeys: [],
     preservedPatterns: [],
     parseError: null,
@@ -141,13 +142,29 @@ export function mergeOmpConfig(existingText, renderedText) {
 
   const lines = renderedText.split('\n');
 
-  // §7.3 — modelRoles block splice: replace the rendered `modelRoles:` scalar
-  // map span with the existing span (maintainer edits for non-UNIC providers).
+  // §7.3 / FR-004 — modelRoles per-key union: existing entries win verbatim,
+  // rendered keys absent from existing are appended (rendered order) so new
+  // template roles (e.g. smol/default/slow) reach pre-existing installs while
+  // user-owned roles and overrides survive. The block is regenerated via
+  // YAML.stringify under `modelRoles:`; rendered header comments above the
+  // `modelRoles:` line are untouched. Known limitation: comments *inside* the
+  // existing modelRoles block are dropped — values are preserved, comment
+  // text is not (SPEC §10).
   const renderedRoles = extractScalarMapSpan(lines, 'modelRoles');
-  const existingLines = existingText.split('\n');
-  const existingRoles = extractScalarMapSpan(existingLines, 'modelRoles');
-  if (renderedRoles && existingRoles && isPlainObject(existing.modelRoles)) {
-    lines.splice(renderedRoles.start, renderedRoles.end - renderedRoles.start, ...existingRoles.lines);
+  if (renderedRoles && isPlainObject(existing.modelRoles)) {
+    const merged = { ...existing.modelRoles };
+    const renderedMap = isPlainObject(rendered?.modelRoles) ? rendered.modelRoles : {};
+    for (const [key, value] of Object.entries(renderedMap)) {
+      if (!(key in merged)) {
+        merged[key] = value;
+        report.addedModelRoleKeys.push(key);
+      }
+    }
+    const fragment = YAML.stringify(merged, { indent: 2 })
+      .trimEnd()
+      .split('\n')
+      .map((line) => `  ${line}`);
+    lines.splice(renderedRoles.start, renderedRoles.end - renderedRoles.start, 'modelRoles:', ...fragment);
     report.preservedModelRoles = true;
   }
 

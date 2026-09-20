@@ -63,11 +63,11 @@ describe('all six omp agents exist with required frontmatter', () => {
 
 describe('tier mapping matches the Claude Code model', () => {
   const expectedTier = {
-    'bug-debugger': '@code',
-    'feature-implementer': '@code',
-    'code-reviewer': '@smart',
-    'handoff-planner': '@smart',
-    'ukit-small-task-maintainer': '@lite',
+    'bug-debugger': '@default',
+    'feature-implementer': '@default',
+    'code-reviewer': '@slow',
+    'handoff-planner': '@slow',
+    'ukit-small-task-maintainer': '@smol',
     'ukit-vision-analyst': '@vision',
   };
 
@@ -135,10 +135,11 @@ describe('edge: capability-lane pinning — ukit-vision-analyst is never repoint
     expect(frontmatter.model).toBe('@vision');
   });
 
-  it('body does not contain the substrings @code or @smart', () => {
+  it('body does not reference any cost-tier role (old aliases or native roles)', () => {
     const { body } = readFrontmatter(filePath);
-    expect(body.includes('@code')).toBe(false);
-    expect(body.includes('@smart')).toBe(false);
+    for (const role of ['@code', '@smart', '@lite', '@smol', '@default', '@slow']) {
+      expect(body.includes(role)).toBe(false);
+    }
   });
 
   it('carries the Claude Code warning verbatim', () => {
@@ -187,7 +188,7 @@ describe('edge: vendor-name substitution — no ported agent hardcodes a vendor 
   it('every frontmatter model is a bare @role alias, never a vendor model name', () => {
     for (const name of AGENT_NAMES) {
       const { frontmatter } = readFrontmatter(path.join(ompAgentsDir, `${name}.md`));
-      expect(frontmatter.model).toMatch(/^@(lite|code|smart|vision)$/);
+      expect(frontmatter.model).toMatch(/^@(smol|default|slow|vision)$/);
       for (const vendor of vendorNames) {
         expect(frontmatter.model).not.toBe(vendor);
       }
@@ -205,7 +206,7 @@ describe('edge: vendor-name substitution — no ported agent hardcodes a vendor 
       // "Keys with collection values will be stringified" on every run. modelRoles is unaffected.
       const config = YAML.parse(fs.readFileSync(configPath, 'utf8').replace(/\{\{[^}]+\}\}/g, '0'));
       const modelRoles = config.modelRoles || {};
-      const aliasKey = { '@lite': 'lite', '@code': 'code', '@smart': 'smart', '@vision': 'vision' };
+      const aliasKey = { '@smol': 'smol', '@default': 'default', '@slow': 'slow', '@vision': 'vision' };
 
       for (const name of AGENT_NAMES) {
         const { frontmatter } = readFrontmatter(path.join(ompAgentsDir, `${name}.md`));

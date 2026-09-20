@@ -99,7 +99,7 @@ describe('test 3 — edge (omp fidelity): omp copy gains the rubric and keeps ev
   });
 
   it('omp frontmatter model is unchanged', () => {
-    expect(frontmatter.model).toBe('@smart');
+    expect(frontmatter.model).toBe('@slow');
   });
 });
 

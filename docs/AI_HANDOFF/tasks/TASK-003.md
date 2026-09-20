@@ -74,3 +74,46 @@ yarn test   # wave-boundary regression net
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-5
+- EXECUTOR_SUBAGENT: feature-implementer
+
+### RED_OUTPUT (before implementation)
+
+```
+ FAIL  tests/core/ompConfigMerge.test.js > mergeOmpConfig > case 1: legacy file migrates to FR-003 map, reports legacyApprovalMode + stripped prompts
+ FAIL  tests/core/ompConfigMerge.test.js > mergeOmpConfig > case 3: preserves user modelRoles, extra top-level keys, extra bash.patterns
+ FAIL  tests/core/ompConfigMerge.test.js > mergeOmpConfig > case 7: user override `default: my-model` preserved; smol/slow still added; advisor kept verbatim
+ FAIL  tests/core/ompConfigMerge.test.js > mergeOmpConfig > case 8: modelRoles union is idempotent — second pass adds zero keys
+ FAIL  tests/core/ompConfigMerge.test.js > mergeOmpConfig > case 9: header comments above modelRoles survive regeneration
+ FAIL  tests/core/ompConfigMerge.test.js > mergeOmpConfig > case 10: existing without modelRoles map → rendered block untouched
+ Test Files  1 failed (1)
+      Tests  6 failed | 4 passed (10)
+```
+
+Representative assertions: `report.addedModelRoleKeys` → `expected undefined to deeply equal ['smol','default','slow']`; `parsed.modelRoles.smol` → `expected undefined to be 'unic-lite'` (whole-block splice kept only existing keys).
+
+### Verification Output
+
+`yarn test tests/core/ompConfigMerge.test.js`:
+
+```
+ ✓ tests/core/ompConfigMerge.test.js (10 tests) 27ms
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+```
+
+`yarn test` (full suite — wave-boundary regression net):
+
+```
+ Test Files  29 failed | 163 passed (192)
+      Tests  50 failed | 2749 passed | 5 skipped (2804)
+```
+
+All 29 failing files are the known worktree environmental class: they read gitignored live mirrors absent in a fresh worktree (`.omp/config.yml`, `CLAUDE.md`, `.claude/hooks`, `.claude/agents`, `.claude/settings.json`, `.ukit/storage/config.json`, `docs/WORKLOG_ARCHIVE.md`) or template↔live byte-parity checks. None touch `ompConfigMerge`/`diffPlan`; the targeted suite and all merge-dependent cases pass.
+
+- Status: PASS
+- Note: Per-key union implemented via parsed-map merge + `YAML.stringify` regeneration under `modelRoles:`; rendered header comments preserved, in-block user comments dropped (documented limitation, code comment added). Idempotent — second pass yields `addedModelRoleKeys: []`.

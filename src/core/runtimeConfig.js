@@ -144,12 +144,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       permissionMode: 'unattended',
       contracts: buildConfigContracts(),
       modelTiers: {
-        lite: { claudeModel: 'claude-haiku-4-5', genericModel: 'unic-lite' },
-        code: { claudeModel: 'claude-sonnet-5', genericModel: 'unic-code' },
-        smart: { claudeModel: 'claude-opus-5', genericModel: 'unic-smart' },
+        // ompRole is the .omp/config.yml modelRoles key this tier binds to.
+        lite: { claudeModel: 'claude-haiku-4-5', genericModel: 'unic-lite', ompRole: 'smol' },
+        code: { claudeModel: 'claude-sonnet-5', genericModel: 'unic-code', ompRole: 'default' },
+        smart: { claudeModel: 'claude-opus-5', genericModel: 'unic-smart', ompRole: 'slow' },
         vision: {
           claudeModel: 'unic-vision',
           genericModel: 'unic-vision',
+          ompRole: 'vision',
           fallbackModel: 'claude-sonnet-5',
           capabilityTier: true,
           note: 'Capability tier, not a cost tier. Orthogonal to lite/code/smart — never insert into escalation.tierOrder. fallbackModel is used when unicMode is off.',

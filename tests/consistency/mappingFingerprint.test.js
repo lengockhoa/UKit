@@ -8,6 +8,7 @@ import {
   COST_TIER_ORDER,
   ESCALATION_CAP,
   OMP_MODEL_ROLES,
+  OMP_TIER_ROLES,
   VISION_CAPABILITY_TIER,
 } from '../fixtures/mappingFingerprint.js';
 
@@ -57,7 +58,7 @@ describe('omp agent definitions bind the fingerprinted tier roles', () => {
     it(`${agent} binds @${tier}`, () => {
       const filePath = abs(`templates/.omp/agents/${agent}.md`);
       expect(fs.existsSync(filePath)).toBe(true);
-      expect(readFrontmatterModel(filePath).startsWith(`"@${tier}"`)).toBe(true);
+      expect(readFrontmatterModel(filePath).startsWith(`"@${OMP_TIER_ROLES[tier]}"`)).toBe(true);
     });
   }
 });

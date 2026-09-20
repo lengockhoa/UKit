@@ -42,14 +42,21 @@ function hasSharedSubstring(shorter, longer, len) {
 }
 
 describe('omp context layer', () => {
-  it('1. config.yml parses and defines all four model roles', () => {
+  it('1. config.yml parses and defines the native model roles plus compat aliases', () => {
     const config = parseConfig();
     expect(config.modelRoles).toBeTruthy();
-    expect(Object.keys(config.modelRoles).sort()).toEqual(['code', 'lite', 'smart', 'vision']);
+    expect(Object.keys(config.modelRoles).sort()).toEqual(
+      ['code', 'default', 'lite', 'slow', 'smart', 'smol', 'vision'].sort(),
+    );
+    // omp native roles — what agent frontmatter actually binds.
+    expect(config.modelRoles.smol).toBe('unic-lite');
+    expect(config.modelRoles.default).toBe('unic-code');
+    expect(config.modelRoles.slow).toBe('unic-smart');
+    expect(config.modelRoles.vision).toBe('unic-vision');
+    // Back-compat aliases resolve to the same unic-* labels.
     expect(config.modelRoles.lite).toBe('unic-lite');
     expect(config.modelRoles.code).toBe('unic-code');
     expect(config.modelRoles.smart).toBe('unic-smart');
-    expect(config.modelRoles.vision).toBe('unic-vision');
   });
 
   it('2. RULES.md carries the four sticky rules', () => {
@@ -132,9 +139,12 @@ describe('omp context layer', () => {
         const referencedRoles = new Set();
         for (const file of files) {
           const text = readText(path.join(agentsDir, file));
-          const matches = text.match(/@(lite|code|smart|vision)/g) || [];
+          const matches = text.match(/@(smol|default|slow|vision|lite|code|smart)/g) || [];
           for (const m of matches) referencedRoles.add(m.slice(1));
         }
+        // Non-vacuous: the renamed frontmatter must actually reference at least one role,
+        // or this check would silently pass on an empty set.
+        expect(referencedRoles.size).toBeGreaterThan(0);
         for (const role of referencedRoles) {
           expect(roleKeys).toContain(role);
         }

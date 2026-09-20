@@ -65,3 +65,61 @@ yarn test   # wave-boundary regression net
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (claude.ai code harness)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+- Status: PASS
+
+### RED_OUTPUT (before implementation)
+
+```
+$ node tests/handoff/cycle4/config-orchestration.test.mjs
+AssertionError [ERR_ASSERTION]: [template] modelTiers.lite.ompRole must be "smol"
++ actual - expected
++ undefined
+- 'smol'
+    at file:///.../tests/handoff/cycle4/config-orchestration.test.mjs:94:12
+Node.js v22.22.1
+EXIT:1
+```
+
+### GREEN
+
+```
+$ node tests/handoff/cycle4/config-orchestration.test.mjs
+config-orchestration OK
+EXIT:0
+```
+
+### Verification Output
+
+```
+$ yarn vitest run tests/handoff/cycle4/config-orchestration.test.mjs tests/core/runtimeConfig.test.js
+✓ tests/core/runtimeConfig.test.js (36 tests) 27ms
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+```
+(vitest excludes `**/tests/handoff/**` per vitest.config.js, so the .mjs ran only via `node` — shown above as GREEN.)
+
+```
+$ yarn vitest run tests/core/compactRuntimeParity.test.js tests/core/runtimeConfigCompactDefault.test.js tests/core/runtimeConfigMergeSafety.test.js tests/core/runtimeConfigVersion.test.js
+✓ runtimeConfigMergeSafety (6) ✓ runtimeConfigCompactDefault (7) ✓ compactRuntimeParity (5) ✓ runtimeConfigVersion (5)
+ Test Files  4 passed (4) | Tests  23 passed (23)
+```
+
+```
+$ yarn test   # full suite — 26 files / 45 tests FAILED, all environmental
+ Test Files  26 failed | 166 passed (192)
+      Tests  45 failed | 2773 passed | 4 skipped (2822)
+```
+Every failure is a missing gitignored/untracked live file absent in a fresh worktree (CLAUDE.md, AGENTS.md, .omp/config.yml, .ukit/*, docs/WORKLOG_ARCHIVE.md, .codex/README.md) — e.g. `ENOENT: .../task-002/CLAUDE.md`, `'.omp/config.yml missing (gitignored)'`, `archive file missing`. Zero failures mention ompRole/modelTiers/orchestration/runtimeConfig (grep on full log: 0 matches). Same failure set reproduced identically across two full-suite runs.
+
+### Note
+
+- `.ukit/storage/config.json` is gitignored and absent in the worktree. For test execution I copied the main repo's live config into the worktree and applied the identical ompRole additions (lite→smol, code→default, smart→slow, vision→vision) so tests 4b/8/11 could run; the file is untracked and was NOT committed. Orchestrator must resync the real live `.ukit/storage/config.json` in the main checkout (equivalent of `ukit update` output).
+- Changed files committed on branch `handoff/task-002` (commit f26b974f): `src/core/runtimeConfig.js`, `templates/ukit/storage/config.json`, `tests/handoff/cycle4/config-orchestration.test.mjs`.
+- `validateConfig` accepts the new field (runtimeConfig tests all green; no schema rejection).
+

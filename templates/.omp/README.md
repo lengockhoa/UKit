@@ -26,19 +26,23 @@ whatever was there before, so local edits are never silently lost — they move,
 
 ## Model roles
 
-`.omp/config.yml` defines four roles. Agent frontmatter references them as `@lite` / `@code` /
-`@smart` / `@vision`, so retargeting a whole tier is a one-line edit in one file.
+`.omp/config.yml` defines omp's native roles `smol` / `default` / `slow` / `vision` plus
+back-compat aliases `lite` / `code` / `smart` that resolve to the same models. Agent frontmatter
+references the native roles as `@smol` / `@default` / `@slow` / `@vision`, so retargeting a whole
+tier is a one-line edit in one file — but remember the matching `lite`/`code`/`smart` alias is an
+independent key: edit it too, or it keeps resolving to the old value.
 
 | Role | Default model | Agents using it |
 |------|---------------|-----------------|
-| `lite` | `unic-lite` | `ukit-small-task-maintainer` |
-| `code` | `unic-code` | `feature-implementer`, `bug-debugger` |
-| `smart` | `unic-smart` | `handoff-planner`, `code-reviewer` |
+| `smol` (alias `lite`) | `unic-lite` | `ukit-small-task-maintainer` |
+| `default` (alias `code`) | `unic-code` | `feature-implementer`, `bug-debugger` |
+| `slow` (alias `smart`) | `unic-smart` | `handoff-planner`, `code-reviewer` |
 | `vision` | `unic-vision` | `ukit-vision-analyst` |
 
 These are **literal model names on the UNIC gateway, not aliases**, and they ship as the installed
-default. If this project does not run against UNIC, a maintainer swaps the three cost tiers for the
-values in `orchestration.modelTiers[*].claudeModel` in `.ukit/storage/config.json`.
+default. If this project does not run against UNIC, a maintainer swaps the three cost tiers
+(`smol`/`default`/`slow` — and their `lite`/`code`/`smart` aliases) for the values in
+`orchestration.modelTiers[*].claudeModel` in `.ukit/storage/config.json`.
 
 `vision` is the exception and stays `unic-vision` either way: it is a *capability* lane, not a cost
 tier. `unic-code` and `unic-smart` cannot read images on this gateway, so substituting one of them

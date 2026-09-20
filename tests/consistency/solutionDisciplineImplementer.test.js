@@ -87,8 +87,8 @@ describe('test 3 — edge (omp parity): omp copy keeps harness contracts AND gai
     expect(body.includes('docs/AI_HANDOFF/')).toBe(true);
   });
 
-  it('omp frontmatter model is exactly "@code"', () => {
-    expect(frontmatter.model).toBe('@code');
+  it('omp frontmatter model is exactly "@default"', () => {
+    expect(frontmatter.model).toBe('@default');
   });
 
   it('omp tools array is unchanged', () => {

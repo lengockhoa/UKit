@@ -2,17 +2,23 @@
 # models may change during development; orchestration must not branch on vendor names.
 # Do NOT substitute sonnet/opus/haiku here. See PLAN.md §3 D15.
 #
-# Non-UNIC omp provider? A maintainer edits the three cost tiers to the values in
-# orchestration.modelTiers[*].claudeModel (.ukit/storage/config.json) — currently
-# lite: claude-haiku-4-5, code: claude-sonnet-5, smart: claude-opus-5.
+# Non-UNIC omp provider? A maintainer edits the three cost tiers — smol, default, slow —
+# to the values in orchestration.modelTiers[*].claudeModel (.ukit/storage/config.json) —
+# currently lite: claude-haiku-4-5, code: claude-sonnet-5, smart: claude-opus-5.
 # `vision` STAYS unic-vision: its claudeModel is already unic-vision, because
 # unic-code/unic-smart cannot read images on this gateway. claude-sonnet-5 is only
 # modelTiers.vision.fallbackModel, used when unicMode is off — never a drop-in here.
 modelRoles:
+  smol: unic-lite
+  default: unic-code
+  slow: unic-smart
+  vision: unic-vision
+  # Back-compat aliases — INDEPENDENT keys, not references. A maintainer overriding a
+  # cost tier above must edit the matching alias too (smol↔lite, default↔code,
+  # slow↔smart), or the alias keeps resolving to the old unic-* value.
   lite: unic-lite
   code: unic-code
   smart: unic-smart
-  vision: unic-vision
 
 tools:
   # TASK-009 / SPEC FR-003: the unattended approval surface is pinned HERE —
