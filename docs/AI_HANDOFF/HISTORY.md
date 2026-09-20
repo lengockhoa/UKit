@@ -20,3 +20,10 @@
 | 023 | 2026-09-19 | Completed — TASK-082 PASS, shipped 2.6.5 published to npm; archived to archive/cycle-23/; ACTIVE.md reset to idle |
 | 024 | 2026-09-19 | Documentation roadmap first slice: doc ownership registry, benchmark corpus spec, artifact reference-integrity + owner-preservation test lanes, STATUS snapshot, 2.6.6 published (see archive/cycle-24/) |
 | 025 | 2026-09-19 | Canonical instructions slice DOC-101..107: rule-ID manifest + markers, deterministic core/overlay renderer (`yarn docs:render`), parity→semantic+mutation tests, root shrink ≥25% + UKIT_INTERNALS, WORKLOG/MEMORY rotation, PI_SPEC archive, user-first README; 7 tasks all done (1 fix round + 1 metadata re-review); shipped 2.6.7 (see archive/cycle-25/) |
+| 026 | 2026-09-19 | (see WORKLOG/WORKLOG archives — record folded during C27-C30 burst) |
+| 027 | 2026-09-19 | Code Intelligence Plane P1 depth (CI-201..206) — see WORKLOG 2026-09-19 |
+| 028 | 2026-09-19 | Docs quality P2 (DOC-201..206): context_layers + docs segment, host-capability matrix, docContracts checks, `ukit doctor --docs`, BUG_INDEX, PROMPT_CACHING split; 6 tasks done (1 approved_minor), shipped per WORKLOG |
+| 029 | 2026-09-19 | Docs quality P3 (DOC-301..305): bench scorecard, path-scoped rules, dead-docs/archive-suggestions checks, core.md shrink; 5 tasks done; see archive/cycle-29/ |
+| 030 | 2026-09-19 | Code intelligence scale (CI-301..305): vectorProvider, analogy, cochange, summaries, codegraph + retriever vector lane + derived-artifact wiring; 5 tasks done; shipped 2.6.9 (see archive/cycle-30/) |
+| 031 | 2026-09-20 | Self-improvement roadmap phase 1: HK-401 ask-contract fix, router v2-memory lane, routeOutcomes join + `ukit metrics`, failurePatterns mining; 4 tasks done; shipped 2.6.10 (see archive/cycle-31/) |
+| 032 | 2026-09-20 | Self-improvement roadmap phases 2–4: feedback events + `ukit feedback`, skillIds/lane telemetry, skillAccuracy+laneStats+metrics sections, `ukit memory learn|promote|episode` + SessionEnd hook, `learning.*` config + tuning suggestions; 6 tasks done (0 fix rounds); shipped 2.6.11 (see archive/cycle-32/) |
