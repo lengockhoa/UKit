@@ -340,6 +340,64 @@ describe('omp adapter — runtime config (TASK-007)', () => {
   });
 });
 
+describe('orchestration.permissionMode (TASK-008)', () => {
+  // case 1
+  it('ships orchestration.permissionMode "unattended" in template and repo-local config.json', async () => {
+    const { fileURLToPath } = await import('node:url');
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+    const paths = [
+      path.join(repoRoot, 'templates', 'ukit', 'storage', 'config.json'),
+      path.join(repoRoot, '.ukit', 'storage', 'config.json'),
+    ];
+
+    for (const filePath of paths) {
+      const parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
+      expect(parsed.orchestration?.permissionMode).toBe('unattended');
+    }
+  });
+
+  // case 2
+  it('rejects a non-reserved permissionMode when the key is present', () => {
+    const config = buildDefaultRuntimeConfig({
+      orchestration: { permissionMode: 'yolo' },
+    });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(
+      validation.errors.some((e) => e.startsWith('orchestration.permissionMode must be one of')),
+    ).toBe(true);
+  });
+
+  // case 3
+  it('tolerates an absent permissionMode (pre-C35 configs stay valid)', () => {
+    const config = buildDefaultRuntimeConfig();
+    delete config.orchestration.permissionMode;
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(true);
+    expect(validation.errors.filter((e) => e.includes('permissionMode'))).toEqual([]);
+  });
+
+  // case 4
+  it('buildDefaultRuntimeConfig ships orchestration.permissionMode "unattended"', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.orchestration.permissionMode).toBe('unattended');
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('accepts every reserved permissionMode value', () => {
+    for (const permissionMode of ['interactive', 'safe-auto', 'unattended']) {
+      const config = buildDefaultRuntimeConfig({ orchestration: { permissionMode } });
+      expect(validateRuntimeConfig(config).valid).toBe(true);
+      expect(config.orchestration.permissionMode).toBe(permissionMode);
+    }
+  });
+});
+
 describe('codeIntel / memoryV2 defaults (SPEC §9)', () => {
   it('ships SPEC §9 default blocks and validates clean', () => {
     const config = buildDefaultRuntimeConfig();

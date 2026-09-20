@@ -12,6 +12,10 @@ const { version: PACKAGE_VERSION } = require('../../package.json');
 // config.json naming it must not become invalid.
 const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'opencode', 'omp']);
 
+// Reserved permission modes for orchestration.permissionMode (single source of truth).
+// 'unattended' is the only mode implemented this cycle; interactive/safe-auto are reserved.
+export const VALID_PERMISSION_MODES = new Set(['interactive', 'safe-auto', 'unattended']);
+
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isPlainObject(value) {
@@ -137,6 +141,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       enabled: true,
       orchestratorModel: 'claude-sonnet-5',
       advisorEnabled: true,
+      permissionMode: 'unattended',
       contracts: buildConfigContracts(),
       modelTiers: {
         lite: { claudeModel: 'claude-haiku-4-5', genericModel: 'unic-lite' },
@@ -393,6 +398,12 @@ export function validateRuntimeConfig(config) {
     pushBooleanError(errors, config.orchestration.enabled, 'orchestration.enabled');
     pushNonEmptyStringError(errors, config.orchestration.orchestratorModel, 'orchestration.orchestratorModel');
     pushBooleanError(errors, config.orchestration.advisorEnabled, 'orchestration.advisorEnabled');
+    // permissionMode is optional-present: absent → tolerated (pre-C35 configs);
+    // present → must be a reserved mode.
+    if (config.orchestration.permissionMode !== undefined
+      && !VALID_PERMISSION_MODES.has(config.orchestration.permissionMode)) {
+      errors.push(`orchestration.permissionMode must be one of: ${[...VALID_PERMISSION_MODES].join(', ')}.`);
+    }
     if (!isPlainObject(config.orchestration.contracts)) {
       errors.push('orchestration.contracts must be an object.');
     }
