@@ -131,3 +131,31 @@ ls opencode.json 2>&1 | grep -q "No such"   # root file gone
   ```
 - Status: PASS
 - Note: `overlays/agents.md` kept with a rescaled `## Project Owner Instructions — Codex` section (carries OWN-01 marker+anchor required by instructionRules contract); "Session Start — OpenCode" deleted. `.ukit/storage/config.json` and root `opencode.json` are gitignored/absent in worktree — live copies belong to orchestrator resync. `tests/consistency/instructionRules.test.js` updated (catalog list + BMK count 9→8) though not in §Test Files — it hard-references deleted rules. BMK-09 was sole `capability-degrade` task → kind dropped from corpus + EXPECTED lists.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: claude-opus-4-8 (unic-smart per handoff.reviewer.model)
+EXECUTOR_MODEL: claude-sonnet-4-5
+VERIFICATION_RERUN:
+  command: yarn test tests/consistency/hostCapabilityMatrix.test.js tests/consistency/c33FreezeAudit.test.js tests/consistency/contextDocsParity.test.js
+  result: 31 pass / 0 fail
+  command: yarn test tests/manifest/c33ApprovalSurface.test.js tests/benchmarks/docBenchmarkCorpus.test.js
+  result: 9 pass / 0 fail
+  command: grep -rni "opencode" templates/ manifests/
+  result: 2 hits — both required keepers (templates/.gitignore:56 SPEC §14; WebFetch domain opencodedocs.com, task-mandated keep)
+  command: grep docs/ (non-goal dirs excluded) + README.md + QUICK_START.md
+  result: zero hits; opencode.json absent; adapter-presets/opencode + fixture files deleted
+  command: node .claude/ukit/index/route-task.mjs --task "fix bug" --adapter opencode
+  result: stderr warn "unknown --adapter" + claude fallback, exit 0
+  command: yarn docs:render → no drift in CLAUDE.md/AGENTS.md
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases verified; case 2 covered via manual verify command (no route-task test exists; task allowed this). RED_OUTPUT contains real AssertionError + test counts.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Stale "Session Start — OpenCode" text survives only in gitignored .claude/ukit/.ukit/backups/*.bak snapshots — non-shipped, acceptable. Orchestrator note described 6628708f as "restoring" preserveOpenCodeCompaction; the commit actually removed the stale test assertion to match the key's intended removal (task line 31) — end state correct, description inverted. No lint/typecheck script in package.json — step-0 gate N/A.
