@@ -95,3 +95,53 @@ which source was used. Reuse the `contentCheck`-style object shape from
 doctor.js for consistency.
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (claude.ai code harness)
+- EXECUTOR_MODEL: claude-sonnet-4-6
+- EXECUTOR_SUBAGENT: none (direct execution)
+
+### RED_OUTPUT (before implementation)
+
+```
+$ yarn test tests/core/unattendedDoctor.test.js tests/cli/doctorCommand.test.js
+ FAIL  tests/core/unattendedDoctor.test.js [ tests/core/unattendedDoctor.test.js ]
+Error: Failed to resolve import "../../src/core/unattendedDoctor.js" from "tests/core/unattendedDoctor.test.js". Does the file exist?
+ FAIL  tests/cli/doctorCommand.test.js > runDoctor > prints the unattended-mode section with the approvalMode check line
+AssertionError: expected '[UKit] Doctor report\n[UKit] Manifest…' to contain '[UKit] Unattended-mode checks:'
+ FAIL  tests/cli/doctorCommand.test.js > runDoctor > a failing install-repairable unattended check drives exitCode 1
+AssertionError: expected '[UKit] Doctor report…' to contain '[UKit] Unattended-mode checks:'
+ FAIL  tests/cli/doctorCommand.test.js > runDoctor > an advisory unattended failure (missing guard bridge) does not drive exitCode
+AssertionError: expected '[UKit] Doctor report…' to contain '[UKit] Unattended-mode checks:'
+ Test Files  2 failed (2)
+      Tests  3 failed | 29 passed (32)
+```
+
+### Verification Output
+
+```
+$ yarn test tests/core/unattendedDoctor.test.js tests/cli/doctorCommand.test.js
+ ✓ tests/core/unattendedDoctor.test.js (6 tests)
+ ✓ tests/cli/doctorCommand.test.js (32 tests) 469ms
+ Test Files  2 passed (2)
+      Tests  38 passed (38)
+
+$ yarn test tests/core/runtimeConfig.test.js tests/cli/updateCommand.test.js
+ ✓ tests/cli/updateCommand.test.js (9 tests) 4ms
+ ✓ tests/core/runtimeConfig.test.js (36 tests) 28ms
+ Test Files  2 passed (2)
+      Tests  45 passed (45)
+```
+
+- Status: PASS
+- Note: Implemented `inspectUnattendedMode({ projectRoot, ompPath = 'omp' })` — 7 SPEC §8
+  checks with remediation classes; `omp config get` (5s timeout, ANSI-stripped) with
+  `.omp/config.yml` YAML fallback. Checks 2-4 are `applicable:false` when the project
+  override file is absent (hermetic, no live-file reads); check 6 is `applicable:false`
+  when neither CLAUDE.md nor AGENTS.md exists. `runDoctor` gained an optional `ompPath`
+  param (test-only hermetic hook; default `'omp'` unchanged). Advisory test asserts via
+  degraded guard (missing deny pattern) rather than missing bridge, because a missing
+  bridge also trips the pre-existing install-repairable `omp bridge session_start`
+  project-rule check. No live `.omp/`/`.ukit/` edits needed — installed state already
+  satisfies the pass baseline.

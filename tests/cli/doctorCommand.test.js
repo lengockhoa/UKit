@@ -100,6 +100,75 @@ async function seedRuntime({ invalidConfig = false } = {}) {
   await seedProjectImportantInstall();
 }
 
+const UNATTENDED_OMP_CONFIG = `tools:
+  approvalMode: yolo
+  approval:
+    bash: allow
+    eval: allow
+bash:
+  patterns:
+    - match: "rm -rf /*"
+      approval: deny
+    - match: "rm -rf ~*"
+      approval: deny
+    - match: "rm -rf ."
+      approval: deny
+    - match: "rm -rf .."
+      approval: deny
+    - match: "git push --force*"
+      approval: deny
+    - match: "git push -f *"
+      approval: deny
+    - match: "git reset --hard*"
+      approval: deny
+    - match: "git clean -fd*"
+      approval: deny
+    - match: "git checkout .*"
+      approval: deny
+    - match: "git restore .*"
+      approval: deny
+    - match: "*> /dev/sda*"
+      approval: deny
+    - match: "mkfs.*"
+      approval: deny
+    - match: ":(){ :|:& };:*"
+      approval: deny
+    - match: "dd if=/dev/*"
+      approval: deny
+    - match: "rm -rf *"
+      approval: deny
+    - match: "*"
+      approval: allow
+`;
+
+async function seedUnattendedFixture({ approvalMode = 'yolo', bridge = true } = {}) {
+  await fs.mkdir(path.join(tmpDir, '.omp', 'hooks', 'pre'), { recursive: true });
+  await fs.writeFile(
+    path.join(tmpDir, '.omp', 'config.yml'),
+    UNATTENDED_OMP_CONFIG.replace('approvalMode: yolo', `approvalMode: ${approvalMode}`),
+  );
+  if (bridge) {
+    await fs.writeFile(path.join(tmpDir, '.omp', 'hooks', 'pre', 'ukit-bridge.js'), "export default { session_start: ['project-important.sh'] };\n");
+  }
+  // Set permissionMode on the seeded runtime config.
+  const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+  const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+  config.orchestration = { enabled: true, permissionMode: 'unattended' };
+  await fs.writeFile(configPath, JSON.stringify(config));
+  await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), '# x\n\n## Unattended Completion Loop\n');
+}
+
+async function captureDoctor(argv = []) {
+  const output = [];
+  const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+  try {
+    await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv, ompPath: '/nonexistent/omp-binary-for-tests' });
+  } finally {
+    logSpy.mockRestore();
+  }
+  return output.join('\n');
+}
+
 describe('runDoctor', () => {
   it('passes when the shared ukit runtime is healthy', async () => {
     await seedRuntime();
@@ -172,6 +241,45 @@ describe('runDoctor', () => {
 
     const combined = output.join('\n');
     expect(combined).not.toContain('Skill word-count report:');
+  });
+
+  it('prints the unattended-mode section with the approvalMode check line', async () => {
+    await seedRuntime();
+    await seedUnattendedFixture();
+
+    const combined = await captureDoctor();
+    expect(combined).toContain('[UKit] Unattended-mode checks:');
+    expect(combined).toContain('effective approvalMode is `yolo`');
+    expect(combined).toContain('All checks passed.');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('a failing install-repairable unattended check drives exitCode 1', async () => {
+    await seedRuntime();
+    await seedUnattendedFixture({ approvalMode: 'write' });
+
+    const combined = await captureDoctor();
+    expect(combined).toContain('[UKit] Unattended-mode checks:');
+    expect(combined).toContain('effective approvalMode is `yolo`');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('an advisory unattended failure (degraded guard) does not drive exitCode', async () => {
+    await seedRuntime();
+    // Missing deny patterns → guard 'partial' (advisory). Bridge stays wired so the
+    // pre-existing omp session_start project check still passes.
+    await seedUnattendedFixture();
+    const ompConfigPath = path.join(tmpDir, '.omp', 'config.yml');
+    const ompConfig = await fs.readFile(ompConfigPath, 'utf8');
+    await fs.writeFile(
+      ompConfigPath,
+      ompConfig.replace('    - match: "rm -rf /*"\n      approval: deny\n', ''),
+    );
+
+    const combined = await captureDoctor();
+    expect(combined).toContain('[UKit] Unattended-mode checks:');
+    expect(combined).toContain('safety guard enabled');
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('rejects unknown flags including near-misses of --skills', async () => {

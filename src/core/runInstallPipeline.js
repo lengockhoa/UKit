@@ -310,6 +310,17 @@ export async function runInstallPipeline({
       projectRoot: pathConfig.projectRoot,
     });
 
+    // SPEC §7 step 9: surface the .omp/config.yml unattended migration result.
+    for (const entry of diffResults) {
+      const report = entry?.migrationReport;
+      if (!report?.migrated) continue;
+      const removed = (report.strippedPromptApprovals?.length ?? 0) + (report.coercedPromptPatterns?.length ?? 0);
+      const preserved = (report.preservedModelRoles ? 1 : 0)
+        + (report.preservedTopLevelKeys?.length ?? 0)
+        + (report.preservedPatterns?.length ?? 0);
+      console.log(`[UKit] .omp/config.yml: migrated approval surface (prompt→removed: ${removed}, preserved: ${preserved})`);
+    }
+
     // BUG-C22-19: bound the .bak accumulation — every overwrite_with_backup write
     // adds one and nothing removed them. Advisory: a prune failure must never
     // fail the install.

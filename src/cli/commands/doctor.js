@@ -23,6 +23,7 @@ import {
   inspectProjectImportantWiring,
 } from '../../core/projectImportant.js';
 import { runDocContractChecks } from '../../core/docContracts.js';
+import { inspectUnattendedMode } from '../../core/unattendedDoctor.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
 const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs']);
@@ -40,7 +41,7 @@ export function printDoctorHelp() {
   console.log('  --docs          Run doc-contract checks (manifests/documentation.yaml projects only)');
 }
 
-export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir = os.homedir() }) {
+export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir = os.homedir(), ompPath = 'omp' }) {
   const unknownFlags = argv.filter((flag) => !KNOWN_FLAGS.has(flag));
   if (unknownFlags.length > 0) {
     throw new Error(`Unknown option: ${unknownFlags[0]}. Supported: ${SUPPORTED_FLAGS_LIST}`);
@@ -254,6 +255,20 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     console.log(`[UKit]   ${ok(check.passed)}  ${check.label}`);
   }
 
+  // TASK-011 / SPEC §8 (FR-007): unattended-mode checks — same remediation-class
+  // shape as projectChecks; install-repairable/owner-action failures block the
+  // exit code, advisory never does.
+  const unattended = await inspectUnattendedMode({ projectRoot, ompPath });
+  console.log('[UKit] Unattended-mode checks:');
+  for (const check of unattended.checks) {
+    if (check.applicable === false) continue;
+    console.log(`[UKit]   ${ok(check.passed)}  ${check.label}`);
+    if (check.detail) console.log(`[UKit]      detail: ${check.detail}`);
+    if (!check.passed && check.remedy) {
+      console.log(`[UKit]      remedy: ${check.remedy}`);
+    }
+  }
+
   if (runtimeConfigInspection.errors.length > 0) {
     console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);
   }
@@ -402,13 +417,17 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   const failedProjectChecks = projectChecks.filter(
     (check) => check.applicable !== false && !check.passed,
   );
-  const blockingFailures = failedProjectChecks.filter(
+  const failedUnattendedChecks = unattended.checks.filter(
+    (check) => check.applicable !== false && !check.passed,
+  );
+  const allFailedChecks = [...failedProjectChecks, ...failedUnattendedChecks];
+  const blockingFailures = allFailedChecks.filter(
     (check) => check.remediationClass === 'install-repairable' || check.remediationClass === 'owner-action',
   );
 
-  if (failedProjectChecks.length > 0) {
+  if (allFailedChecks.length > 0) {
     console.log('[UKit] Remedies:');
-    for (const check of failedProjectChecks) {
+    for (const check of allFailedChecks) {
       console.log(`[UKit]   - [${check.remediationClass}] ${check.remedy}`);
     }
   }

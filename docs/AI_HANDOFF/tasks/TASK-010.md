@@ -100,3 +100,51 @@ backup is already handled by `applyPlan.js` overwrite_with_backup — do NOT
 add a second backup mechanism.
 
 ---
+
+## Progress
+
+- 2026-09-20 · executor · milestone: RED — tests written, module missing (34f466dc)
+- 2026-09-20 · executor · milestone: GREEN — mergeOmpConfig + diffPlan wiring + pipeline report line (690cbcdf)
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code
+- EXECUTOR_MODEL: claude-sonnet-4-6 (exact harness ID unavailable to executor; report as claude-sonnet-4-6)
+- EXECUTOR_SUBAGENT: none (direct execution)
+
+### RED_OUTPUT
+
+```
+$ yarn test tests/core/ompConfigMerge.test.js
+ FAIL  tests/core/ompConfigMerge.test.js [ tests/core/ompConfigMerge.test.js ]
+Error: Failed to load url ../../src/core/ompConfigMerge.js (resolved id: ../../src/core/ompConfigMerge.js) in tests/core/ompConfigMerge.test.js. Does the file exist?
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+ Test Files  1 failed (1)
+      Tests  no tests
+error Command failed with exit code 1.
+```
+
+### Verification Output
+
+```
+$ yarn test tests/core/ompConfigMerge.test.js
+ ✓ tests/core/ompConfigMerge.test.js (6 tests) 19ms
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+Done in 0.45s.
+
+$ yarn test tests/core/diffPlan.test.js tests/core/applyPlan.test.js tests/core/buildPlan.test.js tests/cli/installCommand.test.js
+ ✓ tests/cli/installCommand.test.js (5 tests)
+ Test Files  4 passed (4)
+      Tests  50 passed (50)
+Done in 0.58s.
+```
+
+- Status: PASS
+- Note: `report.migrated` defined as `mergedText !== existingText` (any semantic
+  change vs disk, including approval-surface rewrite) — satisfies §5.2 intent
+  and keeps the byte-identical case `migrated:false` (case 6). Extra
+  `tools.approval.<custom>: allow|deny` keys are spliced into the rendered
+  approval map; `prompt` values dropped into `strippedPromptApprovals`. Worktree
+  lacks `.omp/config.yml`/`.ukit/` (gitignored) — tests used temp-dir fixtures
+  as planned. No live-file edits required.

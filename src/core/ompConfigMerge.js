@@ -1,0 +1,222 @@
+import YAML from 'yaml';
+
+// TASK-010 / SPEC §5.2 + §7 (FR-006): semantic, comment-safe migration merge for
+// `.omp/config.yml`. Operates on the rendered template TEXT with surgical splices
+// so the template's load-bearing comments survive — a full YAML round-trip
+// (parse + stringify) would drop every comment.
+
+export const PRESERVED_MARKER = '# Preserved by UKit unattended migration (C35):';
+
+const OMP_CONFIG_SUFFIX = '.omp/config.yml';
+
+export function isOmpConfigTarget(targetPath) {
+  return typeof targetPath === 'string' && targetPath.replace(/\\/g, '/').endsWith(OMP_CONFIG_SUFFIX);
+}
+
+function emptyReport() {
+  return {
+    migrated: false,
+    legacyApprovalMode: null,
+    strippedPromptApprovals: [],
+    coercedPromptPatterns: [],
+    preservedModelRoles: false,
+    preservedTopLevelKeys: [],
+    preservedPatterns: [],
+    parseError: null,
+  };
+}
+
+// Extract a top-level scalar map's value span: the `key:` line plus following
+// lines that are indented or blank. Stops before the next non-indented,
+// non-blank line — comments preceding the next top-level key stay with it.
+function extractScalarMapSpan(lines, key) {
+  const start = lines.findIndex((line) => new RegExp(`^${key}:\\s*$`).test(line) || new RegExp(`^${key}:\\s`).test(line));
+  if (start === -1) return null;
+  let end = start + 1;
+  while (end < lines.length) {
+    const line = lines[end];
+    if (line.trim() === '' || /^\s/.test(line)) {
+      end += 1;
+    } else {
+      break;
+    }
+  }
+  // Trim trailing blank lines out of the span — they belong to the gap before
+  // the next key, not to this block.
+  let blockEnd = end;
+  while (blockEnd > start + 1 && lines[blockEnd - 1].trim() === '') {
+    blockEnd -= 1;
+  }
+  return { start, end: blockEnd, lines: lines.slice(start, blockEnd) };
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Indent every line of a YAML fragment by `indent` spaces.
+function indentFragment(fragment, indent) {
+  const pad = ' '.repeat(indent);
+  return fragment
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => pad + line);
+}
+
+export function mergeOmpConfig(existingText, renderedText) {
+  const report = emptyReport();
+
+  let existing;
+  try {
+    existing = YAML.parse(existingText);
+  } catch (error) {
+    report.parseError = error?.message ?? String(error);
+    return { text: renderedText, report };
+  }
+  if (!isPlainObject(existing)) {
+    report.parseError = 'existing .omp/config.yml did not parse to a mapping';
+    return { text: renderedText, report };
+  }
+
+  let rendered;
+  try {
+    rendered = YAML.parse(renderedText);
+  } catch (error) {
+    // A broken template is not a migration problem — surface it as parseError so
+    // the caller falls back to plain overwrite rather than crashing install.
+    report.parseError = `rendered template failed to parse: ${error?.message ?? error}`;
+    return { text: renderedText, report };
+  }
+
+  const existingTools = isPlainObject(existing.tools) ? existing.tools : {};
+  const existingApproval = isPlainObject(existingTools.approval) ? existingTools.approval : {};
+  const renderedApproval = isPlainObject(rendered?.tools?.approval) ? rendered.tools.approval : {};
+
+  report.legacyApprovalMode = typeof existingTools.approvalMode === 'string'
+    ? existingTools.approvalMode
+    : null;
+
+  // §7.2 — user-defined tools.approval.<k> keys absent from the canonical map:
+  // preserved only when allow|deny; every `prompt` value (canonical or custom)
+  // is recorded in strippedPromptApprovals.
+  const extraApprovalEntries = [];
+  for (const [key, value] of Object.entries(existingApproval)) {
+    if (value === 'prompt') {
+      report.strippedPromptApprovals.push(key);
+      continue;
+    }
+    if (!(key in renderedApproval) && (value === 'allow' || value === 'deny')) {
+      extraApprovalEntries.push([key, value]);
+    }
+  }
+
+  // §7.4 — bash.patterns union: existing-only entries (dedupe by match) appended
+  // before the trailing `- match: "*"` allow; `prompt` re-emitted as `deny`.
+  const existingPatterns = Array.isArray(existing?.bash?.patterns) ? existing.bash.patterns : [];
+  const renderedPatterns = Array.isArray(rendered?.bash?.patterns) ? rendered.bash.patterns : [];
+  const renderedMatches = new Set(renderedPatterns.map((p) => p?.match));
+  const extraPatterns = [];
+  for (const pattern of existingPatterns) {
+    if (!isPlainObject(pattern) || typeof pattern.match !== 'string') continue;
+    if (renderedMatches.has(pattern.match)) continue;
+    let approval = pattern.approval;
+    if (approval === 'prompt') {
+      approval = 'deny';
+      report.coercedPromptPatterns.push(pattern.match);
+    }
+    extraPatterns.push({ ...pattern, approval });
+    report.preservedPatterns.push(pattern.match);
+  }
+
+  // §7.6 — extra top-level keys absent from the rendered template.
+  const extraTopLevel = {};
+  if (isPlainObject(rendered)) {
+    for (const [key, value] of Object.entries(existing)) {
+      if (!(key in rendered)) {
+        extraTopLevel[key] = value;
+        report.preservedTopLevelKeys.push(key);
+      }
+    }
+  }
+
+  const lines = renderedText.split('\n');
+
+  // §7.3 — modelRoles block splice: replace the rendered `modelRoles:` scalar
+  // map span with the existing span (maintainer edits for non-UNIC providers).
+  const renderedRoles = extractScalarMapSpan(lines, 'modelRoles');
+  const existingLines = existingText.split('\n');
+  const existingRoles = extractScalarMapSpan(existingLines, 'modelRoles');
+  if (renderedRoles && existingRoles && isPlainObject(existing.modelRoles)) {
+    lines.splice(renderedRoles.start, renderedRoles.end - renderedRoles.start, ...existingRoles.lines);
+    report.preservedModelRoles = true;
+  }
+
+  // §7.2 splice — append preserved allow/deny keys to the rendered
+  // tools.approval map (before the first line that leaves the map's indent).
+  if (extraApprovalEntries.length > 0) {
+    const approvalStart = lines.findIndex((line) => /^\s+approval:\s*$/.test(line));
+    if (approvalStart !== -1) {
+      const baseIndent = lines[approvalStart].match(/^\s*/)[0].length;
+      let insertAt = approvalStart + 1;
+      while (insertAt < lines.length) {
+        const line = lines[insertAt];
+        if (line.trim() === '') {
+          insertAt += 1;
+          continue;
+        }
+        const indent = line.match(/^\s*/)[0].length;
+        if (indent <= baseIndent) break;
+        insertAt += 1;
+      }
+      const fragment = extraApprovalEntries.map(([k, v]) => `${' '.repeat(baseIndent + 2)}${k}: ${v}`);
+      lines.splice(insertAt, 0, ...fragment);
+    }
+  }
+
+  // §7.4 splice — insert preserved patterns before the trailing `- match: "*"`
+  // allow (or at the end of the patterns list if no wildcard exists).
+  if (extraPatterns.length > 0) {
+    // YAML.stringify emits sequence items at column 0; preserve each line's
+    // relative indentation and shift the whole fragment to the list's indent.
+    const rawFragment = YAML.stringify(extraPatterns).trimEnd().split('\n');
+    const wildcardIdx = lines.findIndex((line) => /- match: ["']?\*["']?\s*$/.test(line));
+    if (wildcardIdx !== -1) {
+      const itemIndent = lines[wildcardIdx].match(/^\s*/)[0].length;
+      lines.splice(wildcardIdx, 0, ...rawFragment.map((line) => ' '.repeat(itemIndent) + line));
+    } else {
+      const patternsStart = lines.findIndex((line) => /^\s+patterns:\s*$/.test(line));
+      if (patternsStart !== -1) {
+        const baseIndent = lines[patternsStart].match(/^\s*/)[0].length;
+        let insertAt = patternsStart + 1;
+        while (insertAt < lines.length) {
+          const line = lines[insertAt];
+          if (line.trim() === '') {
+            insertAt += 1;
+            continue;
+          }
+          const indent = line.match(/^\s*/)[0].length;
+          if (indent <= baseIndent) break;
+          insertAt += 1;
+        }
+        const itemIndent = baseIndent + 2;
+        lines.splice(insertAt, 0, ...rawFragment.map((line) => ' '.repeat(itemIndent) + line));
+      }
+    }
+  }
+
+  // §7.6 splice — append extra top-level keys under the preserved marker.
+  if (report.preservedTopLevelKeys.length > 0) {
+    const fragment = YAML.stringify(extraTopLevel).trimEnd().split('\n');
+    let end = lines.length;
+    while (end > 0 && lines[end - 1].trim() === '') end -= 1;
+    lines.splice(end, lines.length - end, '', PRESERVED_MARKER, ...fragment, '');
+  }
+
+  const text = lines.join('\n');
+  // "migrated" = the merge changed anything relative to what is on disk —
+  // includes the approval-surface rewrite itself (legacy approvalMode, prompt
+  // values) even when no user region needed splicing.
+  report.migrated = text !== existingText;
+
+  return { text, report };
+}
