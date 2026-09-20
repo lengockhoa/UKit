@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// C5 (docs/AI_REPORT/2026-09-20-CORRECTNESS.md §C5) — scoped mirror sync/check.
+// C5 (docs/AI_REPORT/archive/2026-09-20-CORRECTNESS.md §C5) — scoped mirror sync/check.
 //
 // The installed `.claude/` + `.omp/` mirror is a *rendered* copy of `templates/.claude`
 // + `templates/.omp`, and hand-copying it drifted three separate ways this cycle:

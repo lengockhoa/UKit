@@ -253,3 +253,22 @@ held-open pipe the raw read can exceed the chain's own wall time; the field is a
 attribution *inside* the row it annotates, so the clamp is the correct reading and
 the held-open-producer case pins it.
 
+
+## Reviewer Verdict
+
+### 2026-09-21 · rev-010 · unic/unic-lite
+
+VERDICT: approved
+REVIEWER_MODEL: unic/unic-lite
+EXECUTOR_MODEL: unic/unic-code
+VERIFICATION_RERUN: PASS
+FINDINGS:
+  critical: none
+  important: none
+  minor: templates/.claude/ukit/runtime/hook-chain-runner.mjs:402-407 — duplicate `elapsedMs` key in the chain-row object literal (both `elapsedMs,`); PRE-EXISTING in e3b33c46, same value both times, last-wins is identical — not introduced by this task, noted for a future cleanup.
+
+Rerun evidence (main @ 8e322cc2): `hookStageTiming.test.js` 6/6; `node --test tests/handoff/cycle42/perfFindings.test.js` 5/5; `templateParity.test.js` 3/3; `audit-perf.mjs --bench-iterations 2` exit 0 (35 findings, 62,854 rows — live `deferred`/`null`/`invocations: 0` posture correct, JSON contains no NaN/undefined); no-regression suites hookChainConsolidation + hookChainModuleSteps + hookTelemetry 44/44. Mirror parity: `cmp` clean on both runtime files.
+
+Design review: clamping correct on both paths (chain: `Math.min(max(0,round),elapsedMs)`; direct: `resolveStageMs` clamps to the row's normalized elapsed, negative/non-finite raw → null). Optionality honored — conditional spread keeps the key ABSENT (not 0/null) for unarmed/non-staging paths, pinned by `toBeUndefined()` assertions; exact key-set contracts in `hookTelemetry.test.js` still pass, so no consumer breakage. `TELEMETRY_VERSION` unchanged at `1` (`hook-telemetry.mjs:39`). `resolveStartRef`'s `source` split is the right factoring — payload-mtime start means elapsed already begins at staging end, and only explicit/marker arms get a stage window; tests pin all three source cases. `stageSplit()` skips field-less rows (never a fabricated 0ms stage), `summarise` filters non-finite, deferred branch is null-safe; exec half derived from the same row so halves always sum to it. Section renumbering (`## 7`–`## 12` → `## 8`–`## 13`) breaks no consumer: only the new test references `## 7`, and it matches. Measurement placed at the `-` branch (not inside `run()`) is correct — a truncated read exits before `run()` is called.
+
+NEXT_STATUS_FOR_INDEX: done

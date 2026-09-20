@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 //   3. `fixed` rows cite the TASK-00x that fixed them (traceability).
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const REPORT = path.join(root, 'docs', 'AI_REPORT', '2026-09-20-AI_FREEZE_AUDIT.md');
+const REPORT = path.join(root, 'docs', 'AI_REPORT', 'archive', '2026-09-20-AI_FREEZE_AUDIT.md');
 const content = fs.readFileSync(REPORT, 'utf8');
 
 const ALLOWED = [

@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-20
-- Updated by: TASK-007 (C40) — historical body archived to `docs/archive/status/STATUS-2026-09-19.md`
+- Last meaningful update: 2026-09-21
+- Updated by: TASK-011 (C42) — archived the three remediated 2026-09-20 audit reports
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,6 +14,14 @@ summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
 ## Active work
+
+**2026-09-21 — cycle-42 handoff run: AI_REPORT findings remediated; reports archived.**
+All 12 findings from the three 2026-09-20 audit reports fixed and reviewed across
+waves 1-3 (TASK-001..010): B1-B3 hook-chain bugs, C5/C7/C8 correctness, O1-O6
+observability. Per FR-013 the remediated reports moved to
+`docs/AI_REPORT/archive/` (`2026-09-20-AUDIT_SCAN_BUGS.md`,
+`2026-09-20-CORRECTNESS.md`, `2026-09-20-OBSERVABILITY.md` — byte-identical
+renames; cycle 42), clearing the live `docs/AI_REPORT/` directory.
 
 **2026-09-20 — cycle-41 handoff run (omp permission parity) shipped as 2.7.6.**
 Root cause of over-prompting on omp: `rm -rf *` static catch-all outranking the
