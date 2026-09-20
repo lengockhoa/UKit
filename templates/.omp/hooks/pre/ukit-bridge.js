@@ -280,11 +280,11 @@ function translateExecResult(scriptName, execResult) {
     // realistic, and that guard fails open. This is deliberate anti-freeze policy:
     // a guard that produced NO verdict is an infrastructure event, and blocking on
     // it froze every Edit|Write whenever the machine was slow. Only
-    // block-dangerous.sh stays closed (TIMEOUT_STAYS_CLOSED) because destructive-
+    // block-dangerous (.sh/.mjs) stays closed (TIMEOUT_STAYS_CLOSED) because destructive-
     // command protection was explicitly required to never fail open. Stated in the
     // warning so a skipped guard is never a silent one.
     const failOpenTradeOff = FAIL_CLOSED_SCRIPTS.has(scriptName) && !TIMEOUT_STAYS_CLOSED.has(scriptName)
-      ? ` ${scriptName} is a fail-closed guard, but a guard that never produced a verdict is treated as "could not verify" rather than a block — the deliberate anti-freeze trade-off for infrastructure events; only block-dangerous.sh stays closed.`
+      ? ` ${scriptName} is a fail-closed guard, but a guard that never produced a verdict is treated as "could not verify" rather than a block — the deliberate anti-freeze trade-off for infrastructure events; only block-dangerous (.sh/.mjs) stays closed.`
       : '';
     return {
       block: false,
@@ -598,7 +598,7 @@ export async function runScriptChain(
     recordHookErrorDiagnostic(projectRoot, payload.session_id, diagnostic);
     // TASK-031: a staged payload that was lost or corrupted mid-chain voids every
     // verdict below it. Chains that must not fail open on an unverifiable verdict
-    // (Edit|Write transport policy, and block-dangerous.sh's never-fail-open rule)
+    // (Edit|Write transport policy, and block-dangerous's never-fail-open rule)
     // stay closed; everything else fails open loudly. Neither reason carries any
     // payload content — only the classification and byte count.
     const payloadStaysClosed = payloadProbe !== null

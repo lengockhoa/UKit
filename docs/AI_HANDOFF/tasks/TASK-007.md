@@ -79,3 +79,6 @@ npm publish --dry-run   # pre-verification only; orchestrator runs real publish
 - Tests: `yarn test` → **210 files / 3158 tests all PASS** (an earlier run showed 4 render-drift failures from a mid-run file-state race; files restored from main, isolated + full reruns green). `yarn test:artifact` → 18/18 PASS.
 - `node ./scripts/release/verify-release.mjs` → **All release checks passed.**
 - `npm publish --dry-run` → OK, `@ngockhoale/ukit@2.7.5`, 514 files, 2.2 MB tarball (pre-verify only; real publish is orchestrator-run at R5 per Release Policy).
+
+## Reviewer Verdicts
+- opus-r1: APPROVED-WITH-MINOR — mapping + version verified, no premature publish claims; findings: (1) stray docs/AI_REPORT/archive/.gitkeep — REMOVED in R4.5; (2) CHANGELOG said TASK-001..006 — corrected to ..007.

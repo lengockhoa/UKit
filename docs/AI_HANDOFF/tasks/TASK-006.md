@@ -70,3 +70,6 @@ yarn test tests/hooks/hookChainBudget.test.js tests/hooks/chainTimeoutSuffixes.t
 - Guard structure: `collectMismatches(settings)` enforces ≤8 steps/group, every `.sh|mjs` arg carries `:N > 0`, outer ≥ Σ:N + 10s; reused for mutation fixtures (shrunk outer, 9th step, dropped `.mjs` suffix). Bridge mirror asserts `HOOK_EVENT_MAP` == settings chain args 1:1 for all 9 event/matcher lanes incl. `session.compacting` + `session_start`.
 - Tests: 6/6 new PASS; verification suite 130/130 PASS (`hookChainBudget` + `chainTimeoutSuffixes` + `chainWiringModuleSteps` + `hookChainConsolidation` + `ompHookBridge`).
 - Note: worktree lacked gitignored `.claude/` + `.omp/` installed copies; copied from main repo for the installed-settings tests (not committed).
+
+## Reviewer Verdicts
+- opus-r1: APPROVED-WITH-MINOR — margin math verified on real settings, mutations non-vacuous, INTERNALS claims confirmed; findings: (1) SCRIPT_ARG_RE only sees quoted hooks/ paths — future unquoted step skipped; (2) MIRROR_MAP hardcoded — no key-set equality vs HOOK_EVENT_MAP; (3) groupArgs single-hook-entry assumption; (4) installed settings read unconditionally — fails on fresh clone pre-install; (5) fractional :N suffix under-counted.

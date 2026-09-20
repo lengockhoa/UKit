@@ -150,3 +150,6 @@ installPipeline 140 + selectItems 23 = 163/163 — all PASS.
   .mjs + salvage helper so fail-closed lanes exercise the real delegation.
   c21LaneAFixes stageHookTree auto-stages a same-basename .mjs companion.
 - Contract honored: runner, settings.json, and bridge untouched (TASK-005/008).
+
+## Reviewer Verdicts
+- opus-r1: APPROVED-WITH-MINOR — parity byte-identical vs pre-port .sh; dual-mode clean; findings: (4) literal `null` payload → SALVAGE_REFUSAL exit 2 vs .sh exit 0 (narrow edge); (5) unparseable in-proc payload → fail-closed vs .sh fail-open (stricter, defensible — add comment); (6) block-path stdout-before-stderr ordering nit.

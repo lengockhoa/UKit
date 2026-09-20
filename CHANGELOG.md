@@ -4,7 +4,7 @@ All notable changes to UKit are documented here.
 
 ## 2.7.5 - 2026-09-20
 
-Hook performance work — cycle C40 (TASK-001..006): `.mjs` module steps,
+Hook performance work — cycle C40 (TASK-001..007): `.mjs` module steps,
 fail-closed registry, and a hook budget guard.
 
 - `hook-chain-runner` supports `"<path>.mjs[:N]"` module steps: the arg is

@@ -594,7 +594,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
     expect(warnings.join('\n')).toContain('protect-files.sh exceeded its hook budget');
   });
 
-  it('keeps a killed block-dangerous.sh verdict closed — destructive-command protection never fails open', async () => {
+  it('keeps a killed block-dangerous verdict closed — destructive-command protection never fails open', async () => {
     const { pi } = makeFakePi({
       'block-dangerous.mjs': { code: 0, killed: true },
     });

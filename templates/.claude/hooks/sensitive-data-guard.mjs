@@ -427,7 +427,11 @@ export async function runHook(ctx) {
   // anything else refuses fail-closed — a partial field is never scanned.
   const parsedOk = (() => {
     try {
-      return JSON.parse(rawInput) !== null;
+      // A literal `null` payload parses fine — the .sh treated it like `{}`
+      // (no fields to scan → pass), so normalize it to `{}` rather than routing
+      // to the salvage/refusal path.
+      if (JSON.parse(rawInput) === null) rawInput = '{}';
+      return true;
     } catch {
       return false;
     }

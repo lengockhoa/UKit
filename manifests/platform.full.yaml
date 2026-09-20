@@ -1161,7 +1161,8 @@ items:
     type: hook
     sourceTemplate: .claude/hooks/block-dangerous.mjs
     targetPath: .claude/hooks/block-dangerous.mjs
-    requires: []
+    requires:
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

@@ -110,3 +110,6 @@ yarn test tests/hooks/recordExecutionModule.test.js tests/hooks/executionLedger.
     `hookFailClosed = false`, `isDirectRun()` CLI mode (`--record` compatible)
   - `execution-ledger.mjs` → `export function setLedgerMessageEmitter(fn|null)` —
     consumed only by `record-execution.mjs`.
+
+## Reviewer Verdicts
+- opus-r1: APPROVED-WITH-MINOR — P3 dedupe verified (exactly one record per tool call either path); emitter injection race-safe (sequential steps + finally null); findings: (7) latent: stale installed ledger lacking setLedgerMessageEmitter → writeSync(1) could corrupt --emit-verdict stdout (covered by manifest requires).

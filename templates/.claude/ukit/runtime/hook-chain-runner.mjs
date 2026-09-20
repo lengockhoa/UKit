@@ -159,7 +159,14 @@ async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, en
         stderr: typeof out?.stderr === 'string' ? out.stderr : '',
       };
     } finally {
-      if (scrubbed !== undefined) process.env.UKIT_HOOK_DEADLINE_MS = scrubbed;
+      // Skip the restore once this step was aborted: the race already returned,
+      // so this finally can run while the NEXT step is mid-import — restoring
+      // the var then would arm that module's top-level self-deadline inside the
+      // runner. Every step re-scrubs before its own import, so leaking the
+      // deletion is safe.
+      if (scrubbed !== undefined && !controller.signal.aborted) {
+        process.env.UKIT_HOOK_DEADLINE_MS = scrubbed;
+      }
     }
   })();
   try {
@@ -467,15 +474,20 @@ try {
     } else {
       const lastIsFailClosed = FAIL_CLOSED_SCRIPTS.has(last.scriptName);
       const lastFailedToVerdict = last.killed || last.failureKind === 'error' || last.failureKind === 'budget-exhausted';
-      if (last.code === 2) {
-        if (contextStdout) process.stdout.write(contextStdout);
-        if (last.stdout) process.stdout.write(last.stdout);
-        if (last.stderr) process.stderr.write(last.stderr);
-        process.exitCode = 2;
-      } else if (lastIsFailClosed && lastFailedToVerdict) {
+      // Check failed-to-verdict BEFORE `last.code === 2`: infra failures on a
+      // fail-closed step now synthesize code 2, so a killed gate would
+      // otherwise take the plain code-2 branch and lose the "(<failureKind>)"
+      // diagnostic. A REAL code 2 has no killed/error/budget failureKind, so
+      // the reorder can't misroute a legitimate block.
+      if (lastIsFailClosed && lastFailedToVerdict) {
         if (contextStdout) process.stdout.write(contextStdout);
         if (last.stderr) process.stderr.write(last.stderr);
         else process.stderr.write(`UKit fail-closed hook ${last.scriptName} could not produce a verdict (${last.failureKind})\n`);
+        process.exitCode = 2;
+      } else if (last.code === 2) {
+        if (contextStdout) process.stdout.write(contextStdout);
+        if (last.stdout) process.stdout.write(last.stdout);
+        if (last.stderr) process.stderr.write(last.stderr);
         process.exitCode = 2;
       } else {
         if (contextStdout) process.stdout.write(contextStdout);
