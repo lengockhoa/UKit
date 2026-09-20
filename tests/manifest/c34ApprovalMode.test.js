@@ -27,7 +27,7 @@ const OMP_DENY_PATTERNS = [
   'rm -rf /*', 'rm -rf ~*', 'rm -rf .', 'rm -rf ..',
   'git push --force*', 'git push -f *', 'git reset --hard*', 'git clean -fd*',
   'git checkout .*', 'git restore .*', '*> /dev/sda*', 'mkfs.*',
-  ':(){ :|:& };:*', 'dd if=/dev/*', 'rm -rf *',
+  ':(){ :|:& };:*', 'dd if=/dev/*',
 ];
 
 describe('template approvalMode pin (case 1)', () => {

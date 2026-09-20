@@ -48,6 +48,7 @@ const DANGEROUS_CORPUS = [
   'rm --recursive --force /x',
   'rm -rf dist /',
   'rm -rf build/ src/',
+  'rm -rf random-dir',
   'bash -c "rm -r -f /etc/x"',
   'rm -rf dist && rm -r -f /',
   'git push --force origin main',

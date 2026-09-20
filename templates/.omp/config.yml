@@ -98,14 +98,15 @@ bash:
       approval: deny
     - match: "dd if=/dev/*"
       approval: deny
-    # block-dangerous.sh also carries a safe-cleanup allowlist for recursive force-deletes
-    # (dist/build/coverage/.next/.nuxt/.turbo/tmp/temp/.cache/node_modules) and blocks every other
-    # `rm -rf`. bash.patterns has no conditional/allowlist syntax to express that distinction, so
-    # this layer is deliberately coarser: it denies ALL remaining `rm -rf` rather than approximating
-    # the allowlist. The real script still runs via TASK-004's bridge and is the authority here —
-    # bash.patterns is defence in depth, not the only line.
-    - match: "rm -rf *"
-      approval: deny
+    # Generic `rm -rf <dir>` is intentionally NOT denied here — the
+    # block-dangerous hook (running via TASK-004's bridge) is the authority:
+    # its safe-cleanup allowlist (dist/build/coverage/.next/.nuxt/.turbo/
+    # tmp/temp/.cache/node_modules, realpath-contained in the project root)
+    # passes routine cleanup, and every other `rm -rf` is gated fail-closed
+    # (ask → block on omp, deny on claude). A static `rm -rf *` deny used to
+    # sit here but outranked that allowlist, so allowlisted cleanup could
+    # never run. The hard rm denies above (/, ~, ., ..) stay — those are
+    # catastrophic regardless of allowlist.
     - match: "*"
       approval: allow
 

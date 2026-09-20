@@ -154,6 +154,27 @@ describe('compilePermissionPolicy', () => {
     expect(policy.warnings).not.toContain('unsafe-eval-mismatch');
   });
 
+  it('generic rm catch-all removed: no host deny contains rm -rf:* / rm -rf * / bare rm -rf (cycle-41 TASK-001)', () => {
+    // The static catch-all used to outrank the block-dangerous hook's
+    // safe-cleanup allowlist. Generic `rm -rf <dir>` is now owned solely by
+    // the fail-closed hook; CANONICAL_DENY keeps only the hard rm entries.
+    expect(CANONICAL_DENY.some((e) => e.id === 'rm-rf-any')).toBe(false);
+    for (const host of PERMISSION_HOSTS) {
+      const policy = compilePermissionPolicy({ permissionMode: 'unattended', host });
+      expect(policy.deny).not.toContain('Bash(rm -rf:*)');
+      expect(policy.deny).not.toContain('rm -rf *');
+      expect(policy.deny).not.toContain('rm -rf');
+    }
+    // Every other canonical id is still present on every host surface.
+    const expectedIds = CANONICAL_DENY.map((e) => e.id);
+    expect(expectedIds).toEqual([
+      'git-reset-hard', 'git-push-force', 'git-push-force-short',
+      'git-push-force-with-lease', 'git-clean-fd', 'git-checkout-dot',
+      'git-restore-dot', 'rm-rf-root', 'rm-rf-home', 'rm-rf-parent',
+      'rm-rf-dot', 'dd-raw-device', 'write-raw-device', 'mkfs', 'fork-bomb',
+    ]);
+  });
+
   it('deterministic: same input → deep-equal output across calls', () => {
     const input = {
       permissionMode: 'safe-auto',

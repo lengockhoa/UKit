@@ -48,7 +48,6 @@
       "Bash(rm -rf ~:*)",
       "Bash(rm -rf ..:*)",
       "Bash(rm -rf .:*)",
-      "Bash(rm -rf:*)",
       "Bash(dd if=/dev/:*)",
       "Bash(*> /dev/sda:*)",
       "Bash(mkfs:*)",

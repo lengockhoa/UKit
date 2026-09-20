@@ -77,7 +77,6 @@ const RECOVERY_POSTURE = Object.freeze({
   'rm-rf-home': 'deny+cause:home-destruction·recovery:none — never permitted',
   'rm-rf-parent': 'deny+cause:parent-tree-destruction·recovery:scoped delete inside project root only',
   'rm-rf-dot': 'deny+cause:project-destruction·recovery:scoped delete of a named subdirectory',
-  'rm-rf-any': 'deny+cause:recursive-force-delete·recovery:block-dangerous.sh allowlist (dist/build/.cache…) only',
   'dd-raw-device': 'deny+cause:raw-device-overwrite·recovery:none — never permitted',
   'write-raw-device': 'deny+cause:raw-device-overwrite·recovery:none — never permitted',
   mkfs: 'deny+cause:filesystem-format·recovery:none — never permitted',
