@@ -1,6 +1,6 @@
 # TASK-006 — O2+O5: audit snapshot provenance and measured telemetry-append overhead
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

@@ -1,6 +1,6 @@
 # TASK-011 — Archive the three remediated AI_REPORT files
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

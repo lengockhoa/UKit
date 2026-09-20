@@ -1,6 +1,6 @@
 # TASK-003 — B3: strip `{{...}}` template placeholders before parsing `templates/.omp/config.yml`
 
-- Status: `ready`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

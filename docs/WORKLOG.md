@@ -1,4 +1,18 @@
 # Worklog
+## 2026-09-21 — C42 handoff-fullstack: AI_REPORT findings remediation (TASK-001..011)
+
+- All 12 findings from the three 2026-09-20 audit reports fixed across 4 waves, one worktree per task, copied back and committed at wave boundaries.
+- B1 (TASK-001): `hook-chain-runner` decision short-circuit — no duplicate execution on ambiguous runner outcomes; C8 (same task): invalid `:N` timeout suffix now warns instead of silently parsing.
+- B2 (TASK-002): `yarn test <files>` alias recognized by the verification-minutes estimator (budget no longer inflated).
+- B3 (TASK-003): doctor strips `{{...}}` placeholders before parsing the omp config template YAML.
+- C5 (TASK-005): new scoped `scripts/install/sync-installed-mirror.mjs` sync/check tool + wider template-parity coverage (`tests/consistency/installedMirrorSync.test.js`).
+- C7 (TASK-004): hook-chain failure surfaces pinned (`tests/hooks/hookChainFailureSurface.test.js`); stderr-drop decision documented in `UKIT_INTERNALS.md`.
+- O1 (TASK-008/009): no-staging telemetry arm path in `hook-telemetry` engine + telemetry wired into the four unmeasured hooks (`reinject-context`, `auto-prune-bash`, `reset-compact-pressure`, `session-episode`).
+- O2/O5 (TASK-006): audit snapshot provenance (`generatedAt` + row counts) + new `scripts/perf/diff-perf-findings.mjs` + measured append-overhead bench in `perf-measure.md`.
+- O3 (TASK-010): stdin-stage time split from execution time in telemetry rows (`hookStageTiming` suite); `audit-perf` + findings schema updated.
+- O4/O6 (TASK-007): telemetry consumer audit + doctor fail-closed escalation (`inspectHookChainHealth` collapsed, row-shape suite).
+- TASK-011: the three remediated reports archived byte-identical under `docs/AI_REPORT/archive/` per FR-013.
+- Model-tier note: no smart tier resolves on this provider; sanctioned override block (OVERRIDE_APPROVED_BY: human) recorded in PLAN.md + all task files; reviewer≠executor held on every task.
 ## 2026-09-20 — C41 handoff-fullstack: omp permission posture → Claude parity (TASK-001..004)
 
 - Root cause (planner finding): approval surface was already `yolo`+allow (C34/C35); remaining over-gating was (a) `rm -rf *` static catch-all outranking the hook's safe-cleanup allowlist on both hosts, (b) `ompConfigMerge` coercing preserved `prompt` patterns to `deny` (broad `*` could brick bash), (c) doctor never checked the `approvalMode` pin itself.

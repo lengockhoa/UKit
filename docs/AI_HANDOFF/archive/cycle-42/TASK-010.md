@@ -1,6 +1,6 @@
 # TASK-010 — O3: split stdin-stage time from execution time in telemetry rows
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

@@ -1,6 +1,6 @@
 # TASK-002 — B2: `yarn test <files>` alias in the verification-minutes estimator
 
-- Status: `ready`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`

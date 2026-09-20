@@ -1,6 +1,6 @@
 # TASK-005 — C5: scoped mirror sync/check tool + wider parity coverage
 
-- Status: `ready`
+- Status: `done`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

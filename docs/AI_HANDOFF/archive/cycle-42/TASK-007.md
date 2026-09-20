@@ -1,6 +1,6 @@
 # TASK-007 — O4+O6: audit telemetry consumers and escalate fail-closed-chain failures in doctor
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

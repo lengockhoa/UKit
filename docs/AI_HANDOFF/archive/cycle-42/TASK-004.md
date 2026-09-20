@@ -1,6 +1,6 @@
 # TASK-004 — C7: pin the hook-chain failure surfaces and document the stderr-drop decision
 
-- Status: `pending_review`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

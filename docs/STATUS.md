@@ -2,7 +2,7 @@
 
 ## Freshness
 - Last meaningful update: 2026-09-21
-- Updated by: TASK-011 (C42) — archived the three remediated 2026-09-20 audit reports
+- Updated by: C42 finalize (F3) — cycle archived to docs/AI_HANDOFF/archive/cycle-42/
 - Status confidence: high
 - Stale after: 72h
 

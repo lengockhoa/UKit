@@ -1,6 +1,6 @@
 # TASK-008 — O1: no-staging telemetry arm path (engine half)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

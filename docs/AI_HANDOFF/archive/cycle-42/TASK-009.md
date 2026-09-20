@@ -1,6 +1,6 @@
 # TASK-009 — O1: wire telemetry into the four unmeasured hooks
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
