@@ -40,12 +40,12 @@ work really is, read the matching `SKILL.md` without being asked. Users never na
 ## 6. Delegate to bind a model tier
 
 Your own model does not change mid-turn. A tier only applies when work is handed to a task-agent in
-`.omp/agents/`, whose `model:` field (`@lite` / `@code` / `@smart` / `@vision`) resolves through
+`.omp/agents/`, whose `model:` field (`@smol` / `@default` / `@slow` / `@vision`) resolves through
 `modelRoles` in `.omp/config.yml`.
 
-- `tiny-fix` → `@lite` · `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` →
-  `@code` · `review-release` → `@smart`
-- Images: `@vision` only. `@code`/`@smart` cannot see images on the UNIC gateway and must never
+- `tiny-fix` → `@smol` · `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` →
+  `@default` · `review-release` → `@slow`
+- Images: `@vision` only. `@default`/`@slow` cannot see images on the UNIC gateway and must never
   guess at their contents — hand every image to `ukit-vision-analyst` first.
 
 Doing everything inline is exactly what makes UKit look like it only has one model. Keep direct
@@ -73,5 +73,6 @@ last thing you emit is one short line naming what is unfinished and what you nee
 a status — the user cannot distinguish it from a crash.
 
 > Maintainer note, not a per-turn rule: `modelRoles` in `.omp/config.yml` ships UNIC gateway names.
-> On a non-UNIC provider, edit only the three cost tiers — `lite`, `code`, `smart` — never `vision`,
-> which stays `unic-vision` because it is a capability lane, not a cost tier.
+> On a non-UNIC provider, edit only the three cost tiers — `smol`, `default`, `slow` — never `vision`,
+> which stays `unic-vision` (capability lane, not a cost tier). Old keys `lite`/`code`/`smart` remain
+> as compat aliases — edit each alias alongside its tier (smol↔lite, default↔code, slow↔smart).

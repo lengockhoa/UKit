@@ -114,10 +114,10 @@ describe('omp command parity — additive delegation sites (TASK-005)', () => {
     for (const file of DELEGATION_FILES) {
       const text = readCommand(file);
       expect(text.includes('modelRoles'), `${file} is missing a modelRoles mention`).toBe(true);
-      const roleHits = ['@lite', '@code', '@smart'].filter((role) => text.includes(role));
+      const roleHits = ['@smol', '@default', '@slow'].filter((role) => text.includes(role));
       expect(
         roleHits.length,
-        `${file} must mention at least two of @lite/@code/@smart, found: ${roleHits.join(', ') || 'none'}`
+        `${file} must mention at least two of @smol/@default/@slow, found: ${roleHits.join(', ') || 'none'}`
       ).toBeGreaterThanOrEqual(2);
     }
   });

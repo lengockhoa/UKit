@@ -79,3 +79,45 @@ yarn test   # wave-boundary regression net
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-4-5
+- EXECUTOR_SUBAGENT: feature-implementer
+- Commit: `4088ff36 milestone: docs/commands sweep to native omp roles (@smol/@default/@slow)` (branch `handoff/task-004`)
+
+### RED_OUTPUT (test-first, before sweep)
+
+```
+× omp command parity — additive delegation sites (TASK-005) > case 3: the model-tier contract (modelRoles) is stated in each of the 4 delegation-bearing files 3ms
+   → handoff-create.md must mention at least two of @smol/@default/@slow, found: none: expected 0 to be greater than or equal to 2
+FAIL tests/consistency/ompCommandParity.test.js — AssertionError at tests/consistency/ompCommandParity.test.js:121:9
+Test Files  1 failed (1) | Tests  1 failed | 6 passed (7)
+```
+
+### Verification Output
+
+`yarn test tests/consistency/` — post-sweep, after `yarn docs:render` regenerated templates/.omp/RULES.md, templates/CLAUDE.md, templates/AGENTS.md, root CLAUDE.md/AGENTS.md:
+
+```
+Test Files  10 failed | 21 passed (31)
+Tests  10 failed | 313 passed | 4 skipped (327)
+```
+All 10 remaining failures are environmental worktree gaps (missing gitignored live mirrors: `.ukit/storage/config.json`, `.claude/agents/*.md`, `.claude/hooks`, `.claude/ukit/runtime`, `WORKLOG_ARCHIVE.md`, `docs/registry.json`); identical failures reproduce on a clean stash baseline (14 failed pre-change, incl. render drift that my re-render fixes). Targeted gate suites — ompCommandParity, ompAgentParity, instructionRender, contextDocsParity, ompDocsSync — all GREEN.
+
+`grep -rn '@lite\|@code\|@smart' templates/ docs/ CLAUDE.md AGENTS.md | grep -v 'archive/' | grep -v 'compat\|alias'` — zero hits under `templates/` and root; remaining hits are historical/planning docs only (`docs/research/2026-08-22_omp-agent-parity.md`, `docs/AI_HANDOFF/{SPEC,PLAN,TASK-*}`, none under templates).
+
+`yarn test` (full wave-boundary): `Test Files 26 failed | 166 passed (192); Tests 45 failed | 2754 passed | 5 skipped (2804)` — failures are the same environmental gitignored-file class flagged in the task brief; targeted suites are the real gate and are green.
+
+### Skips recorded
+
+- `docs/research/2026-08-22_omp-agent-parity.md`, `docs/AI_HANDOFF/{SPEC,PLAN,TASK-001,TASK-004}.md` — historical/planning records of the old binding; rewriting history would falsify the record.
+- `tests/consistency/ompAgentParity.test.js` L140 — intentionally lists old roles to assert vision-analyst body references none of them (compat-alias guard context).
+- `manifests/hostCapabilities.yaml`, `templates/.claude/ukit/index/unic-gateway.mjs`, `docs/CODE_MAP.md` — no `@lite`/`@code`/`@smart` role references found on inspection (notes are generic `modelRoles` wording).
+- Root `CLAUDE.md`/`AGENTS.md` are gitignored generated artifacts — regenerated via `yarn docs:render` (native roles confirmed at CLAUDE.md L139); `templates/CLAUDE.md`/`templates/AGENTS.md` tracked copies updated.
+
+### Status: PASS
+
+### Note
+RULES.md per-turn budget (<80 lines) forced the maintainer note to 3 lines; contract-map rows and compat-alias mention preserved. Rendered artifacts regenerated, not hand-edited.

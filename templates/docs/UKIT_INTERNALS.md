@@ -179,7 +179,7 @@ whose own definition binds that model.
 | Harness | Agent definitions | How to launch one |
 |---------|-------------------|-------------------|
 | Claude Code | `.claude/agents/*.md` (`model:` frontmatter) | Agent tool, `subagent_type: "<name>"` |
-| omp | `.omp/agents/*.md` (`model: "@lite"` / `"@code"` / `"@smart"` / `"@vision"`, resolved through `modelRoles` in `.omp/config.yml`) | task-agent `<name>` |
+| omp | `.omp/agents/*.md` (`model: "@smol"` / `"@default"` / `"@slow"` / `"@vision"`, resolved through `modelRoles` in `.omp/config.yml`) | task-agent `<name>` |
 
 When a task's contract maps to a tier other than the current session model, hand it to the
 matching agent instead of doing it inline. Doing everything inline is exactly what makes
