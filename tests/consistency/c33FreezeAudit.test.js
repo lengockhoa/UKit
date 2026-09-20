@@ -80,7 +80,7 @@ describe('c33 — AI freeze audit report contract', () => {
     expect(rows.length, 'no fixed rows found').toBeGreaterThan(3);
     for (const row of rows) {
       expect(row, `fixed row lacks TASK citation: ${row.slice(0, 80)}`).toMatch(
-        /TASK-00[1-4]/
+        /TASK-\d+/
       );
     }
   });

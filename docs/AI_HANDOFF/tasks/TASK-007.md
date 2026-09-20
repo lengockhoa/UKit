@@ -100,3 +100,46 @@ a C34 `fixed` row fails it unless the regex widens in the same commit. Keep
 the `needs_breakdown` row wording explicit about WHY the opencode flip is
 deferred (thin deny set: only `git clean`, `git reset`, `rm *`) — a vague
 "follow-up" cell is exactly what the contract test is designed to reject.
+
+## Executor Report
+
+- EXECUTOR_TOOL: Claude Code (Agent tool, feature-implementer executor)
+- EXECUTOR_MODEL: claude-sonnet-4-5 (subagent default inherit — parent session model)
+- EXECUTOR_SUBAGENT: feature-implementer (handoff executor, cycle C34)
+
+### RED_OUTPUT (pasted)
+
+Doc rows added BEFORE the regex widen produced the expected RED:
+
+```
+AssertionError: fixed row lacks TASK citation: | `.omp/config.yml` approvalMode posture (C34) | fixed (TASK-006) | Repo `.omp/c: expected '...' to match /TASK-00[1-4]/
+- Expected: /TASK-00[1-4]/
+tests/consistency/c33FreezeAudit.test.js:82:73
+Test Files  1 failed (1)
+     Tests  1 failed | 5 passed (6)
+```
+
+### Verification Output (pasted)
+
+```
+$ yarn test tests/consistency/c33FreezeAudit.test.js
+ ✓ tests/consistency/c33FreezeAudit.test.js (6 tests)
+ Test Files  1 passed (1)   Tests  6 passed (6)
+
+$ yarn test tests/manifest/c34ApprovalMode.test.js tests/manifest/c33ApprovalSurface.test.js
+ ✓ tests/manifest/c34ApprovalMode.test.js (7 tests)
+ ✓ tests/manifest/c33ApprovalSurface.test.js (35 tests)
+ Test Files  2 passed (2)   Tests  42 passed (42)
+
+$ yarn test tests/hooks/ompHookBridge.test.js
+ ✓ tests/hooks/ompHookBridge.test.js (98 tests)
+ Test Files  1 passed (1)   Tests  98 passed (98)
+```
+
+### Changes
+
+- `tests/consistency/c33FreezeAudit.test.js` — citation regex `/TASK-00[1-4]/` → `/TASK-\d+/` (still requires a numeric id).
+- `docs/AI_REPORT/AI_FREEZE_AUDIT.md` — `.omp/config.yml` row Notes updated to cite the C34 change (repo pins `approvalMode: yolo`; template omits the key); appended 5 C34 rows: approvalMode posture `fixed (TASK-006)` (with residual-risk + `{{compact.autoCompactWindow}}` observations in Notes), bridge ask→block `healthy-verified` (ukit-bridge.js:296-308), claude `gh *` asks `healthy-verified`, opencode `bash."*":"ask"` `needs_breakdown` (explicit deny-set-expansion follow-up wording), opencode plan-agent `healthy-verified`.
+
+- Status: PASS
+- Note: worktree needed `node_modules` symlink + `.omp/` copy from main checkout (both gitignored); TDD order was doc-rows-first → RED on the stale regex → widen regex → GREEN.
