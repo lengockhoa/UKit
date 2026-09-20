@@ -1,0 +1,88 @@
+# TASK-002 — omp bridge: `ask` verdicts must not dead-end silently
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 item 2
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §1.1, FR-001, FR-006
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+In `.omp/hooks/pre/ukit-bridge.js`, a chain script verdict of
+`permissionDecision: "ask"` currently returns `{block:true}` with a raw reason —
+an unrecoverable dead-end under YOLO (verified: `hook()` converts `result.ask`
+to a block; the reason says only "defers this to a human decision"). Make the
+ask path (a) carry an actionable recovery instruction in the block reason
+(name the cause class: oversized/truncated payload → shrink the payload or
+re-send; gate decision → decide explicitly), and (b) emit a `display:true`
+context note so the block is user-visible, not just model-visible — a stall
+and a deliberate block must be distinguishable.
+
+## Target Files
+
+- `.omp/hooks/pre/ukit-bridge.js` — `pi.on('tool_call')` ask branch +
+  `runScriptChain`/`translateExecResult` ask handling: enrich reason with
+  recovery hint; `sendContext(pi, [notice], 'nextTurn', {display:true})` so the
+  user sees WHY the call was refused.
+- `templates/.omp/hooks/pre/ukit-bridge.js` — identical change (parity).
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit | ask verdict → block reason contains recovery hint | reason mentions payload size / re-send action | fixture: chainResult with `permissionDecision:"ask"` |
+| 2 | edge | ask verdict emits display:true context | `sendContext` called with display flag | mocked `pi` |
+| 3 | edge | deny verdict path unchanged | deny still `{block:true}`, no display note added | fixture: `permissionDecision:"deny"` |
+| 4 | regression | exit-2-without-JSON still blocks with stderr reason | existing behavior preserved | fixture: killed/non-JSON results |
+
+## Test Files
+
+- `tests/hooks/ompHookBridge.test.js` — extend existing suite.
+
+## Verification Commands
+
+```bash
+yarn test tests/hooks/ompHookBridge.test.js
+yarn test tests/hooks/permissionDecisionEmit.test.mjs tests/hooks/hookInputBounds.test.js
+# fallback floor if the above resolve empty: yarn test:release-core
+```
+
+## Acceptance Criteria
+
+- [ ] Every `ask` → block carries an actionable recovery instruction + display:true user note.
+- [ ] `deny`/infrastructure paths behavior-identical.
+- [ ] Installed + template bridge kept in parity.
+- [ ] Mọi test PASS; reviewer verdict APPROVED/APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none) — but see Interfaces: TASK-003 reduces how often `ask` fires; this
+  task only changes how an `ask` is surfaced. Contract between them is the
+  existing `hookSpecificOutput.permissionDecision` JSON shape (unchanged).
+
+## Interfaces
+
+- Consumes: `hookSpecificOutput.permissionDecision: "ask"|"deny"` emitted by
+  gated hooks via `ukit_emit_permission_decision` (`.claude/ukit/runtime/hook-input.sh:153`) — shape unchanged.
+- Produces: enriched block reason + `sendContext` display note consumed by
+  omp's extension UI; audited by TASK-005.
+
+---
+
+## Discussion
+
+### 2026-09-20 · planner · unic-smart (orchestrator lane)
+Do NOT convert ask→allow: a gate that cannot verify must never silently pass
+under omp. The fix is visibility + recoverability of the block, and TASK-003
+reduces spurious asks at the source.
+
+---
+
+<!--
+Executor Report / Reviewer Verdict appended below.
+-->

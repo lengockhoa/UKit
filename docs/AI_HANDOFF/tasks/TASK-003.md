@@ -1,0 +1,118 @@
+# TASK-003 — Salvage verdicts from truncated hook payloads
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 item 3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §1.1, §1.4, FR-003, FR-006
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Today ANY truncated/stalled staged payload makes every gated hook emit `ask`
+unconditionally (UKIT_INPUT_TRUNCATED=1 → `ukit_emit_input_degraded failclosed`
+→ `permissionDecision:"ask"`). Under omp that dead-ends (TASK-002); under
+Claude Code `bypassPermissions` the `ask` auto-approves = fail-closed gates
+silently SKIPPED (under-verification hole, per hook-input.sh TASK-223 comment).
+Add a bounded salvage step: when the payload is flagged truncated, attempt a
+prefix parse to recover `tool_name` + the decision-relevant `tool_input` field
+(`command` for Bash, `file_path` for Edit/Write). If the field is COMPLETE
+(recoverable — e.g. closed JSON string value, or tool_input object ended before
+the cut), run the gate's normal verdict on it. When the decision-relevant
+field is unrecoverable or INCOMPLETE (partial `command`/`file_path` string —
+never run a verdict on a partial value: a truncated dangerous command could
+parse benign → fail-open), emit `deny`, NOT `ask`: under Claude Code
+`bypassPermissions` an `ask` auto-approves = gates silently skipped; `deny` is
+the only verdict both hosts treat as closed (review R1-1 decision).
+
+## Target Files
+
+- `.claude/ukit/runtime/hook-input.sh` — new `ukit_salvage_tool_field <field>`
+  helper (node-based bounded prefix parse; ≤3s budget; returns field value +
+  completeness flag) used by gated hooks on the degraded path.
+- `templates/.claude/ukit/runtime/hook-input.sh` — identical (parity).
+- `.claude/hooks/block-dangerous.sh` — on degraded input: salvage `tool_input.command`;
+  if complete → run normal danger verdict; if the command is incomplete → `deny`
+  (never fail open, and never `ask` — `ask` auto-approves under
+  `bypassPermissions`; this gate's never-fail-open rule is load-bearing).
+- `.claude/hooks/protect-files.sh` — same salvage for `tool_input.file_path`.
+- `.claude/hooks/sensitive-data-guard.sh` — same salvage for its scanned field.
+- `.claude/hooks/context-hardcap-gate.sh` — salvage `tool_name` only (its verdict
+  needs the tool name + token estimate; if tool_name recovered → normal path).
+- `templates/.claude/hooks/{block-dangerous,protect-files,sensitive-data-guard,context-hardcap-gate}.sh` — identical changes (parity).
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit | truncated payload, `command` fully present → normal verdict | gate emits allow/deny per command content, NOT ask | payload JSON cut AFTER `tool_input.command` closes |
+| 2 | edge | truncated INSIDE `command` string → `deny`, not `ask` | fail-closed deny; partial `command` value NEVER reaches a verdict (`ask` would auto-approve under bypassPermissions) | payload cut mid-command-value |
+| 3 | regression | salvageable `rm -rf /` command → deny, not ask | security posture preserved on truncated input | dangerous command fully present before cut |
+| 4 | edge | staged-stall flag (pre-EOF timeout, tiny payload) → salvage attempted | verdict consistent with COMPLETE recoverable fields only | UKIT_HOOK_INPUT_STALLED=1 fixture |
+| 5 | edge | salvage helper timeout/malformed prefix → `deny` | bounded time, no hang, fail-closed deny (not ask) | malformed/non-JSON prefix fixture |
+
+## Test Files
+
+- `tests/hooks/hookInputBounds.test.js` — extend (salvage helper cases).
+- `tests/hooks/blockDangerous.test.js` — extend (cases 1,2,3 for Bash gate).
+- `tests/hooks/protectFiles.test.js` — extend (file_path salvage).
+- `tests/hooks/sensitiveDataGuard.test.js` — extend.
+- `tests/hooks/contextHardcapGate.test.js` — extend (tool_name salvage).
+
+## Verification Commands
+
+```bash
+yarn test tests/hooks/hookInputBounds.test.js tests/hooks/blockDangerous.test.js \
+  tests/hooks/protectFiles.test.js tests/hooks/sensitiveDataGuard.test.js \
+  tests/hooks/contextHardcapGate.test.js tests/hooks/permissionDecisionEmit.test.mjs
+# fallback floor if the above resolve empty: yarn test:release-core
+```
+
+## Acceptance Criteria
+
+- [ ] Recoverable (= complete field value) truncated payloads get real gate verdicts (allow/deny), not `ask`/`deny`-by-default.
+- [ ] Unrecoverable/incomplete decision field → `deny`, never `ask` (fail-closed on both hosts; `ask` auto-approves under `bypassPermissions`).
+- [ ] Partial `command`/`file_path` strings never reach a verdict (truncated-dangerous-parses-benign is tested fail-closed).
+- [ ] Dangerous salvaged commands still `deny` — zero fail-open on block-dangerous.
+- [ ] Salvage parse is bounded (time + bytes); no new unbounded reads.
+- [ ] Installed ↔ template parity for all touched files.
+- [ ] Mọi test PASS; reviewer verdict APPROVED/APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none) — coordinates with TASK-002 only via the unchanged
+  `hookSpecificOutput.permissionDecision` JSON contract.
+
+## Interfaces
+
+- Consumes: `UKIT_INPUT_FILE`, `UKIT_INPUT_TRUNCATED`, `UKIT_HOOK_INPUT_STALLED`,
+  `ukit_emit_permission_decision` (existing, `hook-input.sh`).
+- Produces: `ukit_salvage_tool_field <json-file> <dotted-field>` → stdout
+  `<value>` + exit 0 when complete, exit 3 when unrecoverable/incomplete
+  (executor may adjust the exit contract — must document it in the helper
+  header and use it identically across the four hooks). Each gated hook maps
+  any non-`complete` salvage result to `permissionDecision:"deny"` — never
+  `ask` (bypassPermissions auto-approve hole, review R1-1).
+
+---
+
+## Discussion
+
+### 2026-09-20 · planner · unic-smart (orchestrator lane)
+Completeness test for a string field: the value's closing quote + a following
+`,`/`}` must appear before the cut — otherwise treat as incomplete → `deny`.
+A conservative "field looks complete but boundary unprovable" MUST err to
+`deny` (review R1-1: `ask` auto-approves under Claude Code `bypassPermissions`,
+so it is not a closed verdict there; `deny` is fail-closed on both hosts and
+omp surfaces it visibly per TASK-002).
+Keep the salvage single-field-per-hook; do not build a general JSON repairer.
+
+---
+
+<!--
+Executor Report / Reviewer Verdict appended below.
+-->

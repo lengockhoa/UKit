@@ -5,13 +5,26 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | done | changes_requested | critical_block | approved | approved_minor | blocked | done
 -->
 
-Cycle: C33 — UKit performance review + speed fixes
+Cycle: C33 — Lane A: AI freezes mid-task (stalls, YOLO prompts, silent API waits)
 
-|ID|Title|Priority|Size|Status|Owner|Reviewer|File|
-|---|---|---|---|---|---|---|---|
-|TASK-233|Performance audit + machine-readable findings|P0|M|ready|-|-|docs/AI_HANDOFF/tasks/TASK-233.md|
-|TASK-234|Consolidate settings.json hook groups via hook-chain-runner|P0|L|ready|-|-|docs/AI_HANDOFF/tasks/TASK-234.md|
-|TASK-235|project-important.sh fast path (1.5s p95 tail)|P1|M|ready|-|-|docs/AI_HANDOFF/tasks/TASK-235.md|
-|TASK-236|Final report + regression verification|P0|M|ready|-|-|docs/AI_HANDOFF/tasks/TASK-236.md|
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-001 | Reduce omp/opencode approval-prompt surface under YOLO | high | S | ready | - | - | tasks/TASK-001.md |
+| TASK-002 | omp bridge: `ask` verdicts must not dead-end silently | high | M | ready | - | - | tasks/TASK-002.md |
+| TASK-003 | Salvage verdicts from truncated hook payloads | high | M | ready | - | - | tasks/TASK-003.md |
+| TASK-004 | Ship wait/error/one-tool-call guidance in templates | med | S | ready | - | - | tasks/TASK-004.md |
+| TASK-005 | Failure-surface audit → AI_FREEZE_AUDIT.md | med | M | ready | - | - | tasks/TASK-005.md |
 
-Updated: 2026-09-20 (C33 planned — 4 tasks, waves: 233 → {234,235} → 236)
+Waves: W1 = TASK-001..004 (no shared target files) · W2 = TASK-005 (deps: all).
+
+Lane B (parallel session, perf review — committed 4b843f8d; runs under its own
+plan; do not implement from THIS spec):
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-233 | Performance audit + machine-readable findings | P0 | M | ready | - | - | tasks/TASK-233.md |
+| TASK-234 | Consolidate settings.json hook groups via hook-chain-runner | P0 | L | ready | - | - | tasks/TASK-234.md |
+| TASK-235 | project-important.sh fast path (1.5s p95 tail) | P1 | M | ready | - | - | tasks/TASK-235.md |
+| TASK-236 | Final report + regression verification | P0 | M | ready | - | - | tasks/TASK-236.md |
+
+Updated: 2026-09-20 (C33 planning_done — lane-A 5 tasks ready; lane-B plan committed by parallel session)

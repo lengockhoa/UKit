@@ -1,138 +1,140 @@
-# SPEC — C33: UKit performance review + speed fixes
+# SPEC — C33: AI freezes mid-task (stalls, YOLO prompts, silent API waits)
 
 ## 0. Problem
 
-User report (verbatim): "Từ các bản fix trong vòng 10 ngày đổ lại này, AI chạy cảm giác
-chậm hẳn. Không nói về chất lượng. REVIEW tính năng nào làm ukit chậm. Tạo file
-docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md. Chậm cả trong HANDOFF và ngoài. TỐC ĐỘ NÀY
-KHÔNG DÙNG ĐƯỢC. TÌM NGUYÊN NHÂN VÀ CẢI THIỆN TỐC ĐỘ. KHÔNG ẢNH HƯỞNG CHẤT LƯỢNG
-ĐẦU RA."
+User report (verbatim summary): AI đang chạy đứng im — Claude Code stops mid-task
+(user must type "tiếp tục" repeatedly; nothing completes unattended); omp keeps
+asking approve/confirm despite YOLO/auto-bypass; user suspects hooks blocking and
+wants ALL failure surfaces investigated; user wants visible "waiting for API
+response / will retry / check your network" UX that never blames UKit; every fix
+must have a real verified root cause; no fix-one-bug-create-another.
 
-Deliverables: (a) the report file, (b) measured root causes, (c) speed fixes that
-preserve observable behavior.
+COORDINATION NOTE: a parallel session planned a DIFFERENT C33 problem (perf
+review, TASK-233..236) and committed it at 4b843f8d — that work is preserved in
+git and queued as lane-B rows in INDEX.md. THIS spec governs lane-A (freeze)
+tasks TASK-001..005.
 
-## 1. Evidence already gathered (orchestrator + planner measurements)
+## 1. Verified evidence (planner code reads, 2026-09-20)
 
-### 1.1 Hook-latency telemetry (`.ukit/storage/cache/hook-latency/*.jsonl`, 28,373 rows)
+### 1.1 omp ask-dead-end — CONFIRMED bug class
 
-Per-hook totals (ms): block-dangerous.sh n=3845 total=356,189 p50=89 p95=194;
-context-hardcap-gate.sh n=2992 total=209,601 p50=68; auto-allow-bash.sh n=2577
-total=174,202 p50=65; sensitive-data-guard.sh n=3701 total=170,761 p50=47;
-record-execution.sh n=3564 total=155,017 p50=40; compress-output.sh n=2462
-total=130,570 p50=50; hook-chain-runner n=786 total=100,999 p50=89 p95=353;
-handoff-model-guard.sh n=2981 total=94,282 p50=25; project-important.sh n=199
-total=90,293 p50=46 **p95=1539 max=1552**; verification-guard.sh n=1267 total=65,863;
-protect-files.sh n=948 total=44,486 p95=217; skill-router.sh n=608 total=42,774;
-task-watchdog.sh n=642 total=35,687 p95=224; vision-router.sh n=195 p95=235;
-post-edit-verify.sh n=412; context-window-guard.sh n=195; completion-gate.sh n=113;
-handoff-resume.sh n=53.
+`.omp/hooks/pre/ukit-bridge.js` (`hook()` → `pi.on('tool_call')`): a chain script
+verdict of `permissionDecision: "ask"` is surfaced to omp as `{ block: true }` —
+"omp's hook surface has no native `ask`" (comment, line ~952). Sources of `ask`:
+`hook-input.sh::ukit_emit_permission_decision` emits `ask` whenever staged stdin
+is truncated/stalled (UKIT_INPUT_TRUNCATED / UKIT_HOOK_INPUT_STALLED), used by
+block-dangerous.sh, protect-files.sh, sensitive-data-guard.sh,
+context-hardcap-gate.sh. Result: an oversized or slow-staged tool payload (Bash
+with large heredoc, Write with big content) → gate can't verify → `ask` → omp
+hard-blocks with "UKit defers this to a human decision" → under YOLO there is no
+human decision path → the model retries the same call or ends the turn = freeze.
 
-### 1.2 Hook chain structure (`.claude/settings.json`)
+Related verified asymmetry (`hook-input.sh` TASK-223 comment): under Claude
+Code `bypassPermissions`, `ask` is AUTO-APPROVED → the same truncated payload
+silently SKIPS fail-closed gates (block-dangerous, protect-files) — an
+under-verification hole, the mirror of the omp freeze.
 
-- PreToolUse: Read|Grep|Glob → sensitive-data-guard; Edit|Write → protect-files,
-  stale-spec-guard, pre-edit-backup, skill-router, handoff-model-guard,
-  context-hardcap-gate (7 hooks); Bash → auto-allow-bash, block-dangerous,
-  sensitive-data-guard, handoff-model-guard, context-hardcap-gate,
-  verification-guard (6 hooks).
-- PostToolUse: Read|Grep|Glob → record-execution; Edit|Write → post-edit-verify,
-  record-execution, task-watchdog; Bash → compress-output, record-execution.
-- UserPromptSubmit (4): sensitive-data-guard, skill-router, vision-router,
-  context-window-guard. Stop (1): completion-gate. PreCompact (1):
-  reinject-context. SessionStart (4): project-important, auto-prune-bash,
-  reset-compact-pressure, handoff-resume. SessionEnd (1): session-episode.
+### 1.2 omp approval prompts under YOLO — CONFIRMED candidate
 
-Each hook row = one `bash <script>` process spawn. Measured process floor:
-`node` boot ≈27ms, `bash` ≈10ms; shared per-hook floor ≈36ms. End-to-end per tool
-call: Read ≈127ms, Bash ≈486ms, Edit ≈550ms of pure hook overhead.
+`.omp/config.yml`: `tools.approvalMode: write` + `tools.approval.eval: prompt`.
+The `eval` tool prompts unconditionally per config; `bash.patterns` lets any
+compound command (`&&`, `;`, `|`) fall through to `approvalMode` even though a
+deny-list + trailing `*` allow exists. These config-level prompts fire before/
+independent of the hook layer — consistent with "keeps asking even in YOLO".
 
-### 1.3 Existing infrastructure
+### 1.3 opencode permission surface — CONFIRMED candidate
 
-`templates/.claude/ukit/runtime/hook-chain-runner.mjs` already runs a list of
-scripts sequentially inside ONE node process (`argv: <payload|@file> <script...>`),
-with per-child budgets, TERM→KILL process-tree reaping, failure taxonomy, and
-telemetry rows. The omp bridge (`.omp/hooks/pre/ukit-bridge.js`) already routes
-through it. The Claude `settings.json` path does NOT — it spawns each script
-separately. This is the single largest fixable overhead.
+`opencode.json` (mirror: `templates/adapter-presets/opencode/opencode.template.json`):
+build agent `bash."*": "ask"` catch-all; `git commit`/`git push` = ask; only a
+fixed read/test allowlist auto-passes. Any compound or non-listed command prompts.
+Whether `--yolo` overrides is host-version-dependent, but the narrow allowlist
+maximizes prompt surface for normal dev commands (`git add`, `mkdir -p` chains,
+`mv`, `node <script>`).
 
-## 2. Audit scope (FR-001)
+### 1.4 Truncated-payload salvage gap — CONFIRMED
 
-Audit must cover, with measurements for each:
+`hook-input.sh` stages ≤2MB; `truncate` policy sets UKIT_INPUT_TRUNCATED=1 on
+overflow OR pre-EOF staging timeout, and every gated hook then emits `ask`
+WITHOUT attempting to parse the staged prefix. JSON field order puts
+`tool_name`, `session_id`, `tool_input.command`/`file_path` early — a prefix
+parse can often recover the exact fields the gate inspects (command string,
+file_path). No salvage path exists anywhere.
 
-1. Hook chains per event (above) — spawn count × per-spawn floor.
-2. `project-important.sh` 1.5s p95 tail — what it scans/hashes each SessionStart.
-3. Recent (≤10 days, cycles C29–C32) additions on the hot path: code-intel plane
-   (retriever lanes, derived index artifacts), feedback/learning hooks
-   (session-episode, record-execution), skill-router per-prompt work,
-   output-compression, stop-coordinator/watchdog.
-4. `record-execution.sh` triple-fire per PostToolUse (once per matcher group) —
-   confirm whether each fire does full work or early-exits.
-5. Index/router helpers invoked per prompt (`query-index.mjs`, route-task,
-   resolve-context) — cold-start cost.
-6. Anything else the audit measures as >50ms p50 on a per-call or per-prompt path.
+### 1.5 Stop/continuation machinery — verified HEALTHY (defenses present)
 
-Audit output: machine-readable findings at
-`docs/AI_REPORT/perf-findings.json` — `{generatedAt, findings:[{id, area, evidence,
-p50/p95/totalMs, rootCause, fixTask, status}]}` — plus a human-readable draft
-section list for the report.
+completion-gate.sh: bounded stdin staging, bounded coordinator spawn + killer,
+crash-streak breaker (loud release after `stopGateMaxCrashStreaks`, default 3).
+stop-coordinator.mjs: single decision per Stop, dedupe window, deadline block,
+fail-closed completion lane, advisory watchdog + handoff-cursor lanes with
+`stopGateMaxStalledBlocks` breaker (default 12). execution-ledger.mjs
+`evaluateCompletion`: `IMPLEMENT_MODES` covers all six routed modes; missing
+evidence → `continue:true` blocks with actionable reason up to
+`MAX_CONTINUATIONS`, then a loud final-notice + capped release; vibecode has a
+no-progress breaker; every non-complete path emits a systemMessage (never a
+silent release). ⇒ Symptom 1's residual surface is NOT a missing gate verdict:
+each "tiếp tục" is a NEW prompt that re-routes. Remaining freeze candidates:
+(a) tool-call transport failures (see 1.6), (b) ask→block under omp (1.1),
+(c) host/model stalls outside hook reach — audit must confirm or close out.
 
-## 3. Fix contract (FR-002, FR-003)
+### 1.6 Harness tool-call serialization bug — OBSERVED LIVE
 
-Every fix MUST preserve observable behavior:
+Multiple parallel tool invokes in one assistant message were concatenated into
+one malformed input in THIS harness (planner instruction + live observation).
+Malformed tool input → error round-trip or silent stall — matches "stops
+mid-task" exactly. Fixable via guidance (one tool call per message) + audit note;
+the harness itself is out of UKit's patch reach.
 
-- Hook verdicts (allow/deny/ask/block decisions and their stdout payloads) identical.
-- Gate decisions (sensitive-data, protect-files, block-dangerous, context gates)
-  identical — fail-closed posture preserved.
-- Telemetry still written (hook-latency rows, execution ledger, output-history).
-- No hook silently skipped: same set of scripts runs per (event, matcher) pair.
+### 1.7 "Waiting for API response" UX — confirmed ABSENT in-repo
 
-Speed may come from: fewer process spawns (chain-runner consolidation), caching
-(mtime/content-keyed), lazy/deferred work, early-exit fast paths, parallelism only
-where ordering is not semantically required.
+No hook/runtime/template emits any API-wait status. API stall visibility is a
+host concern; UKit's patchable surface is model-visible guidance (announce
+waits, surface errors verbatim, never blame UKit) in shipped templates.
 
-### FR-002 — PreToolUse/PostToolUse chain consolidation
+## 2. Requirements
 
-Route each settings.json hook group through `hook-chain-runner.mjs` (one node
-process per group instead of N bash spawns). Applies to
-`templates/.claude/settings.json` AND the installed `.claude/settings.json`
-(byte-parity rules for shipped templates still apply — check parity tests).
-Chain-runner must emit the same per-script telemetry rows it already does.
-If the runner lacks a capability settings.json relies on (e.g. matcher semantics —
-matchers stay in settings.json, runner only replaces the per-group script list),
-extend the runner minimally; do NOT reimplement it.
+- FR-001: Fix the omp ask-dead-end — an `ask` verdict must never become an
+  unrecoverable silent stall under omp; block reasons must be actionable and
+  user-visible.
+- FR-002: Reduce omp/opencode prompt surface under YOLO to the documented-safe
+  set — eval prompts and catch-all `ask` on routine dev commands must not fire;
+  destructive deny rules stay.
+- FR-003: Truncated-payload salvage — gated hooks must attempt a bounded prefix
+  parse of staged input and run their normal verdict on recoverable fields.
+  "Recoverable" means the field VALUE IS COMPLETE (closing quote/delimiter
+  staged before the cut); a partially-recovered `command`/`file_path` string
+  must NEVER reach a verdict — a truncated dangerous command could parse as
+  benign = fail-open. When the decision-relevant field is unrecoverable or
+  incomplete the gate emits `deny`, NOT `ask`: under Claude Code
+  `bypassPermissions` an `ask` is auto-approved (§1.1), so `deny` is the only
+  verdict both hosts treat as closed. Preserves fail-closed posture on both
+  hosts (unverifiable → blocked, not silently approved), kills spurious asks.
+- FR-004: Waiting/error UX guidance — shipped templates gain a written rule:
+  announce long waits, surface API/tool errors verbatim, name network/API as
+  the suspect on long stalls (never UKit), plus a CONDITIONAL workaround: fall
+  back to one tool call per assistant message only when malformed/concatenated
+  tool-input errors are observed or the harness is known-affected (§1.6) — it
+  must not serialize legitimate parallel calls on healthy hosts.
+- FR-005: Failure-surface audit — every Stop/PreToolUse/PostToolUse/session hook
+  + permission surfaces enumerated with a verdict (fixed / healthy-verified /
+  host-side-can't-fix / needs_breakdown); delivered as
+  `docs/AI_REPORT/AI_FREEZE_AUDIT.md`.
+- FR-006: No fix-one-bug-create-another — every verdict change keeps fail-closed
+  posture for unverifiable input; `yarn test` stays green; template/installed
+  parity preserved.
 
-### FR-003 — project-important.sh fast path
+## 3. Constraints
 
-Cache/memoize its per-session work (keyed on PROJECT_IMPORTANT.md mtime+size or
-content hash) so repeat SessionStart/invocations skip the 1.5s tail. First-run
-behavior unchanged; cache invalidation on file change must be exact.
+- Fail-closed gates never silently fail open (block-dangerous must never run
+  unverified; truncated-and-unrecoverable → `deny`, never `ask`, because `ask`
+  auto-approves under `bypassPermissions`).
+- Templates and installed copies both updated (`.claude/hooks/*` ↔
+  `templates/.claude/hooks/*`; `opencode.json` ↔ `adapter-presets` template;
+  `.omp/*` ↔ `templates/.omp/*`).
+- npm release stays a cycle-end decision handled per repo release policy.
 
-## 4. Report contract (FR-004)
+## 4. Out of scope
 
-`docs/AI_REPORT/AI_REVIEW_BUGS_REPORT.md` (user-corrected path). Sections:
-
-1. Summary — what was slow, what was fixed, headline before/after numbers.
-2. Method — telemetry source, measurement commands, dates.
-3. Findings table — every audited area with measured cost and verdict
-   (fixed / not-a-bug / deferred-with-reason).
-4. Root causes — per finding, evidence-linked.
-5. Fixes applied — what changed, why behavior is preserved.
-6. Before/after — per-call overhead numbers measured the same way both times.
-7. Remaining risks / not fixed.
-
-## 5. Verification contract (FR-005)
-
-- `yarn test` green (full suite as regression net).
-- Hook verdict parity: for a representative matrix (Read, Edit, Bash×{safe,dangerous,
-  secret-bearing}), the consolidated chain produces identical allow/deny output to
-  the pre-change chain. Test via direct invocation of both paths on fixtures.
-- Before/after timing: same measurement method as §1 (spawn count + wall time per
-  tool-call simulation) recorded in the report.
-- `project-important.sh`: first run unchanged; second run <200ms; mtime change
-  re-runs fully.
-
-## 6. Out of scope
-
-- Output quality/model behavior changes.
-- Removing hooks or gates (security posture is frozen).
-- omp bridge internals (already consolidated).
-- npm release (report + fixes only; release decision stays with user).
+- Harness internals (the concatenation bug's root fix lives in the host).
+- omp/opencode binary approval-engine internals.
+- Changing gate semantics (what is dangerous/protected stays identical).
+- Lane-B (perf) task implementation — queued separately in INDEX.md.
