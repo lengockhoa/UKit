@@ -34,8 +34,8 @@ Cycle: C34 — omp approval prompts persist under user bypass/yolo (approvalMode
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-006 | omp approvalMode: repo=yolo, template omits key | high | S | ready | - | - | tasks/TASK-006.md |
-| TASK-007 | C34 audit rows + freeze-audit regex widen | med | S | ready | - | - | tasks/TASK-007.md |
+| TASK-006 | omp approvalMode: repo=yolo, template omits key | high | S | pending_review | - | - | tasks/TASK-006.md |
+| TASK-007 | C34 audit rows + freeze-audit regex widen | med | S | pending_review | - | - | tasks/TASK-007.md |
 
 C34 waves: W1 = TASK-006 · W2 = TASK-007 (dep: TASK-006 — audit cites its
 files/tests as evidence).
