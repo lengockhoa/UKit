@@ -2523,6 +2523,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     if (!entry || typeof entry !== 'object') {
       return;
     }
+    // The sandbox starts without .ukit/storage/cache. Create it before the
+    // sidecar append and lock acquisition; otherwise both operations fail with
+    // ENOENT and withStateLock falls through to an unlocked read-modify-write.
+    await ensureDir(filePath);
 
     // BUG-C23-15: the entry is STAGED to an append-only sidecar before the lock is
     // attempted (small appendFile is atomic — no read-modify-write, so no lost
@@ -2605,14 +2609,17 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
           if (!error || error.code !== 'EEXIST') return;
           try {
             const stat = fsSync.statSync(lockPath);
-            if (Date.now() - stat.mtimeMs > 10000) {
-              try {
-                const owner = JSON.parse(fsSync.readFileSync(path.join(lockPath, 'owner'), 'utf8'));
-                if (!owner || !Number.isInteger(owner.pid) || !isPidAlive(owner.pid)) {
-                  fsSync.rmSync(lockPath, { recursive: true, force: true });
-                  continue;
-                }
-              } catch {
+            let owner = null;
+            try {
+              owner = JSON.parse(fsSync.readFileSync(path.join(lockPath, 'owner'), 'utf8'));
+            } catch {}
+            // The watchdog may call process.exit while this process is in the
+            // async merge. Its finally block cannot run after that synchronous
+            // exit, so the exit fold must reclaim its own abandoned lock before
+            // folding the staged sidecar. A live foreign owner remains protected.
+            const ownInterruptedLock = owner?.pid === process.pid;
+            if (ownInterruptedLock || Date.now() - stat.mtimeMs > 10000) {
+              if (ownInterruptedLock || !owner || !isPidAlive(owner.pid)) {
                 fsSync.rmSync(lockPath, { recursive: true, force: true });
                 continue;
               }
