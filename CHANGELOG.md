@@ -2,6 +2,39 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.8 - 2026-09-22
+
+Stall/hang fixes — cycle C43 (TASK-001..008): the indefinite-stall producers
+root-caused in `docs/AI_REPORT/2026-09-21-NORMAL_CHAT_STALL.md` are fixed
+across Claude Code, omp, and Codex runtimes.
+
+- **CX-8**: route-state writes are atomic + locked — torn `skill-router-state.json`
+  writes can no longer wedge the router.
+- **OMP-3/F-2**: omp receipt dedupe — a tool result is recorded once; duplicate
+  receipts no longer double-count execution records.
+- **RC-4/OMP-1/F-3/F-4**: breaker-freeze family — budgeted reclaim, pstart
+  stamps, fail-open streaks; continuation sidecar merge gate stamps
+  `lastContinuationAt` strictly newer than its base and materializes counter
+  state when the main ledger file is absent.
+- **F-5/F-5b**: `withFileLock` policy + reclaim — stale locks reclaimed via
+  pstart mismatch; recycled-pid regression tests added.
+- **F-15**: verifier-classification — verification outcomes classified so a
+  non-verification failure no longer masquerades as a test failure.
+- **F-RC-2**: `hook-chain-runner` exits promptly after verdict — bounded stdout
+  flush then `process.exit`; an abandoned in-proc step promise can no longer
+  pin the event loop for the full registered timeout.
+- **F-10/OMP-2**: omp Stop parity — omp sessions get the same handoff-cursor
+  Stop-gate lane as Claude Code.
+- **OMP-6/F-8/CX-10**: `createPayloadReference` staging runs under a deadline
+  with fail-open to inline payload (never throws, host loop not frozen); omp
+  SessionStart carries `session_id` so `reset-compact-pressure` no longer
+  wipes every session's pressure records; codex `requiredBeforeCompletion`
+  renders only commands that exist in `package.json`.
+- Housekeeping: stale "Kilo" tool labels scrubbed from handoff docs, agent
+  report contracts, and config help text (functional support was already
+  removed; the regression tests and gateway comments documenting that removal
+  are intentionally kept).
+
 ## 2.7.7 - 2026-09-21
 
 Audit-report remediation + hook observability — cycle C42 (TASK-001..011): all 12
