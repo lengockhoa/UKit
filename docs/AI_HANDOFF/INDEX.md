@@ -17,7 +17,7 @@ Spec: `docs/AI_HANDOFF/SPEC.md` · Plan: `docs/AI_HANDOFF/PLAN.md`
 | TASK-004 | F-5/F-5b withFileLock policy + reclaim | high | M | pending_review | Exec004b | - | tasks/TASK-004.md |
 | TASK-005 | F-15 verifier-classification | medium | S | pending_review | Exec005 | - | tasks/TASK-005.md |
 | TASK-006 | F-RC-2 runner exits after verdict | high | M | ready | - | - | tasks/TASK-006.md |
-| TASK-007 | F-10/OMP-2 omp Stop parity | high | L | ready | - | - | tasks/TASK-007.md |
+| TASK-007 | F-10/OMP-2 omp Stop parity | high | L | pending_review | Exec007 | - | tasks/TASK-007.md |
 | TASK-008 | OMP-6+F-8+CX-10 staging/sessionId/codex | medium | M | ready | - | - | tasks/TASK-008.md |
 
 Queued for C44 (out of scope, PLAN.md §2): §D item 10 hardening (F-1, F-13,

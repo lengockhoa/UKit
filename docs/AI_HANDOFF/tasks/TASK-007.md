@@ -22,6 +22,8 @@ Port all three so identical repo state behaves identically on both engines.
 
 ## Progress
 
+- 2026-09-21T22:05:00+07:00 · milestone: green — last-green: 8/8 TASK-007 tests + 110/111 ompHookBridge (1 env ENOENT) · files: templates/.omp/hooks/pre/ukit-bridge.js, templates/.claude/ukit/runtime/stop-coordinator.mjs, tests/hooks/ompHookBridge.test.js · drift: stop-coordinator.mjs exports LOCK_BUDGET_MS + alreadyCoordinatedThisStop for bridge reuse (S7 "mirror semantics"); test file is the declared §Test Files target
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -66,5 +68,42 @@ yarn test tests/hooks/
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: other (Oh My Pi)
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec007
+SUMMARY: Ported the three missing stop-coordinator protections into omp `runSessionStop`: the handoff-cursor lane (RUN.md Phase ∉ {done,blocked} blocks with the cursor's Next:, bounded by the always-advancing stopGateMaxStalledBlocks breaker), the 2s double-Stop dedupe window (one logical stop burns exactly one continuation), and the 600ms lock budget on ledger bookkeeping. Session identity on the stop path is now event-only — a nested/foreign session_stop without session_id no longer inherits the parent session via the context fallback, so it cannot poison the parent ledger. The coordinator's own evaluators are reused (evaluateHandoffCursor, alreadyCoordinatedThisStop, DEDUPE_WINDOW_MS, LOCK_BUDGET_MS) through a lazy import that scrubs UKIT_HOOK_DEADLINE_MS so the module's process.exit self-deadline can never arm inside the long-lived omp host.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases implemented plus 4 supporting edge tests (Phase: blocked release, absent RUN.md, breaker release, moved-cursor streak reset)
+FILES_CHANGED:
+  - templates/.omp/hooks/pre/ukit-bridge.js: runSessionStop rewritten — event-only session identity, dedupe skip, handoff-cursor lane with coordinator merge order (completion block > handoff block; losing block rides as provenance suffix), 600ms deadlineMs on markNotified/incrementContinuation, advisory systemMessage surfaced via display:true nextTurn; added loadStopCoordinatorModule() env-scrubbed lazy import + STOP_GATE_LOCK_BUDGET_MS/HANDOFF_PROVENANCE_PREFIX constants
+  - templates/.claude/ukit/runtime/stop-coordinator.mjs: exported LOCK_BUDGET_MS and alreadyCoordinatedThisStop (drift from §Target Files — required so the bridge reuses the coordinator's own dedupe/budget semantics and shares .ukit/storage/cache/stop-coordinator/state.json byte-identically)
+  - tests/hooks/ompHookBridge.test.js: +8 TASK-007 tests; existing multi-stop tests (TASK-003 crash streak, TASK-004 case 8, reentrant valve ×3, TASK-024 ×3) given spaced `now` values so each models a distinct logical stop outside the dedupe window
+TESTS_ADDED:
+  - tests/hooks/ompHookBridge.test.js: "case 1: RUN.md Phase not in {done,blocked} blocks with the cursor Next:", "case 4 (regression): RUN.md Phase: done releases the stop freely", "RUN.md Phase: blocked releases the stop freely", "an absent RUN.md leaves the stop path untouched", "the stalled-block breaker releases after stopGateMaxStalledBlocks identical bounces", "a moved cursor resets the stall streak", "case 2: two session_stop events inside the dedupe window burn one continuation", "case 3: a nested task-agent stop without session identity leaves the parent ledger untouched"
+RED_OUTPUT: |
+  × TASK-007: omp session_stop handoff-cursor lane > case 1: RUN.md Phase not in {done, blocked} blocks with the cursor Next: 12ms
+  × TASK-007: omp session_stop handoff-cursor lane > the stalled-block breaker releases after stopGateMaxStalledBlocks identical bounces 1ms
+  × TASK-007: omp session_stop handoff-cursor lane > a moved cursor resets the stall streak 4ms
+  × TASK-007: omp session_stop dedupe window and nested-agent ledger isolation > case 2: two session_stop events inside the dedupe window burn one continuation 7ms
+  × TASK-007: omp session_stop dedupe window and nested-agent ledger isolation > case 3: a nested task-agent stop without session identity leaves the parent ledger untouched 3ms
+  Tests 5 failed | 3 passed | 103 skipped (111)
+VERIFICATION:
+  command: node_modules/.bin/vitest run tests/hooks/ompHookBridge.test.js -t "TASK-007" (worktree: .worktrees/task-007, node_modules symlinked from main)
+  result: 8 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/hooks/ompHookBridge.test.js (111 tests | 103 skipped) 34ms
+    Tests  8 passed | 103 skipped (111)
+  command: node --check templates/.omp/hooks/pre/ukit-bridge.js && node --check templates/.claude/ukit/runtime/stop-coordinator.mjs
+  result: exit 0 (both files parse)
+  command: node_modules/.bin/vitest run tests/hooks/ompHookBridge.test.js
+  result: 110 pass / 1 fail — sole failure is "live/template bridge parity" ENOENT on .omp/hooks/pre/ukit-bridge.js (gitignored installed mirror absent in worktrees; known environmental condition per run constraints)
+  command: node_modules/.bin/vitest run tests/hooks/
+  result: 974 pass / 22 fail — all 22 are environmental: ENOENT on gitignored live mirrors (.claude/hooks/*, .claude/settings.json, .omp bridge) or tests that spawn/compare against those missing mirrors; zero non-environmental failures
+ISSUES: none — note: dedupe marks lastStop on every event including blocked ones (coordinator parity); tests that model distinct logical stops must pass spaced `now` values
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, all named acceptance criteria met
+NEXT: ready for review
 
 ---

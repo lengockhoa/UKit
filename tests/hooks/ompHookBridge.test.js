@@ -1145,7 +1145,9 @@ describe('TASK-003 OMP-1: crash-streak breaker survives an unwritable streak fil
       const result = await runSessionStop(
         pi,
         { type: 'session_stop', session_id: 'sess-crash' },
-        { projectRoot: tempRoot, context: makeContext(), state: crashingState, ledger: {} },
+        // TASK-007: each iteration models a distinct logical stop — space the
+        // timestamps outside the 2s double-Stop dedupe window.
+        { projectRoot: tempRoot, context: makeContext(), state: crashingState, ledger: {}, now: 1_000_000 + attempt * 3000 },
       );
       stops.push(result);
       if (result === undefined) break;
@@ -1355,7 +1357,8 @@ describe('TASK-004 cases 8-9: real temp-root end-to-end runSessionStop', () => {
     const second = await runSessionStop(
       pi2,
       { type: 'session_stop', session_id: 'sess-1' },
-      { projectRoot: tempRoot, context: makeContext() },
+      // TASK-007: a distinct logical stop — outside the dedupe window.
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 3000 },
     );
     expect(second).toBeUndefined();
     expect(messages2).toHaveLength(1);
@@ -1450,11 +1453,12 @@ describe('reentrant session_stop valve (omp stop_hook_active parity)', () => {
     expect(first).toMatchObject({ continue: true });
 
     // The recovery turn did nothing — no new receipts, ledger unchanged.
+    // TASK-007: a distinct logical stop — outside the dedupe window.
     const { pi: pi2, messages } = makeFakePi();
     const second = await runSessionStop(
       pi2,
       { type: 'session_stop', session_id: 'sess-rv' },
-      { projectRoot: tempRoot, context: makeContext() },
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 3000 },
     );
 
     expect(second).toMatchObject({ continue: true });
@@ -1480,7 +1484,7 @@ describe('reentrant session_stop valve (omp stop_hook_active parity)', () => {
     const second = await runSessionStop(
       pi2,
       { type: 'session_stop', session_id: 'sess-rv' },
-      { projectRoot: tempRoot, context: makeContext() },
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 3000 },
     );
 
     expect(second).toMatchObject({ continue: true });
@@ -1511,7 +1515,7 @@ describe('reentrant session_stop valve (omp stop_hook_active parity)', () => {
     const second = await runSessionStop(
       pi2,
       { type: 'session_stop', session_id: 'sess-rv' },
-      { projectRoot: tempRoot, context: makeContext() },
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 3000 },
     );
 
     expect(second).toMatchObject({ continue: true });
@@ -1615,7 +1619,7 @@ describe('TASK-024: omp reentrant stop blocks bounded, cap releases loud', () =>
     const second = await runSessionStop(
       pi2,
       { type: 'session_stop', session_id: 'sess-rv' },
-      { projectRoot: tempRoot, context: makeContext() },
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 3000 },
     );
     expect(second).toMatchObject({ continue: true });
     expect(second.additionalContext).toContain('write-evidence');
@@ -1630,7 +1634,8 @@ describe('TASK-024: omp reentrant stop blocks bounded, cap releases loud', () =>
       const result = await runSessionStop(
         pi,
         { type: 'session_stop', session_id: 'sess-rv' },
-        { projectRoot: tempRoot, context: makeContext() },
+        // TASK-007: each iteration models a distinct logical stop — outside the dedupe window.
+        { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + attempt * 3000 },
       );
       outcomes.push(result);
       if (result === undefined) {
@@ -1677,7 +1682,7 @@ describe('TASK-024: omp reentrant stop blocks bounded, cap releases loud', () =>
     const second = await runSessionStop(
       pi2,
       { type: 'session_stop', session_id: 'sess-rv' },
-      { projectRoot: tempRoot, context: makeContext() },
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 3000 },
     );
 
     expect(first).toMatchObject({ continue: true });
@@ -2781,5 +2786,231 @@ describe('TASK-002: omp tool_result mints exactly one omp-harnessed receipt', ()
     // VERIFICATION_LOOP_STREAK is 2: a double-recorded single failure used to
     // mint the visible verification-loop blocker immediately.
     expect(ledger.blocker).toBeNull();
+  });
+});
+
+// --- TASK-007 (F-10/OMP-2): omp Stop-path parity with stop-coordinator --------
+//
+// Claude's stop-coordinator gates every Stop through three protections the omp
+// bridge never had: the handoff-cursor lane (a non-done RUN.md bounces the stop
+// with the run's own Next: line, bounded by the stopGateMaxStalledBlocks
+// breaker), the 2s double-Stop dedupe window (one logical stop burns exactly
+// one continuation), and a 600ms lock budget on ledger bookkeeping. Identical
+// repo state must behave identically on both engines.
+
+describe('TASK-007: omp session_stop handoff-cursor lane', () => {
+  let tempRoot;
+
+  const writeRunCursor = (phase, { cursor = 'wave 2 done', next = 'wave 3 — TASK-005 + TASK-007' } = {}) => {
+    fs.mkdirSync(path.join(tempRoot, 'docs', 'AI_HANDOFF'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, 'docs', 'AI_HANDOFF', 'RUN.md'),
+      [
+        'Command: handoff-fullstack',
+        'Goal: stall fixes',
+        'Base: main',
+        `Phase: ${phase}`,
+        `Cursor: ${cursor}`,
+        `Next: ${next}`,
+        '',
+      ].join('\n'),
+    );
+  };
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-handoff-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('case 1: RUN.md Phase not in {done,blocked} blocks with the cursor Next:', async () => {
+    writeRunCursor('I3');
+    const { pi } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-h1' },
+      { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} },
+    );
+    expect(result).toMatchObject({ continue: true });
+    expect(result.additionalContext).toContain('wave 3 — TASK-005 + TASK-007');
+    expect(result.additionalContext).toContain('I3');
+  });
+
+  it('case 4 (regression): RUN.md Phase: done releases the stop freely', async () => {
+    writeRunCursor('done');
+    const { pi } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-h2' },
+      { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} },
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it('RUN.md Phase: blocked releases the stop freely', async () => {
+    writeRunCursor('blocked');
+    const { pi } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-h3' },
+      { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} },
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it('an absent RUN.md leaves the stop path untouched', async () => {
+    const { pi } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-h4' },
+      { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {} },
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it('the stalled-block breaker releases after stopGateMaxStalledBlocks identical bounces', async () => {
+    fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ handoff: { fullstack: { stopGateMaxStalledBlocks: 3 } } }),
+    );
+    writeRunCursor('I3');
+
+    const stops = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const { pi } = makeFakePi();
+      // eslint-disable-next-line no-await-in-loop
+      const result = await runSessionStop(
+        pi,
+        { type: 'session_stop', session_id: 'sess-h5' },
+        // Each iteration is a distinct logical stop — outside the dedupe window.
+        { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {}, now: 1_000_000 + attempt * 3000 },
+      );
+      stops.push(result);
+      if (result === undefined) break;
+    }
+
+    const blocked = stops.filter((r) => r && r.continue === true);
+    expect(blocked.length).toBeGreaterThan(0);
+    expect(blocked.length).toBeLessThanOrEqual(4);
+    expect(stops[stops.length - 1]).toBeUndefined();
+  });
+
+  it('a moved cursor resets the stall streak', async () => {
+    fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ handoff: { fullstack: { stopGateMaxStalledBlocks: 2 } } }),
+    );
+    writeRunCursor('I3', { cursor: 'wave 2 done', next: 'wave 3' });
+
+    let stopNow = 1_000_000;
+    const stopOnce = async () => {
+      const { pi } = makeFakePi();
+      const result = await runSessionStop(
+        pi,
+        { type: 'session_stop', session_id: 'sess-h6' },
+        { projectRoot: tempRoot, context: makeContext(), state: {}, ledger: {}, now: stopNow },
+      );
+      stopNow += 3000; // distinct logical stops — outside the dedupe window
+      return result;
+    };
+
+    expect(await stopOnce()).toMatchObject({ continue: true });
+    expect(await stopOnce()).toMatchObject({ continue: true });
+    // The cursor advanced — the streak must restart at 1, not release.
+    writeRunCursor('I3', { cursor: 'wave 3 started', next: 'wave 3 cont' });
+    expect(await stopOnce()).toMatchObject({ continue: true });
+    expect(await stopOnce()).toMatchObject({ continue: true });
+    // Two more identical bounces cross the cap of 2 → loud release.
+    expect(await stopOnce()).toBeUndefined();
+  });
+});
+
+describe('TASK-007: omp session_stop dedupe window and nested-agent ledger isolation', () => {
+  let tempRoot;
+
+  const seedRoutedSession = (sessionId = 'sess-d1') => {
+    fs.mkdirSync(path.join(tempRoot, '.claude', 'ukit'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        sessionId,
+        requestKey: 'r1',
+        routeSummary: {
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence'] },
+        },
+      }),
+    );
+    fs.mkdirSync(path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', `${sessionId}.json`),
+      JSON.stringify({ requestKey: 'r1', continuationCount: 0 }),
+    );
+  };
+
+  const readLedger = (sessionId = 'sess-d1') => JSON.parse(
+    fs.readFileSync(
+      path.join(tempRoot, '.ukit', 'storage', 'cache', 'exec-ledger', `${sessionId}.json`),
+      'utf8',
+    ),
+  );
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-dedupe-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('case 2: two session_stop events inside the dedupe window burn one continuation', async () => {
+    seedRoutedSession();
+
+    const { pi: pi1 } = makeFakePi();
+    const first = await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-d1' },
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 },
+    );
+    expect(first).toMatchObject({ continue: true });
+
+    // omp fires session_stop twice for one logical stop (double registration);
+    // the second event inside the window must not burn another continuation.
+    const { pi: pi2 } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-d1' },
+      { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 500 },
+    );
+    expect(second).toBeUndefined();
+    expect(readLedger().continuationCount).toBe(1);
+  });
+
+  it('case 3: a nested task-agent stop without session identity leaves the parent ledger untouched', async () => {
+    seedRoutedSession('sess-parent');
+
+    // A nested task-agent session_stop carries no session id of its own; the
+    // context still resolves the PARENT session. The stop must not be
+    // attributed to the parent ledger (no continuation burn, no notified mark).
+    const { pi } = makeFakePi();
+    await runSessionStop(
+      pi,
+      { type: 'session_stop' },
+      {
+        projectRoot: tempRoot,
+        context: makeContext({
+          sessionManager: {
+            getSessionId: () => 'sess-parent',
+            getSessionFile: () => '/proj/.omp/sessions/sess-parent.jsonl',
+          },
+        }),
+      },
+    );
+
+    expect(readLedger('sess-parent').continuationCount).toBe(0);
   });
 });

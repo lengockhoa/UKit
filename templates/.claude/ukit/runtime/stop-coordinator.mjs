@@ -168,7 +168,7 @@ export const DEDUPE_WINDOW_MS = 2000;
 // Fixed budget slices inside the default 3000ms hook deadline: the ledger child
 // gets the larger slice, each watchdog lock acquisition gets a short one.
 const LEDGER_BUDGET_MS = 1500;
-const LOCK_BUDGET_MS = 600;
+export const LOCK_BUDGET_MS = 600;
 
 const WATCHDOG_PROVENANCE_PREFIX = '[ukit-stop-coordinator] task-watchdog also requested a block: ';
 const WATCHDOG_FAILURE_PREFIX = '[ukit-stop-coordinator] task-watchdog evaluator failed (advisory lane, reported verbatim): ';
@@ -562,7 +562,7 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
  * invocation is a same-session duplicate inside the window. Fail-open — an
  * unreadable/unlockable dedupe state must never disable the Stop coordinator.
  */
-async function alreadyCoordinatedThisStop({ projectRoot, sessionKey, now, dedupeWindowMs, lockBudgetMs }) {
+export async function alreadyCoordinatedThisStop({ projectRoot, sessionKey, now, dedupeWindowMs, lockBudgetMs }) {
   const statePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'stop-coordinator', 'state.json');
   try {
     const outcome = await withAsyncLock(statePath, { deadlineMs: lockBudgetMs }, async () => {

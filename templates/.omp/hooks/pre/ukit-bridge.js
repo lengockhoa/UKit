@@ -898,6 +898,38 @@ async function readStopGateMaxCrashStreaks(projectRoot) {
   }
 }
 
+// ── TASK-007 (F-10/OMP-2): stop-path parity with stop-coordinator.mjs ─────────
+// Claude's Stop runs one coordinator with three protections the omp bridge never
+// had: the handoff-cursor lane (a non-done docs/AI_HANDOFF/RUN.md bounces the
+// stop with the run's own Next: line, bounded by the stopGateMaxStalledBlocks
+// liveness breaker), the 2s double-Stop dedupe window (one logical stop burns
+// exactly one continuation), and a 600ms budget on every ledger/state lock.
+// The evaluators are reused from stop-coordinator.mjs itself so semantics and
+// the shared state file (.ukit/storage/cache/stop-coordinator/state.json) stay
+// byte-identical across both engines.
+const STOP_GATE_LOCK_BUDGET_MS = 600;
+const HANDOFF_PROVENANCE_PREFIX = '[ukit-stop-coordinator] handoff-cursor also requested a block: ';
+
+let stopCoordinatorModulePromise = null;
+
+// Lazy + env-scrubbed: stop-coordinator.mjs arms a process.exit self-deadline at
+// module top level whenever UKIT_HOOK_DEADLINE_MS is set. That env var is only
+// ever set for spawned hook children, but the bridge is a long-lived in-proc
+// module — a leaked value would kill the whole omp host. Same scrub the
+// chain-runner applies around in-proc .mjs steps (hook-chain-runner.mjs:180).
+function loadStopCoordinatorModule() {
+  if (!stopCoordinatorModulePromise) {
+    const scrubbed = 'UKIT_HOOK_DEADLINE_MS' in process.env
+      ? process.env.UKIT_HOOK_DEADLINE_MS : undefined;
+    delete process.env.UKIT_HOOK_DEADLINE_MS;
+    stopCoordinatorModulePromise = import('../../../.claude/ukit/runtime/stop-coordinator.mjs')
+      .finally(() => {
+        if (scrubbed !== undefined) process.env.UKIT_HOOK_DEADLINE_MS = scrubbed;
+      });
+  }
+  return stopCoordinatorModulePromise;
+}
+
 export async function runSessionStop(
   pi,
   event,
@@ -906,10 +938,69 @@ export async function runSessionStop(
     context: extensionContext = {},
     state: suppliedState,
     ledger: suppliedLedger,
+    now = Date.now(),
+    dedupeWindowMs,
+    lockBudgetMs = STOP_GATE_LOCK_BUDGET_MS,
   },
 ) {
-  const metadata = runtimeMetadata(event, extensionContext);
+  // TASK-007 (OMP-2d): the stop path keys its session identity ONLY from the
+  // event itself — never the context's sessionManager fallback. omp emits
+  // session_id on every top-level session_stop (verified against the bundled
+  // binary: emitSessionStop carries session_id/session_file/stop_hook_active),
+  // so an event without one is a nested/foreign stop; attributing it to the
+  // parent session would burn the parent's continuation budget and dedupe slot.
+  const metadata = {
+    sessionId: event?.sessionId ?? event?.session_id,
+    cwd: extensionContext?.cwd ?? event?.cwd,
+    transcriptPath: event?.transcriptPath ?? event?.transcript_path ?? event?.session_file,
+  };
   const payload = buildHookPayload('Stop', metadata);
+
+  // TASK-007 (OMP-2b): the coordinator's once-per-stop dedupe. omp can deliver
+  // two session_stop events for one logical stop; the second inside the window
+  // is skipped entirely — it must not burn a second continuation.
+  let coordinator = null;
+  try {
+    coordinator = await loadStopCoordinatorModule();
+  } catch (error) {
+    // Advisory lane: a missing/unloadable coordinator module must never wedge a
+    // session — the completion gate below still owns the stop.
+    pi.logger?.warn?.(`[UKit] stop-coordinator module unavailable (dedupe + handoff lanes skipped): ${error?.message || error}`);
+  }
+  if (coordinator) {
+    const sessionKey = typeof payload.session_id === 'string' && payload.session_id
+      ? payload.session_id
+      : (typeof payload.transcript_path === 'string' && payload.transcript_path ? payload.transcript_path : 'no-session');
+    const duplicate = await coordinator.alreadyCoordinatedThisStop({
+      projectRoot,
+      sessionKey,
+      now,
+      dedupeWindowMs: dedupeWindowMs ?? coordinator.DEDUPE_WINDOW_MS,
+      lockBudgetMs,
+    });
+    if (duplicate) return undefined;
+  }
+
+  // TASK-007 (OMP-2c): the handoff-cursor lane. While docs/AI_HANDOFF/RUN.md
+  // reports a phase outside {done, blocked} the run owns this stop — the
+  // cursor's Next: line is the continuation instruction. Advisory on failure,
+  // bounded by the stopGateMaxStalledBlocks breaker (always advances post-S3).
+  let handoff = null;
+  if (coordinator) {
+    try {
+      handoff = await coordinator.evaluateHandoffCursor({ projectRoot, now, lockBudgetMs });
+    } catch (error) {
+      pi.logger?.warn?.(`[UKit] handoff-cursor evaluator failed (advisory lane): ${error?.message || error}`);
+    }
+  }
+  const handoffBlock = handoff?.kind === 'block' ? handoff.reason : null;
+  // A breaker-release advisory (or any handoff systemMessage) is the omp
+  // equivalent of the coordinator's systemMessage channel — surface it once,
+  // visibly, whichever way the stop itself resolves.
+  if (handoff?.kind === 'advisory' && handoff.systemMessage) {
+    sendContext(pi, [handoff.systemMessage], 'nextTurn', { display: true });
+  }
+
   const state = suppliedState ?? await readRouteState(projectRoot, payload);
   const ledger = suppliedLedger ?? await readExecutionLedger(projectRoot, payload) ?? {};
   let evaluation;
@@ -935,7 +1026,8 @@ export async function runSessionStop(
       continue: true,
       additionalContext:
         `UKit stop coordinator: infrastructure failure while evaluating this stop (crash streak ${streak}/${maxStreak}) — `
-        + 'the stop is blocked fail-closed (details withheld). Run: ukit install, then re-send the task in a new message.',
+        + 'the stop is blocked fail-closed (details withheld). Run: ukit install, then re-send the task in a new message.'
+        + (handoffBlock ? `\n${HANDOFF_PROVENANCE_PREFIX}${handoffBlock}` : ''),
     };
   }
   // A clean evaluation resets the consecutive-crash streak (shared with the shell hook).
@@ -958,20 +1050,33 @@ export async function runSessionStop(
       // message) stays as a second guaranteed channel.
       sendContext(pi, [notice], 'nextTurn', { display: true });
     }
+    // The completion gate released, but an in-flight handoff run still owns the
+    // stop (coordinator merge order: handoff-cursor block outranks a released
+    // completion). Its own stall streak — not the ledger continuation counter —
+    // bounds this lane, so no continuation bookkeeping runs here.
+    if (handoffBlock) {
+      return { continue: true, additionalContext: handoffBlock };
+    }
     return undefined;
   }
 
   if (suppliedLedger === undefined) {
     try {
-      if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger);
-      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state));
+      // TASK-007 (OMP-2a): the 600ms lock budget — a contended ledger lock must
+      // never hold the omp host near its hook deadline.
+      if (evaluation.finalNotice) await markNotified(projectRoot, payload, ledger, { deadlineMs: lockBudgetMs });
+      else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state), { deadlineMs: lockBudgetMs });
     } catch (error) {
       pi.logger?.warn?.(`[UKit] continuation bookkeeping failed open: ${error?.message || error}`);
     }
   }
   return {
     continue: true,
-    additionalContext: evaluation.reason,
+    // Coordinator merge order: the completion gate owns the continuation, and a
+    // losing handoff-cursor block travels inside the winning reason.
+    additionalContext: handoffBlock
+      ? `${evaluation.reason}\n${HANDOFF_PROVENANCE_PREFIX}${handoffBlock}`
+      : evaluation.reason,
   };
 }
 
