@@ -1,6 +1,8 @@
 import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
+import { TRANSIENT_FS_CODES, withTransientFsRetry } from '../runtime/async-lock.mjs';
 import { fileURLToPath } from 'node:url';
 import fsSync from 'node:fs';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   classifySafePatchRisk,
@@ -8,7 +10,6 @@ import {
   isSafePatchAdvisoryOnly,
   lineNumberForIndex,
   parseJsonInput,
-  pathExists,
   readRuntimeSafePatchConfig,
   resolveProjectFile,
   summarizeSnippet,
@@ -40,6 +41,34 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   }, HOOK_DEADLINE_MS).unref();
 }
 
+// C44: the target reads below can surface a transient kernel EAGAIN on external
+// volumes. Retry them inside a bounded slice of the hook deadline; on final
+// failure rethrow with a transient-fs classification so the crash handler's
+// stderr is identifiable (and the bridge's fail-open translation can match it).
+const TRANSIENT_READ_DEADLINE_MS = 800;
+
+function classifyTransientFsError(error) {
+  if (TRANSIENT_FS_CODES.has(error?.code)) {
+    throw new Error(`transient-fs ${error.code} on target read: ${error.message}`);
+  }
+  throw error;
+}
+
+// Existence probe that surfaces transient codes to the retry wrapper. The
+// shared pathExists() helper swallows every error into `false`, which would
+// silently degrade a transient EAGAIN into "new file" and skip the stale-spec
+// check on a file that is actually there — non-transient misses keep that
+// same false mapping here.
+async function probeExists(filePath) {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch (error) {
+    if (TRANSIENT_FS_CODES.has(error?.code)) throw error;
+    return false;
+  }
+}
+
 function getToolName(payload = {}) {
   return String(payload.tool_name || payload.tool || payload.name || '').trim();
 }
@@ -66,12 +95,18 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
   const filePath = getFilePath(payload);
   if (!filePath) return { status: 'skipped', reason: 'no-file' };
   const resolved = resolveProjectFile(projectRoot, filePath);
-  const exists = await pathExists(resolved.absolute);
+  const exists = await withTransientFsRetry(
+    () => probeExists(resolved.absolute),
+    { deadlineMs: TRANSIENT_READ_DEADLINE_MS },
+  ).catch(classifyTransientFsError);
 
   let profile = null;
   let risk = classifySafePatchRisk(resolved.relative, null, config);
   if (exists) {
-    profile = await analyzeTextFile(resolved.absolute);
+    profile = await withTransientFsRetry(
+      () => analyzeTextFile(resolved.absolute),
+      { deadlineMs: TRANSIENT_READ_DEADLINE_MS },
+    ).catch(classifyTransientFsError);
     risk = classifySafePatchRisk(resolved.relative, profile, config);
   }
   const strict = Boolean(config.strictSharedRisk) && risk.strict;

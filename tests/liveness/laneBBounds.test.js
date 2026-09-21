@@ -122,26 +122,26 @@ describe('BUG-C21-09 hook-errors diagnostics bound', () => {
     expect(typeof ompBridge.sweepHookErrorsDir).toBe('function');
   });
 
-  it('per-session jsonl is byte-capped: oversized file rotates, newest row kept', () => {
+  it('per-session jsonl is byte-capped: oversized file rotates, newest row kept', async () => {
     const root = mkTmp('errors');
     const dir = path.join(root, '.ukit', 'storage', 'cache', 'hook-errors');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'sess.jsonl');
     fs.writeFileSync(file, `${'y'.repeat(600 * 1024)}\n`);
 
-    ompBridge.recordHookErrorDiagnostic(root, 'sess', { error: 'chain transport failed' }, { maxBytes: 512 * 1024 });
+    await ompBridge.recordHookErrorDiagnostic(root, 'sess', { error: 'chain transport failed' }, { maxBytes: 512 * 1024 });
     const size = fs.statSync(file).size;
     expect(size).toBeLessThanOrEqual(512 * 1024);
     const tail = fs.readFileSync(file, 'utf8');
     expect(tail).toContain('chain transport failed');
   });
 
-  it('directory sweep bounds session-file count, keeping fresh files', () => {
+  it('directory sweep bounds session-file count, keeping fresh files', async () => {
     const dir = mkTmp('errors-dir');
     const old = Date.now() - 10 * 24 * 60 * 60 * 1000;
     seedFiles(dir, 30, { mtimeMs: old, ext: '.jsonl' });
     fs.writeFileSync(path.join(dir, 'fresh.jsonl'), '{}\n');
-    const report = ompBridge.sweepHookErrorsDir(dir, { maxFiles: 10, maxEntries: 64 });
+    const report = await ompBridge.sweepHookErrorsDir(dir, { maxFiles: 10, maxEntries: 64 });
     expect(report.removed).toBeGreaterThan(0);
     const names = fs.readdirSync(dir);
     expect(names.length).toBeLessThanOrEqual(11);

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -64,6 +64,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   if (liveProcess) {
     liveProcess.kill();
     liveProcess = null;
@@ -481,5 +482,38 @@ describe('async-lock budgeted stale reclaim + PID reuse (TASK-003 / RC-4)', () =
     expect(mutationRan).toBe(false);
     const owner = await readJson(path.join(lockPath, 'owner'));
     expect(owner.token).toBe('live-stamped-owner');
+  });
+});
+
+describe('async-lock transient fs retry (TASK-001)', () => {
+  // C44: a transient EAGAIN on the lock-dir mkdir (observed on the external
+  // APFS volume under metadata churn) must be retried inside the acquisition
+  // budget instead of escaping as an untyped throw.
+  it('retries EAGAIN on the lockPath mkdir and still acquires the lock', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'transient.json');
+    const lockPath = `${target}.lock`;
+
+    const realMkdir = fs.mkdir;
+    let failuresLeft = 1;
+    vi.spyOn(fs, 'mkdir').mockImplementation(async (targetPath, options) => {
+      if (String(targetPath) === lockPath && !options?.recursive && failuresLeft > 0) {
+        failuresLeft -= 1;
+        const error = new Error('EAGAIN: simulated transient fs error');
+        error.code = 'EAGAIN';
+        throw error;
+      }
+      return realMkdir(targetPath, options);
+    });
+
+    let mutationRan = false;
+    const outcome = await withAsyncLock(target, { deadlineMs: 1000 }, async () => {
+      mutationRan = true;
+      return 'acquired';
+    });
+
+    expect(outcome).toEqual({ ok: true, value: 'acquired' });
+    expect(mutationRan).toBe(true);
+    await expect(fs.access(lockPath)).rejects.toThrow();
   });
 });

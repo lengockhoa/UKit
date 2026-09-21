@@ -94,6 +94,58 @@ function sleepWithAbort(ms, signal) {
   });
 }
 
+// Transient kernel-level fs failures worth a bounded retry (C44): observed on
+// external APFS volumes under metadata churn — `open()`/`mkdir()`/`rename()`
+// can return EAGAIN once and succeed on immediate retry. EEXIST is deliberately
+// absent: it is the lock-contend signal, not a flake.
+export const TRANSIENT_FS_CODES = new Set(['EAGAIN', 'EBUSY', 'EMFILE', 'ENFILE', 'ESTALE']);
+
+/**
+ * Retry an fs operation that can surface a transient kernel error
+ * (TRANSIENT_FS_CODES) with jittered exponential backoff. Non-transient codes
+ * throw immediately — EEXIST contention and EISDIR mapping are unaffected.
+ * The LAST error rethrows on retry exhaustion, deadline, or abort: a retry
+ * never extends the caller past `deadlineMs` and never swallows the failure.
+ * @param {() => Promise<*>} op
+ * @param {{
+ *   retries?: number,
+ *   baseDelayMs?: number,
+ *   maxDelayMs?: number,
+ *   deadlineMs?: number,
+ *   signal?: AbortSignal,
+ * }} [options]
+ * @returns {Promise<*>} op's resolved value
+ */
+export async function withTransientFsRetry(op, {
+  retries = 3,
+  baseDelayMs = 15,
+  maxDelayMs = 150,
+  deadlineMs = Infinity,
+  signal,
+} = {}) {
+  const startedAt = Date.now();
+  const maxAttempts = Number.isFinite(retries) && retries >= 0 ? Math.floor(retries) + 1 : 1;
+  let lastError = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (signal?.aborted) {
+      throw lastError ?? signal.reason ?? new Error('withTransientFsRetry aborted');
+    }
+    try {
+      return await op();
+    } catch (error) {
+      lastError = error;
+      if (!TRANSIENT_FS_CODES.has(error?.code) || attempt + 1 >= maxAttempts) throw error;
+      const remaining = deadlineMs - (Date.now() - startedAt);
+      if (remaining <= 0) throw error;
+      const backoff = Math.min(baseDelayMs * (2 ** attempt), maxDelayMs);
+      const waitMs = Math.min(backoff * (0.5 + Math.random()), remaining);
+      const sleptFully = await sleepWithAbort(Math.max(0, waitMs), signal);
+      if (!sleptFully || Date.now() - startedAt >= deadlineMs) throw error;
+    }
+  }
+  throw lastError;
+}
+
 function isPidAlive(pid) {
   try {
     process.kill(pid, 0);
@@ -153,9 +205,9 @@ function recordedProcessGone(owner) {
   return Math.abs(actual - stamped) > PID_START_TOLERANCE_MS;
 }
 
-async function readLockOwner(lockPath) {
+async function readLockOwner(lockPath, retry = withTransientFsRetry) {
   try {
-    const raw = JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'));
+    const raw = JSON.parse(await retry(() => fs.readFile(path.join(lockPath, 'owner'), 'utf8')));
     const pid = Number(raw?.pid);
     const pstart = Number(raw?.pstart);
     return Number.isInteger(pid) && pid > 0
@@ -177,9 +229,9 @@ function sameLockOwner(left, right) {
   return left.pid === right.pid && left.token === right.token;
 }
 
-async function readReclaimOwner(lockPath) {
+async function readReclaimOwner(lockPath, retry = withTransientFsRetry) {
   try {
-    const raw = JSON.parse(await fs.readFile(path.join(lockPath, RECLAIM_FILE), 'utf8'));
+    const raw = JSON.parse(await retry(() => fs.readFile(path.join(lockPath, RECLAIM_FILE), 'utf8')));
     const pid = Number(raw?.pid);
     const pstart = Number(raw?.pstart);
     return Number.isInteger(pid) && pid > 0
@@ -194,19 +246,20 @@ async function readReclaimOwner(lockPath) {
   }
 }
 
+
 // Stale observers must claim the existing lock before removing it. The claim lives
 // inside the old generation, so a second observer cannot remove that generation while
 // the first observer is between its owner check and rm(). This closes the TOCTOU race
 // where a delayed stale observer deleted a freshly acquired successor lock.
-async function claimReclaim(lockPath, ownerToken, staleMs) {
+async function claimReclaim(lockPath, ownerToken, staleMs, retry = withTransientFsRetry) {
   const reclaimPath = path.join(lockPath, RECLAIM_FILE);
   try {
-    const handle = await fs.open(reclaimPath, 'wx');
+    const handle = await retry(() => fs.open(reclaimPath, 'wx'));
     try {
-      await handle.writeFile(
+      await retry(() => handle.writeFile(
         `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS })}\n`,
         'utf8',
-      );
+      ));
     } finally {
       await handle.close();
     }
@@ -217,11 +270,11 @@ async function claimReclaim(lockPath, ownerToken, staleMs) {
     // A killed reclaimer can leave its claim behind. Only clear an old claim whose
     // recorded process is gone; a live claim remains the exclusive reclaim authority.
     try {
-      const stat = await fs.stat(reclaimPath);
+      const stat = await retry(() => fs.stat(reclaimPath));
       if (Date.now() - stat.mtimeMs > staleMs) {
-        const claim = await readReclaimOwner(lockPath);
+        const claim = await readReclaimOwner(lockPath, retry);
         if (!claim || recordedProcessGone(claim)) {
-          await fs.rm(reclaimPath, { force: true });
+          await retry(() => fs.rm(reclaimPath, { force: true }));
         }
       }
     } catch {
@@ -231,38 +284,38 @@ async function claimReclaim(lockPath, ownerToken, staleMs) {
   }
 }
 
-async function releaseReclaimClaim(lockPath, ownerToken) {
+async function releaseReclaimClaim(lockPath, ownerToken, retry = withTransientFsRetry) {
   try {
-    const claim = await readReclaimOwner(lockPath);
+    const claim = await readReclaimOwner(lockPath, retry);
     if (claim?.token === ownerToken) {
-      await fs.rm(path.join(lockPath, RECLAIM_FILE), { force: true });
+      await retry(() => fs.rm(path.join(lockPath, RECLAIM_FILE), { force: true }));
     }
   } catch {
     // best-effort claim release; the stale-claim path handles an interrupted cleanup
   }
 }
 
-async function quarantineReclaim(lockPath, owner, ownerToken) {
+async function quarantineReclaim(lockPath, owner, ownerToken, retry = withTransientFsRetry) {
   const quarantinePath = `${lockPath}.reclaim-${ownerToken}`;
   try {
     // The claim serializes stale observers. Re-read before the atomic rename so an
     // observer never detaches a generation different from the one it validated.
-    const current = await readLockOwner(lockPath);
+    const current = await readLockOwner(lockPath, retry);
     if (!sameLockOwner(current, owner)) {
-      await releaseReclaimClaim(lockPath, ownerToken);
+      await releaseReclaimClaim(lockPath, ownerToken, retry);
       return false;
     }
     // Rename is atomic within the lock's parent directory: the old generation is
     // detached as one filesystem operation, so a successor created at lockPath can
     // never be reached by cleanup of this quarantined generation.
-    await fs.rename(lockPath, quarantinePath);
-    await fs.rm(quarantinePath, { recursive: true, force: true });
+    await retry(() => fs.rename(lockPath, quarantinePath));
+    await retry(() => fs.rm(quarantinePath, { recursive: true, force: true }));
     return true;
   } catch {
     // Never recursively remove lockPath here. If rename lost a race or failed, the
     // original path belongs to whoever currently holds it; a later poll can retry.
     try {
-      await fs.rm(quarantinePath, { recursive: true, force: true });
+      await retry(() => fs.rm(quarantinePath, { recursive: true, force: true }));
     } catch {
       // best-effort cleanup of only this acquisition's quarantine path
     }
@@ -356,20 +409,31 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   // True only when THIS acquisition holds a lock it can prove it owns: the atomic
   // mkdir succeeded AND the owner stamp is on disk. Release is verified against it.
   let owned = false;
+  // C44: every lock-protocol fs op retries transient kernel errors (EAGAIN et
+  // al.) inside the caller's remaining acquisition budget — a kernel flake must
+  // never escape as an untyped throw while budget remains, and a retry must
+  // never extend the wait past it.
+  const retry = (op) => withTransientFsRetry(op, {
+    deadlineMs: Math.max(0, budget - (Date.now() - startedAt)),
+    signal,
+  });
+  // Post-acquisition ops (release, claim cleanup) run after the budget is spent;
+  // they get the fixed cleanup reserve instead of the acquisition slice.
+  const releaseRetry = (op) => withTransientFsRetry(op, { deadlineMs: LOCK_RESERVE_MS });
 
   while (true) {
     try {
       // The lock parent must exist before the atomic acquire — a first-ever run in a
       // fresh project would otherwise fail mkdir with ENOENT.
-      await fs.mkdir(path.dirname(lockPath), { recursive: true });
-      await fs.mkdir(lockPath); // atomic acquire — EEXIST means another holder exists
+      await retry(() => fs.mkdir(path.dirname(lockPath), { recursive: true }));
+      await retry(() => fs.mkdir(lockPath)); // atomic acquire — EEXIST means another holder exists
       inProcessLockHolders.set(lockPath, ownerToken);
       try {
-        await fs.writeFile(
+        await retry(() => fs.writeFile(
           path.join(lockPath, 'owner'),
           `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS })}\n`,
           'utf8',
-        );
+        ));
       } catch {
         // Fail closed: an unstamped lock is not ours to enter. Running the callback
         // anyway would leave an ownerless directory, and every other process reads a
@@ -377,11 +441,11 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
         // lock mid-critical-section and letting two mutations interleave. Undo the
         // acquire and report the typed busy outcome callers already handle.
         try {
-          const current = await readLockOwner(lockPath);
+          const current = await readLockOwner(lockPath, retry);
           // Never remove a directory some other holder has since stamped (only
           // possible if this one was reclaimed in the window above).
           if (!current || current.token === ownerToken) {
-            await fs.rm(lockPath, { recursive: true, force: true });
+            await retry(() => fs.rm(lockPath, { recursive: true, force: true }));
           }
         } catch {
           // best-effort undo; a leftover dir is unheld and reclaimed by the next waiter
@@ -408,12 +472,12 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
     // (stamped pstart no longer matches the running process).
     let reclaimed = false;
     try {
-      const stat = await fs.stat(lockPath);
+      const stat = await retry(() => fs.stat(lockPath));
       const ageMs = Date.now() - stat.mtimeMs;
       const remainingMs = budget - (Date.now() - startedAt);
       const effectiveStaleMs = remainingMs > 0 ? Math.min(stale, remainingMs) : stale;
       if (ageMs > effectiveStaleMs) {
-        const owner = await readLockOwner(lockPath);
+        const owner = await readLockOwner(lockPath, retry);
         const liveInProcess = inProcessLockHolders.has(lockPath);
         // An ownerless lock may be a holder mid-stamp — only the FULL stale
         // threshold proves abandonment there. A stamped owner provably gone
@@ -424,11 +488,11 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
           : owner.pid === process.pid
             ? !liveInProcess
             : recordedProcessGone(owner);
-        if (reclaimable && await claimReclaim(lockPath, ownerToken, stale)) {
+        if (reclaimable && await claimReclaim(lockPath, ownerToken, stale, retry)) {
           // Detach and clean only the generation that was validated. The atomic rename
           // makes this safe even when another process acquires lockPath immediately
           // after the stale generation is removed.
-          reclaimed = await quarantineReclaim(lockPath, owner, ownerToken);
+          reclaimed = await quarantineReclaim(lockPath, owner, ownerToken, retry);
         }
       }
     } catch {
@@ -461,9 +525,9 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
         // Remove the lock only if THIS acquisition still owns it: after a stale
         // reclaim another holder may already own the dir, and deleting it would
         // unlock their critical section for a third waiter.
-        const current = await readLockOwner(lockPath);
+        const current = await readLockOwner(lockPath, releaseRetry);
         if (current && current.token === ownerToken) {
-          await fs.rm(lockPath, { recursive: true, force: true });
+          await releaseRetry(() => fs.rm(lockPath, { recursive: true, force: true }));
         }
       } catch {
         // best-effort release; a leaked dir is reclaimed by the next waiter

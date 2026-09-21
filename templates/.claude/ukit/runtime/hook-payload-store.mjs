@@ -42,6 +42,7 @@ function inlineReference(payloadText, bytes) {
     path: null,
     bytes,
     cleanup() { /* nothing was staged — O(1) by construction */ },
+    async cleanupAsync() { /* nothing was staged — O(1) by construction */ },
   };
 }
 
@@ -125,8 +126,15 @@ export async function createPayloadReferenceAsync(text, {
       text: payloadText,
       path: finalPath,
       bytes,
+      // TASK-002 (OMP-4): the bridge request path awaits cleanupAsync(); the
+      // sync-named cleanup() is kept for tests/CLI but must not run a blocking
+      // fs call on the omp host loop either — it delegates to the same async
+      // removal fire-and-forget.
       cleanup() {
-        try { fs.rmSync(finalPath, { force: true }); } catch { /* best effort */ }
+        fsp.rm(finalPath, { force: true }).catch(() => { /* best effort */ });
+      },
+      async cleanupAsync() {
+        try { await fsp.rm(finalPath, { force: true }); } catch { /* best effort */ }
       },
     };
   })();
@@ -161,6 +169,72 @@ export function probePayloadIntegrity(reference) {
   } catch {
     return 'missing';
   }
+}
+
+// probePayloadIntegrityAsync(reference) -> Promise<null | 'missing' | 'partial'>
+//
+// TASK-002 (OMP-4): async twin of probePayloadIntegrity. The sync variant's
+// statSync runs on the CALLER's event loop — on the omp host a stalled mount
+// freezes the whole app (the socket-closed bug class). Identical verdicts.
+export async function probePayloadIntegrityAsync(reference) {
+  if (!reference || reference.mode !== 'file' || !reference.path) return null;
+  try {
+    const stats = await fsp.stat(reference.path);
+    return stats.size === reference.bytes ? null : 'partial';
+  } catch {
+    return 'missing';
+  }
+}
+
+// sweepStalePayloadsAsync(dir, {now, maxAgeMs, maxEntries}) ->
+//   Promise<{sampled, scanned, removed}>
+//
+// TASK-002 (OMP-4): async twin of sweepStalePayloads — same bounded semantics
+// through fs.promises so the omp host loop never blocks on directory work.
+export async function sweepStalePayloadsAsync(dir, {
+  now = Date.now,
+  maxAgeMs = SWEEP_MAX_AGE_MS,
+  maxEntries = SWEEP_MAX_ENTRIES,
+} = {}) {
+  let names;
+  try {
+    names = await fsp.readdir(dir);
+  } catch {
+    return { sampled: true, scanned: 0, removed: 0 };
+  }
+  const cutoff = now() - maxAgeMs;
+  let scanned = 0;
+  let removed = 0;
+  for (const name of names) {
+    if (scanned >= maxEntries) break;
+    scanned += 1;
+    if (!name.endsWith('.json') && !name.endsWith('.tmp')) continue;
+    const filePath = path.join(dir, name);
+    try {
+      if ((await fsp.stat(filePath)).mtimeMs < cutoff) {
+        await fsp.rm(filePath, { force: true });
+        removed += 1;
+      }
+    } catch { /* raced away — fine */ }
+  }
+  return { sampled: true, scanned, removed };
+}
+
+// maybeSweepStalePayloadsAsync(dir, {probability, random, ...}) ->
+//   Promise<sweep report>
+//
+// TASK-002 (OMP-4): async twin of maybeSweepStalePayloads — identical sampled
+// gate, delegating to sweepStalePayloadsAsync.
+export async function maybeSweepStalePayloadsAsync(dir, {
+  probability,
+  random = Math.random,
+  now,
+  maxAgeMs,
+  maxEntries,
+} = {}) {
+  const p = Number.isFinite(probability) ? Math.min(1, Math.max(0, probability)) : sweepProbabilityFromEnv();
+  if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
+  return sweepStalePayloadsAsync(dir, { now, maxAgeMs, maxEntries });
 }
 
 // sweepStalePayloads(dir, {now, maxAgeMs, maxEntries}) -> {sampled, scanned, removed}

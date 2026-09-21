@@ -69,6 +69,9 @@ async function installSafePatchRuntime() {
   for (const rel of [
     '.claude/ukit/runtime/text-profile.mjs',
     '.claude/ukit/runtime/safe-patch-core.mjs',
+    // TASK-001 (C44): stale-spec-check now imports the shared transient-fs
+    // retry helper from async-lock.mjs — the fixture install must ship it too.
+    '.claude/ukit/runtime/async-lock.mjs',
     '.claude/ukit/index/stale-spec-check.mjs',
     '.claude/ukit/index/anchor-search.mjs',
     '.claude/ukit/index/safe-patch.mjs',

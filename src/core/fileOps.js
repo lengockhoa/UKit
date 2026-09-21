@@ -4,7 +4,7 @@ import path from 'node:path';
 // The shipped runtime carries the single lock implementation; src and the
 // installed package always ship templates/ together (package.json files list),
 // so the protocol twin delegates instead of keeping a driftable copy.
-import { journalDroppedLockMutation, withAsyncLock } from '../../templates/.claude/ukit/runtime/async-lock.mjs';
+import { journalDroppedLockMutation, withAsyncLock, withTransientFsRetry } from '../../templates/.claude/ukit/runtime/async-lock.mjs';
 
 export async function pathExists(targetPath) {
   try {
@@ -103,21 +103,25 @@ export async function writeFileAtomic(filePath, content) {
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
   try {
+    // C44: temp write, rename, and the EXDEV copy+rm fallback each retry
+    // transient kernel errors (EAGAIN/EBUSY/EMFILE/ENFILE/ESTALE) — the same
+    // transient-open EAGAIN observed on external APFS volumes under metadata
+    // churn. Non-transient codes (EXDEV, EISDIR) throw immediately, unchanged.
     if (Buffer.isBuffer(content)) {
-      await fs.writeFile(tempPath, content);
+      await withTransientFsRetry(() => fs.writeFile(tempPath, content));
     } else {
-      await fs.writeFile(tempPath, content, 'utf8');
+      await withTransientFsRetry(() => fs.writeFile(tempPath, content, 'utf8'));
     }
     try {
-      await fs.rename(tempPath, filePath);
+      await withTransientFsRetry(() => fs.rename(tempPath, filePath));
     } catch (renameError) {
       // EXDEV: the tmp file and the destination sit on different mounts (union
       // mounts, per-dir bind mounts, tmpfs overlays), so rename cannot link them.
       // The payload is already fully written — copy it over and unlink the tmp.
       // Less atomic than rename, but the update must not be silently lost.
       if (renameError?.code !== 'EXDEV') throw renameError;
-      await fs.copyFile(tempPath, filePath);
-      await fs.rm(tempPath, { force: true });
+      await withTransientFsRetry(() => fs.copyFile(tempPath, filePath));
+      await withTransientFsRetry(() => fs.rm(tempPath, { force: true }));
     }
   } catch (error) {
     try {

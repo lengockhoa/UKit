@@ -126,10 +126,10 @@ describe('BUG-C22-12 exec-ledger sweep count cap reachable', () => {
 });
 
 describe('BUG-C22-13 omp bridge hook-errors sweep count cap reachable', () => {
-  it('fresh .jsonl backlog beyond maxFiles is count-evicted', () => {
+  it('fresh .jsonl backlog beyond maxFiles is count-evicted', async () => {
     const dir = mkTmp('hook-errors');
     seedFiles(dir, 150, { mtimeMs: NOW, ext: '.jsonl' });
-    const report = ompBridge.sweepHookErrorsDir(dir, {
+    const report = await ompBridge.sweepHookErrorsDir(dir, {
       now: () => NOW,
       maxAgeMs: 14 * 24 * 60 * 60 * 1000,
       maxFiles: 100,

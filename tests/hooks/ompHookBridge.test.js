@@ -11,6 +11,8 @@ import {
   FAIL_CLOSED_SCRIPTS,
   ADVISORY_SCRIPTS,
   runScriptChain,
+  translateExecResult,
+  recordHookErrorDiagnostic,
   runToolCall,
   runToolResult,
   runBeforeAgentStart,
@@ -3036,5 +3038,124 @@ describe('TASK-007: omp session_stop dedupe window and nested-agent ledger isola
     );
 
     expect(readLedger('sess-parent').continuationCount).toBe(0);
+  });
+});
+
+// --- TASK-002 (OMP-4): transient-infra fail-open + de-sync host loop ---------
+//
+// A hook crash or transport failure whose stderr is a transient filesystem
+// error (EAGAIN/EBUSY/EMFILE/ENFILE/ESTALE — the stalled-external-mount class)
+// produced NO verdict, so it must degrade to a loud "could not verify" warning
+// instead of a Write block showing raw errno text. Deliberate exceptions stay
+// closed: block-dangerous (.sh/.mjs) never fails open, and a staged-payload
+// integrity failure (payloadProbe !== null) still blocks fail-closed chains.
+
+describe('TASK-002 OMP-4: transient-infra stderr fails open instead of blocking', () => {
+  let tempRoot;
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp4-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('case 1: a fail-closed guard crashing on EAGAIN warns instead of blocking with raw errno', () => {
+    const verdict = translateExecResult('stale-spec-guard.sh', {
+      code: 1,
+      stdout: '',
+      stderr: "Error: EAGAIN: resource temporarily unavailable, open '/x/PLAN.md'",
+    });
+    expect(verdict.block).toBe(false);
+    expect(verdict.warning).toMatch(/could not verify|infrastructure/i);
+    expect(verdict.warning).toContain('stale-spec-guard.sh');
+  });
+
+  it('case 2: block-dangerous never fails open on transient stderr', () => {
+    for (const scriptName of ['block-dangerous.sh', 'block-dangerous.mjs']) {
+      const verdict = translateExecResult(scriptName, {
+        code: 1,
+        stdout: '',
+        stderr: "Error: EAGAIN: resource temporarily unavailable, open '/x/f'",
+      });
+      expect(verdict.block).toBe(true);
+    }
+  });
+
+  it('case 3: a real verdict-like stderr still blocks a fail-closed guard', () => {
+    const verdict = translateExecResult('stale-spec-guard.sh', {
+      code: 1,
+      stdout: '',
+      stderr: 'BLOCKED: stale spec — PLAN.md is older than SPEC.md',
+    });
+    expect(verdict.block).toBe(true);
+    expect(verdict.reason).toContain('stale spec');
+  });
+
+  it('case 4: an Edit transport failure with EAGAIN stderr warns instead of blocking', async () => {
+    const warnings = [];
+    const pi = {
+      exec: async () => ({
+        code: 1,
+        stdout: '',
+        stderr: "Error: EAGAIN: resource temporarily unavailable, open '/x/runner.mjs'",
+        killed: false,
+      }),
+      logger: { warn: (msg) => warnings.push(msg) },
+      sendMessage: () => {},
+      on: () => {},
+    };
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'edit', toolCallId: 'call-eagain', input: { file_path: 'x.js' } },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(result.block).toBe(false);
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings.join('\n')).toContain('hook runner failed');
+  });
+
+  it('case 5: a staged payload lost mid-chain still blocks Edit even with transient stderr', async () => {
+    const warnings = [];
+    const pi = {
+      exec: async (command, args) => {
+        const payloadArg = args[1];
+        if (payloadArg.startsWith('@')) fs.rmSync(payloadArg.slice(1), { force: true });
+        return {
+          code: 1,
+          stdout: '',
+          stderr: "Error: EAGAIN: resource temporarily unavailable, open '/x/runner.mjs'",
+          killed: false,
+        };
+      },
+      logger: { warn: (msg) => warnings.push(msg) },
+      sendMessage: () => {},
+      on: () => {},
+    };
+    const result = await runToolCall(
+      pi,
+      {
+        type: 'tool_call',
+        toolName: 'edit',
+        toolCallId: 'call-miss-eagain',
+        input: { file_path: 'x.js', content: 'x'.repeat(96 * 1024) },
+      },
+      { projectRoot: tempRoot, context: makeContext({ cwd: tempRoot }) },
+    );
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('payload');
+  });
+
+  it('case 7: recordHookErrorDiagnostic appends both rows under parallel calls', async () => {
+    const first = recordHookErrorDiagnostic(tempRoot, 'sess-par', { marker: 'first' });
+    const second = recordHookErrorDiagnostic(tempRoot, 'sess-par', { marker: 'second' });
+    expect(first).toBeInstanceOf(Promise);
+    expect(second).toBeInstanceOf(Promise);
+    await expect(Promise.all([first, second])).resolves.toBeDefined();
+    const file = path.join(tempRoot, '.ukit', 'storage', 'cache', 'hook-errors', 'sess-par.jsonl');
+    const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.marker).sort()).toEqual(['first', 'second']);
   });
 });

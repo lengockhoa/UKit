@@ -169,3 +169,93 @@ describe('TASK-008 CX-10: codex requiredBeforeCompletion renders only existing s
     expect(template).not.toContain('"{{runtime.packageManager}} typecheck"');
   });
 });
+
+describe('TASK-002 OMP-4: async payload-store twins keep the omp host loop sync-free', () => {
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp4-store-'));
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  function seedSweepFixture(root) {
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    for (let i = 0; i < 5; i += 1) {
+      const file = path.join(root, `stale-${i}.json`);
+      fs.writeFileSync(file, '{}');
+      fs.utimesSync(file, old, old);
+    }
+    fs.writeFileSync(path.join(root, 'fresh.json'), '{}');
+    fs.writeFileSync(path.join(root, 'keep.txt'), 'x');
+  }
+
+  it('case 6: probePayloadIntegrityAsync mirrors the sync verdicts on identical references', async () => {
+    const {
+      createPayloadReference,
+      probePayloadIntegrity,
+      probePayloadIntegrityAsync,
+    } = await import(STORE);
+    expect(typeof probePayloadIntegrityAsync).toBe('function');
+    const reference = createPayloadReference('z'.repeat(65 * 1024), { dir });
+    expect(await probePayloadIntegrityAsync(reference)).toBe(probePayloadIntegrity(reference));
+    fs.truncateSync(reference.path, 10);
+    expect(await probePayloadIntegrityAsync(reference)).toBe(probePayloadIntegrity(reference));
+    fs.rmSync(reference.path, { force: true });
+    expect(await probePayloadIntegrityAsync(reference)).toBe(probePayloadIntegrity(reference));
+    const inline = { mode: 'inline', path: null };
+    expect(await probePayloadIntegrityAsync(inline)).toBe(probePayloadIntegrity(inline));
+    // The async probe must not reintroduce a synchronous fs call on the host loop.
+    expect(probePayloadIntegrityAsync.toString()).not.toContain('Sync');
+  });
+
+  it('case 6: sweepStalePayloadsAsync and maybeSweepStalePayloadsAsync mirror the sync twins', async () => {
+    const {
+      sweepStalePayloads,
+      sweepStalePayloadsAsync,
+      maybeSweepStalePayloads,
+      maybeSweepStalePayloadsAsync,
+    } = await import(STORE);
+    expect(typeof sweepStalePayloadsAsync).toBe('function');
+    expect(typeof maybeSweepStalePayloadsAsync).toBe('function');
+
+    const dirSync = path.join(dir, 'sync');
+    const dirAsync = path.join(dir, 'async');
+    fs.mkdirSync(dirSync);
+    fs.mkdirSync(dirAsync);
+    seedSweepFixture(dirSync);
+    seedSweepFixture(dirAsync);
+
+    const syncReport = sweepStalePayloads(dirSync);
+    const asyncReport = await sweepStalePayloadsAsync(dirAsync);
+    expect(asyncReport).toEqual(syncReport);
+    expect(fs.readdirSync(dirAsync).sort()).toEqual(fs.readdirSync(dirSync).sort());
+    expect(asyncReport.removed).toBe(5);
+
+    // Identical sampled gate: same probability + same random -> same report shape.
+    const skipSync = maybeSweepStalePayloads(dirSync, { probability: 0.5, random: () => 0.99 });
+    const skipAsync = await maybeSweepStalePayloadsAsync(dirAsync, { probability: 0.5, random: () => 0.99 });
+    expect(skipAsync).toEqual(skipSync);
+    const runSync = maybeSweepStalePayloads(dirSync, { probability: 0.5, random: () => 0 });
+    const runAsync = await maybeSweepStalePayloadsAsync(dirAsync, { probability: 0.5, random: () => 0 });
+    expect(runAsync).toEqual(runSync);
+
+    // The async sweeps must not reintroduce synchronous fs calls on the host loop.
+    expect(sweepStalePayloadsAsync.toString()).not.toContain('Sync');
+    expect(maybeSweepStalePayloadsAsync.toString()).not.toContain('Sync');
+  });
+
+  it('case 8: cleanupAsync removes the staged file via async fs and the async path has no *Sync call', async () => {
+    const { createPayloadReferenceAsync } = await import(STORE);
+    const reference = await createPayloadReferenceAsync('z'.repeat(65 * 1024), { dir });
+    expect(reference.mode).toBe('file');
+    expect(typeof reference.cleanupAsync).toBe('function');
+    await reference.cleanupAsync();
+    expect(fs.existsSync(reference.path)).toBe(false);
+    // De-sync contract: nothing on the async reference path may call a *Sync fs
+    // API — a stalled mount would freeze the omp host loop exactly like the
+    // sweep/probe paths did (the socket-closed bug class).
+    expect(createPayloadReferenceAsync.toString()).not.toContain('Sync');
+    expect(reference.cleanupAsync.toString()).not.toContain('Sync');
+  });
+});

@@ -20,8 +20,8 @@ import {
 import {
   PAYLOAD_INLINE_MAX_BYTES,
   createPayloadReferenceAsync,
-  maybeSweepStalePayloads,
-  probePayloadIntegrity,
+  maybeSweepStalePayloadsAsync,
+  probePayloadIntegrityAsync,
 } from '../../../.claude/ukit/runtime/hook-payload-store.mjs';
 // TASK-018 review fix round 1: the chain budget is resolved by ONE shared module,
 // so the runner's inner deadline and this bridge's outer pi.exec timeout can never
@@ -145,6 +145,17 @@ function classifyFailure(scriptName) {
 // TASK-005: block-dangerous runs as an .mjs module step now — both names stay
 // closed (the .sh thin wrapper is still invocable as a fallback path).
 const TIMEOUT_STAYS_CLOSED = new Set(['block-dangerous.sh', 'block-dangerous.mjs']);
+
+// TASK-002 (OMP-4): a hook crash or transport failure whose stderr is a
+// transient filesystem error (EAGAIN/EBUSY/EMFILE/ENFILE/ESTALE — the
+// stalled-external-mount class) produced NO verdict, so it must degrade to a
+// loud "could not verify" warning instead of a block showing raw errno text.
+// The match is deliberately conservative: the errno code must appear in an
+// fs-syscall context (open/read/write/mkdir/stat/rename/unlink/rm), in either
+// order, or the Node "resource temporarily unavailable" phrasing — a genuine
+// block reason containing e.g. "again" in prose never downgrades. ONE pattern
+// shared by translateExecResult and runScriptChain.
+const TRANSIENT_INFRA_STDERR_RE = /\bresource temporarily unavailable\b|\b(?:EAGAIN|EBUSY|EMFILE|ENFILE|ESTALE)\b[\s\S]*?\b(?:open|read|write|mkdir|stat|rename|unlink|rm)\b|\b(?:open|read|write|mkdir|stat|rename|unlink|rm)\b[\s\S]*?\b(?:EAGAIN|EBUSY|EMFILE|ENFILE|ESTALE)\b/i;
 
 // TASK-018: the hook-chain-runner's failure taxonomy. Infrastructure outcomes
 // (overflow / timeout / signal / budget-exhausted) produced NO verdict, so their
@@ -337,6 +348,18 @@ function translateExecResult(scriptName, execResult) {
     }
     return { block: true, reason: stderr || `${scriptName} exited 2 (blocked)`, stdout, stderr };
   }
+  // TASK-002 (OMP-4): a crash whose stderr is a transient fs error produced no
+  // verdict — it is an infrastructure event, not a safety decision. Fail open
+  // loudly instead of blocking on raw errno text. TIMEOUT_STAYS_CLOSED scripts
+  // (block-dangerous .sh/.mjs) keep their never-fail-open contract.
+  if (TRANSIENT_INFRA_STDERR_RE.test(stderr) && !TIMEOUT_STAYS_CLOSED.has(scriptName)) {
+    return {
+      block: false,
+      warning: `${scriptName} exited ${code} with a transient filesystem error — treated as "could not verify", not as a block (an infrastructure event, not a verdict): ${redactDiagnosticText(stderr) || 'no stderr'}`,
+      stdout,
+      stderr,
+    };
+  }
   if (classifyFailure(scriptName) === 'closed') {
     return {
       block: true,
@@ -380,17 +403,18 @@ function hookErrorsDirFor(projectRoot) {
 }
 
 // Bounded work on THIS session's file only — identical keep-newest-half shape
-// as hook-telemetry's rotateIfNeeded.
-function rotateHookErrorFileIfNeeded(filePath, incomingBytes, maxBytes) {
+// as hook-telemetry's rotateIfNeeded. TASK-002 (OMP-4): async fs only — a
+// stalled mount must never freeze the omp host loop.
+async function rotateHookErrorFileIfNeeded(filePath, incomingBytes, maxBytes) {
   let size = 0;
   try {
-    size = fs.statSync(filePath).size;
+    size = (await fs.promises.stat(filePath)).size;
   } catch {
     return; // first row for this session
   }
   if (size + incomingBytes <= maxBytes) return;
   try {
-    const lines = fs.readFileSync(filePath, 'utf8').split('\n');
+    const lines = (await fs.promises.readFile(filePath, 'utf8')).split('\n');
     if (lines.length && lines[lines.length - 1] === '') lines.pop();
     const keepBudget = Math.floor(maxBytes / 2);
     const keep = [];
@@ -401,16 +425,17 @@ function rotateHookErrorFileIfNeeded(filePath, incomingBytes, maxBytes) {
       keep.unshift(lines[i]);
       kept += lineBytes;
     }
-    fs.writeFileSync(filePath, keep.length ? `${keep.join('\n')}\n` : '', 'utf8');
+    await fs.promises.writeFile(filePath, keep.length ? `${keep.join('\n')}\n` : '', 'utf8');
   } catch {
     // Rotation failed; drop this row rather than grow past the cap.
   }
 }
 
 // sweepHookErrorsDir(dir, {now, maxAgeMs, maxFiles, maxEntries, maxRemovals}) ->
-//   { scanned, removed } — bounded: never scans or removes more than the caps,
-// so a pre-existing oversized dir is amortized down across sampled sweeps.
-function sweepHookErrorsDir(dir, {
+//   Promise<{ scanned, removed }> — bounded: never scans or removes more than
+// the caps, so a pre-existing oversized dir is amortized down across sampled
+// sweeps. TASK-002 (OMP-4): async fs only — host loop must never block.
+async function sweepHookErrorsDir(dir, {
   now = Date.now,
   maxAgeMs = HOOK_ERROR_MAX_AGE_MS,
   maxFiles = HOOK_ERROR_MAX_FILES,
@@ -419,7 +444,7 @@ function sweepHookErrorsDir(dir, {
 } = {}) {
   let names;
   try {
-    names = fs.readdirSync(dir);
+    names = await fs.promises.readdir(dir);
   } catch {
     return { scanned: 0, removed: 0 };
   }
@@ -435,7 +460,7 @@ function sweepHookErrorsDir(dir, {
     if (scanned >= maxEntries) break;
     scanned += 1;
     try {
-      const stats = fs.statSync(path.join(dir, name));
+      const stats = await fs.promises.stat(path.join(dir, name));
       if (stats.isFile()) entries.push({ name, mtimeMs: stats.mtimeMs });
     } catch { /* raced away — fine */ }
   }
@@ -449,7 +474,7 @@ function sweepHookErrorsDir(dir, {
     if (removed >= maxRemovals) break;
     if (removed < overflow || entry.mtimeMs < cutoff) {
       try {
-        fs.rmSync(path.join(dir, entry.name), { force: true });
+        await fs.promises.rm(path.join(dir, entry.name), { force: true });
         removed += 1;
       } catch { /* raced away — fine */ }
     }
@@ -463,18 +488,18 @@ function hookErrorsSweepProbabilityFromEnv() {
   return Math.min(1, Math.max(0, raw));
 }
 
-function recordHookErrorDiagnostic(projectRoot, sessionId, diagnostic, { maxBytes = HOOK_ERROR_MAX_BYTES } = {}) {
+async function recordHookErrorDiagnostic(projectRoot, sessionId, diagnostic, { maxBytes = HOOK_ERROR_MAX_BYTES } = {}) {
   try {
     const dir = hookErrorsDirFor(projectRoot);
-    fs.mkdirSync(dir, { recursive: true });
+    await fs.promises.mkdir(dir, { recursive: true });
     const safeSession = String(sessionId || 'unknown').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'unknown';
     const filePath = path.join(dir, `${safeSession}.jsonl`);
     const line = `${JSON.stringify(diagnostic)}\n`;
-    rotateHookErrorFileIfNeeded(filePath, Buffer.byteLength(line, 'utf8'), maxBytes);
-    fs.appendFileSync(filePath, line, 'utf8');
+    await rotateHookErrorFileIfNeeded(filePath, Buffer.byteLength(line, 'utf8'), maxBytes);
+    await fs.promises.appendFile(filePath, line, 'utf8');
     // Sampled bounded dir sweep — amortizes down any pre-existing oversized dir.
     if (Math.random() < hookErrorsSweepProbabilityFromEnv()) {
-      sweepHookErrorsDir(dir);
+      await sweepHookErrorsDir(dir);
     }
   } catch {
     // Diagnostics are advisory and must never block or throw.
@@ -519,11 +544,11 @@ function payloadsDirFor(projectRoot) {
 }
 
 function schedulePayloadSweep(projectRoot) {
-  // Deferred: runs after the current turn settles, never inside the chain request.
+  // Deferred: runs after the current turn settles, never inside the chain
+  // request. Async fs only — a stalled mount must not freeze the host loop.
   const timer = setTimeout(() => {
-    try {
-      maybeSweepStalePayloads(payloadsDirFor(projectRoot));
-    } catch { /* deferred sweeping is best effort */ }
+    maybeSweepStalePayloadsAsync(payloadsDirFor(projectRoot))
+      .catch(() => { /* deferred sweeping is best effort */ });
   }, 0);
   timer.unref?.();
 }
@@ -563,8 +588,8 @@ export async function runScriptChain(
     // TASK-031: verify the staged payload survived the chain intact BEFORE removing it —
     // a file that vanished or was truncated mid-flight means the scripts ran against a
     // different payload than the host captured, so their verdicts are void.
-    payloadProbe = probePayloadIntegrity(payloadReference);
-    payloadReference.cleanup();
+    payloadProbe = await probePayloadIntegrityAsync(payloadReference);
+    await payloadReference.cleanupAsync();
     if (payloadReference.mode === 'file') schedulePayloadSweep(projectRoot);
   }
   const elapsedMs = Date.now() - startedAt;
@@ -609,7 +634,7 @@ export async function runScriptChain(
       parseError: parseError?.message || null,
       wrapperError: chainResult?.wrapperError || null,
     };
-    recordHookErrorDiagnostic(projectRoot, payload.session_id, diagnostic);
+    await recordHookErrorDiagnostic(projectRoot, payload.session_id, diagnostic);
     // TASK-031: a staged payload that was lost or corrupted mid-chain voids every
     // verdict below it. Chains that must not fail open on an unverifiable verdict
     // (Edit|Write transport policy, and block-dangerous's never-fail-open rule)
@@ -640,6 +665,15 @@ export async function runScriptChain(
         + `(killed=${diagnostic.killed}, code=${diagnostic.code}, elapsedMs=${diagnostic.elapsedMs}, `
         + `runtime=${diagnostic.nodeExecutable}). No safety-gate verdict was available for [${scripts.join(', ')}]. `
         + `See .ukit/storage/cache/hook-errors/.${nodePathHint}`;
+    // TASK-002 (OMP-4): a transport failure whose stderr is a transient fs
+    // error produced no verdict — an infrastructure event, not a safety
+    // decision. Even on a fail-closed chain it degrades to a loud warning
+    // instead of a block showing raw errno text. A staged-payload integrity
+    // failure (payloadProbe !== null) already returned above and stays closed.
+    if (failClosedOnTransportError && TRANSIENT_INFRA_STDERR_RE.test(diagnostic.stderrExcerpt)) {
+      pi.logger?.warn?.(`[UKit] ${reason} Transient filesystem error — treated as "could not verify", not as a block.`);
+      return { block: false, context, invoked };
+    }
     if (failClosedOnTransportError) {
       return { block: true, reason, context, invoked };
     }
