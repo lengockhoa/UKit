@@ -437,6 +437,36 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
   return { results, elapsedMs, budgetMs: totalBudgetMs, budgetExhausted, skippedFailClosed };
 }
 
+// TASK-006 (SPEC §S6, F-RC-2): a timed-out in-proc step abandons its
+// Promise.race loser — when that loser holds ref'd libuv handles (timers,
+// watchers, sockets) the event loop stays pinned and the host waits the full
+// registered 30–73s timeout for a process that already produced its verdict.
+// Every emit path ends here: flush stdout/stderr, then exit explicitly. The
+// flush is bounded — a reader that never drains must not turn the fix into a
+// new stall.
+const FLUSH_EXIT_MS = Number(process.env.UKIT_HOOK_FLUSH_EXIT_MS || 2000);
+
+function flushStream(stream) {
+  return new Promise((resolve) => {
+    try {
+      // end() flushes every queued chunk before invoking the callback —
+      // including when the stream was already ended/destroyed (the callback
+      // still fires, with an error we deliberately ignore).
+      stream.end(() => resolve());
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function flushAndExit(code) {
+  await Promise.race([
+    Promise.all([flushStream(process.stdout), flushStream(process.stderr)]),
+    new Promise((resolve) => setTimeout(resolve, FLUSH_EXIT_MS).unref()),
+  ]);
+  process.exit(code);
+}
+
 try {
   let argv = process.argv.slice(2);
   // TASK-234: `--emit-verdict` adapts the runner for Claude Code settings.json
@@ -493,16 +523,16 @@ try {
       });
       if (emitVerdict) {
         process.stdout.write(deny);
-        process.exitCode = 0;
       } else {
         process.stdout.write(JSON.stringify({
           results: [],
           wrapperError: 'stdin staging truncated — fail-closed chain refused',
           stdinTruncated: true,
         }));
-        process.exitCode = 2;
       }
-      process.exit(emitVerdict ? 0 : 2);
+      // TASK-006: flush before exit — a bare process.exit can truncate a
+      // verdict still queued on the pipe.
+      await flushAndExit(emitVerdict ? 0 : 2);
     }
   }
   const chain = await run(payloadText, scriptPaths, {
@@ -595,10 +625,14 @@ try {
       }
     }
   }
+  // TASK-006 (F-RC-2): the verdict is on the wire — exit now. Waiting for a
+  // natural exit lets an abandoned in-proc step's ref'd handles pin the loop
+  // until the host's registered timeout kills us.
+  await flushAndExit(process.exitCode ?? 0);
 } catch (error) {
   process.stdout.write(JSON.stringify({
     results: [],
     wrapperError: error?.message || String(error),
   }));
-  process.exitCode = 1;
+  await flushAndExit(1);
 }
