@@ -1,78 +1,79 @@
-# UKit pstack Capability Roadmaps
+# UKit Evolution Roadmaps — Selected pstack Capabilities
 
-> Status: architecture baseline approved for incremental implementation
+> Status: merge-first architecture baseline
 > Updated: 2026-09-22
-> Source corpus: [`../uKit_pstack_Master_v6.md`](../uKit_pstack_Master_v6.md)
+> Research source: [`../uKit_pstack_Master_v6.md`](../uKit_pstack_Master_v6.md)
 
 ## Purpose
 
-This suite turns the broad pstack research corpus into a bounded, merge-first evolution plan for UKit. It is not a pstack clone and it is not a runtime prompt. Current UKit source remains authoritative.
+This suite selects useful pstack ideas and merges them into UKit’s current owners. It does not create a pstack clone, a second control plane, or a catalog of new public commands. The master document remains a research corpus; current UKit source remains authoritative.
 
-The target is a stronger engineering operating system for implementation, bug fixing, issue delivery, architecture, verification, and autonomous completion without slowing ordinary work.
-
-## Governing Formula
+The target is simple:
 
 ```text
-Large capability library
+large capability library
 + aggressive relevance filtering
 + adaptive rigor
 + fast path
-+ dynamic escalation
-= powerful but still fast
++ evidence-driven escalation
+= more capable UKit without slower daily work
 ```
 
-The non-negotiable policy is:
+The governing rule is:
 
 > No ceremony without evidence of need.
 
-## Target Architecture
+## One Architecture, Not Many Proposals
 
-One resolved control-plane route owns all orchestration decisions:
+All accepted ideas map into five existing ownership areas:
+
+| Existing owner | Capabilities merged into it |
+|---|---|
+| Task routing + execution contracts | R0-R4, ceremony budget, Fast Path, capability activation/suppression, model/subagent limits |
+| Context + impact | bounded understanding, analog/precedent detection, blast radius, architecture signals |
+| Verification + execution ledger | proportional verification, artifact evidence, completion predicates, escalation receipts |
+| Continuation + memory/learning | workflow phase, hypotheses/decisions, handoff, candidate overlays |
+| Tests + diagnostics | behavioral evaluation, cost/latency guardrails, cross-engine conformance |
+
+“Bug fix,” “issue implementation,” “architect,” “Arena,” “Swarm,” and similar pstack concepts are workflow policies or conditional modes inside these owners. They are not new top-level engines.
+
+## Control Flow
 
 ```text
-request + task constraint + source evidence
-  -> intent and mutability
-  -> preliminary execution lane
-  -> rigor R0-R4 and ceremony budget
-  -> bounded context and impact evidence
-  -> final execution lane
-  -> required / recommended / suppressed capabilities
-  -> model and subagent policy
-  -> execution and proportional verification
-  -> evidence-backed completion or upward escalation
+request
+  -> existing task router resolves intent and preliminary lane
+  -> execution contract adds rigor and ceremony ceiling
+  -> bounded context supplies evidence
+  -> same route is finalized
+  -> only relevant capabilities activate
+  -> execute, verify, complete or escalate
 ```
 
-Adaptive Rigor does not become a second router. It extends the current task route and canonical execution contracts. Execution mode describes the work lane; rigor bounds the permitted ceremony and required proof.
+Execution mode answers what kind of work is happening. Rigor answers how much ceremony and proof that work may consume. Both live in one resolved route object.
 
 ## Documents
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — unified control plane, invariants, R0-R4, budgets, escalation, and design decisions.
-- [`ADOPTION_MATRIX.md`](ADOPTION_MATRIX.md) — capability-by-capability decisions: merge, adapt, experiment, defer, or reject.
-- [`ROADMAP.md`](ROADMAP.md) — dependency order, milestones, rollout waves, and program exit gates.
-- [`STATUS.md`](STATUS.md) — compact implementation tracking and roadmap state.
-- [`roadmaps/`](roadmaps/) — twelve implementation-ready specifications with acceptance and rollback gates.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — merged target contract and invariants.
+- [`ADOPTION_MATRIX.md`](ADOPTION_MATRIX.md) — keep/merge/adapt/experiment/defer/reject decisions.
+- [`ROADMAP.md`](ROADMAP.md) — six implementation streams with more than ten incremental milestones.
+- [`STATUS.md`](STATUS.md) — compact progress tracker.
+- [`roadmaps/`](roadmaps/) — implementation-ready specifications for each stream.
 
-## Roadmap Order
+## Six Implementation Streams
 
-| ID | Roadmap | Outcome |
+| ID | Stream | Existing owners extended |
 |---|---|---|
-| R01 | Control-plane contract | One canonical resolved route schema |
-| R02 | Adaptive Rigor & Fast Path | R0-R4, ceremony ceilings, safe fast path |
-| R03 | Evidence-driven escalation | Runtime reclassification without restart |
-| R04 | Capability policy | Required/recommended/suppressed decisions |
-| R05 | Bug-fix workflow | Root-cause-first, bounded recovery |
-| R06 | Issue implementation workflow | Small-to-large implementation composition |
-| R07 | Verification & completion | Proportional proof and artifact-aware gates |
-| R08 | Impact & architecture rigor | Conditional design, blast radius, deliberation |
-| R09 | Resumable workflow state | Compact continuation and decision evidence |
-| R10 | Learning & overlays | Candidate-based tuning without policy contamination |
-| R11 | Evaluation & rollout | Quality, latency, cost, correction-rate guardrails |
-| R12 | Advanced autonomy experiments | Arena/swarm/program orchestration behind evidence |
+| M01 | Unified Route, Adaptive Rigor & Fast Path | execution contracts, task routing, route mirrors |
+| M02 | Bug Fix & Issue Implementation | task routing, triage, context resolver, workflow policy |
+| M03 | Verification, Evidence & Conditional Design | verification plan, impact context, ledger, review policy |
+| M04 | Continuity & Safe Learning | continuation, execution ledger, memory and learning candidates |
+| M05 | Evaluation & Cross-Engine Rollout | tests, diagnostics, adapter parity |
+| M06 | Advanced Capability Experiments | existing orchestrator/model tiers behind gates only |
 
-R01-R03 establish the foundation. R04-R07 deliver the highest daily value. R08-R10 add rigor only where justified. R11 gates promotion. R12 remains experimental until earlier stages meet measured quality and cost thresholds.
+M01-M03 deliver the new daily UKit. M04 preserves continuity and enables safe improvement. M05 decides whether behavior is promoted. M06 is not part of the default runtime unless experiments prove net value.
 
 ## Implementation Rule
 
-A roadmap may begin only when its dependencies and entry gate are satisfied. Each implementation cycle must revalidate current source and, for concepts ported from pstack, recheck the current upstream implementation. The snapshot recorded in the master was observed on 2026-09-21 and must not be treated as permanently current.
+Each stream is divided into small milestones that produce a usable, verifiable improvement. Before implementing a milestone, revalidate current UKit source and any upstream pstack concept it uses. The master records an upstream snapshot observed on 2026-09-21; it is not a permanent API contract.
 
-No roadmap may introduce a parallel task router, validator, model-tier table, verification planner, evidence ledger, memory store, or handoff system when the current subsystem can be extended coherently.
+No milestone may add a parallel router, validator, playbook engine, principle engine, verification engine, evidence store, model-tier table, memory store, or handoff system when an existing owner can absorb the behavior.

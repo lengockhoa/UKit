@@ -1,128 +1,203 @@
-# Program Roadmap
+# Consolidated Program Roadmap
 
-## Delivery Strategy
+## Strategy
 
-The program is dependency-driven, not calendar-driven. Each roadmap must ship a useful improvement and preserve current behavior before the next layer begins. No stage requires the full architecture to exist before users receive value.
+The program has six implementation streams, not a new subsystem for every pstack idea. It contains fourteen incremental milestones so work can ship in small, trackable cycles. Every milestone modifies an existing owner or adds a thin policy consumed by that owner.
 
 ```text
-Foundation: R01 -> R02 -> R03
-Daily workflows: R04 -> R05 + R06 -> R07
-Advanced rigor: R08 -> R09 -> R10
-Promotion gate: R11
-Experiments: R12
+M01 Unified route and rigor
+  -> M02 daily workflows
+  -> M03 verification and conditional design
+  -> M04 continuity and learning
+  -> M05 integrated evaluation
+  -> M06 optional experiments
 ```
 
-R05 and R06 may proceed in parallel after R04 if they touch isolated workflow-policy files; changes to canonical contracts and installed mirrors remain serialized.
+Evaluation fixtures begin in the first milestone even though integrated promotion happens in M05.
 
-## Wave A — One Control Plane
+## M01 — Unified Route, Adaptive Rigor & Fast Path
 
-### R01 — Resolved Task Contract
+**Existing owners:** `src/core/executionContracts.js`, `src/index/taskRouting.js`, `src/core/runtimeConfig.js`, installed route mirrors and consistency tests.
 
-Unify route output around a versioned contract while retaining all existing execution modes, completion behavior, model tiers, and adapter parity. This creates one extension point for rigor and workflow policy. User-visible improvement: clearer and more stable routing diagnostics without changing normal work.
+**Outcome:** one resolved route contains the existing execution lane plus R0-R4, a ceremony ceiling, activation/suppression evidence, and dynamic escalation state.
 
-Entry: current execution-contract sync tests are green. Exit: source and installed route helpers emit semantically equivalent route contracts, informational tasks have no mutation debt, and old consumers remain compatible.
+### Milestone 1.1 — Versioned resolved-route contract
 
-### R02 — Adaptive Rigor & Fast Path
+Add an additive route schema around existing fields; preserve all current mode, informational, completion, and tier behavior. Lock source/mirror parity and compatibility before changing defaults.
 
-Add R0-R4 classification, ceremony ceilings, suppression decisions, and a formal fast path before optional skill/playbook activation. User-visible improvement: tiny edits perform only locate, edit, targeted verification, and completion unless evidence forces escalation.
+**Usable improvement:** stable diagnostics and a single extension surface.
 
-Entry: R01 route schema exists. Exit: golden fixtures prove low-risk tasks suppress heavyweight capabilities and high-risk signals cannot remain R0/R1.
+**Exit gate:** existing routing suite passes; old consumers work; source and installed helper emit equivalent compact fields.
 
-### R03 — Evidence-Driven Escalation
+### Milestone 1.2 — R0-R4 and ceremony budget in shadow mode
 
-Allow context, impact, edit, and verification receipts to raise route rigor or lane without restarting the task. User-visible improvement: a deceptively small change becomes safer as soon as shared impact is discovered.
+Derive rigor from existing scores plus hard risk signals. Produce budget and reason codes but do not alter execution. Compare classifications against golden fixtures.
 
-Entry: R02 budgets and reason codes exist. Exit: deterministic transition tests cover local-to-shared, targeted-test failure, schema/security, and repeat-failure escalation; no automatic mid-run de-escalation occurs.
+**Usable improvement:** maintainers can inspect over- and under-classification safely.
 
-## Wave B — High-Value Workflows
+**Exit gate:** all seeded security/schema/shared/public-contract tasks classify above Fast Path; representative tiny edits remain R0/R1.
 
-### R04 — Capability Activation and Suppression
+### Milestone 1.3 — Fast Path enforcement
 
-Compile route evidence and budgets into a tiny active set of required, recommended, and suppressed capabilities. User-visible improvement: UKit has a large skill library without activating irrelevant skills, agents, reviews, or design phases.
+For R0/R1, suppress unrelated context, design, impact, subagents, smart calls, broad review, and broad verification. Use `Locate -> Edit -> Targeted Verify -> Done` through existing tiny/local lanes.
 
-Entry: R02 route contains rigor and budget. Exit: every optional expensive capability has an evidence predicate, suppression reason, and budget check; active skill compatibility remains bounded.
+**Usable improvement:** immediate reduction in ceremony for daily edits.
 
-### R05 — Bug-Fix Workflow
+**Exit gate:** fast-path fixtures show no heavyweight activation and retain required write/targeted evidence.
 
-Compose index triage, hypotheses, root-cause evidence, minimal fix, targeted verification, and bounded recovery into the existing `find-cause` lane. User-visible improvement: faster root-cause fixes with fewer repeated dead ends.
+### Milestone 1.4 — Evidence-driven escalation
 
-Entry: R03 escalation and R04 capability policy exist. Exit: representative deterministic, intermittent, shared-runtime, and non-reproducible bug fixtures finish with root-cause/evidence status and respect attempt limits.
+Consume context, impact, diff, failure, and verification receipts to raise rigor/lane monotonically. Invalidate only stale downstream plans and continue from current progress.
 
-### R06 — Issue Implementation Workflow
+**Usable improvement:** deceptively small tasks become safe without making every task expensive upfront.
 
-Compose issue normalization, analog discovery, conditional design, implementation, targeted verification, impact widening, and completion into existing implementation lanes. User-visible improvement: small feature requests stay light while broad changes receive design and impact work only when necessary.
+**Exit gate:** local-to-shared, schema, security, unexpected-diff, and repeated-failure transitions are deterministic; no automatic mid-run de-escalation.
 
-Entry: R03 and R04. Exit: tiny, local, standard, shared, and migration-like issue fixtures choose appropriate rigor and complete with no duplicate workflow engine.
+## M02 — Bug Fix & Issue Implementation
 
-### R07 — Verification and Completion Proof
+**Existing owners:** task router, bug triage, resolver, impact context, execution contracts, current skills and agent policies.
 
-Integrate rigor depth with the existing verification planner and completion ledger, including artifact-aware evidence. User-visible improvement: neither over-testing trivial work nor declaring risky UI/runtime/migration work done from build output alone.
+**Outcome:** two high-value workflow policies compose existing capabilities; no generic playbook engine is required.
 
-Entry: R05/R06 workflow contracts. Exit: completion predicates are generated from mode, rigor, task invariants, and discovered impact; targeted-first behavior remains default; real-artifact fixtures are enforced where required.
+### Milestone 2.1 — Capability policy compiler
 
-## Wave C — Conditional Intelligence and Continuity
+For each route, resolve optional capabilities into `required`, `recommended`, and `suppressed`, each with an evidence reason and budget result. Preserve the current small active-skill set.
 
-### R08 — Impact and Architecture Rigor
+**Usable improvement:** a large registry activates only a tiny relevant subset.
 
-Add novelty/precedent signals, design depth D0-D4 under task rigor, and conditional challenge/review. User-visible improvement: architecture effort is reserved for actual design choices and wide effects.
+**Exit gate:** every expensive candidate—impact, design, TDD, review, subagent, smart tier, broad verification—has a deterministic activation predicate and suppression reason.
 
-Entry: R07 evidence vocabulary. Exit: established-pattern tasks suppress design; new boundaries and competing designs elevate it; Arena remains off unless multiple consequential alternatives exist.
+### Milestone 2.2 — Root-cause bug workflow
 
-### R09 — Resumable Workflow and Decision State
+Compose locate/triage, bounded hypothesis, evidence for/against, minimal fix, targeted reproduction, regression verification, and bounded recovery inside `find-cause`. Store rejected hypotheses compactly for the run.
 
-Persist compact route, budget, phase, invariants, hypotheses/decisions, receipts, and next action through compaction or handoff. User-visible improvement: “continue” resumes correctly without rereading the whole repository or research corpus.
+**Usable improvement:** fewer repeated guesses and stronger “fixed” claims.
 
-Entry: stable workflows and evidence from R05-R08. Exit: interruption/compaction fixtures resume from the next valid phase, invalidate stale plans on source change, and do not duplicate completed steps.
+**Exit gate:** deterministic, intermittent, shared-runtime, and non-reproducible bug fixtures return an explicit root-cause/evidence state and respect attempt limits.
 
-### R10 — Candidate Learning and Overlays
+### Milestone 2.3 — Issue implementation workflow
 
-Feed observed suppressions, escalations, corrections, and workflow outcomes into the existing candidate-learning system. User-visible improvement: UKit can propose scoped refinements without silently changing stable behavior.
+Compose goal/done-condition normalization, analog lookup, conditional design, implementation, targeted verification, impact widening, and completion across `local-build`, `shared-edit`, and `map-impact`.
 
-Entry: R09 durable run records and R11-compatible metrics schema. Exit: candidate promotion remains explicit, contradictions are detected, overlays are deltas rather than forks, and project/user leakage tests pass.
+**Usable improvement:** small feature requests stay lightweight while shared changes gain appropriate rigor.
 
-## Wave D — Measure Before Expanding
+**Exit gate:** tiny, local, standard, shared, cross-engine, and migration-like issue fixtures choose the expected route and proof level.
 
-### R11 — Evaluation, Compatibility, and Rollout
+## M03 — Verification, Evidence & Conditional Design
 
-Create representative behavioral suites and shadow/canary rollout gates for route quality, completion quality, latency, context/tool cost, human correction, and cross-engine conformance. User-visible improvement: new intelligence cannot quietly make ordinary work slower or less reliable.
+**Existing owners:** `verificationPlan.js`, impact catalog/context, execution ledger, completion gate, model/subagent policy.
 
-Entry: each prior roadmap contributes fixtures and telemetry. Exit: promotion thresholds are defined and met against the pre-program baseline; rollback is one config/version boundary; Claude, Codex, and OMP behavior contracts pass.
+**Outcome:** proof strength follows actual risk; architecture ceremony activates only for novelty and consequential alternatives.
 
-Although numbered later, R11's measurement primitives begin in R01 and evolve continuously. The final R11 phase validates the integrated system.
+### Milestone 3.1 — Rigor-aware verification and completion
 
-### R12 — Advanced Autonomy Experiments
+Feed rigor ceilings and discovered impact into the existing targeted-first planner. Compile completion requirements from execution mode, rigor, task invariants, and artifact class.
 
-Experiment with Arena, Swarm, smart judge, dynamic workflow synthesis, and program orchestration behind R4/evaluation gates. User-visible improvement is optional deeper reasoning for rare hard work, with zero cost to default routes.
+**Usable improvement:** trivial tasks avoid broad suites; risky tasks cannot finish from weak evidence.
 
-Entry: R11 baseline and rollback gates pass. Exit: each experiment demonstrates a statistically or operationally meaningful quality gain that exceeds added latency/cost and does not weaken safety; otherwise it stays disabled or is removed.
+**Exit gate:** UI/runtime/migration/packaging fixtures require outcome-appropriate evidence; informational and delivery-only tasks never acquire write debt.
 
-## Dependency Matrix
+### Milestone 3.2 — Precedent, novelty, and architecture signals
 
-| Roadmap | Depends on | Can run beside | Blocks |
-|---|---|---|---|
-| R01 | Current green baseline | Documentation/index work | R02 |
-| R02 | R01 | Fast-path benchmark authoring | R03, R04 |
-| R03 | R02 | Telemetry fixture design | R05, R06 |
-| R04 | R02 | R03 late tests | R05, R06 |
-| R05 | R03, R04 | R06 | R07, R09 |
-| R06 | R03, R04 | R05 | R07, R09 |
-| R07 | R05, R06 | Evaluation fixture collection | R08, R09 |
-| R08 | R07 | R09 schema design | R12 |
-| R09 | R05-R08 stable contracts | R08 late tests | R10 |
-| R10 | R09, metrics schema | R11 analysis | Advanced promotion |
-| R11 | Metrics from all stages | Continuous throughout | R12 promotion |
-| R12 | R08, R09, R11 | Isolated experiments only | None |
+Extend context/impact evidence with established analog, new ownership boundary, new state/persistence/interface, cross-engine effect, and competing-solution signals.
 
-## Program-Wide Specification Template
+**Usable improvement:** UKit can distinguish “follow the existing pattern” from real architecture work.
 
-Every roadmap specification contains: objective and user value; current baseline and ownership; scope and non-goals; dependencies and entry gate; functional and non-functional requirements; data contracts and reason codes; affected source/mirror/test surfaces; ordered implementation slices; targeted, consistency, integration, and behavioral verification; acceptance and exit criteria; compatibility and migration; observability; rollback; risks; and explicit deferred work.
+**Exit gate:** strong precedent lowers design depth; novelty raises it within task-rigor ceiling; signals are source-backed rather than keyword-only.
 
-## Release and Rollout Policy
+### Milestone 3.3 — Conditional design and review modes
 
-Implementation should use additive route fields, shadow classification, and configuration gates before changing defaults. Each roadmap should land in the smallest publishable increment. If implementation changes the package version, the repository release policy requires `npm publish --dry-run`, real `npm publish`, and verification that the npm version equals `package.json` in the same cycle.
+Represent D0-D4 as depth inside the route, not as a Design Router. Reuse architect/reviewer/model roles. Challenge, adversarial review, or judge activates only on explicit evidence and budget.
 
-No pstack roadmap may copy that repository-only release policy into shipped project templates.
+**Usable improvement:** serious architecture receives challenge while normal coding avoids Arena-like overhead.
 
-## Program Completion Gate
+**Exit gate:** R0 cannot activate design; R2 defaults to D0/D1; R3/R4 can reach deeper modes; no Arena activation occurs from vague words alone.
 
-The integrated program is complete only when representative R0/R1 tasks are no slower in ceremony than the baseline, R2 workflows improve completion quality without unacceptable latency, R3/R4 tasks demonstrate stronger impact and outcome evidence, dynamic escalation catches seeded hidden risk, task routes remain provider-neutral across all adapters, learning cannot mutate stable policy without promotion, and advanced experiments remain opt-in unless measured gains justify default activation.
+## M04 — Continuity & Safe Learning
+
+**Existing owners:** route summary, continuation state, execution ledger, stop coordinator, handoff, memory and learning candidates.
+
+**Outcome:** long tasks resume accurately and improve through proposals rather than self-modifying stable policy.
+
+### Milestone 4.1 — Compact resumable workflow state
+
+Persist route version, mode, rigor, remaining budget, phase, invariants, bounded hypotheses/decisions, receipts, escalation history, and next action. Resume without rereading the master or repeating completed phases.
+
+**Usable improvement:** `continue` and post-compaction work restart at the correct step.
+
+**Exit gate:** interruption, compaction, and handoff fixtures resume deterministically; source/index changes invalidate affected plans; stale task boundaries reset state.
+
+### Milestone 4.2 — Candidate learning and delta overlays
+
+Convert repeated corrections, suppressions, escalations, and outcomes into scoped candidates. Reuse current manual promotion and hygiene. Store deltas, never copied workflow forks.
+
+**Usable improvement:** UKit proposes better defaults without silently changing behavior.
+
+**Exit gate:** promotion requires evidence; contradictions become conditional rules; user/project/session data cannot leak across scope; rollback removes an overlay cleanly.
+
+## M05 — Evaluation & Cross-Engine Rollout
+
+**Existing owners:** Vitest suites, consistency tests, diagnostics, route telemetry, adapter fixtures.
+
+**Outcome:** capability growth is accepted only when quality improves without unacceptable ceremony, latency, or cost.
+
+### Milestone 5.1 — Behavioral benchmark corpus
+
+Build representative tasks for R0-R4, bug types, issue scopes, hidden-impact escalation, artifact verification, continuation, and negative requirements. Record the current UKit baseline before changing defaults.
+
+**Usable improvement:** regressions become visible and reproducible.
+
+**Exit gate:** corpus runs deterministically enough for comparative gates and includes Vietnamese/English prompt variants.
+
+### Milestone 5.2 — Shadow, canary, and adapter promotion
+
+Measure route accuracy, completion quality, human correction, context/tool/subagent/smart usage, and elapsed time. Verify equivalent stable-role behavior across Claude, Codex, and OMP. Promote features progressively with one-boundary rollback.
+
+**Usable improvement:** safer rollout with measurable proof that Fast Path remains fast.
+
+**Exit gate:** R0/R1 ceremony does not regress versus baseline; seeded hidden risk escalates; R2-R4 quality gates pass; adapter contracts remain provider-neutral.
+
+## M06 — Advanced Capability Experiments
+
+**Existing owners:** current orchestrator, subagent policy, model tiers, design/review modes, continuation and evaluation.
+
+**Outcome:** rare high-complexity work can gain deeper reasoning without imposing default runtime cost.
+
+### Milestone 6.1 — Arena, Swarm, and smart-judge experiments
+
+Arena is a conditional multi-candidate design mode; Swarm is parallel independent fact gathering; smart judge synthesizes evidence. Parallel mutation of one worktree remains forbidden.
+
+**Usable improvement:** optional deeper analysis for truly contested or broad work.
+
+**Exit gate:** each experiment demonstrates net quality gain over the best single-agent route after latency/cost; otherwise it remains disabled or is removed.
+
+### Milestone 6.2 — Dynamic workflow and program orchestration experiment
+
+Only after stable route, workflow, evidence, continuation, and evaluation contracts exist, test bounded dynamic workflow composition and multi-task orchestration in isolation.
+
+**Usable improvement:** potential support for long autonomous programs without burdening daily work.
+
+**Exit gate:** finite no-progress breaker, isolation, rollback, and completion evidence hold under fault injection; no automatic promotion to default.
+
+## Dependency and Parallelism
+
+| Stream | Depends on | Safe parallel work |
+|---|---|---|
+| M01 | Current green baseline | Benchmark fixture authoring |
+| M02 | M01.1-M01.4 | Bug and issue fixtures may proceed separately |
+| M03 | M01, M02 contracts | Artifact-fixture authoring |
+| M04 | Stable M02/M03 state vocabulary | M05 metric definitions |
+| M05 | Evidence from all earlier milestones | Runs continuously from M01 |
+| M06 | M03-M05 exit gates | Isolated experiments only |
+
+Shared canonical files and installed mirrors are changed serially. Read-only research and independent fixture design may run in parallel.
+
+## Standard Specification and Release Gate
+
+Each stream specification defines current owner, scope/non-goals, entry gate, functional and non-functional contracts, source/mirror/test surfaces, ordered slices, acceptance, rollback, and deferred work. Implementation must begin with current-source and upstream revalidation.
+
+If an implementation cycle changes the package version, the repository policy requires `npm publish --dry-run`, real `npm publish`, and verification that npm equals `package.json` before completion. That repository-only policy must never be copied into shipped templates.
+
+## Program Completion
+
+The merged UKit is complete when tiny work remains tiny, normal bug and issue work completes with stronger targeted proof, hidden risk escalates before unsafe completion, architecture and multi-agent modes stay evidence-gated, interrupted work resumes correctly, learning remains candidate-based, and the same capability-role contracts hold across supported engines.

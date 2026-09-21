@@ -2,50 +2,44 @@
 
 > Updated: 2026-09-22
 > Tracking scope: only `docs/pstack/`
-> Runtime source of truth: current UKit source and tests
+> Runtime truth: current UKit source and tests
 
 ## Current State
 
-Research intake is complete enough to plan. Compatibility analysis and the merge-first target architecture are complete. No runtime implementation from these roadmaps has started.
+The broad pstack intake has been reduced to six merge-first streams and fourteen incremental milestones. Architecture and compatibility decisions are complete. No runtime implementation from these roadmaps has begun.
 
-The current upstream pstack repository could not be freshly fetched during the architecture session because the web tool returned a model/backend availability error. The master records snapshot version `0.15.2`, observed `2026-09-21`. Every implementation roadmap therefore carries a mandatory upstream-revalidation entry gate; no phase may assume that snapshot is current.
+Fresh upstream access failed during the architecture session because the web tool reported model/backend unavailability. The master records pstack snapshot `0.15.2`, observed on 2026-09-21. Every implementation stream must revalidate current upstream before adapting behavior.
 
 ## Program Board
 
-| ID | Status | Dependencies | Deliverable | Exit evidence |
-|---|---|---|---|---|
-| R01 | Ready | Current baseline | Resolved route contract | Contract, parity, regression tests |
-| R02 | Planned | R01 | R0-R4 + ceremony budget + Fast Path | Golden route and latency/ceremony fixtures |
-| R03 | Planned | R02 | Dynamic escalation | Transition and cache invalidation tests |
-| R04 | Planned | R02 | Capability activation/suppression | Predicate and reason-code fixtures |
-| R05 | Planned | R03, R04 | Bug-fix workflow | Bug scenario matrix |
-| R06 | Planned | R03, R04 | Issue workflow | Issue scope matrix |
-| R07 | Planned | R05, R06 | Verification/completion proof | Artifact and completion-gate tests |
-| R08 | Planned | R07 | Impact/design rigor | Novelty/precedent/design fixtures |
-| R09 | Planned | R05-R08 | Resumable workflow state | Compaction/handoff recovery tests |
-| R10 | Planned | R09 | Candidate learning/overlays | Promotion/conflict/scope tests |
-| R11 | Planned/continuous | Metrics from all stages | Evaluation and rollout gates | Baseline comparison + adapter conformance |
-| R12 | Deferred experiment | R08, R09, R11 | Advanced autonomy modes | Measured gain or explicit rejection |
+| Stream | Status | Milestones | Existing owners | Exit evidence |
+|---|---|---:|---|---|
+| M01 Unified route, rigor, Fast Path | Ready | 1.1-1.4 | execution contracts, task router, runtime config, mirrors | parity, golden classification, Fast Path, escalation tests |
+| M02 Bug fix and issue implementation | Planned | 2.1-2.3 | router, triage, resolver, impact, workflow policy | capability, bug-scenario, issue-scope fixtures |
+| M03 Verification, evidence, conditional design | Planned | 3.1-3.3 | verification plan, impact, ledger, model/review policy | artifact, precedent/novelty, design-depth tests |
+| M04 Continuity and safe learning | Planned | 4.1-4.2 | continuation, ledger, handoff, memory/learning | resume, invalidation, scope/promotion tests |
+| M05 Evaluation and cross-engine rollout | Planned/continuous | 5.1-5.2 | tests, diagnostics, adapter parity | baseline comparison and engine conformance |
+| M06 Advanced experiments | Deferred | 6.1-6.2 | existing orchestrator and model tiers | measured net gain or explicit rejection |
 
-Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`, `Evaluated`, `Deferred`, and `Rejected`. A roadmap is not `Implemented` until its source, installed mirrors, and targeted tests are complete. It is not `Evaluated` until its behavioral and cost gates pass.
+Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`, `Evaluated`, `Deferred`, and `Rejected`. A stream is not `Implemented` until source, installed mirrors, and targeted tests are complete. It is not `Evaluated` until behavior and cost gates pass.
 
-## Decisions Locked by This Architecture Pass
+## Locked Consolidation Decisions
 
-- UKit will not clone pstack commands, skills, or packages one-to-one.
-- Adaptive Rigor runs before optional skill/playbook activation but remains part of one resolved route pipeline.
-- Execution mode and rigor are separate fields in one route object.
-- Ceremony Budget is a ceiling, not a required step count.
-- Fast Path is the strengthened `tiny-fix`/`local-fix` behavior, not a parallel runtime.
-- Runtime evidence may escalate a task monotonically; the task is not restarted.
-- Optional expensive capabilities must provide activation evidence or be explicitly suppressed.
-- Bug fix and issue implementation are the first composed workflows.
-- Verification, impact, model tiers, evidence, memory, and handoff extend existing owners.
-- Arena, Swarm, smart judge, workflow synthesis, program orchestration, shipping automation, and broad user-scope storage are not defaults.
+- Do not clone pstack commands, skills, packages, or its full subsystem map.
+- Use one resolved task route; Adaptive Rigor is a contract dimension, not a second router.
+- Merge Fast Path into `tiny-fix`/`local-fix`.
+- Merge Ceremony Budget into execution contracts and route policy.
+- Merge dynamic escalation into current route/ledger state.
+- Treat bug fix and issue implementation as composed policies over current lanes, not a generic playbook engine initially.
+- Keep context/impact, verification/evidence, continuation/memory, and model tiers under their existing owners.
+- Treat principles as machine-checkable policy metadata where possible, not a new prose engine.
+- Keep Arena, Swarm, judge, dynamic workflow synthesis, and program orchestration disabled experiments until evaluation proves value.
+- Reject always-on design, agents, TDD, broad verification, or review.
 
 ## Next Action
 
-Implement R01 only after revalidating current source/index and current upstream concepts. Keep changes additive, extend canonical execution-contract ownership first, and establish compatibility fixtures before R02 changes default routing.
+Implement only M01.1 first: define the additive resolved-route contract and compatibility tests. Do not implement the whole rigor system in that cycle. After M01.1 passes source/mirror parity, proceed to shadow-only M01.2.
 
 ## Update Protocol
 
-When a roadmap begins, update its row, add the implementation branch/commit reference if available, and record only compact exit evidence here. Detailed implementation notes belong in that roadmap file and significant source changes belong in `docs/WORKLOG.md` under the normal project rule. Do not duplicate source constants or mutable configuration values in this status file.
+When a milestone begins, update this board and its stream specification. Store compact exit evidence here; detailed source history belongs in `docs/WORKLOG.md` under normal project rules. Never duplicate mutable configuration values in this status file.
