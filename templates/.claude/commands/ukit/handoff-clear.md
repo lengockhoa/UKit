@@ -42,6 +42,11 @@ Write `docs/AI_HANDOFF/archive/cycle-NNN.md` (if there is anything worth archivi
 ```
 If `archive/` has > 3 files → delete oldest, append 1-line summary to `HISTORY.md`.
 
+After writing the archive file, **verify the write** — read it back and confirm
+the `ABORTED` heading is present; on mismatch or read failure retry once, on
+second failure stop and report (same rule as handoff-fullstack's "State-file
+write verification").
+
 ## Step 4 — Reset state files
 
 ```
@@ -53,6 +58,12 @@ RUN.md   → set `Phase: done` (or delete) — a live cursor that is neither `do
            makes the Stop gate refuse the next session's stops; clearing a cycle MUST close the cursor.
 tasks/TASK-*.md → delete all (keep _TEMPLATE.md)
 ```
+
+Every file rewritten above is a state file — **verify the write** on each:
+read it back and confirm the marker you just wrote (empty INDEX header,
+`_(no active cycle)_`, `Phase: done`). On mismatch or read failure retry the
+write once; on second failure STOP and report — never leave unverified state
+files behind, or the next cycle resumes from stale bytes.
 
 ## Step 5 — Report
 

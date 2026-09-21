@@ -75,6 +75,23 @@ QuietScans: <n>/<required>   # only while sweeping for stragglers near the end
 This file is the resume contract. It costs one small write per step and is what turns an
 interrupted run into a continuable one.
 
+### State-file write verification — "verify the write"
+
+Every Write/Edit to a handoff state file — `INDEX.md`, `ACTIVE.md`, `RUN.md`,
+`SPEC.md`, `PLAN.md`, `tasks/TASK-*.md` — can be silently lost to a transient
+filesystem error (the Write tool's own `open()` has been observed to fail with
+EAGAIN while the write is reported as done). After each such write:
+
+1. **Read it back** and confirm the marker you just wrote is present — the
+   `Status:` row, `Phase:`/`Cursor:` line, or section heading the write was
+   supposed to change.
+2. **On mismatch or read failure, retry the write once.**
+3. **On second failure, STOP the pipeline** and report the file plus the error —
+   never continue on unverified state. A stale `INDEX.md`/`RUN.md` is how a run
+   ships silent corruption.
+
+Wherever a step below says **verify the write**, it means this rule.
+
 ### Resume — when the run is re-invoked mid-flight
 
 If `docs/AI_HANDOFF/RUN.md` exists with `Phase:` not `done` or `blocked`, this is a
@@ -240,6 +257,7 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
 6. **Update `docs/AI_HANDOFF/INDEX.md`** — one row per task, `status=ready`. Every
    unfinished item from the Phase 0 sweep is either a row here or superseded by a
    `-R<n>` recovery row.
+   Then **verify the write** (read back the new rows).
 
 7. **Update `docs/AI_HANDOFF/ACTIVE.md`:**
    ```
@@ -249,6 +267,7 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    Tasks: <N> total
    Status: planning_done — ready for executor
    ```
+   Then **verify the write** (read back the `Status:` line).
 
 8. **Report:** task IDs, dependency graph, recovery/superseded tasks, any
    `needs_breakdown` tasks + reason.
@@ -444,6 +463,7 @@ already on disk (task files hold the full logs, git holds the code). Do all four
 
 2. **Update the run cursor** — rewrite `docs/AI_HANDOFF/RUN.md` with `Phase: I3`,
    `Cursor: wave <N> done`, `Next: wave <N+1>` (or `I4` if that was the last wave).
+   Then **verify the write** (read back the `Phase:`/`Cursor:` lines).
 
 3. **Collapse the wave in working memory.** From this point on, refer to the finished wave
    only by its one-line-per-task summary (`TASK-xxx PASS <files>`). Do not re-read the task
@@ -469,6 +489,7 @@ logs used to cost. That difference is what makes a multi-wave cycle finish in on
    - PASS tasks → `pending_review`
    - FAIL tasks → `blocked`
    - EXECUTOR_MODEL missing → `needs_executor_report`
+   Then **verify the write** (read back the updated status column).
 
 2. Verify cleanup:
    ```bash
@@ -647,6 +668,8 @@ conventions so a future session needs no transcript to understand the cycle:
    summary in `HISTORY.md` and remove it.
 3. Reset `ACTIVE.md` to its empty template; clear `INDEX.md` rows to a fresh header;
    remove `tasks/TASK-*.md`; clear `PLAN.md`/`SPEC.md` (templates stay).
+   Then **verify the write** on each reset file (read back the empty header /
+   template marker).
 4. Commit the docs + archive changes:
    `git add -A && git commit -m "handoff: finalize + archive cycle <ID>"`
 
@@ -654,6 +677,8 @@ conventions so a future session needs no transcript to understand the cycle:
 
 Set `Phase: done` in `docs/AI_HANDOFF/RUN.md`, disarm any watchdog job armed at the
 start, and emit the Final Report below.
+   Then **verify the write** (read back `Phase: done`) — a lost cursor write
+   leaves the next session resuming a finished run.
 
 ---
 
