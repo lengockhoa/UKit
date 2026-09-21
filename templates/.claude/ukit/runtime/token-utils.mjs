@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { withAsyncLock } from './async-lock.mjs';
+
 export const DEFAULT_PROMPT_CACHE_MAX_ENTRIES = 20;
 export const DEFAULT_COMPACT_HISTORY_MAX_ENTRIES = 50;
 const DEFAULT_MAX_COMPACT_ANCHORS = 3;
@@ -60,7 +62,17 @@ export async function writeJson(filePath, value) {
   const tempPath = `${filePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   try {
     await fs.writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-    await fs.rename(tempPath, filePath);
+    try {
+      await fs.rename(tempPath, filePath);
+    } catch (renameError) {
+      // EXDEV: the tmp file and the destination sit on different mounts (union
+      // mounts, per-dir bind mounts, tmpfs overlays), so rename cannot link them.
+      // The payload is already fully written — copy it over and unlink the tmp.
+      // Less atomic than rename, but the update must not be silently lost.
+      if (renameError?.code !== 'EXDEV') throw renameError;
+      await fs.copyFile(tempPath, filePath);
+      await fs.rm(tempPath, { force: true });
+    }
   } catch (error) {
     try {
       await fs.rm(tempPath, { force: true });
@@ -108,6 +120,154 @@ async function readLockOwner(lockPath) {
 // pid probe cannot prove, so the module tracks them itself.
 const inProcessLockHolders = new Map();
 
+// --- TASK-004: claim+quarantine stale reclaim (ported from async-lock.mjs:111-204) ---
+// The old reclaim was a bare stat→rm: a delayed observer could validate a stale
+// generation, then delete a DIFFERENT generation after a successor re-acquired the
+// path. The claim serializes stale observers; the quarantine detaches only the
+// generation that was validated, via one atomic rename inside the lock's parent.
+const RECLAIM_FILE = 'reclaim';
+
+function sameLockOwner(left, right) {
+  if (!left || !right) return left === right;
+  return left.pid === right.pid && left.token === right.token;
+}
+
+async function readReclaimOwner(lockPath) {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(lockPath, RECLAIM_FILE), 'utf8'));
+    const pid = Number(raw?.pid);
+    return Number.isInteger(pid) && pid > 0
+      ? { pid, token: typeof raw?.token === 'string' ? raw.token : null }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// Stale observers must claim the existing lock before removing it. The claim lives
+// inside the old generation, so a second observer cannot remove that generation while
+// the first observer is between its owner check and rm(). This closes the TOCTOU race
+// where a delayed stale observer deleted a freshly acquired successor lock.
+async function claimReclaim(lockPath, ownerToken, staleMs) {
+  const reclaimPath = path.join(lockPath, RECLAIM_FILE);
+  try {
+    const handle = await fs.open(reclaimPath, 'wx');
+    try {
+      await handle.writeFile(
+        `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now() })}\n`,
+        'utf8',
+      );
+    } finally {
+      await handle.close();
+    }
+    return true;
+  } catch (error) {
+    if (error?.code !== 'EEXIST') return false;
+
+    // A killed reclaimer can leave its claim behind. Only clear an old claim whose
+    // recorded process is gone; a live claim remains the exclusive reclaim authority.
+    try {
+      const stat = await fs.stat(reclaimPath);
+      if (Date.now() - stat.mtimeMs > staleMs) {
+        const claim = await readReclaimOwner(lockPath);
+        if (!claim || !isPidAlive(claim.pid)) {
+          await fs.rm(reclaimPath, { force: true });
+        }
+      }
+    } catch {
+      // The lock or claim vanished; the caller's normal retry handles it.
+    }
+    return false;
+  }
+}
+
+async function releaseReclaimClaim(lockPath, ownerToken) {
+  try {
+    const claim = await readReclaimOwner(lockPath);
+    if (claim?.token === ownerToken) {
+      await fs.rm(path.join(lockPath, RECLAIM_FILE), { force: true });
+    }
+  } catch {
+    // best-effort claim release; the stale-claim path handles an interrupted cleanup
+  }
+}
+
+async function quarantineReclaim(lockPath, owner, ownerToken) {
+  const quarantinePath = `${lockPath}.reclaim-${ownerToken}`;
+  try {
+    // The claim serializes stale observers. Re-read before the atomic rename so an
+    // observer never detaches a generation different from the one it validated.
+    const current = await readLockOwner(lockPath);
+    if (!sameLockOwner(current, owner)) {
+      await releaseReclaimClaim(lockPath, ownerToken);
+      return false;
+    }
+    // Rename is atomic within the lock's parent directory: the old generation is
+    // detached as one filesystem operation, so a successor created at lockPath can
+    // never be reached by cleanup of this quarantined generation.
+    await fs.rename(lockPath, quarantinePath);
+    await fs.rm(quarantinePath, { recursive: true, force: true });
+    return true;
+  } catch {
+    // Never recursively remove lockPath here. If rename lost a race or failed, the
+    // original path belongs to whoever currently holds it; a later poll can retry.
+    try {
+      await fs.rm(quarantinePath, { recursive: true, force: true });
+    } catch {
+      // best-effort cleanup of only this acquisition's quarantine path
+    }
+    return false;
+  }
+}
+
+// --- TASK-004: dropped-update journal -------------------------------------------
+// Fail-closed means a skipped mutation is LOST — the journal makes that loss
+// explicit and auditable instead of a silent unlocked write. One JSONL record per
+// drop, appended under a journal-local async lock (the main lock is unavailable —
+// that is why this path runs). Bounded: a full journal applies backpressure and
+// rejects the record rather than rewriting history, same as the ledger journal.
+const LOCK_DROP_JOURNAL_MAX_RECORDS = 128;
+const LOCK_DROP_JOURNAL_BUDGET_MS = 400;
+
+function lockDropJournalPath(filePath) {
+  return `${filePath}.lock-drops.jsonl`;
+}
+
+async function journalDroppedLockMutation(filePath, { reason, waitedMs }) {
+  const journalPath = lockDropJournalPath(filePath);
+  const record = {
+    v: 1,
+    ts: Date.now(),
+    pid: process.pid,
+    file: path.basename(filePath),
+    reason,
+    waitedMs: Math.max(0, Math.round(waitedMs)),
+  };
+  try {
+    const outcome = await withAsyncLock(
+      journalPath,
+      { deadlineMs: LOCK_DROP_JOURNAL_BUDGET_MS },
+      async () => {
+        let existing = null;
+        try {
+          existing = await fs.readFile(journalPath, 'utf8');
+        } catch (error) {
+          if (error?.code !== 'ENOENT') return false;
+        }
+        const lines = existing === null
+          ? []
+          : existing.split('\n').filter((line) => line.trim());
+        if (lines.length >= LOCK_DROP_JOURNAL_MAX_RECORDS) return false;
+        await fs.appendFile(journalPath, `${JSON.stringify(record)}\n`, 'utf8');
+        return true;
+      },
+    );
+    return outcome?.ok === true && outcome.value === true;
+  } catch {
+    return false; // journaling is best-effort; never resurrect the mutation over it
+  }
+}
+
 /**
  * Serialize read-modify-write mutations of a shared state file — across processes
  * (hook invocations run as separate node processes) and across concurrent async
@@ -117,17 +277,23 @@ const inProcessLockHolders = new Map();
  * proves the recorded holder is gone (dead pid, or no in-process holder for our own
  * pid — no owner file means a pre-token holder and keeps the legacy mtime-only
  * reclaim), so a slow-but-alive holder on a crawling disk is waited out, not stolen.
+ * Reclaim is claim+quarantine (ported from async-lock.mjs): a stale observer claims
+ * the generation, re-validates ownership, then detaches it with one atomic rename —
+ * a delayed observer can never delete a successor's live lock.
  * Release only removes a dir this acquisition still owns, so a reclaimed-then-
  * re-acquired lock is never deleted out from under its successor.
- * Liveness wins over strictness: if the lock cannot be acquired within maxWaitMs
- * the callback runs anyway (the pre-lock behaviour) — these state files are
- * advisory caches, and losing an update beats freezing a hook mid-flight.
+ * FAIL-CLOSED (TASK-004, unified with async-lock/ledger policy): if the lock cannot
+ * be acquired within maxWaitMs the callback is SKIPPED — never run unlocked — and
+ * the drop is journaled to `<file>.lock-drops.jsonl`. These state files are
+ * advisory caches: losing an update was already the accepted outcome of the old
+ * fail-open race; now it is explicit and journaled instead of a silent torn write.
  * Protocol-compatible with src/core/fileOps.js withFileLock (same `<file>.lock`
  * path and owner-file format), so CLI processes and hook processes serialize
  * against each other.
  * @param {string} filePath - state file the mutation targets (lock lives beside it)
  * @param {() => Promise<*>} fn - critical section; its result is returned
- * @returns {Promise<*>} whatever fn resolves with
+ * @returns {Promise<*|undefined>} whatever fn resolves with, or undefined when the
+ *   lock wait expired and the mutation was skipped (journaled)
  */
 export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxWaitMs = LOCK_MAX_WAIT_MS } = {}) {
   const lockPath = `${filePath}.lock`;
@@ -158,6 +324,7 @@ export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxW
     }
 
     // Someone holds the lock. Reclaim it only when the holder is provably gone.
+    let reclaimed = false;
     try {
       const stat = await fs.stat(lockPath);
       if (Date.now() - stat.mtimeMs > staleMs) {
@@ -170,9 +337,11 @@ export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxW
         const reclaimable = !owner || owner.pid === process.pid
           ? !liveInProcess
           : !isPidAlive(owner.pid);
-        if (reclaimable) {
-          await fs.rm(lockPath, { recursive: true, force: true });
-          continue; // the slot is free now — retry immediately
+        if (reclaimable && await claimReclaim(lockPath, ownerToken, staleMs)) {
+          // Detach and clean only the generation that was validated. The atomic
+          // rename makes this safe even when another process acquires lockPath
+          // immediately after the stale generation is removed.
+          reclaimed = await quarantineReclaim(lockPath, owner, ownerToken);
         }
       }
     } catch (statError) {
@@ -180,32 +349,42 @@ export async function withFileLock(filePath, fn, { staleMs = LOCK_STALE_MS, maxW
       // mount, or ELOOP/ENOENT on a dangling symlink where mkdir still reports
       // EEXIST) must not busy-spin — a bare `continue` skipped both the
       // maxWait break and the backoff sleep, looping mkdir→stat→throw forever.
-      if (Date.now() - startedAt >= maxWaitMs) break; // fail open — run unlocked
+      if (Date.now() - startedAt >= maxWaitMs) break; // fail closed — skip + journal
       if (statError?.code === 'ENOENT') continue; // lock vanished — retry immediately
       await sleep(lockBackoffDelayMs());
       continue;
     }
+    if (reclaimed) continue; // the slot is free now — retry immediately
 
-    if (Date.now() - startedAt >= maxWaitMs) break; // fail open — run unlocked
+    if (Date.now() - startedAt >= maxWaitMs) break; // fail closed — skip + journal
     await sleep(lockBackoffDelayMs());
+  }
+
+  if (!locked) {
+    // Fail closed: the mutation is dropped, never run unlocked. The drop is
+    // journaled so the lost update is auditable; callers treat undefined as
+    // "update skipped" (they already tolerated losing it silently).
+    await journalDroppedLockMutation(filePath, {
+      reason: 'lock-wait-expired',
+      waitedMs: Date.now() - startedAt,
+    });
+    return undefined;
   }
 
   try {
     return await fn();
   } finally {
-    if (locked) {
-      try {
-        // Remove the lock only if THIS acquisition still owns it: after a stale reclaim
-        // another holder may already own the dir, and deleting it would unlock their
-        // critical section for a third waiter.
-        const current = ownerStamped ? await readLockOwner(lockPath) : null;
-        if (current && current.token === ownerToken) {
-          await fs.rm(lockPath, { recursive: true, force: true });
-        }
-        if (inProcessLockHolders.get(lockPath) === ownerToken) inProcessLockHolders.delete(lockPath);
-      } catch {
-        // best-effort release; a stale lock is reclaimed by the next waiter
+    try {
+      // Remove the lock only if THIS acquisition still owns it: after a stale reclaim
+      // another holder may already own the dir, and deleting it would unlock their
+      // critical section for a third waiter.
+      const current = ownerStamped ? await readLockOwner(lockPath) : null;
+      if (current && current.token === ownerToken) {
+        await fs.rm(lockPath, { recursive: true, force: true });
       }
+      if (inProcessLockHolders.get(lockPath) === ownerToken) inProcessLockHolders.delete(lockPath);
+    } catch {
+      // best-effort release; a stale lock is reclaimed by the next waiter
     }
   }
 }

@@ -1398,13 +1398,16 @@ async function runCli() {
       routeSummary: routeState?.routeSummary ?? null,
     }, sessionConfig);
 
-    if (nextState.phase === 'hard') {
+    // TASK-004: withFileLock is fail-closed — a contended pressure lock skips the
+    // mutation and resolves undefined (journaled). Skip the advisory notice too;
+    // the next prompt re-evaluates pressure from the last committed state.
+    if (nextState?.phase === 'hard') {
       process.stdout.write(
         `[ukit-skill-router] Context pressure: hard (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). `
           + 'FIRST THING IN YOUR REPLY, tell the user plainly — do not stay silent: "Context sắp đầy — hãy gõ /compact ngay bây giờ (run /compact now)". '
           + 'Then hold heavy work: no new investigations, subagents, or large edits until the user has compacted.\n',
       );
-    } else if (nextState.phase === 'soft') {
+    } else if (nextState?.phase === 'soft') {
       process.stdout.write(
         `[ukit-skill-router] Context pressure: soft (est ${nextState.estimatedTotalTokens} / soft ${nextState.softThreshold} / hard ${nextState.hardThreshold}). `
           + 'Finish the current step, then tell the user to run /compact at the next natural pause instead of continuing indefinitely.\n',

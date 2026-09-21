@@ -110,12 +110,17 @@ async function createIndexCoreStub(contents) {
   await fs.writeFile(path.join(libDir, 'index-core.mjs'), contents, 'utf8');
   await fs.copyFile(CACHE_UTILS_TEMPLATE, path.join(indexDir, 'cache-utils.mjs'));
   // cache-utils imports its locked/atomic writeJson from the runtime sibling — ship the
-  // pair exactly like installs do.
+  // pair exactly like installs do. token-utils in turn imports async-lock.mjs for its
+  // drop journal (TASK-004), so the lock module ships too.
   const runtimeDir = path.join(tmpDir, '.claude', 'ukit', 'runtime');
   await fs.mkdir(runtimeDir, { recursive: true });
   await fs.copyFile(
     path.join(path.dirname(CACHE_UTILS_TEMPLATE), '..', 'runtime', 'token-utils.mjs'),
     path.join(runtimeDir, 'token-utils.mjs'),
+  );
+  await fs.copyFile(
+    path.join(path.dirname(CACHE_UTILS_TEMPLATE), '..', 'runtime', 'async-lock.mjs'),
+    path.join(runtimeDir, 'async-lock.mjs'),
   );
 }
 

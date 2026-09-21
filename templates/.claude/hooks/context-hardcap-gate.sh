@@ -238,7 +238,10 @@ async function readRunCursor() {
     if (synced.reset || synced.probed) {
       // Persist a clean probe too: hook processes are ephemeral, so otherwise every
       // mutation would reopen and parse the same 4MB transcript tail.
-      state = await mod.writeCompactPressureState(projectRoot, synced.state, sessionConfig);
+      // TASK-004: withFileLock is fail-closed — a contended pressure lock skips the
+      // write and resolves undefined (journaled). Keep the synced in-memory state;
+      // the gate still decides on correct data, the persist just lands next run.
+      state = (await mod.writeCompactPressureState(projectRoot, synced.state, sessionConfig)) ?? synced.state;
     }
   } catch {
     state = await mod.buildCompactPressureState(rawState, sessionConfig);

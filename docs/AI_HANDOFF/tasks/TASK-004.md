@@ -1,6 +1,6 @@
 # TASK-004 — F-5/F-5b: withFileLock policy unification + safe stale reclaim + EXDEV
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -23,6 +23,9 @@ reclaim, and fix `writeJsonAtomic` EXDEV.
   busy-spin (:74-78)
 
 ## Progress
+
+- 2026-09-21T20:39:00+07:00 · milestone: RED · last-green: none · files: tests/hooks/withFileLock.test.js (new), tests/liveness/tokenUtilsLockSpin.test.js · drift: tokenUtilsLockSpin updated to fail-closed contract (was asserting fail-open)
+- 2026-09-21T20:47:00+07:00 · milestone: GREEN · last-green: tests/hooks/withFileLock.test.js + tests/liveness/tokenUtilsLockSpin.test.js 9/9; lock-adjacent suites 36/36 · files: templates/.claude/ukit/runtime/token-utils.mjs, templates/.claude/ukit/runtime/compact-threshold.mjs, templates/.claude/hooks/context-hardcap-gate.sh, tests/hooks/withFileLock.test.js, tests/liveness/tokenUtilsLockSpin.test.js, tests/hooks/skillRouterHook.test.js · drift: compact-threshold.mjs + context-hardcap-gate.sh are the §S4-named callers (tolerate skipped mutation); skillRouterHook.test.js sandbox must ship async-lock.mjs beside token-utils.mjs (new import)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -68,3 +71,47 @@ yarn test
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp (Oh My Pi)
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec004b
+SUMMARY: `withFileLock` in token-utils.mjs is now fail-closed: on lock-timeout the mutation is skipped (never run unlocked) and the drop is journaled to `<file>.lock-drops.jsonl` (bounded 128-record JSONL under a journal-local `withAsyncLock`). Stale reclaim ported from async-lock.mjs claim+quarantine (re-validates owner before detach via atomic rename). `writeJson` catches EXDEV and falls back to copyFile+rm. Two return-value consumers fixed to tolerate undefined (compact-threshold.mjs CLI `nextState?.phase`, context-hardcap-gate.sh `?? synced.state`); all other call sites ignore the return.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 covered (normal acquire; timeout skip+journal; stale reclaim re-validation incl. live-claim serialization; concurrent-writer regression) + EXDEV unit test.
+FILES_CHANGED:
+  - templates/.claude/ukit/runtime/token-utils.mjs: fail-closed withFileLock + lock-drops journal + claim/quarantine reclaim port + writeJson EXDEV fallback
+  - templates/.claude/ukit/runtime/compact-threshold.mjs: `nextState?.phase` — tolerate skipped pressure update
+  - templates/.claude/hooks/context-hardcap-gate.sh: `?? synced.state` — tolerate skipped persist
+  - tests/hooks/withFileLock.test.js: NEW — 7 tests (acquire/release, timeout skip+journal, dead-owner reclaim, live-owner no-steal, live-claim serialization, concurrent-writer regression, EXDEV)
+  - tests/liveness/tokenUtilsLockSpin.test.js: updated to fail-closed contract (was asserting fail-open fn-runs)
+  - tests/hooks/skillRouterHook.test.js: sandbox ships async-lock.mjs beside token-utils.mjs (new import)
+TESTS_ADDED:
+  - tests/hooks/withFileLock.test.js: 7 tests listed above
+RED_OUTPUT: |
+  Test Files  2 failed (2)
+       Tests  7 failed | 2 passed (9)
+  × lock timeout skips the mutation and journals the drop — never writes unlocked → expected true to be false
+  × never reclaims a stale-looking lock whose recorded owner is still alive → expected true to be false
+  × a live reclaim claim serializes stale observers — the claimed generation is not removed → expected true to be false
+  × concurrent writers never interleave → overlap=true (unlocked RMW interleaved)
+  × writeJson EXDEV fallback → cross-device link not permitted
+  × tokenUtilsLockSpin ELOOP → expected true to be false (old fail-open ran fn)
+  × tokenUtilsLockSpin held lock → expected true to be false
+VERIFICATION:
+  command: yarn test tests/hooks/ (worktree, node_modules symlinked to main repo)
+  result: 954 pass / 22 fail — all 22 are environmental (ENOENT on gitignored installed `.claude/`/`.omp/` mirrors absent in worktree) or the 2 known pre-existing block-dangerous rm -rf node_modules failures; skillRouterHook matches main-repo baseline (1 env fail) after shipping async-lock.mjs in its sandbox
+  command: node --check templates/.claude/ukit/runtime/token-utils.mjs && node --check templates/.claude/ukit/runtime/compact-threshold.mjs && bash -n templates/.claude/hooks/context-hardcap-gate.sh
+  result: all clean
+  command: yarn test (full suite, worktree)
+  result: 3152 pass / 66 fail / 5 skip — every failure is environmental (missing gitignored installed copies: .claude/, .omp/, .ukit/storage/config.json) or the 2 known pre-existing block-dangerous failures; zero failures in token-utils/withFileLock/writeJson/compact-pressure paths (withFileLock 7/7, tokenUtilsLockSpin 2/2, asyncLock, stateFileLocks, fileOpsLockSpin, sessionPressureState, stateConcurrencySweep, compactThresholdHook all green)
+  output_excerpt: |
+    ✓ tests/hooks/withFileLock.test.js (7 tests) 1252ms
+    ✓ tests/liveness/tokenUtilsLockSpin.test.js (2 tests)
+    ✓ tests/hooks/sessionPressureState.test.js (9 tests) — incl. "does not reclaim a stale-looking compact-pressure lock owned by a live process"
+    ✓ tests/hooks/stateConcurrencySweep.test.js (2 tests)
+    ✓ tests/core/stateFileLocks.test.js + fileOpsLockSpin.test.js + asyncLock.test.js (36 tests)
+ISSUES: Worktree lacks installed `.claude/`/`.omp/`/`.ukit/` copies (gitignored) → ~64 mirror/parity ENOENT failures are environmental, identical class on base. token-utils.mjs now imports async-lock.mjs — any sandbox/install that ships token-utils standalone must ship the sibling (fixed in skillRouterHook.test.js; all other copy sites already ship the trio).
+HANDOFF_TO_REVIEWER: yes — DONE with fresh PASS output; reviewer picks up pending_review.
+NEXT: ready for review
