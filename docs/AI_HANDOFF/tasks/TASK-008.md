@@ -183,3 +183,30 @@ VERIFICATION:
   result: 43 pass / 0 fail
 ISSUES: none — note the ompHookBridge live/template parity test initially failed because the installed .omp mirror predates this round; mirrors re-synced (gitignored files, not part of the commit).
 NEXT: ready for review
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (same as executor — permitted via human-approved Model-Tier Guard Override, PLAN.md §Model-Tier Guard Override)
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/task008StagingSessionCodex.test.js tests/hooks/sessionPressureState.test.js tests/hooks/ompHookBridge.test.js
+  result: 131 pass / 0 fail (9 + 10 + 112)
+  command: yarn vitest run tests/hooks/
+  result: 1014 pass / 0 fail (52 files)
+  command: yarn vitest run tests/manifest/c38NoFreezeMatrix.test.js
+  result: 43 pass / 0 fail
+  command: node --check hook-payload-store.mjs + ukit-bridge.js; bash -n reset-compact-pressure.sh
+  result: all OK
+  command: node -e "(render-then-parse codex settings)" — the task file's updated Verification Command
+  result: codex settings render+parse OK
+TEST_PLAN_COVERAGE: all-followed — the 4 original cases plus fix-round regressions: ENOTDIR fail-open, real Promise.race deadline (stalled fsp.mkdir), runBeforeAgentStart session-key alignment, transcript-keyed reset delete.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none — all Round-1/2 findings verified fixed in code and by re-run: (1) hook-payload-store.mjs:139 races stage.catch(() => null) vs the deadline — any staging rejection resolves to inline, and the same catch consumes post-deadline rejections so nothing escapes runScriptChain; (2) ukit-bridge.js:200 hoists sessionId ?? transcriptPath into runtimeMetadata so every event resolves one key, and reset-compact-pressure.sh:189 dual-deletes sessions[transcript_path], covering the reverse divergence (real session_id on session_start, transcript-keyed writer records); (3) task Verification Commands now render-then-parse and the command was re-run successfully; (4) new tests assert the fixed contract including the previously-untested race path.
+  minor:
+    - file: tests/hooks/task008StagingSessionCodex.test.js:34 — comment says "deadlineMs: 1 with a slow-fs stub is the deterministic path" but this test uses only deadlineMs:0; the stub approach lives in the separate real-race test below. Harmless, but may send a reader looking for a stub that is not in this test.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fail-open is real, not cosmetic — verified by reading the race and by the ENOTDIR regression test. The session-key fix closes both divergence directions: writer-side via the runtimeMetadata hoist, reset-side via the transcript_path dual-delete.

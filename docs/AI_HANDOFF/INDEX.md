@@ -18,7 +18,7 @@ Spec: `docs/AI_HANDOFF/SPEC.md` · Plan: `docs/AI_HANDOFF/PLAN.md`
 | TASK-005 | F-15 verifier-classification | medium | S | approved_minor | Exec005 | devin/swe-2 | tasks/TASK-005.md |
 | TASK-006 | F-RC-2 runner exits after verdict | high | M | approved_minor | Exec006 | devin/swe-2 | tasks/TASK-006.md |
 | TASK-007 | F-10/OMP-2 omp Stop parity | high | L | approved_minor | Exec007 | devin/swe-2 | tasks/TASK-007.md |
-| TASK-008 | OMP-6+F-8+CX-10 staging/sessionId/codex | medium | M | changes_requested | orchestrator | devin/swe-2 | tasks/TASK-008.md |
+| TASK-008 | OMP-6+F-8+CX-10 staging/sessionId/codex | medium | M | approved_minor | orchestrator | devin/swe-2 | tasks/TASK-008.md |
 
 Queued for C44 (out of scope, PLAN.md §2): §D item 10 hardening (F-1, F-13,
 OMP-5, OMP-9, CX-9, F-6/F-7/F-9/F-11); RC-1b, RC-3a/3b/3c/3d-e amplifiers;
