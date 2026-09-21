@@ -1,4 +1,13 @@
 # Worklog
+## 2026-09-22 — C44 handoff-fullstack: transient-fs EAGAIN + omp socket-freeze + stale handoff writes (TASK-001..003)
+
+- Root cause: transient macOS `open()` EAGAIN on external APFS under metadata churn — reproduced live during planning (SPEC/PLAN/ACTIVE writes each failed once, succeeded on retry). UKit surfaces: stale-spec-check crash→fail-closed block showed raw errno; no retries in UKit write paths; sync fs on omp host loop froze the socket; no write verification let stale INDEX.md bytes persist.
+- TASK-001: shared transient-fs retry helper applied to async-lock.mjs, src/core/fileOps.js, stale-spec-check.mjs (probeExists swallows transient codes without degrading to "new-file").
+- TASK-002: omp bridge resilience — transient-infra fail-open (OMP-4), de-synced host loop incl. cleanupAsync (fsp.rm) in hook-payload-store.mjs; awk-grep de-sync verification extended to async fns.
+- TASK-003: handoff write-verification rule — read-back after state-file writes in handoff-fullstack.md + handoff-clear.md (6 reference sites).
+- Review: 001/002 approved_minor round 1; 003 changes_requested (bookkeeping: lost Executor Report — the very bug being fixed — + wrong verify runner) → fixed → approved_minor.
+- Verification: transientFsRetry 8/8, asyncLock 17/17, fileOpsTransientRetry 2/2, ompHookBridge 118+, writeVerificationDocs 4/4 (node --test); hooks suite green.
+
 ## 2026-09-22 — C43 handoff-fullstack: stall/hang fixes from AI_REPORT 2026-09-21-NORMAL_CHAT_STALL (TASK-001..008)
 
 - All 8 tasks implemented across 4 waves, reviewed, and approved (001/003/004 approved; 002/005/006/007/008 approved_minor; fix rounds for 001/002, 003/004, 008).
