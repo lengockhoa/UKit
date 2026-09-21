@@ -851,19 +851,36 @@ export async function runSessionCompact(pi, event, { projectRoot, context: exten
 // harnesses; a clean evaluation deletes it, so the count is consecutive crashes.
 const COMPLETION_CRASH_STREAK_FILE = path.join('.ukit', 'storage', 'cache', 'completion-gate-crash.streak');
 
-async function bumpCompletionCrashStreak(projectRoot) {
+// OMP-1: the bridge is a long-lived in-proc module, so a streak that cannot persist
+// (unwritable cache dir, stalled volume, lock-busy sibling writers) still advances
+// in memory per project root. Pre-fix the catch path returned a constant 1 — the
+// 3-crash loud release was unreachable and every omp Stop blocked forever. The
+// in-memory count is the floor; a persisted count higher than it wins on the next
+// successful read so cross-harness streaks still converge.
+const crashStreakFallback = new Map();
+
+async function bumpCompletionCrashStreak(projectRoot, pi = null) {
   const file = path.join(projectRoot, COMPLETION_CRASH_STREAK_FILE);
   try {
     await fs.promises.mkdir(path.dirname(file), { recursive: true });
     await fs.promises.appendFile(file, '.');
     const buf = await fs.promises.readFile(file);
-    return buf.length || 1;
-  } catch {
-    return 1;
+    const count = Math.max(buf.length || 1, (crashStreakFallback.get(projectRoot) || 0) + 1);
+    crashStreakFallback.set(projectRoot, count);
+    return count;
+  } catch (error) {
+    const count = (crashStreakFallback.get(projectRoot) || 0) + 1;
+    crashStreakFallback.set(projectRoot, count);
+    pi?.logger?.warn?.(
+      `[UKit] completion crash streak could not persist (${error?.message || error}); `
+      + `counting in memory (streak ${count}) so the breaker still advances.`,
+    );
+    return count;
   }
 }
 
 async function resetCompletionCrashStreak(projectRoot) {
+  crashStreakFallback.delete(projectRoot);
   try {
     await fs.promises.rm(path.join(projectRoot, COMPLETION_CRASH_STREAK_FILE), { force: true });
   } catch { /* best effort */ }
@@ -901,8 +918,7 @@ export async function runSessionStop(
   } catch (error) {
     // BUG-C22-05: fail-closed like the shell gate (continue the turn), but only up
     // to the configured consecutive-crash cap — a persistently broken evaluator
-    // must release loudly instead of looping every Stop forever.
-    const streak = await bumpCompletionCrashStreak(projectRoot);
+    const streak = await bumpCompletionCrashStreak(projectRoot, pi);
     const maxStreak = await readStopGateMaxCrashStreaks(projectRoot);
     if (streak > maxStreak) {
       await resetCompletionCrashStreak(projectRoot);

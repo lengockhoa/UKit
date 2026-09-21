@@ -26,6 +26,7 @@
 //   ownerless lock: a contender reads a missing owner as reclaimable after `staleMs`,
 //   so an unstamped live holder could have its lock deleted mid-critical-section.
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -39,6 +40,10 @@ export const LOCK_MAX_SLICE_MS = 1_200;
 
 const BACKOFF_MIN_MS = 3;
 const BACKOFF_SPREAD_MS = 9;
+
+// Tolerance for comparing a stamped process start time against `ps`-reported start:
+// etimes has 1s granularity and the stamp is taken a few ms after the real start.
+const PID_START_TOLERANCE_MS = 3_000;
 
 /**
  * Derive the lock acquisition budget from a hook's wall-clock deadline: the time
@@ -96,12 +101,66 @@ function isPidAlive(pid) {
   }
 }
 
+// Wall-clock ms when `pid` started, or null when it cannot be determined. `lstart`
+// is POSIX-portable across macOS and Linux ps (BSD ps has no `etimes`); the ctime
+// shape is parsed manually so no Date.parse implementation quirk can misread it.
+// A failed probe is treated as "unknown", never as "dead".
+const LSTART_MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+const LSTART_RE = /^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})$/;
+function processStartMs(pid) {
+  try {
+    const result = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+      encoding: 'utf8',
+      timeout: 2_000,
+    });
+    if (result.status !== 0) return null;
+    const match = String(result.stdout || '').replace(/\s+/g, ' ').trim().match(LSTART_RE);
+    if (!match) return null;
+    const month = LSTART_MONTHS[match[1]];
+    if (month === undefined) return null;
+    const ms = new Date(
+      Number(match[6]), month, Number(match[2]),
+      Number(match[3]), Number(match[4]), Number(match[5]),
+    ).getTime();
+    return Number.isFinite(ms) ? ms : null;
+  } catch {
+    return null;
+  }
+}
+
+// This process's own start time, stamped into every owner/reclaim record so a later
+// observer can tell a recycled pid (same number, different process) from the real
+// holder. `process.kill(pid, 0)` alone cannot: a reused pid probes alive forever and
+// used to pin every stale lock unreclaimable (RC-4 PID-reuse residual).
+const PROCESS_START_MS = Date.now() - Math.floor(process.uptime() * 1000);
+
+// Provably-gone check for a recorded owner/claim { pid, token, pstart? }:
+//  - dead pid probe → gone;
+//  - live pid + stamped pstart that does not match the running process's start → the
+//    pid was recycled after the holder died → gone;
+//  - live pid with no stamp (legacy record) or an undeterminable start → alive
+//    (conservative: a live holder's lock is never stolen).
+function recordedProcessGone(owner) {
+  if (!owner) return true;
+  if (!isPidAlive(owner.pid)) return true;
+  const stamped = Number(owner.pstart);
+  if (!Number.isFinite(stamped) || stamped <= 0) return false;
+  const actual = processStartMs(owner.pid);
+  if (actual === null) return false;
+  return Math.abs(actual - stamped) > PID_START_TOLERANCE_MS;
+}
+
 async function readLockOwner(lockPath) {
   try {
     const raw = JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'));
     const pid = Number(raw?.pid);
+    const pstart = Number(raw?.pstart);
     return Number.isInteger(pid) && pid > 0
-      ? { pid, token: typeof raw?.token === 'string' ? raw.token : null }
+      ? {
+        pid,
+        token: typeof raw?.token === 'string' ? raw.token : null,
+        pstart: Number.isFinite(pstart) && pstart > 0 ? pstart : null,
+      }
       : null;
   } catch {
     return null;
@@ -119,8 +178,13 @@ async function readReclaimOwner(lockPath) {
   try {
     const raw = JSON.parse(await fs.readFile(path.join(lockPath, RECLAIM_FILE), 'utf8'));
     const pid = Number(raw?.pid);
+    const pstart = Number(raw?.pstart);
     return Number.isInteger(pid) && pid > 0
-      ? { pid, token: typeof raw?.token === 'string' ? raw.token : null }
+      ? {
+        pid,
+        token: typeof raw?.token === 'string' ? raw.token : null,
+        pstart: Number.isFinite(pstart) && pstart > 0 ? pstart : null,
+      }
       : null;
   } catch {
     return null;
@@ -137,7 +201,7 @@ async function claimReclaim(lockPath, ownerToken, staleMs) {
     const handle = await fs.open(reclaimPath, 'wx');
     try {
       await handle.writeFile(
-        `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now() })}\n`,
+        `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS })}\n`,
         'utf8',
       );
     } finally {
@@ -153,7 +217,7 @@ async function claimReclaim(lockPath, ownerToken, staleMs) {
       const stat = await fs.stat(reclaimPath);
       if (Date.now() - stat.mtimeMs > staleMs) {
         const claim = await readReclaimOwner(lockPath);
-        if (!claim || !isPidAlive(claim.pid)) {
+        if (!claim || recordedProcessGone(claim)) {
           await fs.rm(reclaimPath, { force: true });
         }
       }
@@ -250,7 +314,7 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
       try {
         await fs.writeFile(
           path.join(lockPath, 'owner'),
-          `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now() })}\n`,
+          `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS })}\n`,
           'utf8',
         );
       } catch {
@@ -281,15 +345,32 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
     // Someone holds the lock. Reclaim it only after the stale threshold AND only when
     // the holder is provably gone — stealing a live holder reintroduces the exact
     // interleaved-write race this lock exists to prevent.
+    //
+    // RC-4: the effective stale threshold for a budgeted waiter is
+    // min(staleMs, its remaining budget) — a waiter that cannot outlast the full
+    // LOCK_STALE_MS still reclaims a genuinely orphaned lock instead of freezing the
+    // liveness breakers behind it. A zero/negative remaining budget keeps the full
+    // threshold (a no-wait caller never steals). A lock whose recorded owner is a
+    // LIVE process is never reclaimed early; "provably gone" includes a recycled pid
+    // (stamped pstart no longer matches the running process).
     let reclaimed = false;
     try {
       const stat = await fs.stat(lockPath);
-      if (Date.now() - stat.mtimeMs > stale) {
+      const ageMs = Date.now() - stat.mtimeMs;
+      const remainingMs = budget - (Date.now() - startedAt);
+      const effectiveStaleMs = remainingMs > 0 ? Math.min(stale, remainingMs) : stale;
+      if (ageMs > effectiveStaleMs) {
         const owner = await readLockOwner(lockPath);
         const liveInProcess = inProcessLockHolders.has(lockPath);
-        const reclaimable = !owner || owner.pid === process.pid
-          ? !liveInProcess
-          : !isPidAlive(owner.pid);
+        // An ownerless lock may be a holder mid-stamp — only the FULL stale
+        // threshold proves abandonment there. A stamped owner provably gone
+        // (dead pid, recycled pid, or a same-pid record with no live in-process
+        // holder) is reclaimable at the budgeted threshold.
+        const reclaimable = !owner
+          ? (!liveInProcess && ageMs > stale)
+          : owner.pid === process.pid
+            ? !liveInProcess
+            : recordedProcessGone(owner);
         if (reclaimable && await claimReclaim(lockPath, ownerToken, stale)) {
           // Detach and clean only the generation that was validated. The atomic rename
           // makes this safe even when another process acquires lockPath immediately

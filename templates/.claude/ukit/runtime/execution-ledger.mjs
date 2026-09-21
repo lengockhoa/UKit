@@ -294,7 +294,8 @@ export async function readRouteState(projectRoot, payload = {}) {
 }
 
 export async function readExecutionLedger(projectRoot, payload = {}) {
-  return readJson(ledgerPath(projectRoot, payload), null);
+  const target = ledgerPath(projectRoot, payload);
+  return mergeContinuationSidecar(await readJson(target, null), target);
 }
 
 function promptKeyFromText(promptText) {
@@ -839,6 +840,69 @@ function journalQuarantinePathFor(target) {
   return `${journalPathFor(target)}.quarantine`;
 }
 
+// F-4: the continuation counter is STATE, not a journal row. When the journal is
+// full (or its lock unavailable) a continuation/notified event used to be rejected
+// outright, so MAX_CONTINUATIONS fired several bounces late — or never while the
+// ledger lock stayed contended. Rejected counter events land in this small sidecar
+// instead; readExecutionLedger merges it into the view every evaluator sees, and
+// the next committed ledger write folds it in and removes it.
+function continuationSidecarPathFor(target) {
+  return `${target}.continuations.json`;
+}
+
+// Overlay sidecar counter state onto the ledger when the sidecar is newer than the
+// ledger's last continuation. A sidecar at or behind the ledger is already folded
+// (or written for a superseded request) and is ignored — never double-counted.
+async function mergeContinuationSidecar(ledger, target) {
+  if (!ledger) return ledger;
+  let sidecar = null;
+  try {
+    sidecar = JSON.parse(await fs.readFile(continuationSidecarPathFor(target), 'utf8'));
+  } catch {
+    return ledger;
+  }
+  if (!sidecar || typeof sidecar !== 'object') return ledger;
+  const sidecarAt = Number(sidecar.lastContinuationAt) || 0;
+  const ledgerAt = Number(ledger.lastContinuationAt) || 0;
+  if (!(sidecarAt > ledgerAt)) return ledger;
+  return {
+    ...ledger,
+    continuationCount: Number(sidecar.continuationCount) || 0,
+    noProgressCount: Number(sidecar.noProgressCount) || 0,
+    continuationRequestKey: sidecar.requestKey ?? ledger.continuationRequestKey ?? null,
+    lastProgressDigest: sidecar.lastProgressDigest ?? ledger.lastProgressDigest ?? null,
+    notified: ledger.notified === true || sidecar.notified === true,
+    lastContinuationAt: sidecarAt,
+    updatedAt: Math.max(Number(ledger.updatedAt) || 0, sidecarAt),
+  };
+}
+
+// Best-effort counter tick for a continuation/notified event the journal rejected.
+// Reads the merged ledger view (main file + existing sidecar) so consecutive ticks
+// accumulate even while the main lock stays busy. Returns { ok } — a sidecar write
+// failure means the tick is genuinely lost and the caller reports the rejection.
+async function bumpContinuationSidecar(target, event) {
+  try {
+    const base = (await mergeContinuationSidecar(await readJson(target, null), target)) || {};
+    const applied = event.type === 'notified'
+      ? { ...base, notified: true, updatedAt: Date.now() }
+      : applyContinuationToLedger(base, event);
+    await writeJsonAtomic(continuationSidecarPathFor(target), {
+      requestKey: event?.requestKey ?? applied.continuationRequestKey ?? null,
+      promptKey: event?.promptKey ?? null,
+      continuationCount: Number(applied.continuationCount) || 0,
+      noProgressCount: Number(applied.noProgressCount) || 0,
+      lastProgressDigest: applied.lastProgressDigest ?? null,
+      notified: applied.notified === true,
+      lastContinuationAt: Number(applied.lastContinuationAt) || Date.now(),
+      updatedAt: Date.now(),
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
 function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
@@ -1252,6 +1316,11 @@ export async function recordLedgerEvent(event, {
     // Consume the journal only after the ledger write landed: a crash before this line
     // leaves the journal intact and the next drain re-applies idempotently by eventId.
     if (drained.commit) await drained.commit();
+    // The continuation sidecar was already merged into `current` (and therefore into
+    // the ledger just written): its ticks are now durable state, so the sidecar is
+    // retired. A tick landing between the read and this rm is lost — same accepted
+    // window as the journal drain — but the breaker still advances.
+    try { await fs.rm(continuationSidecarPathFor(target), { force: true }); } catch {}
     return { committed: true, eventId, value, drained: drained.applied, quarantined: drained.quarantined };
   });
   if (outcome.ok) {
@@ -1266,9 +1335,16 @@ export async function recordLedgerEvent(event, {
   // NEVER mutated unlocked — journal the event once; the next acquired lock reconciles it.
   const record = buildJournalRecord({ event, eventId, payload, routeState: routeState || null });
   const journalResult = await appendJournalRecord(target, record, { signal, deadlineMs });
-  return journalResult.ok
-    ? { journaled: true, eventId }
-    : { rejected: true, eventId, reason: journalResult.reason };
+  if (journalResult.ok) return { journaled: true, eventId };
+  // F-4: continuation/notified are counter state, not journal rows — a journal-full
+  // (or journal-unavailable) rejection must still advance the counter or
+  // MAX_CONTINUATIONS fires late/never. Land the tick in the sidecar the evaluator
+  // merges; only a sidecar write failure is a real rejection.
+  if (event.type === 'continuation' || event.type === 'notified') {
+    const sidecar = await bumpContinuationSidecar(target, event);
+    if (sidecar.ok) return { counted: true, eventId, reason: journalResult.reason };
+  }
+  return { rejected: true, eventId, reason: journalResult.reason };
 }
 
 // TASK-027: the receipt is classified (kind, file, command, targeted/broad scope) from the
@@ -1647,12 +1723,19 @@ async function readStdin() {
 
 // Malformed hook input crashes the evaluate BEFORE any route/session can be read, so the only
 // stable identity is the project root. Count consecutive crashes there; past MAX_GATE_CRASHES,
-// release LOUD naming the crash and the remedy instead of blocking a corrupt hook forever. Any
-// counter I/O failure fails SAFE to block (still loud, never silent). A successful evaluate
-// resets the count.
+// release LOUD naming the crash and the remedy instead of blocking a corrupt hook forever. A
+// successful evaluate resets the count.
+//
+// F-3: the counter exists to break the infinite bounce — so losing the count must
+// never BECOME the infinite bounce. When the counter write fails, fail OPEN (loud
+// release) instead of emitting an unconditional block that can never reach the cap.
 async function handleEvaluateCrash(projectRoot, error) {
   const detail = `malformed hook input crashed the completion gate (${error?.message || error})`;
   const blockReason = () => `${detail}. This is the UKit completion gate, not the task — re-send the task in a new message so the hook payload is regenerated.`;
+  const loudRelease = (message) => {
+    process.stderr.write(`[ukit-completion] ${message}\n`);
+    process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
+  };
   let count = 0;
   try {
     const current = await readJson(crashCounterPath(projectRoot), null);
@@ -1663,15 +1746,21 @@ async function handleEvaluateCrash(projectRoot, error) {
   const next = count + 1;
   try {
     await writeJsonAtomic(crashCounterPath(projectRoot), { count: next, updatedAt: Date.now() });
-  } catch {
-    // Counter unwritable: we cannot bound the crash loop, but silence is never an option.
-    process.stdout.write(`${JSON.stringify({ decision: 'block', reason: blockReason() })}\n`);
+  } catch (writeError) {
+    // Counter unwritable: the crash loop can no longer be bounded, so blocking again
+    // would bounce this stop forever. Release loudly — never silently.
+    loudRelease(
+      `UKit completion gate: ${detail}. The crash counter could not be persisted `
+      + `(${writeError?.message || writeError}), so the gate cannot bound repeated crashes and is `
+      + 'releasing loudly instead of blocking forever. Run: ukit install to refresh the runtime, '
+      + 'then re-send the task in a new message.',
+    );
     return;
   }
   if (next >= MAX_GATE_CRASHES) {
-    const message = `UKit completion gate: ${detail}. This recurred ${next} times and cannot be bounded, so the stop is releasing loudly instead of blocking again. The hook payload is corrupt — run: ukit install to refresh the runtime, then re-send the task in a new message.`;
-    process.stderr.write(`[ukit-completion] ${message}\n`);
-    process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
+    loudRelease(
+      `UKit completion gate: ${detail}. This recurred ${next} times and cannot be bounded, so the stop is releasing loudly instead of blocking again. The hook payload is corrupt — run: ukit install to refresh the runtime, then re-send the task in a new message.`,
+    );
     return;
   }
   process.stdout.write(`${JSON.stringify({ decision: 'block', reason: blockReason() })}\n`);

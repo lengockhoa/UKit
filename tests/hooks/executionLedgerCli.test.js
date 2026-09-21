@@ -2024,6 +2024,26 @@ describe('C15 never-silent evaluated stop', () => {
     expect(afterReset.decision).toBe('block');
   });
 
+  it('an unwritable crash counter releases loud instead of blocking forever (F-3)', () => {
+    // F-3: when the gate-crash counter write fails, the old code emitted an
+    // unconditional decision:block — the count was lost, MAX_GATE_CRASHES was
+    // unreachable, and every malformed payload bounced the stop forever. The counter
+    // exists to break the infinite bounce; losing it must fail OPEN (loud release).
+    const counterDir = path.join(realRoot, '.ukit/storage/cache');
+    fs.mkdirSync(counterDir, { recursive: true });
+    // A regular file where the exec-ledger directory must be: mkdir inside
+    // writeJsonAtomic fails ENOTDIR → the counter write cannot land.
+    fs.writeFileSync(path.join(counterDir, 'exec-ledger'), 'not a directory');
+
+    const result = crashOnce();
+
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toBeTruthy();
+    expect(parsed.systemMessage).toMatch(/ukit install|completion gate/i);
+  });
+
   it('a clean stop with all evidence stays silent', () => {
     for (const payload of [
       { tool_name: 'Edit', tool_input: { file_path: 'src/a.js' }, tool_output: { output: 'done' } },

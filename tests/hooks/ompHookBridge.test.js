@@ -1113,6 +1113,57 @@ describe('session_stop continuation', () => {
   });
 });
 
+describe('TASK-003 OMP-1: crash-streak breaker survives an unwritable streak file', () => {
+  // OMP-1: bumpCompletionCrashStreak used to return 1 whenever the streak file could
+  // not be persisted, so the 3-crash loud release was unreachable and every omp Stop
+  // blocked forever. The catch path must still advance a real count.
+  let tempRoot;
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-crash-'));
+    // A regular file where the cache directory must be: mkdir/append under it fails
+    // ENOTDIR, so the streak file can never persist.
+    fs.mkdirSync(path.join(tempRoot, '.ukit'), { recursive: true });
+    fs.writeFileSync(path.join(tempRoot, '.ukit', 'storage'), 'not a directory');
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('regression: unwritable streak file still reaches the crash cap and releases loud', async () => {
+    // evaluateCompletion throws on every call (routeSummary getter) — the crash path.
+    const crashingState = {};
+    Object.defineProperty(crashingState, 'routeSummary', {
+      get() { throw new Error('synthetic evaluator crash'); },
+    });
+
+    const { pi, messages, warnings } = makeFakePi();
+    const stops = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const result = await runSessionStop(
+        pi,
+        { type: 'session_stop', session_id: 'sess-crash' },
+        { projectRoot: tempRoot, context: makeContext(), state: crashingState, ledger: {} },
+      );
+      stops.push(result);
+      if (result === undefined) break;
+    }
+
+    // Pre-fix: every stop returned continue:true forever (streak pinned at 1).
+    // Post-fix: the streak climbs in memory and the cap releases the stop loudly.
+    const blocked = stops.filter((r) => r && r.continue === true);
+    expect(blocked.length).toBeGreaterThan(0);
+    expect(blocked.length).toBeLessThanOrEqual(3);
+    expect(stops[stops.length - 1]).toBeUndefined();
+    expect(messages.some((m) => /consecutive infrastructure failures|completion gate is DOWN/i.test(
+      String(m.message?.content ?? m.message),
+    ))).toBe(true);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+});
+
 // --- TASK-004: visible stop notice on any unfinished stop -------------------
 
 describe('TASK-004 case 1: a capped stop emits one visible notice', () => {

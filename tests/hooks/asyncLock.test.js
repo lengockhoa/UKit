@@ -372,3 +372,114 @@ describe('async-lock acquisition budget (TASK-028)', () => {
     expect(source).not.toMatch(/Atomics\.wait/);
   });
 });
+
+describe('async-lock budgeted stale reclaim + PID reuse (TASK-003 / RC-4)', () => {
+  // RC-4: LOCK_STALE_MS (10s) exceeds every caller budget (slice 1.2s, stop lane 600ms),
+  // so a leaked lock used to freeze every liveness breaker for ~10s. A budgeted waiter
+  // must be able to reclaim a lock whose recorded owner is PROVABLY GONE once the lock
+  // is older than min(staleMs, its remaining budget) — never a live owner's lock.
+  it('reclaims a dead-owner lock older than the caller budget inside that budget', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'budgeted-stale.json');
+    const lockPath = await createLock(
+      target,
+      { pid: deadPid(), token: 'dead-owner', ts: Date.now() - 2_000 },
+      { ageMs: 2_000 }, // older than the 300ms budget, far younger than LOCK_STALE_MS
+    );
+
+    const startedAt = Date.now();
+    const outcome = await withAsyncLock(
+      target,
+      { deadlineMs: 300, staleMs: 10_000 },
+      async () => 'reclaimed',
+    );
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(outcome).toEqual({ ok: true, value: 'reclaimed' });
+    expect(elapsedMs).toBeLessThan(5_000);
+    await expect(fs.access(lockPath)).rejects.toThrow();
+  });
+
+  it('still never reclaims a lock whose recorded owner is a live process', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'budgeted-live.json');
+    const pid = startLiveForeignProcess();
+    const lockPath = await createLock(
+      target,
+      { pid, token: 'live-owner', ts: Date.now() - 2_000 },
+      { ageMs: 2_000 },
+    );
+    let mutationRan = false;
+
+    const outcome = await withAsyncLock(
+      target,
+      { deadlineMs: 300, staleMs: 10_000 },
+      async () => {
+        mutationRan = true;
+      },
+    );
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'busy' });
+    expect(mutationRan).toBe(false);
+    const owner = await readJson(path.join(lockPath, 'owner'));
+    expect(owner.token).toBe('live-owner');
+  });
+
+  // PID-reuse residual: a recycled pid probes "alive" forever, so the stale lock it
+  // inherited was permanently unreclaimable. The owner stamp now carries the holder's
+  // process start time — a live pid whose start time does not match the stamp is a
+  // recycled pid, and the lock is orphaned, not held.
+  it('reclaims a stale lock whose recorded pid was recycled (pstart mismatch)', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'pid-reuse.json');
+    const pid = startLiveForeignProcess();
+    const lockPath = await createLock(
+      target,
+      {
+        pid,
+        token: 'dead-original-owner',
+        ts: Date.now() - 60_000,
+        // The original holder started an hour ago; the process now owning this pid
+        // started seconds ago — same pid, different process.
+        pstart: Date.now() - 3_600_000,
+      },
+      { ageMs: 60_000 },
+    );
+
+    const outcome = await withAsyncLock(
+      target,
+      { deadlineMs: 2_000, staleMs: 10_000 },
+      async () => 'reclaimed',
+    );
+
+    expect(outcome).toEqual({ ok: true, value: 'reclaimed' });
+    await expect(fs.access(lockPath)).rejects.toThrow();
+  });
+
+  it('keeps a stale lock whose live owner stamped a matching pstart', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'pstart-match.json');
+    const pid = startLiveForeignProcess();
+    // The stamp's pstart is "now" — the same process that owns the pid. Even past the
+    // stale threshold a provably-live owner is never stolen.
+    const lockPath = await createLock(
+      target,
+      { pid, token: 'live-stamped-owner', ts: Date.now() - 60_000, pstart: Date.now() },
+      { ageMs: 60_000 },
+    );
+    let mutationRan = false;
+
+    const outcome = await withAsyncLock(
+      target,
+      { deadlineMs: 300, staleMs: 10_000 },
+      async () => {
+        mutationRan = true;
+      },
+    );
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'busy' });
+    expect(mutationRan).toBe(false);
+    const owner = await readJson(path.join(lockPath, 'owner'));
+    expect(owner.token).toBe('live-stamped-owner');
+  });
+});

@@ -2,6 +2,6 @@ Command: handoff-fullstack
 Goal: Implement the stall/hang fixes proposed in docs/AI_REPORT/2026-09-21-NORMAL_CHAT_STALL.md across Claude/omp/Codex runtimes.
 Base: main
 Phase: I3
-Cursor: plan committed (0888770f); wave 1 batch 1 starting — TASK-001, TASK-002
-Next: spawn feature-implementer agents for TASK-001 + TASK-002 in worktrees
+Cursor: wave 1 done — TASK-001 PASS, TASK-002 PASS, TASK-004 PASS, TASK-006 PASS (commits ef437252, 15e33c93, 3620f577); worktrees/branches clean
+Next: wave 2 — TASK-003 worktree + feature-implementer
 QuietScans: 0/2

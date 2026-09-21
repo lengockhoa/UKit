@@ -1,8 +1,8 @@
 # TASK-003 — RC-4+OMP-1+F-3+F-4: breaker-freeze family
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
-- Owner: `-`
+- Owner: `Exec003`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §S3
@@ -82,5 +82,82 @@ yarn test tests/hooks/
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp (Oh My Pi)
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec003
+SUMMARY: Breaker-freeze family fixed across the shared runtime and the omp bridge.
+  async-lock: budgeted waiters reclaim stale locks at min(LOCK_STALE_MS, remaining
+  budget) when the stamped owner is provably gone; owner/reclaim stamps now carry
+  `pstart` (process start time) so a recycled pid is detected via `ps -o lstart=`
+  instead of probing alive forever. stop-coordinator: bumpHandoffStallCount counts
+  lock-busy as a stall tick (best-effort unlocked RMW) so the 12-block breaker
+  always advances. execution-ledger: handleEvaluateCrash fails OPEN (loud release)
+  when the crash counter cannot persist; journal-full/unavailable continuation and
+  notified events land in a `<ledger>.continuations.json` sidecar merged by
+  readExecutionLedger and folded into the ledger by the next committed write, so
+  MAX_CONTINUATIONS=6 fires on time. ukit-bridge: bumpCompletionCrashStreak keeps
+  an in-memory per-root streak when the streak file cannot persist, so the 3-crash
+  loud release is reachable.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented as regression tests.
+FILES_CHANGED:
+  - templates/.claude/ukit/runtime/async-lock.mjs: pstart stamps + recordedProcessGone
+    (ps lstart probe) + budgeted effective stale threshold; ownerless locks keep the
+    full stale threshold (mid-stamp holders protected)
+  - templates/.claude/ukit/runtime/stop-coordinator.mjs: bumpHandoffStallCount
+    fail-open toward incrementing on lock-busy
+  - templates/.claude/ukit/runtime/execution-ledger.mjs: handleEvaluateCrash loud
+    release on counter-write failure; continuation sidecar (path/merge/bump) wired
+    into readExecutionLedger + recordLedgerEvent (journal-full + commit-fold)
+  - templates/.omp/hooks/pre/ukit-bridge.js: crashStreakFallback Map + pi logger on
+    persistence failure; reset clears both stores
+TESTS_ADDED:
+  - tests/hooks/asyncLock.test.js: 4 tests (budgeted dead-owner reclaim, live-owner
+    guard, pstart-mismatch reclaim, pstart-match guard)
+  - tests/hooks/stopCoordinator.test.js: 1 test (lock-busy stall streak reaches cap)
+  - tests/hooks/executionLedgerConcurrency.test.js: 2 tests (journal-full
+    continuation reaches MAX_CONTINUATIONS; sidecar fold-back on next commit)
+  - tests/hooks/executionLedgerCli.test.js: 1 test (unwritable crash counter → loud
+    release, not infinite block)
+  - tests/hooks/ompHookBridge.test.js: 1 test (unwritable streak file → cap reached,
+    loud release)
+RED_OUTPUT: |
+  asyncLock: 2 failed (budgeted reclaim, pstart-mismatch) / 2 invariant guards pass
+  stopCoordinator: expected 'block' to be 'advisory' (streak froze at null)
+  executionLedgerConcurrency: expected 5 to be 6 (continuationCount never advanced)
+  executionLedgerCli: expected decision:block → got block (pre-fix emitted block
+    instead of loud release)
+  ompHookBridge: expected 6 to be <= 3 (streak pinned at 1, never released)
+VERIFICATION:
+  command: vitest run tests/hooks/asyncLock.test.js tests/hooks/executionLedger.test.js tests/hooks/executionLedgerConcurrency.test.js (worktree, main-repo vitest binary)
+  result: 47 pass / 0 fail
+  command: node --check on all 4 edited files
+  result: all OK
+  command: vitest run tests/hooks/ (full hooks suite, 988 tests)
+  result: 986 pass / 2 fail — both pre-existing mirror drift on main itself
+    (skill-router.sh, context-hardcap-gate.sh differ between installed .claude/
+    and templates/ on the BASE commit; files untouched by this task)
+  output_excerpt: |
+    Test Files 3 passed (3) — asyncLock/executionLedger/executionLedgerConcurrency: 47 tests
+    Test Files 2 failed | 49 passed (51) — full hooks: 986 passed, 2 failed
+    FAIL contextHardcapGate.test.js > template and installed mirror stay byte-identical
+    FAIL skillRouterHook.test.js > live and template skill-router hooks byte-identical
+    (verified: `diff -q .claude/hooks/<f> templates/.claude/hooks/<f>` differs on
+    main BEFORE this task — installed-mirror drift, not a regression)
+ISSUES: The worktree lacks gitignored installed mirrors (.claude/, .omp/); synced
+  locally for verification only (untracked, not committed). The 2 remaining suite
+  failures are pre-existing drift on main, unrelated to this change.
+HANDOFF_TO_REVIEWER: yes — all acceptance tests pass; spec §S3 implemented verbatim
+  including the reviewer-tightened reading (live-pid locks never reclaimed early;
+  ownerless locks keep full stale threshold).
+NEXT: ready for review
+
+## Progress
+
+- 2026-09-21T21:20:00+07:00 · milestone: RED · last-green: none · files: tests/hooks/asyncLock.test.js, tests/hooks/stopCoordinator.test.js, tests/hooks/executionLedgerConcurrency.test.js, tests/hooks/executionLedgerCli.test.js, tests/hooks/ompHookBridge.test.js · drift: none
+- 2026-09-21T21:35:00+07:00 · milestone: GREEN · last-green: 47/47 targeted + 986/988 hooks suite (2 pre-existing mirror-drift failures on main) · files: templates/.claude/ukit/runtime/async-lock.mjs, templates/.claude/ukit/runtime/stop-coordinator.mjs, templates/.claude/ukit/runtime/execution-ledger.mjs, templates/.omp/hooks/pre/ukit-bridge.js · drift: none
 
 ---

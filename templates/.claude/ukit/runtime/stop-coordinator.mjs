@@ -453,28 +453,43 @@ function parseRunCursor(text) {
 /**
  * Mutate `.ukit/storage/cache/stop-coordinator/state.json`'s `handoff` slot:
  * { signature, count }. Same signature as last time → count+1; a moved cursor
- * resets the streak. Returns the committed streak count; a lock-timeout or any
- * I/O failure returns null (fail-open — never decides the stop).
+ * resets the streak. Returns the committed streak count.
+ *
+ * RC-4: a lock-busy acquisition used to return null, and the release branch
+ * required `streak !== null` — so a leaked state lock froze the
+ * stopGateMaxStalledBlocks breaker forever and the handoff-cursor lane became an
+ * unbounded bounce loop. The breaker must ALWAYS advance: on lock-busy (or any
+ * lock error) the same read-modify-write runs best-effort unlocked. A lost tick
+ * under a racing writer only delays the cap by one stop; a frozen breaker loops
+ * forever. Only a genuinely unwritable state file still returns null.
  */
 async function bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs }) {
   const statePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'stop-coordinator', 'state.json');
+  const bump = async () => {
+    let current = {};
+    try {
+      current = JSON.parse(await fs.readFile(statePath, 'utf8')) || {};
+    } catch {}
+    const prev = current.handoff || {};
+    const count = prev.signature === signature ? (Number(prev.count) || 0) + 1 : 1;
+    await fs.mkdir(path.dirname(statePath), { recursive: true });
+    await fs.writeFile(
+      statePath,
+      `${JSON.stringify({ ...current, handoff: { signature, count } }, null, 1)}\n`,
+      'utf8',
+    );
+    return count;
+  };
   try {
-    const outcome = await withAsyncLock(statePath, { deadlineMs: lockBudgetMs }, async () => {
-      let current = {};
-      try {
-        current = JSON.parse(await fs.readFile(statePath, 'utf8')) || {};
-      } catch {}
-      const prev = current.handoff || {};
-      const count = prev.signature === signature ? (Number(prev.count) || 0) + 1 : 1;
-      await fs.mkdir(path.dirname(statePath), { recursive: true });
-      await fs.writeFile(
-        statePath,
-        `${JSON.stringify({ ...current, handoff: { signature, count } }, null, 1)}\n`,
-        'utf8',
-      );
-      return count;
-    });
-    return outcome.ok ? outcome.value : null;
+    const outcome = await withAsyncLock(statePath, { deadlineMs: lockBudgetMs }, bump);
+    if (outcome.ok) return outcome.value;
+  } catch {
+    // fall through to the best-effort tick below
+  }
+  try {
+    // Lock-busy: count the stop as a stall tick anyway so the liveness breaker
+    // keeps advancing behind a wedged or leaked lock.
+    return await bump();
   } catch {
     return null;
   }

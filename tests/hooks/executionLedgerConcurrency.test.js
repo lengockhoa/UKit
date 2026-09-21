@@ -550,3 +550,110 @@ describe('TASK-027 ledger lock-timeout journal protocol', () => {
     expect(fs.existsSync(orphanTemp)).toBe(true);
   });
 });
+
+describe('TASK-003 F-4: journal-full still advances the continuation counter', () => {
+  // F-4: at MAX_JOURNAL_RECORDS=128 every continuation event was rejected, so
+  // MAX_CONTINUATIONS=6 fired several bounces late (or never, while the lock stayed
+  // contended). The counter is STATE, not a journal row — a journal-full continuation
+  // must still land in a sidecar the evaluator merges.
+  const SESSION = 'sess-journal-full-continuation';
+
+  function fillJournal(ledgerFile) {
+    const records = Array.from({ length: 128 }, (_, index) => ({
+      v: 1,
+      eventId: `backlog-${index}`,
+      ts: index + 1,
+      sessionKey: SESSION,
+      sessionId: SESSION,
+      requestKey: 'req-1',
+      promptKey: null,
+      type: 'receipt',
+      event: {
+        receipt: { ts: index + 1, kind: 'write', toolName: 'Edit', toolUseId: `id-${index}`, success: true, file: `src/f-${index}.js` },
+        vibecode: false,
+      },
+    }));
+    fs.writeFileSync(journalFileFor(ledgerFile), `${records.map((r) => JSON.stringify(r)).join('\n')}\n`);
+  }
+
+  it('regression: a journal-full continuation still reaches MAX_CONTINUATIONS', { timeout: 20_000 }, async () => {
+    const { incrementContinuation, markNotified, readExecutionLedger, evaluateCompletion } =
+      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const ledgerFile = ledgerFileFor(SESSION);
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      version: 1,
+      sessionKey: SESSION,
+      sessionId: SESSION,
+      requestKey: 'req-1',
+      continuationRequestKey: 'req-1',
+      continuationCount: 5, // one tick short of the cap
+      noProgressCount: 0,
+      receipts: [],
+      updatedAt: 1,
+      lastContinuationAt: 1,
+    }));
+    fillJournal(ledgerFile);
+    holdLock(ledgerFile); // live foreign owner → every ledger acquisition is busy
+
+    const payload = { session_id: SESSION };
+
+    // The 6th continuation cannot journal (full) and cannot commit (busy) — but the
+    // counter must still advance so the cap fires on time.
+    const sixth = await incrementContinuation(realRoot, payload, null, 'req-1', null, { deadlineMs: 60 });
+    expect(sixth.committed).toBeFalsy();
+    expect(sixth.journaled).toBeFalsy();
+
+    const merged = await readExecutionLedger(realRoot, payload);
+    expect(merged.continuationCount).toBe(6);
+
+    // The evaluator sees the capped count: final notice first...
+    const notice = evaluateCompletion({ state: ROUTE_STATE, ledger: merged });
+    expect(notice.continue).toBe(true);
+    expect(notice.finalNotice).toBe(true);
+
+    // ...then the notified tick (also journal-full) must land too...
+    await markNotified(realRoot, payload, null, { deadlineMs: 60 });
+    const afterNotice = await readExecutionLedger(realRoot, payload);
+    expect(afterNotice.notified).toBe(true);
+
+    // ...so the very next stop releases capped instead of bouncing forever.
+    const capped = evaluateCompletion({ state: ROUTE_STATE, ledger: afterNotice });
+    expect(capped.continue).toBe(false);
+    expect(capped.capped).toBe(true);
+  });
+
+  it('the next acquired lock folds sidecar ticks into the ledger and clears the sidecar', { timeout: 20_000 }, async () => {
+    const { incrementContinuation, readExecutionLedger } =
+      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const ledgerFile = ledgerFileFor(SESSION);
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      version: 1,
+      sessionKey: SESSION,
+      sessionId: SESSION,
+      requestKey: 'req-1',
+      continuationRequestKey: 'req-1',
+      continuationCount: 5,
+      receipts: [],
+      updatedAt: 1,
+      lastContinuationAt: 1,
+    }));
+    fillJournal(ledgerFile);
+    holdLock(ledgerFile);
+
+    const payload = { session_id: SESSION };
+    await incrementContinuation(realRoot, payload, null, 'req-1', null, { deadlineMs: 60 });
+    expect((await readExecutionLedger(realRoot, payload)).continuationCount).toBe(6);
+
+    // Lock frees: the next committed event must persist the sidecar count into the
+    // main ledger (not lose it, not double it) and remove the sidecar.
+    releaseLock(ledgerFile);
+    const drained = await record(SESSION, 'Bash', { command: 'yarn test' }, 'id-fold', { output: 'pass', exitCode: 0 });
+    expect(drained.committed).toBe(true);
+
+    const ledger = readLedger(ledgerFile);
+    expect(ledger.continuationCount).toBe(6);
+    expect(fs.existsSync(`${ledgerFile}.continuations.json`)).toBe(false);
+  });
+});

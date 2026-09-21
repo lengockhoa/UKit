@@ -623,6 +623,34 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('block');
   });
 
+  it('liveness: lock-busy still advances the stall streak to the cap (RC-4)', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'stuck', Next: 'same step' });
+    await writeConfig({ stopGateEnabled: true, stopGateMaxStalledBlocks: 2 });
+
+    // A lock held by a live foreign owner (pid 1 is always alive, never reclaimable):
+    // every bumpHandoffStallCount acquisition returns busy. Pre-fix that returned null
+    // and the release branch required streak !== null — the breaker froze forever.
+    const statePath = path.join(sandbox, '.ukit', 'storage', 'cache', 'stop-coordinator', 'state.json');
+    fs.mkdirSync(`${statePath}.lock`, { recursive: true });
+    fs.writeFileSync(
+      path.join(`${statePath}.lock`, 'owner'),
+      `${JSON.stringify({ pid: 1, token: 'wedged-holder', ts: Date.now() })}\n`,
+      'utf8',
+    );
+
+    const opts = { projectRoot: sandbox, lockBudgetMs: 60 };
+    expect((await evaluateHandoffCursor(opts)).kind).toBe('block'); // tick 1
+    expect((await evaluateHandoffCursor(opts)).kind).toBe('block'); // tick 2
+    const third = await evaluateHandoffCursor(opts);                // tick 3 > cap
+    expect(third.kind).toBe('advisory');
+    expect(third.systemMessage).toContain('stalled');
+
+    // The ticks were persisted, not just returned: the streak survives in state.json.
+    const persisted = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    expect(persisted.handoff.count).toBeGreaterThanOrEqual(3);
+  }, 30_000);
+
   it('sandbox e2e: coordinator blocks a Stop while RUN.md is in flight', async () => {
     // Full path: stop-coordinator.mjs spawned like the hook spawns it, ledger stub
     // silent so only the handoff lane can decide.
