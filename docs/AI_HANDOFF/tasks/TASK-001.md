@@ -206,3 +206,12 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-001.md — Executor Report + Progress entries were lost in copy-back (the stale-write bug this cycle fixes); reviewer restored the worktree version from commit 79791fc6 (verified strict superset of plan-commit version).
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Implementation is correct and minimal: TRANSIENT_FS_CODES excludes EEXIST (contend path preserved), retries are bounded by remaining acquisition budget, release ops use the LOCK_RESERVE_MS cleanup reserve, and the probeExists deviation is justified — a literal pathExists wrap would silently degrade EAGAIN into "new-file". fileOps.js keeps EISDIR mapping and EXDEV fallback unchanged.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human (interactive ask, 2026-09-21 — carried from C43;
+same gateway condition persists; see PLAN.md §Model-Tier Guard Override)
+SCOPE: cycle C44 — EXECUTOR_MODEL and REVIEWER_MODEL tier checks for this task.
+REASON: this omp gateway resolves every modelRoles tier (smol/default/slow)
+to devin/swe-2; no opus/unic-smart model is reachable. The human approved
+proceeding on the available tier in C43; the condition is unchanged.

@@ -143,3 +143,33 @@ FINDINGS:
     - file: templates/.claude/commands/ukit/handoff-clear.md:45-48,62-66 — rule semantics restated twice (archive write + reset step) instead of one local block + one reference; acceptable for a standalone command file but slightly heavier than the "define once, reference" pattern used in handoff-fullstack.md.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Implementation diff is clean — rule defined once at handoff-fullstack.md:78-93, referenced at 6 write sites (P2 INDEX/ACTIVE, I3 cursor, I4 INDEX, Phase F reset + final cursor), handoff-clear.md applies it to archive+reset, .claude mirror synced. Only the task-file bookkeeping (missing report, wrong verification command) needs fixing — no code/doc changes required.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (configured: unic-smart — host cannot bind; same-model override human-approved in round 1)
+EXECUTOR_MODEL: devin/swe-2 (per restored Executor Report)
+VERIFICATION_RERUN:
+  command: node --test tests/handoff/cycle44/writeVerificationDocs.test.js → 4 pass / 0 fail, exit 0
+  command: grep -n "read-back\|read back\|verify" templates/.claude/commands/ukit/handoff-{fullstack,clear}.md → rule block at handoff-fullstack.md:78-93 + 6 reference sites; handoff-clear.md:45-48,62-66
+  RED reproduced independently: test file run against a 3d060aae worktree → 4/4 fail ("rule block missing"), exit 1
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases implemented with real node:test assertions
+FINDINGS:
+  critical:
+    - (none)
+  important:
+    - (none — both round-1 findings fixed: Executor Report restored with all 4 FR-013 fields; §Verification Commands now uses node --test, which passes)
+  minor:
+    - file: templates/.claude/commands/ukit/handoff-clear.md:45-48,62-66 — rule semantics restated twice (carried from round 1; acceptable for a standalone command file).
+    - file: docs/AI_HANDOFF/tasks/TASK-003.md Executor Report — RED_OUTPUT is an orchestrator-reconstructed summary (original lost to EAGAIN), not raw output; mitigated by the independent RED reproduction above.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Bookkeeping fix verified — no code/doc changes since round 1 beyond the task file itself; implementation diff remains clean and .claude ↔ templates mirrors are in sync.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human (interactive ask, 2026-09-21 — carried from C43;
+same gateway condition persists; see PLAN.md §Model-Tier Guard Override)
+SCOPE: cycle C44 — EXECUTOR_MODEL and REVIEWER_MODEL tier checks for this task.
+REASON: this omp gateway resolves every modelRoles tier (smol/default/slow)
+to devin/swe-2; no opus/unic-smart model is reachable. The human approved
+proceeding on the available tier in C43; the condition is unchanged.

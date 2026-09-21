@@ -193,3 +193,12 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-002.md — Executor Report write lost (the EAGAIN-class bug this cycle repairs); restored above from the Exec002-2 artifact. Process gap, not code.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: exit-2 path deliberately stays closed even on transient stderr — exit 2 is the verdict channel, so a verdict-shaped exit is not an infrastructure event; correct conservative call. Reviewer reproduced RED independently in a 3d060aae worktree — stronger evidence than the lost report.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human (interactive ask, 2026-09-21 — carried from C43;
+same gateway condition persists; see PLAN.md §Model-Tier Guard Override)
+SCOPE: cycle C44 — EXECUTOR_MODEL and REVIEWER_MODEL tier checks for this task.
+REASON: this omp gateway resolves every modelRoles tier (smol/default/slow)
+to devin/swe-2; no opus/unic-smart model is reachable. The human approved
+proceeding on the available tier in C43; the condition is unchanged.
