@@ -2,7 +2,10 @@
 // TASK-028: the one async lock utility for hook processes. Every hook lock used to
 // carry its own inline mkdir/owner/backoff copy (auto-allow-bash, verification-guard,
 // token-utils withFileLock, src/core/fileOps) with slightly divergent policies; this
-// module is the shared protocol-compatible implementation for hook-side callers:
+// module is now the single implementation for all of them — the two withFileLock
+// twins (token-utils.mjs and src/core/fileOps.js) delegate here, so the lock
+// protocol, pstart/recycled-pid validation, and claim+quarantine reclaim exist
+// exactly once and cannot drift between copies. For hook-side callers:
 //
 // - Acquisition is an atomic `mkdir` of `<target>.lock`; the owner is stamped into
 //   `owner` (pid + random token + ts) so stale reclaim can be validated instead of
@@ -270,6 +273,56 @@ async function quarantineReclaim(lockPath, owner, ownerToken) {
 // In-process holder registry: same-pid holders are parallel async flows whose liveness
 // a pid probe cannot prove, so the module tracks them itself (same as withFileLock).
 const inProcessLockHolders = new Map();
+
+// --- TASK-004: dropped-update journal -------------------------------------------
+// Fail-closed means a skipped mutation is LOST — the journal makes that loss
+// explicit and auditable instead of a silent unlocked write. One JSONL record per
+// drop, appended under a journal-local async lock (the main lock is unavailable —
+// that is why this path runs). Bounded: a full journal applies backpressure and
+// rejects the record rather than rewriting history, same as the ledger journal.
+// Shared by both withFileLock twins (token-utils.mjs and src/core/fileOps.js) so
+// the drop contract can never diverge between the protocol copies.
+const LOCK_DROP_JOURNAL_MAX_RECORDS = 128;
+const LOCK_DROP_JOURNAL_BUDGET_MS = 400;
+
+export function lockDropJournalPath(filePath) {
+  return `${filePath}.lock-drops.jsonl`;
+}
+
+export async function journalDroppedLockMutation(filePath, { reason, waitedMs }) {
+  const journalPath = lockDropJournalPath(filePath);
+  const record = {
+    v: 1,
+    ts: Date.now(),
+    pid: process.pid,
+    file: path.basename(filePath),
+    reason,
+    waitedMs: Math.max(0, Math.round(waitedMs)),
+  };
+  try {
+    const outcome = await withAsyncLock(
+      journalPath,
+      { deadlineMs: LOCK_DROP_JOURNAL_BUDGET_MS },
+      async () => {
+        let existing = null;
+        try {
+          existing = await fs.readFile(journalPath, 'utf8');
+        } catch (error) {
+          if (error?.code !== 'ENOENT') return false;
+        }
+        const lines = existing === null
+          ? []
+          : existing.split('\n').filter((line) => line.trim());
+        if (lines.length >= LOCK_DROP_JOURNAL_MAX_RECORDS) return false;
+        await fs.appendFile(journalPath, `${JSON.stringify(record)}\n`, 'utf8');
+        return true;
+      },
+    );
+    return outcome?.ok === true && outcome.value === true;
+  } catch {
+    return false; // journaling is best-effort; never resurrect the mutation over it
+  }
+}
 
 /**
  * Serialize a mutation of a shared state file across hook processes and concurrent

@@ -105,6 +105,10 @@ export async function notifyEdit(projectRoot, relPaths) {
   for (let attempt = 0; attempt < MERGE_MAX_ATTEMPTS; attempt += 1) {
     try {
       const paths = await withFileLock(dirtyPath, mergeOnce);
+      // TASK-004: withFileLock is fail-closed — a contended lock skips the merge
+      // (journaled to dirty.json.lock-drops.jsonl) and resolves undefined. Return
+      // the current state like the exhausted-retry path; never retry unlocked.
+      if (paths === undefined) break;
       return { dirty: paths };
     } catch (error) {
       lastError = error;

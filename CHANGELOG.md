@@ -64,6 +64,15 @@ findings from the three 2026-09-20 reports closed; the reports moved to
   fixture whose outcome depended on whether the clock ticked mid-array, so it
   passed on an unloaded box and failed under load; the fixture is now
   deterministic and the case fails against the old code.
+- `withFileLock` (both `templates/.claude/ukit/runtime/token-utils.mjs` and its
+  `src/core/fileOps.js` twin) is now fail-closed: a lock wait that exceeds
+  `maxWaitMs` skips the mutation instead of running it unlocked, and the drop is
+  journaled to `<file>.lock-drops.jsonl` (bounded 128-record JSONL). Both twins
+  delegate to `async-lock.mjs`, so owner stamping (pid + token + pstart),
+  recycled-pid detection, and claim+quarantine stale reclaim exist exactly once;
+  a stale lock whose recorded pid was recycled is now reclaimed instead of
+  wedging every mutation for that file. `writeJson`/`writeFileAtomic` fall back
+  to copy+unlink when `rename` fails with EXDEV (cross-mount tmp dirs).
 
 ## 2.7.6 - 2026-09-20
 

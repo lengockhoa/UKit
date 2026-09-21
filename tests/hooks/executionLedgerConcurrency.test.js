@@ -656,4 +656,72 @@ describe('TASK-003 F-4: journal-full still advances the continuation counter', (
     expect(ledger.continuationCount).toBe(6);
     expect(fs.existsSync(`${ledgerFile}.continuations.json`)).toBe(false);
   });
+
+  it('regression: a notified sidecar tick on an unchanged base stamp still merges — no infinite finalNotice', { timeout: 20_000 }, async () => {
+    const { markNotified, readExecutionLedger, evaluateCompletion } =
+      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const ledgerFile = ledgerFileFor(SESSION);
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    // Ledger already at the cap with a committed continuation stamp T. The
+    // notified tick inherits T as its base — pre-fix the sidecar wrote
+    // lastContinuationAt=T, the merge gate (sidecarAt > ledgerAt) skipped it,
+    // and every stop re-emitted finalNotice forever under contention.
+    fs.writeFileSync(ledgerFile, JSON.stringify({
+      version: 1,
+      sessionKey: SESSION,
+      sessionId: SESSION,
+      requestKey: 'req-1',
+      continuationRequestKey: 'req-1',
+      continuationCount: 6,
+      noProgressCount: 0,
+      receipts: [],
+      updatedAt: 1700000000000,
+      lastContinuationAt: 1700000000000,
+    }));
+    fillJournal(ledgerFile);
+    holdLock(ledgerFile);
+
+    const payload = { session_id: SESSION };
+    const notified = await markNotified(realRoot, payload, null, { deadlineMs: 60 });
+    expect(notified.counted).toBe(true);
+
+    const merged = await readExecutionLedger(realRoot, payload);
+    expect(merged.notified).toBe(true);
+    expect(merged.continuationCount).toBe(6);
+
+    const decision = evaluateCompletion({ state: ROUTE_STATE, ledger: merged });
+    expect(decision.continue).toBe(false);
+    expect(decision.capped).toBe(true);
+    expect(decision.finalNotice).toBeUndefined();
+  });
+
+  it('regression: sidecar ticks on a missing main ledger are visible and survive the next commit', { timeout: 20_000 }, async () => {
+    const { incrementContinuation, readExecutionLedger } =
+      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const ledgerFile = ledgerFileFor(SESSION);
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    // No main ledger file at all: pre-fix mergeContinuationSidecar returned null
+    // (ticks invisible to evaluators) and the next committed write deleted the
+    // sidecar unread — the tick was permanently lost and the cap fired late.
+    fillJournal(ledgerFile);
+    holdLock(ledgerFile);
+
+    const payload = { session_id: SESSION };
+    const tick = await incrementContinuation(realRoot, payload, null, 'req-1', null, { deadlineMs: 60 });
+    expect(tick.counted).toBe(true);
+
+    const merged = await readExecutionLedger(realRoot, payload);
+    expect(merged).not.toBeNull();
+    expect(merged.continuationCount).toBe(1);
+
+    // Lock frees: the next committed write must fold the sidecar count into the
+    // main ledger instead of deleting the sidecar unread.
+    releaseLock(ledgerFile);
+    const drained = await record(SESSION, 'Bash', { command: 'yarn test' }, 'id-fold-missing', { output: 'pass', exitCode: 0 });
+    expect(drained.committed).toBe(true);
+
+    const ledger = readLedger(ledgerFile);
+    expect(ledger.continuationCount).toBe(1);
+    expect(fs.existsSync(`${ledgerFile}.continuations.json`)).toBe(false);
+  });
 });

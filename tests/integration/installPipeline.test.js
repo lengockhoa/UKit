@@ -5688,16 +5688,32 @@ const { syncBuiltinESMExports } = require('node:module');
 const counterPath = ${JSON.stringify(writeCountPath)};
 const originalReadFile = fsp.readFile.bind(fsp);
 const originalWriteFile = fsp.writeFile.bind(fsp);
+const originalRename = fsp.rename.bind(fsp);
+
+async function bumpSharedStateWriteCount() {
+  const current = Number.parseInt(await originalReadFile(counterPath, 'utf8'), 10) || 0;
+  await originalWriteFile(counterPath, String(current + 1), 'utf8');
+}
 
 fsp.writeFile = async function patchedWriteFile(filePath, ...args) {
   if (path.basename(String(filePath ?? '')) === 'skill-router-state.json') {
-    const current = Number.parseInt(await originalReadFile(counterPath, 'utf8'), 10) || 0;
-    await originalWriteFile(counterPath, String(current + 1), 'utf8');
+    await bumpSharedStateWriteCount();
   }
   return originalWriteFile(filePath, ...args);
 };
 
+// route-task persists the shared state via tmp+rename (writeJsonAtomic): the
+// counter must observe the rename landing on skill-router-state.json, or an
+// atomic write is invisible to this instrumentation.
+fsp.rename = async function patchedRename(oldPath, newPath) {
+  if (path.basename(String(newPath ?? '')) === 'skill-router-state.json') {
+    await bumpSharedStateWriteCount();
+  }
+  return originalRename(oldPath, newPath);
+};
+
 fs.promises.writeFile = fsp.writeFile;
+fs.promises.rename = fsp.rename;
 syncBuiltinESMExports();
       `.trimStart(),
       'utf8',

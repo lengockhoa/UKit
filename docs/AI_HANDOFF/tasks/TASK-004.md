@@ -115,3 +115,28 @@ VERIFICATION:
 ISSUES: Worktree lacks installed `.claude/`/`.omp/`/`.ukit/` copies (gitignored) → ~64 mirror/parity ENOENT failures are environmental, identical class on base. token-utils.mjs now imports async-lock.mjs — any sandbox/install that ships token-utils standalone must ship the sibling (fixed in skillRouterHook.test.js; all other copy sites already ship the trio).
 HANDOFF_TO_REVIEWER: yes — DONE with fresh PASS output; reviewer picks up pending_review.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model permitted via human-approved override this cycle)
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/
+  result: 52 files / 1006 pass / 0 fail (main repo — no worktree env failures)
+  command: node --check token-utils.mjs + compact-threshold.mjs; bash -n context-hardcap-gate.sh
+  result: all clean
+  command: yarn test (full suite)
+  result: 3378 pass / 8 fail — 1 real regression bisected to route-task.mjs (TASK-001 file: reverting it alone fixes the test; reverting token-utils.mjs or async-lock.mjs does not); 7 environmental (template↔live mirror parity drift ×3, docRegistry/dead-docs drift ×2, codex settings JSON parse ×1). Zero failures on TASK-004 surface: withFileLock 7/7, tokenUtilsLockSpin 2/2.
+TEST_PLAN_COVERAGE: all-followed — 4/4 required tests implemented + EXDEV + live-claim serialization; RED_OUTPUT contains real failing-test output
+FINDINGS:
+  critical:
+    - none in TASK-004 files
+  important:
+    - templates/.claude/ukit/runtime/token-utils.mjs:173,339 — the port dropped async-lock's pstart/recordedProcessGone machinery (async-lock.mjs:108-160, used at :213,:371). Both the owner check (:339) and the stale-claim check (:173) use bare isPidAlive: a stale lock or reclaim claim whose recorded pid was RECYCLED probes alive forever → never reclaimed → under the new fail-closed policy every mutation for that file is dropped permanently and every call burns the full maxWaitMs (5s) first. Fail-open masked this blindness (the mutation still landed); fail-closed makes it a permanent silent wedge + per-call stall — the exact stall class this cycle exists to kill. Report documents heavy pid churn (200+ orphaned node grandchildren) so recycling is plausible. Fix: stamp pstart in owner + reclaim records (additive, backward-compatible — missing pstart reads as conservative-alive), port processStartMs/recordedProcessGone, and use it at both sites; add a recycled-pid regression test.
+    - src/core/fileOps.js:216-280 — the protocol twin still fails open, still has the bare stat→rm reclaim, and writeFileAtomic (:96-113) lacks the EXDEV fallback, on the same `<file>.lock` paths. F-5/F-5b remain reachable for src-side writers and the documented src↔mirror parity contract is now broken. Port the same policy (requires auditing src-side callers for undefined tolerance) or record an explicit deferral in PLAN.md — silent divergence is not acceptable.
+  minor:
+    - CHANGELOG.md — no entry for the user-visible policy change (mutations now skipped + journaled to `<file>.lock-drops.jsonl`); add at ship time.
+    - tests/integration/installPipeline.test.js:5749 fails on HEAD — bisected to TASK-001's route-task.mjs diff, not TASK-004; recorded for orchestrator visibility.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Core implementation is faithful and well-tested (claim+quarantine, journal, EXDEV, caller tolerance all correct); the pstart gap is a contained port-completion fix — the source module already has every needed helper.

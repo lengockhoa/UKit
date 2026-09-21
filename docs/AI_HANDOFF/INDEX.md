@@ -11,10 +11,10 @@ Spec: `docs/AI_HANDOFF/SPEC.md` · Plan: `docs/AI_HANDOFF/PLAN.md`
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | CX-8 atomic+locked route-state writes | high | M | critical_block | Exec001 | devin/swe-2 | tasks/TASK-001.md |
-| TASK-002 | OMP-3/F-2 omp receipt dedupe + harness | high | M | changes_requested | Exec002 | devin/swe-2 | tasks/TASK-002.md |
-| TASK-003 | RC-4+OMP-1+F-3+F-4 breaker-freeze family | high | L | pending_review | Exec003 | - | tasks/TASK-003.md |
-| TASK-004 | F-5/F-5b withFileLock policy + reclaim | high | M | pending_review | Exec004b | - | tasks/TASK-004.md |
+| TASK-001 | CX-8 atomic+locked route-state writes | high | M | approved | Exec001 | devin/swe-2 | tasks/TASK-001.md |
+| TASK-002 | OMP-3/F-2 omp receipt dedupe + harness | high | M | approved_minor | Exec002 | devin/swe-2 | tasks/TASK-002.md |
+| TASK-003 | RC-4+OMP-1+F-3+F-4 breaker-freeze family | high | L | changes_requested | Exec003 | devin/swe-2 | tasks/TASK-003.md |
+| TASK-004 | F-5/F-5b withFileLock policy + reclaim | high | M | changes_requested | Exec004b | devin/swe-2 | tasks/TASK-004.md |
 | TASK-005 | F-15 verifier-classification | medium | S | pending_review | Exec005 | - | tasks/TASK-005.md |
 | TASK-006 | F-RC-2 runner exits after verdict | high | M | pending_review | Exec006 | - | tasks/TASK-006.md |
 | TASK-007 | F-10/OMP-2 omp Stop parity | high | L | pending_review | Exec007 | - | tasks/TASK-007.md |

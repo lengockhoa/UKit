@@ -189,6 +189,54 @@ describe('withFileLock fail-closed policy (TASK-004)', () => {
     expect(committed.entries).toEqual(['slow']);
     expect((await readDropJournal(filePath)).length).toBe(2);
   });
+
+  it('reclaims a stale lock whose recorded pid was RECYCLED (pstart mismatch)', async () => {
+    // Regression for the fix-round-1 finding: a stale lock whose recorded pid was
+    // reused by an unrelated live process probed "alive" forever under bare
+    // isPidAlive → never reclaimed → under fail-closed every mutation dropped and
+    // every call burned the full maxWaitMs. The stamped pstart no longer matches
+    // the running process's start, so recordedProcessGone proves it gone.
+    const filePath = path.join(tmpDir, 'state.json');
+    await createLock(filePath, {
+      pid: startLiveForeignProcess(), // pid probes ALIVE — but it is not the holder
+      token: 'recycled-owner',
+      ts: Date.now() - 60_000,
+      pstart: Date.now() - 3_600_000, // stamped an hour ago; the live pid started now
+    }, { ageMs: 60_000 });
+
+    let ran = false;
+    const started = Date.now();
+    await withFileLock(filePath, async () => { ran = true; }, { maxWaitMs: 2_000, staleMs: 1_000 });
+    expect(ran).toBe(true);
+    // Reclaimed promptly — not after the full wait budget.
+    expect(Date.now() - started).toBeLessThan(1_500);
+    await expect(fs.stat(`${filePath}.lock`)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('clears a stale reclaim claim whose recorded pid was RECYCLED', async () => {
+    // Same blindness on the claim path: a killed reclaimer's claim whose pid was
+    // recycled stayed the "exclusive reclaim authority" forever, wedging reclaim.
+    const filePath = path.join(tmpDir, 'state.json');
+    const lockPath = await createLock(
+      filePath,
+      { pid: deadPid(), token: 'dead-owner', ts: Date.now() - 60_000 },
+      { ageMs: 60_000 },
+    );
+    const claimPath = path.join(lockPath, 'reclaim');
+    await fs.writeFile(claimPath, JSON.stringify({
+      pid: startLiveForeignProcess(), // alive pid, but not the dead reclaimer
+      token: 'dead-reclaimer',
+      ts: Date.now() - 60_000,
+      pstart: Date.now() - 3_600_000,
+    }), 'utf8');
+    const stale = new Date(Date.now() - 60_000);
+    await fs.utimes(claimPath, stale, stale);
+
+    let ran = false;
+    await withFileLock(filePath, async () => { ran = true; }, { maxWaitMs: 2_000, staleMs: 1_000 });
+    expect(ran).toBe(true);
+    await expect(fs.stat(lockPath)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
 });
 
 describe('writeJson EXDEV fallback (TASK-004)', () => {

@@ -131,3 +131,26 @@ FINDINGS:
     - file: templates/.claude/ukit/index/route-task.mjs:3862-3870 — `routeAuditEntryDedupeKey` uses `?? null` while the ported skill-router.sh `entryDedupeKey` uses `|| null`; for `repeatCount: 0` (and other falsy fields) the two engines produce different dedupe keys, so cross-engine dedupe of the same requestKey in the shared route-audit.json can duplicate an entry. Align to `|| null`.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Cross-task interaction, not an executor error — TASK-001's fixture was written against pre-RC-4 reclaim semantics and TASK-003's async-lock change (same commit) invalidated it. Fix is test-only: use a real foreign live pid in holdLockExternally; optionally align the dedupe-key operator.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model permitted — human-approved Model-Tier Guard Override, PLAN.md §Model-Tier Guard Override)
+VERIFICATION_RERUN:
+  command: yarn test tests/index/routeTaskAtomicWrites.test.js
+  result: 5 pass / 0 fail (was 3/5 pre-fix)
+  command: node --check templates/.claude/ukit/index/route-task.mjs
+  result: exit 0
+  command: yarn test tests/index/
+  result: 267 pass / 0 fail (15 files)
+TEST_PLAN_COVERAGE: all-followed — 3 required cases + 2 edge cases, real assertions
+FINDINGS:
+  critical:
+    - none — FIXED: tests/index/routeTaskAtomicWrites.test.js:38-55 `holdLockExternally` now spawns a real child (`node -e "setInterval(()=>{},1000)"`), stamps `owner.pid = child.pid`, kills it in `finally`; live foreign pid is never reclaimed, so the busy-lock path is genuinely exercised (stderr confirms "lock busy after 1200ms — state write skipped").
+  important:
+    - none
+  minor:
+    - none — FIXED: route-task.mjs:3862-3870 `routeAuditEntryDedupeKey` now uses `|| null`, matching skill-router.sh `entryDedupeKey`; falsy fields (repeatCount: 0) dedupe identically cross-engine.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Both round-1 findings verified fixed in source and by fresh test runs; no new issues introduced.

@@ -856,8 +856,11 @@ function continuationSidecarPathFor(target) {
 // Overlay sidecar counter state onto the ledger when the sidecar is newer than the
 // ledger's last continuation. A sidecar at or behind the ledger is already folded
 // (or written for a superseded request) and is ignored — never double-counted.
+// When the main file is absent the sidecar IS the counter state: returning null
+// hid every tick from evaluators and the next committed write deleted the sidecar
+// unread, so the cap fired late. A sidecar without counter state still yields null
+// — the no-ledger contract is preserved.
 async function mergeContinuationSidecar(ledger, target) {
-  if (!ledger) return ledger;
   let sidecar = null;
   try {
     sidecar = JSON.parse(await fs.readFile(continuationSidecarPathFor(target), 'utf8'));
@@ -866,6 +869,23 @@ async function mergeContinuationSidecar(ledger, target) {
   }
   if (!sidecar || typeof sidecar !== 'object') return ledger;
   const sidecarAt = Number(sidecar.lastContinuationAt) || 0;
+  if (!ledger) {
+    const hasState = sidecarAt > 0
+      || Number(sidecar.continuationCount) > 0
+      || sidecar.notified === true;
+    if (!hasState) return null;
+    return {
+      requestKey: sidecar.requestKey ?? null,
+      promptKey: sidecar.promptKey ?? null,
+      continuationRequestKey: sidecar.requestKey ?? null,
+      continuationCount: Number(sidecar.continuationCount) || 0,
+      noProgressCount: Number(sidecar.noProgressCount) || 0,
+      lastProgressDigest: sidecar.lastProgressDigest ?? null,
+      notified: sidecar.notified === true,
+      lastContinuationAt: sidecarAt,
+      updatedAt: Number(sidecar.updatedAt) || sidecarAt,
+    };
+  }
   const ledgerAt = Number(ledger.lastContinuationAt) || 0;
   if (!(sidecarAt > ledgerAt)) return ledger;
   return {
@@ -890,14 +910,21 @@ async function bumpContinuationSidecar(target, event) {
     const applied = event.type === 'notified'
       ? { ...base, notified: true, updatedAt: Date.now() }
       : applyContinuationToLedger(base, event);
+    // The merge gate requires sidecarAt > ledgerAt. A notified tick inherits the
+    // base stamp unchanged, so it must be bumped past the base it was computed
+    // from — otherwise the tick is invisible to every evaluator and the cap's
+    // final notice loops forever while contention persists. The +1 floor also
+    // covers a continuation landing in the same millisecond as the base stamp.
+    const baseAt = Number(base.lastContinuationAt) || 0;
+    const stampedAt = Math.max(Number(applied.lastContinuationAt) || 0, baseAt + 1);
     await writeJsonAtomic(continuationSidecarPathFor(target), {
-      requestKey: event?.requestKey ?? applied.continuationRequestKey ?? null,
-      promptKey: event?.promptKey ?? null,
+      requestKey: event?.requestKey ?? applied.requestKey ?? applied.continuationRequestKey ?? null,
+      promptKey: event?.promptKey ?? applied.promptKey ?? null,
       continuationCount: Number(applied.continuationCount) || 0,
       noProgressCount: Number(applied.noProgressCount) || 0,
       lastProgressDigest: applied.lastProgressDigest ?? null,
       notified: applied.notified === true,
-      lastContinuationAt: Number(applied.lastContinuationAt) || Date.now(),
+      lastContinuationAt: stampedAt,
       updatedAt: Date.now(),
     });
     return { ok: true };

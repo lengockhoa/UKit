@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe('BUG-C22-17 withFileLock persistent stat error is bounded', () => {
-  it('self-symlink lock dir (ELOOP) exits within maxWait and still runs fn', async () => {
+  it('self-symlink lock dir (ELOOP) exits within maxWait and skips fn (fail-closed)', async () => {
     const dir = mkTmp('eloop');
     const filePath = path.join(dir, 'state.json');
     // `<file>.lock` as a symlink to itself: mkdir → EEXIST, stat → ELOOP,
@@ -31,21 +31,28 @@ describe('BUG-C22-17 withFileLock persistent stat error is bounded', () => {
 
     const started = Date.now();
     let ran = false;
-    await withFileLock(filePath, async () => { ran = true; }, { maxWaitMs: 300 });
+    const result = await withFileLock(filePath, async () => { ran = true; }, { maxWaitMs: 300 });
     const elapsed = Date.now() - started;
 
-    expect(ran).toBe(true); // fail-open: advisory lock must not freeze the caller
-    // Bounded: exits shortly after the 300ms budget instead of spinning forever.
+    // TASK-004: fail-closed — the mutation is skipped (journaled), never run
+    // unlocked; the wait is still bounded instead of spinning forever.
+    expect(ran).toBe(false);
+    expect(result).toBeUndefined();
     expect(elapsed).toBeLessThan(5_000);
     expect(elapsed).toBeGreaterThanOrEqual(250);
+    // The drop is journaled so the lost update is explicit, not silent.
+    const journal = fs.readFileSync(`${filePath}.lock-drops.jsonl`, 'utf8')
+      .split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
+    expect(journal.length).toBe(1);
   });
 
-  it('a normal held lock still honours maxWait', async () => {
+  it('a normal held lock still honours maxWait and skips fn (fail-closed)', async () => {
     const dir = mkTmp('held');
     const filePath = path.join(dir, 'state.json');
     fs.mkdirSync(`${filePath}.lock`);
     let ran = false;
-    await withFileLock(filePath, async () => { ran = true; }, { maxWaitMs: 200 });
-    expect(ran).toBe(true);
+    const result = await withFileLock(filePath, async () => { ran = true; }, { maxWaitMs: 200 });
+    expect(ran).toBe(false);
+    expect(result).toBeUndefined();
   });
 });

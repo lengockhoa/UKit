@@ -161,3 +161,28 @@ NEXT: ready for review
 - 2026-09-21T21:35:00+07:00 · milestone: GREEN · last-green: 47/47 targeted + 986/988 hooks suite (2 pre-existing mirror-drift failures on main) · files: templates/.claude/ukit/runtime/async-lock.mjs, templates/.claude/ukit/runtime/stop-coordinator.mjs, templates/.claude/ukit/runtime/execution-ledger.mjs, templates/.omp/hooks/pre/ukit-bridge.js · drift: none
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (config handoff.reviewer.model=unic-smart; same-model as executor permitted via human-approved override this cycle)
+EXECUTOR_MODEL: devin/swe-2 (self-reported, Exec003)
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/asyncLock.test.js tests/hooks/executionLedger.test.js tests/hooks/executionLedgerConcurrency.test.js
+  result: 50 pass / 0 fail
+  command: node --check on all 4 edited runtime/bridge files
+  result: all OK
+  command: yarn test tests/hooks/
+  result: 1006 pass / 0 fail (52 files; the 2 mirror-drift failures in the executor report no longer reproduce after fix-round-1 commit da341a6f)
+TEST_PLAN_COVERAGE: all-followed — 5/5 cases implemented with real assertions; RED_OUTPUT contains concrete expected-vs-got evidence
+FINDINGS:
+  critical:
+    - none
+  important:
+    - file: templates/.claude/ukit/runtime/execution-ledger.mjs:890-900 + :872 — a `notified` sidecar tick can be permanently invisible. bumpContinuationSidecar writes `lastContinuationAt` inherited from base for notified events (no fresh stamp), and mergeContinuationSidecar gates on `sidecarAt > ledgerAt`. Sequence: continuation commits at T (ledger.lastContinuationAt=T) → lock wedges + journal fills → markNotified sidecars with lastContinuationAt=T → merge skipped → notified never lands → evaluateCompletion emits finalNotice on every stop forever while contention persists — a residual freeze in the exact family this task fixes. Correct: gate the merge on `sidecar.updatedAt` (always Date.now() at write) or stamp `lastContinuationAt: max(base, Date.now())` for notified ticks.
+    - file: templates/.claude/ukit/runtime/execution-ledger.mjs:859-860 — mergeContinuationSidecar returns the ledger untouched when the main file is absent (`if (!ledger) return ledger`), so sidecar ticks on a fresh/missing ledger are invisible to evaluators AND are deleted by the next committed write (:1326) → tick permanently lost → cap fires late. Correct: merge onto `{}` when ledger is null (the sidecar carries every counter field), or skip the sidecar rm when it was not merged.
+  minor:
+    - file: templates/.claude/ukit/runtime/async-lock.mjs:110-127 — processStartMs uses spawnSync inside the lock wait loop; each retry blocks the event loop up to the 2s probe timeout. In the omp bridge (long-lived host) a wedged lock with a live stamped owner stalls the whole host per probe. Consider caching the probe per pid within one acquisition or using async spawn.
+    - file: templates/.claude/ukit/runtime/stop-coordinator.mjs:474-487 — the unlocked bump() fallback does a full-file RMW; a concurrent locked writer's other slots (e.g. lastStop dedupe) can be clobbered by its stale read. Narrow window; acceptable, but worth a comment or slot-scoped merge.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Core design is sound and well-tested (budgeted reclaim, pstart stamps, fail-open streaks all verified). The two important findings are small fixes in the new sidecar merge gate — same freeze family the task exists to kill.

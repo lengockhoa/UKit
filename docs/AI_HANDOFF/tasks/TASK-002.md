@@ -173,3 +173,29 @@ FINDINGS:
     - file: templates/.omp/hooks/pre/ukit-bridge.js:37 — process.env.UKIT_HARNESS='omp' unconditionally overwrites a pre-set value; a ??= guard would be safer for embedded/test hosts.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Core OMP-3 mechanism is correct — single recording path via record-execution.mjs chain step, UKIT_HARNESS reaches both spawned runner and in-proc .mjs steps (verified: runner inherits host env; module steps share process.env). The two important findings are small, well-scoped fixes; the second may belong to TASK-008's owner since its async staging exposed the helper bug.
+
+---
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model permitted — human-approved Model-Tier Guard Override, PLAN.md §Model-Tier Guard Override, cycle C43)
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/ompHookBridge.test.js
+  result: 112 pass / 0 fail (includes new null-coercion regression test + previously-failing 'TASK-018 review finding 1')
+  command: node --check templates/.omp/hooks/pre/ukit-bridge.js && node --check templates/.claude/ukit/runtime/execution-ledger.mjs
+  result: exit 0 both files
+  command: yarn test tests/hooks/
+  result: 1006 pass / 0 fail — 52 files, zero failures (the 2 pre-existing block-dangerous failures no longer reproduce at HEAD)
+TEST_PLAN_COVERAGE: all-followed — original 3 tests still pass; fix round added a 4th regression test covering the null-coercion path with real assertions (receipts[0].exitCode===2, receipts[1].exitCode!=0)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none — both round-1 important findings verified fixed: detailsExitCode() now skips null/undefined before Number() coercion (execution-ledger.mjs:419-421, verified {exitCode:null,exit_code:2}→2 and {exitCode:null}→null via new test); withChainEnv is async and awaits fn() so env restore happens after runScriptChain resolves chainExecTimeoutMs (ompHookBridge.test.js:2093-2106, sole caller at :2129 awaits it)
+  minor:
+    - file: templates/.omp/hooks/pre/ukit-bridge.js:782 — carried over: unmapped tools (mapToolName→null) journal no receipt; acceptable if intentional, still worth a comment
+    - file: templates/.omp/hooks/pre/ukit-bridge.js:37 — carried over: process.env.UKIT_HARNESS='omp' unconditionally overwrites a pre-set value; a ??= guard would be safer for embedded/test hosts
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fix commit da341a6f contains no separate Executor Report block on this file — the fix evidence is the diff itself plus the new regression test; verification re-run by reviewer is green end-to-end.

@@ -69,9 +69,11 @@ describe('withFileLock (src/core/fileOps.js)', () => {
     await new Promise((resolve) => setTimeout(resolve, 12)); // past staleMs
 
     let secondRan = false;
-    await withFileLock(stateFile, async () => { secondRan = true; }, { staleMs: 5, maxWaitMs: 15 });
-    // It may fail open after its bounded wait, but it must not steal the active lock.
-    expect(secondRan).toBe(true);
+    const secondResult = await withFileLock(stateFile, async () => { secondRan = true; }, { staleMs: 5, maxWaitMs: 15 });
+    // Fail-closed: the waiter skips its mutation after the bounded wait, and it
+    // must not steal the active lock either way.
+    expect(secondRan).toBe(false);
+    expect(secondResult).toBeUndefined();
     const after = JSON.parse(await fs.readFile(path.join(lockDir, 'owner'), 'utf8'));
     expect(after.token).toBe(before.token);
 
@@ -130,14 +132,20 @@ describe('withFileLock (src/core/fileOps.js)', () => {
     await fs.rm(root, { recursive: true, force: true });
   });
 
-  it('fails open after maxWaitMs: the callback still runs when the lock is stuck', async () => {
-    const root = await makeTempRoot('ukit-lock-open-');
+  it('fails closed after maxWaitMs: the callback is skipped and the drop is journaled', async () => {
+    const root = await makeTempRoot('ukit-lock-closed-');
     const stateFile = path.join(root, 'state.json');
     const lockDir = `${stateFile}.lock`;
     await fs.mkdir(lockDir); // fresh lock held by "someone else"
 
-    const result = await withFileLock(stateFile, async () => 'unlocked-run', { staleMs: 60_000, maxWaitMs: 20 });
-    expect(result).toBe('unlocked-run');
+    let ran = false;
+    const result = await withFileLock(stateFile, async () => { ran = true; return 'unlocked-run'; }, { staleMs: 60_000, maxWaitMs: 20 });
+    expect(ran).toBe(false);
+    expect(result).toBeUndefined();
+    // The drop is journaled so the lost update is explicit, not silent.
+    const journal = (await fs.readFile(`${stateFile}.lock-drops.jsonl`, 'utf8'))
+      .split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
+    expect(journal.length).toBe(1);
     await fs.rm(root, { recursive: true, force: true });
   });
 
