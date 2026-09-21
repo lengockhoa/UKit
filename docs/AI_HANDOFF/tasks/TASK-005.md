@@ -1,8 +1,8 @@
 # TASK-005 — F-15: verifier-classification mismatch
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
-- Owner: `-`
+- Owner: `Exec005`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §S5
@@ -67,5 +67,80 @@ yarn test tests/hooks/
 ## Discussion
 
 (chưa có comment)
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp (Oh My Pi)
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec005
+SUMMARY: Threaded `explicitBroadRequested` into `evidenceSatisfied` per SPEC §S5
+  option (a). The ledger now mirrors verification-guard.sh's
+  `isExplicitBroadVerificationRequest` prompt-text detection (cross-referenced in
+  both files) and derives the flag from `state.routingContext`
+  (`lastExplicitUserPromptText`/`promptText`) — the only live source, since the
+  route cache strips prompt text (route-task.mjs *ForCache deletes it).
+  `evidenceSatisfied`'s third parameter changed from `routeSummary` to `state`
+  (both call sites updated); when routedCommands exist, a passing scope='broad'
+  receipt (`verificationSucceeded`) now satisfies verification-evidence iff the
+  user explicitly requested/approved a broad suite. Targeted passes satisfy as
+  before; broad passes without the flag still bounce. Covers claude + omp + codex
+  — all three evaluate through the shared ledger with the same route-state shape.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 3 cases implemented.
+FILES_CHANGED:
+  - templates/.claude/ukit/runtime/execution-ledger.mjs: added
+    isExplicitBroadVerificationRequest + explicitBroadVerificationRequested;
+    evidenceSatisfied(evidence, ledger, state) accepts broad receipts when the
+    flag is set; call sites at hasUnfinishedCompletion and evaluateCompletion
+    pass `state`
+  - templates/.claude/hooks/verification-guard.sh: comment-only — sync
+    cross-reference at the flag's origin (no behavior change)
+  - tests/hooks/executionLedger.test.js: new describe 'explicitly-approved broad
+    verification satisfies the routed gate (F-15)' — 3 tests
+TESTS_ADDED:
+  - tests/hooks/executionLedger.test.js: broad pass + explicitBroadRequested →
+    satisfied; broad pass without flag → unsatisfied; targeted pass → satisfied
+RED_OUTPUT: |
+  FAIL tests/hooks/executionLedger.test.js > explicitly-approved broad
+  verification satisfies the routed gate (F-15) > a passing broad suite
+  satisfies verification-evidence when the user asked for the full suite
+  AssertionError: expected [ 'verification-evidence' ] to deeply equal []
+  (1 failed | 23 passed — cases 2 and 3 pass pre-fix as expected)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/hooks/executionLedger.test.js (worktree; vitest via main-repo node_modules — worktree has none installed)
+  result: 24 pass / 0 fail
+  command: node --check templates/.claude/ukit/runtime/execution-ledger.mjs
+  result: OK (exit 0)
+  command: bash -n templates/.claude/hooks/verification-guard.sh
+  result: OK (exit 0)
+  command: ../../node_modules/.bin/vitest run tests/hooks/ (full hooks suite)
+  result: 971 pass / 20 fail — ALL 20 are environmental: worktree lacks the
+    gitignored installed mirrors (.claude/, .omp/ live copies), so every
+    "template and installed mirror byte-identical" / settings-parity test
+    ENOENTs. Zero failures in execution-ledger-related files; matches the
+    known worktree condition noted in the run constraints.
+  output_excerpt: |
+    ✓ tests/hooks/executionLedger.test.js (24 tests) 288ms
+    Test Files 1 passed (1) — Tests 24 passed (24)
+    Full hooks: Test Files 13 failed | 38 passed (51); Tests 20 failed | 971
+    passed (991) — every failure is ENOENT on .claude//.omp/ installed mirrors
+    (sessionEpisode, skillRouterHook, recordExecutionModule, ompHookBridge,
+    chainWiring*, contextHardcapGate, contextWindowGuard, handoffResumeHook,
+    hookChainConsolidation, sensitiveDataGuard*, chainSessionEnd,
+    chainTimeoutSuffixes)
+ISSUES: none — the 20 suite failures are missing installed mirrors in the
+  worktree (gitignored install artifacts), not regressions; no ledger test
+  regressed.
+HANDOFF_TO_REVIEWER: yes — all 3 task test cases pass; spec §S5 contract met
+  (passing explicitly-approved `vitest run`/`yarn test` satisfies Stop evidence
+  when the plan named a targeted command).
+NEXT: ready for review
+
+## Progress
+
+- 2026-09-21T21:48:00+07:00 · milestone: RED · last-green: none · files: tests/hooks/executionLedger.test.js · drift: none
+- 2026-09-21T21:49:00+07:00 · milestone: GREEN · last-green: 24/24 executionLedger + node --check + bash -n; hooks suite 971/991 (20 environmental mirror-ENOENT) · files: templates/.claude/ukit/runtime/execution-ledger.mjs, templates/.claude/hooks/verification-guard.sh, tests/hooks/executionLedger.test.js · drift: none
 
 ---

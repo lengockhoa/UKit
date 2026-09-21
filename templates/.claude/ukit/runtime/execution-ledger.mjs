@@ -314,7 +314,7 @@ function hasUnfinishedCompletion(state = {}, ledger = {}) {
   if (!IMPLEMENT_MODES.has(mode)) return false;
   const required = requiredEvidence(state);
   if (required.length === 0) return false;
-  return required.some((item) => !evidenceSatisfied(item, ledger, state?.routeSummary || {}));
+  return required.some((item) => !evidenceSatisfied(item, ledger, state));
 }
 
 function resumeSessionHash(sessionId) {
@@ -1405,6 +1405,44 @@ export async function recordExecutionReceipt({
   );
 }
 
+// F-15: mirror of isExplicitBroadVerificationRequest in
+// templates/.claude/hooks/verification-guard.sh — the guard uses this prompt signal to
+// let a broad suite run under a targeted policy, so the completion gate must honor the
+// same signal when it classifies the resulting broad receipt. Keep both lists in sync.
+function isExplicitBroadVerificationRequest(promptText) {
+  const text = String(promptText || '').toLowerCase();
+  return [
+    /run (the )?full test suite/,
+    /run all tests/,
+    /full verification/,
+    /verify everything/,
+    /run the whole suite/,
+    /run broad verification/,
+    /full suite/,
+    /chạy (?:toàn bộ|full) test/,
+    /chạy hết test/,
+    /chạy full test suite/,
+    /verify toàn bộ/,
+    /kiểm tra toàn bộ/,
+    // Plan-driven execution prompts often authorize the plan's final broad
+    // verification without spelling it as "full test suite".
+    /(?:run|execute|implement|do)\b.*\bfull\b.*\b(?:prd\s+)?plan\b/,
+    /\bfull\b.*\b(?:prd\s+)?plan\b.*\b(?:verify|verification|test|tests)\b/,
+    /(?:chạy|lam|làm|thực hiện|triển khai)\b.*\bfull\b.*\b(?:prd|plan|ke hoach|kế hoạch)\b/,
+    /\bfull\b.*\b(?:prd|plan|ke hoach|kế hoạch)\b.*\b(?:verify|verification|test|tests|kiểm tra)\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
+// The route cache strips prompt text (route-task.mjs *ForCache deletes it), so the live
+// state is the only place the explicit-broad signal survives for the evaluator.
+function explicitBroadVerificationRequested(state = {}) {
+  const routingContext = state?.routingContext || {};
+  return [
+    routingContext.lastExplicitUserPromptText,
+    routingContext.promptText,
+  ].some((promptText) => isExplicitBroadVerificationRequest(promptText));
+}
+
 function requiredEvidence(state = {}) {
   const routeSummary = state?.routeSummary || {};
   const contractEvidence = routeSummary.executionContract?.completionEvidence;
@@ -1414,14 +1452,19 @@ function requiredEvidence(state = {}) {
   return [...new Set(routeSummary.completionState?.missingEvidence || [])];
 }
 
-function evidenceSatisfied(evidence, ledger = {}, routeSummary = {}) {
+function evidenceSatisfied(evidence, ledger = {}, state = {}) {
+  const routeSummary = state?.routeSummary || {};
   if (evidence === 'write-evidence') return ledger.writeSucceeded === true;
   if (evidence === 'verification-evidence') {
     // WS-C: when the route names concrete verification commands, only a receipt that ran
     // one of them counts — an unrelated `yarn test` no longer satisfies the gate.
+    // F-15: unless the user explicitly requested/approved a broad suite — the same
+    // prompt signal verification-guard.sh honors — in which case a passing
+    // scope='broad' receipt (verificationSucceeded) satisfies the gate too.
     const routedCommands = routedVerificationCommands(routeSummary);
     if (routedCommands.length > 0) {
-      return ledger.targetedVerificationSucceeded === true;
+      return ledger.targetedVerificationSucceeded === true
+        || (explicitBroadVerificationRequested(state) && ledger.verificationSucceeded === true);
     }
     return ledger.verificationSucceeded === true;
   }
@@ -1547,7 +1590,7 @@ export function evaluateCompletion({ state = {}, ledger = {} } = {}) {
     || ledger.requestKey === state.requestKey
     || (ledger.promptKey && evidencePromptKey(state) === ledger.promptKey);
   const effectiveLedger = sameRequest ? ledger : {};
-  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, routeSummary));
+  const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state));
   if (missingEvidence.length === 0) {
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a

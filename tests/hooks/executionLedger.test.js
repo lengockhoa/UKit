@@ -391,3 +391,71 @@ describe('vibecode breaker progress bookkeeping on the real ledger', () => {
     expect(count).toBeGreaterThanOrEqual(20); // reaches (past) the breaker cap
   });
 });
+
+// --- F-15: an explicitly-approved broad suite satisfies routed verification evidence ----
+//
+// A user-approved broad run (`yarn test` when the routed plan named a targeted vitest
+// file) records scope='broad', but evidenceSatisfied used to demand
+// targetedVerificationSucceeded whenever routedCommands exist — Stop kept bouncing after
+// a passing, explicitly-approved full suite. The gate must honor the same
+// explicit-broad-request prompt signal verification-guard.sh uses to let the command run.
+
+const F15_ROUTED_VERIFY_STATE = {
+  requestKey: 'req-f15',
+  routingContext: { lastExplicitUserPromptText: 'fix the diff plan bug' },
+  routeSummary: {
+    executionMode: 'local-fix',
+    executionContract: { completionEvidence: ['verification-evidence'] },
+    preferredOrder: ['yarn vitest run tests/core/diffPlan.test.js'],
+  },
+};
+
+const F15_BROAD_PASS_LEDGER = {
+  requestKey: 'req-f15',
+  verificationAttempted: true,
+  verificationSucceeded: true,
+  targetedVerificationSucceeded: false,
+  receipts: [
+    { ts: 1, kind: 'verification', success: true, command: 'yarn test', scope: 'broad' },
+  ],
+};
+
+describe('explicitly-approved broad verification satisfies the routed gate (F-15)', () => {
+  it('a passing broad suite satisfies verification-evidence when the user asked for the full suite', () => {
+    const state = {
+      ...F15_ROUTED_VERIFY_STATE,
+      routingContext: { lastExplicitUserPromptText: 'fix it and run the full test suite' },
+    };
+
+    const result = evaluateCompletion({ state, ledger: F15_BROAD_PASS_LEDGER });
+
+    expect(result.missingEvidence).toEqual([]);
+    expect(result.continue).toBe(false);
+  });
+
+  it('a passing broad suite stays unsatisfied without an explicit broad request', () => {
+    const result = evaluateCompletion({ state: F15_ROUTED_VERIFY_STATE, ledger: F15_BROAD_PASS_LEDGER });
+
+    expect(result.missingEvidence).toContain('verification-evidence');
+  });
+
+  it('a targeted pass still satisfies verification-evidence as before', () => {
+    const ledger = {
+      ...F15_BROAD_PASS_LEDGER,
+      targetedVerificationSucceeded: true,
+      receipts: [
+        {
+          ts: 1,
+          kind: 'verification',
+          success: true,
+          command: 'yarn vitest run tests/core/diffPlan.test.js',
+          scope: 'targeted',
+        },
+      ],
+    };
+
+    const result = evaluateCompletion({ state: F15_ROUTED_VERIFY_STATE, ledger });
+
+    expect(result.missingEvidence).toEqual([]);
+  });
+});

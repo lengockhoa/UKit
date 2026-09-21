@@ -215,6 +215,9 @@ function isVerificationCommand(command) {
   ].some((pattern) => pattern.test(command));
 }
 
+// F-15: execution-ledger.mjs mirrors this list in its own
+// isExplicitBroadVerificationRequest — the completion gate honors the same
+// explicit-broad signal when classifying a scope='broad' receipt. Keep both in sync.
 function isExplicitBroadVerificationRequest(promptText) {
   const text = String(promptText || '').toLowerCase();
   return [
