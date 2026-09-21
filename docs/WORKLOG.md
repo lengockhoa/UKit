@@ -1,4 +1,17 @@
 # Worklog
+## 2026-09-22 — C43 handoff-fullstack: stall/hang fixes from AI_REPORT 2026-09-21-NORMAL_CHAT_STALL (TASK-001..008)
+
+- All 8 tasks implemented across 4 waves, reviewed, and approved (001/003/004 approved; 002/005/006/007/008 approved_minor; fix rounds for 001/002, 003/004, 008).
+- TASK-001 (CX-8): atomic+locked route-state writes.
+- TASK-002 (OMP-3/F-2): omp receipt dedupe + harness.
+- TASK-003 (RC-4+OMP-1+F-3+F-4): breaker-freeze family — budgeted reclaim, pstart stamps, fail-open streaks; fix round added merge-gate stamp + missing-ledger sidecar state materialization.
+- TASK-004 (F-5/F-5b): withFileLock policy + reclaim; fix round added recycled-pid regression tests.
+- TASK-005 (F-15): verifier-classification.
+- TASK-006 (F-RC-2): hook-chain-runner exits promptly after verdict via flushAndExit (bounded stdout flush → process.exit); abandoned in-proc step handles can no longer pin the event loop.
+- TASK-007 (F-10/OMP-2): omp Stop parity.
+- TASK-008 (OMP-6+F-8+CX-10): createPayloadReference staging deadline with fail-open (never throws, inline fallback); omp SessionStart carries session_id (reset-compact-pressure no longer wipes all sessions); codex requiredBeforeCompletion renders only runnable commands.
+- Housekeeping: stale "Kilo" tool labels scrubbed from handoff docs/templates/agents/config help text (functional support was already removed; regression tests + gateway comments intentionally kept).
+- Verification: tests/hooks/ 1014/1014; targeted suites green per task; full suite 3383 pass / 7 environmental fails (installed-mirror parity drift, docRegistry, codex settings parse — none on task surfaces).
 ## 2026-09-21 — C42 handoff-fullstack: AI_REPORT findings remediation (TASK-001..011)
 
 - All 12 findings from the three 2026-09-20 audit reports fixed across 4 waves, one worktree per task, copied back and committed at wave boundaries.
