@@ -129,3 +129,111 @@ vision hints, and `context-window-guard` multi-line directives at ≥0.8 cap
 Read-only investigation; findings are file:line-verified against `templates/` and the
 installed `.claude/` runtime. Telemetry claim verified by grep over
 `.ukit/storage/cache/hook-latency/` (zero timeout/error rows; UPS chains 300–573ms).
+
+---
+
+# SWEEP 2 — cross-harness deep audit (Claude Code · omp · Codex)
+
+Second pass over the omp bridge, the Codex adapter, and the runtime files the first
+sweep did not fully cover. **Every fix below must land for all three harnesses** —
+the runtime is shared (`templates/.claude/ukit/runtime/*`), omp reuses it through
+`.omp/hooks/pre/ukit-bridge.js`, and Codex currently has no enforcement transport at
+all (see CX-0). Parity gaps are listed as bugs.
+
+## A. omp bridge (`templates/.omp/hooks/pre/ukit-bridge.js`)
+
+| ID | Severity | Bug | Evidence |
+|----|----------|-----|----------|
+| OMP-1 | HIGH | **Crash-streak breaker deadlocks behind the ledger lock** — same RC-4 class omp-side: `bumpCompletionCrashStreak` always returns 1 on the catch path, so the 3-crash loud release is unreachable; every omp Stop blocks forever once the ledger lock leaks. | `ukit-bridge.js:851-864`; `execution-ledger.mjs:1572-1581`, `:50-52` |
+| OMP-2 | HIGH | **Stop-path parity gaps**: (a) no 600ms lock budget like the coordinator; (b) no double-Stop dedupe window → continuation counter can burn 2× per logical stop; (c) **no handoff-cursor lane at all** — a stale non-done RUN.md bounces Claude sessions but is invisible on omp (fail-open divergence on identical repo state); (d) [INFERENCE] nested task-agent `session_stop` events may poison the session-keyed ledger. | `ukit-bridge.js:861-977` vs `stop-coordinator.mjs:171`, `:486-541`, `:596-601` |
+| OMP-3 | HIGH | **Receipt double-record + mislabel**: the PostToolUse chain runs `record-execution.mjs` (defaults `harness:'claude-code'` — bridge never sets `UKIT_HARNESS` in `pi.exec` env) AND the bridge calls `recordExecutionReceipt({harness:'omp'})` directly → every tool result journaled twice. One failed test = streak 2 → verification-loop blocker fires after a single failure; vibecode cap hit after 2 real failures. Also `extractExitCode` misses omp `details` shapes → verification evidence never satisfies → Stop bounce to cap. | `ukit-bridge.js:55-56`, `:769-780`, `:541-544`; `record-execution.mjs:37`; `execution-ledger.mjs:406-424`, `:1019-1041`, `:1303-1326` |
+| OMP-4 | HIGH | **Edit|Write fail-closed transport + lock contention bricking**: payload staging/probe runs outside any deadline; chain budget can be consumed by ledger-lock waits inside guard scripts → budget-exhausted → fail-closed block on every edit during parallel agents. | `ukit-bridge.js:521-541`, `:730-733` |
+| OMP-5 | MEDIUM | **No SessionEnd equivalent**: `session-episode.sh` never runs on omp → episode files never close → RC-3b memory-scan growth is strictly worse on omp. Parity test codifies the gap. | `ukit-bridge.js:20-45`, `:962-971`; `tests/hooks/chainWiringModuleSteps.test.js:133-147` |
+| OMP-6 | MEDIUM | **Payload staging deadline is decorative**: `deadlineMs` checked once at t≈0 before any fs work; then `mkdirSync/writeFileSync/renameSync` run deadline-free **on the omp host event loop** — a stalled mount freezes the whole app (not just a child), and `ps` shows no hook process (misroutes field diagnosis). | `hook-payload-store.mjs:71-95`; `ukit-bridge.js:403`, `:526-541` |
+| OMP-7 | LOW-MED | **Deferred sweeps starve**: `setTimeout(0)+unref` payload GC + 1/16-sampled ≤128-entry sweeps can't keep up in a long-lived host; hook-errors storm appends 16× faster than sweeps remove. Claude unaffected (short-lived hook processes). | `ukit-bridge.js:496-504`, `:345-410`; `hook-payload-store.mjs:96-160` |
+| OMP-8 | LOW | `resolveNodeExecutable` `spawnSync --version` 2s sync probe on the host loop; stale `UKIT_NODE_PATH` bypasses the probe → transport failure on every chain (fail-closed for Edit\|Write). | `ukit-bridge.js:466-494` |
+| OMP-9 | INFO | Advisory warnings coalesced to file logger only — skipped fail-closed guards are visible on Claude (`systemMessage`), invisible on omp. | `ukit-bridge.js:592`, `:809-812` |
+| OMP-10 | MEDIUM | `before_agent_start` chain = 48s inner budget inline before first token, includes vision-router's full-transcript sweep; omp shows no UI hint and enforces no outer deadline — worst-case "Creating..." of the three harnesses. | `tests/hooks/ompHookBridge.test.js:528-535`; `ukit-bridge.js:33-61` |
+| OMP-11 | LOW | `eval: "{{omp.evalApproval}}"` renders from a config key that can silently miss → deny default under `approvalMode: yolo` = hard stop the model can't argue with. | `templates/.omp/config.yml` |
+
+## B. Codex adapter (`.codex/`, `templates/.codex/`)
+
+**CX-0 — umbrella defect: no enforcement transport.** Codex has no hook system and
+UKit installs no `notify`, no exec wrappers, no `config.toml`. The 367-line
+`.codex/settings.json` "safe-auto baseline" is read by **zero** consumers (grep:
+only existence checks in `doctor.js:139-142`, `status.js:26`, `permissionDoctor.js:34`).
+Every gate below silently degrades to prose the model may ignore.
+
+Absent-gate parity bugs (present on Claude+omp, nothing on Codex):
+
+| ID | Missing protection | Claude/omp baseline |
+|----|--------------------|---------------------|
+| CX-1 | Stop/completion gate + handoff-cursor bounce + crash breaker | `settings.json:143`; `ukit-bridge.js:845-918` |
+| CX-2 | block-dangerous — `CANONICAL_DENY` codex column claimed "denied on every host" (`permissionPolicy.js:25-41`) but consumed by nothing; `HOST_ENFORCEMENT.codex='report-only'` | `settings.json:89`; `ukit-bridge.js:141` |
+| CX-3 | sensitive-data-guard | `settings.json:69,89` |
+| CX-4 | protect-files, stale-spec-guard, pre-edit-backup, handoff-model-guard, context-hardcap-gate, verification-guard, post-edit-verify | `settings.json:79,111` |
+| CX-5 | context-window-guard, vision-router, reinject-context, reset-compact-pressure — `codexContext` compact policy (`settings.json:209-233`) exists on paper with no trigger/counter | `settings.json:132,154,165` |
+| CX-6 | task-watchdog, record-execution, compress-output, auto-prune-bash, session-episode | `settings.json:111,121,165,176` |
+| CX-7 | handoff-resume + verified PROJECT_IMPORTANT injection — codex gets AGENTS.md prose fallback only | `settings.json:165`; `projectImportant.js:427-429` |
+
+Codex-side code bugs:
+
+| ID | Severity | Bug | Evidence |
+|----|----------|-----|----------|
+| CX-8 | HIGH | **`route-task.mjs` writes shared `skill-router-state.json` UNLOCKED + NON-ATOMIC** (bare `fs.writeFile`, no tmp+rename, no lock) — races the locked/atomic Claude+omp writers on the same file; torn read → `parses as {}` → premature Stop release (the exact class skill-router.sh:219-223 guards against). Also unlocked RMW on `route-audit.json`. **Affects all three harnesses** (codex writer, claude/omp victims). | `route-task.mjs:993-995`, `:3858-3861`, `:3820-3847` |
+| CX-9 | MEDIUM | Route-state ownership asymmetry: codex helper invocations never pass `--session-id` → codex can never own/persist state when a Claude session wrote last; codex-written ownerless state is freely clobbered. Step budgets/escalation/rescue silently never engage for codex. | `route-task.mjs:806-810`, `:3444-3457`; `settings.json:52` |
+| CX-10 | MEDIUM | `requiredBeforeCompletion` renders `yarn lint`/`yarn typecheck` — **scripts that don't exist** in package.json → permanently failing verification contract (retry-stall). `verify-context.mjs:186-191` existence-checks correctly; the static template disagrees. | `templates/.codex/settings.json:360-366`; `package.json:47-64` |
+| CX-11 | LOW | Prose inside a command array: `whenMissingOrStale[1]` = literal `'fallback: node …'` — non-executable verbatim. | `templates/.codex/settings.json:19-22` |
+| CX-12 | LOW | `extract-image --detect` full-transcript `readFileSync` inside an 800ms `spawnSync` window → silent vision miss on slow volume (claude gets 7.5s). | `route-task.mjs:108-115`; `extract-image.mjs:380-383`, `:655-662` |
+| CX-13 | LOW | Unimplementable lanes shipped to codex: `sidecar-parallel` subagents, `claude-sonnet-5` default model — dead-end instructions. | `settings.json:203-208`, `:137-151`, `:172` |
+| CX-14 | LOW | `settings.local.json` `execution.allowExtra` is dead schema — zero consumers; user edits silently no-op. | `templates/adapter-presets/codex/settings.local.json` |
+
+Template↔installed drift: **none** (byte-equal modulo `{{runtime.packageManager}}`).
+
+## C. Shared runtime — new bugs (Claude + omp; codex unwired)
+
+| ID | Severity | Bug | Evidence |
+|----|----------|-----|----------|
+| F-1 | MEDIUM | **Unbounded evidence bank**: `bankedWrites`/`bankedVerifications` never evicted (anti-replay), unioned per re-key, full JSON re-serialized per receipt → ledger file and per-event latency grow without bound in one long request. | `execution-ledger.mjs:531-596`, `:736-742` |
+| F-2 | HIGH | = OMP-3 (omp double-records receipts; single failed test mints the verification-loop blocker). | — |
+| F-3 | HIGH | **Unwritable crash counter blocks forever**: `handleEvaluateCrash` falls back to unconditional `decision:block` when the counter write fails — count lost, `MAX_GATE_CRASHES=3` release unreachable → infinite Stop-bounce, the exact class the counter exists to break. | `execution-ledger.mjs:1646-1655` |
+| F-4 | MEDIUM | **Journal-full drops continuation increments**: at `MAX_JOURNAL_RECORDS=128` every continuation event is rejected; drain requires the very lock that's unavailable → `MAX_CONTINUATIONS=6` fires several bounces late; `markNotified` losses make the final-notice loop repeatable. | `execution-ledger.mjs:875-880`, `:1245-1249`, `:1706-1710` |
+| F-5 | HIGH | **Lock-policy divergence → lost updates**: `withFileLock` FAILS OPEN after 5s and runs the RMW **unlocked** ("losing an update beats freezing a hook") while `async-lock` never runs unlocked — two writers on compact-pressure/output-history mutate concurrently, last-writer-wins; hard-cap gate "forgets" resets → phantom full-context → Edit/Write blocked. | `token-utils.mjs:122-124`, `:206-208` vs `async-lock.mjs:314-318`; callers `compact-threshold.mjs:1233-1257`, `reinject-context.mjs:151,203`, `output-compression.mjs:1267` |
+| F-5b | MEDIUM | **`withFileLock` stale reclaim races a fresh acquirer**: `fs.stat` → decide stale → bare `fs.rm(lockPath)` with no owner re-validation and no claim/quarantine — a delayed observer deletes a successor's live lock (async-lock solves this with claim+quarantine). | `token-utils.mjs:161-175` vs `async-lock.mjs:134-194` |
+| F-6 | LOW | `execution-ledger.mjs` `--record` stdin `JSON.parse` without salvage → truncated payload exits 1, receipt lost (fallback path only). | `execution-ledger.mjs:1712-1719` |
+| F-7 | MEDIUM | `reinject-context.mjs` prompt-cache early-return skips `writeThresholdCompactPlan` + `recordCompaction` → second identical compaction leaves the hard-cap gate reading a stale/absent plan. | `reinject-context.mjs:167-172` vs `:204-252` |
+| F-8 | MEDIUM | **omp SessionStart carries no `session_id`** → `reset-compact-pressure.sh` unknown-caller branch `rm`s the WHOLE `compact-pressure.json`, zeroing every sibling session's records. | `ukit-bridge.js:821-827`, `:185-191`; `reset-compact-pressure.sh` node block |
+| F-9 | LOW | `completion-gate-crash.streak` byte-append file: no sweep covers it; grows 1 byte/Stop forever if the loud-release `rm` fails. | `completion-gate.sh:105-130`; `ukit-bridge.js:846-868` |
+| F-10 | HIGH | = OMP-2c (omp Stop has no handoff-cursor lane/breaker; Codex has no Stop gating at all — a mid-flight RUN.md run can be abandoned with only prose protection). | — |
+| F-11 | LOW | `writeJsonAtomic` tmp-on-dest `rename` throws `EXDEV` across mount boundaries → pressure/receipt updates silently lost inside the lock. | `token-utils.mjs:63-72`; `execution-ledger.mjs:290-297` |
+| F-12 | INFO | = CX-0 (codex zero-hook gap; needs owner decision: document honestly or build a transport). | — |
+| F-13 | LOW | `resume-intents/` dir has no GC — expired never-consumed intent files accumulate forever. | `execution-ledger.mjs:252-260`, `:363`, `:1223` |
+| F-15 | MEDIUM | **Verifier-classification mismatch**: user-approved broad suite (`vitest run` when plan says `yarn test`) records `scope='broad'`; `evidenceSatisfied` demands `targetedVerificationSucceeded` whenever routedCommands exist and ignores `explicitBroadRequested` → Stop keeps bouncing after a passing, explicitly-approved full suite. | `execution-ledger.mjs:427-434`, `:560-565`, `:1443-1449`; `verification-guard.sh:144-176` |
+
+## D. Cross-harness fix priority (all fixes must cover claude + omp + codex)
+
+1. **CX-8** — route-task writeJson → tmp+rename + `withFileLock`; route-audit merge under
+   the owner-token lock. One change protects all three harnesses.
+2. **OMP-3/F-2** — set `UKIT_HARNESS=omp` in the bridge `pi.exec` env AND drop one of the
+   two recording paths; harden `extractExitCode` for omp `details` shapes.
+3. **OMP-1/F-3/F-4 + RC-4** — breaker-freeze family: count lock-busy as a crash toward the
+   streak; release loud when counter/journal writes fail; reclaim stale locks within the
+   caller's remaining budget.
+4. **F-5/F-5b** — pick ONE lock policy for pressure files (fail-closed + journal, like the
+   ledger); port claim+quarantine reclaim into `withFileLock`.
+5. **F-15** — pass `explicitBroadRequested` into `evidenceSatisfied` or mint a receipt flag.
+6. **F-10/OMP-2** — port the handoff-cursor lane + dedupe window into `runSessionStop`;
+   decide the codex story (CX-0/CX-1).
+7. **OMP-6** — real deadline or async staging in `createPayloadReference`.
+8. **F-8** — thread `sessionId` into omp SessionStart payloads.
+9. **CX-10** — render `requiredBeforeCompletion` from detected package.json scripts.
+10. Hardening: F-1 bank cap (~4096 keys), F-13 resume-intent sweep, OMP-5 SessionEnd
+    wiring, OMP-9 surface warnings, CX-9 session-id ownership, F-6/F-7/F-9/F-11.
+
+## E. Sweep-2 verification status
+
+Read-only; all file:line verified against `templates/` and installed runtime. `[INFERENCE]`
+items (OMP-2b/d host emission counts, OMP-11 render behavior) need one live omp trace to
+confirm. Cleared-after-check: the two lock implementations cannot deadlock each other
+(identical protocol, no nested pairs); `hook-field-salvage` boundary logic is sound;
+`hook-payload-store` staging is atomic/O(1); F-14 traced through — not a bug.

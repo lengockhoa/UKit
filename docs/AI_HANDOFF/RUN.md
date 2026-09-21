@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Root-cause why a normal chat turn stalls at "Creating..."/queued after tool calls, and produce docs/AI_REPORT with all related root causes.
+Goal: Second deeper sweep for related stall/hang bugs across all three harnesses (Claude Code, omp, Codex); append findings to the AI_REPORT.
 Base: main
-Phase: done
-Cursor: research cycle complete — report committed (5cdca8b8)
-Next: none
-QuietScans: 2/2
+Phase: P0
+Cursor: new sweep — prior report at docs/AI_REPORT/2026-09-21-NORMAL_CHAT_STALL.md
+Next: spawn parallel scouts on omp/codex adapters + uncovered runtime files, then update report
+QuietScans: 0/2
