@@ -11,9 +11,9 @@ Spec: `docs/AI_HANDOFF/SPEC.md` · Plan: `docs/AI_HANDOFF/PLAN.md`
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Transient-fs retry: shared helper + lock/write-path application | P0 | M | ready | - | - | tasks/TASK-001.md |
-| TASK-002 | omp bridge resilience: transient-infra fail-open + de-sync host loop | P0 | L | ready | - | - | tasks/TASK-002.md |
-| TASK-003 | Handoff procedure: read-back verification for state-file writes | P1 | S | ready | - | - | tasks/TASK-003.md |
+| TASK-001 | Transient-fs retry: shared helper + lock/write-path application | P0 | M | pending_review | - | - | tasks/TASK-001.md |
+| TASK-002 | omp bridge resilience: transient-infra fail-open + de-sync host loop | P0 | L | pending_review | - | - | tasks/TASK-002.md |
+| TASK-003 | Handoff procedure: read-back verification for state-file writes | P1 | S | pending_review | - | - | tasks/TASK-003.md |
 
 Queued for future cycles (carried from C43 §2, unchanged):
 - OMP-5 SessionEnd, OMP-7/8/9/10/11, CX-9, CX-11–14, F-1, F-6/7/9/11/12/13,
