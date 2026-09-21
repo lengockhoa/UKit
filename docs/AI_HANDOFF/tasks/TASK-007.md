@@ -1,6 +1,6 @@
 # TASK-007 — F-10/OMP-2: omp Stop-path parity (cursor lane, dedupe, lock budget)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`

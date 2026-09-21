@@ -1,6 +1,6 @@
 # TASK-006 — F-RC-2: hook-chain-runner exits after verdict
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

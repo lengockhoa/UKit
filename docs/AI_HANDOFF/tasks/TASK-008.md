@@ -1,6 +1,6 @@
 # TASK-008 — OMP-6 + F-8 + CX-10: staging deadline, omp sessionId, codex verify commands
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
