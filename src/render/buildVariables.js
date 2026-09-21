@@ -39,6 +39,16 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
       os: projectContext.runtime.os,
       nodeVersion: projectContext.runtime.nodeVersion,
     },
+    verification: {
+      // CX-10: render only commands whose scripts exist in the target
+      // package.json — a hardcoded lint/typecheck list produced a permanently
+      // failing verification contract on projects without those scripts.
+      requiredBeforeCompletion: JSON.stringify(
+        ['test', 'lint', 'typecheck']
+          .filter((name) => projectContext?.scripts?.[name])
+          .map((name) => `${projectContext.runtime.packageManager} ${name}`),
+      ),
+    },
     stack: {
       // original flags
       frontend: stackContext.flags.frontend,

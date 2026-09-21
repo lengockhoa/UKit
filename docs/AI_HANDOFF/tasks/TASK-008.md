@@ -76,3 +76,16 @@ yarn test tests/hooks/
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: none — orchestrator-implemented after two feature-implementer agents stalled (80min + 60min, zero output)
+RED_OUTPUT: 6/6 tests failed pre-fix — createPayloadReferenceAsync not a function (3), runSessionStart payload lacked session_id (1), buildTemplateVariables had no verification.requiredBeforeCompletion (1), codex template hardcoded lint/typecheck (1)
+Verification Output:
+- vitest tests/hooks/task008StagingSessionCodex.test.js → 6/6 PASS
+- node --check hook-payload-store.mjs, ukit-bridge.js, detectProjectContext.js, buildVariables.js → all OK
+- vitest tests/hooks/ompHookBridge.test.js → 109/111; 2 failures environmental: (a) live/template parity ENOENT — no .omp mirror in worktree; (b) chain-budget timeout parity — budget resolver reads installed .claude mirror absent in worktree; same test PASSES on main (verified)
+Status: PASS
+Note: createPayloadReferenceAsync added (sync variant kept for existing callers); bridge runScriptChain awaits it; sessionId falls back to transcriptPath in runSessionStart + runSessionCompact; detectProjectContext exposes package.json scripts; buildVariables renders verification.requiredBeforeCompletion as JSON array of existing scripts only; codex template uses {{verification.requiredBeforeCompletion}}.

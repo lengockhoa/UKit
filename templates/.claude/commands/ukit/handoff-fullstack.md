@@ -1,7 +1,7 @@
 # /ukit:handoff-fullstack — Full Pipeline: Plan → Implement → Review
 
 **Role: ORCHESTRATOR**
-**Tool: any** (Claude Code / Codex / omp / Kilo — your choice)
+**Tool: any** (Claude Code / Codex / omp — your choice)
 
 ## Model Split
 

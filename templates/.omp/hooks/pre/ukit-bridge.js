@@ -19,7 +19,7 @@ import {
 } from '../../../.claude/ukit/runtime/execution-ledger.mjs';
 import {
   PAYLOAD_INLINE_MAX_BYTES,
-  createPayloadReference,
+  createPayloadReferenceAsync,
   maybeSweepStalePayloads,
   probePayloadIntegrity,
 } from '../../../.claude/ukit/runtime/hook-payload-store.mjs';
@@ -536,7 +536,7 @@ export async function runScriptChain(
   const scriptPaths = scripts.map((scriptName) => path.join(projectRoot, '.claude', 'hooks', scriptName));
   const nodeExecutable = resolveNodeExecutable();
   const startedAt = Date.now();
-  const payloadReference = createPayloadReference(JSON.stringify(payload), {
+  const payloadReference = await createPayloadReferenceAsync(JSON.stringify(payload), {
     maxBytes: PAYLOAD_INLINE_MAX_BYTES,
     dir: payloadsDirFor(projectRoot),
   });
@@ -822,6 +822,14 @@ export async function runSessionCompacting(pi, event, { projectRoot, context: ex
 
 export async function runSessionStart(pi, event, { projectRoot, context: extensionContext = {} }) {
   const metadata = runtimeMetadata(event, extensionContext);
+  // F-8: omp session_start events carry no session id and the context may lack
+  // sessionManager — without one, reset-compact-pressure.sh takes the
+  // unknown-caller branch and wipes EVERY session's pressure records. Fall back
+  // to the transcript path (the same key the ledger uses for session-less
+  // callers) so the reset deletes only this session's record.
+  if (!metadata.sessionId && metadata.transcriptPath) {
+    metadata.sessionId = metadata.transcriptPath;
+  }
   const payload = buildHookPayload('SessionStart', metadata);
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
   sendContext(pi, result.context, 'nextTurn');
@@ -830,6 +838,9 @@ export async function runSessionStart(pi, event, { projectRoot, context: extensi
 
 export async function runSessionCompact(pi, event, { projectRoot, context: extensionContext = {} }) {
   const metadata = runtimeMetadata(event, extensionContext);
+  if (!metadata.sessionId && metadata.transcriptPath) {
+    metadata.sessionId = metadata.transcriptPath;
+  }
   const payload = buildHookPayload('SessionStart', { ...metadata, source: 'compact' });
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
   // VERIFIED (2026-08-29, source read of omp v18.0.10 pi-coding-agent/src) PLAN.md §3 D3:

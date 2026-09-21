@@ -24,5 +24,10 @@ export async function detectProjectContext(projectRoot) {
       os: process.platform,
       nodeVersion: process.version,
     },
+    // CX-10: raw package.json scripts so renderers can emit only commands that
+    // actually exist (verify-context.mjs:186-191 does the same existence check).
+    scripts: packageJson?.scripts && typeof packageJson.scripts === 'object'
+      ? packageJson.scripts
+      : {},
   };
 }

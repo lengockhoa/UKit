@@ -16,6 +16,7 @@
 // Readers (hook-chain-runner.mjs) keep accepting the `@path` argv form unchanged.
 
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -88,6 +89,59 @@ export function createPayloadReference(text, {
   } catch {
     return inlineReference(payloadText, bytes);
   }
+}
+
+// createPayloadReferenceAsync(text, {maxBytes, deadlineMs, dir}) -> Promise<reference>
+//
+// TASK-008 (SPEC §S8, OMP-6): the sync variant's mkdirSync/writeFileSync/renameSync
+// run deadline-free on the CALLER's event loop — on the omp host a stalled mount
+// freezes the whole app, and the deadlineMs check at t≈0 is decorative because a
+// stalled sync call never returns to re-check it. This variant does the same
+// atomic staging through async fs raced against a real deadline; on expiry or
+// any failure it degrades to inline transport exactly like the sync path.
+// The losing fs promise is left to settle in the background — it is unref'd by
+// the race and its result discarded; worst case it completes a tmp write that
+// the sampled sweep later reclaims.
+export async function createPayloadReferenceAsync(text, {
+  maxBytes = PAYLOAD_INLINE_MAX_BYTES,
+  deadlineMs = 250,
+  dir,
+} = {}) {
+  const payloadText = String(text ?? '');
+  const bytes = Buffer.byteLength(payloadText, 'utf8');
+  if (bytes <= maxBytes) return inlineReference(payloadText, bytes);
+  if (!(deadlineMs > 0) || !dir) return inlineReference(payloadText, bytes);
+
+  const stage = (async () => {
+    await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
+    const name = `${Date.now().toString(36)}-${process.pid}-${crypto.randomBytes(6).toString('hex')}.json`;
+    const finalPath = path.join(dir, name);
+    const tmpPath = path.join(dir, `.${name}.tmp`);
+    await fsp.writeFile(tmpPath, payloadText, { encoding: 'utf8', mode: 0o600 });
+    await fsp.rename(tmpPath, finalPath);
+    return {
+      mode: 'file',
+      arg: `@${finalPath}`,
+      text: payloadText,
+      path: finalPath,
+      bytes,
+      cleanup() {
+        try { fs.rmSync(finalPath, { force: true }); } catch { /* best effort */ }
+      },
+    };
+  })();
+  // Swallow rejections on the losing branch so an abandoned stage never becomes
+  // an unhandled rejection after the race resolves to the deadline.
+  stage.catch(() => {});
+
+  let timer;
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), deadlineMs);
+    timer.unref?.();
+  });
+  const winner = await Promise.race([stage, deadline]);
+  clearTimeout(timer);
+  return winner ?? inlineReference(payloadText, bytes);
 }
 
 // probePayloadIntegrity(reference) -> null | 'missing' | 'partial'
