@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Fix all findings in docs/AI_REPORT (B1-B3 bugs, C5/C7/C8 correctness, O1-O6 observability) then archive the reports.
+Goal: Root-cause why a normal chat turn stalls at "Creating..."/queued after tool calls, and produce docs/AI_REPORT with all related root causes.
 Base: main
-Phase: done
-Cursor: cycle 42 complete — 11/11 tasks approved, pushed, archived
-Next: none
-QuietScans: 2/2
+Phase: P0
+Cursor: inventory done — fresh research cycle, no unfinished tasks
+Next: spawn parallel investigation of stop/hook/watchdog stall paths, then write AI_REPORT
+QuietScans: 0/2
