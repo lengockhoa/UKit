@@ -9,12 +9,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 let tmpDir;
 let projectsDir;
 
-function oldSession(id, daysAgo) {
+// The fixture used to call Date.now() once per session, so three "40 days ago" sessions got
+// either three identical endedAt values (clock did not tick) or three 1-2ms-apart ones (clock
+// ticked). That accident decided the outcome: the archive bound used to evict by insertion
+// position, which agreed with age only while the timestamps were equal, so this case passed
+// unloaded and failed under load. A monotonic sequence pins the one thing the case is about —
+// oldest evicted, newest retained — to a fixed order on every machine.
+const BASE_ENDED_AT = Date.now() - 40 * DAY_MS;
+let sessionSeq = 0;
+
+function oldSession(id) {
+  sessionSeq += 1;
+  const endedAt = BASE_ENDED_AT + sessionSeq;
   return {
     id,
     projectId: 'demo-project',
-    startedAt: Date.now() - daysAgo * DAY_MS,
-    endedAt: Date.now() - daysAgo * DAY_MS,
+    startedAt: endedAt,
+    endedAt,
     summary: `session ${id}`,
   };
 }
@@ -24,7 +35,7 @@ async function seedProjectMemory(sessionIds) {
     id: 'demo-project',
     name: 'Demo Project',
     decisions: [],
-    sessions: sessionIds.map((id) => oldSession(id, 40)),
+    sessions: sessionIds.map((id) => oldSession(id)),
     updatedAt: Date.now(),
   };
   await fs.writeFile(path.join(projectsDir, 'demo-project.json'), JSON.stringify(memory, null, 2));

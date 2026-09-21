@@ -13,6 +13,50 @@ const read = (p) => fs.readFileSync(abs(p), 'utf8');
 // are deliberately absent — they describe what shipped at the time and are frozen.
 const USER_DOCS = ['README.md', 'QUICK_START.md', 'docs/PROJECT.md', 'templates/docs/PROJECT.md'];
 
+// RULES.md §Clear Handoff step 2 mandates rotation: once the archive holds more than 3
+// cycle dirs the oldest is deleted and folded into HISTORY.md. That deletion is
+// bookkeeping, so it is the one sanctioned way a frozen path may lose files — the case-4
+// guard below counts everything else, including any rewrite/rename and any deletion that
+// the rotation did not record. Pure so the rule itself can be pinned with fixtures.
+const ARCHIVE_CYCLE_RE = /^docs\/AI_HANDOFF\/archive\/(cycle-\d+)\//;
+
+function frozenHistoryViolations({ changed, historyText, archiveCycleDirs }) {
+  const violations = [];
+  const deletedCycles = new Map();
+
+  for (const { status, path: relPath } of changed) {
+    if (status !== 'D') {
+      violations.push(`${status} ${relPath}`);
+      continue;
+    }
+
+    const match = ARCHIVE_CYCLE_RE.exec(relPath);
+    if (!match) {
+      violations.push(`D ${relPath}`);
+      continue;
+    }
+
+    const cycle = match[1];
+    if (!deletedCycles.has(cycle)) deletedCycles.set(cycle, []);
+    deletedCycles.get(cycle).push(relPath);
+  }
+
+  for (const [cycle, paths] of deletedCycles) {
+    const row = new RegExp(`^\\| 0*${cycle.replace('cycle-', '')} \\|`, 'm');
+    if (!row.test(historyText)) {
+      violations.push(`D ${cycle} — no HISTORY.md row (${paths[0]})`);
+    }
+  }
+
+  // The cap is checked on the post-rotation state: the archive may shrink to 3, never be
+  // left above it, so "delete one of ten" cannot pass as a rotation.
+  if (deletedCycles.size > 0 && archiveCycleDirs.length > 3) {
+    violations.push(`D — archive still holds ${archiveCycleDirs.length} cycle dirs (cap 3)`);
+  }
+
+  return violations;
+}
+
 describe('omp docs + package metadata', () => {
   // case 1
   it('user docs advertise omp', () => {
@@ -118,7 +162,7 @@ describe('omp docs + package metadata', () => {
 
   // case 4 — expressed here rather than left to the reviewer's eye. Comparing against
   // the cycle's base commit is what makes "frozen" checkable at all.
-  it('historical records are untouched by this cycle', () => {
+  it('historical records are untouched by this cycle (RULES rotation excepted)', () => {
     const frozen = [
       'docs/AI_HANDOFF/archive',
       'docs/plans',
@@ -140,15 +184,88 @@ describe('omp docs + package metadata', () => {
     // --diff-filter=MDR: "untouched" means nothing here was rewritten, deleted or renamed.
     // Additions are not tampering — docs/plans/ is exactly where later cycles write their own
     // plan docs, so counting them made this case fail permanently on the first one (2.2.8's
-    // signature-outline plan) rather than catching anything.
-    const changed = execFileSync('git', ['diff', '--name-only', '--diff-filter=MDR', `${base}^`, '--', ...frozen], {
-      cwd: root,
-      encoding: 'utf8',
-    })
+    // signature-outline plan) rather than catching anything. --name-status (not --name-only)
+    // because the rotation exemption has to tell a sanctioned delete from a rewrite; for a
+    // rename the first path field is the old location, which is the frozen-relevant one.
+    const changed = execFileSync(
+      'git',
+      ['diff', '--name-status', '--diff-filter=MDR', `${base}^`, '--', ...frozen],
+      { cwd: root, encoding: 'utf8' },
+    )
       .split('\n')
-      .filter(Boolean);
+      .filter(Boolean)
+      .map((line) => {
+        const [status, relPath] = line.split('\t');
+        return { status: status[0], path: relPath };
+      });
 
-    expect(changed).toEqual([]);
+    const archiveCycleDirs = fs
+      .readdirSync(abs('docs/AI_HANDOFF/archive'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && /^cycle-\d+$/.test(entry.name))
+      .map((entry) => entry.name);
+
+    expect(
+      frozenHistoryViolations({
+        changed,
+        historyText: read('docs/AI_HANDOFF/HISTORY.md'),
+        archiveCycleDirs,
+      }),
+    ).toEqual([]);
+  });
+});
+
+// The rule above is where the bug was, so it is pinned directly rather than only through
+// the live repo — a `git fetch --depth=1` checkout makes the real-repo case pass vacuously.
+describe('frozenHistoryViolations — rotation is the only sanctioned deletion', () => {
+  const HISTORY_TEXT = '| 039 | 2026-09-20 | shipped 2.7.4 |';
+  const AT_CAP = ['cycle-40', 'cycle-41', 'cycle-42'];
+  const rotation = (cycle) => ({
+    changed: [
+      { status: 'D', path: `docs/AI_HANDOFF/archive/${cycle}/PLAN.md` },
+      { status: 'D', path: `docs/AI_HANDOFF/archive/${cycle}/SPEC.md` },
+    ],
+    historyText: HISTORY_TEXT,
+    archiveCycleDirs: AT_CAP,
+  });
+
+  it('accepts a recorded rotation that leaves the archive at the cap', () => {
+    expect(frozenHistoryViolations(rotation('cycle-39'))).toEqual([]);
+  });
+
+  it('rejects a cycle deletion with no HISTORY.md row', () => {
+    const violations = frozenHistoryViolations({
+      ...rotation('cycle-39'),
+      historyText: '| 041 | 2026-09-20 | unrelated |',
+    });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('cycle-39');
+  });
+
+  it('rejects a "rotation" that leaves the archive above the 3-dir cap', () => {
+    const violations = frozenHistoryViolations({
+      ...rotation('cycle-39'),
+      archiveCycleDirs: [...AT_CAP, 'cycle-43'],
+    });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('cap 3');
+  });
+
+  it('rejects rewrites and deletions outside a cycle dir', () => {
+    expect(
+      frozenHistoryViolations({
+        changed: [
+          { status: 'M', path: 'docs/plans/old-plan.md' },
+          { status: 'R', path: 'docs/UKIT_CODEV_PRINCIPLES.md' },
+          { status: 'D', path: 'docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md' },
+        ],
+        historyText: '',
+        archiveCycleDirs: AT_CAP,
+      }),
+    ).toEqual([
+      'M docs/plans/old-plan.md',
+      'R docs/UKIT_CODEV_PRINCIPLES.md',
+      'D docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md',
+    ]);
   });
 });
 

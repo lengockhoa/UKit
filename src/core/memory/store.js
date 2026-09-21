@@ -480,6 +480,13 @@ async function readProjectMemoryForId(runtimePaths, projectId) {
 
 const DEFAULT_MAX_ARCHIVED_SESSIONS = 50;
 
+// Same end-time key `archiveSessions` uses to decide whether a session is expired, so
+// "oldest" means the same thing on both sides of the archive boundary.
+function archivedSessionEndTime(session) {
+  const endedAt = Number(session?.endedAt ?? session?.startedAt ?? 0);
+  return Number.isFinite(endedAt) ? endedAt : 0;
+}
+
 async function appendSessionArchive(runtimePaths, projectId, archivedSessions, maxArchivedSessions) {
   if (!archivedSessions || archivedSessions.length === 0) {
     return;
@@ -493,7 +500,21 @@ async function appendSessionArchive(runtimePaths, projectId, archivedSessions, m
   const archivePath = path.join(runtimePaths.projectsDir, `${sanitizeProjectId(projectId)}.archive.json`);
   const existing = (await readMemoryJson(archivePath)) ?? { sessions: [] };
   const sessions = Array.isArray(existing.sessions) ? existing.sessions : [];
-  await writeJson(archivePath, { sessions: [...sessions, ...archivedSessions].slice(-cap) });
+
+  // The cap must drop the OLDEST sessions, not simply the earliest-written ones: appending
+  // and slicing capped the count but evicted by insertion position, so a session archived
+  // late carrying an older end time survived while a newer one written earlier was
+  // dropped. Ties keep insertion order, which is what the old equal-timestamp behavior did.
+  const kept = [...sessions, ...archivedSessions]
+    .map((session, index) => ({ session, index }))
+    .sort((left, right) => {
+      const delta = archivedSessionEndTime(left.session) - archivedSessionEndTime(right.session);
+      return delta !== 0 ? delta : left.index - right.index;
+    })
+    .slice(-cap)
+    .map((entry) => entry.session);
+
+  await writeJson(archivePath, { sessions: kept });
 }
 
 async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory) {

@@ -2,6 +2,69 @@
 
 All notable changes to UKit are documented here.
 
+## 2.7.7 - 2026-09-21
+
+Audit-report remediation + hook observability — cycle C42 (TASK-001..011): all 12
+findings from the three 2026-09-20 reports closed; the reports moved to
+`docs/AI_REPORT/archive/`.
+
+- B1: `hook-chain-runner` short-circuits on a permission decision under
+  `--emit-verdict`. A `hookSpecificOutput` decision on a step now owns the
+  verdict and stops the chain there, so the decision JSON is emitted as the
+  whole stdout instead of being concatenated in front of the next step's
+  output, and a genuinely-skipped fail-closed gate is no longer exempted from
+  the fail-closed verdict. C8 (same task): an invalid `:N` budget suffix
+  (`:0`, `:-1`) warns and runs the step on its default budget instead of
+  silently parsing; a non-numeric suffix stays a literal path.
+- B2: `yarn test <files>` — the repo's dominant verification form — is now
+  recognized by the verification-minutes estimator alongside `yarn vitest
+  [run]`, so task budgets are no longer inflated by the 1-minute flat
+  fallback.
+- B3: doctor strips `{{...}}` placeholders before `parse()`ing the omp config
+  template, so a placeholder in key position no longer makes the `yaml` lib
+  emit "Keys with collection values will be stringified" on every run.
+- C5: new scoped `scripts/install/sync-installed-mirror.mjs` (`--check` reports
+  drift, bare run rewrites). It reuses the real install pipeline
+  (`buildInstallPlan` → `diffInstallPlan` → `applyDiffResults`) so drift is
+  decided by exactly the code `ukit install` uses, and it only ever touches
+  `.claude/**`/`.omp/**` plan targets — never `src/`, `docs/`, or user-authored
+  files. Parity coverage widened to `.claude/ukit/index/`.
+- C7: hook-chain failure surfaces pinned by
+  `tests/hooks/hookChainFailureSurface.test.js` (output overflow on a
+  fail-closed gate, budget exhausted mid-chain, signal death); the decision to
+  drop non-verdict stderr is documented in `UKIT_INTERNALS.md`.
+- O1: telemetry wired into the four previously unmeasured hooks
+  (`reinject-context`, `auto-prune-bash`, `reset-compact-pressure`,
+  `session-episode`) via a no-staging arm path in the `hook-telemetry` engine.
+  Four hooks now emit rows where they emitted none.
+- O2: audit snapshots carry provenance (`generatedAt` + telemetry row/file
+  counts), and `scripts/perf/diff-perf-findings.mjs` diffs two snapshots per
+  finding id without touching live telemetry.
+- O3: telemetry rows split stdin-stage time from execution time (`stageMs`),
+  so a slow producer is distinguishable from a slow step.
+- O4/O6: telemetry consumers audited and the consolidated row shape pinned
+  (`tests/hooks/chainTelemetryRowShape.test.js`); doctor escalates when a
+  failure actually landed on a chain carrying a fail-closed gate or exhausted
+  its budget — purely additive to the existing detail/remedy.
+- O5: telemetry append overhead measured; numbers recorded in
+  `scripts/perf/perf-measure.md`.
+- Fixed `tests/consistency/ompDocsSync.test.js` case 4: the frozen-history
+  guard treated the `RULES.md` §Clear Handoff step-2 archive rotation (delete
+  the oldest cycle, fold it into `HISTORY.md`) as tampering, so the test was
+  red at HEAD and at the `v2.7.2`/`v2.7.5` tags. The guard now exempts a
+  cycle-dir deletion only when a matching `HISTORY.md` row exists and the
+  post-rotation archive is back within the 3-dir cap; rewrites, renames, and
+  unrecorded deletions still fail.
+- Fixed `src/core/memory/store.js`: the session-archive cap appended and
+  `slice(-cap)`ed, so it evicted by insertion position instead of age — a
+  session archived late carrying an older end time outlived a newer one written
+  earlier. It now drops the oldest by end time (ties keep insertion order),
+  matching the key `archiveSessions` already uses. The regression case in
+  `tests/core/sessionArchiveBound.test.js` had a `Date.now()`-per-session
+  fixture whose outcome depended on whether the clock ticked mid-array, so it
+  passed on an unloaded box and failed under load; the fixture is now
+  deterministic and the case fails against the old code.
+
 ## 2.7.6 - 2026-09-20
 
 Permission posture work — cycle C41 (TASK-001..004): omp prompts aligned to

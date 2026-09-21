@@ -15,13 +15,17 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
-**2026-09-21 — cycle-42 handoff run: AI_REPORT findings remediated; reports archived.**
+**2026-09-21 — cycle-42 handoff run shipped as 2.7.7: AI_REPORT findings
+remediated; reports archived.**
 All 12 findings from the three 2026-09-20 audit reports fixed and reviewed across
 waves 1-3 (TASK-001..010): B1-B3 hook-chain bugs, C5/C7/C8 correctness, O1-O6
 observability. Per FR-013 the remediated reports moved to
 `docs/AI_REPORT/archive/` (`2026-09-20-AUDIT_SCAN_BUGS.md`,
 `2026-09-20-CORRECTNESS.md`, `2026-09-20-OBSERVABILITY.md` — byte-identical
-renames; cycle 42), clearing the live `docs/AI_REPORT/` directory.
+renames; cycle 42), clearing the live `docs/AI_REPORT/` directory. Also fixed
+`tests/consistency/ompDocsSync.test.js` case 4, whose frozen-history guard read
+the RULES §Clear Handoff step-2 archive rotation as tampering (red at HEAD and at
+the `v2.7.2`/`v2.7.5` tags).
 
 **2026-09-20 — cycle-41 handoff run (omp permission parity) shipped as 2.7.6.**
 Root cause of over-prompting on omp: `rm -rf *` static catch-all outranking the

@@ -13,6 +13,8 @@
 - O4/O6 (TASK-007): telemetry consumer audit + doctor fail-closed escalation (`inspectHookChainHealth` collapsed, row-shape suite).
 - TASK-011: the three remediated reports archived byte-identical under `docs/AI_REPORT/archive/` per FR-013.
 - Model-tier note: no smart tier resolves on this provider; sanctioned override block (OVERRIDE_APPROVED_BY: human) recorded in PLAN.md + all task files; reviewer≠executor held on every task.
+- Fixed `tests/consistency/ompDocsSync.test.js` case 4: the frozen-history guard counted the RULES §Clear Handoff step-2 archive rotation as tampering, so the case was red at HEAD and at the `v2.7.2`/`v2.7.5` tags. The guard now exempts a cycle-dir deletion only when a matching `HISTORY.md` row exists and the post-rotation archive is back within the 3-dir cap.
+- Release: `package.json` 2.7.6→2.7.7 + CHANGELOG; `npm publish` same cycle per Release Policy.
 ## 2026-09-20 — C41 handoff-fullstack: omp permission posture → Claude parity (TASK-001..004)
 
 - Root cause (planner finding): approval surface was already `yolo`+allow (C34/C35); remaining over-gating was (a) `rm -rf *` static catch-all outranking the hook's safe-cleanup allowlist on both hosts, (b) `ompConfigMerge` coercing preserved `prompt` patterns to `deny` (broad `*` could brick bash), (c) doctor never checked the `approvalMode` pin itself.

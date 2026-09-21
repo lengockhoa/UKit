@@ -310,7 +310,20 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C38 TASK-005: src/core/permissionPolicy.js (semantic permission compiler)
     //   grew packed to 2,200,879 (879 over 2,200,000). Raise only the packed
     //   ceiling once to measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_225_000);
+    // + C42 wave (TASK-001..011): the hook-chain decision short-circuit +
+    //   `:N` warning, the hook-telemetry arm path and its four newly-wired
+    //   hooks, hookChainDoctor escalation, the sync-installed-mirror tool, and
+    //   `scripts/perf/*` (which DO ship — see the note below) grew packed to
+    //   2,239,946 (14,946 over 2,225,000 on the merged tree; the C41 commit
+    //   measured 2,219,467 and was the last one under the old ceiling). Raise
+    //   only the packed ceiling once to measured + ~1% headroom.
+    // NOTE (C42): the C33 note above claims `scripts/perf/` is "excluded via
+    //   .npmignore". It is not, and never has been — with a `files` field
+    //   present npm treats it as the allowlist and `.npmignore` cannot
+    //   subtract from it, so `scripts/perf/**` has shipped since the v2.7.2
+    //   tarball (verified against that tag's pack output). Re-verify with
+    //   `npm pack --dry-run --json` before trusting either file.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_263_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -379,7 +392,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C38 TASK-005: permissionPolicy module + tests took unpacked to
     //   7,061,390 (1,390 over 7,060,000). Raise only the unpacked ceiling once
     //   with ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_135_000);
+    // + C42 wave (same growth as the packed ceiling above): unpacked 7,198,807
+    //   on the merged tree (63,807 over 7,135,000; 7,125,457 at the C41 commit).
+    //   Raised once to measured + ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_271_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
