@@ -46,6 +46,8 @@ Milestone landing (mandatory): append a Progress entry every `handoff.milestoneI
 
   - <ISO-8601 local timestamp, e.g. 2026-09-12T10:30+07:00> · milestone: <name> · last-green: <what passed, e.g. tests/core/x.test.js 6/6> · files: <comma-separated paths> · drift: none|<one line why>
 -->
+- 2026-09-22T01:16+07:00 · milestone: RED — 8/8 transientFsRetry + 2/2 fileOpsTransientRetry + 1 new asyncLock case fail on pre-fix code (helper missing; raw EAGAIN escapes) · last-green: n/a (pre-implementation RED) · files: tests/hooks/transientFsRetry.test.js, tests/core/fileOpsTransientRetry.test.js, tests/hooks/asyncLock.test.js · drift: all three are §Test Files entries, not under `## Target Files`.
+- 2026-09-22T01:20+07:00 · milestone: GREEN + verify — withTransientFsRetry exported from async-lock.mjs; lock-protocol fs ops, writeFileAtomic, and stale-spec-check target reads wrapped; all §Verification Commands pass · last-green: transientFsRetry 8/8, asyncLock 17/17, fileOpsTransientRetry 2/2, node --check ×3 clean · files: templates/.claude/ukit/runtime/async-lock.mjs, src/core/fileOps.js, templates/.claude/ukit/index/stale-spec-check.mjs, tests/hooks/safePatchProtocol.test.js, docs/AI_HANDOFF/tasks/TASK-001.md · drift: tests/hooks/safePatchProtocol.test.js fixture now copies async-lock.mjs into its fake install (new import dependency; real installs ship all of runtime/ via ukit-runtime-scripts).
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -128,3 +130,79 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:Exec001-2
+- RED_OUTPUT: |
+    tests/hooks/transientFsRetry.test.js (8 tests | 8 failed)
+      × returns the op result on first success → withTransientFsRetry is not a function
+      × retries EAGAIN on analyzeTextFile → Error: EAGAIN: simulated transient fs error (checkStaleSpec threw)
+      × retries EAGAIN on the existence probe → expected { status: 'skipped' } to match { status: 'ok' } (EAGAIN swallowed into "new-file")
+    tests/core/fileOpsTransientRetry.test.js (2 tests | 2 failed) → Error: EAGAIN on rename / temp writeFile
+    tests/hooks/asyncLock.test.js (17 tests | 1 failed) → new case: Error: EAGAIN escapes withAsyncLock untyped
+- STATUS: DONE
+- SUMMARY: Added exported `withTransientFsRetry` (+ `TRANSIENT_FS_CODES`) to async-lock.mjs with jittered exponential backoff bounded by retries/deadline/signal; wrapped every lock-protocol fs op in `withAsyncLock` (parent mkdir, lockPath mkdir, owner-stamp write, stat, owner/reclaim reads, claim/quarantine rm+rename, release rm) with retries bounded by the caller's remaining acquisition budget (post-acquisition release ops use the LOCK_RESERVE_MS cleanup reserve); wrapped writeFileAtomic's temp write/rename/EXDEV copy+rm; wrapped stale-spec-check's existence probe + analyzeTextFile at an 800ms deadline with transient-fs classified rethrow.
+- TEST_PLAN_FOLLOWED: task §Test Cases — all 8 cases implemented (cases 1–5 + 8 in tests/hooks/transientFsRetry.test.js, case 6 in tests/hooks/asyncLock.test.js, case 7 in tests/core/fileOpsTransientRetry.test.js).
+- FILES_CHANGED:
+    - templates/.claude/ukit/runtime/async-lock.mjs: new TRANSIENT_FS_CODES + withTransientFsRetry exports; retry param threaded through readLockOwner/readReclaimOwner/claimReclaim/releaseReclaimClaim/quarantineReclaim; withAsyncLock wraps all protocol fs ops in budget-bounded retry
+    - src/core/fileOps.js: writeFileAtomic retries temp writeFile, rename, EXDEV copyFile+rm on transient codes; EISDIR mapping + EXDEV fallback unchanged
+    - templates/.claude/ukit/index/stale-spec-check.mjs: probeExists (surfaces transient codes the shared pathExists swallows) + analyzeTextFile wrapped at 800ms deadline; final failure rethrown as `transient-fs <code> on target read: …`
+    - tests/hooks/transientFsRetry.test.js: new — cases 1–5, 8
+    - tests/hooks/asyncLock.test.js: case 6 + vi import + restoreAllMocks in afterEach
+    - tests/core/fileOpsTransientRetry.test.js: new — case 7 (+ temp-write variant)
+    - tests/hooks/safePatchProtocol.test.js: fixture copies async-lock.mjs (new runtime dependency of stale-spec-check)
+- TESTS_ADDED:
+    - tests/hooks/transientFsRetry.test.js: 8 tests (helper contract + checkStaleSpec EAGAIN regressions)
+    - tests/core/fileOpsTransientRetry.test.js: 2 tests (rename EAGAIN, temp-write EAGAIN)
+    - tests/hooks/asyncLock.test.js: 1 test (lockPath mkdir EAGAIN → acquired)
+- VERIFICATION:
+    command: yarn test tests/hooks/transientFsRetry.test.js
+    result: 8 pass / 0 fail
+    command: yarn test tests/hooks/asyncLock.test.js
+    result: 17 pass / 0 fail
+    command: yarn test tests/core/fileOpsTransientRetry.test.js
+    result: 2 pass / 0 fail
+    command: node --check templates/.claude/ukit/runtime/async-lock.mjs && node --check templates/.claude/ukit/index/stale-spec-check.mjs && node --check src/core/fileOps.js
+    result: all clean (exit 0)
+    command: regression — vitest run tests/hooks/{withFileLock,safePatchProtocol,stateConcurrencySweep,executionLedgerDrainCommitRace,executionLedger,executionLedgerConcurrency,taskWatchdog,task008StagingSessionCodex,stopCoordinator,c21LaneAFixes,c22LaneAFixes,c23LaneAFixes}.test.js tests/core/{fileOpsLockSpin,stateFileLocks,directoryLink,graphStore}.test.js
+    result: 189 pass / 0 fail across 16 files
+    output_excerpt: |
+      ✓ tests/hooks/transientFsRetry.test.js (8 tests) 99ms
+      ✓ tests/hooks/asyncLock.test.js (17 tests) 2346ms
+      ✓ tests/core/fileOpsTransientRetry.test.js (2 tests) 37ms
+      Test Files 5 passed (5) / Tests 87 passed (87)  [ledger+watchdog+staging+stop batch]
+      Test Files 5 passed (5) / Tests 66 passed (66)  [fileOps consumers + lane fixes batch]
+- ISSUES: |
+    Deviation note: the task text says "wrap pathExists(resolved.absolute)" — the shared safe-patch-core pathExists swallows ALL errors into `false`, so a literal wrap could never see EAGAIN and would silently degrade a transient failure into "new file" (skipping the stale-spec check on an existing file). Implemented `probeExists` locally: identical false-mapping for non-transient misses, transient codes rethrown into the retry wrapper. safe-patch-core.mjs untouched (not a target file; other callers keep the swallow contract).
+    safePatchProtocol.test.js needed a fixture update (copy async-lock.mjs into the fake install) — real installs already ship it via ukit-runtime-scripts.
+- HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+- NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (same-model override approved by human this cycle)
+EXECUTOR_MODEL: devin/swe-2 (from worktree commit 79791fc6 — Executor Report was lost in copy-back; restored verbatim to this file by reviewer)
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/transientFsRetry.test.js
+  result: 8 pass / 0 fail
+  command: yarn test tests/hooks/asyncLock.test.js
+  result: 17 pass / 0 fail
+  command: yarn test tests/core/fileOpsTransientRetry.test.js
+  result: 2 pass / 0 fail
+  command: node --check templates/.claude/ukit/runtime/async-lock.mjs && node --check templates/.claude/ukit/index/stale-spec-check.mjs && node --check src/core/fileOps.js
+  result: all clean (exit 0)
+TEST_PLAN_COVERAGE: all-followed — 8/8 cases implemented (1–5+8 in transientFsRetry.test.js, 6 in asyncLock.test.js, 7 in fileOpsTransientRetry.test.js); RED_OUTPUT contains real failing-test output; ≥2 edge cases present (deadline, abort, non-transient)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: tests/hooks/transientFsRetry.test.js:82-93 — deadline test asserts `op` called exactly once with deadlineMs=5; a sub-ms first attempt plus a ~4.5ms timer can land inside the deadline and call op twice (narrow flake window). Tighten to `toBeLessThanOrEqual(2)` or use deadlineMs=1.
+    - file: docs/AI_HANDOFF/tasks/TASK-001.md — Executor Report + Progress entries were lost in copy-back (the stale-write bug this cycle fixes); reviewer restored the worktree version from commit 79791fc6 (verified strict superset of plan-commit version).
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Implementation is correct and minimal: TRANSIENT_FS_CODES excludes EEXIST (contend path preserved), retries are bounded by remaining acquisition budget, release ops use the LOCK_RESERVE_MS cleanup reserve, and the probeExists deviation is justified — a literal pathExists wrap would silently degrade EAGAIN into "new-file". fileOps.js keeps EISDIR mapping and EXDEV fallback unchanged.

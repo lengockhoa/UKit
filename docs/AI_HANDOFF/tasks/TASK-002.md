@@ -164,3 +164,32 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report (recovered — original write lost to the EAGAIN write-loss bug under repair; content restored from the Exec002-2 agent artifact by the reviewer)
+
+- EXECUTOR_TOOL: omp (Oh My Pi)
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: Exec002-2 (feature-implementer)
+- RED_OUTPUT: not preserved in the artifact (claim: "cases 1,4,6,7,8 fail pre-fix; 2,3,5 pass — policy guards"). Reviewer independently reproduced RED — see VERIFICATION_RERUN below.
+- STATUS: PASS — 130/130 named tests; node --check ×2 ok; Sync grep → spawnSync only; awk-grep async variant clean; hooks+liveness 1142/1143 (1 flaky timing test, green isolated)
+- FILES: templates/.omp/hooks/pre/ukit-bridge.js, templates/.claude/ukit/runtime/hook-payload-store.mjs, tests/hooks/ompHookBridge.test.js, tests/hooks/task008StagingSessionCodex.test.js, tests/liveness/laneBBounds.test.js, tests/liveness/c22SweepCountCap.test.js
+- NOTE: worktree lacked gitignored .claude/.omp mirrors — installed via sync-installed-mirror.mjs; yarn test unavailable (no node_modules), used repo vitest binary
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (config handoff.reviewer.model=unic-smart; same-model as executor permitted via human-approved override this cycle)
+EXECUTOR_MODEL: devin/swe-2 (self-reported via Exec002-2 artifact; on-disk report lost — minor finding below)
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/ompHookBridge.test.js; yarn test tests/hooks/task008StagingSessionCodex.test.js; yarn test tests/liveness/c22SweepCountCap.test.js tests/liveness/laneBBounds.test.js; node --check ×2; Sync greps
+  result: 118 + 12 + 22 pass / 0 fail; node --check clean; bridge "Sync" → spawnSync probe only; createPayloadReferenceAsync body Sync-free
+  red_reproduced: scratch worktree at 3d060aae + new tests → cases 1,4,6,7,8 FAIL, cases 2,3,5 PASS (matches executor claim); +1 environmental mirror-ENOENT (known acceptable)
+TEST_PLAN_COVERAGE: all-followed — 8/8 cases implemented with real assertions (incl. ≥2 edge cases: 2,3,5,7,8)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: templates/.claude/ukit/runtime/hook-payload-store.mjs:134 — cleanup() on async-created references is now fire-and-forget fsp.rm (was rmSync); a caller asserting existsSync immediately after cleanup() would race. Current callers safe (bridge awaits cleanupAsync; no test asserts post-cleanup state on async refs). Advisory.
+    - file: docs/AI_HANDOFF/tasks/TASK-002.md — Executor Report write lost (the EAGAIN-class bug this cycle repairs); restored above from the Exec002-2 artifact. Process gap, not code.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: exit-2 path deliberately stays closed even on transient stderr — exit 2 is the verdict channel, so a verdict-shaped exit is not an infrastructure event; correct conservative call. Reviewer reproduced RED independently in a 3d060aae worktree — stronger evidence than the lost report.
