@@ -187,16 +187,24 @@ if (toolName === 'Write' || toolName === 'Edit') {
   const newVisible = stripHtmlComments(newContent);
   const currentVisible = stripHtmlComments(currentContent);
 
+  // A documented, human-approved override closes the tier contract for this
+  // cycle — e.g. a gateway with no smart-tier model where the human approved
+  // planning on the available tier. Same semantics as the push-time check.
+  const planHasHumanOverride = (text) =>
+    /## Model-Tier Guard Override/.test(text) && /OVERRIDE_APPROVED_BY:\s*human/i.test(text);
+
   if (isPlan && /## Planner Report/.test(newVisible)) {
     const plannerModel = extractField(newVisible, 'PLANNER_MODEL');
-    if (!plannerModel || /^unknown$/i.test(plannerModel)) {
-      block('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
-    }
-    if (tierOf(plannerModel) === 'vision') {
-      block(`PLANNER_MODEL "${plannerModel}" ${VISION_LANE_MESSAGE}`);
-    }
-    if (tierOf(plannerModel) !== 'smart') {
-      block(`PLANNER_MODEL "${plannerModel}" is not strong/opus tier. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart).`);
+    if (!planHasHumanOverride(newVisible)) {
+      if (!plannerModel || /^unknown$/i.test(plannerModel)) {
+        block('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
+      }
+      if (tierOf(plannerModel) === 'vision') {
+        block(`PLANNER_MODEL "${plannerModel}" ${VISION_LANE_MESSAGE}`);
+      }
+      if (tierOf(plannerModel) !== 'smart') {
+        block(`PLANNER_MODEL "${plannerModel}" is not strong/opus tier. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart).`);
+      }
     }
   }
 
@@ -209,8 +217,9 @@ if (toolName === 'Write' || toolName === 'Edit') {
     const isFreshTaskFile = !fileExists;
     if (isFreshTaskFile) {
       const planContent = (await pathExists(planPath)) ? await readTextSafe(planPath) : '';
-      const plannerModel = extractField(stripHtmlComments(planContent), 'PLANNER_MODEL');
-      if (!plannerModel || tierOf(plannerModel) !== 'smart') {
+      const planVisible = stripHtmlComments(planContent);
+      const plannerModel = extractField(planVisible, 'PLANNER_MODEL');
+      if (!planHasHumanOverride(planVisible) && (!plannerModel || tierOf(plannerModel) !== 'smart')) {
         block(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
       }
 
@@ -285,13 +294,15 @@ if (toolName === 'Write' || toolName === 'Edit') {
     if (hasReviewerVerdict && !currentReviewerReal) {
       const executorModel = extractField(currentVisible, 'EXECUTOR_MODEL') || extractField(newVisible, 'EXECUTOR_MODEL');
       const reviewerModel = extractField(newVisible, 'REVIEWER_MODEL');
+      const planContentForReview = (await pathExists(planPath)) ? await readTextSafe(planPath) : '';
+      const reviewOverride = planHasHumanOverride(stripHtmlComments(planContentForReview));
       if (isPlaceholderValue(reviewerModel) || /^unknown$/i.test(reviewerModel)) {
         if (!isFreshTaskFile) {
           block(`${taskId}: REVIEWER_MODEL missing/placeholder. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
         }
         // Else: skeleton Reviewer Verdict on a freshly created task file — Phase 4
         // appends the real verdict and it is validated there.
-      } else {
+      } else if (!reviewOverride) {
         if (tierOf(reviewerModel) === 'vision') {
           block(`${taskId}: REVIEWER_MODEL "${reviewerModel}" ${VISION_LANE_MESSAGE}`);
         }
