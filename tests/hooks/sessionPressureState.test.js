@@ -97,6 +97,27 @@ describe('session-scoped compact-pressure (P1: SessionStart must not wipe siblin
     expect(state.sessionTokens).toBe(0);
   });
 
+  it('reset deletes a transcript-keyed record when session_start carries a real id (omp divergence)', async () => {
+    // TASK-008 fix round: omp prompt/tool events without session_id write the
+    // record under the transcript-path key; a later session_start that DOES
+    // carry a real id must still clear it — the targeted delete covers both.
+    await writeRawPressure({
+      v: 2,
+      updatedAt: Date.now(),
+      sessions: {
+        '/tmp/sess-abc.jsonl': { updatedAt: Date.now(), sessionTokens: 4321 },
+        'session-other': { updatedAt: Date.now(), sessionTokens: 999 },
+      },
+    });
+
+    runResetHook(JSON.stringify({ session_id: 'sess-real', transcript_path: '/tmp/sess-abc.jsonl' }));
+
+    const raw = await readRawPressure();
+    expect(raw.sessions['/tmp/sess-abc.jsonl']).toBeUndefined();
+    expect(raw.sessions['session-other']).toBeTruthy();
+    expect(raw.sessions['session-other'].sessionTokens).toBe(999);
+  });
+
   it('without a session id the reset hook keeps the whole-file escape hatch', async () => {
     await writeRawPressure({
       v: 2,

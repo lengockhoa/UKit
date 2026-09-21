@@ -45,6 +45,37 @@ describe('TASK-008 OMP-6: async payload staging under a real deadline', () => {
     expect(ref.mode).toBe('inline');
     expect(ref.cleanup()).toBeUndefined();
   });
+
+  it('createPayloadReferenceAsync fails open to inline when staging fs rejects (ENOTDIR)', async () => {
+    const { createPayloadReferenceAsync } = await import(STORE);
+    const text = 'z'.repeat(65 * 1024);
+    // Regression (Rev008): a staging dir under a regular file makes fsp.mkdir
+    // reject ENOTDIR before the deadline — the race must resolve to inline, not
+    // propagate the rejection through runScriptChain and skip the whole chain.
+    const blocker = path.join(dir, 'not-a-dir');
+    fs.writeFileSync(blocker, 'x');
+    const ref = await createPayloadReferenceAsync(text, {
+      dir: path.join(blocker, 'payloads'),
+      deadlineMs: 5000,
+    });
+    expect(ref.mode).toBe('inline');
+    expect(ref.arg).toBe(text);
+  });
+
+  it('createPayloadReferenceAsync resolves inline when the deadline wins the real race', async () => {
+    const { createPayloadReferenceAsync } = await import(STORE);
+    const text = 'z'.repeat(65 * 1024);
+    // deadlineMs:0 short-circuits before the race; this exercises the actual
+    // Promise.race path by stalling the first fs op past a real deadline.
+    const mkdirSpy = vi.spyOn(fs.promises, 'mkdir').mockImplementation(() => new Promise(() => {}));
+    try {
+      const ref = await createPayloadReferenceAsync(text, { dir, deadlineMs: 5 });
+      expect(ref.mode).toBe('inline');
+      expect(ref.arg).toBe(text);
+    } finally {
+      mkdirSpy.mockRestore();
+    }
+  });
 });
 
 describe('TASK-008 F-8: omp SessionStart payload carries session_id', () => {
@@ -63,6 +94,36 @@ describe('TASK-008 F-8: omp SessionStart payload carries session_id', () => {
       await bridge.runSessionStart(
         pi,
         { transcript_path: '/tmp/sess-abc.jsonl' },
+        { projectRoot, context: {} },
+      );
+      expect(calls.length).toBeGreaterThan(0);
+      const payloadArg = calls[0][1];
+      const payload = payloadArg.startsWith('@')
+        ? JSON.parse(fs.readFileSync(payloadArg.slice(1), 'utf8'))
+        : JSON.parse(payloadArg);
+      expect(payload.session_id).toBe('/tmp/sess-abc.jsonl');
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('runBeforeAgentStart resolves the same transcript-path session key when the event lacks an id', async () => {
+    const bridge = await import(BRIDGE);
+    const calls = [];
+    const pi = {
+      exec: async (_cmd, args) => {
+        calls.push(args);
+        return { code: 0, stdout: '', stderr: '' };
+      },
+    };
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-s8-proj-'));
+    try {
+      // Rev008: the pressure writer keys records by payload.session_id on
+      // prompt events — the SessionStart reset must target the SAME key, so the
+      // transcript-path fallback lives in runtimeMetadata, not per-caller.
+      await bridge.runBeforeAgentStart(
+        pi,
+        { prompt: 'hello', transcript_path: '/tmp/sess-abc.jsonl' },
         { projectRoot, context: {} },
       );
       expect(calls.length).toBeGreaterThan(0);

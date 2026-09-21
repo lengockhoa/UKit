@@ -107,3 +107,27 @@ HANDOFF_TO_REVIEWER: yes — STATUS DONE, all named acceptance criteria met
 NEXT: ready for review
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (same-model review permitted — PLAN.md §Model-Tier Guard Override, human-approved, C43 scope)
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/ompHookBridge.test.js
+  result: 112 pass / 0 fail (main checkout — the executor's 1 worktree ENOENT does not reproduce; installed mirror present)
+  command: node --check templates/.omp/hooks/pre/ukit-bridge.js && node --check templates/.claude/ukit/runtime/stop-coordinator.mjs
+  result: exit 0
+  command: yarn test tests/hooks/
+  result: 1010 pass / 0 fail across 52 files (executor's 22 worktree env failures do not reproduce on main)
+TEST_PLAN_COVERAGE: all-followed — 4/4 named cases implemented with real assertions (block carries Next:+Phase; dedupe burns exactly 1 continuation via on-disk ledger read; nested stop leaves parent continuationCount=0; done-phase releases) + 4 supporting edge tests (blocked release, absent RUN.md, breaker release, moved-cursor reset). RED_OUTPUT contains real vitest failure output (5 failed/3 passed).
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: templates/.omp/hooks/pre/ukit-bridge.js:909 — STOP_GATE_LOCK_BUDGET_MS=600 literal duplicates the coordinator's exported LOCK_BUDGET_MS; drift risk if the budget changes. Unavoidable as a param default before the lazy import resolves, but call sites could prefer coordinator.LOCK_BUDGET_MS when the module loaded.
+    - file: templates/.omp/hooks/pre/ukit-bridge.js:910 — HANDOFF_PROVENANCE_PREFIX literal duplicates stop-coordinator.mjs:175, which this task left unexported while exporting LOCK_BUDGET_MS/alreadyCoordinatedThisStop. Export it too so the provenance string cannot diverge between engines.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Parity verified line-by-line against coordinateStopDecisions (merge order: fail-closed > completion block > handoff block > release, losing handoff block rides as provenance suffix), alreadyCoordinatedThisStop (same sessionKey chain, marks lastStop on every event incl. blocked — coordinator parity), and evaluateHandoffCursor (same state file, always-advancing breaker). Event-only session identity correctly fixes nested-stop ledger poisoning; env-scrubbed lazy import is required (module arms a self-deadline on UKIT_HOOK_DEADLINE_MS at top level). Case 4 was GREEN pre-fix (a free pass cannot fail without the lane) — it guards the new lane against over-blocking, consistent with its regression intent. No lint/typecheck script exists in package.json, so verification commands are complete.

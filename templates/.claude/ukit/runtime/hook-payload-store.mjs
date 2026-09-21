@@ -130,16 +130,19 @@ export async function createPayloadReferenceAsync(text, {
       },
     };
   })();
-  // Swallow rejections on the losing branch so an abandoned stage never becomes
-  // an unhandled rejection after the race resolves to the deadline.
-  stage.catch(() => {});
-
+  // Fail-open contract (TASK-008 fix): the race must resolve to inline on ANY
+  // staging outcome that is not a completed file — deadline expiry AND fs
+  // rejection (ENOTDIR/EACCES/EROFS on a read-only or wedged mount). Racing the
+  // raw stage promise let a fast rejection propagate through runScriptChain and
+  // skip the whole hook chain; .catch(() => null) consumes it so the winner is
+  // always a reference or null. The same catch also swallows a rejection that
+  // lands after the deadline already won, so no unhandled rejection escapes.
   let timer;
   const deadline = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), deadlineMs);
     timer.unref?.();
   });
-  const winner = await Promise.race([stage, deadline]);
+  const winner = await Promise.race([stage.catch(() => null), deadline]);
   clearTimeout(timer);
   return winner ?? inlineReference(payloadText, bytes);
 }

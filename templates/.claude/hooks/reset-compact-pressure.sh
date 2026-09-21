@@ -151,6 +151,13 @@ process.stdin.on("end", () => {
     }
   })();
   const sessionId = typeof payload.session_id === "string" ? payload.session_id.trim() : "";
+  // TASK-008 fix round: the pressure writer keys records by payload.session_id,
+  // and hosts that omit session_id on prompt/tool events (omp) now send the
+  // transcript path as the session key. When session_start DOES carry a real id
+  // but the writers did not, the record lives under the transcript key — delete
+  // both so the targeted reset cannot silently miss. Transcript paths are
+  // unique per session, so this can never touch a sibling record.
+  const transcriptKey = typeof payload.transcript_path === "string" ? payload.transcript_path.trim() : "";
   const pressurePath = process.argv[1];
 
   withLock(`${pressurePath}.lock`, async () => {
@@ -179,6 +186,9 @@ process.stdin.on("end", () => {
 
     const sessions = { ...raw.sessions };
     delete sessions[sessionId];
+    if (transcriptKey && transcriptKey !== sessionId) {
+      delete sessions[transcriptKey];
+    }
     const newest = Object.entries(sessions)
       .sort(([, a], [, b]) => (b?.updatedAt ?? 0) - (a?.updatedAt ?? 0))[0]?.[1] ?? null;
     const tempPath = `${pressurePath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;

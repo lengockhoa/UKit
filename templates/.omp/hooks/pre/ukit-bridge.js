@@ -190,10 +190,18 @@ function redactDiagnosticText(text, maxChars = 500) {
 
 function runtimeMetadata(event = {}, context = {}) {
   const sessionManager = context?.sessionManager;
+  const transcriptPath = event.transcriptPath ?? event.transcript_path ?? sessionManager?.getSessionFile?.();
   return {
-    sessionId: event.sessionId ?? event.session_id ?? sessionManager?.getSessionId?.(),
+    // F-8: one session key for EVERY event. omp session_start events carry no
+    // session id and the context may lack sessionManager — without one,
+    // reset-compact-pressure.sh takes the unknown-caller branch and wipes EVERY
+    // session's pressure records. Falling back to the transcript path here (not
+    // per-caller) keeps the reset key identical to the key the pressure writer
+    // used on prompt/tool events that also lack an id; a per-caller fallback
+    // let the two diverge and the targeted delete silently missed.
+    sessionId: event.sessionId ?? event.session_id ?? sessionManager?.getSessionId?.() ?? transcriptPath,
     cwd: context?.cwd ?? event.cwd,
-    transcriptPath: event.transcriptPath ?? event.transcript_path ?? sessionManager?.getSessionFile?.(),
+    transcriptPath,
   };
 }
 
@@ -822,14 +830,6 @@ export async function runSessionCompacting(pi, event, { projectRoot, context: ex
 
 export async function runSessionStart(pi, event, { projectRoot, context: extensionContext = {} }) {
   const metadata = runtimeMetadata(event, extensionContext);
-  // F-8: omp session_start events carry no session id and the context may lack
-  // sessionManager — without one, reset-compact-pressure.sh takes the
-  // unknown-caller branch and wipes EVERY session's pressure records. Fall back
-  // to the transcript path (the same key the ledger uses for session-less
-  // callers) so the reset deletes only this session's record.
-  if (!metadata.sessionId && metadata.transcriptPath) {
-    metadata.sessionId = metadata.transcriptPath;
-  }
   const payload = buildHookPayload('SessionStart', metadata);
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
   sendContext(pi, result.context, 'nextTurn');
@@ -838,9 +838,6 @@ export async function runSessionStart(pi, event, { projectRoot, context: extensi
 
 export async function runSessionCompact(pi, event, { projectRoot, context: extensionContext = {} }) {
   const metadata = runtimeMetadata(event, extensionContext);
-  if (!metadata.sessionId && metadata.transcriptPath) {
-    metadata.sessionId = metadata.transcriptPath;
-  }
   const payload = buildHookPayload('SessionStart', { ...metadata, source: 'compact' });
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
   // VERIFIED (2026-08-29, source read of omp v18.0.10 pi-coding-agent/src) PLAN.md §3 D3:

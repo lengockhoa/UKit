@@ -186,3 +186,29 @@ FINDINGS:
     - file: templates/.claude/ukit/runtime/stop-coordinator.mjs:474-487 — the unlocked bump() fallback does a full-file RMW; a concurrent locked writer's other slots (e.g. lastStop dedupe) can be clobbered by its stale read. Narrow window; acceptable, but worth a comment or slot-scoped merge.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Core design is sound and well-tested (budgeted reclaim, pstart stamps, fail-open streaks all verified). The two important findings are small fixes in the new sidecar merge gate — same freeze family the task exists to kill.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (config handoff.reviewer.model=unic-smart; same-model as executor permitted via human-approved override this cycle)
+EXECUTOR_MODEL: devin/swe-2 (self-reported, Exec003; fix round 1 by Fix003 — no fix-round executor report appended to this file, minor process gap)
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/hooks/asyncLock.test.js tests/hooks/executionLedger.test.js tests/hooks/executionLedgerConcurrency.test.js
+  result: 52 pass / 0 fail
+  command: node --check on all 4 edited runtime/bridge files
+  result: all OK
+  command: yarn test tests/hooks/
+  result: 1009 pass / 1 fail — sole failure was the installed-mirror byte-parity test (.claude/ gitignored mirror stale vs template, known environmental issue); after `cp` sync recordExecutionModule.test.js passes 14/14
+TEST_PLAN_COVERAGE: all-followed — both important findings now have dedicated regression tests in tests/hooks/executionLedgerConcurrency.test.js
+FINDINGS:
+  critical:
+    - none
+  important:
+    - FIXED: execution-ledger.mjs:919 — bumpContinuationSidecar now stamps lastContinuationAt = max(applied, baseAt + 1), so a notified tick is strictly newer than its base and always passes the merge gate; regression test asserts finalNotice is not re-emitted.
+    - FIXED: execution-ledger.mjs:872-886 — mergeContinuationSidecar synthesizes counter state from the sidecar when the main file is absent (null only when the sidecar carries no state); the commit path merges before retiring the sidecar (:1353), so ticks fold instead of being deleted unread.
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-003.md — fix round 1 landed without an appended "Executor Report (fix round 1)" section; fix verified from commit d1bcb143 diff + tests instead.
+    - file: templates/.claude/ukit/runtime/async-lock.mjs:110-127 — unchanged from round 1: spawnSync probe inside the wait loop can still block the event loop up to the probe timeout per retry. Advisory only.
+    - file: templates/.claude/ukit/runtime/stop-coordinator.mjs:474-487 — unchanged from round 1: unlocked bump() full-file RMW can clobber a concurrent locked writer's other slots. Narrow window; advisory only.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Both important findings fixed exactly as recommended (+1 merge-gate stamp; missing-ledger sidecar state materialized), each with a real regression test. Remaining items are advisory minors carried over from round 1.

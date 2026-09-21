@@ -140,3 +140,30 @@ FINDINGS:
     - tests/integration/installPipeline.test.js:5749 fails on HEAD — bisected to TASK-001's route-task.mjs diff, not TASK-004; recorded for orchestrator visibility.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Core implementation is faithful and well-tested (claim+quarantine, journal, EXDEV, caller tolerance all correct); the pstart gap is a contained port-completion fix — the source module already has every needed helper.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model permitted — human-approved Model-Tier Guard Override, PLAN.md §Model-Tier Guard Override)
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/
+  result: 52 files / 1010 pass / 0 fail
+  command: yarn test tests/core/stateFileLocks.test.js tests/core/fileOpsLockSpin.test.js tests/hooks/withFileLock.test.js tests/liveness/tokenUtilsLockSpin.test.js
+  result: 24 pass / 0 fail (TASK-004 surface, incl. 2 new recycled-pid regression tests)
+  command: yarn test tests/core/asyncLock.test.js tests/hooks/sessionPressureState.test.js tests/hooks/stateConcurrencySweep.test.js tests/hooks/compactThresholdHook.test.js tests/hooks/executionLedgerConcurrency.test.js
+  result: 28 pass / 0 fail (lock-adjacent)
+  command: node --check token-utils.mjs + async-lock.mjs + src/core/fileOps.js + src/core/codeintel/invalidation.js
+  result: all clean
+  command: yarn test (full suite)
+  result: 3383 pass / 7 fail — all 7 environmental: stale installed .claude/ mirror parity drift ×3 (templateParity + hookWatchdogCoverage; mirror is gitignored, regenerated on install), docRegistry/dead-docs drift ×2, codex settings JSON parse ×1. installPipeline 140/140 green — prior round's real regression fixed. Zero failures on TASK-004 surface.
+TEST_PLAN_COVERAGE: all-followed — original 4 tests still pass; fix round added 2 recycled-pid regression tests (stale-lock reclaim via pstart mismatch; stale reclaim-claim clear) with real assertions
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none — FIXED: token-utils.mjs:89-98 and src/core/fileOps.js:207-216 both delegate to withAsyncLock; pstart stamping (async-lock.mjs:207,370) + recordedProcessGone (:146) now guard the owner check (:426) and stale-claim check (:223); recycled-pid wedge is impossible and covered by tests. FIXED: fileOps.js twin is a real port (delegation, not deferral) — fail-closed + journal + claim/quarantine + EXDEV fallback on writeFileAtomic (:108-121); src callers audited: invalidation.js:108-111 handles undefined explicitly, threshold.js/output/index.js callers ignore the return.
+  minor:
+    - none — FIXED: CHANGELOG.md entry added; installPipeline.test.js:5691-5713 instrumentation now patches fsp.rename so atomic writes are observed.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Fix commit d1bcb143 contains no separate Executor Report block on this file (same as TASK-002) — evidence is the diff plus agent report; verification re-run green end-to-end. Delegation design (single protocol implementation in async-lock.mjs) is strictly better than the requested port: it removes the driftable-copy class entirely. src→templates import is safe — package.json files ships both trees.

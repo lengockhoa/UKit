@@ -62,6 +62,21 @@ const EXPECTED_SURFACE_GAPS = Object.freeze({
   codex: CANONICAL_DENY.map((e) => e.id), // report-only host, no permission block
 });
 
+// Fixture variables for render-then-parse assertions. The codex template is no
+// longer raw-JSON-parseable ({{verification.requiredBeforeCompletion}} renders
+// a bare JSON array), so tests that inspect the artifact must render first.
+function realVariables() {
+  return buildTemplateVariables({
+    projectContext: {
+      project: { name: 'fixture', root: '/fixture' },
+      runtime: { packageManager: 'yarn', os: 'darwin', nodeVersion: 'v22.0.0' },
+    },
+    stackContext: { detectedPacks: ['core'], flags: {} },
+    packageVersion: '0.0.0-test',
+    providerContext: {},
+  });
+}
+
 // Recovery posture recorded next to every destructive verdict (SPEC §5 FR-007:
 // "deny + recorded recovery posture"). The policy denies; the posture names
 // what the user/agent is told to do instead.
@@ -166,7 +181,7 @@ describe('FR-007 shared semantic matrix — safe → allow, no prompt (case 1)',
   });
 
   it('codex surface carries no UKit-managed permission block (report-only)', () => {
-    const json = JSON.parse(readFileSync(CODEX_SETTINGS, 'utf8'));
+    const json = JSON.parse(renderTemplateString(readFileSync(CODEX_SETTINGS, 'utf8'), realVariables()));
     expect(json.permissions).toBeUndefined();
     expect(json.approval).toBeUndefined();
   });
@@ -296,18 +311,6 @@ describe('FR-007 — mergeOmpConfig idempotent (case 5)', () => {
 });
 
 describe('FR-007 — rendered artifacts hold zero `{{` tokens (case 6)', () => {
-  function realVariables() {
-    return buildTemplateVariables({
-      projectContext: {
-        project: { name: 'fixture', root: '/fixture' },
-        runtime: { packageManager: 'yarn', os: 'darwin', nodeVersion: 'v22.0.0' },
-      },
-      stackContext: { detectedPacks: ['core'], flags: {} },
-      packageVersion: '0.0.0-test',
-      providerContext: {},
-    });
-  }
-
   it.each(Object.entries(SURFACE_FILES))('%s surface renders with zero {{ tokens', (_host, file) => {
     const rendered = renderTemplateString(readFileSync(file, 'utf8'), realVariables());
     expect(rendered, `${file} still holds UKit template tokens`).not.toMatch(/\{\{/);
