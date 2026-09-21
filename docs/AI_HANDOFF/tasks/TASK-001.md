@@ -1,6 +1,6 @@
 # TASK-001 — CX-8: atomic + locked route-state/route-audit writes
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -22,6 +22,7 @@ serialized under the established file-lock protocol.
   route-audit RMW+write (~:3820-3861)
 
 ## Progress
+- 2026-09-21T20:09:00+07:00 · milestone: GREEN — CX-8 atomic+locked writes · last-green: tests/index/routeTaskAtomicWrites.test.js 5/5 + tests/index/ 267/267 + node --check + CLI smoke · files: templates/.claude/ukit/index/route-task.mjs, tests/index/routeTaskAtomicWrites.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -64,5 +65,46 @@ yarn test tests/index/
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp (Oh My Pi)
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec001
+SUMMARY: route-task.mjs shared-state writes now match the claude/omp writer protocol: `writeJsonAtomic` (tmp+rename) replaces the bare `fs.writeFile`; `persistSharedRouteState` wraps the state write in `withAsyncLock` (fail-closed per reviewer note — busy lock skips the overwrite, stderr-announced); `appendRouteAuditEntry` ports the skill-router.sh sidecar contract — stage to `.unlocked.jsonl`, locked merge folds staged+existing via `withAsyncLock`, sync exit-fold armed per file so a busy merge never drops an entry.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 3 covered (valid-JSON write, concurrent-writer no-lost-update, no-bare-writeFile regression) + 2 added edges (fail-closed state write under live foreign lock; audit entry stays staged under busy lock).
+FILES_CHANGED:
+  - templates/.claude/ukit/index/route-task.mjs: import `withAsyncLock` from `../runtime/async-lock.mjs` + `* as fsSync` (exit-fold only); `writeJson`→`writeJsonAtomic` (tmp+rename); new `persistSharedRouteState` (locked, fail-closed); `appendRouteAuditEntry` rewritten: sidecar stage + locked merge + exit fold; both main() call sites updated.
+  - tests/index/routeTaskAtomicWrites.test.js: new, 5 tests.
+TESTS_ADDED:
+  - tests/index/routeTaskAtomicWrites.test.js: state write produces a complete parseable JSON document; serializes concurrent route-audit writers without losing updates (16 writers); fails closed on the state write when the lock is held by a live holder; keeps a route-audit entry staged when the merge lock stays busy; uses tmp+rename and the owner-token lock instead of bare fs.writeFile.
+RED_OUTPUT: |
+  Test Files 1 failed (1)
+  Tests 5 failed (5)
+  - state write …: AssertionError: expected 'undefined' to be 'function' (writeJsonAtomic missing)
+  - serializes concurrent …: appendRouteAuditEntry not exported
+  - fails closed …: persistSharedRouteState not exported
+  - staged sidecar …: appendRouteAuditEntry not exported
+  - tmp+rename/lock source check …: bare `await fs.writeFile(filePath` present, no withAsyncLock
+VERIFICATION:
+  command: yarn test tests/index/routeTaskAtomicWrites.test.js
+  result: 5 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/index/routeTaskAtomicWrites.test.js (5 tests) 2552ms
+    Test Files 1 passed (1)
+    Tests 5 passed (5)
+  command: node --check templates/.claude/ukit/index/route-task.mjs
+  result: exit 0
+  command: yarn test tests/index/
+  result: 267 pass / 0 fail (15 files)
+  output_excerpt: |
+    Test Files 15 passed (15)
+    Tests 267 passed (267)
+  command: node templates/.claude/ukit/index/route-task.mjs "fix the bug in app.js" --target src/app.js --root $TMP (CLI smoke)
+  result: exit 0 — routed, skill-router-state.json + route-audit.json written atomically, no .lock/.tmp debris
+ISSUES: none — note: installed `.claude/ukit/index/route-task.mjs` is a gitignored install artifact; `ukit install` re-syncs it (SPEC preamble).
+HANDOFF_TO_REVIEWER: yes — file-based handoff per pipeline; INDEX.md row set to pending_review.
+NEXT: ready for review
 
 ---

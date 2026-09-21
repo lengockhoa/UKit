@@ -2605,3 +2605,130 @@ describe('TASK-031: hook-payload-store.mjs — atomic payload lifecycle unit con
     expect(probePayloadIntegrity({ mode: 'inline', path: null })).toBe(null);
   });
 });
+
+// --- TASK-002 (OMP-3/F-2): one tool result = one ledger receipt --------------
+//
+// Regression: omp journaled every tool result TWICE — the PostToolUse chain ran
+// record-execution.mjs (which defaulted to harness 'claude-code' because the
+// bridge never stamped UKIT_HARNESS for pi.exec children) AND the bridge called
+// recordExecutionReceipt({harness:'omp'}) directly. A single failed test minted
+// failedVerificationStreak 2, tripping the verification-loop blocker after ONE
+// failure. The chain step is the surviving recording path: it is the same
+// record-execution.mjs step Claude Code runs (HOOK_EVENT_MAP parity with
+// settings.json) and it carries the runner's deadline/signal into the ledger
+// lock. The bridge now stamps process.env.UKIT_HARNESS='omp' — pi.exec forwards
+// only {cwd, signal, timeout} (verified: omp exec drops an `env` option), so
+// the host env is the only channel that reaches both the spawned runner and its
+// in-proc .mjs steps.
+
+describe('TASK-002: omp tool_result mints exactly one omp-harnessed receipt', () => {
+  const SESSION = 'sess-task-002';
+  const tempRoots = [];
+
+  afterEach(() => {
+    for (const dir of tempRoots.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function makeInstalledRoot() {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-task-002-'));
+    tempRoots.push(root);
+    // An installed project: .claude is the synced template tree. A symlink keeps
+    // the fixture cheap while the runner resolves real hook/runtime paths.
+    fs.symlinkSync(path.join(repoRoot, 'templates', '.claude'), path.join(root, '.claude'), 'dir');
+    return root;
+  }
+
+  // pi.exec that runs the REAL hook-chain-runner, forwarding the options env the
+  // way a host that honors `env` would (omp itself inherits process.env).
+  function makeRealRunnerPi() {
+    const execCalls = [];
+    const warnings = [];
+    const pi = {
+      exec: async (command, args, options) => {
+        execCalls.push({ command, args, options });
+        const result = spawnSync(command, args, {
+          encoding: 'utf8',
+          cwd: options?.cwd,
+          timeout: (options?.timeout ?? 30000) + 5000,
+          env: { ...process.env, ...(options?.env || {}) },
+        });
+        return {
+          code: result.status ?? 1,
+          stdout: result.stdout ?? '',
+          stderr: result.stderr ?? String(result.error?.message || ''),
+          killed: result.signal != null,
+        };
+      },
+      sendMessage: () => {},
+      logger: { warn: (msg) => warnings.push(msg) },
+      on: () => {},
+    };
+    return { pi, execCalls, warnings };
+  }
+
+  function bashResultEvent(details) {
+    return {
+      type: 'tool_result',
+      toolName: 'bash',
+      toolCallId: 'call-task-002',
+      sessionId: SESSION,
+      input: { command: 'yarn test tests/hooks/ompHookBridge.test.js' },
+      content: [{ type: 'text', text: 'FAIL sample\n1 test failed' }],
+      details,
+      isError: true,
+    };
+  }
+
+  const ledgerFile = (root) => path.join(root, '.ukit', 'storage', 'cache', 'exec-ledger', `${SESSION}.json`);
+  const readLedger = (root) => JSON.parse(fs.readFileSync(ledgerFile(root), 'utf8'));
+
+  it('one tool_result → exactly one ledger receipt with harness omp', async () => {
+    const root = makeInstalledRoot();
+    const { pi, execCalls } = makeRealRunnerPi();
+
+    await runToolResult(pi, bashResultEvent({ exitCode: 1 }), { projectRoot: root, context: makeContext() });
+
+    // UKIT_HARNESS must reach the runner child — either forwarded through an
+    // exec env option or stamped on the host env the child inherits.
+    expect(execCalls[0].options?.env?.UKIT_HARNESS ?? process.env.UKIT_HARNESS).toBe('omp');
+
+    const ledger = readLedger(root);
+    expect(ledger.harness).toBe('omp');
+    expect(ledger.receipts).toHaveLength(1);
+    expect(ledger.receipts[0]).toMatchObject({ kind: 'verification', success: false, exitCode: 1 });
+  });
+
+  it('extractExitCode reads omp details shapes (snake_case and eval cells)', async () => {
+    const root = makeInstalledRoot();
+    const { pi } = makeRealRunnerPi();
+
+    // omp bash details spell the exit code exitCode; other producers serialize
+    // exit_code — both must land on the receipt.
+    await runToolResult(pi, bashResultEvent({ exit_code: 2 }), { projectRoot: root, context: makeContext() });
+    // omp eval results carry per-cell exit codes under details.cells[].
+    await runToolResult(pi, bashResultEvent({ cells: [{ status: 'error', exitCode: 3 }] }), { projectRoot: root, context: makeContext() });
+
+    const receipts = readLedger(root).receipts;
+    expect(receipts).toHaveLength(2);
+    expect(receipts[0].exitCode).toBe(2);
+    expect(receipts[0].success).toBe(false);
+    expect(receipts[1].exitCode).toBe(3);
+    expect(receipts[1].success).toBe(false);
+  });
+
+  it('regression: a single failed verification mints streak 1, not 2 — no loop blocker', async () => {
+    const root = makeInstalledRoot();
+    const { pi } = makeRealRunnerPi();
+
+    await runToolResult(pi, bashResultEvent({ exitCode: 1 }), { projectRoot: root, context: makeContext() });
+
+    const ledger = readLedger(root);
+    expect(ledger.verificationFailed).toBe(true);
+    expect(ledger.failedVerificationStreak?.count).toBe(1);
+    // VERIFICATION_LOOP_STREAK is 2: a double-recorded single failure used to
+    // mint the visible verification-loop blocker immediately.
+    expect(ledger.blocker).toBeNull();
+  });
+});

@@ -16,7 +16,6 @@ import {
   markNotified,
   readExecutionLedger,
   readRouteState,
-  recordExecutionReceipt,
 } from '../../../.claude/ukit/runtime/execution-ledger.mjs';
 import {
   PAYLOAD_INLINE_MAX_BYTES,
@@ -29,6 +28,13 @@ import {
 // drift apart (a configured 60-120s chain used to be killed here at 14-20s, which
 // for Edit|Write is a fail-closed transport failure = every edit blocked).
 import { resolveChainExecTimeoutMs } from '../../../.claude/ukit/runtime/hook-chain-budget.mjs';
+
+// OMP-3 (TASK-002): pi.exec forwards only {cwd, signal, timeout} to its spawn —
+// an `env` option is dropped (verified against the bundled omp exec). The only
+// channel that reaches the chain runner AND its in-proc .mjs steps is the host
+// environment, so the bridge stamps the harness here: record-execution.mjs
+// reads env.UKIT_HARNESS (default 'claude-code') when journaling receipts.
+process.env.UKIT_HARNESS = 'omp';
 
 export const HOOK_EVENT_MAP = {
   tool_call: {
@@ -767,17 +773,13 @@ export async function runToolResult(pi, event, { projectRoot, context: extension
     toolUseId: event.toolCallId,
     ...metadata,
   });
+  // OMP-3 (TASK-002): the receipt is journaled by exactly ONE path — the
+  // record-execution.mjs chain step inside runScriptChain (the same step Claude
+  // Code runs, carrying the runner's deadline/signal into the ledger lock). The
+  // former direct recordExecutionReceipt({harness:'omp'}) call here minted a
+  // second receipt per tool result, so one failed test counted as streak 2 and
+  // tripped the verification-loop blocker after a single failure.
   const result = await runScriptChain(pi, scriptsForToolResult(toolName), payload, { projectRoot });
-  try {
-    await recordExecutionReceipt({
-      projectRoot,
-      payload,
-      toolName,
-      harness: 'omp',
-    });
-  } catch (error) {
-    pi.logger?.warn?.(`[UKit] execution receipt failed open: ${error?.message || error}`);
-  }
 
   const hookOutput = result.context.join('\n').trim();
   if (!hookOutput) return undefined;

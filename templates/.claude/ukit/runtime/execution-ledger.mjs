@@ -400,7 +400,33 @@ function explicitError(payload = {}) {
     payload.tool_result?.is_error,
     payload.tool_response?.isError,
     payload.tool_response?.is_error,
+    // omp tool details carry their own error flag (eval cells, bash timeouts).
+    payload.details?.isError,
+    payload.tool_output?.details?.isError,
+    payload.tool_result?.details?.isError,
   ].some((value) => value === true);
+}
+
+// omp tool results do not all spell the exit code the same way: bash details
+// carry `exitCode` (non-zero only), other producers serialize `exit_code`, and
+// eval results report per-cell codes under `details.cells[].exitCode`. A missed
+// shape used to journal a failed verification as exitCode null → success, so
+// evidence never satisfied and the Stop gate bounced to the cap.
+function detailsExitCode(details) {
+  if (!details || typeof details !== 'object') return null;
+  for (const value of [details.exitCode, details.exit_code]) {
+    const number = Number(value);
+    if (Number.isFinite(number)) return number;
+  }
+  const cells = Array.isArray(details.cells) ? details.cells : [];
+  let lastCode = null;
+  for (const cell of cells) {
+    const number = Number(cell?.exitCode ?? cell?.exit_code);
+    if (!Number.isFinite(number)) continue;
+    if (number !== 0) return number;
+    lastCode = number;
+  }
+  return lastCode;
 }
 
 function extractExitCode(payload = {}) {
@@ -415,8 +441,20 @@ function extractExitCode(payload = {}) {
     payload.tool_response?.exit_code,
     payload.exitCode,
     payload.exit_code,
+    // omp details shapes: the bridge mirrors event.details under BOTH
+    // tool_output.details and tool_result.details, and eval results nest the
+    // real code under details.cells[].
+    detailsExitCode(payload.tool_output?.details),
+    detailsExitCode(payload.tool_result?.details),
+    detailsExitCode(payload.details),
+    detailsExitCode(payload.tool_response?.details),
+    detailsExitCode(payload.tool_output),
+    detailsExitCode(payload.tool_result),
   ];
   for (const value of candidates) {
+    // Number(null) === 0 — a JSON `"exitCode": null` (or a details probe that
+    // found nothing) must read as "no code", never as a successful exit.
+    if (value === undefined || value === null) continue;
     const number = Number(value);
     if (Number.isFinite(number)) return number;
   }
