@@ -416,6 +416,9 @@ function explicitError(payload = {}) {
 function detailsExitCode(details) {
   if (!details || typeof details !== 'object') return null;
   for (const value of [details.exitCode, details.exit_code]) {
+    // Number(null) === 0 — a JSON `"exitCode": null` must fall through to the
+    // next probe (exit_code, then cells[]), never journal as a successful exit.
+    if (value === undefined || value === null) continue;
     const number = Number(value);
     if (Number.isFinite(number)) return number;
   }

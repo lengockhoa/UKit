@@ -11,8 +11,8 @@ Spec: `docs/AI_HANDOFF/SPEC.md` · Plan: `docs/AI_HANDOFF/PLAN.md`
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | CX-8 atomic+locked route-state writes | high | M | pending_review | Exec001 | - | tasks/TASK-001.md |
-| TASK-002 | OMP-3/F-2 omp receipt dedupe + harness | high | M | pending_review | Exec002 | - | tasks/TASK-002.md |
+| TASK-001 | CX-8 atomic+locked route-state writes | high | M | critical_block | Exec001 | devin/swe-2 | tasks/TASK-001.md |
+| TASK-002 | OMP-3/F-2 omp receipt dedupe + harness | high | M | changes_requested | Exec002 | devin/swe-2 | tasks/TASK-002.md |
 | TASK-003 | RC-4+OMP-1+F-3+F-4 breaker-freeze family | high | L | pending_review | Exec003 | - | tasks/TASK-003.md |
 | TASK-004 | F-5/F-5b withFileLock policy + reclaim | high | M | pending_review | Exec004b | - | tasks/TASK-004.md |
 | TASK-005 | F-15 verifier-classification | medium | S | pending_review | Exec005 | - | tasks/TASK-005.md |

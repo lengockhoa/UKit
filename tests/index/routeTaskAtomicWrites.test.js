@@ -5,6 +5,7 @@
 // torn reads parsed as `{}` (premature Stop release) and concurrent writers lost
 // audit entries.
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,17 +44,28 @@ function auditEntry(requestKey, extra = {}) {
   };
 }
 
-// A live foreign holder: fresh mtime + owner stamped with a live pid (ours is the
-// simplest live pid available). withAsyncLock must never reclaim this lock.
+// A live foreign holder: fresh mtime + owner stamped with the pid of a real
+// child process kept alive for the test's duration. Post-RC-4 the async lock
+// reclaims a same-pid owner with no in-process holder inside the acquisition
+// budget, so stamping our own pid let withAsyncLock steal the "foreign" lock
+// ~600ms in. A live foreign pid with no pstart stamp is never reclaimed.
 async function holdLockExternally(filePath) {
   const lockPath = `${filePath}.lock`;
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+    stdio: 'ignore',
+  });
+  await new Promise((resolve, reject) => {
+    child.once('spawn', resolve);
+    child.once('error', reject);
+  });
+  child.unref();
   await fs.mkdir(lockPath, { recursive: true });
   await fs.writeFile(
     path.join(lockPath, 'owner'),
-    `${JSON.stringify({ pid: process.pid, token: 'external-holder', ts: Date.now() })}\n`,
+    `${JSON.stringify({ pid: child.pid, token: 'external-holder', ts: Date.now() })}\n`,
     'utf8',
   );
-  return lockPath;
+  return { lockPath, child };
 }
 
 describe('CX-8: route-task shared-state writes are atomic and locked', () => {
@@ -100,12 +112,13 @@ describe('CX-8: route-task shared-state writes are atomic and locked', () => {
     expect(typeof persistSharedRouteState).toBe('function');
 
     const statePath = path.join(workRoot, '.claude', 'ukit', 'skill-router-state.json');
-    const lockPath = await holdLockExternally(statePath);
+    const { lockPath, child } = await holdLockExternally(statePath);
     try {
       await persistSharedRouteState(statePath, { ts: Date.now(), requestKey: 'req-blocked' });
       // Fail-closed: a busy lock skips the write — it must NOT write unlocked.
       await expect(fs.access(statePath)).rejects.toThrow();
     } finally {
+      child.kill('SIGKILL');
       await fs.rm(lockPath, { recursive: true, force: true });
     }
   });
@@ -115,7 +128,7 @@ describe('CX-8: route-task shared-state writes are atomic and locked', () => {
     expect(typeof appendRouteAuditEntry).toBe('function');
 
     const auditPath = path.join(workRoot, '.ukit', 'storage', 'cache', 'route-audit.json');
-    const lockPath = await holdLockExternally(auditPath);
+    const { lockPath, child } = await holdLockExternally(auditPath);
     try {
       await appendRouteAuditEntry(auditPath, auditEntry('req-staged'));
       // Fail-closed on the merge, but the entry is staged in the append-only
@@ -123,6 +136,7 @@ describe('CX-8: route-task shared-state writes are atomic and locked', () => {
       const sidecar = await fs.readFile(`${auditPath}.unlocked.jsonl`, 'utf8');
       expect(sidecar).toContain('req-staged');
     } finally {
+      child.kill('SIGKILL');
       await fs.rm(lockPath, { recursive: true, force: true });
     }
   });

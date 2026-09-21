@@ -148,3 +148,28 @@ HANDOFF_TO_REVIEWER: yes — STATUS DONE, all task tests green
 NEXT: ready for review
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model permitted — human-approved Model-Tier Guard Override, PLAN.md §Model-Tier Guard Override, cycle C43)
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/ompHookBridge.test.js
+  result: 110 pass / 1 fail (after syncing stale install mirrors; the 1 fail is the TASK-018 regression below — all 3 TASK-002 tests PASS)
+  command: node --check templates/.omp/hooks/pre/ukit-bridge.js && node --check templates/.claude/ukit/runtime/execution-ledger.mjs
+  result: exit 0 both files
+  command: yarn test tests/hooks/ (5 affected files re-run post mirror-sync)
+  result: 216 pass / 1 fail — same TASK-018 test; 5 byte-identical-mirror failures were stale .claude/.omp install artifacts (environmental, resolved by re-sync)
+TEST_PLAN_COVERAGE: all-followed — 3/3 tests implemented with real assertions; RED_OUTPUT contains genuine failing-test output (AssertionError + streak counts)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - file: templates/.claude/ukit/runtime/execution-ledger.mjs:418-420 — detailsExitCode() coerces Number(null)===0 BEFORE probing exit_code/cells[]: {exitCode:null, exit_code:3}→0 and {exitCode:null, cells:[{exitCode:5}]}→0 (verified by direct execution). The task's own stated fix — "a JSON exitCode:null must never journal as exit 0" — is applied to the outer candidate loop but not inside this helper, so a null camelCase key still masks the real non-zero code and the receipt journals success. Fix: skip null/undefined in the direct-probe loop exactly as extractExitCode's candidate loop does.
+    - file: tests/hooks/ompHookBridge.test.js:2093-2103 — withChainEnv returns fn() without awaiting: its finally restores UKIT_HOOK_CHAIN_* synchronously, so runScriptChain — which now yields at await createPayloadReferenceAsync (TASK-008) — resolves chainExecTimeoutMs AFTER env restore → 56000 vs expected ≥102000. 'TASK-018 review finding 1' fails deterministically at HEAD; verified PASS at plan commit 0888770f in a detached worktree. Root cause is TASK-008's async staging, but the failing test lives in this task's file and blocks the shared verification command. Fix: await fn() inside try (or resolve the timeout before the first await in runScriptChain).
+  minor:
+    - file: templates/.omp/hooks/pre/ukit-bridge.js:782 — unmapped tools (mapToolName→null, e.g. Task/WebFetch) now journal NO receipt; the removed direct call journaled every tool_result unconditionally. Only affects 'other'-kind receipts / ledger-activity detection — acceptable if intentional, but worth a comment.
+    - file: templates/.omp/hooks/pre/ukit-bridge.js:37 — process.env.UKIT_HARNESS='omp' unconditionally overwrites a pre-set value; a ??= guard would be safer for embedded/test hosts.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Core OMP-3 mechanism is correct — single recording path via record-execution.mjs chain step, UKIT_HARNESS reaches both spawned runner and in-proc .mjs steps (verified: runner inherits host env; module steps share process.env). The two important findings are small, well-scoped fixes; the second may belong to TASK-008's owner since its async staging exposed the helper bug.

@@ -2090,12 +2090,15 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
 
   // --- TASK-018 review fix round 1 -------------------------------------------
 
-  function withChainEnv(env, fn) {
+  async function withChainEnv(env, fn) {
     const names = ['UKIT_HOOK_CHAIN_BASE_MS', 'UKIT_HOOK_CHILD_BUDGET_MS', 'UKIT_HOOK_CHAIN_CEILING_MS'];
     const previous = new Map(names.map((name) => [name, process.env[name]]));
     for (const [name, value] of Object.entries(env)) process.env[name] = value;
     try {
-      return fn();
+      // fn() is async: runScriptChain awaits payload staging before it reads the
+      // env knobs via chainExecTimeoutMs — restoring env without awaiting would
+      // race the read and silently fall back to defaults.
+      return await fn();
     } finally {
       for (const [name, value] of previous) {
         if (value === undefined) delete process.env[name];
@@ -2772,6 +2775,27 @@ describe('TASK-002: omp tool_result mints exactly one omp-harnessed receipt', ()
     expect(receipts[0].success).toBe(false);
     expect(receipts[1].exitCode).toBe(3);
     expect(receipts[1].success).toBe(false);
+  });
+
+  it('regression: a null camelCase exitCode falls through to exit_code, never journals exit 0', async () => {
+    const root = makeInstalledRoot();
+    const { pi } = makeRealRunnerPi();
+
+    // JSON `"exitCode": null` used to coerce via Number(null) === 0 inside
+    // detailsExitCode, so a failed tool result journaled as a clean exit 0 and
+    // the exit_code fallback was never probed.
+    await runToolResult(pi, bashResultEvent({ exitCode: null, exit_code: 2 }), { projectRoot: root, context: makeContext() });
+    // With no fallback at all, the receipt must carry "no code" (null), not 0.
+    await runToolResult(pi, bashResultEvent({ exitCode: null }), { projectRoot: root, context: makeContext() });
+
+    const receipts = readLedger(root).receipts;
+    expect(receipts).toHaveLength(2);
+    expect(receipts[0].exitCode).toBe(2);
+    expect(receipts[0].success).toBe(false);
+    // compactReceipt drops a null exitCode — "no code" reads as undefined/null,
+    // the only hard requirement is that it never journals as a clean exit 0.
+    expect(receipts[1].exitCode == null).toBe(true);
+    expect(receipts[1].exitCode).not.toBe(0);
   });
 
   it('regression: a single failed verification mints streak 1, not 2 — no loop blocker', async () => {

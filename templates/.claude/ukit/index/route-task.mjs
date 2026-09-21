@@ -3856,14 +3856,17 @@ export async function persistSharedRouteState(filePath, state) {
   return result;
 }
 
+// Ported from skill-router.sh entryDedupeKey — `|| null` (not `?? null`) so
+// falsy fields like repeatCount: 0 produce the same digest in both engines and
+// cross-engine dedupe of the shared route-audit.json cannot duplicate entries.
 function routeAuditEntryDedupeKey(item) {
   return stableMachineDigest({
-    requestKey: item?.requestKey ?? null,
-    executionMode: item?.executionMode ?? null,
-    nextActionType: item?.nextActionType ?? null,
-    nextMilestone: item?.nextMilestone ?? null,
-    repeatCount: item?.repeatCount ?? null,
-    rescueMode: item?.rescueMode ?? null,
+    requestKey: item?.requestKey || null,
+    executionMode: item?.executionMode || null,
+    nextActionType: item?.nextActionType || null,
+    nextMilestone: item?.nextMilestone || null,
+    repeatCount: item?.repeatCount || null,
+    rescueMode: item?.rescueMode || null,
   });
 }
 

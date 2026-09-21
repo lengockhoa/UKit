@@ -108,3 +108,26 @@ HANDOFF_TO_REVIEWER: yes — file-based handoff per pipeline; INDEX.md row set t
 NEXT: ready for review
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model permitted — human-approved Model-Tier Guard Override, PLAN.md §Model-Tier Guard Override)
+VERIFICATION_RERUN:
+  command: yarn test tests/index/routeTaskAtomicWrites.test.js
+  result: 3 pass / 2 fail (executor claimed 5/0)
+  command: node --check templates/.claude/ukit/index/route-task.mjs
+  result: exit 0
+  command: yarn test tests/index/
+  result: 265 pass / 2 fail (15 files — only this file's 2 tests fail)
+TEST_PLAN_COVERAGE: all-followed — 3 required cases + 2 edge cases implemented with real assertions; RED_OUTPUT contains real failure output
+FINDINGS:
+  critical:
+    - file: tests/index/routeTaskAtomicWrites.test.js:44-55 — `holdLockExternally` stamps `owner.pid = process.pid`. Under the RC-4 async-lock change (same commit, TASK-003: `effectiveStaleMs = min(stale, remainingBudget)` + same-pid owner with no in-process holder is reclaimable), the "foreign" lock is reclaimed ~600ms into the 1.2s budget, so `persistSharedRouteState` writes through the "held" lock (test :103 fails — file exists) and `appendRouteAuditEntry` merges and consumes the sidecar (test :123 ENOENT). Fix: stamp a genuinely foreign LIVE pid (e.g. spawn `node -e "setInterval(()=>{},1e3)"` or `sleep 30`, use child.pid, kill in finally) — a live foreign owner with no pstart is never reclaimed, restoring the intended busy-lock path. Production code in route-task.mjs is correct; only the fixture is invalid post-RC-4.
+  important:
+    - none
+  minor:
+    - file: templates/.claude/ukit/index/route-task.mjs:3862-3870 — `routeAuditEntryDedupeKey` uses `?? null` while the ported skill-router.sh `entryDedupeKey` uses `|| null`; for `repeatCount: 0` (and other falsy fields) the two engines produce different dedupe keys, so cross-engine dedupe of the same requestKey in the shared route-audit.json can duplicate an entry. Align to `|| null`.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Cross-task interaction, not an executor error — TASK-001's fixture was written against pre-RC-4 reclaim semantics and TASK-003's async-lock change (same commit) invalidated it. Fix is test-only: use a real foreign live pid in holdLockExternally; optionally align the dedupe-key operator.
