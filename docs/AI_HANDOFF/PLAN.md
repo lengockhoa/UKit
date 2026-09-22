@@ -167,3 +167,22 @@ REASON: No smart-tier model resolves on this provider — the planner subagent w
 Checklist: 14/14 pass
 Fixed during audit: .omp/RULES.md mis-attributed to core.md (it renders from overlays/omp-rules.md); manifests/instructionRules.yaml UNATTENDED-02 statement added to T5 scope; T4 episode chain restricted to released-stop paths (ledgerKey dedupe would freeze a partial episode); T5 folded into extending hookWatchdogCoverage.test.js instead of a new audit script; T6 clamp option resolved (widen to [160,640], default 320); TASK-004→TASK-001 dependency added (shared runtimeConfig.js/config.json); advisor-removal WIP recorded as pre-wave checkpoint; task-budget validator flagged 3 tasks on target-file count → regrouped byte-identical mirrors/config pairs into single logical-change bullets (all 5 now VERDICT: ok).
 Known gaps: none — all FRs trace to tasks; pre-existing docContracts/docRegistry/ompDocsSync failures on clean tree are exempt per §6.
+
+## Plan Review Log
+
+### Round 1 — 2026-09-22 · devin/swe-2 (reviewer; same model as planner — no alternate tier resolves on this provider, covered by the declared Model-Tier Guard Override)
+Status: Approved
+
+COMPLETENESS:
+  - none — all 9 FRs trace to tasks (FR-001/2/3→TASK-001, FR-004/5→TASK-005, FR-006→TASK-002, FR-007→TASK-003, FR-008→TASK-004, FR-009→wave boundary); every task has ≥2 edge cases; all referenced files verified to exist.
+CONSISTENCY:
+  - minor: TASK-003 says "22 .sh" hooks — actual count is 23 .sh + 3 .mjs + session-start.md (27 entries). Scanner iterates the dir, so no functional impact.
+  - minor: SPEC §6 interface still writes `HOOK_EVENT_MAP['session_stop' | 'session_end']` although §15 resolves that only `session_stop` exists (verified bridge :1146). TASK-002 is unambiguous; cosmetic only.
+CLARITY:
+  - minor: TASK-002 says "the two `return undefined` exits" then lists three line refs; the parenthetical resolves it (:1023 dedupe skip, :1064 crash-streak release, gate-released). Verified actual exits: :1023, :1064, ~:1106 (task says :1102 — 4-line drift, semantics correct; handoffBlock path :1103 correctly excluded).
+SCOPE:
+  - none — matches user decisions exactly (600/40, 2/2, ~30% trim, stall audit + session_stop wiring included); TASK-004→TASK-001 dependency correctly recorded in INDEX and both task files (shared runtimeConfig.js :129/:206/:373-378 + config.json :75/:210/:528-548); advisor-removal WIP correctly quarantined as pre-wave checkpoint.
+YAGNI:
+  - none — no unrequested surface; clamp widening is the minimal honest fix per SPEC §15.
+
+NOTES: Verified against source: session_stop is the only omp session-end event; memory.js:348 ledgerKey dedupe makes the released-stop-only restriction real; autoCapture confirmed dead (defaults/validation/config/_help/3 fixtures only); reinject-context.mjs:146 clamp Math.min(320,…)||320 confirmed; UNATTENDED-02 5/3 present in both core.md:118-119 and manifest:126-132; AGENTS.md 17055B → ≤12800B ≈ 25-30% consistent; no lint/typecheck script exists so verification commands are complete; .omp/RULES.md correctly excluded (renders from overlays/omp-rules.md).

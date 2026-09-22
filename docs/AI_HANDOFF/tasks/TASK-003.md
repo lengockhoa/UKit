@@ -1,6 +1,6 @@
 # TASK-003 — Hook deadline audit + missing watchdogs
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -83,6 +83,42 @@ yarn test tests/consistency/hookWatchdogCoverage.test.js tests/consistency/templ
 ### 2026-09-22 · planner · devin/swe-2
 Planner pre-audit (grep-based, executor must verify): hooks WITHOUT `ukit_stage_hook_input`: auto-prune-bash.sh, reinject-context.sh, reset-compact-pressure.sh, session-episode.sh. Of these, reinject-context.sh also has NO node spawn — it is the most likely true gap (pure bash, unbounded stdin read?). The .mjs hooks (block-dangerous, sensitive-data-guard, record-execution) all reference deadlineMs/HOOK_DEADLINE_MS already. `session-start.md` is documentation, not a hook — exclude it explicitly in the scanner.
 
+### 2026-09-22 · executor · C45T003 — hook deadline audit table
+
+Scan: 23 `.sh` + 3 `.mjs` in `templates/.claude/hooks/` (`session-start.md` excluded — documentation, not executable). Posture per file:
+
+| Hook | Posture |
+|------|---------|
+| auto-allow-bash.sh | bounded staging (`ukit_stage_hook_input`) + per-block INLINE_ARM/EXIT_ARM (2 `node -e`) |
+| auto-prune-bash.sh | deadline-armed inline `node -e` (8000ms, emitting exit-0 arm); no stdin staged (SPEC §14) |
+| block-dangerous.mjs | `deadlineMs` ctx + `HOOK_DEADLINE_MS` env + armed `setTimeout` (fail-closed exit 2) |
+| block-dangerous.sh | bounded staging + wrapper spawn passes `UKIT_HOOK_DEADLINE_MS` → armed .mjs |
+| completion-gate.sh | bounded staging + wrapper spawn `node "$SCRIPT" --evaluate-stop` with `UKIT_HOOK_DEADLINE_MS` + bash-side `__ukit_coord_ms` bound |
+| compress-output.sh | bounded staging (32MB temp-file) + wrapper spawn with `UKIT_HOOK_DEADLINE_MS` |
+| context-hardcap-gate.sh | bounded staging + armed heredoc (emitting exit-0 arm) |
+| context-window-guard.sh | bounded staging + armed heredoc (exit-0 arm + AbortController) |
+| handoff-model-guard.sh | bounded staging + armed heredoc (emitting exit-0 arm) |
+| handoff-resume.sh | bounded staging + armed heredoc |
+| post-edit-verify.sh | bounded staging + wrapper spawn with `UKIT_HOOK_DEADLINE_MS` |
+| pre-edit-backup.sh | bounded staging + wrapper spawn with `UKIT_HOOK_DEADLINE_MS` |
+| project-important.sh | bounded staging (1MB) + wrapper spawn with `UKIT_HOOK_DEADLINE_MS` |
+| protect-files.sh | bounded staging + armed `node -e` block |
+| record-execution.mjs | `deadlineMs` ctx param (module-step contract) |
+| record-execution.sh | bounded staging (32MB temp-file) + wrapper spawn with `UKIT_HOOK_DEADLINE_MS` → armed .mjs |
+| reinject-context.sh | env-prefixed wrapper spawn `UKIT_HOOK_DEADLINE_MS=… node "$SCRIPT_PATH"` → armed `runtime/reinject-context.mjs` (SCRIPT_ARM + emitting exit-0 arm). **Was the real gap**: pre-fix `WRAPPER_SPAWN` was blind to env-prefixed line-start spawns, so the file scanned as "no node spawn" with no staging/fail-open header → flagged `unarmedNoSpawn`. Fixed by extending `WRAPPER_SPAWN`, not by editing the hook. |
+| reset-compact-pressure.sh | deadline-armed inline `node -e` (8000ms); no stdin staged (SPEC §14) |
+| sensitive-data-guard.mjs | `deadlineMs` ctx + `HOOK_DEADLINE_MS` env + armed `setTimeout` (fail-closed) |
+| sensitive-data-guard.sh | bounded staging + wrapper spawn with `UKIT_HOOK_DEADLINE_MS` → armed .mjs |
+| session-episode.sh | two deadline-armed `node -e` blocks (2000ms gate, 5000ms extract); no staging helper — never reads stdin payload |
+| skill-router.sh | bounded staging + 3 armed `node -e` guards + armed heredoc + wrapper spawn (`$THRESHOLD_SCRIPT`) |
+| stale-spec-guard.sh | bounded staging + armed `node -e` + wrapper spawn with `UKIT_HOOK_DEADLINE_MS` |
+| task-watchdog.sh | bounded staging (64KB) + armed heredoc |
+| verification-guard.sh | bounded staging + armed heredoc (emitting arm) |
+| vision-router.sh | bounded staging + armed heredoc (8000ms) |
+| session-start.md | excluded — documentation, not a hook |
+
+Result: zero unarmed hooks after the scanner fix. No `.sh`/`.mjs` hook file was edited — every suspect was already armed; the gap was scanner blindness. No `execFileSync`/`Atomics.wait` introduced (test file only). Live `.claude/hooks/` byte-parity verified by the in-file mirror test.
+
 ---
 
 <!--
@@ -94,3 +130,37 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp (Oh My Pi)
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: C45T003 (task executor)
+- RED_OUTPUT: `pre-fix hasNodeSpawn: false` / `pre-fix no-spawn lane bounded: false => FLAGGED unarmedNoSpawn: true` — the extended scanner flags `templates/.claude/hooks/reinject-context.sh` as a real gap: its spawn line `UKIT_HOOK_DEADLINE_MS=… node "$SCRIPT_PATH"` is env-prefixed at line start, invisible to the pre-fix `WRAPPER_SPAWN` regexes, and it has no `ukit_stage_hook_input` call or fail-open header.
+
+### What changed
+
+- `tests/consistency/hookWatchdogCoverage.test.js` only — no hook file needed a watchdog; every suspect was already armed.
+  - `WRAPPER_SPAWN` gained a third pattern for env-prefixed line-start spawns (`ENV=… node "$SCRIPT_PATH"`), closing the reinject-context.sh blind spot.
+  - `scanHooksDir` refactored onto a pure `scanHookSource(entry, source, label)` returning `{unarmedInline, unarmedWrappers, unarmedScripts, unarmedMjs, unarmedNoSpawn}`.
+  - New `.mjs` lane: pass on `HOOK_DEADLINE_MS`/`deadlineMs` usage or an armed `setTimeout`.
+  - New no-node-spawn `.sh` lane: pass on `ukit_stage_hook_input`/`source … hook-input.sh` in non-comment code, or a fail-open/bounded posture in the contiguous header comment block.
+  - `session-start.md` excluded by the `.sh`/`.mjs` extension filter.
+  - 4 synthetic self-check tests added (bare `node -e`, bare/armed `.mjs`, three-way no-spawn OR, env-prefixed wrapper recognition).
+
+### Test cases
+
+| # | Result |
+|---|--------|
+| 1 extended scan on shipped set | PASS — zero unarmed hooks (23 .sh + 3 .mjs) |
+| 2 synthetic bare `node -e` flagged | PASS |
+| 3 `.mjs` without deadline flagged; `deadlineMs` passes | PASS |
+| 4 no-spawn `.sh` three-way OR | PASS |
+| 5 pre-existing armed hooks still pass | PASS |
+
+### Verification
+
+`yarn test tests/consistency/hookWatchdogCoverage.test.js` → 9/9 PASS.
+`yarn test … templateParity hookInputBounds hookStageTiming` → 46/47 PASS; the single failure is `templateParity` on `.claude/ukit/runtime/output-compression.mjs` — a sibling wave-1 task's mid-flight template edit (live mirror not yet synced), unrelated to this task's files. Hook-dir byte parity is verified by the in-file mirror test (PASS).
+
+STATUS: DONE — pending_review

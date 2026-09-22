@@ -104,6 +104,10 @@ An experiment is promoted only for a narrowly defined task class after M05 gates
 
 Multi-agent output may increase confidence without correctness; require independent evidence and comparative outcomes. Coordination cost can dominate; enforce information-gain and budget predicates. Dynamic composition can become untestable; limit it to known blocks and validate the graph. Program autonomy can loop or mutate conflicting state; use finite breakers, ownership, isolated worktrees, serialized integration, and stop coordination.
 
+## Companion Implementation References
+
+Use [`../CONTRACTS.md`](../CONTRACTS.md) for the route, capability, evidence, workflow, compact-state, and evaluation boundaries experiments must reuse; [`../IMPLEMENTATION_MAP.md`](../IMPLEMENTATION_MAP.md) for M06 owner constraints; [`../TEST_MATRIX.md`](../TEST_MATRIX.md) for isolation, fault, and zero-default-cost gates; [`../MIGRATION_ROLLBACK.md`](../MIGRATION_ROLLBACK.md) for removable experiment rollout; and [`../TASK_BREAKDOWN.md`](../TASK_BREAKDOWN.md) for M06.1-M06.2 tasks. Ordering and prerequisites are authoritative in [`../DEPENDENCY_GRAPH.md`](../DEPENDENCY_GRAPH.md).
+
 ## Deferred Beyond M06
 
 Shipping/PR automation, event automation, global user-home synchronization, broad runtime forensics laboratories, and automatic stable-policy self-modification remain outside the core roadmap unless a concrete requirement and measured value justify a new proposal.

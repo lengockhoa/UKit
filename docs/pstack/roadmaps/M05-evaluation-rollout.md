@@ -118,6 +118,10 @@ Evaluation itself ships incrementally with each milestone. Defaults change only 
 
 Synthetic fixtures may overfit; include regressions drawn from real UKit failure classes while keeping data safe. Wall-clock tests can be flaky; prefer operation counts and broad latency classes, reserving timing assertions for bounded diagnostics. Cross-engine tests may accidentally assert host syntax rather than policy; separate logical contract fixtures from adapter rendering checks.
 
+## Companion Implementation References
+
+Use [`../CONTRACTS.md`](../CONTRACTS.md) for C12 evaluation fixtures/results; [`../IMPLEMENTATION_MAP.md`](../IMPLEMENTATION_MAP.md) for M05 test, diagnostic, and adapter owners; [`../TEST_MATRIX.md`](../TEST_MATRIX.md) for benchmark, fault, and conformance gates; [`../MIGRATION_ROLLBACK.md`](../MIGRATION_ROLLBACK.md) for off/shadow/canary/default promotion; and [`../TASK_BREAKDOWN.md`](../TASK_BREAKDOWN.md) for M05.1-M05.2 tasks. Ordering and prerequisites are authoritative in [`../DEPENDENCY_GRAPH.md`](../DEPENDENCY_GRAPH.md).
+
 ## Deferred
 
 Large external benchmark infrastructure, provider cost dashboards, and cross-project telemetry aggregation are deferred. M06 experiments must use this framework rather than inventing their own success criteria.

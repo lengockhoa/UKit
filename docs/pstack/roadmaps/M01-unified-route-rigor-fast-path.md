@@ -29,37 +29,45 @@ The existing route result gains a version and these compact logical groups:
 ```js
 {
   routeVersion: 1,
+  intent: { kind, mutability, goal, doneConditions: [] },
   execution: {
     mode,
     rigor,
-    contract,
+    phase,
+    contractVersion,
     modelTier,
   },
+  evidence: {
+    observations: [],
+    riskSignals: [],
+    activationReasons: [],
+    suppressionReasons: [],
+    completionRequirements: [],
+  },
   ceremonyBudget: {
-    maxWorkflowSteps,
-    maxContextPulls,
-    maxToolCalls,
-    maxSubagents,
-    maxSmartCalls,
-    designDepth,
-    verificationDepth,
-    reviewDepth,
-    contextCostClass,
-    evidenceCostClass,
+    policyVersion,
+    rigor,
+    limits: {},
+    consumed: {},
+    exceptions: [],
   },
   capabilityPolicy: {
+    policyVersion,
     required: [],
     recommended: [],
     suppressed: [],
+    activeSkillIds: [],
   },
-  routeEvidence: [],
   escalation: {
-    level,
+    current: { mode, rigor },
     ceiling,
+    triggers: [],
     history: [],
   },
 }
 ```
+
+This stream uses the canonical C01-C05 vocabulary from [`../CONTRACTS.md`](../CONTRACTS.md); compatibility projections may preserve existing top-level fields but must not rename the canonical fields.
 
 M01 may initially emit an empty capability policy for M02 to populate. Existing top-level fields stay available through a compatibility period. Compact route summaries include only fields needed by installed consumers.
 
@@ -153,6 +161,10 @@ Ship route schema and shadow rigor first behind a runtime flag. Record only aggr
 ## Risks
 
 False negatives could leave hidden shared risk on Fast Path; mitigate with hard floors, evidence-enriched second resolution, and seeded transition tests. False positives could recreate ceremony; mitigate with suppression evidence and M05 cost baselines. Mirror drift could make adapters disagree; mitigate by extending existing consistency tests before behavior changes.
+
+## Companion Implementation References
+
+Use [`../CONTRACTS.md`](../CONTRACTS.md) for C01-C05 route, budget, capability, receipt, and escalation schemas; [`../IMPLEMENTATION_MAP.md`](../IMPLEMENTATION_MAP.md) for M01 source/mirror/test ownership; [`../TEST_MATRIX.md`](../TEST_MATRIX.md) for rigor, Fast Path, and escalation scenarios; [`../MIGRATION_ROLLBACK.md`](../MIGRATION_ROLLBACK.md) for shadow/canary compatibility; and [`../TASK_BREAKDOWN.md`](../TASK_BREAKDOWN.md) for M01.1-M01.4 implementation tasks. Ordering and prerequisites are authoritative in [`../DEPENDENCY_GRAPH.md`](../DEPENDENCY_GRAPH.md).
 
 ## Deferred
 

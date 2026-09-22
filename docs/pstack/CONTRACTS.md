@@ -75,17 +75,17 @@ Compatibility rules: existing top-level route fields remain readable during migr
     evidenceCostClass,
   },
   consumed: {
-    workflowSteps,
-    contextPulls,
-    toolCalls,
-    subagents,
-    smartCalls,
+    workflowSteps,         // non-negative integer | 'unknown'
+    contextPulls,          // non-negative integer | 'unknown'
+    toolCalls,             // non-negative integer | 'unknown'
+    subagents,             // non-negative integer | 'unknown'
+    smartCalls,            // non-negative integer | 'unknown'
   },
   exceptions: [],          // safety-driven BudgetException receipts
 }
 ```
 
-Semantics: limits are ceilings, not quotas. Required safety/evidence may exceed a soft ceiling only with an exception receipt. Hard permission or destructive-action barriers cannot be overridden by budget. Missing usage is `unknown`, never zero.
+Semantics: limits are ceilings, not quotas. Required safety/evidence may exceed a soft ceiling only with an exception receipt. Hard permission or destructive-action barriers cannot be overridden by budget. Every consumed dimension is either a non-negative integer or the literal `unknown`; missing usage is `unknown`, never zero. Arithmetic for `remaining` is omitted for an unknown dimension rather than inferred.
 
 ## C03 — CapabilityDecision and CapabilityPolicy
 

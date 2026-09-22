@@ -29,7 +29,7 @@ beforeEach(async () => {
     path.join(tmpDir, '.ukit', 'storage', 'config.json'),
     JSON.stringify({
       compact: { enabled: true },
-      tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
+      tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true, outputMaxTokens: 180, outputMaxLines: 10 },
       memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 240 },
     }, null, 2) + '\n',
     'utf8',
@@ -41,6 +41,9 @@ afterEach(async () => {
 });
 
 describe('compress-output hook', () => {
+  // TASK-001: outputs must exceed the 600-token skip-small fast path to exercise
+  // compression; ~700 tokens of filler keeps every legacy payload over budget.
+  const OVER_BUDGET_PAD = '\n' + Array.from({ length: 200 }, () => 'total 9999').join('\n');
   it('stores compressed bash output into shared runtime caches and reuses prompt cache on repeats', async () => {
     const payload = JSON.stringify({
       tool_input: { command: 'npx vitest run' },
@@ -53,7 +56,7 @@ describe('compress-output hook', () => {
           ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
           'AssertionError: expected 401 to be 403',
           '      Tests  1 failed | 42 passed (43)',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 1,
       },
@@ -104,7 +107,7 @@ describe('compress-output hook', () => {
           '  └── ✕ unmet peer eslint@^8.57.0: found 9.1.0',
           'Packages: +342',
           'Done in 18.4s',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 0,
       },
@@ -132,7 +135,7 @@ describe('compress-output hook', () => {
           ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
           'AssertionError: expected 401 to be 403',
           '      Tests  1 failed | 42 passed (43)',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 1,
       },
@@ -177,7 +180,7 @@ describe('compress-output hook', () => {
           `    at ${absoluteSource}:41:13`,
           ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
           'AssertionError: expected 401 to be 403',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 1,
       },
@@ -192,7 +195,7 @@ describe('compress-output hook', () => {
           `    at ${absoluteSource}:41:13`,
           ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
           'AssertionError: expected 401 to be 403',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 1,
       },
@@ -224,7 +227,7 @@ describe('compress-output hook', () => {
           'src/auth/tokenStore.js:28:logger.warn("invalid token");',
           'tests/auth/login.test.js:33:expect(error.message).toContain("invalid token");',
           'tests/auth/tokenStore.test.js:12:expect(validate("bad")).toBe(false);',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 0,
       },
@@ -254,7 +257,7 @@ describe('compress-output hook', () => {
           'tests/auth/tokenStore.test.js',
           'docs/MEMORY.md',
           'docs/WORKLOG.md',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 0,
       },
@@ -299,7 +302,7 @@ describe('compress-output hook', () => {
           'docs:',
           'MEMORY.md',
           'WORKLOG.md',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 0,
       },
@@ -330,7 +333,7 @@ describe('compress-output hook', () => {
           'A  tests/auth/login.test.js',
           'A  docs/MEMORY.md',
           '?? scratch/debug.txt',
-        ].join('\n'),
+        ].join('\n') + OVER_BUDGET_PAD,
         stderr: '',
         exitCode: 0,
       },
@@ -346,5 +349,91 @@ describe('compress-output hook', () => {
     expect(output).toContain('M src/auth/tokenStore.js');
     expect(output).toContain('+2 more');
     expect(output).not.toContain('M  src/core/router.js');
+  });
+});
+
+describe('compress-output hook — output budget (TASK-001)', () => {
+  function payloadForStdout(stdout, { command = 'run-tests', exitCode = 0 } = {}) {
+    return JSON.stringify({
+      tool_input: { command },
+      tool_output: { stdout, stderr: '', exitCode },
+    });
+  }
+
+  async function cacheEntries(name) {
+    try {
+      return await fs.readdir(path.join(tmpDir, '.ukit', 'storage', 'cache', name));
+    } catch {
+      return [];
+    }
+  }
+
+  async function readHistory() {
+    try {
+      return JSON.parse(
+        await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  async function writeConfig(tokenPipeline) {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        compact: { enabled: true },
+        tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true, ...tokenPipeline },
+        memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 240 },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+  }
+
+  // case 1 — happy: ~400-token output passes through uncompressed
+  it('passes through a ~400-token Bash output uncompressed (no tee, no history)', async () => {
+    // rawText = 'run-tests\n' + stdout → 10 + stdout.length chars; ~400 tokens ≈ 1600 chars.
+    await writeConfig({});
+    const stdout = 'x'.repeat(1590);
+    const out = runHook({ cwd: tmpDir, input: payloadForStdout(stdout) });
+
+    expect(out).toBe('');
+    expect(await readHistory()).toBeNull();
+    expect(await cacheEntries('tee')).toEqual([]);
+  });
+
+  // case 2 — boundary: exactly outputMaxTokens passes through, +1 token compresses
+  it('passes through at exactly outputMaxTokens and compresses one token over', async () => {
+    // 600 tokens → 2400 chars → stdout 2390 chars; 601 tokens → 2404 chars → stdout 2394.
+    await writeConfig({});
+    const atBudget = runHook({ cwd: tmpDir, input: payloadForStdout('x'.repeat(2390)) });
+    expect(atBudget).toBe('');
+    expect(await readHistory()).toBeNull();
+
+    const overBudget = runHook({ cwd: tmpDir, input: payloadForStdout('x'.repeat(2394)) });
+    expect(overBudget).not.toBe('');
+    const history = await readHistory();
+    expect(history?.entries?.length).toBe(1);
+    expect(await cacheEntries('tee')).not.toEqual([]);
+  });
+
+  // case 3 — invalid input: malformed outputMaxTokens falls back to 600, never throws
+  it('falls back to the 600-token default when outputMaxTokens is malformed', async () => {
+    for (const bad of ['abc', -5]) {
+      await writeConfig({ outputMaxTokens: bad });
+      const out = runHook({ cwd: tmpDir, input: payloadForStdout('x'.repeat(1590)) });
+      expect(out).toBe('');
+      expect(await readHistory()).toBeNull();
+    }
+  });
+
+  // case 4 — config honored: a custom 50-token budget compresses a ~100-token output
+  it('compresses a ~100-token output when outputMaxTokens is set to 50', async () => {
+    await writeConfig({ outputMaxTokens: 50 });
+    const out = runHook({ cwd: tmpDir, input: payloadForStdout('x'.repeat(390)) });
+
+    expect(out).toContain('Recent command');
+    const history = await readHistory();
+    expect(history?.entries?.length).toBe(1);
   });
 });

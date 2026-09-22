@@ -75,7 +75,9 @@
   "tokenPipeline": {
     "inputCompression": true,
     "outputCompression": true,
-    "promptCache": true
+    "promptCache": true,
+    "outputMaxTokens": 600,
+    "outputMaxLines": 40
   },
   "router": {
     "enabled": true,
@@ -528,7 +530,9 @@
     "tokenPipeline": {
       "inputCompression": "Nén/tái sử dụng input context khi an toàn.",
       "outputCompression": "Tóm tắt output command ồn nhưng vẫn giữ recovery hint.",
-      "promptCache": "Dùng cache prompt/context compact để giảm lặp lại."
+      "promptCache": "Dùng cache prompt/context compact để giảm lặp lại.",
+      "outputMaxTokens": "Ngân sách token tối đa cho output command sau khi nén. Output nhỏ hơn ngưỡng này được bỏ qua nén hoàn toàn. Mặc định 600.",
+      "outputMaxLines": "Số dòng tối đa trong bản tóm tắt output đã nén. Mặc định 40."
     },
     "router": {
       "enabled": "Bật task routing nội bộ.",

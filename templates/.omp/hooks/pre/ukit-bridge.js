@@ -64,6 +64,11 @@ export const HOOK_EVENT_MAP = {
   before_agent_start: ['sensitive-data-guard.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
   'session.compacting': ['reinject-context.sh'],
   session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh'],
+  // TASK-002 (cycle 45): omp emits `session_stop` (no `session_end`); the chain
+  // runs only on RELEASED stops inside runSessionStop — never on blocked or
+  // dedupe-skipped stops, since `ukit memory episode` dedupes on meta.ledgerKey
+  // and a partial episode would suppress the real one.
+  session_stop: ['session-episode.sh'],
 };
 
 const TOOL_NAME_MAP = {
@@ -129,6 +134,7 @@ export const ADVISORY_SCRIPTS = new Set([
   'auto-prune-bash.sh',
   'reset-compact-pressure.sh',
   'handoff-resume.sh',
+  'session-episode.sh',
 ]);
 
 function classifyFailure(scriptName) {
@@ -971,6 +977,19 @@ function loadStopCoordinatorModule() {
   }
   return stopCoordinatorModulePromise;
 }
+// TASK-002 (cycle 45): the session-episode chain is advisory end-to-end — a
+// failing script (or a transport failure) warns and never changes the stop
+// decision. Called ONLY on released stops: a blocked stop means the turn
+// continues, and `ukit memory episode` dedupes on meta.ledgerKey, so firing
+// early would freeze a partial episode and suppress the real one.
+async function runSessionEpisodeChain(pi, payload, projectRoot) {
+  try {
+    await runScriptChain(pi, HOOK_EVENT_MAP.session_stop, payload, { projectRoot });
+  } catch (error) {
+    pi.logger?.warn?.(`[UKit] session-episode chain failed (advisory): ${error?.message || error}`);
+  }
+}
+
 
 export async function runSessionStop(
   pi,
@@ -1061,6 +1080,7 @@ export async function runSessionStop(
         + 'The completion gate is DOWN, not your work: run `ukit install` to repair, '
         + 'then re-send the task in a new message if the run must continue.',
       ], 'nextTurn', { display: true });
+      await runSessionEpisodeChain(pi, payload, projectRoot);
       return undefined;
     }
     pi.logger?.warn?.(`[UKit] completion evaluator crashed (streak ${streak}/${maxStreak}): ${error?.message || error}`);
@@ -1099,6 +1119,7 @@ export async function runSessionStop(
     if (handoffBlock) {
       return { continue: true, additionalContext: handoffBlock };
     }
+    await runSessionEpisodeChain(pi, payload, projectRoot);
     return undefined;
   }
 

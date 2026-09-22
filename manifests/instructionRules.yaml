@@ -127,8 +127,8 @@ rules:
     title: Bounded attempts and recovery strategies in unattended mode
     kind: supporting
     statement: >-
-      maxAttemptsPerFailure: 5 per failing verification and
-      maxRecoveryStrategies: 3 distinct fix strategies before reassessing —
+      maxAttemptsPerFailure: 2 per failing verification and
+      maxRecoveryStrategies: 2 distinct fix strategies before reassessing —
       do not loop one strategy.
     marker_in: [templates/CLAUDE.md, templates/AGENTS.md, CLAUDE.md, AGENTS.md]
   - id: UNATTENDED-03

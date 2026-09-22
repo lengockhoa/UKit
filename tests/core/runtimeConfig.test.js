@@ -239,6 +239,37 @@ describe('runtime config', () => {
   });
 });
 
+describe('tokenPipeline output budget (TASK-001)', () => {
+  it('ships outputMaxTokens 600 and outputMaxLines 40 defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.tokenPipeline.outputMaxTokens).toBe(600);
+    expect(config.tokenPipeline.outputMaxLines).toBe(40);
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('rejects non-positive/non-number outputMaxTokens and outputMaxLines', () => {
+    for (const bad of ['abc', -5, 0, NaN]) {
+      const config = buildDefaultRuntimeConfig({
+        tokenPipeline: { outputMaxTokens: bad, outputMaxLines: bad },
+      });
+      const validation = validateRuntimeConfig(config);
+      expect(validation.valid).toBe(false);
+      expect(validation.errors).toContain('tokenPipeline.outputMaxTokens must be a positive number.');
+      expect(validation.errors).toContain('tokenPipeline.outputMaxLines must be a positive number.');
+    }
+  });
+
+  it('accepts custom positive budgets', () => {
+    const config = buildDefaultRuntimeConfig({
+      tokenPipeline: { outputMaxTokens: 50, outputMaxLines: 8 },
+    });
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+    expect(config.tokenPipeline.outputMaxTokens).toBe(50);
+    expect(config.tokenPipeline.outputMaxLines).toBe(8);
+  });
+});
+
 
 describe('learning.* namespace (TASK-232)', () => {
   // case 1

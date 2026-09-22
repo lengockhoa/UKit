@@ -222,3 +222,81 @@ Phase-4 telemetry → advisory tuning loop (FR-206, TASK-232).
   - `learning/suggestions.json` — result of `computeTuningSuggestions(projectRoot)` (`src/learning/tuning.js`).
   - `cache/retriever-lanes.jsonl` — per-query lane hit/weight telemetry consumed by `collectLaneStats`.
 - **Advisory-only contract**: `suggestions` carry `{target, current, suggested, evidence}`; `applied` is always `[]`. `applyMode` is restricted to `manual|off` — **no writer ever mutates `codeIntel.retriever.weights` or `orchestration.escalation.debugLoopThreshold`**. Rules: lane weight ±0.1 step (clamped `[0.1, 2.0]`) when events ≥ 50 with a >0.5 dominant lane and a <0.02 starved lane; `debugLoopThreshold − 1` (min 1) when repeat-stall events ≥ 10. `ukit metrics` prints a `learning` section (pending count + targets; `n/a` when the artifact is absent).
+
+## Permission Modes + Unsafe Eval — detail
+
+C38 unified permission model. `orchestration.permissionMode` (optional-present; absent tolerated for pre-C35 configs) declares one of three reserved modes — only `unattended` is implemented end-to-end today; `interactive`/`safe-auto` are modelled in the compiler so doctor can report on them but are not rendered modes.
+
+- **`interactive`** — prompts are expected; mode fallback for unclassified entries is `prompt`. Doctor reports reachable prompts as INFO, never FAIL.
+- **`safe-auto`** — same `prompt` fallback, modelled as "auto-allow safe classes, prompt the rest"; reachable prompts remain INFO.
+- **`unattended`** — no human in the loop; mode fallback is `allow` for unclassified entries and any reachable `prompt`/`ask` on a managed surface is a doctor FAIL (`unattended-prompt`), because a prompt dead-ends the run.
+- **Unattended ≠ all-destructive-allowed.** The canonical deny set (`CANONICAL_DENY` in `src/core/permissionPolicy.js`) applies in every mode; `hard-deny` entries (root/home/parent/dot recursive deletes, raw-device writes, mkfs, fork-bomb) are denied on every host including report-only codex, and `protected-guard` hooks (release credentials, protected files, stale-spec guard) outrank any host-deny. A deny never becomes a question — the agent picks the next safer alternative that satisfies the intent and records the substitution.
+- **Host-internal waits are unchanged** — announce long waits, surface API/tool errors verbatim, name network/API as the suspect on stalls; the permission model does not alter the Stall & Wait Reporting contract.
+
+`orchestration.allowUnsafeEval` (default `false`, optional-present boolean, migration never enables): only an explicit `true` renders `tools.approval.eval: allow` in `.omp/config.yml` via the `omp.evalApproval` render variable; every other state renders `deny` — fail-closed, never `prompt`. Residual risk stays documented: eval can carry subprocess payloads (`os.remove`, `shutil.rmtree`) that text-level `bash.patterns` denies cannot see.
+
+Internals: `src/core/permissionPolicy.js` compiles the semantic policy (precedence hard-deny > protected-guard > host-deny > explicit-allow > mode-fallback; `UKIT_EPOLICY` on unknown mode). `src/core/permissionDoctor.js` backs `ukit doctor --permissions [--json]` — FAIL classes `unattended-prompt`, `deny-loss`, `unsafe-eval-mismatch`, `unrendered-token` exit 1; JSON shape `{ permissions: { declared, effective, hosts, checks, failures } }`. Template render, doctor, and the no-freeze matrix consume the same compiler so surfaces cannot drift.
+
+## Hook budget
+
+- **Cap: 8 chain steps per hook group** (current max is 6). Any new step must also
+  carry a `:N` suffix with N > 0 — the runner never falls back to an implicit budget
+  for a declared chain.
+- **Outer timeout = Σ(:N) + 10s minimum.** `settings.json` `timeout` is host-enforced
+  and cannot be derived at runtime, so the margin is enforced by
+  `tests/hooks/hookChainBudget.test.js` — forgetting to bump the outer fails loudly.
+  Every shipped group currently sits at exactly +10s.
+- **Why env knobs can't violate the invariant:** `UKIT_HOOK_*_MS` only affect fallback
+  budgets for args that lack `:N`. On all-declared chains the inner budget is Σ:N by
+  construction, so inner ≤ outer − 10s holds regardless of env (the omp bridge shares
+  the `hook-chain-budget.mjs` resolver).
+- **Convention: hot-path hooks ship as `.mjs` module steps, not new `.sh` processes.**
+  Each new `.sh` step costs a fresh spawn (~30–100ms on the hot path); `.mjs` steps run
+  in-proc in the runner with identical `:N` semantics. Keep the `.sh` thin wrapper
+  only when a direct/debug invocation path is needed.
+- **Module-step contract:** a `"<path>.mjs[:N]"` arg is imported in-proc and must
+  export `runHook(ctx) -> {code, stdout, stderr}`; `ctx` =
+  `{payload, payloadText, projectRoot, env, deadlineMs, signal}`. A throw reports
+  `error`; a `deadlineMs`/`signal` breach reports `timeout` + `killed`. Export
+  `hookFailClosed = true` to join the fail-closed registry (infra failure → exit 2,
+  else 1) — the name-based `FAIL_CLOSED_SCRIPTS` list covers
+  `sensitive-data-guard.mjs` + `block-dangerous.mjs`. `isDirectRun()` gates a CLI
+  mode so the same file stays directly invocable; `UKIT_HOOK_DEADLINE_MS` is
+  scrubbed from `process.env`/`ctx.env` around import. Shipped modules:
+  `sensitive-data-guard.mjs`, `block-dangerous.mjs`, `record-execution.mjs`
+  (`hookFailClosed = false`; uses `setLedgerMessageEmitter` on
+  `execution-ledger.mjs` for the `noteSweepFailure` systemMessage).
+- **Failure taxonomy + `--emit-verdict` mapping.** Every `results[]` entry carries a
+  `failureKind` from one closed set — `ok` (child exited 0), `exit-code` (child exited
+  non-zero on its own), `output-overflow` (capture exceeded the 2 MiB maxBuffer and the
+  tree was culled), `timeout` (the runner killed the child at its deadline), `signal`
+  (the child died from a signal the runner did not send), `error` (the child never
+  spawned), `budget-exhausted` (the script never ran — the chain total budget was spent
+  first). The `--emit-verdict` contract maps them onto one exit code: `ok`/`exit-code 0`
+  and any non-fail-closed failure → exit 0 (fail OPEN); a real `exit-code 2` block, or
+  ANY failure on a fail-closed gate (`output-overflow`, `timeout`, `signal`, `error`,
+  `budget-exhausted`) → exit 2 (fail CLOSED). An overflowed capture is dropped whole
+  before it can be replayed, so a truncated stream can never masquerade as a verdict.
+  `tests/hooks/hookChainFailureSurface.test.js` pins these surfaces.
+- **stderr is a diagnostic channel, not verdict payload.** Under `--emit-verdict` the
+  runner drops the stderr of every non-verdict script: stdout is the verdict and Claude
+  Code parses it as ONE JSON document, so interleaving arbitrary hook diagnostics there
+  would break the contract (and leak whatever a hook happened to log). This is a
+  deliberate decision, not an open gap — stderr is replayed only where it carries the
+  verdict itself: the decision owner's stderr, the last executed script's stderr (block,
+  fail-closed-infra, and pass paths), and the runner's own synthesized diagnostics (the
+  unrun-gate line, `... could not produce a verdict (<failureKind>)`, the empty-chain
+  line). To surface diagnostics from an earlier step, have the step that owns the
+  verdict include them.
+- The same test also guards the settings↔bridge mirror: `HOOK_EVENT_MAP` in
+  `templates/.omp/hooks/pre/ukit-bridge.js` must equal the settings chain args 1:1
+  per event/matcher.
+
+## Compressed contract detail (cycle 45 diet)
+
+Detail dropped from `templates/instructions/core.md` during the ~25% system-prompt diet; semantics unchanged.
+
+- **Prompt Caching one-liners** — CTX-01 deterministic segment bytes · CTX-02 keep roles and order · CTX-03 keep tool IDs and continuation state · CTX-04 no clock/random IDs in static blocks · CTX-05 compaction starts a new epoch · CTX-06 never change data to match a cache · CTX-07 no unconfirmed cache fields · CTX-08 tool-result reuse needs valid freshness · CTX-09 missing usage is unknown, not zero · CTX-10 never cut a required check to reduce calls. Full ruleset: `docs/PROMPT_CACHING.md`.
+- **Common skill triggers** — review/audit/diff/PR → `code-review` · bug/error/crash/triage → `debugging-toolkit` · test/spec/coverage → `testing-quality` · docs/README/changelog/`docs/` edits → `docs-quality` · open-ended/status/continue/queued task → `next-step` · wrap up/`docs/STATUS.md` → `update-status` · auth/security/token/permission/risky → `discover-security` · stale workspace/reinstall/cleanup → `repo-maintenance` (all under `.claude/skills/<name>/SKILL.md`).
+- **3-Tier typical tasks** — lite: reads, git queries, bash summaries, small doc edits · code: normal coding, shared edits, builds, debugging, impact mapping · smart: release review/audit, escalated deep reasoning after repeated failure.
+- **UNATTENDED-02 tightened** — `maxAttemptsPerFailure` 5 → 2, `maxRecoveryStrategies` 3 → 2 (retry the same edit, then fix the cause differently; never loop one strategy).

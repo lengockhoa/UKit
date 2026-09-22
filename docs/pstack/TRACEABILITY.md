@@ -259,7 +259,7 @@ The matrix traces every stable named capability in the master: F001–F130, PB-U
 | Rejected shape | Reason | Enforced by |
 |---|---|---|
 | One public command/module per pstack item | Duplicates current owners and creates capability bloat | Architecture ownership map + M02 active-set tests |
-| Parallel Adaptive Rigor, Design, Verification, Evidence, Memory, or Handoff engines | Can disagree with canonical UKit policy | Source ownership and consistency tests |
+| Parallel Adaptive Rigor, Design, Verification, Evidence, Memory, Handoff, or run-state database | Can disagree with canonical UKit policy and split resumable state | Source ownership and consistency tests |
 | Always-on design, TDD, agents, review, or broad verification | Violates Fast Path and Ceremony Budget | M01/M02 suppression fixtures |
 | Multiple writers in one worktree | Unsafe shared mutation | M06 isolation and serialization tests |
 | Automatic mutation of stable policy from one session | Contamination and scope leakage | M04 candidate/promotion contract |

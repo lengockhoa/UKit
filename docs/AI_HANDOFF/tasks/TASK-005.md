@@ -1,6 +1,6 @@
 # TASK-005 — System-prompt diet + retry rule + re-render
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`

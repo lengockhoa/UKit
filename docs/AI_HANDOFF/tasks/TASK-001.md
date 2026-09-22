@@ -1,6 +1,6 @@
 # TASK-001 — Output-compression budget + skip-small fast path
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -36,6 +36,10 @@ and shown truncated, forcing a re-read that costs more than it saves.
   (:1231) `maxTokens` 180 → 600 + `maxLines = 40`;
   `buildCompactedSummaryLines` default (:503) 180/10 → 600/40.
 ## Progress
+
+- 2026-09-22 executor: RED captured (7 failures incl. case-1 pass-through
+  assertion on old 180-token default); implemented config keys + budgets in
+  both impls; GREEN 80/80 on the task's verification command set.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -94,3 +98,11 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: C45T001
+- RED_OUTPUT: `FAIL tests/hooks/outputCompressionHook.test.js > passes through a ~400-token Bash output uncompressed — AssertionError: expected '- Recent command: run-tests (exit 0)…' to be ''` (7 failed | 67 passed before implementation)
+- Changes: `src/core/runtimeConfig.js` defaults `tokenPipeline.outputMaxTokens: 600` / `outputMaxLines: 40` + optional-present `pushPositiveNumberError` validation; `templates/ukit/storage/config.json` + `.ukit/storage/config.json` gained both keys and `_help` entries; `templates/.claude/ukit/runtime/output-compression.mjs` (mirrored byte-identical to `.claude/`) — `DEFAULT_MAX_OUTPUT_TOKENS 600`, `DEFAULT_MAX_OUTPUT_LINES 40`, `loadRuntimeConfig` merge defaults, `positiveNumberOrDefault` fallback for malformed values, FR-003 early `exit(0)` when `estimateTokenCount(rawText) <= outputMaxTokens` placed before prompt-cache/tee/history, `compressToolOutput`/`buildCompactedSummaryLines` accept `maxLines`; `src/core/output/index.js` — same defaults (600/40), `compressToolOutput` + `captureCompressedToolOutput` take `maxTokens`/`maxLines`, `maxLines` included in the prompt-cache request key.
+- Tests: `tests/hooks/outputCompressionHook.test.js` +4 cases (pass-through, boundary 600/601, malformed config fallback, custom 50 budget); legacy hook tests pinned to `outputMaxTokens: 180`/`outputMaxLines: 10` + `OVER_BUDGET_PAD` filler to stay over the skip threshold; `tests/core/outputCompression.test.js` +3 cases (600/40 default keeps ~300-token output, `maxLines`/`maxTokens` honored); `tests/core/runtimeConfig.test.js` +3 cases (defaults, rejection of non-positive/non-number, custom budgets).
+- Verification: `yarn test tests/hooks/outputCompressionHook.test.js tests/core/outputCompression.test.js tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/consistency/templateParity.test.js` → 80 passed (80), exit 0. `cmp` of the two runtime mirrors → IDENTICAL.

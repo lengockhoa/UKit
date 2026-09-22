@@ -130,6 +130,8 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       inputCompression: true,
       outputCompression: true,
       promptCache: true,
+      outputMaxTokens: 600,
+      outputMaxLines: 40,
     },
     router: {
       enabled: true,
@@ -376,6 +378,14 @@ export function validateRuntimeConfig(config) {
     pushBooleanError(errors, config.tokenPipeline.inputCompression, 'tokenPipeline.inputCompression');
     pushBooleanError(errors, config.tokenPipeline.outputCompression, 'tokenPipeline.outputCompression');
     pushBooleanError(errors, config.tokenPipeline.promptCache, 'tokenPipeline.promptCache');
+    // FR-001: optional-present — absent keys fall back to code defaults on merge;
+    // when present they must be positive numbers.
+    if (config.tokenPipeline.outputMaxTokens !== undefined) {
+      pushPositiveNumberError(errors, config.tokenPipeline.outputMaxTokens, 'tokenPipeline.outputMaxTokens');
+    }
+    if (config.tokenPipeline.outputMaxLines !== undefined) {
+      pushPositiveNumberError(errors, config.tokenPipeline.outputMaxLines, 'tokenPipeline.outputMaxLines');
+    }
   }
 
   if (!isPlainObject(config.router)) {

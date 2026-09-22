@@ -1,0 +1,269 @@
+# UNIC Decision Plane — Technical Specification
+
+> Status: post-core implementation specification
+> Logical capability: `unic-decision`
+> Delivery stream: [`roadmaps/M07-unic-decision-plane.md`](roadmaps/M07-unic-decision-plane.md)
+> Rule: typed inference resolves registered probabilistic choices; deterministic safety and completion invariants remain code.
+
+## 1. Purpose
+
+This specification defines how UKit uses the UNIC-hosted Laya model as a typed decision plane after the core pstack-derived M01-M05 control plane is installed and evaluated. The model does not generate prose. UKit gives it compact state plus typed questions and consumes typed answers as decision evidence.
+
+The intended split is:
+
+```text
+generative model = understand, propose, implement, explain
+typed decision model = select/rank/score bounded policy outcomes
+deterministic code = validate, authorize, enforce invariants, complete
+```
+
+“All AI decisions use `unic-decision`” means every consequential nondeterministic choice that changes execution behavior is registered and resolved through this capability when enabled. It does not mean token generation, exact arithmetic, schema validation, permissions, or safety barriers become probabilistic.
+
+## 2. Normative Terms
+
+`MUST`, `MUST NOT`, `SHOULD`, and `MAY` are normative. A decision point is consequential when its result changes route, rigor, active capability, workflow state, verification/review depth, escalation, continuation, learning classification, or another completion-relevant policy.
+
+A registered decision is a versioned catalog entry. A hard invariant is deterministic policy that no model answer can weaken. An abstention is a valid result that delegates to the declared deterministic fallback. A decision family is a rollback and rollout boundary.
+
+## 3. Provider and Model Resolution
+
+The runtime exposes `unic-decision` as a logical capability, not as a lite/code/smart generation tier. It is orthogonal to those tiers, like `vision`, but returns typed decisions only.
+
+The preferred checkpoint is `unic-decision/laya-multilingual`. It MUST be used for Vietnamese, mixed-language, or ordinary default input. `unic-decision/laya` MAY be used only when a deterministic classifier proves the entire state and all question text are English. `unic-decision/auto` is the fallback when language cannot be classified safely. The English checkpoint MUST NOT receive Vietnamese or mixed-language state.
+
+The endpoint is the configured UNIC OpenAI-compatible `/v1/chat/completions` endpoint. Endpoint and credentials MUST come from existing provider configuration or environment indirection. The repository MUST NOT contain a literal API key. If the gateway supports the short server alias `unic-decision`, configuration MAY resolve to it; otherwise UKit sends the explicit checkpoint ID.
+
+## 4. Decision Registry Contract
+
+Every registered entry has this logical shape:
+
+```js
+{
+  decisionKey,             // stable dotted key
+  schemaVersion,
+  family,                  // route | rigor | capability | workflow | verify | review | resume | learn
+  owner,                   // canonical existing UKit owner
+  kind,                    // choice | noul | score
+  description,
+  stateSchema,
+  answerSchema,
+  candidatePolicy,
+  hardConstraints: [],
+  probabilityPolicy,
+  fallbackPolicy,
+  telemetryClass,
+  rolloutStage,            // off | shadow | canary | default
+}
+```
+
+Keys are stable and semantic, for example `route.intent-kind.v1`, `route.rigor.v1`, `capability.impact.v1`, or `verify.depth.v1`. Renaming or changing answer meaning requires a new schema version. The registry is metadata consumed by existing owners; it is not a second router.
+
+A CI coverage guard MUST identify consequential model-based decisions that are neither registry-backed nor explicitly declared deterministic. The guard MAY begin as an allowlisted audit in M07.2 and become enforcing only in M07.4.
+
+## 5. State Packet
+
+The last message content is the decision state. It MUST be a compact, deterministic serialization of approved features rather than raw conversation text.
+
+```js
+{
+  stateVersion: 1,
+  taskClass,
+  intentSignals: [],
+  targetClass,
+  execution: { mode, rigor, phase },
+  riskSignals: [],
+  evidenceCodes: [],
+  capabilityAvailability: [],
+  candidateLabels: {},
+  constraints: [],
+  priorDecisionRefs: [],
+}
+```
+
+Fields are omitted when irrelevant. Values use short stable codes. Full prompts, source excerpts, diffs, command payloads, unrestricted paths, secrets, credentials, personal data, and raw tool output MUST NOT be transmitted. Any bounded natural-language summary MUST be redacted before serialization and justified by the decision schema.
+
+The multilingual request, including state, descriptions, and labels, MUST fit the validated 1,024-token budget. Guaranteed-English requests MUST fit 512 tokens. Runtime uses a deterministic estimator plus a conservative byte/character backstop. Oversize state yields `state-too-large` and fallback; it is never silently truncated in a way that changes meaning.
+
+## 6. Candidate Derivation
+
+Candidates are built deterministically before inference. The model cannot invent a route, capability, command, tool, permission, or completion state.
+
+Choice questions SHOULD use at most 11 short, mutually distinguishable labels. More than 11 labels MUST be shortlisted before the request. Shortlisting uses hard eligibility, current route neighborhood, risk floors, and stable heuristics. If ranking-only research intentionally exceeds 11, its output is marked `uncalibrated` and MUST NOT cross a hard threshold.
+
+Candidate labels are protocol-local IDs such as `r0`, `r1`, `targeted`, or `impact`; user-facing prose remains outside the protocol.
+
+## 7. Question Encoding
+
+One network request SHOULD batch all independent questions available at a decision boundary. Questions that depend on earlier answers require another boundary and another budgeted batch; callers MUST NOT serialize independent questions into separate calls.
+
+Each `tools[]` item is a question, not a callable function:
+
+```js
+{
+  type: 'function',
+  function: {
+    name: decisionKey,
+    description: 'The complete question and rubric.',
+    parameters: {
+      type: 'object',
+      properties: {
+        value: { type: 'string', enum: ['a', 'b', 'c'] }
+      }
+    }
+  }
+}
+```
+
+A string enum encodes `choice`. A boolean property encodes `noul`, interpreted as `P(true)`. An integer property without enum encodes an ordinal `score`; its description MUST define the ordered legend. There MUST be exactly one decision-bearing property per question unless endpoint revalidation proves a broader schema safe.
+
+`temperature`, `stream`, and `tool_choice` are not relied upon because the endpoint ignores them. Callers MAY omit them.
+
+## 8. Response Parsing
+
+For a registered decision request, `choices[0].message.tool_calls` is the answer collection and `finish_reason: "tool_calls"` indicates completion. Each returned call is data only.
+
+The adapter MUST NOT invoke any function named by the response. It MUST NOT append a tool result or continue an agent tool loop. It parses `function.arguments` exactly once as JSON and returns a normalized answer.
+
+```js
+{
+  decisionKey,
+  schemaVersion,
+  kind,
+  value,                   // selected label, P(true), or expected ordinal score
+  probabilities,
+  confidence,              // heuristic only
+  actProbability,
+  calibration: 'eligible' | 'uncalibrated' | 'unknown',
+  checkpoint,
+  validationStatus,
+}
+```
+
+Choice answers require a selected in-enum label and finite probabilities for known labels when supplied. Noul requires a finite value in `[0,1]`. Score requires a finite expected level within the declared legend range. `confidence` and `action.act_probability` are retained as diagnostics but MUST NOT substitute for raw probabilities in hard application policy.
+
+The adapter validates batch count, unique names, known names, answer ordering or name-based reconciliation, JSON shape, finite numbers, enum membership, and schema version. Missing or invalid answers fail only their question unless the family declares atomic batch semantics.
+
+A request with no tools belongs only to an explicit health probe. Its plain text `message.content` MUST NOT be interpreted as a registered policy decision.
+
+## 9. Decision Application
+
+The canonical owner applies the answer in this order:
+
+```text
+validate current state freshness
+-> reapply hard eligibility and risk floors
+-> evaluate raw-probability policy
+-> accept, abstain, or escalate
+-> record compact receipt
+-> update the canonical route/workflow/plan
+```
+
+No answer directly mutates state. The adapter returns evidence; the owner commits policy. An accepted route answer still passes route validators. A capability answer cannot activate an unavailable tool. A verification answer cannot remove required artifact evidence. A review answer cannot dismiss a deterministic critical violation. A completion recommendation cannot satisfy missing receipts.
+
+Monotonic escalation remains deterministic: a model MAY recommend a higher level, but a lower recommendation cannot erase discovered risk during the same mutating run.
+
+## 10. Probability Policy
+
+Each decision family defines thresholds from evaluation data, not from the model's `confidence` field. A typical policy has:
+
+```js
+{
+  accept: { minProbability, minMargin },
+  abstain: { belowProbability: true, ambiguousMargin: true },
+  escalate: { riskLabelProbability, uncertaintyOnSensitiveCase: true },
+}
+```
+
+For noul, thresholds use `noul`. For choice, thresholds use the selected label's probability and optionally the margin over the runner-up. For score, the owner maps expected level and distribution mass to allowed bands. Thresholds are versioned by family and live in runtime config after M07.2 calibration.
+
+Low certainty is not failure. It is an abstention or conservative escalation. On security/destructive/high-risk state, uncertainty MUST choose the hard deterministic floor or an explicit blocker.
+
+## 11. Decision Families
+
+The initial catalog covers:
+
+| Family | Required questions | Deterministic authority retained |
+|---|---|---|
+| Route | intent kind, mutability recommendation, eligible execution lane | lane eligibility and no-write-debt validation |
+| Rigor | risk propositions, R0-R4 recommendation | hard R3/R4 floors and monotonic escalation |
+| Capability | activate/suppress/recommend eligible capability | availability, conflicts, required capabilities, active-set cap |
+| Workflow | next valid block, hypothesis priority | state-machine transitions and attempt limits |
+| Verification | evidence relevance, depth recommendation, fallback-needed | required evidence and project command existence |
+| Design/review | precedent/novelty scores, finding applicability | design ceiling, critical deterministic findings |
+| Continuation | same-task likelihood, next-action ranking | task-boundary/source-freshness validation |
+| Learning | candidate type/scope/conflict likelihood | promotion approval and policy precedence |
+
+M06 Arena, Swarm, smart judge, and dynamic composition decisions join this catalog only if those experiments are enabled. `unic-decision` can select or score candidates; it does not replace generative candidate production.
+
+## 12. Batching and Ceremony Budget
+
+A decision batch is a tool call for Ceremony Budget accounting but not a subagent or smart-generation call. The route budget gains `maxDecisionBatches` and `maxDecisionQuestions`. R0/R1 permits at most one batch at the initial boundary and no retry batch. Higher rigor may allow additional dependency boundaries, but batching remains preferred.
+
+Transport retry is allowed only for safe transient conditions and within the owner's existing recovery limits. A retry repeats the identical idempotent request; changed state creates a new batch ID and evidence boundary.
+
+## 13. Availability and Fallback
+
+The decision adapter returns one of: `accepted`, `abstained`, `invalid`, `unavailable`, `timeout`, `blocked-sensitive`, or `unsupported`.
+
+A circuit breaker uses bounded failure count and cooldown from runtime config. While open, owners immediately use fallback and emit one bounded diagnostic rather than repeatedly waiting. Offline CI uses a deterministic fake transport.
+
+Fallback is the pre-M07 deterministic policy. If no safe fallback exists, the owner returns an explicit blocker. Fallback MUST preserve hard floors and MUST NOT invoke an unregistered generative judge as a hidden substitute.
+
+## 14. Security and Data Handling
+
+The existing sensitive-data gate runs before serialization and before transport. A positive detection blocks the request and selects fallback. Redaction after transmission is insufficient.
+
+Logs and receipts MAY contain decision key, schema/policy version, candidate IDs, probability band, selected label, outcome class, checkpoint, latency class, circuit state, and fallback code. They MUST NOT contain state text, API headers, credentials, source text, user prompts, or raw response payloads.
+
+TLS and provider authentication follow existing UNIC gateway policy. Live integration tests use injected credentials and remain opt-in. Error messages redact URLs when they include query secrets.
+
+## 15. Configuration
+
+The conceptual configuration is:
+
+```js
+{
+  decisionPlane: {
+    enabled: true,
+    stage: 'off',
+    logicalModel: 'unic-decision',
+    checkpoints: {
+      default: 'unic-decision/laya-multilingual',
+      english: 'unic-decision/laya',
+      unknownLanguage: 'unic-decision/auto',
+    },
+    timeoutMs,
+    maxStateTokens: { multilingual: 1024, english: 512 },
+    maxEnumLabels: 11,
+    maxBatchQuestions,
+    circuitBreaker: {},
+    families: {},
+  }
+}
+```
+
+Actual defaults are validated during M07.1-M07.2. Configuration MUST support global emergency disable and per-family off/shadow/canary/default stages. Existing keys are not repurposed silently.
+
+## 16. Receipts and Continuity
+
+A compact receipt references request fingerprint, decision keys, model/checkpoint, normalized outcomes, policy version, probability bands, fallback codes, and source snapshot. Raw state and raw responses are excluded.
+
+On resume, accepted decisions are reused only if registry version, state fingerprint, source/config snapshot, and probability policy still match. Otherwise affected decisions are recomputed. Older readers ignore additive decision receipts.
+
+## 17. Observability and Evaluation
+
+Metrics include decision coverage, agreement with baseline, correction rate, acceptance/abstention/fallback rates, probability bands, language route, invalid-response rate, batch size, state-size class, latency class, circuit events, safety-floor conflicts, and downstream completion quality.
+
+The claim that latency is approximately 11 ms is a supplied benchmark hypothesis, not a UKit guarantee. M07.2 measures end-to-end local and gateway latency classes without placing volatile numbers in static policy.
+
+Telemetry is local/redacted by default. Missing usage is `unknown`, never zero.
+
+## 18. Compatibility and Versioning
+
+Question and answer schema changes are additive within a major version. Label removal, label meaning change, probability-policy semantics, or owner transfer requires a new version and compatibility fixture. The adapter supports the immediately previous record schema during rollout.
+
+Cross-engine adapters share logical keys, candidates, hard constraints, and normalized answers. Host syntax and transport setup may differ, but no adapter may reinterpret probabilities or silently execute tool calls.
+
+## 19. Acceptance Criteria
+
+The specification is satisfied when every consequential nondeterministic decision in enabled scope is registered, every request is bounded/redacted/batched where possible, every answer is schema-validated and non-executable, raw probabilities govern thresholds, hard invariants cannot be waived, multilingual routing is correct, deterministic fallback works during outage, Fast Path call limits hold, receipts are resumable without raw content, and Claude/Codex/OMP agree on normalized policy outcomes.

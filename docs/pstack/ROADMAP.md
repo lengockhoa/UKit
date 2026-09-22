@@ -21,7 +21,7 @@ Evaluation fixtures begin in the first milestone even though integrated promotio
 
 **Outcome:** one resolved route contains the existing execution lane plus R0-R4, a ceremony ceiling, activation/suppression evidence, and dynamic escalation state.
 
-### Milestone 1.1 — Versioned resolved-route contract
+### Milestone M01.1 — Versioned resolved-route contract
 
 Add an additive route schema around existing fields; preserve all current mode, informational, completion, and tier behavior. Lock source/mirror parity and compatibility before changing defaults.
 
@@ -29,7 +29,7 @@ Add an additive route schema around existing fields; preserve all current mode, 
 
 **Exit gate:** existing routing suite passes; old consumers work; source and installed helper emit equivalent compact fields.
 
-### Milestone 1.2 — R0-R4 and ceremony budget in shadow mode
+### Milestone M01.2 — R0-R4 and ceremony budget in shadow mode
 
 Reconcile existing contract, subagent step, code-context, advisor-call, and escalation budgets into one compiled ceremony ceiling. Derive rigor from existing scores plus hard risk signals. Produce budget and redacted reason codes but do not alter execution. Compare classifications against golden fixtures.
 
@@ -37,7 +37,7 @@ Reconcile existing contract, subagent step, code-context, advisor-call, and esca
 
 **Exit gate:** all seeded security/schema/shared/public-contract tasks classify above Fast Path; representative tiny edits remain R0/R1.
 
-### Milestone 1.3 — Fast Path enforcement
+### Milestone M01.3 — Fast Path enforcement
 
 For R0/R1, suppress unrelated context, design, impact, subagents, smart calls, broad review, and broad verification. Use `Locate -> Edit -> Targeted Verify -> Done` through existing tiny/local lanes.
 
@@ -45,7 +45,7 @@ For R0/R1, suppress unrelated context, design, impact, subagents, smart calls, b
 
 **Exit gate:** fast-path fixtures show no heavyweight activation and retain required write/targeted evidence.
 
-### Milestone 1.4 — Evidence-driven escalation
+### Milestone M01.4 — Evidence-driven escalation
 
 Consume context, impact, diff, failure, and verification receipts to raise rigor/lane monotonically. Invalidate only stale downstream plans and continue from current progress.
 
@@ -59,7 +59,7 @@ Consume context, impact, diff, failure, and verification receipts to raise rigor
 
 **Outcome:** two high-value workflow policies compose existing capabilities; no generic playbook engine is required.
 
-### Milestone 2.1 — Capability policy compiler
+### Milestone M02.1 — Capability policy compiler
 
 For each route, resolve optional capabilities into `required`, `recommended`, and `suppressed`, each with an evidence reason and budget result. Preserve the current small active-skill set.
 
@@ -67,7 +67,7 @@ For each route, resolve optional capabilities into `required`, `recommended`, an
 
 **Exit gate:** every expensive candidate—impact, design, TDD, review, subagent, smart tier, broad verification—has a deterministic activation predicate and suppression reason.
 
-### Milestone 2.2 — Root-cause bug workflow
+### Milestone M02.2 — Root-cause bug workflow
 
 Compose locate/triage, bounded hypothesis, evidence for/against, minimal fix, targeted reproduction, regression verification, and bounded recovery inside `find-cause`. Store rejected hypotheses compactly for the run.
 
@@ -75,7 +75,7 @@ Compose locate/triage, bounded hypothesis, evidence for/against, minimal fix, ta
 
 **Exit gate:** deterministic, intermittent, shared-runtime, and non-reproducible bug fixtures return an explicit root-cause/evidence state and respect attempt limits.
 
-### Milestone 2.3 — Issue implementation workflow
+### Milestone M02.3 — Issue implementation workflow
 
 Compose goal/done-condition normalization, analog lookup, conditional design, implementation, targeted verification, impact widening, and completion across `local-build`, `shared-edit`, and `map-impact`.
 
@@ -89,7 +89,7 @@ Compose goal/done-condition normalization, analog lookup, conditional design, im
 
 **Outcome:** proof strength follows actual risk; architecture ceremony activates only for novelty and consequential alternatives.
 
-### Milestone 3.1 — Rigor-aware verification and completion
+### Milestone M03.1 — Rigor-aware verification and completion
 
 Feed rigor ceilings and discovered impact into the existing targeted-first planner. Compile completion requirements from execution mode, rigor, task invariants, and artifact class.
 
@@ -97,7 +97,7 @@ Feed rigor ceilings and discovered impact into the existing targeted-first plann
 
 **Exit gate:** UI/runtime/migration/packaging fixtures require outcome-appropriate evidence; informational and delivery-only tasks never acquire write debt.
 
-### Milestone 3.2 — Precedent, novelty, and architecture signals
+### Milestone M03.2 — Precedent, novelty, and architecture signals
 
 Extend context/impact evidence with established analog, new ownership boundary, new state/persistence/interface, cross-engine effect, and competing-solution signals.
 
@@ -105,7 +105,7 @@ Extend context/impact evidence with established analog, new ownership boundary, 
 
 **Exit gate:** strong precedent lowers design depth; novelty raises it within task-rigor ceiling; signals are source-backed rather than keyword-only.
 
-### Milestone 3.3 — Conditional design and review modes
+### Milestone M03.3 — Conditional design and review modes
 
 Represent D0-D4 as depth inside the route, not as a Design Router. Reuse architect/reviewer/model roles. Challenge, adversarial review, or judge activates only on explicit evidence and budget.
 
@@ -119,7 +119,7 @@ Represent D0-D4 as depth inside the route, not as a Design Router. Reuse archite
 
 **Outcome:** long tasks resume accurately and improve through proposals rather than self-modifying stable policy.
 
-### Milestone 4.1 — Compact resumable workflow state
+### Milestone M04.1 — Compact resumable workflow state
 
 Persist route version, mode, rigor, remaining budget, phase, invariants, bounded hypotheses/decisions, receipts, escalation history, and next action. Resume without rereading the master or repeating completed phases.
 
@@ -127,7 +127,7 @@ Persist route version, mode, rigor, remaining budget, phase, invariants, bounded
 
 **Exit gate:** interruption, compaction, and handoff fixtures resume deterministically; source/index changes invalidate affected plans; stale task boundaries reset state.
 
-### Milestone 4.2 — Candidate learning and delta overlays
+### Milestone M04.2 — Candidate learning and delta overlays
 
 Convert repeated corrections, suppressions, escalations, and outcomes into scoped candidates. Reuse current manual promotion and hygiene. Store deltas, never copied workflow forks.
 
@@ -141,7 +141,7 @@ Convert repeated corrections, suppressions, escalations, and outcomes into scope
 
 **Outcome:** capability growth is accepted only when quality improves without unacceptable ceremony, latency, or cost.
 
-### Milestone 5.1 — Behavioral benchmark corpus
+### Milestone M05.1 — Behavioral benchmark corpus
 
 Build representative tasks for R0-R4, bug types, issue scopes, hidden-impact escalation, artifact verification, continuation, and negative requirements. Record the current UKit baseline before changing defaults.
 
@@ -149,7 +149,7 @@ Build representative tasks for R0-R4, bug types, issue scopes, hidden-impact esc
 
 **Exit gate:** corpus runs deterministically enough for comparative gates and includes Vietnamese/English prompt variants.
 
-### Milestone 5.2 — Shadow, canary, and adapter promotion
+### Milestone M05.2 — Shadow, canary, and adapter promotion
 
 Measure route accuracy, completion quality, human correction, context/tool/subagent/smart usage, and elapsed time. Verify equivalent stable-role behavior across Claude, Codex, and OMP. Promote features progressively with one-boundary rollback.
 
@@ -163,7 +163,7 @@ Measure route accuracy, completion quality, human correction, context/tool/subag
 
 **Outcome:** rare high-complexity work can gain deeper reasoning without imposing default runtime cost.
 
-### Milestone 6.1 — Arena, Swarm, and smart-judge experiments
+### Milestone M06.1 — Arena, Swarm, and smart-judge experiments
 
 Arena is a conditional multi-candidate design mode; Swarm is parallel independent fact gathering; smart judge synthesizes evidence. Parallel mutation of one worktree remains forbidden.
 
@@ -171,7 +171,7 @@ Arena is a conditional multi-candidate design mode; Swarm is parallel independen
 
 **Exit gate:** each experiment demonstrates net quality gain over the best single-agent route after latency/cost; otherwise it remains disabled or is removed.
 
-### Milestone 6.2 — Dynamic workflow and program orchestration experiment
+### Milestone M06.2 — Dynamic workflow and program orchestration experiment
 
 Only after stable route, workflow, evidence, continuation, and evaluation contracts exist, test bounded dynamic workflow composition and multi-task orchestration in isolation.
 

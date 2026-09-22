@@ -482,3 +482,31 @@ describe('output compression', () => {
     expect(result.summary).not.toContain('docs/WORKLOG.md | 3');
   });
 });
+
+describe('output compression — budget options (TASK-001)', () => {
+  // case 5 — regression: default budget is 600/40, not 180/10
+  it('keeps a ~300-token output intact under the new 600-token default', () => {
+    const stdout = Array.from({ length: 30 }, (_, i) => `error in src/mod-${i}.js ${'y'.repeat(20)}`).join('\n');
+    const result = compressToolOutput({ command: 'run', stdout });
+
+    // 30 anchor lines ≈ 300 tokens — under the 600/40 default, the summary
+    // keeps every line instead of truncating at the old 180/10 budget.
+    expect(result.keptLineCount).toBe(31); // header + 30 lines
+    expect(result.tokensAfter).toBeLessThanOrEqual(600);
+  });
+
+  it('honors an explicit maxLines option in compressToolOutput', () => {
+    const stdout = Array.from({ length: 30 }, (_, i) => `error in src/mod-${i}.js ${'y'.repeat(10)}`).join('\n');
+    const result = compressToolOutput({ command: 'run', stdout, maxTokens: 600, maxLines: 5 });
+
+    expect(result.keptLineCount).toBeLessThanOrEqual(5);
+  });
+
+  it('honors an explicit maxTokens option in compressToolOutput', () => {
+    const stdout = Array.from({ length: 30 }, (_, i) => `error in src/mod-${i}.js ${'y'.repeat(20)}`).join('\n');
+    const tight = compressToolOutput({ command: 'run', stdout, maxTokens: 60 });
+    const loose = compressToolOutput({ command: 'run', stdout, maxTokens: 600 });
+
+    expect(tight.keptLineCount).toBeLessThan(loose.keptLineCount);
+  });
+});

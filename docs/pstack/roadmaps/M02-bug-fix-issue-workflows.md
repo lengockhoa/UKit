@@ -134,6 +134,10 @@ Ship capability decisions in shadow mode, then enforce suppression before enforc
 
 Over-normalizing capability IDs could hide useful specialist differences; mitigate by preserving evidence/output contracts while merging only truly overlapping behaviors. Hypothesis bookkeeping could become ceremony; bound it to R2+ investigation and compact it. Goal normalization could over-interpret vague requests; retain explicit uncertainty and let source evidence drive escalation.
 
+## Companion Implementation References
+
+Use [`../CONTRACTS.md`](../CONTRACTS.md) for C03, C07-C09 capability/workflow/hypothesis/decision contracts; [`../IMPLEMENTATION_MAP.md`](../IMPLEMENTATION_MAP.md) for M02 ownership; [`../TEST_MATRIX.md`](../TEST_MATRIX.md) for bug and issue scenario coverage; [`../MIGRATION_ROLLBACK.md`](../MIGRATION_ROLLBACK.md) for policy rollback; and [`../TASK_BREAKDOWN.md`](../TASK_BREAKDOWN.md) for M02.1-M02.3 tasks. Ordering and prerequisites are authoritative in [`../DEPENDENCY_GRAPH.md`](../DEPENDENCY_GRAPH.md).
+
 ## Deferred
 
 Artifact-specific completion and design depth are completed in M03. Cross-session workflow persistence belongs to M04. Refactor/migration/release presets should only be added after these two workflows show reusable gaps. Dynamic workflows remain M06 experiments.

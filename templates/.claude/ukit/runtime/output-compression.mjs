@@ -60,7 +60,8 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
 }
 
 const ANSI_RE = /\u001b\[[0-9;]*m/g;
-const DEFAULT_MAX_OUTPUT_TOKENS = 180;
+const DEFAULT_MAX_OUTPUT_TOKENS = 600;
+const DEFAULT_MAX_OUTPUT_LINES = 40;
 const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
 const RAW_OUTPUT_SAVE_MIN_TOKENS = 600;
 const RAW_OUTPUT_SAVE_MIN_SAVED_TOKENS = 250;
@@ -582,7 +583,7 @@ function isTailSummaryLine(line, profile = null) {
   ]);
 }
 
-function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = 10, forceFirstCount = 1 } = {}) {
+function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = DEFAULT_MAX_OUTPUT_LINES, forceFirstCount = 1 } = {}) {
   const sourceLines = Array.isArray(lines) ? lines : [];
   const selected = [];
   const seen = new Set();
@@ -1089,6 +1090,7 @@ function compressToolOutput({
   stderr = '',
   exitCode = null,
   maxTokens = DEFAULT_MAX_OUTPUT_TOKENS,
+  maxLines = DEFAULT_MAX_OUTPUT_LINES,
   projectRoot = null,
 } = {}) {
   const commandText = String(command ?? '').trim();
@@ -1105,7 +1107,7 @@ function compressToolOutput({
   const headerLine = `- Recent command: ${displayCommand || 'unknown command'}${exitCode === null || exitCode === undefined ? '' : ` (exit ${exitCode})`}`;
   const compactedLines = buildCompactedSummaryLines([headerLine, ...candidateLines.map((line) => `- ${line}`)], {
     maxTokens,
-    maxLines: 10,
+    maxLines,
   });
   let summary = compactedLines.join('\n').trim();
   const missingAnchors = findMissingAnchors(summary, anchorLines);
@@ -1117,7 +1119,7 @@ function compressToolOutput({
       ...candidateLines.map((line) => `- ${line}`),
     ], {
       maxTokens,
-      maxLines: 10,
+      maxLines,
       forceFirstCount: Math.min(1 + anchorLines.length, 5),
     }).join('\n').trim();
 
@@ -1130,7 +1132,7 @@ function compressToolOutput({
         ...anchorLines.map((line) => `- ${line}`),
       ], {
         maxTokens,
-        maxLines: 10,
+        maxLines,
         forceFirstCount: Math.min(1 + anchorLines.length, 5),
       }).join('\n').trim();
     }
@@ -1317,8 +1319,17 @@ async function loadRuntimeConfig(projectRoot) {
     tokenPipeline: {
       outputCompression: true,
       promptCache: true,
+      outputMaxTokens: DEFAULT_MAX_OUTPUT_TOKENS,
+      outputMaxLines: DEFAULT_MAX_OUTPUT_LINES,
     },
   }, await readJson(runtimePaths.configPath, {}));
+}
+
+// FR-001: the hook's local merge does not run schema validation — a malformed
+// value ("abc", -5) must fall back to the default, never throw or disable the
+// skip-small fast path.
+function positiveNumberOrDefault(value, fallback) {
+  return (typeof value === 'number' && Number.isFinite(value) && value > 0) ? value : fallback;
 }
 
 async function main() {
@@ -1356,6 +1367,19 @@ async function main() {
   const stderr = extractText(payload?.tool_output ?? payload?.tool_result ?? payload, ['stderr', 'error']);
   const exitCode = extractExitCode(payload);
   if (!stdout.trim() && !stderr.trim()) {
+    process.exit(0);
+    return;
+  }
+
+  // FR-003 skip-small fast path: when the raw output already fits the configured
+  // budget, exit before the prompt-cache lookup, tee write, and history append —
+  // compressing it would cost a re-read that outweighs the savings.
+  const outputMaxTokens = positiveNumberOrDefault(
+    config?.tokenPipeline?.outputMaxTokens, DEFAULT_MAX_OUTPUT_TOKENS);
+  const outputMaxLines = positiveNumberOrDefault(
+    config?.tokenPipeline?.outputMaxLines, DEFAULT_MAX_OUTPUT_LINES);
+  const rawText = [command, stdout, stderr].filter(Boolean).join('\n');
+  if (estimateTokenCount(rawText) <= outputMaxTokens) {
     process.exit(0);
     return;
   }
@@ -1410,6 +1434,8 @@ async function main() {
     stdout,
     stderr,
     exitCode,
+    maxTokens: outputMaxTokens,
+    maxLines: outputMaxLines,
     projectRoot,
   });
 

@@ -29,9 +29,9 @@ The minimal persisted record is:
   schemaVersion,
   taskId,
   taskBoundary,
-  route: { mode, rigor, contractVersion },
-  budget: { initial, consumed, remaining },
-  workflow: { id, version, phase, completedBlocks },
+  route: { routeVersion, mode, rigor, contractVersion },
+  budget: { policyVersion, consumed, remaining },
+  workflow: { workflowId, workflowVersion, phase, completedBlocks },
   invariants: [],
   hypotheses: [],
   decisions: [],
@@ -42,6 +42,8 @@ The minimal persisted record is:
   sourceSnapshot,
 }
 ```
+
+This is the canonical C10 shape from [`../CONTRACTS.md`](../CONTRACTS.md), not a second persistence schema.
 
 Entries are bounded, redacted, and reference durable receipts where possible. `sourceSnapshot` uses source/index fingerprints sufficient to invalidate assumptions, not a copy of files. No timestamp or random identifier enters deterministic static prompt text.
 
@@ -132,6 +134,10 @@ Persist the new schema alongside current compact fields, read old state through 
 ## Risks
 
 Run state can become a second source of truth; mitigate by treating source/index and fresh receipts as authoritative and invalidating stale plans. Hook I/O can reintroduce hangs; preserve fully async bounded paths and registered timeout margins. Learning can encode accidental behavior; require repeated evidence, conflict checks, scope isolation, manual promotion, and evaluation.
+
+## Companion Implementation References
+
+Use [`../CONTRACTS.md`](../CONTRACTS.md) for C07 and C09-C11 workflow, compact-state, and learning schemas; [`../IMPLEMENTATION_MAP.md`](../IMPLEMENTATION_MAP.md) for M04 owners; [`../TEST_MATRIX.md`](../TEST_MATRIX.md) for continuation, freshness, concurrency, and learning cases; [`../MIGRATION_ROLLBACK.md`](../MIGRATION_ROLLBACK.md) for dual-read and non-destructive rollback; and [`../TASK_BREAKDOWN.md`](../TASK_BREAKDOWN.md) for M04.1-M04.2 tasks. Ordering and prerequisites are authoritative in [`../DEPENDENCY_GRAPH.md`](../DEPENDENCY_GRAPH.md).
 
 ## Deferred
 

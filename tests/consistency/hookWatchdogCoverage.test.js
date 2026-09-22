@@ -27,6 +27,10 @@ const INLINE_SPAWN = [/\bnode\s*<<'NODE'/, /\bnode\s+-e\s*'/];
 const WRAPPER_SPAWN = [
   /\|\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*node\s+"\$\{?(SCRIPT|SCRIPT_PATH)\b/,
   /^[ \t]*node\s+"\$\{?(SCRIPT|SCRIPT_PATH)\b/m,
+  // TASK-003: env-prefixed wrapper spawn at line start — reinject-context.sh runs
+  // `UKIT_HOOK_DEADLINE_MS=... node "$SCRIPT_PATH"` with no pipe and no leading
+  // `node`, so the two patterns above were blind to the whole file.
+  /^[ \t]*(?:[A-Z_][A-Z0-9_]*=\S+\s+)+node\s+"\$\{?(SCRIPT|SCRIPT_PATH)\b/m,
 ];
 // The arm's exit CODE is posture, not coverage: exit(0) fails open for advisory
 // hooks; BUG-C21-06 pre-checks must exit non-zero so a stall falls through
@@ -102,61 +106,130 @@ function hasWrapperSpawn(source) {
   return WRAPPER_SPAWN.some((re) => re.test(source));
 }
 
+// Per-file scan returning every finding instead of asserting inline, so the
+// synthetic self-check cases below can inspect the same verdicts the shipped
+// hook scan produces. `label` prefixes findings for readable failures.
+function scanHookSource(entry, source, label) {
+  const findings = {
+    unarmedInline: [],
+    unarmedWrappers: [],
+    unarmedScripts: [],
+    unarmedMjs: [],
+    unarmedNoSpawn: [],
+  };
+  const tag = `${label}/${entry}`;
+
+  if (entry.endsWith('.mjs')) {
+    // Module-step contract (SPEC §FR-005): an .mjs hook is deadline-safe when it
+    // honours the ctx `deadlineMs` / env `HOOK_DEADLINE_MS` budget or arms its own
+    // bounded setTimeout watchdog. A bare module with neither can wedge the
+    // in-proc chain the same way a wedged child wedges the .sh lane.
+    const armed = /HOOK_DEADLINE_MS|deadlineMs/.test(source)
+      || /setTimeout\(/.test(source);
+    if (!armed) findings.unarmedMjs.push(tag);
+    return findings;
+  }
+
+  if (!hasNodeSpawn(source)) {
+    // No node child to orphan — the stall class here is an unbounded stdin read
+    // or unbounded pure-bash work. Pass when the hook stages stdin through the
+    // bounded helper, or when its HEADER comment documents a fail-open/bounded
+    // posture. The header is the contiguous comment block after the shebang —
+    // a "bounded" mention deep in the body (e.g. telemetry rationale) does not
+    // document the hook's stall posture.
+    const lines = source.split('\n');
+    const headerLines = [];
+    for (const line of lines.slice(1)) {
+      if (/^\s*#/.test(line) || line.trim() === '') { headerLines.push(line); continue; }
+      break;
+    }
+    const header = headerLines.join('\n');
+    // Code lanes only: a comment may NAME hook-input.sh without sourcing it
+    // (reinject-context.sh explains why it does NOT stage) — strip comment
+    // lines before checking for the bounded-staging helper.
+    const code = lines.filter((line) => !/^\s*#/.test(line)).join('\n');
+    const bounded = /ukit_stage_hook_input|source[^\n]*hook-input\.sh/.test(code)
+      || /fail-open|fail open|bounded/i.test(header);
+    if (!bounded) findings.unarmedNoSpawn.push(tag);
+    return findings;
+  }
+
+  findings.unarmedInline = extractInlineBlocks(source)
+    .filter((block) => !(INLINE_ARM.test(block.body)
+      && (EXIT_ARM.test(block.body) || EXIT_ARM_FAILCLOSED.test(block.body) || EXIT_ARM_FAILOPEN_EMITTING.test(block.body))))
+    .map((block) => `${tag}:${block.line} (${block.kind})`);
+
+  if (hasWrapperSpawn(source)) {
+    findings.unarmedWrappers = wrapperSpawnSites(source)
+      .filter((site) => !/UKIT_HOOK_DEADLINE_MS=/.test(site.text))
+      .map((site) => `${tag}:${site.line} (node "$SCRIPT"/"$SCRIPT_PATH")`);
+    for (const scriptPath of hookScriptPaths(source)) {
+      if (!fs.existsSync(scriptPath)) {
+        findings.unarmedScripts.push(`${tag}: wrapped script missing: ${scriptPath}`);
+        continue;
+      }
+      const scriptSource = fs.readFileSync(scriptPath, 'utf8');
+      const armed = SCRIPT_ARM.test(scriptSource)
+        && (EXIT_ARM.test(scriptSource)
+          || EXIT_ARM_FAILOPEN_EMITTING.test(scriptSource)
+          || EXIT_ARM_FAILCLOSED.test(scriptSource));
+      if (!armed) {
+        findings.unarmedScripts.push(`${path.relative(PACKAGE_ROOT, scriptPath)}: wrapped runtime script must arm the env-gated watchdog`);
+      }
+    }
+  }
+  return findings;
+}
+
 function scanHooksDir(dir, label) {
-  const entries = fs.readdirSync(dir).filter((f) => f.endsWith('.sh'));
+  // .sh + .mjs are the executable hook set; session-start.md is documentation
+  // shipped beside them, not a hook — excluded by the extension filter.
+  const entries = fs.readdirSync(dir).filter((f) => f.endsWith('.sh') || f.endsWith('.mjs'));
   expect(entries.length, `${label}: expected the shipped hook set`).toBeGreaterThanOrEqual(21);
   for (const entry of entries) {
     const source = fs.readFileSync(path.join(dir, entry), 'utf8');
-    if (!hasNodeSpawn(source)) continue;
+    const findings = scanHookSource(entry, source, label);
+
+    expect(
+      findings.unarmedMjs,
+      `${entry}: .mjs hook must honour the deadline contract (deadlineMs ctx param, `
+        + 'HOOK_DEADLINE_MS env, or an armed setTimeout watchdog)',
+    ).toEqual([]);
+
+    expect(
+      findings.unarmedNoSpawn,
+      `${entry}: .sh hook with no node spawn must bound its stdin via `
+        + 'ukit_stage_hook_input/hook-input.sh or document a fail-open/bounded header posture',
+    ).toEqual([]);
 
     // Per-BLOCK: EVERY inline spawn block must arm its own watchdog. An armed
     // sibling anywhere else in the file no longer satisfies this — that weaker
     // per-file pass is exactly how skill-router.sh's three bare `node -e` guards
     // slipped through while its heredoc carried the only arm.
-    const unarmedInline = extractInlineBlocks(source)
-      .filter((block) => !(INLINE_ARM.test(block.body)
-        && (EXIT_ARM.test(block.body) || EXIT_ARM_FAILCLOSED.test(block.body) || EXIT_ARM_FAILOPEN_EMITTING.test(block.body))))
-      .map((block) => `${label}/${entry}:${block.line} (${block.kind})`);
     expect(
-      unarmedInline,
-      unarmedInline.length > 0
+      findings.unarmedInline,
+      findings.unarmedInline.length > 0
         ? 'every inline node block must arm the wall-clock watchdog INSIDE its own block '
           + `(const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || <ms>; `
           + `setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref()) — unarmed blocks:\n`
-          + unarmedInline.join('\n')
+          + findings.unarmedInline.join('\n')
         : 'every inline node block must arm the wall-clock watchdog inside its own block',
     ).toEqual([]);
 
-    if (hasWrapperSpawn(source)) {
-      // Per-SPAWN: EVERY wrapper spawn line must pass UKIT_HOOK_DEADLINE_MS itself,
-      // so a second bare spawn added next to an armed one cannot hide.
-      const unarmedWrappers = wrapperSpawnSites(source)
-        .filter((site) => !/UKIT_HOOK_DEADLINE_MS=/.test(site.text))
-        .map((site) => `${label}/${entry}:${site.line} (node "$SCRIPT"/"$SCRIPT_PATH")`);
-      expect(
-        unarmedWrappers,
-        unarmedWrappers.length > 0
-          ? 'every node "$SCRIPT"/"$SCRIPT_PATH" wrapper spawn must pass UKIT_HOOK_DEADLINE_MS '
-            + 'on the spawn line — unarmed spawns:\n' + unarmedWrappers.join('\n')
-          : 'every wrapper spawn must pass UKIT_HOOK_DEADLINE_MS on the spawn line',
-      ).toEqual([]);
+    // Per-SPAWN: EVERY wrapper spawn line must pass UKIT_HOOK_DEADLINE_MS itself,
+    // so a second bare spawn added next to an armed one cannot hide.
+    expect(
+      findings.unarmedWrappers,
+      findings.unarmedWrappers.length > 0
+        ? 'every node "$SCRIPT"/"$SCRIPT_PATH" wrapper spawn must pass UKIT_HOOK_DEADLINE_MS '
+          + 'on the spawn line — unarmed spawns:\n' + findings.unarmedWrappers.join('\n')
+        : 'every wrapper spawn must pass UKIT_HOOK_DEADLINE_MS on the spawn line',
+    ).toEqual([]);
 
-      for (const scriptPath of hookScriptPaths(source)) {
-        expect(fs.existsSync(scriptPath), `${entry}: wrapped script missing: ${scriptPath}`).toBe(true);
-        const scriptSource = fs.readFileSync(scriptPath, 'utf8');
-        // BUG-C23 fallout repair: deadline arms that ANNOUNCE the degrade before
-        // exit (function-body shape, C23 §8 posture) satisfy the same watchdog
-        // requirement as the bare-exit shape — accept either.
-        const armed = SCRIPT_ARM.test(scriptSource)
-          && (EXIT_ARM.test(scriptSource)
-            || EXIT_ARM_FAILOPEN_EMITTING.test(scriptSource)
-            || EXIT_ARM_FAILCLOSED.test(scriptSource));
-        expect(
-          armed,
-          `${path.relative(PACKAGE_ROOT, scriptPath)}: wrapped runtime script must arm the env-gated watchdog`,
-        ).toBe(true);
-      }
-    }
+    expect(
+      findings.unarmedScripts,
+      findings.unarmedScripts.join('\n'),
+    ).toEqual([]);
   }
 }
 
@@ -272,5 +345,65 @@ describe('hook watchdog coverage (orphan-leak class, 2.4.1 follow-up)', () => {
         `live .claude/hooks/${entry} drifted from templates copy — reapply the patch to both`,
       ).toBe(fs.readFileSync(path.join(TEMPLATE_HOOKS_DIR, entry), 'utf8'));
     }
+  });
+
+  // TASK-003 self-checks: the extended scanner must flag each posture gap it now
+  // owns, on synthetic sources — otherwise the shipped-set pass proves nothing.
+  it('flags a synthetic .sh with a bare node -e block and no arm', () => {
+    const synthetic = [
+      '#!/bin/bash',
+      "printf '%s' \"$INPUT\" | node -e '",
+      'const chunks = [];',
+      "process.stdin.on('data', (c) => chunks.push(c));",
+      "'",
+      '',
+    ].join('\n');
+    const findings = scanHookSource('synthetic.sh', synthetic, 'synthetic');
+    expect(findings.unarmedInline.length).toBeGreaterThan(0);
+  });
+
+  it('flags an .mjs hook with no deadline mechanism and passes one with deadlineMs', () => {
+    const bare = 'export async function runHook(ctx) { return { code: 0 }; }\n';
+    const armed = [
+      'export async function runHook(ctx) {',
+      '  const deadlineMs = Number.parseInt((ctx && ctx.deadlineMs) ?? "", 10) || 3000;',
+      '  return { code: 0 };',
+      '}',
+      '',
+    ].join('\n');
+    expect(scanHookSource('bare.mjs', bare, 'synthetic').unarmedMjs).toEqual(['synthetic/bare.mjs']);
+    expect(scanHookSource('armed.mjs', armed, 'synthetic').unarmedMjs).toEqual([]);
+  });
+
+  it('flags a .sh with no node spawn, no staging helper, and no fail-open header', () => {
+    const unbounded = [
+      '#!/bin/bash',
+      '# SessionEnd hook: does some bookkeeping.',
+      'INPUT=$(cat)',
+      'printf \'%s\' "$INPUT" >> "$HOME/log"',
+      '',
+    ].join('\n');
+    const staged = unbounded.replace('INPUT=$(cat)', 'ukit_stage_hook_input 2097152 truncate\nINPUT=$(cat "$UKIT_INPUT_FILE")');
+    const documented = unbounded.replace(
+      '# SessionEnd hook: does some bookkeeping.',
+      '# SessionEnd hook: does some bookkeeping. Fail-open: any error exits 0.',
+    );
+    expect(scanHookSource('unbounded.sh', unbounded, 'synthetic').unarmedNoSpawn).toEqual(['synthetic/unbounded.sh']);
+    expect(scanHookSource('staged.sh', staged, 'synthetic').unarmedNoSpawn).toEqual([]);
+    expect(scanHookSource('documented.sh', documented, 'synthetic').unarmedNoSpawn).toEqual([]);
+  });
+
+  it('recognises env-prefixed wrapper spawns (reinject-context.sh shape)', () => {
+    const synthetic = [
+      '#!/bin/bash',
+      'HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"',
+      'SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/reinject-context.mjs"',
+      'UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-3000}" node "$SCRIPT_PATH"',
+      '',
+    ].join('\n');
+    const findings = scanHookSource('synthetic.sh', synthetic, 'synthetic');
+    expect(findings.unarmedNoSpawn).toEqual([]);
+    expect(findings.unarmedWrappers).toEqual([]);
+    expect(findings.unarmedScripts).toEqual([]);
   });
 });

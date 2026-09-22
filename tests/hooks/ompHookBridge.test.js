@@ -141,6 +141,7 @@ describe('case 1: event table matches settings.json exactly', () => {
       before_agent_start: scriptsForNoMatcher(settings.hooks.UserPromptSubmit),
       'session.compacting': scriptsForNoMatcher(settings.hooks.PreCompact),
       session_start: scriptsForNoMatcher(settings.hooks.SessionStart),
+      session_stop: scriptsForNoMatcher(settings.hooks.SessionEnd),
     };
     expect(HOOK_EVENT_MAP).toEqual(expected);
   });
@@ -1038,6 +1039,8 @@ describe('classification tables', () => {
       'record-execution.mjs',
       // BUG-C21-16: shipped-but-unregistered dead gate; advisory PreToolUse Bash hook.
       'verification-guard.sh',
+      // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.
+      'session-episode.sh',
     ];
     expect([...FAIL_CLOSED_SCRIPTS].sort()).toEqual(expectedGate.sort());
     expect([...ADVISORY_SCRIPTS].sort()).toEqual(expectedAdvisory.sort());
@@ -3157,5 +3160,111 @@ describe('TASK-002 OMP-4: transient-infra stderr fails open instead of blocking'
     const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
     expect(rows).toHaveLength(2);
     expect(rows.map((row) => row.marker).sort()).toEqual(['first', 'second']);
+  });
+});
+
+// --- TASK-002 (cycle 45): released session_stop runs the session-episode chain ---
+//
+// omp emits `session_stop` (no `session_end`); the bridge maps it to
+// `session-episode.sh` so memory-v2 records an episode when a session really
+// ends. The chain fires ONLY on released stops — a blocked stop means the turn
+// continues, and `ukit memory episode` dedupes on meta.ledgerKey, so firing on
+// a blocked stop would freeze a partial episode and suppress the real one.
+describe('TASK-002 (cycle 45): session_stop → session-episode.sh chain', () => {
+  let tempRoot;
+
+  beforeEach(() => {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-omp-episode-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  const releasedStopOptions = (overrides = {}) => ({
+    projectRoot: tempRoot,
+    context: makeContext(),
+    state: {
+      routeSummary: {
+        executionMode: 'shared-edit',
+        completionState: { claimAllowed: false, missingEvidence: ['write-evidence'] },
+      },
+    },
+    ledger: { writeSucceeded: true, verificationSucceeded: true },
+    ...overrides,
+  });
+
+  const execsCarrying = (execCalls, scriptName) => execCalls.filter(
+    (call) => call.args.some((arg) => String(arg).endsWith(`/${scriptName}`)),
+  );
+
+  it('case 1 (happy): a released session_stop runs session-episode.sh via the chain', async () => {
+    const { pi, execCalls } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-ep1' },
+      releasedStopOptions(),
+    );
+    expect(result).toBeUndefined();
+    const episodeExecs = execsCarrying(execCalls, 'session-episode.sh');
+    expect(episodeExecs).toHaveLength(1);
+  });
+
+  it('case 2 (edge): a stop blocked by the completion gate does NOT run the episode chain', async () => {
+    const { pi, execCalls } = makeFakePi();
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-ep2' },
+      {
+        projectRoot: tempRoot,
+        context: makeContext(),
+        state: {
+          routeSummary: {
+            executionMode: 'shared-edit',
+            completionState: { claimAllowed: false, missingEvidence: ['write-evidence'] },
+          },
+        },
+        ledger: {},
+      },
+    );
+    expect(result).toMatchObject({ continue: true });
+    expect(execsCarrying(execCalls, 'session-episode.sh')).toHaveLength(0);
+  });
+
+  it('case 3 (edge): a second session_stop inside the dedupe window does not re-run the chain', async () => {
+    const { pi: pi1, execCalls: execCalls1 } = makeFakePi();
+    const first = await runSessionStop(
+      pi1,
+      { type: 'session_stop', session_id: 'sess-ep3' },
+      releasedStopOptions({ now: 1_000_000 }),
+    );
+    expect(first).toBeUndefined();
+    expect(execsCarrying(execCalls1, 'session-episode.sh')).toHaveLength(1);
+
+    const { pi: pi2, execCalls: execCalls2 } = makeFakePi();
+    const second = await runSessionStop(
+      pi2,
+      { type: 'session_stop', session_id: 'sess-ep3' },
+      releasedStopOptions({ now: 1_000_000 + 500 }),
+    );
+    expect(second).toBeUndefined();
+    expect(execsCarrying(execCalls2, 'session-episode.sh')).toHaveLength(0);
+  });
+
+  it('case 4 (edge): a failing episode script is advisory — stop still releases with one warning', async () => {
+    const { pi, warnings } = makeFakePi({ 'session-episode.sh': { code: 1 } });
+    const result = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'sess-ep4' },
+      releasedStopOptions(),
+    );
+    expect(result).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('case 5 (regression): session-episode.sh is advisory, never fail-closed', () => {
+    expect(ADVISORY_SCRIPTS.has('session-episode.sh')).toBe(true);
+    expect(FAIL_CLOSED_SCRIPTS.has('session-episode.sh')).toBe(false);
+    expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh']);
   });
 });

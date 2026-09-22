@@ -20,13 +20,14 @@ The router should eventually return one `ResolvedTaskRoute` object. Field names 
 
 ```js
 {
-  intent: { mode, mutability, goal, doneConditions },
+  routeVersion: 1,
+  intent: { kind, mutability, goal, doneConditions },
   target: { files, symbols, confidence },
   execution: {
-    mode,                 // existing lane
+    mode,                 // one of the canonical seven lanes
     rigor,                // R0-R4
     phase,
-    contract,
+    contractVersion,
     modelTier,
   },
   evidence: {
@@ -36,35 +37,34 @@ The router should eventually return one `ResolvedTaskRoute` object. Field names 
     suppressionReasons,
     completionRequirements,
   },
-  budget: {
-    maxWorkflowSteps,
-    maxContextPulls,
-    maxToolCalls,
-    maxSubagents,
-    maxSmartCalls,
-    designDepth,
-    verificationDepth,
-    reviewDepth,
-    contextCostClass,
-    evidenceCostClass,
+  ceremonyBudget: {
+    policyVersion,
+    rigor,
+    limits,
+    consumed,
+    exceptions,
   },
-  capabilities: {
+  capabilityPolicy: {
+    policyVersion,
     required,
     recommended,
     suppressed,
+    activeSkillIds,
   },
   contextPlan,
   verificationPlan,
   escalation: {
-    currentLevel,
-    triggers,
-    history,
+    current: { mode, rigor },
     ceiling,
+    triggers,
+    history,              // C05 EscalationEvent entries
   },
   completion,
   continuation,
 }
 ```
+
+This is the compact architectural view of the canonical C01-C05 schemas in [`CONTRACTS.md`](CONTRACTS.md). Companion stream examples must use the same vocabulary or explicitly identify a compatibility projection; they do not define alternative contracts.
 
 The route object must be compactable. Runtime state stores identifiers, reasons, bounded evidence, and receipts rather than full prompts or the 18k-line research corpus.
 
@@ -83,7 +83,8 @@ The default mapping is a starting prior, not a hard lookup.
 | `shared-edit` | R3 | Shared runtime, template, adapter, or state change |
 | `map-impact` | R3 | Impact-first work with uncertain breadth |
 | `review-release` | R3 | Evidence-oriented review; R4 for critical release/security |
-| `informational` | R0 | Read-only answer without mutation debt |
+
+`informational` is an `intent.kind`, not an eighth execution mode. It receives R0 cost semantics and no mutation completion contract; compatibility output may still expose the router's existing informational result until M01.1 normalizes consumers.
 
 A mode can carry a higher rigor. For example, a small-looking `local-fix` becomes R3 when source evidence reveals a public contract or shared token. A `review-release` can remain R2 for a bounded local diff or become R4 for a security-sensitive release. The route object records both; no second router resolves them independently.
 
@@ -101,7 +102,7 @@ No design phase, broad docs, impact traversal, subagent, smart judge, or unrelat
 
 ### R1 — Bounded Local
 
-Use for one or two local files with an established pattern. Permit one bounded context pull, direct implementation, and targeted verification. Delegation is suppressed by default.
+Use for a bounded local change, commonly one or two files, with an established pattern and low behavioral uncertainty. File count is only evidence, not a classifier: a two-file feature with a new behavior contract remains R2. Permit one bounded context pull, direct implementation, and targeted verification. Delegation is suppressed by default.
 
 ### R2 — Standard Engineering
 
@@ -129,7 +130,7 @@ A ceremony budget is a ceiling, not a checklist. Unused allowance must not be co
 
 The table is an evaluation hypothesis, not a second source of runtime constants. M01 must reconcile it with current `orchestration.contracts`, `subagents.decisionPolicy.stepBudgets`, context budgets, advisor limits, and escalation settings. The canonical resolved budget is compiled from those existing owners; redundant legacy knobs are migrated or deprecated rather than allowed to disagree.
 
-Exact numeric defaults are intentionally finalized through M01 shadow data and M05 evaluation. Runtime config should own them once measured. Documentation must point to keys rather than duplicate changing values.
+Exact numeric defaults are intentionally finalized through M01 shadow data and M05 evaluation. Runtime config should own them once measured. Documentation must point to keys rather than duplicate changing values. “Workflow steps” count semantic policy/workflow transitions; Fast Path locate work and compact receipt emission are operations, so the four visible Fast Path labels do not imply four workflow phases.
 
 Budgets constrain: workflow transitions, context retrieval, tool calls, subagent fan-out, smart-tier calls, design depth, verification depth, review depth, context cost, and evidence cost. Hard safety constraints may exceed a soft budget, but the route must record the triggering evidence and the exception.
 

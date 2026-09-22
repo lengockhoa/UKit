@@ -26,11 +26,13 @@ The current plan gains depth and evidence classes:
 
 ```js
 {
+  planVersion: 1,
   mode,
   depth: 'sanity' | 'targeted' | 'impact' | 'broad-relevant' | 'release-critical',
   requiredEvidence: [],
-  primaryCommands: [],
-  fallbackCommands: [],
+  recommendedEvidence: [],
+  primaryChecks: [],
+  fallbackChecks: [],
   artifactChecks: [],
   escalationTriggers: [],
   stopConditions: [],
@@ -129,6 +131,10 @@ Add metadata first, then enforce one artifact class at a time. Keep D0-D2 enable
 ## Risks
 
 Artifact detection may over-require tools unavailable on a machine; mitigate with capability negotiation and explicit blocked/fallback outcomes. Novelty detection may mistake missing index data for novelty; distinguish “not found” from “index unavailable.” Strong completion predicates may deadlock when no test harness exists; allow evidence-equivalent manual/runtime receipts or an explicit uncertainty result, never fabricated success.
+
+## Companion Implementation References
+
+Use [`../CONTRACTS.md`](../CONTRACTS.md) for C04 and C06 evidence, verification, and completion contracts; [`../IMPLEMENTATION_MAP.md`](../IMPLEMENTATION_MAP.md) for M03 ownership; [`../TEST_MATRIX.md`](../TEST_MATRIX.md) for artifact, novelty, design, and review coverage; [`../MIGRATION_ROLLBACK.md`](../MIGRATION_ROLLBACK.md) for per-artifact rollback; and [`../TASK_BREAKDOWN.md`](../TASK_BREAKDOWN.md) for M03.1-M03.3 tasks. Ordering and prerequisites are authoritative in [`../DEPENDENCY_GRAPH.md`](../DEPENDENCY_GRAPH.md).
 
 ## Deferred
 

@@ -1,6 +1,6 @@
 # TASK-002 — omp session_stop → session-episode wiring
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -34,6 +34,8 @@ is appended when an omp session actually ends — today the bridge never runs it
   and add the new behavior tests below.
 
 ## Progress
+
+- 2026-09-22 executor: RED confirmed (5 new failures incl. case-1 deep-equality), implemented HOOK_EVENT_MAP.session_stop + ADVISORY_SCRIPTS + runSessionEpisodeChain on the two released-stop exits, synced live `.omp` bridge copy, GREEN 140/140.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -89,3 +91,20 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+## Executor Report
+
+- EXECUTOR_TOOL: omp (Oh My Pi)
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: task (C45T002)
+- RED_OUTPUT: `Tests 5 failed | 118 passed (123)` — case-1 deep-equality (`HOOK_EVENT_MAP` missing `session_stop`), case-1 happy (`execsCarrying(execCalls,'session-episode.sh')` → 0), case-3 dedupe (first stop ran no episode exec), case-4 (no warn), case-5 (`ADVISORY_SCRIPTS.has('session-episode.sh')` → false).
+
+### Changes
+
+- `templates/.omp/hooks/pre/ukit-bridge.js`: added `session_stop: ['session-episode.sh']` to `HOOK_EVENT_MAP`; added `'session-episode.sh'` to `ADVISORY_SCRIPTS` (never FAIL_CLOSED); added `runSessionEpisodeChain(pi, payload, projectRoot)` helper (try/catch → `pi.logger.warn`, never alters the stop decision); invoked it on the two released-stop exits only — crash-streak release and gate-released `return undefined`. The dedupe-skip `return undefined` deliberately does NOT fire the chain.
+- `.omp/hooks/pre/ukit-bridge.js`: live copy synced byte-identical to template (parity test).
+- `tests/hooks/ompHookBridge.test.js`: case-1 deep-equality gained `session_stop: scriptsForNoMatcher(settings.hooks.SessionEnd)`; classification-table advisory list gained `'session-episode.sh'`; new describe block with all 5 task test cases (happy / blocked / dedupe / failure / regression).
+
+### Verification
+
+- `yarn test tests/hooks/ompHookBridge.test.js tests/hooks/chainSessionEnd.test.js tests/hooks/sessionEpisodeHook.test.js tests/hooks/sessionEpisode.test.js` → **4 files, 140 tests, all passed** (GREEN).
+- Acceptance: all 5 test cases pass; `session-episode.sh` in ADVISORY_SCRIPTS only; chain fires only on released stops (blocked → `{continue:true}` with zero episode execs; dedupe-skip → zero episode execs).

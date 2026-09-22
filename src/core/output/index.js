@@ -500,7 +500,7 @@ function isTailSummaryLine(line, profile = null) {
   ]);
 }
 
-function buildCompactedSummaryLines(lines, { maxTokens = 180, maxLines = 10, forceFirstCount = 1 } = {}) {
+function buildCompactedSummaryLines(lines, { maxTokens = 600, maxLines = 40, forceFirstCount = 1 } = {}) {
   const hardTokenCap = Math.max(maxTokens, Math.ceil(maxTokens * 2));
   const sourceLines = Array.isArray(lines) ? lines : [];
   const selected = [];
@@ -1007,7 +1007,8 @@ export function compressToolOutput({
   stdout = '',
   stderr = '',
   exitCode = null,
-  maxTokens = 180,
+  maxTokens = 600,
+  maxLines = 40,
   projectRoot = null,
 } = {}) {
   const commandText = String(command ?? '').trim();
@@ -1024,7 +1025,7 @@ export function compressToolOutput({
   const headerLine = `- Recent command: ${displayCommand || 'unknown command'}${exitCode === null || exitCode === undefined ? '' : ` (exit ${exitCode})`}`;
   const compactedLines = buildCompactedSummaryLines([headerLine, ...candidateLines.map((line) => `- ${line}`)], {
     maxTokens,
-    maxLines: 10,
+    maxLines,
   });
   let summary = compactedLines.join('\n').trim();
   let validationMode = 'default';
@@ -1037,7 +1038,7 @@ export function compressToolOutput({
       ...candidateLines.map((line) => `- ${line}`),
     ], {
       maxTokens,
-      maxLines: 10,
+      maxLines,
       forceFirstCount: Math.min(1 + anchorLines.length, 5),
     });
     const anchorFirstSummary = anchorFirstLines.join('\n').trim();
@@ -1052,7 +1053,7 @@ export function compressToolOutput({
         ...anchorLines.map((line) => `- ${line}`),
       ], {
         maxTokens,
-        maxLines: 10,
+        maxLines,
         forceFirstCount: Math.min(1 + anchorLines.length, 5),
       }).join('\n').trim();
       validationMode = 'forced-anchors';
@@ -1236,15 +1237,16 @@ export async function captureCompressedToolOutput(
     stderr = '',
     exitCode = null,
     promptCache = true,
-    maxTokens = 180,
+    maxTokens = 600,
+    maxLines = 40,
   } = {},
 ) {
   const requestKey = buildCompactMachineKey('tool-output-v1', {
     command: String(command ?? '').trim(),
     stdoutHash: buildCompactMachineKey('stdout', stripAnsi(stdout)),
     stderrHash: buildCompactMachineKey('stderr', stripAnsi(stderr)),
-    exitCode,
     maxTokens,
+    maxLines,
   });
 
   if (promptCache) {
@@ -1293,6 +1295,7 @@ export async function captureCompressedToolOutput(
     stderr,
     exitCode,
     maxTokens,
+    maxLines,
     projectRoot,
   });
   const recoveryReason = buildRawOutputRecoveryReason({
