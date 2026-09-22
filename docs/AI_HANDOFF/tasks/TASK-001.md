@@ -106,3 +106,29 @@ check (src/core/docContracts.js).
 - Changes: `src/core/runtimeConfig.js` defaults `tokenPipeline.outputMaxTokens: 600` / `outputMaxLines: 40` + optional-present `pushPositiveNumberError` validation; `templates/ukit/storage/config.json` + `.ukit/storage/config.json` gained both keys and `_help` entries; `templates/.claude/ukit/runtime/output-compression.mjs` (mirrored byte-identical to `.claude/`) — `DEFAULT_MAX_OUTPUT_TOKENS 600`, `DEFAULT_MAX_OUTPUT_LINES 40`, `loadRuntimeConfig` merge defaults, `positiveNumberOrDefault` fallback for malformed values, FR-003 early `exit(0)` when `estimateTokenCount(rawText) <= outputMaxTokens` placed before prompt-cache/tee/history, `compressToolOutput`/`buildCompactedSummaryLines` accept `maxLines`; `src/core/output/index.js` — same defaults (600/40), `compressToolOutput` + `captureCompressedToolOutput` take `maxTokens`/`maxLines`, `maxLines` included in the prompt-cache request key.
 - Tests: `tests/hooks/outputCompressionHook.test.js` +4 cases (pass-through, boundary 600/601, malformed config fallback, custom 50 budget); legacy hook tests pinned to `outputMaxTokens: 180`/`outputMaxLines: 10` + `OVER_BUDGET_PAD` filler to stay over the skip threshold; `tests/core/outputCompression.test.js` +3 cases (600/40 default keeps ~300-token output, `maxLines`/`maxTokens` honored); `tests/core/runtimeConfig.test.js` +3 cases (defaults, rejection of non-positive/non-number, custom budgets).
 - Verification: `yarn test tests/hooks/outputCompressionHook.test.js tests/core/outputCompression.test.js tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/consistency/templateParity.test.js` → 80 passed (80), exit 0. `cmp` of the two runtime mirrors → IDENTICAL.
+
+### Fix round 1 (2026-09-22)
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: C45Fix001
+- RED_OUTPUT: reviewer findings only — no failing test; both were cache-key shape defects (stale `(exit N)` on hit; budget change serving stale summary).
+- Changes: `src/core/output/index.js` requestKey regained `exitCode` alongside `maxTokens`/`maxLines`; `templates/.claude/ukit/runtime/output-compression.mjs` requestKey gained `maxTokens: outputMaxTokens` + `maxLines: outputMaxLines` alongside `exitCode`; `.claude/` mirror re-synced byte-identical (`cmp` IDENTICAL).
+- Tests: `tests/core/outputCompression.test.js` +1 case — same payload with exitCode 1 then 0 must not hit prompt cache (`fromCache:false`, distinct requestKeys, summary shows `(exit 0)` not `(exit 1)`).
+- Verification: `yarn test tests/hooks/outputCompressionHook.test.js tests/core/outputCompression.test.js tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/consistency/templateParity.test.js` → 83 passed (83), exit 0.
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (same as executor — covered by PLAN.md §Model-Tier Guard Override; no alternate tier resolves on this provider)
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/outputCompressionHook.test.js tests/core/outputCompression.test.js tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/consistency/templateParity.test.js
+  result: 82 pass / 0 fail (5 files, exit 0)
+TEST_PLAN_COVERAGE: all-followed — cases 1-5 implemented; RED_OUTPUT is a real assertion failure; mirrors byte-identical (cmp verified); skip path precedes prompt-cache/tee/history; validation rejects malformed values.
+FINDINGS:
+  critical: (none)
+  important:
+    - file: src/core/output/index.js:1244-1249 — `captureCompressedToolOutput` requestKey dropped `exitCode` (the diff replaced the `exitCode` line with `maxLines` instead of adding it). Two runs with identical command/stdout/stderr but different exit codes now share one prompt-cache entry; the served summary header embeds the stale `(exit N)` while the history row records the current exitCode. Fix: keep `exitCode` in the key alongside `maxTokens`/`maxLines`.
+    - file: templates/.claude/ukit/runtime/output-compression.mjs:1387-1393 — hook requestKey omits `outputMaxTokens`/`outputMaxLines`. The budget is now configurable: a summary cached under a 600 budget is served verbatim when the user lowers `outputMaxTokens` (e.g. to 50), silently defeating the configured budget. Fix: include both resolved values in the key (same shape as the library key, plus exitCode).
+  minor: (none)
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Core feature (configurable budget + skip-small fast path) is correctly implemented and all acceptance criteria pass; the two findings are cache-key defects that must be fixed before merge — both are one-line key-shape changes.

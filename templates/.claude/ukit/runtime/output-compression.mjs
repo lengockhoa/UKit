@@ -1389,6 +1389,8 @@ async function main() {
     stdoutHash: buildCompactMachineKey('stdout', stripAnsi(stdout)),
     stderrHash: buildCompactMachineKey('stderr', stripAnsi(stderr)),
     exitCode,
+    maxTokens: outputMaxTokens,
+    maxLines: outputMaxLines,
   });
 
   if (config?.tokenPipeline?.promptCache) {

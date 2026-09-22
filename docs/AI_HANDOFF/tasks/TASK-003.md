@@ -1,9 +1,9 @@
 # TASK-003 — Hook deadline audit + missing watchdogs
 
-- Status: `pending_review`
+- Status: `approved_minor`
 - Size: `M`
 - Owner: `-`
-- Reviewer: `-`
+- Reviewer: `devin/swe-2`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 T5
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-007; §8 error handling
 - Supersedes: `(none)`
@@ -164,3 +164,21 @@ check (src/core/docContracts.js).
 `yarn test … templateParity hookInputBounds hookStageTiming` → 46/47 PASS; the single failure is `templateParity` on `.claude/ukit/runtime/output-compression.mjs` — a sibling wave-1 task's mid-flight template edit (live mirror not yet synced), unrelated to this task's files. Hook-dir byte parity is verified by the in-file mirror test (PASS).
 
 STATUS: DONE — pending_review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (same model as executor — permitted via human-approved Model-Tier Guard Override, PLAN.md §162)
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn test tests/consistency/hookWatchdogCoverage.test.js tests/consistency/templateParity.test.js tests/hooks/hookInputBounds.test.js tests/hooks/hookStageTiming.test.js
+  result: 47 pass / 0 fail (4 files) — the templateParity failure the executor saw is resolved (sibling mirror now synced)
+TEST_PLAN_COVERAGE: all-followed — 5/5 cases: shipped-set scan (23 .sh + 3 .mjs, session-start.md excluded) + 4 synthetic self-checks (bare node -e, .mjs lane, no-spawn three-way OR, env-prefixed wrapper). RED_OUTPUT is a real pre-fix flag excerpt.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: tests/consistency/hookWatchdogCoverage.test.js:131 — .mjs lane passes on any `setTimeout(` occurrence, not specifically an armed watchdog; a stray debounce timer would satisfy it. Low risk today (all 3 shipped .mjs carry deadlineMs/HOOK_DEADLINE_MS); tighten to the armed-arm regex if a bare-timer .mjs ever ships.
+    - file: tests/consistency/hookWatchdogCoverage.test.js:152 — no-spawn .sh lane accepts a `fail-open|fail open|bounded` match anywhere in the contiguous header comment; an unrelated "bounded" mention would satisfy it. Documented heuristic, acceptable.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: The real gap was scanner blindness (env-prefixed line-start spawn), not a missing watchdog — verified reinject-context.mjs:36-47 arms SCRIPT_ARM + emitting exit-0 arm. Audit table in Discussion is accurate against the shipped set.

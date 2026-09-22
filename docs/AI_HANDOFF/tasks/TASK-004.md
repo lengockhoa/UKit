@@ -1,9 +1,9 @@
 # TASK-004 — Memory flag cleanup (autoCapture, maxInjectionTokens clamp)
 
-- Status: `pending_review`
+- Status: `approved`
 - Size: `S`
 - Owner: `-`
-- Reviewer: `-`
+- Reviewer: `devin/swe-2`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 T6
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-008; §7 data & state; §11 compatibility
 - Supersedes: `(none)`
@@ -113,3 +113,19 @@ Confirmed planner resolution per SPEC §15: clamp widened to [160, 640], default
 `yarn test tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/hooks/reinjectContextHook.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js tests/cli/statusCommand.test.js tests/consistency/templateParity.test.js` → 7 files, 163 tests, all passed.
 
 `grep -rn "autoCapture" src/ templates/ tests/` → zero hits outside the new compat test (case 3 requires the literal key to prove unknown-key tolerance).
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (same model as executor — permitted via human-approved Model-Tier Guard Override, PLAN.md §162)
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn test tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/hooks/reinjectContextHook.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js tests/cli/statusCommand.test.js tests/consistency/templateParity.test.js
+  result: 163 pass / 0 fail (7 files)
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases: defaults (no autoCapture, 320), clamp boundary (500 honored / 1000→640 / 10→160 via real hook runs), legacy-key tolerance, CLI fixture updates. RED_OUTPUT is a real assertion excerpt.
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Verified independently — `grep -rn autoCapture src/ templates/ tests/` hits only the compat test; reinject-context.mjs mirrors byte-identical (diff -q); live .ukit/storage/config.json memory block matches (other drift is pre-existing advisor-key removal + version placeholder, unrelated). Clamp test correctly uses a non-anchor line so the clamp is actually observable.

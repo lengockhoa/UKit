@@ -1,6 +1,6 @@
 # TASK-002 — omp session_stop → session-episode wiring
 
-- Status: `pending_review`
+- Status: `approved`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -108,3 +108,19 @@ check (src/core/docContracts.js).
 
 - `yarn test tests/hooks/ompHookBridge.test.js tests/hooks/chainSessionEnd.test.js tests/hooks/sessionEpisodeHook.test.js tests/hooks/sessionEpisode.test.js` → **4 files, 140 tests, all passed** (GREEN).
 - Acceptance: all 5 test cases pass; `session-episode.sh` in ADVISORY_SCRIPTS only; chain fires only on released stops (blocked → `{continue:true}` with zero episode execs; dedupe-skip → zero episode execs).
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (same as executor — covered by PLAN.md §Model-Tier Guard Override; no alternate tier resolves on this provider)
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/ompHookBridge.test.js tests/hooks/chainSessionEnd.test.js tests/hooks/sessionEpisodeHook.test.js tests/hooks/sessionEpisode.test.js
+  result: 140 pass / 0 fail (4 files, exit 0)
+TEST_PLAN_COVERAGE: all-followed — cases 1-5 implemented; RED_OUTPUT is a real failing-run excerpt; HOOK_EVENT_MAP deep-equality updated to match settings.json SessionEnd.
+FINDINGS:
+  critical: (none)
+  important: (none)
+  minor: (none)
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Verified in source: chain fires only on the two released-stop exits (crash-streak release ukit-bridge.js:1083, gate-released :1122); dedupe-skip (:1035) and blocked/handoff-blocked paths correctly skip it; runSessionEpisodeChain (:985) is advisory end-to-end (catch → pi.logger.warn); session-episode.sh is in ADVISORY_SCRIPTS only; live .omp copy is byte-identical to the template.

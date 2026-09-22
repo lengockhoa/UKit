@@ -34,37 +34,36 @@
 <!-- RULES: LONG-01 LONG-02 -->
 - Near token-cap: **LAND one thing** end-to-end (edit + verify, ≤3 tool calls), **DEFER** the rest to `docs/STATUS.md` or bounded `docs/AI_HANDOFF/` tasks, **DELEGATE** broad work to subagents. Then compact.
 - After compact/handoff: continue from persisted disk state — never reread pre-compact context; delegate broadly, keep replies short.
-- A run ends only on completion evidence, a genuine blocker, or a user-only action — every stop names its reason. Detail: `docs/UKIT_INTERNALS.md`.
+- A run ends only on completion evidence, a genuine blocker, or a user-only action — every stop names its reason.
 
 ## Index-First Loop
-For tasks needing code context:
 <!-- RULE: IDX-01 -->
-1. Check the index is fresh (`.cache/index/`); stale/missing → `node .claude/ukit/index/refresh-index.mjs`. Query: `query-index.mjs "<error|symbol|path>"`; bugs: `triage.mjs "<error signature>"`.
+1. Check the index is fresh (`.cache/index/`); stale/missing → `node .claude/ukit/index/refresh-index.mjs`. Query: `query-index.mjs "<error|symbol|path>"`; bugs: `triage.mjs "<error>"`.
 <!-- RULE: IDX-02 -->
 2. Open only the **top 1-3 suspect files first**, then widen — `outline:` jumps to `Read(file, offset=<line>)`.
 <!-- RULE: IDX-03 -->
-   The outline locates code, not behaviour — **code you are about to change must still be read**. Analog/reuse → `resolve-context`; non-code lanes skip the index.
+   The outline locates code, not behaviour — **code you are about to change must still be read**. Analog/reuse → `resolve-context`; non-code lanes skip.
 
 ## Automatic Skill Activation (mandatory)
 <!-- RULE: SKILL-01 -->
-- On every non-trivial task — and again after the first relevant tool calls — **auto-activate the matching skill immediately**; users should not need skill names. Match from prompt wording and tool/file evidence.
+- On every non-trivial task — and again after the first relevant tool calls — **auto-activate the matching skill immediately**; users never name skills. Match from prompt wording and tool/file evidence.
 <!-- RULES: SKILL-02 SKILL-03 -->
-- Smallest effective set (1-2 skills); upgrade as evidence sharpens. Prefer routed context/verification over ad-hoc broad reading; reuse `.claude/ukit/skill-router-state.json` route memory.
+- Smallest effective set (1-2 skills); upgrade as evidence sharpens. Prefer routed context/verification over broad reading; reuse `.claude/ukit/skill-router-state.json` route memory.
 
 ## Internal Helper Policy
 <!-- RULES: HELP-01 HELP-02 -->
-- Prefer index helpers (`route-task.mjs`, `resolve-context.mjs`, `verify-context.mjs` under `.claude/ukit/index/`) for routing, context, verification.
+- Prefer index helpers (`route-task.mjs`, `resolve-context.mjs`, `verify-context.mjs` in `.claude/ukit/index/`) for routing, context, verification.
 - **Do not ask normal contributors to run internal helpers** or memorize maintainer commands (`ukit doctor`, `ukit diff`, `ukit uninstall`) — run them yourself.
 <!-- RULE: FALLBACK-01 -->
-- Missing/corrupt runtime or stale workspace → rerun `ukit install`. Detail: `docs/UKIT_INTERNALS.md`.
+- Missing/corrupt runtime or stale workspace → rerun `ukit install`.
 
 ## Skill Quality (maintainer-only)
 - Editing `templates/.claude/` skills/agents → read `.claude/skills/skill-quality/SKILL.md` first.
 
 ## UKit v{{ukit.version}} Shared Runtime
 - Runtime state: `.ukit/storage/`; `config.json` holds toggles (compact, token pipeline, router, memory, validation, Safe Patch).
-- `ukit memory recall "<current task>"` before asking users to restate decisions; `learn`/`promote`/`episode` manage proposals/rules/episodes; inspect via `ukit status` / `ukit memory export`.
-- Route memory: `.claude/ukit/skill-router-state.json`. Cache: `.ukit/storage/cache/`. Hooks degrade to exit 0. Missing/corrupt runtime or old `ukit/` root → rerun `ukit install`. Detail: `docs/UKIT_INTERNALS.md`.
+- `ukit memory recall "<current task>"` before asking users to restate decisions; `learn`/`promote`/`episode` manage proposals/rules/episodes; inspect via `ukit status`/`ukit memory export`.
+- Route memory: `.claude/ukit/skill-router-state.json`. Cache: `.ukit/storage/cache/`. Hooks degrade to exit 0. Missing/corrupt runtime or old `ukit/` root → rerun `ukit install`.
 
 ## Prompt Caching
 <!-- RULES: CTX-01 CTX-02 CTX-03 CTX-04 CTX-05 CTX-06 CTX-07 CTX-08 CTX-09 CTX-10 -->
@@ -73,7 +72,7 @@ For tasks needing code context:
 ## Safe Patch Protocol
 <!-- RULES: SAFE-02 SAFE-03 SAFE-01 -->
 - Risky/shared/large edits: prefer unique current-file anchors over line numbers or stale pasted blocks; missing/ambiguous `old_string` → re-read source, then apply, adapt, or skip.
-- Preserve UTF-8 BOM/no-BOM and LF/CRLF on existing files. Helper: `node .claude/ukit/index/safe-patch.mjs`; detail: `docs/UKIT_INTERNALS.md`.
+- Preserve UTF-8 BOM/no-BOM and LF/CRLF on existing files. Helper: `node .claude/ukit/index/safe-patch.mjs`.
 
 ## Handoff Quality Gate — OPT-IN
 <!-- RULE: HAND-01 -->
@@ -88,17 +87,17 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 ## Living Status Workflow
 <!-- RULE: STATUS-01 -->
 - `docs/STATUS.md` = compact current state — not source truth, never replaces index-first investigation.
-- "What next?"/"continue" → `next-step`; after meaningful work → `update-status`. `docs/TASKS.md` = local AI task queue — prefer `Ready for AI`. Detail: `docs/UKIT_INTERNALS.md`.
+- "What next?"/"continue" → `next-step`; after meaningful work → `update-status`. `docs/TASKS.md` = local AI task queue — prefer `Ready for AI`.
 
 ## Subagent Lanes (internal)
 <!-- RULE: SUBAG-02 -->
-- `ukit-small-task-maintainer` (`subagents.smallTaskModel`, default `unic-lite`) = sidecar lane for safe/reversible UKit chores — never block the user task; risky work hands back. Detail: `docs/UKIT_INTERNALS.md`.
+- `ukit-small-task-maintainer` (`subagents.smallTaskModel`, default `unic-lite`) = sidecar lane for safe/reversible UKit chores — never block the user task; risky work hands back.
 <!-- RULE: SUBAG-01 -->
-- Direct execution is default for trivial/simple work; delegate only on real context shrink or parallel gains. Never ask users to name agents or remember agent commands.
+- Direct execution is default for trivial/simple work; delegate only on real context shrink or parallel gains. Never ask users to name agents or agent commands.
 
 ## Adaptive Autonomy
 <!-- RULE: AUTO-01 -->
-- `autonomy.level` in `.ukit/storage/config.json`: `conservative` | `balanced` (default) | `free-run` | `vibecode` (one prompt to a finished result; gate stops only on completion evidence, a genuine blocker, or a dangerous-command decision).
+- `autonomy.level` in `.ukit/storage/config.json`: `conservative` | `balanced` (default) | `free-run` | `vibecode` (one prompt to a finished result; stops only on completion evidence, a genuine blocker, or a dangerous-command decision).
 
 ## Unattended Completion Loop
 <!-- RULE: UNATTENDED-01 -->
@@ -112,7 +111,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 
 ## 3-Tier Model Routing
 <!-- RULES: TIER-01 TIER-02 -->
-**Internal orchestration only — end users still just use natural language. No new commands.**
+**Internal orchestration only — end users still use natural language. No new commands.**
 
 | Tier | Alias | Claude model |
 |------|-------|--------------|
@@ -122,7 +121,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 
 - A tier binds only via an agent's `model:` field (`.claude/agents/*.md`; `.omp/agents/*.md` `@smol`/`@default`/`@slow`/`@vision` via `modelRoles`) — the session model never changes mid-turn.
 - Contract map: `tiny-fix` → lite · `local-fix`/`local-build`/`shared-edit`/`find-cause`/`map-impact` → code · `review-release` → smart. Escalation: same file/symbol failing `debugLoopThreshold` (default 2) times → one tier up, capped at `smart`.
-- `unic-vision` is a capability lane, not a cost tier — never guess image contents; route images to `ukit-vision-analyst`. Harness table: `docs/UKIT_INTERNALS.md`.
+- `unic-vision` is a capability lane, not a cost tier — never guess image contents; route images to `ukit-vision-analyst`.
 
 ## Skills
 - Canonical skills: `.claude/skills/`; adapter mirrors may exist (`.codex/skills/` → symlink). **omp** reads `.claude/skills/` via its `claude` provider.
@@ -135,7 +134,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 
 ## DuraOne Skill — Conditional Activation
 <!-- RULE: DURA-01 -->
-DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skills/duraone/SKILL.md` tồn tại — khi active, đọc SKILL.md + references trước khi code; khi không, dùng generic standards + index patterns. Chi tiết: `docs/UKIT_INTERNALS.md`.
+DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skills/duraone/SKILL.md` tồn tại — khi active, đọc SKILL.md + references trước khi code; khi không, dùng generic standards + index patterns.
 
 ## Completion Checklist
 - Requirements implemented · No unrelated changes · Verification executed + reported · Docs updated when source truth changed.
@@ -143,8 +142,8 @@ DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skil
 ## Handoff Fullstack Rules
 <!-- RULE: HAND-02 -->
 - `docs/AI_HANDOFF/RUN.md` là run cursor có thẩm quyền; `Phase:` ≠ `done`/`blocked` = run còn sống — Stop gate từ chối stop, trả về `Next:` step.
-- Chỉ `HANDOFF FULLSTACK COMPLETE` (sau `Phase: done`) hoặc `HANDOFF FULLSTACK BLOCKED` (sau `Phase: blocked`) kết thúc run — recap/checkpoint không phải completion. Resume tự động mọi task chưa xong (current, legacy, pending, interrupted, recovery `-R<n>`).
+- Chỉ `HANDOFF FULLSTACK COMPLETE` (sau `Phase: done`) hoặc `HANDOFF FULLSTACK BLOCKED` (sau `Phase: blocked`) kết thúc run — recap/checkpoint không phải completion. Resume tự động mọi task chưa xong (current, legacy, pending, interrupted, `-R<n>`).
 - Kết thúc cycle: docs sync → archive `docs/AI_HANDOFF/archive/cycle-NN/` → `Phase: done`. `handoff-clear` bắt buộc đóng RUN.md. Full rules: `docs/AI_HANDOFF/RULES.md`.
 
 ## Compact Instructions
-Compact giữa handoff run: giữ goal, RUN.md path + phase, task inventory + task đang làm, `Next:` step, blockers, verification evidence, commits, worktree/copy-back state, "compact không phải completion". Sau compact: đọc lại RUN.md + INDEX.md rồi chạy `Next:` ngay.
+Compact giữa handoff run: giữ goal, RUN.md path + phase, task inventory + task đang làm, `Next:` step, blockers, verification evidence, commits, worktree/copy-back state, "compact không phải completion". Sau compact: đọc lại RUN.md + INDEX.md rồi chạy `Next:`.

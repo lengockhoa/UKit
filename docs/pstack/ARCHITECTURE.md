@@ -222,6 +222,18 @@ Completion remains evidence-based. Required receipts are compiled from execution
 
 Keep the existing stable roles: `lite`, `code`, `smart`, plus orthogonal `vision`. Provider identity never enters policy. Rigor limits expensive calls; it does not directly bind one model forever. A code-tier task can request a smart challenge only when activation evidence and budget allow it. OMP role mappings remain `smol`, `default`, `slow`, and `vision`; adapters translate the same resolved route.
 
+After M01-M05 stabilize those owners, M07 adds one provider-neutral `unic-decision` Decision Agent. It becomes the mandatory gateway for consequential nondeterministic policy, including lane, execution model, reasoning effort, rigor, capability, workflow, verification, review, continuation, and learning choices. It is orthogonal to generation tiers and never writes code. Existing owners deterministically shortlist supported choices, enforce risk/safety/completion floors, and commit the validated result.
+
+## Decision Agent, Preflight, and Cache Epochs
+
+Every execution lane begins with one atomic Decision Agent preflight. The minimum bundle contains the canonical lane, execution model role, host-supported reasoning effort, rigor, active capabilities, verification posture, and decision lease. No lane opens from a partially updated bundle. If the endpoint is unavailable, the owner uses the versioned deterministic baseline or blocks when no safe baseline exists.
+
+The portable effort set is `low`, `medium`, `high`, and `max`; adapters may map verified host-native values but may not invent support. The agent chooses the lowest effort sufficient for the next unresolved work and leases that choice for a bounded 1/2/5/10-style number of generations or semantic steps. New user input, a tool/check failure, model/lane/manual change, risk-floor change, contradictory evidence, source/config revision, or phase transition invalidates the lease.
+
+Lane, model, and initial effort are resolved before a cache epoch begins. Cache-sensitive fields remain frozen inside that epoch unless the host exposes a tested native update that preserves prefix identity. A non-proven lane/model/effort change closes the epoch and requires a fresh preflight; it is never called cache-preserving. Prefix-preservation tests do not prove cache-hit rate or savings.
+
+Application uses `decide -> validate -> apply -> capture fresh host context -> acknowledge -> record`. Only the acknowledgement proves that the selected lane/model/effort became active. One Decision Agent owner per task/turn prevents overlapping writers. Typed response `tool_calls` are final answer data, never executable tools and never tool-result continuations. Full protocol: [`UNIC_DECISION_SPEC.md`](UNIC_DECISION_SPEC.md).
+
 ## Scope and Learning
 
 Current project runtime under `.ukit/storage/` remains authoritative for mutable project/session state. User/project/machine/session scope expansion is deferred until a concrete cross-project requirement exists. Learning produces candidates and overlays, never immediate mutation of stable routing or verification. Promotion requires repeated evidence, evaluation, conflict detection, and approval appropriate to scope.
@@ -232,7 +244,7 @@ A parallel Adaptive Rigor router was rejected because it can disagree with `task
 
 ## Architectural Invariants
 
-There is one canonical execution contract table. There is one resolved route per task. Optional ceremony requires structured activation evidence. Rigor can rise on new evidence but does not silently fall during a mutating run. A large registry produces a tiny active set. Shared writes are serialized. Stable policy is provider-neutral. Learning is advisory until promoted. Research documents are retrieved selectively and never injected wholesale. Source and verification receipts outrank prose assumptions.
+There is one canonical execution contract table. There is one resolved route per task. There is one active Decision Agent owner per task/turn and one mandatory preflight before lane entry after M07 is enabled. The agent selects only among hard-safe candidates and cannot decide its own bootstrap call. Optional ceremony requires structured activation evidence. Rigor can rise on new evidence but does not silently fall during a mutating run. A large registry produces a tiny active set. Cache-sensitive changes occur before an epoch or through a verified native cache-safe update. Shared writes are serialized. Stable policy is provider-neutral. Learning is advisory until promoted. Research documents are retrieved selectively and never injected wholesale. Source and verification receipts outrank prose assumptions.
 
 ## Primary Risks and Mitigations
 
@@ -249,7 +261,8 @@ To prevent this architecture from turning into a second stack, implementation is
 | Context, precedent, blast radius | current resolver and impact modules | new source-backed evidence signals | separate code-understanding/impact engine |
 | Verification plan | `src/index/verificationPlan.js` | depth, artifact checks, escalation triggers | second verifier/planner |
 | Completion, receipts, recovery | current execution ledger/stop runtime | new evidence types and transition reducer | separate evidence database or retry loop |
-| Model and agents | current model tiers/subagent policy | evidence-gated modes and budget checks | pstack-specific model router |
+| Model and agents | current model tiers/subagent policy | evidence-gated modes, host capability map, reasoning effort and budget checks | pstack-specific model router |
+| AI policy decision | each existing owner plus thin shared M07 Decision Agent adapter | typed preflight/checkpoints, lease/cache/application receipts | second router, safety owner, or completion authority |
 | Continuation and handoff | current route/continuation/compact/handoff state | versioned compact workflow fields | new session-state store |
 | Memory and learning | `src/core/memory/*` plus current candidate policy | observations and delta overlays | automatic self-modifying learning engine |
 | Evaluation | current Vitest/consistency/diagnostic suites | representative behavioral corpus | standalone benchmark product initially |
@@ -258,4 +271,4 @@ New files are allowed only as cohesive policy helpers consumed by these owners. 
 
 ## Final Consolidation
 
-The implementation program is intentionally reduced to six streams: unified route/rigor, daily bug and issue workflows, verification/evidence/conditional design, continuity/safe learning, evaluation/rollout, and optional advanced experiments. These streams contain sixteen small milestones, preserving incremental delivery without exposing sixteen competing subsystems. See [`ROADMAP.md`](ROADMAP.md) for order, [`CONTRACTS.md`](CONTRACTS.md) for schemas, [`DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) for dependencies, and `roadmaps/` for stream contracts.
+The implementation program is intentionally reduced to seven streams: unified route/rigor, daily bug and issue workflows, verification/evidence/conditional design, continuity/safe learning, evaluation/rollout, optional advanced experiments, and the post-core UNIC Decision Agent. These streams contain twenty small milestones, preserving incremental delivery without exposing twenty competing subsystems. M07 centralizes AI policy selection while leaving route, safety, verification, completion, and persistence authority in current owners. See [`ROADMAP.md`](ROADMAP.md) for order, [`CONTRACTS.md`](CONTRACTS.md) for schemas, [`UNIC_DECISION_SPEC.md`](UNIC_DECISION_SPEC.md) for the Decision Agent protocol, [`DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) for dependencies, and `roadmaps/` for stream contracts.

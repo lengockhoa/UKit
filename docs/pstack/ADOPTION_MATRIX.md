@@ -92,9 +92,25 @@ Each concept is judged on user value, frequency, risk reduction, fit with existi
 | Runtime/trace forensics | Some diagnostics exist | Adapt on demand | Diagnostics | Useful for real liveness/performance incidents, not every task | M02.2/M05 |
 | Full benchmark laboratory | Expensive and broad | Defer | Evaluation framework | Start with golden route/evidence fixtures and representative tasks | M05 |
 
+## User-Directed Post-Master Extension — UNIC Decision Agent
+
+This section records a 2026-09-22 user-directed extension. It is not one of the 202 master-derived traceability rows and does not alter their decision totals.
+
+| Extension concept | UKit baseline | Decision | Target owner | Rationale / constraint | Earliest roadmap |
+|---|---|---|---|---|---|
+| Project-wide Decision Agent | Decisions distributed across canonical owners | Adapt as one AI policy gateway | Thin typed adapter consumed by current owners | All consequential nondeterministic choices pass through `unic-decision`; no second policy authority | M07.1 |
+| Mandatory pre-lane preflight | Router/model decisions occur through current policy | Merge after core | Route/execution/model owners | Atomically choose lane, model, effort, rigor, capabilities, verification, lease before cache epoch | M07.1-M07.3 |
+| Dynamic reasoning effort | Fixed role/tier policy, host-dependent effort support | Adapt | Existing model policy + host capability map | Portable low/medium/high/max; only host-supported native mappings | M07.1-M07.3 |
+| Decision leases | No universal typed-decision lease | Adapt from Astra-Ares pattern | Decision Agent + existing continuation state | Avoid asking on every generation; invalidate on new evidence/input/failure/settings change | M07.1-M07.3 |
+| Cache-aware setting changes | Prompt-cache rules exist, no Decision Agent epoch contract | Adapt | Existing prompt-cache policy + host adapters | Decide before lane; mid-lane change only through verified native cache-safe update, otherwise new epoch | M07.1-M07.4 |
+| Apply acknowledgement | Existing receipts but no typed setting acknowledgement | Merge | Host adapter + existing ledger | Log applied only after fresh host execution context confirms actual settings | M07.1 |
+| Complete decision catalog | No central registry of every consequential AI choice | Merge metadata | Existing owners + M07 catalog | CI coverage without moving route/safety/completion ownership | M07.2-M07.4 |
+| Recursive self-decision | No need | Reject | Deterministic bootstrap policy | Agent cannot decide whether/how to call itself; prevents infinite regress | M07.1 |
+| Astra-Ares patched-Codex architecture | UKit supports multiple engines | Reject as implementation; adopt patterns | Cross-engine adapters | Keep checkpoint/lease/ack patterns, not native fork/socket/provider architecture | M07.1-M07.4 |
+
 ## Consolidated Target Subsystems
 
-The master lists up to 23 conceptual systems. UKit should implement at most eight coherent ownership areas, most of which already exist:
+The master lists up to 23 conceptual systems. The core remains eight coherent ownership areas, most already present. M07 adds one thin cross-cutting Decision Agent adapter rather than a ninth independent policy subsystem:
 
 | Ownership area | Absorbed concepts |
 |---|---|
@@ -106,6 +122,7 @@ The master lists up to 23 conceptual systems. UKit should implement at most eigh
 | Continuity & Autonomy | continuation, handoff, bounded recovery, stop policy |
 | Learning & Overlays | reflection, candidates, conflict detection, scoped promotion |
 | Evaluation & Diagnostics | route fixtures, quality/cost metrics, cross-engine conformance, forensics |
+| Cross-cutting Decision Agent adapter | mandatory typed preflight/checkpoints, effort/lease/cache/application protocol; no independent route/safety/completion state |
 
 No ownership area is permission to create a package immediately. Package boundaries follow demonstrated cohesion in source.
 

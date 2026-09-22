@@ -1,7 +1,7 @@
 Command: handoff-fullstack
 Goal: Reduce UKit per-turn token cost and latency: configurable output-compression budget, slimmer system prompt, tighter unattended retry, hook-deadline/stall audit, omp session-end memory capture.
 Base: main
-Phase: implement
-Cursor: wave 1 committed (4/4 pending_review); wave 2 — TASK-004 running
-Next: collect TASK-004, commit wave 2, dispatch reviewers for all 5 tasks
+Phase: review
+Cursor: all 5 tasks pending_review; reviewers C45RevA (T001+T002) + C45RevB (T003+T004+T005) running
+Next: collect verdicts, fix rounds if any, docs sync, archive, publish
 QuietScans: 0/2

@@ -25,7 +25,7 @@ The governing rule is:
 
 ## One Architecture, Not Many Proposals
 
-All accepted ideas map into five existing ownership areas:
+The core pstack-derived work maps into five existing ownership areas. A seventh, post-core stream adds one project-wide Decision Agent as the AI policy gateway while preserving those owners:
 
 | Existing owner | Capabilities merged into it |
 |---|---|
@@ -34,22 +34,24 @@ All accepted ideas map into five existing ownership areas:
 | Verification + execution ledger | proportional verification, artifact evidence, completion predicates, escalation receipts |
 | Continuation + memory/learning | workflow phase, hypotheses/decisions, handoff, candidate overlays |
 | Tests + diagnostics | behavioral evaluation, cost/latency guardrails, cross-engine conformance |
+| Decision Agent adapter | mandatory pre-lane decision bundle, typed question transport, leases, cache epochs, application acknowledgement; existing owners retain policy/state authority |
 
-“Bug fix,” “issue implementation,” “architect,” “Arena,” “Swarm,” and similar pstack concepts are workflow policies or conditional modes inside these owners. They are not new top-level engines.
+“Bug fix,” “issue implementation,” “architect,” “Arena,” “Swarm,” and similar pstack concepts are workflow policies or conditional modes inside these owners. They are not new top-level engines. The Decision Agent is a single project-wide gateway for consequential nondeterministic choices, not a second router: it selects only from candidates and constraints produced by those owners.
 
 ## Control Flow
 
 ```text
 request
-  -> existing task router resolves intent and preliminary lane
-  -> execution contract adds rigor and ceremony ceiling
-  -> bounded context supplies evidence
-  -> same route is finalized
-  -> only relevant capabilities activate
-  -> execute, verify, complete or escalate
+  -> existing owners derive hard-safe candidates and bounded state
+  -> Decision Agent mandatory preflight
+  -> choose lane + execution model + reasoning effort + rigor + capabilities + lease
+  -> validate bundle and open one cache epoch
+  -> execute within the accepted lease
+  -> ask again only at a registered boundary or invalidation
+  -> verify, complete or escalate under deterministic gates
 ```
 
-Execution mode answers what kind of work is happening. Rigor answers how much ceremony and proof that work may consume. Both live in one resolved route object.
+Execution mode answers what kind of work is happening. Rigor answers how much ceremony and proof that work may consume. Both live in one resolved route object. M01-M05 first establish these deterministic owners; M07 then makes `unic-decision` the mandatory AI policy gateway. Lane/model/effort are selected before lane start to preserve cache. Mid-lane effort changes are allowed only when the host proves a cache-safe native update; otherwise UKit records a new cache epoch and runs a fresh preflight.
 
 ## Documents
 
@@ -57,18 +59,19 @@ Execution mode answers what kind of work is happening. Rigor answers how much ce
 - [`MASTER_INDEX.md`](MASTER_INDEX.md) — exhaustive level-1 section inventory and part-level disposition.
 - [`TRACEABILITY.md`](TRACEABILITY.md) — one decision/destination/gate for all F001–F130, 23 playbooks, 24 skills, 2 subagents, and 23 principles.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — merged target contract, ownership map, and invariants.
-- [`CONTRACTS.md`](CONTRACTS.md) — route, budget, capability, evidence, workflow, continuation, learning, and evaluation schemas.
+- [`CONTRACTS.md`](CONTRACTS.md) — route, budget, capability, evidence, workflow, continuation, learning, evaluation, and typed-decision schemas.
+- [`UNIC_DECISION_SPEC.md`](UNIC_DECISION_SPEC.md) — normative project-wide Decision Agent protocol, preflight, effort/lease, cache, fallback, and conformance specification.
 - [`ADOPTION_MATRIX.md`](ADOPTION_MATRIX.md) — consolidated keep/merge/adapt/experiment/defer/reject decisions.
-- [`ROADMAP.md`](ROADMAP.md) — six implementation streams and sixteen incremental milestones.
+- [`ROADMAP.md`](ROADMAP.md) — seven implementation streams and twenty incremental milestones.
 - [`DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) — milestone DAG, critical paths, and safe parallel boundaries.
 - [`IMPLEMENTATION_MAP.md`](IMPLEMENTATION_MAP.md) — expected source/mirror/test changes file by file.
 - [`TEST_MATRIX.md`](TEST_MATRIX.md) — rigor, escalation, workflow, artifact, state, fault, and cross-engine coverage.
 - [`MIGRATION_ROLLBACK.md`](MIGRATION_ROLLBACK.md) — staged compatibility, schema/config migration, promotion, and rollback.
-- [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) — implementation queue for all sixteen milestones.
+- [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) — implementation queue for all twenty milestones.
 - [`STATUS.md`](STATUS.md) — compact program status and next action.
 - [`roadmaps/`](roadmaps/) — stream-level specifications and boundaries.
 
-## Six Implementation Streams
+## Seven Implementation Streams
 
 | ID | Stream | Existing owners extended |
 |---|---|---|
@@ -78,8 +81,9 @@ Execution mode answers what kind of work is happening. Rigor answers how much ce
 | M04 | Continuity & Safe Learning | continuation, execution ledger, memory and learning candidates |
 | M05 | Evaluation & Cross-Engine Rollout | tests, diagnostics, adapter parity |
 | M06 | Advanced Capability Experiments | existing orchestrator/model tiers behind gates only |
+| M07 | Project-wide UNIC Decision Agent | thin typed adapter plus route/model/workflow/verification owners |
 
-M01-M03 deliver the new daily UKit. M04 preserves continuity and enables safe improvement. M05 decides whether behavior is promoted. M06 is not part of the default runtime unless experiments prove net value.
+M01-M03 deliver the new daily UKit. M04 preserves continuity and enables safe improvement. M05 decides whether behavior is promoted. M07 then installs the mandatory Decision Agent through four post-core milestones. M06 is optional and independent; any promoted M06 decision joins the M07 catalog.
 
 ## Implementation Rule
 

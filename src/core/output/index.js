@@ -1245,6 +1245,7 @@ export async function captureCompressedToolOutput(
     command: String(command ?? '').trim(),
     stdoutHash: buildCompactMachineKey('stdout', stripAnsi(stdout)),
     stderrHash: buildCompactMachineKey('stderr', stripAnsi(stderr)),
+    exitCode,
     maxTokens,
     maxLines,
   });

@@ -2,7 +2,7 @@
 
 ## Strategy
 
-The program has six implementation streams, not a new subsystem for every pstack idea. It contains sixteen incremental milestones so work can ship in small, trackable cycles. Every milestone modifies an existing owner or adds a thin policy consumed by that owner. Detailed dependencies, contracts, file surfaces, tests, migration, and implementation tasks live in the companion documents linked below.
+The program has seven implementation streams, not a new subsystem for every pstack idea. It contains twenty incremental milestones so work can ship in small, trackable cycles. M01-M05 establish and evaluate the deterministic core; M07 then adds a project-wide Decision Agent for all consequential AI policy; M06 remains optional experimentation. Every milestone modifies an existing owner or adds a thin adapter/policy consumed by that owner. Detailed dependencies, contracts, file surfaces, tests, migration, and implementation tasks live in the companion documents linked below.
 
 ```text
 M01 Unified route and rigor
@@ -10,7 +10,8 @@ M01 Unified route and rigor
   -> M03 verification and conditional design
   -> M04 continuity and learning
   -> M05 integrated evaluation
-  -> M06 optional experiments
+       -> M07 project-wide Decision Agent
+  -> M06 optional experiments (independent after its existing gates)
 ```
 
 Evaluation fixtures begin in the first milestone even though integrated promotion happens in M05.
@@ -179,14 +180,57 @@ Only after stable route, workflow, evidence, continuation, and evaluation contra
 
 **Exit gate:** finite no-progress breaker, isolation, rollback, and completion evidence hold under fault injection; no automatic promotion to default.
 
+## M07 — Project-wide UNIC Decision Agent
+
+**Entry gate:** M01-M05 behavior is installed, evaluated, rollback-proven, and conformant across supported engines. M06 does not block M07.
+
+**Existing owners:** task router, execution contracts, model/subagent policy, route catalog, verification planner, workflow/continuation/learning owners, ledger, UNIC provider handling, and cross-engine adapters.
+
+**Outcome:** one Decision Agent backed by logical model `unic-decision` is the mandatory AI policy gateway before lane start and at every later registered consequential decision boundary. It does not replace deterministic owner authority.
+
+### Milestone M07.1 — Decision Agent protocol, preflight, and cache contracts
+
+Implement the thin typed protocol specification, host model/effort capability maps, atomic preflight, decision leases, cache epochs, apply acknowledgements, redaction, circuit breaking, deterministic fallback, and offline fixtures behind `off`.
+
+**Usable improvement:** one safe interface exists for lane/model/reasoning/rigor/capability decisions without changing runtime behavior.
+
+**Exit gate:** choice/noul/score batches, multilingual routing, low/medium/high/max mapping, invalid output, lease invalidation, cache-safe and new-epoch paths, zero tool execution/feed-back, and secret handling pass offline.
+
+### Milestone M07.2 — Complete decision catalog and shadow preflight
+
+Inventory every consequential nondeterministic choice in M01-M05. Register its stable key, owner, candidates, hard constraints, probability/fallback policy, cache sensitivity, and lease. Run an atomic shadow preflight before each eligible lane and later shadow batches at registered boundaries while baseline policy remains authoritative.
+
+**Usable improvement:** maintainers can compare proposed lane/model/effort and all other policy choices before enforcement.
+
+**Exit gate:** no uncovered consequential AI decision; preflight precedes lane start; shadow adds at most one R0/R1 batch; leases suppress redundant calls; telemetry is bounded and redacted; failure leaves baseline unchanged.
+
+### Milestone M07.3 — Bounded Decision Agent enforcement
+
+Canary atomic preflight on low-risk task classes, then progressively enforce workflow/verification and design/review/continuation/learning families. Existing owners validate raw probability, host capability, cache compatibility, hard floors, and completion requirements before committing answers.
+
+**Usable improvement:** the Decision Agent consistently chooses lane, model, reasoning effort, and later policy while generation models focus on execution.
+
+**Exit gate:** canaried families meet baseline quality/latency/cost; every applied setting has a host acknowledgement; unsafe cache changes start a fresh epoch; outage and abstention follow deterministic policy; no safety/completion bypass exists.
+
+### Milestone M07.4 — Default project coverage and cross-engine conformance
+
+Promote registered families to default after evidence. Enforce CI coverage for new AI decisions, prove Claude/Codex/OMP logical conformance, and require later M06 experiments to consume the same catalog.
+
+**Usable improvement:** the entire project has one auditable AI decision plane with dynamic reasoning effort and cache-aware execution.
+
+**Exit gate:** every enabled lane starts from accepted/fallback preflight; no active legacy AI judge exists outside the catalog; cross-engine adapters agree on normalized decisions/fallback; global and family rollback pass outage simulations.
+
+Detailed normative behavior is in [`UNIC_DECISION_SPEC.md`](UNIC_DECISION_SPEC.md) and [`roadmaps/M07-unic-decision-plane.md`](roadmaps/M07-unic-decision-plane.md).
+
 ## Companion Implementation Specifications
 
 - [`CONTRACTS.md`](CONTRACTS.md) defines the additive data/state contracts shared by the streams.
+- [`UNIC_DECISION_SPEC.md`](UNIC_DECISION_SPEC.md) defines the Decision Agent protocol, mandatory preflight, effort/lease, cache, application, fallback, and conformance rules.
 - [`DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) defines the milestone DAG and safe parallel lanes.
 - [`IMPLEMENTATION_MAP.md`](IMPLEMENTATION_MAP.md) maps each milestone to likely current source, shipped mirror, and test owners.
 - [`TEST_MATRIX.md`](TEST_MATRIX.md) defines positive, negative, artifact, continuation, fault, and adapter coverage.
 - [`MIGRATION_ROLLBACK.md`](MIGRATION_ROLLBACK.md) defines off/shadow/canary/default rollout and rollback boundaries.
-- [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) decomposes all sixteen milestones into implementation-sized tasks.
+- [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) decomposes all twenty milestones into implementation-sized tasks.
 
 ## Dependency and Parallelism
 
@@ -198,6 +242,7 @@ Only after stable route, workflow, evidence, continuation, and evaluation contra
 | M04 | Stable M02/M03 state vocabulary | M05 metric definitions |
 | M05 | Evidence from all earlier milestones | Runs continuously from M01 |
 | M06 | M03-M05 exit gates | Isolated experiments only |
+| M07 | M01-M05 installed/evaluated/rollback-proven | Protocol fixtures and endpoint revalidation may prepare earlier; enforcement waits |
 
 Shared canonical files and installed mirrors are changed serially. Read-only research and independent fixture design may run in parallel.
 
@@ -209,4 +254,4 @@ If an implementation cycle changes the package version, the repository policy re
 
 ## Program Completion
 
-The merged UKit is complete when tiny work remains tiny, normal bug and issue work completes with stronger targeted proof, hidden risk escalates before unsafe completion, architecture and multi-agent modes stay evidence-gated, interrupted work resumes correctly, learning remains candidate-based, and the same capability-role contracts hold across supported engines.
+The merged UKit is complete when tiny work remains tiny, normal bug and issue work completes with stronger targeted proof, hidden risk escalates before unsafe completion, architecture and multi-agent modes stay evidence-gated, interrupted work resumes correctly, learning remains candidate-based, and the same capability-role contracts hold across supported engines. The post-core program is complete when every enabled lane also begins with a validated Decision Agent preflight, every later consequential AI choice is cataloged, execution model and reasoning effort are host-valid and cache-aware, and deterministic safety/completion behavior survives decision-service outage.

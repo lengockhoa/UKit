@@ -1,6 +1,6 @@
 # Dependency Graph and Delivery Order
 
-> Scope: the six merge-first streams and sixteen milestones in [`ROADMAP.md`](ROADMAP.md).
+> Scope: the seven merge-first streams and twenty milestones in [`ROADMAP.md`](ROADMAP.md).
 > Rule: dependencies are behavioral contracts, not permission to create parallel subsystems.
 
 ## Program DAG
@@ -36,6 +36,12 @@ graph TD
   M052 --> M061[M06.1 Arena, Swarm, judge experiments]
   M052 --> M062[M06.2 Dynamic workflow/program experiment]
   M061 --> M062
+  M052 --> M071[M07.1 Decision protocol and preflight contracts]
+  M071 --> M072[M07.2 Catalog and shadow preflight]
+  M072 --> M073[M07.3 Bounded enforcement]
+  M073 --> M074[M07.4 Default coverage and conformance]
+  M061 -. promoted choices register .-> M074
+  M062 -. promoted choices register .-> M074
 ```
 
 ## Critical Path

@@ -279,6 +279,34 @@ describe('output compression', () => {
     expect(secondHistory.entries[0]?.timestamp).toBeGreaterThan(firstTimestamp);
   });
 
+  it('does not serve a stale cached summary when only the exit code changes', async () => {
+    const projectRoot = path.join(tmpDir, 'demo-project');
+    const basePayload = {
+      command: 'npx vitest run',
+      stdout: [
+        ' RUN  v2.1.9 /repo',
+        'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+        'Error: invalid token',
+        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+        '      Tests  1 failed | 42 passed (43)',
+      ].join('\n'),
+      stderr: '',
+      promptCache: true,
+      maxTokens: 120,
+    };
+
+    const failed = await captureCompressedToolOutput(projectRoot, { ...basePayload, exitCode: 1 });
+    const passed = await captureCompressedToolOutput(projectRoot, { ...basePayload, exitCode: 0 });
+
+    expect(failed.fromCache).toBe(false);
+    expect(passed.fromCache).toBe(false);
+    expect(passed.requestKey).not.toBe(failed.requestKey);
+    expect(passed.summary).toContain('(exit 0)');
+    expect(passed.summary).not.toContain('(exit 1)');
+  });
+
   it('writes distinct recovery files for repeated identical command failures', async () => {
     const projectRoot = path.join(tmpDir, 'demo-project');
     const payload = {

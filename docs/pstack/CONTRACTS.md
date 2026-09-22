@@ -364,6 +364,155 @@ Stable policy ignores unapproved candidates. An overlay is a delta, never a copi
 
 Fixtures assert logical decisions and evidence, not exact prose. Telemetry contains codes, counts, outcome classes, and timing classes only.
 
+## C13 — DecisionQuestion and DecisionBatch
+
+**Owner:** thin M07 Decision Agent protocol adapter; candidates, constraints, and state remain owned by the calling route/model/workflow/verification owner.
+
+```js
+{
+  decisionKey,
+  schemaVersion,
+  family,                  // preflight | route | rigor | capability | workflow | verify | review | resume | learn
+  owner,
+  kind,                    // choice | noul | score
+  instruction,
+  candidates: [],          // already shortlisted, hard-safe protocol labels
+  hardConstraintRefs: [],
+  probabilityPolicyRef,
+  fallbackPolicyRef,
+}
+```
+
+```js
+{
+  batchVersion: 1,
+  batchId,
+  boundary,                // preflight | lease-expired | invalidated | phase-boundary | explicit-checkpoint
+  stateFingerprint,
+  cacheEpoch,
+  languageClass,           // english | multilingual | unknown
+  checkpoint,
+  questions: [DecisionQuestion],
+  atomicQuestionGroups: [],
+  stateBudget,
+}
+```
+
+The preflight atomic group contains lane, execution model, reasoning effort, rigor, capabilities, verification posture, and lease. Independent questions batch in one request. The adapter does not choose candidates and cannot execute response `tool_calls`. Bootstrap transport/schema/fallback choices are deterministic and cannot recursively create a question about whether to ask the Decision Agent.
+
+## C14 — DecisionAnswer and DecisionBatchResult
+
+**Owner:** M07 protocol normalization; canonical owners apply accepted answers.
+
+```js
+{
+  decisionKey,
+  schemaVersion,
+  kind,
+  value,                   // enum label | P(true) | expected ordinal score
+  probabilities,
+  confidence,              // heuristic diagnostic only
+  actProbability,
+  calibration,             // eligible | uncalibrated | unknown
+  validationStatus,
+  fallbackCode,
+}
+```
+
+```js
+{
+  batchId,
+  checkpoint,
+  finishReason,
+  status,                  // accepted | partial | abstained | invalid | unavailable | timeout | blocked-sensitive
+  answers: [DecisionAnswer],
+  requestFingerprint,
+  latencyClass,
+  circuitState,
+}
+```
+
+Hard thresholds use raw `probabilities` or noul, never heuristic `confidence`. Names are reconciled exactly; missing, duplicate, unknown, malformed, out-of-enum, and non-finite values invalidate the affected question. A no-tools message-content response is valid only for an explicit health probe.
+
+## C15 — DecisionPreflight and DecisionLease
+
+**Owner:** task routing/execution contracts/model policy, with typed resolution from the Decision Agent.
+
+```js
+{
+  preflightVersion: 1,
+  taskBoundary,
+  executionLane,
+  executionModelRole,
+  executionModelId,
+  reasoningEffort,         // portable low | medium | high | max after verified mapping
+  rigor,
+  activeCapabilities: [],
+  verificationDepth,
+  lease: {
+    unit,                   // generation | semantic-step
+    granted,
+    remaining,
+    invalidationCodes: [],
+  },
+  hostCapabilityFingerprint,
+  cacheEpoch,
+  status,                  // proposed | validated | applied | fallback | blocked
+}
+```
+
+No lane begins until the preflight is validated atomically or a complete deterministic fallback bundle is selected. Model/effort combinations must appear in the host capability map. New user input, failure, model/lane/manual change, changed hard floor, contradictory evidence, source/config revision, or phase boundary invalidates the lease.
+
+## C16 — DecisionApplicationReceipt and CacheEpoch
+
+**Owner:** execution host adapter plus current ledger/continuation owners.
+
+```js
+{
+  receiptVersion: 1,
+  batchId,
+  decisionKeys: [],
+  selected: { lane, modelRole, modelId, reasoningEffort, lease },
+  cacheEpoch: {
+    id,
+    parentId,
+    prefixFingerprint,
+    changeMode,             // pre-lane | native-cache-safe | new-epoch
+    preservationEvidenceRef,
+  },
+  hostContextFingerprint,
+  confirmation,            // native-context-captured | adapter-applied | fallback-applied
+  status,                  // applied | rejected | invalidated | unknown
+  evidenceRefs: [],
+}
+```
+
+The sequence is decide, validate, apply, capture fresh execution context, acknowledge, then log. A suggestion is not `applied`. Cache-sensitive fields are frozen inside an epoch unless a host-specific fixture proves a native update preserves prefix identity. Otherwise a change starts a new epoch. Prefix preservation is not a claim of measured cache-hit or cost savings.
+
+## C17 — DecisionCatalogEntry and ResolutionPolicy
+
+**Owner:** M07 registry metadata consumed by current owners; it is not a second router.
+
+```js
+{
+  decisionKey,
+  schemaVersion,
+  family,
+  owner,
+  kind,
+  candidatePolicy,
+  hardConstraints: [],
+  probabilityPolicy,
+  fallbackPolicy,
+  telemetryClass,
+  rolloutStage,            // off | shadow | canary | default
+  cacheSensitivity,
+  leasePolicy,
+}
+```
+
+Every consequential nondeterministic AI choice is registered or explicitly declared deterministic. CI enforces coverage after M07.4. Existing owners remain authoritative for hard eligibility, permissions, safety, transitions, verification requirements, completion, and persistence.
+
 ## Versioning and Validation
 
 Additive optional fields retain the current major version. Removing/renaming fields, changing enum meaning, or changing completion semantics requires a new version and compatibility reader. Validators reject impossible combinations such as R0 plus D3, suppressed required evidence, a lower-rigor escalation target, or a completed mutation with no required write evidence.
