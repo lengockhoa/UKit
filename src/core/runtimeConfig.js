@@ -205,9 +205,8 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     memory: {
       enabled: true,
-      autoCapture: true,
       progressiveRetrieval: true,
-      maxInjectionTokens: 1000,
+      maxInjectionTokens: 320,
       archiveAfterDays: 30,
       maxSessions: 20,
       maxArchivedSessions: 50,
@@ -557,7 +556,6 @@ export function validateRuntimeConfig(config) {
     errors.push('memory must be an object.');
   } else {
     pushBooleanError(errors, config.memory.enabled, 'memory.enabled');
-    pushBooleanError(errors, config.memory.autoCapture, 'memory.autoCapture');
     pushBooleanError(errors, config.memory.progressiveRetrieval, 'memory.progressiveRetrieval');
     pushPositiveNumberError(errors, config.memory.maxInjectionTokens, 'memory.maxInjectionTokens');
     pushPositiveNumberError(errors, config.memory.archiveAfterDays, 'memory.archiveAfterDays');

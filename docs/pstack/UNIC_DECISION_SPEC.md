@@ -7,7 +7,7 @@
 
 ## 1. Purpose
 
-This specification defines how UKit uses the UNIC-hosted Laya model as a typed decision plane after the core pstack-derived M01-M05 control plane is installed and evaluated. The model does not generate prose. UKit gives it compact state plus typed questions and consumes typed answers as decision evidence.
+This specification defines a project-wide **Decision Agent** backed by the UNIC-hosted Laya typed-decision model after the core pstack-derived M01-M05 control plane is installed and evaluated. Before UKit opens an execution lane, the Decision Agent receives compact state and resolves the initial decision bundle: lane, execution model, reasoning effort, rigor, capability set, verification posture, and decision lease. During execution, every other consequential nondeterministic choice returns to the same agent at a registered boundary. The backing model does not generate prose; it returns typed decision evidence.
 
 The intended split is:
 
@@ -21,9 +21,11 @@ deterministic code = validate, authorize, enforce invariants, complete
 
 ## 2. Normative Terms
 
-`MUST`, `MUST NOT`, `SHOULD`, and `MAY` are normative. A decision point is consequential when its result changes route, rigor, active capability, workflow state, verification/review depth, escalation, continuation, learning classification, or another completion-relevant policy.
+`MUST`, `MUST NOT`, `SHOULD`, and `MAY` are normative. A decision point is consequential when its result changes lane, execution model, reasoning effort, route, rigor, active capability, workflow state, verification/review depth, escalation, continuation, learning classification, or another completion-relevant policy.
 
-A registered decision is a versioned catalog entry. A hard invariant is deterministic policy that no model answer can weaken. An abstention is a valid result that delegates to the declared deterministic fallback. A decision family is a rollback and rollout boundary.
+A registered decision is a versioned catalog entry. A hard invariant is deterministic policy that no model answer can weaken. An abstention is a valid result that delegates to the declared deterministic fallback. A decision family is a rollback and rollout boundary. A decision boundary is a lifecycle checkpoint at which fresh evidence can change an accepted choice. A decision lease is the bounded number of future generations or semantic steps for which an accepted choice remains valid. A cache epoch is the interval during which cache-sensitive execution settings and the stable prompt prefix remain compatible.
+
+The Decision Agent is mandatory for AI-selected policy when its family is enabled, but it is not recursively consulted about its own transport, checkpoint, schema validation, timeout, fallback, or whether to consult itself. Those bootstrap decisions are deterministic configuration. This termination rule prevents an infinite meta-decision loop.
 
 ## 3. Provider and Model Resolution
 
@@ -33,7 +35,27 @@ The preferred checkpoint is `unic-decision/laya-multilingual`. It MUST be used f
 
 The endpoint is the configured UNIC OpenAI-compatible `/v1/chat/completions` endpoint. Endpoint and credentials MUST come from existing provider configuration or environment indirection. The repository MUST NOT contain a literal API key. If the gateway supports the short server alias `unic-decision`, configuration MAY resolve to it; otherwise UKit sends the explicit checkpoint ID.
 
-## 4. Decision Registry Contract
+## 4. Mandatory Preflight and Lane Gate
+
+No execution lane may begin from an undecided AI policy state. The route owner first computes hard eligibility and a bounded candidate set, then sends one batched preflight containing all independent initial questions. The minimum bundle is:
+
+```js
+{
+  executionLane,          // one eligible canonical execution mode
+  executionModelRole,     // lite | code | smart | another host-declared role
+  reasoningEffort,        // one value supported by the selected host/model
+  rigor,                  // R0-R4 inside deterministic floors
+  activeCapabilities,
+  verificationDepth,
+  leaseLength,
+}
+```
+
+The owner validates cross-field compatibility before opening the lane. If a chosen model does not support a chosen effort, the combination is rejected rather than coerced silently. If a model change would invalidate cache or require a new process/session, it is made before lane entry. If preflight is unavailable, the owner uses its declared deterministic baseline bundle or stops explicitly when no safe baseline exists.
+
+A preflight answer is atomic for lane opening: UKit never starts with half of a new bundle and half of an old bundle. Optional unrelated questions can fail independently.
+
+## 5. Decision Registry Contract
 
 Every registered entry has this logical shape:
 
@@ -60,7 +82,7 @@ Keys are stable and semantic, for example `route.intent-kind.v1`, `route.rigor.v
 
 A CI coverage guard MUST identify consequential model-based decisions that are neither registry-backed nor explicitly declared deterministic. The guard MAY begin as an allowlisted audit in M07.2 and become enforcing only in M07.4.
 
-## 5. State Packet
+## 6. State Packet
 
 The last message content is the decision state. It MUST be a compact, deterministic serialization of approved features rather than raw conversation text.
 
@@ -84,7 +106,7 @@ Fields are omitted when irrelevant. Values use short stable codes. Full prompts,
 
 The multilingual request, including state, descriptions, and labels, MUST fit the validated 1,024-token budget. Guaranteed-English requests MUST fit 512 tokens. Runtime uses a deterministic estimator plus a conservative byte/character backstop. Oversize state yields `state-too-large` and fallback; it is never silently truncated in a way that changes meaning.
 
-## 6. Candidate Derivation
+## 7. Candidate Derivation
 
 Candidates are built deterministically before inference. The model cannot invent a route, capability, command, tool, permission, or completion state.
 
@@ -92,7 +114,7 @@ Choice questions SHOULD use at most 11 short, mutually distinguishable labels. M
 
 Candidate labels are protocol-local IDs such as `r0`, `r1`, `targeted`, or `impact`; user-facing prose remains outside the protocol.
 
-## 7. Question Encoding
+## 8. Question Encoding
 
 One network request SHOULD batch all independent questions available at a decision boundary. Questions that depend on earlier answers require another boundary and another budgeted batch; callers MUST NOT serialize independent questions into separate calls.
 
@@ -118,7 +140,7 @@ A string enum encodes `choice`. A boolean property encodes `noul`, interpreted a
 
 `temperature`, `stream`, and `tool_choice` are not relied upon because the endpoint ignores them. Callers MAY omit them.
 
-## 8. Response Parsing
+## 9. Response Parsing
 
 For a registered decision request, `choices[0].message.tool_calls` is the answer collection and `finish_reason: "tool_calls"` indicates completion. Each returned call is data only.
 
@@ -145,7 +167,7 @@ The adapter validates batch count, unique names, known names, answer ordering or
 
 A request with no tools belongs only to an explicit health probe. Its plain text `message.content` MUST NOT be interpreted as a registered policy decision.
 
-## 9. Decision Application
+## 10. Decision Application
 
 The canonical owner applies the answer in this order:
 
@@ -162,7 +184,7 @@ No answer directly mutates state. The adapter returns evidence; the owner commit
 
 Monotonic escalation remains deterministic: a model MAY recommend a higher level, but a lower recommendation cannot erase discovered risk during the same mutating run.
 
-## 10. Probability Policy
+## 11. Probability Policy
 
 Each decision family defines thresholds from evaluation data, not from the model's `confidence` field. A typical policy has:
 
@@ -178,12 +200,13 @@ For noul, thresholds use `noul`. For choice, thresholds use the selected label's
 
 Low certainty is not failure. It is an abstention or conservative escalation. On security/destructive/high-risk state, uncertainty MUST choose the hard deterministic floor or an explicit blocker.
 
-## 11. Decision Families
+## 12. Decision Families
 
 The initial catalog covers:
 
 | Family | Required questions | Deterministic authority retained |
 |---|---|---|
+| Preflight | execution lane, execution model, reasoning effort, lease length | host capability map, cache epoch, atomic lane gate |
 | Route | intent kind, mutability recommendation, eligible execution lane | lane eligibility and no-write-debt validation |
 | Rigor | risk propositions, R0-R4 recommendation | hard R3/R4 floors and monotonic escalation |
 | Capability | activate/suppress/recommend eligible capability | availability, conflicts, required capabilities, active-set cap |
@@ -195,13 +218,31 @@ The initial catalog covers:
 
 M06 Arena, Swarm, smart judge, and dynamic composition decisions join this catalog only if those experiments are enabled. `unic-decision` can select or score candidates; it does not replace generative candidate production.
 
-## 12. Batching and Ceremony Budget
+## 13. Reasoning Effort, Decision Leases, and Cache Epochs
+
+Reasoning effort is a first-class typed decision. The candidate list comes from the selected host/model's declared capabilities. The portable UKit vocabulary is `low`, `medium`, `high`, and `max`; adapters MAY map to native values such as `minimal`, `xhigh`, or another provider-specific level only through an explicit capability map. Unsupported values are never guessed.
+
+The effort question asks for the lowest level sufficient for the **next unresolved work**, considering error cost and rework rather than prompt length, terminology, or effort already spent. A file read can require low effort while interpreting its evidence can require high effort. A failed tool call is an invalidation signal, not automatic escalation.
+
+The Decision Agent also chooses a lease from an owner-bounded set such as `1`, `2`, `5`, or `10` generations/semantic steps. While a lease remains valid, UKit reuses the accepted bundle without another remote decision call. A new user instruction, failed tool/check, model/lane change, manual override, risk-floor change, contradictory evidence, source/config revision, or phase boundary invalidates the lease.
+
+Cache policy is explicit:
+
+- Lane, execution model, and initial effort are decided before the execution lane and cache epoch begin.
+- Cache-sensitive fields are frozen for that epoch unless the host exposes a verified native update that preserves the original prefix/cache identity.
+- A verified cache-safe reasoning update MAY be applied inside the epoch after a checkpoint decision and native acknowledgement.
+- A model or lane switch that is not proven cache-safe closes the current epoch, records the boundary, and starts the next lane with a fresh preflight. It is never described as cache-preserving.
+- Prefix-preservation fixtures prove protocol compatibility only; cache-hit rate, token savings, and cost savings require workload measurement.
+
+Every applied setting follows `decide -> validate -> apply -> capture fresh execution context -> acknowledge -> log`. A suggestion is not recorded as applied until the execution host confirms the actual lane/model/effort. There is one active Decision Agent owner per task/turn to prevent overlapping settings writers.
+
+## 14. Batching and Ceremony Budget
 
 A decision batch is a tool call for Ceremony Budget accounting but not a subagent or smart-generation call. The route budget gains `maxDecisionBatches` and `maxDecisionQuestions`. R0/R1 permits at most one batch at the initial boundary and no retry batch. Higher rigor may allow additional dependency boundaries, but batching remains preferred.
 
 Transport retry is allowed only for safe transient conditions and within the owner's existing recovery limits. A retry repeats the identical idempotent request; changed state creates a new batch ID and evidence boundary.
 
-## 13. Availability and Fallback
+## 15. Availability and Fallback
 
 The decision adapter returns one of: `accepted`, `abstained`, `invalid`, `unavailable`, `timeout`, `blocked-sensitive`, or `unsupported`.
 
@@ -209,7 +250,7 @@ A circuit breaker uses bounded failure count and cooldown from runtime config. W
 
 Fallback is the pre-M07 deterministic policy. If no safe fallback exists, the owner returns an explicit blocker. Fallback MUST preserve hard floors and MUST NOT invoke an unregistered generative judge as a hidden substitute.
 
-## 14. Security and Data Handling
+## 16. Security and Data Handling
 
 The existing sensitive-data gate runs before serialization and before transport. A positive detection blocks the request and selects fallback. Redaction after transmission is insufficient.
 
@@ -217,7 +258,7 @@ Logs and receipts MAY contain decision key, schema/policy version, candidate IDs
 
 TLS and provider authentication follow existing UNIC gateway policy. Live integration tests use injected credentials and remain opt-in. Error messages redact URLs when they include query secrets.
 
-## 15. Configuration
+## 17. Configuration
 
 The conceptual configuration is:
 
@@ -236,6 +277,14 @@ The conceptual configuration is:
     maxStateTokens: { multilingual: 1024, english: 512 },
     maxEnumLabels: 11,
     maxBatchQuestions,
+    preflightRequired: true,
+    portableReasoningEfforts: ['low', 'medium', 'high', 'max'],
+    leaseChoices: [1, 2, 5, 10],
+    cachePolicy: {
+      decideBeforeLane: true,
+      freezeCacheSensitiveFields: true,
+      requireVerifiedNativeUpdate: true,
+    },
     circuitBreaker: {},
     families: {},
   }
@@ -244,26 +293,34 @@ The conceptual configuration is:
 
 Actual defaults are validated during M07.1-M07.2. Configuration MUST support global emergency disable and per-family off/shadow/canary/default stages. Existing keys are not repurposed silently.
 
-## 16. Receipts and Continuity
+## 18. Receipts and Continuity
 
-A compact receipt references request fingerprint, decision keys, model/checkpoint, normalized outcomes, policy version, probability bands, fallback codes, and source snapshot. Raw state and raw responses are excluded.
+A compact receipt references request fingerprint, decision keys, Decision Agent/checkpoint, selected execution lane/model/reasoning effort, lease, cache epoch, normalized outcomes, application acknowledgement, policy version, probability bands, fallback codes, and source snapshot. Raw state and raw responses are excluded.
 
 On resume, accepted decisions are reused only if registry version, state fingerprint, source/config snapshot, and probability policy still match. Otherwise affected decisions are recomputed. Older readers ignore additive decision receipts.
 
-## 17. Observability and Evaluation
+## 19. Observability and Evaluation
 
-Metrics include decision coverage, agreement with baseline, correction rate, acceptance/abstention/fallback rates, probability bands, language route, invalid-response rate, batch size, state-size class, latency class, circuit events, safety-floor conflicts, and downstream completion quality.
+Metrics include decision coverage, preflight completeness, lane/model/effort distribution, effort corrections, lease reuse and invalidation, cache-epoch changes, native application acknowledgements, agreement with baseline, acceptance/abstention/fallback rates, probability bands, language route, invalid-response rate, batch size, state-size class, latency class, circuit events, safety-floor conflicts, and downstream completion quality.
 
 The claim that latency is approximately 11 ms is a supplied benchmark hypothesis, not a UKit guarantee. M07.2 measures end-to-end local and gateway latency classes without placing volatile numbers in static policy.
 
 Telemetry is local/redacted by default. Missing usage is `unknown`, never zero.
 
-## 18. Compatibility and Versioning
+## 20. Astra-Ares Patterns Adopted and Rejected
+
+M07 adopts the strongest general patterns from Astra-Ares: decide at a checkpoint immediately before generation; choose effort and a bounded lease together; validate choices against the selected model's native capability list; invalidate leases on new input, failure, model/manual changes, and phase changes; preserve only bounded public context; require host acknowledgement before logging an applied setting; prevent duplicate active owners; retry only the same provider/request within a deadline; and distinguish prefix-preservation tests from measured cache savings.
+
+M07 does not copy Astra-Ares's patched-Codex distribution, Unix-socket bridge, provider set, large evaluator context, or failure policy wholesale. UKit spans Claude, Codex, and OMP, uses a much smaller typed state budget, and must retain deterministic fallback for ordinary policy choices. Host-native interception is used only when required for a verified cache-safe mid-lane update.
+
+Reference evidence: [Astra-Ares README](https://github.com/miuuyy/Astra-Ares), [architecture](https://github.com/miuuyy/Astra-Ares/blob/main/docs/architecture.md), [Jev decision client](https://github.com/miuuyy/Astra-Ares/blob/main/src/jev.mjs), and [turn evaluator](https://github.com/miuuyy/Astra-Ares/blob/main/src/bridge.mjs).
+
+## 21. Compatibility and Versioning
 
 Question and answer schema changes are additive within a major version. Label removal, label meaning change, probability-policy semantics, or owner transfer requires a new version and compatibility fixture. The adapter supports the immediately previous record schema during rollout.
 
-Cross-engine adapters share logical keys, candidates, hard constraints, and normalized answers. Host syntax and transport setup may differ, but no adapter may reinterpret probabilities or silently execute tool calls.
+Cross-engine adapters share logical keys, candidates, hard constraints, and normalized answers. Host syntax, supported effort values, cache-update capability, and transport setup may differ, but no adapter may reinterpret probabilities or silently execute tool calls.
 
-## 19. Acceptance Criteria
+## 22. Acceptance Criteria
 
-The specification is satisfied when every consequential nondeterministic decision in enabled scope is registered, every request is bounded/redacted/batched where possible, every answer is schema-validated and non-executable, raw probabilities govern thresholds, hard invariants cannot be waived, multilingual routing is correct, deterministic fallback works during outage, Fast Path call limits hold, receipts are resumable without raw content, and Claude/Codex/OMP agree on normalized policy outcomes.
+The specification is satisfied when every consequential nondeterministic decision in enabled scope is registered; every lane begins with a validated Decision Agent preflight; model and reasoning effort are selected from host-supported candidates; cache-sensitive settings are decided before the epoch or changed only through a verified cache-safe native path; leases suppress redundant calls and invalidate on fresh evidence; every request is bounded, redacted, and batched where possible; every answer is schema-validated and non-executable; raw probabilities govern thresholds; hard invariants cannot be waived; multilingual routing is correct; deterministic fallback works during outage; Fast Path call limits hold; applied choices have host acknowledgements; receipts are resumable without raw content; and Claude, Codex, and OMP agree on normalized policy outcomes.

@@ -1,6 +1,6 @@
 # TASK-004 — Memory flag cleanup (autoCapture, maxInjectionTokens clamp)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -88,3 +88,28 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: C45T004
+- RED_OUTPUT: `AssertionError: expected { enabled: true, …(7) } to not have property "autoCapture"` (tests/core/runtimeConfig.test.js:584) and `expect(honored).toContain(skillSignalLine)` failing at tests/hooks/reinjectContextHook.test.js:1069 under the old [160,320] clamp (config 500 still dropped the 230-token non-anchor line).
+
+### Changes
+
+- `src/core/runtimeConfig.js`: removed `memory.autoCapture` default and its `pushBooleanError` validation line; `maxInjectionTokens` default 1000 → 320.
+- `templates/ukit/storage/config.json` + `.ukit/storage/config.json`: dropped `memory.autoCapture` and `_help.memory.autoCapture`; `maxInjectionTokens` 1000 → 320; `_help.memory.maxInjectionTokens` now states the real clamp range (160–640).
+- `templates/.claude/ukit/runtime/reinject-context.mjs` + `.claude/ukit/runtime/reinject-context.mjs`: clamp `Math.min(320, …)` → `Math.min(640, …)`; fallback stays `|| 320`. Mirrors verified byte-identical (`diff -q` → IDENTICAL).
+- `tests/cli/{memoryCommand,doctorCommand,statusCommand}.test.js`: dropped `autoCapture` from fixtures; doctor/status `maxInjectionTokens` 1000 → 320 (memoryCommand keeps its deliberate non-default 120).
+- New tests: `tests/core/runtimeConfig.test.js` describe 'memory defaults (TASK-004)' (cases 1, 3); `tests/hooks/reinjectContextHook.test.js` 'honors memory.maxInjectionTokens inside [160, 640] and clamps outside it' (case 2 — uses a ~230-token non-anchor 'Recent skill signals' line; anchors are force-included and cannot observe the clamp).
+
+### Discussion note (clamp choice)
+
+Confirmed planner resolution per SPEC §15: clamp widened to [160, 640], default 320. Doc-only alternative rejected — it would leave the knob permanently misleading.
+
+### Verification
+
+`yarn test tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/hooks/reinjectContextHook.test.js tests/cli/memoryCommand.test.js tests/cli/doctorCommand.test.js tests/cli/statusCommand.test.js tests/consistency/templateParity.test.js` → 7 files, 163 tests, all passed.
+
+`grep -rn "autoCapture" src/ templates/ tests/` → zero hits outside the new compat test (case 3 requires the literal key to prove unknown-key tolerance).

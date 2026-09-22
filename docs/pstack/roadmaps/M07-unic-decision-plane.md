@@ -2,9 +2,9 @@
 
 ## Objective and User Value
 
-After the core pstack-derived control plane is installed and evaluated, route every registered probabilistic AI decision through one low-latency typed-decision capability named `unic-decision`. Generative models continue to understand, write, and explain; `unic-decision` selects bounded policy outcomes from compact state so routing becomes faster, more consistent, auditable, and multilingual.
+After the core pstack-derived control plane is installed and evaluated, create one project-wide **Decision Agent** backed by the low-latency typed capability `unic-decision`. Before any execution lane starts, it chooses the lane, execution model, reasoning effort, rigor, capability set, verification posture, and decision lease from deterministic eligible candidates. During the lane it resolves every later registered probabilistic AI choice at cache-safe decision boundaries. Generative models continue to understand, write, and explain.
 
-“Every AI decision” has an operational definition: every consequential nondeterministic choice that affects route, rigor, capability activation, workflow transition, verification depth, review disposition, escalation, or completion recommendation must be registered in the decision catalog and resolved by `unic-decision` when the decision plane is enabled. Token-level generation choices and deterministic code checks are not decision points.
+“Every AI decision” has an operational definition: every consequential nondeterministic choice that affects lane, execution model, reasoning effort, route, rigor, capability activation, workflow transition, verification depth, review disposition, escalation, continuation, learning, or completion recommendation must be registered in the decision catalog and resolved by the Decision Agent when enabled. Token-level generation choices and deterministic code checks are not decision points. The agent does not recursively decide whether or how to call itself; bootstrap transport, schema, safety, timeout, and fallback rules remain deterministic.
 
 ## Existing Owner and Baseline
 
@@ -29,17 +29,19 @@ Before implementation, revalidate the deployed UNIC endpoint and current Laya pr
 The control flow is:
 
 ```text
-existing owner builds bounded state + typed questions
-  -> deterministic safety floors and candidate shortlist
+existing owners build hard-safe candidate bundle
+  -> Decision Agent mandatory preflight before lane/cache epoch
+  -> lane + execution model + reasoning effort + rigor + capabilities + lease
+  -> validate cross-field and host/cache compatibility
+  -> open lane and execute
+  -> registered cache-safe checkpoint when lease expires or evidence invalidates it
   -> decision adapter batches eligible questions
   -> UNIC OpenAI-compatible /v1/chat/completions
   -> parse tool_calls arguments as final typed answers
-  -> validate question/answer identity and schema
-  -> apply probability policy and hard constraints
-  -> existing owner commits the decision and receipt
+  -> apply -> capture fresh host context -> acknowledge -> record receipt
 ```
 
-The adapter advises or resolves only within choices the existing owner declares safe. Hard invariants remain deterministic code: permissions, sensitive-data gates, destructive-action barriers, schema validation, finite retry limits, monotonic escalation, write ownership, required completion evidence, and release policy. A model answer can raise caution or select among allowed options; it cannot waive a floor or invent an option.
+The Decision Agent is the single AI policy gateway, but existing owners still declare candidates, hard constraints, and state transitions. Hard invariants remain deterministic code: permissions, sensitive-data gates, destructive-action barriers, schema validation, finite retry limits, monotonic escalation, write ownership, required completion evidence, and release policy. A model answer can raise caution or select among allowed options; it cannot waive a floor or invent an option. One active Decision Agent owner per task/turn prevents overlapping setting writers.
 
 ## Logical Model and Checkpoint Resolution
 
@@ -103,6 +105,7 @@ Every question has a stable key, owner, versioned schema, candidate derivation, 
 
 | Family | Example typed questions | Existing owner |
 |---|---|---|
+| Preflight | lane, execution model, reasoning effort, lease, initial verification posture | route/execution/model owners plus host capability map |
 | Intent and lane | intent kind, execution mode among shortlisted lanes | task router/execution contracts |
 | Rigor and risk | R0-R4 score, risk propositions, escalation recommendation | route policy |
 | Capability policy | activate/suppress impact, design, TDD, review, subagent, smart tier | task router/route catalog |
@@ -113,6 +116,16 @@ Every question has a stable key, owner, versioned schema, candidate derivation, 
 | Learning | candidate classification and conflict likelihood | existing learning candidate flow |
 
 Completion itself remains enforced by deterministic predicates. `unic-decision` may classify evidence relevance or recommend status, but cannot mark a mutation complete when required fresh receipts are absent.
+
+## Lane, Model, Reasoning Effort, Lease, and Cache Policy
+
+The first request is an atomic preflight before execution starts. It includes `executionLane`, `executionModelRole`, `reasoningEffort`, `rigor`, `activeCapabilities`, `verificationDepth`, and `leaseLength`. Models and efforts are shortlisted from host-declared capabilities. The portable effort vocabulary is `low`, `medium`, `high`, and `max`; adapters map only to verified native values and reject unsupported combinations.
+
+The Decision Agent chooses the lowest effort sufficient for the next unresolved work, not from prompt length or impressive vocabulary. It also chooses how long the settings are likely to remain valid from bounded lease options such as 1/2/5/10 generations or semantic steps. New user input, tool/check failure, model or lane switch, manual override, risk-floor change, contradictory evidence, config/source revision, or phase boundary invalidates the lease.
+
+Cache-affecting choices happen before the lane starts. Within a cache epoch, lane/model remain frozen unless a host explicitly proves a native cache-safe update. Reasoning effort may change mid-epoch only through that verified path; otherwise the change closes the epoch and triggers a fresh preflight. Prefix-preservation fixtures are required, but they are not evidence of real cache-hit or cost savings; those require workload metrics.
+
+Apply semantics are `decide -> validate -> apply -> capture fresh host execution context -> acknowledge -> log`. A suggestion is never logged as applied before native acknowledgement. This adapts the useful checkpoint, lease, invalidation, and acknowledgement patterns from [Astra-Ares](https://github.com/miuuyy/Astra-Ares) without importing its patched-Codex architecture.
 
 ## Probability and Confidence Policy
 
@@ -142,15 +155,15 @@ Authentication is resolved from the established UNIC provider secret mechanism. 
 
 ## Milestone M07.1 — Protocol Adapter and Contracts
 
-Define decision batch/question/answer/receipt contracts, logical model resolution, bounded state encoding, schema validation, non-executable `tool_calls` parsing, timeout/circuit-breaker behavior, redaction, and deterministic mock fixtures. Add the adapter behind `off` with no route behavior change.
+Define Decision Agent preflight/checkpoint/lease/cache-epoch plus batch/question/answer/application-receipt contracts, logical model resolution, bounded state encoding, host model/effort capability maps, schema validation, non-executable `tool_calls` parsing, timeout/circuit-breaker behavior, redaction, and deterministic mock fixtures. Add the adapter behind `off` with no route behavior change.
 
 **Usable improvement:** UKit has one safe, testable interface to the typed-decision endpoint rather than ad hoc calls.
 
-**Exit gate:** multilingual/English/auto resolution, batched questions, all response variants, malformed payloads, no-tools health probe, secret scanning, and deterministic fallback pass without executing a returned tool call.
+**Exit gate:** mandatory preflight remains disabled but fully fixture-tested; multilingual/English/auto resolution, host-supported model/effort validation, batched questions, leases and invalidation, cache-epoch rules, native acknowledgement, all response variants, malformed payloads, no-tools health probe, secret scanning, and deterministic fallback pass without executing a returned tool call.
 
 ## Milestone M07.2 — Decision Registry and Shadow Mode
 
-Inventory every consequential AI/policy choice in M01-M05, assign stable question keys and owners, and register candidate derivation plus hard constraints. Run one batched shadow request at each eligible decision boundary while existing policy remains authoritative. Compare output, probability bands, latency, state size, and language behavior.
+Inventory every consequential AI/policy choice in M01-M05, assign stable question keys and owners, and register candidate derivation plus hard constraints. Include lane, execution-model, reasoning-effort, and lease selection in the mandatory shadow preflight before lane start. Run later batched shadow requests only at registered boundaries while existing policy remains authoritative. Compare output, probability bands, latency, state size, language behavior, lease reuse, cache epochs, and application acknowledgement.
 
 **Usable improvement:** maintainers can see exactly which decisions are covered and whether `unic-decision` improves consistency before enforcement.
 
@@ -158,7 +171,7 @@ Inventory every consequential AI/policy choice in M01-M05, assign stable questio
 
 ## Milestone M07.3 — Bounded Decision Enforcement
 
-Canary decision families in increasing risk order: intent/route suggestions, rigor/capability policy, workflow/verification, then design/review/continuation/learning classifications. Existing owners apply normalized answers only after deterministic candidate, probability, and invariant checks. Hard-risk floors and completion predicates remain authoritative.
+Canary the atomic preflight first for low-risk task classes: lane, execution model, reasoning effort, lease, rigor, capabilities, and verification posture. Then canary later decision families in increasing risk order: workflow/verification followed by design/review/continuation/learning classifications. Existing owners apply normalized answers only after deterministic candidate, probability, host-capability, cache-compatibility, and invariant checks. Hard-risk floors and completion predicates remain authoritative.
 
 **Usable improvement:** normal AI policy choices consistently use the fast typed model while generative models focus on implementation and explanation.
 

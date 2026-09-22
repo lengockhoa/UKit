@@ -209,9 +209,8 @@
   },
   "memory": {
     "enabled": true,
-    "autoCapture": true,
     "progressiveRetrieval": true,
-    "maxInjectionTokens": 1000,
+    "maxInjectionTokens": 320,
     "archiveAfterDays": 30,
     "maxSessions": 20,
     "redactSecrets": true
@@ -547,9 +546,8 @@
     },
     "memory": {
       "enabled": "Bật memory local của UKit.",
-      "autoCapture": "Cho phép UKit lưu decision/rule bền vững khi an toàn.",
       "progressiveRetrieval": "Lấy memory liên quan nhỏ trước, chỉ mở rộng khi cần.",
-      "maxInjectionTokens": "Số token memory tối đa được inject vào context.",
+      "maxInjectionTokens": "Số token memory tối đa được inject vào context (clamp thực tế trong khoảng 160–640).",
       "archiveAfterDays": "Sau bao nhiêu ngày memory có thể được archive/compact.",
       "maxSessions": "Số session memory gần đây giữ active.",
       "redactSecrets": "Cố tránh lưu secret vào memory."

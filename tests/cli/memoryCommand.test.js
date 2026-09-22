@@ -23,7 +23,7 @@ beforeEach(async () => {
     compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
     tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
     router: { enabled: true, defaultModel: 'claude-sonnet-5' },
-    memory: { enabled: true, autoCapture: true, progressiveRetrieval: true, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
+    memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
     validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
   }, null, 2));
   await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'user.json'), JSON.stringify({
@@ -223,7 +223,7 @@ describe('runMemory', () => {
       compact: { enabled: true, tokenThreshold: 100000, contextRotDetection: true, askBeforeDrop: true },
       tokenPipeline: { inputCompression: true, outputCompression: true, promptCache: true },
       router: { enabled: true, defaultModel: 'claude-sonnet-5' },
-      memory: { enabled: true, autoCapture: true, progressiveRetrieval: false, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
+      memory: { enabled: true, progressiveRetrieval: false, maxInjectionTokens: 120, archiveAfterDays: 30, maxSessions: 20, redactSecrets: true },
       validation: { enabled: true, autoRetry: true, maxRetries: 1, confidenceThreshold: 50 },
     }, null, 2));
 

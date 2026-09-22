@@ -577,6 +577,25 @@ describe('codeIntel / memoryV2 defaults (SPEC §9)', () => {
   });
 });
 
+describe('memory defaults (TASK-004)', () => {
+  it('drops the dead autoCapture flag and defaults maxInjectionTokens to 320', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.memory).not.toHaveProperty('autoCapture');
+    expect(config.memory.maxInjectionTokens).toBe(320);
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('tolerates a legacy config still carrying memory.autoCapture', () => {
+    const config = buildDefaultRuntimeConfig();
+    config.memory.autoCapture = true;
+
+    const validation = validateRuntimeConfig(config);
+    expect(validation.valid).toBe(true);
+    expect(validation.errors.some((error) => error.includes('autoCapture'))).toBe(false);
+  });
+});
+
 describe('codeIntel SPEC §10 config blocks (TASK-206)', () => {
   it('ships retriever merge/rrfK/weights + impact + diagnostics defaults', () => {
     const config = buildDefaultRuntimeConfig();

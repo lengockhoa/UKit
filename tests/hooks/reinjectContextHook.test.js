@@ -1018,4 +1018,62 @@ describe('reinject-context hook', () => {
     expect(output).not.toContain('helper=verify-context.mjs target=src/core/checkoutWorker.js type=non-trivial');
     expect(output).not.toContain('Recent delegation hint');
   });
+
+  it('honors memory.maxInjectionTokens inside [160, 640] and clamps outside it', async () => {
+    // Non-anchor dynamic line long enough to exceed the 160-token floor but fit a
+    // 500/640 budget: 'Recent skill signals' is not in the anchor-prefix list, so
+    // it is the only line the token clamp can actually drop.
+    const longSkillId = `skill-${'checkpoint'.repeat(90)}`;
+    // compressLine normalizes ': ' → ':' and the line gains a ', +N more' suffix —
+    // assert on the skill path substring.
+    const skillSignalLine = `.claude/skills/${longSkillId}/SKILL.md`;
+    async function seedFixture() {
+      await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+      await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+        JSON.stringify(
+          {
+            ts: Date.now(),
+            routingContext: {
+              taskType: 'non-trivial',
+              promptText: 'Implement authentication flow',
+              lastExplicitUserPromptText: 'Implement authentication flow',
+            },
+            activeSkills: [{ id: longSkillId }, { id: 'secondary-skill' }],
+          },
+          null,
+          2,
+        ) + '\n',
+        'utf8',
+      );
+    }
+
+    async function runWithBudget(maxInjectionTokens) {
+      await fs.writeFile(
+        path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+        JSON.stringify({
+          compact: { enabled: true },
+          tokenPipeline: { inputCompression: true, outputCompression: false, promptCache: false },
+          memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens },
+        }, null, 2) + '\n',
+        'utf8',
+      );
+      return runHookSync(tmpDir);
+    }
+
+    await seedFixture();
+
+    // Inside the widened clamp: 500 is honored, so the long non-anchor line survives.
+    const honored = await runWithBudget(500);
+    expect(honored).toContain(skillSignalLine);
+
+    // Above the clamp: 1000 must clamp to 640 — still enough for the long line.
+    const clampedHigh = await runWithBudget(1000);
+    expect(clampedHigh).toContain(skillSignalLine);
+
+    // Below the clamp: 10 must clamp to 160 — the long line no longer fits.
+    const clampedLow = await runWithBudget(10);
+    expect(clampedLow).not.toContain(skillSignalLine);
+  });
 });

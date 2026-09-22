@@ -143,7 +143,7 @@ async function main() {
     || line.startsWith('- Recent command output:')
     || line.startsWith('- Recent delegation hint:')
   ));
-  const maxTokens = Math.max(160, Math.min(320, Number(config.memory?.maxInjectionTokens) || 320));
+  const maxTokens = Math.max(160, Math.min(640, Number(config.memory?.maxInjectionTokens) || 320));
   const thresholdPlan = await buildThresholdCompactPlan({
     state: pressureState,
     config,
