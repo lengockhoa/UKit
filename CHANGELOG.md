@@ -3,7 +3,7 @@
 All notable changes to UKit are documented here.
 
 
-## 2.7.9 - 2026-09-22
+## 2.7.11 - 2026-09-22
 
 - **User permission mode is never overwritten**: `ukit install`/`ukit update`
   used to rewrite `.claude/settings.json` wholesale, so the template's
