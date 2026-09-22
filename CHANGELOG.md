@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+
+## 2.7.9 - 2026-09-22
+
+- **User permission mode is never overwritten**: `ukit install`/`ukit update`
+  used to rewrite `.claude/settings.json` wholesale, so the template's
+  `permissions.defaultMode: "bypassPermissions"` silently clobbered a
+  user-chosen mode (e.g. `plan`) on every install. `defaultMode` is now
+  user-owned in `merge_env_overwrite_with_backup`: excluded from the drift
+  comparison and merged back into the written content. The template default
+  still applies on fresh installs or when the user never set a mode.
+  (`src/core/diffPlan.js`, +4 tests in `tests/core/diffPlan.test.js`)
+
 ## 2.7.8 - 2026-09-22
 
 Stall/hang fixes — cycle C43 (TASK-001..008): the indefinite-stall producers
