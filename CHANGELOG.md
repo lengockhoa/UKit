@@ -3,6 +3,10 @@
 All notable changes to UKit are documented here.
 
 
+## 2.7.13 - 2026-09-22
+
+- Same content as 2.7.12 (npm staged-publish never completed; re-published as 2.7.13).
+
 ## 2.7.12 - 2026-09-22
 
 - **Token & latency diet (cycle C45)**:
