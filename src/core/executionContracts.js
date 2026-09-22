@@ -46,7 +46,6 @@ export const EXECUTION_CONTRACTS = {
     completionRule: 'require-write-and-verification',
     delegationPolicy: 'disallow-by-default',
     completionEvidence: ['write-evidence', 'verification-evidence'],
-    postEditReviewPolicy: 'sidecar-non-blocking',
   },
   'find-cause': {
     maxReadPassesBeforeReassess: 3,
@@ -63,7 +62,6 @@ export const EXECUTION_CONTRACTS = {
     delegationPolicy: 'allow-qualified-sidecar',
     completionEvidence: ['write-evidence', 'verification-evidence'],
     mirrorConsistencyRequired: true,
-    postEditReviewPolicy: 'sidecar-non-blocking',
   },
   'map-impact': {
     maxReadPasses: 3,

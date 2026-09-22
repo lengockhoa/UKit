@@ -79,15 +79,11 @@
   },
   "router": {
     "enabled": true,
-    "defaultModel": "claude-sonnet-5",
-    "advisorModel": "claude-opus-5",
-    "advisorEnabled": true,
-    "maxAdvisorCalls": 3
+    "defaultModel": "claude-sonnet-5"
   },
   "orchestration": {
     "enabled": true,
     "orchestratorModel": "claude-sonnet-5",
-    "advisorEnabled": true,
     "permissionMode": "unattended",
     "allowUnsafeEval": false,
     "contracts": {
@@ -110,8 +106,7 @@
         "maxContextPulls": 1,
         "verificationPolicy": "targeted-if-covered",
         "completionRule": "require-write-and-verification",
-        "delegationPolicy": "disallow-by-default",
-        "postEditReviewPolicy": "sidecar-non-blocking"
+        "delegationPolicy": "disallow-by-default"
       },
       "find-cause": {
         "maxReadPassesBeforeReassess": 3,
@@ -124,8 +119,7 @@
         "maxContextPulls": 2,
         "verificationPolicy": "targeted-then-widen-on-risk",
         "completionRule": "require-write-and-verification",
-        "delegationPolicy": "allow-qualified-sidecar",
-        "postEditReviewPolicy": "sidecar-non-blocking"
+        "delegationPolicy": "allow-qualified-sidecar"
       },
       "map-impact": {
         "maxReadPasses": 3,
@@ -326,9 +320,6 @@
     "enabled": true,
     "smallTaskModel": "unic-lite",
     "smallTaskAgent": "ukit-small-task-maintainer",
-    "diffReviewEnabled": true,
-    "diffReviewAgent": "code-reviewer",
-    "diffReviewModel": "unic-smart",
     "visionEnabled": true,
     "visionModel": "unic-vision",
     "visionAgent": "ukit-vision-analyst",
@@ -541,15 +532,11 @@
     },
     "router": {
       "enabled": "Bật task routing nội bộ.",
-      "defaultModel": "Model hint cân bằng cho công việc bình thường. Adapter/provider có thể map khác.",
-      "advisorModel": "Model hint mạnh hơn cho planning/reasoning khó khi được bật.",
-      "advisorEnabled": "Cho phép advisor-style planning cho task phức tạp.",
-      "maxAdvisorCalls": "Giới hạn số lần gọi advisor để không lãng phí."
+      "defaultModel": "Model hint cân bằng cho công việc bình thường. Adapter/provider có thể map khác."
     },
     "orchestration": {
       "enabled": "Bật ladder điều phối nội bộ của UKit. Ladder này thay cách nghĩ LITE/FULL cứng nhắc bằng các tầng tiny-fix → review-release an toàn hơn.",
       "orchestratorModel": "Model điều phối chất lượng cao để chọn execution layer. Đây là model quan trọng cho chất lượng completion, không nên dùng model quá yếu.",
-      "advisorEnabled": "Cho phép UKit dùng advisor-style reasoning khi chọn layer trong tình huống mơ hồ.",
       "permissionMode": "Chế độ quyền của orchestration. Ba giá trị dành riêng: interactive, safe-auto, unattended. Chu kỳ này chỉ triển khai unattended.",
       "allowUnsafeEval": "Mặc định false. Chỉ khi user tự bật true, .omp/config.yml mới render tools.approval.eval: allow; mọi trường hợp khác render deny (fail-closed, không bao giờ prompt). Residual risk: eval chạy payload subprocess (os.remove, shutil.rmtree) mà bash.patterns text deny không chặn được — chỉ dựa vào bridge eval->Bash của TASK-004.",
       "contracts": "Bộ contract cho 7 tầng điều phối: tiny-fix, local-fix, local-build, find-cause, shared-edit, map-impact, review-release. Khi mơ hồ, UKit nên lệch lên tầng an toàn hơn dù tốn token hơn."

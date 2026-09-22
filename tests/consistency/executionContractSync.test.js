@@ -104,7 +104,6 @@ describe('config contract defaults derive from the canonical tables', () => {
     expect(configContracts['local-build'].completionEvidence).toBeUndefined();
     expect(configContracts['map-impact'].mirrorConsistencyRequired).toBeUndefined();
     expect(configContracts['local-build'].modelTier).toBeUndefined();
-    expect(configContracts['local-build'].postEditReviewPolicy).toBe('sidecar-non-blocking');
   });
 
   it('template config.json contracts equal buildConfigContracts()', () => {

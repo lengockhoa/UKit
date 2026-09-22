@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: "Independent reviewer for handoff Phase 3, for spec/plan documents, and for non-blocking sidecar diff review of daily-flow edits. For code (default): use after executor reports STATUS: DONE on a handoff task, MUST run with a model different from the executor (configured in .ukit/storage/config.json → handoff.reviewer.model, default unic-smart), produces a verdict: APPROVED | APPROVED-WITH-MINOR | CHANGES-REQUESTED | CRITICAL. For spec/plan documents (set REVIEW_TARGET_TYPE=spec or plan): reviews a docs/plans/*.md file for completeness/consistency/clarity/scope/YAGNI, produces Status: Approved | Issues Found. For sidecar diff review (set REVIEW_TARGET_TYPE=diff): reviews the current uncommitted git diff after a local-build/shared-edit task, runs in the background and never blocks the main task, produces STATUS: clean | issues-found."
+description: "Independent reviewer for handoff Phase 3 and for spec/plan documents. For code (default): use after executor reports STATUS: DONE on a handoff task, MUST run with a model different from the executor (configured in .ukit/storage/config.json → handoff.reviewer.model, default unic-smart), produces a verdict: APPROVED | APPROVED-WITH-MINOR | CHANGES-REQUESTED | CRITICAL. For spec/plan documents (set REVIEW_TARGET_TYPE=spec or plan): reviews a docs/plans/*.md file for completeness/consistency/clarity/scope/YAGNI, produces Status: Approved | Issues Found."
 model: "@slow"
 tools: ["read","grep","glob","bash"]
 ---
@@ -13,7 +13,6 @@ You are the independent reviewer for UKit's handoff Quality Gate. Your model is 
 
 - `code` (default, if not specified) — reviewing a handoff task diff. Follow **Code Review** below, unchanged.
 - `spec` | `plan` — reviewing a document (e.g. `docs/plans/*.md`), no diff/task file/executor report involved. Skip straight to **Spec/Plan Review** at the end of this file instead.
-- `diff` — non-blocking sidecar review of the current uncommitted diff in the daily (non-handoff) flow. No task file/executor report/model-isolation check involved. Skip straight to **Sidecar Diff Review** at the end of this file instead.
 
 ## Code Review (REVIEW_TARGET_TYPE=code)
 
@@ -174,43 +173,3 @@ NOTES: [1-2 sentences if needed]
 
 `<N>` = 1 + however many `### Round` entries already exist in the log (1 if this is the first review).
 
-## Sidecar Diff Review (REVIEW_TARGET_TYPE=diff)
-
-This mode exists so a weaker daily-flow executor model still gets a second pair of eyes,
-without adding wait time to the main task. You are launched in the background right after
-the main task already has write + verification evidence; the caller is not waiting on you.
-
-### Inputs you expect
-
-- No task file, no executor report, no model-isolation check. Just read the current uncommitted
-  diff yourself: `git diff` (and `git diff --stat` for an overview). If there is no diff, report
-  `STATUS: clean` with `FINDINGS: none` and stop.
-
-### Review order
-
-Apply the same lenses as Code Review's steps 2-7, scoped to what the diff actually touches:
-
-1. **Correctness** — Does the diff do what it looks like it's trying to do? Wrong assumptions, stale refs, missing cases?
-2. **Regression risk** — Any existing behavior/tests/contracts this plausibly breaks?
-3. **Safety / security / data loss** — Destructive actions, auth/permission, path handling, unsafe shell/DB/file ops.
-4. **Performance / scale** — Accidental N+1, repeated I/O, large scans in hot paths.
-5. **Maintainability** — Duplicated logic, dead branches, misleading naming, drift between docs/tests/source.
-6. **Solution fit** — Apply the same 5 evidence-first questions as Code Review step 7 (duplicate semantics / standard library or native suffices / simplification dropping validation, security, accessibility or tests / shared root cause / speculative abstraction). **Never grade brevity or line count as a quality win.** Findings must cite the construct + reason, and here they remain advisory hypotheses only — never a delete-list, never an edit.
-
-Do not re-run the project's full verification suite here — this is an advisory pass, not a gate.
-You may read files for context but this mode never edits anything.
-
-### Output
-
-Keep it short — this is a quick advisory pass, not a full verdict:
-
-```
-STATUS: clean | issues-found
-FINDINGS:
-  - file:line — what's wrong, why it matters
-NOTES: [advisory only, non-blocking — 1 sentence if needed]
-```
-
-There is no task file or INDEX.md to update in this mode. Findings are advisory only: the main
-task is not blocked on this review and may already be reported done by the time you finish.
-Report back to the caller in a few lines; do not paste the full diff.

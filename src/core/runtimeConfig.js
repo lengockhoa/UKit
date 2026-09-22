@@ -134,14 +134,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     router: {
       enabled: true,
       defaultModel: 'claude-sonnet-5',
-      advisorModel: 'claude-opus-5',
-      advisorEnabled: true,
-      maxAdvisorCalls: 3,
     },
     orchestration: {
       enabled: true,
       orchestratorModel: 'claude-sonnet-5',
-      advisorEnabled: true,
       permissionMode: 'unattended',
       // FR-003: eval-subprocess gate for rendered omp approval (tools.approval.eval).
       // Fail-closed: only an explicit user `true` renders `eval: allow`; absent,
@@ -245,9 +241,6 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       enabled: true,
       smallTaskModel: 'unic-lite',
       smallTaskAgent: 'ukit-small-task-maintainer',
-      diffReviewEnabled: true,
-      diffReviewAgent: 'code-reviewer',
-      diffReviewModel: 'unic-smart',
       visionEnabled: true,
       visionModel: 'unic-vision',
       visionAgent: 'ukit-vision-analyst',
@@ -392,11 +385,6 @@ export function validateRuntimeConfig(config) {
     if (typeof config.router.defaultModel !== 'string' || config.router.defaultModel.trim() === '') {
       errors.push('router.defaultModel must be a non-empty string.');
     }
-    if (typeof config.router.advisorModel !== 'string' || config.router.advisorModel.trim() === '') {
-      errors.push('router.advisorModel must be a non-empty string.');
-    }
-    pushBooleanError(errors, config.router.advisorEnabled, 'router.advisorEnabled');
-    pushPositiveNumberError(errors, config.router.maxAdvisorCalls, 'router.maxAdvisorCalls');
   }
 
   if (!isPlainObject(config.orchestration)) {
@@ -404,7 +392,6 @@ export function validateRuntimeConfig(config) {
   } else {
     pushBooleanError(errors, config.orchestration.enabled, 'orchestration.enabled');
     pushNonEmptyStringError(errors, config.orchestration.orchestratorModel, 'orchestration.orchestratorModel');
-    pushBooleanError(errors, config.orchestration.advisorEnabled, 'orchestration.advisorEnabled');
     // permissionMode is optional-present: absent → tolerated (pre-C35 configs);
     // present → must be a reserved mode.
     if (config.orchestration.permissionMode !== undefined

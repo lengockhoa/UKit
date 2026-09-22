@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: UKit must never overwrite the user's chosen Claude Code permission mode (defaultMode) on install/update.
+Goal: Reduce UKit per-turn token cost and latency: configurable output-compression budget, slimmer system prompt, tighter unattended retry, hook-deadline/stall audit, omp session-end memory capture.
 Base: main
-Phase: done
-Cursor: fix shipped — diffPlan.js preserves permissions.defaultMode; published @ngockhoale/ukit@2.7.11, pushed to main
-Next: none — run complete
-QuietScans: 2/2
+Phase: plan
+Cursor: PLAN.md + SPEC.md refined, 5 task files written, INDEX/ACTIVE updated
+Next: P2.5 independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan), then P3 plan commit — NOTE: checkpoint-commit the advisor-removal WIP first (25 modified files, C45-adjacent, not part of this cycle)
+QuietScans: 0/2

@@ -29,9 +29,6 @@ describe('runtime config', () => {
     expect(config.subagents.enabled).toBe(true);
     expect(config.subagents.smallTaskModel).toBe('unic-lite');
     expect(config.subagents.smallTaskAgent).toBe('ukit-small-task-maintainer');
-    expect(config.subagents.diffReviewEnabled).toBe(true);
-    expect(config.subagents.diffReviewAgent).toBe('code-reviewer');
-    expect(config.subagents.diffReviewModel).toBe('unic-smart');
     expect(config.subagents.smallTaskUseCases).toContain('task-cleanup');
     expect(config.subagents.smallTaskUseCases).toContain('compact-decision');
     expect(config.subagents.smallTaskUseCases).toContain('codex-context-budget');
@@ -87,15 +84,12 @@ describe('runtime config', () => {
 
     expect(config.orchestration.enabled).toBe(true);
     expect(config.orchestration.orchestratorModel).toBe('claude-sonnet-5');
-    expect(config.orchestration.advisorEnabled).toBe(true);
     expect(config.orchestration.contracts['tiny-fix'].maxReadPasses).toBe(0);
     expect(config.orchestration.contracts['local-fix'].maxReadPasses).toBe(1);
     expect(config.orchestration.contracts['local-build'].verificationPolicy).toBe('targeted-if-covered');
     expect(config.orchestration.contracts['local-build'].completionRule).toBe('require-write-and-verification');
-    expect(config.orchestration.contracts['local-build'].postEditReviewPolicy).toBe('sidecar-non-blocking');
     expect(config.orchestration.contracts['find-cause'].completionRule).toBe('never-claim-fixed-without-write-and-verification');
     expect(config.orchestration.contracts['shared-edit'].completionRule).toBe('require-write-and-verification');
-    expect(config.orchestration.contracts['shared-edit'].postEditReviewPolicy).toBe('sidecar-non-blocking');
     expect(config.orchestration.contracts['map-impact'].verificationPolicy).toBe('impact-first-then-targeted-then-widen-on-risk');
     expect(config.orchestration.contracts['review-release'].completionRule).toBe('report-findings-not-implementation');
     expect(validateRuntimeConfig(config).valid).toBe(true);
@@ -198,7 +192,6 @@ describe('runtime config', () => {
       orchestration: {
         enabled: 'yes',
         orchestratorModel: '',
-        advisorEnabled: 'sometimes',
         contracts: null,
       },
     });
@@ -208,7 +201,6 @@ describe('runtime config', () => {
     expect(validation.valid).toBe(false);
     expect(validation.errors).toContain('orchestration.enabled must be boolean.');
     expect(validation.errors).toContain('orchestration.orchestratorModel must be a non-empty string.');
-    expect(validation.errors).toContain('orchestration.advisorEnabled must be boolean.');
     expect(validation.errors).toContain('orchestration.contracts must be an object.');
   });
 

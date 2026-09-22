@@ -201,7 +201,6 @@ export async function buildStatusReport(projectRoot) {
       (entry) => `${entry.profile} ${entry.entryCount} / ${entry.savingsLabel}`,
     ),
     defaultModel: config.router.defaultModel,
-    advisorEnabled: Boolean(config.router.advisorEnabled),
     projectImportant,
   };
 }
@@ -251,6 +250,6 @@ export function formatStatusReport(report) {
     `${padLabel('Cache lanes')} ${report.cacheLanes}`,
     `${padLabel('Output comp.')} ${report.outputCompression}`,
     `${padLabel('Output lanes')} ${report.outputLanes}`,
-    `${padLabel('Model')} ${report.defaultModel} (advisor: ${report.advisorEnabled ? 'on' : 'off'})`,
+    `${padLabel('Model')} ${report.defaultModel}`,
   ];
 }

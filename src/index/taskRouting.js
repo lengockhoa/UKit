@@ -271,9 +271,6 @@ export function buildRouteSummary({
   });
   const executionContract = buildExecutionContract(executionMode);
   const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
-  const postEditReview = executionContract?.postEditReviewPolicy
-    ? { policy: executionContract.postEditReviewPolicy, agent: 'code-reviewer', reviewTargetType: 'diff' }
-    : null;
   const completionState = buildCompletionState({
     executionMode,
     verificationRecommendation,
@@ -311,7 +308,6 @@ export function buildRouteSummary({
     editGuardHint ? `editGuard=${editGuardHint}` : null,
     delegationRecommendation?.hint ? `delegate=${delegationRecommendation.hint}` : null,
     policyMode ? `policy=${policyMode}` : null,
-    postEditReview ? `review=${postEditReview.agent}(${postEditReview.reviewTargetType})` : null,
     handoffBudget?.warning ? `budget=${handoffBudget.warning}` : null,
     worklogBudget?.warning ? `budget=${worklogBudget.warning}` : null,
   ].filter(Boolean).join(' | ');
@@ -328,7 +324,6 @@ export function buildRouteSummary({
     approachSelector,
     executionContract,
     completionState,
-    postEditReview,
     continuationState,
     autonomyLevel,
     continuousExecution,

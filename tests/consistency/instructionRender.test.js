@@ -251,7 +251,7 @@ describe('DOC-104 shrink — budgets, anchors, extraction', () => {
     expect(fs.existsSync(abs(internalsPath)), 'UKIT_INTERNALS.md must ship').toBe(true);
     const internals = read(internalsPath);
     expect(internals).toContain('# UKIT Internal Orchestration');
-    for (const needle of ['unic-lite', 'ukit-small-task-maintainer', '3-Tier', 'Post-Edit']) {
+    for (const needle of ['unic-lite', 'ukit-small-task-maintainer', '3-Tier']) {
       expect(internals, `UKIT_INTERNALS.md missing ${needle}`).toContain(needle);
     }
     expect(read('templates/docs/AI_HANDOFF/RULES.md')).toContain('RUN.md');

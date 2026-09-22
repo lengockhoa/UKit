@@ -127,22 +127,6 @@ the root contract is the only carrier — keep both in sync with
   turn it into an end-user workflow.
 - Always preserve the CoDev priority: quality > safety > speed > token discipline.
 
-## Post-Edit Sidecar Review — detail
-
-- If routed state's `routeSummary.line` includes a `review=code-reviewer(diff)` segment, a
-  `local-build` or `shared-edit` task qualifies for a non-blocking second opinion — this
-  exists because the daily-flow executor model can miss edge cases.
-- Only launch it once write evidence AND verification evidence already exist for the task
-  (never before; never as a substitute for either).
-- Launch the `code-reviewer` agent (see the harness table under 3-Tier Model Routing) with
-  `REVIEW_TARGET_TYPE=diff`, in the background, on the `smart` tier per
-  `subagents.diffReviewModel`. Do not wait for it — continue and report the task as done
-  using the normal completion rules.
-- Its findings are advisory only: never re-open, block, or delay the already-reported
-  completion on their account. Surface them to the user as a follow-up note if/when they
-  arrive.
-- This is internal orchestration — end users never invoke it directly; `ukit install` plus
-  natural language remains the whole surface. No new commands.
 
 ## Selective Subagent Policy — detail
 

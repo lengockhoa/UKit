@@ -2683,7 +2683,6 @@ function buildExecutionContract(executionMode = null) {
       completionRule: 'require-write-and-verification',
       delegationPolicy: 'disallow-by-default',
       completionEvidence: ['write-evidence', 'verification-evidence'],
-      postEditReviewPolicy: 'sidecar-non-blocking',
     },
     'find-cause': {
       modelTier: 'code',
@@ -2702,7 +2701,6 @@ function buildExecutionContract(executionMode = null) {
       delegationPolicy: 'allow-qualified-sidecar',
       completionEvidence: ['write-evidence', 'verification-evidence'],
       mirrorConsistencyRequired: true,
-      postEditReviewPolicy: 'sidecar-non-blocking',
     },
     'map-impact': {
       modelTier: 'code',

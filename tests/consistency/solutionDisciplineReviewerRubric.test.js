@@ -20,9 +20,6 @@ const RUBRIC_ANCHORS = [
 // The no-brevity rule is the whole point of the rubric: a shorter diff is not a quality win.
 const NO_BREVITY_RULE = 'Never grade brevity or line count as a quality win';
 
-// Sidecar diff mode is advisory by contract; it must stay non-blocking (roadmap §5.2).
-const SIDECAR_OUTCOME = 'STATUS: clean | issues-found';
-const SIDECAR_POSTURE = ['advisory', 'non-blocking'];
 
 const VERDICTS = ['APPROVED', 'APPROVED-WITH-MINOR', 'CHANGES-REQUESTED', 'CRITICAL'];
 
@@ -103,29 +100,6 @@ describe('test 3 — edge (omp fidelity): omp copy gains the rubric and keeps ev
   });
 });
 
-describe('test 4 — edge (no LOC grading): brevity is never a quality win and the sidecar stays advisory', () => {
-  for (const [label, filePath] of [
-    ['Claude template', claudeTemplate],
-    ['omp mirror', ompMirror],
-  ]) {
-    const { body } = readFrontmatter(filePath);
-
-    it(`${label} states "${NO_BREVITY_RULE}"`, () => {
-      expect(body.includes(NO_BREVITY_RULE)).toBe(true);
-    });
-
-    it(`${label} keeps the sidecar outcome contract`, () => {
-      expect(body.includes(SIDECAR_OUTCOME)).toBe(true);
-    });
-
-    it(`${label} keeps the sidecar advisory/non-blocking posture`, () => {
-      for (const word of SIDECAR_POSTURE) {
-        expect(body.includes(word), `missing posture word: ${word}`).toBe(true);
-      }
-      expect(body).toMatch(/never edits anything/);
-    });
-  }
-});
 
 describe('test 5 — regression: severity ladder and model isolation survive', () => {
   const { body } = readFrontmatter(claudeTemplate);
