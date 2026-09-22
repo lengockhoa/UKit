@@ -34,6 +34,54 @@ async function checkLinkStatus(targetPath, linkTarget) {
 // template, so a template-side change to e.g. CLAUDE_CODE_AUTO_COMPACT_WINDOW still triggers
 // a real reinstall. Without this carve-out, the managed gateway keys written by the post-apply
 // step would cause a spurious "update" on every subsequent install.
+//
+// `permissions.defaultMode` is user-owned: the user picks their permission mode
+// (bypassPermissions / plan / acceptEdits / default) and UKit must never change it.
+// It is excluded from the drift comparison AND re-injected into the rendered content
+// before write (mergeSettingsJson), so an install/update can never flip the user's mode.
+// When the user has NOT set it, the template's shipped default applies on create/update.
+const USER_OWNED_PERMISSION_KEYS = new Set(['defaultMode']);
+
+function parseSettingsJson(content) {
+  if (typeof content !== 'string') return null;
+  try {
+    const parsed = JSON.parse(content);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// Strip user-owned permission keys from a parsed permissions object for comparison.
+// Returns a new object; never mutates the input.
+function stripUserOwnedPermissionKeys(permissions) {
+  if (!permissions || typeof permissions !== 'object' || Array.isArray(permissions)) {
+    return permissions;
+  }
+  const stripped = { ...permissions };
+  for (const key of USER_OWNED_PERMISSION_KEYS) delete stripped[key];
+  return stripped;
+}
+
+// Merge rendered settings.json with the user's existing file: the rendered template
+// wins every key EXCEPT user-owned permission keys (currently permissions.defaultMode),
+// which keep the value the user set. Returns the merged JSON as a string, or the
+// rendered content unchanged when either side is unparseable.
+export function mergeSettingsJson(existingContent, renderedContent) {
+  const existing = parseSettingsJson(existingContent);
+  const rendered = parseSettingsJson(renderedContent);
+  if (!existing || !rendered) return renderedContent;
+  const merged = { ...rendered };
+  if (existing.permissions && typeof existing.permissions === 'object' && !Array.isArray(existing.permissions)) {
+    const mergedPermissions = { ...(rendered.permissions && typeof rendered.permissions === 'object' ? rendered.permissions : {}) };
+    for (const key of USER_OWNED_PERMISSION_KEYS) {
+      if (key in existing.permissions) mergedPermissions[key] = existing.permissions[key];
+    }
+    merged.permissions = mergedPermissions;
+  }
+  return `${JSON.stringify(merged, null, 2)}\n`;
+}
+
 function settingsJsonIgnoresGatewayEnvDiff(existingContent, renderedContent) {
   if (typeof existingContent !== 'string' || typeof renderedContent !== 'string') {
     return false;
@@ -56,7 +104,13 @@ function settingsJsonIgnoresGatewayEnvDiff(existingContent, renderedContent) {
   for (const key of Object.keys(parsedRendered)) {
     if (key === 'env') continue;
     if (!(key in parsedExisting)) return false;
-    if (JSON.stringify(parsedExisting[key]) !== JSON.stringify(parsedRendered[key])) {
+    const renderedValue = key === 'permissions'
+      ? stripUserOwnedPermissionKeys(parsedRendered[key])
+      : parsedRendered[key];
+    const existingValue = key === 'permissions'
+      ? stripUserOwnedPermissionKeys(parsedExisting[key])
+      : parsedExisting[key];
+    if (JSON.stringify(existingValue) !== JSON.stringify(renderedValue)) {
       return false;
     }
   }
@@ -128,7 +182,12 @@ function resolveFileAction(entry, existingContent) {
     // Settings.json: ignore UKit-managed gateway resilience env keys (post-apply written
     // and may carry user overrides). All other top-level keys — and the rest of the env
     // block — must still match the template, so genuine template updates still reinstall.
+    // User-owned permission keys (permissions.defaultMode) are excluded from the drift
+    // check AND merged back into the content that gets written, so install/update can
+    // never flip the user's chosen permission mode.
+    const merged = mergeSettingsJson(existingContent, entry.renderedContent);
     action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent) ? 'unchanged' : 'update';
+    return { ...entry, renderedContent: merged, exists, action, existingContent };
   } else if (existingContent === entry.renderedContent) {
     action = 'unchanged';
   } else if (entry.mergeStrategy === 'skip') {

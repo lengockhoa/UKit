@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Check for remaining work after C44; user chose to stop without starting a new cycle.
+Goal: UKit must never overwrite the user's chosen Claude Code permission mode (defaultMode) on install/update.
 Base: main
-Phase: done
-Cursor: inventory clean — pstack docs rewrite committed as 0a378cc2; no tasks created
-Next: none — run closed by user request
-QuietScans: 1/2
+Phase: I3
+Cursor: root cause found — diffPlan.js merge_env_overwrite_with_backup clobbers permissions.defaultMode; implementing preservation
+Next: edit diffPlan.js + add tests, run tests, commit
+QuietScans: 0/2

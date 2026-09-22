@@ -358,6 +358,106 @@ describe('diffInstallPlan', () => {
       expect(results[0].action).toBe('update');
     });
 
+    it('marks unchanged when only permissions.defaultMode differs (user-owned key)', async () => {
+      // The user manually switched to plan mode; the template ships bypassPermissions.
+      // That difference must NOT trigger a reinstall — the mode is the user's choice.
+      const template = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        permissions: { defaultMode: 'bypassPermissions', allow: ['Edit'] },
+      };
+      const existing = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        permissions: { defaultMode: 'plan', allow: ['Edit'] },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('unchanged');
+    });
+
+    it('preserves user permissions.defaultMode in renderedContent when an update is needed', async () => {
+      // Template legitimately changed (new env key) → update fires, but the written
+      // content must carry the user's mode, not the template's bypassPermissions.
+      const template = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '120' },
+        permissions: { defaultMode: 'bypassPermissions', allow: ['Edit'] },
+      };
+      const existing = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        permissions: { defaultMode: 'plan', allow: ['Edit'] },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+      const written = JSON.parse(results[0].renderedContent);
+      expect(written.permissions.defaultMode).toBe('plan');
+      expect(written.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('120');
+    });
+
+    it('keeps template defaultMode when the user never set one', async () => {
+      const template = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '120' },
+        permissions: { defaultMode: 'bypassPermissions', allow: ['Edit'] },
+      };
+      const existing = {
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        permissions: { allow: ['Edit'] },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+      const written = JSON.parse(results[0].renderedContent);
+      expect(written.permissions.defaultMode).toBe('bypassPermissions');
+    });
+
+    it('still marks update when a non-owned permissions key drifts', async () => {
+      // defaultMode is user-owned; allow/deny are template-owned — drift there must
+      // still reinstall.
+      const template = {
+        permissions: { defaultMode: 'bypassPermissions', allow: ['Edit', 'Write'] },
+      };
+      const existing = {
+        permissions: { defaultMode: 'plan', allow: ['Edit'] },
+      };
+      await writeSettings(existing);
+
+      const plan = {
+        entries: [
+          settingsEntry({
+            renderedContent: `${JSON.stringify(template, null, 2)}\n`,
+          }),
+        ],
+      };
+      const results = await diffInstallPlan(plan);
+      expect(results[0].action).toBe('update');
+      const written = JSON.parse(results[0].renderedContent);
+      expect(written.permissions.defaultMode).toBe('plan');
+      expect(written.permissions.allow).toEqual(['Edit', 'Write']);
+    });
+
     it('marks update when an existing top-level key is not present in the template', async () => {
       // A user-side custom top-level key (e.g. `theme`) is added by the user but not in
       // the template. The byte-level diff is what governs reinstall for non-managed keys.
