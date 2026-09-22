@@ -369,3 +369,14 @@ so no non-header line of a moved entry exists in both files.
 - **Verification.** `projectImportant` + parity + hook + uninstall suites 124/124 green; `packageArtifact` 11/11 green (packed-install smoke confirms index-0 wiring).
 - **Deferred.** TASK-042 advisory: live omp smoke on the 'steer' path needs a real omp session — environmental, not repo-fixable here.
 
+
+## 2026-09-22 — Cycle C45: token & latency diet + advisor/diff-review removal
+
+- Removed dead/hint-only advisor config surface (`router.advisor*`, `orchestration.advisorEnabled`, `advisorField`) and the sidecar diff-review feature (`postEditReviewPolicy`, `subagents.diffReview*`, `REVIEW_TARGET_TYPE=diff` in code-reviewer ×3 copies, `review=code-reviewer(diff)` route segment, SUBAG-02 rule, UKIT_INTERNALS section). Decision logged in docs/MEMORY.md — omp's native `advisor.enabled`/`modelRoles.advisor` is the lane if a second opinion is ever needed again.
+- TASK-001: `tokenPipeline.outputMaxTokens` (600) / `outputMaxLines` (40) config; compression skipped entirely when output already fits (no tee write, no forced re-read); request keys now include exitCode + budget.
+- TASK-002: omp `session_stop` → `session-episode.sh` wired in ukit-bridge (advisory, released-stop paths only) — memory v2 episodes now accumulate under omp.
+- TASK-003: hook deadline audit — all 23 .sh + 3 .mjs hooks already deadline-armed or bounded; extended hookWatchdogCoverage.test.js (WRAPPER_SPAWN pattern closed the reinject-context.sh blind spot).
+- TASK-004: dead `memory.autoCapture` removed; `maxInjectionTokens` clamp widened to [160,640] honoring config.
+- TASK-005: system prompt diet — AGENTS.md 17055→13113B (~23%); all RULE markers + manifest anchors intact; UNATTENDED-02 now 2 attempts / 2 strategies.
+- Reviews: T001+T005 needed one fix round (cache keys; missing Executor Report + size); all 5 approved/approved_minor.
+- Pre-existing failures exempt (verified on clean tree): docContracts dead-docs (docs/pstack orphans), docRegistry coverage, ompDocsSync HISTORY.md.

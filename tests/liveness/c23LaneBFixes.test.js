@@ -70,7 +70,7 @@ describe('BUG-C23-01 stderr-only crash loses the reason', () => {
     const root = mkTmp('oc-crash');
     seedBrokenUkit(root, { config: { tokenPipeline: { outputCompression: true } } });
     const result = spawnSync('node', [path.join(runtimeDir, 'output-compression.mjs')], {
-      input: JSON.stringify({ tool_input: { command: 'ls' }, tool_output: { stdout: 'some output text' }, session_id: 's1' }),
+      input: JSON.stringify({ tool_input: { command: 'ls' }, tool_output: { stdout: `some output text ${'x'.repeat(4000)}` }, session_id: 's1' }),
       env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       encoding: 'utf8',
       timeout: 15000,

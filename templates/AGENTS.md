@@ -19,7 +19,7 @@
 <!-- RULE: EXEC-01 -->
 - Implement/apply/fix: continue until the actual edit is made or a real blocker — never stop after read-only inspection.
 <!-- RULE: EXEC-03 -->
-- Routed states (`pull-indexed-context`, `continuation required`) are continuation steps, not stopping points; finish the named milestone first.
+- Routed states (`pull-indexed-context`, `continuation required`): treat it as an internal continuation step, not a stopping point; finish the named milestone first.
 <!-- RULE: EXEC-02 -->
 - **No "done"/"applied"/"fixed" after Read/Grep/analysis alone** — needs concrete Edit/Write evidence this turn, plus verification when risky.
 <!-- RULE: EXEC-04 -->
@@ -29,9 +29,9 @@
 <!-- RULE: STALL-01 -->
 - Announce long waits: `Waiting for API response / tool result — will keep retrying; check your network/API provider if this persists`. Surface errors verbatim; suspect network/API — **never blame UKit**.
 <!-- RULE: STALL-02 -->
-- Stall rules extend EXEC-04; they do not replace it.
+- Stall rules extend EXEC-04 (every stop says why); they do not replace it.
 <!-- RULE: STALL-03 -->
-- **Conditional workaround only:** one tool call per assistant message ONLY on observed malformed/concatenated tool-input errors or a known-affected harness — healthy hosts keep parallel calls.
+- **Conditional workaround only:** one tool call per assistant message only when malformed/concatenated tool-input errors are observed or the harness is known-affected — healthy hosts keep parallel calls.
 
 ## Long-Run Continuity
 <!-- RULES: LONG-01 LONG-02 -->
@@ -53,10 +53,13 @@
 <!-- RULES: SKILL-02 SKILL-03 -->
 - Smallest effective set (1-2 skills); upgrade as evidence sharpens. Prefer routed context/verification over broad reading; reuse `.claude/ukit/skill-router-state.json` route memory.
 
+### Common skill triggers
+- review/audit/diff → `code-review` · bug/error/crash → `debugging-toolkit` · test/coverage → `testing-quality` · docs/README/`docs/` → `docs-quality` (`.claude/skills/docs-quality/SKILL.md`) · open-ended/continue → `next-step` · wrap-up/`docs/STATUS.md` → `update-status` · auth/security/risky → `discover-security` · stale workspace/cleanup → `repo-maintenance`
+
 ## Internal Helper Policy
 <!-- RULES: HELP-01 HELP-02 -->
-- Prefer index helpers (`route-task.mjs`, `resolve-context.mjs`, `verify-context.mjs` in `.claude/ukit/index/`) for routing, context, verification.
-- **Do not ask normal contributors to run internal helpers** or memorize maintainer commands (`ukit doctor`, `ukit diff`, `ukit uninstall`) — run them yourself.
+- Prefer the internal index helpers (`node .claude/ukit/index/route-task.mjs`, `resolve-context.mjs`, `verify-context.mjs`) for routing, context, verification.
+- **Do not ask normal contributors to run internal helper commands** or memorize maintainer commands (`ukit doctor`, `ukit diff`, `ukit uninstall`) — run them yourself.
 <!-- RULE: FALLBACK-01 -->
 - Missing/corrupt runtime or stale workspace → rerun `ukit install`.
 
@@ -64,10 +67,7 @@
 - Editing `templates/.claude/` skills/agents → read `.claude/skills/skill-quality/SKILL.md` first.
 
 ## UKit v{{ukit.version}} Shared Runtime
-- Runtime state: `.ukit/storage/`; `config.json` holds toggles (compact, token pipeline, router, memory, validation, Safe Patch).
-- `ukit memory recall "<current task>"` before asking users to restate decisions; `learn`/`promote`/`episode` manage proposals/rules/episodes; inspect via `ukit status`/`ukit memory export`.
-- Route memory: `.claude/ukit/skill-router-state.json`. Cache: `.ukit/storage/cache/`. Hooks degrade to exit 0. Missing/corrupt runtime or old `ukit/` root → rerun `ukit install`.
-
+- Runtime state: `.ukit/storage/`; `config.json` holds toggles (compact, token pipeline, router, memory, validation, Safe Patch). `ukit memory recall "<task>"` before asking users to restate decisions; `learn`/`promote`/`episode` manage memory; inspect via `ukit status` / `ukit memory export`. Route memory: `.claude/ukit/skill-router-state.json` (`previous-context`/`recent-output` first); cache: `.ukit/storage/cache/output-history.json` + `retriever-lanes.jsonl` + `tee/`. Hooks degrade to exit 0; missing/corrupt runtime → rerun `ukit install`.
 ## Prompt Caching
 <!-- RULES: CTX-01 CTX-02 CTX-03 CTX-04 CTX-05 CTX-06 CTX-07 CTX-08 CTX-09 CTX-10 -->
 - Full ruleset: `docs/PROMPT_CACHING.md` (read on demand).
@@ -122,9 +122,7 @@ Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc
 | code | `unic-code` | claude-sonnet |
 | smart | `unic-smart` | claude-opus |
 
-- A tier binds only via an agent's `model:` field (`.claude/agents/*.md`; `.omp/agents/*.md` `@smol`/`@default`/`@slow`/`@vision` via `modelRoles`) — the session model never changes mid-turn.
-- Contract map: `tiny-fix` → lite · `local-fix`/`local-build`/`shared-edit`/`find-cause`/`map-impact` → code · `review-release` → smart. Escalation: same file/symbol failing `debugLoopThreshold` (default 2) times → one tier up, capped at `smart`.
-- `unic-vision` is a capability lane, not a cost tier — never guess image contents; route images to `ukit-vision-analyst`.
+- A tier binds only via an agent's `model:` field (`.claude/agents/*.md`; `.omp/agents/*.md` `@smol`/`@default`/`@slow`/`@vision` via `modelRoles`) — the session model never changes mid-turn. Contract map: `tiny-fix` → lite · `local-fix`/`local-build`/`shared-edit`/`find-cause`/`map-impact` → code · `review-release` → smart; escalation: same file/symbol failing `debugLoopThreshold` (2) → one tier up, cap `smart`. `unic-vision` = capability lane (not cost) — never guess images; route to `ukit-vision-analyst`.
 
 ## Project Owner Instructions — Codex
 
@@ -138,7 +136,7 @@ remaining project instructions.
 - Canonical skills: `.claude/skills/`; adapter mirrors may exist (`.codex/skills/` → symlink). **omp** reads `.claude/skills/` via its `claude` provider.
 
 ## Project Snapshot
-- Project: {{project.name}} | Root: {{project.root}} | Packs: {{project.stack}} | FE: {{stack.frontend}} | API: {{stack.backendApi}} | PG: {{stack.postgres}} | PM: {{runtime.packageManager}} | OS: {{runtime.os}} | Node: {{runtime.nodeVersion}} | Provider: {{providers.unic}}
+- Project: {{project.name}} | Root: {{project.root}} | Packs: {{project.stack}} | PM: {{runtime.packageManager}} | OS: {{runtime.os}} | Node: {{runtime.nodeVersion}} | Provider: {{providers.unic}}
 
 ## Working Rules
 - Keep scope tight; smallest correct change set; reuse existing code. Update `docs/WORKLOG.md` after significant work; source contradicts docs → update docs. Use `{{runtime.packageManager}}`.
@@ -152,9 +150,7 @@ DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skil
 
 ## Handoff Fullstack Rules
 <!-- RULE: HAND-02 -->
-- `docs/AI_HANDOFF/RUN.md` là run cursor có thẩm quyền; `Phase:` ≠ `done`/`blocked` = run còn sống — Stop gate từ chối stop, trả về `Next:` step.
-- Chỉ `HANDOFF FULLSTACK COMPLETE` (sau `Phase: done`) hoặc `HANDOFF FULLSTACK BLOCKED` (sau `Phase: blocked`) kết thúc run — recap/checkpoint không phải completion. Resume tự động mọi task chưa xong (current, legacy, pending, interrupted, `-R<n>`).
-- Kết thúc cycle: docs sync → archive `docs/AI_HANDOFF/archive/cycle-NN/` → `Phase: done`. `handoff-clear` bắt buộc đóng RUN.md. Full rules: `docs/AI_HANDOFF/RULES.md`.
+- `docs/AI_HANDOFF/RUN.md` là run cursor có thẩm quyền; `Phase:` ≠ `done`/`blocked` = run còn sống — Stop gate từ chối stop, trả về `Next:`. Chỉ `HANDOFF FULLSTACK COMPLETE`/`BLOCKED` kết thúc run — recap/checkpoint không phải completion; resume tự động mọi task chưa xong. Kết thúc cycle: docs sync → archive `archive/cycle-NN/` → `Phase: done`; `handoff-clear` bắt buộc đóng RUN.md. Full rules: `docs/AI_HANDOFF/RULES.md`.
 
 ## Compact Instructions
 Compact giữa handoff run: giữ goal, RUN.md path + phase, task inventory + task đang làm, `Next:` step, blockers, verification evidence, commits, worktree/copy-back state, "compact không phải completion". Sau compact: đọc lại RUN.md + INDEX.md rồi chạy `Next:`.

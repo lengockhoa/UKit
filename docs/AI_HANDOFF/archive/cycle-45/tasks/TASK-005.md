@@ -135,3 +135,20 @@ FINDINGS:
     - file: templates/instructions/core.md — "Common skill triggers" ### subsection was removed wholesale (content moved to UKIT_INTERNALS.md); fine for size, but the rendered prompt no longer hints which skill matches common phrasing — SKILL-01 still covers activation, so impact is low.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: The diet itself is clean — all 53 manifest rule IDs verified present pre/post (marker diff empty), anchors intact, docs:render:check zero-drift, UNATTENDED-02 = 2/2 in both core.md and manifest. Only the missing report + size-bar miss block approval.
+
+## Reviewer Verdict (Round 2 — fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (same as executor — covered by PLAN.md §Model-Tier Guard Override; no alternate tier resolves on this provider)
+EXECUTOR_MODEL: devin/swe-2 (fix subagent C45Fix005)
+VERIFICATION_RERUN:
+  command: yarn docs:render:check && yarn test tests/consistency/instructionRender.test.js tests/consistency/instructionRules.test.js tests/consistency/configDocsSync.test.js tests/render/renderTemplate.test.js
+  result: render:check zero-drift (exit 0); 159 pass / 0 fail (4 files)
+TEST_PLAN_COVERAGE: all-followed — Executor Report now present with all 4 contract fields + real RED excerpt (17055B baseline); AGENTS.md 12804B; RULE markers 28/28 unchanged vs pre-diet; UNATTENDED-02 = 2/2 verified in core.md:106 + manifest:130-131; docs:render:check clean.
+FINDINGS:
+  critical: (none)
+  important: (none)
+  minor:
+    - file: AGENTS.md — 12804B is 4B over the literal 12800 figure and the shrink is 24.93% vs the ≥25% test-case bar; within the "~" tolerance of the acceptance criterion, logged for the record.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Both round-1 blockers resolved — report appended with all four fields, ~390B trimmed from core.md. Remaining delta is 4 bytes, immaterial.

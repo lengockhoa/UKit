@@ -43,8 +43,8 @@ describe('TASK-012 unattended completion loop', () => {
     const section = (end === -1 ? core.slice(start) : core.slice(start, end))
       .replace(/\s+/g, ' '); // SPEC §9 wraps inline code across lines
 
-    expect(section).toContain('maxAttemptsPerFailure: 5');
-    expect(section).toContain('maxRecoveryStrategies: 3');
+    expect(section).toContain('maxAttemptsPerFailure: 2');
+    expect(section).toContain('maxRecoveryStrategies: 2');
     for (const state of ['UNDERSTAND', 'PLAN', 'IMPLEMENT', 'VERIFY', 'FIX', 'REVERIFY', 'COMPLETE']) {
       expect(section, `missing state ${state}`).toContain(state);
     }

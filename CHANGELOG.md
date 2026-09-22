@@ -3,6 +3,17 @@
 All notable changes to UKit are documented here.
 
 
+## 2.7.12 - 2026-09-22
+
+- **Token & latency diet (cycle C45)**:
+  - Output compression now configurable: `tokenPipeline.outputMaxTokens` (default 600) and `outputMaxLines` (default 40); output already under budget passes through uncompressed — no tee file, no forced re-read.
+  - omp sessions now write memory v2 episodes on session stop (`session-episode.sh` wired into the bridge), so memory recall accumulates under omp.
+  - System prompt ~23% smaller (AGENTS.md 17.1KB → 13.1KB); all rule IDs preserved.
+  - Unattended retry budget reduced to 2 attempts / 2 strategies (UNATTENDED-02).
+  - Removed dead config: `memory.autoCapture`, all `advisor*` keys, `subagents.diffReview*`, `postEditReviewPolicy`, and the code-reviewer `REVIEW_TARGET_TYPE=diff` sidecar mode.
+  - `memory.maxInjectionTokens` now honored within [160, 640] (was silently clamped to 320).
+  - Hook deadline audit: all shipped hooks verified deadline-armed or bounded; watchdog coverage test extended.
+
 ## 2.7.11 - 2026-09-22
 
 - **User permission mode is never overwritten**: `ukit install`/`ukit update`
