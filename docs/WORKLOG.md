@@ -1,5 +1,13 @@
 # Worklog
 
+
+## 2026-09-22 — UKit no longer overwrites user permission mode (2.7.11)
+
+- Root cause of "mode flips from Bypass Permissions to Plan": `ukit install`/`update` rewrote `.claude/settings.json` wholesale via `merge_env_overwrite_with_backup`, so the template's `permissions.defaultMode: "bypassPermissions"` clobbered a user-chosen mode on every install. (The older culprit — VSCode ext `tjcg.auto-accept-claude-code` deleting `defaultMode` — is already uninstalled on this machine.)
+- Fix in `src/core/diffPlan.js`: `permissions.defaultMode` is user-owned — excluded from the drift comparison and merged back into the written content (`mergeSettingsJson`). Template default still applies on fresh install or when the user never set a mode.
+- Also fixed `~/.claude/settings.local.json` on this machine: `defaultMode` sat at top level (inert) — moved into `permissions`.
+- Tests: +4 cases in `tests/core/diffPlan.test.js` (28/28 green); full suite 3407 pass / 11 pre-existing baseline failures (doc drift, template parity — unrelated).
+- Published `@ngockhoale/ukit@2.7.11` (npm staged-publish delayed 2.7.9/2.7.10; `latest` tag set manually).
 ## 2026-09-22 — pstack roadmap controlled expansion completed
 
 - Expanded `docs/pstack/` without adding another runtime subsystem: six merge-first streams now contain sixteen incremental milestones with explicit ownership and dependency gates.
