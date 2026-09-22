@@ -6,7 +6,7 @@
 
 ## Current State
 
-The broad pstack intake has been reduced to six merge-first streams and fourteen incremental milestones. Architecture and compatibility decisions are complete. No runtime implementation from these roadmaps has begun.
+The broad pstack intake has been reduced to six merge-first streams and sixteen incremental milestones. The controlled-expansion documentation is complete: the 18,375-line master has an exhaustive section index; all 202 stable named intake items have traceability decisions; and contracts, dependencies, file-level implementation surfaces, test coverage, migration/rollback, and implementation tasks are specified. No runtime implementation from these roadmaps has begun.
 
 Fresh upstream access failed during the architecture session because the web tool reported model/backend unavailability. The master records pstack snapshot `0.15.2`, observed on 2026-09-21. Every implementation stream must revalidate current upstream before adapting behavior.
 
@@ -36,9 +36,20 @@ Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`
 - Keep Arena, Swarm, judge, dynamic workflow synthesis, and program orchestration disabled experiments until evaluation proves value.
 - Reject always-on design, agents, TDD, broad verification, or review.
 
+## Documentation Coverage Evidence
+
+| Coverage surface | Current evidence |
+|---|---|
+| Master inventory | 18,375 lines, 621 level-1 headings, sections 0–614 indexed in `MASTER_INDEX.md` |
+| Stable named intake | F001–F130, PB-U01–23, SK-U01–24, SA-U01–02, PR-U01–23 mapped in `TRACEABILITY.md` |
+| Contracts | Twelve additive route/state/evaluation contracts in `CONTRACTS.md` |
+| Delivery planning | Sixteen milestones in `ROADMAP.md` and milestone DAG in `DEPENDENCY_GRAPH.md` |
+| Implementation detail | Source/mirror/test ownership in `IMPLEMENTATION_MAP.md`; task queue in `TASK_BREAKDOWN.md` |
+| Quality and safety | Scenario/fault/conformance coverage in `TEST_MATRIX.md`; staged rollback in `MIGRATION_ROLLBACK.md` |
+
 ## Next Action
 
-Implement only M01.1 first: define the additive resolved-route contract and compatibility tests. Do not implement the whole rigor system in that cycle. After M01.1 passes source/mirror parity, proceed to shadow-only M01.2.
+Implement only M01.1 first: define the additive resolved-route contract and compatibility tests. Do not implement the whole rigor system in that cycle. Use M01.1 tasks in `TASK_BREAKDOWN.md`, re-query exact source impact, and update this board only after source/mirror parity passes. Then proceed to shadow-only M01.2.
 
 ## Update Protocol
 

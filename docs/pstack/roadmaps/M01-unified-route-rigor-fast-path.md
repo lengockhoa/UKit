@@ -113,7 +113,9 @@ Define constants/types through plain JS validation helpers, add `routeVersion`, 
 
 ### 1.2 Shadow rigor and budget
 
-Add canonical rigor order and contract metadata to the existing execution-contract owner. Derive a shadow result and reason codes after current mode selection. Add high-risk floors and budget validation. Emit diagnostics but do not suppress or activate anything yet. Compare fixtures and tune false positives/negatives.
+Inventory and reconcile existing budget controls first: execution-contract read/context limits, `subagents.decisionPolicy.stepBudgets`, code-intelligence budgets, advisor-call limits, and model-tier escalation. Add canonical rigor order and contract metadata to the existing execution-contract owner, then compile one resolved ceremony budget from those owners. Migrate or deprecate overlapping knobs explicitly; do not leave two values governing the same dimension. Derive a shadow result and reason codes after current mode selection. Add high-risk floors and budget validation. Emit diagnostics but do not suppress or activate anything yet. Compare fixtures and tune false positives/negatives.
+
+Shadow telemetry records only bounded reason codes, counters, cost classes, and outcome labels. It must not persist prompt text, command payloads, source excerpts, paths classified as sensitive, or secret-like values; it uses the existing sensitive-data and redaction policy.
 
 ### 1.3 Fast Path
 
@@ -134,6 +136,7 @@ Measure route payload size and count activated context/tool/subagent/smart opera
 ## Acceptance Criteria
 
 - One canonical route contains both mode and rigor.
+- One compiled ceremony budget reconciles existing contract, subagent, context, advisor, and escalation controls; no duplicate knob can silently override it.
 - Existing behavior remains compatible before enforcement is enabled.
 - R0/R1 tasks follow the Fast Path and show explicit suppression of irrelevant ceremony.
 - Hard-risk fixtures cannot remain below their minimum rigor.

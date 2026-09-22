@@ -16,7 +16,7 @@ Therefore the design extends these surfaces. It does not replace them.
 
 ## Unified Route Contract
 
-The router should eventually return one `ResolvedTaskRoute` object. Field names below are proposed contracts and may be refined during R01, but their ownership must remain singular.
+The router should eventually return one `ResolvedTaskRoute` object. Field names below are proposed contracts and may be refined during M01.1, but their ownership must remain singular.
 
 ```js
 {
@@ -127,7 +127,9 @@ A ceremony budget is a ceiling, not a checklist. Unused allowance must not be co
 | R3 | 8-14 | 2-3 | expanded | 1-3 | 0-2 | D1-D2, D3 only with alternatives | impact + targeted + broaden on risk | independent diff/contract |
 | R4 | bounded plan | evidence-driven | explicit high-risk budget | 2-4 | 1-3 | D2-D4 | full relevant matrix + runtime/artifact evidence | adversarial/judge |
 
-Exact numeric defaults are intentionally finalized by evaluation in R02 and R11. Runtime config should own them once measured. Documentation must point to keys rather than duplicate changing values.
+The table is an evaluation hypothesis, not a second source of runtime constants. M01 must reconcile it with current `orchestration.contracts`, `subagents.decisionPolicy.stepBudgets`, context budgets, advisor limits, and escalation settings. The canonical resolved budget is compiled from those existing owners; redundant legacy knobs are migrated or deprecated rather than allowed to disagree.
+
+Exact numeric defaults are intentionally finalized through M01 shadow data and M05 evaluation. Runtime config should own them once measured. Documentation must point to keys rather than duplicate changing values.
 
 Budgets constrain: workflow transitions, context retrieval, tool calls, subagent fan-out, smart-tier calls, design depth, verification depth, review depth, context cost, and evidence cost. Hard safety constraints may exceed a soft budget, but the route must record the triggering evidence and the exception.
 
@@ -234,3 +236,25 @@ There is one canonical execution contract table. There is one resolved route per
 ## Primary Risks and Mitigations
 
 The first risk is classifier false negatives that keep dangerous work on Fast Path. Mitigation: conservative hard signals, a second evidence-enriched pass, monotonic escalation, and behavioral fixtures. The second is classifier false positives that recreate ceremony bloat. Mitigation: explicit suppression receipts, budget telemetry, fast-path benchmarks, and correction-rate evaluation. The third is contract drift across source and installed mirrors. Mitigation: extend the canonical table and current consistency tests before adding adapter-specific behavior.
+
+## Concrete Ownership Map
+
+To prevent this architecture from turning into a second stack, implementation is constrained to the following ownership map:
+
+| Concern | Canonical existing owner | Permitted extension | Forbidden duplicate |
+|---|---|---|---|
+| Execution lane, rigor, budget | `src/core/executionContracts.js` | additive contract metadata and validators | separate rigor/playbook contract table |
+| Task decision and capability policy | `src/index/taskRouting.js` | preliminary/final resolution in one exported pipeline | parallel Adaptive Rigor or Design Router |
+| Context, precedent, blast radius | current resolver and impact modules | new source-backed evidence signals | separate code-understanding/impact engine |
+| Verification plan | `src/index/verificationPlan.js` | depth, artifact checks, escalation triggers | second verifier/planner |
+| Completion, receipts, recovery | current execution ledger/stop runtime | new evidence types and transition reducer | separate evidence database or retry loop |
+| Model and agents | current model tiers/subagent policy | evidence-gated modes and budget checks | pstack-specific model router |
+| Continuation and handoff | current route/continuation/compact/handoff state | versioned compact workflow fields | new session-state store |
+| Memory and learning | `src/core/memory/*` plus current candidate policy | observations and delta overlays | automatic self-modifying learning engine |
+| Evaluation | current Vitest/consistency/diagnostic suites | representative behavioral corpus | standalone benchmark product initially |
+
+New files are allowed only as cohesive policy helpers consumed by these owners. They do not acquire independent configuration, risk scoring, model mapping, verification, completion, or persistence.
+
+## Final Consolidation
+
+The implementation program is intentionally reduced to six streams: unified route/rigor, daily bug and issue workflows, verification/evidence/conditional design, continuity/safe learning, evaluation/rollout, and optional advanced experiments. These streams contain sixteen small milestones, preserving incremental delivery without exposing sixteen competing subsystems. See [`ROADMAP.md`](ROADMAP.md) for order, [`CONTRACTS.md`](CONTRACTS.md) for schemas, [`DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) for dependencies, and `roadmaps/` for stream contracts.

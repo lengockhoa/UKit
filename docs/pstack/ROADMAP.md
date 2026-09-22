@@ -2,7 +2,7 @@
 
 ## Strategy
 
-The program has six implementation streams, not a new subsystem for every pstack idea. It contains fourteen incremental milestones so work can ship in small, trackable cycles. Every milestone modifies an existing owner or adds a thin policy consumed by that owner.
+The program has six implementation streams, not a new subsystem for every pstack idea. It contains sixteen incremental milestones so work can ship in small, trackable cycles. Every milestone modifies an existing owner or adds a thin policy consumed by that owner. Detailed dependencies, contracts, file surfaces, tests, migration, and implementation tasks live in the companion documents linked below.
 
 ```text
 M01 Unified route and rigor
@@ -31,7 +31,7 @@ Add an additive route schema around existing fields; preserve all current mode, 
 
 ### Milestone 1.2 — R0-R4 and ceremony budget in shadow mode
 
-Derive rigor from existing scores plus hard risk signals. Produce budget and reason codes but do not alter execution. Compare classifications against golden fixtures.
+Reconcile existing contract, subagent step, code-context, advisor-call, and escalation budgets into one compiled ceremony ceiling. Derive rigor from existing scores plus hard risk signals. Produce budget and redacted reason codes but do not alter execution. Compare classifications against golden fixtures.
 
 **Usable improvement:** maintainers can inspect over- and under-classification safely.
 
@@ -178,6 +178,15 @@ Only after stable route, workflow, evidence, continuation, and evaluation contra
 **Usable improvement:** potential support for long autonomous programs without burdening daily work.
 
 **Exit gate:** finite no-progress breaker, isolation, rollback, and completion evidence hold under fault injection; no automatic promotion to default.
+
+## Companion Implementation Specifications
+
+- [`CONTRACTS.md`](CONTRACTS.md) defines the additive data/state contracts shared by the streams.
+- [`DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) defines the milestone DAG and safe parallel lanes.
+- [`IMPLEMENTATION_MAP.md`](IMPLEMENTATION_MAP.md) maps each milestone to likely current source, shipped mirror, and test owners.
+- [`TEST_MATRIX.md`](TEST_MATRIX.md) defines positive, negative, artifact, continuation, fault, and adapter coverage.
+- [`MIGRATION_ROLLBACK.md`](MIGRATION_ROLLBACK.md) defines off/shadow/canary/default rollout and rollback boundaries.
+- [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) decomposes all sixteen milestones into implementation-sized tasks.
 
 ## Dependency and Parallelism
 

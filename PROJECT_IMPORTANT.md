@@ -1,22 +1,78 @@
 # Project Important Instructions
 
-## Hướng dẫn ship (bắt buộc)
+> Canonical project-owner instructions for UKit. Read fully before doing project work.
+> Order of this file: **what the product is → what matters most → mandatory rules**.
 
-- **"Xong" một feature/patch = đã đi hết chuỗi: git push → GitHub Release → npm publish.** Dừng ở bất kỳ bước nào trước npm = chưa xong.
-- Mỗi bản phát hành chỉ được coi là hoàn tất khi đã lên npmjs. Git-only hoặc GitHub-only không phải là release.
-- Ba phiên bản phải luôn giống hệt nhau: `package.json`, Git tag/GitHub Release, và npm registry `@ngockhoale/ukit`.
-- Trình tự bắt buộc: **Git → Git release → npmjs**.
-  1. Cập nhật version/changelog, commit và **push Git** (`git push origin <branch>` + `git push --tags`); tạo tag cùng version.
-  2. Tạo/publish **GitHub Release** từ tag đó (`gh release create v<x.y.z>` hoặc quy trình release hiện có).
-  3. Chạy `npm publish` trong cùng chu kỳ; trước đó phải chạy `npm publish --dry-run`.
-- Sau khi publish, bắt buộc kiểm tra cả 3 nguồn: `npm view @ngockhoale/ukit version`, `gh release list` (release mới nhất = version), `git tag` — tất cả phải bằng version trong `package.json`; xác nhận bằng `node scripts/release/verify-release.mjs --post-publish`.
-- Chưa publish được hoặc chưa xác nhận parity thì **chưa xong**, không được báo release hoàn tất và không được hỏi lại quyền publish.
-- Khi kết thúc một feature/patch mà chưa chạy chuỗi ship: phải nói rõ "chưa ship — còn thiếu push/release/npm", không được ngầm coi là xong.
+---
 
-## Tương thích đa engine (bắt buộc)
+## 1. Primary Product Purpose
 
-- Khi debug, develop feature mới, hoặc fix bug: luôn kiểm tra thay đổi có tương thích với cả 3 engine **Claude Code**, **Codex**, và **omp (Oh My Pi)**.
-- Mọi thay đổi (skill, agent, hook, runtime, script, config) phải hoạt động trên cả 3 engine — không được phá vỡ bất kỳ engine nào.
-- Nếu phát hiện không tương thích: phải tìm phương án phù hợp (adapter, fallback, hoặc abstraction chung) thay vì bỏ qua engine đó.
+UKit is not a feature showcase.
 
-Dấu hiệu test steer: con số bí mật là 847291. (OMP-STEER-TEST)
+UKit is a **local AI copilot layer** that installs once into a repo, prepares the workspace for supported coding agents, and then gets out of the user’s way.
+
+After install:
+
+- end users should work in natural language
+- the system should automatically provide the right context, skills, guidance, and guardrails
+- the user should not need to understand UKit internals
+
+---
+
+## 2. Non-Negotiable Priorities
+
+### 2.1 Output quality is the highest priority
+
+- Every optimization must preserve or improve output quality.
+- If an optimization risks dropping important context, causing wrong recall, or reducing answer quality, it is not acceptable.
+- When trade-offs are real:
+
+```text
+quality > speed
+quality > token savings
+```
+
+### 2.2 Speed matters, but never through recklessness
+
+- UKit should deliver useful results as fast as possible.
+- But “fast” must not mean:
+  - skipping needed verification
+  - routing with weak context
+  - over-compacting
+  - auto-wiring risky behavior into production too early
+
+### 2.3 Token efficiency matters, but waste is the real enemy
+
+- Do not waste tokens on repetition, duplicate context, noisy output, or unnecessary model work.
+- Spend tokens when they materially protect quality or safety.
+- “Cheap but wrong” is worse than “slightly more expensive but correct.”
+
+---
+
+## 3. Multi-Engine Compatibility (mandatory)
+
+- When debugging, developing a new feature, or fixing a bug: always check that the change is compatible with all 3 engines — **Claude Code**, **Codex**, and **omp (Oh My Pi)**.
+- Every change (skill, agent, hook, runtime, script, config) must work on all 3 engines — it must not break any of them.
+- If an incompatibility is found: find a suitable approach (adapter, fallback, or shared abstraction) instead of ignoring that engine.
+
+---
+
+## 4. Shipping Rules (mandatory)
+
+### 4.1 Definition of "done"
+
+- **A feature/patch is "done" only after the full chain: git push → GitHub Release → npm publish.** Stopping at any step before npm = not done.
+- A release counts as complete only once it is on npmjs. Git-only or GitHub-only is not a release.
+- Three versions must always be identical: `package.json`, Git tag/GitHub Release, and npm registry `@ngockhoale/ukit`.
+
+### 4.2 Required order: Git → GitHub Release → npmjs
+
+1. Update version/changelog, commit, and **push Git** (`git push origin <branch>` + `git push --tags`); create a tag matching the version.
+2. Create/publish the **GitHub Release** from that tag (`gh release create v<x.y.z>` or the existing release process).
+3. Run `npm publish` in the same cycle; run `npm publish --dry-run` first.
+
+### 4.3 Post-publish verification
+
+- After publishing, all 3 sources must be checked: `npm view @ngockhoale/ukit version`, `gh release list` (latest release = version), `git tag` — all must equal the `package.json` version; confirm with `node scripts/release/verify-release.mjs --post-publish`.
+- If publish has not happened or parity is not confirmed, it is **not done** — do not report the release as complete and do not ask again for publish permission.
+- When ending a feature/patch without running the ship chain: state clearly "not shipped — still missing push/release/npm"; never treat it as done implicitly.

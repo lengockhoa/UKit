@@ -2,7 +2,7 @@
 
 > Status: merge-first architecture baseline
 > Updated: 2026-09-22
-> Research source: [`../uKit_pstack_Master_v6.md`](../uKit_pstack_Master_v6.md)
+> Research source: [`uKit_pstack_Master_v6.md`](uKit_pstack_Master_v6.md)
 
 ## Purpose
 
@@ -53,11 +53,20 @@ Execution mode answers what kind of work is happening. Rigor answers how much ce
 
 ## Documents
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — merged target contract and invariants.
-- [`ADOPTION_MATRIX.md`](ADOPTION_MATRIX.md) — keep/merge/adapt/experiment/defer/reject decisions.
-- [`ROADMAP.md`](ROADMAP.md) — six implementation streams with more than ten incremental milestones.
-- [`STATUS.md`](STATUS.md) — compact progress tracker.
-- [`roadmaps/`](roadmaps/) — implementation-ready specifications for each stream.
+- [`uKit_pstack_Master_v6.md`](uKit_pstack_Master_v6.md) — full 18k-line research corpus; never a runtime prompt.
+- [`MASTER_INDEX.md`](MASTER_INDEX.md) — exhaustive level-1 section inventory and part-level disposition.
+- [`TRACEABILITY.md`](TRACEABILITY.md) — one decision/destination/gate for all F001–F130, 23 playbooks, 24 skills, 2 subagents, and 23 principles.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — merged target contract, ownership map, and invariants.
+- [`CONTRACTS.md`](CONTRACTS.md) — route, budget, capability, evidence, workflow, continuation, learning, and evaluation schemas.
+- [`ADOPTION_MATRIX.md`](ADOPTION_MATRIX.md) — consolidated keep/merge/adapt/experiment/defer/reject decisions.
+- [`ROADMAP.md`](ROADMAP.md) — six implementation streams and sixteen incremental milestones.
+- [`DEPENDENCY_GRAPH.md`](DEPENDENCY_GRAPH.md) — milestone DAG, critical paths, and safe parallel boundaries.
+- [`IMPLEMENTATION_MAP.md`](IMPLEMENTATION_MAP.md) — expected source/mirror/test changes file by file.
+- [`TEST_MATRIX.md`](TEST_MATRIX.md) — rigor, escalation, workflow, artifact, state, fault, and cross-engine coverage.
+- [`MIGRATION_ROLLBACK.md`](MIGRATION_ROLLBACK.md) — staged compatibility, schema/config migration, promotion, and rollback.
+- [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) — implementation queue for all sixteen milestones.
+- [`STATUS.md`](STATUS.md) — compact program status and next action.
+- [`roadmaps/`](roadmaps/) — stream-level specifications and boundaries.
 
 ## Six Implementation Streams
 

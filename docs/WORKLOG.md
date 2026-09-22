@@ -1,4 +1,22 @@
 # Worklog
+
+## 2026-09-22 — pstack roadmap controlled expansion completed
+
+- Expanded `docs/pstack/` without adding another runtime subsystem: six merge-first streams now contain sixteen incremental milestones with explicit ownership and dependency gates.
+- Indexed all 621 level-1 master headings across sections 0–614 and mapped all 202 stable named intake items (F001–F130, PB-U01–23, SK-U01–24, SA-U01–02, PR-U01–23) to merge/adapt/defer/experiment decisions.
+- Added twelve additive route/state/evaluation contracts, the milestone DAG, file-by-file implementation map, scenario and fault test matrix, staged migration/rollback, and implementation-sized task breakdown.
+- Kept M01.1 as the only next runtime slice; all later rigor, workflow, learning, rollout, and experiment work remains gated by earlier exit evidence.
+- Verification included exact catalog and milestone coverage, local-link and code-fence checks, stale-reference sweeps, Markdown table checks, and `git diff --check`.
+
+## 2026-09-22 — pstack capability roadmap consolidated
+
+- Analyzed `docs/pstack/uKit_pstack_Master_v6.md` against current execution contracts, task routing, context/impact, verification, model tiers, evidence/continuation, and memory/learning.
+- Created `docs/pstack/` as the sole roadmap/tracking location.
+- Reduced the broad intake to five existing ownership areas and six merge-first implementation streams with sixteen incremental milestones.
+- Locked Adaptive Rigor R0-R4, Ceremony Budget, Fast Path, evidence-driven monotonic escalation, and the rule “No ceremony without evidence of need.”
+- Rejected parallel router/playbook/verification/evidence/learning systems and one-to-one cloning of pstack commands.
+- Fresh upstream fetch was unavailable during this pass; every implementation stream includes an upstream-revalidation entry gate.
+
 ## 2026-09-22 — C44 handoff-fullstack: transient-fs EAGAIN + omp socket-freeze + stale handoff writes (TASK-001..003)
 
 - Root cause: transient macOS `open()` EAGAIN on external APFS under metadata churn — reproduced live during planning (SPEC/PLAN/ACTIVE writes each failed once, succeeded on retry). UKit surfaces: stale-spec-check crash→fail-closed block showed raw errno; no retries in UKit write paths; sync fs on omp host loop froze the socket; no write verification let stale INDEX.md bytes persist.
