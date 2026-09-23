@@ -1,5 +1,9 @@
 # Worklog
 
+## 2026-09-23 — release 3.0.3 shipped to npm
+
+- C49–C51 code (decision table v2, limits= route segment, mechanical validators, exit-predicate loop, docs verify-and-close) released. 3.0.2 hit npm staged-publish limbo (same failure mode as 2.7.12); re-published as 3.0.3. Parity verified: package.json = npm = git tag = GitHub Release = 3.0.3.
+
 ## 2026-09-23 — handoff C51: DOC-201..206 verify-and-close
 
 - Cycle C51 (2 tasks, 1 wave, 0 fix rounds): planner audit proved DOC-201..206 already shipped in C28 (HISTORY row 028 — docContracts.js, HOST_CAPABILITY_MATRIX.md, context_layers, doctor --docs, BUG stubs, PROMPT_CACHING split all on disk); cycle reframed to verify-and-close.
