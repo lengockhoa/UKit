@@ -8,6 +8,7 @@ import {
   inspectRuntimeConfig,
   loadRuntimeConfig,
   readMergedRuntimeConfig,
+  resolveConfigStage,
   resolveModelRoles,
   validateRuntimeConfig,
 } from '../../src/core/runtimeConfig.js';
@@ -1021,5 +1022,100 @@ describe('routing.* rollout floor (C48 TASK-004)', () => {
     expect(validation.errors).toContain(
       'routing.escalation.stage must be one of: off, shadow, canary, default.',
     );
+  });
+});
+
+// C52 TASK-001: additive config blocks for the UNIC decision plane (M07),
+// compact resumable state (M04.1), candidate learning/delta overlays (M04.2),
+// and disabled-by-default experiments (M06). Same stage-key contract as
+// routing.* — optional-present, absent → 'off', stage ∈ off|shadow|canary|default.
+describe('C52 config blocks (TASK-001)', () => {
+  // case 1 (happy): all four blocks ship with spec defaults.
+  it('exposes all four blocks with spec defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.decisionPlane.enabled).toBe(true);
+    expect(config.decisionPlane.stage).toBe('off');
+    expect(config.decisionPlane.checkpoints.default).toBe('unic-decision/laya-multilingual');
+    expect(config.continuity.resumableRun.stage).toBe('off');
+    expect(config.learning.candidates.minOccurrences).toBe(3);
+    expect(config.experiments.deliberation.enabled).toBe(false);
+    expect(config.experiments.dynamicWorkflow.enabled).toBe(false);
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  // case 3 (boundary): exact spec values, not approximations.
+  it('carries the spec boundary values verbatim', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.decisionPlane.maxStateTokens).toEqual({ multilingual: 1024, english: 512 });
+    expect(config.decisionPlane.leaseChoices).toEqual([1, 2, 5, 10]);
+    expect(config.decisionPlane.maxEnumLabels).toBe(11);
+  });
+
+  // case 2a (absent): absent blocks/stage keys resolve to 'off' and stay valid —
+  // pre-C52 configs must keep loading.
+  it('resolves absent stage keys to "off" and stays valid on absent blocks', () => {
+    const config = buildDefaultRuntimeConfig();
+    delete config.decisionPlane;
+    delete config.continuity;
+    delete config.experiments;
+    delete config.learning.candidates;
+    delete config.learning.overlays;
+
+    expect(resolveConfigStage(config, 'decisionPlane.stage')).toBe('off');
+    expect(resolveConfigStage(config, 'decisionPlane.families.preflight.stage')).toBe('off');
+    expect(resolveConfigStage(config, 'continuity.resumableRun.stage')).toBe('off');
+    expect(resolveConfigStage(config, 'learning.candidates.stage')).toBe('off');
+    expect(resolveConfigStage(config, 'learning.overlays.stage')).toBe('off');
+    expect(resolveConfigStage(null, 'decisionPlane.stage')).toBe('off');
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  // case 2b (malformed): non-enum stage → validation error naming the key;
+  // the resolver still falls back to 'off' so a bad config never promotes.
+  it('rejects a non-enum stage on every new stage key', () => {
+    const cases = [
+      [{ decisionPlane: { stage: 'bogus' } }, 'decisionPlane.stage'],
+      [{ decisionPlane: { families: { preflight: { stage: 'bogus' } } } }, 'decisionPlane.families.preflight.stage'],
+      [{ continuity: { resumableRun: { stage: 'bogus' } } }, 'continuity.resumableRun.stage'],
+      [{ learning: { candidates: { stage: 'bogus' } } }, 'learning.candidates.stage'],
+      [{ learning: { overlays: { stage: 'bogus' } } }, 'learning.overlays.stage'],
+    ];
+
+    for (const [overrides, path] of cases) {
+      const config = buildDefaultRuntimeConfig(overrides);
+      const validation = validateRuntimeConfig(config);
+
+      expect(validation.valid, path).toBe(false);
+      expect(validation.errors).toContain(
+        `${path} must be one of: off, shadow, canary, default.`,
+      );
+      expect(resolveConfigStage(config, path)).toBe('off');
+    }
+  });
+
+  it('rejects a non-object stage key naming the key itself', () => {
+    const config = buildDefaultRuntimeConfig({ continuity: { resumableRun: 'off' } });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('continuity.resumableRun must be an object.');
+  });
+
+  it('accepts arbitrary family names with reserved stages', () => {
+    const config = buildDefaultRuntimeConfig({
+      decisionPlane: {
+        families: {
+          preflight: { stage: 'shadow' },
+          'route.intent': { stage: 'canary' },
+        },
+      },
+    });
+
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+    expect(resolveConfigStage(config, 'decisionPlane.families.preflight.stage')).toBe('shadow');
+    expect(resolveConfigStage(config, 'decisionPlane.families.route.intent.stage')).toBe('canary');
   });
 });

@@ -75,4 +75,17 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
     expect(shipped.codeIntel.graph).toEqual({ enabled: true, store: 'json' });
     expect(shipped.codeIntel.retriever.weights.vector).toBe(0.6);
   });
+
+  // C52 TASK-001: the shipped template must carry the new additive blocks
+  // (decisionPlane / continuity / learning.candidates+overlays / experiments)
+  // deep-equal to the code defaults — same drift class as BUG-C21-17.
+  it('shipped template carries the C52 blocks identical to the code defaults', () => {
+    // toEqual on two undefined subtrees passes vacuously — pin presence first.
+    expect(defaults.decisionPlane?.stage).toBe('off');
+    expect(shipped.decisionPlane).toEqual(defaults.decisionPlane);
+    expect(shipped.continuity).toEqual(defaults.continuity);
+    expect(shipped.experiments).toEqual(defaults.experiments);
+    expect(shipped.learning.candidates).toEqual(defaults.learning.candidates);
+    expect(shipped.learning.overlays).toEqual(defaults.learning.overlays);
+  });
 });
