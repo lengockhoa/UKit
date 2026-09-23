@@ -119,17 +119,18 @@ stage+deadline+margin. Register: `docs/AI_HANDOFF/HISTORY.md` row 021 (archive p
 
 ## Next candidates
 
-1. Cycle C24 complete — DOCUMENTATION_IMPROVEMENT_ROADMAP first slice
-   (DOC-001..006) shipped as 2.6.6 (npm parity verified). Next slice queued in
-   `docs/AI_HANDOFF/INDEX.md`: DOC-101..107 (canonical core, rule IDs,
-   parity→semantic tests, root shrink ≥25%, WORKLOG rotation, PI_SPEC archive,
-   README refactor).
-2. **Pilot benchmark (PT-06/PT-09 + fixtures)** — still gated on a user-approved
+Cycle C24 complete — DOCUMENTATION_IMPROVEMENT_ROADMAP first slice
+(DOC-001..006) shipped as 2.6.6 (npm parity verified). The follow-up slice
+DOC-101..107 (canonical core, rule IDs, parity→semantic tests, root shrink
+≥25%, WORKLOG rotation, PI_SPEC archive, README refactor) already shipped as
+2.6.7 in cycle C25 — see `docs/AI_HANDOFF/HISTORY.md` row 025.
+
+1. **Pilot benchmark (PT-06/PT-09 + fixtures)** — still gated on a user-approved
    spending cap; no billable model call until then. Queue:
    `docs/AI_HANDOFF/archive/PROPOSAL-C18-benchmark-fixtures.md`.
-3. **Runtime lifecycle (PT-07/PT-08)** — deferred unless the pilot returns
+2. **Runtime lifecycle (PT-07/PT-08)** — deferred unless the pilot returns
    GO-LIFECYCLE-EXPERIMENT or real drift evidence appears.
-4. **Context-runtime layer (C17 queue)** —
+3. **Context-runtime layer (C17 queue)** —
    `docs/AI_HANDOFF/archive/PROPOSAL-C17-context-runtime.md`; revisit only when UNIC
    publishes a cache/usage/billing contract.
 

@@ -72,3 +72,12 @@ the next sweep can verify the claim without re-reading the whole file.
 <!--
 Phase 3 executor append `## Executor Report` below this line.
 -->
+
+## Executor Report
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask005
+RED_OUTPUT: stale DOC-101..107 queue claim confirmed present in docs/STATUS.md "Next candidates" item 1 pre-edit (docs-only task; RED = assertion that stale text existed)
+Verification Output: docs-only edit — stale item rewritten to record DOC-101..107 as shipped (2.6.7, C25, HISTORY row 025); list renumbered 1-3; verified by direct diff inspection (milestone e0bb9313)
+Status: PASS
+Note: executor stalled before appending report; orchestrator verified milestone commit e0bb9313 diff directly and completed the record
