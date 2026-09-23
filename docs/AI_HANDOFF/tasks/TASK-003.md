@@ -185,3 +185,22 @@ HANDOFF_TO_REVIEWER: yes — both actionable findings fixed, fresh green verific
 NEXT: ready for re-review
 
 ---
+
+## Reviewer Verdict (round 2)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same-model gateway — isolation unsatisfiable on this host)
+VERIFICATION_RERUN:
+  command: yarn test tests/core/userLayerInstall.test.js tests/integration/installPipeline.test.js tests/cli/installCommand.test.js
+  result: 149 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — RED_OUTPUT now real: impl files checked out at 8c81f19c^, 4/4 tests fail with genuine assertion/ENOENT/TypeError output pasted
+FINDINGS:
+  critical: none
+  important: none — both round-1 findings resolved
+  minor: none
+RESOLVED:
+  - RED_OUTPUT: real failing output pasted (4/4 fail pre-implementation)
+  - runInstallPipeline.js:275 — buildUserPaths({homeDir}) now inside try; userRoot=null on early failure is safe (install.js:288 prints userRoot only in the non-error branch)
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: executor model unverified — human, please confirm before merge (same-model gateway).
