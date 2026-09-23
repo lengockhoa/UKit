@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { evaluateCompletion, recordExecutionReceipt, readResumeIntent, writeResumeIntent } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { evaluateCompletion, recordExecutionReceipt, readExecutionLedger, readResumeIntent, writeResumeIntent, verdictCurrent } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { makeGitRepo } from '../fixtures/gitRepo.js';
 
 // Mirror of the ledger's evidencePromptKey(): the logical request identity is the prompt
 // text hash, not the per-tool-call requestKey.
@@ -2206,5 +2207,242 @@ describe('vibecode liveness circuit breaker (CLI end to end)', () => {
     expect(decisions[22].systemMessage).toContain('missing evidence: verification-evidence');
     // ...and it STAYS released: a rotation of already-banked targets never re-opens it.
     expect(decisions[23].systemMessage).toContain('no new verifiable progress');
+  });
+});
+
+// SPEC-typed-verdicts §4: verdict write/read, patch-id currency, check-only rejection,
+// and the stale/check-only recovery instructions — additive on top of the boolean path.
+describe('typed verdicts + patch-id currency', () => {
+  const VERIFY_STATE = {
+    requestKey: 'req-verdict',
+    source: 'skill-router',
+    routeSummary: {
+      executionMode: 'local-fix',
+      executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+      completionState: { missingEvidence: ['write-evidence', 'verification-evidence'] },
+    },
+  };
+
+  const recordVerification = (projectRoot, command, verdict) => recordExecutionReceipt({
+    projectRoot,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      session_id: 'sess-verdict',
+      tool_name: 'Bash',
+      tool_input: { command },
+      tool_response: { exitCode: 0 },
+      ...(verdict ? { verdict } : {}),
+    },
+    toolName: 'Bash',
+  });
+
+  it('a verification receipt writes a typed verdict record on the ledger entry', async () => {
+    const repo = makeGitRepo();
+    try {
+      repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      await recordVerification(repo.root, 'yarn test tests/app.test.js');
+      const ledger = await readExecutionLedger(repo.root, { session_id: 'sess-verdict' });
+      expect(ledger.verdict).toBeTruthy();
+      expect(ledger.verdict.kind).toBe('test-verified');
+      expect(ledger.verdict.headSha).toBe(repo.head());
+      expect(ledger.verdict.verifier).toBe('self');
+      expect(ledger.verdict.evidence).toContain('yarn test');
+      expect(ledger.verdict.ts).toBeTruthy();
+      // The receipt carries the verdict too (journaled replays need no git).
+      expect(ledger.receipts.at(-1).verdict.kind).toBe('test-verified');
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('a lint-only command mints a check-only verdict', async () => {
+    const repo = makeGitRepo();
+    try {
+      repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      await recordVerification(repo.root, 'yarn lint');
+      const ledger = await readExecutionLedger(repo.root, { session_id: 'sess-verdict' });
+      expect(ledger.verdict.kind).toBe('check-only');
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('verdictCurrent: current at the recorded SHA, stale after a content change', () => {
+    const repo = makeGitRepo();
+    try {
+      const base = repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      const verdictSha = repo.commitFile('src/app.js', 'export const a = 2;\n', 'work');
+      const verdict = {
+        kind: 'test-verified',
+        headSha: verdictSha,
+        baseSha: base,
+        patchId: repo.patchIdOf(base, verdictSha),
+      };
+      expect(verdictCurrent(verdict, { cwd: repo.root })).toMatchObject({ status: 'current', current: true });
+
+      repo.commitFile('src/app.js', 'export const a = 3;\n', 'content change');
+      expect(verdictCurrent(verdict, { cwd: repo.root })).toMatchObject({ status: 'stale', current: false });
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('verdictCurrent: current after a pure rebase (same patch-id, new SHA)', () => {
+    const repo = makeGitRepo();
+    try {
+      const base = repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      const verdictSha = repo.commitFile('src/app.js', 'export const a = 2;\n', 'work');
+      const verdict = {
+        kind: 'test-verified',
+        headSha: verdictSha,
+        baseSha: base,
+        patchId: repo.patchIdOf(base, verdictSha),
+      };
+      // Amend the commit — new SHA, identical tree diff → same patch-id.
+      repo.git(['commit', '-q', '--amend', '-m', 'work (reworded)', '--no-edit']);
+      expect(repo.head()).not.toBe(verdictSha);
+      expect(verdictCurrent(verdict, { cwd: repo.root })).toMatchObject({ status: 'current', current: true });
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('verdictCurrent: stale-but-recoverable after a tests/docs-only diff', () => {
+    const repo = makeGitRepo();
+    try {
+      const base = repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      const verdictSha = repo.commitFile('src/app.js', 'export const a = 2;\n', 'work');
+      const verdict = {
+        kind: 'test-verified',
+        headSha: verdictSha,
+        baseSha: base,
+        patchId: repo.patchIdOf(base, verdictSha),
+      };
+      repo.commitFile('tests/app.test.js', 'test("a", () => {});\n', 'add test');
+      repo.commitFile('docs/NOTE.md', '# note\n', 'add doc');
+      expect(verdictCurrent(verdict, { cwd: repo.root }))
+        .toMatchObject({ status: 'stale-recoverable', current: false });
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('verdictCurrent is null-safe: no verdict, no git, no sha data', () => {
+    expect(verdictCurrent(null, { cwd: realRoot })).toMatchObject({ current: false });
+    // realRoot is not a git repo → untracked, never invents staleness.
+    expect(verdictCurrent({ kind: 'test-verified', headSha: 'abc' }, { cwd: realRoot }))
+      .toMatchObject({ status: 'untracked', current: true });
+    expect(verdictCurrent({ kind: 'test-verified' }, { cwd: realRoot }))
+      .toMatchObject({ status: 'untracked', current: true });
+  });
+
+  it('a current test-verified verdict satisfies verification-evidence', () => {
+    const repo = makeGitRepo();
+    try {
+      repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      const ledger = {
+        requestKey: 'req-verdict',
+        writeSucceeded: true,
+        verificationSucceeded: true,
+        verdict: { kind: 'test-verified', headSha: repo.head(), ts: new Date().toISOString() },
+      };
+      const result = evaluateCompletion({ state: VERIFY_STATE, ledger, cwd: repo.root });
+      expect(result.missingEvidence).toEqual([]);
+      expect(result.complete).toBe(true);
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('a stale verdict blocks with the stale-specific recovery instruction', () => {
+    const repo = makeGitRepo();
+    try {
+      const verdictSha = repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      repo.commitFile('src/app.js', 'export const a = 2;\n', 'content change');
+      const ledger = {
+        requestKey: 'req-verdict',
+        writeSucceeded: true,
+        verificationSucceeded: true,
+        verdict: { kind: 'test-verified', headSha: verdictSha, ts: new Date().toISOString() },
+      };
+      const result = evaluateCompletion({ state: VERIFY_STATE, ledger, cwd: repo.root });
+      expect(result.continue).toBe(true);
+      expect(result.missingEvidence).toContain('verification-evidence');
+      expect(result.reason).toContain('Verification verdict is stale');
+      expect(result.reason).toContain('Re-run the routed verification at current head');
+      expect(result.reason).not.toContain('Run the routed targeted verification now');
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('a check-only verdict cannot satisfy verification-evidence and names the missing surface', () => {
+    const repo = makeGitRepo();
+    try {
+      repo.commitFile('src/app.js', 'export const a = 1;\n', 'init');
+      const ledger = {
+        requestKey: 'req-verdict',
+        writeSucceeded: true,
+        verificationSucceeded: true, // the lint run passed — still not enough
+        verdict: { kind: 'check-only', headSha: repo.head(), ts: new Date().toISOString() },
+      };
+      const result = evaluateCompletion({ state: VERIFY_STATE, ledger, cwd: repo.root });
+      expect(result.continue).toBe(true);
+      expect(result.missingEvidence).toContain('verification-evidence');
+      expect(result.reason).toContain('check-only does not satisfy this lane');
+      expect(result.reason).toContain('verify on the real surface');
+    } finally {
+      repo.cleanup();
+    }
+  });
+
+  it('no verdict record keeps the legacy boolean path unchanged', () => {
+    const ledger = {
+      requestKey: 'req-verdict',
+      writeSucceeded: true,
+      verificationSucceeded: true,
+    };
+    const result = evaluateCompletion({ state: VERIFY_STATE, ledger });
+    expect(result.missingEvidence).toEqual([]);
+    expect(result.complete).toBe(true);
+  });
+});
+
+describe('appendDecision (v3 decision log)', () => {
+  let tmp;
+  beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-decisions-')); });
+  afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
+
+  it('writes header once and appends sanitized rows', async () => {
+    const { appendDecision } = await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const r1 = await appendDecision(tmp, { phase: 'route', decision: 'chose shared-edit', why: 'mirror flagged', evidence: 'src/x.js:88', result: 'correct', now: Date.parse('2026-09-23T02:00:00Z') });
+    expect(r1.appended).toBe(true);
+    const r2 = await appendDecision(tmp, { phase: 'fix', decision: 'second\trow\nwith\rbreaks', now: Date.parse('2026-09-23T02:01:00Z') });
+    expect(r2.appended).toBe(true);
+    const lines = fs.readFileSync(r1.path, 'utf8').split('\n').filter(Boolean);
+    expect(lines[0]).toBe('ts\tphase\tdecision\twhy\tevidence\tresult');
+    expect(lines).toHaveLength(3);
+    expect(lines[2]).not.toMatch(/\t.*\t.*\t.*\t.*\t.*\t/); // still 6 cols
+    expect(lines[2].split('\t')).toHaveLength(6);
+  });
+
+  it('formula-guards cells starting with = + - @', async () => {
+    const { appendDecision } = await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const r = await appendDecision(tmp, { phase: 'p', decision: '=cmd|"/c calc"!A1', evidence: '-file.js', result: '@mention', why: '+plus' });
+    const row = fs.readFileSync(r.path, 'utf8').split('\n')[1];
+    const cells = row.split('\t');
+    expect(cells[2]).toBe("'=cmd|\"/c calc\"!A1");
+    expect(cells[3]).toBe("'+plus");
+    expect(cells[4]).toBe("'-file.js");
+    expect(cells[5]).toBe("'@mention");
+  });
+
+  it('rejects empty decision and exposes no update/delete API', async () => {
+    const mod = await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const r = await mod.appendDecision(tmp, { phase: 'p' });
+    expect(r.appended).toBe(false);
+    expect(fs.existsSync(path.join(tmp, '.ukit', 'storage', 'decisions.tsv'))).toBe(false);
+    expect(mod.updateDecision).toBeUndefined();
+    expect(mod.deleteDecision).toBeUndefined();
   });
 });

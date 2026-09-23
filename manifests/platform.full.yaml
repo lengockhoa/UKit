@@ -845,6 +845,188 @@ items:
     packs:
       - core
 
+  # SPEC-principle-index §2.2: 15 principle leaf skills — reference material only
+  # (disable-model-invocation), lazy-loaded by name from the emitted principle index.
+  - id: principle-laziness-protocol-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-laziness-protocol/SKILL.md
+    targetPath: .claude/skills/principle-laziness-protocol/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-foundational-thinking-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-foundational-thinking/SKILL.md
+    targetPath: .claude/skills/principle-foundational-thinking/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-subtract-before-you-add-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-subtract-before-you-add/SKILL.md
+    targetPath: .claude/skills/principle-subtract-before-you-add/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-minimize-reader-load-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-minimize-reader-load/SKILL.md
+    targetPath: .claude/skills/principle-minimize-reader-load/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-attack-the-premise-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-attack-the-premise/SKILL.md
+    targetPath: .claude/skills/principle-attack-the-premise/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-model-the-domain-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-model-the-domain/SKILL.md
+    targetPath: .claude/skills/principle-model-the-domain/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-boundary-discipline-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-boundary-discipline/SKILL.md
+    targetPath: .claude/skills/principle-boundary-discipline/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-migrate-callers-then-delete-legacy-apis-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md
+    targetPath: .claude/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-prove-it-works-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-prove-it-works/SKILL.md
+    targetPath: .claude/skills/principle-prove-it-works/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-fix-root-causes-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-fix-root-causes/SKILL.md
+    targetPath: .claude/skills/principle-fix-root-causes/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-sequence-verifiable-units-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-sequence-verifiable-units/SKILL.md
+    targetPath: .claude/skills/principle-sequence-verifiable-units/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-test-behavior-not-implementation-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-test-behavior-not-implementation/SKILL.md
+    targetPath: .claude/skills/principle-test-behavior-not-implementation/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-guard-the-context-window-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-guard-the-context-window/SKILL.md
+    targetPath: .claude/skills/principle-guard-the-context-window/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-never-block-on-the-human-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-never-block-on-the-human/SKILL.md
+    targetPath: .claude/skills/principle-never-block-on-the-human/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: principle-encode-lessons-in-structure-skill
+    type: skill
+    sourceTemplate: .claude/skills/principle-encode-lessons-in-structure/SKILL.md
+    targetPath: .claude/skills/principle-encode-lessons-in-structure/SKILL.md
+    requires:
+      - core-skill-delivery
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: agent-handoff-planner
     type: agent
     sourceTemplate: .claude/agents/handoff-planner.md

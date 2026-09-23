@@ -20,6 +20,20 @@ import {
   resolveRouteSchemaStage,
   validateResolvedRoute,
 } from '../../src/index/taskRouting.js';
+import {
+  DEFAULT_MODEL_ROLES,
+  MODEL_ROLE_INHERIT,
+  MODEL_ROLE_TIERS,
+  resolveModelRoles,
+} from '../../src/core/runtimeConfig.js';
+import {
+  MODEL_ROLES_DELEGATING_MODES,
+  PRINCIPLE_INDEX,
+  WORKFLOW_POLICIES,
+  WORKFLOW_POLICY_BY_MODE,
+  formatModelRolesBlock,
+  shouldEmitPrincipleIndex,
+} from '../../src/index/taskRouting.js';
 import { buildDefaultRuntimeConfig } from '../../src/core/runtimeConfig.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -223,5 +237,64 @@ describe('route-task.mjs resolved-route contract stays locked to the canonical o
   it('shipped template config carries the stage key default', () => {
     expect(templateConfig?.routing?.routeSchema?.stage).toBe('off');
     expect(buildDefaultRuntimeConfig().routing.routeSchema.stage).toBe('off');
+  });
+});
+
+describe('route-task.mjs v3 advisory blocks stay locked to the canonical owner', () => {
+  const loadMirror = () => import('../../templates/.claude/ukit/index/route-task.mjs');
+
+  it('mirrors the workflow policies byte-for-byte', async () => {
+    const mirror = await loadMirror();
+    expect(mirror.WORKFLOW_POLICIES).toEqual(WORKFLOW_POLICIES);
+    expect(mirror.WORKFLOW_POLICY_BY_MODE).toEqual(WORKFLOW_POLICY_BY_MODE);
+  });
+
+  it('mirrors the principle index byte-for-byte', async () => {
+    const mirror = await loadMirror();
+    expect(mirror.PRINCIPLE_INDEX).toBe(PRINCIPLE_INDEX);
+  });
+
+  it('mirrors the model-role vocabulary and delegating lanes', async () => {
+    const mirror = await loadMirror();
+    expect([...mirror.MODEL_ROLE_TIERS].sort()).toEqual([...MODEL_ROLE_TIERS].sort());
+    expect(mirror.MODEL_ROLE_INHERIT).toBe(MODEL_ROLE_INHERIT);
+    expect(mirror.DEFAULT_MODEL_ROLES).toEqual(DEFAULT_MODEL_ROLES);
+    expect([...mirror.MODEL_ROLES_DELEGATING_MODES].sort())
+      .toEqual([...MODEL_ROLES_DELEGATING_MODES].sort());
+  });
+
+  it('resolves model roles identically', async () => {
+    const mirror = await loadMirror();
+    for (const config of [
+      null,
+      {},
+      { modelRoles: 'nope' },
+      { modelRoles: { code: 'smart', bogus: 'lite', 'review-panel': ['lite'] } },
+      { modelRoles: { code: 'grok-4.7', 'review-panel': [] } },
+    ]) {
+      expect(mirror.resolveModelRoles(config)).toEqual(resolveModelRoles(config));
+    }
+  });
+
+  it('applies the emission predicates identically', async () => {
+    const mirror = await loadMirror();
+    for (const [taskType, executionMode] of [
+      ['trivial', 'tiny-fix'],
+      ['simple', 'local-fix'],
+      ['non-trivial', 'local-build'],
+      ['shared-simple', null],
+      ['non-trivial', 'informational'],
+      ['trivial', 'review-release'],
+    ]) {
+      expect(mirror.shouldEmitPrincipleIndex({ taskType, executionMode }))
+        .toBe(shouldEmitPrincipleIndex({ taskType, executionMode }));
+    }
+    expect(mirror.formatModelRolesBlock(resolveModelRoles(null).roles))
+      .toBe(formatModelRolesBlock(resolveModelRoles(null).roles));
+  });
+
+  it('template config.json carries the modelRoles defaults', () => {
+    expect(templateConfig.modelRoles).toEqual(DEFAULT_MODEL_ROLES);
+    expect(buildDefaultRuntimeConfig().modelRoles).toEqual(DEFAULT_MODEL_ROLES);
   });
 });

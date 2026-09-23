@@ -86,6 +86,13 @@
   "routing": {
     "routeSchema": { "stage": "off" }
   },
+  "modelRoles": {
+    "code": "code",
+    "judgment": "smart",
+    "review-panel": ["smart", "code", "lite"],
+    "fast-worker": "lite",
+    "vision": "vision"
+  },
   "orchestration": {
     "enabled": true,
     "orchestratorModel": "claude-sonnet-5",

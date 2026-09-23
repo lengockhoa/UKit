@@ -18,6 +18,67 @@ const VALID_AGENTS = new Set(['claude-code', 'codex', 'antigravity', 'omp']);
 // 'unattended' is the only mode implemented this cycle; interactive/safe-auto are reserved.
 export const VALID_PERMISSION_MODES = new Set(['interactive', 'safe-auto', 'unattended']);
 
+// --- modelRoles (SPEC-model-roles, v3 mechanic #4) -------------------------------------
+// Role labels name WHAT the model is for, not which tier it is. Values are cost-tier
+// names ('lite'|'code'|'smart'|'vision') or 'inherit-parent' — never raw provider model
+// IDs; the host adapter resolves tier→actual model. Arrays = panels (one agent per
+// entry; list length sets the panel count). omp's .omp/config.yml modelRoles resolves
+// @smol/@default/@slow to the same tiers (smol↔lite, default↔code, slow↔smart).
+export const MODEL_ROLE_TIERS = new Set(['lite', 'code', 'smart', 'vision']);
+export const MODEL_ROLE_INHERIT = 'inherit-parent';
+export const DEFAULT_MODEL_ROLES = Object.freeze({
+  code: 'code',
+  judgment: 'smart',
+  'review-panel': ['smart', 'code', 'lite'],
+  'fast-worker': 'lite',
+  vision: 'vision',
+});
+
+function isValidModelRoleValue(value) {
+  if (typeof value === 'string') {
+    return MODEL_ROLE_TIERS.has(value) || value === MODEL_ROLE_INHERIT;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0
+      && value.every((entry) => MODEL_ROLE_TIERS.has(entry) || entry === MODEL_ROLE_INHERIT);
+  }
+  return false;
+}
+
+// Resolves the effective role→tier map. Invalid entries warn + fall back to the
+// default for that role — never block, never throw. Unknown role names are dropped
+// with a warning so a stale config cannot invent roles the skills don't speak.
+export function resolveModelRoles(config = null) {
+  const warnings = [];
+  const resolved = {
+    code: DEFAULT_MODEL_ROLES.code,
+    judgment: DEFAULT_MODEL_ROLES.judgment,
+    'review-panel': [...DEFAULT_MODEL_ROLES['review-panel']],
+    'fast-worker': DEFAULT_MODEL_ROLES['fast-worker'],
+    vision: DEFAULT_MODEL_ROLES.vision,
+  };
+  const configured = config?.modelRoles;
+  if (configured === undefined || configured === null) {
+    return { roles: resolved, warnings };
+  }
+  if (!isPlainObject(configured)) {
+    warnings.push('modelRoles must be an object; using defaults.');
+    return { roles: resolved, warnings };
+  }
+  for (const [role, value] of Object.entries(configured)) {
+    if (!(role in DEFAULT_MODEL_ROLES)) {
+      warnings.push(`modelRoles.${role} is not a known role; ignored.`);
+      continue;
+    }
+    if (!isValidModelRoleValue(value)) {
+      warnings.push(`modelRoles.${role} must be a tier name, 'inherit-parent', or a non-empty array of those; using default.`);
+      continue;
+    }
+    resolved[role] = Array.isArray(value) ? [...value] : value;
+  }
+  return { roles: resolved, warnings };
+}
+
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isPlainObject(value) {
@@ -141,6 +202,15 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     // key treats absence as "off"; stages promote off -> shadow -> canary -> default.
     routing: {
       routeSchema: { stage: 'off' },
+    },
+    // SPEC-model-roles: role→tier map injected into delegating-lane route output.
+    // Values are tier names or 'inherit-parent' — never raw provider model IDs.
+    modelRoles: {
+      code: 'code',
+      judgment: 'smart',
+      'review-panel': ['smart', 'code', 'lite'],
+      'fast-worker': 'lite',
+      vision: 'vision',
     },
     orchestration: {
       enabled: true,
@@ -419,6 +489,14 @@ export function validateRuntimeConfig(config) {
         }
       }
     }
+  }
+
+  // modelRoles is optional-present and additive-namespaced (SPEC-model-roles): absent →
+  // valid (pre-v3 configs); present → must be an object. Entry-level issues (unknown
+  // role, bad value) never error here — resolveModelRoles warns + falls back per entry
+  // so a bad role value can never block the whole config.
+  if (config.modelRoles !== undefined && !isPlainObject(config.modelRoles)) {
+    errors.push('modelRoles must be an object.');
   }
 
   if (!isPlainObject(config.orchestration)) {

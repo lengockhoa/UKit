@@ -42,6 +42,12 @@ const LEGACY_ROUTE_SUMMARY_KEYS = [
   'contextMode',
   'contextDocs',
   'line',
+  // v3 advisory fields (SPEC-playbook-todo / SPEC-principle-index / SPEC-model-roles):
+  // always present, null when the lane suppresses them — additive stdout text only.
+  'workflowPolicyName',
+  'workflowPolicy',
+  'principleIndex',
+  'modelRolesBlock',
 ];
 
 const GROUPED_ROUTE_KEYS = [

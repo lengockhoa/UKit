@@ -5,6 +5,9 @@ import { detectPackageManagerFromFingerprint, getDeclaredPackageManager } from '
 import { resolveContext } from './resolveContext.js';
 
 const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
+// SPEC-typed-verdicts §2.5: commands matching a test runner can mint a
+// `test-verified` verdict; everything else a plan routes is `check-only`.
+const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
   'package-lock.json',
@@ -144,6 +147,19 @@ export async function deriveVerificationPlan({
     }
 
     const primaryCommandList = unique(commands);
+    // SPEC-typed-verdicts §2.5: each routed command carries the verdict kind it can
+    // honestly produce — test runners prove `test-verified`; type-check/lint-only
+    // commands are `check-only` and cannot satisfy lanes requiring runtime proof.
+    const verdictKind = {};
+    for (const command of [...primaryCommandList, ...fallbackCommands]) {
+      verdictKind[command] = TEST_RUNNER_COMMAND.test(command) ? 'test-verified' : 'check-only';
+    }
+    const laneRequiresRuntimeProof = !docsOnly
+      && (risky || primaryTargets.some((filePath) => !isTestLikeFile(filePath)));
+    if (laneRequiresRuntimeProof
+      && primaryCommandList.every((command) => verdictKind[command] === 'check-only')) {
+      notes.push('verify: check-only insufficient for this lane — verify on the real surface (run the feature / inspect the artifact).');
+    }
     const fallbackCommandList = unique(fallbackCommands.filter((command) => !primaryCommandList.includes(command)));
     const reasonList = unique(reasons);
     const noteList = unique(notes);
@@ -156,6 +172,7 @@ export async function deriveVerificationPlan({
       fallbackCommands: fallbackCommandList,
       reasons: reasonList,
       notes: noteList,
+      verdictKind,
       executionPolicy: deriveExecutionPolicy({
         taskType: effectiveTaskType,
         mode,

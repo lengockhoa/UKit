@@ -330,6 +330,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: dir entry — covers all files beneath (handoff lane reports, perf findings)
+  - id: docs-pstack
+    path: docs/pstack/
+    class: canonical
+    audience: [agent, maintainer]
+    owner: product
+    source_of_truth: docs/pstack/
+    merge_strategy: none
+    load_policy: task-routed
+    validation: [manual]
+    archive_policy: never
+    notes: dir entry — pstack→UKit v3 integration corpus, specs, and roadmaps
   - id: docs-archive
     path: docs/archive/
     class: archive

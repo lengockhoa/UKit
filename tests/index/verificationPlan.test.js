@@ -625,4 +625,87 @@ describe('deriveVerificationPlan', () => {
 
     expect(conservative).not.toBe(balanced);
   });
+
+  // SPEC-typed-verdicts §2.5: the plan is honest about what each routed command can
+  // prove — test runners mint `test-verified`, lint/typecheck-only `check-only`.
+  it('tags routed commands with verdictKind hints', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: { test: 'vitest', lint: 'eslint .', typecheck: 'tsc --noEmit' },
+      }),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'simple',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: ['tests/pages/AdminHome.test.js'],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.verdictKind['yarn test tests/pages/AdminHome.test.js']).toBe('test-verified');
+    expect(plan.verdictKind['yarn lint']).toBe('check-only');
+    expect(plan.verdictKind['yarn typecheck']).toBe('check-only');
+  });
+
+  it('warns when a runtime-proof lane routes only check-only commands', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        packageManager: 'yarn@1.22.22',
+        scripts: { lint: 'eslint .', typecheck: 'tsc --noEmit' },
+      }),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'src/pages/AdminHome.js',
+      taskType: 'non-trivial',
+      contextResult: {
+        taskType: 'non-trivial',
+        primaryTargets: ['src/pages/AdminHome.js'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: [],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.commands.every((command) => plan.verdictKind[command] === 'check-only')).toBe(true);
+    expect(plan.notes.some((note) => note.includes('check-only insufficient for this lane'))).toBe(true);
+  });
+
+  it('does not warn on docs-only lanes', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ packageManager: 'yarn@1.22.22', scripts: { lint: 'eslint .' } }),
+      'utf8',
+    );
+
+    const plan = await deriveVerificationPlan({
+      rootDir: tmpDir,
+      targetFile: 'docs/STATUS.md',
+      taskType: 'simple',
+      contextResult: {
+        taskType: 'simple',
+        primaryTargets: ['docs/STATUS.md'],
+        analogFiles: [],
+        sharedAbstractions: [],
+        relatedTests: [],
+        styleFiles: [],
+      },
+    });
+
+    expect(plan.notes.some((note) => note.includes('check-only insufficient'))).toBe(false);
+  });
 });

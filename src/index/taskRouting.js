@@ -12,6 +12,106 @@ import {
   EXECUTION_MODE_ORDER,
   MODEL_TIER_BY_CONTRACT,
 } from '../core/executionContracts.js';
+import { resolveModelRoles } from '../core/runtimeConfig.js';
+
+// --- v3 route-side advisory blocks (docs/pstack/SPEC-playbook-todo.md, ------------------
+// SPEC-principle-index.md, SPEC-model-roles.md). All three are additive stdout text —
+// they never change mode selection. Static text is byte-stable for prompt-cache reuse.
+// Mirrored literally in templates/.claude/ukit/index/route-task.mjs (parity-locked by
+// tests/consistency/executionContractSync.test.js).
+
+// SPEC-playbook-todo §2.1: numbered step lists the model copies verbatim into its todo
+// list. Header carries the "new task" re-match rule (§2.5); tail carries the narrowed
+// ask-surface (§2.4). Emitted on matching lanes only (§2.2).
+export const WORKFLOW_POLICIES = Object.freeze({
+  'bug-fix': `You own this bug. Reproduce, root-cause, fix, verify on the same surface.
+If the user says "new task", re-route — do not treat the message as the next step.
+1. Reproduce it yourself on the matching surface — ask the user only with a stated
+   reason the surface cannot reach the target.
+2. Binary-search the cause: form candidate hypotheses, rule them out until one
+   survives; confirm the surviving mechanism with runtime evidence.
+3. Make the smallest fix that kills the mechanism — belt-and-suspenders that
+   "might help" is a hypothesis, not a fix; it does not ship.
+4. Verify on the same surface: the original repro now passes. "Inconclusive" or
+   wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.
+5. Keep the rejected hypotheses — one line each, why ruled out.
+Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
+repro output verbatim.
+Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.`,
+  'issue-implementation': `You own this task. Normalize the goal, build, verify.
+If the user says "new task", re-route — do not treat the message as the next step.
+1. State the done condition as a checkable predicate before writing code.
+2. Find the established analog — follow it unless you name why it does not fit.
+3. Name the data shape and its organizing structure before writing logic.
+4. Implement the smallest change satisfying the predicate.
+5. Verify against the predicate on the real artifact — not "it compiles".
+6. Widen once: check the impact surface the route named, no broader.
+Reply: what changed, the predicate, the evidence it now holds.
+Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.`,
+});
+
+// Lane → policy (§2.2). tiny-fix/local-fix stay lean (Fast Path); review-release and
+// informational carry no policy.
+export const WORKFLOW_POLICY_BY_MODE = Object.freeze({
+  'find-cause': 'bug-fix',
+  'local-build': 'issue-implementation',
+  'shared-edit': 'issue-implementation',
+  'map-impact': 'issue-implementation',
+});
+
+// SPEC-principle-index §2.1: ~16-line index, one line per principle; group headers are
+// the index's own compression. §2.3 citation contract is the trailing line.
+export const PRINCIPLE_INDEX = `Principles (cite only leaves read this session; name the decision it changed):
+Core — laziness-protocol: smallest change that solves it; bias to deletion.
+      foundational-thinking: pick core types/data structures before logic.
+      subtract-before-you-add: remove dead weight before building.
+      minimize-reader-load: collapse one-caller wrappers; shrink mutable scope.
+      attack-the-premise: 2+ fixes sharing one premise failed → question the premise.
+Arch — model-the-domain: encode domain in structure, not scattered conditionals.
+      boundary-discipline: guards at boundaries; pure functions inside.
+      migrate-callers-then-delete: migrate every caller, delete old API same wave.
+Verify — prove-it-works: verify the real artifact, not proxy/self-report/compiles.
+      fix-root-causes: reproduce first; no nil-guards that silence crashes.
+      sequence-verifiable-units: small units each ending verifiable.
+      test-behavior-not-implementation: assert what consumers observe.
+Exec — guard-the-context-window: bulk to subagents; summaries in main thread.
+      never-block-on-the-human: proceed, report, course-correct after.
+      encode-lessons-in-structure: rule → lint/flag/script, not more prose.
+When a principle shapes a decision, cite it and the choice it changed — only if you read the leaf this session.`;
+
+// SPEC-model-roles §2.2: lanes that may delegate get the role block; Fast Path lanes
+// (tiny-fix/local-fix) never delegate so the block would be dead context there.
+export const MODEL_ROLES_DELEGATING_MODES = new Set([
+  'local-build',
+  'find-cause',
+  'shared-edit',
+  'map-impact',
+  'review-release',
+]);
+
+// Principle index emission (§2.1): every non-trivial route — taskType non-trivial/
+// shared-simple, or any mutating lane — except the Fast Path lanes, where a one-line
+// edit does not need a principle index.
+export function shouldEmitPrincipleIndex({ taskType = null, executionMode = null } = {}) {
+  if (executionMode === 'tiny-fix' || executionMode === 'local-fix') {
+    return false;
+  }
+  if (taskType === 'non-trivial' || taskType === 'shared-simple') {
+    return true;
+  }
+  return Boolean(executionMode) && executionMode !== 'informational';
+}
+
+// Formats the model-roles injection block from the resolved role map. Byte-stable for
+// unchanged config (fixed role order, no timestamps).
+export function formatModelRolesBlock(roles = null) {
+  const resolved = roles ?? resolveModelRoles(null).roles;
+  const panel = Array.isArray(resolved['review-panel'])
+    ? resolved['review-panel'].join('+')
+    : String(resolved['review-panel']);
+  return `Model roles: code→${resolved.code}, judgment→${resolved.judgment}, review-panel→${panel},
+fast-worker→${resolved['fast-worker']}, vision→${resolved.vision}. Delegate via role name; inherit-parent = same model as parent.`;
+}
 
 const MAX_ACTIVE_ROUTE_SKILLS = 2;
 
@@ -478,6 +578,7 @@ export async function deriveTaskRoute({
     handoffBudget,
     worklogBudget,
     routeSchemaStage,
+    runtimeConfig: resolvedRuntimeConfig,
   });
   const approachSelector = routeSummary?.approachSelector ?? null;
 
@@ -517,6 +618,7 @@ export function buildRouteSummary({
   worklogBudget = null,
   contextDocs = null,
   routeSchemaStage = 'off',
+  runtimeConfig = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -589,6 +691,17 @@ export function buildRouteSummary({
   const docsSegment = resolvedContextDocs.length > 0
     ? `docs=[${resolvedContextDocs.slice(0, CONTEXT_DOCS_MAX).map((p) => path.posix.basename(String(p).replaceAll('\\', '/'))).join(',')}]`
     : null;
+  // v3 advisory blocks (SPEC-playbook-todo / SPEC-principle-index / SPEC-model-roles):
+  // additive stdout text only — never change mode selection.
+  const workflowPolicyName = WORKFLOW_POLICY_BY_MODE[executionMode] ?? null;
+  const workflowPolicy = workflowPolicyName ? WORKFLOW_POLICIES[workflowPolicyName] : null;
+  const principleIndex = shouldEmitPrincipleIndex({ taskType, executionMode })
+    ? PRINCIPLE_INDEX
+    : null;
+  const modelRolesResolution = resolveModelRoles(runtimeConfig);
+  const modelRolesBlock = MODEL_ROLES_DELEGATING_MODES.has(executionMode)
+    ? formatModelRolesBlock(modelRolesResolution.roles)
+    : null;
   const summaryLine = [
     routingContext.taskType ? `task=${routingContext.taskType}` : null,
     handoffFile ? `handoff=${handoffFile}` : null,
@@ -599,6 +712,7 @@ export function buildRouteSummary({
     editGuardHint ? `editGuard=${editGuardHint}` : null,
     delegationRecommendation?.hint ? `delegate=${delegationRecommendation.hint}` : null,
     policyMode ? `policy=${policyMode}` : null,
+    workflowPolicyName ? `workflow=${workflowPolicyName}` : null,
     handoffBudget?.warning ? `budget=${handoffBudget.warning}` : null,
     worklogBudget?.warning ? `budget=${worklogBudget.warning}` : null,
   ].filter(Boolean).join(' | ');
@@ -630,6 +744,10 @@ export function buildRouteSummary({
     helperHint,
     contextMode,
     contextDocs: resolvedContextDocs,
+    workflowPolicyName,
+    workflowPolicy,
+    principleIndex,
+    modelRolesBlock,
     line: summaryLine || 'task=unknown',
   };
 }

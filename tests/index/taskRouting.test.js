@@ -1724,3 +1724,89 @@ describe('buildRouteSummary — context layer docs segment', () => {
     expect(segment).toBe('docs=[A.md,B.md,C.md,D.md]');
   });
 });
+
+// v3 advisory blocks (SPEC-playbook-todo / SPEC-principle-index / SPEC-model-roles):
+// additive stdout text on matching lanes, suppressed on Fast Path lanes.
+describe('buildRouteSummary — v3 advisory blocks', () => {
+  const summaryFor = (executionMode, taskType = 'non-trivial') => buildRouteSummary({
+    routingContext: { taskType, executionMode },
+  });
+
+  it('emits the bug-fix policy verbatim on find-cause', () => {
+    const summary = summaryFor('find-cause');
+    expect(summary.workflowPolicyName).toBe('bug-fix');
+    expect(summary.workflowPolicy).toContain('You own this bug.');
+    expect(summary.workflowPolicy).toContain('Binary-search the cause');
+    expect(summary.workflowPolicy).toContain('Ask the human only for: irreversible writes');
+    expect(summary.workflowPolicy).toContain('Reply: what was broken, root cause, fix, how verified');
+    expect(summary.workflowPolicy).toContain('"new task", re-route');
+    expect(summary.line).toContain('workflow=bug-fix');
+  });
+
+  it('emits the issue-implementation policy on local-build, shared-edit, map-impact', () => {
+    for (const mode of ['local-build', 'shared-edit', 'map-impact']) {
+      const summary = summaryFor(mode);
+      expect(summary.workflowPolicyName).toBe('issue-implementation');
+      expect(summary.workflowPolicy).toContain('You own this task. Normalize the goal, build, verify.');
+      expect(summary.workflowPolicy).toContain('checkable predicate');
+      expect(summary.line).toContain('workflow=issue-implementation');
+    }
+  });
+
+  it('emits no workflow policy on tiny-fix, local-fix, review-release, informational', () => {
+    for (const mode of ['tiny-fix', 'local-fix', 'review-release', 'informational']) {
+      const summary = summaryFor(mode);
+      expect(summary.workflowPolicy).toBeNull();
+      expect(summary.workflowPolicyName).toBeNull();
+      expect(summary.line).not.toContain('workflow=');
+    }
+  });
+
+  it('emits the principle index on non-trivial routes and mutating lanes', () => {
+    for (const mode of ['local-build', 'find-cause', 'shared-edit', 'map-impact', 'review-release']) {
+      const summary = summaryFor(mode);
+      expect(summary.principleIndex).toContain('Principles (cite only leaves read this session');
+      expect(summary.principleIndex).toContain('laziness-protocol');
+      expect(summary.principleIndex).toContain('encode-lessons-in-structure');
+    }
+    const byTaskType = buildRouteSummary({ routingContext: { taskType: 'non-trivial' } });
+    expect(byTaskType.principleIndex).toContain('Principles');
+    const sharedSimple = buildRouteSummary({ routingContext: { taskType: 'shared-simple' } });
+    expect(sharedSimple.principleIndex).toContain('Principles');
+  });
+
+  it('suppresses the principle index on tiny-fix and local-fix', () => {
+    for (const mode of ['tiny-fix', 'local-fix']) {
+      const summary = summaryFor(mode, 'trivial');
+      expect(summary.principleIndex).toBeNull();
+    }
+    const informational = buildRouteSummary({ routingContext: { taskType: 'trivial', executionMode: 'informational' } });
+    expect(informational.principleIndex).toBeNull();
+  });
+
+  it('emits the model-roles block on delegating lanes only', () => {
+    for (const mode of ['local-build', 'find-cause', 'shared-edit', 'map-impact', 'review-release']) {
+      const summary = summaryFor(mode);
+      expect(summary.modelRolesBlock).toContain('Model roles: code→code, judgment→smart');
+      expect(summary.modelRolesBlock).toContain('review-panel→smart+code+lite');
+      expect(summary.modelRolesBlock).toContain('inherit-parent');
+    }
+    for (const mode of ['tiny-fix', 'local-fix', 'informational']) {
+      expect(summaryFor(mode).modelRolesBlock).toBeNull();
+    }
+  });
+
+  it('model-roles block reflects config overrides and stays byte-stable', () => {
+    const summary = buildRouteSummary({
+      routingContext: { taskType: 'non-trivial', executionMode: 'local-build' },
+      runtimeConfig: { modelRoles: { code: 'smart', 'fast-worker': 'inherit-parent' } },
+    });
+    expect(summary.modelRolesBlock).toContain('code→smart');
+    expect(summary.modelRolesBlock).toContain('fast-worker→inherit-parent');
+    const again = buildRouteSummary({
+      routingContext: { taskType: 'non-trivial', executionMode: 'local-build' },
+      runtimeConfig: { modelRoles: { code: 'smart', 'fast-worker': 'inherit-parent' } },
+    });
+    expect(again.modelRolesBlock).toBe(summary.modelRolesBlock);
+  });
+});

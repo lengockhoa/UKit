@@ -42,7 +42,15 @@ function readReceipts(root, sessionId = 'sess-1') {
 }
 
 const stripVolatile = (receipt) => {
-  const { ts, ...rest } = receipt;
+  const { ts, verdict, ...rest } = receipt;
+  // SPEC-typed-verdicts: the verdict record carries volatile git data (headSha,
+  // baseSha, patchId, ts) — parity is asserted on kind/evidence/verifier only.
+  if (verdict && typeof verdict === 'object') {
+    return {
+      ...rest,
+      verdict: { ...verdict, ts: null, headSha: null, baseSha: null, patchId: null },
+    };
+  }
   return rest;
 };
 
@@ -172,10 +180,12 @@ describe('record-execution.mjs — runHook receipt parity with record-execution.
         {
           kind: 'verification', success: true, toolName: 'Bash', toolUseId: 'tu-bash-1',
           command: 'yarn test', exitCode: 0,
+          verdict: { kind: 'test-verified', evidence: 'yarn test', verifier: 'self', headSha: null, baseSha: null, patchId: null, ts: null },
         },
         {
           kind: 'verification', success: false, toolName: 'Bash', toolUseId: 'tu-bash-2',
           command: 'yarn test', exitCode: 1,
+          verdict: { kind: 'failed', evidence: 'yarn test', verifier: 'self', headSha: null, baseSha: null, patchId: null, ts: null },
         },
         { kind: 'source', success: true, toolName: 'Read', toolUseId: 'tu-read-1', file: 'src/a.js' },
       ]);

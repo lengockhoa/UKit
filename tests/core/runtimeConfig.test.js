@@ -7,6 +7,7 @@ import {
   buildDefaultRuntimeConfig,
   inspectRuntimeConfig,
   loadRuntimeConfig,
+  resolveModelRoles,
   validateRuntimeConfig,
 } from '../../src/core/runtimeConfig.js';
 
@@ -740,5 +741,68 @@ describe('codeIntel C30 config batch (SPEC §10 — TASK-222)', () => {
     expect(inspection.valid).toBe(false);
     expect(inspection.errors.some((e) => e.startsWith('codeIntel.graph.store must be one of'))).toBe(true);
     expect(inspection.errors.some((e) => e.startsWith('codeIntel.embedding.provider must be one of'))).toBe(true);
+  });
+});
+
+// SPEC-model-roles: role→tier map — defaults, warn+fallback on invalid entries
+// (never block), panel arrays.
+describe('modelRoles (SPEC-model-roles)', () => {
+  it('ships the canonical role defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+    expect(config.modelRoles).toEqual({
+      code: 'code',
+      judgment: 'smart',
+      'review-panel': ['smart', 'code', 'lite'],
+      'fast-worker': 'lite',
+      vision: 'vision',
+    });
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('accepts tier names, inherit-parent, and panel arrays', () => {
+    const config = buildDefaultRuntimeConfig({
+      modelRoles: {
+        code: 'smart',
+        judgment: 'inherit-parent',
+        'review-panel': ['lite'],
+      },
+    });
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+    const { roles, warnings } = resolveModelRoles(config);
+    expect(warnings).toEqual([]);
+    expect(roles.code).toBe('smart');
+    expect(roles.judgment).toBe('inherit-parent');
+    expect(roles['review-panel']).toEqual(['lite']);
+  });
+
+  it('invalid entries warn and fall back to defaults without blocking', () => {
+    const config = buildDefaultRuntimeConfig({
+      modelRoles: {
+        code: 'grok-4.7-xhigh-fast',
+        'review-panel': [],
+        'not-a-role': 'smart',
+      },
+    });
+    // Entry-level issues never invalidate the config.
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+    const { roles, warnings } = resolveModelRoles(config);
+    expect(roles.code).toBe('code');
+    expect(roles['review-panel']).toEqual(['smart', 'code', 'lite']);
+    expect(roles['not-a-role']).toBeUndefined();
+    expect(warnings.length).toBe(3);
+  });
+
+  it('a non-object modelRoles is a validation error but resolve still falls back', () => {
+    const config = buildDefaultRuntimeConfig({ modelRoles: 'bogus' });
+    expect(validateRuntimeConfig(config).valid).toBe(false);
+    const { roles, warnings } = resolveModelRoles({ modelRoles: 'bogus' });
+    expect(roles).toEqual(resolveModelRoles(null).roles);
+    expect(warnings.length).toBe(1);
+  });
+
+  it('absent modelRoles resolves to defaults with no warnings', () => {
+    const { roles, warnings } = resolveModelRoles({});
+    expect(warnings).toEqual([]);
+    expect(roles['fast-worker']).toBe('lite');
   });
 });
