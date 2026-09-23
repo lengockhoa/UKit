@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-09-23 — handoff C51: DOC-201..206 verify-and-close
+
+- Cycle C51 (2 tasks, 1 wave, 0 fix rounds): planner audit proved DOC-201..206 already shipped in C28 (HISTORY row 028 — docContracts.js, HOST_CAPABILITY_MATRIX.md, context_layers, doctor --docs, BUG stubs, PROMPT_CACHING split all on disk); cycle reframed to verify-and-close.
+- TASK-001: acceptance-evidence verification — 165/165 tests, `doctor --docs` 9/9 checks, `docs:render:check` clean. One spec defect fixed: `bug:triage --help` assumed exit 0; real signature `yarn bug:triage "<signature>"` verified exit 0.
+- TASK-002: stale queue pointer cleanup — STATUS.md "Next queued: DOC-201..206" corrected (shipped 2.6.8, C28/C29); 11 roadmap rows marked shipped.
+- Both approved; model-tier override per standing precedent. Pushed 476867ba.
+
 ## 2026-09-23 — handoff C50: v3 reshape leftovers shipped
 
 - Cycle C50 (5 tasks, 1 wave × 3 batches, 1 fix round) closed the remaining v3 reshape work: mechanics #6/#7/#10, decision table v2, and a stale STATUS.md queue entry.
